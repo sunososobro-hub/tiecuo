@@ -425,8 +425,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.position.y += height;
 		}
 
+		const floor = this.walkState === 'walking' ?
+			this.collision.getFloorHeight(x, z, this.camera.position.y - EyeHeight) :
+			null;
+
 		this.camera.position.y = this.walkState === 'walking' ?
-			height + EyeHeight :
+			Math.max(height, floor ?? height) + EyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 
@@ -465,6 +469,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.updateVelocity(deltaTime);
 
 		if (this.walkState === 'walking') {
+			this.collision.openNear(this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z));
 			this.walk(deltaTime);
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;

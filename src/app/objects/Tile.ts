@@ -20,6 +20,7 @@ import {
 import InstancedObject from "~/app/objects/InstancedObject";
 import TerrainMask from "~/app/objects/TerrainMask";
 import EventEmitter from "~/app/EventEmitter";
+import {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 
 export type InstanceBufferInterleaved = Float32Array;
 
@@ -61,6 +62,9 @@ export default class Tile extends Object3D {
 	public projectedMesh: TileProjectedMesh;
 	public huggingMesh: TileHuggingMesh;
 	public terrainMaskMesh: TerrainMask;
+	/** The buildings around the walking person, hollow. Drawn instead of their solid selves */
+	public interiorMesh: TileExtrudedMesh;
+	public readonly interiors: OpenedBuilding[] = [];
 
 	public readonly usedHeightTiles: Vec2[] = [];
 
@@ -229,6 +233,44 @@ export default class Tile extends Object3D {
 		}
 	}
 
+	/** Swaps one solid building for its hollow self */
+	public addInterior(packedId: number, interior: OpenedBuilding): void {
+		this.hideBuilding(packedId);
+		this.interiors.push(interior);
+
+		const vertices = this.interiors.flatMap(i => i.vertices);
+		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
+
+		for (const {position: [x, y, z]} of vertices) {
+			boundingBox.minX = Math.min(boundingBox.minX, x);
+			boundingBox.minY = Math.min(boundingBox.minY, y);
+			boundingBox.minZ = Math.min(boundingBox.minZ, z);
+			boundingBox.maxX = Math.max(boundingBox.maxX, x);
+			boundingBox.maxY = Math.max(boundingBox.maxY, y);
+			boundingBox.maxZ = Math.max(boundingBox.maxZ, z);
+		}
+
+		if (this.interiorMesh) {
+			this.remove(this.interiorMesh);
+			this.interiorMesh.dispose();
+		}
+
+		this.interiorMesh = new TileExtrudedMesh({
+			positionBuffer: new Float32Array(vertices.flatMap(v => v.position)),
+			uvBuffer: new Float32Array(vertices.flatMap(v => v.uv)),
+			normalBuffer: new Float32Array(vertices.flatMap(v => v.normal)),
+			colorBuffer: new Uint8Array(vertices.flatMap(v => v.color)),
+			textureIdBuffer: new Uint8Array(vertices.map(v => v.textureId)),
+			localIdBuffer: new Uint32Array(vertices.map(v => v.localId)),
+			idBuffer: new Uint32Array(0),
+			offsetBuffer: new Uint32Array(0),
+			boundingBox
+		});
+		this.add(this.interiorMesh);
+		this.interiorMesh.updateMatrix();
+		this.interiorMesh.updateMatrixWorld();
+	}
+
 	public hideBuilding(id: number): void {
 		const [start, size] = this.buildingOffsetMap.get(id);
 
@@ -253,6 +295,11 @@ export default class Tile extends Object3D {
 		if (this.extrudedMesh) {
 			this.extrudedMesh.dispose();
 			this.extrudedMesh = null;
+		}
+
+		if (this.interiorMesh) {
+			this.interiorMesh.dispose();
+			this.interiorMesh = null;
 		}
 
 		if (this.projectedMesh) {

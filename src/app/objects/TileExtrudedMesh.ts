@@ -31,6 +31,10 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 		return this.buffers.positionBuffer;
 	}
 
+	public get data(): Tile3DBuffersExtruded {
+		return this.buffers;
+	}
+
 	public addDisplayBufferPatch(patch: MeshDisplayBufferPatch): void {
 		this.meshDisplayBufferPatches.push(patch);
 	}

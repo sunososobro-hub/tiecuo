@@ -247,6 +247,7 @@ export default class GBufferPass extends Pass<{
 			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
 
 			tile.extrudedMesh.draw();
+			tile.interiorMesh?.draw();
 		}
 	}
 

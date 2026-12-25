@@ -1,0 +1,295 @@
+import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
+
+// Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
+// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture and stairs are not here yet
+
+export const WallThickness = 0.2;
+export const RoomHeight = 3.4;
+export const DoorWidth = 1.4;
+export const DoorHeight = 2.4;
+const FloorLift = 0.06;
+
+export interface Vertex {
+	position: number[];
+	uv: number[];
+	normal: number[];
+	color: number[];
+	textureId: number;
+	localId: number;
+}
+
+export interface OpenedBuilding {
+	/** Three vertices per triangle */
+	vertices: Vertex[];
+	/** Floor triangles seen from above, to stand on */
+	floor: number[][][];
+	floorHeight: number;
+	/** The middle of the doorway and the way into the house */
+	door: {x: number; z: number; inX: number; inZ: number};
+}
+
+function readVertex(b: Tile3DBuffersExtruded, i: number): Vertex {
+	return {
+		position: [b.positionBuffer[i * 3], b.positionBuffer[i * 3 + 1], b.positionBuffer[i * 3 + 2]],
+		uv: [b.uvBuffer[i * 2], b.uvBuffer[i * 2 + 1]],
+		normal: [b.normalBuffer[i * 3], b.normalBuffer[i * 3 + 1], b.normalBuffer[i * 3 + 2]],
+		color: [b.colorBuffer[i * 3], b.colorBuffer[i * 3 + 1], b.colorBuffer[i * 3 + 2]],
+		textureId: b.textureIdBuffer[i],
+		localId: b.localIdBuffer[i]
+	};
+}
+
+function cross(a: number[], b: number[], c: number[]): number[] {
+	const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+	const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+
+	return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+}
+
+const isUpright = (n: number[]): boolean => Math.abs(n[1]) / (Math.hypot(n[0], n[1], n[2]) || 1) <= 0.2;
+
+function mix(a: Vertex, b: Vertex, t: number): Vertex {
+	const lerp = (p: number[], q: number[]): number[] => p.map((v, i) => v + (q[i] - v) * t);
+
+	return {...a, position: lerp(a.position, b.position), uv: lerp(a.uv, b.uv)};
+}
+
+/** The part of a convex polygon where side() is not negative */
+function clip(polygon: Vertex[], side: (v: Vertex) => number): Vertex[] {
+	const result: Vertex[] = [];
+
+	polygon.forEach((a, i) => {
+		const b = polygon[(i + 1) % polygon.length];
+		const sa = side(a);
+		const sb = side(b);
+
+		if (sa >= 0) {
+			result.push(a);
+		}
+
+		if (sa * sb < 0) {
+			result.push(mix(a, b, sa / (sa - sb)));
+		}
+	});
+
+	return result;
+}
+
+const fan = (polygon: Vertex[]): Vertex[] => (
+	polygon.slice(2).flatMap((v, i) => [polygon[0], polygon[i + 1], v])
+);
+
+function isOnTriangle(x: number, z: number, [[ax, az], [bx, bz], [cx, cz]]: number[][]): boolean {
+	const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+	const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+	const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+
+	return u >= 0 && v >= 0 && u + v <= 1;
+}
+
+export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean => floor.some(t => isOnTriangle(x, z, t));
+
+/**
+ * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
+ * (a bridge, the upper part of a bigger house), or without a wall wide enough for a door
+ */
+export default function openBuilding(
+	buffers: Tile3DBuffersExtruded,
+	start: number,
+	size: number,
+	getGround: (x: number, z: number) => number | null
+): OpenedBuilding | null {
+	const source: Vertex[] = [];
+
+	for (let i = start; i < start + size; i++) {
+		source.push(readVertex(buffers, i));
+	}
+
+	if (source.length < 3) {
+		return null;
+	}
+
+	const base = source.reduce((min, v) => Math.min(min, v.position[1]), Infinity);
+	const top = source.reduce((max, v) => Math.max(max, v.position[1]), -Infinity);
+
+	if (top - base < DoorHeight + 0.2) {
+		return null;
+	}
+
+	const height = Math.min(RoomHeight, top - base - 0.05);
+	const doorHeight = Math.min(DoorHeight, height - 0.1);
+	const edges: number[][] = [];
+	const floor: number[][][] = [];
+	let winding = 0;
+
+	for (let i = 0; i + 3 <= source.length; i += 3) {
+		const triangle = source.slice(i, i + 3);
+		const n = cross(triangle[0].position, triangle[1].position, triangle[2].position);
+
+		if (Math.hypot(n[0], n[1], n[2]) === 0) {
+			continue;
+		}
+
+		if (!isUpright(n)) {
+			floor.push(triangle.map(v => [v.position[0], v.position[2]]));
+			continue;
+		}
+
+		// Which way round the front of a triangle goes, taken from the building's own walls
+		winding = winding || Math.sign(n.reduce((sum, value, axis) => sum + value * triangle[0].normal[axis], 0));
+
+		const low = triangle.filter(v => v.position[1] < base + 0.05);
+
+		if (low.length === 2) {
+			const [a, b] = low;
+
+			edges.push([a.position[0], a.position[2], b.position[0], b.position[2]]);
+		}
+	}
+
+	const length = ([ax, az, bx, bz]: number[]): number => Math.hypot(bx - ax, bz - az);
+	const doorEdge = edges.reduce((best, e) => !best || length(e) > length(best) ? e : best, null as number[]);
+
+	if (!doorEdge || !floor.length || length(doorEdge) < DoorWidth + 0.2) {
+		return null;
+	}
+
+	const [ax, az] = doorEdge;
+	const dx = (doorEdge[2] - ax) / length(doorEdge);
+	const dz = (doorEdge[3] - az) / length(doorEdge);
+	const from = (length(doorEdge) - DoorWidth) / 2;
+	const to = from + DoorWidth;
+	/** The way into the house from a wall */
+	const inward = (e: number[]): [number, number] => {
+		let x = -(e[3] - e[1]) / length(e);
+		let z = (e[2] - e[0]) / length(e);
+
+		if (!isOnFloor((e[0] + e[2]) / 2 + x * 0.1, (e[1] + e[3]) / 2 + z * 0.1, floor)) {
+			x = -x;
+			z = -z;
+		}
+
+		return [x, z];
+	};
+	const [inX, inZ] = inward(doorEdge);
+	const door = {x: ax + dx * (from + DoorWidth / 2), z: az + dz * (from + DoorWidth / 2), inX, inZ};
+	const ground = getGround(door.x, door.z);
+
+	if (ground !== null && base > ground + 1) {
+		return null;
+	}
+
+	const along = (v: Vertex): number => (v.position[0] - ax) * dx + (v.position[2] - az) * dz;
+	const vertices: Vertex[] = [];
+
+	// The outside as it was, with the doorway cut out
+	for (let i = 0; i + 3 <= source.length; i += 3) {
+		const triangle = source.slice(i, i + 3);
+		const inDoorWall = isUpright(cross(triangle[0].position, triangle[1].position, triangle[2].position)) &&
+			triangle.every(v => Math.abs((v.position[0] - ax) * dz - (v.position[2] - az) * dx) < 0.08);
+
+		if (!inDoorWall) {
+			vertices.push(...triangle);
+			continue;
+		}
+
+		const middle = clip(clip(triangle, v => along(v) - from), v => to - along(v));
+
+		vertices.push(
+			...fan(clip(triangle, v => from - along(v))),
+			...fan(clip(triangle, v => along(v) - to)),
+			...fan(clip(middle, v => v.position[1] - base - doorHeight))
+		);
+	}
+
+	const localId = source[0].localId;
+
+	/** A flat four-sided piece seen from the side that the normal points to. Corners go around it */
+	function quad(corners: number[][], normal: number[], textureId: number, color: number[]): void {
+		const points = corners.map(position => ({
+			position,
+			uv: isUpright(normal) ?
+				[(position[0] * -normal[2] + position[2] * normal[0]) / 4, position[1] / 4] :
+				[position[0] / 4, position[2] / 4],
+			normal,
+			color,
+			textureId,
+			localId
+		}));
+		const n = cross(corners[0], corners[1], corners[2]);
+		const front = n[0] * normal[0] + n[1] * normal[1] + n[2] * normal[2];
+
+		if (front * (winding || 1) < 0) {
+			points.reverse();
+		}
+
+		vertices.push(...fan(points));
+	}
+
+	const wallColor = [222, 214, 196];
+
+	for (const edge of edges) {
+		const [x0, z0, x1, z1] = edge;
+		const [nx, nz] = inward(edge);
+		const onDoorLine = [[x0, z0], [x1, z1]].every(([x, z]) => Math.abs((x - ax) * dz - (z - az) * dx) < 0.08);
+		const at = (x: number, z: number, y: number): number[] => [x + nx * WallThickness, y, z + nz * WallThickness];
+		const piece = (p: number, q: number, bottom: number): void => {
+			const px = x0 + (x1 - x0) * p, pz = z0 + (z1 - z0) * p;
+			const qx = x0 + (x1 - x0) * q, qz = z0 + (z1 - z0) * q;
+
+			quad(
+				[at(px, pz, bottom), at(qx, qz, bottom), at(qx, qz, base + height), at(px, pz, base + height)],
+				[nx, 0, nz], ExtrudedTextures.FacadePlasterWall, wallColor
+			);
+		};
+
+		if (!onDoorLine) {
+			piece(0, 1, base);
+			continue;
+		}
+
+		// Where the doorway starts and ends along this piece of the wall, from 0 to 1
+		const s0 = (x0 - ax) * dx + (z0 - az) * dz;
+		const s1 = (x1 - ax) * dx + (z1 - az) * dz;
+		const [p, q] = [(from - s0) / (s1 - s0), (to - s0) / (s1 - s0)].sort((a, b) => a - b)
+			.map(t => Math.max(0, Math.min(1, t)));
+
+		if (p > 0) {
+			piece(0, p, base);
+		}
+
+		if (q < 1) {
+			piece(q, 1, base);
+		}
+
+		if (q > p) {
+			piece(p, q, base + doorHeight);
+		}
+	}
+
+	// The sides of the doorway, through the thickness of the wall
+	for (const [t, facing] of [[from, 1], [to, -1]]) {
+		const x = ax + dx * t, z = az + dz * t;
+		const x2 = x + inX * WallThickness, z2 = z + inZ * WallThickness;
+
+		quad(
+			[[x, base, z], [x2, base, z2], [x2, base + doorHeight, z2], [x, base + doorHeight, z]],
+			[dx * facing, 0, dz * facing], ExtrudedTextures.FacadePlasterWall, [150, 120, 95]
+		);
+	}
+
+	for (const t of floor) {
+		for (const [y, up, textureId, color] of [
+			[base + FloorLift, 1, ExtrudedTextures.RoofConcrete, [196, 180, 160]],
+			[base + height, -1, ExtrudedTextures.FacadePlasterWall, [235, 232, 224]]
+		] as [number, number, number, number[]][]) {
+			const points = t.map(([x, z]) => [x, y, z]);
+
+			// A triangle is a four-sided piece with two corners in one place
+			quad([points[0], points[1], points[2], points[2]], [0, up, 0], textureId, color);
+		}
+	}
+
+	return {vertices, floor, floorHeight: base + FloorLift, door};
+}

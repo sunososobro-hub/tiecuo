@@ -129,6 +129,7 @@ export default class ShadowMappingPass extends Pass<{
 			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
 
 			tile.extrudedMesh.draw();
+			tile.interiorMesh?.draw();
 		}
 	}
 

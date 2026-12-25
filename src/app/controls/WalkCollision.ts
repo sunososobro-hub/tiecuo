@@ -1,3 +1,4 @@
+import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // What the walking person bumps into: the map's own buildings (their triangles) and the made-up townhouses (boxes)
@@ -11,11 +12,19 @@ const MinRoofHeight = 2;
 const ArcadeDepth = 3.2;
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
+/** Buildings this near to the walking person get a door and a hollow ground floor */
+const OpenRadius = 25;
+/** At most this many in one call, so that a town block does not stall one frame */
+const OpenPerCall = 4;
 
 /** The parts of a Tile that are needed here */
 export interface CollisionTile {
 	position: {x: number; z: number};
-	extrudedMesh?: {positions: Float32Array};
+	extrudedMesh?: {positions: Float32Array; data?: Parameters<typeof openBuilding>[0]};
+	interiors?: OpenedBuilding[];
+	buildingOffsetMap?: Map<number, [number, number]>;
+	isBuildingVisible?: (id: number) => boolean;
+	addInterior?: (id: number, interior: OpenedBuilding) => void;
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -113,6 +122,9 @@ export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, Grid> = new WeakMap();
 
+	/** Per tile, the middle of every building and how far it reaches, and whether it has been tried */
+	private readonly buildings: WeakMap<CollisionTile, {id: number; x: number; z: number; reach: number; done: boolean}[]> = new WeakMap();
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
 	}
 
@@ -126,7 +138,20 @@ export default class WalkCollision {
 
 		grid = {walls: new Map(), roofs: new Map()};
 
-		const positions = tile.extrudedMesh.positions;
+		const positions = tile.extrudedMesh.positions.slice();
+
+		// An opened building is walked into as its hollow self: its solid triangles shrink to nothing
+		for (const [id, [start, size]] of tile.buildingOffsetMap ?? []) {
+			if (tile.interiors?.length && !tile.isBuildingVisible(id)) {
+				positions.fill(0, start * 3, (start + size) * 3);
+			}
+		}
+
+		for (const interior of tile.interiors ?? []) {
+			for (let i = 0; i < interior.vertices.length; i += 3) {
+				addTriangle(grid, interior.vertices.slice(i, i + 3).flatMap(v => v.position));
+			}
+		}
 
 		for (let i = 0; i + 9 <= positions.length; i += 9) {
 			addTriangle(grid, Array.from(positions.subarray(i, i + 9)));
@@ -164,6 +189,71 @@ export default class WalkCollision {
 				callback(grid, localX, localZ, tile);
 			}
 		}
+	}
+
+	/** Gives the buildings around the point their door and ground floor */
+	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null): void {
+		let left = OpenPerCall;
+
+		this.forEachNear(x, z, this.tileSize / 2, (_grid, localX, localZ, tile) => {
+			if (!tile.addInterior) {
+				return;
+			}
+
+			if (!this.buildings.has(tile)) {
+				const positions = tile.extrudedMesh.positions;
+
+				this.buildings.set(tile, Array.from(tile.buildingOffsetMap, ([id, [start, size]]) => {
+					let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+
+					for (let i = start * 3; i < (start + size) * 3; i += 3) {
+						minX = Math.min(minX, positions[i]);
+						maxX = Math.max(maxX, positions[i]);
+						minZ = Math.min(minZ, positions[i + 2]);
+						maxZ = Math.max(maxZ, positions[i + 2]);
+					}
+
+					return {id, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2, done: false};
+				}));
+			}
+
+			const worldGround = (px: number, pz: number): number | null => getGround(px + tile.position.x, pz + tile.position.z);
+
+			for (const building of this.buildings.get(tile)) {
+				// A building drawn by the next tile is hidden in this one, and is opened there
+				if (left === 0 || building.done || !tile.isBuildingVisible(building.id) ||
+					Math.hypot(building.x - localX, building.z - localZ) - building.reach > OpenRadius) {
+					continue;
+				}
+
+				const [start, size] = tile.buildingOffsetMap.get(building.id);
+				const interior = openBuilding(tile.extrudedMesh.data, start, size, worldGround);
+
+				building.done = true;
+
+				if (interior) {
+					tile.addInterior(building.id, interior);
+					this.grids.delete(tile);
+					left--;
+				}
+			}
+		});
+	}
+
+	/** The floor of an opened building under the feet, or null outside */
+	public getFloorHeight(x: number, z: number, feet: number): number | null {
+		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			for (const interior of tile.interiors ?? []) {
+				if (Math.abs(interior.floorHeight - feet) < 1.5 && isOnFloor(localX, localZ, interior.floor)) {
+					return interior.floorHeight;
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/** Height of the highest roof over the point, or null under open sky */

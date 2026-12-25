@@ -25,6 +25,7 @@ const RV={x:54848,y:28120},rv=(e,s)=>[RV.x+.5+e/LZm,RV.y+.5+s/LZm];
  RV.pieces=[[-600,60],[60,720]].map(([a,b])=>[...side(a,b,-1),...side(a,b,1).reverse()]);RV.middle=[-590,-300,-150,0,100,200,300,500,700].map(e=>rv(e,bend(e)));
  RV.stream=[[150,-420],[120,-330],[160,-240],[130,-150],[140,20]].map(p=>rv(...p));RV.pond=[[-250,-260],[-170,-280],[-120,-230],[-150,-180],[-240,-190]].map(p=>rv(...p));
  RV.field=[[170,-300],[420,-300],[420,-60],[170,-60]].map(p=>rv(...p));RV.meadow=[[-60,60],[60,90],[80,230],[-60,230]].map(p=>rv(...p));RV.sea=[[-1500,-900],[-640,-900],[-600,-300],[-590,0],[-610,400],[-650,900],[-1500,900]].map(p=>rv(...p));
+ RV.houses=[];for(let e=-280;e<-60;e+=16)for(const k of[-1,1]){const s0=bend(e)+k*(half(e)+16),q=[[e,s0],[e+11,s0],[e+11,s0+14],[e,s0+14]];RV.houses.push(q.map(p=>rv(...p)))}
  RV.roads=[['secondary',[rv(0,-700),rv(0,700)]],['residential',[rv(-600,-140),rv(700,-140)]],['residential',[rv(330,-500),rv(350,500)]]]}
 // Sutherland-Hodgman against the tile with its buffer
 function clipArea(p){for(const[k,lim,sign]of[[0,-.03,1],[0,1.03,-1],[1,-.03,1],[1,1.03,-1]]){const o=[];p.forEach((b,i)=>{const a=p.at(i-1),da=(a[k]-lim)*sign,db=(b[k]-lim)*sign;if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}if(db>=0)o.push(b)});p=o;if(!p.length)break}return p}
@@ -42,6 +43,7 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
   // River country (issue #121): a river in two pieces as OpenStreetMap has them, its centre line, a stream, a pond, two bridges, fields, the sea in the west
   RV.pieces.forEach(p=>area('water',p));area('water',RV.pond);area('farmland',RV.field);area('grass',RV.meadow);area('water',RV.sea);
   for(const[line,width,waterwayType]of[[RV.middle,20,'river'],[RV.stream,3,'stream']])for(let i=1;i<line.length;i++){const c=clipLine(line[i-1],line[i],x,y);if(c)add(2,{type:'waterway',osmId:7100000+i,osmType:1,width,waterwayType},c)}
+  RV.houses.forEach((h,i)=>{const q=h.map(([a,b])=>[a-x,b-y]);if(q.every(([a,b])=>a>0&&a<1&&b>0&&b<1))add(3,{type:'building',osmId:7200000+i,osmType:1},q)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // drawn buildings only in the west half: made-up houses must stay near them, the east half has roads alone

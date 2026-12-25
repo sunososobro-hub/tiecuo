@@ -10,8 +10,8 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
-import {createStash, describeFirstDay, HomeRange, moveAtHome, useHome} from "../../lib/game/stash";
-import {Arms, describeArms, findArm, SearchRange, takeArm} from "../../lib/game/arms";
+import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
+import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
 import {gameSupplies} from "../../lib/game/supplies";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
@@ -48,6 +48,7 @@ export default class PeopleSystem extends System {
 	private readonly survivor = createSurvivor();
 	private readonly stash = createStash();
 	private readonly arms: Arms = {};
+	private readonly homeArms: Arms = {};
 	private settlement: Settlement = null;
 	/** The home one stands beside */
 	private beside: Home = null;
@@ -71,7 +72,7 @@ export default class PeopleSystem extends System {
 			this.people = people;
 			this.view = new StoryView();
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHome(this.stash, this.survivor);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
 				if (this.beside) {
 					takeArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
@@ -172,12 +173,13 @@ export default class PeopleSystem extends System {
 		this.home = this.home ?? {x, z};
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
-		const move = atHome ? moveAtHome(this.stash, this.survivor) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.arms) : null;
 		const where = atHome ? '在家' : `離家 ${Math.round(away)} 公尺`;
 
 		const arms = describeArms(this.arms);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}　${where}${arms && `　${arms}`}`);
-		this.view.showHome(move && (move === 'store' ? '放下乾糧（H）' : '拿回乾糧（H）'));
+		const stored = describeArms(this.homeArms);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showHome(move && `${move.label}（H）`);
 	}
 
 	/** A search button beside a home that still has something */

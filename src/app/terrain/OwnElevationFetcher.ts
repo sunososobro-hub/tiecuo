@@ -1,9 +1,9 @@
 import {FetchSource, PMTiles} from 'pmtiles';
 import Config from "~/app/Config";
-import EsriElevationFetcher from "~/app/terrain/EsriElevationFetcher";
+import TerrariumElevationFetcher from "~/app/terrain/TerrariumElevationFetcher";
 
 // Heights of Taiwan from the government's 20 m DTM, cut by tools/dem/build.py and kept in our R2.
-// Where it has no data (sea, small islands, restricted mountains, anywhere else in the world) Esri fills in.
+// Where it has no data (sea, small islands, restricted mountains, anywhere else in the world) Terrain Tiles fill in.
 const Size = 512;
 const Offset = 500;
 const Steps = 4;
@@ -41,7 +41,7 @@ async function fetchOwn(x: number, y: number, zoom: number): Promise<Float32Arra
 export default class OwnElevationFetcher {
 	public static async fetch(x: number, y: number, zoom: number): Promise<Float32Array> {
 		const own = await fetchOwn(x, y, zoom).catch((error): Float32Array => {
-			console.warn('Our own heights are not available, using Esri', error);
+			console.warn('Our own heights are not available, using Terrain Tiles', error);
 			return null;
 		});
 
@@ -49,12 +49,12 @@ export default class OwnElevationFetcher {
 			return own;
 		}
 
-		const esri = await EsriElevationFetcher.fetch(x, y, zoom);
+		const other = await TerrariumElevationFetcher.fetch(x, y, zoom);
 
 		if (!own) {
-			return esri;
+			return other;
 		}
 
-		return own.map((height, i) => Number.isNaN(height) ? esri[i] : height);
+		return own.map((height, i) => Number.isNaN(height) ? other[i] : height);
 	}
 }

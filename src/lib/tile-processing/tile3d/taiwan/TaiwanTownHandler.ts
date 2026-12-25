@@ -10,7 +10,7 @@ import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
-import {isInTestArea} from "~/lib/tile-processing/tile3d/taiwan/testArea";
+import {inTrialArea} from "~/app/world/story/trialArea";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -396,9 +396,7 @@ export default class TaiwanTownHandler implements Handler {
 		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
 		const origin = MathUtils.tile2meters(this.tileX, this.tileY + 1, 16);
 		const inTestArea = (x: number, z: number): boolean => {
-			const {lat, lon} = MathUtils.meters2degrees(origin.x + x * this.mercatorScale, origin.y + z * this.mercatorScale);
-
-			return isInTestArea(lat, lon);
+			return inTrialArea(MathUtils.meters2degrees(origin.x + x * this.mercatorScale, origin.y + z * this.mercatorScale));
 		};
 		const size = TileSize / this.mercatorScale;
 

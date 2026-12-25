@@ -4,7 +4,7 @@ import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import MathUtils from "~/lib/math/MathUtils";
-import {isInTestArea} from "~/lib/tile-processing/tile3d/taiwan/testArea";
+import {inTrialArea} from "~/app/world/story/trialArea";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // Not modules jest can read; only roofs and rotated surfaces need them
@@ -114,8 +114,7 @@ describe('Taiwan town', () => {
 
 		for (const scooter of scooters) {
 			const {x, y, z, rotation, instanceType} = scooter;
-			const {lat, lon} = MathUtils.meters2degrees(origin.x + x, origin.y + z);
-			expect(isInTestArea(lat, lon)).toBe(true);
+			expect(inTrialArea(MathUtils.meters2degrees(origin.x + x, origin.y + z))).toBe(true);
 			expect(y).toBe(x);
 
 			for (const t of [-0.86, 0, 0.86]) {

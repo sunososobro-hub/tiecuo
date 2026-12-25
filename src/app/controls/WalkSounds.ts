@@ -1,10 +1,10 @@
-import {isInTestArea} from "~/lib/tile-processing/tile3d/taiwan/testArea";
 import '~/street/partmoor/sound.js';
 import {createStreetSounds} from '~/street/sounds.js';
 import MathUtils from "~/lib/math/MathUtils";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
+import {TrialArea} from "../world/story/trialArea";
 
 // Footsteps and wind for the walking person, inside the test area of docs/test-area.md only. Same sounds as /street/
 
@@ -54,7 +54,8 @@ export default class WalkSounds {
 	public update(deltaTime: number, isWalking: boolean): void {
 		const {x, z} = this.camera.position;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		const isHeard = isWalking && isInTestArea(lat, lon);
+		const isHeard = isWalking &&
+			lat >= TrialArea.south && lat <= TrialArea.north && lon >= TrialArea.west && lon <= TrialArea.east;
 
 		if (!isHeard) {
 			if (this.last) {

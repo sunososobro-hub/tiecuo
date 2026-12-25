@@ -3,7 +3,7 @@ Open Government Data License 1.0: free to use, the source must be named) into on
   python3 tools/dem/build.py <the .tif out of the zip "不分幅_全台20MDEM(2026)"> dem.pmtiles
   needs: numpy pillow pyproj pmtiles.  tgos.tw refuses GitHub runners, so the zip is downloaded in a browser.
 Tiles are 512 x 512 at the zooms the app asks for (12 near, 9 far). A pixel is (height + 500) * 4 as uint16,
-0 = no data (sea, islands, restricted mountains; the app fills those from Esri). Each row is stored as
+0 = no data (sea, islands, restricted mountains; the app fills those from Terrain Tiles). Each row is stored as
 differences from the pixel to its left, then gzip."""
 import gzip, math, sys
 import numpy as np
@@ -46,7 +46,7 @@ def main(source, out):
         (x0, y0), (x1, y1) = tile_of(BOUNDS[0], BOUNDS[3], z), tile_of(BOUNDS[2], BOUNDS[1], z)
         for x in range(x0, x1 + 1):
             for y in range(y0, y1 + 1):
-                # the same places the app reads out of an Esri tile: (i + 1) / 512 of the way across
+                # the same places the app reads out of a height tile: (i + 1) / 512 of the way across
                 at = (np.arange(SIZE) + 1) / SIZE
                 lon = (x + at) / 2 ** z * 360 - 180
                 lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (y + at) / 2 ** z))))

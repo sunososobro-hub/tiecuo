@@ -3,7 +3,6 @@ import LegalAttributionPanel from "~/app/ui/components/LegalAttributionPanel";
 import {useRecoilValue} from "recoil";
 import DebugInfo from "~/app/ui/components/DebugInfo";
 import CompassPanel from "~/app/ui/components/CompassPanel";
-import SelectionPanel from "~/app/ui/components/SelectionPanel";
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import RenderGraphViewer from "~/app/ui/components/RenderGraphViewer";
 import SearchPanel from "~/app/ui/components/SearchPanel";
@@ -76,7 +75,6 @@ const MainScreen: React.FC = () => {
 			{devTools && <DebugInfo showRenderGraph={showRenderGraph}/>}
 			{devTools && <DataTimestamp/>}
 			{devTools && <TimePanel/>}
-			{devTools && <SelectionPanel/>}
 			<LegalAttributionPanel/>
 			<CompassPanel/>
 			<GeolocationButton/>

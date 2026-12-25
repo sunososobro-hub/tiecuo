@@ -7,8 +7,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {planInterior, floorAt} from './interior.js';
 import {createGrass} from './grass.js';
 import {createCrowd, createHands, WOUND} from './people.js';
-import {BLOW, WEAPONS, createFighter, stash, take} from './melee.js';
-import {createStreetSounds} from './sounds.js';
+import {BLOW, WEAPONS, createFighter, loot, stash, take} from './melee.js';
+import {blowSounds, createStreetSounds} from './sounds.js';
 import {createStory, lineFor} from './story.js';
 
 const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', FURNITURE = 'styles/modern/realistic/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96, TEXTURE_SIZE = 1.6;
@@ -32,7 +32,8 @@ const CAST = [
 	{seed: 11, x: -11.6, z: -5.6, yaw: -1.3, home: 1, friend: 1}, {seed: 24, x: -12.9, z: -5.9, yaw: 1.3, home: 2, friend: 0}, {seed: 3, x: -4.6, z: -6, yaw: 0, home: 3, walk: [[1, -6], [-9, -6]], careful: true},
 	{seed: 42, x: 4.8, z: -5.7, yaw: .4, home: 5, wound: WOUND.cut, arm: 'R', lines: 'cut'}, {seed: 58, x: 9.2, z: -6.1, yaw: -.5, home: 7, walk: [[14, -6.1], [6, -6.1]], careful: true}, {seed: 67, x: -10.4, z: 5.8, yaw: 1.5, home: 10, friend: 6},
 	{seed: 71, x: -8.9, z: 5.7, yaw: -1.6, home: 11, friend: 5}, {seed: 85, x: 1.5, z: 6, yaw: 3.1, home: 13, walk: [[-4, 6], [5, 6]], careful: true}, {seed: 96, x: -20.8, z: 5.8, yaw: 1.5, home: 16, walk: [[10.4, 5.9], [13.6, 5.9]], away: true, lines: 'returnee'}];
-const DEAD = [{seed: 105, x: 27, z: 1.2, yaw: -1.6, dead: true, away: true}, {seed: 113, x: 29.5, z: -1.8, yaw: -1.4, dead: true, away: true}, {seed: 128, x: 31, z: .4, yaw: -1.7, dead: true, away: true}], RETURNEE = 8;
+const DEAD = [{seed: 105, x: 27, z: 1.2, yaw: -1.6, dead: true, away: true}, {seed: 113, x: 29.5, z: -1.8, yaw: -1.4, dead: true, away: true}, {seed: 128, x: 31, z: .4, yaw: -1.7, dead: true, away: true},
+	...[141, 157].map((seed, i) => ({seed, x: 30 + i * 2, z: -2.6, yaw: -1.6, dead: true, away: true, post: [18 - i * 2.5, -5.8]}))], RETURNEE = 8;      // `post`: these two stand before the army post
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = list => list[Math.floor(random() * list.length)];
 
@@ -104,7 +105,7 @@ async function main() {
 		const solid = (x0, z0, x1, z1, y0, y1) => { const X = [x + sign * x0, x + sign * x1].sort((a, b) => a - b), Z = [z + sign * z0, z + sign * z1].sort((a, b) => a - b); walls.push({x0: X[0], x1: X[1], z0: Z[0], z1: Z[1], y0, y1}); };
 		at('arcade', [0, 0, 0], h.wall);
 		// the inside: its own for every house
-		const plan = planInterior(h.floors, h.seed);
+		const plan = planInterior(h.floors, h.seed, h.shop);
 		stash(plan.rooms, h.seed);
 		for (const b of plan.boxes) paint(b, new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0).translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).applyMatrix4(base));
 		for (const w of plan.solids) solid(w.x0, w.z0, w.x1, w.z1, w.y0, w.y1);
@@ -132,7 +133,8 @@ async function main() {
 	}
 	let i = 0;
 	for (const [plan, z, back] of [[NORTH, -ROAD / 2, false], [SOUTH, ROAD / 2, true]]) for (const [k, [floors, top]] of plan.entries()) {
-		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5}); i++;
+		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5,
+			shop: back ? undefined : {3: '派出所', 8: '營區'}[k]}); i++;      // one police station and one army post: the only guns on the street
 	}
 	const poleZ = -ROAD / 2 + 1.4;
 	for (const x of [-15.75, 2.25, 20.25]) { put('utility_pole', pose([x, 0, poleZ, 90])); walls.push({x0: x - .2, x1: x + .2, z0: poleZ - .2, z1: poleZ + .2, y0: 0, y1: 10}); }
@@ -170,7 +172,7 @@ async function main() {
 	// ---- people, and the player's own hands
 	let crowd = null, hands = null;
 	const say = text => { $('say').textContent = text; $('say').hidden = false; clearTimeout(say.timer); say.timer = setTimeout(() => { $('say').hidden = true; }, 6000); };
-	function bitten() { if (me.bitten) return; me.bitten = true; hands?.hurt(WOUND.bite); if (hands) { hands.raised = true; setTimeout(() => { hands.raised = false; }, 2600); } say('被咬了。你還是你，但別人看得到你的手。'); }
+	function bitten() { if (me.bitten) return; me.bitten = true; sounds.fight('bitten'); hands?.hurt(WOUND.bite); if (hands) { hands.raised = true; setTimeout(() => { hands.raised = false; }, 2600); } say('被咬了。你還是你，但別人看得到你的手。'); }
 	// ---- the first day: news from the airport, and neighbours who mind it or do not
 	const story = createStory({news: (kind, text, at) => { $('news').hidden = false; $('news').replaceChildren(...[`${kind}　${at}`, text].map((t, i) => Object.assign(document.createElement(i ? 'p' : 'b'), {textContent: t}))); clearTimeout(story.timer); story.timer = setTimeout(() => { $('news').hidden = true; }, 9000); }, event: happen});
 	const door = p => { const s = shutters[p.home]; return {x: s.x, z: s.z, set: open => { if (s.open !== open && !(!open && Math.abs(me.z - s.z) < .6 && Math.abs(me.x - s.x) < 2)) setShutter(s, open); }}; };
@@ -181,7 +183,7 @@ async function main() {
 		if (name === 'returnee') { const p = people[RETURNEE]; p.away = false; p.hurt(WOUND.bandage, 'L'); p.bitten = .01; p.incubate = 190; }
 		if (name === 'careful_home') careful.forEach(p => p.goHome(door(p)));
 		if (name === 'night') { $('night').classList.add('on'); setTimeout(() => $('night').classList.remove('on'), 2600); careful.forEach(p => { p.away = true; }); }
-		if (name === 'dead') people.filter(p => p.dead).forEach((p, i) => { p.away = false; p.den = [12 - i * 7, i - 1]; });      // they drift into the middle of the street
+		if (name === 'dead') people.filter(p => p.dead).forEach((p, i) => { p.away = false; p.den = p.post ?? [12 - i * 7, i - 1]; });      // they drift into the middle of the street, or to their post
 	}
 	function talk(dt) {
 		talk.wait = (talk.wait ?? 0) - dt; if (me.fly || talk.wait > 0) return;
@@ -195,11 +197,14 @@ async function main() {
 	// ---- fighting: click with the mouse locked, J, or the button
 	const fighter = createFighter();
 	let held = null;
+	const rounds = {手槍: 0, 步槍: 0};      // each gun takes only its own
 	function swing() {
 		if (me.fly || !crowd) return;
 		const blow = WEAPONS[held] ?? BLOW;
+		if (blow.shot && !rounds[held]) { sounds.fight('empty'); say('喀。沒子彈了。'); return; }
 		if (!fighter.swing(blow)) { if (fighter.stamina < blow.cost) say('喘不過氣，手抬不起來。'); return; }
-		hands?.swing(); if (crowd.hit(me, blow)?.felled) say('牠倒下了，沒有再爬起來。');
+		if (blow.shot) rounds[held]--;
+		hands?.swing(); const landed = crowd.hit(me, blow); for (const name of blowSounds(held, blow.shot, landed)) sounds.fight(name); if (landed?.felled) say('牠倒下了，沒有再爬起來。');
 	}
 	addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) swing(); });
 	$('view').addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement === $('view')) swing(); });
@@ -211,7 +216,7 @@ async function main() {
 		return h.plan.rooms.find(r => z >= r.z0 && z <= r.z1 && Math.abs(me.y - r.y) < 1) ?? null;
 	}
 	const found = () => { const w = roomHere()?.weapon; return w ? (input.isTouch || phone ? `這裡有${w}，點「撿」` : `這裡有${w}，按 G 拿`) : ''; };
-	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); say(`拿起${held}。${room.weapon ? `${room.weapon}放在這裡。` : ''}`); }
+	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); hands?.hold(held); const got = loot(room); if (got) rounds[held] += got; say(`拿起${held}。${got ? `撿到${got}發子彈。` : ''}${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
 	addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) pickUp(); });
 	{ const b = document.createElement('button'); b.textContent = '撿'; b.onclick = () => { pickUp(); b.blur(); }; $('places').append(b); }
 
@@ -233,7 +238,7 @@ async function main() {
 			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
 			me.eye = EYE;
 		}
-		if (crowd) { fighter.update(dt); story.update(dt); $('clock').textContent = story.clock() + (held ? `　拿著${held}` : '') + (fighter.stamina < 100 ? `　體力 ${Math.round(fighter.stamina)}` : ''); crowd.update(dt, me, bitten); talk(dt); }
+		if (crowd) { fighter.update(dt); story.update(dt); $('clock').textContent = story.clock() + (held ? `　拿著${held}${WEAPONS[held].shot ? ` ${rounds[held]}發` : ''}` : '') + (fighter.stamina < 100 ? `　體力 ${Math.round(fighter.stamina)}` : ''); crowd.update(dt, me, bitten); talk(dt); }
 		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
 		const moved = me.fly ? 0 : Math.hypot(me.x - from[0], me.z - from[1]), house = under(me.x, me.z), indoors = !!house && me.y < house.roof - STEP;
 		const surface = house || Math.abs(me.z) > ROAD / 2 && Math.abs(me.x) < HALF * 9 && Math.abs(me.z) < ROAD / 2 + DEPTH ? 'tile' : Math.abs(me.z) <= ROAD / 2 && Math.abs(me.x) < 21 ? 'road' : 'soil';
@@ -248,7 +253,7 @@ async function main() {
 	let last = performance.now();
 	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
 	// people and hands too
-	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
+	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.hold(held); h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
 		createCrowd({scene, url, loader, textures, level: phone ? 1 : 0, world: {blocked, floor: floorHeight}}).then(c => { for (const p of [...CAST, ...DEAD]) c.add(p); for (const p of c.people) if (p.friend !== undefined) p.friend = c.people[p.friend]; crowd = c; })]).then(() => { Object.assign(window.street, {crowd, hands, inhabited: true}); }).catch(e => console.error(e));
 	// furniture comes in after the street is already walkable
 	furnish(scene, url, loader, furniture).then(() => { return inhabited.then(() => { window.street.furnished = true; }); }).catch(e => console.error(e));

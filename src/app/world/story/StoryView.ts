@@ -11,6 +11,9 @@ export default class StoryView {
 	/** The button or H was pressed at home */
 	public onHome: () => void = () => {};
 	private readonly homeButton = document.createElement('button');
+	/** The button or J was pressed beside a home */
+	public onSearch: () => void = () => {};
+	private readonly searchButton = document.createElement('button');
 
 	public constructor() {
 		this.news.className = 'story-news';
@@ -29,7 +32,12 @@ export default class StoryView {
 			this.onHome();
 			this.homeButton.blur();
 		});
-		this.body.append(this.bodyText, button, this.homeButton);
+		this.searchButton.style.cssText = this.homeButton.style.cssText;
+		this.searchButton.addEventListener('click', () => {
+			this.onSearch();
+			this.searchButton.blur();
+		});
+		this.body.append(this.bodyText, button, this.homeButton, this.searchButton);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
@@ -41,6 +49,12 @@ export default class StoryView {
 
 			if (e.code === 'KeyH' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && atHome) {
 				this.onHome();
+			}
+
+			const canSearch = this.body.style.display !== 'none' && this.searchButton.style.display !== 'none';
+
+			if (e.code === 'KeyJ' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && canSearch) {
+				this.onSearch();
 			}
 		});
 	}
@@ -60,6 +74,15 @@ export default class StoryView {
 
 		if (label !== null && this.homeButton.textContent !== label) {
 			this.homeButton.textContent = label;
+		}
+	}
+
+	/** The button that only shows beside a home with something to find; null takes it away */
+	public showSearch(label: string | null): void {
+		this.searchButton.style.display = label === null ? 'none' : 'inline-block';
+
+		if (label !== null && this.searchButton.textContent !== label) {
+			this.searchButton.textContent = label;
 		}
 	}
 

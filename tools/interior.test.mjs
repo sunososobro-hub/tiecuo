@@ -5,7 +5,7 @@ const {planInterior, floorAt} = await import('data:text/javascript;base64,' + so
 const BODY = .24, STEP = .5, GRID = .12;
 let rooms = 0, unreachable = 0;
 for (let seed = 1; seed <= 300; seed++) {
-	const plan = planInterior(['w', 'tb', 'btw', 'wtwb'][seed % 4].split(''), seed);
+	const plan = planInterior(['w', 'tb', 'btw', 'wtwb'][seed % 4].split(''), seed, seed % 5 ? undefined : '派出所');
 	const blocked = (x, z, y) => plan.solids.some(w => x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && y + 1.6 > w.y0 && y + .3 < w.y1);
 	const queue = [[0, -2.5, .15]], seen = new Set(), reached = [];
 	while (queue.length) {

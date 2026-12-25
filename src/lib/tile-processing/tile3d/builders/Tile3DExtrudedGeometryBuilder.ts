@@ -4,6 +4,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import OSMReference, {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
 import {colorToComponents, getRotationVectorsFromOMBB} from "~/lib/tile-processing/tile3d/builders/utils";
 import Tile3DMultipolygon from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
+import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import FlatRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/FlatRoofBuilder";
 import SkillionRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/SkillionRoofBuilder";
 import RoofBuilder, {
@@ -304,6 +305,137 @@ export default class Tile3DExtrudedGeometryBuilder {
 			uv: new Array(position.length / 3 * 2).fill(0),
 			color,
 			textureId: ExtrudedTextures.RoofConcrete,
+			heightOffset: 0
+		});
+	}
+
+	/**
+	 * A temple front on the longest wall, on the south side of the two if they are alike: a double door and a porch of stone columns under a beam.
+	 * bottom is the foot of the wall, ground the lowest ground under the house, wallHeight up to the eaves
+	 */
+	public addTempleFront({bottom, ground, wallHeight, unit}: {
+		bottom: number;
+		ground: number;
+		wallHeight: number;
+		unit: number;
+	}): void {
+		let from: Vec2 = null;
+		let along: Vec2 = null;
+		let out: Vec2 = null;
+		let length = 0;
+		let best = 0;
+
+		for (const ring of this.multipolygon.rings) {
+			if (ring.type !== Tile3DRingType.Outer) {
+				continue;
+			}
+
+			const nodes = ring.nodes;
+			// Which way round the outline goes tells which side of a wall is outside
+			const area = nodes.reduce((sum, a, i) => {
+				const b = nodes[(i + 1) % nodes.length];
+
+				return sum + a.x * b.y - b.x * a.y;
+			}, 0);
+			const turn = Math.sign(area);
+
+			nodes.forEach((a, i) => {
+				const edge = Vec2.sub(nodes[(i + 1) % nodes.length], a);
+				const edgeLength = Vec2.getLength(edge);
+
+				const direction = Vec2.multiplyScalar(edge, 1 / edgeLength);
+				const outside = new Vec2(direction.y * turn, -direction.x * turn);
+				// x points north
+				const score = edgeLength * (1 - 0.25 * outside.x);
+
+				if (score > best) {
+					best = score;
+					length = edgeLength;
+					from = a;
+					along = direction;
+					out = outside;
+				}
+			});
+		}
+
+		// A wall too short for the door and a column on each side of it
+		if (length < 5 * unit) {
+			return;
+		}
+
+		const middle = length / 2;
+		/** A box. u is meters from the middle of the wall, v meters out from it */
+		const box = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, color: number): void => {
+			const point = (u: number, v: number, y: number): Vec3 => {
+				const d = middle + u * unit;
+
+				return new Vec3(
+					from.x + along.x * d + out.x * v * unit, y, from.y + along.y * d + out.y * v * unit
+				);
+			};
+			const corners: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+			const quads = corners.map(([u, v], i) => {
+				const [nextU, nextV] = corners[(i + 1) % 4];
+
+				return [point(u, v, y0), point(nextU, nextV, y0), point(nextU, nextV, y1), point(u, v, y1)];
+			});
+
+			quads.push(corners.map(([u, v]) => point(u, v, y1)));
+			this.addDoubleSidedQuads(quads, color);
+		};
+		const half = length / unit / 2;
+		const top = bottom + wallHeight;
+		const doorTop = bottom + wallHeight * 0.68;
+
+		// The frame, then two leaves with a gap between them, each with a round knocker drawn as a small square
+		box(-1.55, 1.55, 0, 0.06, bottom, doorTop + 0.25, 0x8E8A82);
+		for (const side of [-1, 1]) {
+			box(side * 0.03, side * 1.35, 0.06, 0.1, bottom, doorTop, 0x4A1612);
+			box(side * 0.22, side * 0.42, 0.1, 0.13, bottom + wallHeight * 0.3, bottom + wallHeight * 0.35, 0xD9A62E);
+		}
+
+		const outer = Math.min(half - 0.3, 4.5);
+		const columns = outer > 2.6 ? [-outer, -1.9, 1.9, outer] : [-outer, outer];
+
+		for (const u of columns) {
+			box(u - 0.28, u + 0.28, 0.62, 1.18, ground, bottom + 0.3, 0x77736C);
+			box(u - 0.18, u + 0.18, 0.72, 1.08, bottom + 0.3, top, 0x9A958C);
+		}
+
+		box(-outer - 0.3, outer + 0.3, 0.68, 1.12, top - 0.4, top, 0x7E241C);
+		// The porch floor
+		box(-outer - 0.5, outer + 0.5, 0, 1.4, ground, bottom + 0.05, 0x8E8A82);
+	}
+
+	/** Four corners each, drawn with both windings so they show from either side */
+	private addDoubleSidedQuads(quads: Vec3[][], color: number): void {
+		const position: number[] = [];
+		const normal: number[] = [];
+		const uv: number[] = [];
+
+		for (const points of quads) {
+			const n = Vec3.normalize(Vec3.cross(Vec3.sub(points[1], points[0]), Vec3.sub(points[3], points[0])));
+
+			// The lighting works out its directions from how uv changes over a face, so uv may not stand still
+			const width = Vec3.getLength(Vec3.sub(points[1], points[0])) / 4;
+			const height = Vec3.getLength(Vec3.sub(points[3], points[0])) / 4;
+			const corners = [[0, 0], [width, 0], [width, height], [0, height]];
+
+			for (const [order, sign] of [[[0, 1, 2, 0, 2, 3], 1], [[0, 2, 1, 0, 3, 2], -1]] as [number[], number][]) {
+				for (const i of order) {
+					position.push(points[i].x, points[i].y, points[i].z);
+					normal.push(n.x * sign, n.y * sign, n.z * sign);
+					uv.push(...corners[i]);
+				}
+			}
+		}
+
+		this.addAndPaintGeometry({
+			position,
+			normal,
+			uv,
+			color,
+			textureId: ExtrudedTextures.FacadePlasterWall,
 			heightOffset: 0
 		});
 	}

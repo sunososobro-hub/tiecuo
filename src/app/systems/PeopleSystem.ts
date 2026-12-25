@@ -13,6 +13,7 @@ import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hu
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
 import {gameSupplies} from "../../lib/game/supplies";
+import {Game, readGame, writeGame} from "../../lib/game/save";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -29,6 +30,10 @@ const TalkDistance = 4;
 const TalkPause = 6;
 /** Seconds into the first day when the careful ones start going home */
 const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
+
+/** Where this browser keeps the player's game, and how often it is written, seconds */
+const SaveKey = 'survival';
+const SaveEvery = 5;
 
 type Motion = keyof typeof Frames;
 
@@ -55,9 +60,68 @@ export default class PeopleSystem extends System {
 	/** Where the player first set out from, map units */
 	private home: {x: number; z: number} = null;
 	private daySettled: boolean = false;
+	/** The game of an earlier visit */
+	private saved: Game = null;
+	private saveWait: number = SaveEvery;
 	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
+		this.restore();
+		// a phone may drop the page any time after it goes to the background
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'hidden') {
+				this.save();
+			}
+		});
+		window.addEventListener('pagehide', () => this.save());
+	}
+
+	private restore(): void {
+		try {
+			this.saved = readGame(localStorage.getItem(SaveKey));
+		} catch (e) {
+			console.warn('The game cannot be kept in this browser', e);
+		}
+
+		if (this.saved) {
+			const {survivor, stash, arms, homeArms, taken, home, story} = this.saved;
+
+			Object.assign(this.survivor, survivor);
+			Object.assign(this.stash, stash);
+			Object.assign(this.arms, arms);
+			Object.assign(this.homeArms, homeArms);
+			gameSupplies.taken = taken;
+			this.home = home;
+			this.daySettled = story >= DAY;
+		}
+	}
+
+	/** Only once one has set out on foot: looking at the map from above starts no game */
+	private save(): void {
+		if (!this.story || !this.home) {
+			return;
+		}
+
+		const text = writeGame({
+			survivor: this.survivor,
+			stash: this.stash,
+			arms: this.arms,
+			homeArms: this.homeArms,
+			taken: gameSupplies.taken,
+			home: this.home,
+			story: this.story.time,
+			savedAt: Date.now()
+		});
+
+		try {
+			if (text) {
+				localStorage.setItem(SaveKey, text);
+			} else {
+				localStorage.removeItem(SaveKey);
+			}
+		} catch (e) {
+			// storage is full or not allowed: play goes on without it
+		}
 	}
 
 	/** Loaded the first time the camera comes down, so a visit from above costs nothing */
@@ -81,7 +145,7 @@ export default class PeopleSystem extends System {
 			this.story = createStory({
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
-			});
+			}, this.saved?.story);
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
@@ -233,6 +297,12 @@ export default class PeopleSystem extends System {
 					passTime(this.survivor, step, DAY);
 					this.updateHome(x, z, scale);
 					this.updateSearch(x, z, scale);
+					this.saveWait -= step;
+
+					if (this.saveWait <= 0) {
+						this.saveWait = SaveEvery;
+						this.save();
+					}
 				} else {
 					this.view.showBody(null);
 				}

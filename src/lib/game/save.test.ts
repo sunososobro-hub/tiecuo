@@ -1,0 +1,51 @@
+import {createSurvivor, passTime} from './hunger';
+import {Game, readGame, writeGame} from './save';
+import {createSupplyLedger, getSupplies, takeSupplies} from './supplies';
+import {createStory, DAY} from '../../street/story';
+
+const game = (): Game => ({
+	survivor: {food: 0.4, meals: 1, lived: 300}, stash: {meals: 3}, arms: {knife: 1}, homeArms: {tool: 2},
+	taken: {'home/1/5': {knife: 1}}, home: {x: -12.5, z: 40}, story: 290, savedAt: 1000
+});
+
+test('a game comes back as it was', () => {
+	expect(readGame(writeGame(game()))).toEqual(game());
+});
+
+test('what was taken stays taken', () => {
+	const site = {shop: 'hardware' as const, id: 7};
+	const before = createSupplyLedger();
+	takeSupplies(before, site, 'knife', 2);
+	const after = createSupplyLedger();
+	after.taken = readGame(writeGame({...game(), taken: before.taken})).taken;
+
+	expect(getSupplies(after, site)).toEqual(getSupplies(before, site));
+	expect(getSupplies(after, site).knife).toBe(getSupplies(createSupplyLedger(), site).knife - 2);
+});
+
+test('the dead have nothing to come back to', () => {
+	const survivor = createSurvivor();
+	passTime(survivor, 1000, 100);
+
+	expect(writeGame({...game(), survivor})).toBeNull();
+});
+
+test('nothing saved, damaged or of another version: a new game', () => {
+	const change = (part: object): string => JSON.stringify({...JSON.parse(writeGame(game())), ...part});
+
+	for (const text of [null, '', '{', 'null', '[]', change({version: 0}), change({home: null}), change({survivor: {food: 'x'}}), change({story: -1})]) {
+		expect(readGame(text)).toBeNull();
+	}
+});
+
+test('the story goes on from where it was, without the old news again', () => {
+	const news: string[] = [];
+	const story = createStory({news: (kind: string, text: string) => news.push(text), event: () => {}}, 100);
+	story.update(1);
+
+	expect(news).toEqual([]);
+	expect(story.time).toBe(101);
+	expect(story.read).toHaveLength(2);
+	story.update(DAY);
+	expect(news.length).toBeGreaterThan(0);
+});

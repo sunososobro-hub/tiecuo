@@ -31,5 +31,6 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 沒有（#4） |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
+| 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 沒有（#45） |
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

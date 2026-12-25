@@ -74,6 +74,10 @@ module.exports = (env, argv) => ([{
 	module: {
 		rules: [
 			{
+				test: /straight-skeleton[\\/]dist[\\/]index\.js$/,
+				loader: path.resolve(__dirname, 'tools/wasm-loader.js'),
+				enforce: 'pre' // on the package as published, before esbuild rewrites it
+			}, {
 				test: /\.vert|.frag|.glsl$/i,
 				use: [
 					{

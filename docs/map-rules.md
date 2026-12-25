@@ -30,6 +30,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 `tools/own_textures.py` 從 meshmoor 的材質做。改前改後：`docs/shots/house-walls.jpg`。
 
+零件透天厝牆色的面另外畫二丁掛磚縫（`instanceGeneric.frag`，遠了淡成平均色）。改前改後：`docs/shots/map-house-tiles.jpg`。
+
 ## 地面
 
 | 規則 | 現在的值 |
@@ -52,6 +54,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 只在[試作區](test-area.md)。鎮上道路兩側、房子 5 公尺內，順著路停在路邊外（寬 0.32 公尺再加一點縫），一處 1～3 台。不壓到任何路和步道、不進建物（所以不擋騎樓）和水面、不撞電線杆；6 公尺內不同色（`ScooterColors`）。數字在 `TaiwanTownHandler.ts` 開頭（`Scooter*`）。
 
+## 廟
+
+圖上標 `building=temple`、沒標高度屋頂顏色的，蓋成虛構的廟：紅牆 4.2 公尺、橘色瓦的雙坡屋頂、兩頭翹起分叉的燕尾脊。先只在[試作區](test-area.md)。數字在 `taiwan/temple.ts`。
+
 ## 檳榔園
 
 台灣的農田約四塊有一塊（照圖上的編號固定）種檳榔樹，4.5 公尺一棵。圖上只有「農田」，分不出果園或山坡。數字在 `taiwan/orchard.ts`。
@@ -62,7 +68,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 還沒做
 
-順序在 [`next.md`](next.md)。更後面的：路口轉角、水溝蓋、市區高樓、工廠、學校、廟；農村的三合院。
+順序在 [`next.md`](next.md)。更後面的：路口轉角、水溝蓋、市區高樓、工廠、學校；農村的三合院。
 
 ## 地圖上畫的小房子
 

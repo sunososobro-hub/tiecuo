@@ -14,6 +14,9 @@ out vec2 vUv;
 out vec3 vColor;
 out vec3 vNormal;
 out vec3 vPosition;
+out float vTiled;
+// Meters along the wall and up, before the model is turned and placed
+out vec2 vWall;
 
 uniform MainBlock {
 	mat4 projectionMatrix;
@@ -30,7 +33,9 @@ mat2 rotate2d(float angle){
 }
 
 void main() {
-	vUv = uv;
+	vTiled = uv.x < -4. ? 1. : 0.;
+	vUv = vec2(uv.x + 8. * vTiled, uv.y);
+	vWall = vec2(abs(normal.x) > abs(normal.z) ? position.z : position.x, position.y);
 	vColor = color;
 
 	mat2 rotationMatrix = rotate2d(instanceRotation);

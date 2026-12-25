@@ -46,6 +46,11 @@ const BlotSpacing = 16;
 const FrontSlab = 0.6;
 const YardDepth: [number, number] = [1.2, 4.5];
 const SlabTextureSize = 3;
+/** Utility poles along one side of town roads: their spacing, how far off the edge of the road, and from walls (arcades stay clear) */
+const PoleSpacing = 30;
+const PoleOffset = 0.45;
+const PoleWallClearance = 1.2;
+const PoleMappedClearance = 25;
 
 interface Path {
 	points: [number, number][];
@@ -140,6 +145,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number}[] = [];
 
 	public constructor(
 		private readonly collection: VectorFeatureCollection,
@@ -160,7 +166,7 @@ export default class TaiwanTownHandler implements Handler {
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		this.houses = this.createHouses();
 
-		if (this.houses.length === 0) {
+		if (this.houses.length === 0 && this.poles.length === 0) {
 			return null;
 		}
 
@@ -172,9 +178,16 @@ export default class TaiwanTownHandler implements Handler {
 			}
 		}
 
+		const houseCount = this.houses.length;
+
+		for (const {x, z} of this.poles) {
+			positions.push(x * this.mercatorScale, z * this.mercatorScale);
+		}
+
 		return {
 			positions: new Float64Array(positions),
 			callback: (heights: Float64Array): void => {
+				this.poles.forEach((pole, i) => pole.y = heights[houseCount * 4 + i]);
 				this.houses = this.houses.filter((house, i) => {
 					const corners = Array.from(heights.slice(i * 4, i * 4 + 4));
 					house.y = Math.max(...corners);
@@ -205,7 +218,130 @@ export default class TaiwanTownHandler implements Handler {
 			rotation: Math.atan2(house.fx, house.fz)
 		})));
 
+		features.push(...this.poles.map(pole => (<Tile3DInstance>{
+			type: 'instance',
+			instanceType: 'utilityPole',
+			x: pole.x * this.mercatorScale,
+			y: pole.y * this.mercatorScale,
+			z: pole.z * this.mercatorScale,
+			scale: this.mercatorScale,
+			rotation: pole.rotation
+		})));
+
 		return features;
+	}
+
+	/** Poles beside roads where buildings are, never on any road or path, in water or against a wall */
+	private createPoles(paths: Path[], isNearBuilding: (x: number, z: number) => boolean, size: number): TaiwanTownHandler['poles'] {
+		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
+		const blocked = new Grid<[number, number][]>();
+		const poleGrid = new Grid<[number, number, number]>();
+		const poles: TaiwanTownHandler['poles'] = [];
+		const maxWidths = new Map<string, number>();
+		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
+		const distance = (x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]): number => {
+			const [dx, dz] = [bx - ax, bz - az];
+			const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+
+			return Math.hypot(ax + dx * t - x, az + dz * t - z);
+		};
+		const addPole = (x: number, z: number, radius: number): void => poleGrid.add([x, z, radius], x, z, x, z);
+
+		for (const path of paths) {
+			maxWidths.set(getKey(path), Math.max(maxWidths.get(getKey(path)) ?? 0, path.halfWidth));
+
+			for (let i = 0; i < path.points.length - 1; i++) {
+				const [a, b] = [path.points[i], path.points[i + 1]];
+				const reach = path.halfWidth + RoadClearance;
+
+				segments.add(
+					{a, b, reach},
+					Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach,
+					Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach
+				);
+			}
+		}
+
+		for (const {descriptor, rings} of this.collection.areas) {
+			if (!['building', 'buildingPart', 'water'].includes(descriptor.type)) {
+				continue;
+			}
+
+			for (const {nodes} of rings) {
+				const polygon = nodes.map(node => <[number, number]>[node.x / this.mercatorScale, node.y / this.mercatorScale]);
+				const xs = polygon.map(p => p[0]);
+				const zs = polygon.map(p => p[1]);
+				const d = PoleWallClearance;
+
+				blocked.add(polygon, Math.min(...xs) - d, Math.min(...zs) - d, Math.max(...xs) + d, Math.max(...zs) + d);
+			}
+		}
+
+		// Poles that are on the map are drawn already
+		for (const {descriptor, x, y} of this.collection.nodes) {
+			if (descriptor.type === 'utilityPole') {
+				addPole(x / this.mercatorScale, y / this.mercatorScale, PoleMappedClearance);
+			}
+		}
+
+		const fits = (x: number, z: number): boolean => {
+			if (x < 0 || z < 0 || x >= size || z >= size || !isNearBuilding(x, z)) {
+				return false;
+			}
+
+			for (const [px, pz, radius] of poleGrid.find(x - PoleMappedClearance, z - PoleMappedClearance, x + PoleMappedClearance, z + PoleMappedClearance)) {
+				if (Math.hypot(px - x, pz - z) < radius) {
+					return false;
+				}
+			}
+
+			for (const {a, b, reach} of segments.find(x, z, x, z)) {
+				if (distance(x, z, a, b) < reach) {
+					return false;
+				}
+			}
+
+			for (const polygon of blocked.find(x, z, x, z)) {
+				if (isInsidePolygon(x, z, polygon) ||
+					polygon.some((a, i) => i > 0 && distance(x, z, polygon[i - 1], a) < PoleWallClearance)) {
+					return false;
+				}
+			}
+
+			return true;
+		};
+
+		const roads = paths.filter(path => path.roadClass !== null)
+			.sort((a, b) => b.halfWidth - a.halfWidth || a.id - b.id);
+
+		for (const road of roads) {
+			const offset = (maxWidths.get(getKey(road)) ?? road.halfWidth) + PoleOffset;
+			const side = road.id % 2 === 0 ? 1 : -1;
+			// Distance along the road to the next pole, carried over its bends
+			let position = CornerClearance;
+
+			for (let i = 0; i < road.points.length - 1; i++) {
+				const [ax, az] = road.points[i];
+				const [bx, bz] = road.points[i + 1];
+				const length = Math.hypot(bx - ax, bz - az);
+				const dx = (bx - ax) / length;
+				const dz = (bz - az) / length;
+
+				for (; position < length; position += PoleSpacing) {
+					const x = ax + dx * position - dz * side * offset;
+					const z = az + dz * position + dx * side * offset;
+
+					if (fits(x, z)) {
+						poles.push({x, z, rotation: Math.atan2(dx, dz), y: 0});
+						addPole(x, z, PoleSpacing / 2);
+					}
+				}
+
+				position -= length;
+			}
+		}
+
+		return poles;
 	}
 
 	private createSlab(house: House): Tile3DFeature {
@@ -310,6 +446,8 @@ export default class TaiwanTownHandler implements Handler {
 		this.blots = this.createBlots(roads, density, size);
 
 		if (!this.makeUpHouses) {
+			// Made-up houses front right on the road and leave no room for poles
+			this.poles = this.createPoles(paths, isNearBuilding, size);
 			return [];
 		}
 

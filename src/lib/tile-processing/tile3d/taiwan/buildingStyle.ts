@@ -46,6 +46,7 @@ export interface TaiwanBuildingStyle {
 	descriptor: VectorAreaDescriptor;
 	ironRoof: IronRoof | null;
 	templeRidge?: boolean;
+	schoolCorridors?: boolean;
 }
 
 function pick(list: number[], random: number): number {
@@ -102,7 +103,11 @@ export default function getTaiwanBuildingStyle(
 		descriptor.buildingRoofMaterial === 'default' &&
 		descriptor.buildingFacadeColor === UntaggedFacadeColor
 	) {
-		return {descriptor: getSchoolStyle(result, new SeededRandom(id).generate()), ironRoof: null};
+		return {
+			descriptor: getSchoolStyle(result, new SeededRandom(id).generate()),
+			ironRoof: null,
+			schoolCorridors: true
+		};
 	}
 
 	// A U of three wings that the map says nothing else about

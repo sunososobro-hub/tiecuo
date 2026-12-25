@@ -22,8 +22,10 @@ const SearchBar: React.FC<{
 				}
 			}}
 			onChange={(e): void => {
-				const value = (e.target as HTMLInputElement).value;
-				search(value);
+				// No autocomplete: Nominatim is asked only on Enter (#80). Clearing the box clears the list
+				if ((e.target as HTMLInputElement).value.length === 0) {
+					reset();
+				}
 			}}
 		/>
 		{inputRef.current && inputRef.current.value.length > 0 && (

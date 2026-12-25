@@ -55,7 +55,7 @@ const SurvivalDash: React.FC = () => {
 			loading = true;
 
 			try {
-				const urls = Config.OverpassEndpoints.map(endpoint => endpoint.url);
+				const urls = Config.OverpassEndpoints.filter(endpoint => endpoint.isEnabled).map(endpoint => endpoint.url);
 				places = await fetchPlaces(urls, overpassQuery(lat, lon, SearchRadius), abort.signal);
 				failed = null;
 			} catch (e) {

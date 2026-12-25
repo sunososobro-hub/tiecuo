@@ -36,20 +36,20 @@ test('takes the tile from our own map', async () => {
 
 	expect(first(await load(5, 6, 16))).toBe(1);
 	expect(mockGetZxy).toHaveBeenCalledWith(16, 5, 6);
-	expect(requests.some(url => url.includes('streets.gl'))).toBe(false);
+	expect(requests.every(url => url.endsWith('/v/map.json'))).toBe(true);
 });
 
-test('takes a tile that is not in our map from Streets GL', async () => {
+test('a tile that is not in our map is blank, with no other server asked (#80)', async () => {
 	mockGetZxy.mockResolvedValue(undefined);
 
-	expect(first(await load(5, 6, 16))).toBe(2);
-	expect(requests).toContain('https://tiles.streets.gl/vector/16/5/6');
+	expect(await load(5, 6, 16)).toBeNull();
+	expect(requests.every(url => url.endsWith('/v/map.json'))).toBe(true);
 });
 
-test('goes on with Streets GL when our map is down, without asking for it again for every tile', async () => {
+test('when our map is down tiles are blank, without asking for it again for every tile', async () => {
 	isOwnMapUp = false;
 
-	expect(first(await load(5, 6, 16))).toBe(2);
-	expect(first(await load(6, 6, 16))).toBe(2);
+	expect(await load(5, 6, 16)).toBeNull();
+	expect(await load(6, 6, 16)).toBeNull();
 	expect(requests.filter(url => url.endsWith('/v/map.json'))).toHaveLength(1);
 });

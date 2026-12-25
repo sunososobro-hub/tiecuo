@@ -35,6 +35,13 @@ export default class TileLoadingSystem extends System {
 
 			if (Array.isArray(lsEndpoints)) {
 				for (const endpoint of lsEndpoints) {
+					// A default server of an older version that is no longer a default stays dropped (#80);
+					// only servers the user added themselves are kept as they were
+					if (!endpoint.isUserDefined &&
+						!this.overpassEndpointsDefault.some(e => e.url === String(endpoint.url))) {
+						continue;
+					}
+
 					this.overpassEndpoints.push({
 						url: String(endpoint.url),
 						isEnabled: Boolean(endpoint.isEnabled),
@@ -60,27 +67,7 @@ export default class TileLoadingSystem extends System {
 	public async fetchTilesTimestamp(): Promise<Date> {
 		const ownMap = await getOwnMapInfo();
 
-		if (ownMap) {
-			return new Date(ownMap.timestamp);
-		}
-
-		const url = `${Config.TileServerEndpoint}/vector.timestamp`;
-		let timestamp: Date = null;
-
-		try {
-			const response = await fetch(url);
-
-			if (response.status === 200) {
-				const text = await response.text();
-				timestamp = new Date(text.replace(/\n/g, ''));
-			} else {
-				console.error(`Failed to fetch vector tiles timestamp. Status: ${response.status}`);
-			}
-		} catch (e) {
-			console.error(e);
-		}
-
-		return timestamp;
+		return ownMap ? new Date(ownMap.timestamp) : null;
 	}
 
 	public setOverpassEndpoints(endpoints: OverpassEndpoint[]): void {
@@ -155,8 +142,6 @@ export default class TileLoadingSystem extends System {
 
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
-			tileServerEndpoint: Config.TileServerEndpoint,
-			vectorTilesEndpointTemplate: Config.TilesEndpointTemplate,
 			isTerrainHeightEnabled: isTerrainHeightEnabled
 		}).then(result => {
 			onLoad(result);

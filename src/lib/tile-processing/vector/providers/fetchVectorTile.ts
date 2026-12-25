@@ -1,6 +1,5 @@
 import {FetchSource, PMTiles} from 'pmtiles';
 import Config from "~/app/Config";
-import Utils from "~/app/Utils";
 
 const OwnMapTimeout = 15000;
 const OwnMapRetryDelay = 30000;
@@ -57,7 +56,7 @@ async function askOwnMap<T>(request: (map: OwnMap) => T | Promise<T>): Promise<T
 	try {
 		return await withTimeout(getOwnMap().then(request));
 	} catch (e) {
-		console.warn('Our own map is not available, using the one of Streets GL', e);
+		console.warn('Our own map is not available', e);
 
 		// A slow device also runs into the timeout while it is busy building tiles, that says nothing about the server
 		if (!(e instanceof TimeoutError)) {
@@ -73,18 +72,9 @@ export async function getOwnMapInfo(): Promise<OwnMapInfo> {
 	return askOwnMap(({info}) => info);
 }
 
-/** Our own map in R2 first (tools/map); what is not in it comes from the server of Streets GL. Null if neither has the tile */
+/** Our own map in R2 only (tools/map, #80). Null when it has no such tile or can't be reached: outside Taiwan is blank */
 export default async function fetchVectorTile(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
 	const own = await askOwnMap(({archive}) => archive.getZxy(zoom, x, y));
 
-	if (own) {
-		return own.data;
-	}
-
-	const response = await fetch(Utils.resolveEndpointTemplate({
-		template: Config.TilesEndpointTemplate,
-		values: {x, y, z: zoom}
-	}));
-
-	return response.status === 200 ? response.arrayBuffer() : null;
+	return own ? own.data : null;
 }

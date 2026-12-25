@@ -31,6 +31,8 @@ jobs:
           git init -q "$RUNNER_TEMP/planetiler" && cd "$RUNNER_TEMP/planetiler"
           git fetch -q --depth 1 https://github.com/StrandedKitty/planetiler "$PLANETILER" && git checkout -q FETCH_HEAD
           git submodule update --init --depth 1
+          # it asks for a test version of jts that is gone from the servers; 1.20.0 is what became of it
+          sed -i 's/1\.20\.0-SNAPSHOT/1.20.0/' $(git ls-files '*pom.xml')
           mvn -B -q -DskipTests -pl planetiler-examples -am package
           cp planetiler-examples/target/*-with-deps.jar "$GITHUB_WORKSPACE/planetiler.jar"
       - name: Water outlines of the coast

@@ -4,10 +4,13 @@ export default class StoryView {
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
 	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
-	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto;background:#000c;color:#fff');
+	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;pointer-events:auto;background:#000c;color:#fff');
 	private readonly bodyText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
+	/** The button or H was pressed at home */
+	public onHome: () => void = () => {};
+	private readonly homeButton = document.createElement('button');
 
 	public constructor() {
 		this.news.className = 'story-news';
@@ -20,12 +23,24 @@ export default class StoryView {
 			this.onEat();
 			button.blur();
 		});
-		this.body.append(this.bodyText, button);
+		this.homeButton.style.cssText = button.style.cssText;
+		this.homeButton.style.display = 'none';
+		this.homeButton.addEventListener('click', () => {
+			this.onHome();
+			this.homeButton.blur();
+		});
+		this.body.append(this.bodyText, button, this.homeButton);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
 			if (e.code === 'KeyG' && !e.repeat && !typing && this.body.style.display !== 'none') {
 				this.onEat();
+			}
+
+			const atHome = this.body.style.display !== 'none' && this.homeButton.style.display !== 'none';
+
+			if (e.code === 'KeyH' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && atHome) {
+				this.onHome();
 			}
 		});
 	}
@@ -36,6 +51,15 @@ export default class StoryView {
 
 		if (text !== null && this.bodyText.textContent !== text) {
 			this.bodyText.textContent = text;
+		}
+	}
+
+	/** The button that only shows at home; null takes it away */
+	public showHome(label: string | null): void {
+		this.homeButton.style.display = label === null ? 'none' : 'inline-block';
+
+		if (label !== null && this.homeButton.textContent !== label) {
+			this.homeButton.textContent = label;
 		}
 	}
 

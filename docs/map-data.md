@@ -1,0 +1,21 @@
+# 地圖資料
+
+路、房子、樹的位置是自己切的，放在自己的 R2；沒切到的地方、或 R2 連不上，自動改用 Streets GL 的伺服器。
+
+| 要做什麼 | 怎麼做 |
+|---|---|
+| 更新資料、換範圍 | 改 `tools/map/area.json`，推到 `yangmei-street`，GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
+| 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
+| 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
+| 退回上一版 | 把 `area.json` 退回去再推一次 |
+
+## 怎麼運作
+
+1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
+2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
+3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
+4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格先問自己的，沒有才問 Streets GL
+
+- R2 桶是 `tiecuo-tiles`，門口是 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署）。誰都能讀，只有這個倉庫 `yangmei-street` 的 Actions 能寫，沒有密碼要保管
+- 高低起伏還是 Esri 的，不在這裡面
+- 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉

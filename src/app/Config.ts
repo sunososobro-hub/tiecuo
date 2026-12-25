@@ -140,6 +140,7 @@ const Config = {
 		{url: 'https://overpass.openstreetmap.ru/cgi/interpreter', isEnabled: false},
 		{url: 'https://overpass.kumi.systems/api/interpreter', isEnabled: false}
 	],
+	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
 	TileServerEndpoint: 'https://tiles.streets.gl',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 	TilesEndpointTemplate: 'https://tiles.streets.gl/vector/{z}/{x}/{y}'

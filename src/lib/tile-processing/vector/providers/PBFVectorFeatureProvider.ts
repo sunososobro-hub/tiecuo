@@ -10,8 +10,7 @@ import VectorTileLineStringHandler from "~/lib/tile-processing/vector/handlers/V
 import VectorTilePointHandler from "~/lib/tile-processing/vector/handlers/VectorTilePointHandler";
 import {VectorFeature} from "~/lib/tile-processing/vector/features/VectorFeature";
 import {getCollectionFromVectorFeatures} from "~/lib/tile-processing/vector/utils";
-import Utils from "~/app/Utils";
-import Config from "~/app/Config";
+import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 const proto = require('./pbf/vector_tile.js').Tile;
 
@@ -101,30 +100,16 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 
 	private static async fetchTile(x: number, y: number, zoom: number): Promise<VectorTile.Tile> {
 		const size = 40075016.68 / (1 << zoom);
-		const url = PBFVectorFeatureProvider.getTileURL(x, y, zoom);
-		const response = await fetch(url, {
-			method: 'GET'
-		});
+		const data = await fetchVectorTile(x, y, zoom);
 
-		if (response.status !== 200) {
-			throw new Error(`Failed to fetch tile: ${response.status}`);
+		if (!data) {
+			throw new Error(`Failed to fetch tile: ${zoom}/${x}/${y}`);
 		}
 
-		const pbf = new Pbf(await response.arrayBuffer());
+		const pbf = new Pbf(data);
 		const obj = proto.read(pbf) as PBFTile;
 
 		return PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
-	}
-
-	private static getTileURL(x: number, y: number, zoom: number): string {
-		return Utils.resolveEndpointTemplate({
-			template: Config.TilesEndpointTemplate,
-			values: {
-				x: x,
-				y: y,
-				z: zoom
-			}
-		});
 	}
 
 	private static getVectorTileHandlers(vectorTile: VectorTile.Tile): VectorTileHandler[] {

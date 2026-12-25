@@ -17,9 +17,10 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
 | 改誰能看 | 網站上鎖了：`functions/_middleware.js`，要有 `?key=通行碼` 才進得去。通行碼是 Cloudflare Pages 的 `ACCESS_KEY`，沒設就全部擋。要公開就刪掉這個檔 |
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，零件永遠抓最新版 |
+| 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
 
-還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地圖資料來自它的伺服器，地形來自 Esri。
+還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地形來自 Esri。地圖資料是自己切的，目前只有楊梅，其他地方還是抓它的伺服器，見 `docs/map-data.md`。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 

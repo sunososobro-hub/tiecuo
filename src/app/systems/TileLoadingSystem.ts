@@ -5,6 +5,7 @@ import Config from "~/app/Config";
 import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
+import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 export interface OverpassEndpoint {
 	url: string;
@@ -57,6 +58,12 @@ export default class TileLoadingSystem extends System {
 	}
 
 	public async fetchTilesTimestamp(): Promise<Date> {
+		const ownMap = await getOwnMapInfo();
+
+		if (ownMap) {
+			return new Date(ownMap.timestamp);
+		}
+
 		const url = `${Config.TileServerEndpoint}/vector.timestamp`;
 		let timestamp: Date = null;
 

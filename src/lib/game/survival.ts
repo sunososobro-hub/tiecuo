@@ -28,8 +28,10 @@ export const ResourceKinds: {kind: ResourceKind; label: string}[] = [
 	{kind: 'water', label: '水源'}
 ];
 
+export type LandmarkKind = 'hospital' | 'police' | 'school';
+
 export interface Place {
-	kind: ResourceKind;
+	kind: ResourceKind | LandmarkKind;
 	lat: number;
 	lon: number;
 }
@@ -38,6 +40,7 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
 	const around = `(around:${radius},${lat.toFixed(5)},${lon.toFixed(5)})`;
 
 	return '[out:json][timeout:25];(' +
+		`nwr["amenity"~"^(hospital|clinic|police|school)$"]${around};` +
 		`nwr["shop"~"^(convenience|supermarket)$"]${around};` +
 		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
 		`nwr["natural"="spring"]${around};` +
@@ -101,6 +104,17 @@ interface OverpassElement {
 	tags?: Record<string, string>;
 }
 
+const AmenityKinds: Record<string, Place['kind']> = {
+	pharmacy: 'medicine', hospital: 'hospital', clinic: 'hospital', police: 'police', school: 'school'
+};
+
+let latest: Place[] = [];
+
+/** The places of the last answer, for whoever else draws them (the small map) */
+export function getPlaces(): Place[] {
+	return latest;
+}
+
 export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
 	const places: Place[] = [];
 
@@ -112,9 +126,11 @@ export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
 			continue;
 		}
 
-		const kind: ResourceKind = tags.shop ? 'food' : tags.amenity === 'pharmacy' ? 'medicine' : 'water';
+		const kind: Place['kind'] = tags.shop ? 'food' : AmenityKinds[tags.amenity] ?? 'water';
 		places.push({kind, lat: at.lat, lon: at.lon});
 	}
+
+	latest = places;
 
 	return places;
 }

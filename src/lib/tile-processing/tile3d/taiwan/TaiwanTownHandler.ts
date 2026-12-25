@@ -12,6 +12,7 @@ import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 
 // Built-up ground along town roads and, only when asked for, rows of made-up townhouses where the map has no buildings.
 // The map has the real outlines of all of Taiwan now, so a gap in it is a real gap: nothing is made up. The rules are explained in docs/map-rules.md.
@@ -70,6 +71,8 @@ interface House {
 	fz: number;
 	recipe: number;
 	y: number;
+	/** Stands where the map draws a house: kept on any slope */
+	isMapped?: boolean;
 }
 
 class Grid<T> {
@@ -153,7 +156,8 @@ export default class TaiwanTownHandler implements Handler {
 		private readonly collection: VectorFeatureCollection,
 		private readonly tileX: number,
 		private readonly tileY: number,
-		private readonly makeUpHouses: boolean = false
+		private readonly makeUpHouses: boolean = false,
+		private readonly mappedLots: MappedLot[] = []
 	) {
 	}
 
@@ -166,7 +170,7 @@ export default class TaiwanTownHandler implements Handler {
 	}
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
-		this.houses = this.createHouses();
+		this.houses = this.createHouses().concat(this.createMappedHouses());
 
 		if (this.houses.length === 0 && this.poles.length === 0) {
 			return null;
@@ -194,7 +198,7 @@ export default class TaiwanTownHandler implements Handler {
 					const corners = Array.from(heights.slice(i * 4, i * 4 + 4));
 					house.y = Math.max(...corners);
 
-					return house.y - Math.min(...corners) < MaxSlope;
+					return house.isMapped || house.y - Math.min(...corners) < MaxSlope;
 				});
 			}
 		};
@@ -231,6 +235,13 @@ export default class TaiwanTownHandler implements Handler {
 		})));
 
 		return features;
+	}
+
+	private createMappedHouses(): House[] {
+		return this.mappedLots.map(({id, x, z, fx, fz}) => ({
+			x, z, fx, fz, y: 0, isMapped: true,
+			recipe: this.pickRecipe(new SeededRandom(id), RoadClasses.residential)
+		}));
 	}
 
 	/** Poles beside roads where buildings are, never on any road or path, in water or against a wall */

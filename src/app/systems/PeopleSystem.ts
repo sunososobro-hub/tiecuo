@@ -8,7 +8,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
-import {inTrialArea, isCareful} from "../world/story/trialArea";
+import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
@@ -181,6 +181,7 @@ export default class PeopleSystem extends System {
 			if (trial) {
 				this.story.update(step);
 				this.talk(x, z, scale, step);
+				this.view.countdown(countdownText(DAY - this.story.time));
 
 				// hunger only runs while one is on foot
 				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {

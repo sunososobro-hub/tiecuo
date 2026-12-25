@@ -1,7 +1,8 @@
 .minimap {
 	position: absolute;
-	top: 76px;
-	left: 176px;
+	// At the right, under the version label and the mute button: at the left the numbers panel is in the way (#169)
+	top: 170px;
+	right: 16px;
 	width: 160px;
 	height: 160px;
 	border-radius: 50%;

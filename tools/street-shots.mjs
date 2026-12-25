@@ -17,7 +17,7 @@ let bad = 0; page.on('pageerror', e => { bad++; console.log('ERR', e.message); }
 await page.goto(`http://127.0.0.1:${server.address().port}/street/`); await page.waitForFunction(() => window.street?.furnished, null, {timeout: 240000, polling: 1000});
 await page.evaluate(() => window.street.stop()); await page.waitForTimeout(3000); fs.mkdirSync(out, {recursive: true});
 // people: walk = true keeps the player's hands in the picture; `near` stands in front of person number n
-const PEOPLE = {hands: {at: [-17, 0, 1.4, -1.5, -.05]}, look_down: {at: [-17, 0, 1.4, -1.5, -.7]}, hands_bitten: {at: [-17, 0, 1.4, -1.5, 0], bitten: true}, face_bite: {near: 0}, face_two: {near: 1}, arm_bandage: {near: 3, low: true}, arm_cut: {near: 5, low: true}, arm_bite: {near: 0, low: true}, zombie_1: {near: 9}, zombie_2: {near: 10}, zombies: {near: 10, back: 3.4}};
+const PEOPLE = {hands: {at: [-17, 0, 1.4, -1.5, -.05]}, look_down: {at: [-17, 0, 1.4, -1.5, -.7]}, hands_bitten: {at: [-17, 0, 1.4, -1.5, 0], bitten: true}, hold_bat: {at: [-17, 0, 1.4, -1.5, -.05], hold: '球棒'}, hold_rifle: {at: [-17, 0, 1.4, -1.5, -.05], hold: '步槍'}, face_bite: {near: 0}, face_two: {near: 1}, arm_bandage: {near: 3, low: true}, arm_cut: {near: 5, low: true}, arm_bite: {near: 0, low: true}, zombie_1: {near: 9}, zombie_2: {near: 10}, zombies: {near: 10, back: 3.4}};
 // the story moves on to `time` before these: the careful in masks, one of them going home, the second day
 const STORY = {day1_easy: {time: 20, near: 0, side: 2.6}, day1_careful: {time: 100, near: 2, back: 2.4}, mask: {time: 100, near: 4}, returnee: {time: 150, near: 8, back: 1.6}, shut: {time: 200, at: [-17, 0, 1.4, -1.5, .02]}, day2: {time: 262, at: [12, 0, 0, -1.57, 0]}};
 const only = process.env.ONLY;
@@ -25,7 +25,7 @@ for (const [name, v] of Object.entries({...STORY, ...PEOPLE})) {
 	if (only && !name.match(only)) continue;
 	const shot = await page.evaluate(v => {
 		const {me, crowd, hands} = street; if (v.time) { Object.assign(me, {x: 0, y: 40, z: 0, fly: true}); while (street.story.time < v.time) street.step(.05); } else for (let i = 0; i < 20; i++) street.step(.03);
-		if (v.at) { const [x, y, z, yaw, pitch] = v.at; Object.assign(me, {x, y, z, yaw, pitch, fly: false}); if (v.bitten) { street.bitten(); hands.raised = true; } else hands.raised = false; for (let i = 0; i < 40; i++) hands.update(.03, 0, me.pitch); }
+		if (v.at) { const [x, y, z, yaw, pitch] = v.at; Object.assign(me, {x, y, z, yaw, pitch, fly: false}); if (v.bitten) { street.bitten(); hands.raised = true; } else hands.raised = false; hands.hold(v.hold); for (let i = 0; i < 40; i++) hands.update(.03, 0, me.pitch); }
 		else { const p = crowd.people[v.near], d = v.side ?? v.back ?? (v.low ? .95 : .8); Object.assign(me, {x: p.x + Math.sin(p.yaw) * d, z: p.z + Math.cos(p.yaw) * d, y: v.low ? -.5 : p.y - .06 + (p.tall - 1) * 1.6, yaw: p.yaw, pitch: v.low ? -.15 : 0, fly: true}); }
 		street.draw(); return document.getElementById('view').toDataURL('image/jpeg', .9); }, v);
 	fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(shot.split(',')[1], 'base64')); console.log(name, await page.evaluate(() => street.info.calls), 'draw calls');

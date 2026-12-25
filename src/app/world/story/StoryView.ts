@@ -2,6 +2,7 @@
 export default class StoryView {
 	private readonly news = StoryView.box('top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
+	private readonly timer = StoryView.box('top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
 
 	private static box(style: string): HTMLDivElement {
@@ -31,7 +32,16 @@ export default class StoryView {
 		this.show(this.speech, 4);
 	}
 
+	/** Stays up as long as there is a text; asked every frame, so only a change touches the page */
+	public countdown(text: string | null): void {
+		if (this.timer.textContent !== (text ?? '')) {
+			this.timer.textContent = text ?? '';
+		}
+
+		this.timer.style.display = text ? 'block' : 'none';
+	}
+
 	public hide(): void {
-		this.news.style.display = this.speech.style.display = 'none';
+		this.news.style.display = this.speech.style.display = this.timer.style.display = 'none';
 	}
 }

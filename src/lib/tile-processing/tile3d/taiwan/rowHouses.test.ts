@@ -1,0 +1,58 @@
+import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
+import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
+import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+
+const node = (x: number, y: number): any => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0});
+const road = {
+	type: 'polyline', osmReference: null, descriptor: {type: 'path', pathType: 'roadway'},
+	nodes: [node(-100, -5), node(100, -5)]
+} as unknown as VectorPolyline;
+const block = (width: number, depth: number, extra: Partial<VectorAreaDescriptor> = {}): VectorArea => ({
+	type: 'area',
+	osmReference: {type: 1, id: 4000000123},
+	descriptor: {
+		type: 'building', buildingLevels: 1, buildingHeight: 4, buildingMinHeight: 0, buildingRoofHeight: 0,
+		buildingRoofType: 'flat', buildingRoofMaterial: 'default', buildingFacadeMaterial: 'plaster',
+		buildingFacadeColor: 0xffffff, buildingWindows: true, buildingFoundation: true, ...extra
+	},
+	rings: [{
+		type: VectorAreaRingType.Outer,
+		nodes: [node(0, 0), node(width, 0), node(width, depth), node(0, depth), node(0, 0)]
+	}]
+});
+
+describe('Row houses', () => {
+	it('should cut a big block into houses inside its outline, the same every time', () => {
+		const houses = splitRowHouses([block(45, 12)], [road], 1);
+
+		expect(houses).toHaveLength(10);
+		expect(new Set(houses.map(h => h.osmReference.id)).size).toBe(10);
+
+		for (const house of houses) {
+			expect(house.osmReference.id).toBeLessThan(2 ** 32);
+
+			for (const n of house.rings[0].nodes) {
+				expect(n.x).toBeGreaterThan(-1e-6);
+				expect(n.x).toBeLessThan(45 + 1e-6);
+				expect(n.y).toBeGreaterThan(-1e-6);
+				expect(n.y).toBeLessThan(12 + 1e-6);
+			}
+		}
+
+		expect(splitRowHouses([block(45, 12)], [road], 1)).toEqual(houses);
+	});
+
+	it('should leave alone small, deep, huge, tagged and roadless buildings', () => {
+		const whole = [
+			block(15, 12), block(30, 30), block(120, 15),
+			block(45, 12, {buildingKind: 'school'}), block(45, 12, {buildingFoundation: false}), block(45, 12, {label: 'x'})
+		];
+
+		for (const area of whole) {
+			expect(splitRowHouses([area], [road], 1)).toEqual([area]);
+		}
+
+		expect(splitRowHouses([block(45, 12)], [], 1)).toHaveLength(1);
+	});
+});

@@ -1,4 +1,4 @@
-import Settlement, {SettlementTile} from "./Settlement";
+import Settlement, {Home, SettlementTile} from "./Settlement";
 import Crowd, {Town} from "./Crowd";
 import measureBuilding from "./measureBuilding";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -130,4 +130,28 @@ describe('people with a home', () => {
 		tiles[0] = makeTile(0);
 		expect(visit(230)).toEqual(before);
 	});
+});
+
+test('a townhouse made of parts is a home too, the same one after the tile was loaded anew', () => {
+	const makeTile = (): SettlementTile => ({
+		position: {x: 13486000, z: 2866000},
+		extrudedMesh: {positions: new Float32Array(0)},
+		// a street of houses, wall to wall, all facing +x
+		instanceBuffers: new Map([
+			['house3', {rawLOD0: new Float32Array(Array.from({length: 40}, (_, i) => [100, 5, 100 + i * 4.5, 1, Math.PI / 2]).flat())}],
+			['utilityPole', {rawLOD0: new Float32Array([100, 5, 100, 1, 0])}]
+		])
+	});
+	const find = (): Home[] => new Settlement(() => [makeTile()], 600, 20).getHomes(13486100, 2866190, 300);
+	const homes = find();
+
+	expect(find()).toEqual(homes);
+	expect(homes.length).toBe(40);
+	expect(homes.every(home => home.residents.length > 0)).toBe(true);
+	expect(new Set(homes.flatMap(home => home.residents.map(r => r.id))).size)
+		.toBe(homes.reduce((sum, home) => sum + home.residents.length, 0));
+	// the front is at x = 100, the house is behind it
+	expect(homes[0].x).toBeCloseTo(13486094);
+	expect(homes[0].halfX).toBeCloseTo(6);
+	expect(homes[0].halfZ).toBeCloseTo(2.25);
 });

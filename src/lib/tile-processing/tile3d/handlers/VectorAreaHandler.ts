@@ -27,12 +27,15 @@ import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
 // Metres
 const MinSlopeForFoundation = 0.1;
 const FoundationDepth = 1.5;
+const TempleRidgeColor = 0xC8452F;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -45,6 +48,7 @@ export default class VectorAreaHandler implements Handler {
 	private isInTaiwan: boolean = false;
 	private instances: Tile3DInstance[] = [];
 	private ironRoof: IronRoof | null = null;
+	private templeRidge: boolean = false;
 
 	public constructor(feature: VectorArea) {
 		this.osmReference = feature.osmReference;
@@ -82,7 +86,7 @@ export default class VectorAreaHandler implements Handler {
 	}
 
 	/** Must be called after the mercator scale is set */
-	public applyTaiwanStyle(): void {
+	public applyTaiwanStyle(tileOrigin: Vec2): void {
 		this.isInTaiwan = true;
 
 		if (this.descriptor.type !== 'building') {
@@ -91,14 +95,17 @@ export default class VectorAreaHandler implements Handler {
 
 		const multipolygon = this.getMultipolygon();
 		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
-		const {descriptor, ironRoof} = getTaiwanBuildingStyle(this.descriptor, {
+		const corner = this.rings[0].nodes[0];
+		const {descriptor, ironRoof, templeRidge} = getTaiwanBuildingStyle(this.descriptor, {
 			id: this.osmReference.id || 0,
 			area: multipolygon.getArea() / (this.mercatorScale ** 2),
-			rectangularity: builder.getAreaToOMBBRatio()
+			rectangularity: builder.getAreaToOMBBRatio(),
+			isTestArea: inTrialArea(MathUtils.meters2degrees(tileOrigin.x + corner.x, tileOrigin.y + corner.y))
 		});
 
 		this.descriptor = descriptor;
 		this.ironRoof = ironRoof;
+		this.templeRidge = templeRidge === true;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -530,6 +537,14 @@ export default class VectorAreaHandler implements Handler {
 				textureIdWall: facadeParams.textureIdWall,
 				textureIdWindow: facadeParams.textureIdWall,
 				windowSeed: this.osmReference.id
+			});
+		}
+
+		if (this.templeRidge) {
+			builder.addSwallowtailRidge({
+				height: facadeMinHeight + this.descriptor.buildingHeight,
+				unit: this.mercatorScale,
+				color: TempleRidgeColor
 			});
 		}
 

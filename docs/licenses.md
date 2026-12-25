@@ -67,3 +67,5 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 注意：找補給只問 `Config.OverpassEndpoints` 裡啟用的。地圖圖資不用 Overpass，設定裡的伺服器清單對地圖沒有作用。`tools/map/check.mjs` 切圖時跟別人比對不在執行時，沒動。
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
+
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `src/resources/signGlyphs.json`。

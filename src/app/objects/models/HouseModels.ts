@@ -49,15 +49,15 @@ const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 });
 const add = (a: Pose, b: Pose): Pose => [a[0] + b[0], a[1] + b[1], a[2] + b[2], b[3] ?? a[3]];
 
-class HouseBuilder {
+export class HouseBuilder {
 	private readonly position: number[] = [];
 	private readonly normal: number[] = [];
 	private readonly color: number[] = [];
 	private readonly indices: number[] = [];
 	private readonly tiled: boolean[] = [];
 
-	/** What is painted in the color of the wall gets tiles */
-	public constructor(private readonly wall: number) {
+	/** What is painted in the color of the wall gets tiles; null for things without a wall */
+	public constructor(private readonly wall: number | null) {
 	}
 
 	/** A part from the library */
@@ -104,6 +104,13 @@ class HouseBuilder {
 		}
 
 		this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+	}
+
+	/** Counter-clockwise when seen from the front */
+	public addTriangle([a, b, c]: [Point, Point, Point], color: number): void {
+		this.addQuad([a, b, c, c], color);
+		// The second half of the quad is empty
+		this.indices.length -= 3;
 	}
 
 	/** Sides are named left, right, back, front, top, down; `skip` holds their first letters */

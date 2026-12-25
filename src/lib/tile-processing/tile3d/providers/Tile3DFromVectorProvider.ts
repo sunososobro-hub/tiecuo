@@ -27,6 +27,7 @@ import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
+import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
@@ -66,8 +67,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
+			vectorTile.areas = street.areas;
+			vectorTile.polylines = street.polylines;
 			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale);
 			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
+			mappedLots = mappedLots.concat(street.lots);
+			// Not extruded, but poles and scooters keep clear of them
+			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
 		}
 
 		// Replaced houses are not extruded, but still count as buildings for the town around them

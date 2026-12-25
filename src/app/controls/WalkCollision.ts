@@ -451,6 +451,63 @@ export default class WalkCollision {
 		return null;
 	}
 
+	/**
+	 * A place to wake up in: inside the opened house nearest to the point, looking at its door, which is not locked.
+	 * Null while there is no opened house here
+	 */
+	public findHome(x: number, z: number, radius: number): {x: number; z: number; floorHeight: number; yaw: number} | null {
+		let home: {x: number; z: number; floorHeight: number; yaw: number} = null;
+		let state: DoorState = null;
+		let least = Infinity;
+
+		for (const tile of this.getTiles()) {
+			for (const {door, floor, floorHeight} of tile.interiors ?? []) {
+				const [doorX, doorZ] = [door.x + tile.position.x, door.z + tile.position.z];
+				const distance = Math.hypot(doorX - x, doorZ - z);
+
+				if (distance >= least) {
+					continue;
+				}
+
+				const leaf = this.getDoors(tile).find(d => d.x === door.x && d.z === door.z);
+
+				// Deep in the room is best, a small house has less of it
+				for (const depth of [3, 2.5, 2, 1.5]) {
+					const [localX, localZ] = [door.x + door.inX * depth, door.z + door.inZ * depth];
+					const [px, pz] = [localX + tile.position.x, localZ + tile.position.z];
+					const pushed = this.push(px, pz, floorHeight, radius);
+
+					if (leaf && isOnFloor(localX, localZ, floor) && Math.hypot(pushed.x - px, pushed.z - pz) < 0.01) {
+						home = {x: px, z: pz, floorHeight, yaw: Math.atan2(-door.inZ, -door.inX)};
+						state = leaf.state;
+						least = distance;
+						break;
+					}
+				}
+			}
+		}
+
+		if (state) {
+			state.isLocked = false;
+		}
+
+		return home;
+	}
+
+	/** The ceiling of the opened room over the point, or null outside */
+	public getCeilingHeight(x: number, z: number, feet: number): number | null {
+		for (const tile of this.getTiles()) {
+			for (const interior of tile.interiors ?? []) {
+				if (Math.abs(interior.floorHeight - feet) < FloorReach &&
+					isOnFloor(x - tile.position.x, z - tile.position.z, interior.floor)) {
+					return interior.ceilingHeight;
+				}
+			}
+		}
+
+		return null;
+	}
+
 	/** Height of the highest roof over the point, or null under open sky */
 	public getRoofHeight(x: number, z: number): number | null {
 		let highest: number = null;

@@ -1,0 +1,64 @@
+# 授權盤點（2026-12-25，#8）
+
+結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、兩個圖示（#40）、別人的免費伺服器（#41）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
+
+## 檔案（src/resources 和打包內容）
+
+| 檔案 | 來源 | 授權 | 商用 |
+|---|---|---|---|
+| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（`tools/own_textures.py`、`ground.py`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
+| `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
+| `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
+| `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
+| `images/favicon.png` | 本專案換過 | 自己的 | 可 |
+| `images/osm.png` | Streets GL 原檔，OSM 標誌 | OSMF 商標 | 只限連到 OSM，#40 |
+| `images/id.png` | Streets GL 原檔，iD 編輯器圖示 | 本次沒查到單獨授權 | 換掉，#40 |
+| `misc/lerc-wasm.wasm` | npm `lerc`（Esri） | Apache-2.0 | 可，附聲明 |
+| `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
+| `partmoor/` | 自家；內含 nipplejs 1.0.4 | MIT | 可，附聲明 |
+| Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
+
+## npm 套件（`dependencies` 含間接）
+
+授權讀自各套件的 package.json。沒有只限 GPL 的套件。
+
+| 授權 | 套件 |
+|---|---|
+| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、straight-skeleton、polybooljs 等 |
+| ISC | d3 系列、earcut、polylabel 等 |
+| BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
+| Apache-2.0 | lerc |
+| Unlicense | robust-predicates |
+
+另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
+
+react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Material、Grommet 是 Apache-2.0；**Font Awesome、IcoMoon 是 CC BY 4.0（IcoMoon 也可選 GPL），要標出處**（#42）。
+
+## 地圖與高度資料
+
+| 資料 | 授權 | 商用 |
+|---|---|---|
+| OpenStreetMap、Overture 房子輪廓 | ODbL（畫面右下角標示不能拿掉） | 可，相同方式分享 |
+| Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
+| 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
+| Esri Terrain3D（DTM 缺的地方） | 見下 | **沒有確認可以，換掉** |
+
+### Esri Terrain3D（#22 第 1 步）
+
+結論：**不能當成可免費商用**。程式現在不登入、不帶金鑰直接抓 `elevation3d.arcgis.com`。
+
+- Esri 的說明寫這些高度服務「free for users with an ArcGIS Online subscription account」，要登入；商用要看主合約：<https://desktop.arcgis.com/en/arcmap/latest/manage-data/raster-and-images/faqs-for-world-elevation-services.htm>
+- 主合約（查到的是 2015 年版）：使用者要是授權的人（匿名使用者另有適用條件），要標示 Esri：<https://www.esri.com/content/dam/esrisites/en-us/media/legal/ma-translations-2015-12/english.pdf>
+- Terrain 3D 項目頁（這次讀不到內文，沒核對）：<https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4>
+
+下一步照 #22 第 2、3 步。
+
+## 執行時連到的服務（#41）
+
+| 服務 | 用途 | 條款 |
+|---|---|---|
+| tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 |
+| tiles.streets.gl | 台灣以外的地圖、`vehicles` 資料 | 沒找到使用條款 |
+| nominatim.openstreetmap.org | 搜尋、地名 | 限每秒 1 次、禁自動完成、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> |
+| tile.openstreetmap.org | 2D 地圖 | 不保證可用，商用建議自架：<https://operations.osmfoundation.org/policies/tiles/> |
+| overpass-api.de 等 | 可選的資料來源 | 公共伺服器，本次沒查條款 |

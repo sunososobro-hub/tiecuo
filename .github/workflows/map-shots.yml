@@ -18,9 +18,8 @@ jobs:
         with: {node-version: 22}
       - run: npm ci && npm run build
       - run: |
-          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node tools/map/shots.mjs "$RUNNER_TEMP/shots"
+          npm install --prefix "$RUNNER_TEMP/pw" playwright-core@1.56.1
+          CHROME=/usr/bin/google-chrome PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright-core" node tools/map/shots.mjs "$RUNNER_TEMP/shots"
       - run: |
           cd "$RUNNER_TEMP/shots" && git init -q -b map-shots && git add .
           git -c user.name=map-shots -c user.email=actions@github.com commit -qm "Pictures of ${GITHUB_SHA::7}"

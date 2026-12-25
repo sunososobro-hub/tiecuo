@@ -7,10 +7,10 @@ import {extname, join, normalize} from 'node:path';
 
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const out = process.argv[2] ?? 'shots';
-const Views = {
-	station: '24.91370,121.14570,25.00,0.00,250.00',
-	town: '24.91100,121.14600,40.00,30.00,900.00',
-	fields: '24.93500,121.13000,35.00,200.00,900.00'
+const Views = {      // the first two are the spots of tools/preview.mjs
+	street: '24.912878,121.143494,14,0,45',
+	air: '24.912380,121.144043,24,60,130',
+	town: '24.91100,121.14600,40,30,900'
 };
 const Own = 'tiecuo-map', Original = 'tiles.streets.gl';
 const Size = {width: 960, height: 540}, QuietMs = 20000, LongestMs = 240000;

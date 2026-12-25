@@ -4,10 +4,10 @@ import MathUtils from "~/lib/math/MathUtils";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
+import {isInTestArea} from "~/app/world/testArea";
 
 // Footsteps and wind for the walking person, inside the test area of docs/test-area.md only. Same sounds as /street/
 
-const TestArea = {south: 24.91235, north: 24.91505, west: 121.14421, east: 121.14719};
 /** A longer move in one frame is a jump to another place, not a walk, in meters */
 const MaxStep = 5;
 
@@ -53,9 +53,7 @@ export default class WalkSounds {
 
 	public update(deltaTime: number, isWalking: boolean): void {
 		const {x, z} = this.camera.position;
-		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		const isHeard = isWalking &&
-			lat >= TestArea.south && lat <= TestArea.north && lon >= TestArea.west && lon <= TestArea.east;
+		const isHeard = isWalking && isInTestArea(MathUtils.meters2degrees(x, z));
 
 		if (!isHeard) {
 			if (this.last) {

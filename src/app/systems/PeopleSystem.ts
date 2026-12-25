@@ -2,11 +2,12 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
-import Crowd from "../world/people/Crowd";
+import Crowd, {Town} from "../world/people/Crowd";
 import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
+import {isInTestArea} from "../world/testArea";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -37,7 +38,15 @@ export default class PeopleSystem extends System {
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-			const town = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale);
+			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			const isHomesOnly = (px: number, pz: number): boolean => isInTestArea(MathUtils.meters2degrees(px, pz));
+			// everybody has a home in the test area first; elsewhere they are still passers-by
+			const town: Town = {
+				allows: (px, pz) => settlement.allows(px, pz),
+				count: (px, pz, radius) => settlement.count(px, pz, radius),
+				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius).filter(home => isHomesOnly(home.x, home.z)),
+				isHomesOnly
+			};
 			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);

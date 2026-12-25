@@ -55,6 +55,7 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				{from: './src/resources/misc', to: path.resolve(__dirname, 'build/misc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({

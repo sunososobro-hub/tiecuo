@@ -149,17 +149,7 @@ export default function openBuilding(
 	}
 
 	const length = ([ax, az, bx, bz]: number[]): number => Math.hypot(bx - ax, bz - az);
-	const doorEdge = edges.reduce((best, e) => !best || length(e) > length(best) ? e : best, null as number[]);
 
-	if (!doorEdge || !floor.length || length(doorEdge) < DoorWidth + 0.2) {
-		return null;
-	}
-
-	const [ax, az] = doorEdge;
-	const dx = (doorEdge[2] - ax) / length(doorEdge);
-	const dz = (doorEdge[3] - az) / length(doorEdge);
-	const from = (length(doorEdge) - DoorWidth) / 2;
-	const to = from + DoorWidth;
 	/** The way into the house from a wall */
 	const inward = (e: number[]): [number, number] => {
 		let x = -(e[3] - e[1]) / length(e);
@@ -172,6 +162,46 @@ export default function openBuilding(
 
 		return [x, z];
 	};
+	/** Is there another building right outside this wall? Houses in a row share their side walls */
+	const isShared = (e: number[]): boolean => {
+		const [x, z] = inward(e);
+		const px = (e[0] + e[2]) / 2 - x * 0.3;
+		const pz = (e[1] + e[3]) / 2 - z * 0.3;
+
+		for (let i = 0; i + 3 <= buffers.localIdBuffer.length; i += 3) {
+			if (i >= start && i < start + size) {
+				continue;
+			}
+
+			const triangle = [readVertex(buffers, i), readVertex(buffers, i + 1), readVertex(buffers, i + 2)];
+			const n = cross(triangle[0].position, triangle[1].position, triangle[2].position);
+
+			if (!isUpright(n) && isOnTriangle(px, pz, triangle.map(v => [v.position[0], v.position[2]]))) {
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	if (!floor.length) {
+		return null;
+	}
+
+	// The longest wall which is wide enough and not against a neighbor
+	const doorEdge = edges.filter(e => length(e) >= DoorWidth + 0.2)
+		.sort((a, b) => length(b) - length(a))
+		.find(e => !isShared(e));
+
+	if (!doorEdge) {
+		return null;
+	}
+
+	const [ax, az] = doorEdge;
+	const dx = (doorEdge[2] - ax) / length(doorEdge);
+	const dz = (doorEdge[3] - az) / length(doorEdge);
+	const from = (length(doorEdge) - DoorWidth) / 2;
+	const to = from + DoorWidth;
 	const [inX, inZ] = inward(doorEdge);
 	const door = {x: ax + dx * (from + DoorWidth / 2), z: az + dz * (from + DoorWidth / 2), inX, inZ};
 	const ground = getGround(door.x, door.z);

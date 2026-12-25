@@ -69,3 +69,22 @@ describe('openBuilding', () => {
 		expect(collision.getFloorHeight(end.x, end.z, 0)).toBeNull();
 	});
 });
+
+describe('openBuilding in a row', () => {
+	it('puts the door on a wall which is not against the neighbor', () => {
+		for (const offset of [6, -6]) {
+			const {buffers, size} = house();
+			const positions = Array.from(buffers.positionBuffer as Float32Array);
+			const twice = <T extends Float32Array | Uint8Array | Uint32Array>(a: T): T => (
+				new (a.constructor as any)([...a, ...a])
+			);
+			const row: any = Object.fromEntries(Object.entries(buffers).map(([k, v]) => [k, twice(v as Float32Array)]));
+			row.positionBuffer.set(positions.map((v, i) => i % 3 === 2 ? v + offset : v), positions.length);
+			row.localIdBuffer.fill(1, size);
+
+			const {door} = openBuilding(row, 0, size, () => 0);
+
+			expect(door.z).toBeCloseTo(offset > 0 ? 100 : 106);
+		}
+	});
+});

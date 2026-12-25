@@ -25,6 +25,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
@@ -59,8 +60,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(vectorTile);
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+
+		if (isInTaiwan(lat, lon)) {
+			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale);
+		}
+
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(vectorTile);
 
 		if (isInTaiwan(lat, lon)) {
 			handlers.push(new TaiwanTownHandler(vectorTile, x, y));

@@ -5,6 +5,9 @@
 - 開工先切到 `main`，讀 `CLAUDE.md` 和 `docs/next.md`，照做。
 - 分支 `item/<單號>`，PR 開到 `main`。
 
+## 做在哪
+- 新功能直接做在主地圖的試作區（`docs/test-area.md`）；`/street/` 只用來快速試玩，只在那裡能用不算做完。
+
 ## 不准碰（別的視窗正在做）
 - `npc`、`fix/ghost-houses`、`dem-data` 分支；地形高度、走路（小黃人）。
 - `.github/workflows/`、`tools/map/`、`functions/`：推上去會直接動 R2 或線上。需要改就標 `needs-owner`，寫一句原因。

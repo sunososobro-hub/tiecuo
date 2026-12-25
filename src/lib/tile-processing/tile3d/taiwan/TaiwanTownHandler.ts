@@ -10,6 +10,7 @@ import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
+import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
@@ -185,7 +186,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree'}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -276,7 +277,7 @@ export default class TaiwanTownHandler implements Handler {
 			x: pole.x * this.mercatorScale,
 			y: pole.y * this.mercatorScale,
 			z: pole.z * this.mercatorScale,
-			scale: this.mercatorScale,
+			scale: (pole.scale ?? 1) * this.mercatorScale,
 			rotation: pole.rotation
 		})));
 
@@ -694,6 +695,13 @@ export default class TaiwanTownHandler implements Handler {
 				.filter(tree => isTilePointInTrialArea(this.tileX, this.tileY, tree.x, tree.z, size))
 				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
+			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+				node.x / this.mercatorScale, node.y / this.mercatorScale
+			])));
+			const isWeedSpot = (x: number, z: number): boolean =>
+				isTilePointInTrialArea(this.tileX, this.tileY, x, z, size) && isNearBuilding(x, z);
+			this.poles.push(...getWeeds(isWeedSpot, paths, mapped, [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
+				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
 			return [];
 		}
 

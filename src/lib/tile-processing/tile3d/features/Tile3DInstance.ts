@@ -1,9 +1,18 @@
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import AABB3D from "~/lib/math/AABB3D";
+import {
+	HouseFarDistance,
+	HouseMidDistance,
+	HouseNearDistance,
+	HouseRecipes
+} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture';
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | HouseInstanceType;
+
+/** Townhouses are drawn in three levels of detail, chosen per house and not per tile. The tile only stores `house<recipe>` */
+export type HouseInstanceType = `house${number}` | `house${number}Mid` | `house${number}Far`;
 
 export enum InstanceStructure {
 	Generic,
@@ -69,6 +78,11 @@ export const InstanceStructureSchemas: Record<InstanceStructure, InstanceStructu
 };
 
 export interface LODConfig {
+	/** Take the instances of this type, but only those within the distance range [from, to) */
+	source?: Tile3DInstanceType;
+	range?: [number, number];
+	/** Not drawn into shadow maps: the next level of detail is used instead */
+	noShadow?: boolean;
 	structure: InstanceStructure;
 	LOD0MaxDistance: number;
 	LOD1MaxDistance: number;
@@ -199,3 +213,22 @@ export default interface Tile3DInstance extends Tile3DFeature {
 	seed?: number;
 }
 
+for (let i = 0; i < HouseRecipes.length; i++) {
+	const levels: [HouseInstanceType, number, number][] = [
+		[`house${i}`, 0, HouseNearDistance],
+		[`house${i}Mid`, HouseNearDistance, HouseMidDistance],
+		[`house${i}Far`, HouseMidDistance, HouseFarDistance]
+	];
+
+	for (const [name, from, to] of levels) {
+		Tile3DInstanceLODConfig[name] = {
+			structure: InstanceStructure.Generic,
+			LOD0MaxDistance: HouseFarDistance,
+			LOD1MaxDistance: 0,
+			LOD1Fraction: 0,
+			source: `house${i}`,
+			range: [from, to],
+			noShadow: from === 0
+		};
+	}
+}

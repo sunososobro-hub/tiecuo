@@ -10,6 +10,7 @@ import MapTimeSystem from "./MapTimeSystem";
 import Vec3 from "~/lib/math/Vec3";
 import Labels from "../objects/Labels";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
+import HouseModels from "~/app/objects/models/HouseModels";
 import ModelManager from "../objects/models/ModelManager";
 import InstancedAircraftPart from "../objects/InstancedAircraftPart";
 import Terrain from "../objects/Terrain";
@@ -18,7 +19,9 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import InstancedTree from "~/app/objects/InstancedTree";
 import AdvancedInstancedObject from "~/app/objects/AdvancedInstancedObject";
 import InstancedObject from "~/app/objects/InstancedObject";
-import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import Config from "~/app/Config";
+import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
 import Utils from "~/app/Utils";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
@@ -94,6 +97,10 @@ export default class SceneSystem extends System {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel(name)));
 		}
 
+		for (const {name, model} of HouseModels.getSimpleModels()) {
+			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
+		}
+
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
 
 		this.loadModels();
@@ -107,6 +114,14 @@ export default class SceneSystem extends System {
 	}
 
 	private loadModels(): void {
+		HouseModels.loadDetailedModels()
+			.then(models => {
+				for (const {name, model} of models) {
+					this.objects.instancedObjects.get(name).setModel(model);
+				}
+			})
+			.catch(e => console.error(e));
+
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
 			ModelManager.loadModel(name)
 				.then(model => this.objects.instancedObjects.get(name).setModel(model))
@@ -176,6 +191,58 @@ export default class SceneSystem extends System {
 		}
 	}
 
+	/** Levels of detail that are chosen by the distance of every single instance */
+	private updateRangedInstances(
+		instancedObject: InstancedObject,
+		{source, range, noShadow}: LODConfig,
+		tiles: Tile[],
+		camera: Camera,
+		origin: Vec2
+	): void {
+		const isShadow = camera !== this.objects.camera;
+		const {x, y, z} = this.objects.camera.position;
+		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : range[0]);
+		const to = range[1];
+		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
+		const buffers: Float32Array[] = [];
+
+		for (const tile of tiles) {
+			const bbox = tile.getInstancesBoundingBox(source, 0);
+
+			if (
+				!bbox || tile.distanceToCamera - tileRadius > to ||
+				Math.hypot(tile.distanceToCamera + tileRadius, y) < from ||
+				!camera.isFrustumIntersectsBoundingBox(bbox.toSpace(tile.matrixWorld))
+			) {
+				continue;
+			}
+
+			const all = tile.getInstanceBufferWithTransform(source, 0, origin);
+
+			if (tile.distanceToCamera - tileRadius >= from && Math.hypot(tile.distanceToCamera + tileRadius, y) < to) {
+				buffers.push(all);
+				continue;
+			}
+
+			const picked: number[] = [];
+
+			for (let i = 0; i < all.length; i += 5) {
+				const distance = Math.hypot(all[i] + origin.x - x, all[i + 1] - y, all[i + 2] + origin.y - z);
+
+				if (distance >= from && distance < to) {
+					picked.push(all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4]);
+				}
+			}
+
+			buffers.push(new Float32Array(picked));
+		}
+
+		instancedObject.position.set(origin.x, 0, origin.y);
+		instancedObject.updateMatrix();
+		instancedObject.updateMatrixWorld();
+		instancedObject.setInstancesInterleavedBuffer(Utils.mergeTypedArrays(Float32Array, buffers));
+	}
+
 	public updateInstancedObjectsBuffers(
 		tiles: Tile[],
 		camera: Camera,
@@ -184,6 +251,12 @@ export default class SceneSystem extends System {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
+
+			if (config.source) {
+				this.updateRangedInstances(instancedObject, config, tiles, camera, origin);
+				continue;
+			}
+
 			let count = 0;
 
 			for (const tile of tiles) {

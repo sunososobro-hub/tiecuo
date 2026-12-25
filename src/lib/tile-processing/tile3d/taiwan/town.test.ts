@@ -1,0 +1,74 @@
+import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
+import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+
+const Size = 611;
+const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));
+const road = (id: number, points: number[][], roadClass = 'residential'): any => ({
+	type: 'polyline', osmReference: {type: 1, id}, nodes: nodes(points),
+	descriptor: {type: 'path', pathType: 'roadway', roadClass, width: 6}
+});
+const grid = Array.from({length: 8}, (_, i) => 40 + i * 75).flatMap((v, i) => [
+	road(i * 2 + 1, [[v, 0], [v, Size]]), road(i * 2 + 2, [[0, v], [Size, v]])
+]);
+const field = [[200, 200], [330, 200], [330, 330], [200, 330], [200, 200]];
+
+function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = () => 0): Tile3DInstance[] {
+	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, 54822, 28050);
+	handler.setMercatorScale(1);
+	const request = handler.getRequestedHeightPositions();
+	request?.callback(Float64Array.from({length: request.positions.length / 2}, (_, i) => getHeight(request.positions[i * 2])));
+
+	return handler.getFeatures();
+}
+
+/** Points spread over the lot, a little inside of its edges */
+function getLot({x, z, rotation}: Tile3DInstance): number[][] {
+	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+
+	return [-0.45, 0, 0.45].flatMap(u => [0.03, 0.25, 0.5, 0.75, 0.97].map(v => [
+		x + fz * u * HouseWidth - fx * v * HouseDepth, z - fx * u * HouseWidth - fz * v * HouseDepth
+	]));
+}
+
+function isInLot([px, pz]: number[], {x, z, rotation}: Tile3DInstance): boolean {
+	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+	const [lx, lz] = [(px - x) * fz - (pz - z) * fx, (px - x) * fx + (pz - z) * fz];
+
+	return Math.abs(lx) < HouseWidth / 2 - 0.1 && lz < -0.1 && lz > 0.1 - HouseDepth;
+}
+
+describe('Taiwan town', () => {
+	it('should fill a town with houses that do not overlap each other, roads or the edge of the tile', () => {
+		const houses = build(grid);
+		expect(houses.length).toBeGreaterThan(500);
+
+		for (const house of houses) {
+			for (const point of getLot(house)) {
+				expect(Math.min(...point)).toBeGreaterThanOrEqual(0);
+				expect(Math.max(...point)).toBeLessThanOrEqual(Size + 0.5);
+				expect(point.some(v => Math.abs((v - 40 + 37.5) % 75 - 37.5) < 3)).toBe(false);
+				expect(houses.some(other => other !== house && isInLot(point, other))).toBe(false);
+			}
+		}
+	});
+
+	it('should be the same every time', () => {
+		expect(build(grid)).toEqual(build(grid));
+	});
+
+	it('should keep out of everything that is drawn on the map', () => {
+		const area: any = {type: 'area', osmReference: null, descriptor: {type: 'farmland'}, rings: [{type: 0, nodes: nodes(field)}]};
+
+		for (const house of build(grid, [area])) {
+			expect(getLot(house).some(([x, z]) => x > 200 && x < 330 && z > 200 && z < 330)).toBe(false);
+		}
+	});
+
+	it('should leave the countryside, motorways and steep slopes empty', () => {
+		expect(build([road(1, [[0, 300], [Size, 300]])])).toHaveLength(0);
+		expect(build(grid.map((r, i) => road(i, r.nodes.map((n: any) => [n.x, n.y]), 'motorway')))).toHaveLength(0);
+		expect(build(grid, [], x => x)).toHaveLength(0);
+	});
+});

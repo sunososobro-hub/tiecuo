@@ -7,6 +7,8 @@ export interface ModelSourceBuffers {
 	position: Float32Array;
 	normal: Float32Array;
 	uv: Float32Array;
+	/** sRGB, multiplied with the palette. For models whose color changes smoothly */
+	color?: Float32Array;
 	indices: Uint32Array;
 	boundingBox: AABB3D;
 }

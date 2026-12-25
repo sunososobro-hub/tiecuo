@@ -16,6 +16,8 @@ export interface VectorPolylineDescriptor {
 	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway';
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
 	wallType?: 'stone' | 'concrete' | 'hedge';
+	/** OSM highway value of a roadway */
+	roadClass?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
 	fenceMaterial?: 'wood' | 'chainLink' | 'metal' | 'concrete';

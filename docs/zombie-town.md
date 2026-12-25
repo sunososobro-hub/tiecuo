@@ -4,7 +4,7 @@
 - 地圖畫出來之後，要拿來做一個殭屍遊戲
 - 擔心把大家的家畫進遊戲會敏感
 - 想先把模型都抽到 R2，再精修
-- 補房子（沿路自動長透天厝）和騎樓先放著，他要先看效果
+- 樣品街他看過，說可以；**先照規則把台灣地圖建起來，再加殭屍**（14:13）。規則在 [`map-rules.md`](map-rules.md)
 
 ## Claude 的建議（owner 還沒點頭）
 - 不要先畫完整個台灣。第一版：一條街、玩家、二十隻殭屍、爬得上去的鐵皮屋頂
@@ -17,7 +17,7 @@
 
 ## 模型現況
 - 路邊設施 10 件、機具 3 件、樹的平面圖：在 meshmoor，推 `main` 會自動送 R2
-- 房子：零件做好了（23 件，meshmoor `styles/taiwan/lowpoly/house_parts/`，拼法在那個畫風的 README）。樣品街在 `/street/`，**等 owner 看過點頭再接進地圖或遊戲**。地圖上的房子還是 `src/lib/tile-processing/tile3d/taiwan` 用程式拉的方塊
+- 房子：零件做好了（23 件，meshmoor `styles/taiwan/lowpoly/house_parts/`，拼法在那個畫風的 README）。樣品街在 `/street/`。地圖沿路自動長的透天厝已經用這些零件（`map-rules.md`）；OpenStreetMap 原本就有畫的房子還是 `buildingStyle.ts` 的方塊
 - 地面、外牆、屋頂貼圖還是 Streets GL 的，來源不明，遊戲不要用
 
 ## 踩過的坑

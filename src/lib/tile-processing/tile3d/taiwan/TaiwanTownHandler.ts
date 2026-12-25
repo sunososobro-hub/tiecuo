@@ -1,0 +1,435 @@
+import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
+import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import SeededRandom from "~/lib/math/SeededRandom";
+import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+
+// Rows of made-up townhouses along roads where the map has no buildings. The rules are explained in docs/map-rules.md.
+// All sizes are in meters
+
+const TileSize = 611.4962158203125;
+const CellSize = 50;
+
+/** Roads that get houses, and the share of tall houses (three upper floors) along them */
+const RoadClasses: Record<string, number> = {
+	primary: 0.6, secondary: 0.5, tertiary: 0.35, unclassified: 0.1, residential: 0.15, living_street: 0.15
+};
+/** Road length around a place, in km per square km: nothing is built below the first, everything above the second */
+const RuralDensity = 5;
+const TownDensity = 11;
+const DensityCells = 3;
+
+const Setback = 0.6;
+const RoadClearance = 0.35;
+const RailwayClearance = 4;
+const CornerClearance = 5;
+const RowLength: [number, number] = [4, 11];
+const AlleyWidth: [number, number] = [2.2, 4.5];
+const RepeatProbability = 0.35;
+const MaxSlope = 3.5;
+const RetryStep = 1.5;
+
+interface Path {
+	points: [number, number][];
+	halfWidth: number;
+	clearance: number;
+	roadClass: string | null;
+	id: number;
+}
+
+interface House {
+	x: number;
+	z: number;
+	/** Direction the front faces */
+	fx: number;
+	fz: number;
+	recipe: number;
+	y: number;
+}
+
+class Grid<T> {
+	private readonly cells: Map<number, T[]> = new Map();
+
+	private forEachKey(minX: number, minZ: number, maxX: number, maxZ: number, callback: (key: number) => void): void {
+		for (let i = Math.floor(minX / CellSize); i <= Math.floor(maxX / CellSize); i++) {
+			for (let j = Math.floor(minZ / CellSize); j <= Math.floor(maxZ / CellSize); j++) {
+				callback(i * 10000 + j);
+			}
+		}
+	}
+
+	public add(item: T, minX: number, minZ: number, maxX: number, maxZ: number): void {
+		this.forEachKey(minX, minZ, maxX, maxZ, key => {
+			if (!this.cells.has(key)) {
+				this.cells.set(key, []);
+			}
+
+			this.cells.get(key).push(item);
+		});
+	}
+
+	public find(minX: number, minZ: number, maxX: number, maxZ: number): Set<T> {
+		const found = new Set<T>();
+
+		this.forEachKey(minX, minZ, maxX, maxZ, key => this.cells.get(key)?.forEach(item => found.add(item)));
+
+		return found;
+	}
+}
+
+/** Does the segment touch the box [-halfWidth, halfWidth] x [minZ, maxZ]? */
+function segmentTouchesBox(
+	ax: number, az: number, bx: number, bz: number,
+	halfWidth: number, minZ: number, maxZ: number
+): boolean {
+	let start = 0;
+	let end = 1;
+
+	for (const [a, d, min, max] of [[ax, bx - ax, -halfWidth, halfWidth], [az, bz - az, minZ, maxZ]]) {
+		if (Math.abs(d) < 1e-9) {
+			if (a < min || a > max) {
+				return false;
+			}
+
+			continue;
+		}
+
+		const t0 = (min - a) / d;
+		const t1 = (max - a) / d;
+		start = Math.max(start, Math.min(t0, t1));
+		end = Math.min(end, Math.max(t0, t1));
+	}
+
+	return start <= end;
+}
+
+function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boolean {
+	let inside = false;
+
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [xi, zi] = polygon[i];
+		const [xj, zj] = polygon[j];
+
+		if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) {
+			inside = !inside;
+		}
+	}
+
+	return inside;
+}
+
+export default class TaiwanTownHandler implements Handler {
+	private mercatorScale: number = 1;
+	private houses: House[] = null;
+
+	public constructor(
+		private readonly collection: VectorFeatureCollection,
+		private readonly tileX: number,
+		private readonly tileY: number
+	) {
+	}
+
+	public setRoadGraph(): void {
+
+	}
+
+	public setMercatorScale(scale: number): void {
+		this.mercatorScale = scale;
+	}
+
+	public getRequestedHeightPositions(): RequestedHeightParams {
+		this.houses = this.createHouses();
+
+		if (this.houses.length === 0) {
+			return null;
+		}
+
+		const positions: number[] = [];
+
+		for (const house of this.houses) {
+			for (const [x, z] of [[-1, 0], [1, 0], [1, -HouseDepth], [-1, -HouseDepth]]) {
+				positions.push(...this.toWorld(house, x * HouseWidth / 2, z).map(v => v * this.mercatorScale));
+			}
+		}
+
+		return {
+			positions: new Float64Array(positions),
+			callback: (heights: Float64Array): void => {
+				this.houses = this.houses.filter((house, i) => {
+					const corners = Array.from(heights.slice(i * 4, i * 4 + 4));
+					house.y = Math.max(...corners);
+
+					return house.y - Math.min(...corners) < MaxSlope;
+				});
+			}
+		};
+	}
+
+	public getFeatures(): Tile3DInstance[] {
+		return this.houses.map(house => ({
+			type: 'instance',
+			instanceType: `house${house.recipe}`,
+			x: house.x * this.mercatorScale,
+			y: house.y * this.mercatorScale,
+			z: house.z * this.mercatorScale,
+			scale: this.mercatorScale,
+			rotation: Math.atan2(house.fx, house.fz)
+		}));
+	}
+
+	private toWorld({x, z, fx, fz}: House, localX: number, localZ: number): [number, number] {
+		return [x + fz * localX + fx * localZ, z - fx * localX + fz * localZ];
+	}
+
+	private toLocal({x, z, fx, fz}: House, worldX: number, worldZ: number): [number, number] {
+		return [(worldX - x) * fz - (worldZ - z) * fx, (worldX - x) * fx + (worldZ - z) * fz];
+	}
+
+	private getPaths(): Path[] {
+		const paths: Path[] = [];
+
+		for (const {descriptor, nodes, osmReference} of this.collection.polylines) {
+			if ((descriptor.type !== 'path' && descriptor.type !== 'waterway') || nodes.length < 2) {
+				continue;
+			}
+
+			const isRailway = descriptor.pathType === 'railway';
+			const isRoad = descriptor.pathType === 'roadway' && descriptor.roadClass in RoadClasses;
+
+			paths.push({
+				points: nodes.map(node => [node.x / this.mercatorScale, node.y / this.mercatorScale]),
+				halfWidth: (descriptor.width || 2) / 2,
+				clearance: isRailway ? RailwayClearance : RoadClearance,
+				roadClass: isRoad ? descriptor.roadClass : null,
+				id: osmReference?.id || 0
+			});
+		}
+
+		return paths;
+	}
+
+	private createHouses(): House[] {
+		const size = TileSize / this.mercatorScale;
+		const paths = this.getPaths();
+		const roads = paths.filter(path => path.roadClass !== null);
+		const density = this.getDensityMap(roads, size);
+		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
+		const areas = new Grid<[number, number][]>();
+		const houseGrid = new Grid<House>();
+		const houses: House[] = [];
+		const maxWidths = new Map<string, number>();
+		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
+
+		for (const path of paths) {
+			// Sidewalks are separate, wider paths with the same points
+			maxWidths.set(getKey(path), Math.max(maxWidths.get(getKey(path)) ?? 0, path.halfWidth));
+
+			for (let i = 0; i < path.points.length - 1; i++) {
+				const [a, b] = [path.points[i], path.points[i + 1]];
+				const reach = path.halfWidth + path.clearance;
+
+				segments.add(
+					{a, b, reach},
+					Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach,
+					Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach
+				);
+			}
+		}
+
+		// Everything drawn on the map stays: buildings, water, fields, woods, parks, parking lots
+		for (const area of this.collection.areas) {
+			for (const ring of area.rings) {
+				const polygon = ring.nodes.map(node => <[number, number]>[
+					node.x / this.mercatorScale, node.y / this.mercatorScale
+				]);
+				const xs = polygon.map(p => p[0]);
+				const zs = polygon.map(p => p[1]);
+
+				areas.add(polygon, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+			}
+		}
+
+		const fits = (house: House): boolean => {
+			const corners = [[-1, 0], [1, 0], [1, -HouseDepth], [-1, -HouseDepth]]
+				.map(([x, z]) => this.toWorld(house, x * HouseWidth / 2, z));
+			const xs = corners.map(c => c[0]);
+			const zs = corners.map(c => c[1]);
+			const box: [number, number, number, number] = [
+				Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)
+			];
+
+			// A house belongs to one tile only
+			if (box[0] < 0 || box[1] < 0 || box[2] > size || box[3] > size) {
+				return false;
+			}
+
+			for (const {a, b, reach} of segments.find(...box)) {
+				if (segmentTouchesBox(
+					...this.toLocal(house, ...a), ...this.toLocal(house, ...b),
+					HouseWidth / 2 + reach, -HouseDepth - reach, reach
+				)) {
+					return false;
+				}
+			}
+
+			for (const polygon of areas.find(...box)) {
+				for (const x of [-0.5, 0, 0.5]) {
+					for (const z of [0, 0.25, 0.5, 0.75, 1]) {
+						if (isInsidePolygon(...this.toWorld(house, x * HouseWidth, -z * HouseDepth), polygon)) {
+							return false;
+						}
+					}
+				}
+
+				for (let i = 0; i < polygon.length - 1; i++) {
+					if (segmentTouchesBox(
+						...this.toLocal(house, ...polygon[i]), ...this.toLocal(house, ...polygon[i + 1]),
+						HouseWidth / 2, -HouseDepth, 0
+					)) {
+						return false;
+					}
+				}
+			}
+
+			for (const other of houseGrid.find(...box)) {
+				// Shrunk a little: neighbors share a wall
+				const e = 0.05;
+				const ring = [[-1, 0], [1, 0], [1, -1], [-1, -1], [-1, 0]].map(([x, z]) => this.toLocal(
+					house, ...this.toWorld(other, x * (HouseWidth / 2 - e), z === 0 ? -e : e - HouseDepth)
+				));
+
+				if (Math.max(Math.abs(ring[0][0] + ring[2][0]) / 2 / (HouseWidth / 2), Math.abs((ring[0][1] + ring[2][1]) / 2 + HouseDepth / 2) / (HouseDepth / 2)) < 0.9) {
+					return false;
+				}
+
+				for (let i = 0; i < 4; i++) {
+					if (segmentTouchesBox(
+						ring[i][0], ring[i][1], ring[i + 1][0], ring[i + 1][1],
+						HouseWidth / 2 - e, -HouseDepth + e, -e
+					)) {
+						return false;
+					}
+				}
+			}
+
+			houseGrid.add(house, ...box);
+
+			return true;
+		};
+
+		// Wide roads first: they get the corners
+		roads.sort((a, b) => b.halfWidth - a.halfWidth || a.id - b.id);
+
+		for (const road of roads) {
+			const setback = (maxWidths.get(getKey(road)) ?? road.halfWidth) + Setback;
+
+			for (const side of [-1, 1]) {
+				const [startX, startZ] = road.points[0];
+				const rnd = new SeededRandom(Math.floor(
+					(road.id % 1e6) * 7 + side * 3 + startX * 13 + startZ * 29 + this.tileX * 31 + this.tileY * 17
+				));
+				const between = ([min, max]: [number, number]): number => min + rnd.generate() * (max - min);
+				let rowLeft = Math.round(between(RowLength));
+				let previous = -1;
+
+				for (let i = 0; i < road.points.length - 1; i++) {
+					const [ax, az] = road.points[i];
+					const [bx, bz] = road.points[i + 1];
+					const length = Math.hypot(bx - ax, bz - az);
+					const dx = (bx - ax) / length;
+					const dz = (bz - az) / length;
+					const nx = -dz * side;
+					const nz = dx * side;
+					let position = i === 0 ? CornerClearance : 0;
+
+					while (position + HouseWidth <= length) {
+						if (rowLeft === 0) {
+							position += between(AlleyWidth);
+							rowLeft = Math.round(between(RowLength));
+							previous = -1;
+							continue;
+						}
+
+						const center = position + HouseWidth / 2;
+						const x = ax + dx * center + nx * setback;
+						const z = az + dz * center + nz * setback;
+
+						if (rnd.generate() > density(x, z)) {
+							position += HouseWidth * (1 + Math.floor(rnd.generate() * 4));
+							previous = -1;
+							continue;
+						}
+
+						const isRepeated = previous !== -1 && rnd.generate() < RepeatProbability;
+						const recipe = isRepeated ? previous : this.pickRecipe(rnd, RoadClasses[road.roadClass]);
+						const house: House = {x, z, fx: -nx, fz: -nz, recipe, y: 0};
+
+						if (fits(house)) {
+							houses.push(house);
+							position += HouseWidth;
+							previous = recipe;
+							--rowLeft;
+						} else {
+							position += RetryStep;
+							previous = -1;
+						}
+					}
+				}
+			}
+		}
+
+		return houses;
+	}
+
+	private pickRecipe(rnd: SeededRandom, tallShare: number): number {
+		const random = rnd.generate();
+		const floors = random < tallShare ? 3 : (random < tallShare + (1 - tallShare) * 0.65 ? 2 : 1);
+		const candidates = HouseRecipes.map((_, i) => i).filter(i => HouseRecipes[i].floors.length === floors);
+
+		return candidates[Math.floor(rnd.generate() * candidates.length)];
+	}
+
+	/** Chance that a lot is built on, from how many roads there are around it */
+	private getDensityMap(roads: Path[], size: number): (x: number, z: number) => number {
+		const count = Math.ceil(size / 100);
+		const cell = size / count;
+		const lengths = new Float64Array(count * count);
+
+		for (const {points} of roads) {
+			for (let i = 0; i < points.length - 1; i++) {
+				const length = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+				const steps = Math.ceil(length / 10);
+
+				for (let j = 0; j < steps; j++) {
+					const t = (j + 0.5) / steps;
+					const x = Math.floor((points[i][0] + (points[i + 1][0] - points[i][0]) * t) / cell);
+					const z = Math.floor((points[i][1] + (points[i + 1][1] - points[i][1]) * t) / cell);
+
+					if (x >= 0 && z >= 0 && x < count && z < count) {
+						lengths[x * count + z] += length / steps;
+					}
+				}
+			}
+		}
+
+		return (px, pz) => {
+			const radius = (DensityCells - 1) / 2;
+			const cx = Math.floor(px / cell);
+			const cz = Math.floor(pz / cell);
+			let length = 0;
+			let area = 0;
+
+			for (let x = Math.max(0, cx - radius); x <= Math.min(count - 1, cx + radius); x++) {
+				for (let z = Math.max(0, cz - radius); z <= Math.min(count - 1, cz + radius); z++) {
+					length += lengths[x * count + z];
+					area += cell * cell;
+				}
+			}
+
+			// m per m² to km per km²
+			const density = area > 0 ? length / area * 1000 : 0;
+
+			return Math.min(1, Math.max(0, (density - RuralDensity) / (TownDensity - RuralDensity))) * 0.96;
+		};
+	}
+}

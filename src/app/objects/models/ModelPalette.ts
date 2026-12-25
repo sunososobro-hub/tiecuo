@@ -6,7 +6,7 @@ const Size = 64;
 // Colors closer than this share a texel
 const QuantizationStep = 4;
 
-const linearToSRGB = (x: number): number => x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+export const linearToSRGB = (x: number): number => x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
 
 /** One small texture with all the colors used by models. Every vertex points at the texel of its color */
 export default new class ModelPalette {

@@ -4,6 +4,8 @@ export interface GLBGeometry {
 	/** Linear RGB, one color per vertex */
 	color: Float32Array;
 	indices: Uint32Array;
+	/** 1 for vertices of nodes called `tint…`: the game decides their color */
+	tint: Uint8Array;
 }
 
 const JSONHeaderOffset = 12;
@@ -90,8 +92,9 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const normal: number[] = [];
 	const color: number[] = [];
 	const indices: number[] = [];
+	const tint: number[] = [];
 
-	const addPrimitive = (primitive: any, m: number[]): void => {
+	const addPrimitive = (primitive: any, m: number[], isTinted: boolean): void => {
 		const positions = readAccessor(primitive.attributes.POSITION).values;
 		const normals = readAccessor(primitive.attributes.NORMAL).values;
 		const colors = primitive.attributes.COLOR_0 !== undefined ? readAccessor(primitive.attributes.COLOR_0) : null;
@@ -105,6 +108,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 			const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
 			const n = [0, 1, 2].map(k => m[k] * nx + m[4 + k] * ny + m[8 + k] * nz);
 			const length = Math.hypot(n[0], n[1], n[2]) || 1;
+
+			tint.push(isTinted ? 1 : 0);
 
 			for (let k = 0; k < 3; k++) {
 				position.push(m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]);
@@ -127,7 +132,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		if (node.mesh !== undefined) {
 			for (const primitive of gltf.meshes[node.mesh].primitives) {
-				addPrimitive(primitive, matrix);
+				addPrimitive(primitive, matrix, (node.name ?? '').startsWith('tint'));
 			}
 		}
 
@@ -146,6 +151,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		position: new Float32Array(position),
 		normal: new Float32Array(normal),
 		color: new Float32Array(color),
-		indices: new Uint32Array(indices)
+		indices: new Uint32Array(indices),
+		tint: new Uint8Array(tint)
 	};
 }

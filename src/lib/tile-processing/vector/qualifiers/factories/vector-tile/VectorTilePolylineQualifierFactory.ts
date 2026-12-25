@@ -53,6 +53,7 @@ export default class VectorTilePolylineQualifierFactory extends AbstractQualifie
 						data: {
 							type: 'path',
 							pathType: 'roadway',
+							roadClass: <string>tags.pathType,
 							pathMaterial: params.material,
 							lanesForward: lanes.forward,
 							lanesBackward: lanes.backward,

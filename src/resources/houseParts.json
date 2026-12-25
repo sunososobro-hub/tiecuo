@@ -1,0 +1,301 @@
+{
+	"arcade": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/arcade.glb",
+		"local": "/models/arcade.glb",
+		"sockets": {
+			"shutter": [
+				[
+					0,
+					0.15,
+					-3.2
+				]
+			],
+			"room": [
+				[
+					0,
+					0,
+					0
+				]
+			],
+			"up": [
+				[
+					0,
+					3.6,
+					0
+				]
+			]
+		}
+	},
+	"room": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/room.glb",
+		"local": "/models/room.glb",
+		"sockets": {
+			"window_half": [
+				[
+					1.1,
+					1,
+					-12,
+					180
+				]
+			]
+		}
+	},
+	"shutter": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter.glb",
+		"local": "/models/shutter.glb",
+		"sockets": {}
+	},
+	"shutter_half": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_half.glb",
+		"local": "/models/shutter_half.glb",
+		"sockets": {}
+	},
+	"shutter_dented": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_dented.glb",
+		"local": "/models/shutter_dented.glb",
+		"sockets": {}
+	},
+	"shell": {
+		"path": "styles/taiwan/lowpoly/house_parts/walls/shell.glb",
+		"local": "/models/shell.glb",
+		"sockets": {
+			"window_half": [
+				[
+					-1,
+					1,
+					-12,
+					180
+				]
+			],
+			"window_bath": [
+				[
+					1.2,
+					1.75,
+					-12,
+					180
+				]
+			],
+			"ac": [
+				[
+					-1.9,
+					0.45,
+					-12,
+					180
+				]
+			],
+			"up": [
+				[
+					0,
+					3.3,
+					0
+				]
+			]
+		}
+	},
+	"front_wide": {
+		"path": "styles/taiwan/lowpoly/house_parts/walls/front_wide.glb",
+		"local": "/models/front_wide.glb",
+		"sockets": {
+			"window_wide": [
+				[
+					0,
+					1,
+					0
+				]
+			],
+			"ac": [
+				[
+					1.62,
+					0.3,
+					0
+				]
+			],
+			"up": [
+				[
+					0,
+					3.3,
+					0
+				]
+			]
+		}
+	},
+	"front_two": {
+		"path": "styles/taiwan/lowpoly/house_parts/walls/front_two.glb",
+		"local": "/models/front_two.glb",
+		"sockets": {
+			"window_half": [
+				[
+					-1.05,
+					1,
+					0
+				],
+				[
+					1.05,
+					1,
+					0
+				]
+			],
+			"ac": [
+				[
+					-1.05,
+					0.22,
+					0
+				]
+			],
+			"up": [
+				[
+					0,
+					3.3,
+					0
+				]
+			]
+		}
+	},
+	"front_balcony": {
+		"path": "styles/taiwan/lowpoly/house_parts/walls/front_balcony.glb",
+		"local": "/models/front_balcony.glb",
+		"sockets": {
+			"door_balcony": [
+				[
+					0,
+					0.12,
+					-1.3
+				]
+			],
+			"ac": [
+				[
+					-1.4,
+					0.1,
+					-1.05,
+					90
+				]
+			],
+			"up": [
+				[
+					0,
+					3.3,
+					0
+				]
+			]
+		}
+	},
+	"window_wide": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/window_wide.glb",
+		"local": "/models/window_wide.glb",
+		"sockets": {}
+	},
+	"window_half": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/window_half.glb",
+		"local": "/models/window_half.glb",
+		"sockets": {}
+	},
+	"window_bath": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/window_bath.glb",
+		"local": "/models/window_bath.glb",
+		"sockets": {}
+	},
+	"door_balcony": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/door_balcony.glb",
+		"local": "/models/door_balcony.glb",
+		"sockets": {}
+	},
+	"grille_wide": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/grille_wide.glb",
+		"local": "/models/grille_wide.glb",
+		"sockets": {}
+	},
+	"grille_half": {
+		"path": "styles/taiwan/lowpoly/house_parts/windows/grille_half.glb",
+		"local": "/models/grille_half.glb",
+		"sockets": {}
+	},
+	"ac_split": {
+		"path": "styles/taiwan/lowpoly/house_parts/utilities/ac_split.glb",
+		"local": "/models/ac_split.glb",
+		"sockets": {}
+	},
+	"ac_window": {
+		"path": "styles/taiwan/lowpoly/house_parts/utilities/ac_window.glb",
+		"local": "/models/ac_window.glb",
+		"sockets": {}
+	},
+	"roof_flat": {
+		"path": "styles/taiwan/lowpoly/house_parts/roofs/roof_flat.glb",
+		"local": "/models/roof_flat.glb",
+		"sockets": {
+			"stair_house": [
+				[
+					0,
+					0,
+					-8.6
+				]
+			],
+			"water_tank": [
+				[
+					-1,
+					0,
+					-10.6
+				],
+				[
+					1,
+					0,
+					-10.6
+				]
+			],
+			"roof_tin": [
+				[
+					0,
+					0,
+					0
+				]
+			],
+			"tin_room": [
+				[
+					0,
+					0,
+					-4.2
+				]
+			]
+		}
+	},
+	"stair_house": {
+		"path": "styles/taiwan/lowpoly/house_parts/roofs/stair_house.glb",
+		"local": "/models/stair_house.glb",
+		"sockets": {
+			"window_bath": [
+				[
+					0.7,
+					1.2,
+					0
+				]
+			],
+			"water_tank": [
+				[
+					0,
+					2.54,
+					-1.7
+				]
+			]
+		}
+	},
+	"roof_tin": {
+		"path": "styles/taiwan/lowpoly/house_parts/roofs/roof_tin.glb",
+		"local": "/models/roof_tin.glb",
+		"sockets": {}
+	},
+	"tin_room": {
+		"path": "styles/taiwan/lowpoly/house_parts/roofs/tin_room.glb",
+		"local": "/models/tin_room.glb",
+		"sockets": {}
+	},
+	"water_tank": {
+		"path": "styles/taiwan/lowpoly/house_parts/utilities/water_tank.glb",
+		"local": "/models/water_tank.glb",
+		"sockets": {}
+	},
+	"water_tank_flat": {
+		"path": "styles/taiwan/lowpoly/house_parts/utilities/water_tank_flat.glb",
+		"local": "/models/water_tank_flat.glb",
+		"sockets": {}
+	}
+}

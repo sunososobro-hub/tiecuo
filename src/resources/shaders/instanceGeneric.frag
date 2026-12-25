@@ -2,6 +2,7 @@
 #include <gBufferOut>
 
 in vec2 vUv;
+in vec3 vColor;
 in vec3 vNormal;
 in vec3 vPosition;
 in vec4 vClipPos;
@@ -38,7 +39,7 @@ void main() {
         discard;
     }
 
-    outColor = vec4(color.rgb, 1);
+    outColor = vec4(color.rgb * vColor, 1);
     outGlow = vec3(0);
     outNormal = packNormal(getNormal());
     outRoughnessMetalnessF0 = vec3(0.8, 0, 0.03);

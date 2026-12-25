@@ -50,6 +50,17 @@ export default class GenericInstancedObject extends InstancedObject {
 					})
 				}),
 				renderer.createAttribute({
+					name: 'color',
+					size: 3,
+					type: RendererTypes.AttributeType.Float32,
+					format: RendererTypes.AttributeFormat.Float,
+					normalized: false,
+					buffer: renderer.createAttributeBuffer({
+						data: this.instanceBuffers.color ??
+							new Float32Array(this.instanceBuffers.position.length).fill(1)
+					})
+				}),
+				renderer.createAttribute({
 					name: 'instancePosition',
 					size: 3,
 					type: RendererTypes.AttributeType.Float32,

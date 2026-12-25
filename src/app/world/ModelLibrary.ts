@@ -1,4 +1,5 @@
 import modelList from '~/resources/models.json';
+import houseParts from '~/resources/houseParts.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -18,6 +19,7 @@ interface LibraryModel extends LibraryFile {
 }
 
 const Models = modelList.models as Record<string, LibraryModel>;
+const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 
 /**
@@ -49,9 +51,13 @@ export default new class ModelLibrary {
 	}
 
 	public async loadModel(name: string): Promise<GLBGeometry> {
+		return this.loadFile(Models[name], name);
+	}
+
+	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
 		await this.ready;
 
-		for (const url of this.getURLs(Models[name])) {
+		for (const url of this.getURLs(file)) {
 			try {
 				const response = await fetch(url);
 
@@ -66,6 +72,11 @@ export default new class ModelLibrary {
 		}
 
 		throw new Error(`Failed to load model ${name}`);
+	}
+
+	/** A part of the townhouses: no size is known for these, they are only used to build whole houses */
+	public async loadHousePart(name: string): Promise<GLBGeometry> {
+		return this.loadFile(HouseParts[name], name);
 	}
 
 	private getURLs(file: LibraryFile): string[] {

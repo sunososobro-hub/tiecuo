@@ -9,6 +9,7 @@ export const RoomHeight = 3.4;
 export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
+const GroundSamples = 6;
 
 export interface Vertex {
 	position: number[];
@@ -112,13 +113,6 @@ export default function openBuilding(
 
 	const base = source.reduce((min, v) => Math.min(min, v.position[1]), Infinity);
 	const top = source.reduce((max, v) => Math.max(max, v.position[1]), -Infinity);
-
-	if (top - base < DoorHeight + 0.2) {
-		return null;
-	}
-
-	const height = Math.min(RoomHeight, top - base - 0.05);
-	const doorHeight = Math.min(DoorHeight, height - 0.1);
 	const edges: number[][] = [];
 	const floor: number[][][] = [];
 	let winding = 0;
@@ -188,6 +182,28 @@ export default function openBuilding(
 		return null;
 	}
 
+	// The walls may start deep in the ground (a foundation on a slope). The floor goes on the highest ground under
+	// the house, or the terrain would come up through it
+	let level = base;
+
+	for (const [a, b, c] of floor) {
+		for (let i = 0; i <= GroundSamples; i++) {
+			for (let j = 0; i + j <= GroundSamples; j++) {
+				const [u, v] = [i / GroundSamples, j / GroundSamples];
+				const at = (axis: number): number => a[axis] + (b[axis] - a[axis]) * u + (c[axis] - a[axis]) * v;
+
+				level = Math.max(level, getGround(at(0), at(1)) ?? base);
+			}
+		}
+	}
+
+	if (top - level < DoorHeight + 0.2) {
+		return null;
+	}
+
+	const height = Math.min(RoomHeight, top - level - 0.05);
+	const doorHeight = Math.min(DoorHeight, height - 0.1);
+
 	// The longest wall which is wide enough and not against a neighbor
 	const doorEdge = edges.filter(e => length(e) >= DoorWidth + 0.2)
 		.sort((a, b) => length(b) - length(a))
@@ -206,7 +222,8 @@ export default function openBuilding(
 	const door = {x: ax + dx * (from + DoorWidth / 2), z: az + dz * (from + DoorWidth / 2), inX, inZ};
 	const ground = getGround(door.x, door.z);
 
-	if (ground !== null && base > ground + 1) {
+	// Too high above the street to step in
+	if (ground !== null && level > ground + 1) {
 		return null;
 	}
 
@@ -229,7 +246,8 @@ export default function openBuilding(
 		vertices.push(
 			...fan(clip(triangle, v => from - along(v))),
 			...fan(clip(triangle, v => along(v) - to)),
-			...fan(clip(middle, v => v.position[1] - base - doorHeight))
+			...fan(clip(middle, v => v.position[1] - level - doorHeight)),
+			...fan(clip(middle, v => level - v.position[1]))
 		);
 	}
 
@@ -269,13 +287,13 @@ export default function openBuilding(
 			const qx = x0 + (x1 - x0) * q, qz = z0 + (z1 - z0) * q;
 
 			quad(
-				[at(px, pz, bottom), at(qx, qz, bottom), at(qx, qz, base + height), at(px, pz, base + height)],
+				[at(px, pz, bottom), at(qx, qz, bottom), at(qx, qz, level + height), at(px, pz, level + height)],
 				[nx, 0, nz], ExtrudedTextures.FacadePlasterWall, wallColor
 			);
 		};
 
 		if (!onDoorLine) {
-			piece(0, 1, base);
+			piece(0, 1, level);
 			continue;
 		}
 
@@ -286,15 +304,15 @@ export default function openBuilding(
 			.map(t => Math.max(0, Math.min(1, t)));
 
 		if (p > 0) {
-			piece(0, p, base);
+			piece(0, p, level);
 		}
 
 		if (q < 1) {
-			piece(q, 1, base);
+			piece(q, 1, level);
 		}
 
 		if (q > p) {
-			piece(p, q, base + doorHeight);
+			piece(p, q, level + doorHeight);
 		}
 	}
 
@@ -304,15 +322,29 @@ export default function openBuilding(
 		const x2 = x + inX * WallThickness, z2 = z + inZ * WallThickness;
 
 		quad(
-			[[x, base, z], [x2, base, z2], [x2, base + doorHeight, z2], [x, base + doorHeight, z]],
+			[[x, level, z], [x2, level, z2], [x2, level + doorHeight, z2], [x, level + doorHeight, z]],
 			[dx * facing, 0, dz * facing], ExtrudedTextures.FacadePlasterWall, [150, 120, 95]
+		);
+	}
+
+	// The door itself, standing open into the room. Closing and locking it is not here yet
+	const hinge = [ax + dx * from + inX * WallThickness, az + dz * from + inZ * WallThickness];
+	const free = [hinge[0] + inX * DoorWidth, hinge[1] + inZ * DoorWidth];
+
+	for (const facing of [1, -1]) {
+		quad(
+			[
+				[hinge[0], level + FloorLift, hinge[1]], [free[0], level + FloorLift, free[1]],
+				[free[0], level + doorHeight, free[1]], [hinge[0], level + doorHeight, hinge[1]]
+			],
+			[dx * facing, 0, dz * facing], ExtrudedTextures.FacadePlasterWall, [120, 82, 52]
 		);
 	}
 
 	for (const t of floor) {
 		for (const [y, up, textureId, color] of [
-			[base + FloorLift, 1, ExtrudedTextures.RoofConcrete, [196, 180, 160]],
-			[base + height, -1, ExtrudedTextures.FacadePlasterWall, [235, 232, 224]]
+			[level + FloorLift, 1, ExtrudedTextures.RoofConcrete, [196, 180, 160]],
+			[level + height, -1, ExtrudedTextures.FacadePlasterWall, [235, 232, 224]]
 		] as [number, number, number, number[]][]) {
 			const points = t.map(([x, z]) => [x, y, z]);
 
@@ -321,5 +353,5 @@ export default function openBuilding(
 		}
 	}
 
-	return {vertices, floor, floorHeight: base + FloorLift, door};
+	return {vertices, floor, floorHeight: level + FloorLift, door};
 }

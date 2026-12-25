@@ -8,7 +8,7 @@ import {planInterior, floorAt} from './interior.js';
 import {createGrass} from './grass.js';
 import {createCrowd, createHands, WOUND} from './people.js';
 import {BLOW, WEAPONS, createFighter, loot, stash, take} from './melee.js';
-import {createStreetSounds} from './sounds.js';
+import {blowSounds, createStreetSounds} from './sounds.js';
 import {createStory, lineFor} from './story.js';
 
 const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', FURNITURE = 'styles/modern/realistic/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96, TEXTURE_SIZE = 1.6;
@@ -171,7 +171,7 @@ async function main() {
 	// ---- people, and the player's own hands
 	let crowd = null, hands = null;
 	const say = text => { $('say').textContent = text; $('say').hidden = false; clearTimeout(say.timer); say.timer = setTimeout(() => { $('say').hidden = true; }, 6000); };
-	function bitten() { if (me.bitten) return; me.bitten = true; hands?.hurt(WOUND.bite); if (hands) { hands.raised = true; setTimeout(() => { hands.raised = false; }, 2600); } say('被咬了。你還是你，但別人看得到你的手。'); }
+	function bitten() { if (me.bitten) return; me.bitten = true; sounds.fight('bitten'); hands?.hurt(WOUND.bite); if (hands) { hands.raised = true; setTimeout(() => { hands.raised = false; }, 2600); } say('被咬了。你還是你，但別人看得到你的手。'); }
 	// ---- the first day: news from the airport, and neighbours who mind it or do not
 	const story = createStory({news: (kind, text, at) => { $('news').hidden = false; $('news').replaceChildren(...[`${kind}　${at}`, text].map((t, i) => Object.assign(document.createElement(i ? 'p' : 'b'), {textContent: t}))); clearTimeout(story.timer); story.timer = setTimeout(() => { $('news').hidden = true; }, 9000); }, event: happen});
 	const door = p => { const s = shutters[p.home]; return {x: s.x, z: s.z, set: open => { if (s.open !== open && !(!open && Math.abs(me.z - s.z) < .6 && Math.abs(me.x - s.x) < 2)) setShutter(s, open); }}; };
@@ -199,10 +199,10 @@ async function main() {
 	function swing() {
 		if (me.fly || !crowd) return;
 		const blow = WEAPONS[held] ?? BLOW;
-		if (blow.shot && !rounds) { say('喀。沒子彈了。'); return; }
+		if (blow.shot && !rounds) { sounds.fight('empty'); say('喀。沒子彈了。'); return; }
 		if (!fighter.swing(blow)) { if (fighter.stamina < blow.cost) say('喘不過氣，手抬不起來。'); return; }
 		if (blow.shot) rounds--;
-		hands?.swing(); if (crowd.hit(me, blow)?.felled) say('牠倒下了，沒有再爬起來。');
+		hands?.swing(); const landed = crowd.hit(me, blow); for (const name of blowSounds(held, blow.shot, landed)) sounds.fight(name); if (landed?.felled) say('牠倒下了，沒有再爬起來。');
 	}
 	addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) swing(); });
 	$('view').addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement === $('view')) swing(); });

@@ -14,6 +14,7 @@ export const SIZES = {
 /** room type: [must have, may have] */
 export const ROOMS = {
 	雜貨店: [['bar_counter', 'bar_shelf'], ['display_case', 'bar_shelf', 'cargo_crates', 'roll_cage']],
+	五金行: [['bar_counter', 'bar_shelf'], ['cargo_crates', 'roll_cage', 'display_case']],
 	服飾店: [['costume_rack', 'display_case'], ['costume_rack', 'folding_screen', 'wardrobe_clothes']],
 	小吃店: [['round_table', 'kitchen_counter'], ['buffet_table', 'round_table', 'bar_shelf']],
 	倉庫: [['cargo_crates', 'roll_cage'], ['cargo_crates', 'luggage_pile', 'prop_trunk', 'staff_locker']],
@@ -26,7 +27,7 @@ export const ROOMS = {
 	浴室: [['shower_stall'], ['towel_cart', 'laundry_cart', 'staff_locker']],
 	儲藏室: [['staff_locker', 'luggage_pile'], ['cargo_crates', 'laundry_cart', 'prop_trunk']]
 };
-const SHOPS = ['雜貨店', '服飾店', '小吃店', '倉庫', '客廳'], UPPER_FRONT = ['臥室', '客廳', '書房', '更衣間', '琴房'], UPPER_BACK = ['浴室', '臥室', '廚房', '儲藏室', '書房'];
+const SHOPS = ['雜貨店', '五金行', '服飾店', '小吃店', '倉庫', '客廳'], UPPER_FRONT = ['臥室', '客廳', '書房', '更衣間', '琴房'], UPPER_BACK = ['浴室', '臥室', '廚房', '儲藏室', '書房'];
 
 const PLASTER = ['#e8e2d4', '#dcd3bf', '#cfdcd2', '#d9c9c0', '#cdd6dd', '#e6dab0', '#c6b59c', '#efeeea'];
 /** floor: [meshmoor texture, tint]; the pebbled concrete stands in for terrazzo */

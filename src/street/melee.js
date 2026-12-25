@@ -9,13 +9,16 @@ export function stash(rooms, seed) {
 	for (const r of rooms) {
 		const found = {廚房: '菜刀', 儲藏室: '棍子', 倉庫: '棍子', 雜貨店: '棍子'}[r.type] ?? (['臥室', '客廳'].includes(r.type) && (seed + r.level) % 3 === 0 ? '球棒' : null);
 		if (found) r.weapon = found;
+		if (r.type === '五金行') { r.stock = ['菜刀', '球棒', '棍子', '棍子']; r.weapon = r.stock.shift(); }      // a shop holds several, one in reach at a time
 	}
 }
 
-/** One weapon in the hands at a time: what was held stays in the room. Returns what is held now */
+/** One weapon in the hands at a time: what was held stays in the room (in a shop it goes to the back of the shelf). Returns what is held now */
 export function take(room, held) {
 	if (!room?.weapon) return held;
-	const found = room.weapon; room.weapon = held;
+	const found = room.weapon;
+	if (room.stock) { if (held) room.stock.push(held); room.weapon = room.stock.shift() ?? null; }
+	else room.weapon = held;
 	return found;
 }
 

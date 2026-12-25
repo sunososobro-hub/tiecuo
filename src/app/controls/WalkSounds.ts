@@ -1,3 +1,4 @@
+import {isInTestArea} from "~/lib/tile-processing/tile3d/taiwan/testArea";
 import '~/street/partmoor/sound.js';
 import {createStreetSounds} from '~/street/sounds.js';
 import MathUtils from "~/lib/math/MathUtils";
@@ -7,7 +8,6 @@ import WalkCollision from "~/app/controls/WalkCollision";
 
 // Footsteps and wind for the walking person, inside the test area of docs/test-area.md only. Same sounds as /street/
 
-const TestArea = {south: 24.91235, north: 24.91505, west: 121.14421, east: 121.14719};
 /** A longer move in one frame is a jump to another place, not a walk, in meters */
 const MaxStep = 5;
 
@@ -54,8 +54,7 @@ export default class WalkSounds {
 	public update(deltaTime: number, isWalking: boolean): void {
 		const {x, z} = this.camera.position;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		const isHeard = isWalking &&
-			lat >= TestArea.south && lat <= TestArea.north && lon >= TestArea.west && lon <= TestArea.east;
+		const isHeard = isWalking && isInTestArea(lat, lon);
 
 		if (!isHeard) {
 			if (this.last) {

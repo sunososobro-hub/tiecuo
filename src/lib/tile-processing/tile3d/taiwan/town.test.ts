@@ -3,6 +3,8 @@ import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import MathUtils from "~/lib/math/MathUtils";
+import {isInTestArea} from "~/lib/tile-processing/tile3d/taiwan/testArea";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // Not modules jest can read; only roofs and rotated surfaces need them
@@ -33,8 +35,8 @@ function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => nu
 	return <Tile3DInstance[]>buildAll(polylines, areas, getHeight).filter(feature => feature.type === 'instance');
 }
 
-function buildAll(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat, makeUpHouses = true): Tile3DFeature[] {
-	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, 54822, 28050, makeUpHouses);
+function buildAll(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat, makeUpHouses = true, [tileX, tileY] = [54822, 28050]): Tile3DFeature[] {
+	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, tileX, tileY, makeUpHouses);
 	handler.setMercatorScale(1);
 	const request = handler.getRequestedHeightPositions();
 	request?.callback(Float64Array.from({length: request.positions.length / 2}, (_, i) => getHeight(request.positions[i * 2])));
@@ -78,13 +80,14 @@ describe('Taiwan town', () => {
 
 		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-			.every(instance => instance.instanceType === 'utilityPole')).toBe(true);
+			.every(instance => instance.instanceType === 'utilityPole' || instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 
 	it('should put utility poles beside town roads, off every road and clear of walls', () => {
 		// A wall right beside one road: its arcade must stay clear
 		const shop = building(115 + 3.5, 130, 6);
-		const poles = <Tile3DInstance[]>buildAll(grid, [...town, shop], x => x, false).filter(f => f.type === 'instance');
+		const poles = (<Tile3DInstance[]>buildAll(grid, [...town, shop], x => x, false))
+			.filter(f => f.instanceType === 'utilityPole');
 		const lines = Array.from({length: 8}, (_, i) => 40 + i * 75);
 
 		expect(poles.length).toBeGreaterThan(50);
@@ -98,6 +101,36 @@ describe('Taiwan town', () => {
 		}
 
 		expect(buildAll(grid, [], flat, false)).toHaveLength(0);
+	});
+
+	it('should park scooters by houses in the test area, off roads, out of walls and in mixed colors', () => {
+		const shops = Array.from({length: 64}, (_, i) => building(40 + (i % 8) * 75 + 4.5, 40 + Math.floor(i / 8) * 75 + 6, 60));
+		const all = <Tile3DInstance[]>buildAll(grid, shops, x => x, false, [54821, 28082]).filter(f => f.type === 'instance');
+		const scooters = all.filter(f => f.instanceType.startsWith('scooter'));
+		const lines = Array.from({length: 8}, (_, i) => 40 + i * 75);
+		const origin = MathUtils.tile2meters(54821, 28083, 16);
+
+		expect(scooters.length).toBeGreaterThan(10);
+
+		for (const scooter of scooters) {
+			const {x, y, z, rotation, instanceType} = scooter;
+			const {lat, lon} = MathUtils.meters2degrees(origin.x + x, origin.y + z);
+			expect(isInTestArea(lat, lon)).toBe(true);
+			expect(y).toBe(x);
+
+			for (const t of [-0.86, 0, 0.86]) {
+				const [px, pz] = [x + Math.sin(rotation) * t, z + Math.cos(rotation) * t];
+				expect(Math.min(...lines.map(v => Math.abs(px - v)), ...lines.map(v => Math.abs(pz - v)))).toBeGreaterThan(3.3);
+
+				for (const {rings} of shops) {
+					const [a, , c] = rings[0].nodes;
+					expect(Math.hypot(Math.max(a.x - px, 0, px - c.x), Math.max(a.y - pz, 0, pz - c.y))).toBeGreaterThan(0.4);
+				}
+			}
+
+			expect(scooters.some(other => other !== scooter && other.instanceType === instanceType &&
+				Math.hypot(other.x - x, other.z - z) < 6)).toBe(false);
+		}
 	});
 
 	it('should be the same every time', () => {

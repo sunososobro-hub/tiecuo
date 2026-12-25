@@ -13,5 +13,4 @@ jobs:
     steps:
       - run: |
           curl -fsSL --retry 3 -D head.txt -o dtm.bin https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/A964612F-0D64-4C81-BFE5-6C1F2BA61DED/resource/A0B94F67-8ADF-48A1-8DF0-C60719AD2B28/download
-          cat head.txt; ls -l dtm.bin; file dtm.bin; head -c 600 dtm.bin | strings | head -20
-          if unzip -l dtm.bin > list.txt; then head -60 list.txt; tail -3 list.txt; mkdir x && unzip -q dtm.bin -d x; find x -type f | head; for f in $(find x -type f | head -3); do echo "== $f"; head -5 "$f"; done; fi
+          cat dtm.bin; for u in $(grep -o "https:[^,\r\n]*zip" dtm.bin); do echo "== $u"; curl -ksSIL --max-time 40 "$u" | grep -iE "^HTTP|length|type|disposition"; done

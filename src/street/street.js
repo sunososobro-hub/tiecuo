@@ -175,7 +175,7 @@ async function main() {
 		if (name === 'returnee') { const p = people[RETURNEE]; p.away = false; p.hurt(WOUND.bandage, 'L'); p.bitten = .01; p.incubate = 190; }
 		if (name === 'careful_home') careful.forEach(p => p.goHome(door(p)));
 		if (name === 'night') { $('night').classList.add('on'); setTimeout(() => $('night').classList.remove('on'), 2600); careful.forEach(p => { p.away = true; }); }
-		if (name === 'dead') people.filter(p => p.dead).forEach(p => { p.away = false; });
+		if (name === 'dead') people.filter(p => p.dead).forEach((p, i) => { p.away = false; p.den = [12 - i * 7, i - 1]; });      // they drift into the middle of the street
 	}
 	function talk(dt) {
 		talk.wait = (talk.wait ?? 0) - dt; if (me.fly || talk.wait > 0) return;

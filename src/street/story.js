@@ -4,7 +4,7 @@ export const DAY = 240, OPEN = 8 * 60, CLOSE = 18 * 60;      // seconds of play 
 
 /** at: seconds since the start; news is what the phone shows, event is what changes on the street */
 export const EVENTS = [
-	{at: 5, news: ['快訊', '桃園機場有旅客咬傷人，入境大廳暫時封閉']},
+	{at: 8, news: ['快訊', '桃園機場有旅客咬傷人，入境大廳暫時封閉']},
 	{at: 55, news: ['即時', '被咬的地勤送醫後攻擊護理師。官員：個案，請民眾不要搶購']},
 	{at: 80, event: 'worried'},
 	{at: 110, news: ['社會', '國道南下車多，不少人提早返鄉']},

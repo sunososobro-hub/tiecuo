@@ -546,6 +546,12 @@ export default class VectorAreaHandler implements Handler {
 				unit: this.mercatorScale,
 				color: TempleRidgeColor
 			});
+			builder.addTempleFront({
+				bottom: facadeMinHeight,
+				ground: this.terrainMinHeight,
+				wallHeight: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight,
+				unit: this.mercatorScale
+			});
 		}
 
 		const features: Tile3DFeature[] = [

@@ -1,3 +1,5 @@
+import type {ShopType} from "./supplies";
+
 // The numbers of the neighbourhood and the places with supplies, as the screen shows them
 
 export interface Counts {
@@ -28,12 +30,17 @@ export const ResourceKinds: {kind: ResourceKind; label: string}[] = [
 	{kind: 'water', label: '水源'}
 ];
 
-export type LandmarkKind = 'hospital' | 'police' | 'school';
+export type LandmarkKind = 'hospital' | 'police' | 'school' | 'hardware' | 'military';
 
 export interface Place {
 	kind: ResourceKind | LandmarkKind;
 	lat: number;
 	lon: number;
+	/** Which OSM object it is (node 0, way 1, relation 2): the supply book keeps what was taken by this */
+	id: number;
+	osmType: number;
+	/** Set when the supply book has stock for it */
+	shop?: ShopType;
 }
 
 export function overpassQuery(lat: number, lon: number, radius: number): string {
@@ -41,7 +48,8 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
 
 	return '[out:json][timeout:25];(' +
 		`nwr["amenity"~"^(hospital|clinic|police|school)$"]${around};` +
-		`nwr["shop"~"^(convenience|supermarket)$"]${around};` +
+		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself)$"]${around};` +
+		`nwr["landuse"="military"]${around};` +
 		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
 		`nwr["natural"="spring"]${around};` +
 		`nwr["man_made"="water_well"]${around};` +
@@ -98,6 +106,8 @@ export async function fetchPlaces(urls: string[], query: string, signal: AbortSi
 }
 
 interface OverpassElement {
+	type?: string;
+	id?: number;
 	lat?: number;
 	lon?: number;
 	center?: {lat: number; lon: number};
@@ -107,6 +117,28 @@ interface OverpassElement {
 const AmenityKinds: Record<string, Place['kind']> = {
 	pharmacy: 'medicine', hospital: 'hospital', clinic: 'hospital', police: 'police', school: 'school'
 };
+
+const ShopTags: Record<string, ShopType> = {
+	convenience: 'convenience', supermarket: 'supermarket', hardware: 'hardware', doityourself: 'hardware'
+};
+
+const OsmTypes = ['node', 'way', 'relation'];
+
+function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: ShopType} {
+	const shop = ShopTags[tags.shop];
+
+	if (shop) {
+		return {kind: shop === 'hardware' ? 'hardware' : 'food', shop};
+	}
+
+	if (tags.landuse === 'military') {
+		return {kind: 'military', shop: 'military'};
+	}
+
+	const kind = AmenityKinds[tags.amenity] ?? 'water';
+
+	return kind === 'police' ? {kind, shop: 'police'} : {kind};
+}
 
 let latest: Place[] = [];
 
@@ -126,8 +158,13 @@ export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
 			continue;
 		}
 
-		const kind: Place['kind'] = tags.shop ? 'food' : AmenityKinds[tags.amenity] ?? 'water';
-		places.push({kind, lat: at.lat, lon: at.lon});
+		places.push({
+			...placeKind(tags),
+			lat: at.lat,
+			lon: at.lon,
+			id: element.id ?? 0,
+			osmType: Math.max(0, OsmTypes.indexOf(element.type))
+		});
 	}
 
 	latest = places;

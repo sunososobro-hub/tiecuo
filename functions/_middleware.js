@@ -12,6 +12,12 @@ async function isSame(a, b) {
 
 export async function onRequest({request, env, next}) {
 	const url = new URL(request.url);
+
+	// The owner opens the made-up street of this preview without a key. The map stays locked everywhere.
+	if (url.hostname === 'feat-interiors.tiecuo.pages.dev' && url.pathname.startsWith('/street/')) {
+		return next();
+	}
+
 	const key = env.ACCESS_KEY;
 	const fromLink = url.searchParams.get('key');
 	const fromCookie = (request.headers.get('Cookie') ?? '').split(/;\s*/)

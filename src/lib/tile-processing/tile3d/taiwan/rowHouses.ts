@@ -385,10 +385,11 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 export default function splitRowHouses(
 	areas: VectorArea[],
 	polylines: VectorPolyline[],
-	mercatorScale: number
+	mercatorScale: number,
+	keep: (area: VectorArea) => boolean = (): boolean => false
 ): VectorArea[] {
 	const roads = polylines.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway');
 	const compounds = getCompoundOutlines(areas, mercatorScale);
 
-	return areas.flatMap(area => splitBlock(area, roads, compounds, mercatorScale));
+	return areas.flatMap(area => keep(area) ? [area] : splitBlock(area, roads, compounds, mercatorScale));
 }

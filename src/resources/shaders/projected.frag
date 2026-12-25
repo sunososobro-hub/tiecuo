@@ -42,10 +42,10 @@ uniform sampler2D tWaterNoise;
 #include <sampleCatmullRom>
 #include <getTBN>
 #include <textureNoTile>
-#include <sampleWaterNormal>
+#include <ground>
+#include <water>
 #include <RNM>
 #include <getScreenDoorFactor>
-#include <ground>
 
 // Layers of tMap, see ProjectedTextures
 #define ASPHALT 2
@@ -53,6 +53,7 @@ uniform sampler2D tWaterNoise;
 #define ASPHALT_UNMARKED_ROAD 16
 #define CONCRETE_UNMARKED_ROAD 18
 #define GRAVEL 33
+#define SHORE 255
 #define LAYER(id) float((id - 1) * 3)
 #define ROAD_LANES 8.
 #define LANE_METERS 3.
@@ -164,6 +165,8 @@ vec3 sampleNormalMap() {
 	return mix(level0, level1, factor);
 }
 
+#include <bank>
+
 float edgeFactor() {
 	float widthFactor = 1.;
 	vec3 d = fwidth(vCenter.xyz);
@@ -177,17 +180,47 @@ void main() {
 		//discard;
 	}
 
-	if (vTextureId == 0) {
-		vec2 normalizedUV = fract((vUv + detailTextureOffset) / (TILE_SIZE * DETAIL_UV_SCALE));
-		normalizedUV = vec2(normalizedUV.y, 1. - normalizedUV.x);
+	if (vTextureId == 0 || vTextureId == SHORE) {
+		// Meters to the bank; plain water is out of reach of any
+		float shore = vTextureId == SHORE ? vUv.x : WATER_OPEN;
 
-		vec3 waterNormal = sampleWaterNormal(tWaterNormal, tWaterNoise, normalizedUV, time);
-		vec3 mvWaterNormal = vec3(modelViewMatrix * vec4(normalBlendUnpackedRNM(vec3(0, 0, 1), waterNormal), 0));
+		float size = TILE_SIZE * DETAIL_UV_SCALE;
+		vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
 
-		outColor = vec4(0.15, 0.2, 0.25, 0.5);
+		if (vTextureId == SHORE) {
+			bool isTown = vUv.y > 0.5;
+			shore = getWaterLine(shore, at, isTown);
+
+			if (shore < 0.) {
+				Bank bank = getBank(-shore, at, isTown, length(fwidth(vPosition.xz)));
+
+				if (bank.cover < 0.5) {
+					discard;
+				}
+
+				#if USE_HEIGHT == 1
+					vec3 slopeNormal = sampleNormalMap();
+				#else
+					vec3 slopeNormal = vec3(0, 1, 0);
+				#endif
+
+				outColor = vec4(bank.color, 1);
+				outGlow = vec3(0);
+				outNormal = packNormal(vec3(modelViewMatrix * vec4(normalBlendUnpackedRNM(slopeNormal.xzy, bank.normal).xzy, 0)));
+				outRoughnessMetalnessF0 = vec3(bank.roughness, 0, 0.03);
+				outMotion = getMotionVector(vClipPos, vClipPosPrev);
+				outObjectId = 0u;
+
+				return;
+			}
+		}
+
+		Water water = getWater(tWaterNormal, tWaterNoise, at, size, shore, length(fwidth(vPosition.xz)), time);
+
+		outColor = vec4(water.color, 0.5);
 		outGlow = vec3(0);
-		outNormal = packNormal(mvWaterNormal);
-		outRoughnessMetalnessF0 = vec3(0.05, 0, 0.03);
+		outNormal = packNormal(vec3(modelViewMatrix * vec4(water.normal, 0)));
+		outRoughnessMetalnessF0 = vec3(water.roughness, 0, WATER_F0);
 		outMotion = getMotionVector(vClipPos, vClipPosPrev);
 		outObjectId = 0u;
 

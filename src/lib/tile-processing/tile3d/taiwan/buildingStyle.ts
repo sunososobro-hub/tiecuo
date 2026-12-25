@@ -1,5 +1,9 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import SeededRandom from "~/lib/math/SeededRandom";
+import getFactoryStyle, {FactoryKinds} from "~/lib/tile-processing/tile3d/taiwan/factory";
+import getSanheyuanStyle from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
+import getSchoolStyle from "~/lib/tile-processing/tile3d/taiwan/school";
+import {isPlain} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import getTempleStyle from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 // All sizes are in meters or square meters
@@ -54,7 +58,9 @@ function pick(list: number[], random: number): number {
  */
 export default function getTaiwanBuildingStyle(
 	descriptor: VectorAreaDescriptor,
-	{id, area, rectangularity, isTestArea}: {id: number; area: number; rectangularity: number; isTestArea?: boolean}
+	{id, area, rectangularity, isTestArea, isCourtyard}: {
+		id: number; area: number; rectangularity: number; isTestArea?: boolean; isCourtyard?: boolean;
+	}
 ): TaiwanBuildingStyle {
 	const result: VectorAreaDescriptor = {...descriptor};
 
@@ -72,6 +78,36 @@ export default function getTaiwanBuildingStyle(
 		descriptor.buildingFacadeColor === UntaggedFacadeColor
 	) {
 		return {descriptor: getTempleStyle(result), ironRoof: null, templeRidge: true};
+	}
+
+	if (
+		isTestArea &&
+		FactoryKinds.includes(descriptor.buildingKind) &&
+		descriptor.buildingFoundation &&
+		descriptor.buildingRoofType === 'flat' &&
+		descriptor.buildingRoofMaterial === 'default' &&
+		descriptor.buildingFacadeColor === UntaggedFacadeColor
+	) {
+		const random = new SeededRandom(id);
+		const roofColor = pick(IronColors, random.generate());
+
+		return {descriptor: getFactoryStyle(result, random.generate(), roofColor), ironRoof: null};
+	}
+
+	if (
+		isTestArea &&
+		descriptor.buildingKind === 'school' &&
+		descriptor.buildingFoundation &&
+		descriptor.buildingRoofType === 'flat' &&
+		descriptor.buildingRoofMaterial === 'default' &&
+		descriptor.buildingFacadeColor === UntaggedFacadeColor
+	) {
+		return {descriptor: getSchoolStyle(result, new SeededRandom(id).generate()), ironRoof: null};
+	}
+
+	// A U of three wings that the map says nothing else about
+	if (isTestArea && isCourtyard && isPlain(descriptor)) {
+		return {descriptor: getSanheyuanStyle(result), ironRoof: null};
 	}
 
 	// The order of these calls defines how every building looks, append new ones to the end

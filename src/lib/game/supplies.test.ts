@@ -1,6 +1,7 @@
 import {AverageHouseholdSize} from "./households";
 import {
 	createSupplyLedger,
+	formatArms,
 	formatFood,
 	getInitialSupplies,
 	getSupplies,
@@ -85,5 +86,14 @@ describe('supplies', () => {
 
 	test('shows the food of all Taiwan in one short line', () => {
 		expect(formatFood(getTaiwanSupplies(createSupplyLedger()))).toMatch(/^約 \d\.\d\d 億人天$/);
+	});
+
+	test('guns and rounds are short lines, and go down when taken', () => {
+		const ledger = createSupplyLedger();
+		expect(formatArms(getTaiwanSupplies(ledger))).toMatch(/^槍約 \d+ 萬・彈約 \d+ 萬$/);
+
+		const barracks: Site = {shop: 'military', id: 1};
+		takeSupplies(ledger, barracks, 'ammo', 90000);
+		expect(getTaiwanSupplies(ledger).ammo).toBeLessThan(getTaiwanSupplies(createSupplyLedger()).ammo);
 	});
 });

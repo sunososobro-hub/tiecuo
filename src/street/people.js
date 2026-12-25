@@ -1,6 +1,7 @@
 // The people of the street and the player's own hands: who they are comes from partmoor's `people`, how they move from the library's clips.
 // Wounds and dead skin are painted by the shader on the body at rest, so any person can get any wound at any moment.
 import * as THREE from 'three';
+import {BLOW, reached, strike} from './melee.js';
 
 const DATA = 'styles/taiwan/realistic/characters/people/', CAST = 'styles/modern/realistic/characters/';
 const BAG = 'styles/modern/realistic/props/duffel_bag_mid.glb';
@@ -161,13 +162,26 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 		p.play('ZIdle');
 	}
 
+	/** The player's blow: whoever is hit is pushed back, and the noise brings the others */
+	function hit(me, blow = BLOW) {
+		/** nothing in the way, looked at every 25 cm */
+		const clear = o => { const n = Math.ceil(Math.hypot(o.x - me.x, o.z - me.z) / .25); for (let i = 1; i < n; i++) if (world.blocked(me.x + (o.x - me.x) * i / n, me.z + (o.z - me.z) * i / n, me.y)) return false; return true; };
+		const rouse = () => { for (const o of all) if (o.dead && o !== p && Math.hypot(o.x - me.x, o.z - me.z) < blow.noise) o.den = [me.x, me.z]; };
+		const p = reached(me, all, clear, blow); if (!p) { if (blow.shot) rouse(); return null; }      // a miss is as loud
+		const felled = strike(p, blow); walk(p, p.x * 2 - me.x, p.z * 2 - me.z, blow.push, 1); p.turnTo = Math.atan2(me.x - p.x, me.z - p.z);
+		rouse();
+		return {felled};
+	}
+
 	return {
-		people: all, add,
+		people: all, add, hit,
 		/** @param me the player {x, y, z, fly}  @param onBite called when one of the dead gets the player */
 		update(dt, me, onBite = () => {}) {
-			const dead = all.filter(p => p.dead && !p.away), alive = all.filter(p => !p.dead && !p.turning && !p.away);
+			const dead = all.filter(p => p.dead && !p.away && !p.felled), alive = all.filter(p => !p.dead && !p.turning && !p.away);
 			for (const p of all) {
 				p.group.visible = !p.away; if (p.bag) p.bag.visible = !p.away; if (p.away) continue;
+				if (p.felled) { p.group.rotation.order = 'YXZ'; p.group.rotation.x += (-Math.PI / 2 - p.group.rotation.x) * Math.min(1, dt * 7); p.group.position.y = p.y + .12; continue; }      // flat on its back, and still
+				if (p.stun > 0) { p.stun -= dt; p.play('ZIdle', {fade: .1}); p.group.position.set(p.x, p.y, p.z); p.mixer.update(dt); continue; }
 				if (p.busy > 0) { p.busy -= dt; if (p.turning) p.state.uDead.value = Math.min(1, p.state.uDead.value + dt / 2); if (p.busy <= 0 && p.turning) { p.turning = false; p.den = [p.x, p.z]; p.die(); } }
 				else if (p.dead) hunting(p, dt, alive, me, onBite); else living(p, dt, dead, me);
 				p.y += (world.floor(p.x, p.z, p.y) - p.y) * Math.min(1, dt * 10); if (p.turnTo !== undefined) p.yaw += between(p.turnTo - p.yaw) * Math.min(1, dt * 6);
@@ -190,6 +204,11 @@ function place(state, position, middle, along, out, kind) {
 	state.uWound.value.set(best.x, best.y, best.z, kind); state.uArm.value.copy(along); state.uSide.value.copy(along).cross(out).normalize();
 }
 
+// what the right hand holds, only those the library has a model for. `grip`: the point of the file that sits in the fist
+const SMALL = 'styles/modern/lowpoly/weapons/';
+const HELD = {菜刀: {file: SMALL + 'cleaver.glb', grip: [0, .055, 0], face: 0, turn: -1.05, chop: .9}, 棍子: {file: SMALL + 'stick.glb', grip: [0, .11, 0], face: 0, turn: -1.05, chop: .9}, 手槍: {file: SMALL + 'pistol.glb', grip: [0, .048, -.018], face: Math.PI, turn: .08, chop: 0}, 球棒: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, .06, 0], face: 0, turn: -1.05, chop: .9}, 步槍: {file: 'styles/taiwan/realistic/weapons/rifle_single_shot.glb', grip: [0, .141, -.02], face: Math.PI, turn: .08, chop: 0}};
+const FIST = [0, -.02, -.1];
+
 /** The player's hands, drawn after the street with their own depth so they never go into a wall */
 export async function createHands({scene, url, loader}) {
 	const stage = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .02, 5), state = uniforms(0), arms = [];
@@ -199,17 +218,26 @@ export async function createHands({scene, url, loader}) {
 		const arm = new THREE.Group(), hand = root.clone(true); hand.scale.x *= side; arm.add(hand); stage.add(arm); arms.push({arm, side});
 		hand.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = paint(o.material.clone(), side < 0 ? state : uniforms(1), false); o.material.side = THREE.DoubleSide; } });
 	}
-	let bob = 0, raise = 0, shown = 0;
+	const weapons = {};
+	for (const [name, w] of Object.entries(HELD)) {
+		const holder = new THREE.Group(); holder.position.set(...FIST); holder.visible = false; arms[0].arm.add(holder); weapons[name] = {holder, turn: w.turn, chop: w.chop};
+		// a model that does not come leaves the hand empty, the hands themselves stay
+		new Promise(r => r(url(w.file))).then(u => loader.loadAsync(u)).then(g => { const turned = new THREE.Group(); turned.rotation.y = w.face; turned.add(g.scene); g.scene.position.set(...w.grip).negate(); g.scene.traverse(o => { o.frustumCulled = false; }); holder.add(turned); }).catch(e => console.warn(e.message));
+	}
+	let bob = 0, raise = 0, shown = 0, punch = 0;
 	return {
+		hold(name) { for (const [k, w] of Object.entries(weapons)) w.holder.visible = k === name; },
 		stage, camera, state, raised: false,
+		swing() { punch = 1; },
 		hurt(kind) { place(state, meshes[0].geometry.attributes.position.array, new THREE.Vector3(0, 0, .06), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), kind); },
 		/** @param speed metres per second  @param pitch looking down brings the hands up */
 		update(dt, speed, pitch) {
 			bob += speed * dt * 2.1; shown += (Math.min(1, speed / 3) - shown) * Math.min(1, dt * 8); raise += ((this.raised ? 1 : Math.max(0, Math.min(.5, -pitch - .25))) - raise) * Math.min(1, dt * 7);
-			const tall = camera.aspect < 1, wide = tall ? .115 : .215;
+			punch = Math.max(0, punch - dt * 3.2); const jab = Math.sin(punch * Math.PI), tall = camera.aspect < 1, wide = tall ? .115 : .215;
+			for (const w of Object.values(weapons)) w.holder.rotation.x = w.turn - jab * w.chop;
 			for (const {arm, side} of arms) {
 				const swing = Math.sin(bob + (side > 0 ? 0 : Math.PI)) * shown;
-				arm.position.set(side * (wide - raise * (tall ? .02 : .08)), -.235 + raise * .13 + Math.abs(Math.cos(bob)) * shown * .012 + Math.sin(bob * .12 + side) * .003, -.4 + swing * .05 - raise * .02);
+				arm.position.set(side * (wide - raise * (tall ? .02 : .08)), -.235 + raise * .13 + Math.abs(Math.cos(bob)) * shown * .012 + Math.sin(bob * .12 + side) * .003, -.4 + swing * .05 - raise * .02 - jab * (side > 0 ? .2 : .08));
 				arm.rotation.set(.32 + raise * .5 + swing * .1, side * (.12 + raise * .1), side * -(.2 - raise * .1));
 			}
 		},

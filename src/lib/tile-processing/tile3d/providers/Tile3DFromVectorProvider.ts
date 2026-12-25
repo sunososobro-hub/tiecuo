@@ -19,6 +19,7 @@ import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import MathUtils from "~/lib/math/MathUtils";
 import Road from "~/lib/road-graph/Road";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
 import PowerlineHandler from "~/lib/tile-processing/tile3d/handlers/PowerlineHandler";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
@@ -28,6 +29,8 @@ import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
+import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
+import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
@@ -35,6 +38,8 @@ export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
+
+const TileSize = 611.4962158203125;
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: CombinedVectorFeatureProvider;
@@ -70,7 +75,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
 			vectorTile.areas = street.areas;
 			vectorTile.polylines = street.polylines;
-			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale);
+			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale, area => {
+				// A courtyard house (sanheyuan.ts) stays in one piece
+				const nodes = area.rings[0].nodes.slice(1);
+
+				return area.rings.length === 1 && isTilePointInTrialArea(x, y, nodes[0].x, nodes[0].y, TileSize) &&
+					isSanheyuan(nodes.map(n => [n.x / scale, n.y / scale]));
+			});
 			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
 			mappedLots = mappedLots.concat(street.lots);
 			// Not extruded, but poles and scooters keep clear of them
@@ -112,6 +123,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		handlers.push(new PowerlineHandler(collection));
+		handlers.push(new ShoreHandler(collection));
 
 		return handlers;
 	}

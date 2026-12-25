@@ -7,6 +7,23 @@ const GROUND = {          // each kind of floor: how a step on it sounds
 	soil: {from: 1100, to: 160, seconds: .13, volume: .3}
 };
 
+/** What a fight sounds like, made on the spot until meshmoor has files: [noise or tone, its numbers] */
+export const FIGHT = {
+	swing: [['noise', {type: 'bandpass', from: 500, to: 1700, q: 1.2, attack: .05, seconds: .14, volume: .22}]],
+	thud: [['tone', {from: 150, to: 45, seconds: .16, volume: .6, after: .08}], ['noise', {from: 1400, to: 150, seconds: .1, volume: .4, after: .08}]],
+	slash: [['noise', {type: 'bandpass', from: 5200, to: 1400, q: 1.5, seconds: .12, volume: .4, after: .08}], ['tone', {from: 120, to: 55, seconds: .09, volume: .3, after: .08}]],
+	fall: [['tone', {from: 90, to: 35, seconds: .28, volume: .6, after: .5}], ['noise', {from: 700, to: 90, seconds: .3, volume: .35, after: .5}]],
+	shot: [['noise', {from: 7000, to: 250, seconds: .35, volume: 1}], ['tone', {type: 'square', from: 180, to: 40, seconds: .12, volume: .5}], ['noise', {from: 900, to: 120, attack: .03, seconds: .9, volume: .18, after: .12}]],
+	empty: [['tone', {type: 'square', from: 1900, to: 1400, seconds: .025, volume: .12}]],
+	bitten: [['noise', {type: 'bandpass', from: 900, to: 300, q: 2, attack: .02, seconds: .3, volume: .6}], ['tone', {type: 'sawtooth', from: 130, to: 70, seconds: .35, volume: .25}]]
+};
+
+/** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
+export function blowSounds(weapon, shot, landed) {
+	const hit = landed ? [weapon === '菜刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
+	return [shot ? 'shot' : 'swing', ...hit];
+}
+
 export function createStreetSounds() {
 	const sound = Partmoor.createSound();
 	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4;
@@ -21,9 +38,12 @@ export function createStreetSounds() {
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
 		stop() { wind?.stop(); air?.stop(); wind = air = null; walked = 0; },
+		/** one of FIGHT, at the player's own hands */
+		fight(name) { for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
-		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres) */
-		update(dt, metres, floor, indoors, footfall) {
+		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
+		    loudness scales the step only, under 1 for someone sneaking */
+		update(dt, metres, floor, indoors, footfall, loudness = 1) {
 			if (!sound.on) return;
 			if (!wind) { wind = sound.hum({frequency: 260, volume: .09}); air = sound.hum({type: 'bandpass', frequency: 900, q: .5, volume: .015}); inside = null; }
 			if (inside !== indoors) { inside = indoors; wind.set({volume: indoors ? .025 : .09}, .6); air.set({volume: indoors ? .003 : .015}, .6); }
@@ -33,7 +53,7 @@ export function createStreetSounds() {
 				walked += metres;
 				if ((footfall = walked >= STRIDE)) walked %= STRIDE;
 			}
-			if (footfall) { const s = GROUND[floor]; sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * (.8 + Math.random() * .4)}); }
+			if (footfall) { const s = GROUND[floor]; sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * loudness * (.8 + Math.random() * .4)}); }
 		}
 	};
 }

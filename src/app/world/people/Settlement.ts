@@ -32,7 +32,7 @@ export interface Home {
 }
 
 /** The same place always gives the same id, however the tile was loaded. Within a meter it is the same house */
-function getPlaceId(x: number, z: number): number {
+export function getPlaceId(x: number, z: number): number {
 	const hash = Math.imul(Math.round(x), 0x9E3779B1) ^ Math.imul(Math.round(z), 0x85EBCA6B);
 
 	return PlaceType * TypeUnit + (hash >>> 0);

@@ -30,6 +30,7 @@ import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/tai
 import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
+import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 const TileSize = 611.4962158203125;
@@ -100,6 +101,9 @@ export default class VectorAreaHandler implements Handler {
 			id: this.osmReference.id || 0,
 			area: multipolygon.getArea() / (this.mercatorScale ** 2),
 			rectangularity: builder.getAreaToOMBBRatio(),
+			isCourtyard: this.rings.length === 1 && isSanheyuan(
+				this.rings[0].nodes.slice(1).map(n => [n.x / this.mercatorScale, n.y / this.mercatorScale])
+			),
 			isTestArea: inTrialArea(MathUtils.meters2degrees(tileOrigin.x + corner.x, tileOrigin.y + corner.y))
 		});
 
@@ -545,6 +549,12 @@ export default class VectorAreaHandler implements Handler {
 				height: facadeMinHeight + this.descriptor.buildingHeight,
 				unit: this.mercatorScale,
 				color: TempleRidgeColor
+			});
+			builder.addTempleFront({
+				bottom: facadeMinHeight,
+				ground: this.terrainMinHeight,
+				wallHeight: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight,
+				unit: this.mercatorScale
 			});
 		}
 

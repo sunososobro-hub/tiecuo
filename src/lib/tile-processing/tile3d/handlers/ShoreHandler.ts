@@ -1,0 +1,111 @@
+import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
+import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
+import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
+import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
+import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
+import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
+import AABB3D from "~/lib/math/AABB3D";
+import Vec2 from "~/lib/math/Vec2";
+import Vec3 from "~/lib/math/Vec3";
+import Config from "~/app/Config";
+
+/** Streams, and the edge of all water on the tile with its bank: U is the distance to the water's edge, V how much of a town it is */
+export default class ShoreHandler implements Handler {
+	private mercatorScale: number = 1;
+
+	public constructor(private readonly collection: VectorFeatureCollection) {
+	}
+
+	public setRoadGraph(): void {
+	}
+
+	public setMercatorScale(scale: number): void {
+		this.mercatorScale = scale;
+	}
+
+	public getRequestedHeightPositions(): RequestedHeightParams {
+		return null;
+	}
+
+	public getFeatures(): Tile3DFeature[] {
+		const areas: Point[][][] = this.collection.areas
+			.filter(({descriptor}) => descriptor.type === 'water')
+			.map(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y])));
+		const lines: WaterLine[] = this.collection.polylines
+			.filter(({descriptor}) => descriptor.type === 'waterway')
+			.map(({nodes, descriptor}) => ({
+				points: nodes.map(({x, y}): Point => [x, y]),
+				halfWidth: descriptor.width / 2 * this.mercatorScale
+			}));
+
+		if (areas.length === 0 && lines.length === 0) {
+			return [];
+		}
+
+		const shores = new Shores(areas, lines, Config.TileSize, this.mercatorScale);
+
+		return [
+			...lines.map(line => this.getLine(line, shores)),
+			this.getShore(shores)
+		];
+	}
+
+	private getLine({points, halfWidth}: WaterLine, shores: Shores): Tile3DProjectedGeometry {
+		const builder = new Tile3DProjectedGeometryBuilder();
+		builder.setZIndex(ZIndexMap.Waterway);
+		builder.addRing(Tile3DRingType.Outer, points.map(([x, y]) => new Vec2(x, y)));
+		builder.addPath({
+			width: halfWidth * 2,
+			uvFollowRoad: false,
+			textureId: ProjectedTextures.Shore
+		});
+
+		const geometry = builder.getGeometry();
+		const {positionBuffer, uvBuffer} = geometry;
+
+		// The middle of a stream; a line drawn inside a river must not show on it
+		for (let i = 0; i < uvBuffer.length / 2; i++) {
+			const distance = shores.getDistance(positionBuffer[i * 3], positionBuffer[i * 3 + 2]);
+			uvBuffer[i * 2 + 1] = 0;
+			uvBuffer[i * 2] = Math.max(halfWidth, shores.minLineDepth, distance) / this.mercatorScale;
+		}
+
+		return geometry;
+	}
+
+	private getShore(shores: Shores): Tile3DProjectedGeometry {
+		const {position, distance} = getShoreTriangles(shores);
+		const town = getTownMap(
+			this.collection.areas
+				.filter(({descriptor}) => descriptor.type === 'building')
+				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y]))),
+			Config.TileSize,
+			this.mercatorScale
+		);
+		const count = distance.length;
+		const normalBuffer = new Float32Array(count * 3);
+		const uvBuffer = new Float32Array(count * 2);
+		const boundingBox = new AABB3D();
+		const point = new Vec3();
+
+		for (let i = 0; i < count; i++) {
+			normalBuffer[i * 3 + 1] = 1;
+			uvBuffer[i * 2] = distance[i] / this.mercatorScale;
+			uvBuffer[i * 2 + 1] = town(position[i * 3], position[i * 3 + 2]);
+			point.set(position[i * 3], 0, position[i * 3 + 2]);
+			boundingBox.includePoint(point);
+		}
+
+		return {
+			type: 'projected',
+			zIndex: ZIndexMap.Shore,
+			boundingBox,
+			positionBuffer: new Float32Array(position),
+			normalBuffer,
+			uvBuffer,
+			textureIdBuffer: new Uint8Array(count).fill(ProjectedTextures.Shore)
+		};
+	}
+}

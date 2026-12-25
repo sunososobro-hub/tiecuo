@@ -41,3 +41,13 @@
 		display: none;
 	}
 }
+
+// Walking on a phone held sideways: the lower left is where the walking thumb goes, so the map moves to the upper right (#18)
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(body.walking) .minimap {
+		top: 118px;
+		bottom: auto;
+		left: auto;
+		right: 88px;
+	}
+}

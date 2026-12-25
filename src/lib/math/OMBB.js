@@ -129,6 +129,10 @@ function GetSideOfLine(lineStart, lineEnd, point)
 // (required by Rotating Calipers implementation)
 export function CalcConvexHull(points)
 {
+	// Footprints can hold two points a hair apart. The walk below compares exactly, so it would go
+	// around forever: keep only one of them
+	points = points.filter((p, i) => !points.slice(0, i).some(q => p.distance(q) < 0.001));
+
 	// bad input?
 	if (points.length < 3)
 		return points;

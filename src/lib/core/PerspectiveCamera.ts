@@ -7,6 +7,8 @@ export default class PerspectiveCamera extends Camera {
 	public near: number;
 	public far: number;
 	public aspect: number;
+	/** Sees at least this much, whatever fov is set to. 0 leaves fov alone */
+	public minFov: number = 0;
 
 	public constructor({fov, near, far, aspect}: {fov: number; near: number; far: number; aspect: number}) {
 		super();
@@ -21,12 +23,17 @@ export default class PerspectiveCamera extends Camera {
 
 	public updateProjectionMatrix(): void {
 		this.projectionMatrix = Mat4.perspective(
-			MathUtils.toRad(this.fov / this.zoomFactor),
+			MathUtils.toRad(this.effectiveFov),
 			this.aspect,
 			this.near,
 			this.far
 		);
 		this.updateProjectionMatrixInverse();
+	}
+
+	/** The vertical field of view in degrees that is really drawn */
+	public get effectiveFov(): number {
+		return Math.max(this.fov, this.minFov) / this.zoomFactor;
 	}
 
 	public getFocalLength(sensorHeight: number): number {

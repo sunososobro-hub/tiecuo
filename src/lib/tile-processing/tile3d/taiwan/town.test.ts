@@ -80,7 +80,7 @@ describe('Taiwan town', () => {
 
 		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-.every(instance => ['utilityPole', 'flowerPot'].includes(instance.instanceType) ||
+.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree'].includes(instance.instanceType) ||
 				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 
@@ -102,6 +102,26 @@ describe('Taiwan town', () => {
 		}
 
 		expect(buildAll(grid, [], flat, false)).toHaveLength(0);
+	});
+
+	it('should string wires between neighboring poles, only in the test area', () => {
+		const all = <Tile3DInstance[]>buildAll(grid, town, flat, false, [54821, 28082]).filter(f => f.type === 'instance');
+		const poles = all.filter(f => f.instanceType === 'utilityPole');
+		const wires = all.filter(f => f.instanceType === 'wire');
+		const origin = MathUtils.tile2meters(54821, 28083, 16);
+
+		expect(wires.length).toBeGreaterThan(8);
+		expect(wires.length % 4).toBe(0);
+
+		for (const {x, y, z, scaleX} of wires) {
+			expect(inTrialArea(MathUtils.meters2degrees(origin.x + x, origin.y + z))).toBe(true);
+			// Up at the crossarm, and no longer than a span and a half
+			expect(y).toBeCloseTo(9.01, 1);
+			expect(scaleX * 50).toBeLessThan(47);
+			expect(poles.some(pole => Math.hypot(pole.x - x, pole.z - z) < 24)).toBe(true);
+		}
+
+		expect(build(grid, town).some(f => f.instanceType === 'wire')).toBe(false);
 	});
 
 	it('should park scooters by houses in the test area, off roads, out of walls and in mixed colors', () => {

@@ -6,7 +6,7 @@
 // A phone held sideways: stay clear of the round buttons at the top right
 @media (max-height: 480px) and (orientation: landscape) {
 	.dash {
-		max-width: min(420px, calc(100% - 272px)) !important;
+		max-width: min(540px, calc(100% - 272px)) !important;
 	}
 }
 

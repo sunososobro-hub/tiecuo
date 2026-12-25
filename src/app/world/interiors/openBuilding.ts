@@ -1,5 +1,6 @@
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import type {Furniture} from "./furnish";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
@@ -11,6 +12,7 @@ export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
 const GroundSamples = 6;
+const TempleRidge = [TempleRidgeColor >> 16, (TempleRidgeColor >> 8) & 0xff, TempleRidgeColor & 0xff];
 
 export interface Vertex {
 	position: number[];
@@ -109,7 +111,7 @@ export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean =>
 
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
- * (a bridge, the upper part of a bigger house), or without a wall wide enough for a door
+ * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
  */
 export default function openBuilding(
 	buffers: Tile3DBuffersExtruded,
@@ -123,7 +125,7 @@ export default function openBuilding(
 		source.push(readVertex(buffers, i));
 	}
 
-	if (source.length < 3) {
+	if (source.length < 3 || source.some(v => v.color.every((c, i) => c === TempleRidge[i]))) {
 		return null;
 	}
 

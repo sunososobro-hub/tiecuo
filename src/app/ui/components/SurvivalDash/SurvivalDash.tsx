@@ -44,6 +44,12 @@ const SurvivalDash: React.FC = () => {
 			]
 		});
 
+		// only does something where the title can be touched: walking on a phone (SurvivalDash.scss)
+		const toggle = (): void => {
+			document.body.classList.toggle('dash-open');
+		};
+		container.current.querySelector('[data-key="title"]').addEventListener('click', toggle);
+
 		let places: Place[] = null;
 		let failed: string = null;
 		let loading = false;

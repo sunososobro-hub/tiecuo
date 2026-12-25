@@ -91,6 +91,19 @@
 	}
 }
 
+// A phone held sideways: up and down stand left of the round buttons, which fill the right edge (#18)
+@media (max-height: 480px) and (orientation: landscape) {
+	.vertical {
+		right: 96px;
+		bottom: 56px;
+	}
+
+	// only as wide as its words: the small map is right of it
+	.touchHint {
+		width: auto;
+	}
+}
+
 // Walking on a phone held upright: how to walk is said once, then makes room (#115)
 @media (max-width: 480px) and (orientation: portrait) {
 	// the opened numbers reach down to here

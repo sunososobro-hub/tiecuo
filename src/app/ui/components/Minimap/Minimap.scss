@@ -19,12 +19,12 @@
 	}
 }
 
-// A phone held sideways: the numbers are a row at the top, so the map goes to the lower left
+// A phone held sideways: the numbers are a row at the top, so the map goes to the bottom, right of the hint (#18)
 @media (max-height: 480px) and (orientation: landscape) {
 	.minimap {
 		top: auto;
 		bottom: 40px;
-		left: 150px;
+		left: 250px;
 		width: 120px;
 		height: 120px;
 	}

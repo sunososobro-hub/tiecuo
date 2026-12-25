@@ -1,23 +1,16 @@
-import React from "react";
+import React, {useContext, useState} from "react";
 import styles from './NavPanel.scss';
-import {FaMapMarkerAlt} from "react-icons/fa";
-import {AiOutlineInfo} from "react-icons/ai";
 import {IoSettingsOutline} from 'react-icons/io5';
+import {ActionsContext} from "~/app/ui/UI";
 import devTools from "~/app/ui/devTools";
 
-const buttons: {name: string; icon: React.ReactNode}[] = [
-	{
-		name: 'savedPlaces',
-		icon: <FaMapMarkerAlt size={24}/>
-	}, {
-		name: 'settings',
-		icon: <IoSettingsOutline size={24}/>
-	}, {
-		name: 'info',
-		icon: <AiOutlineInfo size={24}/>
-	}
-];
+const geolocationOptions = {
+	enableHighAccuracy: true,
+	timeout: 30000,
+	maximumAge: 300_000
+};
 
+/** One round button at the upper right; settings, about and "where am I" are inside it (#180) */
 const NavPanel: React.FC<{
 	setActiveModalWindow: (name: string) => void;
 	activeModalWindow: string;
@@ -27,30 +20,53 @@ const NavPanel: React.FC<{
 		activeModalWindow
 	}
 ) => {
+	const actions = useContext(ActionsContext);
+	const [isOpen, setIsOpen] = useState(false);
+	const [isLocating, setLocating] = useState(false);
+
+	const open = (name: string): void => {
+		setActiveModalWindow(name);
+		setIsOpen(false);
+	};
+
+	const locate = (): void => {
+		setLocating(true);
+		navigator.geolocation.getCurrentPosition(position => {
+			actions.goToLatLon(position.coords.latitude, position.coords.longitude);
+			setLocating(false);
+			setIsOpen(false);
+		}, error => {
+			console.error(error);
+			setLocating(false);
+		}, geolocationOptions);
+	};
+
 	return (
 		<div className={styles.nav}>
-			{
-				buttons.filter(({name}) => devTools || name !== 'savedPlaces').map(({name, icon}) => {
-					let className = styles.nav__icon;
-
-					if (activeModalWindow === name) {
-						className += ' ' + styles['nav__icon--active'];
+			<button
+				className={styles.nav__icon}
+				aria-label='選單'
+				aria-expanded={isOpen}
+				onClick={(): void => {
+					// with a window open the button closes it, as it did before
+					if (activeModalWindow) {
+						open('');
+					} else {
+						setIsOpen(!isOpen);
 					}
-
-					return <button
-						key={name}
-						className={className}
-						onClick={(): void => {
-							if (activeModalWindow === name) {
-								setActiveModalWindow('');
-							} else {
-								setActiveModalWindow(name);
-							}
-						}}
-					>
-						{icon}
-					</button>;
-				})
+				}}
+			>
+				<IoSettingsOutline size={24}/>
+			</button>
+			{
+				isOpen && <div className={styles.nav__menu}>
+					{navigator.geolocation && <button disabled={isLocating} onClick={locate}>
+						{isLocating ? '定位中…' : '到我的位置'}
+					</button>}
+					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
+					<button onClick={(): void => open('settings')}>設定</button>
+					<button onClick={(): void => open('info')}>關於</button>
+				</div>
 			}
 		</div>
 	);

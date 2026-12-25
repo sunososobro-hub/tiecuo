@@ -40,11 +40,12 @@ const SurvivalDash: React.FC = () => {
 				// two short lines, no more: the buttons sit right under this panel and the small map to its right
 				{key: 'stock', value: ''},
 				{key: 'arms', value: ''},
-				...ResourceKinds.map(({kind, label}) => ({key: kind, label, value: '—'}))
+				...ResourceKinds.map(({kind, label}) => ({key: kind, label, value: '—'})),
+				{key: 'noPlaces', value: '', hidden: true}
 			]
 		});
 
-		// only does something where the title can be touched: walking on a phone, or any phone held sideways (SurvivalDash.scss)
+		// folded to its title until touched (SurvivalDash.scss)
 		const toggle = (): void => {
 			document.body.classList.toggle('dash-open');
 		};
@@ -80,9 +81,14 @@ const SurvivalDash: React.FC = () => {
 
 			const view = actions.getViewpoint();
 
+			// no answer at all: one line that says why, not three that say the same (#180)
+			const noPlaces = !places && failed !== null;
+
 			for (const {kind} of ResourceKinds) {
-				dash.show(kind, view !== null);
+				dash.show(kind, view !== null && !noPlaces);
 			}
+
+			dash.show('noPlaces', view !== null && noPlaces);
 
 			if (view === null) {
 				return;
@@ -95,10 +101,15 @@ const SurvivalDash: React.FC = () => {
 				load(lat, lon);
 			}
 
+			// a failed question says so, with why: not the same as nothing around
+			if (noPlaces) {
+				dash.set({noPlaces: `店家查不到（${/^\d+$/.test(failed) ? `伺服器 ${failed}` : failed}）`});
+				return;
+			}
+
 			for (const {kind} of ResourceKinds) {
 				const found = places && nearest(places, kind, lat, lon);
-				// a failed question says so, with why: not the same as nothing around
-				let text = failed ? `失敗（${failed}）` : '查詢中';
+				let text = '查詢中';
 
 				if (places) {
 					text = found

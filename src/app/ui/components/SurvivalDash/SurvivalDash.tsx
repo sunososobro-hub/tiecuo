@@ -44,7 +44,7 @@ const SurvivalDash: React.FC = () => {
 			]
 		});
 
-		// only does something where the title can be touched: walking on a phone (SurvivalDash.scss)
+		// only does something where the title can be touched: walking on a phone, or any phone held sideways (SurvivalDash.scss)
 		const toggle = (): void => {
 			document.body.classList.toggle('dash-open');
 		};

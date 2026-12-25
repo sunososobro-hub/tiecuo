@@ -8,6 +8,23 @@
 	.dash {
 		max-width: min(540px, calc(100% - 272px)) !important;
 	}
+
+	// Only the counts, in one row: the buttons sit right under it. A tap opens the rest and puts the buttons away (#18)
+	.dash > :global([data-key='title']) {
+		pointer-events: auto;
+		cursor: pointer;
+		// a finger needs more than one line of text; the margin keeps the row as low as it was
+		padding: 12px 0;
+		margin: -12px 0;
+
+		> :global(b)::after {
+			content: ' ▾';
+		}
+	}
+
+	:global(body:not(.dash-open)) .dash > :global(.pm-dash-line:not([data-key='title']):not([data-key='alive']):not([data-key='infected']):not([data-key='zombie']):not([data-key='sample'])) {
+		display: none;
+	}
 }
 
 // The walking person's mute button (WalkSounds.ts): under the version number at the upper right

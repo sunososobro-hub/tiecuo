@@ -23,7 +23,7 @@ const CompoundKinds = [
 	'school', 'kindergarten', 'college', 'university', 'dormitory', 'sports_hall', 'sports_centre', 'gymnasium',
 	'industrial', 'warehouse', 'factory', 'manufacture', 'storage_tank', 'silo', 'hangar', 'hospital', 'military'
 ];
-const CompoundReach = 80;
+export const CompoundReach = 80;
 // Larger than the basketball courts in small neighbourhood parks
 const MinFieldArea = 1500;
 const PublicRoads = [
@@ -66,7 +66,7 @@ function clip(points: Point[], axis: Point, limit: number, side: number): Point[
 }
 
 /** Angle of the road segment closest to a point, or null if there is none within reach */
-function getRoadAngle([x, y]: Point, roads: VectorPolyline[], reach: number): number | null {
+export function getRoadAngle([x, y]: Point, roads: VectorPolyline[], reach: number): number | null {
 	let best = reach;
 	let angle: number = null;
 
@@ -108,7 +108,7 @@ function getOutline(area: VectorArea): Point[] {
 }
 
 /** Outlines of what shows that the land around it is a school, a factory or the like */
-function getCompoundOutlines(areas: VectorArea[], scale: number): Point[][] {
+export function getCompoundOutlines(areas: VectorArea[], scale: number): Point[][] {
 	return areas.filter(area => {
 		const {type, buildingKind} = area.descriptor;
 
@@ -138,7 +138,7 @@ function getClosestPoint([x, y]: Point, outline: Point[]): Point {
 	return closest;
 }
 
-function isInCompound(center: Point, compounds: Point[][], roads: VectorPolyline[], reach: number): boolean {
+export function isInCompound(center: Point, compounds: Point[][], roads: VectorPolyline[], reach: number): boolean {
 	return compounds.some(outline => {
 		const point = getClosestPoint(center, outline);
 
@@ -160,15 +160,18 @@ function getHouseId(type: number, id: number, index: number): number {
 	return FirstId + ((hash ^ (hash >>> 16)) >>> 0) % IdRange;
 }
 
-function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number): VectorArea[] {
-	const d = area.descriptor;
-
-	const isPlain = d.type === 'building' && d.buildingFoundation && d.buildingWindows && !d.label &&
+/** A building the map says nothing about but its outline */
+export function isPlain(d: VectorArea['descriptor']): boolean {
+	return d.type === 'building' && d.buildingFoundation && d.buildingWindows && !d.label &&
 		PlainKinds.includes(d.buildingKind) && d.buildingRoofHeight === 0 && d.buildingRoofType === 'flat' &&
 		d.buildingRoofMaterial === 'default' && d.buildingFacadeMaterial === 'plaster' &&
 		d.buildingFacadeColor === 0xffffff;
+}
 
-	if (!isPlain || !area.osmReference || area.rings.length !== 1 || area.rings[0].type !== VectorAreaRingType.Outer) {
+function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number): VectorArea[] {
+	const d = area.descriptor;
+
+	if (!isPlain(d) || !area.osmReference || area.rings.length !== 1 || area.rings[0].type !== VectorAreaRingType.Outer) {
 		return [area];
 	}
 

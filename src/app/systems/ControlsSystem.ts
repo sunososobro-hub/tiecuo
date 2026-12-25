@@ -19,6 +19,7 @@ const MinMapStartDistance = 200;
 const MinMapStartPitch = MathUtils.toRad(35);
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
+import WalkSounds from "~/app/controls/WalkSounds";
 
 export interface ControlsState {
 	x: number;
@@ -50,6 +51,7 @@ export default class ControlsSystem extends System {
 	private freeNavigator: FreeControlsNavigator;
 	private slippyNavigator: SlippyControlsNavigator;
 	private activeNavigator: ControlsNavigator = null;
+	private walkSounds: WalkSounds;
 
 	public constructor() {
 		super();
@@ -83,6 +85,7 @@ export default class ControlsSystem extends System {
 		const tileSize = MathUtils.getTileSizeInMeters(16);
 		const collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, collision);
+		this.walkSounds = new WalkSounds(this.camera, collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 
 		this.activeNavigator = this.slippyNavigator;
@@ -349,6 +352,7 @@ export default class ControlsSystem extends System {
 			this.camera.zoom(MathUtils.lerp(1, Config.CameraFOVZoomFactor, alpha));
 		}
 
+		this.walkSounds.update(deltaTime, this.walkState === 'walking');
 		this.updateHash();
 
 		++this.tick;

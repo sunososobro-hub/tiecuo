@@ -5,10 +5,10 @@ import {ActionsContext} from "~/app/ui/UI";
 import {
 	arrow,
 	distanceAndBearing,
+	fetchPlaces,
 	getCounts,
 	nearest,
 	overpassQuery,
-	parsePlaces,
 	Place,
 	ResourceKinds
 } from "~/lib/game/survival";
@@ -41,30 +41,24 @@ const SurvivalDash: React.FC = () => {
 		});
 
 		let places: Place[] = null;
-		let failed = false;
+		let failed: string = null;
+		let loading = false;
 		let askedAt: {lat: number; lon: number; time: number} = null;
 		const abort = new AbortController();
 
 		const load = async (lat: number, lon: number): Promise<void> => {
 			askedAt = {lat, lon, time: Date.now()};
+			loading = true;
 
 			try {
-				const response = await fetch(Config.OverpassEndpoints[0].url, {
-					method: 'POST',
-					body: new URLSearchParams({data: overpassQuery(lat, lon, SearchRadius)}),
-					signal: abort.signal
-				});
-
-				if (!response.ok) {
-					throw new Error(`Overpass ${response.status}`);
-				}
-
-				places = parsePlaces(await response.json());
-				failed = false;
+				const urls = Config.OverpassEndpoints.map(endpoint => endpoint.url);
+				places = await fetchPlaces(urls, overpassQuery(lat, lon, SearchRadius), abort.signal);
+				failed = null;
 			} catch (e) {
-				failed = true;
-				console.warn('No places with supplies', e);
+				failed = (e as Error).message;
 			}
+
+			loading = false;
 		};
 
 		const update = (): void => {
@@ -84,14 +78,15 @@ const SurvivalDash: React.FC = () => {
 
 			const {lat, lon, heading} = view;
 
-			if (!askedAt || Date.now() - askedAt.time > MinRefetchInterval &&
+			if (!askedAt || !loading && Date.now() - askedAt.time > MinRefetchInterval &&
 				(failed || distanceAndBearing(askedAt.lat, askedAt.lon, lat, lon).distance > RefetchDistance)) {
 				load(lat, lon);
 			}
 
 			for (const {kind} of ResourceKinds) {
 				const found = places && nearest(places, kind, lat, lon);
-				let text = failed ? '查不到' : '查詢中';
+				// a failed question says so, with why: not the same as nothing around
+				let text = failed ? `失敗（${failed}）` : '查詢中';
 
 				if (places) {
 					text = found

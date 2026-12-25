@@ -7,6 +7,18 @@
 	width: 350px;
 }
 
+// While the list is open: above the other panels, and those it would cover are put away
+:global(body.search-open) {
+	.search {
+		z-index: 80;
+	}
+
+	:global(.pm-dash),
+	:global(.ver-btn) {
+		display: none;
+	}
+}
+
 @include themify($themes) {
 	.search {
 		color: themed('text-color');

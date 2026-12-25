@@ -11,10 +11,14 @@ import maskedPicture from "../world/story/mask";
 import {inTrialArea, isCareful} from "../world/story/trialArea";
 import {createStory, DAY, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
+import TileSystem from "./TileSystem";
+import Settlement from "../world/people/Settlement";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
 const MaxDeltaTime = 0.1;
+/** How far from a building people still go, metres */
+const HouseReach = 20;
 
 /** A neighbour this close says something, metres; and is quiet for a while after it */
 const TalkDistance = 4;
@@ -55,7 +59,11 @@ export default class PeopleSystem extends System {
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
 			});
-			this.crowd = new Crowd(people.models.length);
+			const tiles = this.systemManager.getSystem(TileSystem);
+			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+			const town = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale);
+			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
@@ -112,7 +120,7 @@ export default class PeopleSystem extends System {
 		}
 
 		const index = this.crowd.walkers.findIndex(walker => (
-			Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
+			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
 		));
 
 		if (index === -1) {
@@ -167,7 +175,7 @@ export default class PeopleSystem extends System {
 				const wary = careful(walker);
 
 				// after the first day the careful ones stay at home
-				if (height === null || (wary && this.story.time >= DAY)) {
+				if (walker.hidden || height === null || (wary && this.story.time >= DAY)) {
 					continue;
 				}
 

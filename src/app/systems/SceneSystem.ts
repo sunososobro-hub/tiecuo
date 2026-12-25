@@ -23,6 +23,7 @@ import Config from "~/app/Config";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
+import ShopSignModels from "~/app/objects/models/ShopSignModels";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import Utils from "~/app/Utils";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
@@ -101,6 +102,10 @@ export default class SceneSystem extends System {
 		for (const {name, model} of HouseModels.getSimpleModels()) {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
 		}
+
+		ShopSignModels.getModels().forEach((model, i) => {
+			this.objects.instancedObjects.set(`shopSign${i}`, new GenericInstancedObject(model));
+		});
 
 		for (let i = 0; i < ScooterColors.length; i++) {
 			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));

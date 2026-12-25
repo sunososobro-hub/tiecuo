@@ -26,6 +26,8 @@ export interface MappedLot {
 	z: number;
 	fx: number;
 	fz: number;
+	/** Only in a row along a street (streetRows.ts): meters of pavement between the arcade and the road */
+	strip?: number;
 }
 
 function getArea(points: Point[]): number {

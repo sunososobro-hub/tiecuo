@@ -70,3 +70,5 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 注意：找補給現在會問清單上全部三台，設定裡停用的也問。地圖圖資不用 Overpass，設定裡的伺服器清單對地圖沒有作用。
 
 收費前要做完：拿掉和改用上面那幾項、Nominatim 的 Enter 與遠端開關，再看一次各家條款。
+
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `src/resources/signGlyphs.json`。

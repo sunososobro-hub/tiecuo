@@ -21,8 +21,10 @@ export default class WalkSounds {
 		private readonly collision: WalkCollision,
 		private readonly terrainHeightProvider: TerrainHeightProvider
 	) {
-		this.button.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:10;' +
+		this.button.style.cssText = 'position:fixed;z-index:10;' +
 			'padding:8px 16px;border:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;';
+		// its place is in SurvivalDash.scss, clear of the panels
+		this.button.className = 'walk-mute';
 		this.button.hidden = true;
 		this.button.addEventListener('click', () => {
 			this.button.blur();

@@ -9,6 +9,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
 import getOpenYaw from "~/app/controls/openYaw";
+import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
 
 const MouseSensitivity = 0.0025;
@@ -70,6 +71,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly headBob: HeadBob = new HeadBob();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
+	/** How far the feet are above the ground, on the floor of an opened house */
+	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
@@ -189,6 +192,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isCrouchToggled = false;
 		this.camera.position.x = spot.x;
 		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = 0;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
 		this.camera.position.z = spot.z;
 		this.camera.near = WalkNearPlane;
@@ -520,10 +524,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
-			Math.max(height, floor ?? height) + this.eyeHeight :
+			height + this.floorLift + this.eyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 

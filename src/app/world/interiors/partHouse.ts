@@ -5,6 +5,8 @@ import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseWidth} from "~/li
 // so this only says where they are, to walk in and to furnish
 
 const CeilingHeight = 3.25;
+/** As in HouseModels.ts */
+const FoundationDepth = 4;
 const FrontStep = 0.12;
 /** Walls inside the room, and the open door along the side of the way in. Meters from the middle of the front */
 const [RoomSide, RoomFront, RoomBack] = [2.15, -ArcadeDepth - 0.2, -HouseDepth + 0.12];
@@ -54,6 +56,8 @@ export function getPartHouseRoom(x: number, y: number, z: number, scale: number,
 		walls,
 		vertices: [],
 		floor: [[corners[0], corners[1], corners[2]], [corners[0], corners[2], corners[3]]],
+		// On a slope the floor is high above the lower ground, and there is nothing below it to walk in
+		floorReach: FoundationDepth * scale,
 		floorHeight: y + HouseCurb * scale,
 		ceilingHeight: y + CeilingHeight * scale,
 		door: {x: doorX, z: doorZ, inX: -frontX, inZ: -frontZ}

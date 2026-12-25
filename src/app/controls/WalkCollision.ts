@@ -14,6 +14,7 @@ const CellSize = 8;
 const StepHeight = 0.4;
 /** A roof has to be this much above the ground to count as being indoors */
 const MinRoofHeight = 2;
+const FloorReach = 1.5;
 // Footprints of the street things that are in the way, in meters: half width, half length, height. From their models
 const PoleBox = [0.2, 0.2, 9.5] as const;
 const ScooterBox = [0.32, 0.86, 1.05] as const;
@@ -366,7 +367,7 @@ export default class WalkCollision {
 			const localZ = z - tile.position.z;
 
 			for (const interior of tile.interiors ?? []) {
-				if (Math.abs(interior.floorHeight - feet) < 1.5 && isOnFloor(localX, localZ, interior.floor)) {
+				if (Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor)) {
 					return interior.floorHeight;
 				}
 			}

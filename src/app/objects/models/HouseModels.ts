@@ -202,6 +202,14 @@ export default class HouseModels {
 		builder.addPart(cutDoorway(parts.get(house.shutter), left, right, doorTop), sockets('arcade', 'shutter')[0], house.shutterColor);
 		this.addDoor(builder);
 
+		// The part of a closed shutter has no back: from inside one would look right through it
+		if (house.shutter === 'shutter') {
+			const [bottom, lintel, shutterTop, z] = [HouseCurb, HouseCurb + doorTop, 2.9, -ArcadeDepth - 0.16];
+
+			builder.addQuad([[1.85, bottom, z], [right, bottom, z], [right, shutterTop, z], [1.85, shutterTop, z]], house.shutterColor, 0.7);
+			builder.addQuad([[right, lintel, z], [-1.85, lintel, z], [-1.85, shutterTop, z], [right, shutterTop, z]], house.shutterColor, 0.7);
+		}
+
 		let y = HouseGroundFloor;
 
 		for (const type of house.floors) {

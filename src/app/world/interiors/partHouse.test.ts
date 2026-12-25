@@ -66,6 +66,12 @@ describe('a townhouse made of parts', () => {
 		}
 	});
 
+	it('is stood on, not under, where the ground falls away below it', () => {
+		const [x, z] = toWorld(0, 0, -1);
+
+		expect(collision.getFloorHeight(x, z, Ground - 2.5)).toBeCloseTo(Ground + 0.15 * Scale);
+	});
+
 	it('is shut beside the door, and at the back', () => {
 		for (const [from, to, line] of [
 			[[1, 1], [1, -8], -ArcadeDepth], [[0, -HouseDepth - 3], [0, -8], -HouseDepth]

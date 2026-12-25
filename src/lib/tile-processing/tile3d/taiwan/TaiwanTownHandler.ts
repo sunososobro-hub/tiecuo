@@ -7,7 +7,7 @@ import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGe
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {isTilePointInTestArea} from "~/lib/game/testArea";
+import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
@@ -455,7 +455,7 @@ export default class TaiwanTownHandler implements Handler {
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
-			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTestArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
+			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
 
 			return [];
 		}

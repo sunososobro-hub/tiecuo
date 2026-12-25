@@ -7,15 +7,14 @@ import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGe
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
+import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
@@ -30,7 +29,6 @@ import {NodeType} from "~/lib/tile-processing/powerline-graph/PowerlineNode";
 // All sizes are in meters
 
 const TileSize = 611.4962158203125;
-const CellSize = 50;
 
 /** Roads that get houses, and the share of tall houses (three upper floors) along them */
 const RoadClasses: Record<string, number> = {
@@ -111,36 +109,6 @@ interface House {
 	sign?: number;
 }
 
-class Grid<T> {
-	private readonly cells: Map<number, T[]> = new Map();
-
-	private forEachKey(minX: number, minZ: number, maxX: number, maxZ: number, callback: (key: number) => void): void {
-		for (let i = Math.floor(minX / CellSize); i <= Math.floor(maxX / CellSize); i++) {
-			for (let j = Math.floor(minZ / CellSize); j <= Math.floor(maxZ / CellSize); j++) {
-				callback(i * 10000 + j);
-			}
-		}
-	}
-
-	public add(item: T, minX: number, minZ: number, maxX: number, maxZ: number): void {
-		this.forEachKey(minX, minZ, maxX, maxZ, key => {
-			if (!this.cells.has(key)) {
-				this.cells.set(key, []);
-			}
-
-			this.cells.get(key).push(item);
-		});
-	}
-
-	public find(minX: number, minZ: number, maxX: number, maxZ: number): Set<T> {
-		const found = new Set<T>();
-
-		this.forEachKey(minX, minZ, maxX, maxZ, key => this.cells.get(key)?.forEach(item => found.add(item)));
-
-		return found;
-	}
-}
-
 function getSegmentDistance(x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]): number {
 	const [dx, dz] = [bx - ax, bz - az];
 	const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -185,7 +153,7 @@ export default class TaiwanTownHandler implements Handler {
 
 	private createDrains(paths: Path[], isNearBuilding: (x: number, z: number) => boolean, size: number): TaiwanTownHandler['drains'] {
 		const isWanted = (x: number, z: number): boolean => x >= 0 && z >= 0 && x <= size && z <= size &&
-			isTilePointInTrialArea(this.tileX, this.tileY, x, z, size) && isNearBuilding(x, z);
+			isNearBuilding(x, z);
 
 		return [
 			...getGutters(paths, isWanted).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
@@ -470,7 +438,7 @@ export default class TaiwanTownHandler implements Handler {
 					if (fits(x, z)) {
 						const pole = {x, z, rotation: Math.atan2(dx, dz), y: 0};
 
-						if (previous && this.canStringWire(previous, pole, blocked, size)) {
+						if (previous && this.canStringWire(previous, pole, blocked)) {
 							this.wires.push([previous, pole]);
 						}
 
@@ -487,14 +455,13 @@ export default class TaiwanTownHandler implements Handler {
 		return poles;
 	}
 
-	/** In the test area, close enough, and not through a building */
+	/** Close enough, and not through a building */
 	private canStringWire(
-		a: {x: number; z: number}, b: {x: number; z: number}, blocked: Grid<[number, number][]>, size: number
+		a: {x: number; z: number}, b: {x: number; z: number}, blocked: Grid<[number, number][]>
 	): boolean {
 		const length = Math.hypot(b.x - a.x, b.z - a.z);
-		const isInArea = [a, b].every(({x, z}) => isTilePointInTrialArea(this.tileX, this.tileY, x, z, size));
 
-		if (length > WireMaxSpan || !isInArea) {
+		if (length > WireMaxSpan) {
 			return false;
 		}
 
@@ -515,12 +482,11 @@ export default class TaiwanTownHandler implements Handler {
 		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
 		const walls = new Grid<{polygon: [number, number][]; isHouse: boolean}>();
 		const scooters: TaiwanTownHandler['scooters'] = [];
+		const parked = new Grid<TaiwanTownHandler['scooters'][number]>();
+		const standing = new Grid<{x: number; z: number}>();
+		this.poles.forEach(pole => standing.add(pole, pole.x, pole.z, pole.x, pole.z));
 		const maxWidths = new Map<string, number>();
 		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
-		const origin = MathUtils.tile2meters(this.tileX, this.tileY + 1, 16);
-		const inTestArea = (x: number, z: number): boolean => {
-			return inTrialArea(MathUtils.meters2degrees(origin.x + x * this.mercatorScale, origin.y + z * this.mercatorScale));
-		};
 		const size = TileSize / this.mercatorScale;
 
 		for (const path of paths) {
@@ -557,7 +523,7 @@ export default class TaiwanTownHandler implements Handler {
 		}
 
 		const isFree = (x: number, z: number): boolean => {
-			if (x < 0 || z < 0 || x >= size || z >= size || !inTestArea(x, z)) {
+			if (x < 0 || z < 0 || x >= size || z >= size) {
 				return false;
 			}
 
@@ -573,7 +539,10 @@ export default class TaiwanTownHandler implements Handler {
 				}
 			}
 
-			return !this.poles.some(pole => Math.hypot(pole.x - x, pole.z - z) < ScooterHalfWidth + 0.4);
+			const gap = ScooterHalfWidth + 0.4;
+
+			return !Array.from(standing.find(x - gap, z - gap, x + gap, z + gap))
+				.some(pole => Math.hypot(pole.x - x, pole.z - z) < gap);
 		};
 		const isByHouse = (x: number, z: number): boolean => Array.from(walls.find(x, z, x, z))
 			.some(({polygon, isHouse}) => isHouse && getOutlineDistance(x, z, polygon) < ScooterHouseReach);
@@ -605,13 +574,15 @@ export default class TaiwanTownHandler implements Handler {
 							const x = ax + dx * position - dz * side * offset;
 							const z = az + dz * position + dx * side * offset;
 							const ends = [-ScooterHalfLength, 0, ScooterHalfLength].map(t => [x + dx * t, z + dz * t]);
-							const isTaken = scooters.some(other => Math.hypot(other.x - x, other.z - z) < ScooterPitch - 0.1);
+							const isTaken = Array.from(parked.find(x - ScooterPitch, z - ScooterPitch, x + ScooterPitch, z + ScooterPitch))
+								.some(other => Math.hypot(other.x - x, other.z - z) < ScooterPitch - 0.1);
 
 							if (position > length - CornerClearance || isTaken || !isByHouse(x, z) || !ends.every(([ex, ez]) => isFree(ex, ez))) {
 								continue;
 							}
 
-							const taken = new Set(scooters
+							const reach = ScooterColorReach;
+							const taken = new Set(Array.from(parked.find(x - reach, z - reach, x + reach, z + reach))
 								.filter(other => Math.hypot(other.x - x, other.z - z) < ScooterColorReach)
 								.map(other => other.color));
 							const free = ScooterColors.map((_, c) => c).filter(c => !taken.has(c));
@@ -626,6 +597,7 @@ export default class TaiwanTownHandler implements Handler {
 								rotation: Math.atan2(dx * side, dz * side),
 								color: free[Math.floor(rnd.generate() * free.length)]
 							});
+							parked.add(scooters[scooters.length - 1], x, z, x, z);
 						}
 					}
 				}
@@ -747,22 +719,21 @@ export default class TaiwanTownHandler implements Handler {
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
-			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
+			this.poles.push(...getFlowerPots(outlines, paths, size).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
 			const blocked = this.collection.areas
 				.filter(({descriptor}) => ['building', 'buildingPart', 'water'].includes(descriptor.type))
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
 			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
-				.filter(tree => isTilePointInTrialArea(this.tileX, this.tileY, tree.x, tree.z, size))
+				// in town only, like the poles: a country road is not lined with them
+				.filter(tree => isNearBuilding(tree.x, tree.z))
 				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
 			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 				node.x / this.mercatorScale, node.y / this.mercatorScale
 			])));
-			const isWeedSpot = (x: number, z: number): boolean =>
-				isTilePointInTrialArea(this.tileX, this.tileY, x, z, size) && isNearBuilding(x, z);
-			this.poles.push(...getWeeds(isWeedSpot, paths, mapped, [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
+			this.poles.push(...getWeeds(isNearBuilding, paths, mapped, [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
 				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
 			return [];
 		}

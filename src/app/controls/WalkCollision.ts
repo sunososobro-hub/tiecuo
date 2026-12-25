@@ -3,7 +3,6 @@ import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/wor
 import furnish from "~/app/world/interiors/furnish";
 import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -208,10 +207,9 @@ export default class WalkCollision {
 			for (let i = 0; /^house\d+$/.test(name) && i < rawLOD0.length; i += 5) {
 				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
 				const [worldX, worldZ] = [x + tile.position.x, z + tile.position.z];
-				const isUsable = inTrialArea(MathUtils.meters2degrees(worldX, worldZ));
-				const state = this.getDoorState(getPlaceId(worldX, worldZ), isUsable);
+				const state = this.getDoorState(getPlaceId(worldX, worldZ), true);
 
-				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, isUsable));
+				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, true));
 			}
 		}
 
@@ -384,15 +382,11 @@ export default class WalkCollision {
 				if (interior) {
 					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
 
-					const isTrial = inTrialArea(at);
-
 					// The doorway of a map building is measured in map units
-					this.getDoors(tile).push(createDoor('map', interior, 1, this.getDoorState(building.id, isTrial), isTrial));
+					this.getDoors(tile).push(createDoor('map', interior, 1, this.getDoorState(building.id, true), true));
 
-					// Furniture is tried out in the trial area first. The building decides it, so it stays the same
-					if (isTrial) {
-						interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
-					}
+					// The building decides the furniture, so it stays the same
+					interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
 
 					tile.addInterior(building.id, interior);
 					this.grids.delete(tile);
@@ -432,10 +426,8 @@ export default class WalkCollision {
 
 				rooms.add(name + i);
 
-				if (inTrialArea(MathUtils.meters2degrees(worldX, worldZ))) {
-					room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
-					addFurniture(grid, room);
-				}
+				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
+				addFurniture(grid, room);
 
 				room.floor = getStandingFloor(x, z, scale, rotation);
 				tile.interiors.push(room);

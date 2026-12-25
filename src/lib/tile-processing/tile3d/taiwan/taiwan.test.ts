@@ -83,34 +83,29 @@ describe('Taiwan region', () => {
 		expect(isInTaiwan(40.76, -73.97)).toBe(false); // New York
 	});
 
-	it('should turn a temple into red walls and a tiled roof, only in the test area', () => {
+	it('should turn a temple into red walls and a tiled roof', () => {
 		const temple: VectorAreaDescriptor = {...untagged, buildingKind: 'temple'};
-		const inside = getTaiwanBuildingStyle(temple, {id: 1, ...house, isTestArea: true});
+		const inside = getTaiwanBuildingStyle(temple, {id: 1, ...house});
 
 		expect(inside.templeRidge).toBe(true);
 		expect(inside.descriptor.buildingRoofType).toBe('gabled');
-		expect(getTaiwanBuildingStyle(temple, {id: 1, ...house}).templeRidge).toBeUndefined();
 	});
 
-	it('should turn a factory into a steel shed, only in the test area', () => {
+	it('should turn a factory into a steel shed', () => {
 		const factory: VectorAreaDescriptor = {...untagged, buildingKind: 'industrial'};
-		const inside = getTaiwanBuildingStyle(factory, {id: 1, ...house, isTestArea: true}).descriptor;
+		const inside = getTaiwanBuildingStyle(factory, {id: 1, ...house}).descriptor;
 
 		expect(inside.buildingRoofMaterial).toBe('metal');
 		expect(inside.buildingRoofType).toBe('gabled');
 		expect(inside.buildingWindows).toBe(false);
-		expect(getTaiwanBuildingStyle(factory, {id: 1, ...house}).descriptor.buildingRoofMaterial).not.toBe('metal');
 	});
 
-	it('should give a school four tiled storeys, only in the test area', () => {
+	it('should give a school four tiled storeys', () => {
 		const school: VectorAreaDescriptor = {...untagged, buildingKind: 'school'};
-		const inside = getTaiwanBuildingStyle(school, {id: 1, ...house, isTestArea: true});
+		const inside = getTaiwanBuildingStyle(school, {id: 1, ...house});
 		expect(inside.schoolCorridors).toBe(true);
-		expect(getTaiwanBuildingStyle(school, {id: 1, ...house}).schoolCorridors).toBeUndefined();
-
 		expect(inside.ironRoof).toBeNull();
 		expect(inside.descriptor.buildingLevels).toBe(4);
 		expect(inside.descriptor.buildingFacadeMaterial).toBe('tile');
-		expect(getTaiwanBuildingStyle(school, {id: 1, ...house}).descriptor.buildingLevels).not.toBe(4);
 	});
 });

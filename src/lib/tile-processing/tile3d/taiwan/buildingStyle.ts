@@ -59,9 +59,7 @@ function pick(list: number[], random: number): number {
  */
 export default function getTaiwanBuildingStyle(
 	descriptor: VectorAreaDescriptor,
-	{id, area, rectangularity, isTestArea, isCourtyard}: {
-		id: number; area: number; rectangularity: number; isTestArea?: boolean; isCourtyard?: boolean;
-	}
+	{id, area, rectangularity, isCourtyard}: {id: number; area: number; rectangularity: number; isCourtyard?: boolean}
 ): TaiwanBuildingStyle {
 	const result: VectorAreaDescriptor = {...descriptor};
 
@@ -69,9 +67,8 @@ export default function getTaiwanBuildingStyle(
 		return {descriptor: result, ironRoof: null};
 	}
 
-	// Only where OSM says nothing about its shape, and for now only in the test area
+	// Only where OSM says nothing about its shape
 	if (
-		isTestArea &&
 		descriptor.buildingKind === 'temple' &&
 		descriptor.buildingFoundation &&
 		descriptor.buildingRoofType === 'flat' &&
@@ -82,7 +79,6 @@ export default function getTaiwanBuildingStyle(
 	}
 
 	if (
-		isTestArea &&
 		FactoryKinds.includes(descriptor.buildingKind) &&
 		descriptor.buildingFoundation &&
 		descriptor.buildingRoofType === 'flat' &&
@@ -96,7 +92,6 @@ export default function getTaiwanBuildingStyle(
 	}
 
 	if (
-		isTestArea &&
 		descriptor.buildingKind === 'school' &&
 		descriptor.buildingFoundation &&
 		descriptor.buildingRoofType === 'flat' &&
@@ -111,7 +106,7 @@ export default function getTaiwanBuildingStyle(
 	}
 
 	// A U of three wings that the map says nothing else about
-	if (isTestArea && isCourtyard && isPlain(descriptor)) {
+	if (isCourtyard && isPlain(descriptor)) {
 		return {descriptor: getSanheyuanStyle(result), ironRoof: null};
 	}
 

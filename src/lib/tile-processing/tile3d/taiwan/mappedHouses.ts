@@ -7,8 +7,6 @@ import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseR
 // Small houses drawn on the map become houses made of parts, where the parts are about the size of the outline.
 // Only inside the test area (docs/test-area.md) for now. All sizes are in meters
 
-export const TestArea = {south: 24.91235, north: 24.91505, west: 121.14421, east: 121.14719};
-
 const TileSize = 611.4962158203125;
 const MaxHouses = 3;
 /** How far the width of one house, and the depth, may be from those of the parts */
@@ -142,13 +140,6 @@ export default function replaceMappedHouses(
 		const fitted = fitLots(area, roads, compounds, size, mercatorScale);
 
 		if (!fitted) {
-			return true;
-		}
-
-		// x points north and z points east in a tile
-		const {lat, lon} = MathUtils.tile2degrees(tileX + fitted[0].z / size, tileY + 1 - fitted[0].x / size, 16);
-
-		if (lat < TestArea.south || lat > TestArea.north || lon < TestArea.west || lon > TestArea.east) {
 			return true;
 		}
 

@@ -1,11 +1,9 @@
-import replaceMappedHouses, {TestArea} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
-import MathUtils from "~/lib/math/MathUtils";
+import replaceMappedHouses from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 
 const Size = 611.4962158203125;
-const tile = MathUtils.degrees2tile((TestArea.south + TestArea.north) / 2, (TestArea.west + TestArea.east) / 2, 16);
-const [tx, ty] = [Math.floor(tile.x), Math.floor(tile.y)];
-// The middle of the test area in the tile's own coordinates (x north, z east)
-const [cx, cz] = [(ty + 1 - tile.y) * Size, (tile.x - tx) * Size];
+const [tx, ty] = [54821, 28082];
+// Any spot in the tile's own coordinates (x north, z east)
+const [cx, cz] = [300, 300];
 
 const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));
 /** Runs east, south of the house */
@@ -35,8 +33,8 @@ test('a wider house becomes two side by side', () => {
 	expect(replace(house(11, 10)).lots).toHaveLength(2);
 });
 
-test('big buildings, tagged ones and those outside the test area stay as they are', () => {
-	for (const area of [house(30, 40), house(12, 4.5, {buildingKind: 'school'}), house(12, 4.5, {}, cx + 200)]) {
+test('big buildings, tagged ones stay as they are', () => {
+	for (const area of [house(30, 40), house(12, 4.5, {buildingKind: 'school'})]) {
 		expect(replace(area)).toEqual({areas: [area], lots: []});
 	}
 });

@@ -30,7 +30,6 @@ import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
-import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
@@ -39,7 +38,6 @@ export interface Tile3DProviderParams {
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
 import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 const TileSize = 611.4962158203125;
@@ -82,7 +80,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				// A courtyard house (sanheyuan.ts) stays in one piece
 				const nodes = area.rings[0].nodes.slice(1);
 
-				return area.rings.length === 1 && isTilePointInTrialArea(x, y, nodes[0].x, nodes[0].y, TileSize) &&
+				return area.rings.length === 1 &&
 					isSanheyuan(nodes.map(n => [n.x / scale, n.y / scale]));
 			});
 			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
@@ -413,13 +411,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			const nodes = area.rings[0]?.nodes;
 
 			if (area.descriptor.type !== 'building' || !nodes?.length) {
-				return;
-			}
-
-			// World x points north from the bottom of the tile, world y points east
-			const {lat, lon} = MathUtils.tile2degrees(x + nodes[0].y / tileSize, y + 1 - nodes[0].x / tileSize, zoom);
-
-			if (!inTrialArea({lat, lon})) {
 				return;
 			}
 

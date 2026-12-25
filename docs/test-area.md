@@ -1,9 +1,9 @@
-# 試作區：新功能先做在這一小塊
+# 試作區：固定拿來拍圖和檢查的一小塊
 
 owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大，先做一小塊（issue #55）。
 
 ## 規矩
-- 新功能直接做在主地圖，先只在試作區裡生效；owner 玩過說可以，再擴到全圖
+- 新功能直接做在主地圖，全台生效（so 哥 2026-12-25，#108）
 - 可共用的邏輯放 partmoor，模型用 meshmoor
 - `/street/` 只用來快速試玩，不是功能的落腳處
 
@@ -32,10 +32,10 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 第一人稱雙手 | `people.js` 的 `createHands` | 沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 沒有（#4） |
-| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 試作區裡有新聞、第一天、兩種態度和台詞（`app/world/story`，#24）；手套、提包、回家關門、新聞列表還沒有 |
+| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 全台有新聞、第一天、兩種態度和台詞（`app/world/story`，#24）；手套、提包、回家關門、新聞列表還沒有 |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
-| 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 試作區裡落地走路有（`app/controls/WalkSounds.ts`，#45） |
+| 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 全台落地走路有（`app/controls/WalkSounds.ts`，#45） |
 
-試作區裡的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；範圍的座標寫在 `app/world/story/trialArea.ts`。
+全台的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

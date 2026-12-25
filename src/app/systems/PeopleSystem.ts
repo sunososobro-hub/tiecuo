@@ -8,7 +8,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
-import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
+import {countdownText, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
@@ -46,7 +46,6 @@ export default class PeopleSystem extends System {
 	private people: People = null;
 	private masked: ImageBitmap = null;
 	private maskedObjects: Map<string, GenericInstancedObject> = new Map();
-	/** The first day runs only while one is in the trial area */
 	private view: StoryView = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
@@ -151,13 +150,12 @@ export default class PeopleSystem extends System {
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
 			this.settlement = settlement;
-			const isHomesOnly = (px: number, pz: number): boolean => inTrialArea(MathUtils.meters2degrees(px, pz));
-			// everybody has a home in the test area first; elsewhere they are still passers-by
+			// everybody has a home: there are no passers-by
 			const town: Town = {
 				allows: (px, pz) => settlement.allows(px, pz),
 				count: (px, pz, radius) => settlement.count(px, pz, radius),
-				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius).filter(home => isHomesOnly(home.x, home.z)),
-				isHomesOnly
+				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius),
+				isHomesOnly: () => true
 			};
 			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
@@ -201,13 +199,6 @@ export default class PeopleSystem extends System {
 		return object;
 	}
 
-	/** Is the camera, or what it looks at, in the trial area */
-	private isInTrialArea(x: number, z: number): boolean {
-		const target = this.systemManager.getSystem(ControlsSystem).getGroundControlsTarget();
-
-		return inTrialArea(MathUtils.meters2degrees(x, z)) || inTrialArea(MathUtils.meters2degrees(target.x, target.z));
-	}
-
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
 		this.talkWait -= deltaTime;
 
@@ -216,7 +207,7 @@ export default class PeopleSystem extends System {
 		}
 
 		const index = this.crowd.walkers.findIndex(walker => (
-			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
+			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale
 		));
 
 		if (index === -1) {
@@ -280,39 +271,31 @@ export default class PeopleSystem extends System {
 
 		if (visible) {
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
-			const trial = this.isInTrialArea(x, z);
-			const careful = (walker: Walker): boolean => (
-				isCareful(walker.look) && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
-			);
+			const careful = (walker: Walker): boolean => isCareful(walker.look);
 
 			this.crowd.update(x, z, scale, step, careful, walker => this.story.time >= CarefulHome && careful(walker));
+			this.story.update(step);
+			this.talk(x, z, scale, step);
+			this.view.countdown(countdownText(DAY - this.story.time));
 
-			if (trial) {
-				this.story.update(step);
-				this.talk(x, z, scale, step);
-				this.view.countdown(countdownText(DAY - this.story.time));
+			// hunger only runs while one is on foot
+			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
+				passTime(this.survivor, step, DAY);
+				this.updateHome(x, z, scale);
+				this.updateSearch(x, z, scale);
+				this.saveWait -= step;
 
-				// hunger only runs while one is on foot
-				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
-					passTime(this.survivor, step, DAY);
-					this.updateHome(x, z, scale);
-					this.updateSearch(x, z, scale);
-					this.saveWait -= step;
-
-					if (this.saveWait <= 0) {
-						this.saveWait = SaveEvery;
-						this.save();
-					}
-				} else {
-					this.view.showBody(null);
-				}
-
-				if (!this.daySettled && this.story.time >= DAY && this.home) {
-					this.daySettled = true;
-					this.view.showNews('第一天結束', describeFirstDay(this.stash, this.survivor), '');
+				if (this.saveWait <= 0) {
+					this.saveWait = SaveEvery;
+					this.save();
 				}
 			} else {
-				this.view.hide();
+				this.view.showBody(null);
+			}
+
+			if (!this.daySettled && this.story.time >= DAY && this.home) {
+				this.daySettled = true;
+				this.view.showNews('第一天結束', describeFirstDay(this.stash, this.survivor), '');
 			}
 
 			for (const walker of this.crowd.walkers) {

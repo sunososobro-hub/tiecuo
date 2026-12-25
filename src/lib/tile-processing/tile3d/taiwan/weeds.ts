@@ -1,3 +1,4 @@
+import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import SeededRandom from "~/lib/math/SeededRandom";
 
 // Clumps of weeds on the empty ground between town houses (#9). All sizes are in meters
@@ -47,7 +48,7 @@ function isOnOrNear(x: number, z: number, polygon: Point[]): boolean {
 }
 
 /**
- * `wanted` says where weeds may be at all (in town, inside the trial area), `roads` has every road and path,
+ * `wanted` says where weeds may be at all (in town), `roads` has every road and path,
  * `blocked` closed outlines of every mapped area, `taken` what already stands. `seed` differs from tile to tile
  */
 export function getWeeds(
@@ -60,6 +61,18 @@ export function getWeeds(
 ): Weed[] {
 	const weeds: Weed[] = [];
 	const rnd = new SeededRandom(seed);
+	const segments = new Grid<{a: Point; b: Point; reach: number}>();
+	const areas = new Grid<Point[]>();
+	const standing = new Grid<{x: number; z: number}>();
+
+	for (const {points, halfWidth} of roads) {
+		const reach = halfWidth + Clearance;
+
+		points.slice(1).forEach((b, i) => segments.addAround({a: points[i], b, reach}, [points[i], b], reach));
+	}
+
+	blocked.forEach(polygon => areas.addAround(polygon, polygon, Clearance));
+	taken.forEach(other => standing.add(other, other.x, other.z, other.x, other.z));
 
 	for (let i = Step / 2; i < size; i += Step) {
 		for (let j = Step / 2; j < size; j += Step) {
@@ -70,9 +83,10 @@ export function getWeeds(
 
 			if (
 				keep >= Share || x < 0 || z < 0 || x >= size || z >= size || !wanted(x, z) ||
-				roads.some(({points, halfWidth}) => points.some((p, k) => k > 0 && distance(x, z, points[k - 1], p) < halfWidth + Clearance)) ||
-				taken.some(other => Math.hypot(other.x - x, other.z - z) < ObjectClearance) ||
-				blocked.some(polygon => isOnOrNear(x, z, polygon))
+				Array.from(segments.find(x, z, x, z)).some(({a, b, reach}) => distance(x, z, a, b) < reach) ||
+				Array.from(standing.find(x - ObjectClearance, z - ObjectClearance, x + ObjectClearance, z + ObjectClearance))
+					.some(other => Math.hypot(other.x - x, other.z - z) < ObjectClearance) ||
+				Array.from(areas.find(x, z, x, z)).some(polygon => isOnOrNear(x, z, polygon))
 			) {
 				continue;
 			}

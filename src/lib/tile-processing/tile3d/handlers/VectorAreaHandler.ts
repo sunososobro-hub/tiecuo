@@ -27,7 +27,6 @@ import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
@@ -110,8 +109,7 @@ export default class VectorAreaHandler implements Handler {
 			rectangularity: builder.getAreaToOMBBRatio(),
 			isCourtyard: this.rings.length === 1 && isSanheyuan(
 				this.rings[0].nodes.slice(1).map(n => [n.x / this.mercatorScale, n.y / this.mercatorScale])
-			),
-			isTestArea: inTrialArea(MathUtils.meters2degrees(tileOrigin.x + corner.x, tileOrigin.y + corner.y))
+			)
 		});
 
 		this.descriptor = descriptor;

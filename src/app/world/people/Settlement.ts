@@ -2,6 +2,7 @@
 
 import measureBuilding from "./measureBuilding";
 import {getHouseholds, Resident} from "~/lib/game/households";
+import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 /** The parts of a Tile that are needed here */
 export interface SettlementTile {
@@ -14,6 +15,8 @@ export interface SettlementTile {
 const CellSize = 4;
 /** The map keeps the kind of an OSM object above this bit of its id, see Tile.packFeatureId */
 const TypeUnit = 2 ** 51;
+/** Townhouses made of parts come without the id of the map: they are known by their place, under a type OSM does not use */
+const PlaceType = 3;
 
 /** A building with its people. Map units */
 export interface Home {
@@ -24,6 +27,13 @@ export interface Home {
 	halfX: number;
 	halfZ: number;
 	residents: Resident[];
+}
+
+/** The same place always gives the same id, however the tile was loaded. Within a meter it is the same house */
+function getPlaceId(x: number, z: number): number {
+	const hash = Math.imul(Math.round(x), 0x9E3779B1) ^ Math.imul(Math.round(z), 0x85EBCA6B);
+
+	return PlaceType * TypeUnit + (hash >>> 0);
 }
 
 interface Houses {
@@ -63,6 +73,26 @@ export default class Settlement {
 		}
 	}
 
+	/** One building with its people, given by the box around it */
+	private addHome(
+		houses: Houses, id: number, area: number, levels: number, minX: number, maxX: number, minZ: number, maxZ: number
+	): void {
+		this.add(houses, minX, maxX, minZ, maxZ);
+		houses.homes.push({
+			id,
+			x: (minX + maxX) / 2,
+			z: (minZ + maxZ) / 2,
+			halfX: (maxX - minX) / 2,
+			halfZ: (maxZ - minZ) / 2,
+			residents: getHouseholds({
+				id: id % TypeUnit,
+				osmType: Math.floor(id / TypeUnit),
+				area,
+				levels
+			}).flatMap(household => household.residents)
+		});
+	}
+
 	private getHouses(tile: SettlementTile): Houses {
 		let houses = this.tiles.get(tile);
 
@@ -80,28 +110,26 @@ export default class Settlement {
 				positions, start, size, this.scale, tile.extrudedMesh.data?.textureIdBuffer
 			);
 
-			this.add(houses, minX, maxX, minZ, maxZ);
-			houses.homes.push({
-				id: packedId,
-				x: (minX + maxX) / 2,
-				z: (minZ + maxZ) / 2,
-				halfX: (maxX - minX) / 2,
-				halfZ: (maxZ - minZ) / 2,
-				residents: getHouseholds({
-					id: packedId % TypeUnit,
-					osmType: Math.floor(packedId / TypeUnit),
-					area,
-					levels
-				}).flatMap(household => household.residents)
-			});
+			this.addHome(houses, packedId, area, levels, minX, maxX, minZ, maxZ);
 		}
 
-		// the made-up townhouses are not buildings of the map: x, y, z, scale, rotation
+		// townhouses made of parts: x, y, z of the middle of the front, scale, rotation
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
-			if (/^house\d+$/.test(name)) {
-				for (let i = 0; i < rawLOD0.length; i += 5) {
-					this.add(houses, rawLOD0[i], rawLOD0[i], rawLOD0[i + 2], rawLOD0[i + 2]);
-				}
+			const recipe = HouseRecipes[+name.match(/^house(\d+)$/)?.[1]];
+
+			for (let i = 0; recipe && i < rawLOD0.length; i += 5) {
+				const [x, , z, scale, rotation] = rawLOD0.subarray(i, i + 5);
+				const [sin, cos] = [Math.sin(rotation), Math.cos(rotation)];
+				const middleX = x - sin * HouseDepth / 2 * scale;
+				const middleZ = z - cos * HouseDepth / 2 * scale;
+				const halfX = (Math.abs(cos) * HouseWidth + Math.abs(sin) * HouseDepth) / 2 * scale;
+				const halfZ = (Math.abs(sin) * HouseWidth + Math.abs(cos) * HouseDepth) / 2 * scale;
+
+				this.addHome(
+					houses, getPlaceId(x + tile.position.x, z + tile.position.z),
+					HouseWidth * HouseDepth, recipe.floors.length + 1,
+					middleX - halfX, middleX + halfX, middleZ - halfZ, middleZ + halfZ
+				);
 			}
 		}
 

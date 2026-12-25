@@ -35,6 +35,7 @@ export interface Tile3DProviderParams {
 	vectorTilesEndpointTemplate: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
+import {isInTestArea, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: CombinedVectorFeatureProvider;
@@ -75,6 +76,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
+		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
@@ -364,6 +366,41 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				handler.applyTaiwanStyle();
 			}
 		}
+	}
+
+	/** Shutter fronts for houses in the test area (docs/test-area.md) */
+	private static addShopFronts(
+		handlers: Handler[],
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number
+	): void {
+		const tileSize = 40075016.68 / (1 << zoom);
+		let roads: Point[][] = null;
+
+		collection.areas.forEach(area => {
+			const nodes = area.rings[0]?.nodes;
+
+			if (area.descriptor.type !== 'building' || !nodes?.length) {
+				return;
+			}
+
+			// World x points north from the bottom of the tile, world y points east
+			const {lat, lon} = MathUtils.tile2degrees(x + nodes[0].y / tileSize, y + 1 - nodes[0].x / tileSize, zoom);
+
+			if (!isInTestArea(lat, lon)) {
+				return;
+			}
+
+			roads = roads ?? collection.polylines
+				.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway')
+				.map(p => p.nodes.map(node => <Point>[node.x, node.y]));
+
+			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
+
+			(handler as VectorAreaHandler | undefined)?.addShopFront(roads);
+		});
 	}
 
 	private static async updateFeaturesHeight(

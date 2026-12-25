@@ -29,10 +29,14 @@ import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
+import getShopFront, {hasShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+
 const TileSize = 611.4962158203125;
 // Metres
 const MinSlopeForFoundation = 0.1;
 const FoundationDepth = 1.5;
+// Corrugated sheet turned on its side reads as a rolling shutter
+const ShutterTextureSize = 2.4;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -45,6 +49,8 @@ export default class VectorAreaHandler implements Handler {
 	private isInTaiwan: boolean = false;
 	private instances: Tile3DInstance[] = [];
 	private ironRoof: IronRoof | null = null;
+	private shopFrontRoads: Point[][] | null = null;
+	private readonly groundHeights: Map<string, number> = new Map();
 
 	public constructor(feature: VectorArea) {
 		this.osmReference = feature.osmReference;
@@ -99,6 +105,15 @@ export default class VectorAreaHandler implements Handler {
 
 		this.descriptor = descriptor;
 		this.ironRoof = ironRoof;
+	}
+
+	public isFor(area: VectorArea): boolean {
+		return this.rings === area.rings;
+	}
+
+	/** Gives this house a shutter front towards these roads, if it is that kind of house */
+	public addShopFront(roads: Point[][]): void {
+		this.shopFrontRoads = roads;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -161,6 +176,7 @@ export default class VectorAreaHandler implements Handler {
 					let maxHeight = -Infinity;
 
 					for (let i = 0; i < heights.length; i++) {
+						this.groundHeights.set(`${positions[i * 2]},${positions[i * 2 + 1]}`, heights[i]);
 						minHeight = Math.min(minHeight, heights[i]);
 						maxHeight = Math.max(maxHeight, heights[i]);
 					}
@@ -513,6 +529,12 @@ export default class VectorAreaHandler implements Handler {
 			windowSeed: this.osmReference.id
 		});
 
+		if (this.shopFrontRoads && hasShopFront(this.descriptor)) {
+			const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
+
+			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight);
+		}
+
 		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
 		// the heights sampled at the corners, which shows as a gap under the building
 		if (this.descriptor.buildingMinHeight === 0 && foundationHeight > MinSlopeForFoundation) {
@@ -553,6 +575,44 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		return features;
+	}
+
+	private addShutters(builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number): void {
+		for (const {type, nodes} of this.getMultipolygon().rings) {
+			if (type !== Tile3DRingType.Outer) {
+				continue;
+			}
+
+			const closed = nodes.length > 1 && nodes[0].equals(nodes[nodes.length - 1]);
+			const ring = closed ? nodes.slice(1) : nodes;
+			const panels = getShopFront({
+				ring: ring.map(node => <Point>[node.x, node.y]),
+				ground: ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
+				roads: this.shopFrontRoads,
+				scale: this.mercatorScale,
+				floor,
+				storey: (wallTop - floor) / Math.max(1, this.descriptor.buildingLevels),
+				wallTop,
+				id: this.osmReference.id || 0
+			});
+
+			for (const {a, b, bottomA, bottomB, top, normal, color} of panels) {
+				const width = Math.hypot(b[0] - a[0], b[1] - a[1]) / this.mercatorScale / ShutterTextureSize;
+				const [bu, au, tu] = [bottomB, bottomA, top].map(y => y / ShutterTextureSize);
+
+				builder.addPanel({
+					position: [
+						b[0], bottomB, b[1], a[0], bottomA, a[1], a[0], top, a[1],
+						b[0], bottomB, b[1], a[0], top, a[1], b[0], top, b[1]
+					],
+					normal: [normal[0], 0, normal[1]],
+					// The texture's ribs run along v, so u is the height
+					uv: [bu, width, au, 0, tu, 0, bu, width, tu, 0, tu, width],
+					color,
+					textureId: ExtrudedTextures.RoofMetal
+				});
+			}
+		}
 	}
 
 	private addIronRoof(builder: Tile3DExtrudedGeometryBuilder, terrainHeight: number): void {

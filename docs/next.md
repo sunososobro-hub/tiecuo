@@ -37,7 +37,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 
 ## 現成的東西
 
-- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖用 `python3 tools/ground.py ../meshmoor && python3 tools/textures.py` 重做。還沒換、來源不明的：柏油路、人行道、鋪石、農田、球場、鐵軌、圍牆、屋頂和外牆
+- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖用 `python3 tools/ground.py ../meshmoor && python3 tools/textures.py` 重做。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：`python3 tools/own_textures.py ../meshmoor && python3 tools/textures.py`
 - 哪裡算鎮上：`TaiwanTownHandler.ts` 的 `getDensityMap`。房子的位置也在那裡，路邊的東西可以跟著房子放，走同一套實例（`Tile3DInstance`）
 - 電線杆模型是 `utilityPole`，地圖上已經會畫；電線接法看 `PowerlineHandler.ts`。機車在 meshmoor `styles/taiwan/lowpoly/vehicles/scooter.glb`，還沒登記到 `tools/models.mjs`，全部是紅的，要能換色
 

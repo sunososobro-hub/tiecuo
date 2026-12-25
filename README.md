@@ -20,7 +20,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
 
-還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地形來自 Esri。地圖資料是自己切的，目前只有楊梅，其他地方還是抓它的伺服器，見 `docs/map-data.md`。
+貼圖是自己畫的或用 meshmoor 的 CC0 材質（`tools/own_textures.py`、`tools/ground.py`）；介面字型圖 Inter 是 SIL OFL。還沒換成自己的：地形來自 Esri。地圖資料是自己切的，目前只有楊梅，其他地方還是抓它的伺服器，見 `docs/map-data.md`。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 

@@ -74,11 +74,11 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 	}
 
 	// The whole number in front of the U says how many lanes there are, see getRoadUV
-	float code = floor(vUv.x);
+	float code = floor(vUv.x / 3.);
 	float lanes = mod(code, 81.);
 	float left = 0.5 - mod(lanes, 9.) / ROAD_LANES;
 	float right = 0.5 + floor(lanes / 9.) / ROAD_LANES;
-	float across = fract(vUv.x);
+	float across = vUv.x - code * 3. - 1.;
 	float edge = min(across - left, right - across) * ROAD_LANES * LANE_METERS;
 
 	bool isAsphalt = vTextureId <= ASPHALT_UNMARKED_ROAD;

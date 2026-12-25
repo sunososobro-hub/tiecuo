@@ -64,6 +64,8 @@ function getShare(text: string): number {
 export default class Crowd {
 	public walkers: Walker[] = [];
 	private rosterWait: number = 0;
+	/** Residents who have gone in for good: they are not called out again */
+	private readonly indoors: Set<string> = new Set();
 
 	public constructor(
 		private readonly looks: number,
@@ -96,7 +98,7 @@ export default class Crowd {
 	}
 
 	/** Lets the people who live around the point take the places of passers-by */
-	private callResidents(x: number, z: number, scale: number): void {
+	private callResidents(x: number, z: number, scale: number, goingHome: (walker: Walker) => boolean): void {
 		const here = new Set(this.walkers.map(walker => walker.resident?.id));
 		const free = this.walkers.flatMap((walker, i) => walker.resident ? [] : [i]);
 		const out: {id: string; share: number; home: Home}[] = [];
@@ -105,7 +107,7 @@ export default class Crowd {
 			for (const {id} of home.residents) {
 				const share = getShare(id);
 
-				if (share < OutShare && !here.has(id)) {
+				if (share < OutShare && !here.has(id) && !this.indoors.has(id)) {
 					out.push({id, share, home});
 				}
 			}
@@ -114,9 +116,39 @@ export default class Crowd {
 		// more people than places: the same ones win every time
 		out.sort((a, b) => a.share - b.share);
 
-		for (const {id, home} of out.slice(0, free.length)) {
-			this.walkers[free.shift()] = this.leaveHome(id, home, scale);
+		for (const {id, home} of out) {
+			if (free.length === 0) {
+				break;
+			}
+
+			const walker = this.leaveHome(id, home, scale);
+
+			// one who would turn straight round does not come out at all
+			if (goingHome(walker)) {
+				this.indoors.add(id);
+				continue;
+			}
+
+			this.walkers[free.shift()] = walker;
 		}
+	}
+
+	/** Walks one step towards home. True once through the door */
+	private stepHome(walker: Walker, scale: number, deltaTime: number): boolean {
+		const {home} = walker.resident;
+		const step = WalkSpeed * scale * deltaTime;
+
+		if (Math.abs(walker.x - home.x) <= home.halfX + step && Math.abs(walker.z - home.z) <= home.halfZ + step) {
+			return true;
+		}
+
+		walker.heading = Math.atan2(home.x - walker.x, home.z - walker.z);
+		walker.walking = true;
+		walker.x += Math.sin(walker.heading) * step;
+		walker.z += Math.cos(walker.heading) * step;
+		walker.phase = (walker.phase + WalkSpeed * deltaTime / StrideLength) % 1;
+
+		return false;
 	}
 
 	/** Has gone far enough from home, and is still going */
@@ -160,8 +192,13 @@ export default class Crowd {
 
 	/**
 	 * @param scale map units per metre here (the map is stretched away from the equator)
+	 * @param goingHome who is on the way in for good
 	 */
-	public update(x: number, z: number, scale: number, deltaTime: number, wary: (walker: Walker) => boolean = (): boolean => false): void {
+	public update(
+		x: number, z: number, scale: number, deltaTime: number,
+		wary: (walker: Walker) => boolean = (): boolean => false,
+		goingHome: (walker: Walker) => boolean = (): boolean => false
+	): void {
 		while (this.walkers.length < Count) {
 			this.walkers.push(this.place(x, z, scale, this.walkers.length));
 		}
@@ -170,7 +207,7 @@ export default class Crowd {
 
 		if (this.rosterWait <= 0) {
 			this.rosterWait = RosterSeconds;
-			this.callResidents(x, z, scale);
+			this.callResidents(x, z, scale, goingHome);
 		}
 
 		// a lone farmhouse has a couple of people, not a whole street of them
@@ -187,6 +224,15 @@ export default class Crowd {
 
 			if (far || walker.hidden || !this.allows(walker, walker.x, walker.z)) {
 				this.walkers[i] = this.place(x, z, scale, i);
+				continue;
+			}
+
+			if (walker.resident && goingHome(walker)) {
+				if (this.stepHome(walker, scale, deltaTime)) {
+					this.indoors.add(walker.resident.id);
+					this.walkers[i] = this.place(x, z, scale, i);
+				}
+
 				continue;
 			}
 

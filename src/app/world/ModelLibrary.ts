@@ -102,6 +102,23 @@ export default new class ModelLibrary {
 		return response.arrayBuffer();
 	}
 
+	/** Like `loadRemote`, but from the newest list of the library: for files younger than the commit the models are pinned to */
+	public async loadNewest(path: string): Promise<ArrayBuffer> {
+		const file = (await this.fetchJSON('v/main.json')).files[path];
+
+		if (!file) {
+			throw new Error(`Not in the model library: ${path}`);
+		}
+
+		const response = await fetch(`${LibraryURL}o/${file}`);
+
+		if (!response.ok) {
+			throw new Error(`${path}: ${response.status}`);
+		}
+
+		return response.arrayBuffer();
+	}
+
 	private getURLs(file: LibraryFile): string[] {
 		const remote = this.files[file.path];
 

@@ -29,7 +29,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 草葉片 | PR #53 的 `grass.js`（還沒合） | 沒有（#32） |
 | 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上開著一扇小門）；隔間、樓梯、二樓、門鎖還沒有（`app/world/interiors`，#14） |
 | 鐵捲門按 E 開關 | `street.js` | 沒有 |
-| 第一人稱雙手 | `people.js` 的 `createHands` | 沒有 |
+| 第一人稱雙手 | `people.js` 的 `createHands` | 試作區走路時有空手的雙手，會擺、低頭抬起、不穿牆（`app/world/hands`、`HandsSystem.ts`，#18）；拿武器、揮擊、手上的傷還沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 沒有（#4） |
 | 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 試作區裡有新聞、第一天、兩種態度和台詞（`app/world/story`，#24）；手套、提包、回家關門、新聞列表還沒有 |

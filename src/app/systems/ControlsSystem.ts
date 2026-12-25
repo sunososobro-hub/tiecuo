@@ -199,6 +199,11 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.walkState ?? 'off';
 	}
 
+	/** Where the walking person looks, in radians: positive is down */
+	public get walkPitch(): number {
+		return this.freeNavigator?.pitch ?? 0;
+	}
+
 	public toggleWalk(): void {
 		if (!this.isFlying) {
 			this.toggleFlight();

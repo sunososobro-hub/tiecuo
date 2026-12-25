@@ -51,7 +51,12 @@ jobs:
         run: |
           java -Xmx5g -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile \
             --osm_path=taiwan-latest.osm.pbf --water_path=water/water_polygons.shp \
-            --bounds="$(jq -r .bounds tools/map/area.json)" --minzoom=9 --maxzoom=16 --output=map.pmtiles --force
+            --bounds="$(jq -r .bounds tools/map/area.json)" --minzoom=9 --maxzoom=16 --output=map.mbtiles --force
+      - name: One PMTiles file
+        run: |          # not written by planetiler itself: its tile numbers overflow at zoom 16 and every tile ends up in the wrong place
+          curl -fsSL --retry 3 -o pmtiles.tgz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
+          echo "3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f  pmtiles.tgz" | sha256sum -c
+          tar xzf pmtiles.tgz pmtiles && ./pmtiles convert map.mbtiles map.pmtiles
       - run: npm ci --ignore-scripts
       - name: Compare with the tiles of Streets GL
         id: check

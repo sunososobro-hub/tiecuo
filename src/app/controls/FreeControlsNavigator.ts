@@ -9,6 +9,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
+import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
@@ -66,6 +67,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private isDragging: boolean = false;
 	private stickTouch: TouchPoint = null;
 	private lookTouch: TouchPoint = null;
+	private readonly stickRing: StickRing = new StickRing(StickRadius, StickRunDistance);
 	private needsGroundHeight: boolean = false;
 	private readonly headBob: HeadBob = new HeadBob();
 	private readonly breath: Breath = new Breath();
@@ -369,6 +371,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.stickTouch = null;
 		this.lookTouch = null;
 		this.verticalInput = 0;
+		this.stickRing.update(null, false);
 	}
 
 	public override enable(): void {
@@ -479,6 +482,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const touch = this.stickTouch;
 
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
+	}
+
+	/** Only on the street: in flight the thumb has no run */
+	private updateStickRing(): void {
+		const touch = this.walkState === 'walking' ? this.stickTouch : null;
+		const [x, y] = this.getStick();
+		const isRunning = this.isStickRunning() && getWalkSpeed(y, x, true, this.isCrouching()) === RunSpeed;
+
+		this.stickRing.update(touch, isRunning);
 	}
 
 	public isCrouching(): boolean {
@@ -600,6 +612,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.updateVelocity(deltaTime);
+		this.updateStickRing();
 		this.isFootfall = false;
 
 		this.camera.position.y -= this.bobOffset;

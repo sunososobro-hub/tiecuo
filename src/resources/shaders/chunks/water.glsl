@@ -30,7 +30,7 @@ Water getWater(sampler2D normalTexture, sampler2D noiseTexture, vec2 at, float s
 	vec3 deep = mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
 	vec3 color = mix(vec3(0.37, 0.36, 0.26), deep, sqrt(depth));
 	// Keeps the ripples visible where there is no sun and no sky to reflect
-	color *= 1. + clamp(dot(slope, vec2(0.8, 0.6)), -0.5, 0.5) * 0.7;
+	color *= 1. + clamp(dot(slope, vec2(0.8, 0.6)), -0.5, 0.5) * 0.5;
 
 	// Far away the waves are smaller than a pixel: a rougher surface instead of sparks
 	return Water(color, normalize(vec3(slope.x, 1. / 0.35, slope.y)), mix(0.07, 0.16, smoothstep(0.05, 1.5, pixel)));

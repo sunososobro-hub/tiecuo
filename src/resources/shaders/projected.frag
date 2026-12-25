@@ -111,7 +111,8 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 
 	if (isMarked) {
 		float isPaint = smoothstep(0.12, 0.3, max(paint.r, paint.g) - max(bare.r, bare.g));
-		float worn = 0.25 + 0.7 * smoothstep(0.45, 0.62, fine * 0.7 + big * 0.3);
+		float chips = groundNoise(at / 0.09 + 30.) * 0.6 + groundNoise(at / 0.3 + 50.) * 0.4;
+		float worn = 0.2 + 0.7 * smoothstep(0.35, 0.65, chips * mix(1., 0.5, smoothstep(0.03, 0.12, pixelSize)) + (fine - 0.5) * 0.5 + (big - 0.5) * 0.3 + 0.25 * smoothstep(0.03, 0.12, pixelSize));
 		color = mix(bare, paint, isPaint * (1. - worn));
 	} else {
 		color = bare;
@@ -119,9 +120,9 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 
 	if (edge < 2.) {
 		float gravelAmount = smoothstep(0.75, 0.05, edge + (fine - 0.5) * 0.9 + (big - 0.45) * 1.3);
-		float soilAmount = smoothstep(0.5, 0., edge + (fine - 0.5) * 0.7 + (big - 0.4) * 1.1);
+		float soilAmount = smoothstep(0.5, 0., edge + (fine - 0.5) * 0.9 + (big - 0.32) * 1.8);
 		vec3 gravel = groundTexture(tMap, LAYER(GRAVEL), at, 2.2).rgb;
-		vec3 soil = groundTexture(tMap, LAYER(SOIL), at, 2.7).rgb * vec3(0.87, 0.97, 1.03);
+		vec3 soil = groundTexture(tMap, LAYER(SOIL), at, 2.7).rgb * mix(vec3(0.62, 0.72, 0.76), vec3(0.95, 1.05, 1.1), groundNoise(at / 0.35 + 15.) * 0.5 + groundNoise(at / 0.08) * 0.5);
 		float stones = groundBlend(gravelAmount, 0.45, gravel.g, 0.2);
 		float dirt = groundBlend(soilAmount, gravel.g, fine, 0.25);
 

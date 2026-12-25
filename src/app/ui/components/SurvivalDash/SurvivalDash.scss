@@ -9,3 +9,15 @@
 		max-width: min(420px, calc(100% - 272px)) !important;
 	}
 }
+
+// The walking person's mute button (WalkSounds.ts): under the version number at the upper right
+:global(.walk-mute) {
+	top: calc(116px + env(safe-area-inset-top));
+	right: 16px;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(.walk-mute) {
+		right: 96px;
+	}
+}

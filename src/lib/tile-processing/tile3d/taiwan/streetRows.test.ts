@@ -58,6 +58,16 @@ describe('Rows of houses along a street', () => {
 		expect(build([block], [road(1, [[300, 500], [560, 500]], 'residential')]).lots).toHaveLength(0);
 	});
 
+	it('should style elsewhere in the district only streets built up on both sides', () => {
+		const north = TileY - 3;
+		const block = building(1, 380, 510, 140, 12);
+		const facing = building(2, 380, 478, 140, 12, {buildingLevels: 14});
+
+		expect(build([block], street, north).lots).toHaveLength(0);
+		expect(build([building(1, 330, 510, 10, 12), building(2, 330, 478, 10, 12)], street, north).lots).toHaveLength(0);
+		expect(build([block, facing], street, north).lots.length).toBeGreaterThan(20);
+	});
+
 	it('should give a road without a width as many lanes as fit between the buildings', () => {
 		const drawn = road(1, [[340, 500], [560, 500]], 'secondary', 6);
 		drawn.descriptor.lanesForward = drawn.descriptor.lanesBackward = 1;

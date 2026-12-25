@@ -8,6 +8,7 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
+import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
@@ -179,6 +180,34 @@ export default class TaiwanTownHandler implements Handler {
 		this.mercatorScale = scale;
 	}
 
+	/** Drain covers and manholes, laid on the road and following the ground with it */
+	private drains: {line: [number, number][]; width: number; repeat: number; textureId: number}[] = [];
+
+	private createDrains(paths: Path[], isNearBuilding: (x: number, z: number) => boolean, size: number): TaiwanTownHandler['drains'] {
+		const isWanted = (x: number, z: number): boolean => x >= 0 && z >= 0 && x <= size && z <= size &&
+			isTilePointInTrialArea(this.tileX, this.tileY, x, z, size) && isNearBuilding(x, z);
+
+		return [
+			...getGutters(paths, isWanted).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
+			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole}))
+		];
+	}
+
+	private createDrain({line, width, repeat, textureId}: TaiwanTownHandler['drains'][number]): Tile3DFeature {
+		const builder = new Tile3DProjectedGeometryBuilder();
+
+		builder.setZIndex(ZIndexMap.Drain);
+		builder.addRing(Tile3DRingType.Outer, line.map(([x, z]) => new Vec2(x * this.mercatorScale, z * this.mercatorScale)));
+		builder.addPath({
+			width: width * this.mercatorScale,
+			uvFollowRoad: true,
+			uvScaleY: repeat * this.mercatorScale,
+			textureId
+		});
+
+		return builder.getGeometry();
+	}
+
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		this.houses = this.createHouses().concat(this.createMappedHouses());
 		this.parkBeforeShops();
@@ -224,6 +253,8 @@ export default class TaiwanTownHandler implements Handler {
 
 	public getFeatures(): Tile3DFeature[] {
 		const features: Tile3DFeature[] = this.houses.map(house => this.createSlab(house));
+
+		features.push(...this.drains.map(drain => this.createDrain(drain)));
 
 		if (this.blots.length > 0) {
 			features.push(<Tile3DTerrainMaskGeometry>{
@@ -705,6 +736,8 @@ export default class TaiwanTownHandler implements Handler {
 		const isNearBuilding = this.getBuildingTest();
 		const density = (x: number, z: number): number => isNearBuilding(x, z) ? roadDensity(x, z) : 0;
 		this.blots = this.createBlots(roads, density, size);
+
+		this.drains = this.createDrains(paths, isNearBuilding, size);
 
 		if (!this.makeUpHouses) {
 			// Made-up houses front right on the road and leave no room for poles

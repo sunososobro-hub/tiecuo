@@ -63,6 +63,13 @@ export function formatFood(supplies: Supplies): string {
 	return `約 ${(totalFood(supplies) / 1e8).toFixed(2)} 億人天`;
 }
 
+/** 全台的槍和子彈，一行寫完，同樣是估的（「約」） */
+export function formatArms(supplies: Supplies): string {
+	const tenThousands = (n: number): string => `約 ${Math.round(n / 1e4)} 萬`;
+
+	return `槍${tenThousands(supplies.gun)}・彈${tenThousands(supplies.ammo)}`;
+}
+
 /** The site of a place found on the map, or null when it keeps no stock (a school, a spring) */
 export function shopSite({shop, id, osmType}: {shop?: ShopType; id: number; osmType?: number}): Site | null {
 	return shop ? {shop, id, osmType} : null;

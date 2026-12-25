@@ -128,7 +128,8 @@ async function main() {
 	for (const {material, list} of piles.values()) { const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = m.receiveShadow = true; scene.add(m); list.forEach(g => g.dispose()); }
 
 	const flat = (w, d, y, material) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), material); m.position.y = y; m.receiveShadow = true; scene.add(m); };
-	flat(42, ROAD, .005, new THREE.MeshStandardMaterial({map: asphalt(renderer), roughness: .95})); flat(500, 500, -.02, new THREE.MeshStandardMaterial({color: '#7c7d74', roughness: 1}));
+	const ground = groundLayers(map);
+	flat(42, ROAD, .005, ground.road(new THREE.MeshStandardMaterial({map: asphalt(renderer), roughness: .95}))); flat(500, 500, -.02, ground.land(new THREE.MeshStandardMaterial({roughness: 1})));
 	light(scene, renderer);
 
 	// ---- moving around
@@ -206,6 +207,25 @@ function flatten(root) {
 		g.applyMatrix4(o.matrixWorld); out.push({name: o.name, material: o.material, geometry: g});
 	});
 	return out;
+}
+
+/** The land around the houses and the dirt on the road, mixed from the library's textures by partmoor's `ground`: no masks to paint, no repeats */
+function groundLayers(map) {
+	const layer = (texture, size, bumps, more) => ({map: map('ground/' + texture, 'c'), normal: bumps ? map('ground/' + texture, 'n') : null, size, ...more});
+	const soil = {...layer('dirt_weedy', 3, true), tint: [.95, .92, .88]}, gravel = layer('gravel', 2.2, true), moss = {...layer('moss_soil', 3.4, !phone), tint: [.58, .84, .8]}, grass = {...layer('hill_grass', 4.2, !phone), tint: [.62, .72, .55]};
+	// metres outside the block of houses and road, and uneven patches from noise
+	const lines = `float side = max(abs(at.x) - ${(HALF * 9 + .6).toFixed(2)}, abs(at.y) - ${(ROAD / 2 + DEPTH).toFixed(2)});
+		float big = groundNoise(at / 17.) * .55 + groundNoise(at / 5.3 + 40.) * .3 + groundNoise(at / 1.4 + 80.) * .15, fine = groundNoise(at / 1.9 + 9.) * .6 + groundNoise(at / .45 + 70.) * .4;`;
+	return {
+		land: m => { Partmoor.layerGround(m, {lines, layers: [soil,
+			{...grass, amount: 'smoothstep(2., 15., side + (fine - .5) * 5. + (big - .5) * 34.) * smoothstep(.12, .42, fine + smoothstep(8., 30., side) * .2)'},
+			{...moss, amount: 'smoothstep(.5, .72, 1. - big + (fine - .5) * .3) * smoothstep(1., 9., side + big * 6.)'},
+			{...gravel, amount: 'smoothstep(3.2, .4, abs(side) + (fine - .5) * 3.5 + (big - .5) * 4.)'}]}); return m; },
+		// soil and gravel lie over the edge of the asphalt, much more at the two ends where the road stops
+		road: m => { Partmoor.layerGround(m, {lines: lines + `float edge = min(${(ROAD / 2).toFixed(2)} - abs(at.y), (21. - abs(at.x)) * .35);`, layers: [
+			{...gravel, amount: 'smoothstep(.75, .05, edge + (fine - .5) * .9 + (big - .45) * 1.3)'},
+			{...soil, amount: 'smoothstep(.5, .0, edge + (fine - .5) * .7 + (big - .4) * 1.1)'}]}); return m; }
+	};
 }
 
 /** Plain asphalt with patches, tyre marks and faded lines, drawn here */

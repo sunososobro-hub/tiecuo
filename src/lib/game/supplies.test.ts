@@ -6,6 +6,7 @@ import {
 	getSupplies,
 	getTaiwanInitialSupplies,
 	getTaiwanSupplies,
+	setDaysSheltered,
 	ShopStock,
 	Site,
 	SupplyKinds,
@@ -85,5 +86,27 @@ describe('supplies', () => {
 
 	test('shows the food of all Taiwan in one short line', () => {
 		expect(formatFood(getTaiwanSupplies(createSupplyLedger()))).toMatch(/^約 \d\.\d\d 億人天$/);
+	});
+
+	test('sheltering homes eat their own stock, shops keep theirs', () => {
+		const ledger = createSupplyLedger(5);
+		const shop = {shop: 'convenience' as const, id: 1};
+		const before = totalFood(getSupplies(ledger, home));
+		const shopBefore = getSupplies(ledger, shop);
+		const allBefore = totalFood(getTaiwanSupplies(ledger));
+
+		setDaysSheltered(ledger, 1);
+		const after = totalFood(getSupplies(ledger, home));
+		expect(after).toBeLessThan(before);
+		expect(getSupplies(ledger, shop)).toEqual(shopBefore);
+		expect(allBefore - totalFood(getTaiwanSupplies(ledger))).toBe(Math.floor(TaiwanHouseholds * AverageHouseholdSize));
+
+		// nothing comes back
+		setDaysSheltered(ledger, 0);
+		expect(totalFood(getSupplies(ledger, home))).toBe(after);
+
+		setDaysSheltered(ledger, 1000);
+		expect(totalFood(getSupplies(ledger, home))).toBe(0);
+		expect(totalFood(getTaiwanSupplies(ledger))).toBeGreaterThan(0);
 	});
 });

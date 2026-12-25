@@ -10,6 +10,7 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
+import {gameSupplies, setDaysSheltered} from "../../lib/game/supplies";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -180,6 +181,8 @@ export default class PeopleSystem extends System {
 
 			if (trial) {
 				this.story.update(step);
+				// everybody shelters at home and eats what is there (#36)
+				setDaysSheltered(gameSupplies, this.story.time / DAY);
 				this.talk(x, z, scale, step);
 				this.view.countdown(countdownText(DAY - this.story.time));
 

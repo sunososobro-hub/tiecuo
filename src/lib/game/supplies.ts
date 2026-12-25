@@ -2,7 +2,8 @@ import SeededRandom from "~/lib/math/SeededRandom";
 import {AverageHouseholdSize, getHouseholds, LedgerBuilding} from "./households";
 
 // The book of food and weapons in all of Taiwan (#36). Nothing is made and nothing goes bad: stock only goes down.
-// What a home or shop started with follows from its OSM id and the world seed, so only what was taken is kept.
+// What a home or shop started with follows from its OSM id and the world seed, so only what was taken and how many
+// days people have been sheltering are kept. 估: everybody eats 1 人天 a day out of their own home, shops are not eaten.
 // Food is counted in 人天 (what one person needs for one day). Every amount and count here is 估, a guess.
 
 export const SupplyKinds = ['meal', 'snack', 'drink', 'knife', 'tool', 'gun', 'ammo'] as const;
@@ -49,6 +50,8 @@ export interface SupplyLedger {
 	worldSeed: number;
 	/** What has been taken, by site key */
 	taken: Record<string, Partial<Supplies>>;
+	/** Days people have been sheltering at home, parts of a day too; a book saved before this has none */
+	days?: number;
 }
 
 export function createSupplyLedger(worldSeed: number = 0): SupplyLedger {
@@ -118,12 +121,33 @@ export function getInitialSupplies(site: Site, worldSeed: number = 0): Supplies 
 	return supplies;
 }
 
+/** Only goes forward: what has been eaten does not come back */
+export function setDaysSheltered(ledger: SupplyLedger, days: number): void {
+	ledger.days = Math.max(ledger.days ?? 0, days || 0);
+}
+
+/** Takes `portions` 人天 of food out of `supplies`: meals first, then snacks, then drinks */
+function eatFrom(supplies: Supplies, portions: number): void {
+	for (const kind of FoodKinds) {
+		const eaten = Math.min(supplies[kind], portions);
+		supplies[kind] -= eaten;
+		portions -= eaten;
+	}
+}
+
 export function getSupplies(ledger: SupplyLedger, site: Site): Supplies {
 	const supplies = getInitialSupplies(site, ledger.worldSeed);
 	const taken = ledger.taken[siteKey(site)] ?? {};
 
 	for (const kind of SupplyKinds) {
 		supplies[kind] = Math.max(0, supplies[kind] - (taken[kind] ?? 0));
+	}
+
+	if ('building' in site && ledger.days) {
+		const residents = getHouseholds(site.building, ledger.worldSeed)
+			.reduce((sum, household) => sum + household.residents.length, 0);
+
+		eatFrom(supplies, Math.floor(residents * ledger.days));
 	}
 
 	return supplies;
@@ -146,16 +170,20 @@ function average(range: Range | undefined): number {
 	return range ? (range[0] + range[1]) / 2 : 0;
 }
 
-/** 估：末日開始時全台有多少 */
-export function getTaiwanInitialSupplies(): Supplies {
+/** 估：所有的家，或所有的店，末日開始時有多少 */
+function getTaiwanStock(where: 'homes' | 'shops'): Supplies {
 	const supplies = emptySupplies();
 
 	for (const kind of SupplyKinds) {
-		let total = TaiwanHouseholds *
-			(average(HomeFoodPerPerson[kind]) * AverageHouseholdSize + average(HomeWeapons[kind]));
+		let total = 0;
 
-		for (const shop of Object.keys(ShopStock) as ShopType[]) {
-			total += TaiwanShopCounts[shop] * average(ShopStock[shop][kind]);
+		if (where === 'homes') {
+			total = TaiwanHouseholds *
+				(average(HomeFoodPerPerson[kind]) * AverageHouseholdSize + average(HomeWeapons[kind]));
+		} else {
+			for (const shop of Object.keys(ShopStock) as ShopType[]) {
+				total += TaiwanShopCounts[shop] * average(ShopStock[shop][kind]);
+			}
 		}
 
 		supplies[kind] = Math.round(total);
@@ -164,17 +192,38 @@ export function getTaiwanInitialSupplies(): Supplies {
 	return supplies;
 }
 
-/** 全台還剩多少：開始的估計值減掉帳上拿走的 */
-export function getTaiwanSupplies(ledger: SupplyLedger): Supplies {
-	const supplies = getTaiwanInitialSupplies();
+/** 估：末日開始時全台有多少 */
+export function getTaiwanInitialSupplies(): Supplies {
+	const supplies = getTaiwanStock('homes');
+	const shops = getTaiwanStock('shops');
 
-	for (const taken of Object.values(ledger.taken)) {
+	for (const kind of SupplyKinds) {
+		supplies[kind] += shops[kind];
+	}
+
+	return supplies;
+}
+
+/** 全台還剩多少：開始的估計值減掉帳上拿走的和家裡吃掉的 */
+export function getTaiwanSupplies(ledger: SupplyLedger): Supplies {
+	const homes = getTaiwanStock('homes');
+	const shops = getTaiwanStock('shops');
+
+	for (const [key, taken] of Object.entries(ledger.taken)) {
+		const supplies = key.startsWith('home/') ? homes : shops;
+
 		for (const kind of SupplyKinds) {
 			supplies[kind] = Math.max(0, supplies[kind] - (taken[kind] ?? 0));
 		}
 	}
 
-	return supplies;
+	eatFrom(homes, Math.floor(TaiwanHouseholds * AverageHouseholdSize * (ledger.days ?? 0)));
+
+	for (const kind of SupplyKinds) {
+		homes[kind] += shops[kind];
+	}
+
+	return homes;
 }
 
 export function totalFood(supplies: Supplies): number {

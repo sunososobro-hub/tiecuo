@@ -12,7 +12,7 @@ import {countdownText, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
-import {gameSupplies} from "../../lib/game/supplies";
+import {gameSupplies, setDaysSheltered} from "../../lib/game/supplies";
 import {Game, readGame, writeGame} from "../../lib/game/save";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
@@ -275,6 +275,8 @@ export default class PeopleSystem extends System {
 
 			this.crowd.update(x, z, scale, step, careful, walker => this.story.time >= CarefulHome && careful(walker));
 			this.story.update(step);
+			// everybody shelters at home and eats what is there (#36)
+			setDaysSheltered(gameSupplies, this.story.time / DAY);
 			this.talk(x, z, scale, step);
 			this.view.countdown(countdownText(DAY - this.story.time));
 

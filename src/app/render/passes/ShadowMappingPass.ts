@@ -1,3 +1,4 @@
+import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import Pass from "./Pass";
 import {InternalResourceType} from "~/lib/render-graph";
 import RenderPassResource from "../render-graph/resources/RenderPassResource";
@@ -188,7 +189,7 @@ export default class ShadowMappingPass extends Pass<{
 				[InstanceStructure.Generic]: this.genericInstanceMaterial,
 				[InstanceStructure.Advanced]: null
 			};
-			const material = materials[config.structure];
+			const material = materials[config?.structure ?? InstanceStructure.Generic];
 
 			if (!material) {
 				continue;
@@ -197,6 +198,14 @@ export default class ShadowMappingPass extends Pass<{
 			const mvMatrix = Mat4.multiply(shadowCamera.matrixWorldInverse, instancedObject.matrixWorld);
 
 			this.renderer.useMaterial(material);
+
+			if (material === this.genericInstanceMaterial) {
+				const picture = (<GenericInstancedObject>instancedObject).picture;
+				material.getUniform<UniformTexture2DArray>('tMap').value = <AbstractTexture2DArray>(
+					picture ? this.manager.texturePool.getPicture(picture) : this.manager.texturePool.get('instance')
+				);
+				material.updateUniform('tMap');
+			}
 
 			material.getUniform('projectionMatrix', 'MainBlock').value = new Float32Array(shadowCamera.projectionMatrix.values);
 			material.getUniform('modelViewMatrix', 'MainBlock').value = new Float32Array(mvMatrix.values);

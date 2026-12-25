@@ -5,6 +5,7 @@ import PickingSystem from "./systems/PickingSystem";
 import CursorStyleSystem from './systems/CursorStyleSystem';
 import SystemManager from "./SystemManager";
 import TileObjectsSystem from "./systems/TileObjectsSystem";
+import PeopleSystem from "./systems/PeopleSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
 import MapWorkerSystem from "./systems/MapWorkerSystem";
 import MapTimeSystem from "./systems/MapTimeSystem";
@@ -47,6 +48,7 @@ class App {
 				CursorStyleSystem,
 				PickingSystem,
 				TileObjectsSystem,
+				PeopleSystem,
 				SlippyMapSystem,
 				VehicleSystem,
 				RenderSystem,

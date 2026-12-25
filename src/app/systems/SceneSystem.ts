@@ -129,6 +129,12 @@ export default class SceneSystem extends System {
 		}
 	}
 
+	/** For things that are placed by another system, not by the map tiles */
+	public addInstancedObject(name: string, object: InstancedObject): void {
+		this.objects.instancedObjects.set(name, object);
+		this.objects.wrapper.add(object);
+	}
+
 	private getCameraFoVFromSettings(): number {
 		const settings = this.systemManager.getSystem(SettingsSystem).settings;
 
@@ -251,6 +257,11 @@ export default class SceneSystem extends System {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
+
+			// Placed by its own system
+			if (!config) {
+				continue;
+			}
 
 			if (config.source) {
 				this.updateRangedInstances(instancedObject, config, tiles, camera, origin);

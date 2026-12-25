@@ -70,9 +70,14 @@ material('paving/asphalt', RO + 'tar', (60,) * 3, 0, .7, r=198)
 # ---- walls: one tile = one window bay
 def walls():
     on, shade = bricks(14, 32, 4); yield 'brick', flat((214,) * 3, grain=8, cloud=8) + ((shade - .5) * 22 - (1 - on) * 62)[..., None], on * 2, 206, on * 0 + 254
-    p = src('surface/plaster_1024_c'); yield 'plaster', tone(p, (237,) * 3, 0, .5), tone(src('surface/plaster_1024_c'), (0,) * 3, 0, .03)[..., 0], 190, np.full((N, N), 254.)
+    # trowelled cement: plaster grain with the clouds of bare concrete over it
+    p = tone(src('surface/plaster_1024_c'), (232,) * 3, 0, .6) + tone(src('surface/concrete_c'), (0,) * 3, 0, .8); yield 'plaster', p, tone(src('surface/plaster_1024_c'), (0,) * 3, 0, .03)[..., 0], 190, np.full((N, N), 254.)
     plank = ((Y * 12) % 1); w = tone(src('surface/wood_raw_1024_c'), (200, 196, 188), .25, .5); yield 'wood', w - (plank < .07)[..., None] * 60, plank * 3, 218, np.full((N, N), 254.)
     on, shade = bricks(3, 8, 5); yield 'block', flat((168, 165, 160), grain=22, cloud=12) + ((shade - .5) * 16 - (1 - on) * 45)[..., None], on * 2 + fbm(base=32), 156, on * 0 + 236
+    # Taiwan: small ceramic tiles and washed pebbles, from the same meshmoor materials as the /street/ houses. No random numbers here, so the textures below stay the same
+    p = src('surface/wall_tile_1024_c', tile=4); p = np.concatenate([np.roll(b, k * 32, 1) for b, k in zip(np.split(p, 4), (0, 2, 3, 1))])       # each metre starts at another tile, so darker ones do not line up
+    yield 'tile', tone(p, (226,) * 3, .6, .9), np.clip((p.mean(2) - 172) / 24, 0, 1) * 2, 120, np.full((N, N), 254.)
+    p = src('surface/concrete_pebble_1024_c', tile=2); yield 'pebble', tone(p, (222, 219, 212), .5, 1.2), tone(p, (0,) * 3, 0, .03)[..., 0], 210, np.full((N, N), 254.)
 def window(d, h, m, box, panes):
     x0, y0, x1, y1 = box; frame = 7; cols, rows = panes
     d[y0 - frame - 8:y0 - frame, x0 - 14:x1 + 14] = 70; d[y1 + frame:y1 + frame + 12, x0 - 16:x1 + 16] = 190          # hood and sill

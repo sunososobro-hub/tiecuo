@@ -63,4 +63,8 @@ export const ExtrudedTextures = {
 	FacadeWoodWindow: 18,
 	FacadeBlockWall: 19,
 	FacadeBlockWindow: 20,
+	FacadeTileWall: 21,
+	FacadeTileWindow: 22,
+	FacadePebbleWall: 23,
+	FacadePebbleWindow: 24,
 } as const satisfies Record<string, number>;

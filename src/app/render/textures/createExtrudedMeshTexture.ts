@@ -7,7 +7,7 @@ export default function createExtrudedMeshTexture(renderer: AbstractRenderer): A
 	return createLazyTexture2DArray(renderer, {
 		width: 512,
 		height: 512,
-		depth: 21 * 4,
+		depth: 25 * 4,
 		anisotropy: 16,
 		minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 		magFilter: RendererTypes.MagFilter.Linear,
@@ -36,6 +36,10 @@ export default function createExtrudedMeshTexture(renderer: AbstractRenderer): A
 		'facadeWoodWallDiffuse', 'facadeWoodWallNormal', 'facadeWoodWallMask', 'noGlow',
 		'facadeWoodWindowDiffuse', 'facadeWoodWindowNormal', 'facadeWoodWindowMask', 'window0Glow',
 		'facadeBlockWallDiffuse', 'facadeBlockWallNormal', 'facadeBlockWallMask', 'window0Glow',
-		'facadeBlockWindowDiffuse', 'facadeBlockWindowNormal', 'facadeBlockWindowMask', 'window1Glow'
+		'facadeBlockWindowDiffuse', 'facadeBlockWindowNormal', 'facadeBlockWindowMask', 'window1Glow',
+		'facadeTileWallDiffuse', 'facadeTileWallNormal', 'facadeTileWallMask', 'noGlow',
+		'facadeTileWindowDiffuse', 'facadeTileWindowNormal', 'facadeTileWindowMask', 'window1Glow',
+		'facadePebbleWallDiffuse', 'facadePebbleWallNormal', 'facadePebbleWallMask', 'noGlow',
+		'facadePebbleWindowDiffuse', 'facadePebbleWindowNormal', 'facadePebbleWindowMask', 'window1Glow'
 	]);
 }

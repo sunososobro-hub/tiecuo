@@ -29,6 +29,23 @@ describe('Taiwan building style', () => {
 		expect(ironShare).toBeLessThan(0.65);
 	});
 
+	it('should mix ceramic tile, washed pebble and cement on untagged facades', () => {
+		const count: Record<string, number> = {};
+
+		for (const id of ids) {
+			const material = getTaiwanBuildingStyle(untagged, {id, ...house}).descriptor.buildingFacadeMaterial;
+			count[material] = (count[material] ?? 0) + 1 / ids.length;
+		}
+
+		expect(Object.keys(count).sort()).toEqual(['pebble', 'plaster', 'tile']);
+		expect(count.tile).toBeGreaterThan(0.5);
+		expect(count.pebble).toBeGreaterThan(0.12);
+		expect(count.plaster).toBeGreaterThan(0.12);
+
+		const brick: VectorAreaDescriptor = {...untagged, buildingFacadeMaterial: 'brick'};
+		expect(getTaiwanBuildingStyle(brick, {id: 1, ...house}).descriptor.buildingFacadeMaterial).toBe('brick');
+	});
+
 	it('should be deterministic and not modify its input', () => {
 		const copy = {...untagged};
 		const params = {id: 42, ...house};

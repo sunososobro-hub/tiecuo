@@ -3,7 +3,7 @@ import openBuilding from "./openBuilding";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 
 /** A box house 8 x 6 m and 7 m high on flat ground, as the map builds it */
-function house(): {buffers: any; size: number} {
+function house(bottom: number = 0): {buffers: any; size: number} {
 	const corners = [[100, 100], [100, 106], [108, 106], [108, 100]];
 	const position: number[] = [], normal: number[] = [];
 
@@ -18,8 +18,8 @@ function house(): {buffers: any; size: number} {
 		const [bx, bz] = corners[(i + 1) % 4];
 		const n = [-(bz - az) / Math.hypot(bx - ax, bz - az), 0, (bx - ax) / Math.hypot(bx - ax, bz - az)];
 
-		triangle([[ax, 0, az], [bx, 0, bz], [bx, 7, bz]], n);
-		triangle([[ax, 0, az], [bx, 7, bz], [ax, 7, az]], n);
+		triangle([[ax, bottom, az], [bx, bottom, bz], [bx, 7, bz]], n);
+		triangle([[ax, bottom, az], [bx, 7, bz], [ax, 7, az]], n);
 	});
 
 	const [a, b, c, d] = corners.map(([x, z]) => [x, 7, z]);
@@ -54,6 +54,18 @@ describe('openBuilding', () => {
 
 		return point;
 	};
+
+	it('puts the floor on the ground when the walls reach down into a slope', () => {
+		const sunk = house(-2);
+		const opened = openBuilding(sunk.buffers, 0, sunk.size, (x) => (x - 100) * 0.05);
+
+		expect(opened.floorHeight).toBeGreaterThan(0.4);
+		expect(opened.floorHeight).toBeLessThan(0.5);
+	});
+
+	it('stays shut when the ground is too far above the street', () => {
+		expect(openBuilding(buffers, 0, size, () => 6)).toBeNull();
+	});
 
 	it('lets the person in through the door, and stops at the far wall', () => {
 		const {x, z, inX, inZ} = interior.door;

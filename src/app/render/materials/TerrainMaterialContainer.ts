@@ -127,7 +127,7 @@ export default class TerrainMaterialContainer extends MaterialContainer {
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
 					value: createLazyTexture2DArray(this.renderer, {
-						depth: 5,
+						depth: 7,
 						width: 512,
 						height: 512,
 						anisotropy: 16,
@@ -136,7 +136,7 @@ export default class TerrainMaterialContainer extends MaterialContainer {
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					}, ['concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse'])
+					}, ['concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'])
 				}, {
 					name: 'tDetailMaps',
 					block: null,

@@ -25,19 +25,21 @@ import {
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
+import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
-	private readonly descriptor: VectorAreaDescriptor;
+	private descriptor: VectorAreaDescriptor;
 	private readonly rings: VectorAreaRing[];
 	private mercatorScale: number = 1;
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
 	private multipolygon: Tile3DMultipolygon = null;
 	private instances: Tile3DInstance[] = [];
+	private ironRoof: IronRoof | null = null;
 
 	public constructor(feature: VectorArea) {
 		this.osmReference = feature.osmReference;
@@ -72,6 +74,24 @@ export default class VectorAreaHandler implements Handler {
 
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
+	}
+
+	/** Must be called after the mercator scale is set */
+	public applyTaiwanStyle(): void {
+		if (this.descriptor.type !== 'building') {
+			return;
+		}
+
+		const multipolygon = this.getMultipolygon();
+		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
+		const {descriptor, ironRoof} = getTaiwanBuildingStyle(this.descriptor, {
+			id: this.osmReference.id || 0,
+			area: multipolygon.getArea() / (this.mercatorScale ** 2),
+			rectangularity: builder.getAreaToOMBBRatio()
+		});
+
+		this.descriptor = descriptor;
+		this.ironRoof = ironRoof;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -423,7 +443,14 @@ export default class VectorAreaHandler implements Handler {
 		const facadeMinHeight = this.descriptor.buildingFoundation ? this.terrainMaxHeight : this.terrainMinHeight;
 		const foundationHeight = this.terrainMaxHeight - this.terrainMinHeight;
 
-		const {skirt, facadeHeightOverride} = builder.addRoof({
+		if (this.ironRoof) {
+			this.addIronRoof(builder, facadeMinHeight);
+		}
+
+		const {skirt, facadeHeightOverride} = this.ironRoof ? {
+			skirt: null,
+			facadeHeightOverride: undefined
+		} : builder.addRoof({
 			terrainHeight: facadeMinHeight,
 			type: roofParams.type,
 			buildingHeight: this.descriptor.buildingHeight,
@@ -477,7 +504,8 @@ export default class VectorAreaHandler implements Handler {
 
 		if (this.descriptor.label) {
 			const pole = this.getMultipolygon().getPoleOfInaccessibility();
-			const height = facadeMinHeight + this.descriptor.buildingHeight + 5;
+			const ironRoofHeight = this.ironRoof ? this.ironRoof.wallHeight + this.ironRoof.gableHeight : 0;
+			const height = facadeMinHeight + this.descriptor.buildingHeight + ironRoofHeight + 5;
 			const labelFeature: Tile3DLabel = {
 				type: 'label',
 				position: [pole.x, height, pole.y],
@@ -489,6 +517,43 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		return features;
+	}
+
+	private addIronRoof(builder: Tile3DExtrudedGeometryBuilder, terrainHeight: number): void {
+		const {color, wallHeight, gableHeight} = this.ironRoof;
+		const textureScale = 4;
+		const wallBottom = this.descriptor.buildingHeight;
+		const wallTop = wallBottom + wallHeight;
+
+		const {skirt, facadeHeightOverride} = builder.addRoof({
+			terrainHeight,
+			type: RoofType.Gabled,
+			buildingHeight: wallTop + gableHeight,
+			minHeight: wallTop,
+			height: gableHeight,
+			direction: null,
+			orientation: 'along',
+			angle: null,
+			textureId: ExtrudedTextures.RoofMetal,
+			color,
+			scaleX: textureScale,
+			scaleY: textureScale,
+			isStretched: false,
+			flip: false
+		});
+
+		builder.addWalls({
+			terrainHeight,
+			levels: 1,
+			windowWidth: textureScale * this.mercatorScale,
+			minHeight: wallBottom,
+			height: facadeHeightOverride ?? wallTop,
+			skirt,
+			color,
+			textureIdWall: ExtrudedTextures.RoofMetal,
+			textureIdWindow: ExtrudedTextures.RoofMetal,
+			windowSeed: this.osmReference.id
+		});
 	}
 
 	private handleGenericSurface(

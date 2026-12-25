@@ -1,0 +1,93 @@
+import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import SeededRandom from "~/lib/math/SeededRandom";
+
+// All sizes are in meters or square meters
+const HouseMinArea = 25;
+const HouseMaxArea = 250;
+const HouseLevelHeight = 3.3;
+const HouseMinLevels = 2;
+const HouseMaxLevels = 4;
+
+const IronRoofMinLevels = 2;
+const IronRoofMaxLevels = 6;
+const IronRoofProbability = 0.55;
+const IronRoofMinRectangularity = 0.75;
+const IronWallHeight = 2.4;
+const IronGableHeight = 1.1;
+
+const UntaggedFacadeColor = 0xffffff;
+
+// Corrugated steel: blue, green, brick red, bare zinc
+export const IronColors: number[] = [0x4F7FA8, 0x5B8F78, 0xA65A4A, 0xB9C0C4];
+// Small ceramic tiles: off-white, beige, pinkish, grey, pale yellow
+export const TileColors: number[] = [0xE9E4DA, 0xD8C8AE, 0xDDBFB2, 0xBFC1BE, 0xE6DBB4];
+
+export interface IronRoof {
+	color: number;
+	wallHeight: number;
+	gableHeight: number;
+}
+
+export interface TaiwanBuildingStyle {
+	descriptor: VectorAreaDescriptor;
+	ironRoof: IronRoof | null;
+}
+
+function pick(list: number[], random: number): number {
+	return list[Math.floor(random * list.length)];
+}
+
+/**
+ * Fills in what OSM doesn't say about a building with what it would most likely look like in Taiwan.
+ * Explicitly tagged heights, roofs and facades are never overridden.
+ */
+export default function getTaiwanBuildingStyle(
+	descriptor: VectorAreaDescriptor,
+	{id, area, rectangularity}: {id: number; area: number; rectangularity: number}
+): TaiwanBuildingStyle {
+	const result: VectorAreaDescriptor = {...descriptor};
+
+	if (descriptor.type !== 'building' || !descriptor.buildingWindows) {
+		return {descriptor: result, ironRoof: null};
+	}
+
+	// The order of these calls defines how every building looks, append new ones to the end
+	const rnd = new SeededRandom(id);
+	const levelsRandom = rnd.generate();
+	const facadeRandom = rnd.generate();
+	const ironRandom = rnd.generate();
+	const ironColorRandom = rnd.generate();
+
+	const isHouseSized = area >= HouseMinArea && area <= HouseMaxArea;
+	const isRoofUntagged = descriptor.buildingRoofType === 'flat' && descriptor.buildingRoofMaterial === 'default';
+	// Foundation is only added to buildings which have no height or level tags at all
+	const isHeightUntagged = descriptor.buildingFoundation;
+
+	if (isHouseSized && isHeightUntagged && descriptor.buildingRoofHeight === 0) {
+		const levels = HouseMinLevels + Math.floor(levelsRandom * (HouseMaxLevels - HouseMinLevels + 1));
+
+		result.buildingLevels = levels;
+		result.buildingHeight = levels * HouseLevelHeight;
+	}
+
+	if (descriptor.buildingFacadeMaterial === 'plaster' && descriptor.buildingFacadeColor === UntaggedFacadeColor) {
+		result.buildingFacadeColor = pick(TileColors, facadeRandom);
+	}
+
+	const hasIronRoof = isHouseSized &&
+		isRoofUntagged &&
+		rectangularity >= IronRoofMinRectangularity &&
+		result.buildingMinHeight === 0 &&
+		result.buildingLevels >= IronRoofMinLevels &&
+		result.buildingLevels <= IronRoofMaxLevels &&
+		ironRandom < IronRoofProbability;
+
+	return {
+		descriptor: result,
+		ironRoof: hasIronRoof ? {
+			color: pick(IronColors, ironColorRandom),
+			wallHeight: IronWallHeight,
+			gableHeight: IronGableHeight
+		} : null
+	};
+}

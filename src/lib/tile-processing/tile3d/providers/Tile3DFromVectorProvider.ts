@@ -25,6 +25,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
@@ -60,6 +61,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(vectorTile);
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
+		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
@@ -334,6 +336,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const feature of features) {
 			feature.setMercatorScale(scale);
+		}
+	}
+
+	private static applyTaiwanStyle(handlers: Handler[], x: number, y: number, zoom: number): void {
+		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+
+		if (!isInTaiwan(lat, lon)) {
+			return;
+		}
+
+		for (const handler of handlers) {
+			if (handler instanceof VectorAreaHandler) {
+				handler.applyTaiwanStyle();
+			}
 		}
 	}
 

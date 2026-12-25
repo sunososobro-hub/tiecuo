@@ -1,3 +1,16 @@
+# 鐵厝 tiecuo
+
+讓 3D 地圖裡的台灣長得像台灣。Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT）。
+
+- 沒標樓高的小房子，猜成 2 到 4 層透天厝
+- 一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色
+- OpenStreetMap 上有標的高度、屋頂、外牆一律照標的畫
+- 只在台灣範圍內生效，規則在 `src/lib/tile-processing/tile3d/taiwan`
+
+房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
+
+---
+
 ![cityscape banner](https://user-images.githubusercontent.com/48140945/235281559-9a78fdbb-7b22-4c2d-8d74-dddaf5eaece6.png)
 
 <div align="center">

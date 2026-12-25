@@ -13,7 +13,7 @@ const Views = {      // the first two are the spots of tools/preview.mjs
 	town: '24.91100,121.14600,40,30,900'
 };
 const Own = 'tiecuo-map', Original = 'tiles.streets.gl';
-const Size = {width: 960, height: 540}, QuietMs = 20000, LongestMs = 240000;
+const Size = {width: 960, height: 540}, WaitMs = Number(process.env.WAIT ?? 90000);
 const Types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.wasm': 'application/wasm'};
 
 const server = createServer((request, response) => {
@@ -30,14 +30,13 @@ const server = createServer((request, response) => {
 const site = `http://localhost:${server.address().port}`;
 const report = {};
 mkdirSync(out, {recursive: true});
-const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: process.env.CHROME || undefined});
+const browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: process.env.CHROME || undefined});
 
-for (const [view, hash] of Object.entries(Views)) {
+for (const [view, hash] of Object.entries(Views).filter(([view]) => !process.env.ONLY || view === process.env.ONLY)) {
 	for (const kind of ['own', 'original']) {
 		const context = await browser.newContext({viewport: Size});
 		const page = await context.newPage();
-		const seen = {own: 0, original: 0, failed: [], errors: []};
-		let last = Date.now();
+		const seen = {own: 0, original: 0, originalTiles: [], failed: [], errors: []};
 
 		if (kind === 'original') {
 			await context.route(url => url.hostname.includes(Own), route => route.abort());
@@ -45,24 +44,24 @@ for (const [view, hash] of Object.entries(Views)) {
 
 		context.on('response', response => {
 			const {hostname} = new URL(response.url());
-			last = Date.now();
 			seen.own += hostname.includes(Own) && response.ok() ? 1 : 0;
 			seen.original += hostname === Original && response.url().includes('/vector/') && response.ok() ? 1 : 0;
+
+			if (hostname === Original && response.url().includes('/vector/')) {
+				seen.originalTiles.push(response.url().split('/vector/')[1]);
+			}
 
 			if (response.status() >= 400 && seen.failed.length < 10) {
 				seen.failed.push(`${response.status()} ${response.url()}`);
 			}
 		});
-		page.on('pageerror', error => seen.errors.push(String(error).slice(0, 200)));
+		const note = text => seen.errors.length < 10 && !seen.errors.includes(text) && seen.errors.push(text);
+		page.on('pageerror', error => note(String(error.stack ?? error).slice(0, 500)));
+		page.on('console', message => ['error', 'warning'].includes(message.type()) && note(message.text().slice(0, 300)));
 
 		const start = Date.now();
 		await page.goto(`${site}/#${hash}`);
-		await page.waitForTimeout(QuietMs);
-
-		while (Date.now() - last < QuietMs && Date.now() - start < LongestMs) {
-			await page.waitForTimeout(1000);
-		}
-
+		await page.waitForTimeout(WaitMs);
 		await page.screenshot({path: join(out, `${view}-${kind}.png`), timeout: 120000});
 		seen.seconds = Math.round((Date.now() - start) / 1000);
 		report[`${view}-${kind}`] = seen;

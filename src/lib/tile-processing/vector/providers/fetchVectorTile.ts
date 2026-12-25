@@ -2,7 +2,7 @@ import {FetchSource, PMTiles} from 'pmtiles';
 import Config from "~/app/Config";
 import Utils from "~/app/Utils";
 
-const OwnMapTimeout = 6000;
+const OwnMapTimeout = 15000;
 const OwnMapRetryDelay = 30000;
 
 export interface OwnMapInfo {
@@ -16,13 +16,15 @@ interface OwnMap {
 	archive: PMTiles;
 }
 
+class TimeoutError extends Error {}
+
 let ownMap: Promise<OwnMap> = null;
 let retryAt: number = 0;
 
 function withTimeout<T>(promise: Promise<T>): Promise<T> {
 	let timer: ReturnType<typeof setTimeout>;
 	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new Error('Timeout')), OwnMapTimeout);
+		timer = setTimeout(() => reject(new TimeoutError('Timeout')), OwnMapTimeout);
 	});
 
 	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
@@ -46,7 +48,7 @@ async function getOwnMap(): Promise<OwnMap> {
 	return ownMap;
 }
 
-/** Runs a request to our own map. Null when it can't be reached; it is then left alone for a while, so tiles don't all wait for it */
+/** Runs a request to our own map. Null when it can't be reached; after an error it is left alone for a while, so tiles don't all wait for it */
 async function askOwnMap<T>(request: (map: OwnMap) => T | Promise<T>): Promise<T> {
 	if (Date.now() < retryAt) {
 		return null;
@@ -56,8 +58,12 @@ async function askOwnMap<T>(request: (map: OwnMap) => T | Promise<T>): Promise<T
 		return await withTimeout(getOwnMap().then(request));
 	} catch (e) {
 		console.warn('Our own map is not available, using the one of Streets GL', e);
-		ownMap = null;
-		retryAt = Date.now() + OwnMapRetryDelay;
+
+		// A slow device also runs into the timeout while it is busy building tiles, that says nothing about the server
+		if (!(e instanceof TimeoutError)) {
+			ownMap = null;
+			retryAt = Date.now() + OwnMapRetryDelay;
+		}
 
 		return null;
 	}

@@ -33,8 +33,8 @@ function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => nu
 	return <Tile3DInstance[]>buildAll(polylines, areas, getHeight).filter(feature => feature.type === 'instance');
 }
 
-function buildAll(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat): Tile3DFeature[] {
-	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, 54822, 28050);
+function buildAll(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat, makeUpHouses = true): Tile3DFeature[] {
+	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, 54822, 28050, makeUpHouses);
 	handler.setMercatorScale(1);
 	const request = handler.getRequestedHeightPositions();
 	request?.callback(Float64Array.from({length: request.positions.length / 2}, (_, i) => getHeight(request.positions[i * 2])));
@@ -71,6 +71,10 @@ describe('Taiwan town', () => {
 				expect(houses.some(other => other !== house && isInLot(point, other))).toBe(false);
 			}
 		}
+	});
+
+	it('should only mark built-up land unless made-up houses are asked for', () => {
+		expect(buildAll(grid, town, flat, false).map(feature => feature.type)).toEqual(['mask']);
 	});
 
 	it('should be the same every time', () => {

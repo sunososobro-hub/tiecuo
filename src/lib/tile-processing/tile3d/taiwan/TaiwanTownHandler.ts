@@ -11,7 +11,8 @@ import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
-// Rows of made-up townhouses along roads where the map has no buildings. The rules are explained in docs/map-rules.md.
+// Built-up ground along town roads and, only when asked for, rows of made-up townhouses where the map has no buildings.
+// The map has the real outlines of all of Taiwan now, so a gap in it is a real gap: nothing is made up. The rules are explained in docs/map-rules.md.
 // All sizes are in meters
 
 const TileSize = 611.4962158203125;
@@ -143,7 +144,8 @@ export default class TaiwanTownHandler implements Handler {
 	public constructor(
 		private readonly collection: VectorFeatureCollection,
 		private readonly tileX: number,
-		private readonly tileY: number
+		private readonly tileY: number,
+		private readonly makeUpHouses: boolean = false
 	) {
 	}
 
@@ -306,6 +308,11 @@ export default class TaiwanTownHandler implements Handler {
 		const isNearBuilding = this.getBuildingTest();
 		const density = (x: number, z: number): number => isNearBuilding(x, z) ? roadDensity(x, z) : 0;
 		this.blots = this.createBlots(roads, density, size);
+
+		if (!this.makeUpHouses) {
+			return [];
+		}
+
 		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
 		const areas = new Grid<[number, number][]>();
 		const houseGrid = new Grid<House>();

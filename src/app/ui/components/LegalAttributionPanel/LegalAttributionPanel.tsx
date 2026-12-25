@@ -6,6 +6,10 @@ const LegalAttribution: React.FC = () => {
 	return <Panel className={styles.attributionPanel}>
 		© <a href={'https://www.openstreetmap.org/copyright'} target={'_blank'}>OpenStreetMap</a>
 		{' '}
+		© <a href={'https://docs.overturemaps.org/attribution/'} target={'_blank'}>Overture Maps</a>
+		{' '}
+		© <a href={'https://doi.org/10.5281/zenodo.8174931'} target={'_blank'}>Shi et al. (CC BY 4.0)</a>
+		{' '}
 		© <a href={'https://data.gov.tw/dataset/178729'} target={'_blank'}>內政部 2026 年版 DTM</a>
 		{' '}
 		© <span>Powered by Esri</span>

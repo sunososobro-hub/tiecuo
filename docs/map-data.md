@@ -19,3 +19,11 @@
 - R2 桶是 `tiecuo-tiles`，門口是 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署）。誰都能讀，只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
 - 高低起伏還是 Esri 的，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
+
+## 房子
+
+OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（`tools/map/footprints.py`，切圖時每次抓最新版）。
+
+- 補的那包是 Shi 等人從衛星圖辨識的東亞房子，[CC BY 4.0](https://doi.org/10.5281/zenodo.8174931)，可商用，要標出處；整份地圖仍是 ODbL。畫面右下角兩個都有標，不能拿掉
+- 碰到 OpenStreetMap 已經畫的房子就不補；補的編號從 5000000000 開始
+- 只有輪廓，沒有樓高，樓層是 `buildingStyle.ts` 猜的。太新的房子可能沒有

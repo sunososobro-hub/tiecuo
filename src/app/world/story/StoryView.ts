@@ -8,26 +8,55 @@ export default class StoryView {
 	private readonly bodyText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
+	/** The same for the button or T at a shop */
+	public onTake: () => void = () => {};
+	private readonly shop = document.createElement('div');
+	private readonly shopText = document.createElement('span');
+	private readonly takeButton = StoryView.button('拿食物（T）', () => this.onTake());
 
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
 		this.body.className = 'story-body';
-		const button = document.createElement('button');
-		button.textContent = '吃（G）';
-		button.style.cssText = 'margin-left:12px;padding:6px 14px;font:inherit;cursor:pointer';
-		button.addEventListener('click', () => {
-			this.onEat();
-			button.blur();
-		});
-		this.body.append(this.bodyText, button);
+		this.shop.style.cssText = 'display:none;margin-top:8px';
+		this.shop.append(this.shopText, this.takeButton);
+		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.shop);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
-			if (e.code === 'KeyG' && !e.repeat && !typing && this.body.style.display !== 'none') {
+			if (e.repeat || typing || this.body.style.display === 'none') {
+				return;
+			}
+
+			if (e.code === 'KeyG') {
 				this.onEat();
+			} else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey) {
+				this.onTake();
 			}
 		});
+	}
+
+	private static button(text: string, onClick: () => void): HTMLButtonElement {
+		const button = document.createElement('button');
+		button.textContent = text;
+		button.style.cssText = 'margin-left:12px;padding:6px 14px;font:inherit;cursor:pointer';
+		button.addEventListener('click', () => {
+			onClick();
+			button.blur();
+		});
+
+		return button;
+	}
+
+	/** The shop one stands at, a line under the player's numbers; null when there is none */
+	public showShop(offer: {text: string; canTake: boolean} | null): void {
+		this.shop.style.display = offer ? 'block' : 'none';
+
+		if (offer && this.shopText.textContent !== offer.text) {
+			this.shopText.textContent = offer.text;
+		}
+
+		this.takeButton.style.display = offer?.canTake ? 'inline-block' : 'none';
 	}
 
 	/** The player's own numbers; null hides them */

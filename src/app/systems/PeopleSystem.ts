@@ -9,11 +9,14 @@ import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
-import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
+import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
+import {describeOffer, findShop, Offer, takeFood} from "../../lib/game/foraging";
+import {gameSupplies} from "../../lib/game/supplies";
+import {getPlaces} from "../../lib/game/survival";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -43,6 +46,8 @@ export default class PeopleSystem extends System {
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
 	private readonly survivor = createSurvivor();
+	/** The shop the player stands at, only while on foot */
+	private offer: Offer = null;
 	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
@@ -60,6 +65,11 @@ export default class PeopleSystem extends System {
 			this.people = people;
 			this.view = new StoryView();
 			this.view.onEat = (): boolean => eat(this.survivor);
+			this.view.onTake = (): void => {
+				if (this.offer) {
+					takeFood(gameSupplies, this.offer, this.survivor);
+				}
+			};
 			this.story = createStory({
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
@@ -187,10 +197,15 @@ export default class PeopleSystem extends System {
 				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 					passTime(this.survivor, step, DAY);
 					this.view.showBody(describeSurvivor(this.survivor, DAY));
+					const {lat, lon} = MathUtils.meters2degrees(x, z);
+					this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
+					this.view.showShop(this.offer && describeOffer(this.offer, this.survivor));
 				} else {
 					this.view.showBody(null);
+					this.offer = null;
 				}
 			} else {
+				this.offer = null;
 				this.view.hide();
 			}
 
@@ -212,6 +227,7 @@ export default class PeopleSystem extends System {
 				instances.set(object, list);
 			}
 		} else {
+			this.offer = null;
 			this.view.hide();
 		}
 

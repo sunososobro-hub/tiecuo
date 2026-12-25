@@ -4,7 +4,7 @@ const {CleanWebpackPlugin} = require('clean-webpack-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const ESLintPlugin = require('eslint-webpack-plugin');
-const {EsbuildPlugin} = require('esbuild-loader');
+const TerserPlugin = require('terser-webpack-plugin');
 
 const childProcess = require('child_process');
 const {DefinePlugin} = require("webpack");
@@ -30,8 +30,8 @@ module.exports = (env, argv) => ([{
 	},
 	optimization: {
 		minimizer: [
-			new EsbuildPlugin({
-				target: 'es2020',
+			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
+			new TerserPlugin({
 				exclude: /^street\// // browser modules, copied as they are
 			})
 		]

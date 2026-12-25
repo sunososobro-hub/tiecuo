@@ -10,11 +10,13 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
-import {createStash, describeFirstDay, HomeRange, moveAtHome, useHome} from "../../lib/game/stash";
+import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
+import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
+import {gameSupplies} from "../../lib/game/supplies";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
-import Settlement from "../world/people/Settlement";
+import Settlement, {Home} from "../world/people/Settlement";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -45,6 +47,11 @@ export default class PeopleSystem extends System {
 	private talkWait: number = 0;
 	private readonly survivor = createSurvivor();
 	private readonly stash = createStash();
+	private readonly arms: Arms = {};
+	private readonly homeArms: Arms = {};
+	private settlement: Settlement = null;
+	/** The home one stands beside */
+	private beside: Home = null;
 	/** Where the player first set out from, map units */
 	private home: {x: number; z: number} = null;
 	private daySettled: boolean = false;
@@ -65,7 +72,12 @@ export default class PeopleSystem extends System {
 			this.people = people;
 			this.view = new StoryView();
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHome(this.stash, this.survivor);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.arms, this.homeArms);
+			this.view.onSearch = (): void => {
+				if (this.beside) {
+					takeArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
+				}
+			};
 			this.story = createStory({
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
@@ -74,6 +86,7 @@ export default class PeopleSystem extends System {
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			this.settlement = settlement;
 			const isHomesOnly = (px: number, pz: number): boolean => inTrialArea(MathUtils.meters2degrees(px, pz));
 			// everybody has a home in the test area first; elsewhere they are still passers-by
 			const town: Town = {
@@ -160,11 +173,25 @@ export default class PeopleSystem extends System {
 		this.home = this.home ?? {x, z};
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
-		const move = atHome ? moveAtHome(this.stash, this.survivor) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.arms) : null;
 		const where = atHome ? '在家' : `離家 ${Math.round(away)} 公尺`;
 
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}　${where}`);
-		this.view.showHome(move && (move === 'store' ? '放下乾糧（H）' : '拿回乾糧（H）'));
+		const arms = describeArms(this.arms);
+		const stored = describeArms(this.homeArms);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showHome(move && `${move.label}（H）`);
+	}
+
+	/** A search button beside a home that still has something */
+	private updateSearch(x: number, z: number, scale: number): void {
+		const reach = SearchRange * scale;
+		// the middle of a big building is far from its walls
+		this.beside = this.settlement.getHomes(x, z, 40 * scale).find(home => (
+			Math.hypot(Math.max(0, Math.abs(x - home.x) - home.halfX), Math.max(0, Math.abs(z - home.z) - home.halfZ)) <= reach
+		)) ?? null;
+		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
+
+		this.view.showSearch(found ? `找到${found.label}，拿走（J）` : null);
 	}
 
 	public update(deltaTime: number): void {
@@ -205,6 +232,7 @@ export default class PeopleSystem extends System {
 				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 					passTime(this.survivor, step, DAY);
 					this.updateHome(x, z, scale);
+					this.updateSearch(x, z, scale);
 				} else {
 					this.view.showBody(null);
 				}

@@ -7,13 +7,13 @@ owner 的要求：照規則把台灣地圖建起來；不想付費；技術的�
 | | 做什麼 | 為什麼排這裡 | 做完的樣子 |
 |---|---|---|---|
 | ☑ 1 | **地面換掉** | 12-25 做完：鎮上是水泥地、土、雜草混著長，房子後面有一塊水泥，鄉下是草地。14 種地面貼圖換成 meshmoor 的（CC0） | 規則在 `map-rules.md`「地面」 |
-| ☐ 1b（已上線，等 owner 開楊梅看） | **地形要有起伏**：owner 說現在看起來全部是平的 | owner 12-25 15:57 指定下一個做 | 線上楊梅看得出坡和台地邊緣；房子、路、電線杆都貼著坡；有起伏的圖三張。細節看下面「地形」 |
+| ☐ 1b（已上線，等 owner 開楊梅看；進行中 19:00：小黃人穿牆、掉進屋裡） | **地形要有起伏**：owner 說現在看起來全部是平的 | owner 12-25 15:57 指定下一個做 | 線上楊梅看得出坡和台地邊緣；房子、路、電線杆都貼著坡；有起伏的圖三張。細節看下面「地形」 |
 | ☐ 2 | **電線杆和機車照規則長在路邊** | 模型都有了，只差規則 | 不擋騎樓、不站在路中間；沒有一排同色機車 |
 | ☐ 3 | **殭屍單機版**，在 `/street/`，照 `zombie-town.md`「順序」第 1 步 | 整個遊戲好不好玩看這個，越早知道越好 | 上線給 owner 玩，等他說可以 |
 | ☐ 4 | 招牌（假店名）、盆栽、行道樹、空地雜草 | 要先做新模型 | 三張圖 |
 | ☐ 5 | 原本就有畫的小房子換成零件 | 楊梅很少，市區才明顯 | 改前改後 |
 
-地圖資料已經改抓自己的，目前只有楊梅；**全台等 owner 看過圖說可以**，做法在 `map-data.md`。
+地圖資料已經改抓自己的；owner 12-25 18:52 說全台都搬（進行中：全台切圖、內政部 DTM 換掉 Esri），做法在 `map-data.md`。
 
 ## 地形（給 1b）
 
@@ -37,7 +37,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 
 ## 現成的東西
 
-- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖用 `python3 tools/ground.py ../meshmoor && python3 tools/textures.py` 重做。還沒換、來源不明的：柏油路、人行道、鋪石、農田、球場、鐵軌、圍牆、屋頂和外牆
+- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖用 `python3 tools/ground.py ../meshmoor && python3 tools/textures.py` 重做。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：`python3 tools/own_textures.py ../meshmoor && python3 tools/textures.py`
 - 哪裡算鎮上：`TaiwanTownHandler.ts` 的 `getDensityMap`。房子的位置也在那裡，路邊的東西可以跟著房子放，走同一套實例（`Tile3DInstance`）
 - 電線杆模型是 `utilityPole`，地圖上已經會畫；電線接法看 `PowerlineHandler.ts`。機車在 meshmoor `styles/taiwan/lowpoly/vehicles/scooter.glb`，還沒登記到 `tools/models.mjs`，全部是紅的，要能換色
 

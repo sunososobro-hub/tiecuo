@@ -1,0 +1,16 @@
+# Heights of Taiwan from the 20 m DTM of the Ministry of the Interior (Open Government Data License 1.0) into our own R2.
+name: dem
+on:
+  push:
+    branches: [yangmei-street]
+    paths: [tools/dem/**, .github/workflows/dem.yml]
+  workflow_dispatch:
+concurrency: {group: dem, cancel-in-progress: false}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          curl -fsSL --retry 3 -D head.txt -o dtm.bin https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/A964612F-0D64-4C81-BFE5-6C1F2BA61DED/resource/A0B94F67-8ADF-48A1-8DF0-C60719AD2B28/download
+          cat dtm.bin; for u in $(grep -o "https:[^,\r\n]*zip" dtm.bin); do echo "== $u"; curl -ksSIL --max-time 40 "$u" | grep -iE "^HTTP|length|type|disposition"; done

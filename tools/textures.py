@@ -9,7 +9,8 @@ LOSSLESS = ('/textures/data/',)
 for name, r in res.items():
     if r['type'] != 'image': continue
     src = R + r['url']; dst = os.path.splitext(src)[0] + '.webp'
-    if src != dst and os.path.exists(src):
+    if not os.path.exists(src) or src == dst: src = dst[:-5] + '.png'          # a new png for a texture already listed as webp
+    if os.path.exists(src):
         im = Image.open(src); im = im.convert('RGBA' if 'A' in im.getbands() or 'transparency' in im.info else 'RGB')
         if im.mode == 'RGBA' and im.getextrema()[3][0] == 255: im = im.convert('RGB')
         kw = dict(lossless=True) if r['url'].startswith(LOSSLESS) else dict(quality=90 if 'normal' in r['url'] else 84)

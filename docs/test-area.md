@@ -35,6 +35,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 試作區裡有新聞、第一天、兩種態度和台詞（`app/world/story`，#24）；手套、提包、回家關門、新聞列表還沒有 |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 試作區裡落地走路有（`app/controls/WalkSounds.ts`，#45） |
+| 從店家拿食物 | （直接做在地圖）`lib/game/foraging.ts` | 試作區走路時，便利商店、超市 25 公尺內可以拿，從 `supplies.ts` 的帳本扣（#4）；藥、空屋還沒有，重新整理會歸零 |
 
 試作區裡的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；範圍的座標寫在 `app/world/story/trialArea.ts`。
 

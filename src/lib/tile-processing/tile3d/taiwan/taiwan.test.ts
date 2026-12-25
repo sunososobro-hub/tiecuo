@@ -101,4 +101,14 @@ describe('Taiwan region', () => {
 		expect(inside.buildingWindows).toBe(false);
 		expect(getTaiwanBuildingStyle(factory, {id: 1, ...house}).descriptor.buildingRoofMaterial).not.toBe('metal');
 	});
+
+	it('should give a school four tiled storeys, only in the test area', () => {
+		const school: VectorAreaDescriptor = {...untagged, buildingKind: 'school'};
+		const inside = getTaiwanBuildingStyle(school, {id: 1, ...house, isTestArea: true});
+
+		expect(inside.ironRoof).toBeNull();
+		expect(inside.descriptor.buildingLevels).toBe(4);
+		expect(inside.descriptor.buildingFacadeMaterial).toBe('tile');
+		expect(getTaiwanBuildingStyle(school, {id: 1, ...house}).descriptor.buildingLevels).not.toBe(4);
+	});
 });

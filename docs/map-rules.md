@@ -93,13 +93,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖上標 `industrial`、`factory`、`warehouse`、`manufacture`、沒標高度屋頂顏色的，蓋成鐵皮廠房：6 公尺高、沒有窗、低斜的鐵皮屋頂。先只在[試作區](test-area.md)。數字在 `taiwan/factory.ts`。圖：`shots/factory.jpg`（假的房子和路，左改前、右改後）。
 
+## 學校
+
+圖上標 `building=school`、沒標高度屋頂顏色的，蓋成虛構的校舍：四層、磁磚牆（米白、米黃、磚橘）、平屋頂。先只在[試作區](test-area.md)。數字在 `taiwan/school.ts`。
+
 ## 盆栽
 
 面向道路（8 公尺內）的房子牆，約三面有一面擺一盆，離牆 0.45 公尺，不擺在路上或別的房子裡。數字在 `taiwan/pots.ts`。只在試作區（`app/world/story/trialArea.ts`）裡生效，owner 說可以再擴到全圖。
 
 ## 還沒做
 
-順序在 [`next.md`](next.md)。更後面的：路口轉角、水溝蓋、市區高樓、工廠、學校；農村的三合院。
+順序在 [`next.md`](next.md)。更後面的：路口轉角、水溝蓋、市區高樓、工廠；農村的三合院。
 
 ## 地圖上畫的小房子
 

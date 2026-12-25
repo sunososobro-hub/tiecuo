@@ -1,0 +1,32 @@
+# 接下來做什麼（交接，2026-12-25 15:05）
+
+拿最上面還沒打勾、沒人在做的那項。一個視窗做一項：開工先在那項後面寫「進行中 HH:MM」並 push，做完打勾、寫一行結果，再把下一項需要知道的留在這裡。
+
+owner 的要求：照規則把台灣地圖建起來；不想付費；技術的事自己決定，不要問他。他看過 14:40 的版本，說還行。
+
+| | 做什麼 | 為什麼排這裡 | 做完的樣子 |
+|---|---|---|---|
+| ☐ 1 | **地面換掉**：房子後面和空地現在是綠草皮，換成水泥地和雜草；鄉下維持草地 | 換貼圖和規則而已，整張地圖一次變像台灣。原本的貼圖來源不明，遊戲不能用 | 三張圖：街上、空中、遠看 |
+| ☐ 2 | **電線杆和機車照規則長在路邊** | 模型都有了，只差規則 | 不擋騎樓、不站在路中間；沒有一排同色機車 |
+| ☐ 3 | **殭屍單機版**，在 `/street/`，照 `zombie-town.md`「順序」第 1 步 | 整個遊戲好不好玩看這個，越早知道越好 | 上線給 owner 玩，等他說可以 |
+| ☐ 4 | 招牌（假店名）、盆栽、行道樹、空地雜草 | 要先做新模型 | 三張圖 |
+| ☐ 5 | 原本就有畫的小房子換成零件 | 楊梅很少，市區才明顯 | 改前改後 |
+
+另一個視窗在做：自己切地圖資料放 R2（`tools/map`、`.github/workflows`），不要動那些檔。
+
+## 現成的東西
+
+- 地面：材質在 `src/app/render/materials/TerrainMaterialContainer.ts`，貼圖在 `src/resources/textures/surfaces`，登記和模糊小圖看 README。meshmoor `base/textures/ground`、`base/textures/surface` 有可用的：`concrete`、`concrete_pebble_1024`、`dirt_weedy_1024`、`dry_grass_1024`。用之前先看那邊寫的來源
+- 哪裡算鎮上：`TaiwanTownHandler.ts` 的 `getDensityMap`。房子的位置也在那裡，路邊的東西可以跟著房子放，走同一套實例（`Tile3DInstance`）
+- 電線杆模型是 `utilityPole`，地圖上已經會畫；電線接法看 `PowerlineHandler.ts`。機車在 meshmoor `styles/taiwan/lowpoly/vehicles/scooter.glb`，還沒登記到 `tools/models.mjs`，全部是紅的，要能換色
+
+## 拍圖
+
+- 地圖：`npm run build && node tools/preview.mjs <資料夾>`。這裡的環境多半連不到地圖伺服器，所以用假路網拍；真的樣子只有線上看得到，網站上鎖，看圖的人是 owner
+- 顏色會變的模型用 `ModelSourceBuffers.color`。只靠調色盤，同一個三角形的角顏色不同就會變彩虹條紋
+
+## 踩過的坑
+
+- `src/street` 的檔案照原樣複製，不要讓 webpack 壓縮（會變成 `require is not defined`）
+- commit 訊息開頭加 `[CF-Pages-Skip]` 就不會部署；改了畫面不要加
+- 推之前先 `git pull --rebase`，同時有別的視窗在推

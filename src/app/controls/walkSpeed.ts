@@ -11,6 +11,11 @@ const StartRate = 8;
 /** Letting go stops quicker than setting off, or the person glides on as if on ice */
 const StopRate = 16;
 
+/** How fast the arrow keys turn, radians per second. Looking around on foot is quicker than turning in flight */
+export function getKeyTurnSpeed(isWalking: boolean): number {
+	return isWalking ? 2 : 0.8;
+}
+
 export function getWalkRate(forward: number, right: number): number {
 	return forward === 0 && right === 0 ? StopRate : StartRate;
 }

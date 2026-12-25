@@ -1,4 +1,14 @@
+export interface GLBPart {
+	/** Where this part's triangles are in `indices` */
+	start: number;
+	count: number;
+	/** The picture of its material, if it has one */
+	image?: {bytes: Uint8Array; type: string};
+}
+
 export interface GLBGeometry {
+	uv: Float32Array;
+	parts: GLBPart[];
 	position: Float32Array;
 	normal: Float32Array;
 	/** Linear RGB, one color per vertex */
@@ -56,7 +66,7 @@ function multiply(a: number[], b: number[]): number[] {
 	return out;
 }
 
-/** Merges all meshes of an untextured binary glTF file. Colors come from its materials and vertices */
+/** Merges all meshes of a binary glTF file. Colors come from its materials and vertices, pictures are listed per part */
 export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const view = new DataView(buffer);
 
@@ -93,6 +103,21 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const color: number[] = [];
 	const indices: number[] = [];
 	const tint: number[] = [];
+	const uv: number[] = [];
+	const parts: GLBPart[] = [];
+
+	const readImage = (material: any): GLBPart['image'] => {
+		const texture = gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index];
+		const image = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source];
+
+		if (image?.bufferView === undefined) {
+			return undefined;
+		}
+
+		const {byteOffset = 0, byteLength} = gltf.bufferViews[image.bufferView];
+
+		return {bytes: new Uint8Array(buffer, binaryStart + byteOffset, byteLength), type: image.mimeType};
+	};
 
 	const addPrimitive = (primitive: any, m: number[], isTinted: boolean): void => {
 		const positions = readAccessor(primitive.attributes.POSITION).values;
@@ -103,7 +128,12 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const vertexCount = positions.length / 3;
 		const firstVertex = position.length / 3;
 
+		const uvs = primitive.attributes.TEXCOORD_0 !== undefined ?
+			readAccessor(primitive.attributes.TEXCOORD_0).values : null;
+
 		for (let i = 0; i < vertexCount; i++) {
+			uv.push(uvs ? uvs[i * 2] : 0, uvs ? uvs[i * 2 + 1] : 0);
+
 			const [x, y, z] = positions.slice(i * 3, i * 3 + 3);
 			const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
 			const n = [0, 1, 2].map(k => m[k] * nx + m[4 + k] * ny + m[8 + k] * nz);
@@ -120,6 +150,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
+
+		parts.push({start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material])});
 
 		for (const index of primitiveIndices) {
 			indices.push(firstVertex + index);
@@ -152,6 +184,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		normal: new Float32Array(normal),
 		color: new Float32Array(color),
 		indices: new Uint32Array(indices),
+		uv: new Float32Array(uv),
+		parts,
 		tint: new Uint8Array(tint)
 	};
 }

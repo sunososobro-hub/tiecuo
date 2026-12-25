@@ -333,8 +333,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.position.z += this.velocity.z * deltaTime;
 		this.updateHeight();
 
-		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.pitch)));
+		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();
+		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.pitch)));
 		this.camera.updateMatrixWorld();
 		this.camera.updateMatrixWorldInverse();
 	}

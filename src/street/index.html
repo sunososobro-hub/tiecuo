@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>鐵皮台灣：樣品街</title>
+<title>鐵皮末日：樣品街</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/images/favicon.png">
@@ -14,7 +14,7 @@ button{pointer-events:auto;font:600 16px/1 inherit;font-family:inherit;min-heigh
 button:hover{background:#33424a}button[aria-pressed=true]{background:#e6b422;color:#1d1a10}button:focus-visible{outline:3px solid #fff}
 #lift{position:fixed;z-index:5;right:14px;bottom:130px;display:none;flex-direction:column;gap:10px}#lift button{width:56px;height:56px;padding:0;font-size:22px;touch-action:none}
 body.fly.touch #lift{display:flex}
-#hint{position:fixed;z-index:4;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:88vw;padding:9px 14px;border-radius:8px;background:#1d2529b8;color:#f5f2ea;font-size:14px;line-height:1.5;text-align:center;pointer-events:none}
+#hint{position:fixed;z-index:4;top:calc(max(12px,env(safe-area-inset-top)) + 32px);left:50%;transform:translateX(-50%);max-width:88vw;padding:9px 14px;border-radius:8px;background:#1d2529b8;color:#f5f2ea;font-size:14px;line-height:1.5;text-align:center;pointer-events:none}
 #say{position:fixed;z-index:6;left:50%;bottom:26%;transform:translateX(-50%);max-width:84vw;padding:12px 18px;border-radius:8px;background:#1d2529e6;color:#f5f2ea;font-size:17px;line-height:1.5;text-align:center;pointer-events:none}
 #hint[hidden],#say[hidden]{display:none}
 </style>
@@ -31,5 +31,6 @@ body.fly.touch #lift{display:flex}
 <script src="partmoor/people.js"></script>
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./three/addons/"}}</script>
 <script type="module" src="street.js"></script>
+<script src="/version.js" defer></script>
 </body>
 </html>

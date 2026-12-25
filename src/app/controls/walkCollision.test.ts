@@ -9,7 +9,11 @@ const tile: CollisionTile = {
 		200, 0, 100, 200, 0, 120, 200, 10, 120,
 		200, 0, 100, 200, 10, 120, 200, 10, 100
 	])},
-	instanceBuffers: new Map([['house0', {rawLOD0: new Float32Array([100, 0, 100, 1, 0])}]])
+	instanceBuffers: new Map([['house0', {rawLOD0: new Float32Array([100, 0, 100, 1, 0])}],
+		['utilityPole', {rawLOD0: new Float32Array([300, 0, 100, 1, 0])}],
+		// Turned a quarter: its length lies along x
+		['scooter2', {rawLOD0: new Float32Array([400, 0, 100, 1, Math.PI / 2])}]
+	])
 };
 const collision = new WalkCollision(() => [tile], 611);
 const ground = (): number => 0;
@@ -48,5 +52,14 @@ describe('WalkCollision', () => {
 
 		expect(collision.isIndoors(spot.x, spot.z, 0)).toBe(false);
 		expect(Math.hypot(spot.x - 1101, spot.z - 2094)).toBeLessThan(2.5);
+	});
+
+	it('stops at a utility pole', () => {
+		expect(walk(1300, 2105, 0, -0.25, 40).z).toBeCloseTo(2100.6, 3);
+	});
+
+	it('stops at the side and at the end of a parked scooter', () => {
+		expect(walk(1400, 2105, 0, -0.25, 40).z).toBeCloseTo(2100.72, 3);
+		expect(walk(1405, 2100, -0.25, 0, 40).x).toBeCloseTo(1401.26, 3);
 	});
 });

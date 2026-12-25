@@ -67,6 +67,13 @@ describe('openBuilding', () => {
 		expect(openBuilding(buffers, 0, size, () => 6)).toBeNull();
 	});
 
+	it('does not give a temple a door', () => {
+		const temple = house();
+		temple.buffers.colorBuffer.set([0xC8, 0x45, 0x2F], (temple.size - 1) * 3);
+
+		expect(openBuilding(temple.buffers, 0, temple.size, () => 0)).toBeNull();
+	});
+
 	it('lets the person in through the door, and stops at the far wall', () => {
 		const {x, z, inX, inZ} = interior.door;
 		const end = walk(x - inX * 2, z - inZ * 2, inX * 0.25, inZ * 0.25);

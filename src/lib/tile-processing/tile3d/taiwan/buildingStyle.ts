@@ -16,14 +16,20 @@ const IronWallHeight = 2.4;
 const IronGableHeight = 1.1;
 
 const UntaggedFacadeColor = 0xffffff;
-// The rest is trowelled cement (the plaster texture)
-const TileFacadeShare = 0.6;
-const PebbleFacadeShare = 0.2;
+// The rest is grey trowelled cement (the plaster texture)
+const TileFacadeShare = 0.54;
+const PebbleFacadeShare = 0.16;
+const BrickFacadeShare = 0.14;
 
 // Corrugated steel: blue, green, brick red, bare zinc
 export const IronColors: number[] = [0x4F7FA8, 0x5B8F78, 0xA65A4A, 0xB9C0C4];
-// Small ceramic tiles: off-white, beige, pinkish, grey, pale yellow
-export const TileColors: number[] = [0xE9E4DA, 0xD8C8AE, 0xDDBFB2, 0xBFC1BE, 0xE6DBB4];
+// Small ceramic tiles and pebble dash, the same palette as /street/: off-white, beige, pinkish, grey,
+// pale yellow, tan, terracotta, pale green, then light blue and brown
+export const TileColors: number[] = [
+	0xE9E4DA, 0xD8C8AE, 0xDDBFB2, 0xBFC1BE, 0xE6DBB4, 0xC9B7A0, 0xB98D78, 0xCFD6D2, 0xB7C9D3, 0xA98F7A
+];
+export const BrickColors: number[] = [0xB5533C, 0xA34A36, 0xC0664A];
+export const CementColors: number[] = [0xB4B3AF, 0xA5A5A2, 0xC2C0BA];
 
 export interface IronRoof {
 	color: number;
@@ -75,13 +81,20 @@ export default function getTaiwanBuildingStyle(
 	}
 
 	if (descriptor.buildingFacadeMaterial === 'plaster' && descriptor.buildingFacadeColor === UntaggedFacadeColor) {
-		result.buildingFacadeColor = pick(TileColors, facadeRandom);
+		let palette = TileColors;
 
 		if (facadeMaterialRandom < TileFacadeShare) {
 			result.buildingFacadeMaterial = 'tile';
 		} else if (facadeMaterialRandom < TileFacadeShare + PebbleFacadeShare) {
 			result.buildingFacadeMaterial = 'pebble';
+		} else if (facadeMaterialRandom < TileFacadeShare + PebbleFacadeShare + BrickFacadeShare) {
+			result.buildingFacadeMaterial = 'brick';
+			palette = BrickColors;
+		} else {
+			palette = CementColors;
 		}
+
+		result.buildingFacadeColor = pick(palette, facadeRandom);
 	}
 
 	const hasIronRoof = isHouseSized &&

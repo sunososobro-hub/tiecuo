@@ -30,6 +30,9 @@ import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/tai
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
+// Metres
+const MinSlopeForFoundation = 0.1;
+const FoundationDepth = 1.5;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -510,13 +513,18 @@ export default class VectorAreaHandler implements Handler {
 			windowSeed: this.osmReference.id
 		});
 
-		if (this.descriptor.buildingFoundation && foundationHeight > 0.5) {
+		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
+		// the heights sampled at the corners, which shows as a gap under the building
+		if (this.descriptor.buildingMinHeight === 0 && foundationHeight > MinSlopeForFoundation) {
+			const bottom = this.terrainMinHeight - FoundationDepth;
+			const height = facadeMinHeight - bottom;
+
 			builder.addWalls({
-				terrainHeight: this.terrainMinHeight,
-				levels: foundationHeight / 4,
+				terrainHeight: bottom,
+				levels: height / 4,
 				windowWidth: facadeParams.windowWidth,
 				minHeight: 0,
-				height: this.terrainMaxHeight - this.terrainMinHeight,
+				height: height,
 				skirt: null,
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,

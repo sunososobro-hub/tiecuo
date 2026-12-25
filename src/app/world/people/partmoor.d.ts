@@ -1,4 +1,4 @@
-/** Types for the copy of partmoor's `people` part in /partmoor (a plain script that sets `globalThis.Partmoor`) */
+/** Types for the copies of partmoor's parts in /partmoor (a plain script that sets `globalThis.Partmoor`) */
 interface PartmoorPerson {
 	sex: 'male' | 'female';
 	/** Scale to the person's own height */
@@ -18,5 +18,16 @@ interface PartmoorPerson {
 declare const Partmoor: {
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
 		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
+	};
+	createDash(options: {
+		parent?: HTMLElement;
+		x?: number;
+		y?: number;
+		className?: string;
+		items: {key: string; label?: string; value: string | number; hidden?: boolean}[];
+	}): {
+		set(values: Record<string, string | number>): void;
+		show(key: string, on: boolean): void;
+		destroy(): void;
 	};
 };

@@ -14,4 +14,6 @@ export default interface UIActions {
 	setOverpassEndpoints: (endpoints: OverpassEndpoint[]) => void;
 	resetOverpassEndpoints: () => void;
 	getControlsStateHash: () => string;
+	/** Where the player is and which way they face, degrees; null when looking at the whole map */
+	getViewpoint: () => {lat: number; lon: number; heading: number} | null;
 }

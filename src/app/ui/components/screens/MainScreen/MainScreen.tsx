@@ -16,6 +16,7 @@ import styles from './MainScreen.scss';
 import SavedPlacesModalPanel from "~/app/ui/components/SavedPlacesModalPanel";
 import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
+import SurvivalDash from "~/app/ui/components/SurvivalDash";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -79,6 +80,7 @@ const MainScreen: React.FC = () => {
 			<CompassPanel/>
 			<GeolocationButton/>
 			<FlightPanel/>
+			<SurvivalDash/>
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

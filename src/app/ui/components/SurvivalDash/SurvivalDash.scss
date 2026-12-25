@@ -1,0 +1,11 @@
+// The part is partmoor's `dash`; only what this game's screen needs on top of it
+.dash {
+	min-width: 118px;
+}
+
+// A phone held sideways: stay clear of the round buttons at the top right
+@media (max-height: 480px) and (orientation: landscape) {
+	.dash {
+		max-width: min(420px, calc(100% - 272px)) !important;
+	}
+}

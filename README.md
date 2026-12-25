@@ -6,6 +6,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
+- 預設飛行模式，操作跟城下之戰一樣；按 F 切到地圖模式
 - 開場只載必要的，貼圖先用模糊小圖頂著，背景慢慢換成清楚的
 
 | 要做什麼 | 怎麼做 |
@@ -14,6 +15,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
+| 改誰能看 | 網站上鎖了：`functions/_middleware.js`，要有 `?key=通行碼` 才進得去。通行碼是 Cloudflare Pages 的 `ACCESS_KEY`，沒設就全部擋。要公開就刪掉這個檔 |
 | 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
 
 還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地圖資料來自它的伺服器，地形來自 Esri。

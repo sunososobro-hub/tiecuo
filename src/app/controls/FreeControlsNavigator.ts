@@ -6,21 +6,46 @@ import {ControlsState} from "../systems/ControlsSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 
+const MouseSensitivity = 0.0025;
+const TouchSensitivity = 0.005;
+const StickRadius = 60;
+const WheelSpeedFactor = 1.2;
+const FastMovementFactor = 4;
+const KeyTurnSpeed = 0.8;
+const Acceleration = 8;
+// Used in place of the distance to the ground when looking at the sky
+const MinHashPitch = MathUtils.toRad(5);
+const MaxTimeStep = 0.1;
+const NearPlane = 2;
+const FarPlane = 100000;
+const MovementKeys: string[] = [
+	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
+	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
+];
+
+interface TouchPoint {
+	id: number;
+	startX: number;
+	startY: number;
+	x: number;
+	y: number;
+}
+
+/** Flight like in Army at the Walls: look with the mouse, fly where you look, scroll to change the speed */
 export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly terrainHeightProvider: TerrainHeightProvider;
 	private readonly camera: PerspectiveCamera;
-	private pitch: number = MathUtils.toRad(45);
-	private yaw: number = MathUtils.toRad(0);
-	private forwardKeyPressed: boolean = false;
-	private leftKeyPressed: boolean = false;
-	private rightKeyPressed: boolean = false;
-	private backwardKeyPressed: boolean = false;
-	private fastMovementKeyPressed: boolean = false;
-	private pitchMinusKeyPressed: boolean = false;
-	private pitchPlusKeyPressed: boolean = false;
-	private yawMinusKeyPressed: boolean = false;
-	private yawPlusKeyPressed: boolean = false;
-	private pointerLocked: boolean = false;
+	private readonly pressedKeys: Set<string> = new Set();
+	private readonly velocity: Vec3 = new Vec3();
+	private isDragging: boolean = false;
+	private stickTouch: TouchPoint = null;
+	private lookTouch: TouchPoint = null;
+	private needsGroundHeight: boolean = false;
+	public pitch: number = MathUtils.toRad(45);
+	public yaw: number = 0;
+	public speed: number = Config.FlightDefaultSpeed;
+	/** Set by the on-screen buttons: 1 is up, -1 is down */
+	public verticalInput: number = 0;
 
 	public constructor(
 		element: HTMLElement,
@@ -36,232 +61,280 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private addEventListeners(): void {
-		this.element.addEventListener('mousedown', (e: MouseEvent) => this.mouseDownEvent(e));
-		this.element.addEventListener('mousemove', (e: MouseEvent) => this.mouseMoveEvent(e));
+		this.element.addEventListener('click', () => this.lockPointer());
+		this.element.addEventListener('mousedown', () => this.isDragging = this.isEnabled);
+		window.addEventListener('mouseup', () => this.isDragging = false);
+		window.addEventListener('mousemove', (e: MouseEvent) => this.mouseMoveEvent(e));
+		this.element.addEventListener('wheel', (e: WheelEvent) => this.wheelEvent(e), {passive: false});
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
-		document.addEventListener('keyup', (e: KeyboardEvent) => this.keyUpEvent(e));
-		document.addEventListener('pointerlockchange', () => this.pointerLockChange());
+		document.addEventListener('keyup', (e: KeyboardEvent) => this.pressedKeys.delete(e.code));
+		window.addEventListener('blur', () => this.releaseInput());
+		this.element.addEventListener('touchstart', (e: TouchEvent) => this.touchStartEvent(e), {passive: false});
+		this.element.addEventListener('touchmove', (e: TouchEvent) => this.touchMoveEvent(e), {passive: false});
+		this.element.addEventListener('touchend', (e: TouchEvent) => this.touchEndEvent(e));
+		this.element.addEventListener('touchcancel', (e: TouchEvent) => this.touchEndEvent(e));
 	}
 
 	public lookAtNorth(): void {
 		this.yaw = 0;
 	}
 
-	private pointerLockChange(): void {
-		this.pointerLocked = document.pointerLockElement === this.element;
+	private lockPointer(): void {
+		if (!this.isEnabled || !this.element.requestPointerLock) {
+			return;
+		}
+
+		// The browser refuses it for about a second after Esc. Dragging still works then
+		const promise = this.element.requestPointerLock() as unknown as Promise<void> | undefined;
+		promise?.catch?.((): void => undefined);
 	}
 
-	private mouseDownEvent(e: MouseEvent): void {
+	private look(dx: number, dy: number, sensitivity: number): void {
+		this.yaw += dx * sensitivity;
+		this.pitch += dy * sensitivity;
+	}
+
+	private mouseMoveEvent(e: MouseEvent): void {
+		if (this.isEnabled && (this.isDragging || document.pointerLockElement === this.element)) {
+			this.look(e.movementX, e.movementY, MouseSensitivity);
+		}
+	}
+
+	private wheelEvent(e: WheelEvent): void {
+		if (!this.isEnabled) {
+			return;
+		}
+
+		e.preventDefault();
+		this.setSpeed(this.speed * (e.deltaY < 0 ? WheelSpeedFactor : 1 / WheelSpeedFactor));
+	}
+
+	public setSpeed(speed: number): void {
+		this.speed = MathUtils.clamp(speed, Config.FlightMinSpeed, Config.FlightMaxSpeed);
+	}
+
+	private keyDownEvent(e: KeyboardEvent): void {
+		if (
+			!this.isEnabled || !this.isInFocus || e.ctrlKey || e.metaKey || e.altKey ||
+			!MovementKeys.includes(e.code)
+		) {
+			return;
+		}
+
+		e.preventDefault();
+		this.pressedKeys.add(e.code);
+	}
+
+	private touchStartEvent(e: TouchEvent): void {
 		if (!this.isEnabled) {
 			return;
 		}
 
 		e.preventDefault();
 
-		if (e.button === 0 || e.button === 2) {
-			this.element.requestPointerLock();
+		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
+			const touch: TouchPoint = {id, startX: x, startY: y, x, y};
+
+			if (x < window.innerWidth / 2 && !this.stickTouch) {
+				this.stickTouch = touch;
+			} else if (!this.lookTouch) {
+				this.lookTouch = touch;
+			}
 		}
 	}
 
-	private mouseMoveEvent(e: MouseEvent): void {
+	private touchMoveEvent(e: TouchEvent): void {
 		if (!this.isEnabled) {
 			return;
 		}
 
-		if (this.pointerLocked) {
-			this.yaw += e.movementX * Config.FreeCameraRotationSensitivity * this.camera.fov;
-			this.pitch += e.movementY * Config.FreeCameraRotationSensitivity * this.camera.fov;
+		e.preventDefault();
+
+		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
+			if (this.lookTouch?.id === id) {
+				this.look(x - this.lookTouch.x, y - this.lookTouch.y, TouchSensitivity);
+			}
+
+			for (const touch of [this.stickTouch, this.lookTouch]) {
+				if (touch?.id === id) {
+					touch.x = x;
+					touch.y = y;
+				}
+			}
 		}
 	}
 
-	private keyDownEvent(e: KeyboardEvent): void {
-		if (!this.isEnabled || !this.isInFocus || e.ctrlKey || e.metaKey) {
-			return;
-		}
+	private touchEndEvent(e: TouchEvent): void {
+		for (const {identifier: id} of Array.from(e.changedTouches)) {
+			if (this.stickTouch?.id === id) {
+				this.stickTouch = null;
+			}
 
-		switch (e.code) {
-			case 'KeyW':
-				this.forwardKeyPressed = true;
-				break;
-			case 'KeyA':
-				this.leftKeyPressed = true;
-				break;
-			case 'KeyS':
-				this.backwardKeyPressed = true;
-				break;
-			case 'KeyD':
-				this.rightKeyPressed = true;
-				break;
-			case 'ShiftLeft':
-				this.fastMovementKeyPressed = true;
-				break;
-			case 'KeyQ':
-				this.yawMinusKeyPressed = true;
-				break;
-			case 'KeyE':
-				this.yawPlusKeyPressed = true;
-				break;
-			case 'KeyR':
-				this.pitchMinusKeyPressed = true;
-				break;
-			case 'KeyF':
-				this.pitchPlusKeyPressed = true;
-				break;
+			if (this.lookTouch?.id === id) {
+				this.lookTouch = null;
+			}
 		}
 	}
 
-	private keyUpEvent(e: KeyboardEvent): void {
-		if (!this.isEnabled) {
-			return;
-		}
-
-		switch (e.code) {
-			case 'KeyW':
-				this.forwardKeyPressed = false;
-				break;
-			case 'KeyA':
-				this.leftKeyPressed = false;
-				break;
-			case 'KeyS':
-				this.backwardKeyPressed = false;
-				break;
-			case 'KeyD':
-				this.rightKeyPressed = false;
-				break;
-			case 'ShiftLeft':
-				this.fastMovementKeyPressed = false;
-				break;
-			case 'KeyQ':
-				this.yawMinusKeyPressed = false;
-				break;
-			case 'KeyE':
-				this.yawPlusKeyPressed = false;
-				break;
-			case 'KeyR':
-				this.pitchMinusKeyPressed = false;
-				break;
-			case 'KeyF':
-				this.pitchPlusKeyPressed = false;
-				break;
-		}
-	}
-
-	private getHeightmapValueAtPosition(x: number, z: number): number {
-		const currentHeight = this.terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
-
-		if (currentHeight !== null) {
-			return currentHeight;
-		}
-
-		return 0;
-	}
-
-	public syncWithCamera(prevNavigator: ControlsNavigator): void {
-		const mat = this.camera.matrixWorld.values;
-		const forwardDir = Vec3.normalize(new Vec3(mat[8], mat[9], mat[10]));
-		const [pitch, yaw] = MathUtils.cartesianToPolar(forwardDir);
-
-		this.pitch = pitch;
-		this.yaw = yaw;
-	}
-
-	private applyCameraPitchAndYaw(): void {
-		const target = MathUtils.polarToCartesian(this.yaw, -this.pitch);
-		target.x += this.camera.position.x;
-		target.y += this.camera.position.y;
-		target.z += this.camera.position.z;
-
-		this.camera.lookAt(target);
-	}
-
-	private clampPitchAndYaw(): void {
-		this.pitch = MathUtils.clamp(
-			this.pitch,
-			MathUtils.toRad(Config.MinFreeCameraPitch),
-			MathUtils.toRad(Config.MaxFreeCameraPitch)
-		);
-		this.yaw = MathUtils.normalizeAngle(this.yaw);
+	private releaseInput(): void {
+		this.pressedKeys.clear();
+		this.isDragging = false;
+		this.stickTouch = null;
+		this.lookTouch = null;
+		this.verticalInput = 0;
 	}
 
 	public override enable(): void {
 		super.enable();
-		this.element.requestPointerLock();
+		this.velocity.set(0, 0, 0);
 	}
 
 	public override disable(): void {
 		super.disable();
-		document.exitPointerLock();
-		this.forwardKeyPressed = this.backwardKeyPressed = this.leftKeyPressed = this.rightKeyPressed = false;
+		this.releaseInput();
+
+		if (document.pointerLockElement === this.element) {
+			document.exitPointerLock();
+		}
+	}
+
+	private updateCameraProjectionMatrix(): void {
+		this.camera.near = NearPlane;
+		this.camera.far = FarPlane;
+		this.camera.updateProjectionMatrix();
+	}
+
+	private getGroundHeight(x: number, z: number): number | null {
+		return this.terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+	}
+
+	public syncWithCamera(prevNavigator: ControlsNavigator): void {
+		if (prevNavigator) {
+			this.pitch = prevNavigator.getCurrentState().pitch;
+			this.yaw = prevNavigator.getCurrentState().yaw;
+		}
+
+		this.updateCameraProjectionMatrix();
 	}
 
 	public syncWithState(state: ControlsState): void {
 		this.pitch = state.pitch;
 		this.yaw = state.yaw;
 
-		const target = MathUtils.polarToCartesian(this.yaw, -this.pitch);
-		const height = this.getHeightmapValueAtPosition(state.x, state.z);
+		const direction = MathUtils.polarToCartesian(this.yaw, -this.pitch);
+		const height = this.getGroundHeight(state.x, state.z);
 
-		this.camera.position.x = state.x - target.x * state.distance;
-		this.camera.position.y = height - target.y * state.distance;
-		this.camera.position.z = state.z - target.z * state.distance;
+		// The ground may be loaded later, the camera is raised then
+		this.needsGroundHeight = height === null;
+		this.camera.position.x = state.x - direction.x * state.distance;
+		this.camera.position.y = (height ?? 0) - direction.y * state.distance;
+		this.camera.position.z = state.z - direction.z * state.distance;
+
+		this.updateCameraProjectionMatrix();
 	}
 
+	/** Describes the camera by the point on the ground it looks at, the same way as the map mode does */
 	public getCurrentState(): ControlsState {
+		const {x, y, z} = this.camera.position;
+		const pitch = Math.max(this.pitch, MinHashPitch);
+		const direction = MathUtils.polarToCartesian(this.yaw, -pitch);
+		const height = y - (this.getGroundHeight(x, z) ?? 0);
+		const distance = MathUtils.clamp(
+			height / Math.sin(pitch),
+			Config.MinCameraDistance,
+			Config.MaxCameraDistance - 1
+		);
+
 		return {
-			x: this.camera.position.x,
-			z: this.camera.position.z,
-			pitch: this.pitch,
+			x: x + direction.x * distance,
+			z: z + direction.z * distance,
+			pitch,
 			yaw: this.yaw,
-			distance: 1000
+			distance
 		};
 	}
 
-	public update(deltaTime: number): void {
-		const mat = this.camera.matrixWorld.values;
-		const forwardDir = Vec3.normalize(new Vec3(mat[8], mat[9], mat[10]));
-		const rightDir = Vec3.normalize(new Vec3(mat[0], mat[1], mat[2]));
-		const speed = this.fastMovementKeyPressed ? Config.FreeCameraSpeedFast : Config.FreeCameraSpeed;
+	private getAxis(positive: string[], negative: string[]): number {
+		const isPressed = (codes: string[]): number => codes.some(code => this.pressedKeys.has(code)) ? 1 : 0;
 
-		let movementDelta = new Vec3();
-		if (this.forwardKeyPressed) {
-			movementDelta = Vec3.add(movementDelta, Vec3.multiplyScalar(forwardDir, -deltaTime));
-		}
-		if (this.backwardKeyPressed) {
-			movementDelta = Vec3.add(movementDelta, Vec3.multiplyScalar(forwardDir, deltaTime));
-		}
-		if (this.leftKeyPressed) {
-			movementDelta = Vec3.add(movementDelta, Vec3.multiplyScalar(rightDir, -deltaTime));
-		}
-		if (this.rightKeyPressed) {
-			movementDelta = Vec3.add(movementDelta, Vec3.multiplyScalar(rightDir, deltaTime));
-		}
-		movementDelta = Vec3.multiplyScalar(movementDelta, speed);
+		return isPressed(positive) - isPressed(negative);
+	}
 
-		this.camera.position.x += movementDelta.x;
-		this.camera.position.y += movementDelta.y;
-		this.camera.position.z += movementDelta.z;
+	private getStick(): [number, number] {
+		if (!this.stickTouch) {
+			return [0, 0];
+		}
 
-		const heightmapValue = this.getHeightmapValueAtPosition(this.camera.position.x, this.camera.position.z);
-		this.camera.position.y = Math.max(this.camera.position.y, heightmapValue + Config.MinFreeCameraHeight);
+		const {x, y, startX, startY} = this.stickTouch;
 
+		return [
+			MathUtils.clamp((x - startX) / StickRadius, -1, 1),
+			MathUtils.clamp((startY - y) / StickRadius, -1, 1)
+		];
+	}
+
+	private updateVelocity(deltaTime: number): void {
+		const forward = MathUtils.polarToCartesian(this.yaw, -this.pitch);
+		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
+		const [stickX, stickY] = this.getStick();
+		const forwardInput = this.getAxis(['KeyW'], ['KeyS']) + stickY;
+		const rightInput = this.getAxis(['KeyD'], ['KeyA']) + stickX;
+		const upInput = this.getAxis(['Space', 'KeyE'], ['KeyQ', 'KeyC']) + this.verticalInput;
+		const isFast = this.pressedKeys.has('ShiftLeft') || this.pressedKeys.has('ShiftRight');
+
+		let direction = Vec3.add(Vec3.multiplyScalar(forward, forwardInput), Vec3.multiplyScalar(right, rightInput));
+		direction = Vec3.add(direction, new Vec3(0, upInput, 0));
+
+		const length = Math.hypot(direction.x, direction.y, direction.z);
+		const speed = this.speed * (isFast ? FastMovementFactor : 1);
+		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
+		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
+
+		this.velocity.set(
+			MathUtils.lerp(this.velocity.x, target.x, alpha),
+			MathUtils.lerp(this.velocity.y, target.y, alpha),
+			MathUtils.lerp(this.velocity.z, target.z, alpha)
+		);
+	}
+
+	private updateHeight(): void {
+		const {x, z} = this.camera.position;
+		const height = this.getGroundHeight(x, z);
+
+		if (height === null) {
+			return;
+		}
+
+		if (this.needsGroundHeight) {
+			this.needsGroundHeight = false;
+			this.camera.position.y += height;
+		}
+
+		this.camera.position.y = Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
+	}
+
+	public update(frameTime: number): void {
+		// After a stall the camera must not jump through half of the town
+		const deltaTime = Math.min(frameTime, MaxTimeStep);
+
+		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * KeyTurnSpeed * deltaTime;
+		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * KeyTurnSpeed * deltaTime;
+		this.pitch = MathUtils.clamp(
+			this.pitch,
+			MathUtils.toRad(Config.MinFreeCameraPitch),
+			MathUtils.toRad(Config.MaxFreeCameraPitch)
+		);
+		this.yaw = MathUtils.normalizeAngle(this.yaw);
+
+		this.updateVelocity(deltaTime);
+
+		this.camera.position.x += this.velocity.x * deltaTime;
+		this.camera.position.y += this.velocity.y * deltaTime;
+		this.camera.position.z += this.velocity.z * deltaTime;
+		this.updateHeight();
+
+		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.pitch)));
 		this.camera.updateMatrix();
-
-		if (this.yawPlusKeyPressed) {
-			this.yaw += deltaTime * Config.FreeCameraYawSpeed;
-		}
-		if (this.yawMinusKeyPressed) {
-			this.yaw -= deltaTime * Config.FreeCameraYawSpeed;
-		}
-		if (this.pitchMinusKeyPressed) {
-			this.pitch -= deltaTime * Config.FreeCameraPitchSpeed;
-		}
-		if (this.pitchPlusKeyPressed) {
-			this.pitch += deltaTime * Config.FreeCameraPitchSpeed;
-		}
-
-		this.clampPitchAndYaw();
-		this.applyCameraPitchAndYaw();
-
 		this.camera.updateMatrixWorld();
 		this.camera.updateMatrixWorldInverse();
 	}

@@ -1,0 +1,59 @@
+import React, {useContext} from "react";
+import styles from './FlightPanel.scss';
+import {ActionsContext, AtomsContext} from "~/app/ui/UI";
+import {useRecoilValue} from "recoil";
+
+const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
+
+const VerticalButton: React.FC<{text: string; label: string; direction: number}> = ({text, label, direction}) => {
+	const actions = useContext(ActionsContext);
+	const stop = (): void => actions.setFlightVerticalInput(0);
+
+	return <button
+		className={styles.button + ' ' + styles['button--touch']}
+		aria-label={label}
+		onPointerDown={(e): void => {
+			e.currentTarget.setPointerCapture(e.pointerId);
+			actions.setFlightVerticalInput(direction);
+		}}
+		onPointerUp={stop}
+		onPointerCancel={stop}
+		onContextMenu={(e): void => e.preventDefault()}
+	>{text}</button>;
+};
+
+const FlightPanel: React.FC = () => {
+	const atoms = useContext(AtomsContext);
+	const actions = useContext(ActionsContext);
+	const isFlying = useRecoilValue(atoms.isFlying);
+	const speed = useRecoilValue(atoms.flightSpeed);
+
+	const nextSpeed = (): void => {
+		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
+	};
+
+	return <>
+		<div className={styles.flightPanel}>
+			<button className={styles.button} onClick={(): void => actions.toggleFlight()}>
+				{isFlying ? '切到地圖模式' : '切到飛行模式'}
+			</button>
+			{isFlying && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
+			<div className={styles.hint}>
+				{
+					isFlying ?
+						'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
+						'左鍵拖地面，右鍵轉，滾輪縮放'
+				}
+			</div>
+			{isFlying && <div className={styles.touchHint}>左半邊拖＝飛，右半邊拖＝轉頭</div>}
+		</div>
+		{
+			isFlying && <div className={styles.vertical}>
+				<VerticalButton text='升' label='上升' direction={1}/>
+				<VerticalButton text='降' label='下降' direction={-1}/>
+			</div>
+		}
+	</>;
+};
+
+export default React.memo(FlightPanel);

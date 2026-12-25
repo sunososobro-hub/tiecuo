@@ -14,6 +14,7 @@ import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import GeolocationButton from "~/app/ui/components/GeolocationButton";
 import styles from './MainScreen.scss';
 import SavedPlacesModalPanel from "~/app/ui/components/SavedPlacesModalPanel";
+import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
 
 const MainScreen: React.FC = () => {
@@ -77,6 +78,7 @@ const MainScreen: React.FC = () => {
 			<LegalAttributionPanel/>
 			<CompassPanel/>
 			<GeolocationButton/>
+			<FlightPanel/>
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

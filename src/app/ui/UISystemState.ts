@@ -15,6 +15,8 @@ export default interface UISystemState {
 	resourcesLoadingProgress: number;
 	resourceInProgressPath: string;
 	northDirection: number;
+	isFlying: boolean;
+	flightSpeed: number;
 	settingsSchema: SettingsSchema;
 	overpassEndpoints: OverpassEndpoint[];
 	dataTimestamp: Date;

@@ -1,3 +1,4 @@
+import Config from "~/app/Config";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
@@ -9,7 +10,6 @@ import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PickingSystem from "~/app/systems/PickingSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SettingsStorageDecorator from "~/app/settings/SettingsStorageDecorator";
-import Utils from "~/app/Utils";
 import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
 import UISystemState from "~/app/ui/UISystemState";
 import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
@@ -32,6 +32,8 @@ export default class UISystem extends System {
 		resourcesLoadingProgress: 0,
 		resourceInProgressPath: '',
 		northDirection: 0,
+		isFlying: true,
+		flightSpeed: Config.FlightDefaultSpeed,
 		settingsSchema: {},
 		overpassEndpoints: [],
 		dataTimestamp: null
@@ -70,14 +72,6 @@ export default class UISystem extends System {
 		});
 
 		this.state.settingsSchema = this.systemManager.getSystem(SettingsSystem).schema;
-
-		this.detectMobile();
-	}
-
-	private detectMobile(): void {
-		if (Utils.isMobileBrowser() || !window.matchMedia("(pointer: fine)").matches) {
-			alert('這個地圖還不支援手機和觸控，請用有滑鼠鍵盤的電腦開。');
-		}
 	}
 
 	private updateDOM(): void {
@@ -97,6 +91,15 @@ export default class UISystem extends System {
 			},
 			lookAtNorth: () => {
 				this.systemManager.getSystem(ControlsSystem).lookAtNorth();
+			},
+			toggleFlight: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleFlight();
+			},
+			setFlightSpeed: (speed: number) => {
+				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
+			},
+			setFlightVerticalInput: (value: number) => {
+				this.systemManager.getSystem(ControlsSystem).setFlightVerticalInput(value);
 			},
 			setTime: (time: number) => {
 				this.ui.setStateFieldValue('mapTime', time);
@@ -208,6 +211,8 @@ export default class UISystem extends System {
 		const controlsSystem = this.systemManager.getSystem(ControlsSystem);
 		if (controlsSystem) {
 			this.ui.setStateFieldValue('northDirection', Math.round(-MathUtils.toDeg(controlsSystem.northDirection)));
+			this.ui.setStateFieldValue('isFlying', controlsSystem.isFlying);
+			this.ui.setStateFieldValue('flightSpeed', Math.round(controlsSystem.flightSpeed));
 		}
 	}
 

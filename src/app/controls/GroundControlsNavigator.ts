@@ -7,7 +7,6 @@ import CursorStyleSystem from "../systems/CursorStyleSystem";
 import {ControlsState} from "../systems/ControlsSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
-import FreeControlsNavigator from "~/app/controls/FreeControlsNavigator";
 import Mat4 from "~/lib/math/Mat4";
 import SlippyControlsNavigator from "~/app/controls/SlippyControlsNavigator";
 import Easing from "~/lib/math/Easing";
@@ -204,7 +203,7 @@ export default class GroundControlsNavigator extends ControlsNavigator {
 			case 'KeyR':
 				this.pitchPlusKeyPressed = true;
 				break;
-			case 'KeyF':
+			case 'KeyV':
 				this.pitchMinusKeyPressed = true;
 				break;
 		}
@@ -236,7 +235,7 @@ export default class GroundControlsNavigator extends ControlsNavigator {
 			case 'KeyR':
 				this.pitchPlusKeyPressed = false;
 				break;
-			case 'KeyF':
+			case 'KeyV':
 				this.pitchMinusKeyPressed = false;
 				break;
 		}
@@ -342,17 +341,7 @@ export default class GroundControlsNavigator extends ControlsNavigator {
 	}
 
 	public syncWithCamera(prevNavigator: ControlsNavigator): void {
-		if (prevNavigator instanceof FreeControlsNavigator) {
-			const mat = this.camera.matrixWorld.values;
-			const forwardDir = Vec3.normalize(new Vec3(mat[8], mat[9], mat[10]));
-			const [pitch, yaw] = MathUtils.cartesianToPolar(forwardDir);
-
-			this.pitch = pitch;
-			this.yaw = yaw;
-			this.distance = this.distanceTarget = Config.MaxCameraDistance * 0.5;
-			this.target.set(this.camera.position.x, 0, this.camera.position.z);
-			this.updateTargetHeightFromHeightmap();
-		} else if (prevNavigator instanceof SlippyControlsNavigator) {
+		if (prevNavigator instanceof SlippyControlsNavigator) {
 			this.yaw = 0;
 			this.pitch = MathUtils.toRad(Config.MaxCameraPitch);
 			this.target.set(this.camera.position.x, 0, this.camera.position.z);
@@ -431,16 +420,16 @@ export default class GroundControlsNavigator extends ControlsNavigator {
 		this.target.z += movementDelta.y;
 
 		if (this.yawPlusKeyPressed) {
-			this.yaw += deltaTime * Config.FreeCameraYawSpeed;
+			this.yaw += deltaTime * Config.GroundCameraYawSpeed;
 		}
 		if (this.yawMinusKeyPressed) {
-			this.yaw -= deltaTime * Config.FreeCameraYawSpeed;
+			this.yaw -= deltaTime * Config.GroundCameraYawSpeed;
 		}
 		if (this.pitchMinusKeyPressed) {
-			this.pitch -= deltaTime * Config.FreeCameraPitchSpeed;
+			this.pitch -= deltaTime * Config.GroundCameraPitchSpeed;
 		}
 		if (this.pitchPlusKeyPressed) {
-			this.pitch += deltaTime * Config.FreeCameraPitchSpeed;
+			this.pitch += deltaTime * Config.GroundCameraPitchSpeed;
 		}
 	}
 

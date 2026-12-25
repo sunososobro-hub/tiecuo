@@ -1,0 +1,78 @@
+@import "./../../styles/common.scss";
+
+.flightPanel {
+	position: absolute;
+	top: 80px;
+	left: 16px;
+	max-width: 330px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.button {
+	min-height: 44px;
+	padding: 0 14px;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+	pointer-events: auto;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: none;
+	@extend %panel-bg;
+	@extend %panel-border;
+	@extend %panel-border-radius;
+
+	&--touch {
+		width: 56px;
+		height: 56px;
+		padding: 0;
+		font-size: 18px;
+	}
+}
+
+.hint, .touchHint {
+	width: 100%;
+	padding: 8px 12px;
+	font-size: 13px;
+	line-height: 1.5;
+	box-sizing: border-box;
+	@extend %panel-bg;
+	@extend %panel-border-radius;
+}
+
+.touchHint {
+	display: none;
+}
+
+.vertical {
+	display: none;
+	position: absolute;
+	right: 16px;
+	bottom: 204px;
+	flex-direction: column;
+	gap: 8px;
+}
+
+@media (pointer: coarse) {
+	.hint {
+		display: none;
+	}
+
+	.touchHint {
+		display: block;
+	}
+
+	.vertical {
+		display: flex;
+	}
+}
+
+@include themify($themes) {
+	.button, .hint, .touchHint {
+		color: themed('text-color');
+	}
+}

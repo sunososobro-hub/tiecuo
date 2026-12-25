@@ -14,6 +14,9 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import SlippyControlsNavigator from "~/app/controls/SlippyControlsNavigator";
 
 const WheelZoomFactor = 6;
+const MaxFlightStartDistance = 1500;
+const MinMapStartDistance = 200;
+const MinMapStartPitch = MathUtils.toRad(35);
 
 export interface ControlsState {
 	x: number;
@@ -39,6 +42,7 @@ export default class ControlsSystem extends System {
 	private urlHandler: URLControlsStateHandler = new URLControlsStateHandler();
 	private wheelZoomScale: number = 0;
 	private wheelZoomScaleTarget: number = 0;
+	private preferFlight: boolean = true;
 
 	private groundNavigator: GroundControlsNavigator;
 	private freeNavigator: FreeControlsNavigator;
@@ -115,8 +119,8 @@ export default class ControlsSystem extends System {
 
 		this.state.x = position.x;
 		this.state.z = position.y;
-		this.state.distance = 1500;
-		this.state.pitch = MathUtils.toRad(45);
+		this.state.distance = this.preferFlight ? 400 : 1500;
+		this.state.pitch = MathUtils.toRad(this.preferFlight ? 25 : 45);
 		this.state.yaw = MathUtils.toRad(0);
 
 		this.updatePositionFromState(this.state);
@@ -141,20 +145,10 @@ export default class ControlsSystem extends System {
 	}
 
 	private updatePositionFromState(state: ControlsState): void {
-		if (state.distance < Config.MaxCameraDistance && this.slippyNavigator.isEnabled) {
-			this.slippyNavigator.disable();
-			this.groundNavigator.enable();
-
-			this.activeNavigator = this.groundNavigator;
-			this.mode = NavigationMode.Ground;
-		}
-
-		if (state.distance > Config.MaxCameraDistance && this.groundNavigator.isEnabled) {
-			this.groundNavigator.disable();
-			this.slippyNavigator.enable();
-
-			this.activeNavigator = this.slippyNavigator;
-			this.mode = NavigationMode.Slippy;
+		if (state.distance >= Config.MaxCameraDistance) {
+			this.activateNavigator(NavigationMode.Slippy);
+		} else {
+			this.activateNavigator(this.preferFlight ? NavigationMode.Free : NavigationMode.Ground);
 		}
 
 		if (this.activeNavigator) {
@@ -162,23 +156,70 @@ export default class ControlsSystem extends System {
 		}
 	}
 
-	private keyDownEvent(e: KeyboardEvent): void {
-		if (e.code === 'Tab') {
-			e.preventDefault();
+	private activateNavigator(mode: NavigationMode): void {
+		const navigators = {
+			[NavigationMode.Ground]: this.groundNavigator,
+			[NavigationMode.Free]: this.freeNavigator,
+			[NavigationMode.Slippy]: this.slippyNavigator
+		};
+		const navigator = navigators[mode];
 
-			if (this.mode === NavigationMode.Free) {
-				this.mode = NavigationMode.Ground;
-				this.activeNavigator = this.groundNavigator;
-				this.freeNavigator.disable();
-				this.groundNavigator.enable();
-				this.groundNavigator.syncWithCamera(this.freeNavigator);
-			} else if (this.mode === NavigationMode.Ground) {
-				this.mode = NavigationMode.Free;
-				this.activeNavigator = this.freeNavigator;
-				this.groundNavigator.disable();
-				this.freeNavigator.enable();
-				this.freeNavigator.syncWithCamera(this.groundNavigator);
-			}
+		if (this.activeNavigator !== navigator) {
+			this.activeNavigator?.disable();
+			navigator.enable();
+		}
+
+		this.activeNavigator = navigator;
+		this.mode = mode;
+	}
+
+	public get isFlying(): boolean {
+		return this.mode === NavigationMode.Free;
+	}
+
+	public get flightSpeed(): number {
+		return this.freeNavigator?.speed ?? Config.FlightDefaultSpeed;
+	}
+
+	public setFlightSpeed(speed: number): void {
+		this.freeNavigator?.setSpeed(speed);
+	}
+
+	public setFlightVerticalInput(value: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.verticalInput = value;
+		}
+	}
+
+	/** Switches between flying and the map mode, where the ground is dragged with the mouse */
+	public toggleFlight(): void {
+		if (!this.activeNavigator) {
+			return;
+		}
+
+		this.preferFlight = !this.isFlying;
+
+		const state = this.activeNavigator.getCurrentState();
+
+		// From the whole map there is nothing to fly over yet, so come down first
+		state.distance = Math.min(state.distance, MaxFlightStartDistance);
+
+		if (!this.preferFlight) {
+			// The map mode looks from above, coming from the street it has to go up
+			state.distance = Math.max(state.distance, MinMapStartDistance);
+			state.pitch = Math.max(state.pitch, MinMapStartPitch);
+		}
+
+		this.updatePositionFromState(state);
+		this.state = state;
+	}
+
+	private keyDownEvent(e: KeyboardEvent): void {
+		const isTyping = document.activeElement instanceof HTMLInputElement;
+
+		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
+			e.preventDefault();
+			this.toggleFlight();
 		}
 	}
 
@@ -234,6 +275,10 @@ export default class ControlsSystem extends System {
 	public get northDirection(): number {
 		if (this.groundNavigator && this.groundNavigator.isEnabled) {
 			return this.groundNavigator.yaw;
+		}
+
+		if (this.isFlying) {
+			return this.freeNavigator.yaw;
 		}
 
 		return 0;

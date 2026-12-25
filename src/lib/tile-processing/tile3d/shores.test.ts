@@ -1,4 +1,4 @@
-import {getShoreTriangles, Point, Shores} from "~/lib/tile-processing/tile3d/shores";
+import {getShoreTriangles, getTownMap, Point, Shores} from "~/lib/tile-processing/tile3d/shores";
 
 const Size = 611.4962158203125;
 const box = (x0: number, z0: number, x1: number, z1: number): Point[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -50,5 +50,13 @@ describe('Banks of rivers and ponds', () => {
 			expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeGreaterThan(0);
 			expect(Math.min(ax, bx, cx, az, bz, cz)).toBeGreaterThanOrEqual(0);
 		}
+	});
+
+	it('is a town near houses only', () => {
+		const town = getTownMap([box(100, 100, 110, 110)], Size, 1);
+
+		expect(town(115, 105)).toBeGreaterThan(0.5);
+		expect(town(170, 105)).toBeLessThan(0.5);
+		expect(town(500, 500)).toBe(0);
 	});
 });

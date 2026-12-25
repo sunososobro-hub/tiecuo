@@ -5,8 +5,8 @@ import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 
 /** Meters of water along the bank that get their own triangles; as far as depth goes in water.glsl, and the noise on it */
 const WaterReach = 11;
-/** Meters of land along the water */
-const LandReach = 0;
+/** Meters of land along the water that the bank may cover, as BANK_REACH in bank.glsl */
+const LandReach = 6;
 /** The middle of a stream looks at least this many meters from the bank, or a narrow one is as pale as a dirt road */
 const MinLineDepth = 4;
 /** Same grid and diagonals as the terrain, or the triangles would cut through a slope */
@@ -14,6 +14,11 @@ const TerrainCells = Math.round(Config.TileSize / Config.TerrainRingSize * Confi
 const CellsPerTerrainCell = 8;
 /** Lines narrower than this many meters get smaller cells: [width, times smaller] */
 const NarrowLines: [number, number][] = [[5, 4], [10, 2]];
+
+/** Meters from a house within which the bank is a concrete wall */
+const TownReach = 30;
+/** Corners per side of the tile where the way to the nearest house is measured */
+const TownCells = 32;
 
 export type Point = [number, number];
 
@@ -223,4 +228,30 @@ export function getShoreTriangles(shores: Shores): {position: number[]; distance
 	}
 
 	return {position, distance};
+}
+
+/** How much of a town it is, 0 to 1, at any point of the tile: above 0.5 there is a house within TownReach */
+export function getTownMap(houses: Point[][], size: number, mercatorScale: number): (x: number, z: number) => number {
+	const step = size / TownCells;
+	const reach = TownReach * mercatorScale;
+	const values = new Float32Array((TownCells + 1) ** 2);
+
+	for (const nodes of houses) {
+		for (const [x, z] of nodes) {
+			for (let i = Math.max(0, Math.ceil((x - reach * 2) / step)); i <= Math.min(TownCells, (x + reach * 2) / step); i++) {
+				for (let j = Math.max(0, Math.ceil((z - reach * 2) / step)); j <= Math.min(TownCells, (z + reach * 2) / step); j++) {
+					const k = i * (TownCells + 1) + j;
+					values[k] = Math.max(values[k], 1 - Math.hypot(i * step - x, j * step - z) / reach / 2);
+				}
+			}
+		}
+	}
+
+	return (x, z) => {
+		const [i, j] = [x, z].map(v => Math.min(TownCells - 1, Math.max(0, Math.floor(v / step))));
+		const [u, v] = [x / step - i, z / step - j];
+		const at = (a: number, b: number): number => values[a * (TownCells + 1) + b];
+
+		return (at(i, j) * (1 - v) + at(i, j + 1) * v) * (1 - u) + (at(i + 1, j) * (1 - v) + at(i + 1, j + 1) * v) * u;
+	};
 }

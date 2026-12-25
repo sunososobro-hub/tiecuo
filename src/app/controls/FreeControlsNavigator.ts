@@ -7,20 +7,19 @@ import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
-import getWalkFov from "~/app/controls/walkFov";
+import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
-import getWalkSpeed, {RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
+import getWalkSpeed, {getKeyTurnSpeed, getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
 const StickRadius = 60;
 const WheelSpeedFactor = 1.2;
 const FastMovementFactor = 4;
-const KeyTurnSpeed = 0.8;
 const Acceleration = 8;
 // Used in place of the distance to the ground when looking at the sky
 const MinHashPitch = MathUtils.toRad(5);
@@ -76,6 +75,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
+	/** Extra width of the view while running, in degrees */
+	private runFov: number = 0;
 	/** A foot of the walking person came down in this frame: the footstep is heard then */
 	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -478,7 +479,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
-	private isCrouching(): boolean {
+	public isCrouching(): boolean {
 		return this.isCrouchToggled || this.pressedKeys.has('KeyC');
 	}
 
@@ -500,7 +501,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
-		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
+		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);
 
 		this.velocity.set(
 			MathUtils.lerp(this.velocity.x, target.x, alpha),
@@ -557,7 +558,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
 	private updateFieldOfView(): void {
-		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) : 0;
+		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov : 0;
 
 		const isChanged = this.camera.minFov !== minFov;
 		this.camera.minFov = minFov;
@@ -577,6 +578,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private stopBobbing(): void {
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
+		this.runFov = 0;
 		this.headBob.reset();
 	}
 
@@ -584,8 +586,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// After a stall the camera must not jump through half of the town
 		const deltaTime = Math.min(frameTime, MaxTimeStep);
 
-		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * KeyTurnSpeed * deltaTime;
-		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * KeyTurnSpeed * deltaTime;
+		const turn = getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
+		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * turn;
+		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * turn;
 		this.pitch = MathUtils.clamp(
 			this.pitch,
 			MathUtils.toRad(Config.MinFreeCameraPitch),
@@ -614,6 +617,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			this.bobOffset = this.isMotionReduced ? 0 : bob;
 			this.isFootfall = this.headBob.isFootfall;
+			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
+				0 :
+				getRunFov(moved / deltaTime, WalkSpeed, RunSpeed);
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

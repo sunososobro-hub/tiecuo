@@ -12,3 +12,13 @@ export default function getWalkFov(fov: number, aspect: number): number {
 
 	return Math.max(fov, Math.min(needed, MaxVerticalFov));
 }
+
+/** How much wider the view gets at a full run, in degrees: running is then felt, not only heard */
+const RunExtraFov = 6;
+
+/** Takes the speed really moved, so running into a wall changes nothing. In tenths, so that walking stays exact */
+export function getRunFov(speed: number, walkSpeed: number, runSpeed: number): number {
+	const run = MathUtils.clamp((speed - walkSpeed) / (runSpeed - walkSpeed), 0, 1);
+
+	return Math.round(run * RunExtraFov * 10) / 10;
+}

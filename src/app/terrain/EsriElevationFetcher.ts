@@ -1,4 +1,8 @@
 import * as Lerc from "lerc";
+import showTerrainNotice from "~/app/terrain/TerrainNotice";
+
+// Waits before trying a height tile again
+const RetryDelays = [500, 2000];
 
 export default class EsriElevationFetcher {
 	private static lercLoaded: boolean = false;
@@ -20,7 +24,7 @@ export default class EsriElevationFetcher {
 				const nextX = x * 2 + dx;
 				const nextY = y * 2 + dy;
 
-				const promise = this.loadAndDecodeHeight(nextX, nextY, nextZoom).then(pixelBlock => {
+				const promise = this.loadWithRetry(nextX, nextY, nextZoom).then(pixelBlock => {
 					const pixelOffsetX = dx * 256;
 					const pixelOffsetY = dy * 256;
 
@@ -36,6 +40,7 @@ export default class EsriElevationFetcher {
 					}
 				}).catch(error => {
 					console.error(error);
+					showTerrainNotice(`地形高度抓不到，有些地方先畫成平的（${error.message}）`);
 				});
 
 				promises.push(promise);
@@ -47,12 +52,25 @@ export default class EsriElevationFetcher {
 		return output;
 	}
 
+	private static async loadWithRetry(x: number, y: number, zoom: number): Promise<Lerc.LercData> {
+		for (const delay of RetryDelays) {
+			try {
+				return await this.loadAndDecodeHeight(x, y, zoom);
+			} catch (error) {
+				console.warn(error);
+				await new Promise(resolve => setTimeout(resolve, delay));
+			}
+		}
+
+		return this.loadAndDecodeHeight(x, y, zoom);
+	}
+
 	private static async loadAndDecodeHeight(x: number, y: number, zoom: number): Promise<Lerc.LercData> {
 		const url = `https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer/tile/${zoom}/${y}/${x}`;
 		const response = await fetch(url);
 
 		if (response.status !== 200) {
-			throw new Error(`Failed to load tile from ${url}`);
+			throw new Error(`HTTP ${response.status}: ${url}`);
 		}
 
 		const arrayBuffer = await response.arrayBuffer();

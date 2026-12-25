@@ -14,6 +14,7 @@ import HeightReusedTileSourceFactory from "~/app/terrain/tile-source/factory/Hei
 import HeightTileSourceFactory from "~/app/terrain/tile-source/factory/HeightTileSourceFactory";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import showTerrainNotice from "~/app/terrain/TerrainNotice";
 
 export interface TerrainAreaLoaders {
 	water0: TileAreaLoader<WaterTileSource>;
@@ -78,6 +79,7 @@ export default class TerrainSystem extends System {
 
 			this.loadTerrainHeight = isEnabled;
 			this.terrainHeightProvider.setFallbackState(!isEnabled);
+			showTerrainNotice(isEnabled ? '' : '地形高度被關掉了：到右上角設定打開 Use terrain elevation data');
 		}, true);
 	}
 

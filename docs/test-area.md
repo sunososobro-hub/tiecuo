@@ -30,6 +30,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 第一人稱雙手 | `people.js` 的 `createHands` | 沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 沒有（#4） |
+| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 沒有（#24） |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

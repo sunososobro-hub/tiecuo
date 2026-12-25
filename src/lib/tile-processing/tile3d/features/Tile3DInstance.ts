@@ -9,7 +9,7 @@ import {
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | HouseInstanceType;
 
 /** Townhouses are drawn in three levels of detail, chosen per house and not per tile. The tile only stores `house<recipe>` */
 export type HouseInstanceType = `house${number}` | `house${number}Mid` | `house${number}Far`;
@@ -189,6 +189,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	sculpture: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 1000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	betelPalm: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

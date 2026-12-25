@@ -55,9 +55,9 @@ uniform sampler2D tWaterNormal;
 #include <sampleCatmullRom>
 #include <getTBN>
 #include <textureNoTile>
-#include <sampleWaterNormal>
 #include <RNM>
 #include <ground>
+#include <water>
 
 vec3 sampleNormalMap() {
     vec2 size = vec2(textureSize(tNormal, 0));
@@ -87,12 +87,6 @@ float edgeFactor() {
     vec3 a3 = smoothstep(vec3(0), d * widthFactor, vCenter.xyz);
 
     return min(min(a3.x, a3.y), a3.z);
-}
-
-vec3 getWaterNormalMapValue(vec2 uv) {
-    vec3 col = texture(tWaterNormal, uv).rgb;
-    col.y = 1. - col.y;
-    return col * 2. - 1.;
 }
 
 bool isPointMasked(vec2 maskUV, sampler2D mask) {
@@ -205,15 +199,13 @@ void main() {
     outNormal = packNormal(getNormal(detailNormal));
 
     if (waterFactor > 0.5) {
-        normalizedTileUV = vec2(normalizedTileUV.y, 1. - normalizedTileUV.x);
+        // The mask has no distance to the bank
+        Water water = getWater(tWaterNormal, tDetailNoise, groundPosition, TILE_SIZE * DETAIL_UV_SCALE, WATER_OPEN, pixelSize, time);
 
-        vec3 waterNormal = sampleWaterNormal(tWaterNormal, tDetailNoise, normalizedTileUV, time);
-        vec3 mvWaterNormal = vec3(modelViewMatrix * vec4(waterNormal, 0));
-
-        outColor = vec4(0.15, 0.2, 0.25, 0.5);
+        outColor = vec4(water.color, 0.5);
         outGlow = vec3(0);
-        outNormal = packNormal(mvWaterNormal);
-        outRoughnessMetalnessF0 = vec3(0.05, 0, 0.03);
+        outNormal = packNormal(vec3(modelViewMatrix * vec4(water.normal, 0)));
+        outRoughnessMetalnessF0 = vec3(water.roughness, 0, WATER_F0);
     }
 
     outMotion = getMotionVector(vClipPos, vClipPosPrev);

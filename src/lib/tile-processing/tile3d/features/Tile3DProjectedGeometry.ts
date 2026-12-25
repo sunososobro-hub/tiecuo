@@ -11,6 +11,7 @@ export const ZIndexMap = {
 	Construction: 6,
 	Farmland: 7,
 	Waterway: 8,
+	Shore: 8.5,
 	Pitch: 9,
 	ShrubberySoil: 10,
 	Railway: 11,

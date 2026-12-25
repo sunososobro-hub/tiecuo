@@ -10,6 +10,9 @@ export default class StoryView {
 	public onEat: () => void = () => {};
 
 	public constructor() {
+		this.news.className = 'story-news';
+		this.speech.className = 'story-speech';
+		this.body.className = 'story-body';
 		const button = document.createElement('button');
 		button.textContent = '吃（G）';
 		button.style.cssText = 'margin-left:12px;padding:6px 14px;font:inherit;cursor:pointer';

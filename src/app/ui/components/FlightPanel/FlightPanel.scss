@@ -82,3 +82,22 @@
 		top: 132px;
 	}
 }
+
+// Walking on a phone held upright: how to walk is said once, then makes room (#115)
+@media (max-width: 480px) and (orientation: portrait) {
+	// the opened numbers reach down to here
+	:global(body.walking.dash-open) .flightPanel {
+		display: none;
+	}
+
+	.touchHint--fade {
+		animation: hint-out 0.5s 6s forwards;
+	}
+}
+
+@keyframes hint-out {
+	to {
+		opacity: 0;
+		visibility: hidden;
+	}
+}

@@ -239,6 +239,54 @@
   "url": "/textures/buildings/facades/block_window_mask.webp",
   "type": "image"
  },
+ "facadeTileWallDiffuse": {
+  "url": "/textures/buildings/facades/tile_wall_diffuse.webp",
+  "type": "image"
+ },
+ "facadeTileWallNormal": {
+  "url": "/textures/buildings/facades/tile_wall_normal.webp",
+  "type": "image"
+ },
+ "facadeTileWallMask": {
+  "url": "/textures/buildings/facades/tile_wall_mask.webp",
+  "type": "image"
+ },
+ "facadeTileWindowDiffuse": {
+  "url": "/textures/buildings/facades/tile_window_diffuse.webp",
+  "type": "image"
+ },
+ "facadeTileWindowNormal": {
+  "url": "/textures/buildings/facades/tile_window_normal.webp",
+  "type": "image"
+ },
+ "facadeTileWindowMask": {
+  "url": "/textures/buildings/facades/tile_window_mask.webp",
+  "type": "image"
+ },
+ "facadePebbleWallDiffuse": {
+  "url": "/textures/buildings/facades/pebble_wall_diffuse.webp",
+  "type": "image"
+ },
+ "facadePebbleWallNormal": {
+  "url": "/textures/buildings/facades/pebble_wall_normal.webp",
+  "type": "image"
+ },
+ "facadePebbleWallMask": {
+  "url": "/textures/buildings/facades/pebble_wall_mask.webp",
+  "type": "image"
+ },
+ "facadePebbleWindowDiffuse": {
+  "url": "/textures/buildings/facades/pebble_window_diffuse.webp",
+  "type": "image"
+ },
+ "facadePebbleWindowNormal": {
+  "url": "/textures/buildings/facades/pebble_window_normal.webp",
+  "type": "image"
+ },
+ "facadePebbleWindowMask": {
+  "url": "/textures/buildings/facades/pebble_window_mask.webp",
+  "type": "image"
+ },
  "window0Glow": {
   "url": "/textures/buildings/facades/window0_glow.webp",
   "type": "image"

@@ -16,6 +16,9 @@ const IronWallHeight = 2.4;
 const IronGableHeight = 1.1;
 
 const UntaggedFacadeColor = 0xffffff;
+// The rest is trowelled cement (the plaster texture)
+const TileFacadeShare = 0.6;
+const PebbleFacadeShare = 0.2;
 
 // Corrugated steel: blue, green, brick red, bare zinc
 export const IronColors: number[] = [0x4F7FA8, 0x5B8F78, 0xA65A4A, 0xB9C0C4];
@@ -57,6 +60,7 @@ export default function getTaiwanBuildingStyle(
 	const facadeRandom = rnd.generate();
 	const ironRandom = rnd.generate();
 	const ironColorRandom = rnd.generate();
+	const facadeMaterialRandom = rnd.generate();
 
 	const isHouseSized = area >= HouseMinArea && area <= HouseMaxArea;
 	const isRoofUntagged = descriptor.buildingRoofType === 'flat' && descriptor.buildingRoofMaterial === 'default';
@@ -72,6 +76,12 @@ export default function getTaiwanBuildingStyle(
 
 	if (descriptor.buildingFacadeMaterial === 'plaster' && descriptor.buildingFacadeColor === UntaggedFacadeColor) {
 		result.buildingFacadeColor = pick(TileColors, facadeRandom);
+
+		if (facadeMaterialRandom < TileFacadeShare) {
+			result.buildingFacadeMaterial = 'tile';
+		} else if (facadeMaterialRandom < TileFacadeShare + PebbleFacadeShare) {
+			result.buildingFacadeMaterial = 'pebble';
+		}
 	}
 
 	const hasIronRoof = isHouseSized &&

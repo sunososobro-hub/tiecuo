@@ -9,6 +9,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
 import getOpenYaw from "~/app/controls/openYaw";
+import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
 
@@ -461,6 +462,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		const {x, y, startX, startY} = this.stickTouch;
+
+		// On the street a thumb that only rests or trembles must not make the person creep
+		if (this.walkState === 'walking') {
+			return getStickVector(x - startX, startY - y, StickRadius);
+		}
 
 		return [
 			MathUtils.clamp((x - startX) / StickRadius, -1, 1),

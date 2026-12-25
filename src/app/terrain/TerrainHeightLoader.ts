@@ -1,7 +1,7 @@
 import TerrainHeightLoaderBitmap from "~/app/terrain/TerrainHeightLoaderBitmap";
 import Utils from "~/app/Utils";
 import Config from "~/app/Config";
-import EsriElevationFetcher from "~/app/terrain/EsriElevationFetcher";
+import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
 
 type AnyObject = any;
 
@@ -157,7 +157,7 @@ export default class TerrainHeightLoader {
 		zoom: number,
 		downscaleTimes: number
 	): Promise<void> {
-		const data = await EsriElevationFetcher.fetch(x, y, zoom);
+		const data = await OwnElevationFetcher.fetch(x, y, zoom);
 		const decoded = new TerrainHeightLoaderBitmap(data, 512, 512);
 
 		this.addBitmap(decoded, x, y, zoom, 0);

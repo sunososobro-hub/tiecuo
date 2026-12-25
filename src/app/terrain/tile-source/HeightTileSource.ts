@@ -5,7 +5,7 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import TerrainHeightLoader, {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import Utils from "~/app/Utils";
 import Config from "~/app/Config";
-import EsriElevationFetcher from "~/app/terrain/EsriElevationFetcher";
+import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
 
 export default class HeightTileSource extends TileSource<Float32Array> {
 	private texture: AbstractTexture2D = null;
@@ -28,7 +28,7 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 	}
 
 	public async load(): Promise<void> {
-		const source = await EsriElevationFetcher.fetch(this.x, this.y, this.zoom);
+		const source = await OwnElevationFetcher.fetch(this.x, this.y, this.zoom);
 
 		if (this.deleted) {
 			return;

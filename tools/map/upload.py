@@ -35,7 +35,7 @@ def sha256(stream):
     return digest.hexdigest()
 
 
-def main(path, area, timestamp):
+def main(path, area=None, timestamp=None):
     with open(path, 'rb') as f:
         digest = sha256(f)
     key = f't/{digest[:40]}.pmtiles'
@@ -49,8 +49,9 @@ def main(path, area, timestamp):
     with urllib.request.urlopen(urllib.request.Request(f'{URL}/{key}', headers={'User-Agent': AGENT}), timeout=TIMEOUT_S) as r:
         if sha256(r) != digest:
             sys.exit(f'FAIL {key} is not the same in R2')
-    call('PUT', 'v/map.json', json.dumps({'file': key, 'area': area, 'timestamp': timestamp}).encode())
-    print('live:', key, os.path.getsize(path), 'bytes')
+    if area:                                    # without an area the file is only stored (tools/dem)
+        call('PUT', 'v/map.json', json.dumps({'file': key, 'area': area, 'timestamp': timestamp}).encode())
+    print('live:' if area else 'stored:', key, os.path.getsize(path), 'bytes')
 
 
 main(*sys.argv[1:])

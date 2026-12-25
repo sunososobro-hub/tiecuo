@@ -1,0 +1,20 @@
+# Put the height tiles (tools/dem/build.py, kept in parts on the branch dem-data) into R2.
+# The app names the file in Config.OwnHeightFile. tgos.tw refuses GitHub runners, so the cut is made elsewhere.
+name: dem
+on:
+  push:
+    branches: [yangmei-street]
+    paths: [.github/workflows/dem.yml]
+  workflow_dispatch:
+jobs:
+  put:
+    if: github.ref == 'refs/heads/yangmei-street'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, ref: dem-data, path: data}
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, path: code}
+      - run: cat data/dem.pmtiles.* > dem.pmtiles && python3 code/tools/map/upload.py dem.pmtiles

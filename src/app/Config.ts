@@ -141,6 +141,7 @@ const Config = {
 		{url: 'https://overpass.kumi.systems/api/interpreter', isEnabled: false}
 	],
 	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
+	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	TileServerEndpoint: 'https://tiles.streets.gl',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 	TilesEndpointTemplate: 'https://tiles.streets.gl/vector/{z}/{x}/{y}'

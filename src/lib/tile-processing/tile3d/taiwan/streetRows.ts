@@ -7,12 +7,15 @@ import {clip, CompoundReach, getCompoundOutlines, isInCompound, isPlain} from "~
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 
-// One street that looks like a street from the ground: the buildings drawn along it become an unbroken row of
+// Busy streets that look like streets from the ground: the buildings drawn along them become an unbroken row of
 // townhouses with arcades, all on one line beside the road (docs/map-rules.md). What reaches further back than a
 // townhouse stays as it is. All sizes are in meters
 
-/** Around the MRT station of St. Ignatius High School (徐匯中學) in Luzhou, issue #91 */
-export const StreetArea = {south: 25.0785, north: 25.0825, west: 121.4775, east: 121.4830};
+/** Luzhou district as a box (it takes in a little of its neighbours), issue #91 */
+export const StreetArea = {south: 25.0750, north: 25.1000, west: 121.4550, east: 121.4880};
+
+/** The first street, which the owner has seen and likes: styled whether it passes for busy or not */
+const ApprovedArea = {south: 25.0785, north: 25.0825, west: 121.4775, east: 121.4830};
 
 const TileSize = 611.4962158203125;
 const StreetClasses = ['trunk', 'primary', 'secondary', 'tertiary'];
@@ -29,6 +32,13 @@ const LaneWidth = 3.2;
 const WiderLanes = [6, 4];
 const MinStrip = 1.6;
 const MaxHalfStreet = 18;
+/** A street is busy where, on both sides, buildings stand beside at least this share of it */
+const BusyShare = 0.5;
+/** Samples before and after a place which tell whether it is busy */
+const BusyWindow = 32;
+/** A shorter street says nothing about itself */
+const MinBusyLength = 60;
+const GridCell = 20;
 /** Pavement along the whole street, a bit under the houses, in pieces of this length */
 const PavementPiece = 6;
 const PavementUnderHouse = 1.5;
@@ -196,12 +206,101 @@ function createWalk(points: Point[]): Walk {
 	};
 }
 
+type Find<T> = (minX: number, minZ: number, maxX: number, maxZ: number) => T[];
+
+/** Outlines by the squares they reach into, so that a district full of buildings stays fast */
+function createIndex<T>(items: T[], getPoints: (item: T) => Point[]): Find<T> {
+	const cells = new Map<number, T[]>();
+	const cell = (v: number): number => Math.floor(v / GridCell);
+	const key = (i: number, j: number): number => i * 100003 + j;
+
+	for (const item of items) {
+		const [xs, zs] = [0, 1].map(k => getPoints(item).map(p => p[k]));
+
+		for (let i = cell(Math.min(...xs)); i <= cell(Math.max(...xs)); i++) {
+			for (let j = cell(Math.min(...zs)); j <= cell(Math.max(...zs)); j++) {
+				const list = cells.get(key(i, j));
+
+				if (list) {
+					list.push(item);
+				} else {
+					cells.set(key(i, j), [item]);
+				}
+			}
+		}
+	}
+
+	return (minX: number, minZ: number, maxX: number, maxZ: number): T[] => {
+		const found: T[] = [];
+
+		for (let i = cell(minX); i <= cell(maxX); i++) {
+			for (let j = cell(minZ); j <= cell(maxZ); j++) {
+				found.push(...cells.get(key(i, j)) ?? []);
+			}
+		}
+
+		return found;
+	};
+}
+
+interface Sides {
+	/** Per sample: whether the street is busy there */
+	busy: boolean[];
+	/** From the middle of the road to the buildings, where there are any */
+	distances: number[];
+}
+
+interface Place {
+	isInArea: (point: Point) => boolean;
+	isApproved: (point: Point) => boolean;
+	/** Of the tile: buildings beyond it are not known here */
+	size: number;
+}
+
+/** Looks along both sides of a road for buildings */
+function lookAlong({length, frame}: Walk, findBuildings: Find<Point[]>, {isInArea, isApproved, size}: Place): Sides {
+	const distances: number[] = [];
+	const count = Math.floor(length / SampleStep) + 1;
+	// Per side and sample: a building, none, or null where the next tile would have to tell
+	const sides = [1, -1].map(side => Array.from({length: count}, (_, i): boolean => {
+		const {middle, normal} = frame(i * SampleStep, HouseWidth, side);
+		const at = (d: number): Point => [middle[0] + normal[0] * d, middle[1] + normal[1] * d];
+
+		if (!isInArea(middle)) {
+			return false;
+		}
+
+		for (let d = 2; d <= MaxHalfStreet; d++) {
+			const [x, z] = at(d);
+
+			if (findBuildings(x, z, x, z).some(b => isInsidePolygon(x, z, b))) {
+				distances.push(d);
+				return true;
+			}
+		}
+
+		return at(MaxHalfStreet).some(v => v < 0 || v >= size) ? null : false;
+	}));
+	const busy = Array.from({length: count}, (_, i) => {
+		if (isApproved(frame(i * SampleStep, HouseWidth, 1).middle)) {
+			return true;
+		}
+
+		const around = sides.map(hits => hits.slice(Math.max(0, i - BusyWindow), i + BusyWindow + 1).filter(v => v !== null));
+
+		return length >= MinBusyLength && around.some(known => known.length > 0) &&
+			around.every(known => known.filter(v => v).length >= known.length * BusyShare);
+	});
+
+	return {busy, distances};
+}
+
 /** As many lanes as fit between the buildings on both sides, for roads that have no width on the map */
 function widenStreets(
 	polylines: VectorPolyline[],
-	buildings: Point[][],
+	findBuildings: Find<Point[]>,
 	toPoints: (nodes: {x: number; y: number}[]) => Point[],
-	isInside: (point: Point) => boolean
+	place: Place
 ): VectorPolyline[] {
 	const isStreet = ({descriptor: d}: VectorPolyline): boolean => d.type === 'path' && d.pathType === 'roadway' &&
 		StreetClasses.includes(d.roadClass) && d.lanesBackward > 0 && d.width === (d.lanesForward + d.lanesBackward) * 3;
@@ -211,24 +310,10 @@ function widenStreets(
 	const lanesByPiece = new Map<number, number>();
 
 	for (const street of joinRoads(streets)) {
-		const {length, frame} = createWalk(street.points);
-		const distances: number[] = [];
+		const {busy, distances} = lookAlong(createWalk(street.points), findBuildings, place);
 
-		for (let s = 0; s < length; s += SampleStep * 2) {
-			for (const side of [1, -1]) {
-				const {middle, normal} = frame(s, HouseWidth, side);
-
-				if (!isInside(middle)) {
-					continue;
-				}
-
-				for (let d = 2; d <= MaxHalfStreet; d++) {
-					if (buildings.some(b => isInsidePolygon(middle[0] + normal[0] * d, middle[1] + normal[1] * d, b))) {
-						distances.push(d);
-						break;
-					}
-				}
-			}
+		if (busy.filter(v => v).length < busy.length * BusyShare) {
+			continue;
 		}
 
 		const median = distances.sort((a, b) => a - b)[Math.floor(distances.length / 2)] ?? 0;
@@ -287,14 +372,17 @@ export default function createStreetRows(
 
 	const size = TileSize / mercatorScale;
 	const toPoints = (nodes: {x: number; y: number}[]): Point[] => nodes.map(n => [n.x / mercatorScale, n.y / mercatorScale]);
-	const isInStreetArea = ([x, z]: Point): boolean => {
+	const isInside = ([x, z]: Point, box: typeof StreetArea): boolean => {
 		const {lat, lon} = MathUtils.meters2degrees(origin.x + x * mercatorScale, origin.y + z * mercatorScale);
 
-		return lat >= StreetArea.south && lat <= StreetArea.north && lon >= StreetArea.west && lon <= StreetArea.east;
+		return lat >= box.south && lat <= box.north && lon >= box.west && lon <= box.east;
 	};
+	const isInStreetArea = (point: Point): boolean => isInside(point, StreetArea);
+	const place: Place = {isInArea: isInStreetArea, isApproved: point => isInside(point, ApprovedArea), size};
 
 	const buildings = areas.filter(a => a.descriptor.type === 'building' && a.rings.length > 0).map(a => toPoints(a.rings[0].nodes));
-	const polylines = widenStreets(drawnPolylines, buildings, toPoints, isInStreetArea);
+	const findBuildings = createIndex(buildings, points => points);
+	const polylines = widenStreets(drawnPolylines, findBuildings, toPoints, place);
 	const paths = polylines.filter(p => p.descriptor.type === 'path' && p.nodes.length > 1);
 	const roadways = paths.filter(p => p.descriptor.pathType === 'roadway');
 	const obstacles = paths.filter(p => p.descriptor.pathType === 'roadway' || p.descriptor.pathType === 'footway').map(p => ({
@@ -343,6 +431,8 @@ export default function createStreetRows(
 		}
 	}
 
+	const findReplaceable = createIndex(replaceable, o => o.points);
+	const findKept = createIndex(kept, o => o.points);
 	const lots: MappedLot[] = [];
 	const pavement: VectorArea[] = [];
 
@@ -363,7 +453,10 @@ export default function createStreetRows(
 			}
 		}
 
-		return !kept.some(({points}) => touchesLot(lot, points, NeighborSlack)) &&
+		const reach = HouseDepth + HouseWidth;
+
+		return !findKept(lot.x - reach, lot.z - reach, lot.x + reach, lot.z + reach)
+			.some(({points}) => touchesLot(lot, points, NeighborSlack)) &&
 			!lots.some(other => Math.hypot(other.x - lot.x, other.z - lot.z) < HouseDepth * 2.2 &&
 				touchesLot(lot, getCorners(other, NeighborSlack), NeighborSlack));
 	};
@@ -376,7 +469,14 @@ export default function createStreetRows(
 	}))).sort((a, b) => b.halfWidth - a.halfWidth || a.id - b.id);
 
 	for (const {points, halfWidth} of roads) {
-		const {length, frame} = createWalk(points);
+		const walk = createWalk(points);
+		const {length, frame} = walk;
+		const {busy} = lookAlong(walk, findBuildings, place);
+
+		if (!busy.includes(true)) {
+			continue;
+		}
+
 		const edge = Math.max(halfWidth + StreetStrip, (widest.get(getKey(points)) ?? 0) + SidewalkGap);
 
 		for (const side of [1, -1]) {
@@ -386,7 +486,7 @@ export default function createStreetRows(
 				for (let d = -1; d <= MaxFacadeDistance; d++) {
 					const [x, z] = [0, 1].map(k => middle[k] + normal[k] * (halfWidth + d));
 
-					if (replaceable.some(({points, inCompound}) => (
+					if (findReplaceable(x, z, x, z).some(({points, inCompound}) => (
 						!(inCompound && d > MaxCompoundFacadeDistance) && isInsidePolygon(x, z, points)
 					))) {
 						return true;
@@ -405,6 +505,8 @@ export default function createStreetRows(
 					last = i;
 				}
 			}
+
+			busy.forEach((isBusy, i) => samples[i] = samples[i] && isBusy);
 
 			for (let s = PavementPiece / 2; s < length; s += PavementPiece) {
 				const {middle, normal} = frame(s, PavementPiece, side);
@@ -453,9 +555,12 @@ export default function createStreetRows(
 
 	for (const {area, points} of replaceable) {
 		let rest = points;
+		const [xs, zs] = [0, 1].map(k => points.map(p => p[k]));
+		const reach = HouseDepth + HouseWidth;
+		const [minX, maxX, minZ, maxZ] = [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach];
 
 		for (const lot of lots) {
-			if (rest.length > 2 && touchesLot(lot, rest, NeighborSlack)) {
+			if (lot.x >= minX && lot.x <= maxX && lot.z >= minZ && lot.z <= maxZ && rest.length > 2 && touchesLot(lot, rest, NeighborSlack)) {
 				const back = lot.x * lot.fx + lot.z * lot.fz - HouseDepth;
 				rest = clip(rest, [lot.fx, lot.fz], back, -1);
 				const depths = rest.map(p => -toLocal(lot, p)[1] - HouseDepth);

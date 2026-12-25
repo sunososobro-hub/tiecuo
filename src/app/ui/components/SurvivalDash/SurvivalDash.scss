@@ -63,12 +63,12 @@
 	}
 
 	:global(body.walking .story-speech) {
-		bottom: 256px !important;
+		bottom: 344px !important;
 		width: max-content;
 	}
 
 	:global(body.walking .story-news) {
 		top: auto !important;
-		bottom: 340px !important;
+		bottom: 404px !important;
 	}
 }

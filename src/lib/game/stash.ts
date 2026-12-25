@@ -1,5 +1,6 @@
 // What the player has put away at home (#64). Pure numbers; home is wherever they first set out from.
 
+import {BagSize} from "./foraging";
 import {isDead, Survivor} from "./hunger";
 
 /** This close counts as being home, metres. 估 */
@@ -13,7 +14,7 @@ export function createStash(): Stash {
 	return {meals: 0};
 }
 
-/** What the one button at home does: put down everything carried, or with empty hands take it all back */
+/** What the one button at home does: put down everything carried, or with empty hands take back what the bag holds */
 export function moveAtHome(stash: Stash, survivor: Survivor): 'store' | 'take' | null {
 	if (isDead(survivor)) {
 		return null;
@@ -33,8 +34,8 @@ export function useHome(stash: Stash, survivor: Survivor): void {
 		stash.meals += survivor.meals;
 		survivor.meals = 0;
 	} else if (move === 'take') {
-		survivor.meals = stash.meals;
-		stash.meals = 0;
+		survivor.meals = Math.min(BagSize, stash.meals);
+		stash.meals -= survivor.meals;
 	}
 }
 

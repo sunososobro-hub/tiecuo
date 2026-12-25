@@ -1,3 +1,4 @@
+import {BagSize} from './foraging';
 import {createSurvivor, StartMeals} from './hunger';
 import {createStash, describeFirstDay, moveAtHome, useHome} from './stash';
 
@@ -26,4 +27,12 @@ test('nothing to move, or starved: nothing happens', () => {
 
 test('the first day in one line', () => {
 	expect(describeFirstDay({meals: 2}, createSurvivor())).toBe('家裡存了 2 份乾糧，身上還有 2 份。');
+});
+
+test('no more comes back from home than the bag holds', () => {
+	const stash = {meals: BagSize + 3};
+	const survivor = createSurvivor();
+	survivor.meals = 0;
+	useHome(stash, survivor);
+	expect([stash.meals, survivor.meals]).toEqual([3, BagSize]);
 });

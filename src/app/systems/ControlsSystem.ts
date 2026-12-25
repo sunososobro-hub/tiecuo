@@ -334,7 +334,8 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isTilesVisible(): boolean {
-		return this.groundNavigator.isEnabled || this.freeNavigator.isEnabled;
+		// asked by the panels before the navigators exist
+		return Boolean(this.groundNavigator?.isEnabled || this.freeNavigator?.isEnabled);
 	}
 
 	public get slippyMapAndTilesFactor(): number {

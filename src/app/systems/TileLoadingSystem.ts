@@ -128,7 +128,17 @@ export default class TileLoadingSystem extends System {
 			isTerrainHeightEnabled: boolean;
 		}
 	): Promise<void> {
-		await onBeforeLoad();
+		// Taken before waiting for the heights, or every tile asked for meanwhile lines up behind this same worker
+		worker.queueLength++;
+
+		try {
+			await onBeforeLoad();
+		} catch (error) {
+			console.error(`Failed to prepare tile ${tile.x},${tile.y}`, error);
+			worker.queueLength--;
+			onLoad(null);
+			return;
+		}
 
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
@@ -136,7 +146,7 @@ export default class TileLoadingSystem extends System {
 		}).then(result => {
 			onLoad(result);
 		}, error => {
-			//console.error(`Failed to load tile ${tile.x},${tile.y}. Retrying...`, error);
+			console.error(`Failed to load tile ${tile.x},${tile.y}`, error);
 			onLoad(null);
 		});
 	}

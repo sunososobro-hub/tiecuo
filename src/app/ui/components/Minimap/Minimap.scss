@@ -11,9 +11,11 @@
 }
 
 @media (max-width: 480px) {
+	// Between the numbers and the version label
 	.minimap {
-		width: 130px;
-		height: 130px;
+		left: 142px;
+		width: 112px;
+		height: 112px;
 	}
 }
 

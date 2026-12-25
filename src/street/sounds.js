@@ -19,6 +19,8 @@ export function createStreetSounds() {
 	return {
 		get quiet() { return quiet; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
+		/** silences the wind until the next update */
+		stop() { wind?.stop(); air?.stop(); wind = air = null; walked = 0; },
 		/** every frame: metres walked on a floor this frame, which floor, and whether there is a house around the player */
 		update(dt, metres, floor, indoors) {
 			if (!sound.on) return;

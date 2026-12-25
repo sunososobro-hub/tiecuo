@@ -7,3 +7,12 @@ export function inTrialArea({lat, lon}: {lat: number; lon: number}): boolean {
 
 /** Half of the neighbours are careful. It goes with their looks, so one person stays the same person */
 export const isCareful = (look: number): boolean => look % 2 === 1;
+
+/** For a point of a zoom 16 tile, in meters from its south-west corner: x grows to the north, z to the east */
+export function isTilePointInTrialArea(tileX: number, tileY: number, x: number, z: number, size: number): boolean {
+	const tiles = 2 ** 16;
+	const lon = (tileX + z / size) / tiles * 360 - 180;
+	const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (tileY + 1 - x / size) / tiles))) * 180 / Math.PI;
+
+	return inTrialArea({lat, lon});
+}

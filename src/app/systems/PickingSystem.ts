@@ -31,6 +31,13 @@ export default class PickingSystem extends System {
 		}
 	}
 
+	// Picked object ids are ignored: clicking a map object does nothing (#70)
+	public readObjectId(buffer: Uint32Array): void {
+	}
+
+	public clearHoveredObjectId(): void {
+	}
+
 	public clearSelection(): void {
 		this.selectedTileBuilding = null;
 		this.systemManager.getSystem(UISystem).clearActiveFeature();

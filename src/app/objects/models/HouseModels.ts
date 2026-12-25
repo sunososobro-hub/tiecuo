@@ -7,9 +7,13 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import cutDoorway from "~/app/objects/models/cutDoorway";
 import {
+	ArcadeDepth,
 	getHouseHeight,
+	HouseCurb,
 	HouseDepth,
+	HouseDoorway,
 	HouseGroundFloor,
 	HouseRecipe,
 	HouseRecipes,
@@ -28,7 +32,6 @@ interface NamedModel {
 
 const Parts = houseParts as unknown as Record<string, {sockets: Record<string, Pose[]>}>;
 const Half = HouseWidth / 2;
-const ArcadeDepth = 3.2;
 const FoundationDepth = 4;
 
 const Cement = 0xB3B0A7;
@@ -38,6 +41,8 @@ const Glass = 0x33454B;
 const Shade = 0x8E8A80;
 const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
+const DoorWood = 0x7A5638;
+const DoorFrame = 0x9AA3A6;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
 /** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
@@ -192,7 +197,10 @@ export default class HouseModels {
 		put('arcade', [0, 0, 0], house.wall);
 		put('room', [0, 0, 0]);
 		put('window_half', sockets('room', 'window_half')[0]);
-		put(house.shutter, sockets('arcade', 'shutter')[0], house.shutterColor);
+
+		const {left, right, top: doorTop} = HouseDoorway;
+		builder.addPart(cutDoorway(parts.get(house.shutter), left, right, doorTop), sockets('arcade', 'shutter')[0], house.shutterColor);
+		this.addDoor(builder);
 
 		let y = HouseGroundFloor;
 
@@ -255,6 +263,19 @@ export default class HouseModels {
 		return builder.build(this.getBoundingBox(house));
 	}
 
+	/** The frame of the doorway in the shutter, and the door standing open along the side wall */
+	private static addDoor(builder: HouseBuilder): void {
+		const {left, right, top, leaf} = HouseDoorway;
+		const [floor, lintel, post] = [HouseCurb, HouseCurb + top, 0.05];
+		const [front, back] = [-ArcadeDepth + 0.02, -ArcadeDepth - 0.2];
+
+		builder.addBox([left - post, floor, back], [left, lintel, front], DoorFrame);
+		builder.addBox([right, floor, back], [right + post, lintel, front], DoorFrame);
+		builder.addBox([left - post, lintel, back], [right + post, lintel + post, front], DoorFrame, 1, '');
+		builder.addBox([left - post, floor + 0.01, back - leaf], [left, lintel - 0.02, back], DoorWood);
+		builder.addBox([left, floor + 1, back - leaf + 0.08], [left + 0.05, floor + 1.05, back - leaf + 0.2], Steel, 1, '');
+	}
+
 	/** Reaches into the ground, for houses on a slope */
 	private static addFoundation(builder: HouseBuilder): void {
 		builder.addBox([-Half, -FoundationDepth, -HouseDepth], [Half, 0, 0], Cement, 0.7, 'td');
@@ -299,6 +320,11 @@ export default class HouseModels {
 		builder.addBox([-Half, 0, -HouseDepth], [Half, HouseGroundFloor, -ArcadeDepth], Cement, DirtBrightness, 'tdf');
 		builder.addQuad([[-Half, 0, -ArcadeDepth], [Half, 0, -ArcadeDepth], [Half, HouseGroundFloor, -ArcadeDepth], [-Half, HouseGroundFloor, -ArcadeDepth]], house.wall, 0.6);
 		builder.addQuad([[-1.8, 0.15, -3.15], [1.8, 0.15, -3.15], [1.8, 2.9, -3.15], [-1.8, 2.9, -3.15]], house.shutterColor, 0.75);
+
+		const {left, right, top: doorTop} = HouseDoorway;
+		builder.addQuad([
+			[left, HouseCurb, -3.13], [right, HouseCurb, -3.13], [right, HouseCurb + doorTop, -3.13], [left, HouseCurb + doorTop, -3.13]
+		], Shade, 0.25);
 
 		// Upper floors
 		builder.addBox([-Half, HouseGroundFloor, -HouseDepth], [Half, top + 1.06, 0], Cement, DirtBrightness, 'tdf');

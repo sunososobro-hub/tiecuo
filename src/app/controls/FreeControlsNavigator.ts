@@ -9,7 +9,10 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
 import getOpenYaw from "~/app/controls/openYaw";
-import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
+import getStickVector from "~/app/controls/stickVector";
+import stepFloorLift from "~/app/controls/floorLift";
+import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
+import getWalkSpeed, {getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -23,10 +26,7 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
-// Walking: speed and near plane in meters, and how far a click may move and still be a click
-// The same pace as on the sample street, src/street/street.js
-const WalkSpeed = 3.2;
-const RunSpeed = 6.5;
+// Walking: near plane in meters, and how far a click may move and still be a click
 // A thumb pushed this far past the stick's edge runs, as phones have no Shift
 const StickRunDistance = StickRadius * 1.6;
 const WalkNearPlane = 0.3;
@@ -70,6 +70,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly headBob: HeadBob = new HeadBob();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
+	/** How far the feet are above the ground, on the floor of an opened house */
+	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
@@ -189,6 +191,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isCrouchToggled = false;
 		this.camera.position.x = spot.x;
 		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = 0;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
 		this.camera.position.z = spot.z;
 		this.camera.near = WalkNearPlane;
@@ -458,6 +461,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const {x, y, startX, startY} = this.stickTouch;
 
+		// On the street a thumb that only rests or trembles must not make the person creep
+		if (this.walkState === 'walking') {
+			return getStickVector(x - startX, startY - y, StickRadius);
+		}
+
 		return [
 			MathUtils.clamp((x - startX) / StickRadius, -1, 1),
 			MathUtils.clamp((startY - y) / StickRadius, -1, 1)
@@ -470,7 +478,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
-	private isCrouching(): boolean {
+	public isCrouching(): boolean {
 		return this.isCrouchToggled || this.pressedKeys.has('KeyC');
 	}
 
@@ -489,10 +497,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			this.isCrouching() ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
-		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
+		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);
 
 		this.velocity.set(
 			MathUtils.lerp(this.velocity.x, target.x, alpha),
@@ -520,10 +528,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
-			Math.max(height, floor ?? height) + this.eyeHeight :
+			height + this.floorLift + this.eyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 

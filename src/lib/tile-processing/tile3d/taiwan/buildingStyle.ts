@@ -1,5 +1,6 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import SeededRandom from "~/lib/math/SeededRandom";
+import getFactoryStyle, {FactoryKinds} from "~/lib/tile-processing/tile3d/taiwan/factory";
 import getTempleStyle from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 // All sizes are in meters or square meters
@@ -71,6 +72,19 @@ export default function getTaiwanBuildingStyle(
 		descriptor.buildingFacadeColor === UntaggedFacadeColor
 	) {
 		return {descriptor: getTempleStyle(result), ironRoof: null, templeRidge: true};
+	}
+
+	if (
+		FactoryKinds.includes(descriptor.buildingKind) &&
+		descriptor.buildingFoundation &&
+		descriptor.buildingRoofType === 'flat' &&
+		descriptor.buildingRoofMaterial === 'default' &&
+		descriptor.buildingFacadeColor === UntaggedFacadeColor
+	) {
+		const random = new SeededRandom(id);
+		const roofColor = pick(IronColors, random.generate());
+
+		return {descriptor: getFactoryStyle(result, random.generate(), roofColor), ironRoof: null};
 	}
 
 	// The order of these calls defines how every building looks, append new ones to the end

@@ -27,7 +27,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 |---|---|---|
 | 地面土、草、苔、碎石混色 | `street.js` 的 `groundLayers` | 有（#31）；路面的土、碎石、補丁、褪色標線也有，全圖生效 |
 | 草葉片 | PR #53 的 `grass.js`（還沒合） | 沒有（#32） |
-| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓空心、一扇門，全台依房型擺家具（`app/world/interiors`，#14）；隔間、樓梯、二樓還沒有 |
+| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上開著一扇小門）；隔間、樓梯、二樓、門鎖還沒有（`app/world/interiors`，#14） |
 | 鐵捲門按 E 開關 | `street.js` | 沒有 |
 | 第一人稱雙手 | `people.js` 的 `createHands` | 沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |

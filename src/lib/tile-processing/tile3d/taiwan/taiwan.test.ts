@@ -90,4 +90,13 @@ describe('Taiwan region', () => {
 		expect(inside.templeRidge).toBe(true);
 		expect(inside.descriptor.buildingRoofType).toBe('gabled');
 	});
+
+	it('should turn a factory into a steel shed', () => {
+		const factory: VectorAreaDescriptor = {...untagged, buildingKind: 'industrial'};
+		const inside = getTaiwanBuildingStyle(factory, {id: 1, ...house}).descriptor;
+
+		expect(inside.buildingRoofMaterial).toBe('metal');
+		expect(inside.buildingRoofType).toBe('gabled');
+		expect(inside.buildingWindows).toBe(false);
+	});
 });

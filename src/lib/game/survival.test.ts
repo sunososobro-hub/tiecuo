@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@jest/globals';
-import {getCounts, nearest, parsePlaces, setCounts} from './survival';
+import {arrow, getCounts, nearest, parsePlaces, setCounts} from './survival';
 
 describe('survival', () => {
 	it('marks the sample numbers until real ones arrive', () => {
@@ -22,5 +22,12 @@ describe('survival', () => {
 		expect(food.distance).toBeGreaterThan(900);
 		expect(food.distance).toBeLessThan(1100);
 		expect(nearest(places, 'water', 24.91, 121.14)).toBeNull();
+	});
+
+	it('points relative to where you face', () => {
+		expect(arrow(90, 0)).toBe('→');
+		expect(arrow(90, 90)).toBe('↑');
+		expect(arrow(10, 350)).toBe('↑');
+		expect(arrow(0, 90)).toBe('←');
 	});
 });

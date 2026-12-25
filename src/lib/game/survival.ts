@@ -99,3 +99,8 @@ export function nearest(places: Place[], kind: ResourceKind, lat: number, lon: n
 
 	return best;
 }
+
+/** Which way to turn: an arrow for the bearing as seen by someone facing `heading`, both in degrees */
+export function arrow(bearing: number, heading: number): string {
+	return '↑↗→↘↓↙←↖'[Math.round((((bearing - heading) % 360) + 360) % 360 / 45) % 8];
+}

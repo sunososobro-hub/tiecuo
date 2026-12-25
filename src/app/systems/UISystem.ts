@@ -117,6 +117,15 @@ export default class UISystem extends System {
 			},
 			getControlsStateHash: (): string => {
 				return this.systemManager.getSystem(ControlsSystem).getCurrentStateHash();
+			},
+			getViewpoint: () => {
+				const controls = this.systemManager.getSystem(ControlsSystem);
+
+				if (!controls || !controls.isTilesVisible) {
+					return null;
+				}
+
+				return {...controls.getLatLon(), heading: MathUtils.toDeg(controls.northDirection)};
 			}
 		}
 

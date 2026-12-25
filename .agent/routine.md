@@ -8,7 +8,7 @@
 ## 不准碰（別的視窗正在做）
 - `npc`、`fix/ghost-houses`、`dem-data` 分支；地形高度、走路（小黃人）。
 - `.github/workflows/`、`tools/map/`、`functions/`：推上去會直接動 R2 或線上。需要改就標 `needs-owner`，寫一句原因。
-- 不跑 `deploy.yml`、不部署。上線由 so 哥的視窗做。
+- 合進 `main` 後自己上線：`gh api repos/{owner}/{repo}/actions/workflows/deploy.yml/dispatches -f ref=main`（直傳，不吃 Pages 建置額度；so 哥 2026-12-25 20:30 同意，等遇到上限再改）。單子上寫明「已上線」或跑失敗的原因。
 - commit 訊息開頭一律加 `[CF-Pages-Skip]`。
 - 不把倉庫名或內容寫進任何公開倉庫（meshmoor 的單和 commit 只寫零件本身）。
 

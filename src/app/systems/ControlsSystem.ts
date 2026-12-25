@@ -417,7 +417,7 @@ export default class ControlsSystem extends System {
 			this.camera.zoom(MathUtils.lerp(1, Config.CameraFOVZoomFactor, alpha));
 		}
 
-		this.walkSounds.update(deltaTime, this.walkState === 'walking');
+		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall);
 		this.updateHash();
 
 		++this.tick;

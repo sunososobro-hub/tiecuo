@@ -46,7 +46,7 @@ function getSignedArea(points: Point[]): number {
 }
 
 /** Keeps the part of a polygon where side * (dot(point, axis) - limit) >= 0 */
-function clip(points: Point[], axis: Point, limit: number, side: number): Point[] {
+export function clip(points: Point[], axis: Point, limit: number, side: number): Point[] {
 	const result: Point[] = [];
 
 	for (let i = 0; i < points.length; i++) {

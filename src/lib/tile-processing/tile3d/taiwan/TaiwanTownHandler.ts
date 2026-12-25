@@ -18,6 +18,9 @@ import {inTrialArea} from "~/app/world/story/trialArea";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
+import {isInsidePolygon, segmentTouchesBox} from "~/lib/tile-processing/tile3d/taiwan/geometry";
+import {getParkedScooters} from "~/lib/tile-processing/tile3d/taiwan/streetRows";
+import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import WireGroupBuilder from "~/lib/tile-processing/tile3d/builders/WireGroupBuilder";
 import {NodeType} from "~/lib/tile-processing/powerline-graph/PowerlineNode";
 
@@ -78,6 +81,11 @@ const ScooterPitch = 2.1;
 const ScooterHouseReach = 5;
 /** No two this close share a color */
 const ScooterColorReach = 6;
+/** The same for scooters side by side before the shops of a street, where many more stand */
+const ScooterRowColorReach = 1.7;
+/** Rows along a street: the share of houses with three upper floors, and of those with a shop */
+const StreetTallShare = 0.7;
+const SignProbability = 0.85;
 
 interface Path {
 	points: [number, number][];
@@ -97,6 +105,9 @@ interface House {
 	y: number;
 	/** Stands where the map draws a house: kept on any slope */
 	isMapped?: boolean;
+	/** In a row along a street: the paved strip between the arcade and the road, and the sign, if there is a shop */
+	strip?: number;
+	sign?: number;
 }
 
 class Grid<T> {
@@ -127,47 +138,6 @@ class Grid<T> {
 
 		return found;
 	}
-}
-
-/** Does the segment touch the box [-halfWidth, halfWidth] x [minZ, maxZ]? */
-function segmentTouchesBox(
-	ax: number, az: number, bx: number, bz: number,
-	halfWidth: number, minZ: number, maxZ: number
-): boolean {
-	let start = 0;
-	let end = 1;
-
-	for (const [a, d, min, max] of [[ax, bx - ax, -halfWidth, halfWidth], [az, bz - az, minZ, maxZ]]) {
-		if (Math.abs(d) < 1e-9) {
-			if (a < min || a > max) {
-				return false;
-			}
-
-			continue;
-		}
-
-		const t0 = (min - a) / d;
-		const t1 = (max - a) / d;
-		start = Math.max(start, Math.min(t0, t1));
-		end = Math.min(end, Math.max(t0, t1));
-	}
-
-	return start <= end;
-}
-
-function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boolean {
-	let inside = false;
-
-	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-		const [xi, zi] = polygon[i];
-		const [xj, zj] = polygon[j];
-
-		if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) {
-			inside = !inside;
-		}
-	}
-
-	return inside;
 }
 
 function getSegmentDistance(x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]): number {
@@ -211,6 +181,7 @@ export default class TaiwanTownHandler implements Handler {
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		this.houses = this.createHouses().concat(this.createMappedHouses());
+		this.parkBeforeShops();
 
 		if (this.houses.length === 0 && this.poles.length === 0 && this.scooters.length === 0) {
 			return null;
@@ -271,6 +242,16 @@ export default class TaiwanTownHandler implements Handler {
 			rotation: Math.atan2(house.fx, house.fz)
 		})));
 
+		features.push(...this.houses.filter(house => house.sign !== undefined).map(house => (<Tile3DInstance>{
+			type: 'instance',
+			instanceType: `shopSign${house.sign}`,
+			x: house.x * this.mercatorScale,
+			y: house.y * this.mercatorScale,
+			z: house.z * this.mercatorScale,
+			scale: this.mercatorScale,
+			rotation: Math.atan2(house.fx, house.fz)
+		})));
+
 		features.push(...this.poles.map(pole => pole.type === 'tree' ? getStreetTreeInstance(pole, this.mercatorScale) : (<Tile3DInstance>{
 			type: 'instance',
 			instanceType: pole.type ?? 'utilityPole',
@@ -307,10 +288,57 @@ export default class TaiwanTownHandler implements Handler {
 	}
 
 	private createMappedHouses(): House[] {
-		return this.mappedLots.map(({id, x, z, fx, fz}) => ({
-			x, z, fx, fz, y: 0, isMapped: true,
-			recipe: this.pickRecipe(new SeededRandom(id), RoadClasses.residential)
-		}));
+		const lastSigns: number[] = [];
+
+		return this.mappedLots.map(({id, x, z, fx, fz, strip}) => {
+			const rnd = new SeededRandom(id);
+			const house: House = {
+				x, z, fx, fz, y: 0, isMapped: true, strip,
+				recipe: this.pickRecipe(rnd, strip === undefined ? RoadClasses.residential : StreetTallShare)
+			};
+
+			if (strip !== undefined && rnd.generate() < SignProbability) {
+				// No two of the same shop near each other
+				const free = Array.from({length: ShopSignCount}, (_, i) => i).filter(i => !lastSigns.includes(i));
+				house.sign = free[Math.floor(rnd.generate() * free.length)];
+				lastSigns.push(house.sign);
+
+				if (lastSigns.length > ShopSignCount / 2) {
+					lastSigns.shift();
+				}
+			}
+
+			return house;
+		});
+	}
+
+	/** Scooters side by side in front of the arcades, across the strip, their back to the road */
+	private parkBeforeShops(): void {
+		for (const house of this.houses) {
+			if (house.strip === undefined) {
+				continue;
+			}
+
+			for (const {offset, turn} of getParkedScooters(Math.floor(Math.abs(house.x * 131 + house.z * 17)))) {
+				const middle = ScooterHalfLength + ScooterWallGap;
+				const ends = [middle - ScooterHalfLength, middle, middle + ScooterHalfLength].map(d => this.toWorld(house, offset, d));
+				const [x, z] = ends[1];
+
+				if (this.poles.some(pole => ends.some(([ex, ez]) => Math.hypot(pole.x - ex, pole.z - ez) < ScooterHalfWidth + 0.35))) {
+					continue;
+				}
+
+				const near = this.scooters.filter(other => Math.hypot(other.x - x, other.z - z) < ScooterRowColorReach).map(o => o.color);
+				const free = ScooterColors.map((_, c) => c).filter(c => !near.includes(c));
+				const pick = Math.floor(Math.abs(x * 7 + z * 13));
+
+				this.scooters.push({
+					x, z, y: 0,
+					rotation: Math.atan2(-house.fx, -house.fz) + turn,
+					color: free.length > 0 ? free[pick % free.length] : pick % ScooterColors.length
+				});
+			}
+		}
 	}
 
 	/** Poles beside roads where buildings are, never on any road or path, in water or against a wall */
@@ -580,10 +608,11 @@ export default class TaiwanTownHandler implements Handler {
 		const rnd = new SeededRandom(Math.floor(house.x * 131 + house.z * 17));
 		const back = -HouseDepth - YardDepth[0] - rnd.generate() * (YardDepth[1] - YardDepth[0]);
 		const half = HouseWidth / 2;
+		const front = house.strip ?? FrontSlab;
 		const builder = new Tile3DProjectedGeometryBuilder();
 
 		builder.addRing(Tile3DRingType.Outer, [
-			[-half, FrontSlab], [half, FrontSlab], [half, back], [-half, back], [-half, FrontSlab]
+			[-half, front], [half, front], [half, back], [-half, back], [-half, front]
 		].map(([x, z]) => {
 			const [worldX, worldZ] = this.toWorld(house, x, z);
 

@@ -27,7 +27,7 @@ jobs:
           c.sql(f"copy (select id, sources[1].dataset src, height, num_floors, class, ST_AsText(geometry) wkt from {src} where {box(*Y)}) to 'yangmei.csv' (header)")
           P
           python3 p.py && gzip -9 yangmei.csv && ls -l yangmei.csv.gz
-          curl -fsSL -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
           sudo apt-get install -qq -y osmium-tool >/dev/null
           osmium extract -b 121.12,24.88,121.20,24.94 taiwan-latest.osm.pbf -o yangmei.osm.pbf
           git config user.name bot; git config user.email bot@users.noreply.github.com

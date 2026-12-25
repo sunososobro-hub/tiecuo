@@ -8,8 +8,9 @@ import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
-import {inTrialArea, isCareful} from "../world/story/trialArea";
-import {createStory, DAY, lineFor} from "../../street/story";
+import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
+import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
+import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
@@ -23,6 +24,8 @@ const HouseReach = 20;
 /** A neighbour this close says something, metres; and is quiet for a while after it */
 const TalkDistance = 4;
 const TalkPause = 6;
+/** Seconds into the first day when the careful ones start going home */
+const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
 
 type Motion = keyof typeof Frames;
 
@@ -39,6 +42,7 @@ export default class PeopleSystem extends System {
 	private view: StoryView = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
+	private readonly survivor = createSurvivor();
 	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
@@ -55,6 +59,7 @@ export default class PeopleSystem extends System {
 			this.masked = await maskedPicture(people.picture);
 			this.people = people;
 			this.view = new StoryView();
+			this.view.onEat = (): boolean => eat(this.survivor);
 			this.story = createStory({
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
@@ -171,11 +176,20 @@ export default class PeopleSystem extends System {
 				isCareful(walker.look) && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
 			);
 
-			this.crowd.update(x, z, scale, step, careful);
+			this.crowd.update(x, z, scale, step, careful, walker => this.story.time >= CarefulHome && careful(walker));
 
 			if (trial) {
 				this.story.update(step);
 				this.talk(x, z, scale, step);
+				this.view.countdown(countdownText(DAY - this.story.time));
+
+				// hunger only runs while one is on foot
+				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
+					passTime(this.survivor, step, DAY);
+					this.view.showBody(describeSurvivor(this.survivor, DAY));
+				} else {
+					this.view.showBody(null);
+				}
 			} else {
 				this.view.hide();
 			}

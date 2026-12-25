@@ -1,7 +1,11 @@
 import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import furnish from "~/app/world/interiors/furnish";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
-// What the walking person bumps into: the map's own buildings (their triangles) and the made-up townhouses (boxes)
+// What the walking person bumps into: the map's own buildings (their triangles), the made-up townhouses (boxes),
+// utility poles, parked scooters, tree trunks and flower pots
 
 const CellSize = 8;
 /** Lower than this above the feet is stepped over, in meters */
@@ -10,6 +14,14 @@ const StepHeight = 0.4;
 const MinRoofHeight = 2;
 /** The front of the ground floor is an open walkway, this deep. Same as in HouseModels */
 const ArcadeDepth = 3.2;
+// Footprints of the street things that are in the way, in meters: half width, half length, height. From their models
+const PoleBox = [0.2, 0.2, 9.5] as const;
+const ScooterBox = [0.32, 0.86, 1.05] as const;
+const FlowerPotBox = [0.36, 0.36, 0.72] as const;
+/** Only the trunk is in the way: the crown is walked under */
+const BetelPalmBox = [0.15, 0.15, 9.8] as const;
+const TrunkBox = [0.2, 0.2, 4] as const;
+const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox};
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */
@@ -118,6 +130,21 @@ function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, s
 	}
 }
 
+/** A thing standing at the point: four walls around its footprint */
+function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, number, number], x: number, y: number, z: number, scale: number, rotation: number): void {
+	const fx = Math.sin(rotation) * scale;
+	const fz = Math.cos(rotation) * scale;
+	const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => (
+		[x + fz * halfWidth * i + fx * halfLength * j, z - fx * halfWidth * i + fz * halfLength * j]
+	));
+
+	corners.forEach(([ax, az], i) => {
+		const [bx, bz] = corners[(i + 1) % corners.length];
+
+		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: y + height * scale}, [ax, bx], [az, bz]);
+	});
+}
+
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, Grid> = new WeakMap();
@@ -153,12 +180,39 @@ export default class WalkCollision {
 			}
 		}
 
+		// Furniture is in the way like a wall is
+		for (const {furniture = [], floorHeight} of tile.interiors ?? []) {
+			for (const {corners, height} of furniture) {
+				corners.forEach(([ax, az], i) => {
+					const [bx, bz] = corners[(i + 1) % corners.length];
+					const top = floorHeight + height;
+
+					addTriangle(grid, [ax, floorHeight, az, bx, floorHeight, bz, bx, top, bz]);
+					addTriangle(grid, [ax, floorHeight, az, bx, top, bz, ax, top, az]);
+				});
+			}
+		}
+
 		for (let i = 0; i + 9 <= positions.length; i += 9) {
 			addTriangle(grid, Array.from(positions.subarray(i, i + 9)));
 		}
 
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
 			const match = name.match(/^house(\d+)$/);
+			const box = /^scooter\d+$/.test(name) ? ScooterBox : Boxes[name];
+
+			if (box) {
+				for (let i = 0; i < rawLOD0.length; i += 5) {
+					addBox(grid, box, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+				}
+			}
+
+			// Trees have their picture's number after the rotation, and their scale is their height, not a factor of the model
+			if (name === 'tree') {
+				for (let i = 0; i < rawLOD0.length; i += 6) {
+					addBox(grid, TrunkBox, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], 1, rawLOD0[i + 4]);
+				}
+			}
 
 			if (match) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
@@ -246,6 +300,13 @@ export default class WalkCollision {
 				building.done = true;
 
 				if (interior) {
+					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
+
+					// Furniture is tried out in the trial area first. The building decides it, so it stays the same
+					if (inTrialArea(at)) {
+						interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
+					}
+
 					tile.addInterior(building.id, interior);
 					this.grids.delete(tile);
 					left--;

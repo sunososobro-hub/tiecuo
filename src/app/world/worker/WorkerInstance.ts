@@ -11,7 +11,8 @@ const ctx: Worker = self as any;
 class WorkerInstance {
 	private static TileZoom: number = 16;
 	private requestTerrainHeight: boolean = true;
-	private straightSkeletonReady: boolean = false;
+	// shared by all messages, so the wasm is fetched once per worker
+	private straightSkeletonReady: Promise<void> = null;
 
 	public constructor(private readonly ctx: Worker) {
 		this.addEventListeners();
@@ -19,10 +20,8 @@ class WorkerInstance {
 
 	private addEventListeners(): void {
 		ctx.addEventListener('message', async event => {
-			if (!this.straightSkeletonReady) {
-				await SkeletonBuilder.init();
-				this.straightSkeletonReady = true;
-			}
+			this.straightSkeletonReady ??= SkeletonBuilder.init();
+			await this.straightSkeletonReady;
 
 			const data = event.data as WorkerMessage.ToWorker;
 			const x = data.tile[0];

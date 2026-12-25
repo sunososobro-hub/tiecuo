@@ -9,6 +9,8 @@ import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
+import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
+import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
@@ -16,6 +18,8 @@ import {inTrialArea} from "~/app/world/story/trialArea";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
+import WireGroupBuilder from "~/lib/tile-processing/tile3d/builders/WireGroupBuilder";
+import {NodeType} from "~/lib/tile-processing/powerline-graph/PowerlineNode";
 
 // Built-up ground along town roads and, only when asked for, rows of made-up townhouses where the map has no buildings.
 // The map has the real outlines of all of Taiwan now, so a gap in it is a real gap: nothing is made up. The rules are explained in docs/map-rules.md.
@@ -57,6 +61,8 @@ const PoleSpacing = 30;
 const PoleOffset = 0.45;
 const PoleWallClearance = 1.2;
 const PoleMappedClearance = 25;
+/** Wires, only in the test area: between neighbors on the same road, not over a gap where a pole is missing */
+const WireMaxSpan = PoleSpacing * 1.5;
 /**
  * Scooters parked at the roadside, only in the test area: a place every so often, up to a few in line, along the road.
  * Half their width and length, the gap kept to the road and to walls, and how near a building has to be
@@ -180,7 +186,9 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot'}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
+
+	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
 	private scooters: {x: number; z: number; rotation: number; y: number; color: number}[] = [];
 
@@ -263,15 +271,27 @@ export default class TaiwanTownHandler implements Handler {
 			rotation: Math.atan2(house.fx, house.fz)
 		})));
 
-		features.push(...this.poles.map(pole => (<Tile3DInstance>{
+		features.push(...this.poles.map(pole => pole.type === 'tree' ? getStreetTreeInstance(pole, this.mercatorScale) : (<Tile3DInstance>{
 			type: 'instance',
 			instanceType: pole.type ?? 'utilityPole',
 			x: pole.x * this.mercatorScale,
 			y: pole.y * this.mercatorScale,
 			z: pole.z * this.mercatorScale,
-			scale: this.mercatorScale,
+			scale: (pole.scale ?? 1) * this.mercatorScale,
 			rotation: pole.rotation
 		})));
+
+		for (const ends of this.wires) {
+			const [start, end] = ends.map(pole => ({
+				position: new Vec2(pole.x * this.mercatorScale, pole.z * this.mercatorScale),
+				type: NodeType.Pole,
+				rotation: pole.rotation
+			}));
+
+			features.push(...new WireGroupBuilder().build(
+				{start, end}, ends[0].y * this.mercatorScale, ends[1].y * this.mercatorScale, this.mercatorScale
+			));
+		}
 
 		features.push(...this.scooters.map(scooter => (<Tile3DInstance>{
 			type: 'instance',
@@ -375,6 +395,7 @@ export default class TaiwanTownHandler implements Handler {
 			const side = road.id % 2 === 0 ? 1 : -1;
 			// Distance along the road to the next pole, carried over its bends
 			let position = CornerClearance;
+			let previous: TaiwanTownHandler['poles'][number] = null;
 
 			for (let i = 0; i < road.points.length - 1; i++) {
 				const [ax, az] = road.points[i];
@@ -388,7 +409,14 @@ export default class TaiwanTownHandler implements Handler {
 					const z = az + dz * position + dx * side * offset;
 
 					if (fits(x, z)) {
-						poles.push({x, z, rotation: Math.atan2(dx, dz), y: 0});
+						const pole = {x, z, rotation: Math.atan2(dx, dz), y: 0};
+
+						if (previous && this.canStringWire(previous, pole, blocked, size)) {
+							this.wires.push([previous, pole]);
+						}
+
+						poles.push(pole);
+						previous = pole;
 						addPole(x, z, PoleSpacing / 2);
 					}
 				}
@@ -398,6 +426,29 @@ export default class TaiwanTownHandler implements Handler {
 		}
 
 		return poles;
+	}
+
+	/** In the test area, close enough, and not through a building */
+	private canStringWire(
+		a: {x: number; z: number}, b: {x: number; z: number}, blocked: Grid<[number, number][]>, size: number
+	): boolean {
+		const length = Math.hypot(b.x - a.x, b.z - a.z);
+		const isInArea = [a, b].every(({x, z}) => isTilePointInTrialArea(this.tileX, this.tileY, x, z, size));
+
+		if (length > WireMaxSpan || !isInArea) {
+			return false;
+		}
+
+		for (let i = 1; i < length; i++) {
+			const x = a.x + (b.x - a.x) * i / length;
+			const z = a.z + (b.z - a.z) * i / length;
+
+			if (Array.from(blocked.find(x, z, x, z)).some(polygon => isInsidePolygon(x, z, polygon))) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/** Scooters along the road in front of buildings: never on any road or path, in water, in an arcade or in a pole */
@@ -635,7 +686,22 @@ export default class TaiwanTownHandler implements Handler {
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
 			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
+			const blocked = this.collection.areas
+				.filter(({descriptor}) => ['building', 'buildingPart', 'water'].includes(descriptor.type))
+				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+					node.x / this.mercatorScale, node.y / this.mercatorScale
+				])));
+			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
+				.filter(tree => isTilePointInTrialArea(this.tileX, this.tileY, tree.x, tree.z, size))
+				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
+			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+				node.x / this.mercatorScale, node.y / this.mercatorScale
+			])));
+			const isWeedSpot = (x: number, z: number): boolean =>
+				isTilePointInTrialArea(this.tileX, this.tileY, x, z, size) && isNearBuilding(x, z);
+			this.poles.push(...getWeeds(isWeedSpot, paths, mapped, [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
+				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
 			return [];
 		}
 

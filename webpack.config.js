@@ -11,6 +11,12 @@ const {DefinePlugin} = require("webpack");
 const COMMIT_SHA = process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || childProcess.execSync('git rev-parse HEAD').toString().trim();
 const COMMIT_BRANCH = process.env.COOLIFY_BRANCH || process.env.GITHUB_REF_NAME || childProcess.execSync("git rev-parse --abbrev-ref HEAD").toString().trim();
 const VERSION = require('./package.json').version;
+// shown on screen: day of the commit in Taiwan and its short hash, for example "12-25 · a1b2c3d"
+const COMMIT_DAY = new Date(childProcess.execSync('git log -1 --format=%ct').toString() * 1000 + 8 * 3600e3).toISOString().slice(5, 10);
+const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
+	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
+	changes: require('./src/changes.json').slice(0, 5)
+}));
 
 module.exports = (env, argv) => ([{
 	entry: './src/app/App.ts',
@@ -49,6 +55,7 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				{from: './src/resources/misc', to: path.resolve(__dirname, 'build/misc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({
 					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`)

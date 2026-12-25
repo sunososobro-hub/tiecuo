@@ -205,7 +205,8 @@ function place(state, position, middle, along, out, kind) {
 }
 
 // what the right hand holds, only those the library has a model for. `grip`: the point of the file that sits in the fist
-const HELD = {球棒: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, .06, 0], face: 0, turn: -1.05, chop: .9}, 步槍: {file: 'styles/taiwan/realistic/weapons/rifle_single_shot.glb', grip: [0, .141, -.02], face: Math.PI, turn: .08, chop: 0}};
+const SMALL = 'styles/modern/lowpoly/weapons/';
+const HELD = {菜刀: {file: SMALL + 'cleaver.glb', grip: [0, .055, 0], face: 0, turn: -1.05, chop: .9}, 棍子: {file: SMALL + 'stick.glb', grip: [0, .11, 0], face: 0, turn: -1.05, chop: .9}, 手槍: {file: SMALL + 'pistol.glb', grip: [0, .048, -.018], face: Math.PI, turn: .08, chop: 0}, 球棒: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, .06, 0], face: 0, turn: -1.05, chop: .9}, 步槍: {file: 'styles/taiwan/realistic/weapons/rifle_single_shot.glb', grip: [0, .141, -.02], face: Math.PI, turn: .08, chop: 0}};
 const FIST = [0, -.02, -.1];
 
 /** The player's hands, drawn after the street with their own depth so they never go into a wall */

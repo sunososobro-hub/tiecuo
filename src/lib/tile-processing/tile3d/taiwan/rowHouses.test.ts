@@ -55,4 +55,26 @@ describe('Row houses', () => {
 
 		expect(splitRowHouses([block(45, 12)], [], 1)).toHaveLength(1);
 	});
+
+	it('should leave a block whole next to a school or a sports field, unless a public road runs between', () => {
+		const at = (area: VectorArea, y: number): VectorArea => ({
+			...area, rings: [{...area.rings[0], nodes: area.rings[0].nodes.map(n => node(n.x, n.y + y))}]
+		});
+		const lane = (roadClass: string): VectorPolyline => ({
+			...road, descriptor: {type: 'path', pathType: 'roadway', roadClass}, nodes: [node(-100, 20), node(100, 20)]
+		});
+		const row = block(45, 12);
+		const school = at(block(60, 12, {buildingKind: 'school'}), 30);
+		const field = at({...block(60, 40), descriptor: {type: 'pitch', pitchType: 'generic'}}, 30);
+		const court = at({...block(28, 15), descriptor: {type: 'pitch', pitchType: 'basketball'}}, 30);
+
+		for (const neighbour of [school, field]) {
+			expect(splitRowHouses([row, neighbour], [road], 1)).toEqual([row, neighbour]);
+			expect(splitRowHouses([row, neighbour], [road, lane('service')], 1)).toHaveLength(2);
+			expect(splitRowHouses([row, neighbour], [road, lane('residential')], 1)).toHaveLength(11);
+			expect(splitRowHouses([row, at(neighbour, 100)], [road], 1)).toHaveLength(11);
+		}
+
+		expect(splitRowHouses([row, court], [road], 1)).toHaveLength(11);
+	});
 });

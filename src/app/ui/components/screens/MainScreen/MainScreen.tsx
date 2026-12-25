@@ -16,6 +16,7 @@ import SavedPlacesModalPanel from "~/app/ui/components/SavedPlacesModalPanel";
 import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
 import SurvivalDash from "~/app/ui/components/SurvivalDash";
+import Minimap from "~/app/ui/components/Minimap";
 import devTools from "~/app/ui/devTools";
 
 const MainScreen: React.FC = () => {
@@ -80,6 +81,7 @@ const MainScreen: React.FC = () => {
 			<GeolocationButton/>
 			<FlightPanel/>
 			<SurvivalDash/>
+			<Minimap/>
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

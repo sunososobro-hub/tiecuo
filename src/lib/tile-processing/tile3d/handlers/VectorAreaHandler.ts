@@ -27,7 +27,8 @@ import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
-import isInTestArea from "~/lib/tile-processing/tile3d/taiwan/testArea";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
@@ -99,7 +100,7 @@ export default class VectorAreaHandler implements Handler {
 			id: this.osmReference.id || 0,
 			area: multipolygon.getArea() / (this.mercatorScale ** 2),
 			rectangularity: builder.getAreaToOMBBRatio(),
-			isTestArea: isInTestArea(tileOrigin.x + corner.x, tileOrigin.y + corner.y)
+			isTestArea: inTrialArea(MathUtils.meters2degrees(tileOrigin.x + corner.x, tileOrigin.y + corner.y))
 		});
 
 		this.descriptor = descriptor;

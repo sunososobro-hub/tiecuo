@@ -20,12 +20,20 @@ body.fly.touch #lift{display:flex}
 #news{position:fixed;z-index:7;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 38px);width:min(300px,78vw);max-height:46vh;overflow:auto;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:#f7f5efee;color:#1d2529;font-size:15px;line-height:1.5}#news b{font-size:12px;color:#a3301f}#news p{margin:2px 0 8px}#news p:last-child{margin-bottom:0}
 #night{position:fixed;z-index:60;inset:0;display:grid;place-items:center;background:#0b0d10;color:#f5f2ea;font-size:28px;opacity:0;pointer-events:none;transition:opacity .9s}#night.on{opacity:1;transition-duration:.2s}
 #hint[hidden],#say[hidden],#news[hidden]{display:none}
+#status{position:fixed;z-index:4;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));padding:6px 10px;border-radius:6px;background:#1d2529b8;color:#f5f2ea;font-size:14px;pointer-events:none}
+#cross{position:fixed;z-index:4;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#f5f2ea;box-shadow:0 0 0 1.5px #1d252999;pointer-events:none}
+body.touch #cross{display:none}
+#prompt{position:fixed;z-index:5;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:#e6b422;color:#1d1a10;font-size:15px;font-weight:600;pointer-events:none}
+#prompt[hidden]{display:none}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="hint" hidden></div>
 <div id="clock"></div>
+<div id="status" role="status"></div>
+<div id="cross" aria-hidden="true"></div>
+<div id="prompt" role="status" hidden></div>
 <div id="news" role="status" hidden></div>
 <div id="night" aria-hidden="true">第 2 天，早上</div>
 <div id="say" role="status" hidden></div>

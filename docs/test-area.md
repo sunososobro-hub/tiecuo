@@ -23,15 +23,17 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 
 | 樣品街有的 | 程式 | 地圖現況 |
 |---|---|---|
-| 地面土、草、苔、碎石混色 | `street.js` 的 `groundLayers` | PR #48 還沒合（#31） |
+| 地面土、草、苔、碎石混色 | `street.js` 的 `groundLayers` | 有（#31）；路面的土、碎石、補丁、褪色標線也有，全圖生效 |
 | 草葉片 | PR #53 的 `grass.js`（還沒合） | 沒有（#32） |
-| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 只有一樓空心、一扇門（`app/world/interiors`，#14） |
+| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓空心、一扇門，試作區裡依房型擺家具（`app/world/interiors`，#14）；隔間、樓梯、二樓還沒有 |
 | 鐵捲門按 E 開關 | `street.js` | 沒有 |
 | 第一人稱雙手 | `people.js` 的 `createHands` | 沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 只有路上走動的人（`app/world/people`，#15） |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 沒有（#4） |
-| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 沒有（#24） |
+| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 試作區裡有新聞、第一天、兩種態度和台詞（`app/world/story`，#24）；手套、提包、回家關門、新聞列表還沒有 |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 試作區裡落地走路有（`app/controls/WalkSounds.ts`，#45） |
+
+試作區裡的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；範圍的座標寫在 `app/world/story/trialArea.ts`。
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

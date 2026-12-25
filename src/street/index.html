@@ -16,12 +16,18 @@ button:hover{background:#33424a}button[aria-pressed=true]{background:#e6b422;col
 body.fly.touch #lift{display:flex}
 #hint{position:fixed;z-index:4;top:calc(max(12px,env(safe-area-inset-top)) + 32px);left:50%;transform:translateX(-50%);max-width:88vw;padding:9px 14px;border-radius:8px;background:#1d2529b8;color:#f5f2ea;font-size:14px;line-height:1.5;text-align:center;pointer-events:none}
 #say{position:fixed;z-index:6;left:50%;bottom:26%;transform:translateX(-50%);max-width:84vw;padding:12px 18px;border-radius:8px;background:#1d2529e6;color:#f5f2ea;font-size:17px;line-height:1.5;text-align:center;pointer-events:none}
-#hint[hidden],#say[hidden]{display:none}
+#clock{position:fixed;z-index:4;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));padding:6px 10px;border-radius:6px;background:#1d2529b8;color:#f5f2ea;font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none}#clock:empty{display:none}
+#news{position:fixed;z-index:7;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 38px);width:min(300px,78vw);max-height:46vh;overflow:auto;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:#f7f5efee;color:#1d2529;font-size:15px;line-height:1.5}#news b{font-size:12px;color:#a3301f}#news p{margin:2px 0 8px}#news p:last-child{margin-bottom:0}
+#night{position:fixed;z-index:60;inset:0;display:grid;place-items:center;background:#0b0d10;color:#f5f2ea;font-size:28px;opacity:0;pointer-events:none;transition:opacity .9s}#night.on{opacity:1;transition-duration:.2s}
+#hint[hidden],#say[hidden],#news[hidden]{display:none}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="hint" hidden></div>
+<div id="clock"></div>
+<div id="news" role="status" hidden></div>
+<div id="night" aria-hidden="true">第 2 天，早上</div>
 <div id="say" role="status" hidden></div>
 <div id="lift"><button id="up" aria-label="上升">▲</button><button id="down" aria-label="下降">▼</button></div>
 <nav id="places"></nav>

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 const DATA = 'styles/taiwan/realistic/characters/people/', CAST = 'styles/modern/realistic/characters/';
+const BAG = 'styles/modern/realistic/props/duffel_bag_mid.glb';
 const WALK = 1.15, FLEE = 3.1, SHAMBLE = .75, REACH = .95, SEES = 13, SCARED = 5.5, INCUBATE = 75, HOOD = [21, 9];      // metres per second, metres, seconds from bite to turning, how far from the middle of the street the living go
 export const WOUND = {none: 0, bite: 1, cut: 2, bandage: 3};
 
@@ -27,6 +28,12 @@ const DEAD = `
 		if (vRest.y < 1.) dead = mix(dead, blood, smoothstep(.42, .6, blotch) * smoothstep(1., .86, vRest.y) * .85);
 		diffuseColor.rgb = mix(diffuseColor.rgb, dead, uDead);
 	}
+	if (skin && vRest.y > 1.42 && uMask > .5) {
+		vec2 at = vec2(fract(vPicture.x * 4.), fract(vPicture.y * 2.)) - vec2(.5, .56); float inside = max(abs(at.x) - .125 + at.y * at.y * 2.2, abs(at.y) - .115);
+		float loop = step(.12, abs(at.x)) * step(abs(at.x), .24) * smoothstep(.007, .003, min(abs(at.y + .1 + (abs(at.x) - .12) * .5), abs(at.y - .06 + (abs(at.x) - .12) * 1.2)));
+		diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.38, .62, .72) * (.8 + .2 * smoothstep(.0, .4, abs(sin(at.y * 95.)))), smoothstep(.004, -.002, inside)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.7), loop * .8);
+	}
+	if (skin && uGlove > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .22, .5) * (.85 + .3 * blotch), smoothstep(.94, .93, vRest.y));
 	if (eye) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.62, .6, .4), diffuseColor.rgb, .18), uDead);
 	if (cloth && uDead > 0.) {
 		diffuseColor.rgb *= 1. - .4 * uDead * smoothstep(.4, .7, blotch);
@@ -62,14 +69,14 @@ function paint(material, state, body) {
 	material.onBeforeCompile = shader => {
 		Object.assign(shader.uniforms, state);
 		shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec2 vPicture;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vPicture = uv;');
-		shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec2 vPicture; uniform float uDead, uWho; uniform vec4 uWound; uniform vec3 uArm, uSide;' + NOISE)
+		shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec2 vPicture; uniform float uDead, uWho, uMask, uGlove; uniform vec4 uWound; uniform vec3 uArm, uSide;' + NOISE)
 			.replace('#include <color_fragment>', '#include <color_fragment>\n' + (body ? DEAD : '') + HURT.replace('BARE', body ? 'skin' : 'true'))
 			.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (body ? 'if (eye) totalEmissiveRadiance += vec3(.3, .27, .1) * uDead;' : ''));
 	};
 	material.customProgramCacheKey = () => 'people' + body;
 	return material;
 }
-const uniforms = who => ({uDead: {value: 0}, uWho: {value: who}, uWound: {value: new THREE.Vector4(0, 0, 0, WOUND.none)}, uArm: {value: new THREE.Vector3(0, -1, 0)}, uSide: {value: new THREE.Vector3(1, 0, 0)}});
+const uniforms = who => ({uDead: {value: 0}, uWho: {value: who}, uMask: {value: 0}, uGlove: {value: 0}, uWound: {value: new THREE.Vector4(0, 0, 0, WOUND.none)}, uArm: {value: new THREE.Vector3(0, -1, 0)}, uSide: {value: new THREE.Vector3(1, 0, 0)}});
 
 const safe = name => THREE.PropertyBinding.sanitizeNodeName(name);
 const between = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -77,10 +84,14 @@ const between = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** @param url library path -> address  @param world {blocked(x, z, y), floor(x, z, y)} */
 export async function createCrowd({scene, url, loader, textures, world, level = 0}) {
 	const bin = path => fetch(url(path)).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); });
-	const [male, female, picture, moves] = await Promise.all([bin(DATA + 'male.bin'), bin(DATA + 'female.bin'), textures.loadAsync(url(DATA + 'people.webp')), loader.loadAsync(url(CAST + 'people_clips.glb'))]);
+	const [male, female, picture, moves, luggage] = await Promise.all([bin(DATA + 'male.bin'), bin(DATA + 'female.bin'), textures.loadAsync(url(DATA + 'people.webp')), loader.loadAsync(url(CAST + 'people_clips.glb')), loader.loadAsync(url(BAG))]);
 	picture.flipY = false; picture.colorSpace = THREE.SRGBColorSpace; picture.anisotropy = 4;
 	const maker = Partmoor.createPeople({male, female}), clips = Object.fromEntries(moves.animations.map(c => [c.name, c])), all = [];
 	const shade = new THREE.MeshBasicMaterial({map: blob(), transparent: true, depthWrite: false, opacity: .55}), disc = new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2);
+
+	// hung by its top from the hand
+	const bag = new THREE.Group(), size = new THREE.Box3().setFromObject(luggage.scene), fit = .46 / Math.max(size.max.x - size.min.x, size.max.z - size.min.z); luggage.scene.scale.setScalar(fit); luggage.scene.position.y = -size.max.y * fit; bag.add(luggage.scene);
+	const grip = new THREE.Vector3();
 
 	/** who: {seed, sex, x, z, yaw, dead, wound, arm 'L' | 'R', walk: [[x, z], ...]} */
 	function add(who) {
@@ -94,7 +105,7 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 		mesh.scale.setScalar(made.tall); foot.position.y = .02; group.add(mesh, foot); scene.add(group);
 		// the motions move the hips from where these hips are
 		const mixer = new THREE.AnimationMixer(mesh), rest = made.bones[0].position, actions = {};
-		const person = {...who, tall: made.tall, y: 0, yaw: who.yaw ?? 0, group, mesh, state, bones: Object.fromEntries(bones.map(b => [b.name, b])), action: null, name: who.name, dead: false, bitten: 0, wait: 0, next: 0, busy: 0, look: 0, home: [who.x, who.z],
+		const person = {...who, tall: made.tall, y: 0, yaw: who.yaw ?? 0, yawHome: who.yaw ?? 0, group, mesh, state, bones: Object.fromEntries(bones.map(b => [b.name, b])), action: null, name: who.name, dead: false, bitten: 0, wait: 0, next: 0, busy: 0, look: 0, den: [who.x, who.z],
 			play(name, {once, fade = .25} = {}) {
 				if (person.action === name) return; person.action = name;
 				if (!actions[name]) { const clip = clips[name].clone(); for (const t of clip.tracks) if (t.name.endsWith('.position')) for (let i = 0; i < t.values.length; i++) t.values[i] += rest[i % 3]; actions[name] = mixer.clipAction(clip); }
@@ -105,8 +116,12 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 				person.wound = kind; person.arm = arm; if (kind === WOUND.bite) person.bitten ||= .01; const from = made.bones.find(b => b.name === 'Forearm.' + arm).at, to = made.bones.find(b => b.name === 'Grip.' + arm).at;
 				place(state, data.position, new THREE.Vector3(...from).lerp(new THREE.Vector3(...to), .5), new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize(), new THREE.Vector3(arm === 'L' ? -.6 : .6, 0, .8), kind);
 			},
+			/** what a careful person puts on */
+			protect() { state.uMask.value = state.uGlove.value = 1; if (bag && !person.bag) scene.add(person.bag = bag.clone()); },
+			/** walk to one's own door, go in and shut it; `door` is {x, z, set(open)} */
+			goHome(door) { person.door = door; person.wait = 0; },
 			die() { person.dead = true; state.uDead.value = 1; }};
-		person.mixer = mixer; mixer.timeScale = .92 + (who.seed * 37 % 17) / 100; if (who.wound) person.hurt(who.wound, who.arm); if (who.dead) person.die();
+		person.mixer = mixer; mixer.timeScale = .92 + (who.seed * 37 % 17) / 100; if (who.wound) person.hurt(who.wound, who.arm); if (who.away) group.visible = false; if (who.dead) person.die();
 		person.play(who.dead ? 'ZIdle' : 'Idle', {fade: 0}); mixer.update(who.seed % 5); all.push(person); return person;
 	}
 
@@ -120,21 +135,29 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 	}
 	const near = (p, list) => { let best = null, d = Infinity; for (const o of list) if (o !== p) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < d && Math.abs(o.y - p.y) < 1) { d = e; best = o; } } return [best, d]; };
 
-	function living(p, dt, dead) {
-		if (p.bitten && (p.bitten += dt) > INCUBATE) { p.busy = 2.6; p.play('Turn', {once: true}); p.turning = true; return; }
+	function living(p, dt, dead, me) {
+		if (p.bitten && (p.bitten += dt) > (p.incubate ?? INCUBATE)) { p.busy = 2.6; p.play('Turn', {once: true}); p.turning = true; return; }
 		const [threat, d] = near(p, dead);
-		if (threat && d < SCARED) { if (walk(p, p.x + (p.x - threat.x), p.z + (p.z - threat.z) * .3, FLEE, dt)) p.play('Run'); else { p.play('Fear'); p.turnTo = Math.atan2(threat.x - p.x, threat.z - p.z); } return; }
+		if (threat && d < (p.careful ? SCARED * 1.6 : SCARED * .6)) { if (walk(p, p.x + (p.x - threat.x), p.z + (p.z - threat.z) * .3, FLEE, dt)) p.play('Run'); else { p.play('Fear'); p.turnTo = Math.atan2(threat.x - p.x, threat.z - p.z); } return; }
+		if (p.door) {
+			const {x, z, set} = p.door, side = Math.sign(z), out = [x, z - side * .9], inside = [x, z + side * 1.1];
+			if (!p.entering && (Math.hypot(out[0] - p.x, out[1] - p.z) < .35 || (p.lost = walk(p, ...out, WALK * 1.25, dt) ? 0 : (p.lost ?? 0) + dt) > 4)) { p.entering = true; p.lost = 0; set(true); }
+			if (p.entering && (Math.hypot(inside[0] - p.x, inside[1] - p.z) < .3 || (p.lost = walk(p, ...inside, WALK, dt) ? 0 : (p.lost ?? 0) + dt) > 2)) { set(false); p.away = true; p.door = null; p.entering = false; }
+			return p.play('Walk');
+		}
+		const mx = p.x - me.x, mz = p.z - me.z, gap = Math.hypot(mx, mz);
+		if (p.careful && !me.fly && gap < 2.3 && gap > .05) { const moved = walk(p, p.x + mx, p.z + mz * .2, WALK, dt); p.turnTo = Math.atan2(-mx, -mz); return p.play(moved ? 'Walk' : 'Idle'); }
 		if (p.walk && (p.wait -= dt) <= 0) {
 			const [x, z] = p.walk[p.next % p.walk.length];
 			if (Math.hypot(x - p.x, z - p.z) < .3 || !walk(p, x, z, WALK, dt)) { p.next++; p.wait = 3 + p.seed % 5; } else return p.play('Walk');
 		}
-		p.play('Idle'); if (p.yawAt !== undefined) p.turnTo = p.yawAt;
+		p.play('Idle'); if (!p.walk) p.turnTo = p.friend && !p.friend.away && !p.friend.dead ? Math.atan2(p.friend.x - p.x, p.friend.z - p.z) : p.yawHome;
 	}
 	function hunting(p, dt, alive, me, onBite) {
 		const [target, d] = near(p, me.fly ? alive : [...alive, me]);
 		if (target && d < REACH) { p.play('ZBite'); p.turnTo = Math.atan2(target.x - p.x, target.z - p.z); if ((p.bite = (p.bite ?? 0) + dt) > .9) { p.bite = -3; if (target === me) onBite(); else if (!target.bitten) target.hurt(WOUND.bite); } return; }
 		if (target && d < SEES && walk(p, target.x, target.z, SHAMBLE, dt)) return p.play('ZWalk');
-		if (Math.hypot(p.home[0] - p.x, p.home[1] - p.z) > 1 && walk(p, ...p.home, SHAMBLE * .7, dt)) return p.play('ZWalk');
+		if (Math.hypot(p.den[0] - p.x, p.den[1] - p.z) > 1 && walk(p, ...p.den, SHAMBLE * .7, dt)) return p.play('ZWalk');
 		p.play('ZIdle');
 	}
 
@@ -142,16 +165,19 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 		people: all, add,
 		/** @param me the player {x, y, z, fly}  @param onBite called when one of the dead gets the player */
 		update(dt, me, onBite = () => {}) {
-			const dead = all.filter(p => p.dead), alive = all.filter(p => !p.dead && !p.turning && !p.away);
+			const dead = all.filter(p => p.dead && !p.away), alive = all.filter(p => !p.dead && !p.turning && !p.away);
 			for (const p of all) {
-				if (p.away) { p.group.visible = false; continue; } p.group.visible = true;
-				if (p.busy > 0) { p.busy -= dt; if (p.turning) p.state.uDead.value = Math.min(1, p.state.uDead.value + dt / 2); if (p.busy <= 0 && p.turning) { p.turning = false; p.home = [p.x, p.z]; p.die(); } }
-				else if (p.dead) hunting(p, dt, alive, me, onBite); else living(p, dt, dead);
+				p.group.visible = !p.away; if (p.bag) p.bag.visible = !p.away; if (p.away) continue;
+				if (p.busy > 0) { p.busy -= dt; if (p.turning) p.state.uDead.value = Math.min(1, p.state.uDead.value + dt / 2); if (p.busy <= 0 && p.turning) { p.turning = false; p.den = [p.x, p.z]; p.die(); } }
+				else if (p.dead) hunting(p, dt, alive, me, onBite); else living(p, dt, dead, me);
 				p.y += (world.floor(p.x, p.z, p.y) - p.y) * Math.min(1, dt * 10); if (p.turnTo !== undefined) p.yaw += between(p.turnTo - p.yaw) * Math.min(1, dt * 6);
 				p.group.position.set(p.x, p.y, p.z); p.group.rotation.y = p.yaw; p.mixer.update(dt);
 				// eyes and head follow whoever is close
-				const d = Math.hypot(me.x - p.x, me.z - p.z), to = between(Math.atan2(me.x - p.x, me.z - p.z) - p.yaw), want = d < (p.stare ?? 4) && Math.abs(to) < 1.9 && !p.turning ? Math.max(-1, Math.min(1, to)) : 0;
+				const d = Math.hypot(me.x - p.x, me.z - p.z), to = between(Math.atan2(me.x - p.x, me.z - p.z) - p.yaw), want = d < (p.careful ? 6.5 : 3) && Math.abs(to) < 1.9 && !p.turning ? Math.max(-1, Math.min(1, to)) : 0;
 				p.look += (want - p.look) * Math.min(1, dt * 4); p.bones.Head.rotateY(p.look);
+				// the careful look at your hands, not at your face
+				p.down = (p.down ?? 0) + ((p.careful && want && d < 3.5 ? .42 : 0) - (p.down ?? 0)) * Math.min(1, dt * 3); p.bones.Head.rotateX(p.down);
+				if (p.bag) { p.group.updateMatrixWorld(true); p.bones[safe('Grip.R')].getWorldPosition(grip); p.bag.position.copy(grip); p.bag.position.y += .02; p.bag.rotation.y = p.yaw + Math.PI / 2; }
 			}
 		}
 	};

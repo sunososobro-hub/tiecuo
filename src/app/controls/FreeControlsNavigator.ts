@@ -7,7 +7,7 @@ import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
-import getWalkFov from "~/app/controls/walkFov";
+import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -76,6 +76,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
+	/** Extra width of the view while running, in degrees */
+	private runFov: number = 0;
 	/** A foot of the walking person came down in this frame: the footstep is heard then */
 	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -557,7 +559,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
 	private updateFieldOfView(): void {
-		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) : 0;
+		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov : 0;
 
 		if (this.camera.minFov !== minFov) {
 			this.camera.minFov = minFov;
@@ -569,6 +571,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private stopBobbing(): void {
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
+		this.runFov = 0;
 		this.headBob.reset();
 	}
 
@@ -606,6 +609,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			this.bobOffset = this.isMotionReduced ? 0 : bob;
 			this.isFootfall = this.headBob.isFootfall;
+			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
+				0 :
+				getRunFov(moved / deltaTime, WalkSpeed, RunSpeed);
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

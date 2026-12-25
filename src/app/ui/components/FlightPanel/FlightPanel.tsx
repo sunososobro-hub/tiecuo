@@ -1,4 +1,4 @@
-import React, {useContext, useEffect} from "react";
+import React, {useContext, useEffect, useState} from "react";
 import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
@@ -21,6 +21,21 @@ const VerticalButton: React.FC<{text: string; label: string; direction: number}>
 		onPointerCancel={stop}
 		onContextMenu={(e): void => e.preventDefault()}
 	>{text}</button>;
+};
+
+/** Phones have no key to hold: one tap crouches, the next stands up. Only there while walking */
+const CrouchButton: React.FC = () => {
+	const actions = useContext(ActionsContext);
+	const [isCrouching, setCrouching] = useState(false);
+
+	return <button
+		className={styles.button + ' ' + styles.crouch}
+		aria-pressed={isCrouching}
+		onClick={(): void => {
+			actions.setCrouchToggled(!isCrouching);
+			setCrouching(!isCrouching);
+		}}
+	>{isCrouching ? '站起來' : '蹲下'}</button>;
 };
 
 const FlightPanel: React.FC = () => {
@@ -53,6 +68,7 @@ const FlightPanel: React.FC = () => {
 			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
 				{walkState === 'off' ? '🧍 小黃人' : walkState === 'walking' ? '回飛行' : '收起小黃人'}
 			</button>}
+			{walkState === 'walking' && <CrouchButton/>}
 			<div className={styles.hint}>
 				{
 					walkState === 'placing' ? '點地面，就站到那裡' :

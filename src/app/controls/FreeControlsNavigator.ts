@@ -8,6 +8,7 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
+import getOpenYaw from "~/app/controls/openYaw";
 import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
 
 const MouseSensitivity = 0.0025;
@@ -69,8 +70,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly headBob: HeadBob = new HeadBob();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
+	/** Set by the on-screen button: phones have no key to hold */
+	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
+	/** A foot of the walking person came down in this frame: the footstep is heard then */
+	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	public pitch: number = MathUtils.toRad(45);
 	public yaw: number = 0;
@@ -181,6 +186,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.stopBobbing();
+		this.isCrouchToggled = false;
 		this.camera.position.x = spot.x;
 		this.eyeHeight = StandingEyeHeight;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
@@ -189,6 +195,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
 		this.pitch = 0;
+		const feet = this.camera.position.y - this.eyeHeight;
+		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {
+			const pushed = this.collision.push(spot.x + dx, spot.z + dz, feet, BodyRadius);
+
+			// Not exact equality: the push works in tile coordinates and rounds
+			return Math.hypot(pushed.x - spot.x - dx, pushed.z - spot.z - dz) > 0.01;
+		}));
 		this.walkState = 'walking';
 
 		return true;
@@ -457,6 +470,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
+	private isCrouching(): boolean {
+		return this.isCrouchToggled || this.pressedKeys.has('KeyC');
+	}
+
 	private updateVelocity(deltaTime: number): void {
 		const isWalking = this.walkState === 'walking';
 		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
@@ -472,7 +489,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			this.pressedKeys.has('KeyC') ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			this.isCrouching() ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
@@ -502,7 +519,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			null;
 
 		if (this.walkState === 'walking') {
-			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.pressedKeys.has('KeyC'), deltaTime);
+			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
@@ -560,6 +577,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.updateVelocity(deltaTime);
+		this.isFootfall = false;
 
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
@@ -575,7 +593,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.walk(deltaTime);
 
 			const moved = Math.hypot(this.camera.position.x - x, this.camera.position.z - z);
-			this.bobOffset = this.isMotionReduced ? 0 : this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			// Counted with reduced motion too, only the eyes stay level then
+			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			this.bobOffset = this.isMotionReduced ? 0 : bob;
+			this.isFootfall = this.headBob.isFootfall;
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

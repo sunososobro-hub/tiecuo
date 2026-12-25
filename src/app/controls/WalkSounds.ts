@@ -49,7 +49,7 @@ export default class WalkSounds {
 		this.button.textContent = this.sounds.quiet ? '開聲音' : '靜音';
 	}
 
-	public update(deltaTime: number, isWalking: boolean): void {
+	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean): void {
 		const {x, z} = this.camera.position;
 
 		if (!isWalking) {
@@ -68,6 +68,6 @@ export default class WalkSounds {
 
 		this.button.hidden = false;
 		this.last = {x, z};
-		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors);
+		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall);
 	}
 }

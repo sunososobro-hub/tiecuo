@@ -21,3 +21,37 @@
 		right: 96px;
 	}
 }
+
+// Walking on a phone held upright: one line, a tap opens the rest (#115)
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(body.walking) .dash > :global([data-key='title']) {
+		pointer-events: auto;
+		cursor: pointer;
+		padding: 4px 0;
+
+		> :global(b)::after {
+			content: ' ▾';
+		}
+	}
+
+	:global(body.walking:not(.dash-open)) .dash > :global(.pm-dash-line:not([data-key='title'])) {
+		display: none;
+	}
+}
+
+// StoryView.ts places its boxes itself; walking on a phone they stack above the round buttons at the right
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(body.walking .story-body) {
+		bottom: 200px !important;
+	}
+
+	:global(body.walking .story-speech) {
+		bottom: 256px !important;
+		width: max-content;
+	}
+
+	:global(body.walking .story-news) {
+		top: auto !important;
+		bottom: 340px !important;
+	}
+}

@@ -181,6 +181,15 @@ on, shade = bricks(5, 9, 7); d = tone(src('ground/rock_layered_1024_c'), (100, 9
 save(d, S + 'stone_wall_diffuse'); save(normal(on * 4 + fbm(base=16) * 4, 1), S + 'stone_wall_normal'); save(mask(246), S + 'stone_wall_mask')
 material('surface/concrete', S + 'concrete_wall', (153, 152, 145), .3, 1.2)
 
+# ---- drain covers: slots across a steel grating in a concrete rim, one meter per repeat; a round manhole lid
+rim = (X < .1) | (X > .9); slot = (((Y * 10) % 1) < .45) & (X > .18) & (X < .82); joint = (Y < .02) & ~rim
+d = flat((84, 82, 78), grain=12, cloud=16); d[rim] = (134, 132, 126); d[slot] = (20, 19, 18); d[joint] = (40, 39, 36)
+save(d, S + 'drain_grate_diffuse')
+rad = np.hypot(X - .5, Y - .5); d = flat((74, 70, 66), grain=14, cloud=16)
+d += ((((X * 9 + Y * 9) % 1 < .25) | ((X * 9 - Y * 9) % 1 < .25)) & (rad < .36))[..., None] * 24
+d[(rad > .38) & (rad < .41)] = (28, 27, 25); d[rad >= .43] = (120, 117, 110)
+save(rgba(d, (rad < .48) * 255.), S + 'manhole_diffuse')
+
 # ---- fields: paddy rows, ploughed soil, vegetable beds
 soil = src('ground/dirt_hi_1024_c')
 for i, (mean, green, rows) in enumerate([((88, 83, 58), (92, 118, 48), 28), ((88, 70, 56), None, 20), ((100, 90, 60), (86, 106, 44), 10)]):

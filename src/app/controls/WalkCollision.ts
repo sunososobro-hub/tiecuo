@@ -191,6 +191,20 @@ export default class WalkCollision {
 		}
 	}
 
+	/** Whether the buildings at the point are there yet */
+	public isLoaded(x: number, z: number): boolean {
+		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			if (localX >= 0 && localZ >= 0 && localX < this.tileSize && localZ < this.tileSize) {
+				return !!tile.extrudedMesh;
+			}
+		}
+
+		return false;
+	}
+
 	/** Gives the buildings around the point their door and ground floor */
 	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null): void {
 		let left = OpenPerCall;

@@ -27,7 +27,7 @@ const SearchResults: React.FC<{
 				<div
 					className={styles.searchList__item}
 					onClick={(): void => {
-						actions.goToLatLon(result.lat, result.lon);
+						actions.walkToLatLon(result.lat, result.lon);
 						onSelect();
 					}}
 					key={i}

@@ -16,7 +16,7 @@ export default interface UISystemState {
 	resourceInProgressPath: string;
 	northDirection: number;
 	isFlying: boolean;
-	walkState: 'off' | 'placing' | 'walking';
+	walkState: 'off' | 'placing' | 'landing' | 'walking';
 	flightSpeed: number;
 	settingsSchema: SettingsSchema;
 	overpassEndpoints: OverpassEndpoint[];

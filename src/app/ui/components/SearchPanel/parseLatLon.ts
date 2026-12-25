@@ -1,4 +1,4 @@
-const latLonRegex = /^((\-?|\+?)?\d+(\.\d+)?)(,| )\s*((\-?|\+?)?\d+(\.\d+)?)$/;
+const latLonRegex = /^((\-?|\+?)?\d+(\.\d+)?)(\s*[,，]| )\s*((\-?|\+?)?\d+(\.\d+)?)$/;
 
 export default function parseLatLon(text: string): [number, number] | null {
 	const latLonMatch = text.match(latLonRegex);

@@ -23,7 +23,9 @@ const Marks: Record<Place['kind'], {letter: string; color: string}> = {
 	water: {letter: '水', color: '#2f7fd0'},
 	hospital: {letter: '醫', color: '#d04545'},
 	police: {letter: '警', color: '#4b55b8'},
-	school: {letter: '學', color: '#8a5ab0'}
+	school: {letter: '學', color: '#8a5ab0'},
+	hardware: {letter: '五', color: '#8d6e63'},
+	military: {letter: '營', color: '#556b2f'}
 };
 
 /** Shapes of one vector tile, in parts of the tile (0 to 1, east and south) */

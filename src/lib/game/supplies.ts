@@ -55,6 +55,11 @@ export function createSupplyLedger(worldSeed: number = 0): SupplyLedger {
 	return {worldSeed, taken: {}};
 }
 
+/** The site of a place found on the map, or null when it keeps no stock (a school, a spring) */
+export function shopSite({shop, id, osmType}: {shop?: ShopType; id: number; osmType?: number}): Site | null {
+	return shop ? {shop, id, osmType} : null;
+}
+
 function emptySupplies(): Supplies {
 	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0};
 }

@@ -471,6 +471,14 @@
   "url": "/textures/surfaces/wood_road_mask.webp",
   "type": "image"
  },
+ "drainGrateDiffuse": {
+  "url": "/textures/surfaces/drain_grate_diffuse.webp",
+  "type": "image"
+ },
+ "manholeDiffuse": {
+  "url": "/textures/surfaces/manhole_diffuse.webp",
+  "type": "image"
+ },
  "helipadDiffuse": {
   "url": "/textures/surfaces/helipad_diffuse.webp",
   "type": "image"

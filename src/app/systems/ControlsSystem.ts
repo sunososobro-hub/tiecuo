@@ -256,6 +256,12 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.setSpeed(speed);
 	}
 
+	public setCrouchToggled(value: boolean): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.isCrouchToggled = value;
+		}
+	}
+
 	public setFlightVerticalInput(value: number): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.verticalInput = value;
@@ -411,7 +417,7 @@ export default class ControlsSystem extends System {
 			this.camera.zoom(MathUtils.lerp(1, Config.CameraFOVZoomFactor, alpha));
 		}
 
-		this.walkSounds.update(deltaTime, this.walkState === 'walking');
+		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall);
 		this.updateHash();
 
 		++this.tick;

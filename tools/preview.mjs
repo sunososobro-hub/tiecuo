@@ -1,7 +1,7 @@
 // Pictures of the real map app with made-up map tiles, for places that cannot reach the tile servers. No real data, made-up hills.
 //   npm run build && node tools/preview.mjs <out folder> [name=lat,lon,pitch,yaw,distance ...]     WAIT=45000 ms per picture. Needs playwright and Chrome
 // TIME=2026-12-26T04:00Z sets the clock: the light on the map follows it. FLAT_LAND=1 takes the hills away
-// River country (issue #121) is at 24.72438,121.29181; views: low, bank, pond, sea in docs/map-rules.md
+// River country (issue #121) is at 24.72438,121.29181; views in docs/map-rules.md
 // FRAMES=1 prints how long a frame takes (software drawing: only good for before and after), BUILD=folder takes another build
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // The made-up town is a street grid of 7 x 7 tiles around Yangmei, open country outside; see tile() to add areas or other roads.

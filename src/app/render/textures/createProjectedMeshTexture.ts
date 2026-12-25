@@ -7,7 +7,7 @@ export default function createProjectedMeshTexture(renderer: AbstractRenderer): 
 	return createLazyTexture2DArray(renderer, {
 		width: 512,
 		height: 512,
-		depth: 39 * 3,
+		depth: 41 * 3,
 		anisotropy: 16,
 		minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 		magFilter: RendererTypes.MagFilter.Linear,
@@ -54,6 +54,8 @@ export default function createProjectedMeshTexture(renderer: AbstractRenderer): 
 		'railwayTopDiffuse', 'railwayNormal', 'railwayMask',
 		'railDiffuse', 'railwayNormal', 'railwayMask',
 		'pitchGenericDiffuse', 'pitchGenericNormal', 'commonMask',
-		'concreteDiffuse', 'concreteNormal', 'concreteMask'
+		'concreteDiffuse', 'concreteNormal', 'concreteMask',
+		'drainGrateDiffuse', 'commonNormal', 'commonMask',
+		'manholeDiffuse', 'commonNormal', 'commonMask'
 	]);
 }

@@ -54,7 +54,7 @@ uniform sampler2D tWaterNoise;
 #define CONCRETE_UNMARKED_ROAD 18
 #define SOIL 23
 #define GRAVEL 33
-#define SHORE 40
+#define SHORE 255
 #define LAYER(id) float((id - 1) * 3)
 #define ROAD_LANES 8.
 #define LANE_METERS 3.

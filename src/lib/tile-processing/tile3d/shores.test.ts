@@ -35,7 +35,7 @@ describe('Banks of rivers and ponds', () => {
 	it('has no bank where a stream runs into a river', () => {
 		const shores = new Shores([[box(100, 100, 200, 200)]], [{points: [[50, 150], [150, 150]], halfWidth: 3}], Size, 1);
 
-		expect(shores.getDistance(100, 150)).toBeCloseTo(3);
+		expect(shores.getDistance(100, 150)).toBeCloseTo(4);
 		expect(shores.getDistance(60, 155)).toBeCloseTo(-2);
 	});
 

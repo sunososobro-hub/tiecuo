@@ -7,6 +7,8 @@ import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 const WaterReach = 11;
 /** Meters of land along the water */
 const LandReach = 0;
+/** The middle of a stream looks at least this many meters from the bank, or a narrow one is as pale as a dirt road */
+const MinLineDepth = 4;
 /** Same grid and diagonals as the terrain, or the triangles would cut through a slope */
 const TerrainCells = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 const CellsPerTerrainCell = 8;
@@ -50,6 +52,7 @@ function isTileCut(a: Point, b: Point, size: number): boolean {
 export class Shores {
 	public readonly waterReach: number;
 	public readonly landReach: number;
+	public readonly minLineDepth: number;
 	private readonly areas: Area[];
 	/** Edges by terrain cell, each in every cell it matters to */
 	private readonly buckets: Edge[][] = Array.from({length: TerrainCells ** 2}, () => []);
@@ -57,6 +60,7 @@ export class Shores {
 	public constructor(areas: Point[][][], lines: WaterLine[], public readonly size: number, mercatorScale: number) {
 		this.waterReach = WaterReach * mercatorScale;
 		this.landReach = LandReach * mercatorScale;
+		this.minLineDepth = MinLineDepth * mercatorScale;
 		this.areas = areas.map(rings => {
 			const xs = rings.flatMap(ring => ring.map(p => p[0]));
 			const zs = rings.flatMap(ring => ring.map(p => p[1]));
@@ -158,7 +162,8 @@ export class Shores {
 			const distance = distanceToEdge(x, z, edge);
 
 			if (edge.halfWidth > 0) {
-				line = Math.max(line, edge.halfWidth - distance);
+				const inside = edge.halfWidth - distance;
+				line = Math.max(line, inside > 0 ? inside * Math.max(1, this.minLineDepth / edge.halfWidth) : inside);
 			} else {
 				outline = Math.min(outline, distance);
 			}

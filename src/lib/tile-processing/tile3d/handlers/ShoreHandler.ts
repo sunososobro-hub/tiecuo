@@ -68,7 +68,7 @@ export default class ShoreHandler implements Handler {
 		// The middle of a stream; a line drawn inside a river must not show on it
 		for (let i = 0; i < uvBuffer.length / 2; i++) {
 			const distance = shores.getDistance(positionBuffer[i * 3], positionBuffer[i * 3 + 2]);
-			uvBuffer[i * 2] = Math.max(halfWidth, distance) / this.mercatorScale;
+			uvBuffer[i * 2] = Math.max(halfWidth, shores.minLineDepth, distance) / this.mercatorScale;
 		}
 
 		return geometry;

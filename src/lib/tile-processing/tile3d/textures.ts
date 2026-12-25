@@ -39,8 +39,10 @@ export const ProjectedTextures = {
 	Rail: 37,
 	GenericPitch: 38,
 	Concrete: 39,
+	DrainGrate: 40,
+	Manhole: 41,
 	/** Not a picture: water whose U is the distance to the bank in meters, see shores.ts and projected.frag */
-	Shore: 40
+	Shore: 255
 } as const satisfies Record<string, number>;
 
 export const ExtrudedTextures = {

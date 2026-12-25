@@ -14,4 +14,9 @@ let held = take(rooms[0], null); assert.equal(held, '菜刀'); assert.equal(room
 held = take(rooms[1], held); assert.equal(held, '球棒'); assert.equal(rooms[1].weapon, '菜刀', 'what was held stays there'); assert.equal(take(rooms[3], null), null);
 assert.equal(reached(me, [dead(0, -1.8)]), null); assert(reached(me, [dead(0, -1.8)], undefined, WEAPONS.球棒), 'a bat reaches further');
 const other = dead(0, -1); assert(!strike(other, WEAPONS.球棒)); assert(strike(other, WEAPONS.菜刀), 'two armed blows put it down');
+const shop = {type: '五金行', level: 0}; stash([shop], 1);
+let got = take(shop, null); assert.equal(got, '菜刀'); assert.equal(shop.weapon, '球棒'); assert.equal(shop.stock.length, 2);
+got = take(shop, got); assert.equal(got, '球棒'); assert.deepEqual([shop.weapon, ...shop.stock], ['棍子', '棍子', '菜刀'], 'what was held goes back on the shelf');
+for (const left of [2, 1, 0]) { take(shop, null); assert.equal(shop.stock.length + (shop.weapon ? 1 : 0), left, 'one fewer each time'); }
+assert.equal(take(shop, null), null, 'nothing comes back');
 console.log('melee ok');

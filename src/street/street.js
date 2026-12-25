@@ -211,7 +211,7 @@ async function main() {
 		return h.plan.rooms.find(r => z >= r.z0 && z <= r.z1 && Math.abs(me.y - r.y) < 1) ?? null;
 	}
 	const found = () => { const w = roomHere()?.weapon; return w ? (input.isTouch || phone ? `這裡有${w}，點「撿」` : `這裡有${w}，按 G 拿`) : ''; };
-	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); say(`拿起${held}。${room.weapon ? `${room.weapon}放在這裡。` : ''}`); }
+	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); say(`拿起${held}。${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
 	addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) pickUp(); });
 	{ const b = document.createElement('button'); b.textContent = '撿'; b.onclick = () => { pickUp(); b.blur(); }; $('places').append(b); }
 

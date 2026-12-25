@@ -5,6 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {planInterior, floorAt} from './interior.js';
+import {createGrass} from './grass.js';
 import {createCrowd, createHands, WOUND} from './people.js';
 import {createStreetSounds} from './sounds.js';
 
@@ -138,6 +139,7 @@ async function main() {
 	const flat = (w, d, y, material) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), material); m.position.y = y; m.receiveShadow = true; scene.add(m); };
 	const ground = groundLayers(map);
 	flat(42, ROAD, .005, ground.road(new THREE.MeshStandardMaterial({map: asphalt(renderer), roughness: .95}))); flat(500, 500, -.02, ground.land(new THREE.MeshStandardMaterial({roughness: 1})));
+	scene.add(ground.blades.mesh);
 	light(scene, renderer);
 
 	// ---- moving around
@@ -192,7 +194,7 @@ async function main() {
 		sounds.update(dt, me.y - floorHeight() > .1 ? 0 : moved, surface, indoors);      // no steps in mid air
 		hands?.update(dt, dt ? moved / dt : 0, me.pitch);
 	}
-	function draw() { camera.position.set(me.x, me.y + me.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(scene, camera); if (hands && !me.fly) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(hands.stage, hands.camera); renderer.autoClear = true; } }
+	function draw() { camera.position.set(me.x, me.y + me.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); ground.blades.update(camera, me); renderer.render(scene, camera); if (hands && !me.fly) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(hands.stage, hands.camera); renderer.autoClear = true; } }
 	function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 66; camera.updateProjectionMatrix(); hands?.resize(camera.aspect); }
 	addEventListener('resize', resize); resize(); go(PLACES[0]); draw(); load.done();
 	let last = performance.now();
@@ -243,11 +245,18 @@ function groundLayers(map) {
 	// metres outside the block of houses and road, and uneven patches from noise
 	const lines = `float side = max(abs(at.x) - ${(HALF * 9 + .6).toFixed(2)}, abs(at.y) - ${(ROAD / 2 + DEPTH).toFixed(2)});
 		float big = groundNoise(at / 17.) * .55 + groundNoise(at / 5.3 + 40.) * .3 + groundNoise(at / 1.4 + 80.) * .15, fine = groundNoise(at / 1.9 + 9.) * .6 + groundNoise(at / .45 + 70.) * .4;`;
+	const amounts = {
+		grass: 'smoothstep(2., 15., side + (fine - .5) * 5. + (big - .5) * 34.) * smoothstep(.12, .42, fine + smoothstep(8., 30., side) * .2)',
+		moss: 'smoothstep(.5, .72, 1. - big + (fine - .5) * .3) * smoothstep(1., 9., side + big * 6.)',
+		gravel: 'smoothstep(3.2, .4, abs(side) + (fine - .5) * 3.5 + (big - .5) * 4.)'
+	};
 	return {
+		// blades only outside the block, never through a floor, and not on the gravel
+		blades: createGrass({lines, grass: amounts.grass, moss: amounts.moss, bare: `max(${amounts.gravel}, step(side, .3))`, size: phone ? 22 : 32, spacing: phone ? .3 : .25, y: -.02}),
 		land: m => { Partmoor.layerGround(m, {lines, layers: [soil,
-			{...grass, amount: 'smoothstep(2., 15., side + (fine - .5) * 5. + (big - .5) * 34.) * smoothstep(.12, .42, fine + smoothstep(8., 30., side) * .2)'},
-			{...moss, amount: 'smoothstep(.5, .72, 1. - big + (fine - .5) * .3) * smoothstep(1., 9., side + big * 6.)'},
-			{...gravel, amount: 'smoothstep(3.2, .4, abs(side) + (fine - .5) * 3.5 + (big - .5) * 4.)'}]}); return m; },
+			{...grass, amount: amounts.grass},
+			{...moss, amount: amounts.moss},
+			{...gravel, amount: amounts.gravel}]}); return m; },
 		// soil and gravel lie over the edge of the asphalt, much more at the two ends where the road stops
 		road: m => { Partmoor.layerGround(m, {lines: lines + `float edge = min(${(ROAD / 2).toFixed(2)} - abs(at.y), (21. - abs(at.x)) * .35);`, layers: [
 			{...gravel, amount: 'smoothstep(.75, .05, edge + (fine - .5) * .9 + (big - .45) * 1.3)'},

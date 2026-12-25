@@ -10,8 +10,8 @@ document.head.append(style);
 const add = (parent, tag, text) => { const el = document.createElement(tag); if (text) el.textContent = text; parent.append(el); return el; };
 const button = add(document.body, 'button', BUILD.version), box = document.createElement('div');
 button.type = 'button'; button.className = 'ver-btn'; button.title = '這版多了什麼';
-// the map page has its own panels in the upper corners, the sample street has buttons along the bottom
-button.style.cssText = location.pathname.startsWith('/street') ? 'top:max(8px,env(safe-area-inset-top));right:8px' : 'top:180px;left:16px';
+// the map page has its own panels in the upper corners and the clock at the bottom left, the sample street has buttons along the bottom
+button.style.cssText = location.pathname.startsWith('/street') ? 'top:max(8px,env(safe-area-inset-top));right:8px' : 'bottom:116px;left:16px';
 box.className = 'ver-box';
 const close = add(box, 'button', '×'); close.type = 'button'; close.setAttribute('aria-label', '關閉');
 add(box, 'h2', '這版多了什麼');

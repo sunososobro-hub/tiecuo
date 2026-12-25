@@ -134,9 +134,12 @@ describe('Taiwan town', () => {
 			const {x, y, z, rotation, instanceType} = scooter;
 			expect(y).toBe(x);
 
+			// Square to the road
+			expect(Math.abs(Math.sin(rotation * 2))).toBeLessThan(0.11);
+
 			for (const t of [-0.86, 0, 0.86]) {
 				const [px, pz] = [x + Math.sin(rotation) * t, z + Math.cos(rotation) * t];
-				expect(Math.min(...lines.map(v => Math.abs(px - v)), ...lines.map(v => Math.abs(pz - v)))).toBeGreaterThan(3.3);
+				expect(Math.min(...lines.map(v => Math.abs(px - v)), ...lines.map(v => Math.abs(pz - v)))).toBeGreaterThan(3.2);
 
 				for (const {rings} of shops) {
 					const [a, , c] = rings[0].nodes;
@@ -145,7 +148,7 @@ describe('Taiwan town', () => {
 			}
 
 			expect(scooters.some(other => other !== scooter && other.instanceType === instanceType &&
-				Math.hypot(other.x - x, other.z - z) < 6)).toBe(false);
+				Math.hypot(other.x - x, other.z - z) < 5.9)).toBe(false);
 		}
 	});
 

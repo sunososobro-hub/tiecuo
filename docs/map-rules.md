@@ -22,6 +22,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - meshmoor 的零件有增減或 `sockets` 改了，要重跑 `node tools/models.mjs ../meshmoor`；只改樣子不用
 - 測試：`town.test.ts`（不重疊、不壓到路、不蓋在田裡）
 
+## 真房子的外牆
+
+圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 `tools/own_textures.py` 從 meshmoor 的材質做。改前改後：`docs/shots/house-walls.jpg`。
+
 ## 地面
 
 | 規則 | 現在的值 |

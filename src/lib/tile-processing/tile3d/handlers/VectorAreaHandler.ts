@@ -800,6 +800,16 @@ export default class VectorAreaHandler implements Handler {
 				wall: ExtrudedTextures.FacadeBlockWall,
 				window: ExtrudedTextures.FacadeBlockWindow,
 				width: 4
+			},
+			tile: {
+				wall: ExtrudedTextures.FacadeTileWall,
+				window: ExtrudedTextures.FacadeTileWindow,
+				width: 4
+			},
+			pebble: {
+				wall: ExtrudedTextures.FacadePebbleWall,
+				window: ExtrudedTextures.FacadePebbleWindow,
+				width: 4
 			}
 		};
 

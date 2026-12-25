@@ -11,7 +11,8 @@ interface Entry {
 
 const SearchResults: React.FC<{
 	list: Entry[];
-}> = ({list}) => {
+	onPick: () => void;
+}> = ({list, onPick}) => {
 	const actions = useContext(ActionsContext);
 
 	return <div className={styles.searchList}>
@@ -26,7 +27,8 @@ const SearchResults: React.FC<{
 				<div
 					className={styles.searchList__item}
 					onClick={(): void => {
-						actions.goToLatLon(result.lat, result.lon);
+						actions.walkToLatLon(result.lat, result.lon);
+						onPick();
 					}}
 					key={i}
 				>

@@ -40,21 +40,30 @@ const FlightPanel: React.FC = () => {
 			</button>
 			{isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
 			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
-				{walkState === 'off' ? '🧍 小黃人' : '收起小黃人'}
+				{walkState === 'off' ? '🧍 小黃人' : walkState === 'walking' ? '回飛行' : '收起小黃人'}
 			</button>}
 			<div className={styles.hint}>
 				{
 					walkState === 'placing' ? '點地面，就站到那裡' :
+					walkState === 'landing' ? '載入中，馬上落地…' :
 					walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑' :
 					isFlying ?
 						'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
-						'左鍵拖地面，右鍵轉，滾輪縮放'
+						'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
 				}
 			</div>
-			{isFlying && <div className={styles.touchHint}>左半邊拖＝飛，右半邊拖＝轉頭</div>}
+			<div className={styles.touchHint}>
+				{
+					!isFlying ? '點地面，就站到那裡' :
+					walkState === 'placing' ? '點地面，就站到那裡' :
+					walkState === 'landing' ? '載入中，馬上落地…' :
+					walkState === 'walking' ? '左半邊拖＝走，右半邊拖＝轉頭' :
+					'左半邊拖＝飛，右半邊拖＝轉頭'
+				}
+			</div>
 		</div>
 		{
-			isFlying && walkState !== 'walking' && <div className={styles.vertical}>
+			isFlying && walkState !== 'walking' && walkState !== 'landing' && <div className={styles.vertical}>
 				<VerticalButton text='升' label='上升' direction={1}/>
 				<VerticalButton text='降' label='下降' direction={-1}/>
 			</div>

@@ -142,7 +142,7 @@ const TimeControls: React.FC = () => {
 
 			setTime(Date.now());
 		}}>
-			Reset to current date and time
+			回到現在的日期和時間
 		</div>
 	</div>
 }

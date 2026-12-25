@@ -1,3 +1,4 @@
+import {getOrchardPoints} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -41,6 +42,7 @@ export default class VectorAreaHandler implements Handler {
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
 	private multipolygon: Tile3DMultipolygon = null;
+	private isInTaiwan: boolean = false;
 	private instances: Tile3DInstance[] = [];
 	private ironRoof: IronRoof | null = null;
 
@@ -81,6 +83,8 @@ export default class VectorAreaHandler implements Handler {
 
 	/** Must be called after the mercator scale is set */
 	public applyTaiwanStyle(): void {
+		this.isInTaiwan = true;
+
 		if (this.descriptor.type !== 'building') {
 			return;
 		}
@@ -121,6 +125,26 @@ export default class VectorAreaHandler implements Handler {
 	}
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
+		if (this.descriptor.type === 'farmland' && this.isInTaiwan) {
+			const rings = this.rings.slice()
+				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
+				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
+			const points = getOrchardPoints(this.osmReference.id, rings, this.mercatorScale, TileSize);
+
+			if (points.length === 0) {
+				return null;
+			}
+
+			return {
+				positions: new Float64Array(points.flatMap(p => [p.x, p.y])),
+				callback: (heights: Float64Array): void => {
+					points.forEach(({x, y}, i) => {
+						this.instances.push(this.createGenericInstance(x, heights[i], y, 'betelPalm'));
+					});
+				}
+			};
+		}
+
 		if (this.descriptor.type === 'building' || this.descriptor.type === 'buildingPart') {
 			const positions: number[] = [];
 
@@ -338,18 +362,22 @@ export default class VectorAreaHandler implements Handler {
 				});
 			}
 			case 'farmland': {
+				// this.instances holds the betel palms, if the plot is an orchard
 				const rnd = new SeededRandom(this.osmReference.id);
 				const textureCount = 3;
 				const texture = Math.floor(rnd.generate() * textureCount);
 
-				return this.handleGenericSurface({
-					textureId: ProjectedTextures.Farmland0 + texture,
-					isOriented: true,
-					stretch: false,
-					orientation: SurfaceBuilderOrientation.Across,
-					zIndex: ZIndexMap.Farmland,
-					uvScale: 50
-				});
+				return [
+					...this.instances,
+					...this.handleGenericSurface({
+						textureId: ProjectedTextures.Farmland0 + texture,
+						isOriented: true,
+						stretch: false,
+						orientation: SurfaceBuilderOrientation.Across,
+						zIndex: ZIndexMap.Farmland,
+						uvScale: 50
+					})
+				];
 			}
 			case 'asphalt': {
 				return this.handleGenericSurface({

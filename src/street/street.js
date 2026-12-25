@@ -225,7 +225,7 @@ function groundLayers(map) {
 	};
 	return {
 		// blades only outside the block, never through a floor, and not on the gravel
-		blades: createGrass({lines, grass: amounts.grass, moss: amounts.moss, bare: `max(${amounts.gravel}, step(side, .3))`, size: phone ? 24 : 38, spacing: phone ? .3 : .23, y: -.02}),
+		blades: createGrass({lines, grass: amounts.grass, moss: amounts.moss, bare: `max(${amounts.gravel}, step(side, .3))`, size: phone ? 22 : 32, spacing: phone ? .3 : .25, y: -.02}),
 		land: m => { Partmoor.layerGround(m, {lines, layers: [soil,
 			{...grass, amount: amounts.grass},
 			{...moss, amount: amounts.moss},

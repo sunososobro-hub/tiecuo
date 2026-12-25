@@ -39,7 +39,7 @@ import {
 import AdvancedInstanceMaterialContainer from "~/app/render/materials/AdvancedInstanceMaterialContainer";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import {AircraftPartTextures} from "~/app/vehicles/aircraft/AircraftPartTextures";
-import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
+import getHandProjection from "~/app/world/hands/handProjection";
 
 export default class GBufferPass extends Pass<{
 	GBufferRenderPass: {
@@ -473,6 +473,33 @@ export default class GBufferPass extends Pass<{
 		}
 	}
 
+	/** The player's hands are placed in front of the eyes, not on the map, and nothing on the map covers them */
+	private renderHands(): void {
+		const {camera, hands} = this.manager.sceneSystem.objects;
+		const material = this.pictureInstanceMaterial;
+
+		for (const {object, matrix, matrixPrev} of hands) {
+			if (!object.mesh) {
+				continue;
+			}
+
+			this.renderer.useMaterial(material);
+			material.getUniform<UniformTexture2DArray>('tMap').value =
+				<AbstractTexture2DArray>this.manager.texturePool.getPicture(object.picture);
+			material.updateUniform('tMap');
+			material.getUniform('projectionMatrix', 'MainBlock').value =
+				new Float32Array(getHandProjection(camera.aspect, camera.jitteredProjectionMatrix).values);
+			material.getUniform('modelMatrix', 'MainBlock').value = new Float32Array(Mat4.identity().values);
+			material.getUniform('viewMatrix', 'MainBlock').value = new Float32Array(matrix.values);
+			material.getUniform('modelViewMatrixPrev', 'MainBlock').value = new Float32Array(matrixPrev.values);
+			material.updateUniformBlock('MainBlock');
+			material.getUniform('textureId', 'PerInstanceType').value = new Float32Array([0]);
+			material.updateUniformBlock('PerInstanceType');
+
+			object.mesh.draw();
+		}
+	}
+
 	private renderAircraft(instancesOrigin: Vec2): void {
 		const camera = this.manager.sceneSystem.objects.camera;
 		const aircraftObjects = this.manager.sceneSystem.objects.instancedAircraftParts;
@@ -558,6 +585,7 @@ export default class GBufferPass extends Pass<{
 		this.renderProjectedMeshes();
 		this.renderHuggingMeshes();
 		this.renderInstances(instancesOrigin);
+		this.renderHands();
 		this.writeToObjectIdBuffer();
 
 		this.saveCameraMatrixWorldInverse();

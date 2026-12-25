@@ -26,6 +26,7 @@ import Camera from "~/lib/core/Camera";
 import ShopSignModels from "~/app/objects/models/ShopSignModels";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import Utils from "~/app/Utils";
+import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
 
 interface SceneObjects {
@@ -38,6 +39,8 @@ interface SceneObjects {
 	terrain: Terrain;
 	instancedObjects: Map<string, InstancedObject>;
 	instancedAircraftParts: Map<AircraftPartType, InstancedAircraftPart>;
+	/** The player's own, empty when they are not seen */
+	hands: HandPart[];
 }
 
 const GenericModels: Tile3DInstanceType[] = [
@@ -89,7 +92,8 @@ export default class SceneSystem extends System {
 			labels,
 			terrain,
 			instancedObjects: new Map(),
-			instancedAircraftParts: new Map()
+			instancedAircraftParts: new Map(),
+			hands: []
 		};
 
 

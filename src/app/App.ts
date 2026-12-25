@@ -8,6 +8,7 @@ import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
 import DoorSystem from "./systems/DoorSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
+import HandsSystem from "./systems/HandsSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
 import MapWorkerSystem from "./systems/MapWorkerSystem";
 import MapTimeSystem from "./systems/MapTimeSystem";
@@ -53,6 +54,7 @@ class App {
 				PeopleSystem,
 				FurnitureSystem,
 				DoorSystem,
+				HandsSystem,
 				SlippyMapSystem,
 				VehicleSystem,
 				RenderSystem,

@@ -53,6 +53,7 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 				data: {
 					type: 'building',
 					...getBuildingParams(tags),
+					buildingKind: <string>tags.buildingType,
 					ombb: VectorTileAreaQualifierFactory.getOMBB(tags)
 				}
 			}];

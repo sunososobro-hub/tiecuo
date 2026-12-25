@@ -1,0 +1,266 @@
+import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+
+// What the walking person bumps into: the map's own buildings (their triangles) and the made-up townhouses (boxes)
+
+const CellSize = 8;
+/** Lower than this above the feet is stepped over, in meters */
+const StepHeight = 0.4;
+/** A roof has to be this much above the ground to count as being indoors */
+const MinRoofHeight = 2;
+/** The front of the ground floor is an open walkway, this deep. Same as in HouseModels */
+const ArcadeDepth = 3.2;
+const SearchStep = 0.5;
+const MaxSearchRadius = 80;
+
+/** The parts of a Tile that are needed here */
+export interface CollisionTile {
+	position: {x: number; z: number};
+	extrudedMesh?: {positions: Float32Array};
+	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
+}
+
+interface Wall {
+	ax: number;
+	az: number;
+	bx: number;
+	bz: number;
+	bottom: number;
+	top: number;
+}
+
+/** A triangle seen from above, with the height of each corner */
+type Roof = [number, number, number, number, number, number, number, number, number];
+
+interface Grid {
+	walls: Map<number, Wall[]>;
+	roofs: Map<number, Roof[]>;
+}
+
+const getKey = (i: number, j: number): number => i * 100000 + j;
+
+function insert<T>(map: Map<number, T[]>, item: T, xs: number[], zs: number[]): void {
+	for (let i = Math.floor(Math.min(...xs) / CellSize); i <= Math.floor(Math.max(...xs) / CellSize); i++) {
+		for (let j = Math.floor(Math.min(...zs) / CellSize); j <= Math.floor(Math.max(...zs) / CellSize); j++) {
+			const key = getKey(i, j);
+
+			if (!map.has(key)) {
+				map.set(key, []);
+			}
+
+			map.get(key).push(item);
+		}
+	}
+}
+
+function addTriangle(grid: Grid, p: number[]): void {
+	const [ax, ay, az, bx, by, bz, cx, cy, cz] = p;
+	const ux = bx - ax, uy = by - ay, uz = bz - az;
+	const vx = cx - ax, vy = cy - ay, vz = cz - az;
+	const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+	const length = Math.hypot(nx, ny, nz);
+
+	if (length === 0) {
+		return;
+	}
+
+	if (Math.abs(ny) / length > 0.2) {
+		insert(grid.roofs, <Roof>p, [ax, bx, cx], [az, bz, cz]);
+		return;
+	}
+
+	// An upright triangle is a line seen from above: its longest edge
+	const edges = [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]];
+	const [x0, z0, x1, z1] = edges.reduce((a, b) => (
+		Math.hypot(b[2] - b[0], b[3] - b[1]) > Math.hypot(a[2] - a[0], a[3] - a[1]) ? b : a
+	));
+
+	insert(grid.walls, {
+		ax: x0, az: z0, bx: x1, bz: z1,
+		bottom: Math.min(ay, by, cy),
+		top: Math.max(ay, by, cy)
+	}, [x0, x1], [z0, z1]);
+}
+
+function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number): void {
+	const fx = Math.sin(rotation);
+	const fz = Math.cos(rotation);
+	const top = y + getHouseHeight(HouseRecipes[recipe]) * scale;
+	const half = HouseWidth / 2 * scale;
+	const corner = (localX: number, localZ: number): [number, number] => (
+		[x + fz * localX + fx * localZ, z - fx * localX + fz * localZ]
+	);
+	const front = -ArcadeDepth * scale;
+	const back = -HouseDepth * scale;
+	const walls = [corner(-half, front), corner(half, front), corner(half, back), corner(-half, back)];
+
+	walls.forEach(([ax, az], i) => {
+		const [bx, bz] = walls[(i + 1) % walls.length];
+
+		// Down to below the ground: a house on a slope stands on its highest corner
+		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top}, [ax, bx], [az, bz]);
+	});
+
+	const [a, b, c, d] = [corner(-half, 0), corner(half, 0), corner(half, back), corner(-half, back)];
+
+	for (const [p, q, r] of [[a, b, c], [a, c, d]]) {
+		const roof: Roof = [p[0], top, p[1], q[0], top, q[1], r[0], top, r[1]];
+
+		insert(grid.roofs, roof, [p[0], q[0], r[0]], [p[1], q[1], r[1]]);
+	}
+}
+
+export default class WalkCollision {
+	/** Kept per tile, in tile coordinates. Built when the person first comes near */
+	private readonly grids: WeakMap<CollisionTile, Grid> = new WeakMap();
+
+	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
+	}
+
+	private getGrid(tile: CollisionTile): Grid {
+		let grid = this.grids.get(tile);
+
+		// A tile that is still loading has nothing to remember yet
+		if (grid || !tile.extrudedMesh) {
+			return grid;
+		}
+
+		grid = {walls: new Map(), roofs: new Map()};
+
+		const positions = tile.extrudedMesh.positions;
+
+		for (let i = 0; i + 9 <= positions.length; i += 9) {
+			addTriangle(grid, Array.from(positions.subarray(i, i + 9)));
+		}
+
+		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
+			const match = name.match(/^house(\d+)$/);
+
+			if (match) {
+				for (let i = 0; i < rawLOD0.length; i += 5) {
+					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+				}
+			}
+		}
+
+		this.grids.set(tile, grid);
+
+		return grid;
+	}
+
+	/** Calls back with every loaded tile around the point, and the point in its coordinates */
+	private forEachNear(x: number, z: number, margin: number, callback: (grid: Grid, localX: number, localZ: number, tile: CollisionTile) => void): void {
+		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			// Big buildings stick out of their tile
+			if (localX < -margin || localZ < -margin || localX > this.tileSize + margin || localZ > this.tileSize + margin) {
+				continue;
+			}
+
+			const grid = this.getGrid(tile);
+
+			if (grid) {
+				callback(grid, localX, localZ, tile);
+			}
+		}
+	}
+
+	/** Height of the highest roof over the point, or null under open sky */
+	public getRoofHeight(x: number, z: number): number | null {
+		let highest: number = null;
+
+		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ) => {
+			const key = getKey(Math.floor(localX / CellSize), Math.floor(localZ / CellSize));
+
+			for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of grid.roofs.get(key) ?? []) {
+				const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+				const u = ((bz - cz) * (localX - cx) + (cx - bx) * (localZ - cz)) / d;
+				const v = ((cz - az) * (localX - cx) + (ax - cx) * (localZ - cz)) / d;
+
+				if (u >= 0 && v >= 0 && u + v <= 1) {
+					const height = u * ay + v * by + (1 - u - v) * cy;
+					highest = highest === null ? height : Math.max(highest, height);
+				}
+			}
+		});
+
+		return highest;
+	}
+
+	public isIndoors(x: number, z: number, ground: number): boolean {
+		const roof = this.getRoofHeight(x, z);
+
+		return roof !== null && roof > ground + MinRoofHeight;
+	}
+
+	/** The nearest point under open sky, for a click on a roof */
+	public findOutdoors(x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number): {x: number; z: number} {
+		for (let distance = 0; distance <= MaxSearchRadius; distance += SearchStep) {
+			const count = Math.max(1, Math.ceil(distance * 2 * Math.PI / SearchStep));
+
+			for (let i = 0; i < count; i++) {
+				const angle = i / count * 2 * Math.PI;
+				const point = {x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance};
+				const ground = getGround(point.x, point.z);
+
+				if (ground === null || this.isIndoors(point.x, point.z, ground)) {
+					continue;
+				}
+
+				// Room for the whole person, not only the middle
+				const pushed = this.push(point.x, point.z, ground, radius);
+
+				if (Math.hypot(pushed.x - point.x, pushed.z - point.z) < 0.01) {
+					return point;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/** Moves a circle standing at this height out of the walls it touches */
+	public push(x: number, z: number, feet: number, radius: number): {x: number; z: number} {
+		const point = {x, z};
+
+		this.forEachNear(x, z, this.tileSize / 2, (grid, _x, _z, tile) => {
+			const localX = point.x - tile.position.x;
+			const localZ = point.z - tile.position.z;
+			const walls = new Set<Wall>();
+
+			for (let i = Math.floor((localX - radius) / CellSize); i <= Math.floor((localX + radius) / CellSize); i++) {
+				for (let j = Math.floor((localZ - radius) / CellSize); j <= Math.floor((localZ + radius) / CellSize); j++) {
+					grid.walls.get(getKey(i, j))?.forEach(wall => walls.add(wall));
+				}
+			}
+
+			let px = localX;
+			let pz = localZ;
+
+			for (const {ax, az, bx, bz, bottom, top} of walls) {
+				// Low enough to step over, or high enough to walk under
+				if (top < feet + StepHeight || bottom > feet + MinRoofHeight) {
+					continue;
+				}
+
+				const dx = bx - ax;
+				const dz = bz - az;
+				const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+				const offsetX = px - ax - dx * t;
+				const offsetZ = pz - az - dz * t;
+				const distance = Math.hypot(offsetX, offsetZ);
+
+				if (distance > 1e-6 && distance < radius) {
+					px += offsetX / distance * (radius - distance);
+					pz += offsetZ / distance * (radius - distance);
+				}
+			}
+
+			point.x = tile.position.x + px;
+			point.z = tile.position.z + pz;
+		});
+
+		return point;
+	}
+}

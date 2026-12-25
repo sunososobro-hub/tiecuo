@@ -5,6 +5,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {ControlsState} from "../systems/ControlsSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
+import WalkCollision from "~/app/controls/WalkCollision";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -24,6 +25,9 @@ const WalkSpeed = 6;
 const WalkNearPlane = 0.3;
 const ClickSlop = 5;
 const MaxDropDistance = 20000;
+// How close to a wall the person gets, and the longest move that cannot jump through a wall
+const BodyRadius = 0.4;
+const MaxWalkStep = 0.25;
 
 export type WalkState = 'off' | 'placing' | 'walking';
 const MovementKeys: string[] = [
@@ -61,7 +65,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public constructor(
 		element: HTMLElement,
 		camera: PerspectiveCamera,
-		terrainHeightProvider: TerrainHeightProvider
+		terrainHeightProvider: TerrainHeightProvider,
+		private readonly collision: WalkCollision
 	) {
 		super(element);
 
@@ -144,13 +149,23 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const point = Vec3.add(this.camera.position, Vec3.multiplyScalar(ray, distance));
 			const ground = this.getGroundHeight(point.x, point.z);
 
-			if (ground === null || point.y > ground) {
+			const roof = ground === null ? null : this.collision.getRoofHeight(point.x, point.z);
+			const hitsBuilding = roof !== null && point.y <= roof && this.collision.isIndoors(point.x, point.z, ground);
+
+			if (ground === null || (point.y > ground && !hitsBuilding)) {
 				continue;
 			}
 
-			this.camera.position.x = point.x;
-			this.camera.position.y = ground + EyeHeight;
-			this.camera.position.z = point.z;
+			// A click on a roof or a wall puts the person next to the house, not inside it
+			const spot = this.collision.findOutdoors(point.x, point.z, (x, z) => this.getGroundHeight(x, z), BodyRadius);
+
+			if (!spot) {
+				return;
+			}
+
+			this.camera.position.x = spot.x;
+			this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + EyeHeight;
+			this.camera.position.z = spot.z;
 			this.camera.near = WalkNearPlane;
 			this.camera.updateProjectionMatrix();
 			this.velocity.set(0, 0, 0);
@@ -415,6 +430,25 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 
+	/** Moves in short steps, each stopped by the walls. Along a wall the person slides */
+	private walk(deltaTime: number): void {
+		const length = Math.hypot(this.velocity.x, this.velocity.z) * deltaTime;
+		const steps = Math.max(1, Math.ceil(length / MaxWalkStep));
+		const feet = this.camera.position.y - EyeHeight;
+
+		for (let i = 0; i < steps; i++) {
+			const {x, z} = this.collision.push(
+				this.camera.position.x + this.velocity.x * deltaTime / steps,
+				this.camera.position.z + this.velocity.z * deltaTime / steps,
+				feet,
+				BodyRadius
+			);
+
+			this.camera.position.x = x;
+			this.camera.position.z = z;
+		}
+	}
+
 	public update(frameTime: number): void {
 		// After a stall the camera must not jump through half of the town
 		const deltaTime = Math.min(frameTime, MaxTimeStep);
@@ -430,9 +464,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.updateVelocity(deltaTime);
 
-		this.camera.position.x += this.velocity.x * deltaTime;
-		this.camera.position.y += this.velocity.y * deltaTime;
-		this.camera.position.z += this.velocity.z * deltaTime;
+		if (this.walkState === 'walking') {
+			this.walk(deltaTime);
+		} else {
+			this.camera.position.x += this.velocity.x * deltaTime;
+			this.camera.position.y += this.velocity.y * deltaTime;
+			this.camera.position.z += this.velocity.z * deltaTime;
+		}
+
 		this.updateHeight();
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first

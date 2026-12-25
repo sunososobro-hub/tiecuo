@@ -17,6 +17,8 @@ const WheelZoomFactor = 6;
 const MaxFlightStartDistance = 1500;
 const MinMapStartDistance = 200;
 const MinMapStartPitch = MathUtils.toRad(35);
+import WalkCollision from "~/app/controls/WalkCollision";
+import TileSystem from "~/app/systems/TileSystem";
 
 export interface ControlsState {
 	x: number;
@@ -77,7 +79,10 @@ export default class ControlsSystem extends System {
 		const terrainHeightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
-		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider);
+		const tileSystem = this.systemManager.getSystem(TileSystem);
+		const tileSize = MathUtils.getTileSizeInMeters(16);
+		const collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
+		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, collision);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 
 		this.activeNavigator = this.slippyNavigator;

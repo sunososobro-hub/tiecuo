@@ -169,7 +169,8 @@ export function CalcConvexHull(points)
 
 		hullPt = endPt;
 	}
-	while (!endPt.equals(convexHull[convexHull.length-1]));
+	// a hull never has more corners than there are points: whatever the input, stop instead of hanging the worker
+	while (!endPt.equals(convexHull[convexHull.length-1]) && convexHull.length < points.length);
 
 	return convexHull;
 }

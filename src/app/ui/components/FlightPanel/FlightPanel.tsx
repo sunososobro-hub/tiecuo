@@ -1,4 +1,4 @@
-import React, {useContext} from "react";
+import React, {useContext, useEffect} from "react";
 import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
@@ -30,6 +30,15 @@ const FlightPanel: React.FC = () => {
 	const speed = useRecoilValue(atoms.flightSpeed);
 	const walkState = useRecoilValue(atoms.walkState);
 
+	// On a phone held upright the screen is tidied while walking (#115): the other panels look for these classes
+	useEffect(() => {
+		document.body.classList.toggle('walking', walkState === 'walking');
+
+		if (walkState !== 'walking') {
+			document.body.classList.remove('dash-open');
+		}
+	}, [walkState]);
+
 	const nextSpeed = (): void => {
 		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
 	};
@@ -54,7 +63,7 @@ const FlightPanel: React.FC = () => {
 						'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
 				}
 			</div>
-			<div className={styles.touchHint}>
+			<div className={styles.touchHint + (walkState === 'walking' ? ' ' + styles['touchHint--fade'] : '')}>
 				{
 					!isFlying ? '點地面，就站到那裡' :
 					walkState === 'placing' ? '點地面，就站到那裡' :

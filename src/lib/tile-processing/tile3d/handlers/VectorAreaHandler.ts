@@ -30,12 +30,12 @@ import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/tai
 import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
+import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 const TileSize = 611.4962158203125;
 // Metres
 const MinSlopeForFoundation = 0.1;
 const FoundationDepth = 1.5;
-const TempleRidgeColor = 0xC8452F;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;

@@ -29,3 +29,15 @@
 		height: 120px;
 	}
 }
+
+// Walking on a phone held upright: under the folded numbers, away while they are open (#115)
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(body.walking) .minimap {
+		top: 120px;
+		left: 16px;
+	}
+
+	:global(body.walking.dash-open) .minimap {
+		display: none;
+	}
+}

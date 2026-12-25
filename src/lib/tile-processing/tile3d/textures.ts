@@ -40,7 +40,9 @@ export const ProjectedTextures = {
 	GenericPitch: 38,
 	Concrete: 39,
 	DrainGrate: 40,
-	Manhole: 41
+	Manhole: 41,
+	/** No picture: projected.frag draws it */
+	RoadPaint: 42
 } as const satisfies Record<string, number>;
 
 export const ExtrudedTextures = {

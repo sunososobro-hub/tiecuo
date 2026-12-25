@@ -54,6 +54,7 @@ uniform sampler2D tWaterNoise;
 #define CONCRETE_UNMARKED_ROAD 18
 #define SOIL 23
 #define GRAVEL 33
+#define ROAD_PAINT 42
 #define LAYER(id) float((id - 1) * 3)
 #define ROAD_LANES 8.
 #define LANE_METERS 3.
@@ -176,6 +177,23 @@ void main() {
 	vec4 color = texture(tMap, vec3(vUv, layer));
 	vec3 normalMapUnpacked = texture(tMap, vec3(vUv, layer + 1)).xyz * 2. - 1.;
 	vec3 mask = texture(tMap, vec3(vUv, layer + 2)).rgb;
+
+	#if IS_EXTRUDED == 0
+		if (vTextureId == ROAD_PAINT) {
+			// Worn white paint: the road shows through where it has flaked off
+			float size = TILE_SIZE * DETAIL_UV_SCALE;
+			vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
+			float wear = groundNoise(at / 0.9 + 21.) * 0.6 + groundNoise(at / 0.12 + 57.) * 0.4;
+
+			if (wear > 0.68) {
+				discard;
+			}
+
+			color = vec4(vec3(0.8, 0.79, 0.75) * mix(1., 0.78, smoothstep(0.35, 0.68, wear)), 1.);
+			normalMapUnpacked = vec3(0, 0, 1);
+			mask = vec3(0.85, 0, 0);
+		}
+	#endif
 
 	if (color.a - getScreenDoorFactor(gl_FragCoord.x, gl_FragCoord.y) < 0.) {
 		discard;

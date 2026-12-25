@@ -256,6 +256,12 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.setSpeed(speed);
 	}
 
+	public setCrouchToggled(value: boolean): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.isCrouchToggled = value;
+		}
+	}
+
 	public setFlightVerticalInput(value: number): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.verticalInput = value;

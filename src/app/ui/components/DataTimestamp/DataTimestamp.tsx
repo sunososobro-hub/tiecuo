@@ -9,7 +9,7 @@ const DataTimestamp: React.FC = () => {
 
 	return (
 		<div className={styles.timestamp}>
-			Data updated on {date ? date.toLocaleDateString() : '???'} at {date ? date.toLocaleTimeString() : '???'}
+			圖資更新：{date ? date.toLocaleDateString('zh-TW') : '???'} {date ? date.toLocaleTimeString('zh-TW') : '???'}
 		</div>
 	);
 };

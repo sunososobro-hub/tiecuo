@@ -93,9 +93,9 @@ const SavedPlacesModalPanel: React.FC<{
 		answer.then(async data => {
 
 			if (data.error) {
-				data.display_name = 'Unknown location';
+				data.display_name = '不知名的地點';
 				data.address = {
-					country: 'Earth'
+					country: '地球'
 				}
 			}
 
@@ -144,7 +144,7 @@ const SavedPlacesModalPanel: React.FC<{
 		updateLocalStorage(newPlaces);
 	}
 
-	return <ModalPanel title={'Saved places'} onClose={onClose}>
+	return <ModalPanel title={'存點'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
 				{
@@ -167,12 +167,12 @@ const SavedPlacesModalPanel: React.FC<{
 						</div>
 					) : (
 						<div className={styles.savedPlacesPlaceholder}>
-							Nothing here yet
+							還沒有存點
 						</div>
 					)
 				}
 				<ModalButtonRow
-					labels={['Save current position']}
+					labels={['存下現在的位置']}
 					icons={[
 						<AiOutlinePlus size={16}/>,
 					]}

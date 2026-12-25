@@ -48,17 +48,17 @@ const SettingsModalPanel: React.FC<{
 		return categories;
 	}, [schema]);
 
-	return <ModalPanel title={'Settings'} onClose={onClose}>
+	return <ModalPanel title={'設定'} onClose={onClose}>
 		<div className={styles.panelBodyContainer}>
 			<ModalCategoryContainer>
-				<ModalCategory label={'General'}>
+				<ModalCategory label={'一般'}>
 					{
 						categorizedGroups.general.map(group => {
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
 				</ModalCategory>
-				<ModalCategory label={'Graphics'}>
+				<ModalCategory label={'畫面'}>
 					{
 						categorizedGroups.graphics.map(group => {
 							return <SettingGroup key={group.parent} group={group}/>
@@ -66,7 +66,7 @@ const SettingsModalPanel: React.FC<{
 					}
 				</ModalCategory>
 				<ModalButtonRow
-					labels={['Reset to defaults']}
+					labels={['恢復預設值']}
 					icons={[<AiOutlineUndo size={16} />]}
 					onClicks={[
 						(): void => actions.resetSettings()

@@ -48,48 +48,48 @@ const Config = {
 	SlippyMapFetchBatchSize: 4,
 	SettingsSchema: {
 		fov: {
-			label: 'Vertical field of view',
+			label: '垂直視野角度',
 			selectRange: [5, 120, 1],
 			selectRangeDefault: 40,
 			category: 'general'
 		},
 		labels: {
-			label: 'Text labels',
+			label: '地圖文字',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'general'
 		},
 		terrainHeight: {
-			label: 'Use terrain elevation data',
+			label: '地形起伏',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'general'
 		},
 		shadows: {
-			label: 'Shadows',
+			label: '陰影',
 			status: ['off', 'low', 'medium', 'high'],
-			statusLabels: ['Disabled', 'Low', 'Medium', 'High'],
+			statusLabels: ['關', '低', '中', '高'],
 			statusDefault: 'medium',
 			category: 'graphics'
 		},
 		taa: {
-			label: 'TAA',
+			label: '反鋸齒（TAA）',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		},
 		dof: {
-			label: 'Depth of field',
+			label: '景深',
 			status: ['off', 'low', 'high'],
-			statusLabels: ['Disabled', 'Low quality', 'High quality'],
+			statusLabels: ['關', '低品質', '高品質'],
 			statusDefault: 'off',
 			category: 'graphics'
 		},
 		dofAperture: {
-			label: 'Aperture',
+			label: '光圈',
 			parent: 'dof',
 			parentStatusCondition: ['low', 'high'],
 			selectRange: [0.001, 1, 0.001],
@@ -98,32 +98,32 @@ const Config = {
 			category: 'graphics'
 		},
 		dofMode: {
-			label: 'Focusing mode',
+			label: '對焦位置',
 			parent: 'dof',
 			parentStatusCondition: ['low', 'high'],
 			status: ['center', 'cursor'],
-			statusLabels: ['Screen center', 'Cursor position'],
+			statusLabels: ['畫面中央', '游標位置'],
 			statusDefault: 'center',
 			category: 'graphics'
 		},
 		bloom: {
-			label: 'Bloom',
+			label: '光暈',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		},
 		ssr: {
-			label: 'Screen-space reflections',
+			label: '畫面反射',
 			status: ['off', 'low', 'high'],
-			statusLabels: ['Disabled', 'Low quality', 'High quality'],
+			statusLabels: ['關', '低品質', '高品質'],
 			statusDefault: 'off',
 			category: 'graphics'
 		},
 		ssao: {
-			label: 'Screen-space ambient occlusion',
+			label: '角落陰影（SSAO）',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		}

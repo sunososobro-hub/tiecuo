@@ -1,6 +1,6 @@
 // Stamina, reach and falling. Run: node tools/melee.test.mjs
 import {readFileSync} from 'node:fs'; import assert from 'node:assert';
-const {BLOW, WEAPONS, stash, take, createFighter, reached, strike} = await import('data:text/javascript;base64,' + readFileSync(new URL('../src/street/melee.js', import.meta.url)).toString('base64'));
+const {BLOW, WEAPONS, stash, take, createFighter, loot, reached, strike} = await import('data:text/javascript;base64,' + readFileSync(new URL('../src/street/melee.js', import.meta.url)).toString('base64'));
 const arms = createFighter(); assert(arms.swing()); assert(!arms.swing(), 'no second blow before the arms are back');
 let n = 1; while (arms.stamina >= BLOW.cost) { arms.update(BLOW.rest + .01); assert(arms.swing()); n++; }
 arms.update(BLOW.rest + .01); assert(!arms.swing(), 'out of breath'); assert(n >= 4); for (let i = 0; i < 200; i++) arms.update(.05); assert.equal(arms.stamina, 100);
@@ -19,4 +19,8 @@ let got = take(shop, null); assert.equal(got, '菜刀'); assert.equal(shop.weapo
 got = take(shop, got); assert.equal(got, '球棒'); assert.deepEqual([shop.weapon, ...shop.stock], ['棍子', '棍子', '菜刀'], 'what was held goes back on the shelf');
 for (const left of [2, 1, 0]) { take(shop, null); assert.equal(shop.stock.length + (shop.weapon ? 1 : 0), left, 'one fewer each time'); }
 assert.equal(take(shop, null), null, 'nothing comes back');
+const station = {type: '派出所', level: 0}; stash([station], 1);
+assert.equal(take(station, null), '手槍'); assert.equal(loot(station), 12); assert.equal(loot(station), 0, 'rounds are taken once');
+assert.equal(reached(me, [dead(0, -10)], undefined, WEAPONS.手槍)?.z, -10, 'a pistol reaches far'); assert.equal(reached(me, [dead(3, -10)], undefined, WEAPONS.手槍), null, 'but has to be aimed');
+assert(strike(dead(0, -5), WEAPONS.手槍), 'one shot puts it down');
 console.log('melee ok');

@@ -1,0 +1,91 @@
+import System from "../System";
+import ControlsSystem from "./ControlsSystem";
+import SceneSystem from "./SceneSystem";
+import TileSystem from "./TileSystem";
+import GenericInstancedObject from "../objects/GenericInstancedObject";
+import buildDoorModel from "../objects/models/doorModel";
+import DoorButton from "../world/interiors/DoorButton";
+import {describeDoor, DoorKind, getDoorRotation, moveDoor, useDoor} from "../world/interiors/doors";
+import MathUtils from "~/lib/math/MathUtils";
+import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+
+const Kinds: DoorKind[] = ['part', 'map'];
+/** Townhouses farther than this are drawn without a doorway; a bit more, so that no hole shows at the change */
+const DrawDistance = HouseNearDistance + 15;
+
+/** Draws the front doors, and lets the walking person use the one in front of them */
+export default class DoorSystem extends System {
+	private readonly objects: Map<DoorKind, GenericInstancedObject> = new Map();
+	private button: DoorButton = null;
+
+	public postInit(): void {
+		const scene = this.systemManager.getSystem(SceneSystem);
+
+		for (const kind of Kinds) {
+			const object = new GenericInstancedObject(buildDoorModel(kind));
+
+			scene.addInstancedObject(`door_${kind}`, object);
+			this.objects.set(kind, object);
+		}
+
+		this.button = new DoorButton(() => {
+			const door = this.findDoor();
+
+			if (door) {
+				useDoor(door.state);
+			}
+		});
+	}
+
+	private findDoor(): ReturnType<ControlsSystem['collision']['findDoor']> {
+		const {collision, walkState} = this.systemManager.getSystem(ControlsSystem);
+		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
+
+		return walkState === 'walking' ? collision.findDoor(camera.position.x, camera.position.z) : null;
+	}
+
+	public update(deltaTime: number): void {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		// Made with the camera, in the first update of the controls
+		if (!collision) {
+			return;
+		}
+
+		const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+		const originX = Math.round(x);
+		const originZ = Math.round(z);
+		const reach = DrawDistance * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const instances: Record<DoorKind, number[]> = {part: [], map: []};
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			const [tileX, tileZ] = [tile.position.x, tile.position.z];
+
+			for (const door of collision.getDoors(tile)) {
+				// The solid self of a map building is gone once it is opened, so its door is never left out
+				if (door.kind === 'part' && Math.hypot(door.x + tileX - x, door.z + tileZ - z) > reach) {
+					continue;
+				}
+
+				moveDoor(door.state, Math.min(0.1, deltaTime || 0));
+				instances[door.kind].push(
+					door.hingeX + tileX - originX, door.floorHeight, door.hingeZ + tileZ - originZ, door.scale, getDoorRotation(door)
+				);
+			}
+		}
+
+		for (const [kind, object] of this.objects) {
+			if (instances[kind].length === 0 && object.instanceCount === 0) {
+				continue;
+			}
+
+			object.position.set(originX, 0, originZ);
+			object.updateMatrix();
+			object.updateMatrixWorld();
+			object.setInstancesInterleavedBuffer(new Float32Array(instances[kind]));
+		}
+
+		const door = this.findDoor();
+		this.button.show(door && describeDoor(door.state));
+	}
+}

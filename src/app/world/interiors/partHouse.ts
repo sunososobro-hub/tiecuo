@@ -8,7 +8,7 @@ const CeilingHeight = 3.25;
 /** As in HouseModels.ts */
 const FoundationDepth = 4;
 const FrontStep = 0.12;
-/** Walls inside the room, and the open door along the side of the way in. Meters from the middle of the front */
+/** Walls inside the room. Meters from the middle of the front */
 const [RoomSide, RoomFront, RoomBack] = [2.15, -ArcadeDepth - 0.2, -HouseDepth + 0.12];
 
 type Place = (x: number, z: number) => [number, number];
@@ -21,17 +21,17 @@ const placeIn = (x: number, z: number, scale: number, rotation: number): Place =
 	return (localX, localZ) => [x + fz * localX + fx * localZ, z - fx * localX + fz * localZ];
 };
 
-/** Lines that stop a person on the ground floor: outside walls, inside walls, and the doorway between them */
+/** Lines that stop a person on the ground floor: outside walls, inside walls, and the doorway between them. The door is in doors.ts */
 export function getPartHouseWalls(x: number, z: number, scale: number, rotation: number): number[][] {
 	const place = placeIn(x, z, scale, rotation);
 	const half = HouseWidth / 2;
-	const {left, right, leaf} = HouseDoorway;
+	const {left, right} = HouseDoorway;
 	const lines = [
 		[-half, -ArcadeDepth, left, -ArcadeDepth], [right, -ArcadeDepth, half, -ArcadeDepth],
 		[half, -ArcadeDepth, half, -HouseDepth], [half, -HouseDepth, -half, -HouseDepth], [-half, -HouseDepth, -half, -ArcadeDepth],
 		[-RoomSide, RoomFront, left, RoomFront], [right, RoomFront, RoomSide, RoomFront],
 		[RoomSide, RoomFront, RoomSide, RoomBack], [RoomSide, RoomBack, -RoomSide, RoomBack], [-RoomSide, RoomBack, -RoomSide, RoomFront],
-		[left, -ArcadeDepth, left, RoomFront - leaf], [right, -ArcadeDepth, right, RoomFront]
+		[left, -ArcadeDepth, left, RoomFront], [right, -ArcadeDepth, right, RoomFront]
 	];
 
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);

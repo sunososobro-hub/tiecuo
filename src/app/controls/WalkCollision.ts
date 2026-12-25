@@ -1,4 +1,5 @@
 import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
 import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
@@ -48,6 +49,8 @@ interface Wall {
 	bz: number;
 	bottom: number;
 	top: number;
+	/** Only in the way while the door is this way: shut, or open into the room */
+	door?: {state: DoorState; whenOpen: boolean};
 }
 
 /** A triangle seen from above, with the height of each corner */
@@ -137,6 +140,18 @@ function addFurniture(grid: Grid, {furniture = [], floorHeight}: OpenedBuilding)
 	}
 }
 
+/** The leaf in its doorway, and where it stands when it is open */
+function addDoor(grid: Grid, {state, hingeX: ax, hingeZ: az, alongX, alongZ, inX, inZ, floorHeight, scale}: Door): void {
+	for (const [dx, dz, whenOpen] of [[alongX, alongZ, false], [inX, inZ, true]] as [number, number, boolean][]) {
+		const [bx, bz] = [ax + dx, az + dz];
+
+		// From the feet of somebody who still stands on the lower ground outside
+		insert(grid.walls, {
+			ax, az, bx, bz, bottom: -Infinity, top: floorHeight + 2 * scale, door: {state, whenOpen}
+		}, [ax, bx], [az, bz]);
+	}
+}
+
 /** A thing standing at the point: four walls around its footprint */
 function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, number, number], x: number, y: number, z: number, scale: number, rotation: number): void {
 	const fx = Math.sin(rotation) * scale;
@@ -162,7 +177,66 @@ export default class WalkCollision {
 	/** Townhouses made of parts that have their room already, by their place in the buffers */
 	private readonly rooms: WeakMap<CollisionTile, Set<string>> = new WeakMap();
 
+	/** The front doors of every tile, in tile coordinates */
+	private readonly doors: WeakMap<CollisionTile, Door[]> = new WeakMap();
+
+	/** What was done to a door outlives its tile. By the id of the house */
+	private readonly doorStates: Map<number, DoorState> = new Map();
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
+	}
+
+	private getDoorState(id: number, isUsable: boolean): DoorState {
+		if (!this.doorStates.has(id)) {
+			this.doorStates.set(id, createDoorState(id, isUsable));
+		}
+
+		return this.doorStates.get(id);
+	}
+
+	/** Townhouses made of parts have theirs from the start, buildings of the map once they are opened */
+	public getDoors(tile: CollisionTile): Door[] {
+		let doors = this.doors.get(tile);
+
+		if (doors || !tile.extrudedMesh) {
+			return doors ?? [];
+		}
+
+		doors = [];
+
+		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
+			for (let i = 0; /^house\d+$/.test(name) && i < rawLOD0.length; i += 5) {
+				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
+				const [worldX, worldZ] = [x + tile.position.x, z + tile.position.z];
+				const isUsable = inTrialArea(MathUtils.meters2degrees(worldX, worldZ));
+				const state = this.getDoorState(getPlaceId(worldX, worldZ), isUsable);
+
+				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, isUsable));
+			}
+		}
+
+		this.doors.set(tile, doors);
+
+		return doors;
+	}
+
+	/** The door whose handle can be reached from here, or null */
+	public findDoor(x: number, z: number): Door | null {
+		let nearest: Door = null;
+		let least = Infinity;
+
+		for (const tile of this.getTiles()) {
+			for (const door of this.getDoors(tile)) {
+				const distance = Math.hypot(door.x + tile.position.x - x, door.z + tile.position.z - z) / door.scale;
+
+				if (door.isUsable && distance < DoorReach && distance < least) {
+					nearest = door;
+					least = distance;
+				}
+			}
+		}
+
+		return nearest;
 	}
 
 	private getGrid(tile: CollisionTile): Grid {
@@ -221,6 +295,10 @@ export default class WalkCollision {
 					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
 				}
 			}
+		}
+
+		for (const door of this.getDoors(tile)) {
+			addDoor(grid, door);
 		}
 
 		this.grids.set(tile, grid);
@@ -306,8 +384,13 @@ export default class WalkCollision {
 				if (interior) {
 					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
 
+					const isTrial = inTrialArea(at);
+
+					// The doorway of a map building is measured in map units
+					this.getDoors(tile).push(createDoor('map', interior, 1, this.getDoorState(building.id, isTrial), isTrial));
+
 					// Furniture is tried out in the trial area first. The building decides it, so it stays the same
-					if (inTrialArea(at)) {
+					if (isTrial) {
 						interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
 					}
 
@@ -448,7 +531,11 @@ export default class WalkCollision {
 			let px = localX;
 			let pz = localZ;
 
-			for (const {ax, az, bx, bz, bottom, top} of walls) {
+			for (const {ax, az, bx, bz, bottom, top, door} of walls) {
+				if (door && door.state.isOpen !== door.whenOpen) {
+					continue;
+				}
+
 				// Low enough to step over, or high enough to walk under
 				if (top < feet + StepHeight || bottom > feet + MinRoofHeight) {
 					continue;

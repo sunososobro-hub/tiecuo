@@ -9,8 +9,8 @@ export const HouseUpperFloor = 3.3;
 /** The open walkway in front of the ground floor, and its floor above the ground, as in the parts */
 export const ArcadeDepth = 3.2;
 export const HouseCurb = 0.15;
-/** A small door through the roll-up shutter, standing open into the room. Along the front, seen from the street; `top` is above the floor */
-export const HouseDoorway = {left: -1.75, right: -0.55, top: 2.1, leaf: 1.2};
+/** A small doorway through the roll-up shutter; its door is drawn by itself (DoorSystem). Along the front, seen from the street; `top` is above the floor */
+export const HouseDoorway = {left: -1.75, right: -0.55, top: 2.1};
 
 export const HouseNearDistance = 70;
 export const HouseMidDistance = 420;

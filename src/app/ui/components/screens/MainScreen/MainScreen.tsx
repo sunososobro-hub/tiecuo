@@ -73,7 +73,7 @@ const MainScreen: React.FC = () => {
 			{
 				activeModalWindow === 'savedPlaces' && <SavedPlacesModalPanel onClose={closeModal}/>
 			}
-			<DebugInfo showRenderGraph={showRenderGraph}/>
+			{devTools && <DebugInfo showRenderGraph={showRenderGraph}/>}
 			{devTools && <DataTimestamp/>}
 			{devTools && <TimePanel/>}
 			{devTools && <SelectionPanel/>}

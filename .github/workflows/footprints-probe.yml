@@ -24,11 +24,11 @@ jobs:
           Y=(121.12,24.88,121.20,24.94)
           for name,b in {'yangmei':Y,'taiwan':(120.0,21.85,122.05,25.35)}.items():
             print(name,c.sql(f"select sources[1].dataset d, count(*), count(height), count(num_floors) from {src} where {box(*b)} group by 1 order by 2 desc").fetchall(),flush=True)
-          c.sql(f"copy (select id, sources[1].dataset src, height, num_floors, class, geometry from {src} where {box(*Y)}) to 'yangmei.geojson' with (format gdal, driver 'GeoJSON')")
+          c.sql(f"copy (select id, sources[1].dataset src, height, num_floors, class, ST_AsText(geometry) wkt from {src} where {box(*Y)}) to 'yangmei.csv' (header)")
           P
-          python3 p.py && gzip -9 yangmei.geojson && ls -l yangmei.geojson.gz
+          python3 p.py && gzip -9 yangmei.csv && ls -l yangmei.csv.gz
           curl -fsSL -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
           sudo apt-get install -qq -y osmium-tool >/dev/null
           osmium extract -b 121.12,24.88,121.20,24.94 taiwan-latest.osm.pbf -o yangmei.osm.pbf
           git config user.name bot; git config user.email bot@users.noreply.github.com
-          git checkout -q --orphan footprints-probe && git rm -rqf --cached . && git add -f yangmei.geojson.gz yangmei.osm.pbf && git commit -qm 'probe data [CF-Pages-Skip]' && git push -q origin footprints-probe
+          git checkout -q --orphan footprints-probe && git rm -rqf --cached . && git add -f yangmei.csv.gz yangmei.osm.pbf && git commit -qm 'probe data [CF-Pages-Skip]' && git push -q origin footprints-probe

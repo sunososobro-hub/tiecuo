@@ -27,10 +27,11 @@ export const LINES = {
 export const stage = time => time < 55 ? 0 : time < DAY ? 1 : 2;
 export const clock = time => { const day = Math.floor(time / DAY), m = Math.floor(OPEN + (time % DAY) / DAY * (CLOSE - OPEN)); return `第 ${day + 1} 天 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
-/** @param on {news(kind, text, clock), event(name)} */
-export function createStory(on) {
-	let next = 0;
-	const story = {time: 0, read: [], update(dt) {
+/** @param on {news(kind, text, clock), event(name)}  @param start seconds already played: what happened before is in `read` but not told again */
+export function createStory(on, start = 0) {
+	const past = EVENTS.filter(e => e.at <= start);
+	let next = past.length;
+	const story = {time: start, read: past.filter(e => e.news).map(e => [clock(e.at), ...e.news]).reverse(), update(dt) {
 		story.time += dt;
 		while (next < EVENTS.length && EVENTS[next].at <= story.time) { const e = EVENTS[next++]; if (e.news) { story.read.unshift([clock(e.at), ...e.news]); on.news(...e.news, clock(e.at)); } if (e.event) on.event(e.event); }
 	}, stage: () => stage(story.time), clock: () => clock(story.time)};

@@ -361,7 +361,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const handler of handlers) {
 			if (handler instanceof VectorAreaHandler) {
-				handler.applyTaiwanStyle();
+				// The south-west corner of the tile, where its local coordinates start
+				handler.applyTaiwanStyle(MathUtils.tile2meters(x, y + 1, zoom));
 			}
 		}
 	}

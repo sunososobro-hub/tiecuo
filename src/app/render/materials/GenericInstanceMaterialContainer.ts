@@ -4,7 +4,7 @@ import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 
 export default class GenericInstanceMaterialContainer extends MaterialContainer {
-	public constructor(renderer: AbstractRenderer) {
+	public constructor(renderer: AbstractRenderer, cullMode = RendererTypes.CullMode.Back) {
 		super(renderer);
 
 		this.material = this.renderer.createMaterial({
@@ -44,7 +44,7 @@ export default class GenericInstanceMaterialContainer extends MaterialContainer 
 			],
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,
-				cullMode: RendererTypes.CullMode.Back
+				cullMode
 			},
 			depth: {
 				depthWrite: true,

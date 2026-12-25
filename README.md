@@ -16,6 +16,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
 | 改誰能看 | 網站上鎖了：`functions/_middleware.js`，要有 `?key=通行碼` 才進得去。通行碼是 Cloudflare Pages 的 `ACCESS_KEY`，沒設就全部擋。要公開就刪掉這個檔 |
+| 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，零件永遠抓最新版 |
 | 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
 
 還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地圖資料來自它的伺服器，地形來自 Esri。

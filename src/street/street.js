@@ -1,0 +1,175 @@
+// A made-up street to walk through, built only from meshmoor parts on R2 (always the newest version). No real place, no real house.
+// Every house is a list of parts; where they attach comes from `sockets` in meshmoor's index.json. Everything is merged per material, so it is a few dozen draw calls.
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96;
+const HALF = 2.25, DEPTH = 12, GROUND = 3.6, FLOOR = 3.3, ARCADE = 3.2, CURB = .15, ROAD = 9;      // sizes of the house parts, metres
+const EYE = 1.62, CROUCH = .95, BODY = .24, STEP = .5, WALK = 3.2, RUN = 6.5, FLY = 9, FLY_FAST = 26, GRAVITY = 14, BOUNDS = {x: 60, z: 60, y: 70};
+
+const $ = id => document.getElementById(id), phone = matchMedia('(pointer:coarse)').matches;
+const load = Partmoor.createLoading({title: '樣品街', first: 'list', text: {slow: '網路有點慢，再等一下…', fail: '載入失敗，可能是網路斷了。', reload: '重新整理'}, steps: {
+	list: {at: .05, next: .15, sec: 2, msg: '讀零件清單…'}, parts: {at: .15, next: .7, sec: 5, msg: '下載零件…'}, build: {at: .75, next: .97, sec: 3, msg: '蓋房子…'}}});
+
+const FRONT = {w: 'front_wide', t: 'front_two', b: 'front_balcony'};
+const WALL = ['#e9e4da', '#d8c8ae', '#ddbfb2', '#bfc1be', '#e6dbb4', '#c9b7a0', '#b98d78', '#cfd6d2'], TIN = ['#4f7fa8', '#5b8f78', '#a65a4a', '#b9c0c4'];
+const ROLL = ['#cdd0cf', '#d8d2c0', '#a9b7b9', '#7f9c8f', '#c4bca8'], CAGE = ['#dcdedb', '#8a9a94', '#c9c4b5'];
+// one house: its upper floors from the bottom up, and what stands on the roof
+const NORTH = [['wt', 'tin'], ['bww', 'tank'], ['tw', 'room'], ['wbw', 'tin'], ['w', 'tin'], ['tbt', 'room'], ['ww', 'tank'], ['bt', 'tin'], ['twt', 'tin']];
+const SOUTH = [['bw', 'room'], ['w', 'tank'], ['tt', 'tin'], ['wtw', 'tank'], ['bb', 'tin'], ['w', 'room'], ['twb', 'tin'], ['wt', 'tin'], ['bw', 'tank']];
+const SHUTTERS = ['shutter', 'shutter_half', 'shutter', 'shutter_dented', 'shutter', 'shutter', 'shutter_half', 'shutter', 'shutter'];
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = list => list[Math.floor(random() * list.length)];
+
+async function main() {
+	load.step('list');
+	const {files} = await fetch(LIBRARY + 'v/main.json').then(r => { if (!r.ok) throw new Error('list ' + r.status); return r.json(); });
+	const url = path => { if (!files[path]) throw new Error('not in the library: ' + path); return LIBRARY + 'o/' + files[path]; };
+	const index = await fetch(url(SHELF + 'index.json')).then(r => r.json()), items = Object.assign({}, ...Object.values(index.categories).map(c => c.items));
+
+	load.step('parts');
+	const names = [...Object.keys(index.categories.house_parts.items), 'utility_pole', 'wire', 'scooter'], loader = new GLTFLoader(), textures = new THREE.TextureLoader(), models = {};
+	const [tileColor, tileNormal] = (await Promise.all([
+		Promise.all(['c', 'n'].map(k => textures.loadAsync(url(TILE + k + '.webp')))),
+		...names.map(async n => { models[n] = flatten((await loader.loadAsync(url(SHELF + items[n].file))).scene); })
+	]))[0];
+	for (const t of [tileColor, tileNormal]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1 / TILE_SIZE); t.anisotropy = 8; }
+	tileColor.colorSpace = THREE.SRGBColorSpace;
+
+	load.step('build');
+	await new Promise(r => setTimeout(r, 30));
+	const scene = new THREE.Scene(), renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, powerPreference: 'high-performance'});
+	renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82;
+
+	const piles = new Map(), walls = [], houses = [];
+	/** Parts are only collected here; `finish` merges them */
+	function put(name, matrix, tint) {
+		for (const {name: kind, material, geometry} of models[name]) {
+			const tinted = kind.startsWith('tint'), tiled = tinted && !!items[name].tint_texture, key = tinted ? `${tint}|${tiled}` : `${material.name}|${material.color.getHexString()}|${material.roughness}|${material.metalness}`;
+			if (!piles.has(key)) {
+				const m = new THREE.MeshStandardMaterial({color: tinted ? tint : material.color, roughness: tiled ? .55 : material.roughness, metalness: material.metalness, vertexColors: true, side: material.side});
+				if (tiled) Object.assign(m, {map: tileColor, normalMap: tileNormal});
+				piles.set(key, {material: m, list: []});
+			}
+			piles.get(key).list.push(geometry.clone().applyMatrix4(matrix));
+		}
+	}
+	const pose = ([x, y, z, turn = 0]) => new THREE.Matrix4().makeRotationY(turn * Math.PI / 180).setPosition(x, y, z);
+	const sockets = (part, kind) => items[part].sockets?.[kind] ?? [], add = ([a, b, c, r], [x, y, z, q]) => [a + x, b + y, c + z, q ?? r];
+
+	function house(x, z, back, h) {
+		const base = pose([x, 0, z, back ? 180 : 0]), at = (name, p, tint) => put(name, base.clone().multiply(pose(p)), tint), sign = back ? -1 : 1;
+		/** a solid box in house coordinates */
+		const solid = (x0, z0, x1, z1, y0, y1) => { const X = [x + sign * x0, x + sign * x1].sort((a, b) => a - b), Z = [z + sign * z0, z + sign * z1].sort((a, b) => a - b); walls.push({x0: X[0], x1: X[1], z0: Z[0], z1: Z[1], y0, y1}); };
+		at('arcade', [0, 0, 0], h.wall); at('room', [0, 0, 0]); at('window_half', sockets('room', 'window_half')[0]); at(h.shutter, sockets('arcade', 'shutter')[0], h.roll);
+		for (const s of [-1, 1]) { solid(s * 1.93, -.5, s * HALF, 0, 0, GROUND); solid(s * 1.85, -ARCADE - .2, s * HALF, -ARCADE, 0, GROUND); solid(s * (HALF - .1), -DEPTH, s * HALF, -ARCADE, 0, GROUND); }
+		solid(-HALF, -DEPTH, HALF, -DEPTH + .12, 0, GROUND); if (h.shutter !== 'shutter_half') solid(-1.85, -ARCADE - .2, 1.85, -ARCADE - .02, 0, GROUND);
+		let y = GROUND;
+		for (const f of h.floors) {
+			const o = [0, y, 0], front = FRONT[f], caged = random() < .5; at('shell', o); at(front, o, h.wall);
+			for (const kind of ['window_wide', 'window_half', 'door_balcony']) for (const s of sockets(front, kind)) { at(kind, add(o, s)); if (caged && kind !== 'door_balcony') at(kind === 'window_wide' ? 'grille_wide' : 'grille_half', add(o, s), h.cage); }
+			if (!(caged && f === 't') && random() < .7) at(f !== 'b' && random() < .3 ? 'ac_window' : 'ac_split', add(o, sockets(front, 'ac')[0]));
+			for (const kind of ['window_half', 'window_bath', 'ac']) for (const s of sockets('shell', kind)) if (kind !== 'ac' || random() < .6) at(kind === 'ac' ? 'ac_split' : kind, add(o, s));
+			y += FLOOR;
+		}
+		const o = [0, y, 0], top = y + 1.06; at('roof_flat', o, h.wall); solid(-HALF, -.17, HALF, 0, y, top); solid(-HALF, -DEPTH, HALF, -DEPTH + .17, y, top); for (const s of [-1, 1]) solid(s * (HALF - .17), -DEPTH, s * HALF, 0, y, top);
+		if (h.top === 'tin') at('roof_tin', o, h.tin);
+		else {
+			const s = add(o, sockets('roof_flat', 'stair_house')[0]); at('stair_house', s, '#d9d4c6'); at('window_bath', add(s, sockets('stair_house', 'window_bath')[0])); solid(-1.4, -11.8, 1.4, -8.6, y, y + 2.5);
+			if (h.top === 'room') { at('tin_room', [0, y, -3], h.tin); solid(-2.1, -8.2, 2.1, -3, y, y + 2.8); at('water_tank', add(s, sockets('stair_house', 'water_tank')[0])); }
+			else { at('water_tank', [-1.2, y, -4.4]); at('water_tank_flat', [.9, y, -4.4]); solid(-1.8, -5, 1.95, -3.8, y, y + 2.4); }
+		}
+		houses.push({x0: x - HALF, x1: x + HALF, z0: Math.min(z, z - sign * DEPTH), z1: Math.max(z, z - sign * DEPTH), curb: z + sign * .12, roof: y, half: h.shutter === 'shutter_half', door: z - sign * (ARCADE + .1), x, z, sign});
+	}
+	let i = 0;
+	for (const [plan, z, back] of [[NORTH, -ROAD / 2, false], [SOUTH, ROAD / 2, true]]) for (const [k, [floors, top]] of plan.entries()) {
+		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length]}); i++;
+	}
+	const poleZ = -ROAD / 2 + 1.4;
+	for (const x of [-15.75, 2.25, 20.25]) { put('utility_pole', pose([x, 0, poleZ, 90])); walls.push({x0: x - .2, x1: x + .2, z0: poleZ - .2, z1: poleZ + .2, y0: 0, y1: 10}); }
+	for (const x of [-6.75, 11.25]) for (const [y, z] of [[9.01, -1], [9.01, -.5], [9.01, .5], [9.01, 1], [6.6, .1], [6.3, .1]]) put('wire', pose([x, y, poleZ + z]).multiply(new THREE.Matrix4().makeScale(18 / 50, .28, 1)));
+	for (const [x, z, r] of [[-7.2, -3.3, 175], [-6.3, -3.35, 183], [-5.5, -3.3, 170], [6.6, -3.3, 178], [7.4, -3.4, 186], [-2.5, 3.3, 5], [-1.6, 3.35, -6], [10.4, 3.3, 3]]) put('scooter', pose([x, 0, z, r]));
+	for (const {material, list} of piles.values()) { const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = m.receiveShadow = true; scene.add(m); list.forEach(g => g.dispose()); }
+
+	const flat = (w, d, y, material) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), material); m.position.y = y; m.receiveShadow = true; scene.add(m); };
+	flat(42, ROAD, .005, new THREE.MeshStandardMaterial({map: asphalt(renderer), roughness: .95})); flat(500, 500, -.02, new THREE.MeshStandardMaterial({color: '#7c7d74', roughness: 1}));
+	light(scene, renderer);
+
+	// ---- moving around
+	const camera = new THREE.PerspectiveCamera(66, 1, .08, 500), me = {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fly: false, fall: 0, eye: EYE}, lift = {up: false, down: false};
+	const input = Partmoor.createInput($('view'), {
+		onLook(dx, dy) { me.yaw -= dx; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy)); }, onTouch() { document.body.classList.add('touch'); hint(); }
+	});
+	const PLACES = [      // name, x, height of the feet, z, yaw, pitch, flying
+		['街上', -17, 0, 1.4, -1.5, .14, false], ['騎樓', -12.6, CURB, -6.1, -1.57, 0, false], ['屋子裡', -13.5, CURB, -13.5, Math.PI, .02, false], ['頂樓', -12.1, GROUND + 3 * FLOOR, -6.2, -1.75, -.2, false], ['空中', -27, 23.4, 27, -.78, -.6, true]];
+	const setFly = on => { me.fly = on; me.fall = 0; $('fly').setAttribute('aria-pressed', on); document.body.classList.toggle('fly', on); hint(); };
+	function go([, x, y, z, yaw, pitch, fly]) { Object.assign(me, {x, y, z, yaw, pitch}); setFly(fly); }
+	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看' + (me.fly ? '，▲▼ 升降' : '') : '點畫面用滑鼠看，WASD 走，Shift 加速，F 切換飛行' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, 7000); }
+	for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => { go(p); b.blur(); }; $('places').append(b); }
+	{ const b = document.createElement('button'); b.id = 'fly'; b.textContent = '飛行'; b.onclick = () => { setFly(!me.fly); b.blur(); }; $('places').append(b); }
+	for (const k of ['up', 'down']) { const b = $(k); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); lift[k] = true; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { lift[k] = false; }; b.oncontextmenu = e => e.preventDefault(); }
+	addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!me.fly); });
+
+	const under = () => houses.find(h => me.x > h.x0 && me.x < h.x1 && me.z > h.z0 && me.z < h.z1);
+	function floorHeight() { const h = under(); if (h) return me.y > h.roof - STEP ? h.roof : CURB; return 0; }
+	function blocked(x, z) { return walls.some(w => x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && me.y + 1.6 > w.y0 && me.y + .3 < w.y1); }
+	function step(dt) {
+		const {x: mx, y: my} = input.move, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), fast = input.held('ShiftLeft') || input.held('ShiftRight');
+		if (me.fly) {
+			const v = (fast ? FLY_FAST : FLY) * dt, level = Math.cos(me.pitch), up = (input.held('Space') || lift.up) - (input.held('KeyQ') || lift.down);
+			me.x += (mx * cos - my * sin * level) * v; me.z += (-mx * sin - my * cos * level) * v; me.y = Math.max(-EYE + .4, Math.min(BOUNDS.y, me.y + (my * Math.sin(me.pitch) + up) * v)); me.eye = EYE;
+		} else {
+			const v = (fast ? RUN : WALK) * dt, dx = (mx * cos - my * sin) * v, dz = (-mx * sin - my * cos) * v, stuck = blocked(me.x, me.z);      // already inside a wall (landed there): let the player walk out
+			if (stuck || !blocked(me.x + dx, me.z)) me.x += dx; if (stuck || !blocked(me.x, me.z + dz)) me.z += dz;
+			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
+			const h = under(), low = h?.half && Math.abs(me.z - h.door) < .75 && me.y < 1; me.eye += ((low ? CROUCH : EYE) - me.eye) * Math.min(1, dt * 9);
+		}
+		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
+	}
+	function draw() { camera.position.set(me.x, me.y + me.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(scene, camera); }
+	function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 66; camera.updateProjectionMatrix(); }
+	addEventListener('resize', resize); resize(); go(PLACES[0]); draw(); load.done();
+	let last = performance.now();
+	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
+	window.street = {me, step, draw, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests
+}
+
+/** One entry per mesh, moved into model space, all with the same attributes so they can be merged */
+function flatten(root) {
+	const out = []; root.updateMatrixWorld(true);
+	root.traverse(o => {
+		if (!o.isMesh) return;
+		const from = o.geometry, n = from.attributes.position.count, g = new THREE.BufferGeometry();
+		for (const [name, size, fill] of [['position', 3, 0], ['normal', 3, 0], ['uv', 2, 0], ['color', 3, 1]]) {
+			const a = from.attributes[name], v = new Float32Array(n * size).fill(fill);
+			if (a) for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) v[i * size + c] = a.getComponent(i, c);
+			g.setAttribute(name, new THREE.BufferAttribute(v, size));
+		}
+		g.setIndex(from.index ? Array.from(from.index.array) : Array.from({length: n}, (_, i) => i)); if (!from.attributes.normal) g.computeVertexNormals();
+		g.applyMatrix4(o.matrixWorld); out.push({name: o.name, material: o.material, geometry: g});
+	});
+	return out;
+}
+
+/** Plain asphalt with patches, tyre marks and faded lines, drawn here */
+function asphalt(renderer) {
+	const c = document.createElement('canvas'), W = c.width = phone ? 2048 : 4096, H = c.height = W / 4, q = c.getContext('2d'), s = W / 4096; q.scale(s, s); q.fillStyle = '#6a6966'; q.fillRect(0, 0, 4096, 1024);
+	for (let n = 0; n < 90000; n++) { const v = 60 + random() * 60; q.fillStyle = `rgba(${v},${v},${v},.45)`; q.fillRect(random() * 4096, random() * 1024, 3, 3); }
+	for (let n = 0; n < 9; n++) { q.fillStyle = `rgba(35,36,38,${.25 + random() * .3})`; q.fillRect(random() * 3800, random() * 850, 150 + random() * 500, 60 + random() * 130); }
+	for (const y of [330, 690]) { const g = q.createLinearGradient(0, y - 90, 0, y + 90); g.addColorStop(0, 'rgba(30,30,32,0)'); g.addColorStop(.5, 'rgba(30,30,32,.28)'); g.addColorStop(1, 'rgba(30,30,32,0)'); q.fillStyle = g; q.fillRect(0, y - 90, 4096, 180); }
+	q.fillStyle = 'rgba(222,220,210,.8)'; for (const y of [92, 922]) q.fillRect(0, y, 4096, 11); q.fillStyle = 'rgba(214,176,60,.8)'; for (let x = 0; x < 4096; x += 410) q.fillRect(x, 507, 200, 11);
+	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+}
+
+function light(scene, renderer) {
+	const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(47), THREE.MathUtils.degToRad(-38)), sky = new Sky(), dome = new THREE.Scene(); sky.scale.setScalar(900); sky.material.uniforms.sunPosition.value = sun; sky.material.uniforms.turbidity.value = 9; sky.material.uniforms.rayleigh.value = .45; dome.add(sky);
+	scene.environment = new THREE.PMREMGenerator(renderer).fromScene(dome).texture; scene.environmentIntensity = .3; scene.fog = new THREE.Fog('#d6dedf', 45, 190);
+	const c = document.createElement('canvas'); c.width = 8; c.height = 512; const q = c.getContext('2d'), g = q.createLinearGradient(0, 0, 0, 512); for (const [at, color] of [[0, '#5f94c4'], [.42, '#b4d0e2'], [.5, '#dfe6e6'], [1, '#b9b8ae']]) g.addColorStop(at, color); q.fillStyle = g; q.fillRect(0, 0, 8, 512);
+	const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+	const lamp = new THREE.DirectionalLight('#fff0d8', 4.6); lamp.position.copy(sun).multiplyScalar(70); lamp.castShadow = true; lamp.shadow.mapSize.setScalar(phone ? 2048 : 4096); Object.assign(lamp.shadow.camera, {left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 150}); lamp.shadow.bias = -.0005; lamp.shadow.normalBias = .04;
+	scene.add(lamp, new THREE.HemisphereLight('#e4e8e8', '#9a907e', 1.5)); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;      // nothing moves, so shadows are drawn once
+}
+
+main().catch(e => { console.error(e); load.fail(); });

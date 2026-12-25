@@ -17,7 +17,7 @@
 
 ## 模型現況
 - 路邊設施 10 件、機具 3 件、樹的平面圖：在 meshmoor，推 `main` 會自動送 R2
-- 房子：沒有模型，是 `src/lib/tile-processing/tile3d/taiwan` 用程式拉方塊畫的。要精修就得做成零件（一樓鐵捲門和騎樓、樓層外牆、窗、頂樓鐵皮、水塔、冷氣），放 meshmoor `styles/taiwan/`，先讀那邊的 `docs/tree-rules.md`
+- 房子：零件做好了（23 件，meshmoor `styles/taiwan/lowpoly/house_parts/`，拼法在那個畫風的 README）。樣品街在 `/street/`，**等 owner 看過點頭再接進地圖或遊戲**。地圖上的房子還是 `src/lib/tile-processing/tile3d/taiwan` 用程式拉的方塊
 - 地面、外牆、屋頂貼圖還是 Streets GL 的，來源不明，遊戲不要用
 
 ## 踩過的坑

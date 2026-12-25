@@ -98,6 +98,10 @@
 		display: none;
 	}
 
+}
+
+// Said once on any phone, upright or sideways, then it leaves the thumb's side of the screen (#18)
+@media (max-width: 480px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
 	.touchHint--fade {
 		animation: hint-out 0.5s 6s forwards;
 	}

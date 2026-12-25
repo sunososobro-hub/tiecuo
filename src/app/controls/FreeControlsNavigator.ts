@@ -8,7 +8,11 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
-import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
+import getOpenYaw from "~/app/controls/openYaw";
+import getStickVector from "~/app/controls/stickVector";
+import stepFloorLift from "~/app/controls/floorLift";
+import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
+import getWalkSpeed, {RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -22,10 +26,7 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
-// Walking: speed and near plane in meters, and how far a click may move and still be a click
-// The same pace as on the sample street, src/street/street.js
-const WalkSpeed = 3.2;
-const RunSpeed = 6.5;
+// Walking: near plane in meters, and how far a click may move and still be a click
 // A thumb pushed this far past the stick's edge runs, as phones have no Shift
 const StickRunDistance = StickRadius * 1.6;
 const WalkNearPlane = 0.3;
@@ -69,10 +70,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly headBob: HeadBob = new HeadBob();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
+	/** How far the feet are above the ground, on the floor of an opened house */
+	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
+	/** A foot of the walking person came down in this frame: the footstep is heard then */
+	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	public pitch: number = MathUtils.toRad(45);
 	public yaw: number = 0;
@@ -186,12 +191,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isCrouchToggled = false;
 		this.camera.position.x = spot.x;
 		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = 0;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
 		this.camera.position.z = spot.z;
 		this.camera.near = WalkNearPlane;
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
 		this.pitch = 0;
+		const feet = this.camera.position.y - this.eyeHeight;
+		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {
+			const pushed = this.collision.push(spot.x + dx, spot.z + dz, feet, BodyRadius);
+
+			// Not exact equality: the push works in tile coordinates and rounds
+			return Math.hypot(pushed.x - spot.x - dx, pushed.z - spot.z - dz) > 0.01;
+		}));
 		this.walkState = 'walking';
 
 		return true;
@@ -448,6 +461,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const {x, y, startX, startY} = this.stickTouch;
 
+		// On the street a thumb that only rests or trembles must not make the person creep
+		if (this.walkState === 'walking') {
+			return getStickVector(x - startX, startY - y, StickRadius);
+		}
+
 		return [
 			MathUtils.clamp((x - startX) / StickRadius, -1, 1),
 			MathUtils.clamp((startY - y) / StickRadius, -1, 1)
@@ -479,7 +497,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			this.isCrouching() ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
@@ -510,10 +528,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
-			Math.max(height, floor ?? height) + this.eyeHeight :
+			height + this.floorLift + this.eyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 
@@ -567,6 +586,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.updateVelocity(deltaTime);
+		this.isFootfall = false;
 
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
@@ -582,7 +602,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.walk(deltaTime);
 
 			const moved = Math.hypot(this.camera.position.x - x, this.camera.position.z - z);
-			this.bobOffset = this.isMotionReduced ? 0 : this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			// Counted with reduced motion too, only the eyes stay level then
+			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			this.bobOffset = this.isMotionReduced ? 0 : bob;
+			this.isFootfall = this.headBob.isFootfall;
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

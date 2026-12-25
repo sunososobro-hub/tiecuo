@@ -192,7 +192,7 @@ async function main() {
 	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
 	// people and hands too
 	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
-		createCrowd({scene, url, loader, textures, world: {blocked, floor: floorHeight}}).then(c => { for (const p of [...CAST, ...DEAD]) c.add(p); crowd = c; })]).then(() => { Object.assign(window.street, {crowd, hands, inhabited: true}); }).catch(e => console.error(e));
+		createCrowd({scene, url, loader, textures, level: phone ? 1 : 0, world: {blocked, floor: floorHeight}}).then(c => { for (const p of [...CAST, ...DEAD]) c.add(p); crowd = c; })]).then(() => { Object.assign(window.street, {crowd, hands, inhabited: true}); }).catch(e => console.error(e));
 	// furniture comes in after the street is already walkable
 	furnish(scene, url, loader, furniture).then(() => { return inhabited.then(() => { window.street.furnished = true; }); }).catch(e => console.error(e));
 	window.street = {me, step, draw, shutters, scene, bitten, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests

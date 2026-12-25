@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const DATA = 'styles/taiwan/realistic/characters/people/', CAST = 'styles/modern/realistic/characters/';
-const WALK = 1.15, FLEE = 3.1, SHAMBLE = .75, REACH = .95, SEES = 13, SCARED = 5.5, INCUBATE = 75;      // metres per second, metres, seconds from bite to turning
+const WALK = 1.15, FLEE = 3.1, SHAMBLE = .75, REACH = .95, SEES = 13, SCARED = 5.5, INCUBATE = 75, HOOD = [21, 9];      // metres per second, metres, seconds from bite to turning, how far from the middle of the street the living go
 export const WOUND = {none: 0, bite: 1, cut: 2, bandage: 3};
 
 const NOISE = `
@@ -75,7 +75,7 @@ const safe = name => THREE.PropertyBinding.sanitizeNodeName(name);
 const between = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** @param url library path -> address  @param world {blocked(x, z, y), floor(x, z, y)} */
-export async function createCrowd({scene, url, loader, textures, world}) {
+export async function createCrowd({scene, url, loader, textures, world, level = 0}) {
 	const bin = path => fetch(url(path)).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); });
 	const [male, female, picture, moves] = await Promise.all([bin(DATA + 'male.bin'), bin(DATA + 'female.bin'), textures.loadAsync(url(DATA + 'people.webp')), loader.loadAsync(url(CAST + 'people_clips.glb'))]);
 	picture.flipY = false; picture.colorSpace = THREE.SRGBColorSpace; picture.anisotropy = 4;
@@ -84,7 +84,7 @@ export async function createCrowd({scene, url, loader, textures, world}) {
 
 	/** who: {seed, sex, x, z, yaw, dead, wound, arm 'L' | 'R', walk: [[x, z], ...]} */
 	function add(who) {
-		const made = maker.make(who.seed, {level: 0, sex: who.sex}), {mesh: data} = made, g = new THREE.BufferGeometry(), state = uniforms(who.seed);
+		const made = maker.make(who.seed, {level, sex: who.sex}), {mesh: data} = made, g = new THREE.BufferGeometry(), state = uniforms(who.seed);
 		for (const [name, array, size] of [['position', data.position, 3], ['normal', data.normal, 3], ['uv', data.uv, 2], ['color', data.color.map(c => Math.pow(c, 2.2)), 3], ['skinIndex', data.joints, 4]]) g.setAttribute(name, new THREE.BufferAttribute(array, size));      // the part's colours are meant for the picture as it is stored, so they are made linear here
 		g.setAttribute('skinWeight', new THREE.BufferAttribute(data.weights, 4, true)); g.setIndex(new THREE.BufferAttribute(data.indices, 1));
 		const bones = made.bones.map(b => { const o = new THREE.Bone(); o.name = safe(b.name); o.position.fromArray(b.position); return o; });
@@ -102,7 +102,7 @@ export async function createCrowd({scene, url, loader, textures, world}) {
 				const a = actions[name].reset().fadeIn(fade); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = !!once; a.play();
 			},
 			hurt(kind, arm = person.arm ?? 'L') {
-				person.wound = kind; person.arm = arm; const from = made.bones.find(b => b.name === 'Forearm.' + arm).at, to = made.bones.find(b => b.name === 'Grip.' + arm).at;
+				person.wound = kind; person.arm = arm; if (kind === WOUND.bite) person.bitten ||= .01; const from = made.bones.find(b => b.name === 'Forearm.' + arm).at, to = made.bones.find(b => b.name === 'Grip.' + arm).at;
 				place(state, data.position, new THREE.Vector3(...from).lerp(new THREE.Vector3(...to), .5), new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize(), new THREE.Vector3(arm === 'L' ? -.6 : .6, 0, .8), kind);
 			},
 			die() { person.dead = true; state.uDead.value = 1; }};
@@ -114,7 +114,8 @@ export async function createCrowd({scene, url, loader, textures, world}) {
 	function walk(p, x, z, speed, dt) {
 		const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < .05) return false;
 		const mx = dx / d * speed * dt, mz = dz / d * speed * dt; let moved = 0;
-		if (!world.blocked(p.x + mx, p.z, p.y)) { p.x += mx; moved += Math.abs(mx); } if (!world.blocked(p.x, p.z + mz, p.y)) { p.z += mz; moved += Math.abs(mz); }
+		const out = (at, by, end) => !p.dead && Math.abs(at + by) > end && at * by > 0;
+		if (!out(p.x, mx, HOOD[0]) && !world.blocked(p.x + mx, p.z, p.y)) { p.x += mx; moved += Math.abs(mx); } if (!out(p.z, mz, HOOD[1]) && !world.blocked(p.x, p.z + mz, p.y)) { p.z += mz; moved += Math.abs(mz); }
 		p.turnTo = Math.atan2(dx, dz); return moved > speed * dt * .3;
 	}
 	const near = (p, list) => { let best = null, d = Infinity; for (const o of list) if (o !== p) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < d && Math.abs(o.y - p.y) < 1) { d = e; best = o; } } return [best, d]; };
@@ -131,7 +132,7 @@ export async function createCrowd({scene, url, loader, textures, world}) {
 	}
 	function hunting(p, dt, alive, me, onBite) {
 		const [target, d] = near(p, me.fly ? alive : [...alive, me]);
-		if (target && d < REACH) { p.play('ZBite'); p.turnTo = Math.atan2(target.x - p.x, target.z - p.z); if ((p.bite = (p.bite ?? 0) + dt) > .9) { p.bite = -3; if (target === me) onBite(); else if (!target.bitten) { target.bitten = .01; target.hurt(WOUND.bite); } } return; }
+		if (target && d < REACH) { p.play('ZBite'); p.turnTo = Math.atan2(target.x - p.x, target.z - p.z); if ((p.bite = (p.bite ?? 0) + dt) > .9) { p.bite = -3; if (target === me) onBite(); else if (!target.bitten) target.hurt(WOUND.bite); } return; }
 		if (target && d < SEES && walk(p, target.x, target.z, SHAMBLE, dt)) return p.play('ZWalk');
 		if (Math.hypot(p.home[0] - p.x, p.home[1] - p.z) > 1 && walk(p, ...p.home, SHAMBLE * .7, dt)) return p.play('ZWalk');
 		p.play('ZIdle');
@@ -175,7 +176,7 @@ export async function createHands({scene, url, loader}) {
 	let bob = 0, raise = 0, shown = 0;
 	return {
 		stage, camera, state, raised: false,
-		hurt(kind) { place(state, meshes[0].geometry.attributes.position.array, new THREE.Vector3(0, 0, .09), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), kind); },
+		hurt(kind) { place(state, meshes[0].geometry.attributes.position.array, new THREE.Vector3(0, 0, .06), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), kind); },
 		/** @param speed metres per second  @param pitch looking down brings the hands up */
 		update(dt, speed, pitch) {
 			bob += speed * dt * 2.1; shown += (Math.min(1, speed / 3) - shown) * Math.min(1, dt * 8); raise += ((this.raised ? 1 : Math.max(0, Math.min(.5, -pitch - .25))) - raise) * Math.min(1, dt * 7);

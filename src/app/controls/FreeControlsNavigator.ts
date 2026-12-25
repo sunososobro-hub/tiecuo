@@ -69,6 +69,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly headBob: HeadBob = new HeadBob();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
+	/** Set by the on-screen button: phones have no key to hold */
+	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -181,6 +183,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.stopBobbing();
+		this.isCrouchToggled = false;
 		this.camera.position.x = spot.x;
 		this.eyeHeight = StandingEyeHeight;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
@@ -457,6 +460,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
+	private isCrouching(): boolean {
+		return this.isCrouchToggled || this.pressedKeys.has('KeyC');
+	}
+
 	private updateVelocity(deltaTime: number): void {
 		const isWalking = this.walkState === 'walking';
 		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
@@ -472,7 +479,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			this.pressedKeys.has('KeyC') ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			this.isCrouching() ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
@@ -502,7 +509,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			null;
 
 		if (this.walkState === 'walking') {
-			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.pressedKeys.has('KeyC'), deltaTime);
+			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?

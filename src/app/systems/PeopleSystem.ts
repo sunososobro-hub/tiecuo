@@ -94,6 +94,8 @@ export default class PeopleSystem extends System {
 			Object.assign(this.arms, arms);
 			Object.assign(this.homeArms, homeArms);
 			gameSupplies.taken = taken;
+			// what was eaten stays eaten before the story clock next runs (#36)
+			setDaysSheltered(gameSupplies, story / DAY);
 			this.home = home;
 			this.daySettled = story >= DAY;
 		}

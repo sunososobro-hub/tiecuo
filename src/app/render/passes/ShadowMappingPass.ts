@@ -188,7 +188,7 @@ export default class ShadowMappingPass extends Pass<{
 				[InstanceStructure.Generic]: this.genericInstanceMaterial,
 				[InstanceStructure.Advanced]: null
 			};
-			const material = materials[config.structure];
+			const material = materials[config?.structure ?? InstanceStructure.Generic];
 
 			if (!material) {
 				continue;

@@ -437,7 +437,7 @@ export default class GBufferPass extends Pass<{
 			};
 
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
-			const material = materials[config.structure];
+			const material = materials[config?.structure ?? InstanceStructure.Generic];
 			const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, instancedObject.matrixWorld);
 
 			this.renderer.useMaterial(material);

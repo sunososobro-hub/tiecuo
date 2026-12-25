@@ -15,5 +15,5 @@ jobs:
           curl -fsSL --retry 3 -o index.csv https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/A964612F-0D64-4C81-BFE5-6C1F2BA61DED/resource/A0B94F67-8ADF-48A1-8DF0-C60719AD2B28/download
           grep '^不分幅' index.csv | grep -o 'https:.*zip' | tr -d '\r' > urls.txt; n=0
           while read -r u; do n=$((n+1)); e=$(python3 -c 'import sys,urllib.parse as p; print(p.quote(sys.argv[1], safe=":/"))' "$u")
-            curl -ksSfL --retry 3 -o $n.zip "$e"; echo "== $u"; ls -l $n.zip; unzip -l $n.zip | head -20; mkdir $n; unzip -q $n.zip -d $n
+            echo "== $u"; code=$(curl -sS --retry 3 -D h.txt -o $n.zip -w "%{http_code}" "$e"); echo $code; [ $code = 200 ] || { cat h.txt; head -c 600 $n.zip; continue; }; ls -l $n.zip; unzip -l $n.zip | head -20; mkdir $n; unzip -q $n.zip -d $n
             for f in $(find $n -type f | head -8); do echo "-- $f"; head -c 300 "$f" | strings | head -8; done; done < urls.txt

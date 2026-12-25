@@ -6,6 +6,7 @@ import TileSystem from "./TileSystem";
 import UISystem from "./UISystem";
 import TileObjectsSystem from "./TileObjectsSystem";
 import TileBuilding from "../world/TileBuilding";
+import devTools from "~/app/ui/devTools";
 
 export default class PickingSystem extends System {
 	private enablePicking: boolean = true;
@@ -83,7 +84,7 @@ export default class PickingSystem extends System {
 	}
 
 	private updatePointer(): void {
-		if (this.hoveredObjectId > 0 && this.enablePicking) {
+		if (devTools && this.hoveredObjectId > 0 && this.enablePicking) {
 			this.systemManager.getSystem(CursorStyleSystem).enablePointer();
 		} else {
 			this.systemManager.getSystem(CursorStyleSystem).disablePointer();
@@ -91,6 +92,11 @@ export default class PickingSystem extends System {
 	}
 
 	private onClick(): void {
+		// A selected house only opens the map data panel, which players do not get
+		if (!devTools) {
+			return;
+		}
+
 		if (this.hoveredObjectId === 0 || this.hoveredObjectId === this.selectedObjectId) {
 			this.clearSelection();
 			return;

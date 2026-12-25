@@ -2,6 +2,7 @@ import React, {useContext} from "react";
 import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
+import devTools from "~/app/ui/devTools";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -35,10 +36,10 @@ const FlightPanel: React.FC = () => {
 
 	return <>
 		<div className={styles.flightPanel}>
-			<button className={styles.button} onClick={(): void => actions.toggleFlight()}>
+			{(devTools || !isFlying) && <button className={styles.button} onClick={(): void => actions.toggleFlight()}>
 				{isFlying ? '切到地圖模式' : '切到飛行模式'}
-			</button>
-			{isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
+			</button>}
+			{devTools && isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
 			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
 				{walkState === 'off' ? '🧍 小黃人' : '收起小黃人'}
 			</button>}

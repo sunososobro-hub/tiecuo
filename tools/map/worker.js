@@ -1,9 +1,9 @@
 /* tiecuo-map: our own map tiles in the R2 bucket tiecuo-tiles. Same idea as meshmoor-upload.
  * Anybody can read (the tiles are OpenStreetMap data, ODbL). Writing needs the short-lived token (OIDC) GitHub signs for a
- * workflow run of this repository on yangmei-street, so there is no password to keep.
+ * workflow run of this repository on main, so there is no password to keep.
  *   t/<sha256, first 40>.pmtiles   one cut of the map, never replaced or deleted here
  *   v/map.json                     which cut is live: {file, area, timestamp}. Browsers keep it for a minute at most */
-const REPO = 'sunososobro-hub/tiecuo', OWNER_ID = '243713070', REF = 'refs/heads/yangmei-street';
+const REPO = 'sunososobro-hub/tiecuo', OWNER_ID = '243713070', REF = 'refs/heads/main';
 const AUD = 'tiecuo-map', ISS = 'https://token.actions.githubusercontent.com';
 const TILES = /^t\/[0-9a-f]{40}\.pmtiles$/, LIVE = 'v/map.json', SKEW_S = 60, MAX_LIVE_BYTES = 4096;
 const CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range, If-Match, If-None-Match', 'Access-Control-Expose-Headers': 'ETag, Content-Range, Content-Length', 'Access-Control-Max-Age': '86400'};

@@ -2,13 +2,13 @@
 name: map-shots
 on:
   push:
-    branches: [yangmei-street]
+    branches: [main]
     paths: [tools/map/shots.mjs, src/lib/tile-processing/vector/providers/fetchVectorTile.ts, .github/workflows/map-shots.yml]
   workflow_dispatch:
 concurrency: {group: map-shots, cancel-in-progress: true}
 jobs:
   shots:
-    if: github.ref == 'refs/heads/yangmei-street'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: {contents: write}

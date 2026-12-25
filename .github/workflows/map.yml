@@ -1,9 +1,9 @@
-# Cut our own map tiles and put them in R2. Runs when tools/map/area.json (or anything else here) changes on yangmei-street.
+# Cut our own map tiles and put them in R2. Runs when tools/map/area.json (or anything else here) changes on main.
 # Read docs/map-data.md first.
 name: map
 on:
   push:
-    branches: [yangmei-street]
+    branches: [main]
     paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, .github/workflows/map.yml]
   workflow_dispatch:
 concurrency: {group: map, cancel-in-progress: false}
@@ -11,7 +11,7 @@ env:
   PLANETILER: c7251a69b0f7ed4001013dc1febd9da356f31313      # StrandedKitty/planetiler, the one with StreetsProfile
 jobs:
   cut:
-    if: github.ref == 'refs/heads/yangmei-street'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: {contents: read, id-token: write}

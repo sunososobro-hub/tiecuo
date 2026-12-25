@@ -15,6 +15,8 @@ export const SIZES = {
 export const ROOMS = {
 	雜貨店: [['bar_counter', 'bar_shelf'], ['display_case', 'bar_shelf', 'cargo_crates', 'roll_cage']],
 	五金行: [['bar_counter', 'bar_shelf'], ['cargo_crates', 'roll_cage', 'display_case']],
+	營區: [['staff_locker', 'prop_trunk'], ['staff_locker', 'cargo_crates']],
+	派出所: [['bar_counter', 'staff_locker'], ['bookcase', 'staff_locker', 'prop_trunk']],
 	服飾店: [['costume_rack', 'display_case'], ['costume_rack', 'folding_screen', 'wardrobe_clothes']],
 	小吃店: [['round_table', 'kitchen_counter'], ['buffet_table', 'round_table', 'bar_shelf']],
 	倉庫: [['cargo_crates', 'roll_cage'], ['cargo_crates', 'luggage_pile', 'prop_trunk', 'staff_locker']],
@@ -44,7 +46,7 @@ export function createRandom(seed) {
 const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 
 /** `floors` are the letters of the upper floors from the bottom up: w wide window, t two windows, b balcony */
-export function planInterior(floors, seed) {
+export function planInterior(floors, seed, shop) {
 	const random = createRandom(seed), pick = list => list[Math.floor(random() * list.length)];
 	const boxes = [], solids = [], surfaces = [], ramps = [], items = [], rooms = [], lamps = [];
 	const box = (x0, x1, y0, y1, z0, z1, color, solid = true, texture = PLASTERED) => {
@@ -117,7 +119,7 @@ export function planInterior(floors, seed) {
 		const keep = [{x0: -.5, x1: .5, z0: PARTITION - 1, z1: STAIR.z1}, {x0: -.6, x1: .6, z0: front - 1.1, z1: front}];
 		if (level + 1 < levels) keep.push({...strip(side(level)), z0: STAIR.z0 - .9, z1: STAIR.z1});
 		if (level > 0) keep.push({...strip(side(level - 1)), z0: STAIR.z0, z1: STAIR.z1 + .9});
-		const frontRoom = level ? pick(UPPER_FRONT) : pick(SHOPS);
+		const drawn = level ? pick(UPPER_FRONT) : pick(SHOPS), frontRoom = !level && shop || drawn;      // drawn either way: the rest of the house stays the same
 		let backRoom = level ? pick(UPPER_BACK) : pick(['廚房', '儲藏室', '浴室']);
 		if (backRoom === frontRoom) backRoom = '儲藏室';
 		for (const [type, z0, z1] of [[frontRoom, PARTITION + WALL / 2, front], [backRoom, -DEPTH + WALL, PARTITION - WALL / 2]]) {

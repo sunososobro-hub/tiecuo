@@ -1,0 +1,227 @@
+// 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
+import React, {useContext, useEffect, useRef} from "react";
+import Pbf from 'pbf';
+import {ActionsContext} from "~/app/ui/UI";
+import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
+import PBFTileDecoder from "~/lib/tile-processing/vector/providers/pbf/PBFTileDecoder";
+import {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
+import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
+import {getPlaces, Place} from "~/lib/game/survival";
+import styles from './Minimap.scss';
+
+const proto = require('~/lib/tile-processing/vector/providers/pbf/vector_tile.js').Tile;
+
+const Zoom = 16;
+/** Metres from the centre of the map to its rim */
+const Range = 180;
+/** Canvas pixels, shown smaller by CSS */
+const Size = 320;
+
+const Marks: Record<Place['kind'], {letter: string; color: string}> = {
+	food: {letter: '食', color: '#e08a2b'},
+	medicine: {letter: '藥', color: '#2f9e63'},
+	water: {letter: '水', color: '#2f7fd0'},
+	hospital: {letter: '醫', color: '#d04545'},
+	police: {letter: '警', color: '#4b55b8'},
+	school: {letter: '學', color: '#8a5ab0'}
+};
+
+/** Shapes of one vector tile, in parts of the tile (0 to 1, east and south) */
+interface Shapes {
+	areas: {path: Path2D; color: string}[];
+	roads: {path: Path2D; width: number}[];
+}
+
+function toShapes(tile: VectorTile.Tile): Shapes {
+	const shapes: Shapes = {areas: [], roads: []};
+	const trace = (path: Path2D, points: VectorTile.Point[]): void => {
+		points.forEach(([x, y], i) => i === 0 ? path.moveTo(x, y) : path.lineTo(x, y));
+	};
+
+	for (const layer of tile.layers.values()) {
+		for (const feature of layer.features) {
+			const type = feature.tags.type;
+			const path = new Path2D();
+
+			if (feature.type === VectorTile.FeatureType.Polygon) {
+				const color = type === 'building' ? '#8d8a82' : type === 'water' ? '#3f6f9a' : null;
+
+				if (color) {
+					(feature.geometry as VectorTile.Point[][]).forEach(ring => trace(path, ring));
+					shapes.areas.push({path, color});
+				}
+			} else if (feature.type === VectorTile.FeatureType.LineString && type === 'path') {
+				const kind = String(feature.tags.pathType);
+				const width = /motorway|trunk|primary|secondary|tertiary/.test(kind) ? 12 : /foot|path|steps|cycle/.test(kind) ? 2 : 7;
+
+				(feature.geometry as VectorTile.Point[][]).forEach(line => trace(path, line));
+				shapes.roads.push({path, width});
+			}
+		}
+	}
+
+	return shapes;
+}
+
+/** Fractional tile numbers of a place, and how many metres one tile is there */
+function toTile(lat: number, lon: number): {x: number; y: number; metres: number} {
+	const rad = lat * Math.PI / 180;
+	const count = 2 ** Zoom;
+
+	return {
+		x: (lon + 180) / 360 * count,
+		y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * count,
+		metres: 40075016.68 * Math.cos(rad) / count
+	};
+}
+
+/** A round map in the top left corner that turns with the view: what is ahead is up */
+const Minimap: React.FC = () => {
+	const actions = useContext(ActionsContext);
+	const canvas = useRef<HTMLCanvasElement>(null);
+
+	useEffect(() => {
+		const context = canvas.current.getContext('2d');
+		const tiles = new Map<string, Shapes>();
+
+		const load = async (x: number, y: number, key: string): Promise<void> => {
+			tiles.set(key, null);
+
+			try {
+				const data = await fetchVectorTile(x, y, Zoom);
+
+				if (data) {
+					// coordinates in parts of a tile, so the tile size is 1
+					tiles.set(key, toShapes(PBFTileDecoder.decode(proto.read(new Pbf(data)), PBFTagTypesMap, 1)));
+				}
+			} catch (e) {
+				console.warn('No small map for tile', key, e);
+				window.setTimeout(() => tiles.delete(key), 30000);
+			}
+		};
+
+		const draw = (): void => {
+			const view = actions.getViewpoint();
+
+			canvas.current.style.visibility = view ? 'visible' : 'hidden';
+
+			if (!view) {
+				return;
+			}
+
+			const centre = toTile(view.lat, view.lon);
+			const scale = Size / 2 / Range * centre.metres;
+			const heading = view.heading * Math.PI / 180;
+
+			context.setTransform(1, 0, 0, 1, 0, 0);
+			context.clearRect(0, 0, Size, Size);
+			context.translate(Size / 2, Size / 2);
+			context.rotate(-heading);
+			context.scale(scale, scale);
+			context.translate(-centre.x, -centre.y);
+
+			const near: {x: number; y: number; shapes: Shapes}[] = [];
+
+			for (let x = Math.floor(centre.x) - 1; x <= Math.floor(centre.x) + 1; x++) {
+				for (let y = Math.floor(centre.y) - 1; y <= Math.floor(centre.y) + 1; y++) {
+					const key = `${x}/${y}`;
+
+					if (!tiles.has(key)) {
+						load(x, y, key);
+					} else if (tiles.get(key)) {
+						near.push({x, y, shapes: tiles.get(key)});
+					}
+				}
+			}
+
+			// areas of all tiles first, so a tile drawn later does not cover the roads of the one before
+			for (const pass of ['areas', 'roads'] as const) {
+				for (const {x, y, shapes} of near) {
+					context.save();
+					context.translate(x, y);
+
+					if (pass === 'areas') {
+						for (const {path, color} of shapes.areas) {
+							context.fillStyle = color;
+							context.fill(path);
+						}
+					} else {
+						context.strokeStyle = '#e8e4d8';
+						context.lineCap = 'round';
+
+						for (const {path, width} of shapes.roads) {
+							context.lineWidth = width / centre.metres;
+							context.stroke(path);
+						}
+					}
+
+					context.restore();
+				}
+			}
+
+			context.setTransform(1, 0, 0, 1, 0, 0);
+			context.font = 'bold 18px system-ui, sans-serif';
+			context.textAlign = 'center';
+			context.textBaseline = 'middle';
+
+			const mark = (dx: number, dy: number, text: string, color: string): void => {
+				context.fillStyle = color;
+				context.beginPath();
+				context.arc(Size / 2 + dx, Size / 2 + dy, 14, 0, Math.PI * 2);
+				context.fill();
+				context.fillStyle = '#fff';
+				context.fillText(text, Size / 2 + dx, Size / 2 + dy + 1);
+			};
+			const rim = Size / 2 - 18;
+			const offset = (x: number, y: number): [number, number] => [
+				(x * Math.cos(heading) + y * Math.sin(heading)) * scale,
+				(y * Math.cos(heading) - x * Math.sin(heading)) * scale
+			];
+			// Those in range are all drawn; of a kind with none in range, the nearest sits on the rim
+			const far = new Map<Place['kind'], {dx: number; dy: number; distance: number}>();
+			const seen = new Set<Place['kind']>();
+
+			for (const place of getPlaces()) {
+				const at = toTile(place.lat, place.lon);
+				const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
+				const distance = Math.hypot(dx, dy);
+
+				if (distance <= rim) {
+					seen.add(place.kind);
+					mark(dx, dy, Marks[place.kind].letter, Marks[place.kind].color);
+				} else if (!far.has(place.kind) || distance < far.get(place.kind).distance) {
+					far.set(place.kind, {dx, dy, distance});
+				}
+			}
+
+			for (const [kind, {dx, dy, distance}] of Array.from(far)) {
+				if (!seen.has(kind)) {
+					mark(dx / distance * rim, dy / distance * rim, Marks[kind].letter, Marks[kind].color);
+				}
+			}
+
+			mark(...offset(0, -Range * 0.8 / centre.metres), '北', '#222');
+
+			// the player, always pointing up
+			context.fillStyle = '#ffd400';
+			context.strokeStyle = '#222';
+			context.lineWidth = 3;
+			context.beginPath();
+			context.moveTo(Size / 2, Size / 2 - 17);
+			context.lineTo(Size / 2 + 12, Size / 2 + 12);
+			context.lineTo(Size / 2, Size / 2 + 5);
+			context.lineTo(Size / 2 - 12, Size / 2 + 12);
+			context.closePath();
+			context.stroke();
+			context.fill();
+		};
+
+		const timer = window.setInterval(draw, 100);
+
+		return () => window.clearInterval(timer);
+	}, []);
+
+	return <canvas ref={canvas} className={styles.minimap} width={Size} height={Size}/>;
+}
+
+export default React.memo(Minimap);

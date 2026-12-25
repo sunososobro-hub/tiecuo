@@ -35,6 +35,8 @@ export const WalkSpeed = 1.2;
 /** Metres covered by one whole walking motion (two steps) */
 const StrideLength = 1.4;
 const IdleSeconds = 4;
+/** A careful person steps away from somebody closer than this, metres */
+const KeepAway = 2.5;
 const PeoplePerBuilding = 2;
 const PlaceTries = 8;
 /** 估：同一時間在外面走動的人佔幾成，其他人在家裡或出門了 */
@@ -159,7 +161,7 @@ export default class Crowd {
 	/**
 	 * @param scale map units per metre here (the map is stretched away from the equator)
 	 */
-	public update(x: number, z: number, scale: number, deltaTime: number): void {
+	public update(x: number, z: number, scale: number, deltaTime: number, wary: (walker: Walker) => boolean = (): boolean => false): void {
 		while (this.walkers.length < Count) {
 			this.walkers.push(this.place(x, z, scale, this.walkers.length));
 		}
@@ -186,6 +188,11 @@ export default class Crowd {
 			if (far || walker.hidden || !this.allows(walker, walker.x, walker.z)) {
 				this.walkers[i] = this.place(x, z, scale, i);
 				continue;
+			}
+
+			if (Math.hypot(walker.x - x, walker.z - z) < KeepAway * scale && wary(walker)) {
+				walker.heading = Math.atan2(walker.x - x, walker.z - z);
+				walker.walking = true;
 			}
 
 			if (!walker.walking) {

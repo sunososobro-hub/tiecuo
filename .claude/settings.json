@@ -1,0 +1,4 @@
+{"permissions":{"allow":[
+  "Bash(gh api repos/sunososobro-hub/tiecuo/pulls/*/merge:*)",
+  "Bash(gh api repos/sunososobro-hub/tiecuo/actions/workflows/deploy.yml/dispatches:*)"
+]}}

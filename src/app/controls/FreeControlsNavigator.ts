@@ -9,8 +9,10 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
 import getOpenYaw from "~/app/controls/openYaw";
+import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
-import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
+import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
+import getWalkSpeed, {RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -24,10 +26,7 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
-// Walking: speed and near plane in meters, and how far a click may move and still be a click
-// The same pace as on the sample street, src/street/street.js
-const WalkSpeed = 3.2;
-const RunSpeed = 6.5;
+// Walking: near plane in meters, and how far a click may move and still be a click
 // A thumb pushed this far past the stick's edge runs, as phones have no Shift
 const StickRunDistance = StickRadius * 1.6;
 const WalkNearPlane = 0.3;
@@ -462,6 +461,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const {x, y, startX, startY} = this.stickTouch;
 
+		// On the street a thumb that only rests or trembles must not make the person creep
+		if (this.walkState === 'walking') {
+			return getStickVector(x - startX, startY - y, StickRadius);
+		}
+
 		return [
 			MathUtils.clamp((x - startX) / StickRadius, -1, 1),
 			MathUtils.clamp((startY - y) / StickRadius, -1, 1)
@@ -493,7 +497,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			this.isCrouching() ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);

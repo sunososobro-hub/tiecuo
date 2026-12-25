@@ -32,8 +32,6 @@ import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
-	tileServerEndpoint: string;
-	vectorTilesEndpointTemplate: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
 

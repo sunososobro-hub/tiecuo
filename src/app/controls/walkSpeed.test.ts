@@ -1,4 +1,4 @@
-import getWalkSpeed, {BackSpeed, RunSpeed, WalkSpeed, getWalkRate} from "./walkSpeed";
+import getWalkSpeed, {BackSpeed, RunSpeed, WalkSpeed, getWalkRate, getKeyTurnSpeed} from "./walkSpeed";
 import {CrouchSpeed} from "./crouch";
 
 describe('Walking speed', () => {
@@ -24,5 +24,12 @@ describe('Walking rate', () => {
 	test('stopping is quicker than setting off', () => {
 		expect(getWalkRate(0, 0)).toBeGreaterThan(getWalkRate(1, 0));
 		expect(getWalkRate(0, -0.5)).toBe(getWalkRate(1, 0));
+	});
+});
+
+describe('Turning with the arrow keys', () => {
+	test('is quicker on foot: half a turn in under two seconds', () => {
+		expect(Math.PI / getKeyTurnSpeed(true)).toBeLessThan(2);
+		expect(getKeyTurnSpeed(false)).toBe(0.8);
 	});
 });

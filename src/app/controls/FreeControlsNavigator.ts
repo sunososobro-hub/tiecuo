@@ -12,14 +12,13 @@ import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
-import getWalkSpeed, {getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
+import getWalkSpeed, {getKeyTurnSpeed, getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
 const StickRadius = 60;
 const WheelSpeedFactor = 1.2;
 const FastMovementFactor = 4;
-const KeyTurnSpeed = 0.8;
 const Acceleration = 8;
 // Used in place of the distance to the ground when looking at the sky
 const MinHashPitch = MathUtils.toRad(5);
@@ -579,8 +578,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// After a stall the camera must not jump through half of the town
 		const deltaTime = Math.min(frameTime, MaxTimeStep);
 
-		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * KeyTurnSpeed * deltaTime;
-		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * KeyTurnSpeed * deltaTime;
+		const turn = getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
+		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * turn;
+		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * turn;
 		this.pitch = MathUtils.clamp(
 			this.pitch,
 			MathUtils.toRad(Config.MinFreeCameraPitch),

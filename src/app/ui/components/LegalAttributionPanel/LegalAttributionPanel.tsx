@@ -12,7 +12,7 @@ const LegalAttribution: React.FC = () => {
 		{' '}
 		© <a href={'https://data.gov.tw/dataset/178729'} target={'_blank'}>內政部 2026 年版 DTM</a>
 		{' '}
-		© <span>Powered by Esri</span>
+		<a href={'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'} target={'_blank'}>Terrain Tiles</a>
 		{' '}
 		<a href={'/licenses.html'} target={'_blank'}>授權聲明</a>
 	</Panel>

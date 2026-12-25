@@ -53,7 +53,6 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/textures', to: path.resolve(__dirname, 'build/textures')},
 				{from: './src/resources/models', to: path.resolve(__dirname, 'build/models')},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
-				{from: './src/resources/misc', to: path.resolve(__dirname, 'build/misc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},

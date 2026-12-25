@@ -12,3 +12,6 @@ export default function stepEyeHeight(current: number, isCrouching: boolean, del
 
 	return target + (current - target) * Math.exp(-Rate * deltaTime);
 }
+
+/** How loud a crouched step is beside a standing one: sneaking is quiet */
+export const CrouchStepLoudness = 0.35;

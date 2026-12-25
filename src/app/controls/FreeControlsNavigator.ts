@@ -478,7 +478,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
-	private isCrouching(): boolean {
+	public isCrouching(): boolean {
 		return this.isCrouchToggled || this.pressedKeys.has('KeyC');
 	}
 

@@ -12,5 +12,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - run: |
-          curl -fsSL --retry 3 -D head.txt -o dtm.bin https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/A964612F-0D64-4C81-BFE5-6C1F2BA61DED/resource/A0B94F67-8ADF-48A1-8DF0-C60719AD2B28/download
-          cat dtm.bin; for u in $(grep -o "https:[^,\r\n]*zip" dtm.bin); do echo "== $u"; curl -ksSIL --max-time 40 "$u" | grep -iE "^HTTP|length|type|disposition"; done
+          curl -fsSL --retry 3 -o index.csv https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/A964612F-0D64-4C81-BFE5-6C1F2BA61DED/resource/A0B94F67-8ADF-48A1-8DF0-C60719AD2B28/download
+          grep '^不分幅' index.csv | grep -o 'https:.*zip' | tr -d '\r' > urls.txt; n=0
+          while read -r u; do n=$((n+1)); e=$(python3 -c 'import sys,urllib.parse as p; print(p.quote(sys.argv[1], safe=":/"))' "$u")
+            curl -ksSfL --retry 3 -o $n.zip "$e"; echo "== $u"; ls -l $n.zip; unzip -l $n.zip | head -20; mkdir $n; unzip -q $n.zip -d $n
+            for f in $(find $n -type f | head -8); do echo "-- $f"; head -c 300 "$f" | strings | head -8; done; done < urls.txt

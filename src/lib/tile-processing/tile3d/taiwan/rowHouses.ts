@@ -14,6 +14,8 @@ const MaxDoubleDepth = 32;
 const MaxFrontRoadDistance = 15;
 const MinFrontage = 8;
 const MinRectangularity = 0.65;
+// The wings of an L-shaped block must be closer to a rectangle than a block cut as a whole
+const MinWingRectangularity = 0.8;
 const HouseWidth = 4.5;
 const MinHouseArea = 15;
 const MaxRoadDistance = 40;
@@ -68,10 +70,10 @@ export function clip(points: Point[], axis: Point, limit: number, side: number):
 	return result;
 }
 
-/** Angle of the road segment closest to a point, or null if there is none within reach */
-export function getRoadAngle([x, y]: Point, roads: VectorPolyline[], reach: number): number | null {
+/** The closest point on a road and the angle of the road there, or null if there is none within reach */
+function getClosestRoad([x, y]: Point, roads: VectorPolyline[], reach: number): {point: Point; angle: number} | null {
 	let best = reach;
-	let angle: number = null;
+	let closest: {point: Point; angle: number} = null;
 
 	for (const road of roads) {
 		for (let i = 1; i < road.nodes.length; i++) {
@@ -80,16 +82,22 @@ export function getRoadAngle([x, y]: Point, roads: VectorPolyline[], reach: numb
 			const dx = b.x - a.x;
 			const dy = b.y - a.y;
 			const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-			const distance = Math.hypot(a.x + dx * t - x, a.y + dy * t - y);
+			const point: Point = [a.x + dx * t, a.y + dy * t];
+			const distance = Math.hypot(point[0] - x, point[1] - y);
 
 			if (distance < best) {
 				best = distance;
-				angle = Math.atan2(dy, dx);
+				closest = {point, angle: Math.atan2(dy, dx)};
 			}
 		}
 	}
 
-	return angle;
+	return closest;
+}
+
+/** Angle of the road segment closest to a point, or null if there is none within reach */
+export function getRoadAngle(point: Point, roads: VectorPolyline[], reach: number): number | null {
+	return getClosestRoad(point, roads, reach)?.angle ?? null;
 }
 
 function getSpan(points: Point[], axis: Point): [number, number] {
@@ -171,36 +179,25 @@ export function isPlain(d: VectorArea['descriptor']): boolean {
 		d.buildingFacadeColor === 0xffffff;
 }
 
-function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number): VectorArea[] {
-	const d = area.descriptor;
-
-	if (!isPlain(d) || !area.osmReference || area.rings.length !== 1 || area.rings[0].type !== VectorAreaRingType.Outer) {
-		return [area];
-	}
-
-	const points: Point[] = area.rings[0].nodes.map(n => [n.x, n.y]);
-	const first = points[0];
-	const last = points[points.length - 1];
-
-	if (first[0] === last[0] && first[1] === last[1]) {
-		points.pop();
-	}
-
-	const size = Math.abs(getSignedArea(points)) / scale ** 2;
-
-	if (size <= MinArea || size > MaxArea) {
-		return [area];
-	}
-
-	const center: Point = [
+function getCenter(points: Point[]): Point {
+	return [
 		points.reduce((s, p) => s + p[0], 0) / points.length,
 		points.reduce((s, p) => s + p[1], 0) / points.length
 	];
-	// Distance from the middle of a deep block to its road
-	const roadAngle = getRoadAngle(center, roads, (MaxRoadDistance + MaxDepth / 2) * scale);
+}
 
-	if (roadAngle === null || isInCompound(center, compounds, roads, CompoundReach * scale)) {
-		return [area];
+interface HousePart {
+	index: number;
+	points: Point[];
+}
+
+/** Cuts an outline into houses along its nearest road, or null if it is not the shape of a row of houses */
+function cutRow(points: Point[], roads: VectorPolyline[], minRectangularity: number, scale: number): HousePart[] | null {
+	// Distance from the middle of a deep block to its road
+	const roadAngle = getRoadAngle(getCenter(points), roads, (MaxRoadDistance + MaxDepth / 2) * scale);
+
+	if (roadAngle === null) {
+		return null;
 	}
 
 	// Follow the walls: take the direction of the longest wall which runs about along the road
@@ -226,6 +223,7 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 	const [near, far] = getSpan(points, across);
 	const frontage = (end - start) / scale;
 	const depth = (far - near) / scale;
+	const size = Math.abs(getSignedArea(points)) / scale ** 2;
 
 	const isDouble = depth > MaxDepth && depth <= MaxDoubleDepth && [near, far].every(side => {
 		const u = (start + end) / 2;
@@ -235,13 +233,13 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 		return faced !== null && Math.abs(Math.atan(Math.tan(faced - angle))) < SnapAngle;
 	});
 
-	if (depth < MinDepth || (depth > MaxDepth && !isDouble) || frontage < MinFrontage || size / (frontage * depth) < MinRectangularity) {
-		return [area];
+	if (depth < MinDepth || (depth > MaxDepth && !isDouble) || frontage < MinFrontage || size / (frontage * depth) < minRectangularity) {
+		return null;
 	}
 
 	const count = Math.max(2, Math.round(frontage / HouseWidth));
 	const step = (end - start) / count;
-	const houses: VectorArea[] = [];
+	const houses: HousePart[] = [];
 
 	const middle = (near + far) / 2;
 	const rows = isDouble ? [clip(points, across, middle, -1), clip(points, across, middle, 1)] : [points];
@@ -250,28 +248,138 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 		for (let i = 0; i < count; i++) {
 			const part = clip(clip(row, along, start + step * i, 1), along, start + step * (i + 1), -1);
 
-			if (part.length < 3 || Math.abs(getSignedArea(part)) / scale ** 2 < MinHouseArea) {
-				continue;
+			if (part.length >= 3 && Math.abs(getSignedArea(part)) / scale ** 2 >= MinHouseArea) {
+				houses.push({index: rowIndex * 1000 + i, points: part});
 			}
-
-			part.push(part[0]);
-
-			houses.push({
-				type: 'area',
-				osmReference: {
-					type: OSMReferenceType.Way,
-					id: getHouseId(area.osmReference.type, area.osmReference.id, rowIndex * 1000 + i)
-				},
-				descriptor: {...d, ombb: undefined, poi: undefined},
-				rings: [{
-					type: VectorAreaRingType.Outer,
-					nodes: part.map(([x, y]) => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
-				}]
-			});
 		}
 	});
 
 	return houses;
+}
+
+/** Is there only one stretch of the outline on this side of the line? Otherwise clipping glues separate parts together */
+function isOnePart(points: Point[], axis: Point, limit: number, side: number, tolerance: number): boolean {
+	const isIn = points.map(p => side * (p[0] * axis[0] + p[1] * axis[1] - limit) > tolerance);
+
+	return isIn.filter((value, i) => value && !isIn[(i + 1) % isIn.length]).length === 1;
+}
+
+/** Removes corners where the outline runs out and straight back, which clipping along a wall leaves behind */
+function removeSpikes(points: Point[], width: number): Point[] {
+	const spike = points.findIndex((p, i) => {
+		const a = points[(i + points.length - 1) % points.length];
+		const b = points[(i + 1) % points.length];
+		const [ax, ay, bx, by] = [a[0] - p[0], a[1] - p[1], b[0] - p[0], b[1] - p[1]];
+
+		return ax * bx + ay * by >= 0 &&
+			Math.abs(ax * by - ay * bx) <= width * Math.max(Math.hypot(ax, ay), Math.hypot(bx, by));
+	});
+
+	return spike < 0 || points.length <= 3 ? points : removeSpikes(points.filter((_, i) => i !== spike), width);
+}
+
+/** Can the houses of a wing get to their road without going through the other wing? */
+function hasOwnRoad(wing: Point[], other: Point[], roads: VectorPolyline[], scale: number): boolean {
+	const center = getCenter(wing);
+	const road = getClosestRoad(center, roads, (MaxRoadDistance + MaxDepth / 2) * scale);
+
+	return road !== null && !other.some((a, i) => isCrossing(center, road.point, a, other[(i + 1) % other.length]));
+}
+
+/**
+ * Cuts an L-shaped block into two wings at its inner corner, each a row along its own road. Null if a wing doesn't
+ * make a row. Only one cut, so U shapes stay whole: those may be old courtyard houses.
+ */
+function cutWings(points: Point[], roads: VectorPolyline[], scale: number): HousePart[] | null {
+	const orientation = Math.sign(getSignedArea(points));
+	let best: HousePart[] = null;
+	let bestFill = 0;
+
+	points.forEach((corner, i) => {
+		const previous = points[(i + points.length - 1) % points.length];
+		const next = points[(i + 1) % points.length];
+		const turn = (corner[0] - previous[0]) * (next[1] - corner[1]) - (corner[1] - previous[1]) * (next[0] - corner[0]);
+
+		if (turn * orientation >= 0) {
+			return;
+		}
+
+		for (const neighbour of [previous, next]) {
+			const length = Math.hypot(corner[0] - neighbour[0], corner[1] - neighbour[1]);
+
+			if (length === 0) {
+				continue;
+			}
+
+			// Go on straight along the wall
+			const axis: Point = [(neighbour[1] - corner[1]) / length, (corner[0] - neighbour[0]) / length];
+			const limit = corner[0] * axis[0] + corner[1] * axis[1];
+
+			if (![-1, 1].every(side => isOnePart(points, axis, limit, side, 0.5 * scale))) {
+				continue;
+			}
+
+			const wings = [-1, 1].map(side => removeSpikes(clip(points, axis, limit, side), 0.5 * scale));
+
+			if (!hasOwnRoad(wings[0], wings[1], roads, scale) || !hasOwnRoad(wings[1], wings[0], roads, scale)) {
+				continue;
+			}
+
+			const rows = wings.map(wing => cutRow(wing, roads, MinWingRectangularity, scale));
+
+			if (rows.includes(null)) {
+				continue;
+			}
+
+			// How well the two wings are filled by houses decides which of them gets the corner
+			const fill = rows.flat().reduce((sum, part) => sum + Math.abs(getSignedArea(part.points)), 0) / scale ** 2;
+
+			if (fill > bestFill + 0.01) {
+				bestFill = fill;
+				best = rows.flatMap((row, w) => row.map(part => ({...part, index: part.index + 2000 * (w + 1)})));
+			}
+		}
+	});
+
+	return best;
+}
+
+function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number): VectorArea[] {
+	const d = area.descriptor;
+
+	if (!isPlain(d) || !area.osmReference || area.rings.length !== 1 || area.rings[0].type !== VectorAreaRingType.Outer) {
+		return [area];
+	}
+
+	const points: Point[] = area.rings[0].nodes.map(n => [n.x, n.y]);
+	const first = points[0];
+	const last = points[points.length - 1];
+
+	if (first[0] === last[0] && first[1] === last[1]) {
+		points.pop();
+	}
+
+	const size = Math.abs(getSignedArea(points)) / scale ** 2;
+
+	if (size <= MinArea || size > MaxArea || isInCompound(getCenter(points), compounds, roads, CompoundReach * scale)) {
+		return [area];
+	}
+
+	const houses = cutRow(points, roads, MinRectangularity, scale) ?? cutWings(points, roads, scale);
+
+	return houses?.map(house => ({
+		type: 'area',
+		osmReference: {
+			type: OSMReferenceType.Way,
+			id: getHouseId(area.osmReference.type, area.osmReference.id, house.index)
+		},
+		descriptor: {...d, ombb: undefined, poi: undefined},
+		rings: [{
+			type: VectorAreaRingType.Outer,
+			nodes: [...house.points, house.points[0]].map(([x, y]) =>
+				({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
+		}]
+	})) ?? [area];
 }
 
 export default function splitRowHouses(

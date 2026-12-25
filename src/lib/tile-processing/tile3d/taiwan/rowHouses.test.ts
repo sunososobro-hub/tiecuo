@@ -66,6 +66,49 @@ describe('Row houses', () => {
 		expect(splitRowHouses([block(36, 28)], [road], 1)).toHaveLength(1);
 	});
 
+	describe('L-shaped blocks', () => {
+		const shape = (points: [number, number][]): VectorArea => ({
+			...block(1, 1), rings: [{type: VectorAreaRingType.Outer, nodes: [...points, points[0]].map(p => node(...p))}]
+		});
+		const area = (a: VectorArea): number => Math.abs(a.rings[0].nodes.reduce((sum, n, i, all) => {
+			const next = all[(i + 1) % all.length];
+			return sum + n.x * next.y - next.x * n.y;
+		}, 0)) / 2;
+		const corner: [number, number][] = [[0, 0], [45, 0], [45, 12], [12, 12], [12, 40], [0, 40]];
+		const side = {...road, nodes: [node(-5, -100), node(-5, 100)]} as VectorPolyline;
+
+		it('should cut both wings along their own roads and leave nothing out', () => {
+			for (const points of [corner, [...corner].reverse()]) {
+				const whole = shape(points);
+				const houses = splitRowHouses([whole], [road, side], 1);
+				const sizes = houses.map(h => [0, 1].map(k => {
+					const values = h.rings[0].nodes.map(n => k ? n.y : n.x);
+					return Math.max(...values) - Math.min(...values);
+				}));
+
+				expect(houses.length).toBeGreaterThan(12);
+				expect(new Set(houses.map(h => h.osmReference.id)).size).toBe(houses.length);
+				expect(houses.reduce((sum, h) => sum + area(h), 0)).toBeCloseTo(area(whole));
+				// Narrow along the road, 12 m deep away from it, in both directions
+				expect(sizes.every(([w, h]) => Math.min(w, h) < 6 && Math.abs(Math.max(w, h) - 12) < 1e-6)).toBe(true);
+				expect(sizes.some(([w, h]) => w > h) && sizes.some(([w, h]) => w < h)).toBe(true);
+			}
+		});
+
+		it('should stay whole when a wing has no road of its own', () => {
+			expect(splitRowHouses([shape(corner)], [road], 1)).toHaveLength(1);
+			// The short wing behind the row could only reach the road through it
+			const behind = shape([[0, 0], [45, 0], [45, 12], [15, 12], [15, 27], [0, 27]]);
+			expect(splitRowHouses([behind], [road], 1)).toHaveLength(1);
+		});
+
+		it('should leave courtyard houses whole', () => {
+			const yard = shape([[0, 0], [45, 0], [45, 30], [36, 30], [36, 9], [9, 9], [9, 30], [0, 30]]);
+			const right = {...road, nodes: [node(50, -100), node(50, 100)]} as VectorPolyline;
+			expect(splitRowHouses([yard], [road, side, right], 1)).toHaveLength(1);
+		});
+	});
+
 	it('should leave a block whole next to a school or a sports field, unless a public road runs between', () => {
 		const at = (area: VectorArea, y: number): VectorArea => ({
 			...area, rings: [{...area.rings[0], nodes: area.rings[0].nodes.map(n => node(n.x, n.y + y))}]

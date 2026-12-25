@@ -74,7 +74,30 @@ describe('Taiwan town', () => {
 	});
 
 	it('should only mark built-up land unless made-up houses are asked for', () => {
-		expect(buildAll(grid, town, flat, false).map(feature => feature.type)).toEqual(['mask']);
+		const features = buildAll(grid, town, flat, false);
+
+		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
+		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
+			.every(instance => instance.instanceType === 'utilityPole')).toBe(true);
+	});
+
+	it('should put utility poles beside town roads, off every road and clear of walls', () => {
+		// A wall right beside one road: its arcade must stay clear
+		const shop = building(115 + 3.5, 130, 6);
+		const poles = <Tile3DInstance[]>buildAll(grid, [...town, shop], x => x, false).filter(f => f.type === 'instance');
+		const lines = Array.from({length: 8}, (_, i) => 40 + i * 75);
+
+		expect(poles.length).toBeGreaterThan(50);
+
+		for (const {x, y, z} of poles) {
+			expect(y).toBe(x);
+			expect(Math.min(x, z)).toBeGreaterThanOrEqual(0);
+			expect(Math.max(x, z)).toBeLessThan(Size);
+			expect(Math.min(...lines.map(v => Math.abs(x - v)), ...lines.map(v => Math.abs(z - v)))).toBeGreaterThan(3.2);
+			expect(Math.hypot(Math.max(118.5 - x, 0, x - 124.5), Math.max(130 - z, 0, z - 136))).toBeGreaterThanOrEqual(1.2);
+		}
+
+		expect(buildAll(grid, [], flat, false)).toHaveLength(0);
 	});
 
 	it('should be the same every time', () => {

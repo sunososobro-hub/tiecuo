@@ -42,10 +42,10 @@ uniform sampler2D tWaterNoise;
 #include <sampleCatmullRom>
 #include <getTBN>
 #include <textureNoTile>
-#include <sampleWaterNormal>
+#include <ground>
+#include <water>
 #include <RNM>
 #include <getScreenDoorFactor>
-#include <ground>
 
 // Layers of tMap, see ProjectedTextures
 #define ASPHALT 2
@@ -54,6 +54,7 @@ uniform sampler2D tWaterNoise;
 #define CONCRETE_UNMARKED_ROAD 18
 #define SOIL 23
 #define GRAVEL 33
+#define SHORE 40
 #define LAYER(id) float((id - 1) * 3)
 #define ROAD_LANES 8.
 #define LANE_METERS 3.
@@ -155,17 +156,22 @@ void main() {
 		//discard;
 	}
 
-	if (vTextureId == 0) {
-		vec2 normalizedUV = fract((vUv + detailTextureOffset) / (TILE_SIZE * DETAIL_UV_SCALE));
-		normalizedUV = vec2(normalizedUV.y, 1. - normalizedUV.x);
+	if (vTextureId == 0 || vTextureId == SHORE) {
+		// Meters to the bank; plain water is out of reach of any
+		float shore = vTextureId == SHORE ? vUv.x : WATER_OPEN;
 
-		vec3 waterNormal = sampleWaterNormal(tWaterNormal, tWaterNoise, normalizedUV, time);
-		vec3 mvWaterNormal = vec3(modelViewMatrix * vec4(normalBlendUnpackedRNM(vec3(0, 0, 1), waterNormal), 0));
+		if (shore < 0.) {
+			discard;
+		}
 
-		outColor = vec4(0.15, 0.2, 0.25, 0.5);
+		float size = TILE_SIZE * DETAIL_UV_SCALE;
+		vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
+		Water water = getWater(tWaterNormal, tWaterNoise, at, size, shore, length(fwidth(vPosition.xz)), time);
+
+		outColor = vec4(water.color, 0.5);
 		outGlow = vec3(0);
-		outNormal = packNormal(mvWaterNormal);
-		outRoughnessMetalnessF0 = vec3(0.05, 0, 0.03);
+		outNormal = packNormal(vec3(modelViewMatrix * vec4(water.normal, 0)));
+		outRoughnessMetalnessF0 = vec3(water.roughness, 0, WATER_F0);
 		outMotion = getMotionVector(vClipPos, vClipPosPrev);
 		outObjectId = 0u;
 

@@ -1,11 +1,14 @@
 // Pictures of the real map app with made-up map tiles, for places that cannot reach the tile servers. No real data, made-up hills.
 //   npm run build && node tools/preview.mjs <out folder> [name=lat,lon,pitch,yaw,distance ...]     WAIT=45000 ms per picture. Needs playwright and Chrome
+// TIME=2026-12-26T04:00Z sets the clock: the light on the map follows it. FLAT_LAND=1 takes the hills away
+// River country (issue #121) is at 24.72438,121.29181; views: low, bank, pond, sea in docs/map-rules.md
+// FRAMES=1 prints how long a frame takes (software drawing: only good for before and after), BUILD=folder takes another build
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // The made-up town is a street grid of 7 x 7 tiles around Yangmei, open country outside; see tile() to add areas or other roads.
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import zlib from 'node:zlib';import {createRequire} from 'node:module';
 const R=createRequire(new URL('../package.json',import.meta.url)),{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'/opt/npm-tools/node_modules/playwright');const Pbf=R('pbf');
 const m={exports:{}};new Function('exports','module',fs.readFileSync(new URL('../src/lib/tile-processing/vector/providers/pbf/vector_tile.js',import.meta.url),'utf8'))(m.exports,m);const Tile=m.exports.Tile;
-const B=new URL('../build',import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm','.png':'image/png'};
+const B=process.env.BUILD||new URL("../build",import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm','.png':'image/png'};
 const n=2**16,lat=24.9137*Math.PI/180;const cx=Math.floor((121.1457+180)/360*n),cy=Math.floor((1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n);
 // Luzhou: one main street through the MRT station, side streets, and outlines as footprint data has them: uneven, set back 3 to 8 m, with gaps. In tiles, m = meters
 const LZ={x:54882.759,y:28049.025},LZm=40075016.7*Math.cos(25.0805*Math.PI/180)/2**16,LZd=(()=>{const h=Math.hypot(2.49,1.81);return[2.49/h,1.81/h]})();
@@ -16,15 +19,30 @@ const luzhou=(()=>{let r=91;const rnd=()=>(r=r*16807%2147483647)/2147483647;cons
  for(const side of[1,-1])for(const row of[48,75])for(let s=-430;s<430;s+=24)if(!sides.some(q=>Math.abs(s+9-q)<16))houses.push([[s,row],[s+18,row],[s+18,row+11],[s,row+11]].map(([a,b])=>lz(a,b*side))),side<0&&houses.at(-1).reverse();
  return{houses,sides}})();
 function clipLine(a,b,x,y){const e=.03;let t0=0,t1=1;for(const[p,q,lo]of[[a[0],b[0],x],[a[1],b[1],y]]){const d=q-p;if(Math.abs(d)<1e-12){if(p<lo-e||p>lo+1+e)return null;continue}const u=(lo-e-p)/d,v=(lo+1+e-p)/d;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}return t0<t1?[t0,t1].map(t=>[a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-y]):null}
-function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buildingType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
+// A river of 45 m, bending, near the coast of Hsinchu. rv(east, south) in meters
+const RV={x:54848,y:28120},rv=(e,s)=>[RV.x+.5+e/LZm,RV.y+.5+s/LZm];
+{const bend=e=>70*Math.sin(e/170)+18*Math.sin(e/47),half=e=>22+7*Math.sin(e/90+1),side=(a,b,k)=>{const o=[];for(let e=a;e<=b;e+=22)o.push(rv(e,bend(e)+k*half(e)));return o};
+ RV.pieces=[[-600,60],[60,720]].map(([a,b])=>[...side(a,b,-1),...side(a,b,1).reverse()]);RV.middle=[-590,-300,-150,0,100,200,300,500,700].map(e=>rv(e,bend(e)));
+ RV.stream=[[150,-420],[120,-330],[160,-240],[130,-150],[140,20]].map(p=>rv(...p));RV.pond=[[-250,-260],[-170,-280],[-120,-230],[-150,-180],[-240,-190]].map(p=>rv(...p));
+ RV.field=[[170,-300],[420,-300],[420,-60],[170,-60]].map(p=>rv(...p));RV.meadow=[[-60,60],[60,90],[80,230],[-60,230]].map(p=>rv(...p));RV.sea=[[-1500,-900],[-640,-900],[-600,-300],[-590,0],[-610,400],[-650,900],[-1500,900]].map(p=>rv(...p));
+ RV.roads=[['secondary',[rv(0,-700),rv(0,700)]],['residential',[rv(-600,-140),rv(700,-140)]],['residential',[rv(330,-500),rv(350,500)]]]}
+// Sutherland-Hodgman against the tile with its buffer
+function clipArea(p){for(const[k,lim,sign]of[[0,-.03,1],[0,1.03,-1],[1,-.03,1],[1,1.03,-1]]){const o=[];p.forEach((b,i)=>{const a=p.at(i-1),da=(a[k]-lim)*sign,db=(b[k]-lim)*sign;if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}if(db>=0)o.push(b)});p=o;if(!p.length)break}return p}
+function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
+ const area=(type,poly)=>{const c=clipArea(poly.map(([a,b])=>[a-x,b-y]));if(c.length>2)add(3,{type,osmId:7000000+(x%100)*100+y%100,osmType:1},c)};
  const far=Math.max(Math.abs(x-cx),Math.abs(y-cy));let id=(x%1000)*100000+(y%1000)*100+1;const road=(c,p)=>add(2,{type:'path',osmId:id++,osmType:1,pathType:c},p);
  if(Math.abs(x-54882)<=2&&Math.abs(y-28049)<=2){
   const main=clipLine(lz(-600,0),lz(600,0),x,y);if(main)road('secondary',main);
   for(const q of luzhou.sides){const c=clipLine(lz(q,-120),lz(q,120),x,y);if(c)road('residential',c)}for(const d of[-38,38]){const c=clipLine(lz(-450,d),lz(450,d),x,y);if(c)road('residential',c)}
   luzhou.houses.forEach((h,i)=>{const xs=h.map(p=>p[0]-x),ys=h.map(p=>p[1]-y);if(Math.max(...xs)>0&&Math.min(...xs)<1&&Math.max(...ys)>0&&Math.min(...ys)<1)add(3,{type:'building',osmId:4000000+i,osmType:1},h.map(p=>[p[0]-x,p[1]-y]))})
+ }else if(Math.abs(x-RV.x)<=3&&Math.abs(y-RV.y)<=3){
+  // River country (issue #121): a river in two pieces as OpenStreetMap has them, its centre line, a stream, a pond, two bridges, fields, the sea in the west
+  RV.pieces.forEach(p=>area('water',p));area('water',RV.pond);area('farmland',RV.field);area('grass',RV.meadow);area('water',RV.sea);
+  for(const[line,width,waterwayType]of[[RV.middle,20,'river'],[RV.stream,3,'stream']])for(let i=1;i<line.length;i++){const c=clipLine(line[i-1],line[i],x,y);if(c)add(2,{type:'waterway',osmId:7100000+i,osmType:1,width,waterwayType},c)}
+  for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // drawn buildings only in the west half: made-up houses must stay near them, the east half has roads alone
   if(x<=cx)for(const u of[.17,.23,.42,.48,.67,.73])for(const v of[.24,.35,.46,.54,.65,.76])add(3,{type:'building',osmId:id++,osmType:1},[[u,v],[u+.02,v],[u+.02,v+.02],[u,v+.02]]);
@@ -38,14 +56,22 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
  }else road('unclassified',[[0,.4],[1,.4]]);
  const p=new Pbf();Tile.write({layers:[{version:2,name:'a',features,keys,values,extent:E}]},p);return Buffer.from(p.finish())}
 // Made-up elevation as Terrarium PNG tiles (256 x 256): flat 150 m, a terrace 30 m higher north of the town and a 40 m hill east of it. FLAT=1 to leave it out
-const height=(e,n)=>150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
+const height=(e,n)=>process.env.FLAT_LAND?150:150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
  const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
+// The app reads one PMTiles file (fetchVectorTile.ts): the made-up tiles around the three places, uncompressed, in one directory
+const pm=await import(R.resolve('pmtiles').replace(/dist.*/,'dist/esm/index.js')).catch(()=>R('pmtiles'));
+const archive=(()=>{const all=new Map();for(const[X,Y,far]of[[cx,cy,8],[54882,28049,3],[RV.x,RV.y,4]])for(let x=X-far;x<=X+far;x++)for(let y=Y-far;y<=Y+far;y++)all.set(pm.zxyToTileId(16,x,y),[x,y]);
+ const ids=[...all.keys()].sort((a,b)=>a-b),data=ids.map(i=>tile(...all.get(i))),dir=[];const v=n=>{while(n>127){dir.push(n%128+128);n=Math.floor(n/128)}dir.push(n)};
+ v(ids.length);ids.forEach((d,i)=>v(d-(ids[i-1]||0)));ids.forEach(()=>v(1));data.forEach(d=>v(d.length));data.forEach((d,i)=>v(i?0:1));
+ const head=Buffer.alloc(127);head.write('PMTiles');head[7]=3;const body=Buffer.concat(data);[127,dir.length,127+dir.length,0,127+dir.length,0,127+dir.length,body.length,ids.length,ids.length,ids.length].forEach((n,i)=>head.writeBigUInt64LE(BigInt(n),8+i*8));
+ head[96]=1;head[97]=1;head[98]=1;head[99]=1;head[100]=16;head[101]=16;return Buffer.concat([head,Buffer.from(dir),body])})();
 const s=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u.endsWith('/'))u+='index.html';fs.readFile(B+u,(e,b)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(u)]||'application/octet-stream'});r.end(b)})});await new Promise(y=>s.listen(0,'127.0.0.1',y));
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const [,,out,...asked]=process.argv;fs.mkdirSync(out,{recursive:true});const views=asked.length?asked:['street=24.912878,121.143494,14,0,45','air=24.912380,121.144043,24,60,130','street91=25.08046,121.48010,4.9,306,20','far=24.912131,121.144318,22,45,1500'];const c=await b.newContext({viewport:{width:1000,height:600}});const h={'access-control-allow-origin':'*'};let tiles=0;
-await c.route(/^https:/,r=>{const u=r.request().url();const k=u.match(/vector\/16\/(\d+)\/(\d+)/);if(k){tiles++;return r.fulfill({body:tile(+k[1],+k[2]),headers:h})}const g=u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/);if(g&&!process.env.FLAT)return r.fulfill({body:elevation(+g[1],+g[2],+g[3]),headers:h});return r.abort()});
+const [,,out,...asked]=process.argv;fs.mkdirSync(out,{recursive:true});const views=asked.length?asked:['street=24.912878,121.143494,14,0,45','air=24.912380,121.144043,24,60,130','street91=25.08046,121.48010,4.9,306,20','far=24.912131,121.144318,22,45,1500'];const c=await b.newContext({viewport:{width:1000,height:600}});if(process.env.TIME)await c.addInitScript(t=>{localStorage.setItem('mapTimeMode','0');const D=Date,shift=t-D.now();window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+shift)}static now(){return D.now()+shift}}},Date.parse(process.env.TIME));const h={'access-control-allow-origin':'*'};let tiles=0;
+await c.route(/^https:/,r=>{const u=r.request().url();if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});
+ if(u.endsWith('/t/made-up.pmtiles')){const[,from,to]=(r.request().headers().range||'').match(/(\d+)-(\d+)/)||[0,0,archive.length-1];tiles++;const part=archive.subarray(+from,+to+1);return r.fulfill({status:206,body:part,headers:{...h,'access-control-allow-headers':'*','content-range':`bytes ${from}-${+from+part.length-1}/${archive.length}`}})}const g=u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/);if(g&&!process.env.FLAT)return r.fulfill({body:elevation(+g[1],+g[2],+g[3]),headers:h});return r.abort()});
 for(const v of views){const[name,hash]=v.split('=');const p=await c.newPage();const seen=new Set();p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/Failed to load resource|ERR_/i.test(m.text())&&!seen.has(m.text())&&seen.size<6){seen.add(m.text());console.log(name,m.text().slice(0,300))}});p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto(`http://127.0.0.1:${s.address().port}/#${hash}`,{waitUntil:'commit',timeout:120000});await p.waitForTimeout(+(process.env.WAIT||45000));if(process.env.CLEAN)await p.evaluate(()=>{const c=[...document.querySelectorAll('canvas')].sort((a,b)=>b.clientWidth-a.clientWidth)[0];for(let e=c;e&&e!==document.body;e=e.parentElement)for(const o of e.parentElement.children)if(o!==e)o.style.visibility='hidden'});await p.screenshot({path:`${out}/${name}.png`,timeout:120000});console.log(name,'tiles',tiles);await p.close()}
+ await p.goto(`http://127.0.0.1:${s.address().port}/#${hash}`,{waitUntil:'commit',timeout:120000});await p.waitForTimeout(+(process.env.WAIT||45000));if(process.env.FRAMES)console.log(name,'ms per frame',await p.evaluate(()=>new Promise(y=>{const t=[];const f=()=>{t.push(performance.now());t.length<21?requestAnimationFrame(f):y(Math.round((t[20]-t[0])/20))};f()})));if(process.env.CLEAN)await p.evaluate(()=>{const c=[...document.querySelectorAll('canvas')].sort((a,b)=>b.clientWidth-a.clientWidth)[0];for(let e=c;e&&e!==document.body;e=e.parentElement)for(const o of e.parentElement.children)if(o!==e)o.style.display='none'});await p.screenshot({path:`${out}/${name}.png`,timeout:120000});console.log(name,'tiles',tiles);await p.close()}
 await b.close();s.close();

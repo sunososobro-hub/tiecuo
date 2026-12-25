@@ -18,6 +18,7 @@ import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
 import SurvivalDash from "~/app/ui/components/SurvivalDash";
 import Minimap from "~/app/ui/components/Minimap";
+import devTools from "~/app/ui/devTools";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -73,10 +74,10 @@ const MainScreen: React.FC = () => {
 			{
 				activeModalWindow === 'savedPlaces' && <SavedPlacesModalPanel onClose={closeModal}/>
 			}
-			<DebugInfo showRenderGraph={showRenderGraph}/>
-			<DataTimestamp/>
-			<TimePanel/>
-			<SelectionPanel/>
+			{devTools && <DebugInfo showRenderGraph={showRenderGraph}/>}
+			{devTools && <DataTimestamp/>}
+			{devTools && <TimePanel/>}
+			{devTools && <SelectionPanel/>}
 			<LegalAttributionPanel/>
 			<CompassPanel/>
 			<GeolocationButton/>

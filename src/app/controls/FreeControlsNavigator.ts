@@ -8,6 +8,7 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
+import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -25,10 +26,9 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
-// Walking: near plane in meters, and how far a click may move and still be a click
+// Walking: how far a click may move and still be a click
 // A thumb pushed this far past the stick's edge runs, as phones have no Shift
 const StickRunDistance = StickRadius * 1.6;
-const WalkNearPlane = 0.3;
 const ClickSlop = 5;
 const MaxDropDistance = 20000;
 // How close to a wall the person gets, and the longest move that cannot jump through a wall
@@ -195,7 +195,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.floorLift = 0;
 		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
 		this.camera.position.z = spot.z;
-		this.camera.near = WalkNearPlane;
+		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
 		this.pitch = 0;
@@ -560,8 +560,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateFieldOfView(): void {
 		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov : 0;
 
-		if (this.camera.minFov !== minFov) {
-			this.camera.minFov = minFov;
+		const isChanged = this.camera.minFov !== minFov;
+		this.camera.minFov = minFov;
+
+		// The window or the settings may change while standing by a wall
+		const near = this.walkState === 'walking' ?
+			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius) :
+			this.camera.near;
+
+		if (isChanged || this.camera.near !== near) {
+			this.camera.near = near;
 			this.camera.updateProjectionMatrix();
 		}
 	}

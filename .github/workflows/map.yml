@@ -33,8 +33,8 @@ jobs:
           git submodule update --init --depth 1
           # it asks for a test version of jts that is gone from the servers; 1.20.0 is what became of it
           sed -i 's/1\.20\.0-SNAPSHOT/1.20.0/' $(git ls-files '*pom.xml')
-          mvn -B -q -DskipTests -pl planetiler-examples -am package
-          cp planetiler-examples/target/*-with-deps.jar "$GITHUB_WORKSPACE/planetiler.jar"
+          mvn -B -q -DskipTests -pl planetiler-dist -am package
+          cp planetiler-dist/target/*-with-deps.jar "$GITHUB_WORKSPACE/planetiler.jar"
       - name: Water outlines of the coast
         id: water
         uses: actions/cache@v4

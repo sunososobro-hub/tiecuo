@@ -1,4 +1,4 @@
-import {getOrchardPoints} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -155,17 +155,20 @@ export default class VectorAreaHandler implements Handler {
 			const rings = this.rings.slice()
 				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
 				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
-			const points = getOrchardPoints(this.osmReference.id, rings, this.mercatorScale, TileSize);
+			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize);
 
-			if (points.length === 0) {
+			if (!orchard) {
 				return null;
 			}
 
 			return {
-				positions: new Float64Array(points.flatMap(p => [p.x, p.y])),
+				positions: new Float64Array(orchard.plants.flatMap(p => [p.x, p.y])),
 				callback: (heights: Float64Array): void => {
-					points.forEach(({x, y}, i) => {
-						this.instances.push(this.createGenericInstance(x, heights[i], y, 'betelPalm'));
+					orchard.plants.forEach(({x, y, scale}, i) => {
+						const instance = this.createGenericInstance(x, heights[i], y, orchard.type);
+
+						instance.scale *= scale;
+						this.instances.push(instance);
 					});
 				}
 			};
@@ -389,7 +392,7 @@ export default class VectorAreaHandler implements Handler {
 				});
 			}
 			case 'farmland': {
-				// this.instances holds the betel palms, if the plot is an orchard
+				// this.instances holds the betel palms or bananas, if the plot is an orchard
 				const rnd = new SeededRandom(this.osmReference.id);
 				const textureCount = 3;
 				const texture = Math.floor(rnd.generate() * textureCount);

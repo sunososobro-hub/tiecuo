@@ -239,6 +239,34 @@
 				2.142556667327881
 			]
 		},
+		"banana": {
+			"path": "styles/taiwan/lowpoly/nature/banana_mid.glb",
+			"local": "/models/banana_mid.glb",
+			"min": [
+				-1.818748950958252,
+				0,
+				-1.4744549989700317
+			],
+			"max": [
+				1.6262770891189575,
+				3.227450132369995,
+				1.6788575649261475
+			]
+		},
+		"bananaFar": {
+			"path": "styles/taiwan/lowpoly/nature/banana_far.glb",
+			"local": "/models/banana_far.glb",
+			"min": [
+				-1.818748950958252,
+				0,
+				-1.4744549989700317
+			],
+			"max": [
+				1.6262770891189575,
+				3.247901201248169,
+				1.6788575649261475
+			]
+		},
 		"flowerPot": {
 			"path": "styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb",
 			"local": "/models/flower_pot_large_mid.glb",

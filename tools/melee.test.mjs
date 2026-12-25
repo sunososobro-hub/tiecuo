@@ -23,4 +23,7 @@ const station = {type: '派出所', level: 0}; stash([station], 1);
 assert.equal(take(station, null), '手槍'); assert.equal(loot(station), 12); assert.equal(loot(station), 0, 'rounds are taken once');
 assert.equal(reached(me, [dead(0, -10)], undefined, WEAPONS.手槍)?.z, -10, 'a pistol reaches far'); assert.equal(reached(me, [dead(3, -10)], undefined, WEAPONS.手槍), null, 'but has to be aimed');
 assert(strike(dead(0, -5), WEAPONS.手槍), 'one shot puts it down');
+const post = {type: '營區', level: 0}; stash([post], 1);
+assert.equal(take(post, null), '步槍'); assert.equal(loot(post), 5);
+assert.equal(reached(me, [dead(0, -30)], undefined, WEAPONS.步槍)?.z, -30, 'the long gun reaches further'); assert(WEAPONS.步槍.noise > WEAPONS.手槍.noise, 'and is heard further');
 console.log('melee ok');

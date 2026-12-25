@@ -44,6 +44,8 @@ export interface OpenedBuilding {
 	/** Floor triangles seen from above, to stand on */
 	floor: number[][][];
 	floorHeight: number;
+	/** How far below or above the feet the floor may be and still be stood on, if not the usual */
+	floorReach?: number;
 	/** The middle of the doorway and the way into the house */
 	door: {x: number; z: number; inX: number; inZ: number};
 }

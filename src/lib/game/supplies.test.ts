@@ -1,6 +1,7 @@
 import {AverageHouseholdSize} from "./households";
 import {
 	createSupplyLedger,
+	formatFood,
 	getInitialSupplies,
 	getSupplies,
 	getTaiwanInitialSupplies,
@@ -80,5 +81,9 @@ describe('supplies', () => {
 		// 估：透天平均 1.1 戶，每人主食平均 5 人天
 		expect(meals / 5000 / (1.1 * AverageHouseholdSize * 5)).toBeCloseTo(1, 1);
 		expect(totalFood(getTaiwanInitialSupplies())).toBeGreaterThan(TaiwanHouseholds * AverageHouseholdSize * 5);
+	});
+
+	test('shows the food of all Taiwan in one short line', () => {
+		expect(formatFood(getTaiwanSupplies(createSupplyLedger()))).toMatch(/^約 \d\.\d\d 億人天$/);
 	});
 });

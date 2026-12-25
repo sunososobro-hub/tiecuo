@@ -1,6 +1,6 @@
 # 授權盤點（2026-12-25，#8）
 
-結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、兩個圖示（#40）、別人的免費伺服器（#41）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
+結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、兩個圖示（#40）、別人的免費伺服器（#41，做法已定，程式待改）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
 
 ## 檔案（src/resources 和打包內容）
 
@@ -55,10 +55,18 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 
 ## 執行時連到的服務（#41）
 
-| 服務 | 用途 | 條款 |
-|---|---|---|
-| tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 |
-| tiles.streets.gl | 台灣以外的地圖、`vehicles` 資料 | 沒找到使用條款 |
-| nominatim.openstreetmap.org | 搜尋、地名 | 限每秒 1 次、禁自動完成、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> |
-| tile.openstreetmap.org | 2D 地圖 | 不保證可用，商用建議自架：<https://operations.osmfoundation.org/policies/tiles/> |
-| overpass-api.de 等 | 可選的資料來源 | 公共伺服器，本次沒查條款 |
+2026-12-25 決定，一律不用付費服務。這裡只定做法，程式還沒改。
+
+| 服務 | 現在用在哪 | 條款 | 決定 |
+|---|---|---|---|
+| tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留 |
+| tiles.streets.gl | 台灣以外或自己的地圖抓不到時的圖磚、`vector.timestamp`、`vehicles`（飛機，`enabled` 固定 false，沒在抓） | 沒找到使用條款 | **拿掉**：遊戲只在台灣，自己的圖資涵蓋全台。代價：台灣以外空白、R2 掛了沒有備援。`tools/map/check.mjs` 切圖時的比對不在執行時，這次不動 |
+| nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留，要改**：現在是停打字 1 秒就送出，改成按 Enter 才查。「不更新就能關」還沒做 |
+| tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |
+| overpass-api.de | 「附近這一區」找補給（地圖圖資不走這裡） | 不鼓勵給網站或 App 用，商用幾乎都算違反：<https://wiki.openstreetmap.org/wiki/Overpass_API> | **拿掉** |
+| overpass.kumi.systems（現在是 Private.coffee） | 找補給的備援 | 可商用、免註冊；大量查詢要先通知；無保證、可隨時停：<https://osm.hpi.de/overpass/index.html> | **暫時改用這個**（網址換成 `overpass.private.coffee`）；之後**換自己的**：切圖時一起切補給點放 R2（動 `tools/map/`，要 `needs-owner`） |
+| overpass.openstreetmap.ru | 找補給的備援 | 沒查到 | **拿掉** |
+
+注意：找補給現在會問清單上全部三台，設定裡停用的也問。地圖圖資不用 Overpass，設定裡的伺服器清單對地圖沒有作用。
+
+收費前要做完：拿掉和改用上面那幾項、Nominatim 的 Enter 與遠端開關，再看一次各家條款。

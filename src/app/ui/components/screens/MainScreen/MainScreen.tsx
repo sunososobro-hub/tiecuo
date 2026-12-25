@@ -3,7 +3,6 @@ import LegalAttributionPanel from "~/app/ui/components/LegalAttributionPanel";
 import {useRecoilValue} from "recoil";
 import DebugInfo from "~/app/ui/components/DebugInfo";
 import CompassPanel from "~/app/ui/components/CompassPanel";
-import SelectionPanel from "~/app/ui/components/SelectionPanel";
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import RenderGraphViewer from "~/app/ui/components/RenderGraphViewer";
 import SearchPanel from "~/app/ui/components/SearchPanel";
@@ -17,6 +16,7 @@ import SavedPlacesModalPanel from "~/app/ui/components/SavedPlacesModalPanel";
 import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
 import SurvivalDash from "~/app/ui/components/SurvivalDash";
+import devTools from "~/app/ui/devTools";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -72,10 +72,9 @@ const MainScreen: React.FC = () => {
 			{
 				activeModalWindow === 'savedPlaces' && <SavedPlacesModalPanel onClose={closeModal}/>
 			}
-			<DebugInfo showRenderGraph={showRenderGraph}/>
-			<DataTimestamp/>
-			<TimePanel/>
-			<SelectionPanel/>
+			{devTools && <DebugInfo showRenderGraph={showRenderGraph}/>}
+			{devTools && <DataTimestamp/>}
+			{devTools && <TimePanel/>}
 			<LegalAttributionPanel/>
 			<CompassPanel/>
 			<GeolocationButton/>

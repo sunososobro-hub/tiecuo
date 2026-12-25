@@ -9,7 +9,7 @@ import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {inTrialArea, isCareful} from "../world/story/trialArea";
-import {createStory, DAY, lineFor} from "../../street/story";
+import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
@@ -23,6 +23,8 @@ const HouseReach = 20;
 /** A neighbour this close says something, metres; and is quiet for a while after it */
 const TalkDistance = 4;
 const TalkPause = 6;
+/** Seconds into the first day when the careful ones start going home */
+const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
 
 type Motion = keyof typeof Frames;
 
@@ -171,7 +173,7 @@ export default class PeopleSystem extends System {
 				isCareful(walker.look) && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
 			);
 
-			this.crowd.update(x, z, scale, step, careful);
+			this.crowd.update(x, z, scale, step, careful, walker => this.story.time >= CarefulHome && careful(walker));
 
 			if (trial) {
 				this.story.update(step);

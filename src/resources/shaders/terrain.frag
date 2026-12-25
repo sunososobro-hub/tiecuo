@@ -161,11 +161,23 @@ void main() {
     outGlow = vec3(0);
     outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
 
-    // Built-up land: patches of concrete, soil and weeds
+    // As on the sample street (/street/): soil, moss and gravel lie in uneven patches, in town and in the fields
+    float big = groundNoise(groundPosition / 17.) * 0.55 + groundNoise(groundPosition / 5.3 + 40.) * 0.3 + groundNoise(groundPosition / 1.4 + 80.) * 0.15;
+    float fine = groundNoise(groundPosition / 1.9 + 9.) * 0.6 + groundNoise(groundPosition / 0.45 + 70.) * 0.4;
+    vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
+    vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
+    vec3 moss = groundTexture(tUsageMaps, 5., groundPosition, 3.4).rgb * vec3(0.8, 1.08, 1.02);
+    float mossPatch = smoothstep(0.5, 0.68, 1. - big + (fine - 0.5) * 0.3);
+
+    float bare = smoothstep(0.54, 0.68, big + (fine - 0.5) * 0.45);
+    outColor.rgb = mix(outColor.rgb, moss, mossPatch * 0.7);
+    outColor.rgb = mix(outColor.rgb, soil, bare);
+    detailNormal = mix(detailNormal, soilNormal, bare);
+
+    // Built-up land: patches of concrete, soil, weeds, moss and gravel
     if (usageFactor > 0.) {
         vec3 yard = groundYard(groundPosition, 0.5 * smoothstep(0., 0.8, usageFactor), pixelSize);
         vec3 concrete = groundTexture(tUsageMaps, 0., groundPosition, 3.).rgb * yard.z;
-        vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
         vec3 weeds = groundTexture(tUsageMaps, 4., groundPosition, 2.).rgb;
         // Uneven growth, or it looks like a lawn
         weeds *= mix(vec3(0.62, 0.72, 0.7), vec3(1.38, 1.18, 1.2), groundNoise(groundPosition / 0.45) * 0.5 + groundNoise(groundPosition / 2.6 + 7.) * 0.5);
@@ -174,8 +186,14 @@ void main() {
         // Weeds hang over the edge of the concrete
         float concreteFactor = smoothstep(0.25, 0.75, yard.x - weedHeight * 0.3 * (1. - yard.x));
 
-        vec3 usedColor = mix(mix(soil, weeds, weedFactor), concrete, concreteFactor);
-        vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
+        // Gravel in heaps here and there, and in a band where the built-up land gives way to grass
+        float border = smoothstep(0.1, 0.45, usageFactor) * (1. - smoothstep(0.55, 0.95, usageFactor));
+        float heap = smoothstep(0.6, 0.7, groundNoise(groundPosition / 3.7 + 23.) * 0.65 + fine * 0.35);
+        float gravelFactor = max(heap, border * smoothstep(0.25, 0.6, fine));
+        vec3 gravel = groundTexture(tUsageMaps, 6., groundPosition, 2.2).rgb;
+        vec3 bareGround = mix(mix(soil, moss, mossPatch), gravel, gravelFactor);
+
+        vec3 usedColor = mix(mix(bareGround, weeds, weedFactor), concrete, concreteFactor);
         vec3 concreteNormal = groundTexture(tUsageMaps, 1., groundPosition, 3.).rgb;
         vec3 usedNormal = mix(mix(soilNormal, detailNormal, weedFactor), concreteNormal, concreteFactor);
         float edge = groundBlend(usageFactor, groundNoise(groundPosition / 0.6), 0.5, 0.3);

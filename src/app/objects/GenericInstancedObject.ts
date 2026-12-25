@@ -8,6 +8,9 @@ import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing
 export default class GenericInstancedObject extends InstancedObject {
 	protected schema = InstanceStructureSchemas[InstanceStructure.Generic]
 
+	/** A picture of its own; without one the shared color palette is used */
+	public picture: ImageBitmap = null;
+
 	public constructor(instanceBuffers: ModelSourceBuffers) {
 		super(instanceBuffers);
 	}

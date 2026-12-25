@@ -79,11 +79,15 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/** A file that is only in the library, by its path there */
-	public async loadRemote(path: string): Promise<ArrayBuffer> {
+	/**
+	 * A file that is only in the library, by its path there
+	 * @param ref take it from this commit of the library instead of the one all models are pinned to
+	 */
+	public async loadRemote(path: string, ref?: string): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const file = this.files[path];
+		const files = ref ? (await this.fetchJSON(`r/${ref}.json`)).files : this.files;
+		const file = files[path];
 
 		if (!file) {
 			throw new Error(`Not in the model library: ${path}`);

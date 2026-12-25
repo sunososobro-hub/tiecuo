@@ -26,7 +26,7 @@ export default class Crowd {
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
 
-	private place(x: number, z: number, scale: number): Walker {
+	private place(x: number, z: number, scale: number, index: number): Walker {
 		const angle = this.random() * Math.PI * 2;
 		const distance = (Near + Math.sqrt(this.random()) * (Spread - Near)) * scale;
 
@@ -34,7 +34,7 @@ export default class Crowd {
 			x: x + Math.cos(angle) * distance,
 			z: z + Math.sin(angle) * distance,
 			heading: this.random() * Math.PI * 2,
-			look: Math.floor(this.random() * this.looks),
+			look: index % this.looks,
 			walking: this.random() >= IdleShare,
 			phase: this.random()
 		};
@@ -45,14 +45,14 @@ export default class Crowd {
 	 */
 	public update(x: number, z: number, scale: number, deltaTime: number): void {
 		while (this.walkers.length < Count) {
-			this.walkers.push(this.place(x, z, scale));
+			this.walkers.push(this.place(x, z, scale, this.walkers.length));
 		}
 
 		for (let i = 0; i < this.walkers.length; i++) {
 			const walker = this.walkers[i];
 
 			if (Math.hypot(walker.x - x, walker.z - z) > Lost * scale) {
-				this.walkers[i] = this.place(x, z, scale);
+				this.walkers[i] = this.place(x, z, scale, i);
 				continue;
 			}
 

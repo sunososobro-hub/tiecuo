@@ -3,7 +3,7 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd from "../world/people/Crowd";
-import loadPeople, {Frames, PersonModels} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -15,6 +15,7 @@ type Motion = keyof typeof Frames;
 export default class PeopleSystem extends System {
 	/** One object for every still picture: `objects[look][motion][frame]` */
 	private objects: Record<Motion, GenericInstancedObject[]>[] = [];
+	private tall: number[] = [];
 	private crowd: Crowd = null;
 	private loading: boolean = false;
 
@@ -28,24 +29,24 @@ export default class PeopleSystem extends System {
 		try {
 			const people = await loadPeople();
 
-			if (people.length > 0) {
-				this.addObjects(people);
-				this.crowd = new Crowd(people.length);
-			}
+			this.addObjects(people);
+			this.crowd = new Crowd(people.models.length);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
 	}
 
-	private addObjects(people: PersonModels[]): void {
+	private addObjects({models, picture}: People): void {
 		const scene = this.systemManager.getSystem(SceneSystem);
 
-		this.objects = people.map((person, look) => {
+		this.tall = models.map(person => person.tall);
+		this.objects = models.map((person, look) => {
 			const motions = {} as Record<Motion, GenericInstancedObject[]>;
 
 			for (const motion of Object.keys(Frames) as Motion[]) {
 				motions[motion] = person[motion].map((model, frame) => {
 					const object = new GenericInstancedObject(model);
+					object.picture = picture;
 					scene.addInstancedObject(`person_${look}_${motion}_${frame}`, object);
 
 					return object;
@@ -89,7 +90,7 @@ export default class PeopleSystem extends System {
 				const motion: Motion = walker.walking ? 'Walk' : 'Idle';
 				const object = this.objects[walker.look][motion][Math.floor(walker.phase * Frames[motion])];
 				const list = instances.get(object) ?? [];
-				list.push(walker.x - originX, height, walker.z - originZ, scale, walker.heading);
+				list.push(walker.x - originX, height, walker.z - originZ, scale * this.tall[walker.look], walker.heading);
 				instances.set(object, list);
 			}
 		}

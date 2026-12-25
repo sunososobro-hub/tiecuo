@@ -1,17 +1,14 @@
 /**
- * meshmoor's people have bones; this renderer draws only still meshes. So every picture of a motion is skinned once
- * here, and walking is showing one still mesh after another.
+ * People have bones; this renderer draws only still meshes. So every picture of a motion is skinned once here, and
+ * walking is showing one still mesh after another. The motions are meshmoor's `people_clips.glb`, bones matched by name.
  */
 export interface PosedMesh {
 	position: Float32Array;
 	normal: Float32Array;
 }
 
-export interface Person {
-	indices: Uint32Array;
-	uv: Float32Array;
-	poses: Record<string, PosedMesh[]>;
-}
+/** Still moments of each motion, for every bone: `<bone>.translation` and `<bone>.rotation` */
+export type Motions = Record<string, Map<string, number[]>[]>;
 
 const Influences = 4;
 
@@ -54,12 +51,12 @@ function openGLB(buffer: ArrayBuffer): GLB {
 	return {json, read};
 }
 
-/** Column-major matrix of translation, rotation (quaternion) and scale */
-function compose(t: number[], [x, y, z, w]: number[], [sx, sy, sz]: number[]): number[] {
+/** Column-major matrix of translation and rotation (quaternion) */
+function compose(t: number[], [x, y, z, w]: number[]): number[] {
 	return [
-		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
-		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
-		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+		1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0,
+		2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0,
+		2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0,
 		t[0], t[1], t[2], 1
 	];
 }
@@ -97,72 +94,12 @@ function sample(times: number[], values: number[], size: number, time: number): 
 }
 
 /**
- * @param model one person (`guest_1_mid.glb`)
- * @param clips `people_clips.glb`; bones are matched by name
+ * @param clips `people_clips.glb`
  * @param frames how many still pictures to take of each motion
  */
-export default function bakePerson(model: ArrayBuffer, clips: ArrayBuffer, frames: Record<string, number>): Person {
-	const body = openGLB(model);
+export function readMotions(clips: ArrayBuffer, frames: Record<string, number>): Motions {
 	const motion = openGLB(clips);
-	const nodes: any[] = body.json.nodes;
-	const parents = new Array<number>(nodes.length).fill(-1);
-	nodes.forEach((node, i) => (node.children ?? []).forEach((child: number) => parents[child] = i));
-
-	const primitive = body.json.meshes[0].primitives[0];
-	const joints: number[] = body.json.skins[0].joints;
-	const inverseBind = body.read(body.json.skins[0].inverseBindMatrices);
-	const position = body.read(primitive.attributes.POSITION);
-	const normal = body.read(primitive.attributes.NORMAL);
-	const vertexJoints = body.read(primitive.attributes.JOINTS_0);
-	const weights = body.read(primitive.attributes.WEIGHTS_0);
-
-	const bake = (tracks: Map<string, number[]>): PosedMesh => {
-		const world: number[][] = [];
-		const getWorld = (i: number): number[] => {
-			if (!world[i]) {
-				const node = nodes[i];
-				const local = node.matrix ?? compose(
-					tracks.get(`${node.name}.translation`) ?? node.translation ?? [0, 0, 0],
-					tracks.get(`${node.name}.rotation`) ?? node.rotation ?? [0, 0, 0, 1],
-					node.scale ?? [1, 1, 1]
-				);
-				world[i] = parents[i] < 0 ? local : multiply(getWorld(parents[i]), local);
-			}
-
-			return world[i];
-		};
-		const bones = joints.map((joint, i) => multiply(getWorld(joint), inverseBind.slice(i * 16, i * 16 + 16)));
-		const outPosition = new Float32Array(position.length);
-		const outNormal = new Float32Array(normal.length);
-
-		for (let v = 0; v < position.length / 3; v++) {
-			const p = v * 3;
-
-			for (let i = 0; i < Influences; i++) {
-				const weight = weights[v * Influences + i];
-
-				if (!weight) {
-					continue;
-				}
-
-				const m = bones[vertexJoints[v * Influences + i]];
-
-				for (let r = 0; r < 3; r++) {
-					outPosition[p + r] += weight * (m[r] * position[p] + m[4 + r] * position[p + 1] + m[8 + r] * position[p + 2] + m[12 + r]);
-					outNormal[p + r] += weight * (m[r] * normal[p] + m[4 + r] * normal[p + 1] + m[8 + r] * normal[p + 2]);
-				}
-			}
-
-			const length = Math.hypot(outNormal[p], outNormal[p + 1], outNormal[p + 2]) || 1;
-			outNormal[p] /= length;
-			outNormal[p + 1] /= length;
-			outNormal[p + 2] /= length;
-		}
-
-		return {position: outPosition, normal: outNormal};
-	};
-
-	const poses: Record<string, PosedMesh[]> = {};
+	const motions: Motions = {};
 
 	for (const [name, count] of Object.entries(frames)) {
 		const animation = motion.json.animations.find((a: any) => a.name === name);
@@ -183,14 +120,56 @@ export default function bakePerson(model: ArrayBuffer, clips: ArrayBuffer, frame
 		});
 		const duration = Math.max(...channels.map((c: any) => c.times[c.times.length - 1]));
 
-		poses[name] = Array.from({length: count}, (_, frame) => bake(new Map(
+		motions[name] = Array.from({length: count}, (_, frame) => new Map(
 			channels.map((c: any) => [c.key, sample(c.times, c.values, c.size, frame / count * duration)])
-		)));
+		));
 	}
 
-	return {
-		indices: new Uint32Array(body.read(primitive.indices)),
-		uv: new Float32Array(body.read(primitive.attributes.TEXCOORD_0)),
-		poses
-	};
+	return motions;
+}
+
+/** One person in one moment of a motion. The rest pose has no rotations, so binding is only a shift */
+export function bakePose({mesh, bones}: PartmoorPerson, tracks: Map<string, number[]>): PosedMesh {
+	const world: number[][] = [];
+
+	// Parents come before their children
+	bones.forEach((bone, i) => {
+		const offset = bone.parent < 0 ? (tracks.get(`${bone.name}.translation`) ?? [0, 0, 0]) : [0, 0, 0];
+		const local = compose(
+			bone.position.map((value, k) => value + offset[k]),
+			tracks.get(`${bone.name}.rotation`) ?? [0, 0, 0, 1]
+		);
+		world[i] = bone.parent < 0 ? local : multiply(world[bone.parent], local);
+	});
+
+	const skin = bones.map((bone, i) => multiply(world[i], compose(bone.at.map(v => -v), [0, 0, 0, 1])));
+	const {position, normal, joints, weights} = mesh;
+	const outPosition = new Float32Array(position.length);
+	const outNormal = new Float32Array(normal.length);
+
+	for (let v = 0; v < position.length / 3; v++) {
+		const p = v * 3;
+
+		for (let i = 0; i < Influences; i++) {
+			const weight = weights[v * Influences + i] / 255;
+
+			if (!weight) {
+				continue;
+			}
+
+			const m = skin[joints[v * Influences + i]];
+
+			for (let r = 0; r < 3; r++) {
+				outPosition[p + r] += weight * (m[r] * position[p] + m[4 + r] * position[p + 1] + m[8 + r] * position[p + 2] + m[12 + r]);
+				outNormal[p + r] += weight * (m[r] * normal[p] + m[4 + r] * normal[p + 1] + m[8 + r] * normal[p + 2]);
+			}
+		}
+
+		const length = Math.hypot(outNormal[p], outNormal[p + 1], outNormal[p + 2]) || 1;
+		outNormal[p] /= length;
+		outNormal[p + 1] /= length;
+		outNormal[p + 2] /= length;
+	}
+
+	return {position: outPosition, normal: outNormal};
 }

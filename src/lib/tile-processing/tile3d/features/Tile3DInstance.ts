@@ -6,10 +6,14 @@ import {
 	HouseNearDistance,
 	HouseRecipes
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'flowerPot' | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'flowerPot' | ScooterInstanceType | HouseInstanceType;
+
+/** A parked scooter in one of the `ScooterColors` */
+export type ScooterInstanceType = `scooter${number}`;
 
 /** Townhouses are drawn in three levels of detail, chosen per house and not per tile. The tile only stores `house<recipe>` */
 export type HouseInstanceType = `house${number}` | `house${number}Mid` | `house${number}Far`;
@@ -243,4 +247,13 @@ for (let i = 0; i < HouseRecipes.length; i++) {
 			noShadow: from === 0
 		};
 	}
+}
+
+for (let i = 0; i < ScooterColors.length; i++) {
+	Tile3DInstanceLODConfig[`scooter${i}`] = {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 600,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0
+	};
 }

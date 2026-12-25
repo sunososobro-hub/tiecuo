@@ -11,6 +11,9 @@ import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
+import MathUtils from "~/lib/math/MathUtils";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 
@@ -54,6 +57,21 @@ const PoleSpacing = 30;
 const PoleOffset = 0.45;
 const PoleWallClearance = 1.2;
 const PoleMappedClearance = 25;
+/**
+ * Scooters parked at the roadside, only in the test area: a place every so often, up to a few in line, along the road.
+ * Half their width and length, the gap kept to the road and to walls, and how near a building has to be
+ */
+const ScooterHalfWidth = 0.32;
+const ScooterHalfLength = 0.87;
+const ScooterRoadGap = 0.05;
+const ScooterWallGap = 0.1;
+const ScooterSpot = 9;
+const ScooterProbability = 0.6;
+const ScooterGroup = 3;
+const ScooterPitch = 2.1;
+const ScooterHouseReach = 5;
+/** No two this close share a color */
+const ScooterColorReach = 6;
 
 interface Path {
 	points: [number, number][];
@@ -146,11 +164,25 @@ function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boo
 	return inside;
 }
 
+function getSegmentDistance(x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]): number {
+	const [dx, dz] = [bx - ax, bz - az];
+	const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+
+	return Math.hypot(ax + dx * t - x, az + dz * t - z);
+}
+
+/** How far from the outline of a closed ring */
+function getOutlineDistance(x: number, z: number, polygon: [number, number][]): number {
+	return Math.min(...polygon.slice(1).map((b, i) => getSegmentDistance(x, z, polygon[i], b)));
+}
+
 export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
 	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot'}[] = [];
+
+	private scooters: {x: number; z: number; rotation: number; y: number; color: number}[] = [];
 
 	public constructor(
 		private readonly collection: VectorFeatureCollection,
@@ -172,7 +204,7 @@ export default class TaiwanTownHandler implements Handler {
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		this.houses = this.createHouses().concat(this.createMappedHouses());
 
-		if (this.houses.length === 0 && this.poles.length === 0) {
+		if (this.houses.length === 0 && this.poles.length === 0 && this.scooters.length === 0) {
 			return null;
 		}
 
@@ -190,10 +222,17 @@ export default class TaiwanTownHandler implements Handler {
 			positions.push(x * this.mercatorScale, z * this.mercatorScale);
 		}
 
+		const firstScooter = houseCount * 4 + this.poles.length;
+
+		for (const {x, z} of this.scooters) {
+			positions.push(x * this.mercatorScale, z * this.mercatorScale);
+		}
+
 		return {
 			positions: new Float64Array(positions),
 			callback: (heights: Float64Array): void => {
 				this.poles.forEach((pole, i) => pole.y = heights[houseCount * 4 + i]);
+				this.scooters.forEach((scooter, i) => scooter.y = heights[firstScooter + i]);
 				this.houses = this.houses.filter((house, i) => {
 					const corners = Array.from(heights.slice(i * 4, i * 4 + 4));
 					house.y = Math.max(...corners);
@@ -234,6 +273,16 @@ export default class TaiwanTownHandler implements Handler {
 			rotation: pole.rotation
 		})));
 
+		features.push(...this.scooters.map(scooter => (<Tile3DInstance>{
+			type: 'instance',
+			instanceType: `scooter${scooter.color}`,
+			x: scooter.x * this.mercatorScale,
+			y: scooter.y * this.mercatorScale,
+			z: scooter.z * this.mercatorScale,
+			scale: this.mercatorScale,
+			rotation: scooter.rotation
+		})));
+
 		return features;
 	}
 
@@ -252,12 +301,6 @@ export default class TaiwanTownHandler implements Handler {
 		const poles: TaiwanTownHandler['poles'] = [];
 		const maxWidths = new Map<string, number>();
 		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
-		const distance = (x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]): number => {
-			const [dx, dz] = [bx - ax, bz - az];
-			const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-
-			return Math.hypot(ax + dx * t - x, az + dz * t - z);
-		};
 		const addPole = (x: number, z: number, radius: number): void => poleGrid.add([x, z, radius], x, z, x, z);
 
 		for (const path of paths) {
@@ -309,14 +352,14 @@ export default class TaiwanTownHandler implements Handler {
 			}
 
 			for (const {a, b, reach} of segments.find(x, z, x, z)) {
-				if (distance(x, z, a, b) < reach) {
+				if (getSegmentDistance(x, z, a, b) < reach) {
 					return false;
 				}
 			}
 
 			for (const polygon of blocked.find(x, z, x, z)) {
 				if (isInsidePolygon(x, z, polygon) ||
-					polygon.some((a, i) => i > 0 && distance(x, z, polygon[i - 1], a) < PoleWallClearance)) {
+					polygon.some((a, i) => i > 0 && getSegmentDistance(x, z, polygon[i - 1], a) < PoleWallClearance)) {
 					return false;
 				}
 			}
@@ -355,6 +398,131 @@ export default class TaiwanTownHandler implements Handler {
 		}
 
 		return poles;
+	}
+
+	/** Scooters along the road in front of buildings: never on any road or path, in water, in an arcade or in a pole */
+	private createScooters(paths: Path[]): TaiwanTownHandler['scooters'] {
+		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
+		const walls = new Grid<{polygon: [number, number][]; isHouse: boolean}>();
+		const scooters: TaiwanTownHandler['scooters'] = [];
+		const maxWidths = new Map<string, number>();
+		const getKey = ({points}: Path): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
+		const origin = MathUtils.tile2meters(this.tileX, this.tileY + 1, 16);
+		const inTestArea = (x: number, z: number): boolean => {
+			return inTrialArea(MathUtils.meters2degrees(origin.x + x * this.mercatorScale, origin.y + z * this.mercatorScale));
+		};
+		const size = TileSize / this.mercatorScale;
+
+		for (const path of paths) {
+			maxWidths.set(getKey(path), Math.max(maxWidths.get(getKey(path)) ?? 0, path.halfWidth));
+
+			for (let i = 0; i < path.points.length - 1; i++) {
+				const [a, b] = [path.points[i], path.points[i + 1]];
+				const reach = path.halfWidth + ScooterHalfWidth + ScooterRoadGap;
+
+				segments.add(
+					{a, b, reach},
+					Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach,
+					Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach
+				);
+			}
+		}
+
+		for (const {descriptor, rings} of this.collection.areas) {
+			if (!['building', 'buildingPart', 'water'].includes(descriptor.type)) {
+				continue;
+			}
+
+			for (const {nodes} of rings) {
+				const polygon = nodes.map(node => <[number, number]>[node.x / this.mercatorScale, node.y / this.mercatorScale]);
+				const xs = polygon.map(p => p[0]);
+				const zs = polygon.map(p => p[1]);
+				const d = ScooterHouseReach;
+
+				walls.add(
+					{polygon, isHouse: descriptor.type !== 'water'},
+					Math.min(...xs) - d, Math.min(...zs) - d, Math.max(...xs) + d, Math.max(...zs) + d
+				);
+			}
+		}
+
+		const isFree = (x: number, z: number): boolean => {
+			if (x < 0 || z < 0 || x >= size || z >= size || !inTestArea(x, z)) {
+				return false;
+			}
+
+			for (const {a, b, reach} of segments.find(x, z, x, z)) {
+				if (getSegmentDistance(x, z, a, b) < reach) {
+					return false;
+				}
+			}
+
+			for (const {polygon} of walls.find(x, z, x, z)) {
+				if (isInsidePolygon(x, z, polygon) || getOutlineDistance(x, z, polygon) < ScooterHalfWidth + ScooterWallGap) {
+					return false;
+				}
+			}
+
+			return !this.poles.some(pole => Math.hypot(pole.x - x, pole.z - z) < ScooterHalfWidth + 0.4);
+		};
+		const isByHouse = (x: number, z: number): boolean => Array.from(walls.find(x, z, x, z))
+			.some(({polygon, isHouse}) => isHouse && getOutlineDistance(x, z, polygon) < ScooterHouseReach);
+
+		const roads = paths.filter(path => path.roadClass !== null)
+			.sort((a, b) => b.halfWidth - a.halfWidth || a.id - b.id);
+
+		for (const road of roads) {
+			const offset = (maxWidths.get(getKey(road)) ?? road.halfWidth) + ScooterHalfWidth + ScooterRoadGap + 0.05;
+			const rnd = new SeededRandom(Math.floor((road.id % 1e6) * 13 + road.points[0][0] * 3 + road.points[0][1] * 7));
+
+			for (let i = 0; i < road.points.length - 1; i++) {
+				const [ax, az] = road.points[i];
+				const [bx, bz] = road.points[i + 1];
+				const length = Math.hypot(bx - ax, bz - az);
+				const dx = (bx - ax) / length;
+				const dz = (bz - az) / length;
+
+				for (let spot = CornerClearance; spot < length - CornerClearance; spot += ScooterSpot) {
+					for (const side of [1, -1]) {
+						if (rnd.generate() > ScooterProbability) {
+							continue;
+						}
+
+						const count = 1 + Math.floor(rnd.generate() * ScooterGroup);
+
+						for (let k = 0; k < count; k++) {
+							const position = spot + k * ScooterPitch;
+							const x = ax + dx * position - dz * side * offset;
+							const z = az + dz * position + dx * side * offset;
+							const ends = [-ScooterHalfLength, 0, ScooterHalfLength].map(t => [x + dx * t, z + dz * t]);
+							const isTaken = scooters.some(other => Math.hypot(other.x - x, other.z - z) < ScooterPitch - 0.1);
+
+							if (position > length - CornerClearance || isTaken || !isByHouse(x, z) || !ends.every(([ex, ez]) => isFree(ex, ez))) {
+								continue;
+							}
+
+							const taken = new Set(scooters
+								.filter(other => Math.hypot(other.x - x, other.z - z) < ScooterColorReach)
+								.map(other => other.color));
+							const free = ScooterColors.map((_, c) => c).filter(c => !taken.has(c));
+
+							if (free.length === 0) {
+								continue;
+							}
+
+							// Parked facing the way the traffic on that side goes
+							scooters.push({
+								x, z, y: 0,
+								rotation: Math.atan2(dx * side, dz * side),
+								color: free[Math.floor(rnd.generate() * free.length)]
+							});
+						}
+					}
+				}
+			}
+		}
+
+		return scooters;
 	}
 
 	private createSlab(house: House): Tile3DFeature {
@@ -467,7 +635,7 @@ export default class TaiwanTownHandler implements Handler {
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
 			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
-
+			this.scooters = this.createScooters(paths);
 			return [];
 		}
 

@@ -2,7 +2,7 @@
 
 .flightPanel {
 	position: absolute;
-	top: 80px;
+	top: 274px;
 	left: 16px;
 	max-width: 330px;
 	display: flex;
@@ -74,5 +74,11 @@
 @include themify($themes) {
 	.button, .hint, .touchHint {
 		color: themed('text-color');
+	}
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+	.flightPanel {
+		top: 132px;
 	}
 }

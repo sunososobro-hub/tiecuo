@@ -11,6 +11,7 @@ export interface TileRequestParams {
 
 export default class MapWorker {
 	private worker: Worker;
+	/** Tiles given to this worker and not finished; the caller counts one up when it picks the worker */
 	public queueLength = 0;
 	private tilesInProgress: Map<string, {
 		resolve: (value: Tile3DBuffers) => void;
@@ -26,8 +27,6 @@ export default class MapWorker {
 	}
 
 	public async requestTile(x: number, y: number, params: TileRequestParams): Promise<Tile3DBuffers> {
-		this.queueLength++;
-
 		const promise = new Promise<Tile3DBuffers>((resolve, reject) => {
 			this.tilesInProgress.set(`${x},${y}`, {resolve, reject});
 		});

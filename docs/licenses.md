@@ -1,6 +1,6 @@
 # 授權盤點（2026-12-25，#8）
 
-結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、兩個圖示（#40）、別人的免費伺服器（#41，做法已定，程式待改）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
+結論：貼圖和模型已是自己的或 CC0。商用前要處理：兩個圖示（#40）、別人的免費伺服器（#41，做法已定，程式待改）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
 
 ## 檔案（src/resources 和打包內容）
 
@@ -13,7 +13,6 @@
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
 | `images/osm.png` | Streets GL 原檔，OSM 標誌 | OSMF 商標 | 只限連到 OSM，#40 |
 | `images/id.png` | Streets GL 原檔，iD 編輯器圖示 | 本次沒查到單獨授權 | 換掉，#40 |
-| `misc/lerc-wasm.wasm` | npm `lerc`（Esri） | Apache-2.0 | 可，附聲明 |
 | `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
@@ -27,7 +26,6 @@
 | MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、straight-skeleton、polybooljs 等 |
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
-| Apache-2.0 | lerc |
 | Unlicense | robust-predicates |
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
@@ -41,7 +39,7 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | OpenStreetMap、Overture 房子輪廓 | ODbL（畫面右下角標示不能拿掉） | 可，相同方式分享 |
 | Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
-| Esri Terrain3D（DTM 缺的地方） | 見下 | **沒有確認可以，換掉** |
+| Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 
 ### Esri Terrain3D（#22 第 1 步）
 
@@ -51,7 +49,11 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 - 主合約（查到的是 2015 年版）：使用者要是授權的人（匿名使用者另有適用條件），要標示 Esri：<https://www.esri.com/content/dam/esrisites/en-us/media/legal/ma-translations-2015-12/english.pdf>
 - Terrain 3D 項目頁（這次讀不到內文，沒核對）：<https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4>
 
-下一步照 #22 第 2、3 步。
+**已換掉（#22 第 2、3 步）**，改用下面的 Terrain Tiles。
+
+### Terrain Tiles
+
+AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain-tiles>），不用帳號和金鑰。授權跟著各來源：<https://github.com/tilezen/joerd/blob/master/docs/attribution.md>。台灣一帶主要是 SRTM（公有領域）和 ETOPO1（公有領域）；台灣以外有些來源是 CC BY 或類似條款，要標出處，畫面右下角的「Terrain Tiles」連到該清單。收費前若開放台灣以外，要把出處全文放進授權聲明頁（#42）。
 
 ## 執行時連到的服務（#41）
 

@@ -8,6 +8,7 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
+import getOpenYaw from "~/app/controls/openYaw";
 import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
 
 const MouseSensitivity = 0.0025;
@@ -192,6 +193,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
 		this.pitch = 0;
+		const feet = this.camera.position.y - this.eyeHeight;
+		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {
+			const pushed = this.collision.push(spot.x + dx, spot.z + dz, feet, BodyRadius);
+
+			// Not exact equality: the push works in tile coordinates and rounds
+			return Math.hypot(pushed.x - spot.x - dx, pushed.z - spot.z - dz) > 0.01;
+		}));
 		this.walkState = 'walking';
 
 		return true;

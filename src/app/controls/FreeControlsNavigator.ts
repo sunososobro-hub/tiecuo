@@ -38,11 +38,18 @@ const MaxDropDistance = 20000;
 const BodyRadius = 0.4;
 // Room around the third person camera, and how far down it looks to start with
 const CameraRadius = 0.2;
-const StandPitch = MathUtils.toRad(12);
+const StandPitch = MathUtils.toRad(15);
 // Waking up at home: a moment for the houses around to be opened, then farther places are tried
 const HomeSettleWait = 0.5;
-const HomeSearch = [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40], [40, 40], [-40, -40], [40, -40], [-40, 40]];
-const HomeRadius = 100;
+// Given up and stood outdoors after this long of looking (seconds) and this many tries: one slow frame is not a search.
+// MaxHomeMapWait is for a map that never comes
+const MaxHomeSearch = 8;
+const MinHomeTries = 20;
+const MaxHomeMapWait = 90;
+// every 40 m out to 80 m, nearest first: a house is opened within 25 m of each of these
+const HomeSearch = [-2, -1, 0, 1, 2].flatMap(i => [-2, -1, 0, 1, 2].map(j => [i * 40, j * 40]))
+	.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+const HomeRadius = 120;
 /** For the furniture and the door to be drawn before the cover is lifted */
 const CoverLinger = 1;
 const MaxWalkStep = 0.25;
@@ -98,7 +105,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
-	private landing: {x: number; z: number; waited: number; atHome: boolean; ready: number} = null;
+	private landing: {x: number; z: number; waited: number; atHome: boolean; ready: number; tries: number} = null;
 	/** Seen from behind the shoulder; V looks through the person's own eyes */
 	public isThirdPerson: boolean = true;
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
@@ -188,7 +195,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public walkTo(x: number, z: number): void {
 		this.velocity.set(0, 0, 0);
 		this.syncWithState({x, z, pitch: LandingPitch, yaw: 0, distance: LandingDistance});
-		this.landing = {x, z, waited: 0, atHome: false, ready: 0};
+		this.landing = {x, z, waited: 0, atHome: false, ready: 0, tries: 0};
 		this.walkState = 'landing';
 	}
 
@@ -220,21 +227,25 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Opens the houses around and stands in the nearest one. False while still looking */
 	private wakeHome(deltaTime: number): boolean {
-		const {x, z, waited} = this.landing;
+		const {x, z} = this.landing;
 		const ground = (px: number, pz: number): number | null => this.getGroundHeight(px, pz);
 		// farther places are only tried when nothing opens near
-		const places = this.landing.ready > 2 * HomeSettleWait ? HomeSearch : HomeSearch.slice(0, 1);
+		const rings = Math.floor(this.landing.ready / (2 * HomeSettleWait));
+		const places = HomeSearch.filter(([dx, dz]) => Math.max(Math.abs(dx), Math.abs(dz)) <= 40 * rings);
 
 		for (const [dx, dz] of places) {
 			this.collision.openNear(x + dx, z + dz, ground);
 		}
 
-		this.landing.ready += deltaTime;
+		// capped, so that a slow device gets as many looks as a fast one
+		this.landing.ready += Math.min(deltaTime, MaxTimeStep);
+		this.landing.tries++;
 
 		const home = this.landing.ready > HomeSettleWait && this.collision.findHome(x, z, BodyRadius);
 
 		if (!home || Math.hypot(home.x - x, home.z - z) > HomeRadius) {
-			return waited > MaxLandingWait && this.standAt(x, z);
+			const {ready, tries} = this.landing;
+			return ready > MaxHomeSearch && tries >= MinHomeTries && this.standAt(x, z);
 		}
 
 		this.standOn(home.x, home.z, home.floorHeight);
@@ -297,8 +308,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const ground = this.getGroundHeight(x, z);
 			const pushed = this.collision.push(x, z, feet, CameraRadius);
 
+			const headroom = this.collision.getHeadroom(x, z, feet);
+
 			return (ground !== null && y < ground + CameraRadius) ||
-				(ceiling !== null && y > ceiling - CameraRadius) ||
+				(headroom !== null && y > headroom - CameraRadius) ||
 				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
 		}, ceiling === null ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
 
@@ -313,14 +326,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const {x, z} = this.landing;
 		this.landing.waited += deltaTime;
 
-		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > MaxLandingWait;
+		// waking up waits longer for the map: the screen is covered meanwhile
+		const maxWait = this.landing.atHome ? MaxHomeMapWait : MaxLandingWait;
+		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > maxWait;
 
 		if (!isReady || this.getGroundHeight(x, z) === null) {
 			return;
 		}
 
 		if (this.landing.atHome) {
-			this.wakeHome(deltaTime);
+			if (!this.wakeHome(deltaTime) && this.landing.ready > MaxHomeSearch && this.landing.tries >= MinHomeTries) {
+				// no house and no place to stand either
+				this.walkState = 'placing';
+			}
+
 			return;
 		}
 

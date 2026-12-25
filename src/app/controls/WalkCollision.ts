@@ -1,4 +1,4 @@
-import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import openBuilding, {DoorHeight, isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
 import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
@@ -28,6 +28,8 @@ const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */
 const OpenRadius = 25;
 /** At most this many in one call, so that a town block does not stall one frame */
+/** How near the middle of a doorway is under its lintel */
+const DoorwayDepth = 0.6;
 const OpenPerCall = 4;
 
 /** The parts of a Tile that are needed here */
@@ -506,6 +508,20 @@ export default class WalkCollision {
 		}
 
 		return null;
+	}
+
+	/** Like `getCeilingHeight`, and the wall over a doorway too: the camera must not pass through it */
+	public getHeadroom(x: number, z: number, feet: number): number | null {
+		for (const tile of this.getTiles()) {
+			for (const {door, floorHeight} of tile.interiors ?? []) {
+				if (Math.abs(floorHeight - feet) < FloorReach &&
+					Math.hypot(door.x + tile.position.x - x, door.z + tile.position.z - z) < DoorwayDepth) {
+					return floorHeight + DoorHeight;
+				}
+			}
+		}
+
+		return this.getCeilingHeight(x, z, feet);
 	}
 
 	/** Height of the highest roof over the point, or null under open sky */

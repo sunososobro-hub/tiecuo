@@ -1,10 +1,10 @@
 // The camera behind the walking person's shoulder, as in GTA. It is drawn in where a wall or a ceiling is in the way
 
 /** How far behind, in meters */
-export const BoomOutdoors = 3.2;
-export const BoomIndoors = 2.2;
+export const BoomOutdoors = 3.6;
+export const BoomIndoors = 2.6;
 const Shoulder = 0.35;
-const Lift = 0.35;
+const Lift = 0.4;
 const Step = 0.1;
 /** How fast it goes back out after a wall, in meters per second. Coming in is at once, or it would look through */
 const EaseOut = 4;

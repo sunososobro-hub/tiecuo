@@ -1,7 +1,7 @@
 // Pictures of the real map app with made-up map tiles, for places that cannot reach the tile servers. No real data, made-up hills.
 //   npm run build && node tools/preview.mjs <out folder> [name=lat,lon,pitch,yaw,distance ...]     WAIT=45000 ms per picture. Needs playwright and Chrome
 // The made-up town is a street grid of 7 x 7 tiles around Yangmei, open country outside; see tile() to add areas or other roads.
-import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import zlib from 'node:zlib';import {createRequire} from 'node:module';
 const R=createRequire(new URL('../package.json',import.meta.url)),{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'/opt/npm-tools/node_modules/playwright');const Pbf=R('pbf');
 const m={exports:{}};new Function('exports','module',fs.readFileSync(new URL('../src/lib/tile-processing/vector/providers/pbf/vector_tile.js',import.meta.url),'utf8'))(m.exports,m);const Tile=m.exports.Tile;
 const B=new URL('../build',import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm','.png':'image/png'};
@@ -16,23 +16,22 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
   if(x<=cx)for(const u of[.17,.23,.42,.48,.67,.73])for(const v of[.24,.35,.46,.54,.65,.76])add(3,{type:'building',osmId:id++,osmType:1},[[u,v],[u+.02,v],[u+.02,v+.02],[u,v+.02]]);
   // big blocks as the footprint data has them (rows of houses seen as one), and a school which must stay whole
   if(x<=cx){add(3,{type:'building',osmId:id++,osmType:1},[[.13,.514],[.21,.514],[.21,.534],[.13,.534]]);add(3,{type:'building',osmId:id++,osmType:1},[[.38,.514],[.45,.514],[.45,.534],[.38,.534]]);
-   add(3,{type:'building',osmId:id++,osmType:1,buildingType:'school'},[[.63,.514],[.71,.514],[.71,.534],[.63,.534]])}
+   add(3,{type:'building',osmId:id++,osmType:1,buildingType:'school'},[[.63,.514],[.71,.514],[.71,.534],[.63,.534]]);
+   // an untagged block on the same school ground, which must stay whole too
+   add(3,{type:'building',osmId:id++,osmType:1},[[.73,.514],[.81,.514],[.81,.534],[.73,.534]])}
   if((x+y)%3==0)add(3,{type:'farmland',osmId:id++,osmType:1},[[.4,.55],[.55,.55],[.55,.75],[.4,.75]])
   if((x+y)%3==1)add(3,{type:'grass',osmId:id++,osmType:1},[[.63,.25],[.82,.25],[.82,.45],[.63,.45]])
  }else road('unclassified',[[0,.4],[1,.4]]);
  const p=new Pbf();Tile.write({layers:[{version:2,name:'a',features,keys,values,extent:E}]},p);return Buffer.from(p.finish())}
-// Made-up elevation in Esri's format (LERC2, uncompressed, 257 x 257): flat 150 m, a terrace 30 m higher north of the town and a 40 m hill east of it. FLAT=1 to leave it out
+// Made-up elevation as Terrarium PNG tiles (256 x 256): flat 150 m, a terrace 30 m higher north of the town and a 40 m hill east of it. FLAT=1 to leave it out
 const height=(e,n)=>150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
-function elevation(z,x,y){const N=257,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,v=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)v[j*N+i]=height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m);
- let lo=Infinity,hi=-Infinity;for(const h of v){lo=Math.min(lo,h);hi=Math.max(hi,h)}
- const b=Buffer.alloc(6+4+4+6*4+3*8+4+1+v.length*4);let o=b.write('Lerc2 ');const int=k=>o=b.writeInt32LE(k,o),dbl=k=>o=b.writeDoubleLE(k,o);
- int(3);const sum=o;int(0);for(const k of[N,N,N*N,8,b.length,6])int(k);dbl(0);dbl(lo);dbl(hi);int(0);o=b.writeUInt8(1,o);Buffer.from(v.buffer).copy(b,o);
- let a=0xffff,c=0xffff,q=sum+4,words=Math.floor((b.length-q)/2);while(words){let k=Math.min(words,359);words-=k;do{a+=b[q++]<<8;c+=a+=b[q++]}while(--k);a=(a&0xffff)+(a>>>16);c=(c&0xffff)+(c>>>16)}
- if((b.length-sum-4)&1)c+=a+=b[q]<<8;a=(a&0xffff)+(a>>>16);c=(c&0xffff)+(c>>>16);b.writeUInt32LE(((c<<16)|a)>>>0,sum);return b}
+function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
+function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
+ const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
 const s=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u.endsWith('/'))u+='index.html';fs.readFile(B+u,(e,b)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(u)]||'application/octet-stream'});r.end(b)})});await new Promise(y=>s.listen(0,'127.0.0.1',y));
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const [,,out,...asked]=process.argv;fs.mkdirSync(out,{recursive:true});const views=asked.length?asked:['street=24.912878,121.143494,14,0,45','air=24.912380,121.144043,24,60,130','far=24.912131,121.144318,22,45,1500'];const c=await b.newContext({viewport:{width:1000,height:600}});const h={'access-control-allow-origin':'*'};let tiles=0;
-await c.route(/^https:/,r=>{const u=r.request().url();const k=u.match(/vector\/16\/(\d+)\/(\d+)/);if(k){tiles++;return r.fulfill({body:tile(+k[1],+k[2]),headers:h})}const g=u.match(/Terrain3D\/ImageServer\/tile\/(\d+)\/(\d+)\/(\d+)/);if(g&&!process.env.FLAT)return r.fulfill({body:elevation(+g[1],+g[3],+g[2]),headers:h});return r.abort()});
+await c.route(/^https:/,r=>{const u=r.request().url();const k=u.match(/vector\/16\/(\d+)\/(\d+)/);if(k){tiles++;return r.fulfill({body:tile(+k[1],+k[2]),headers:h})}const g=u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/);if(g&&!process.env.FLAT)return r.fulfill({body:elevation(+g[1],+g[2],+g[3]),headers:h});return r.abort()});
 for(const v of views){const[name,hash]=v.split('=');const p=await c.newPage();const seen=new Set();p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/Failed to load resource|ERR_/i.test(m.text())&&!seen.has(m.text())&&seen.size<6){seen.add(m.text());console.log(name,m.text().slice(0,300))}});p.on('pageerror',e=>console.log('ERR',e.message));
  await p.goto(`http://127.0.0.1:${s.address().port}/#${hash}`,{waitUntil:'commit',timeout:120000});await p.waitForTimeout(+(process.env.WAIT||45000));await p.screenshot({path:`${out}/${name}.png`,timeout:120000});console.log(name,'tiles',tiles);await p.close()}
 await b.close();s.close();

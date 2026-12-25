@@ -1,8 +1,10 @@
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
+import type {Furniture} from "./furnish";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
-// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture and stairs are not here yet
+// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
 
 export const WallThickness = 0.2;
 export const RoomHeight = 3.4;
@@ -10,6 +12,7 @@ export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
 const GroundSamples = 6;
+const TempleRidge = [TempleRidgeColor >> 16, (TempleRidgeColor >> 8) & 0xff, TempleRidgeColor & 0xff];
 
 export interface Vertex {
 	position: number[];
@@ -20,12 +23,29 @@ export interface Vertex {
 	localId: number;
 }
 
+export interface RoomWall {
+	ax: number;
+	az: number;
+	bx: number;
+	bz: number;
+	/** The way into the house */
+	inX: number;
+	inZ: number;
+}
+
 export interface OpenedBuilding {
+	/** The outline of the ground floor */
+	walls: RoomWall[];
+	ceilingHeight: number;
+	/** Filled by whoever furnishes the room */
+	furniture?: Furniture[];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
 	/** Floor triangles seen from above, to stand on */
 	floor: number[][][];
 	floorHeight: number;
+	/** How far below or above the feet the floor may be and still be stood on, if not the usual */
+	floorReach?: number;
 	/** The middle of the doorway and the way into the house */
 	door: {x: number; z: number; inX: number; inZ: number};
 }
@@ -93,7 +113,7 @@ export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean =>
 
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
- * (a bridge, the upper part of a bigger house), or without a wall wide enough for a door
+ * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
  */
 export default function openBuilding(
 	buffers: Tile3DBuffersExtruded,
@@ -107,7 +127,7 @@ export default function openBuilding(
 		source.push(readVertex(buffers, i));
 	}
 
-	if (source.length < 3) {
+	if (source.length < 3 || source.some(v => v.color.every((c, i) => c === TempleRidge[i]))) {
 		return null;
 	}
 
@@ -353,5 +373,11 @@ export default function openBuilding(
 		}
 	}
 
-	return {vertices, floor, floorHeight: level + FloorLift, door};
+	const walls = edges.map(e => {
+		const [inX, inZ] = inward(e);
+
+		return {ax: e[0], az: e[1], bx: e[2], bz: e[3], inX, inZ};
+	});
+
+	return {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
 }

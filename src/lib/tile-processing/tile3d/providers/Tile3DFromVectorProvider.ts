@@ -19,6 +19,7 @@ import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import MathUtils from "~/lib/math/MathUtils";
 import Road from "~/lib/road-graph/Road";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
 import PowerlineHandler from "~/lib/tile-processing/tile3d/handlers/PowerlineHandler";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
@@ -27,15 +28,17 @@ import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
+import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
+import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
-	tileServerEndpoint: string;
-	vectorTilesEndpointTemplate: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
-import {isInTestArea, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: CombinedVectorFeatureProvider;
@@ -63,15 +66,26 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 
+		let extruded = vectorTile.areas;
+		let mappedLots: MappedLot[] = [];
+
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
+			vectorTile.areas = street.areas;
+			vectorTile.polylines = street.polylines;
 			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale);
+			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
+			mappedLots = mappedLots.concat(street.lots);
+			// Not extruded, but poles and scooters keep clear of them
+			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
 		}
 
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(vectorTile);
+		// Replaced houses are not extruded, but still count as buildings for the town around them
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
 		if (isInTaiwan(lat, lon)) {
-			handlers.push(new TaiwanTownHandler(vectorTile, x, y));
+			handlers.push(new TaiwanTownHandler(vectorTile, x, y, false, mappedLots));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
@@ -103,6 +117,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		handlers.push(new PowerlineHandler(collection));
+		handlers.push(new ShoreHandler(collection));
 
 		return handlers;
 	}
@@ -363,7 +378,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const handler of handlers) {
 			if (handler instanceof VectorAreaHandler) {
-				handler.applyTaiwanStyle();
+				// The south-west corner of the tile, where its local coordinates start
+				handler.applyTaiwanStyle(MathUtils.tile2meters(x, y + 1, zoom));
 			}
 		}
 	}
@@ -377,7 +393,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		zoom: number
 	): void {
 		const tileSize = 40075016.68 / (1 << zoom);
-		let roads: Point[][] = null;
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const roadLines = collection.polylines
+			.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway');
+		const roads = roadLines.map(p => p.nodes.map(node => <Point>[node.x, node.y]));
+		const compounds = getCompoundOutlines(collection.areas, scale);
 
 		collection.areas.forEach(area => {
 			const nodes = area.rings[0]?.nodes;
@@ -389,13 +409,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			// World x points north from the bottom of the tile, world y points east
 			const {lat, lon} = MathUtils.tile2degrees(x + nodes[0].y / tileSize, y + 1 - nodes[0].x / tileSize, zoom);
 
-			if (!isInTestArea(lat, lon)) {
+			if (!inTrialArea({lat, lon})) {
 				return;
 			}
 
-			roads = roads ?? collection.polylines
-				.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway')
-				.map(p => p.nodes.map(node => <Point>[node.x, node.y]));
+			if (isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
+				return;
+			}
 
 			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
 

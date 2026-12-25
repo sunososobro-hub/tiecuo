@@ -85,7 +85,7 @@ export default class CSM extends Object3D {
 	}
 
 	private updateFrustums(): void {
-		this.mainFrustum = new Frustum(this.camera.fov, this.camera.aspect, this.near, this.far);
+		this.mainFrustum = new Frustum(this.camera.effectiveFov, this.camera.aspect, this.near, this.far);
 		this.mainFrustum.updateViewSpaceVertices();
 
 		const newFrustumsVertices = this.mainFrustum.split(this.breaks);
@@ -140,7 +140,7 @@ export default class CSM extends Object3D {
 	}
 
 	private checkForCameraChanges(): void {
-		if (this.mainFrustum.fov !== this.camera.fov || this.mainFrustum.aspect !== this.camera.aspect) {
+		if (this.mainFrustum.fov !== this.camera.effectiveFov || this.mainFrustum.aspect !== this.camera.aspect) {
 			this.updateFrustums();
 		}
 	}

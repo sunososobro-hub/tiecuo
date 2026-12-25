@@ -1,0 +1,54 @@
+// The player's hunger and how many days they have lived (#4). Pure numbers: no drawing, no clock of its own.
+// Every number here is 估, a guess to be tuned by playing.
+
+/** 吃飽撐幾個遊戲天 */
+export const DaysWithoutFood = 1.5;
+/** 一餐補回多少（1 是全飽） */
+export const MealValue = 0.6;
+/** 出門時身上帶的 */
+export const StartMeals = 2;
+
+export interface Survivor {
+	/** 1 full, 0 starved to death */
+	food: number;
+	meals: number;
+	/** Seconds lived */
+	lived: number;
+}
+
+export function createSurvivor(): Survivor {
+	return {food: 1, meals: StartMeals, lived: 0};
+}
+
+export const isDead = (survivor: Survivor): boolean => survivor.food <= 0;
+
+/** @param day seconds of play in one day */
+export function passTime(survivor: Survivor, seconds: number, day: number): void {
+	if (isDead(survivor)) {
+		return;
+	}
+
+	const lasting = Math.min(seconds, survivor.food * DaysWithoutFood * day);
+	survivor.lived += lasting;
+	survivor.food = lasting < seconds ? 0 : survivor.food - seconds / (DaysWithoutFood * day);
+}
+
+/** True when a meal was eaten */
+export function eat(survivor: Survivor): boolean {
+	if (isDead(survivor) || survivor.meals < 1) {
+		return false;
+	}
+
+	survivor.meals--;
+	survivor.food = Math.min(1, survivor.food + MealValue);
+
+	return true;
+}
+
+export function describeSurvivor(survivor: Survivor, day: number): string {
+	const days = Math.floor(survivor.lived / day) + 1;
+
+	return isDead(survivor) ?
+		`你餓死了。活到第 ${days} 天。` :
+		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%　乾糧 ${survivor.meals}`;
+}

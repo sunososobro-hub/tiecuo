@@ -5,10 +5,12 @@ export default interface UIActions {
 	goToLatLon: (lat: number, lon: number) => void;
 	goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number) => void;
 	lookAtNorth: () => void;
+	walkToLatLon: (lat: number, lon: number) => void;
 	toggleFlight: () => void;
 	toggleWalk: () => void;
 	setFlightSpeed: (speed: number) => void;
 	setFlightVerticalInput: (value: number) => void;
+	setCrouchToggled: (value: boolean) => void;
 	setTime: (time: number) => void;
 	resetSettings: () => void;
 	setOverpassEndpoints: (endpoints: OverpassEndpoint[]) => void;

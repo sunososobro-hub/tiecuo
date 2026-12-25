@@ -7,9 +7,13 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import cutDoorway from "~/app/objects/models/cutDoorway";
 import {
+	ArcadeDepth,
 	getHouseHeight,
+	HouseCurb,
 	HouseDepth,
+	HouseDoorway,
 	HouseGroundFloor,
 	HouseRecipe,
 	HouseRecipes,
@@ -28,7 +32,6 @@ interface NamedModel {
 
 const Parts = houseParts as unknown as Record<string, {sockets: Record<string, Pose[]>}>;
 const Half = HouseWidth / 2;
-const ArcadeDepth = 3.2;
 const FoundationDepth = 4;
 
 const Cement = 0xB3B0A7;
@@ -38,8 +41,12 @@ const Glass = 0x33454B;
 const Shade = 0x8E8A80;
 const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
+const DoorWood = 0x7A5638;
+const DoorFrame = 0x9AA3A6;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
+/** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
+const TiledOffset = 8;
 
 const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 	const value = (hex >> shift & 255) / 255;
@@ -47,11 +54,16 @@ const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 });
 const add = (a: Pose, b: Pose): Pose => [a[0] + b[0], a[1] + b[1], a[2] + b[2], b[3] ?? a[3]];
 
-class HouseBuilder {
+export class HouseBuilder {
 	private readonly position: number[] = [];
 	private readonly normal: number[] = [];
 	private readonly color: number[] = [];
 	private readonly indices: number[] = [];
+	private readonly tiled: boolean[] = [];
+
+	/** What is painted in the color of the wall gets tiles; null for things without a wall */
+	public constructor(private readonly wall: number | null) {
+	}
 
 	/** A part from the library */
 	public addPart(part: GLBGeometry, [x, y, z, turn = 0]: Pose, tint: number): void {
@@ -66,6 +78,8 @@ class HouseBuilder {
 
 			this.position.push(x + px * cos + pz * sin, y + py, z - px * sin + pz * cos);
 			this.normal.push(nx * cos + nz * sin, ny, -nx * sin + nz * cos);
+
+			this.tiled.push(tint === this.wall && Boolean(part.tint[i / 3]));
 
 			for (let k = 0; k < 3; k++) {
 				this.color.push(part.color[i + k] * (part.tint[i / 3] ? tintColor[k] : 1));
@@ -91,9 +105,17 @@ class HouseBuilder {
 			this.position.push(...point);
 			this.normal.push(n[0] / length, n[1] / length, n[2] / length);
 			this.color.push(...linear);
+			this.tiled.push(color === this.wall);
 		}
 
 		this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+	}
+
+	/** Counter-clockwise when seen from the front */
+	public addTriangle([a, b, c]: [Point, Point, Point], color: number): void {
+		this.addQuad([a, b, c, c], color);
+		// The second half of the quad is empty
+		this.indices.length -= 3;
 	}
 
 	/** Sides are named left, right, back, front, top, down; `skip` holds their first letters */
@@ -115,10 +137,17 @@ class HouseBuilder {
 	}
 
 	public build(boundingBox: AABB3D): ModelSourceBuffers {
+		const uv = ModelPalette.getUVs(new Float32Array(this.color.length).fill(1));
+		this.tiled.forEach((isTiled, i) => {
+			if (isTiled) {
+				uv[i * 2] -= TiledOffset;
+			}
+		});
+
 		return {
 			position: new Float32Array(this.position),
 			normal: new Float32Array(this.normal),
-			uv: ModelPalette.getUVs(new Float32Array(this.color.length).fill(1)),
+			uv,
 			color: new Float32Array(this.color).map(x => linearToSRGB(Math.min(1, Math.max(0, x)))),
 			indices: new Uint32Array(this.indices),
 			boundingBox
@@ -160,7 +189,7 @@ export default class HouseModels {
 	}
 
 	private static buildNear(house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const rnd = new SeededRandom(seed * 7919 + 17);
 		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
@@ -168,7 +197,18 @@ export default class HouseModels {
 		put('arcade', [0, 0, 0], house.wall);
 		put('room', [0, 0, 0]);
 		put('window_half', sockets('room', 'window_half')[0]);
-		put(house.shutter, sockets('arcade', 'shutter')[0], house.shutterColor);
+
+		const {left, right, top: doorTop} = HouseDoorway;
+		builder.addPart(cutDoorway(parts.get(house.shutter), left, right, doorTop), sockets('arcade', 'shutter')[0], house.shutterColor);
+		this.addDoor(builder);
+
+		// The part of a closed shutter has no back: from inside one would look right through it
+		if (house.shutter === 'shutter') {
+			const [bottom, lintel, shutterTop, z] = [HouseCurb, HouseCurb + doorTop, 2.9, -ArcadeDepth - 0.16];
+
+			builder.addQuad([[1.85, bottom, z], [right, bottom, z], [right, shutterTop, z], [1.85, shutterTop, z]], house.shutterColor, 0.7);
+			builder.addQuad([[right, lintel, z], [-1.85, lintel, z], [-1.85, shutterTop, z], [right, shutterTop, z]], house.shutterColor, 0.7);
+		}
 
 		let y = HouseGroundFloor;
 
@@ -231,6 +271,19 @@ export default class HouseModels {
 		return builder.build(this.getBoundingBox(house));
 	}
 
+	/** The frame of the doorway in the shutter, and the door standing open along the side wall */
+	private static addDoor(builder: HouseBuilder): void {
+		const {left, right, top, leaf} = HouseDoorway;
+		const [floor, lintel, post] = [HouseCurb, HouseCurb + top, 0.05];
+		const [front, back] = [-ArcadeDepth + 0.02, -ArcadeDepth - 0.2];
+
+		builder.addBox([left - post, floor, back], [left, lintel, front], DoorFrame);
+		builder.addBox([right, floor, back], [right + post, lintel, front], DoorFrame);
+		builder.addBox([left - post, lintel, back], [right + post, lintel + post, front], DoorFrame, 1, '');
+		builder.addBox([left - post, floor + 0.01, back - leaf], [left, lintel - 0.02, back], DoorWood);
+		builder.addBox([left, floor + 1, back - leaf + 0.08], [left + 0.05, floor + 1.05, back - leaf + 0.2], Steel, 1, '');
+	}
+
 	/** Reaches into the ground, for houses on a slope */
 	private static addFoundation(builder: HouseBuilder): void {
 		builder.addBox([-Half, -FoundationDepth, -HouseDepth], [Half, 0, 0], Cement, 0.7, 'td');
@@ -260,7 +313,7 @@ export default class HouseModels {
 	}
 
 	private static buildMid(house: HouseRecipe): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const top = getHouseHeight(house);
 
 		// Ground floor: two piers, a beam, and the shutter at the back of the arcade
@@ -275,6 +328,11 @@ export default class HouseModels {
 		builder.addBox([-Half, 0, -HouseDepth], [Half, HouseGroundFloor, -ArcadeDepth], Cement, DirtBrightness, 'tdf');
 		builder.addQuad([[-Half, 0, -ArcadeDepth], [Half, 0, -ArcadeDepth], [Half, HouseGroundFloor, -ArcadeDepth], [-Half, HouseGroundFloor, -ArcadeDepth]], house.wall, 0.6);
 		builder.addQuad([[-1.8, 0.15, -3.15], [1.8, 0.15, -3.15], [1.8, 2.9, -3.15], [-1.8, 2.9, -3.15]], house.shutterColor, 0.75);
+
+		const {left, right, top: doorTop} = HouseDoorway;
+		builder.addQuad([
+			[left, HouseCurb, -3.13], [right, HouseCurb, -3.13], [right, HouseCurb + doorTop, -3.13], [left, HouseCurb + doorTop, -3.13]
+		], Shade, 0.25);
 
 		// Upper floors
 		builder.addBox([-Half, HouseGroundFloor, -HouseDepth], [Half, top + 1.06, 0], Cement, DirtBrightness, 'tdf');
@@ -347,7 +405,7 @@ export default class HouseModels {
 	}
 
 	private static buildFar(house: HouseRecipe): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const top = getHouseHeight(house);
 		const roof = top + 1;
 

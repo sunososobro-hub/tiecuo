@@ -17,6 +17,8 @@ const WheelZoomFactor = 6;
 const MaxFlightStartDistance = 1500;
 const MinMapStartDistance = 200;
 const MinMapStartPitch = MathUtils.toRad(35);
+// A press that moves no further than this, in pixels, is a click and not a drag of the map
+const ClickSlop = 5;
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
@@ -46,6 +48,9 @@ export default class ControlsSystem extends System {
 	private wheelZoomScale: number = 0;
 	private wheelZoomScaleTarget: number = 0;
 	private preferFlight: boolean = true;
+	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
+	/** A click on the map, walked to in the next update so that the flight controls do not see the same click */
+	private clickedPoint: {x: number; y: number} = null;
 
 	private groundNavigator: GroundControlsNavigator;
 	private freeNavigator: FreeControlsNavigator;
@@ -61,6 +66,7 @@ export default class ControlsSystem extends System {
 		this.element.addEventListener('contextmenu', (e: MouseEvent) => e.preventDefault());
 		this.element.addEventListener('mousedown', (e: MouseEvent) => this.mouseDownEvent(e));
 		this.element.addEventListener('mouseup', (e: MouseEvent) => this.mouseUpEvent(e));
+		this.element.addEventListener('click', (e: MouseEvent) => this.clickEvent(e));
 		window.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 	}
 
@@ -198,11 +204,62 @@ export default class ControlsSystem extends System {
 			this.toggleFlight();
 		}
 
+		const wasWalking = this.walkState === 'walking';
+
 		this.freeNavigator?.toggleWalk();
+
+		if (wasWalking) {
+			this.freeNavigator.rise();
+		}
+	}
+
+	/** Stands in the street at this place */
+	public walkToLatLon(lat: number, lon: number): void {
+		if (!this.freeNavigator) {
+			return;
+		}
+
+		const position = MathUtils.degrees2meters(lat, lon);
+
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkTo(position.x, position.y);
+	}
+
+	/** In the map mode, a click on the ground stands the person there */
+	private walkFromMap(clientX: number, clientY: number): void {
+		if (this.mode !== NavigationMode.Ground) {
+			return;
+		}
+
+		const {pitch, yaw} = this.groundNavigator.getCurrentState();
+
+		// The camera stays where it is, so the same point is under the click
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.pitch = pitch;
+		this.freeNavigator.yaw = yaw;
+		this.freeNavigator.toggleWalk();
+		this.freeNavigator.drop(clientX, clientY);
+	}
+
+	private clickEvent(e: MouseEvent): void {
+		if (
+			this.mode === NavigationMode.Ground &&
+			Math.hypot(e.clientX - this.pressPoint.x, e.clientY - this.pressPoint.y) <= ClickSlop
+		) {
+			this.clickedPoint = {x: e.clientX, y: e.clientY};
+		}
 	}
 
 	public setFlightSpeed(speed: number): void {
 		this.freeNavigator?.setSpeed(speed);
+	}
+
+	public setCrouchToggled(value: boolean): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.isCrouchToggled = value;
+		}
 	}
 
 	public setFlightVerticalInput(value: number): void {
@@ -245,6 +302,8 @@ export default class ControlsSystem extends System {
 
 	private mouseDownEvent(e: MouseEvent): void {
 		e.preventDefault();
+		this.pressPoint.x = e.clientX;
+		this.pressPoint.y = e.clientY;
 
 		if (e.button === 1 && !this.slippyNavigator.isEnabled) {
 			this.wheelZoomScaleTarget = 1;
@@ -281,7 +340,8 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isTilesVisible(): boolean {
-		return this.groundNavigator.isEnabled || this.freeNavigator.isEnabled;
+		// asked by the panels before the navigators exist
+		return Boolean(this.groundNavigator?.isEnabled || this.freeNavigator?.isEnabled);
 	}
 
 	public get slippyMapAndTilesFactor(): number {
@@ -311,6 +371,11 @@ export default class ControlsSystem extends System {
 	public update(deltaTime: number): void {
 		if (!this.camera) {
 			this.initCameraAndNavigators();
+		}
+
+		if (this.clickedPoint) {
+			this.walkFromMap(this.clickedPoint.x, this.clickedPoint.y);
+			this.clickedPoint = null;
 		}
 
 		this.activeNavigator.update(deltaTime);
@@ -352,7 +417,8 @@ export default class ControlsSystem extends System {
 			this.camera.zoom(MathUtils.lerp(1, Config.CameraFOVZoomFactor, alpha));
 		}
 
-		this.walkSounds.update(deltaTime, this.walkState === 'walking');
+		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
+			this.freeNavigator.isCrouching());
 		this.updateHash();
 
 		++this.tick;

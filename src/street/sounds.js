@@ -21,15 +21,20 @@ export function createStreetSounds() {
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
 		stop() { wind?.stop(); air?.stop(); wind = air = null; walked = 0; },
-		/** every frame: metres walked on a floor this frame, which floor, and whether there is a house around the player */
-		update(dt, metres, floor, indoors) {
+		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
+		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
+		    loudness scales the step only, under 1 for someone sneaking */
+		update(dt, metres, floor, indoors, footfall, loudness = 1) {
 			if (!sound.on) return;
 			if (!wind) { wind = sound.hum({frequency: 260, volume: .09}); air = sound.hum({type: 'bandpass', frequency: 900, q: .5, volume: .015}); inside = null; }
 			if (inside !== indoors) { inside = indoors; wind.set({volume: indoors ? .025 : .09}, .6); air.set({volume: indoors ? .003 : .015}, .6); }
 			if ((gust -= dt) < 0) { gust = 5 + Math.random() * 9; if (!indoors) sound.noise({type: 'bandpass', from: 300 + Math.random() * 300, to: 700, q: .8, attack: 1.2, seconds: 2.2, volume: .06}); }
-			if (!metres) { walked = STRIDE * .6; return; }      // the first step comes soon after setting off
-			walked += metres;
-			if (walked >= STRIDE) { walked %= STRIDE; const s = GROUND[floor]; sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * (.8 + Math.random() * .4)}); }
+			if (footfall === undefined) {
+				if (!metres) { walked = STRIDE * .6; return; }      // the first step comes soon after setting off
+				walked += metres;
+				if ((footfall = walked >= STRIDE)) walked %= STRIDE;
+			}
+			if (footfall) { const s = GROUND[floor]; sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * loudness * (.8 + Math.random() * .4)}); }
 		}
 	};
 }

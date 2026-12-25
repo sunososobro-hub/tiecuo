@@ -90,6 +90,9 @@ export default class UISystem extends System {
 			goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number): void => {
 				this.systemManager.getSystem(ControlsSystem).setState(lat, lon, pitch, yaw, distance);
 			},
+			walkToLatLon: (lat: number, lon: number): void => {
+				this.systemManager.getSystem(ControlsSystem).walkToLatLon(lat, lon);
+			},
 			lookAtNorth: () => {
 				this.systemManager.getSystem(ControlsSystem).lookAtNorth();
 			},
@@ -101,6 +104,9 @@ export default class UISystem extends System {
 			},
 			setFlightSpeed: (speed: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
+			},
+			setCrouchToggled: (value: boolean) => {
+				this.systemManager.getSystem(ControlsSystem).setCrouchToggled(value);
 			},
 			setFlightVerticalInput: (value: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightVerticalInput(value);

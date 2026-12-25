@@ -11,6 +11,7 @@ export const ZIndexMap = {
 	Construction: 6,
 	Farmland: 7,
 	Waterway: 8,
+	Shore: 8.5,
 	Pitch: 9,
 	ShrubberySoil: 10,
 	Railway: 11,
@@ -33,6 +34,7 @@ export const ZIndexMap = {
 	Runway: 27,
 	Rail: 28,
 	Helipad: 29,
+	Drain: 30,
 } as const satisfies Record<string, number>;
 
 export default interface Tile3DProjectedGeometry extends Tile3DFeature {

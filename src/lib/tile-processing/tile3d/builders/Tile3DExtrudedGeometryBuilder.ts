@@ -2,7 +2,7 @@ import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3D
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import OSMReference, {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
-import {colorToComponents} from "~/lib/tile-processing/tile3d/builders/utils";
+import {colorToComponents, getRotationVectorsFromOMBB} from "~/lib/tile-processing/tile3d/builders/utils";
 import Tile3DMultipolygon from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import FlatRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/FlatRoofBuilder";
 import SkillionRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/SkillionRoofBuilder";
@@ -212,6 +212,100 @@ export default class Tile3DExtrudedGeometryBuilder {
 
 			this.addMaskGeometry(footprint.positions);
 		}
+	}
+
+	/**
+	 * A Taiwanese temple ridge along the long side of the roof, both ends sweeping up and splitting in two.
+	 * `height` is where the gable roof peaks, `unit` is one meter in horizontal units.
+	 */
+	public addSwallowtailRidge({height, unit, color}: {height: number; unit: number; color: number}): void {
+		const {origin, rotVector0, rotVector1} = getRotationVectorsFromOMBB(this.multipolygon.getOMBB(), 'along', null);
+		const start = Vec2.add(origin, Vec2.multiplyScalar(rotVector0, 0.5));
+		const length = Vec2.getLength(rotVector1);
+		const along = Vec2.multiplyScalar(rotVector1, 1 / length);
+		const side = Vec2.multiplyScalar(Vec2.normalize(rotVector0), 0.18 * unit);
+		const hits: number[] = [];
+
+		// How far the roof reaches along the ridge line, the footprint can be any shape
+		for (const ring of this.multipolygon.rings) {
+			for (let i = 0; i < ring.nodes.length; i++) {
+				const a = Vec2.sub(ring.nodes[i], start);
+				const b = Vec2.sub(ring.nodes[(i + 1) % ring.nodes.length], start);
+				const crossA = along.x * a.y - along.y * a.x;
+				const crossB = along.x * b.y - along.y * b.x;
+
+				if (crossA !== crossB && crossA * crossB <= 0) {
+					const t = crossA / (crossA - crossB);
+
+					// Not Vec2.dot, which clamps to -1..1
+					hits.push((a.x + (b.x - a.x) * t) * along.x + (a.y + (b.y - a.y) * t) * along.y);
+				}
+			}
+		}
+
+		if (hits.length < 2) {
+			return;
+		}
+
+		const from = Math.min(...hits);
+		const half = (Math.max(...hits) - from) / 2;
+		const position: number[] = [];
+		const normal: number[] = [];
+		const quad = (points: Vec3[]): void => {
+			const n = Vec3.normalize(Vec3.cross(Vec3.sub(points[1], points[0]), Vec3.sub(points[3], points[0])));
+
+			// Both windings, so it shows from either side
+			for (const [order, sign] of [[[0, 1, 2, 0, 2, 3], 1], [[0, 2, 1, 0, 3, 2], -1]] as [number[], number][]) {
+				for (const i of order) {
+					position.push(points[i].x, points[i].y, points[i].z);
+					normal.push(n.x * sign, n.y * sign, n.z * sign);
+				}
+			}
+		};
+		const point = (u: number, sideways: number, y: number): Vec3 => {
+			const d = from + half * (1 + u);
+
+			return new Vec3(start.x + along.x * d + side.x * sideways, y, start.y + along.y * d + side.y * sideways);
+		};
+		// u runs from -1 to 1 along the ridge and a bit beyond both ends
+		const lift = (u: number): number => height + 1.3 * Math.pow(Math.abs(u), 4);
+		const steps = 16;
+		const reach = 1.12;
+
+		for (let i = 0; i < steps; i++) {
+			const u0 = -reach + 2 * reach * i / steps;
+			const u1 = -reach + 2 * reach * (i + 1) / steps;
+			// The outer ends thin out and fork
+			const thickness = (u: number): number => 0.55 * Math.min(1, (reach - Math.abs(u)) * 4 + 0.2);
+			const isTip = Math.max(Math.abs(u0), Math.abs(u1)) > 1;
+
+			for (const fork of isTip ? [-1, 1] : [0]) {
+				const spread = (u: number): number => fork * Math.max(0, Math.abs(u) - 1) * 14;
+				const bottom0 = lift(u0);
+				const bottom1 = lift(u1);
+
+				for (const s of [-1, 1]) {
+					quad([
+						point(u0, spread(u0) + s, bottom0 - 0.1), point(u1, spread(u1) + s, bottom1 - 0.1),
+						point(u1, spread(u1) + s, bottom1 + thickness(u1)), point(u0, spread(u0) + s, bottom0 + thickness(u0))
+					]);
+				}
+
+				quad([
+					point(u0, spread(u0) - 1, bottom0 + thickness(u0)), point(u1, spread(u1) - 1, bottom1 + thickness(u1)),
+					point(u1, spread(u1) + 1, bottom1 + thickness(u1)), point(u0, spread(u0) + 1, bottom0 + thickness(u0))
+				]);
+			}
+		}
+
+		this.addAndPaintGeometry({
+			position,
+			normal,
+			uv: new Array(position.length / 3 * 2).fill(0),
+			color,
+			textureId: ExtrudedTextures.RoofConcrete,
+			heightOffset: 0
+		});
 	}
 
 	public addRoof(params: {

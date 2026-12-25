@@ -1,4 +1,4 @@
-import getShopFront, {hasShopFront, isInTestArea, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getShopFront, {hasShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 
 // A 8 x 10 house; edge 0 goes along z = 0 and faces -z
 const ring: Point[] = [[0, 0], [8, 0], [8, 10], [0, 10]];
@@ -30,10 +30,5 @@ describe('shop fronts', () => {
 		expect(hasShopFront({...d, buildingKind: 'residential'})).toBe(true);
 		expect(hasShopFront({...d, buildingKind: 'school'})).toBe(false);
 		expect(hasShopFront({...d, buildingLevels: 6})).toBe(false);
-	});
-
-	test('test area', () => {
-		expect(isInTestArea(24.9137, 121.1457)).toBe(true);
-		expect(isInTestArea(25.03, 121.56)).toBe(false);
 	});
 });

@@ -5,7 +5,6 @@ import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/desc
 
 export type Point = [number, number];
 
-const TestArea = {south: 24.91235, north: 24.91505, west: 121.14421, east: 121.14719};
 const MaxLevels = 5;
 const PlainKinds = [undefined, 'yes', 'house', 'terrace', 'residential', 'detached', 'semidetached_house', 'apartments'];
 const BayWidth = 3.6;
@@ -28,9 +27,6 @@ export interface ShutterPanel {
 	normal: Point;
 	color: number;
 }
-
-export const isInTestArea = (lat: number, lon: number): boolean =>
-	lat >= TestArea.south && lat <= TestArea.north && lon >= TestArea.west && lon <= TestArea.east;
 
 export const hasShopFront = (d: VectorAreaDescriptor): boolean => d.type === 'building' && d.buildingWindows &&
 	!d.label && PlainKinds.includes(d.buildingKind) && !d.buildingMinHeight && d.buildingLevels <= MaxLevels;

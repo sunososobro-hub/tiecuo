@@ -23,6 +23,8 @@ import Config from "~/app/Config";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
+import ShopSignModels from "~/app/objects/models/ShopSignModels";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import Utils from "~/app/Utils";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
 
@@ -40,7 +42,7 @@ interface SceneObjects {
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm'
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'flowerPot'
 ];
 
 export default class SceneSystem extends System {
@@ -101,6 +103,14 @@ export default class SceneSystem extends System {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
 		}
 
+		ShopSignModels.getModels().forEach((model, i) => {
+			this.objects.instancedObjects.set(`shopSign${i}`, new GenericInstancedObject(model));
+		});
+
+		for (let i = 0; i < ScooterColors.length; i++) {
+			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+		}
+
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
 
 		this.loadModels();
@@ -120,6 +130,10 @@ export default class SceneSystem extends System {
 					this.objects.instancedObjects.get(name).setModel(model);
 				}
 			})
+			.catch(e => console.error(e));
+
+		ModelManager.loadScooters()
+			.then(models => models.forEach((model, i) => this.objects.instancedObjects.get(`scooter${i}`).setModel(model)))
 			.catch(e => console.error(e));
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {

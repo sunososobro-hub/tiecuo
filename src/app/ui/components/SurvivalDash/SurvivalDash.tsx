@@ -12,6 +12,7 @@ import {
 	Place,
 	ResourceKinds
 } from "~/lib/game/survival";
+import {formatFood, gameSupplies, getTaiwanSupplies} from "~/lib/game/supplies";
 import styles from './SurvivalDash.scss';
 
 /** Places are asked for this far around the player, and again after going `RefetchDistance` from there */
@@ -36,9 +37,18 @@ const SurvivalDash: React.FC = () => {
 				{key: 'infected', label: '感染', value: 0},
 				{key: 'zombie', label: '殭屍', value: 0},
 				{key: 'sample', value: '人數是示範值'},
+				// two short lines: the small map sits right of this panel
+				{key: 'stockTitle', value: '全台食物（估）'},
+				{key: 'stock', value: ''},
 				...ResourceKinds.map(({kind, label}) => ({key: kind, label, value: '—'}))
 			]
 		});
+
+		// only does something where the title can be touched: walking on a phone (SurvivalDash.scss)
+		const toggle = (): void => {
+			document.body.classList.toggle('dash-open');
+		};
+		container.current.querySelector('[data-key="title"]').addEventListener('click', toggle);
 
 		let places: Place[] = null;
 		let failed: string = null;
@@ -51,7 +61,7 @@ const SurvivalDash: React.FC = () => {
 			loading = true;
 
 			try {
-				const urls = Config.OverpassEndpoints.map(endpoint => endpoint.url);
+				const urls = Config.OverpassEndpoints.filter(endpoint => endpoint.isEnabled).map(endpoint => endpoint.url);
 				places = await fetchPlaces(urls, overpassQuery(lat, lon, SearchRadius), abort.signal);
 				failed = null;
 			} catch (e) {
@@ -65,6 +75,7 @@ const SurvivalDash: React.FC = () => {
 			const {counts, sample} = getCounts();
 			dash.set({...counts});
 			dash.show('sample', sample);
+			dash.set({stock: formatFood(getTaiwanSupplies(gameSupplies))});
 
 			const view = actions.getViewpoint();
 

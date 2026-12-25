@@ -2,6 +2,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ModelPalette from "~/app/objects/models/ModelPalette";
+import {paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export interface ModelSourceBuffers {
 	position: Float32Array;
@@ -35,6 +36,16 @@ export default class ModelManager {
 			indices,
 			boundingBox: ModelLibrary.getBoundingBox(name)
 		};
+	}
+
+	/** The scooter in every one of its colors, in the order of `ScooterColors` */
+	public static async loadScooters(): Promise<ModelSourceBuffers[]> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel('scooter');
+		const boundingBox = ModelLibrary.getBoundingBox('scooter');
+
+		return ScooterColors.map((_, i) => ({
+			position, normal, indices, boundingBox, uv: ModelPalette.getUVs(paintScooter(color, i))
+		}));
 	}
 
 	/** Two crossed squares, each visible from both sides */

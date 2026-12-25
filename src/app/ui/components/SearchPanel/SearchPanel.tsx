@@ -1,5 +1,8 @@
-import React, {useCallback, useEffect, useState} from "react";
-import {debounce} from "~/app/ui/utils";
+import React, {useCallback, useContext, useEffect, useState} from "react";
+import {IoSearch} from "react-icons/io5";
+import {useRecoilValue} from "recoil";
+import {AtomsContext} from "~/app/ui/UI";
+import Config from "~/app/Config";
 import SearchBar from "~/app/ui/components/SearchPanel/SearchBar";
 import SearchResults from "~/app/ui/components/SearchPanel/SearchResults";
 import styles from './SearchPanel.scss';
@@ -22,11 +25,7 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 		return results;
 	}
 
-	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${text}&format=jsonv2`;
-	const response = await fetch(nominatimURL, {
-		method: 'GET'
-	});
-	const jsonResponse = await response.json();
+	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=jsonv2`;
 	const latLonMatch = parseLatLon(text);
 
 	if (latLonMatch) {
@@ -40,6 +39,21 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 			name,
 			type: 'coordinates'
 		});
+	}
+
+	let jsonResponse: any[] = [];
+
+	if (!Config.NominatimEnabled) {
+		return results;
+	}
+
+	try {
+		const response = await fetch(nominatimURL, {
+			method: 'GET'
+		});
+		jsonResponse = await response.json();
+	} catch (e) {
+		console.error(e);
 	}
 
 	for (let i = 0; i < Math.min(6, jsonResponse.length); i++) {
@@ -59,11 +73,15 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 
 const SearchPanel: React.FC = () => {
 	const [currentResults, setCurrentResults] = useState<SearchResult[]>([]);
-	const searchCallback = useCallback(debounce((value: string): void => {
+	// Walking on a phone the bar is only a button until asked for (SearchPanel.scss)
+	const [isOpen, setIsOpen] = useState<boolean>(false);
+	const walkState = useRecoilValue(useContext(AtomsContext).walkState);
+	useEffect(() => setIsOpen(false), [walkState]);
+	const searchCallback = useCallback((value: string): void => {
 		searchByText(value).then(r => {
 			setCurrentResults(r);
 		});
-	}, 1000), []);
+	}, []);
 	const resetCallback = useCallback(() => {
 		setCurrentResults([]);
 	}, []);
@@ -75,7 +93,8 @@ const SearchPanel: React.FC = () => {
 	}, [currentResults]);
 
 	return (
-		<div className={styles.search}>
+		<div className={styles.search + (isOpen ? ' ' + styles['search--open'] : '')}>
+			<button className={styles.search__button} aria-label='搜尋地點' onClick={(): void => setIsOpen(true)}><IoSearch size={22}/></button>
 			<SearchBar search={searchCallback} reset={resetCallback}/>
 			{currentResults.length > 0 && <SearchResults list={currentResults} onSelect={resetCallback}/>}
 		</div>

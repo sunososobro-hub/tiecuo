@@ -175,10 +175,10 @@ export default class TileSystem extends System {
 
 		if (
 			!this.cameraFrustum ||
-			this.cameraFrustum.fov !== camera.fov ||
+			this.cameraFrustum.fov !== camera.effectiveFov ||
 			this.cameraFrustum.aspect !== camera.aspect
 		) {
-			this.cameraFrustum = new Frustum(camera.fov, camera.aspect, 1, 8000);
+			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, 8000);
 			this.cameraFrustum.updateViewSpaceVertices();
 		}
 

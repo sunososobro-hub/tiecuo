@@ -5,6 +5,37 @@
 	top: 16px;
 	left: 16px;
 	width: 350px;
+	// Above the counts panel (partmoor dash: 20), which would cover the list on a phone
+	z-index: 21;
+
+	&__button {
+		display: none;
+		width: 48px;
+		height: 48px;
+		border-radius: 24px;
+		cursor: pointer;
+		@extend %panel-bg;
+		@extend %panel-border;
+	}
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+	// Clear of the two round buttons at the top right
+	.search {
+		width: calc(100% - 148px);
+	}
+
+	:global(body.walking) .search:not(.search--open) {
+		width: auto;
+
+		> .search__button {
+			display: block;
+		}
+
+		> :not(.search__button) {
+			display: none;
+		}
+	}
 }
 
 // While the list is open: above the other panels, and those it would cover are put away
@@ -20,7 +51,7 @@
 }
 
 @include themify($themes) {
-	.search {
+	.search, .search__button {
 		color: themed('text-color');
 	}
 }

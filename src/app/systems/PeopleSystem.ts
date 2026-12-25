@@ -2,9 +2,16 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
-import Crowd from "../world/people/Crowd";
+import Crowd, {Town} from "../world/people/Crowd";
 import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
+import ControlsSystem from "./ControlsSystem";
+import StoryView from "../world/story/StoryView";
+import maskedPicture from "../world/story/mask";
+import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
+import {createSurvivor, describeSurvivor, eat, passTime} from "../../lib/game/hunger";
+import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
+import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
 
@@ -14,6 +21,12 @@ const MaxDeltaTime = 0.1;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
 
+/** A neighbour this close says something, metres; and is quiet for a while after it */
+const TalkDistance = 4;
+const TalkPause = 6;
+/** Seconds into the first day when the careful ones start going home */
+const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
+
 type Motion = keyof typeof Frames;
 
 export default class PeopleSystem extends System {
@@ -22,6 +35,15 @@ export default class PeopleSystem extends System {
 	private tall: number[] = [];
 	private crowd: Crowd = null;
 	private loading: boolean = false;
+	private people: People = null;
+	private masked: ImageBitmap = null;
+	private maskedObjects: Map<string, GenericInstancedObject> = new Map();
+	/** The first day runs only while one is in the trial area */
+	private view: StoryView = null;
+	private story: ReturnType<typeof createStory> = null;
+	private talkWait: number = 0;
+	private readonly survivor = createSurvivor();
+	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
 	}
@@ -34,10 +56,26 @@ export default class PeopleSystem extends System {
 			const people = await loadPeople();
 
 			this.addObjects(people);
+			this.masked = await maskedPicture(people.picture);
+			this.people = people;
+			this.view = new StoryView();
+			this.view.onEat = (): boolean => eat(this.survivor);
+			this.story = createStory({
+				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
+				event: () => {}
+			});
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-			const town = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale);
+			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			const isHomesOnly = (px: number, pz: number): boolean => inTrialArea(MathUtils.meters2degrees(px, pz));
+			// everybody has a home in the test area first; elsewhere they are still passers-by
+			const town: Town = {
+				allows: (px, pz) => settlement.allows(px, pz),
+				count: (px, pz, radius) => settlement.count(px, pz, radius),
+				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius).filter(home => isHomesOnly(home.x, home.z)),
+				isHomesOnly
+			};
 			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
@@ -65,6 +103,52 @@ export default class PeopleSystem extends System {
 		});
 	}
 
+	/** A careful person's still picture, made the first time it is needed */
+	private maskedObject(look: number, motion: Motion, frame: number): GenericInstancedObject {
+		const name = `person_masked_${look}_${motion}_${frame}`;
+		let object = this.maskedObjects.get(name);
+
+		if (!object) {
+			object = new GenericInstancedObject(this.people.models[look][motion][frame]);
+			object.picture = this.masked;
+			this.systemManager.getSystem(SceneSystem).addInstancedObject(name, object);
+			this.maskedObjects.set(name, object);
+		}
+
+		return object;
+	}
+
+	/** Is the camera, or what it looks at, in the trial area */
+	private isInTrialArea(x: number, z: number): boolean {
+		const target = this.systemManager.getSystem(ControlsSystem).getGroundControlsTarget();
+
+		return inTrialArea(MathUtils.meters2degrees(x, z)) || inTrialArea(MathUtils.meters2degrees(target.x, target.z));
+	}
+
+	private talk(x: number, z: number, scale: number, deltaTime: number): void {
+		this.talkWait -= deltaTime;
+
+		if (this.talkWait > 0) {
+			return;
+		}
+
+		const index = this.crowd.walkers.findIndex(walker => (
+			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
+		));
+
+		if (index === -1) {
+			return;
+		}
+
+		const {look, resident} = this.crowd.walkers[index];
+		// places in the crowd change hands, a neighbour stays the same one
+		const name = resident?.id ?? String(index);
+		const speaker = this.speakers.get(name) ?? {seed: index, careful: isCareful(look)};
+		this.speakers.set(name, speaker);
+		this.view.say(lineFor(speaker, this.story.stage()));
+		this.talkWait = TalkPause;
+	}
+
 	public update(deltaTime: number): void {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -86,36 +170,64 @@ export default class PeopleSystem extends System {
 		const instances: Map<GenericInstancedObject, number[]> = new Map();
 
 		if (visible) {
-			this.crowd.update(x, z, scale, Math.min(MaxDeltaTime, deltaTime || 0));
+			const step = Math.min(MaxDeltaTime, deltaTime || 0);
+			const trial = this.isInTrialArea(x, z);
+			const careful = (walker: Walker): boolean => (
+				isCareful(walker.look) && inTrialArea(MathUtils.meters2degrees(walker.x, walker.z))
+			);
+
+			this.crowd.update(x, z, scale, step, careful, walker => this.story.time >= CarefulHome && careful(walker));
+
+			if (trial) {
+				this.story.update(step);
+				this.talk(x, z, scale, step);
+				this.view.countdown(countdownText(DAY - this.story.time));
+
+				// hunger only runs while one is on foot
+				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
+					passTime(this.survivor, step, DAY);
+					this.view.showBody(describeSurvivor(this.survivor, DAY));
+				} else {
+					this.view.showBody(null);
+				}
+			} else {
+				this.view.hide();
+			}
 
 			for (const walker of this.crowd.walkers) {
 				const height = heights.getHeightGlobalInterpolated(walker.x, walker.z, true);
 
-				if (walker.hidden || height === null) {
+				const wary = careful(walker);
+
+				// after the first day the careful ones stay at home
+				if (walker.hidden || height === null || (wary && this.story.time >= DAY)) {
 					continue;
 				}
 
 				const motion: Motion = walker.walking ? 'Walk' : 'Idle';
-				const object = this.objects[walker.look][motion][Math.floor(walker.phase * Frames[motion])];
+				const frame = Math.floor(walker.phase * Frames[motion]);
+				const object = wary ? this.maskedObject(walker.look, motion, frame) : this.objects[walker.look][motion][frame];
 				const list = instances.get(object) ?? [];
 				list.push(walker.x - originX, height, walker.z - originZ, scale * this.tall[walker.look], walker.heading);
 				instances.set(object, list);
 			}
+		} else {
+			this.view.hide();
 		}
 
-		for (const motions of this.objects) {
-			for (const object of [...motions.Walk, ...motions.Idle]) {
-				const list = instances.get(object) ?? [];
+		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values());
 
-				if (list.length === 0 && object.instanceCount === 0) {
-					continue;
-				}
+		for (const object of all) {
+			const list = instances.get(object) ?? [];
 
-				object.position.set(originX, 0, originZ);
-				object.updateMatrix();
-				object.updateMatrixWorld();
-				object.setInstancesInterleavedBuffer(new Float32Array(list));
+			if (list.length === 0 && object.instanceCount === 0) {
+				continue;
 			}
+
+			object.position.set(originX, 0, originZ);
+			object.updateMatrix();
+			object.updateMatrixWorld();
+			object.setInstancesInterleavedBuffer(new Float32Array(list));
 		}
 	}
 }

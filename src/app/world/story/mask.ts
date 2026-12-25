@@ -12,7 +12,8 @@ export default async function maskedPicture(picture: ImageBitmap): Promise<Image
 	const height = picture.height / 2;
 	context.drawImage(picture, 0, 0);
 
-	for (let i = 0; i < 8; i++) {
+	// the fourth column is hair, eyes and cloth, not faces
+	for (const i of [0, 1, 2, 4, 5, 6]) {
 		const x = (i % 4 + 0.5) * width;
 		const y = (Math.floor(i / 4) + 0.56) * height;
 

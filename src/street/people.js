@@ -164,9 +164,12 @@ export async function createCrowd({scene, url, loader, textures, world, level = 
 
 	/** The player's blow: whoever is hit is pushed back, and the noise brings the others */
 	function hit(me, blow = BLOW) {
-		const p = reached(me, all, o => !world.blocked((o.x + me.x) / 2, (o.z + me.z) / 2, me.y), blow); if (!p) return null;
+		/** nothing in the way, looked at every 25 cm */
+		const clear = o => { const n = Math.ceil(Math.hypot(o.x - me.x, o.z - me.z) / .25); for (let i = 1; i < n; i++) if (world.blocked(me.x + (o.x - me.x) * i / n, me.z + (o.z - me.z) * i / n, me.y)) return false; return true; };
+		const rouse = () => { for (const o of all) if (o.dead && o !== p && Math.hypot(o.x - me.x, o.z - me.z) < blow.noise) o.den = [me.x, me.z]; };
+		const p = reached(me, all, clear, blow); if (!p) { if (blow.shot) rouse(); return null; }      // a miss is as loud
 		const felled = strike(p, blow); walk(p, p.x * 2 - me.x, p.z * 2 - me.z, blow.push, 1); p.turnTo = Math.atan2(me.x - p.x, me.z - p.z);
-		for (const o of all) if (o.dead && o !== p && Math.hypot(o.x - me.x, o.z - me.z) < blow.noise) o.den = [me.x, me.z];
+		rouse();
 		return {felled};
 	}
 

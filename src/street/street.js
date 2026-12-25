@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {planInterior, floorAt} from './interior.js';
 import {createGrass} from './grass.js';
 import {createCrowd, createHands, WOUND} from './people.js';
-import {BLOW, WEAPONS, createFighter, stash, take} from './melee.js';
+import {BLOW, WEAPONS, createFighter, loot, stash, take} from './melee.js';
 import {createStreetSounds} from './sounds.js';
 import {createStory, lineFor} from './story.js';
 
@@ -104,7 +104,7 @@ async function main() {
 		const solid = (x0, z0, x1, z1, y0, y1) => { const X = [x + sign * x0, x + sign * x1].sort((a, b) => a - b), Z = [z + sign * z0, z + sign * z1].sort((a, b) => a - b); walls.push({x0: X[0], x1: X[1], z0: Z[0], z1: Z[1], y0, y1}); };
 		at('arcade', [0, 0, 0], h.wall);
 		// the inside: its own for every house
-		const plan = planInterior(h.floors, h.seed);
+		const plan = planInterior(h.floors, h.seed, h.shop);
 		stash(plan.rooms, h.seed);
 		for (const b of plan.boxes) paint(b, new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0).translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).applyMatrix4(base));
 		for (const w of plan.solids) solid(w.x0, w.z0, w.x1, w.z1, w.y0, w.y1);
@@ -132,7 +132,8 @@ async function main() {
 	}
 	let i = 0;
 	for (const [plan, z, back] of [[NORTH, -ROAD / 2, false], [SOUTH, ROAD / 2, true]]) for (const [k, [floors, top]] of plan.entries()) {
-		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5}); i++;
+		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5,
+			shop: !back && k === 3 ? '派出所' : undefined}); i++;      // the one police station: the only gun on the street
 	}
 	const poleZ = -ROAD / 2 + 1.4;
 	for (const x of [-15.75, 2.25, 20.25]) { put('utility_pole', pose([x, 0, poleZ, 90])); walls.push({x0: x - .2, x1: x + .2, z0: poleZ - .2, z1: poleZ + .2, y0: 0, y1: 10}); }
@@ -194,11 +195,13 @@ async function main() {
 
 	// ---- fighting: click with the mouse locked, J, or the button
 	const fighter = createFighter();
-	let held = null;
+	let held = null, rounds = 0;
 	function swing() {
 		if (me.fly || !crowd) return;
 		const blow = WEAPONS[held] ?? BLOW;
+		if (blow.shot && !rounds) { say('喀。沒子彈了。'); return; }
 		if (!fighter.swing(blow)) { if (fighter.stamina < blow.cost) say('喘不過氣，手抬不起來。'); return; }
+		if (blow.shot) rounds--;
 		hands?.swing(); if (crowd.hit(me, blow)?.felled) say('牠倒下了，沒有再爬起來。');
 	}
 	addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) swing(); });
@@ -211,7 +214,7 @@ async function main() {
 		return h.plan.rooms.find(r => z >= r.z0 && z <= r.z1 && Math.abs(me.y - r.y) < 1) ?? null;
 	}
 	const found = () => { const w = roomHere()?.weapon; return w ? (input.isTouch || phone ? `這裡有${w}，點「撿」` : `這裡有${w}，按 G 拿`) : ''; };
-	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); say(`拿起${held}。${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
+	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); const got = loot(room); rounds += got; say(`拿起${held}。${got ? `撿到${got}發子彈。` : ''}${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
 	addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) pickUp(); });
 	{ const b = document.createElement('button'); b.textContent = '撿'; b.onclick = () => { pickUp(); b.blur(); }; $('places').append(b); }
 
@@ -233,7 +236,7 @@ async function main() {
 			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
 			me.eye = EYE;
 		}
-		if (crowd) { fighter.update(dt); story.update(dt); $('clock').textContent = story.clock() + (held ? `　拿著${held}` : '') + (fighter.stamina < 100 ? `　體力 ${Math.round(fighter.stamina)}` : ''); crowd.update(dt, me, bitten); talk(dt); }
+		if (crowd) { fighter.update(dt); story.update(dt); $('clock').textContent = story.clock() + (held ? `　拿著${held}${WEAPONS[held].shot ? ` ${rounds}發` : ''}` : '') + (fighter.stamina < 100 ? `　體力 ${Math.round(fighter.stamina)}` : ''); crowd.update(dt, me, bitten); talk(dt); }
 		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
 		const moved = me.fly ? 0 : Math.hypot(me.x - from[0], me.z - from[1]), house = under(me.x, me.z), indoors = !!house && me.y < house.roof - STEP;
 		const surface = house || Math.abs(me.z) > ROAD / 2 && Math.abs(me.x) < HALF * 9 && Math.abs(me.z) < ROAD / 2 + DEPTH ? 'tile' : Math.abs(me.z) <= ROAD / 2 && Math.abs(me.x) < 21 ? 'road' : 'soil';

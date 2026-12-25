@@ -7,6 +7,7 @@ import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
+import getWalkFov from "~/app/controls/walkFov";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -136,6 +137,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.walkState = 'off';
+		this.updateFieldOfView();
 	}
 
 	/** Back to flying from the street: up, looking a bit down */
@@ -204,7 +206,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		const rect = this.element.getBoundingClientRect();
-		const tan = Math.tan(MathUtils.toRad(this.camera.fov / this.camera.zoomFactor) / 2);
+		const tan = Math.tan(MathUtils.toRad(this.camera.effectiveFov) / 2);
 		const sx = ((clientX - rect.left) / rect.width * 2 - 1) * tan * this.camera.aspect;
 		const sy = (1 - (clientY - rect.top) / rect.height * 2) * tan;
 		const forward = MathUtils.polarToCartesian(this.yaw, -this.pitch);
@@ -389,6 +391,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// Jumping to a place (search, address bar) leaves the person behind
 		this.walkState = 'off';
 		this.stopBobbing();
+		this.updateFieldOfView();
 
 		this.pitch = state.pitch;
 		this.yaw = state.yaw;
@@ -519,6 +522,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 	}
 
+	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
+	private updateFieldOfView(): void {
+		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) : 0;
+
+		if (this.camera.minFov !== minFov) {
+			this.camera.minFov = minFov;
+			this.camera.updateProjectionMatrix();
+		}
+	}
+
 	/** Puts the eyes back to their level height */
 	private stopBobbing(): void {
 		this.camera.position.y -= this.bobOffset;
@@ -564,6 +577,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.updateHeight();
 		this.camera.position.y += this.bobOffset;
+		this.updateFieldOfView();
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();

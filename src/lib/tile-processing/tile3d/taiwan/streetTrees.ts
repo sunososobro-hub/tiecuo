@@ -1,3 +1,4 @@
+import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {getTreeTextureScaling} from "~/lib/tile-processing/tile3d/utils";
 
@@ -66,12 +67,28 @@ export function getStreetTrees(roads: TreeRoad[], blocked: Point[][], taken: {x:
 		widths.set(getKey(road), Math.max(widths.get(getKey(road)) ?? 0, road.halfWidth));
 	}
 
+	const segments = new Grid<{a: Point; b: Point; reach: number}>();
+	const walls = new Grid<Point[]>();
+	const standing = new Grid<{x: number; z: number}>();
+
+	for (const {points, halfWidth} of roads) {
+		const reach = halfWidth + RoadClearance;
+
+		points.slice(1).forEach((b, i) => segments.addAround({a: points[i], b, reach}, [points[i], b], reach));
+	}
+
+	blocked.forEach(polygon => walls.addAround(polygon, polygon, WallClearance));
+	taken.forEach(other => standing.add(other, other.x, other.z, other.x, other.z));
+
+	const isNear = <T extends {x: number; z: number}>(grid: Grid<T>, x: number, z: number, gap: number): boolean =>
+		Array.from(grid.find(x - gap, z - gap, x + gap, z + gap)).some(other => Math.hypot(other.x - x, other.z - z) < gap);
+	const planted = new Grid<StreetTree>();
 	const fits = (x: number, z: number): boolean =>
 		x >= 0 && z >= 0 && x < size && z < size &&
-		!taken.some(other => Math.hypot(other.x - x, other.z - z) < ObjectClearance) &&
-		!trees.some(other => Math.hypot(other.x - x, other.z - z) < Spacing / 2) &&
-		!roads.some(({points, halfWidth}) => points.some((b, i) => i > 0 && distance(x, z, points[i - 1], b) < halfWidth + RoadClearance)) &&
-		!blocked.some(polygon => isNearOutline(x, z, polygon));
+		!isNear(standing, x, z, ObjectClearance) &&
+		!isNear(planted, x, z, Spacing / 2) &&
+		!Array.from(segments.find(x, z, x, z)).some(({a, b, reach}) => distance(x, z, a, b) < reach) &&
+		!Array.from(walls.find(x, z, x, z)).some(polygon => isNearOutline(x, z, polygon));
 
 	for (const road of roads) {
 		if (road.roadClass === null || road.halfWidth < MinHalfWidth) {
@@ -94,6 +111,7 @@ export function getStreetTrees(roads: TreeRoad[], blocked: Point[][], taken: {x:
 
 				if (fits(x, z)) {
 					trees.push({x, z, rotation: Math.abs(x * 7 + z * 13) % (Math.PI * 2)});
+					planted.add(trees[trees.length - 1], x, z, x, z);
 				}
 			}
 

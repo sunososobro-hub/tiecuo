@@ -3,8 +3,6 @@ import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
-import MathUtils from "~/lib/math/MathUtils";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // Not modules jest can read; only roofs and rotated surfaces need them
@@ -78,9 +76,11 @@ describe('Taiwan town', () => {
 	it('should only mark built-up land unless made-up houses are asked for', () => {
 		const features = buildAll(grid, town, flat, false);
 
-		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
+		// drain covers and manholes are projected onto the road
+		expect(features.filter(feature => !['instance', 'projected'].includes(feature.type)).map(feature => feature.type))
+			.toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree'].includes(instance.instanceType) ||
+.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree', 'shrubbery'].includes(instance.instanceType) ||
 				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 
@@ -104,17 +104,15 @@ describe('Taiwan town', () => {
 		expect(buildAll(grid, [], flat, false)).toHaveLength(0);
 	});
 
-	it('should string wires between neighboring poles, only in the test area', () => {
+	it('should string wires between neighboring poles', () => {
 		const all = <Tile3DInstance[]>buildAll(grid, town, flat, false, [54821, 28082]).filter(f => f.type === 'instance');
 		const poles = all.filter(f => f.instanceType === 'utilityPole');
 		const wires = all.filter(f => f.instanceType === 'wire');
-		const origin = MathUtils.tile2meters(54821, 28083, 16);
 
 		expect(wires.length).toBeGreaterThan(8);
 		expect(wires.length % 4).toBe(0);
 
 		for (const {x, y, z, scaleX} of wires) {
-			expect(inTrialArea(MathUtils.meters2degrees(origin.x + x, origin.y + z))).toBe(true);
 			// Up at the crossarm, and no longer than a span and a half
 			expect(y).toBeCloseTo(9.01, 1);
 			expect(scaleX * 50).toBeLessThan(47);
@@ -124,18 +122,16 @@ describe('Taiwan town', () => {
 		expect(build(grid, town).some(f => f.instanceType === 'wire')).toBe(false);
 	});
 
-	it('should park scooters by houses in the test area, off roads, out of walls and in mixed colors', () => {
+	it('should park scooters by houses, off roads, out of walls and in mixed colors', () => {
 		const shops = Array.from({length: 64}, (_, i) => building(40 + (i % 8) * 75 + 4.5, 40 + Math.floor(i / 8) * 75 + 6, 60));
 		const all = <Tile3DInstance[]>buildAll(grid, shops, x => x, false, [54821, 28082]).filter(f => f.type === 'instance');
 		const scooters = all.filter(f => f.instanceType.startsWith('scooter'));
 		const lines = Array.from({length: 8}, (_, i) => 40 + i * 75);
-		const origin = MathUtils.tile2meters(54821, 28083, 16);
 
 		expect(scooters.length).toBeGreaterThan(10);
 
 		for (const scooter of scooters) {
 			const {x, y, z, rotation, instanceType} = scooter;
-			expect(inTrialArea(MathUtils.meters2degrees(origin.x + x, origin.y + z))).toBe(true);
 			expect(y).toBe(x);
 
 			for (const t of [-0.86, 0, 0.86]) {
@@ -187,9 +183,10 @@ describe('Taiwan town', () => {
 		const count = (type: string): number => features.filter(feature => feature.type === type).length;
 		const mask = <Tile3DTerrainMaskGeometry>features.find(feature => feature.type === 'mask');
 
-		expect(count('projected')).toBe(count('instance'));
+		// a slab per house, and the drain covers on the roads
+		expect(count('projected')).toBeGreaterThan(count('instance'));
 		expect(Math.min(...mask.positionBuffer)).toBeGreaterThanOrEqual(0);
 		expect(Math.max(...mask.positionBuffer)).toBeLessThanOrEqual(Size + 0.5);
-		expect(buildAll([road(1, [[0, 300], [Size, 300]])], town)).toHaveLength(0);
+		expect(buildAll([road(1, [[0, 300], [Size, 300]])], [])).toHaveLength(0);
 	});
 });

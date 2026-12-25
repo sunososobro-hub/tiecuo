@@ -54,7 +54,7 @@ function pick(list: number[], random: number): number {
  */
 export default function getTaiwanBuildingStyle(
 	descriptor: VectorAreaDescriptor,
-	{id, area, rectangularity, isTestArea}: {id: number; area: number; rectangularity: number; isTestArea?: boolean}
+	{id, area, rectangularity}: {id: number; area: number; rectangularity: number}
 ): TaiwanBuildingStyle {
 	const result: VectorAreaDescriptor = {...descriptor};
 
@@ -62,9 +62,8 @@ export default function getTaiwanBuildingStyle(
 		return {descriptor: result, ironRoof: null};
 	}
 
-	// Only where OSM says nothing about its shape, and for now only in the test area
+	// Only where OSM says nothing about its shape
 	if (
-		isTestArea &&
 		descriptor.buildingKind === 'temple' &&
 		descriptor.buildingFoundation &&
 		descriptor.buildingRoofType === 'flat' &&

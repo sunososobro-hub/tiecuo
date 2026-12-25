@@ -27,7 +27,6 @@ import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
@@ -95,12 +94,10 @@ export default class VectorAreaHandler implements Handler {
 
 		const multipolygon = this.getMultipolygon();
 		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
-		const corner = this.rings[0].nodes[0];
 		const {descriptor, ironRoof, templeRidge} = getTaiwanBuildingStyle(this.descriptor, {
 			id: this.osmReference.id || 0,
 			area: multipolygon.getArea() / (this.mercatorScale ** 2),
-			rectangularity: builder.getAreaToOMBBRatio(),
-			isTestArea: inTrialArea(MathUtils.meters2degrees(tileOrigin.x + corner.x, tileOrigin.y + corner.y))
+			rectangularity: builder.getAreaToOMBBRatio()
 		});
 
 		this.descriptor = descriptor;

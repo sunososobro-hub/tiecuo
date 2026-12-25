@@ -1,6 +1,5 @@
 import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import furnish from "~/app/world/interiors/furnish";
-import {inTrialArea} from "~/app/world/story/trialArea";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -302,10 +301,8 @@ export default class WalkCollision {
 				if (interior) {
 					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
 
-					// Furniture is tried out in the trial area first. The building decides it, so it stays the same
-					if (inTrialArea(at)) {
-						interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
-					}
+					// The building decides the furniture, so it stays the same
+					interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
 
 					tile.addInterior(building.id, interior);
 					this.grids.delete(tile);

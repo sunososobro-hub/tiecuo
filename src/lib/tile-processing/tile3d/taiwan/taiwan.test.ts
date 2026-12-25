@@ -83,12 +83,11 @@ describe('Taiwan region', () => {
 		expect(isInTaiwan(40.76, -73.97)).toBe(false); // New York
 	});
 
-	it('should turn a temple into red walls and a tiled roof, only in the test area', () => {
+	it('should turn a temple into red walls and a tiled roof', () => {
 		const temple: VectorAreaDescriptor = {...untagged, buildingKind: 'temple'};
-		const inside = getTaiwanBuildingStyle(temple, {id: 1, ...house, isTestArea: true});
+		const inside = getTaiwanBuildingStyle(temple, {id: 1, ...house});
 
 		expect(inside.templeRidge).toBe(true);
 		expect(inside.descriptor.buildingRoofType).toBe('gabled');
-		expect(getTaiwanBuildingStyle(temple, {id: 1, ...house}).templeRidge).toBeUndefined();
 	});
 });

@@ -167,7 +167,6 @@ void main() {
     vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
     vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
     vec3 moss = groundTexture(tUsageMaps, 5., groundPosition, 3.4).rgb * vec3(0.8, 1.08, 1.02);
-    vec3 gravel = groundTexture(tUsageMaps, 6., groundPosition, 2.2).rgb;
     float mossPatch = smoothstep(0.5, 0.68, 1. - big + (fine - 0.5) * 0.3);
 
     float bare = smoothstep(0.54, 0.68, big + (fine - 0.5) * 0.45);
@@ -191,6 +190,7 @@ void main() {
         float border = smoothstep(0.1, 0.45, usageFactor) * (1. - smoothstep(0.55, 0.95, usageFactor));
         float heap = smoothstep(0.6, 0.7, groundNoise(groundPosition / 3.7 + 23.) * 0.65 + fine * 0.35);
         float gravelFactor = max(heap, border * smoothstep(0.25, 0.6, fine));
+        vec3 gravel = groundTexture(tUsageMaps, 6., groundPosition, 2.2).rgb;
         vec3 bareGround = mix(mix(soil, moss, mossPatch), gravel, gravelFactor);
 
         vec3 usedColor = mix(mix(bareGround, weeds, weedFactor), concrete, concreteFactor);

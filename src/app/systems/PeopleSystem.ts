@@ -2,7 +2,7 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
-import Crowd from "../world/people/Crowd";
+import Crowd, {Town} from "../world/people/Crowd";
 import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
@@ -39,7 +39,7 @@ export default class PeopleSystem extends System {
 	private view: StoryView = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
-	private speakers: Map<number, {seed: number; careful: boolean; said?: number}> = new Map();
+	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
 	}
@@ -62,7 +62,15 @@ export default class PeopleSystem extends System {
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-			const town = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale);
+			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			const isHomesOnly = (px: number, pz: number): boolean => inTrialArea(MathUtils.meters2degrees(px, pz));
+			// everybody has a home in the test area first; elsewhere they are still passers-by
+			const town: Town = {
+				allows: (px, pz) => settlement.allows(px, pz),
+				count: (px, pz, radius) => settlement.count(px, pz, radius),
+				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius).filter(home => isHomesOnly(home.x, home.z)),
+				isHomesOnly
+			};
 			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
@@ -127,8 +135,11 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
-		const speaker = this.speakers.get(index) ?? {seed: index, careful: isCareful(this.crowd.walkers[index].look)};
-		this.speakers.set(index, speaker);
+		const {look, resident} = this.crowd.walkers[index];
+		// places in the crowd change hands, a neighbour stays the same one
+		const name = resident?.id ?? String(index);
+		const speaker = this.speakers.get(name) ?? {seed: index, careful: isCareful(look)};
+		this.speakers.set(name, speaker);
 		this.view.say(lineFor(speaker, this.story.stage()));
 		this.talkWait = TalkPause;
 	}

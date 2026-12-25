@@ -554,6 +554,20 @@ export default class Tile3DExtrudedGeometryBuilder {
 		return roof;
 	}
 
+	/** A flat piece in front of a wall. Heights in the positions are absolute */
+	public addPanel(
+		{position, normal, uv, color, textureId}:
+		{position: number[]; normal: number[]; uv: number[]; color: number; textureId: number}
+	): void {
+		const normals: number[] = [];
+
+		for (let i = 0; i < position.length / 3; i++) {
+			normals.push(...normal);
+		}
+
+		this.addAndPaintGeometry({position, normal: normals, uv, color, textureId, heightOffset: 0});
+	}
+
 	private addAndPaintGeometry(
 		{
 			position,

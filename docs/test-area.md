@@ -34,4 +34,6 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 試作區裡落地走路有（`app/controls/WalkSounds.ts`，#45） |
 
+試作區裡的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；範圍的座標寫在 `app/world/story/trialArea.ts`。
+
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

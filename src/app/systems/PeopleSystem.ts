@@ -8,6 +8,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
+import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
@@ -23,6 +24,12 @@ import {getPlaces} from "../../lib/game/survival";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
+// The player's body: which of the people it is, how far one round of steps goes (meters), how long one of standing
+// lasts (seconds), and below what speed it counts as standing
+const PlayerLook = 0;
+const PlayerStride = 1.4;
+const IdleSeconds = 3;
+const PlayerStill = 0.3;
 const MaxDeltaTime = 0.1;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
@@ -49,6 +56,7 @@ export default class PeopleSystem extends System {
 	private masked: ImageBitmap = null;
 	private maskedObjects: Map<string, GenericInstancedObject> = new Map();
 	private view: StoryView = null;
+	private player: {x: number; z: number; heading: number; phase: number} = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
 	private readonly survivor = createSurvivor();
@@ -260,10 +268,40 @@ export default class PeopleSystem extends System {
 		this.view.showSearch(found ? `找到${found.label}，拿走（J）` : null);
 	}
 
+	/** The player's own body, seen from behind the shoulder */
+	private drawPlayer(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number, deltaTime: number): void {
+		const body = this.systemManager.getSystem(ControlsSystem).body;
+
+		if (!body) {
+			this.player = null;
+			return;
+		}
+
+		const moved = this.player ? Math.hypot(body.x - this.player.x, body.z - this.player.z) / scale : 0;
+		const dx = this.player ? body.x - this.player.x : 0;
+		const dz = this.player ? body.z - this.player.z : 0;
+		const isWalking = deltaTime > 0 && moved / deltaTime > PlayerStill && moved < 2;
+		// Facing the way of the steps, at first away from the camera
+		const heading = isWalking ? Math.atan2(dx, dz) : this.player?.heading ?? Math.atan2(Math.cos(body.yaw), Math.sin(body.yaw));
+		const phase = ((this.player?.phase ?? 0) + (isWalking ? moved / PlayerStride : deltaTime / IdleSeconds)) % 1;
+
+		this.player = {x: body.x, z: body.z, heading, phase};
+
+		if (body.cameraDistance < HideBodyDistance) {
+			return;
+		}
+
+		const motion: Motion = isWalking ? 'Walk' : 'Idle';
+		const object = this.objects[PlayerLook][motion][Math.floor(phase * Frames[motion])];
+		const list = instances.get(object) ?? [];
+		list.push(body.x - originX, body.y, body.z - originZ, scale * this.tall[PlayerLook], heading);
+		instances.set(object, list);
+	}
+
 	public update(deltaTime: number): void {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-		const {x, y, z} = camera.position;
+		const {x, y, z} = this.systemManager.getSystem(ControlsSystem).personPosition;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const visible = ground !== null && y - ground < MaxViewHeight;
 
@@ -332,6 +370,8 @@ export default class PeopleSystem extends System {
 				list.push(walker.x - originX, height, walker.z - originZ, scale * this.tall[walker.look], walker.heading);
 				instances.set(object, list);
 			}
+
+			this.drawPlayer(instances, originX, originZ, scale, step);
 		} else {
 			this.offer = null;
 			this.view.hide();

@@ -27,6 +27,7 @@ const FlightPanel: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const isFlying = useRecoilValue(atoms.isFlying);
 	const speed = useRecoilValue(atoms.flightSpeed);
+	const walkState = useRecoilValue(atoms.walkState);
 
 	const nextSpeed = (): void => {
 		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
@@ -37,9 +38,14 @@ const FlightPanel: React.FC = () => {
 			<button className={styles.button} onClick={(): void => actions.toggleFlight()}>
 				{isFlying ? '切到地圖模式' : '切到飛行模式'}
 			</button>
-			{isFlying && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
+			{isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
+			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
+				{walkState === 'off' ? '🧍 小黃人' : '收起小黃人'}
+			</button>}
 			<div className={styles.hint}>
 				{
+					walkState === 'placing' ? '點地面，就站到那裡' :
+					walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑' :
 					isFlying ?
 						'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
 						'左鍵拖地面，右鍵轉，滾輪縮放'
@@ -48,7 +54,7 @@ const FlightPanel: React.FC = () => {
 			{isFlying && <div className={styles.touchHint}>左半邊拖＝飛，右半邊拖＝轉頭</div>}
 		</div>
 		{
-			isFlying && <div className={styles.vertical}>
+			isFlying && walkState !== 'walking' && <div className={styles.vertical}>
 				<VerticalButton text='升' label='上升' direction={1}/>
 				<VerticalButton text='降' label='下降' direction={-1}/>
 			</div>

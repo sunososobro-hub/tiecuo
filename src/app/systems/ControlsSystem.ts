@@ -7,7 +7,7 @@ import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import ControlsNavigator from "../controls/ControlsNavigator";
-import FreeControlsNavigator from "../controls/FreeControlsNavigator";
+import FreeControlsNavigator, {WalkState} from "../controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -179,6 +179,18 @@ export default class ControlsSystem extends System {
 
 	public get flightSpeed(): number {
 		return this.freeNavigator?.speed ?? Config.FlightDefaultSpeed;
+	}
+
+	public get walkState(): WalkState {
+		return this.freeNavigator?.walkState ?? 'off';
+	}
+
+	public toggleWalk(): void {
+		if (!this.isFlying) {
+			this.toggleFlight();
+		}
+
+		this.freeNavigator?.toggleWalk();
 	}
 
 	public setFlightSpeed(speed: number): void {

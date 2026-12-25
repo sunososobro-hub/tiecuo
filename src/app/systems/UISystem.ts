@@ -33,6 +33,7 @@ export default class UISystem extends System {
 		resourceInProgressPath: '',
 		northDirection: 0,
 		isFlying: true,
+		walkState: 'off',
 		flightSpeed: Config.FlightDefaultSpeed,
 		settingsSchema: {},
 		overpassEndpoints: [],
@@ -94,6 +95,9 @@ export default class UISystem extends System {
 			},
 			toggleFlight: () => {
 				this.systemManager.getSystem(ControlsSystem).toggleFlight();
+			},
+			toggleWalk: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleWalk();
 			},
 			setFlightSpeed: (speed: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
@@ -212,6 +216,7 @@ export default class UISystem extends System {
 		if (controlsSystem) {
 			this.ui.setStateFieldValue('northDirection', Math.round(-MathUtils.toDeg(controlsSystem.northDirection)));
 			this.ui.setStateFieldValue('isFlying', controlsSystem.isFlying);
+			this.ui.setStateFieldValue('walkState', controlsSystem.walkState);
 			this.ui.setStateFieldValue('flightSpeed', Math.round(controlsSystem.flightSpeed));
 		}
 	}

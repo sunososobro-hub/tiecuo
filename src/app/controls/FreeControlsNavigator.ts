@@ -18,6 +18,14 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
+// Walking: eye height, speed and near plane in meters, and how far a click may move and still be a click
+const EyeHeight = 1.7;
+const WalkSpeed = 6;
+const WalkNearPlane = 0.3;
+const ClickSlop = 5;
+const MaxDropDistance = 20000;
+
+export type WalkState = 'off' | 'placing' | 'walking';
 const MovementKeys: string[] = [
 	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
@@ -43,6 +51,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private needsGroundHeight: boolean = false;
 	public pitch: number = MathUtils.toRad(45);
 	public yaw: number = 0;
+	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
+	public walkState: WalkState = 'off';
+	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
 	public speed: number = Config.FlightDefaultSpeed;
 	/** Set by the on-screen buttons: 1 is up, -1 is down */
 	public verticalInput: number = 0;
@@ -61,8 +72,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private addEventListeners(): void {
-		this.element.addEventListener('click', () => this.lockPointer());
-		this.element.addEventListener('mousedown', () => this.isDragging = this.isEnabled);
+		this.element.addEventListener('click', (e: MouseEvent) => this.clickEvent(e));
+		this.element.addEventListener('mousedown', (e: MouseEvent) => {
+			this.isDragging = this.isEnabled;
+			this.pressPoint.x = e.clientX;
+			this.pressPoint.y = e.clientY;
+		});
 		window.addEventListener('mouseup', () => this.isDragging = false);
 		window.addEventListener('mousemove', (e: MouseEvent) => this.mouseMoveEvent(e));
 		this.element.addEventListener('wheel', (e: WheelEvent) => this.wheelEvent(e), {passive: false});
@@ -77,6 +92,73 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	public lookAtNorth(): void {
 		this.yaw = 0;
+	}
+
+	public toggleWalk(): void {
+		if (this.walkState === 'off') {
+			this.walkState = 'placing';
+
+			// A locked pointer has no place on the screen to drop the person at
+			if (document.pointerLockElement === this.element) {
+				document.exitPointerLock();
+			}
+
+			return;
+		}
+
+		if (this.walkState === 'walking') {
+			this.camera.near = NearPlane;
+			this.camera.updateProjectionMatrix();
+		}
+
+		this.walkState = 'off';
+	}
+
+	private clickEvent(e: MouseEvent): void {
+		if (this.walkState !== 'placing') {
+			this.lockPointer();
+		} else if (Math.hypot(e.clientX - this.pressPoint.x, e.clientY - this.pressPoint.y) <= ClickSlop) {
+			this.drop(e.clientX, e.clientY);
+		}
+	}
+
+	/** Stands on the ground seen at this point of the screen */
+	private drop(clientX: number, clientY: number): void {
+		if (!this.isEnabled) {
+			return;
+		}
+
+		const rect = this.element.getBoundingClientRect();
+		const tan = Math.tan(MathUtils.toRad(this.camera.fov / this.camera.zoomFactor) / 2);
+		const sx = ((clientX - rect.left) / rect.width * 2 - 1) * tan * this.camera.aspect;
+		const sy = (1 - (clientY - rect.top) / rect.height * 2) * tan;
+		const forward = MathUtils.polarToCartesian(this.yaw, -this.pitch);
+		const up = MathUtils.polarToCartesian(this.yaw, Math.PI / 2 - this.pitch);
+		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
+		const ray = Vec3.normalize(Vec3.add(
+			forward,
+			Vec3.add(Vec3.multiplyScalar(right, sx), Vec3.multiplyScalar(up, sy))
+		));
+
+		for (let distance = 1; distance < MaxDropDistance; distance += Math.max(1, distance * 0.005)) {
+			const point = Vec3.add(this.camera.position, Vec3.multiplyScalar(ray, distance));
+			const ground = this.getGroundHeight(point.x, point.z);
+
+			if (ground === null || point.y > ground) {
+				continue;
+			}
+
+			this.camera.position.x = point.x;
+			this.camera.position.y = ground + EyeHeight;
+			this.camera.position.z = point.z;
+			this.camera.near = WalkNearPlane;
+			this.camera.updateProjectionMatrix();
+			this.velocity.set(0, 0, 0);
+			this.pitch = 0;
+			this.walkState = 'walking';
+
+			return;
+		}
 	}
 
 	private lockPointer(): void {
@@ -165,7 +247,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private touchEndEvent(e: TouchEvent): void {
-		for (const {identifier: id} of Array.from(e.changedTouches)) {
+		for (const {identifier: id, clientX, clientY} of Array.from(e.changedTouches)) {
+			const touch = [this.stickTouch, this.lookTouch].find(t => t?.id === id);
+
+			if (
+				this.walkState === 'placing' && touch && e.type === 'touchend' &&
+				Math.hypot(clientX - touch.startX, clientY - touch.startY) <= ClickSlop
+			) {
+				this.drop(clientX, clientY);
+			}
+
 			if (this.stickTouch?.id === id) {
 				this.stickTouch = null;
 			}
@@ -191,6 +282,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	public override disable(): void {
 		super.disable();
+
+		if (this.walkState !== 'off') {
+			this.toggleWalk();
+		}
+
 		this.releaseInput();
 
 		if (document.pointerLockElement === this.element) {
@@ -218,6 +314,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	public syncWithState(state: ControlsState): void {
+		// Jumping to a place (search, address bar) leaves the person behind
+		this.walkState = 'off';
+
 		this.pitch = state.pitch;
 		this.yaw = state.yaw;
 
@@ -274,7 +373,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private updateVelocity(deltaTime: number): void {
-		const forward = MathUtils.polarToCartesian(this.yaw, -this.pitch);
+		const isWalking = this.walkState === 'walking';
+		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
 		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
 		const [stickX, stickY] = this.getStick();
 		const forwardInput = this.getAxis(['KeyW'], ['KeyS']) + stickY;
@@ -283,10 +383,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const isFast = this.pressedKeys.has('ShiftLeft') || this.pressedKeys.has('ShiftRight');
 
 		let direction = Vec3.add(Vec3.multiplyScalar(forward, forwardInput), Vec3.multiplyScalar(right, rightInput));
-		direction = Vec3.add(direction, new Vec3(0, upInput, 0));
+		direction = Vec3.add(direction, new Vec3(0, isWalking ? 0 : upInput, 0));
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
-		const speed = this.speed * (isFast ? FastMovementFactor : 1);
+		const speed = (isWalking ? WalkSpeed : this.speed) * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
 
@@ -310,7 +410,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.position.y += height;
 		}
 
-		this.camera.position.y = Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
+		this.camera.position.y = this.walkState === 'walking' ?
+			height + EyeHeight :
+			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 
 	public update(frameTime: number): void {

@@ -65,7 +65,7 @@ export default class HandsSystem extends System {
 		const {objects} = this.systemManager.getSystem(SceneSystem);
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const {x, z} = objects.camera.position;
-		const isShown = controls.walkState === 'walking';
+		const isShown = controls.isFirstPerson;
 
 		if (!isShown) {
 			objects.hands = [];

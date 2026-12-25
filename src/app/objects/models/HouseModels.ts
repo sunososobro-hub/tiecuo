@@ -40,6 +40,8 @@ const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
+/** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
+const TiledOffset = 8;
 
 const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 	const value = (hex >> shift & 255) / 255;
@@ -52,6 +54,11 @@ export class HouseBuilder {
 	private readonly normal: number[] = [];
 	private readonly color: number[] = [];
 	private readonly indices: number[] = [];
+	private readonly tiled: boolean[] = [];
+
+	/** What is painted in the color of the wall gets tiles */
+	public constructor(private readonly wall: number) {
+	}
 
 	/** A part from the library */
 	public addPart(part: GLBGeometry, [x, y, z, turn = 0]: Pose, tint: number): void {
@@ -66,6 +73,8 @@ export class HouseBuilder {
 
 			this.position.push(x + px * cos + pz * sin, y + py, z - px * sin + pz * cos);
 			this.normal.push(nx * cos + nz * sin, ny, -nx * sin + nz * cos);
+
+			this.tiled.push(tint === this.wall && Boolean(part.tint[i / 3]));
 
 			for (let k = 0; k < 3; k++) {
 				this.color.push(part.color[i + k] * (part.tint[i / 3] ? tintColor[k] : 1));
@@ -91,6 +100,7 @@ export class HouseBuilder {
 			this.position.push(...point);
 			this.normal.push(n[0] / length, n[1] / length, n[2] / length);
 			this.color.push(...linear);
+			this.tiled.push(color === this.wall);
 		}
 
 		this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -122,10 +132,17 @@ export class HouseBuilder {
 	}
 
 	public build(boundingBox: AABB3D): ModelSourceBuffers {
+		const uv = ModelPalette.getUVs(new Float32Array(this.color.length).fill(1));
+		this.tiled.forEach((isTiled, i) => {
+			if (isTiled) {
+				uv[i * 2] -= TiledOffset;
+			}
+		});
+
 		return {
 			position: new Float32Array(this.position),
 			normal: new Float32Array(this.normal),
-			uv: ModelPalette.getUVs(new Float32Array(this.color.length).fill(1)),
+			uv,
 			color: new Float32Array(this.color).map(x => linearToSRGB(Math.min(1, Math.max(0, x)))),
 			indices: new Uint32Array(this.indices),
 			boundingBox
@@ -167,7 +184,7 @@ export default class HouseModels {
 	}
 
 	private static buildNear(house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const rnd = new SeededRandom(seed * 7919 + 17);
 		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
@@ -267,7 +284,7 @@ export default class HouseModels {
 	}
 
 	private static buildMid(house: HouseRecipe): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const top = getHouseHeight(house);
 
 		// Ground floor: two piers, a beam, and the shutter at the back of the arcade
@@ -354,7 +371,7 @@ export default class HouseModels {
 	}
 
 	private static buildFar(house: HouseRecipe): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(house.wall);
 		const top = getHouseHeight(house);
 		const roof = top + 1;
 

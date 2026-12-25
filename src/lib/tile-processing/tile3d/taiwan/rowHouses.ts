@@ -9,6 +9,9 @@ const MinArea = 250;
 const MaxArea = 1200;
 const MinDepth = 5;
 const MaxDepth = 22;
+// Deeper blocks are two rows back to back, if each of them has its own road this close in front of it
+const MaxDoubleDepth = 32;
+const MaxFrontRoadDistance = 15;
 const MinFrontage = 8;
 const MinRectangularity = 0.65;
 const HouseWidth = 4.5;
@@ -224,7 +227,15 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 	const frontage = (end - start) / scale;
 	const depth = (far - near) / scale;
 
-	if (depth < MinDepth || depth > MaxDepth || frontage < MinFrontage || size / (frontage * depth) < MinRectangularity) {
+	const isDouble = depth > MaxDepth && depth <= MaxDoubleDepth && [near, far].every(side => {
+		const u = (start + end) / 2;
+		const front: Point = [along[0] * u + across[0] * side, along[1] * u + across[1] * side];
+		const faced = getRoadAngle(front, roads, MaxFrontRoadDistance * scale);
+
+		return faced !== null && Math.abs(Math.atan(Math.tan(faced - angle))) < SnapAngle;
+	});
+
+	if (depth < MinDepth || (depth > MaxDepth && !isDouble) || frontage < MinFrontage || size / (frontage * depth) < MinRectangularity) {
 		return [area];
 	}
 
@@ -232,28 +243,33 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 	const step = (end - start) / count;
 	const houses: VectorArea[] = [];
 
-	for (let i = 0; i < count; i++) {
-		const part = clip(clip(points, along, start + step * i, 1), along, start + step * (i + 1), -1);
+	const middle = (near + far) / 2;
+	const rows = isDouble ? [clip(points, across, middle, -1), clip(points, across, middle, 1)] : [points];
 
-		if (part.length < 3 || Math.abs(getSignedArea(part)) / scale ** 2 < MinHouseArea) {
-			continue;
+	rows.forEach((row, rowIndex) => {
+		for (let i = 0; i < count; i++) {
+			const part = clip(clip(row, along, start + step * i, 1), along, start + step * (i + 1), -1);
+
+			if (part.length < 3 || Math.abs(getSignedArea(part)) / scale ** 2 < MinHouseArea) {
+				continue;
+			}
+
+			part.push(part[0]);
+
+			houses.push({
+				type: 'area',
+				osmReference: {
+					type: OSMReferenceType.Way,
+					id: getHouseId(area.osmReference.type, area.osmReference.id, rowIndex * 1000 + i)
+				},
+				descriptor: {...d, ombb: undefined, poi: undefined},
+				rings: [{
+					type: VectorAreaRingType.Outer,
+					nodes: part.map(([x, y]) => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
+				}]
+			});
 		}
-
-		part.push(part[0]);
-
-		houses.push({
-			type: 'area',
-			osmReference: {
-				type: OSMReferenceType.Way,
-				id: getHouseId(area.osmReference.type, area.osmReference.id, i)
-			},
-			descriptor: {...d, ombb: undefined, poi: undefined},
-			rings: [{
-				type: VectorAreaRingType.Outer,
-				nodes: part.map(([x, y]) => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
-			}]
-		});
-	}
+	});
 
 	return houses;
 }

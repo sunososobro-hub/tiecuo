@@ -12,7 +12,10 @@ const tile: CollisionTile = {
 	instanceBuffers: new Map([['house0', {rawLOD0: new Float32Array([100, 0, 100, 1, 0])}],
 		['utilityPole', {rawLOD0: new Float32Array([300, 0, 100, 1, 0])}],
 		// Turned a quarter: its length lies along x
-		['scooter2', {rawLOD0: new Float32Array([400, 0, 100, 1, Math.PI / 2])}]
+		['scooter2', {rawLOD0: new Float32Array([400, 0, 100, 1, Math.PI / 2])}],
+		['flowerPot', {rawLOD0: new Float32Array([500, 0, 100, 1, 0])}],
+		// Two trees: six numbers each, the scale is the height of the picture
+		['tree', {rawLOD0: new Float32Array([150, 0, 300, 5, 0, 2, 170, 0, 300, 6, 0, 3])}]
 	])
 };
 const collision = new WalkCollision(() => [tile], 611);
@@ -56,6 +59,12 @@ describe('WalkCollision', () => {
 
 	it('stops at a utility pole', () => {
 		expect(walk(1300, 2105, 0, -0.25, 40).z).toBeCloseTo(2100.6, 3);
+	});
+
+	it('stops at a flower pot and at the trunk of every tree', () => {
+		expect(walk(1500, 2105, 0, -0.25, 40).z).toBeCloseTo(2100.76, 3);
+		expect(walk(1150, 2305, 0, -0.25, 40).z).toBeCloseTo(2300.6, 3);
+		expect(walk(1170, 2305, 0, -0.25, 40).z).toBeCloseTo(2300.6, 3);
 	});
 
 	it('stops at the side and at the end of a parked scooter', () => {

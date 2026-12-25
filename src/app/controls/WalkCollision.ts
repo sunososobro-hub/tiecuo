@@ -5,7 +5,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // What the walking person bumps into: the map's own buildings (their triangles), the made-up townhouses (boxes),
-// utility poles and parked scooters
+// utility poles, parked scooters, tree trunks and flower pots
 
 const CellSize = 8;
 /** Lower than this above the feet is stepped over, in meters */
@@ -17,6 +17,11 @@ const ArcadeDepth = 3.2;
 // Footprints of the street things that are in the way, in meters: half width, half length, height. From their models
 const PoleBox = [0.2, 0.2, 9.5] as const;
 const ScooterBox = [0.32, 0.86, 1.05] as const;
+const FlowerPotBox = [0.36, 0.36, 0.72] as const;
+/** Only the trunk is in the way: the crown is walked under */
+const BetelPalmBox = [0.15, 0.15, 9.8] as const;
+const TrunkBox = [0.2, 0.2, 4] as const;
+const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox};
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */
@@ -194,11 +199,18 @@ export default class WalkCollision {
 
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
 			const match = name.match(/^house(\d+)$/);
-			const box = name === 'utilityPole' ? PoleBox : /^scooter\d+$/.test(name) ? ScooterBox : null;
+			const box = /^scooter\d+$/.test(name) ? ScooterBox : Boxes[name];
 
 			if (box) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
 					addBox(grid, box, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+				}
+			}
+
+			// Trees have their picture's number after the rotation, and their scale is their height, not a factor of the model
+			if (name === 'tree') {
+				for (let i = 0; i < rawLOD0.length; i += 6) {
+					addBox(grid, TrunkBox, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], 1, rawLOD0[i + 4]);
 				}
 			}
 

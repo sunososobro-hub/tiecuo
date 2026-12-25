@@ -56,6 +56,16 @@ describe('Row houses', () => {
 		expect(splitRowHouses([block(45, 12)], [], 1)).toHaveLength(1);
 	});
 
+	it('should cut a deep block into two rows when both of them face a road', () => {
+		const behind = {...road, nodes: [node(-100, 33), node(100, 33)]} as VectorPolyline;
+		const houses = splitRowHouses([block(36, 28)], [road, behind], 1);
+
+		expect(houses).toHaveLength(16);
+		expect(new Set(houses.map(h => h.osmReference.id)).size).toBe(16);
+		expect(houses.filter(h => h.rings[0].nodes.every(n => n.y <= 14 + 1e-6))).toHaveLength(8);
+		expect(splitRowHouses([block(36, 28)], [road], 1)).toHaveLength(1);
+	});
+
 	it('should leave a block whole next to a school or a sports field, unless a public road runs between', () => {
 		const at = (area: VectorArea, y: number): VectorArea => ({
 			...area, rings: [{...area.rings[0], nodes: area.rings[0].nodes.map(n => node(n.x, n.y + y))}]

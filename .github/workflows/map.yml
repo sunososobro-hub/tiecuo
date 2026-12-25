@@ -4,7 +4,7 @@ name: map
 on:
   push:
     branches: [main]
-    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, .github/workflows/map.yml]
+    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, .github/workflows/map.yml]
   workflow_dispatch:
 concurrency: {group: map, cancel-in-progress: false}
 env:
@@ -45,12 +45,23 @@ jobs:
           unzip -q -j water.zip -d water && rm water.zip
       - name: OpenStreetMap data of Taiwan
         run: |
-          curl -fsSL --retry 3 -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf.md5
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf.md5 -O https://download.geofabrik.de/asia/taiwan.poly
           md5sum -c taiwan-latest.osm.pbf.md5
+      - name: Buildings OpenStreetMap does not have
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y osmium-tool >/dev/null
+          pip install -q duckdb osmium shapely
+          osmium tags-filter taiwan-latest.osm.pbf wr/building wr/building:part -o drawn.osm.pbf
+          osmium export drawn.osm.pbf --geometry-types=polygon -f geojsonseq -o drawn.geojsonseq
+          python3 tools/map/footprints.py taiwan-latest.osm.pbf taiwan.poly drawn.geojsonseq extra.osm.pbf
+          # the merged file has to say how old the data is: check.mjs and the map ask for it
+          time=$(osmium fileinfo -g header.option.osmosis_replication_timestamp taiwan-latest.osm.pbf)
+          osmium merge taiwan-latest.osm.pbf extra.osm.pbf --output-header="osmosis_replication_timestamp=$time" -o merged.osm.pbf
+          rm drawn.* extra.osm.pbf
       - name: Cut
         run: |
           java -Xmx5g -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile \
-            --osm_path=taiwan-latest.osm.pbf --water_path=water/water_polygons.shp \
+            --osm_path=merged.osm.pbf --water_path=water/water_polygons.shp \
             --bounds="$(jq -r .bounds tools/map/area.json)" --minzoom=9 --maxzoom=16 --output=map.mbtiles --force
       - name: One PMTiles file
         run: |          # not written by planetiler itself: its tile numbers overflow at zoom 16 and every tile ends up in the wrong place

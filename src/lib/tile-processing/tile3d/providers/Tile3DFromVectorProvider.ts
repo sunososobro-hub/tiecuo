@@ -27,6 +27,7 @@ import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
+import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
 
 export interface Tile3DProviderParams {
@@ -62,15 +63,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 
+		let extruded = vectorTile.areas;
+		let mappedLots: MappedLot[] = [];
+
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale);
+			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
 		}
 
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(vectorTile);
+		// Replaced houses are not extruded, but still count as buildings for the town around them
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
 		if (isInTaiwan(lat, lon)) {
-			handlers.push(new TaiwanTownHandler(vectorTile, x, y));
+			handlers.push(new TaiwanTownHandler(vectorTile, x, y, false, mappedLots));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);

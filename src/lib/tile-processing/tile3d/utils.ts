@@ -16,7 +16,12 @@ export function applyMercatorFactorToExtrudedFeatures(extruded: Tile3DExtrudedGe
 	}
 }
 
-export function getRoadUV(lanesForward: number, lanesBackward: number): {minX: number; maxX: number} {
+/**
+ * U range of the road texture for these lanes. The whole number in front carries the lanes and the seed
+ * (forward + 9 * backward + 81 * seed, seed 0..7): the texture repeats, so the picture is the same,
+ * and projected.frag reads from it where the edges of the road are.
+ */
+export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0): {minX: number; maxX: number} {
 	const texLanes = 8;
 	const laneMarkWidth = 1 / texLanes * 0.05;
 	const laneWidth = 1 / texLanes;
@@ -30,9 +35,11 @@ export function getRoadUV(lanesForward: number, lanesBackward: number): {minX: n
 	const min = minLane * laneWidth + 0.5;
 	const max = maxLane * laneWidth + 0.5;
 
+	const code = lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8);
+
 	return {
-		minX: min + laneMarkWidth,
-		maxX: max - laneMarkWidth
+		minX: code + min + laneMarkWidth,
+		maxX: code + max - laneMarkWidth
 	};
 }
 

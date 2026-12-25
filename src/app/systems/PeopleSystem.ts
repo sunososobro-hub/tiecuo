@@ -5,10 +5,14 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd from "../world/people/Crowd";
 import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
+import TileSystem from "./TileSystem";
+import Settlement from "../world/people/Settlement";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
 const MaxDeltaTime = 0.1;
+/** How far from a building people still go, metres */
+const HouseReach = 20;
 
 type Motion = keyof typeof Frames;
 
@@ -30,7 +34,11 @@ export default class PeopleSystem extends System {
 			const people = await loadPeople();
 
 			this.addObjects(people);
-			this.crowd = new Crowd(people.models.length);
+			const tiles = this.systemManager.getSystem(TileSystem);
+			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+			const town = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale);
+			this.crowd = new Crowd(people.models.length, Math.random, town);
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
@@ -83,7 +91,7 @@ export default class PeopleSystem extends System {
 			for (const walker of this.crowd.walkers) {
 				const height = heights.getHeightGlobalInterpolated(walker.x, walker.z, true);
 
-				if (height === null) {
+				if (walker.hidden || height === null) {
 					continue;
 				}
 

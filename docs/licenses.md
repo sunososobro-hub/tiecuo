@@ -1,6 +1,6 @@
 # 授權盤點（2026-12-25，#8）
 
-結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、兩個圖示（#40）、別人的免費伺服器（#41）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
+結論：貼圖和模型已是自己的或 CC0。商用前要處理：Esri 高度（#22）、別人的免費伺服器（#41）、授權聲明頁（#42）。這是工程盤點，不是法律意見。
 
 ## 檔案（src/resources 和打包內容）
 
@@ -11,8 +11,7 @@
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
-| `images/osm.png` | Streets GL 原檔，OSM 標誌 | OSMF 商標 | 只限連到 OSM，#40 |
-| `images/id.png` | Streets GL 原檔，iD 編輯器圖示 | 本次沒查到單獨授權 | 換掉，#40 |
+| 右側面板的地圖圖釘、鉛筆圖示 | 自己畫的 inline SVG（`SelectionPanel.scss`，#40 換掉 Streets GL 的 `osm.png`／`id.png` 並刪除兩檔） | 自己的 | 可 |
 | `misc/lerc-wasm.wasm` | npm `lerc`（Esri） | Apache-2.0 | 可，附聲明 |
 | `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4 | MIT | 可，附聲明 |

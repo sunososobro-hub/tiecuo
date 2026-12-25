@@ -146,13 +146,13 @@
 	height: 16px;
 
 	&--id {
-		-webkit-mask: url("/images/id.png") center/contain;
-		mask: url("/images/id.png") center/contain;
+		-webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%2020l1.2-4.2L16.6%204.4a2.12%202.12%200%200%201%203%203L8.2%2018.8%204%2020z%27%2F%3E%3C%2Fsvg%3E") center/contain;
+		mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%2020l1.2-4.2L16.6%204.4a2.12%202.12%200%200%201%203%203L8.2%2018.8%204%2020z%27%2F%3E%3C%2Fsvg%3E") center/contain;
 	}
 
 	&--osm {
-		-webkit-mask: url("/images/osm.png") center/contain;
-		mask: url("/images/osm.png") center/contain;
+		-webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a7%207%200%200%200-7%207c0%205.2%207%2013%207%2013s7-7.8%207-13a7%207%200%200%200-7-7zm0%209.5A2.5%202.5%200%201%201%2012%206.5a2.5%202.5%200%200%201%200%205z%27%2F%3E%3C%2Fsvg%3E") center/contain;
+		mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a7%207%200%200%200-7%207c0%205.2%207%2013%207%2013s7-7.8%207-13a7%207%200%200%200-7-7zm0%209.5A2.5%202.5%200%201%201%2012%206.5a2.5%202.5%200%200%201%200%205z%27%2F%3E%3C%2Fsvg%3E") center/contain;
 	}
 }
 

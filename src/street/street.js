@@ -45,9 +45,13 @@ async function main() {
 
 	load.step('parts');
 	const names = [...Object.keys(index.categories.house_parts.items), 'utility_pole', 'wire', 'scooter'], loader = new GLTFLoader(), textures = new THREE.TextureLoader(), models = {};
+	// 自己寫 loading count：partmoor 的 loading 沒有計數
+	let loaded = 0;
+	const count = () => { const line = document.querySelector('.pm-load:not(.err) .m'); if (line) line.textContent = `下載零件… ${loaded}/${names.length}`; };
+	count();
 	const [tileColor, tileNormal] = (await Promise.all([
 		Promise.all(['c', 'n'].map(k => textures.loadAsync(url(TILE + k + '.webp')))),
-		...names.map(async n => { models[n] = flatten((await loader.loadAsync(url(SHELF + items[n].file))).scene); })
+		...names.map(async n => { models[n] = flatten((await loader.loadAsync(url(SHELF + items[n].file))).scene); loaded++; count(); })
 	]))[0];
 	for (const t of [tileColor, tileNormal]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1 / TILE_SIZE); t.anisotropy = 8; }
 	tileColor.colorSpace = THREE.SRGBColorSpace;

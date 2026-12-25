@@ -52,7 +52,9 @@ const FlightPanel: React.FC = () => {
 						'左鍵拖地面，右鍵轉，滾輪縮放'
 				}
 			</div>
-			{isFlying && <div className={styles.touchHint}>左半邊拖＝飛，右半邊拖＝轉頭</div>}
+			{isFlying && <div className={styles.touchHint}>
+				{walkState === 'walking' ? '左半邊拖＝走（推遠＝跑），右半邊拖＝轉頭' : '左半邊拖＝飛，右半邊拖＝轉頭'}
+			</div>}
 		</div>
 		{
 			isFlying && walkState !== 'walking' && <div className={styles.vertical}>

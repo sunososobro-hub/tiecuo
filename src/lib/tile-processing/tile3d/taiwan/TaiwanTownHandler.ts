@@ -25,6 +25,8 @@ const RoadClasses: Record<string, number> = {
 const RuralDensity = 5;
 const TownDensity = 11;
 const DensityCells = 3;
+/** Roads alone don't prove a town: made-up houses only stand this close to a building drawn on the map */
+const EvidenceDistance = 40;
 
 const Setback = 0.6;
 const RoadClearance = 0.35;
@@ -300,7 +302,9 @@ export default class TaiwanTownHandler implements Handler {
 		const size = TileSize / this.mercatorScale;
 		const paths = this.getPaths();
 		const roads = paths.filter(path => path.roadClass !== null);
-		const density = this.getDensityMap(roads, size);
+		const roadDensity = this.getDensityMap(roads, size);
+		const isNearBuilding = this.getBuildingTest();
+		const density = (x: number, z: number): number => isNearBuilding(x, z) ? roadDensity(x, z) : 0;
 		this.blots = this.createBlots(roads, density, size);
 		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
 		const areas = new Grid<[number, number][]>();
@@ -476,6 +480,41 @@ export default class TaiwanTownHandler implements Handler {
 		const candidates = HouseRecipes.map((_, i) => i).filter(i => HouseRecipes[i].floors.length === floors);
 
 		return candidates[Math.floor(rnd.generate() * candidates.length)];
+	}
+
+	/** Is there a building drawn on the map within EvidenceDistance? Measured to the outline */
+	private getBuildingTest(): (x: number, z: number) => boolean {
+		const walls = new Grid<[number, number, number, number]>();
+
+		for (const {descriptor, rings} of this.collection.areas) {
+			if (descriptor.type !== 'building' && descriptor.type !== 'buildingPart') {
+				continue;
+			}
+
+			for (const {nodes} of rings) {
+				for (let i = 0; i < nodes.length - 1; i++) {
+					const [ax, az, bx, bz] = [nodes[i].x, nodes[i].y, nodes[i + 1].x, nodes[i + 1].y]
+						.map(v => v / this.mercatorScale);
+
+					walls.add([ax, az, bx, bz], Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));
+				}
+			}
+		}
+
+		return (x, z) => {
+			const d = EvidenceDistance;
+
+			for (const [ax, az, bx, bz] of walls.find(x - d, z - d, x + d, z + d)) {
+				const [dx, dz] = [bx - ax, bz - az];
+				const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+
+				if (Math.hypot(ax + dx * t - x, az + dz * t - z) <= d) {
+					return true;
+				}
+			}
+
+			return false;
+		};
 	}
 
 	/** Chance that a lot is built on, from how many roads there are around it */

@@ -20,6 +20,13 @@ const grid = Array.from({length: 8}, (_, i) => 40 + i * 75).flatMap((v, i) => [
 ]);
 const field = [[200, 200], [330, 200], [330, 330], [200, 330], [200, 200]];
 
+const building = (x: number, z: number, size = 6): any => ({
+	type: 'area', osmReference: null, descriptor: {type: 'building'},
+	rings: [{type: 0, nodes: nodes([[x, z], [x + size, z], [x + size, z + size], [x, z + size], [x, z]])}]
+});
+/** One small building in the middle of every block: the whole town counts as built-up */
+const town = Array.from({length: 64}, (_, i) => building(74 + (i % 8) * 75, 74 + Math.floor(i / 8) * 75));
+
 const flat = (): number => 0;
 
 function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat): Tile3DInstance[] {
@@ -53,7 +60,7 @@ function isInLot([px, pz]: number[], {x, z, rotation}: Tile3DInstance): boolean 
 
 describe('Taiwan town', () => {
 	it('should fill a town with houses that do not overlap each other, roads or the edge of the tile', () => {
-		const houses = build(grid);
+		const houses = build(grid, town);
 		expect(houses.length).toBeGreaterThan(500);
 
 		for (const house of houses) {
@@ -67,31 +74,42 @@ describe('Taiwan town', () => {
 	});
 
 	it('should be the same every time', () => {
-		expect(build(grid)).toEqual(build(grid));
+		expect(build(grid, town)).toEqual(build(grid, town));
 	});
 
 	it('should keep out of everything that is drawn on the map', () => {
 		const area: any = {type: 'area', osmReference: null, descriptor: {type: 'farmland'}, rings: [{type: 0, nodes: nodes(field)}]};
 
-		for (const house of build(grid, [area])) {
+		for (const house of build(grid, [...town, area])) {
 			expect(getLot(house).some(([x, z]) => x > 200 && x < 330 && z > 200 && z < 330)).toBe(false);
 		}
 	});
 
+	it('should not make up houses or built-up land where the map shows no building nearby', () => {
+		expect(buildAll(grid)).toHaveLength(0);
+
+		const houses = build(grid, [building(300, 300)]);
+		expect(houses.length).toBeGreaterThan(0);
+
+		for (const {x, z} of houses) {
+			expect(Math.hypot(Math.max(300 - x, 0, x - 306), Math.max(300 - z, 0, z - 306))).toBeLessThanOrEqual(40);
+		}
+	});
+
 	it('should leave the countryside, motorways and steep slopes empty', () => {
-		expect(build([road(1, [[0, 300], [Size, 300]])])).toHaveLength(0);
-		expect(build(grid.map((r, i) => road(i, r.nodes.map((n: any) => [n.x, n.y]), 'motorway')))).toHaveLength(0);
-		expect(build(grid, [], x => x)).toHaveLength(0);
+		expect(build([road(1, [[0, 300], [Size, 300]])], town)).toHaveLength(0);
+		expect(build(grid.map((r, i) => road(i, r.nodes.map((n: any) => [n.x, n.y]), 'motorway')), town)).toHaveLength(0);
+		expect(build(grid, town, x => x)).toHaveLength(0);
 	});
 
 	it('should put concrete under every house and mark built-up land inside the tile, only in towns', () => {
-		const features = buildAll(grid);
+		const features = buildAll(grid, town);
 		const count = (type: string): number => features.filter(feature => feature.type === type).length;
 		const mask = <Tile3DTerrainMaskGeometry>features.find(feature => feature.type === 'mask');
 
 		expect(count('projected')).toBe(count('instance'));
 		expect(Math.min(...mask.positionBuffer)).toBeGreaterThanOrEqual(0);
 		expect(Math.max(...mask.positionBuffer)).toBeLessThanOrEqual(Size + 0.5);
-		expect(buildAll([road(1, [[0, 300], [Size, 300]])])).toHaveLength(0);
+		expect(buildAll([road(1, [[0, 300], [Size, 300]])], town)).toHaveLength(0);
 	});
 });

@@ -78,13 +78,14 @@ describe('Taiwan town', () => {
 
 		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-			.every(instance => instance.instanceType === 'utilityPole')).toBe(true);
+			.every(instance => ['utilityPole', 'flowerPot'].includes(instance.instanceType))).toBe(true);
 	});
 
 	it('should put utility poles beside town roads, off every road and clear of walls', () => {
 		// A wall right beside one road: its arcade must stay clear
 		const shop = building(115 + 3.5, 130, 6);
-		const poles = <Tile3DInstance[]>buildAll(grid, [...town, shop], x => x, false).filter(f => f.type === 'instance');
+		const poles = (<Tile3DInstance[]>buildAll(grid, [...town, shop], x => x, false).filter(f => f.type === 'instance'))
+			.filter(instance => instance.instanceType === 'utilityPole');
 		const lines = Array.from({length: 8}, (_, i) => 40 + i * 75);
 
 		expect(poles.length).toBeGreaterThan(50);

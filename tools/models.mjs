@@ -5,7 +5,7 @@ const from = process.argv[2], root = path.join(import.meta.dirname, '../src/reso
 const models = {
 	adColumn: 'street/ad_pillar', transmissionTower: 'street/transmission_tower', utilityPole: 'street/utility_pole', wire: 'street/wire', hydrant: 'street/hydrant', bench: 'street/bench_park',
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
-	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', windTurbine: 'machines/wind_turbine'
+	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', flowerPot: 'nature/flower_pot_shop_mid', windTurbine: 'machines/wind_turbine'
 };
 const houses = JSON.parse(fs.readFileSync(path.join(from, S, 'index.json'))).categories.house_parts.items, parts = {};      // townhouses, put together by src/app/objects/models/HouseModels.ts
 const images = {treeTall: 'tree_broadleaf_tall', treeWide: 'tree_broadleaf_wide', treeCedar: 'cedar', treeBanyan: 'banyan'};

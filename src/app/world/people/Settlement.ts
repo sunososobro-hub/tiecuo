@@ -1,7 +1,7 @@
 /** Where people live: only near a building, so fields, wasteland and hills stay empty. Plain numbers only */
 
 import measureBuilding from "./measureBuilding";
-import {getHouseholds, Resident} from "~/lib/game/households";
+import {getHouseholds, LedgerBuilding, Resident} from "~/lib/game/households";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 /** The parts of a Tile that are needed here */
@@ -27,6 +27,8 @@ export interface Home {
 	halfX: number;
 	halfZ: number;
 	residents: Resident[];
+	/** What the books of households and supplies know this building by */
+	building: LedgerBuilding;
 }
 
 /** The same place always gives the same id, however the tile was loaded. Within a meter it is the same house */
@@ -78,18 +80,15 @@ export default class Settlement {
 		houses: Houses, id: number, area: number, levels: number, minX: number, maxX: number, minZ: number, maxZ: number
 	): void {
 		this.add(houses, minX, maxX, minZ, maxZ);
+		const building = {id: id % TypeUnit, osmType: Math.floor(id / TypeUnit), area, levels};
 		houses.homes.push({
 			id,
 			x: (minX + maxX) / 2,
 			z: (minZ + maxZ) / 2,
 			halfX: (maxX - minX) / 2,
 			halfZ: (maxZ - minZ) / 2,
-			residents: getHouseholds({
-				id: id % TypeUnit,
-				osmType: Math.floor(id / TypeUnit),
-				area,
-				levels
-			}).flatMap(household => household.residents)
+			residents: getHouseholds(building).flatMap(household => household.residents),
+			building
 		});
 	}
 

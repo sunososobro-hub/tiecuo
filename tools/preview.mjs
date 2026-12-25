@@ -32,7 +32,9 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
   if(x<=cx){add(3,{type:'building',osmId:id++,osmType:1},[[.13,.514],[.21,.514],[.21,.534],[.13,.534]]);add(3,{type:'building',osmId:id++,osmType:1},[[.38,.514],[.45,.514],[.45,.534],[.38,.534]]);
    add(3,{type:'building',osmId:id++,osmType:1,buildingType:'school'},[[.63,.514],[.71,.514],[.71,.534],[.63,.534]]);
    // an untagged block on the same school ground, which must stay whole too
-   add(3,{type:'building',osmId:id++,osmType:1},[[.73,.514],[.81,.514],[.81,.534],[.73,.534]])}
+   add(3,{type:'building',osmId:id++,osmType:1},[[.73,.514],[.81,.514],[.81,.534],[.73,.534]]);
+   // an L-shaped block on the corner of two roads
+   add(3,{type:'building',osmId:id++,osmType:1},[[.612,.211],[.688,.211],[.688,.232],[.633,.232],[.633,.28],[.612,.28]])}
   if((x+y)%3==0)add(3,{type:'farmland',osmId:id++,osmType:1},[[.4,.55],[.55,.55],[.55,.75],[.4,.75]])
   if((x+y)%3==1)add(3,{type:'grass',osmId:id++,osmType:1},[[.63,.25],[.82,.25],[.82,.45],[.63,.45]])
  }else road('unclassified',[[0,.4],[1,.4]]);

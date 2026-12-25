@@ -12,7 +12,7 @@ import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
-import getWalkSpeed, {RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
+import getWalkSpeed, {getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -500,7 +500,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
-		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
+		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);
 
 		this.velocity.set(
 			MathUtils.lerp(this.velocity.x, target.x, alpha),

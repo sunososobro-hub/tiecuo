@@ -10,7 +10,7 @@ LISTING = f'https://{BUCKET}.s3.us-west-2.amazonaws.com/?list-type=2&prefix=rele
 SOURCES = ['doi:10.5281/zenodo.8174931']       # CC BY 4.0. Check the license before adding one
 MIN_AREA_M2, MIN_COUNT = 12, 1_000_000         # smaller ones are sheds or noise; fewer in all means something went wrong
 M2_PER_DEG2 = 111320 * 111320 * 0.914          # at 24 degrees north
-FIRST_WAY, NODE_GAP = 5_000_000_000, 1000      # way numbers OpenStreetMap is far from using; nodes go on after its last one
+FIRST_WAY, NODE_GAP = 4_000_000_000, 1000      # way numbers OpenStreetMap is far from using, under 2^32 or the site draws only their shadows; nodes go on after its last one
 
 
 def read_poly(path):

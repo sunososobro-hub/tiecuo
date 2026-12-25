@@ -67,13 +67,6 @@ const Config = {
 			statusDefault: 'on',
 			category: 'general'
 		},
-		/*airTraffic: {
-			label: 'Real-time air traffic',
-			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
-			category: 'general'
-		},*/
 		shadows: {
 			label: 'Shadows',
 			status: ['off', 'low', 'medium', 'high'],
@@ -135,16 +128,15 @@ const Config = {
 			category: 'graphics'
 		}
 	} as SettingsSchema,
+	// Finding supplies only; map tiles come from our own map below, not Overpass (#80)
 	OverpassEndpoints: [
-		{url: 'https://overpass-api.de/api/interpreter', isEnabled: true},
-		{url: 'https://overpass.openstreetmap.ru/cgi/interpreter', isEnabled: false},
-		{url: 'https://overpass.kumi.systems/api/interpreter', isEnabled: false}
+		{url: 'https://overpass.private.coffee/api/interpreter', isEnabled: true}
 	],
+	// Set to false to stop asking Nominatim (search and saved-place names) without touching code (#80)
+	NominatimEnabled: true,
 	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
-	TileServerEndpoint: 'https://tiles.streets.gl',
-	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-	TilesEndpointTemplate: 'https://tiles.streets.gl/vector/{z}/{x}/{y}'
+	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 
 export default Config;

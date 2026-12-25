@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from "react";
-import {debounce} from "~/app/ui/utils";
+import Config from "~/app/Config";
 import SearchBar from "~/app/ui/components/SearchPanel/SearchBar";
 import SearchResults from "~/app/ui/components/SearchPanel/SearchResults";
 import styles from './SearchPanel.scss';
@@ -22,7 +22,7 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 		return results;
 	}
 
-	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${text}&format=jsonv2`;
+	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=jsonv2`;
 	const latLonMatch = parseLatLon(text);
 
 	if (latLonMatch) {
@@ -39,6 +39,10 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 	}
 
 	let jsonResponse: any[] = [];
+
+	if (!Config.NominatimEnabled) {
+		return results;
+	}
 
 	try {
 		const response = await fetch(nominatimURL, {
@@ -66,11 +70,11 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 
 const SearchPanel: React.FC = () => {
 	const [currentResults, setCurrentResults] = useState<SearchResult[]>([]);
-	const searchCallback = useCallback(debounce((value: string): void => {
+	const searchCallback = useCallback((value: string): void => {
 		searchByText(value).then(r => {
 			setCurrentResults(r);
 		});
-	}, 1000), []);
+	}, []);
 	const resetCallback = useCallback(() => {
 		setCurrentResults([]);
 	}, []);

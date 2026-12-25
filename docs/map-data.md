@@ -1,6 +1,6 @@
 # 地圖資料
 
-路、房子、樹的位置是自己切的，放在自己的 R2；沒切到的地方、或 R2 連不上，自動改用 Streets GL 的伺服器。
+路、房子、樹的位置是自己切的，放在自己的 R2；沒切到的地方、或 R2 連不上，就是空白，不問別人的伺服器（#80）。
 
 | 要做什麼 | 怎麼做 |
 |---|---|
@@ -14,7 +14,7 @@
 1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
-4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格先問自己的，沒有才問 Streets GL
+4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
 
 - R2 桶是 `tiecuo-tiles`，門口是 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署）。誰都能讀，只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面

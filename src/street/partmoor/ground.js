@@ -104,7 +104,7 @@ function mixGround(material, { map, height = null, size = 2, baseSize = size, am
  *              amount       GLSL for how much there is, 0..1, from `at` (world x and z in metres); not used by the lowest one without a `map`
  *              tint         [r, g, b] the colour is multiplied by, to make textures from different places fit together
  *   lines    GLSL that runs first, for values several amounts share
- *   soft     width of the seams, 0..1 (.15)
+ *   soft     width of the seams, 0..1 (.15); far away they get wider by themselves, or they flicker
  *   drift    slow change in brightness over tens of metres, 0..1 (.25)
  */
 function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) {
@@ -119,7 +119,7 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
       if (amount > .001) {
         float swap = groundSwap(at, ${size}); vec3 c = groundTwoSizes(${map}, at, ${size}, swap, dx, dy).rgb; const vec3 grey = vec3(.3, .59, .11);
         float h = clamp(.5 * dot(c, grey) / max(.02, dot(textureLod(${map}, vec2(.5), 20.).rgb, grey)), 0., 1.);
-        float share = ${first ? '1.' : `amount > .999 ? 1. : groundBlend(amount, height, h, ${num(soft)})`};
+        float share = ${first ? '1.' : `amount > .999 ? 1. : groundBlend(amount, height, h, seam)`};
         if (share > .001) {
           ${old(l.map) ? 'c = pow(c, vec3(2.2));' : ''}
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * c * vec3(${(l.tint ?? [1, 1, 1]).map(num).join(', ')}) * drift, share); height = mix(height, h, share);
@@ -135,7 +135,7 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
     s.vertexShader = s.vertexShader.replace(C, C + '\nvarying vec2 vGroundAt;').replace(V, V + '\n vGroundAt = (modelMatrix * vec4(transformed, 1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace(C, `${C}\nvarying vec2 vGroundAt; vec2 groundLean = vec2(0.); uniform sampler2D ${Object.keys(uniforms).join(', ')};${GROUND_GLSL}`)
       .replace(F, `${F}
-      { vec2 at = vGroundAt, dx = dFdx(at), dy = dFdy(at); float height = .5, drift = 1. + ${num(drift)} * (groundNoise(at / 31. + 3.) * .6 + groundNoise(at / 7. + 17.) * .4 - .5) * 2.;
+      { vec2 at = vGroundAt, dx = dFdx(at), dy = dFdy(at); float height = .5, seam = ${num(soft)} + min(1., .15 * max(length(dx), length(dy))), drift = 1. + ${num(drift)} * (groundNoise(at / 31. + 3.) * .6 + groundNoise(at / 7. + 17.) * .4 - .5) * 2.;
         ${lines}
         ${code} }`)
       .replace(N, `${N}\n normal = normalize(normal + (viewMatrix * vec4(groundLean.x, 0., groundLean.y, 0.)).xyz);`);

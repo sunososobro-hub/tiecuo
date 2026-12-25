@@ -5,6 +5,7 @@ import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {TrialArea} from "../world/story/trialArea";
+import {CrouchStepLoudness} from "./crouch";
 
 // Footsteps and wind for the walking person, inside the test area of docs/test-area.md only. Same sounds as /street/
 
@@ -51,7 +52,7 @@ export default class WalkSounds {
 		this.button.textContent = this.sounds.quiet ? '開聲音' : '靜音';
 	}
 
-	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean): void {
+	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
 		const {x, z} = this.camera.position;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		const isHeard = isWalking &&
@@ -73,6 +74,7 @@ export default class WalkSounds {
 
 		this.button.hidden = false;
 		this.last = {x, z};
-		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall);
+		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
+			isCrouching ? CrouchStepLoudness : 1);
 	}
 }

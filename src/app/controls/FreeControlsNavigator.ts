@@ -7,6 +7,7 @@ import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
+import Breath from "~/app/controls/breath";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import getOpenYaw from "~/app/controls/openYaw";
@@ -67,6 +68,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private lookTouch: TouchPoint = null;
 	private needsGroundHeight: boolean = false;
 	private readonly headBob: HeadBob = new HeadBob();
+	private readonly breath: Breath = new Breath();
 	/** Above the feet, lower while crouching */
 	private eyeHeight: number = StandingEyeHeight;
 	/** How far the feet are above the ground, on the floor of an opened house */
@@ -580,6 +582,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.bobOffset = 0;
 		this.runFov = 0;
 		this.headBob.reset();
+		this.breath.reset();
 	}
 
 	public update(frameTime: number): void {
@@ -615,7 +618,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const moved = Math.hypot(this.camera.position.x - x, this.camera.position.z - z);
 			// Counted with reduced motion too, only the eyes stay level then
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
-			this.bobOffset = this.isMotionReduced ? 0 : bob;
+			const breath = this.breath.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			this.bobOffset = this.isMotionReduced ? 0 : bob + breath;
 			this.isFootfall = this.headBob.isFootfall;
 			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
 				0 :

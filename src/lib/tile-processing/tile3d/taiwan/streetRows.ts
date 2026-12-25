@@ -14,6 +14,9 @@ import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 /** Luzhou district as a box (it takes in a little of its neighbours), issue #91 */
 export const StreetArea = {south: 25.0750, north: 25.1000, west: 121.4550, east: 121.4880};
 
+/** The first street, which the owner has seen and likes: styled whether it passes for busy or not */
+const ApprovedArea = {south: 25.0785, north: 25.0825, west: 121.4775, east: 121.4830};
+
 const TileSize = 611.4962158203125;
 const StreetClasses = ['trunk', 'primary', 'secondary', 'tertiary'];
 /** From the edge of the road to the columns of the arcades: room for a scooter parked across */
@@ -247,19 +250,28 @@ interface Sides {
 	distances: number[];
 }
 
+interface Place {
+	isInArea: (point: Point) => boolean;
+	isApproved: (point: Point) => boolean;
+	/** Of the tile: buildings beyond it are not known here */
+	size: number;
+}
+
 /** Looks along both sides of a road for buildings */
-function lookAlong({length, frame}: Walk, findBuildings: Find<Point[]>, isInside: (point: Point) => boolean): Sides {
+function lookAlong({length, frame}: Walk, findBuildings: Find<Point[]>, {isInArea, isApproved, size}: Place): Sides {
 	const distances: number[] = [];
 	const count = Math.floor(length / SampleStep) + 1;
-	const sides = [1, -1].map(side => Array.from({length: count}, (_, i) => {
+	// Per side and sample: a building, none, or null where the next tile would have to tell
+	const sides = [1, -1].map(side => Array.from({length: count}, (_, i): boolean => {
 		const {middle, normal} = frame(i * SampleStep, HouseWidth, side);
+		const at = (d: number): Point => [middle[0] + normal[0] * d, middle[1] + normal[1] * d];
 
-		if (!isInside(middle)) {
+		if (!isInArea(middle)) {
 			return false;
 		}
 
 		for (let d = 2; d <= MaxHalfStreet; d++) {
-			const [x, z] = [0, 1].map(k => middle[k] + normal[k] * d);
+			const [x, z] = at(d);
 
 			if (findBuildings(x, z, x, z).some(b => isInsidePolygon(x, z, b))) {
 				distances.push(d);
@@ -267,12 +279,18 @@ function lookAlong({length, frame}: Walk, findBuildings: Find<Point[]>, isInside
 			}
 		}
 
-		return false;
+		return at(MaxHalfStreet).some(v => v < 0 || v >= size) ? null : false;
 	}));
-	const busy = Array.from({length: count}, (_, i) => length >= MinBusyLength && sides.every(hits => {
-		const around = hits.slice(Math.max(0, i - BusyWindow), i + BusyWindow + 1);
-		return around.filter(v => v).length >= around.length * BusyShare;
-	}));
+	const busy = Array.from({length: count}, (_, i) => {
+		if (isApproved(frame(i * SampleStep, HouseWidth, 1).middle)) {
+			return true;
+		}
+
+		const around = sides.map(hits => hits.slice(Math.max(0, i - BusyWindow), i + BusyWindow + 1).filter(v => v !== null));
+
+		return length >= MinBusyLength && around.some(known => known.length > 0) &&
+			around.every(known => known.filter(v => v).length >= known.length * BusyShare);
+	});
 
 	return {busy, distances};
 }
@@ -282,7 +300,7 @@ function widenStreets(
 	polylines: VectorPolyline[],
 	findBuildings: Find<Point[]>,
 	toPoints: (nodes: {x: number; y: number}[]) => Point[],
-	isInside: (point: Point) => boolean
+	place: Place
 ): VectorPolyline[] {
 	const isStreet = ({descriptor: d}: VectorPolyline): boolean => d.type === 'path' && d.pathType === 'roadway' &&
 		StreetClasses.includes(d.roadClass) && d.lanesBackward > 0 && d.width === (d.lanesForward + d.lanesBackward) * 3;
@@ -292,7 +310,7 @@ function widenStreets(
 	const lanesByPiece = new Map<number, number>();
 
 	for (const street of joinRoads(streets)) {
-		const {busy, distances} = lookAlong(createWalk(street.points), findBuildings, isInside);
+		const {busy, distances} = lookAlong(createWalk(street.points), findBuildings, place);
 
 		if (busy.filter(v => v).length < busy.length * BusyShare) {
 			continue;
@@ -354,15 +372,17 @@ export default function createStreetRows(
 
 	const size = TileSize / mercatorScale;
 	const toPoints = (nodes: {x: number; y: number}[]): Point[] => nodes.map(n => [n.x / mercatorScale, n.y / mercatorScale]);
-	const isInStreetArea = ([x, z]: Point): boolean => {
+	const isInside = ([x, z]: Point, box: typeof StreetArea): boolean => {
 		const {lat, lon} = MathUtils.meters2degrees(origin.x + x * mercatorScale, origin.y + z * mercatorScale);
 
-		return lat >= StreetArea.south && lat <= StreetArea.north && lon >= StreetArea.west && lon <= StreetArea.east;
+		return lat >= box.south && lat <= box.north && lon >= box.west && lon <= box.east;
 	};
+	const isInStreetArea = (point: Point): boolean => isInside(point, StreetArea);
+	const place: Place = {isInArea: isInStreetArea, isApproved: point => isInside(point, ApprovedArea), size};
 
 	const buildings = areas.filter(a => a.descriptor.type === 'building' && a.rings.length > 0).map(a => toPoints(a.rings[0].nodes));
 	const findBuildings = createIndex(buildings, points => points);
-	const polylines = widenStreets(drawnPolylines, findBuildings, toPoints, isInStreetArea);
+	const polylines = widenStreets(drawnPolylines, findBuildings, toPoints, place);
 	const paths = polylines.filter(p => p.descriptor.type === 'path' && p.nodes.length > 1);
 	const roadways = paths.filter(p => p.descriptor.pathType === 'roadway');
 	const obstacles = paths.filter(p => p.descriptor.pathType === 'roadway' || p.descriptor.pathType === 'footway').map(p => ({
@@ -451,7 +471,7 @@ export default function createStreetRows(
 	for (const {points, halfWidth} of roads) {
 		const walk = createWalk(points);
 		const {length, frame} = walk;
-		const {busy} = lookAlong(walk, findBuildings, isInStreetArea);
+		const {busy} = lookAlong(walk, findBuildings, place);
 
 		if (!busy.includes(true)) {
 			continue;

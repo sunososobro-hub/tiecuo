@@ -89,6 +89,11 @@
 	.flightPanel {
 		top: 132px;
 	}
+
+	// the opened numbers reach down to here (#18)
+	:global(body.dash-open) .flightPanel {
+		display: none;
+	}
 }
 
 // Walking on a phone held upright: how to walk is said once, then makes room (#115)

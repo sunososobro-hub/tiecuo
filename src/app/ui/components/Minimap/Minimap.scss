@@ -12,9 +12,11 @@
 }
 
 @media (max-width: 480px) {
-	// Between the numbers and the version label
+	// At the right, under the version label: left of it the numbers panel is in the way (#161)
 	.minimap {
-		left: 142px;
+		top: 110px;
+		left: auto;
+		right: 16px;
 		width: 112px;
 		height: 112px;
 	}

@@ -1,16 +1,34 @@
 /** Where people live: only near a building, so fields, wasteland and hills stay empty. Plain numbers only */
 
+import measureBuilding from "./measureBuilding";
+import {getHouseholds, Resident} from "~/lib/game/households";
+
 /** The parts of a Tile that are needed here */
 export interface SettlementTile {
 	position: {x: number; z: number};
-	extrudedMesh?: {positions: Float32Array};
+	extrudedMesh?: {positions: Float32Array; data?: {textureIdBuffer: Uint8Array}};
 	buildingOffsetMap?: Map<number, [number, number]>;
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
 const CellSize = 4;
+/** The map keeps the kind of an OSM object above this bit of its id, see Tile.packFeatureId */
+const TypeUnit = 2 ** 51;
+
+/** A building with its people. Map units */
+export interface Home {
+	id: number;
+	x: number;
+	z: number;
+	/** Half of its size along both axes */
+	halfX: number;
+	halfZ: number;
+	residents: Resident[];
+}
 
 interface Houses {
+	/** Who lives in the buildings of the map, in tile coordinates */
+	homes: Home[];
 	/** Middle of every building, in tile coordinates */
 	middles: [number, number][];
 	/** Cells near enough to a building for somebody to be there */
@@ -25,11 +43,13 @@ export default class Settlement {
 
 	/**
 	 * @param reach how far from a building one can still be, map units
+	 * @param scale map units per meter
 	 */
 	public constructor(
 		private readonly getTiles: () => Iterable<SettlementTile>,
 		private readonly tileSize: number,
-		private readonly reach: number
+		private readonly reach: number,
+		private readonly scale: number = 1
 	) {
 	}
 
@@ -51,21 +71,29 @@ export default class Settlement {
 			return houses;
 		}
 
-		houses = {middles: [], cells: new Set()};
+		houses = {homes: [], middles: [], cells: new Set()};
 
 		const positions = tile.extrudedMesh.positions;
 
-		for (const [start, size] of tile.buildingOffsetMap?.values() ?? []) {
-			let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-
-			for (let i = start * 3; i < (start + size) * 3; i += 3) {
-				minX = Math.min(minX, positions[i]);
-				maxX = Math.max(maxX, positions[i]);
-				minZ = Math.min(minZ, positions[i + 2]);
-				maxZ = Math.max(maxZ, positions[i + 2]);
-			}
+		for (const [packedId, [start, size]] of tile.buildingOffsetMap ?? []) {
+			const {minX, maxX, minZ, maxZ, area, levels} = measureBuilding(
+				positions, start, size, this.scale, tile.extrudedMesh.data?.textureIdBuffer
+			);
 
 			this.add(houses, minX, maxX, minZ, maxZ);
+			houses.homes.push({
+				id: packedId,
+				x: (minX + maxX) / 2,
+				z: (minZ + maxZ) / 2,
+				halfX: (maxX - minX) / 2,
+				halfZ: (maxZ - minZ) / 2,
+				residents: getHouseholds({
+					id: packedId % TypeUnit,
+					osmType: Math.floor(packedId / TypeUnit),
+					area,
+					levels
+				}).flatMap(household => household.residents)
+			});
 		}
 
 		// the made-up townhouses are not buildings of the map: x, y, z, scale, rotation
@@ -122,5 +150,30 @@ export default class Settlement {
 		}
 
 		return count;
+	}
+
+	/** The buildings around a point with the people who live there, always the same ones. World coordinates */
+	public getHomes(x: number, z: number, radius: number): Home[] {
+		// a building on the edge is in both tiles
+		const homes: Map<number, Home> = new Map();
+
+		for (const tile of this.getTiles()) {
+			const {x: tileX, z: tileZ} = tile.position;
+
+			if (x < tileX - radius || z < tileZ - radius || x > tileX + this.tileSize + radius || z > tileZ + this.tileSize + radius) {
+				continue;
+			}
+
+			for (const home of this.getHouses(tile)?.homes ?? []) {
+				const worldX = home.x + tileX;
+				const worldZ = home.z + tileZ;
+
+				if (Math.hypot(worldX - x, worldZ - z) < radius && !homes.has(home.id)) {
+					homes.set(home.id, {...home, x: worldX, z: worldZ});
+				}
+			}
+		}
+
+		return Array.from(homes.values());
 	}
 }

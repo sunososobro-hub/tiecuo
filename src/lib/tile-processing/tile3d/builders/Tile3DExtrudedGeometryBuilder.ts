@@ -407,6 +407,94 @@ export default class Tile3DExtrudedGeometryBuilder {
 		box(-outer - 0.5, outer + 0.5, 0, 1.4, ground, bottom + 0.05, 0x8E8A82);
 	}
 
+	/** Open corridors along the longest wall, the south one of equal walls: floor slabs, parapets and columns */
+	public addSchoolCorridors({bottom, ground, height, levels, unit}: {
+		bottom: number;
+		ground: number;
+		height: number;
+		levels: number;
+		unit: number;
+	}): void {
+		let from: Vec2 = null;
+		let along: Vec2 = null;
+		let out: Vec2 = null;
+		let length = 0;
+		let best = 0;
+
+		for (const ring of this.multipolygon.rings) {
+			if (ring.type !== Tile3DRingType.Outer) {
+				continue;
+			}
+
+			const nodes = ring.nodes;
+			// Which way round the outline goes tells which side of a wall is outside
+			const turn = Math.sign(nodes.reduce((sum, a, i) => {
+				const b = nodes[(i + 1) % nodes.length];
+
+				return sum + a.x * b.y - b.x * a.y;
+			}, 0));
+
+			nodes.forEach((a, i) => {
+				const edge = Vec2.sub(nodes[(i + 1) % nodes.length], a);
+				const edgeLength = Vec2.getLength(edge);
+				const direction = Vec2.multiplyScalar(edge, 1 / edgeLength);
+				const outside = new Vec2(direction.y * turn, -direction.x * turn);
+				// x points north
+				const score = edgeLength * (1 - 0.05 * outside.x);
+
+				if (score > best) {
+					best = score;
+					length = edgeLength;
+					from = a;
+					along = direction;
+					out = outside;
+				}
+			});
+		}
+
+		if (length < 8 * unit) {
+			return;
+		}
+
+		const meters = length / unit;
+		/** A box. u is meters along the wall, v meters out from it */
+		const box = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, color: number): void => {
+			const point = (u: number, v: number, y: number): Vec3 => new Vec3(
+				from.x + (along.x * u + out.x * v) * unit, y, from.y + (along.y * u + out.y * v) * unit
+			);
+			const corners: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+			const quads = corners.map(([u, v], i) => {
+				const [nextU, nextV] = corners[(i + 1) % 4];
+
+				return [point(u, v, y0), point(nextU, nextV, y0), point(nextU, nextV, y1), point(u, v, y1)];
+			});
+
+			quads.push(corners.map(([u, v]) => point(u, v, y1)), corners.map(([u, v]) => point(u, v, y0)));
+			this.addDoubleSidedQuads(quads, color);
+		};
+		const depth = 1.6;
+		const levelHeight = height / levels;
+
+		// Floor slabs from the second storey up to the roof of the top corridor, a railing wall on each floor
+		for (let level = 1; level <= levels; level++) {
+			const y = bottom + level * levelHeight;
+
+			box(0, meters, 0, depth, y - 0.3 * unit, y, 0xF2F0EA);
+
+			if (level < levels) {
+				box(0, meters, depth - 0.15, depth, y, y + 1.1 * unit, 0x8F5A48);
+			}
+		}
+
+		const bays = Math.max(1, Math.round(meters / 4.5));
+
+		for (let i = 0; i <= bays; i++) {
+			const u = Math.min(meters - 0.4, Math.max(0, i * meters / bays - 0.2));
+
+			box(u, u + 0.4, depth - 0.3, depth + 0.1, ground, bottom + height, 0xF2F0EA);
+		}
+	}
+
 	/** Four corners each, drawn with both windings so they show from either side */
 	private addDoubleSidedQuads(quads: Vec3[][], color: number): void {
 		const position: number[] = [];

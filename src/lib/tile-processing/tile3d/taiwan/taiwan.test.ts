@@ -105,6 +105,8 @@ describe('Taiwan region', () => {
 	it('should give a school four tiled storeys, only in the test area', () => {
 		const school: VectorAreaDescriptor = {...untagged, buildingKind: 'school'};
 		const inside = getTaiwanBuildingStyle(school, {id: 1, ...house, isTestArea: true});
+		expect(inside.schoolCorridors).toBe(true);
+		expect(getTaiwanBuildingStyle(school, {id: 1, ...house}).schoolCorridors).toBeUndefined();
 
 		expect(inside.ironRoof).toBeNull();
 		expect(inside.descriptor.buildingLevels).toBe(4);

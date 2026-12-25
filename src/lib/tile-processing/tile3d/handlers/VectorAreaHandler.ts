@@ -50,6 +50,7 @@ export default class VectorAreaHandler implements Handler {
 	private instances: Tile3DInstance[] = [];
 	private ironRoof: IronRoof | null = null;
 	private templeRidge: boolean = false;
+	private schoolCorridors: boolean = false;
 
 	public constructor(feature: VectorArea) {
 		this.osmReference = feature.osmReference;
@@ -97,7 +98,7 @@ export default class VectorAreaHandler implements Handler {
 		const multipolygon = this.getMultipolygon();
 		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
 		const corner = this.rings[0].nodes[0];
-		const {descriptor, ironRoof, templeRidge} = getTaiwanBuildingStyle(this.descriptor, {
+		const {descriptor, ironRoof, templeRidge, schoolCorridors} = getTaiwanBuildingStyle(this.descriptor, {
 			id: this.osmReference.id || 0,
 			area: multipolygon.getArea() / (this.mercatorScale ** 2),
 			rectangularity: builder.getAreaToOMBBRatio(),
@@ -110,6 +111,7 @@ export default class VectorAreaHandler implements Handler {
 		this.descriptor = descriptor;
 		this.ironRoof = ironRoof;
 		this.templeRidge = templeRidge === true;
+		this.schoolCorridors = schoolCorridors === true;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -554,6 +556,16 @@ export default class VectorAreaHandler implements Handler {
 				bottom: facadeMinHeight,
 				ground: this.terrainMinHeight,
 				wallHeight: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight,
+				unit: this.mercatorScale
+			});
+		}
+
+		if (this.schoolCorridors) {
+			builder.addSchoolCorridors({
+				bottom: facadeMinHeight,
+				ground: this.terrainMinHeight,
+				height: this.descriptor.buildingHeight,
+				levels: this.descriptor.buildingLevels,
 				unit: this.mercatorScale
 			});
 		}

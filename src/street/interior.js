@@ -15,6 +15,7 @@ export const SIZES = {
 export const ROOMS = {
 	雜貨店: [['bar_counter', 'bar_shelf'], ['display_case', 'bar_shelf', 'cargo_crates', 'roll_cage']],
 	五金行: [['bar_counter', 'bar_shelf'], ['cargo_crates', 'roll_cage', 'display_case']],
+	營區: [['staff_locker', 'prop_trunk'], ['staff_locker', 'cargo_crates']],
 	派出所: [['bar_counter', 'staff_locker'], ['bookcase', 'staff_locker', 'prop_trunk']],
 	服飾店: [['costume_rack', 'display_case'], ['costume_rack', 'folding_screen', 'wardrobe_clothes']],
 	小吃店: [['round_table', 'kitchen_counter'], ['buffet_table', 'round_table', 'bar_shelf']],

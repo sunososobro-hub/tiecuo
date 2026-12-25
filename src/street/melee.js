@@ -1,5 +1,23 @@
-// Fighting the dead with bare hands: what a blow costs and whom it reaches. Weapons come later, as rows that change these numbers.
+// Fighting the dead: what a blow costs, whom it reaches, and the weapons lying about the houses. Every weapon is bare hands with other numbers.
 export const BLOW = {cost: 22, rest: .55, recover: 18, breathe: .8, reach: 1.5, arc: .9, stun: .7, push: .45, falls: 3, noise: 14};      // stamina out of 100, seconds, metres, radians either side
+
+const weapon = more => ({...BLOW, ...more});
+export const WEAPONS = {球棒: weapon({cost: 28, rest: .8, reach: 2, push: .7, falls: 2, noise: 18}), 棍子: weapon({cost: 24, rest: .65, reach: 2.1, push: .8}), 菜刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8})};
+
+/** Puts what a house holds into its rooms (`room.weapon`). There is only what is put here: nothing comes back */
+export function stash(rooms, seed) {
+	for (const r of rooms) {
+		const found = {廚房: '菜刀', 儲藏室: '棍子', 倉庫: '棍子', 雜貨店: '棍子'}[r.type] ?? (['臥室', '客廳'].includes(r.type) && (seed + r.level) % 3 === 0 ? '球棒' : null);
+		if (found) r.weapon = found;
+	}
+}
+
+/** One weapon in the hands at a time: what was held stays in the room. Returns what is held now */
+export function take(room, held) {
+	if (!room?.weapon) return held;
+	const found = room.weapon; room.weapon = held;
+	return found;
+}
 
 export function createFighter() {
 	let stamina = 100, rest = 0, breathe = 0;
@@ -7,13 +25,13 @@ export function createFighter() {
 		get stamina() { return stamina; },
 		update(dt) { rest -= dt; if ((breathe -= dt) <= 0) stamina = Math.min(100, stamina + BLOW.recover * dt); },
 		/** false when the arms are not back yet or there is no breath left */
-		swing() { if (rest > 0 || stamina < BLOW.cost) return false; stamina -= BLOW.cost; rest = BLOW.rest; breathe = BLOW.breathe; return true; }
+		swing(blow = BLOW) { if (rest > 0 || stamina < blow.cost) return false; stamina -= blow.cost; rest = blow.rest; breathe = blow.breathe; return true; }
 	};
 }
 
 /** The nearest one in front of the player; `yaw` as the camera has it (0 looks towards -z) */
-export function reached(me, people, clear = () => true) {
-	let best = null, d = BLOW.reach;
+export function reached(me, people, clear = () => true, blow = BLOW) {
+	let best = null, d = blow.reach;
 	for (const p of people) {
 		if (!p.dead || p.away || p.felled || p.turning || Math.abs(p.y - me.y) > 1) continue;
 		const dx = p.x - me.x, dz = p.z - me.z, e = Math.hypot(dx, dz), turn = Math.atan2(-dx, -dz) - me.yaw;
@@ -23,7 +41,7 @@ export function reached(me, people, clear = () => true) {
 }
 
 /** One blow landing: it staggers, and after enough of them stays down. Returns true when it goes down */
-export function strike(p) {
-	p.hits = (p.hits ?? 0) + 1; p.stun = BLOW.stun; p.bite = 0;
-	return p.felled = p.hits >= BLOW.falls;
+export function strike(p, blow = BLOW) {
+	p.hurts = (p.hurts ?? 0) + 1 / blow.falls; p.stun = blow.stun; p.bite = 0;      // 1 is down, however the blows were mixed
+	return p.felled = p.hurts > .999;
 }

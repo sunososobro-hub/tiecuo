@@ -17,7 +17,7 @@
 4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格先問自己的，沒有才問 Streets GL
 
 - R2 桶是 `tiecuo-tiles`，門口是 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署）。誰都能讀，只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
-- 高低起伏還是 Esri 的，不在這裡面
+- 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
 
 ## 房子

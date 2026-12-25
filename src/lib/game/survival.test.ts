@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@jest/globals';
-import {arrow, getCounts, nearest, parsePlaces, setCounts} from './survival';
+import {arrow, fetchPlaces, getCounts, nearest, parsePlaces, setCounts} from './survival';
 
 describe('survival', () => {
 	it('marks the sample numbers until real ones arrive', () => {
@@ -29,5 +29,31 @@ describe('survival', () => {
 		expect(arrow(90, 90)).toBe('↑');
 		expect(arrow(10, 350)).toBe('↑');
 		expect(arrow(0, 90)).toBe('←');
+	});
+});
+
+describe('fetchPlaces', () => {
+	const signal = new AbortController().signal;
+	const answer = (status: number, json: object = {}): Response =>
+		({ok: status === 200, status, json: async () => json}) as unknown as Response;
+	const places = {elements: [{lat: 24.9, lon: 121.1, tags: {shop: 'convenience'}}]};
+	const serve = (...answers: Response[]): typeof fetch => async () => answers.shift();
+
+	it('asks the next server when one fails', async () => {
+		const found = await fetchPlaces(['a', 'b'], 'q', signal, serve(answer(429), answer(200, places)));
+		expect(found).toHaveLength(1);
+	});
+
+	it('takes an empty answer as nothing around', async () => {
+		await expect(fetchPlaces(['a'], 'q', signal, serve(answer(200, {elements: []})))).resolves.toEqual([]);
+	});
+
+	it('says why the first server failed', async () => {
+		await expect(fetchPlaces(['a', 'b'], 'q', signal, serve(answer(406), answer(502)))).rejects.toThrow('406');
+	});
+
+	it('does not take a timed out query for nothing around', async () => {
+		const busy = answer(200, {elements: [], remark: 'runtime error: Query timed out'});
+		await expect(fetchPlaces(['a'], 'q', signal, serve(busy))).rejects.toThrow('伺服器忙');
 	});
 });

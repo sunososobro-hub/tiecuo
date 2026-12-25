@@ -3,6 +3,9 @@
 .searchList {
 	font-size: 16px;
 	margin: 8px 0 0 0;
+	max-height: calc(100vh - 92px);
+	max-height: calc(100dvh - 92px);
+	overflow-y: auto;
 
 	@extend %panel-bg;
 	@extend %panel-border;
@@ -29,6 +32,11 @@
 }
 
 @include themify($themes) {
+	// solid: nothing behind the list may show through its words
+	.searchList {
+		background-color: themed('bg-primary');
+	}
+
 	.searchList__item {
 		border-bottom: 1px solid themed('panel-border-color');
 

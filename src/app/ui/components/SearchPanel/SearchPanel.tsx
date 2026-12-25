@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from "react";
+import React, {useCallback, useEffect, useState} from "react";
 import {debounce} from "~/app/ui/utils";
 import SearchBar from "~/app/ui/components/SearchPanel/SearchBar";
 import SearchResults from "~/app/ui/components/SearchPanel/SearchResults";
@@ -75,10 +75,16 @@ const SearchPanel: React.FC = () => {
 		setCurrentResults([]);
 	}, []);
 
+	// The panels under the list step aside while it is open (common to them: the `search-open` class)
+	useEffect(() => {
+		document.body.classList.toggle('search-open', currentResults.length > 0);
+		return () => document.body.classList.remove('search-open');
+	}, [currentResults]);
+
 	return (
 		<div className={styles.search}>
 			<SearchBar search={searchCallback} reset={resetCallback}/>
-			{currentResults.length > 0 && <SearchResults list={currentResults} onPick={resetCallback}/>}
+			{currentResults.length > 0 && <SearchResults list={currentResults} onSelect={resetCallback}/>}
 		</div>
 	);
 }

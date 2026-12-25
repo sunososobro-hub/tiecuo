@@ -21,7 +21,11 @@ const NearPlane = 2;
 const FarPlane = 100000;
 // Walking: eye height, speed and near plane in meters, and how far a click may move and still be a click
 const EyeHeight = 1.7;
-const WalkSpeed = 6;
+// The same pace as on the sample street, src/street/street.js
+const WalkSpeed = 3.2;
+const RunSpeed = 6.5;
+// A thumb pushed this far past the stick's edge runs, as phones have no Shift
+const StickRunDistance = StickRadius * 1.6;
 const WalkNearPlane = 0.3;
 const ClickSlop = 5;
 const MaxDropDistance = 20000;
@@ -432,6 +436,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		];
 	}
 
+	private isStickRunning(): boolean {
+		const touch = this.stickTouch;
+
+		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
+	}
+
 	private updateVelocity(deltaTime: number): void {
 		const isWalking = this.walkState === 'walking';
 		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
@@ -446,7 +456,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		direction = Vec3.add(direction, new Vec3(0, isWalking ? 0 : upInput, 0));
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
-		const speed = (isWalking ? WalkSpeed : this.speed) * (isFast ? FastMovementFactor : 1);
+		const speed = isWalking ?
+			(isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
 

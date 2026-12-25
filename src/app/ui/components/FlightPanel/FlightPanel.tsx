@@ -2,6 +2,7 @@ import React, {useContext} from "react";
 import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
+import devTools from "~/app/ui/devTools";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -35,10 +36,11 @@ const FlightPanel: React.FC = () => {
 
 	return <>
 		<div className={styles.flightPanel}>
+			{/* shown to players too: the map is where a click stands you on the spot (#63) */}
 			<button className={styles.button} onClick={(): void => actions.toggleFlight()}>
 				{isFlying ? '切到地圖模式' : '切到飛行模式'}
 			</button>
-			{isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
+			{devTools && isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
 			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
 				{walkState === 'off' ? '🧍 小黃人' : walkState === 'walking' ? '回飛行' : '收起小黃人'}
 			</button>}
@@ -57,7 +59,7 @@ const FlightPanel: React.FC = () => {
 					!isFlying ? '點地面，就站到那裡' :
 					walkState === 'placing' ? '點地面，就站到那裡' :
 					walkState === 'landing' ? '載入中，馬上落地…' :
-					walkState === 'walking' ? '左半邊拖＝走，右半邊拖＝轉頭' :
+					walkState === 'walking' ? '左半邊拖＝走（推遠＝跑），右半邊拖＝轉頭' :
 					'左半邊拖＝飛，右半邊拖＝轉頭'
 				}
 			</div>

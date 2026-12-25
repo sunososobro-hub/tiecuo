@@ -3,6 +3,7 @@ import styles from './NavPanel.scss';
 import {FaMapMarkerAlt} from "react-icons/fa";
 import {AiOutlineInfo} from "react-icons/ai";
 import {IoSettingsOutline} from 'react-icons/io5';
+import devTools from "~/app/ui/devTools";
 
 const buttons: {name: string; icon: React.ReactNode}[] = [
 	{
@@ -29,7 +30,7 @@ const NavPanel: React.FC<{
 	return (
 		<div className={styles.nav}>
 			{
-				buttons.map(({name, icon}) => {
+				buttons.filter(({name}) => devTools || name !== 'savedPlaces').map(({name, icon}) => {
 					let className = styles.nav__icon;
 
 					if (activeModalWindow === name) {

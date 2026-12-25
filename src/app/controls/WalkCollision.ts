@@ -1,4 +1,7 @@
 import openBuilding, {isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import furnish from "~/app/world/interiors/furnish";
+import {inTrialArea} from "~/app/world/story/trialArea";
+import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // What the walking person bumps into: the map's own buildings (their triangles) and the made-up townhouses (boxes)
@@ -153,6 +156,19 @@ export default class WalkCollision {
 			}
 		}
 
+		// Furniture is in the way like a wall is
+		for (const {furniture = [], floorHeight} of tile.interiors ?? []) {
+			for (const {corners, height} of furniture) {
+				corners.forEach(([ax, az], i) => {
+					const [bx, bz] = corners[(i + 1) % corners.length];
+					const top = floorHeight + height;
+
+					addTriangle(grid, [ax, floorHeight, az, bx, floorHeight, bz, bx, top, bz]);
+					addTriangle(grid, [ax, floorHeight, az, bx, top, bz, ax, top, az]);
+				});
+			}
+		}
+
 		for (let i = 0; i + 9 <= positions.length; i += 9) {
 			addTriangle(grid, Array.from(positions.subarray(i, i + 9)));
 		}
@@ -246,6 +262,13 @@ export default class WalkCollision {
 				building.done = true;
 
 				if (interior) {
+					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
+
+					// Furniture is tried out in the trial area first. The building decides it, so it stays the same
+					if (inTrialArea(at)) {
+						interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
+					}
+
 					tile.addInterior(building.id, interior);
 					this.grids.delete(tile);
 					left--;

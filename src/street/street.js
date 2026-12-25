@@ -5,6 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {planInterior, floorAt} from './interior.js';
+import {createCrowd, createHands, WOUND} from './people.js';
 
 const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', FURNITURE = 'styles/modern/realistic/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96, TEXTURE_SIZE = 1.6;
 const HALF = 2.25, DEPTH = 12, GROUND = 3.6, FLOOR = 3.3, ARCADE = 3.2, CURB = .15, ROAD = 9;      // sizes of the house parts, metres
@@ -21,6 +22,12 @@ const ROLL = ['#cdd0cf', '#d8d2c0', '#a9b7b9', '#7f9c8f', '#c4bca8'], CAGE = ['#
 const NORTH = [['wt', 'tin'], ['bww', 'tank'], ['tw', 'room'], ['wbw', 'tin'], ['w', 'tin'], ['tbt', 'room'], ['ww', 'tank'], ['bt', 'tin'], ['twt', 'tin']];
 const SOUTH = [['bw', 'room'], ['w', 'tank'], ['tt', 'tin'], ['wtw', 'tank'], ['bb', 'tin'], ['w', 'room'], ['twb', 'tin'], ['wt', 'tin'], ['bw', 'tank']];
 const SHUTTERS = ['shutter', 'shutter_half', 'shutter', 'shutter_dented', 'shutter', 'shutter', 'shutter_half', 'shutter', 'shutter'];
+// who is on the street: the other nine survivors and the first of the dead. Arcades run along z = -6 and z = 6; yaw 0 looks towards +z
+const CAST = [
+	{seed: 11, x: -11.6, z: -5.6, yaw: -1.3, wound: WOUND.bite, arm: 'L'}, {seed: 24, x: -13.2, z: -5.9, yaw: 1.3}, {seed: 3, x: -4.6, z: -6, yaw: 0, walk: [[1, -6], [-9, -6]]},
+	{seed: 42, x: 4.8, z: -5.7, yaw: .4, wound: WOUND.bandage, arm: 'R'}, {seed: 58, x: 9.2, z: -6.1, yaw: -.5, walk: [[14, -6.1], [6, -6.1]]}, {seed: 67, x: -10.4, z: 5.8, yaw: 3, wound: WOUND.cut, arm: 'R'},
+	{seed: 71, x: -8.9, z: 5.7, yaw: -2.6}, {seed: 85, x: 1.5, z: 6, yaw: 3.1, walk: [[-4, 6], [5, 6]]}, {seed: 96, x: 12.6, z: 5.8, yaw: 2.9}];
+const DEAD = [{seed: 105, x: 27, z: 1.2, yaw: -1.6, dead: true}, {seed: 113, x: 29.5, z: -1.8, yaw: -1.4, dead: true}, {seed: 128, x: 31, z: .4, yaw: -1.7, dead: true}];
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = list => list[Math.floor(random() * list.length)];
 
@@ -141,21 +148,29 @@ async function main() {
 		['街上', -17, 0, 1.4, -1.5, .14, false], ['騎樓', -12.6, CURB, -6.1, -1.57, 0, false], ['屋子裡', -13.5, CURB, -8.4, -.12, -.12, false], ['二樓', -13.2, GROUND, -9, .25, -.3, false], ['頂樓', -12.1, GROUND + 3 * FLOOR, -6.2, -1.75, -.2, false], ['空中', -27, 23.4, 27, -.78, -.6, true]];
 	const setFly = on => { me.fly = on; me.fall = 0; $('fly').setAttribute('aria-pressed', on); document.body.classList.toggle('fly', on); hint(); };
 	function go([, x, y, z, yaw, pitch, fly]) { Object.assign(me, {x, y, z, yaw, pitch}); setFly(fly); }
-	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看' + (me.fly ? '，▲▼ 升降' : '') : '點畫面用滑鼠看，WASD 走，Shift 加速，E 開關鐵門，F 切換飛行' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, 7000); }
+	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看' + (me.fly ? '，▲▼ 升降' : '') : '點畫面用滑鼠看，WASD 走，Shift 加速，E 開關鐵門，H 看手，F 切換飛行' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, 7000); }
 	for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => { go(p); b.blur(); }; $('places').append(b); }
 	{ const b = document.createElement('button'); b.id = 'fly'; b.textContent = '飛行'; b.onclick = () => { setFly(!me.fly); b.blur(); }; $('places').append(b); }
 	for (const k of ['up', 'down']) { const b = $(k); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); lift[k] = true; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { lift[k] = false; }; b.oncontextmenu = e => e.preventDefault(); }
-	addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!me.fly); if (e.code === 'KeyE' && !e.repeat) toggleShutter(); });
+	addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!me.fly); if (e.code === 'KeyE' && !e.repeat) toggleShutter(); if (e.code === 'KeyH' && !e.repeat) raiseHands(); });
 	function toggleShutter() {
 		const s = shutters.filter(s => Math.hypot(s.x - me.x, s.z - me.z) < 3 && me.y < 1).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
 		if (s && !(s.open && Math.abs(me.z - s.z) < .4 && Math.abs(me.x - s.x) < 2)) setShutter(s, !s.open);      // never closed on top of the player
 	}
 	{ const b = document.createElement('button'); b.textContent = '鐵門'; b.onclick = () => { toggleShutter(); b.blur(); }; $('places').append(b); }
 
-	const under = () => houses.find(h => me.x > h.x0 && me.x < h.x1 && me.z > h.z0 && me.z < h.z1);
-	function floorHeight() { const h = under(); if (h) return me.y > h.roof - STEP ? h.roof : floorAt(h.plan, h.sign * (me.x - h.x), h.sign * (me.z - h.z), me.y, STEP); return 0; }
-	function blocked(x, z) { return walls.some(w => !w.off && x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && me.y + 1.6 > w.y0 && me.y + .3 < w.y1); }
+	// ---- people, and the player's own hands
+	let crowd = null, hands = null;
+	const say = text => { $('say').textContent = text; $('say').hidden = false; clearTimeout(say.timer); say.timer = setTimeout(() => { $('say').hidden = true; }, 6000); };
+	function bitten() { if (me.bitten) return; me.bitten = true; hands?.hurt(WOUND.bite); if (hands) { hands.raised = true; setTimeout(() => { hands.raised = false; }, 2600); } say('被咬了。你還是你，但別人看得到你的手。'); }
+	const raiseHands = () => { if (hands) hands.raised = !hands.raised; };
+	{ const b = document.createElement('button'); b.textContent = '看手'; b.onclick = () => { raiseHands(); b.blur(); }; $('places').append(b); }
+
+	const under = (x, z) => houses.find(h => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
+	function floorHeight(x = me.x, z = me.z, y = me.y) { const h = under(x, z); if (h) return y > h.roof - STEP ? h.roof : floorAt(h.plan, h.sign * (x - h.x), h.sign * (z - h.z), y, STEP); return 0; }
+	function blocked(x, z, y = me.y) { return walls.some(w => !w.off && x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && y + 1.6 > w.y0 && y + .3 < w.y1); }
 	function step(dt) {
+		const from = [me.x, me.z];
 		const {x: mx, y: my} = input.move, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), fast = input.held('ShiftLeft') || input.held('ShiftRight');
 		if (me.fly) {
 			const v = (fast ? FLY_FAST : FLY) * dt, level = Math.cos(me.pitch), up = (input.held('Space') || lift.up) - (input.held('KeyQ') || lift.down);
@@ -166,16 +181,21 @@ async function main() {
 			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
 			me.eye = EYE;
 		}
+		crowd?.update(dt, me, bitten);
 		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
+		hands?.update(dt, me.fly || !dt ? 0 : Math.hypot(me.x - from[0], me.z - from[1]) / dt, me.pitch);
 	}
-	function draw() { camera.position.set(me.x, me.y + me.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(scene, camera); }
-	function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 66; camera.updateProjectionMatrix(); }
+	function draw() { camera.position.set(me.x, me.y + me.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(scene, camera); if (hands && !me.fly) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(hands.stage, hands.camera); renderer.autoClear = true; } }
+	function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 66; camera.updateProjectionMatrix(); hands?.resize(camera.aspect); }
 	addEventListener('resize', resize); resize(); go(PLACES[0]); draw(); load.done();
 	let last = performance.now();
 	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
+	// people and hands too
+	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
+		createCrowd({scene, url, loader, textures, world: {blocked, floor: floorHeight}}).then(c => { for (const p of [...CAST, ...DEAD]) c.add(p); crowd = c; })]).then(() => { Object.assign(window.street, {crowd, hands, inhabited: true}); }).catch(e => console.error(e));
 	// furniture comes in after the street is already walkable
-	furnish(scene, url, loader, furniture).then(() => { window.street.furnished = true; }).catch(e => console.error(e));
-	window.street = {me, step, draw, shutters, scene, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests
+	furnish(scene, url, loader, furniture).then(() => { return inhabited.then(() => { window.street.furnished = true; }); }).catch(e => console.error(e));
+	window.street = {me, step, draw, shutters, scene, bitten, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests
 }
 
 /** One InstancedMesh per mesh of each furniture model, for all the places it stands */

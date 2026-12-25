@@ -1,5 +1,5 @@
 // Pictures of the sample street (/street/) with models and textures from a meshmoor checkout, for places that cannot reach the online library.
-//   npm run build && node tools/street-shots.mjs <out folder> [../meshmoor]     needs playwright and Chrome. PHONE=1: a phone held upright
+//   npm run build && node tools/street-shots.mjs <out folder> [../meshmoor]     needs playwright and Chrome. PHONE=1: a phone held upright. ONLY=<pattern>: just those pictures
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {createRequire} from 'node:module';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT || '/opt/npm-tools/node_modules/playwright');
 const [,, out, shelf = '../meshmoor'] = process.argv, build = new URL('../build', import.meta.url).pathname, phone = !!process.env.PHONE;
@@ -16,7 +16,20 @@ await page.route('https://models.jovenven.com/**', r => { const u = decodeURICom
 let bad = 0; page.on('pageerror', e => { bad++; console.log('ERR', e.message); }); page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text())) { bad++; console.log(m.type(), m.text().slice(0, 900)); } });
 await page.goto(`http://127.0.0.1:${server.address().port}/street/`); await page.waitForFunction(() => window.street?.furnished, null, {timeout: 240000, polling: 1000});
 await page.evaluate(() => window.street.stop()); await page.waitForTimeout(3000); fs.mkdirSync(out, {recursive: true});
+// people: walk = true keeps the player's hands in the picture; `near` stands in front of person number n
+const PEOPLE = {hands: {at: [-17, 0, 1.4, -1.5, -.05]}, look_down: {at: [-17, 0, 1.4, -1.5, -.7]}, hands_bitten: {at: [-17, 0, 1.4, -1.5, 0], bitten: true}, face_bite: {near: 0}, face_two: {near: 1}, arm_bandage: {near: 3, low: true}, arm_cut: {near: 5, low: true}, arm_bite: {near: 0, low: true}, zombie_1: {near: 9}, zombie_2: {near: 10}, zombies: {near: 10, back: 3.4}};
+const only = process.env.ONLY;
+for (const [name, v] of Object.entries(PEOPLE)) {
+	if (only && !name.match(only)) continue;
+	const shot = await page.evaluate(v => {
+		const {me, crowd, hands} = street; for (let i = 0; i < 20; i++) street.step(.03);
+		if (v.at) { const [x, y, z, yaw, pitch] = v.at; Object.assign(me, {x, y, z, yaw, pitch, fly: false}); if (v.bitten) { street.bitten(); hands.raised = true; } else hands.raised = false; for (let i = 0; i < 40; i++) hands.update(.03, 0, me.pitch); }
+		else { const p = crowd.people[v.near], d = v.back ?? (v.low ? .95 : .8); Object.assign(me, {x: p.x + Math.sin(p.yaw) * d, z: p.z + Math.cos(p.yaw) * d, y: v.low ? -.5 : p.y - .06 + (p.tall - 1) * 1.6, yaw: p.yaw, pitch: v.low ? -.15 : 0, fly: true}); }
+		street.draw(); return document.getElementById('view').toDataURL('image/jpeg', .9); }, v);
+	fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(shot.split(',')[1], 'base64')); console.log(name, await page.evaluate(() => street.info.calls), 'draw calls');
+}
 for (const [name, [x, y, z, yaw, pitch]] of Object.entries(VIEWS)) {
+	if (only && !name.match(only)) continue;
 	// drawn several times and read back, so the time is the real work and not only the hand-over
 	const ms = await page.evaluate(v => { Object.assign(street.me, v, {fly: true}); const c = document.getElementById('view'), gl = c.getContext('webgl2'), one = new Uint8Array(4), go = () => { street.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); }; go(); const t = performance.now(); for (let i = 0; i < 3; i++) go(); return (performance.now() - t) / 3; }, {x, y, z, yaw, pitch});
 	const shot = await page.evaluate(() => { street.draw(); return document.getElementById('view').toDataURL('image/jpeg', .9); });

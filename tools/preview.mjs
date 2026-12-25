@@ -6,7 +6,7 @@ const R=createRequire(new URL('../package.json',import.meta.url)),{chromium}=cre
 const m={exports:{}};new Function('exports','module',fs.readFileSync(new URL('../src/lib/tile-processing/vector/providers/pbf/vector_tile.js',import.meta.url),'utf8'))(m.exports,m);const Tile=m.exports.Tile;
 const B=new URL('../build',import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm','.png':'image/png'};
 const n=2**16,lat=24.9137*Math.PI/180;const cx=Math.floor((121.1457+180)/360*n),cy=Math.floor((1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n);
-function tile(x,y){const keys=['type','osmId','osmType','pathType','width'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
+function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buildingType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
@@ -14,6 +14,9 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width'],valu
  if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // drawn buildings only in the west half: made-up houses must stay near them, the east half has roads alone
   if(x<=cx)for(const u of[.17,.23,.42,.48,.67,.73])for(const v of[.24,.35,.46,.54,.65,.76])add(3,{type:'building',osmId:id++,osmType:1},[[u,v],[u+.02,v],[u+.02,v+.02],[u,v+.02]]);
+  // big blocks as the footprint data has them (rows of houses seen as one), and a school which must stay whole
+  if(x<=cx){add(3,{type:'building',osmId:id++,osmType:1},[[.13,.514],[.21,.514],[.21,.534],[.13,.534]]);add(3,{type:'building',osmId:id++,osmType:1},[[.38,.514],[.45,.514],[.45,.534],[.38,.534]]);
+   add(3,{type:'building',osmId:id++,osmType:1,buildingType:'school'},[[.63,.514],[.71,.514],[.71,.534],[.63,.534]])}
   if((x+y)%3==0)add(3,{type:'farmland',osmId:id++,osmType:1},[[.4,.55],[.55,.55],[.55,.75],[.4,.75]])
   if((x+y)%3==1)add(3,{type:'grass',osmId:id++,osmType:1},[[.63,.25],[.82,.25],[.82,.45],[.63,.45]])
  }else road('unclassified',[[0,.4],[1,.4]]);

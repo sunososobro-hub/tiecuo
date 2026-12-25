@@ -74,6 +74,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isCrouchToggled: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
+	/** A foot of the walking person came down in this frame: the footstep is heard then */
+	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	public pitch: number = MathUtils.toRad(45);
 	public yaw: number = 0;
@@ -575,6 +577,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.updateVelocity(deltaTime);
+		this.isFootfall = false;
 
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
@@ -590,7 +593,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.walk(deltaTime);
 
 			const moved = Math.hypot(this.camera.position.x - x, this.camera.position.z - z);
-			this.bobOffset = this.isMotionReduced ? 0 : this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			// Counted with reduced motion too, only the eyes stay level then
+			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
+			this.bobOffset = this.isMotionReduced ? 0 : bob;
+			this.isFootfall = this.headBob.isFootfall;
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

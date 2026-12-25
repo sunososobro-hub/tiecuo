@@ -204,6 +204,11 @@ function place(state, position, middle, along, out, kind) {
 	state.uWound.value.set(best.x, best.y, best.z, kind); state.uArm.value.copy(along); state.uSide.value.copy(along).cross(out).normalize();
 }
 
+// what the right hand holds, only those the library has a model for. `grip`: the point of the file that sits in the fist
+const SMALL = 'styles/modern/lowpoly/weapons/';
+const HELD = {菜刀: {file: SMALL + 'cleaver.glb', grip: [0, .055, 0], face: 0, turn: -1.05, chop: .9}, 棍子: {file: SMALL + 'stick.glb', grip: [0, .11, 0], face: 0, turn: -1.05, chop: .9}, 手槍: {file: SMALL + 'pistol.glb', grip: [0, .048, -.018], face: Math.PI, turn: .08, chop: 0}, 球棒: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, .06, 0], face: 0, turn: -1.05, chop: .9}, 步槍: {file: 'styles/taiwan/realistic/weapons/rifle_single_shot.glb', grip: [0, .141, -.02], face: Math.PI, turn: .08, chop: 0}};
+const FIST = [0, -.02, -.1];
+
 /** The player's hands, drawn after the street with their own depth so they never go into a wall */
 export async function createHands({scene, url, loader}) {
 	const stage = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .02, 5), state = uniforms(0), arms = [];
@@ -213,8 +218,15 @@ export async function createHands({scene, url, loader}) {
 		const arm = new THREE.Group(), hand = root.clone(true); hand.scale.x *= side; arm.add(hand); stage.add(arm); arms.push({arm, side});
 		hand.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = paint(o.material.clone(), side < 0 ? state : uniforms(1), false); o.material.side = THREE.DoubleSide; } });
 	}
+	const weapons = {};
+	for (const [name, w] of Object.entries(HELD)) {
+		const holder = new THREE.Group(); holder.position.set(...FIST); holder.visible = false; arms[0].arm.add(holder); weapons[name] = {holder, turn: w.turn, chop: w.chop};
+		// a model that does not come leaves the hand empty, the hands themselves stay
+		new Promise(r => r(url(w.file))).then(u => loader.loadAsync(u)).then(g => { const turned = new THREE.Group(); turned.rotation.y = w.face; turned.add(g.scene); g.scene.position.set(...w.grip).negate(); g.scene.traverse(o => { o.frustumCulled = false; }); holder.add(turned); }).catch(e => console.warn(e.message));
+	}
 	let bob = 0, raise = 0, shown = 0, punch = 0;
 	return {
+		hold(name) { for (const [k, w] of Object.entries(weapons)) w.holder.visible = k === name; },
 		stage, camera, state, raised: false,
 		swing() { punch = 1; },
 		hurt(kind) { place(state, meshes[0].geometry.attributes.position.array, new THREE.Vector3(0, 0, .06), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), kind); },
@@ -222,6 +234,7 @@ export async function createHands({scene, url, loader}) {
 		update(dt, speed, pitch) {
 			bob += speed * dt * 2.1; shown += (Math.min(1, speed / 3) - shown) * Math.min(1, dt * 8); raise += ((this.raised ? 1 : Math.max(0, Math.min(.5, -pitch - .25))) - raise) * Math.min(1, dt * 7);
 			punch = Math.max(0, punch - dt * 3.2); const jab = Math.sin(punch * Math.PI), tall = camera.aspect < 1, wide = tall ? .115 : .215;
+			for (const w of Object.values(weapons)) w.holder.rotation.x = w.turn - jab * w.chop;
 			for (const {arm, side} of arms) {
 				const swing = Math.sin(bob + (side > 0 ? 0 : Math.PI)) * shown;
 				arm.position.set(side * (wide - raise * (tall ? .02 : .08)), -.235 + raise * .13 + Math.abs(Math.cos(bob)) * shown * .012 + Math.sin(bob * .12 + side) * .003, -.4 + swing * .05 - raise * .02 - jab * (side > 0 ? .2 : .08));

@@ -4,6 +4,37 @@ export default class StoryView {
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
 	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
+	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto;background:#000c;color:#fff');
+	private readonly bodyText = document.createElement('span');
+	/** Set by whoever runs the game: the button or G was pressed */
+	public onEat: () => void = () => {};
+
+	public constructor() {
+		const button = document.createElement('button');
+		button.textContent = '吃（G）';
+		button.style.cssText = 'margin-left:12px;padding:6px 14px;font:inherit;cursor:pointer';
+		button.addEventListener('click', () => {
+			this.onEat();
+			button.blur();
+		});
+		this.body.append(this.bodyText, button);
+		window.addEventListener('keydown', e => {
+			const typing = e.target instanceof HTMLInputElement;
+
+			if (e.code === 'KeyG' && !e.repeat && !typing && this.body.style.display !== 'none') {
+				this.onEat();
+			}
+		});
+	}
+
+	/** The player's own numbers; null hides them */
+	public showBody(text: string | null): void {
+		this.body.style.display = text === null ? 'none' : 'block';
+
+		if (text !== null && this.bodyText.textContent !== text) {
+			this.bodyText.textContent = text;
+		}
+	}
 
 	private static box(style: string): HTMLDivElement {
 		const box = document.createElement('div');
@@ -42,6 +73,6 @@ export default class StoryView {
 	}
 
 	public hide(): void {
-		this.news.style.display = this.speech.style.display = this.timer.style.display = 'none';
+		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
 	}
 }

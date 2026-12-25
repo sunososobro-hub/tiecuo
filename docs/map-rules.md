@@ -87,6 +87,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 台灣的農田約四塊有一塊（照圖上的編號固定）種檳榔樹，4.5 公尺一棵。圖上只有「農田」，分不出果園或山坡。數字在 `taiwan/orchard.ts`。
 
+## 鐵皮工廠
+
+圖上標 `industrial`、`factory`、`warehouse`、`manufacture`、沒標高度屋頂顏色的，蓋成鐵皮廠房：6 公尺高、沒有窗、低斜的鐵皮屋頂。先只在[試作區](test-area.md)。數字在 `taiwan/factory.ts`。圖：`shots/factory.jpg`（假的房子和路，左改前、右改後）。
+
 ## 盆栽
 
 面向道路（8 公尺內）的房子牆，約三面有一面擺一盆，離牆 0.45 公尺，不擺在路上或別的房子裡。數字在 `taiwan/pots.ts`。只在試作區（`app/world/story/trialArea.ts`）裡生效，owner 說可以再擴到全圖。

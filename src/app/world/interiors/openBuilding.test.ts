@@ -1,4 +1,5 @@
 import {describe, expect, it} from "@jest/globals";
+import MathUtils from "~/lib/math/MathUtils";
 import openBuilding from "./openBuilding";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 
@@ -86,6 +87,47 @@ describe('openBuilding', () => {
 		const end = walk(x - inX * 2 + inZ * 2, z - inZ * 2 - inX * 2, inX * 0.25, inZ * 0.25);
 
 		expect(collision.getFloorHeight(end.x, end.z, 0)).toBeNull();
+	});
+});
+
+describe('a building of the map in the trial area', () => {
+	it('is opened behind a shut door, which lets the person in once it is open', () => {
+		const {buffers, size} = house();
+		const {x: originX, y: originZ} = MathUtils.degrees2meters(24.9137, 121.1457);
+		const position = {x: originX - 100, z: originZ - 100};
+		const hidden = new Set<number>();
+		const tile: CollisionTile = {
+			position,
+			extrudedMesh: {positions: buffers.positionBuffer, data: buffers},
+			instanceBuffers: new Map(),
+			interiors: [],
+			buildingOffsetMap: new Map([[7, [0, size]]]),
+			isBuildingVisible: id => !hidden.has(id),
+			addInterior: (id, interior) => {
+				hidden.add(id);
+				tile.interiors.push(interior);
+			}
+		};
+		const collision = new WalkCollision(() => [tile], 611);
+
+		collision.openNear(originX, originZ, () => 0);
+
+		const [door] = collision.getDoors(tile);
+		const {x, z, inX, inZ} = tile.interiors[0].door;
+		const isInside = (): boolean => {
+			let point = {x: position.x + x - inX * 2, z: position.z + z - inZ * 2};
+
+			for (let i = 0; i < 20; i++) {
+				point = collision.push(point.x + inX * 0.25, point.z + inZ * 0.25, 0, 0.35);
+			}
+
+			return (point.x - position.x - x) * inX + (point.z - position.z - z) * inZ > 1;
+		};
+
+		expect(collision.findDoor(position.x + x - inX, position.z + z - inZ)).toBe(door);
+		expect(isInside()).toBe(false);
+		door.state.isOpen = true;
+		expect(isInside()).toBe(true);
 	});
 });
 

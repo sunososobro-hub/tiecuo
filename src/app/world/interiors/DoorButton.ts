@@ -1,11 +1,10 @@
 /** What can be done with the door in front of one: a button for phones, E for keyboards */
 export default class DoorButton {
 	private readonly button = document.createElement('button');
-	private readonly isLow = window.matchMedia('(max-height: 480px)');
 
 	public constructor(onPress: () => void) {
 		this.button.className = 'door-button';
-		this.button.style.cssText = 'position:fixed;z-index:20;display:none;min-height:44px;padding:8px 18px;border:0;border-radius:12px;' +
+		this.button.style.cssText = 'position:fixed;z-index:21;top:calc(55% + 4px);left:50%;transform:translateX(-50%);display:none;min-height:44px;padding:8px 18px;border:0;border-radius:12px;' +
 			'font:600 16px/1.5 sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation;background:#000c;color:#fff';
 		this.button.addEventListener('click', () => {
 			onPress();
@@ -29,11 +28,6 @@ export default class DoorButton {
 
 		if (style.display !== display) {
 			style.display = display;
-			// A phone held sideways has no room in the middle: it goes to the right thumb
-			style.top = '55%';
-			style.left = this.isLow.matches ? 'auto' : '50%';
-			style.right = this.isLow.matches ? '16px' : 'auto';
-			style.transform = this.isLow.matches ? 'none' : 'translateX(-50%)';
 		}
 
 		if (label !== null && this.button.textContent !== label) {

@@ -1,4 +1,4 @@
-import {inTrialArea, isCareful, isTilePointInTrialArea} from "./trialArea";
+import {countdownText, inTrialArea, isCareful, isTilePointInTrialArea} from "./trialArea";
 import Config from "../../Config";
 
 test('the game starts inside the trial area', () => {
@@ -12,4 +12,12 @@ test('a point of a tile has x to the north and z to the east', () => {
 	const at = (x: number, z: number): boolean => isTilePointInTrialArea(54821, 28082, x, z, 554.6);
 
 	expect([at(250, 450), at(450, 250), at(250, 300), at(50, 450)]).toEqual([true, false, false, false]);
+});
+
+test('the countdown runs until dark and then goes away', () => {
+	expect(countdownText(240)).toBe('天黑前囤貨　還有 4:00');
+	expect(countdownText(60.2)).toBe('天黑前囤貨　還有 1:01');
+	expect(countdownText(0.4)).toBe('天黑前囤貨　還有 0:01');
+	expect(countdownText(0)).toBeNull();
+	expect(countdownText(-5)).toBeNull();
 });

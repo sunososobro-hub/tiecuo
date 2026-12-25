@@ -9,6 +9,7 @@ import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
+import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
@@ -184,7 +185,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot'}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree'}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -269,7 +270,7 @@ export default class TaiwanTownHandler implements Handler {
 			rotation: Math.atan2(house.fx, house.fz)
 		})));
 
-		features.push(...this.poles.map(pole => (<Tile3DInstance>{
+		features.push(...this.poles.map(pole => pole.type === 'tree' ? getStreetTreeInstance(pole, this.mercatorScale) : (<Tile3DInstance>{
 			type: 'instance',
 			instanceType: pole.type ?? 'utilityPole',
 			x: pole.x * this.mercatorScale,
@@ -684,6 +685,14 @@ export default class TaiwanTownHandler implements Handler {
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
 			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
+			const blocked = this.collection.areas
+				.filter(({descriptor}) => ['building', 'buildingPart', 'water'].includes(descriptor.type))
+				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+					node.x / this.mercatorScale, node.y / this.mercatorScale
+				])));
+			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
+				.filter(tree => isTilePointInTrialArea(this.tileX, this.tileY, tree.x, tree.z, size))
+				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
 			return [];
 		}

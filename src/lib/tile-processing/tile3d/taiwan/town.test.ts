@@ -80,7 +80,7 @@ describe('Taiwan town', () => {
 
 		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-.every(instance => ['utilityPole', 'flowerPot', 'wire'].includes(instance.instanceType) ||
+.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree'].includes(instance.instanceType) ||
 				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 

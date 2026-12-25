@@ -23,10 +23,6 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 	}
 
 	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${text}&format=jsonv2`;
-	const response = await fetch(nominatimURL, {
-		method: 'GET'
-	});
-	const jsonResponse = await response.json();
 	const latLonMatch = parseLatLon(text);
 
 	if (latLonMatch) {
@@ -40,6 +36,17 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 			name,
 			type: 'coordinates'
 		});
+	}
+
+	let jsonResponse: any[] = [];
+
+	try {
+		const response = await fetch(nominatimURL, {
+			method: 'GET'
+		});
+		jsonResponse = await response.json();
+	} catch (e) {
+		console.error(e);
 	}
 
 	for (let i = 0; i < Math.min(6, jsonResponse.length); i++) {

@@ -5,6 +5,8 @@
 	top: 16px;
 	left: 16px;
 	width: 350px;
+	// Above the counts panel (partmoor dash: 20), which would cover the list on a phone
+	z-index: 21;
 }
 
 // While the list is open: above the other panels, and those it would cover are put away

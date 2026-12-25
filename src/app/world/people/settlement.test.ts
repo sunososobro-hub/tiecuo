@@ -65,7 +65,7 @@ test('the size of a building is read back from its mesh', () => {
 
 test('steel on the roof and walls in the ground are not floors', () => {
 	const steel = box(0, 0, 10, 8, 9.9, 13.4);
-	const body = [...box(0, 0, 10, 8, -4, 0, false), ...box(0, 0, 10, 8, 0, 9.9, false)];
+	const body = [...box(0, 0, 10, 8, -4, 0, false), ...box(0, 0, 10, 8, 0, 9.9)];
 	const mesh = new Float32Array([...body, ...steel]);
 	const textures = new Uint8Array(mesh.length / 3).fill(ExtrudedTextures.RoofMetal, body.length / 3);
 	const {area, levels} = measureBuilding(mesh, 0, mesh.length / 3, 1, textures);

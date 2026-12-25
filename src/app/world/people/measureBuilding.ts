@@ -28,6 +28,7 @@ export default function measureBuilding(
 	textureIds?: Uint8Array
 ): BuildingSize {
 	const box = {minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity};
+	let steelArea = 0;
 	let area = 0;
 	let bottom = Infinity;
 	let top = -Infinity;
@@ -37,14 +38,19 @@ export default function measureBuilding(
 		const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.subarray(v * 3, v * 3 + 9);
 
 		// walls seen from above have no area, so only the roof counts
-		area += Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
+		const flat = Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
+		const isSteel = textureIds?.[v] === ExtrudedTextures.RoofMetal;
+
 		box.minX = Math.min(box.minX, ax, bx, cx);
 		box.maxX = Math.max(box.maxX, ax, bx, cx);
 		box.minZ = Math.min(box.minZ, az, bz, cz);
 		box.maxZ = Math.max(box.maxZ, az, bz, cz);
 
 		// the corrugated steel on top of a house is not a floor to live on
-		if (textureIds?.[v] !== ExtrudedTextures.RoofMetal) {
+		if (isSteel) {
+			steelArea += flat;
+		} else {
+			area += flat;
 			bottom = Math.min(bottom, ay, by, cy);
 			top = Math.max(top, ay, by, cy);
 			lowestTop = Math.min(lowestTop, Math.max(ay, by, cy));
@@ -55,5 +61,6 @@ export default function measureBuilding(
 	const base = lowestTop < top ? lowestTop : bottom;
 	const height = top > base ? (top - base) / scale : 0;
 
-	return {...box, area: area / scale ** 2, levels: Math.max(1, Math.round(height / LevelHeight))};
+	// the concrete roof is still there under the steel one: the same ground must not count twice
+	return {...box, area: Math.max(area, steelArea) / scale ** 2, levels: Math.max(1, Math.round(height / LevelHeight))};
 }

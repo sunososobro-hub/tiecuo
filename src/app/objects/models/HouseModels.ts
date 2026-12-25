@@ -56,8 +56,8 @@ export class HouseBuilder {
 	private readonly indices: number[] = [];
 	private readonly tiled: boolean[] = [];
 
-	/** What is painted in the color of the wall gets tiles */
-	public constructor(private readonly wall: number) {
+	/** What is painted in the color of the wall gets tiles; null for things without a wall */
+	public constructor(private readonly wall: number | null) {
 	}
 
 	/** A part from the library */

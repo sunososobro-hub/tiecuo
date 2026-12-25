@@ -26,7 +26,7 @@ export default class ShopSignModels {
 	}
 
 	private static build({name, short, background, text}: ShopSign): ModelSourceBuffers {
-		const builder = new HouseBuilder();
+		const builder = new HouseBuilder(null);
 		const [left, right] = [-Half + Board.margin, Half - Board.margin];
 
 		builder.addBox([left, Board.bottom, 0], [right, Board.top, Board.front], background, 1, 'b');

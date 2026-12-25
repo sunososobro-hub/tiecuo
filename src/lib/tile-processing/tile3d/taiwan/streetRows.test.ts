@@ -19,11 +19,13 @@ const building = (id: number, x: number, z: number, w: number, d: number, more =
 	rings: [{type: 0, nodes: nodes([[x, z], [x + w, z], [x + w, z + d], [x, z + d], [x, z]])}]
 });
 const street = [road(1, [[300, 500], [400, 500]]), road(2, [[400, 500], [560, 500]])];
+// Tall buildings across the road: they stay as they are, but make the street busy
+const facing = building(9, 300, 478, 260, 12, {buildingLevels: 14});
 const build = (areas: any[], roads = street, y = TileY): any => createStreetRows(areas, roads, TileX, y, 1);
 
 describe('Rows of houses along a street', () => {
 	it('should turn uneven blocks into one row on one line, and keep what is behind it', () => {
-		const {lots, areas, lotAreas} = build([building(1, 380, 510, 40, 25), building(2, 423, 513, 60, 10), building(3, 380, 545, 20, 10)]);
+		const {lots, areas, lotAreas} = build([building(1, 380, 510, 40, 25), building(2, 423, 513, 60, 10), building(3, 380, 545, 20, 10), facing]);
 
 		expect(lots.length).toBeGreaterThanOrEqual(21);
 		expect(lotAreas.length).toBe(lots.length);
@@ -36,13 +38,13 @@ describe('Rows of houses along a street', () => {
 
 		const xs = lots.map((lot: any) => lot.x).sort((a: number, b: number) => a - b);
 		expect(xs[xs.length - 1] - xs[0]).toBeCloseTo((lots.length - 1) * HouseWidth);
-		expect(areas.filter((a: any) => a.descriptor.type === 'building').map((a: any) => a.osmReference.id)).toEqual([1, 3]);
+		expect(areas.filter((a: any) => a.descriptor.type === 'building').map((a: any) => a.osmReference.id)).toEqual([1, 3, 9]);
 		expect(Math.min(...areas[0].rings[0].nodes.map((n: any) => n.y))).toBeCloseTo(520.2);
 	});
 
 	it('should leave alone side roads, empty land, tall and tagged buildings', () => {
 		const side = road(3, [[450, 500], [450, 600]], 'residential', 6);
-		const {lots} = build([building(1, 380, 510, 140, 12)], [...street, side]);
+		const {lots} = build([building(1, 380, 510, 140, 12), facing], [...street, side]);
 
 		expect(lots.length).toBeGreaterThan(20);
 		expect(lots.every(({x}: any) => Math.abs(x - 450) > 3 + HouseWidth / 2 && x > 376 && x < 524)).toBe(true);
@@ -56,6 +58,13 @@ describe('Rows of houses along a street', () => {
 		const block = building(1, 380, 510, 60, 12);
 		expect(build([block], street, TileY + 5).areas).toEqual([block]);
 		expect(build([block], [road(1, [[300, 500], [560, 500]], 'residential')]).lots).toHaveLength(0);
+	});
+
+	it('should leave alone a street which is built up on one side only, or here and there', () => {
+		const block = building(1, 380, 510, 140, 12);
+		expect(build([block]).lots).toHaveLength(0);
+		expect(build([building(1, 330, 510, 10, 12), building(2, 330, 478, 10, 12), building(3, 520, 510, 10, 12)]).lots)
+			.toHaveLength(0);
 	});
 
 	it('should give a road without a width as many lanes as fit between the buildings', () => {

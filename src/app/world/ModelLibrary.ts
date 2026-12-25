@@ -7,6 +7,8 @@ import Vec3 from "~/lib/math/Vec3";
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
 const LibraryTimeout = 4000;
+/** For what is asked for in the middle of the game: nothing waits for it, and a slow phone is busy drawing */
+const PatientTimeout = 60000;
 
 interface LibraryFile {
 	path: string;
@@ -104,7 +106,7 @@ export default new class ModelLibrary {
 
 	/** Like `loadRemote`, but from the newest list of the library: for files younger than the commit the models are pinned to */
 	public async loadNewest(path: string): Promise<ArrayBuffer> {
-		const file = (await this.fetchJSON('v/main.json')).files[path];
+		const file = (await this.fetchJSON('v/main.json', PatientTimeout)).files[path];
 
 		if (!file) {
 			throw new Error(`Not in the model library: ${path}`);
@@ -135,9 +137,9 @@ export default new class ModelLibrary {
 		this.files = (await this.fetchJSON(`r/${ref}.json`)).files;
 	}
 
-	private async fetchJSON(path: string): Promise<any> {
+	private async fetchJSON(path: string, timeout: number = LibraryTimeout): Promise<any> {
 		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), LibraryTimeout);
+		const timer = setTimeout(() => controller.abort(), timeout);
 
 		try {
 			const response = await fetch(LibraryURL + path, {signal: controller.signal});

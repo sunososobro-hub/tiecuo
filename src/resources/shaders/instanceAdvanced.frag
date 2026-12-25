@@ -22,24 +22,13 @@ uniform sampler2DArray tMap;
 
 #include <packNormal>
 #include <getMotionVector>
-#include <getTBN>
 
 vec4 readDiffuse(vec2 uv) {
-    return texture(tMap, vec3(uv, textureId * 2.));
-}
-
-vec4 readNormal(vec2 uv) {
-    return texture(tMap, vec3(uv, textureId * 2. + 1.));
+    return texture(tMap, vec3(uv, textureId));
 }
 
 vec3 getNormal() {
-    mat3 tbn = getTBN(vNormal, vPosition, vUv);
-    vec3 mapValue = readNormal(vUv).xyz * 2. - 1.;
-    vec3 normal = normalize(tbn * mapValue);
-
-    normal *= float(gl_FrontFacing) * 2. - 1.;
-
-    return normal;
+    return normalize(vNormal) * (float(gl_FrontFacing) * 2. - 1.);
 }
 
 void main() {

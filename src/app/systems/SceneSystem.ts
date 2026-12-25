@@ -35,6 +35,11 @@ interface SceneObjects {
 	instancedAircraftParts: Map<AircraftPartType, InstancedAircraftPart>;
 }
 
+const GenericModels: Tile3DInstanceType[] = [
+	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole'
+];
+
 export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
@@ -82,60 +87,16 @@ export default class SceneSystem extends System {
 			instancedAircraftParts: new Map()
 		};
 
-		/*this.objects.instancedAircraftParts.set(
-			AircraftPartType.B777Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftB777'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.A321Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftA321'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.Cessna208Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftCessna208'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.ERJ135Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftERJ135'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterBody,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliBody'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterRotorSpinning,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotor'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterRotorStatic,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorStatic'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterTailRotorSpinning,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorTail'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterTailRotorStatic,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorTailStatic'))
-		);*/
 
-		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getGLTFModel('tree')));
-		this.objects.instancedObjects.set('adColumn', new GenericInstancedObject(ModelManager.getGLTFModel('adColumn')));
-		this.objects.instancedObjects.set('transmissionTower', new GenericInstancedObject(ModelManager.getGLTFModel('transmissionTower')));
-		this.objects.instancedObjects.set('hydrant', new GenericInstancedObject(ModelManager.getGLTFModel('hydrant')));
-		this.objects.instancedObjects.set('trackedCrane', new GenericInstancedObject(ModelManager.getGLTFModel('trackedCrane')));
-		this.objects.instancedObjects.set('towerCrane', new GenericInstancedObject(ModelManager.getGLTFModel('towerCrane')));
-		this.objects.instancedObjects.set('bench', new GenericInstancedObject(ModelManager.getGLTFModel('bench')));
-		this.objects.instancedObjects.set('picnicTable', new GenericInstancedObject(ModelManager.getGLTFModel('picnicTable')));
-		this.objects.instancedObjects.set('busStop', new GenericInstancedObject(ModelManager.getGLTFModel('busStop')));
-		this.objects.instancedObjects.set('windTurbine', new GenericInstancedObject(ModelManager.getGLTFModel('windTurbine')));
-		this.objects.instancedObjects.set('memorial', new GenericInstancedObject(ModelManager.getGLTFModel('memorial')));
-		this.objects.instancedObjects.set('statueSmall', new GenericInstancedObject(ModelManager.getGLTFModel('statue0')));
-		this.objects.instancedObjects.set('statueBig', new GenericInstancedObject(ModelManager.getGLTFModel('statue1')));
-		this.objects.instancedObjects.set('sculpture', new GenericInstancedObject(ModelManager.getGLTFModel('sculpture')));
-		this.objects.instancedObjects.set('shrubbery', new GenericInstancedObject(ModelManager.getGLTFModel('shrubbery')));
-		this.objects.instancedObjects.set('utilityPole', new GenericInstancedObject(ModelManager.getGLTFModel('utilityPole')));
-		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getGLTFModel('wire')));
+		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
+
+		for (const name of GenericModels) {
+			this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel(name)));
+		}
+
+		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
+
+		this.loadModels();
 
 		this.scene.add(wrapper);
 		wrapper.add(
@@ -143,6 +104,14 @@ export default class SceneSystem extends System {
 			...this.objects.instancedObjects.values(),
 			...this.objects.instancedAircraftParts.values()
 		);
+	}
+
+	private loadModels(): void {
+		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
+			ModelManager.loadModel(name)
+				.then(model => this.objects.instancedObjects.get(name).setModel(model))
+				.catch(e => console.error(e));
+		}
 	}
 
 	private getCameraFoVFromSettings(): number {

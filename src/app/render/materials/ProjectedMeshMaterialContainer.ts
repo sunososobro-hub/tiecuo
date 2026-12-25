@@ -1,7 +1,7 @@
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
-import ResourceLoader from "../../world/ResourceLoader";
+import {createLazyTexture2D} from "~/app/render/textures/lazyTextures";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import Config from "../../Config";
 
@@ -41,28 +41,26 @@ export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 					name: 'tWaterNormal',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('waterNormal'),
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, 'waterNormal')
 				}, {
 					name: 'tWaterNoise',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('noise'),
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, 'noise')
 				}, {
 					name: 'tRingHeight',
 					block: null,

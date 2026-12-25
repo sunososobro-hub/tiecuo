@@ -71,9 +71,9 @@ export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType'])
 	const lookup: Record<VectorNodeDescriptor['treeType'], number[]> = {
 		beech: [0],
 		fir: [1],
-		linden: [2, 3],
-		oak: [4],
-		genericBroadleaved: [0, 2, 3, 4],
+		linden: [2],
+		oak: [2],
+		genericBroadleaved: [0, 0, 2, 2, 3],
 		genericNeedleleaved: [1]
 	};
 
@@ -82,11 +82,10 @@ export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType'])
 
 export function getTreeHeightRangeFromTextureId(textureId: number): [number, number] {
 	const lookup: Record<number, [number, number]> = {
-		0: [14, 18],
-		1: [25, 35],
-		2: [14, 18],
-		3: [14, 18],
-		4: [12, 15]
+		0: [9, 14],
+		1: [15, 22],
+		2: [8, 12],
+		3: [9, 14]
 	};
 
 	return lookup[textureId];
@@ -94,11 +93,10 @@ export function getTreeHeightRangeFromTextureId(textureId: number): [number, num
 
 export function getTreeTextureScaling(textureId: number): number {
 	const lookup: Record<number, number> = {
-		0: 1.35,
-		1: 1.06,
-		2: 1.19,
-		3: 1.02,
-		4: 1.43
+		0: 1,
+		1: 1,
+		2: 1.175,
+		3: 1
 	};
 
 	return lookup[textureId];

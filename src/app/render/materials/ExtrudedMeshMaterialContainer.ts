@@ -2,7 +2,7 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "~/app/world/ResourceLoader";
+import {createLazyTexture2D} from "~/app/render/textures/lazyTextures";
 
 export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {
@@ -45,14 +45,13 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 					name: 'tNoise',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
-						data: ResourceLoader.get('noise'),
+					value: createLazyTexture2D(this.renderer, {
 						minFilter: RendererTypes.MinFilter.Nearest,
 						magFilter: RendererTypes.MagFilter.Nearest,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: false
-					})
+					}, 'noise')
 				}
 			],
 			primitive: {

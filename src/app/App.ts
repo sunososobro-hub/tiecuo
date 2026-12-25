@@ -11,6 +11,7 @@ import MapTimeSystem from "./systems/MapTimeSystem";
 import UISystem from "./systems/UISystem";
 import SceneSystem from './systems/SceneSystem';
 import ResourceLoader, {ResourceJSON} from './world/ResourceLoader';
+import ModelLibrary from './world/ModelLibrary';
 import resourcesList from '../resources/resources.json';
 import VehicleSystem from "./systems/VehicleSystem";
 import TerrainSystem from "./systems/TerrainSystem";
@@ -33,13 +34,9 @@ class App {
 		this.systemManager.addSystems(UISystem);
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
-		ResourceLoader.load({
-			onFileLoad: (loaded: number, total: number) => {
-				this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(loaded / total);
-			},
-			onLoadedFileNameChange: (name: string) => {
-				this.systemManager.getSystem(UISystem).setResourceInProgressPath(name);
-			}
+		ModelLibrary.connect();
+		ResourceLoader.loadEssentials((progress: number) => {
+			this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(progress);
 		}).then(() => {
 			this.systemManager.addSystems(
 				ControlsSystem,
@@ -56,6 +53,8 @@ class App {
 				MapWorkerSystem,
 				TileLoadingSystem,
 			);
+
+			ResourceLoader.loadRemaining();
 		});
 
 		this.update();

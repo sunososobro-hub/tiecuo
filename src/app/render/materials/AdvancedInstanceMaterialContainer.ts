@@ -2,7 +2,6 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
 
 export default class AdvancedInstanceMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {

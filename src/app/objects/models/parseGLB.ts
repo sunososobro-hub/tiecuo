@@ -1,0 +1,151 @@
+export interface GLBGeometry {
+	position: Float32Array;
+	normal: Float32Array;
+	/** Linear RGB, one color per vertex */
+	color: Float32Array;
+	indices: Uint32Array;
+}
+
+const JSONHeaderOffset = 12;
+const ChunkHeaderSize = 8;
+const ComponentCounts: Record<string, number> = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
+
+const readComponent: Record<number, {size: number; max: number; read: (view: DataView, offset: number) => number}> = {
+	5120: {size: 1, max: 127, read: (v, o) => v.getInt8(o)},
+	5121: {size: 1, max: 255, read: (v, o) => v.getUint8(o)},
+	5122: {size: 2, max: 32767, read: (v, o) => v.getInt16(o, true)},
+	5123: {size: 2, max: 65535, read: (v, o) => v.getUint16(o, true)},
+	5125: {size: 4, max: 1, read: (v, o) => v.getUint32(o, true)},
+	5126: {size: 4, max: 1, read: (v, o) => v.getFloat32(o, true)}
+};
+
+function getNodeMatrix(node: any): number[] {
+	if (node.matrix) {
+		return node.matrix;
+	}
+
+	const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];
+	const [sx, sy, sz] = node.scale ?? [1, 1, 1];
+	const [tx, ty, tz] = node.translation ?? [0, 0, 0];
+
+	return [
+		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
+		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
+		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+		tx, ty, tz, 1
+	];
+}
+
+function multiply(a: number[], b: number[]): number[] {
+	const out: number[] = [];
+
+	for (let column = 0; column < 4; column++) {
+		for (let row = 0; row < 4; row++) {
+			let sum = 0;
+
+			for (let i = 0; i < 4; i++) {
+				sum += a[i * 4 + row] * b[column * 4 + i];
+			}
+
+			out.push(sum);
+		}
+	}
+
+	return out;
+}
+
+/** Merges all meshes of an untextured binary glTF file. Colors come from its materials and vertices */
+export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
+	const view = new DataView(buffer);
+
+	if (view.byteLength < JSONHeaderOffset + ChunkHeaderSize || view.getUint32(0, true) !== 0x46546C67) {
+		throw new Error('Not a binary glTF file');
+	}
+
+	const jsonStart = JSONHeaderOffset + ChunkHeaderSize;
+	const jsonLength = view.getUint32(JSONHeaderOffset, true);
+	const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, jsonStart, jsonLength)));
+	const binaryStart = jsonStart + jsonLength + ChunkHeaderSize;
+
+	const readAccessor = (index: number): {values: number[]; size: number} => {
+		const accessor = gltf.accessors[index];
+		const bufferView = gltf.bufferViews[accessor.bufferView];
+		const component = readComponent[accessor.componentType];
+		const size = ComponentCounts[accessor.type];
+		const stride = bufferView.byteStride ?? component.size * size;
+		const start = binaryStart + (bufferView.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+		const divider = accessor.normalized ? component.max : 1;
+		const values: number[] = [];
+
+		for (let i = 0; i < accessor.count; i++) {
+			for (let j = 0; j < size; j++) {
+				values.push(component.read(view, start + i * stride + j * component.size) / divider);
+			}
+		}
+
+		return {values, size};
+	};
+
+	const position: number[] = [];
+	const normal: number[] = [];
+	const color: number[] = [];
+	const indices: number[] = [];
+
+	const addPrimitive = (primitive: any, m: number[]): void => {
+		const positions = readAccessor(primitive.attributes.POSITION).values;
+		const normals = readAccessor(primitive.attributes.NORMAL).values;
+		const colors = primitive.attributes.COLOR_0 !== undefined ? readAccessor(primitive.attributes.COLOR_0) : null;
+		const base: number[] =
+			gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
+		const vertexCount = positions.length / 3;
+		const firstVertex = position.length / 3;
+
+		for (let i = 0; i < vertexCount; i++) {
+			const [x, y, z] = positions.slice(i * 3, i * 3 + 3);
+			const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
+			const n = [0, 1, 2].map(k => m[k] * nx + m[4 + k] * ny + m[8 + k] * nz);
+			const length = Math.hypot(n[0], n[1], n[2]) || 1;
+
+			for (let k = 0; k < 3; k++) {
+				position.push(m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]);
+				normal.push(n[k] / length);
+				color.push(base[k] * (colors ? colors.values[i * colors.size + k] : 1));
+			}
+		}
+
+		const primitiveIndices = primitive.indices !== undefined ?
+			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
+
+		for (const index of primitiveIndices) {
+			indices.push(firstVertex + index);
+		}
+	};
+
+	const visit = (nodeIndex: number, parentMatrix: number[]): void => {
+		const node = gltf.nodes[nodeIndex];
+		const matrix = multiply(parentMatrix, getNodeMatrix(node));
+
+		if (node.mesh !== undefined) {
+			for (const primitive of gltf.meshes[node.mesh].primitives) {
+				addPrimitive(primitive, matrix);
+			}
+		}
+
+		for (const child of node.children ?? []) {
+			visit(child, matrix);
+		}
+	};
+
+	const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+	for (const node of gltf.scenes[gltf.scene ?? 0].nodes) {
+		visit(node, identity);
+	}
+
+	return {
+		position: new Float32Array(position),
+		normal: new Float32Array(normal),
+		color: new Float32Array(color),
+		indices: new Uint32Array(indices)
+	};
+}

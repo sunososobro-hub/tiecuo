@@ -1,111 +1,117 @@
-import {load} from '@loaders.gl/core';
-import {GLTFLoader} from '@loaders.gl/gltf';
+import placeholders from '~/resources/placeholders.json';
+import ModelLibrary from "~/app/world/ModelLibrary";
 
-export enum ResourceType {
-	Image,
-	GLTF
-}
+export type ResourceJSON = Record<string, {url: string; type: string}>;
+export type ResourceImage = HTMLImageElement | ImageBitmap;
 
-export type ResourceJSONTypes = "image" | "text";
-export type ResourceJSON = Record<string, {url: string; type: ResourceJSONTypes}>
+type ImageListener = (image: HTMLImageElement) => void;
 
-export interface ResourceRequest {
-	url: string;
-	type: ResourceType;
-}
+// Small data textures which look broken when blurred, so they are loaded before the first frame
+const EssentialImages: string[] = ['fontSDF', 'noise', 'blue_noise_rgba', 'biomeMap'];
+// Only visible at night and the largest files, so they are loaded after everything else
+const LastImagesPrefix = 'starmap';
+const ParallelRequests = 8;
 
 export default new class ResourceLoader {
-	private resources: Map<string, any> = new Map();
-	private requests: Map<string, ResourceRequest> = new Map();
-
-	public add(name: string, url: string, type: ResourceType): void {
-		this.requests.set(name, {url, type});
-	}
+	private readonly images: Map<string, HTMLImageElement> = new Map();
+	private readonly placeholders: Map<string, ImageBitmap> = new Map();
+	private readonly urls: Map<string, string> = new Map();
+	private readonly listeners: Map<string, ImageListener[]> = new Map();
 
 	public addFromJSON(resources: ResourceJSON): void {
-		for (const [name, record] of Object.entries(resources)) {
-			const type = ResourceLoader.getResourceTypeFromString(record.type);
-
-			if (name.startsWith('aircraft')) {
-				// Skip aircraft models as they are unused for now
-				continue;
-			}
-
-			this.add(name, record.url, type);
+		for (const [name, {url}] of Object.entries(resources)) {
+			this.urls.set(name, url);
 		}
 	}
 
-	public get(name: string): any {
-		return this.resources.get(name);
+	/** Returns the image, or its tiny blurred version if it hasn't been loaded yet */
+	public get(name: string): ResourceImage {
+		const image = this.images.get(name) ?? this.placeholders.get(name) ?? this.placeholders.get('');
+
+		if (!image) {
+			throw new Error('Placeholders are not ready');
+		}
+
+		return image;
 	}
 
-	public async load(
-		{
-			onFileLoad,
-			onLoadedFileNameChange
-		}: {
-			onFileLoad: (loaded: number, total: number) => void;
-			onLoadedFileNameChange: (name: string) => void;
+	/** Calls back once the full size image is there. Does nothing if get() already returns it */
+	public onImageLoad(name: string, listener: ImageListener): void {
+		if (this.images.has(name)) {
+			return;
 		}
-	): Promise<void> {
+
+		this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+	}
+
+	/** Loads the minimum needed to show the map */
+	public async loadEssentials(onProgress: (progress: number) => void): Promise<void> {
 		let loaded = 0;
-		const total = this.requests.size;
+		const tasks: Promise<void>[] = [
+			this.createPlaceholders(),
+			...EssentialImages.map(name => this.loadByName(name))
+		];
 
-		return new Promise<void>(async resolve => {
-			for (const [name, request] of this.requests.entries()) {
-				let promise: Promise<any> = null;
-
-				switch (request.type) {
-					case ResourceType.Image: {
-						promise = this.loadImage(request.url);
-						break;
-					}
-					case ResourceType.GLTF: {
-						promise = this.loadGLTF(request.url);
-						break;
-					}
-				}
-
-				onLoadedFileNameChange(request.url);
-
-				const r = await promise;
-
-				this.resources.set(name, r);
-				onFileLoad(++loaded, total);
-
-				if (loaded === total) {
-					onLoadedFileNameChange('');
-					resolve();
-				}
-			}
-		});
+		await Promise.all(tasks.map(task => task.then(() => onProgress(++loaded / tasks.length))));
 	}
 
-	private async loadImage(url: string): Promise<HTMLImageElement> {
-		return new Promise<any>(resolve => {
-			const image = new Image();
+	/** Loads everything else while the map is already being shown */
+	public async loadRemaining(): Promise<void> {
+		await ModelLibrary.ready;
 
-			image.crossOrigin = "anonymous";
-			image.onload = (): void => {
-				resolve(image);
-			};
-
-			image.src = url;
-		});
-	}
-
-	private async loadGLTF(url: string): Promise<HTMLImageElement> {
-		return await load(url, GLTFLoader);
-	}
-
-	private static getResourceTypeFromString(str: string): ResourceType {
-		switch (str) {
-			case 'image':
-				return ResourceType.Image;
-			case 'gltf':
-				return ResourceType.GLTF;
+		for (const name of ModelLibrary.getImageNames()) {
+			this.urls.set(name, null);
 		}
 
-		throw new Error(`Unknown resource type: ${str}`);
+		const isLast = (name: string): boolean => name.startsWith(LastImagesPrefix);
+		const names = Array.from(this.urls.keys()).filter(name => !this.images.has(name));
+		const queue = [...names.filter(name => !isLast(name)), ...names.filter(isLast)];
+
+		const work = async (): Promise<void> => {
+			while (queue.length > 0) {
+				await this.loadByName(queue.shift());
+			}
+		};
+
+		await Promise.all(Array.from({length: ParallelRequests}, work));
+	}
+
+	private async createPlaceholders(): Promise<void> {
+		const transparent = new ImageData(1, 1);
+		this.placeholders.set('', await createImageBitmap(transparent));
+
+		await Promise.all(Object.entries(placeholders).map(async ([name, url]) => {
+			const image = await ResourceLoader.loadImage(url);
+			this.placeholders.set(name, await createImageBitmap(image));
+		}));
+	}
+
+	private async loadByName(name: string): Promise<void> {
+		const url = this.urls.get(name);
+		const candidates = url ? [url] : ModelLibrary.getImageURLs(name);
+
+		for (const candidate of candidates) {
+			try {
+				const image = await ResourceLoader.loadImage(candidate);
+
+				this.images.set(name, image);
+				this.listeners.get(name)?.forEach(listener => listener(image));
+				this.listeners.delete(name);
+
+				return;
+			} catch (e) {
+				console.error(`Failed to load ${candidate}`);
+			}
+		}
+	}
+
+	private static async loadImage(url: string): Promise<HTMLImageElement> {
+		const image = new Image();
+
+		image.crossOrigin = 'anonymous';
+		image.src = url;
+		await image.decode();
+
+		return image;
 	}
 };

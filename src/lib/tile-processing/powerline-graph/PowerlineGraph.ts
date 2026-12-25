@@ -18,6 +18,9 @@ export interface EntityList {
 	readonly segments: SegmentEntity[];
 }
 
+// Points closer than 1 cm are the same
+const PositionPrecision = 100;
+
 export default class PowerlineGraph {
 	private readonly segmentInputs: [Vec2, Vec2][] = [];
 	private readonly nodeInputs: [NodeType, Vec2][] = [];
@@ -38,13 +41,16 @@ export default class PowerlineGraph {
 	}
 
 	private addNode(node: PowerlineNode): void {
-		const key = `${node.position.x},${node.position.y}`;
-		this.nodesMap.set(key, node);
+		this.nodesMap.set(PowerlineGraph.getPositionKey(node.position), node);
 	}
 
 	private getNode(position: Vec2): PowerlineNode {
-		const key = `${position.x},${position.y}`;
-		return this.nodesMap.get(key);
+		return this.nodesMap.get(PowerlineGraph.getPositionKey(position));
+	}
+
+	/** Tile coordinates are sums of small steps, so the same point can differ by a rounding error */
+	private static getPositionKey(position: Vec2): string {
+		return `${Math.round(position.x * PositionPrecision)},${Math.round(position.y * PositionPrecision)}`;
 	}
 
 	public processGraph(): void {
@@ -87,6 +93,11 @@ export default class PowerlineGraph {
 		}
 
 		for (const segment of this.segments) {
+			// The pole is in another tile. A wire going down to the ground looks worse than a missing one
+			if (segment.start.type === NodeType.Ground || segment.end.type === NodeType.Ground) {
+				continue;
+			}
+
 			collection.segments.push({
 				start: PowerlineGraph.getNodeEntity(segment.start),
 				end: PowerlineGraph.getNodeEntity(segment.end)

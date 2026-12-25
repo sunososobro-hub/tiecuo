@@ -2,7 +2,7 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
+import {createLazyTextureCube} from "~/app/render/textures/lazyTextures";
 
 export default class SkyboxMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {
@@ -35,24 +35,23 @@ export default class SkyboxMaterialContainer extends MaterialContainer {
 					name: 'tSky',
 					block: null,
 					type: RendererTypes.UniformType.TextureCube,
-					value: this.renderer.createTextureCube({
+					value: createLazyTextureCube(this.renderer, {
 						width: 1024,
 						height: 1024,
 						anisotropy: 16,
-						data: [
-							ResourceLoader.get('starmap0'),
-							ResourceLoader.get('starmap1'),
-							ResourceLoader.get('starmap2'),
-							ResourceLoader.get('starmap3'),
-							ResourceLoader.get('starmap4'),
-							ResourceLoader.get('starmap5'),
-						],
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.ClampToEdge,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, [
+						'starmap0',
+						'starmap1',
+						'starmap2',
+						'starmap3',
+						'starmap4',
+						'starmap5'
+					])
 				}
 			],
 			primitive: {

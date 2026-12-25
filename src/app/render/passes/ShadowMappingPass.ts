@@ -17,7 +17,6 @@ import {
 	Tile3DInstanceLODConfig,
 	Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture";
 import Camera from "~/lib/core/Camera";
 import Vec2 from "~/lib/math/Vec2";
 import VehicleSystem from "~/app/systems/VehicleSystem";
@@ -206,7 +205,7 @@ export default class ShadowMappingPass extends Pass<{
 			const textureIdUniform = material.getUniform('textureId', 'PerInstanceType');
 
 			if (textureIdUniform) {
-				textureIdUniform.value = new Float32Array([InstanceTextureIdList[name as Tile3DInstanceType]]);
+				textureIdUniform.value = new Float32Array([0]);
 				material.updateUniformBlock('PerInstanceType');
 			}
 

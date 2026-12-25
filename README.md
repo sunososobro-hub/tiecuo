@@ -1,11 +1,22 @@
-# 鐵厝 tiecuo
+# 鐵皮台灣 tiecuo
 
-讓 3D 地圖裡的台灣長得像台灣。Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT）。
+讓 3D 地圖裡的台灣長得像台灣。看成品：https://tiecuo.pages.dev
 
-- 沒標樓高的小房子，猜成 2 到 4 層透天厝
-- 一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色
-- OpenStreetMap 上有標的高度、屋頂、外牆一律照標的畫
-- 只在台灣範圍內生效，規則在 `src/lib/tile-processing/tile3d/taiwan`
+Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
+
+- 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
+- 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
+- 開場只載必要的，貼圖先用模糊小圖頂著，背景慢慢換成清楚的
+
+| 要做什麼 | 怎麼做 |
+|---|---|
+| 跑起來 | `npm ci`，然後 `npm run dev` |
+| 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
+| 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
+| 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
+| 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
+
+還沒換成自己的：地面、外牆、屋頂貼圖沿用 Streets GL；地圖資料來自它的伺服器，地形來自 Esri。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 

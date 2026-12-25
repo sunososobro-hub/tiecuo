@@ -2,7 +2,7 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
+import {createLazyTexture2D} from "~/app/render/textures/lazyTextures";
 
 export default class TextLabelMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {
@@ -35,15 +35,14 @@ export default class TextLabelMaterialContainer extends MaterialContainer {
 					name: 'tSDF',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('fontSDF'),
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.ClampToEdge,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, 'fontSDF')
 				}
 			],
 			primitive: {

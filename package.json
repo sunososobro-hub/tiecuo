@@ -1,5 +1,5 @@
 {
-	"name": "streets-gl",
+	"name": "tiecuo",
 	"version": "1.0.0",
 	"description": "OpenStreetMap 3D renderer",
 	"scripts": {
@@ -14,7 +14,7 @@
 	"author": "StrandedKitty",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/StrandedKitty/streets-gl.git"
+		"url": "https://github.com/sunososobro-hub/tiecuo.git"
 	},
 	"license": "MIT",
 	"devDependencies": {
@@ -60,8 +60,6 @@
 		"worker-loader": "^3.0.2"
 	},
 	"dependencies": {
-		"@loaders.gl/core": "^3.2.10",
-		"@loaders.gl/gltf": "^3.2.10",
 		"astronomy-bundle": "^7.5.5",
 		"d3": "^7.6.1",
 		"dagre": "^0.8.5",

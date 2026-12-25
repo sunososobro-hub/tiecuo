@@ -35,9 +35,8 @@ import {
 	Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import AdvancedInstanceMaterialContainer from "~/app/render/materials/AdvancedInstanceMaterialContainer";
-import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
-import {AircraftPartTextures} from "~/app/render/textures/createAircraftTexture";
+import {AircraftPartTextures} from "~/app/vehicles/aircraft/AircraftPartTextures";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 
 export default class GBufferPass extends Pass<{
@@ -452,7 +451,7 @@ export default class GBufferPass extends Pass<{
 			const textureIdUniform = material.getUniform('textureId', 'PerInstanceType');
 
 			if (textureIdUniform) {
-				textureIdUniform.value = new Float32Array([InstanceTextureIdList[name as Tile3DInstanceType]]);
+				textureIdUniform.value = new Float32Array([0]);
 				material.updateUniformBlock('PerInstanceType');
 			}
 

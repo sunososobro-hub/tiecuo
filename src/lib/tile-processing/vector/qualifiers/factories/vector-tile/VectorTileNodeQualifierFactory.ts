@@ -171,7 +171,7 @@ export default class VectorTileNodeQualifierFactory extends AbstractQualifierFac
 			}];
 		}
 
-		/*if (tags.type === 'utilityPole') {
+		if (tags.type === 'utilityPole') {
 			return [{
 				type: QualifierType.Descriptor,
 				data: {
@@ -189,7 +189,7 @@ export default class VectorTileNodeQualifierFactory extends AbstractQualifierFac
 					minHeight: <number>tags.minHeight ?? undefined
 				}
 			}];
-		}*/
+		}
 
 		return null;
 	}

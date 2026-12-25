@@ -9,7 +9,7 @@ uniform PerInstanceType {
 uniform sampler2DArray tMap;
 
 vec4 readDiffuse(vec2 uv) {
-    return texture(tMap, vec3(uv, textureId * 2.));
+    return texture(tMap, vec3(uv, textureId));
 }
 
 void main() {

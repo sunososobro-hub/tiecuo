@@ -30,6 +30,15 @@ export default abstract class InstancedObject extends RenderableObject3D {
 		}
 	}
 
+	public setModel(instanceBuffers: ModelSourceBuffers): void {
+		this.instanceBuffers = instanceBuffers;
+
+		// Will be created again before the next frame
+		this.mesh?.delete();
+		this.mesh = null;
+		this.interleavedAttributeBuffer = null;
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null;
 	}

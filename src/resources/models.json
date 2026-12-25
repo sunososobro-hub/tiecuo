@@ -1,0 +1,263 @@
+{
+	"ref": "15088e40307b609017cc2aaf32ecb973b6280d2f",
+	"models": {
+		"adColumn": {
+			"path": "styles/taiwan/lowpoly/street/ad_pillar.glb",
+			"local": "/models/ad_pillar.glb",
+			"min": [
+				-0.7799999713897705,
+				0,
+				-0.7799999713897705
+			],
+			"max": [
+				0.7799999713897705,
+				4.159999847412109,
+				0.7799999713897705
+			]
+		},
+		"transmissionTower": {
+			"path": "styles/taiwan/lowpoly/street/transmission_tower.glb",
+			"local": "/models/transmission_tower.glb",
+			"min": [
+				-8.755260467529297,
+				-1.022070050239563,
+				-4.400000095367432
+			],
+			"max": [
+				9.043259620666504,
+				29.2308406829834,
+				4.400000095367432
+			]
+		},
+		"utilityPole": {
+			"path": "styles/taiwan/lowpoly/street/utility_pole.glb",
+			"local": "/models/utility_pole.glb",
+			"min": [
+				-1.2000000476837158,
+				-0.800000011920929,
+				-0.1979999989271164
+			],
+			"max": [
+				1.2000000476837158,
+				9.5,
+				0.36000001430511475
+			]
+		},
+		"wire": {
+			"path": "styles/taiwan/lowpoly/street/wire.glb",
+			"local": "/models/wire.glb",
+			"min": [
+				-25.002880096435547,
+				-1.4079999923706055,
+				-0.02800000086426735
+			],
+			"max": [
+				25.002880096435547,
+				0.02785000018775463,
+				0.02800000086426735
+			]
+		},
+		"hydrant": {
+			"path": "styles/taiwan/lowpoly/street/hydrant.glb",
+			"local": "/models/hydrant.glb",
+			"min": [
+				-0.20000000298023224,
+				-0.10000000149011612,
+				-0.1899999976158142
+			],
+			"max": [
+				0.20000000298023224,
+				0.8600000143051147,
+				0.20000000298023224
+			]
+		},
+		"bench": {
+			"path": "styles/taiwan/lowpoly/street/bench_park.glb",
+			"local": "/models/bench_park.glb",
+			"min": [
+				-0.800000011920929,
+				0,
+				-0.3638699948787689
+			],
+			"max": [
+				0.800000011920929,
+				0.9288100004196167,
+				0.24500000476837158
+			]
+		},
+		"picnicTable": {
+			"path": "styles/taiwan/lowpoly/outdoor/picnic_table.glb",
+			"local": "/models/picnic_table.glb",
+			"min": [
+				-0.8999999761581421,
+				0,
+				-0.7699999809265137
+			],
+			"max": [
+				0.8999999761581421,
+				0.7800006866455078,
+				0.7699999809265137
+			]
+		},
+		"busStop": {
+			"path": "styles/taiwan/lowpoly/street/bus_stop.glb",
+			"local": "/models/bus_stop.glb",
+			"min": [
+				-1.649999976158142,
+				0,
+				-0.6000000238418579
+			],
+			"max": [
+				2.319999933242798,
+				3.0199999809265137,
+				0.8999999761581421
+			]
+		},
+		"memorial": {
+			"path": "styles/taiwan/lowpoly/street/stone_stele.glb",
+			"local": "/models/stone_stele.glb",
+			"min": [
+				-2.9000000953674316,
+				-0.800000011920929,
+				-2.9000000953674316
+			],
+			"max": [
+				2.9000000953674316,
+				7.099999904632568,
+				2.9000000953674316
+			]
+		},
+		"sculpture": {
+			"path": "styles/taiwan/lowpoly/street/ring_sculpture.glb",
+			"local": "/models/ring_sculpture.glb",
+			"min": [
+				-2.3404200077056885,
+				-0.30000001192092896,
+				-1.6227600574493408
+			],
+			"max": [
+				2.3404200077056885,
+				5.161880016326904,
+				1.6227600574493408
+			]
+		},
+		"shrubbery": {
+			"path": "styles/taiwan/lowpoly/street/shrub_cluster.glb",
+			"local": "/models/shrub_cluster.glb",
+			"min": [
+				-3.714590072631836,
+				-0.565750002861023,
+				-2.938390016555786
+			],
+			"max": [
+				3.670880079269409,
+				1.5169700384140015,
+				2.8875699043273926
+			]
+		},
+		"statueSmall": {
+			"path": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
+			"local": "/models/stone_lion_small_mid.glb",
+			"min": [
+				-0.33000001311302185,
+				0,
+				-0.40392357110977173
+			],
+			"max": [
+				0.33000001311302185,
+				1.3786712884902954,
+				0.4199885427951813
+			]
+		},
+		"statueBig": {
+			"path": "styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb",
+			"local": "/models/stone_lion_large_mid.glb",
+			"min": [
+				-0.5600000023841858,
+				0,
+				-0.7350000143051147
+			],
+			"max": [
+				0.5600000023841858,
+				2.3144521713256836,
+				0.7350000143051147
+			]
+		},
+		"trackedCrane": {
+			"path": "styles/taiwan/lowpoly/machines/crawler_crane.glb",
+			"local": "/models/crawler_crane.glb",
+			"min": [
+				-2.2100000381469727,
+				0.027899999171495438,
+				-4.400000095367432
+			],
+			"max": [
+				2.2100000381469727,
+				20.81686019897461,
+				10.149999618530273
+			]
+		},
+		"towerCrane": {
+			"path": "styles/taiwan/lowpoly/machines/tower_crane.glb",
+			"local": "/models/tower_crane.glb",
+			"min": [
+				-3.200000047683716,
+				-0.5,
+				-13.022859573364258
+			],
+			"max": [
+				3.200000047683716,
+				55.52360153198242,
+				42.02378845214844
+			]
+		},
+		"windTurbine": {
+			"path": "styles/taiwan/lowpoly/machines/wind_turbine.glb",
+			"local": "/models/wind_turbine.glb",
+			"min": [
+				-0.29061999917030334,
+				-0.009999999776482582,
+				-0.04500000178813934
+			],
+			"max": [
+				0.2916199862957001,
+				1,
+				0.05999999865889549
+			]
+		}
+	},
+	"images": {
+		"treeTallDiffuse": {
+			"path": "styles/modern/realistic/billboards/tree_broadleaf_tall_c.webp",
+			"local": "/models/tree_broadleaf_tall_c.webp"
+		},
+		"treeTallNormal": {
+			"path": "styles/modern/realistic/billboards/tree_broadleaf_tall_n.webp",
+			"local": "/models/tree_broadleaf_tall_n.webp"
+		},
+		"treeWideDiffuse": {
+			"path": "styles/modern/realistic/billboards/tree_broadleaf_wide_c.webp",
+			"local": "/models/tree_broadleaf_wide_c.webp"
+		},
+		"treeWideNormal": {
+			"path": "styles/modern/realistic/billboards/tree_broadleaf_wide_n.webp",
+			"local": "/models/tree_broadleaf_wide_n.webp"
+		},
+		"treeCedarDiffuse": {
+			"path": "styles/modern/realistic/billboards/cedar_c.webp",
+			"local": "/models/cedar_c.webp"
+		},
+		"treeCedarNormal": {
+			"path": "styles/modern/realistic/billboards/cedar_n.webp",
+			"local": "/models/cedar_n.webp"
+		},
+		"treeBanyanDiffuse": {
+			"path": "styles/modern/realistic/billboards/banyan_c.webp",
+			"local": "/models/banyan_c.webp"
+		},
+		"treeBanyanNormal": {
+			"path": "styles/modern/realistic/billboards/banyan_n.webp",
+			"local": "/models/banyan_n.webp"
+		}
+	}
+}

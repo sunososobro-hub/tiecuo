@@ -45,25 +45,15 @@ export default class PowerlineNode {
 			return;
 		}
 
-		if (this.directions.length === 1) {
-			const dir = this.directions[0].vector;
+		// Directions to both neighbors are opposite on a straight line, so turn them the same way first
+		const first = this.directions[0].vector;
+		let sum = new Vec2(0, 0);
 
-			this.rotation = -dir.getAngle() + Math.PI / 2;
-			return;
+		for (const {vector} of this.directions) {
+			const isOpposite = vector.x * first.x + vector.y * first.y < 0;
+			sum = isOpposite ? Vec2.sub(sum, vector) : Vec2.add(sum, vector);
 		}
 
-		let avg = new Vec2(0, 0);
-
-		for (const direction of this.directions) {
-			avg = Vec2.add(avg, direction.vector);
-		}
-
-		avg = Vec2.normalize(avg);
-
-		if (Vec2.getLength(avg) < 0.5) {
-			return;
-		}
-
-		this.rotation = -avg.getAngle();
+		this.rotation = -sum.getAngle() + Math.PI / 2;
 	}
 }

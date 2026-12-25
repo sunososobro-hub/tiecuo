@@ -105,6 +105,9 @@ export default class UISystem extends System {
 			setFlightSpeed: (speed: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
 			},
+			setCrouchToggled: (value: boolean) => {
+				this.systemManager.getSystem(ControlsSystem).setCrouchToggled(value);
+			},
 			setFlightVerticalInput: (value: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightVerticalInput(value);
 			},

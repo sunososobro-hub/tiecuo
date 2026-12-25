@@ -1,7 +1,7 @@
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import MathUtils from "~/lib/math/MathUtils";
-import {getRoadAngle, isPlain} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+import {CompoundReach, getCompoundOutlines, getRoadAngle, isInCompound, isPlain} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // Small houses drawn on the map become houses made of parts, where the parts are about the size of the outline.
@@ -35,7 +35,9 @@ function getArea(points: Point[]): number {
 	}, 0) / 2);
 }
 
-function fitLots(area: VectorArea, roads: VectorPolyline[], size: number, scale: number): MappedLot[] | null {
+function fitLots(
+	area: VectorArea, roads: VectorPolyline[], compounds: Point[][], size: number, scale: number
+): MappedLot[] | null {
 	if (!isPlain(area.descriptor) || !area.osmReference || area.rings.length !== 1 ||
 		area.rings[0].type !== VectorAreaRingType.Outer) {
 		return null;
@@ -54,7 +56,9 @@ function fitLots(area: VectorArea, roads: VectorPolyline[], size: number, scale:
 	];
 	const roadAngle = getRoadAngle([center[0] * scale, center[1] * scale], roads, MaxRoadDistance * scale);
 
-	if (roadAngle === null) {
+	// Small buildings of a school or a factory are not townhouses either
+	if (roadAngle === null ||
+		isInCompound([center[0] * scale, center[1] * scale], compounds, roads, CompoundReach * scale)) {
 		return null;
 	}
 
@@ -130,8 +134,10 @@ export default function replaceMappedHouses(
 	const size = TileSize / mercatorScale;
 	const lots: MappedLot[] = [];
 
+	const compounds = getCompoundOutlines(areas, mercatorScale);
+
 	const rest = areas.filter(area => {
-		const fitted = fitLots(area, roads, size, mercatorScale);
+		const fitted = fitLots(area, roads, compounds, size, mercatorScale);
 
 		if (!fitted) {
 			return true;

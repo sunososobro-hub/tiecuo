@@ -4,7 +4,7 @@ export default class StoryView {
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
 	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
-	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto;background:#000c;color:#fff');
+	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;pointer-events:auto;background:#000c;color:#fff');
 	private readonly bodyText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
@@ -13,14 +13,18 @@ export default class StoryView {
 	private readonly shop = document.createElement('div');
 	private readonly shopText = document.createElement('span');
 	private readonly takeButton = StoryView.button('拿食物（T）', () => this.onTake());
+	/** The button or H was pressed at home */
+	public onHome: () => void = () => {};
+	private readonly homeButton = StoryView.button('', () => this.onHome());
 
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
 		this.body.className = 'story-body';
+		this.homeButton.style.display = 'none';
 		this.shop.style.cssText = 'display:none;margin-top:8px';
 		this.shop.append(this.shopText, this.takeButton);
-		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.shop);
+		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.shop);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
@@ -32,6 +36,8 @@ export default class StoryView {
 				this.onEat();
 			} else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey) {
 				this.onTake();
+			} else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && this.homeButton.style.display !== 'none') {
+				this.onHome();
 			}
 		});
 	}
@@ -65,6 +71,15 @@ export default class StoryView {
 
 		if (text !== null && this.bodyText.textContent !== text) {
 			this.bodyText.textContent = text;
+		}
+	}
+
+	/** The button that only shows at home; null takes it away */
+	public showHome(label: string | null): void {
+		this.homeButton.style.display = label === null ? 'none' : 'inline-block';
+
+		if (label !== null && this.homeButton.textContent !== label) {
+			this.homeButton.textContent = label;
 		}
 	}
 

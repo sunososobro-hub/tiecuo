@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {planInterior, floorAt} from './interior.js';
 import {createGrass} from './grass.js';
 import {createCrowd, createHands, WOUND} from './people.js';
+import {BLOW, WEAPONS, createFighter, loot, stash, take} from './melee.js';
 import {createStreetSounds} from './sounds.js';
 import {createStory, lineFor} from './story.js';
 
@@ -103,7 +104,8 @@ async function main() {
 		const solid = (x0, z0, x1, z1, y0, y1) => { const X = [x + sign * x0, x + sign * x1].sort((a, b) => a - b), Z = [z + sign * z0, z + sign * z1].sort((a, b) => a - b); walls.push({x0: X[0], x1: X[1], z0: Z[0], z1: Z[1], y0, y1}); };
 		at('arcade', [0, 0, 0], h.wall);
 		// the inside: its own for every house
-		const plan = planInterior(h.floors, h.seed);
+		const plan = planInterior(h.floors, h.seed, h.shop);
+		stash(plan.rooms, h.seed);
 		for (const b of plan.boxes) paint(b, new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0).translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).applyMatrix4(base));
 		for (const w of plan.solids) solid(w.x0, w.z0, w.x1, w.z1, w.y0, w.y1);
 		for (const o of [...plan.items, ...plan.lamps]) { if (!furniture.has(o.model)) furniture.set(o.model, []); furniture.get(o.model).push(base.clone().multiply(pose([o.x, o.y, o.z, o.turn]))); }
@@ -130,7 +132,8 @@ async function main() {
 	}
 	let i = 0;
 	for (const [plan, z, back] of [[NORTH, -ROAD / 2, false], [SOUTH, ROAD / 2, true]]) for (const [k, [floors, top]] of plan.entries()) {
-		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5}); i++;
+		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5,
+			shop: !back && k === 3 ? '派出所' : undefined}); i++;      // the one police station: the only gun on the street
 	}
 	const poleZ = -ROAD / 2 + 1.4;
 	for (const x of [-15.75, 2.25, 20.25]) { put('utility_pole', pose([x, 0, poleZ, 90])); walls.push({x0: x - .2, x1: x + .2, z0: poleZ - .2, z1: poleZ + .2, y0: 0, y1: 10}); }
@@ -154,7 +157,7 @@ async function main() {
 	const setFly = on => { me.fly = on; me.fall = 0; $('fly').setAttribute('aria-pressed', on); document.body.classList.toggle('fly', on); hint(); status(); };
 	function go([, x, y, z, yaw, pitch, fly]) { Object.assign(me, {x, y, z, yaw, pitch}); setFly(fly); }
 	function status() { const place = me.fly ? '空中' : me.y > 9 ? '頂樓' : Math.abs(me.z) <= ROAD / 2 ? '街上' : Math.abs(me.z) < ROAD / 2 + 3 ? '騎樓' : '屋子裡', text = `${me.fly ? '飛行' : '步行'} · ${place}`; if ($('status').textContent !== text) $('status').textContent = text; }
-	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看。往前走，騎樓的鐵門走近了點「鐵門」開' + (me.fly ? '，▲▼ 升降' : '') : '點畫面鎖定滑鼠看四周，WASD 走。往前走，左邊騎樓的鐵門走近按 E 開門。Shift 加速，H 看手，F 切換飛行，M 靜音' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, hint.seen ? 7000 : 14000); hint.seen = true; }
+	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看。往前走，騎樓的鐵門走近了點「鐵門」開。殭屍靠近點「打」，屋裡有武器點「撿」' + (me.fly ? '，▲▼ 升降' : '') : '點畫面鎖定滑鼠看四周，WASD 走。往前走，左邊騎樓的鐵門走近按 E 開門。點一下或 J 打，屋裡按 G 撿武器，Shift 加速，H 看手，F 切換飛行，M 靜音' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, hint.seen ? 7000 : 14000); hint.seen = true; }
 	for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => { go(p); b.blur(); }; $('places').append(b); }
 	{ const b = document.createElement('button'); b.id = 'fly'; b.textContent = '飛行'; b.onclick = () => { setFly(!me.fly); b.blur(); }; $('places').append(b); }
 	for (const k of ['up', 'down']) { const b = $(k); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); lift[k] = true; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { lift[k] = false; }; b.oncontextmenu = e => e.preventDefault(); }
@@ -190,6 +193,31 @@ async function main() {
 	const raiseHands = () => { if (hands) hands.raised = !hands.raised; };
 	{ const b = document.createElement('button'); b.textContent = '看手'; b.onclick = () => { raiseHands(); b.blur(); }; $('places').append(b); }
 
+	// ---- fighting: click with the mouse locked, J, or the button
+	const fighter = createFighter();
+	let held = null, rounds = 0;
+	function swing() {
+		if (me.fly || !crowd) return;
+		const blow = WEAPONS[held] ?? BLOW;
+		if (blow.shot && !rounds) { say('喀。沒子彈了。'); return; }
+		if (!fighter.swing(blow)) { if (fighter.stamina < blow.cost) say('喘不過氣，手抬不起來。'); return; }
+		if (blow.shot) rounds--;
+		hands?.swing(); if (crowd.hit(me, blow)?.felled) say('牠倒下了，沒有再爬起來。');
+	}
+	addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) swing(); });
+	$('view').addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement === $('view')) swing(); });
+	{ const b = document.createElement('button'); b.textContent = '打'; b.onclick = () => { swing(); b.blur(); }; $('places').append(b); }
+	/** the room the player stands in */
+	function roomHere() {
+		const h = !me.fly && under(me.x, me.z); if (!h) return null;
+		const z = h.sign * (me.z - h.z);
+		return h.plan.rooms.find(r => z >= r.z0 && z <= r.z1 && Math.abs(me.y - r.y) < 1) ?? null;
+	}
+	const found = () => { const w = roomHere()?.weapon; return w ? (input.isTouch || phone ? `這裡有${w}，點「撿」` : `這裡有${w}，按 G 拿`) : ''; };
+	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); const got = loot(room); rounds += got; say(`拿起${held}。${got ? `撿到${got}發子彈。` : ''}${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
+	addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) pickUp(); });
+	{ const b = document.createElement('button'); b.textContent = '撿'; b.onclick = () => { pickUp(); b.blur(); }; $('places').append(b); }
+
 	const sounds = createStreetSounds();
 	{ const b = document.createElement('button'), label = () => { b.textContent = sounds.quiet ? '開聲音' : '靜音'; }, flip = () => { sounds.toggle(); label(); }; label(); b.onclick = () => { flip(); b.blur(); }; $('places').append(b); addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) flip(); }); }
 
@@ -208,12 +236,12 @@ async function main() {
 			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
 			me.eye = EYE;
 		}
-		if (crowd) { story.update(dt); $('clock').textContent = story.clock(); crowd.update(dt, me, bitten); talk(dt); }
+		if (crowd) { fighter.update(dt); story.update(dt); $('clock').textContent = story.clock() + (held ? `　拿著${held}${WEAPONS[held].shot ? ` ${rounds}發` : ''}` : '') + (fighter.stamina < 100 ? `　體力 ${Math.round(fighter.stamina)}` : ''); crowd.update(dt, me, bitten); talk(dt); }
 		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
 		const moved = me.fly ? 0 : Math.hypot(me.x - from[0], me.z - from[1]), house = under(me.x, me.z), indoors = !!house && me.y < house.roof - STEP;
 		const surface = house || Math.abs(me.z) > ROAD / 2 && Math.abs(me.x) < HALF * 9 && Math.abs(me.z) < ROAD / 2 + DEPTH ? 'tile' : Math.abs(me.z) <= ROAD / 2 && Math.abs(me.x) < 21 ? 'road' : 'soil';
 		status();
-		{ const near = !me.fly && me.y < 1 && shutters.filter(s => Math.hypot(s.x - me.x, s.z - me.z) < 3).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0], text = near ? (input.isTouch || phone ? `點「鐵門」${near.open ? '關' : '開'}門` : `E ${near.open ? '關' : '開'}鐵門`) : ''; if ($('prompt').textContent !== text) { $('prompt').textContent = text; $('prompt').hidden = !text; } }
+		{ const near = !me.fly && me.y < 1 && shutters.filter(s => Math.hypot(s.x - me.x, s.z - me.z) < 3).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0], text = found() || (near ? (input.isTouch || phone ? `點「鐵門」${near.open ? '關' : '開'}門` : `E ${near.open ? '關' : '開'}鐵門`) : ''); if ($('prompt').textContent !== text) { $('prompt').textContent = text; $('prompt').hidden = !text; } }
 		sounds.update(dt, me.y - floorHeight() > .1 ? 0 : moved, surface, indoors);      // no steps in mid air
 		hands?.update(dt, dt ? moved / dt : 0, me.pitch);
 	}

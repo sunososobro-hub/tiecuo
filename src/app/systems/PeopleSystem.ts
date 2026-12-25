@@ -10,6 +10,7 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {countdownText, inTrialArea, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {createStash, describeFirstDay, HomeRange, moveAtHome, useHome} from "../../lib/game/stash";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -48,6 +49,10 @@ export default class PeopleSystem extends System {
 	private readonly survivor = createSurvivor();
 	/** The shop the player stands at, only while on foot */
 	private offer: Offer = null;
+	private readonly stash = createStash();
+	/** Where the player first set out from, map units */
+	private home: {x: number; z: number} = null;
+	private daySettled: boolean = false;
 	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
 
 	public postInit(): void {
@@ -70,6 +75,7 @@ export default class PeopleSystem extends System {
 					takeFood(gameSupplies, this.offer, this.survivor);
 				}
 			};
+			this.view.onHome = (): void => useHome(this.stash, this.survivor);
 			this.story = createStory({
 				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 				event: () => {}
@@ -159,6 +165,18 @@ export default class PeopleSystem extends System {
 		this.talkWait = TalkPause;
 	}
 
+	/** The player's line of numbers, with the way home and what can be done there */
+	private updateHome(x: number, z: number, scale: number): void {
+		this.home = this.home ?? {x, z};
+		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
+		const atHome = away <= HomeRange;
+		const move = atHome ? moveAtHome(this.stash, this.survivor) : null;
+		const where = atHome ? '在家' : `離家 ${Math.round(away)} 公尺`;
+
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}　${where}`);
+		this.view.showHome(move && (move === 'store' ? '放下乾糧（H）' : '拿回乾糧（H）'));
+	}
+
 	public update(deltaTime: number): void {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -196,13 +214,18 @@ export default class PeopleSystem extends System {
 				// hunger only runs while one is on foot
 				if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 					passTime(this.survivor, step, DAY);
-					this.view.showBody(describeSurvivor(this.survivor, DAY));
+					this.updateHome(x, z, scale);
 					const {lat, lon} = MathUtils.meters2degrees(x, z);
 					this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 					this.view.showShop(this.offer && describeOffer(this.offer, this.survivor));
 				} else {
 					this.view.showBody(null);
 					this.offer = null;
+				}
+
+				if (!this.daySettled && this.story.time >= DAY && this.home) {
+					this.daySettled = true;
+					this.view.showNews('第一天結束', describeFirstDay(this.stash, this.survivor), '');
 				}
 			} else {
 				this.offer = null;

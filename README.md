@@ -17,6 +17,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
 | 改誰能看 | 網站上鎖了：`functions/_middleware.js`，要有 `?key=通行碼` 才進得去。通行碼是 Cloudflare Pages 的 `ACCESS_KEY`，沒設就全部擋。要公開就刪掉這個檔 |
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，零件永遠抓最新版 |
+| 房子裡面 | `src/street/interior.js`：每棟照自己的種子決定房型、家具、顏色和地板，樓梯走得上去；走路測試 `node tools/interior.test.mjs`。樣品街按 E 開關鐵門 |
 | 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | 推到 `yangmei-street`，Cloudflare Pages 自動更新 |
 

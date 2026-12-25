@@ -8,6 +8,7 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
+import getCrosswalks from "~/lib/tile-processing/tile3d/taiwan/crosswalks";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
@@ -92,6 +93,7 @@ interface Path {
 	clearance: number;
 	roadClass: string | null;
 	id: number;
+	oneway?: number;
 }
 
 interface House {
@@ -157,14 +159,16 @@ export default class TaiwanTownHandler implements Handler {
 
 		return [
 			...getGutters(paths, isWanted).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
-			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole}))
+			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole})),
+			...getCrosswalks(paths, (x, z) => isTilePointInTrialArea(this.tileX, this.tileY, x, z, size), size)
+				.map(({line, width}) => ({line, width, repeat: 1, textureId: ProjectedTextures.RoadPaint}))
 		];
 	}
 
 	private createDrain({line, width, repeat, textureId}: TaiwanTownHandler['drains'][number]): Tile3DFeature {
 		const builder = new Tile3DProjectedGeometryBuilder();
 
-		builder.setZIndex(ZIndexMap.Drain);
+		builder.setZIndex(textureId === ProjectedTextures.RoadPaint ? ZIndexMap.RoadPaint : ZIndexMap.Drain);
 		builder.addRing(Tile3DRingType.Outer, line.map(([x, z]) => new Vec2(x * this.mercatorScale, z * this.mercatorScale)));
 		builder.addPath({
 			width: width * this.mercatorScale,
@@ -693,7 +697,8 @@ export default class TaiwanTownHandler implements Handler {
 				halfWidth: (descriptor.width || 2) / 2,
 				clearance: isRailway ? RailwayClearance : RoadClearance,
 				roadClass: isRoad ? descriptor.roadClass : null,
-				id: osmReference?.id || 0
+				id: osmReference?.id || 0,
+				oneway: !isRoad ? 0 : descriptor.lanesBackward === 0 ? 1 : descriptor.lanesForward === 0 ? -1 : 0
 			});
 		}
 

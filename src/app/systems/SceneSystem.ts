@@ -41,7 +41,7 @@ interface SceneObjects {
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm'
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'flowerPot'
 ];
 
 export default class SceneSystem extends System {

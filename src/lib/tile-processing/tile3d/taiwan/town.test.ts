@@ -80,7 +80,8 @@ describe('Taiwan town', () => {
 
 		expect(features.filter(feature => feature.type !== 'instance').map(feature => feature.type)).toEqual(['mask']);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-			.every(instance => instance.instanceType === 'utilityPole' || instance.instanceType.startsWith('scooter'))).toBe(true);
+.every(instance => ['utilityPole', 'flowerPot'].includes(instance.instanceType) ||
+				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 
 	it('should put utility poles beside town roads, off every road and clear of walls', () => {

@@ -239,6 +239,20 @@
 				2.142556667327881
 			]
 		},
+		"flowerPot": {
+			"path": "styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb",
+			"local": "/models/flower_pot_large_mid.glb",
+			"min": [
+				-0.3541699945926666,
+				-0.009294918738305569,
+				-0.36256933212280273
+			],
+			"max": [
+				0.3648300766944885,
+				0.7199931144714355,
+				0.35980892181396484
+			]
+		},
 		"scooter": {
 			"path": "styles/taiwan/lowpoly/vehicles/scooter.glb",
 			"local": "/models/scooter.glb",

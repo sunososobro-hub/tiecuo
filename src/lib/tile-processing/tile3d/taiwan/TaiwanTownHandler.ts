@@ -7,6 +7,8 @@ import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGe
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {isTilePointInTrialArea} from "~/app/world/story/trialArea";
+import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
@@ -178,7 +180,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot'}[] = [];
 
 	private scooters: {x: number; z: number; rotation: number; y: number; color: number}[] = [];
 
@@ -263,7 +265,7 @@ export default class TaiwanTownHandler implements Handler {
 
 		features.push(...this.poles.map(pole => (<Tile3DInstance>{
 			type: 'instance',
-			instanceType: 'utilityPole',
+			instanceType: pole.type ?? 'utilityPole',
 			x: pole.x * this.mercatorScale,
 			y: pole.y * this.mercatorScale,
 			z: pole.z * this.mercatorScale,
@@ -627,6 +629,12 @@ export default class TaiwanTownHandler implements Handler {
 		if (!this.makeUpHouses) {
 			// Made-up houses front right on the road and leave no room for poles
 			this.poles = this.createPoles(paths, isNearBuilding, size);
+			const outlines = this.collection.areas
+				.filter(({descriptor}) => descriptor.type === 'building')
+				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+					node.x / this.mercatorScale, node.y / this.mercatorScale
+				])));
+			this.poles.push(...getFlowerPots(outlines, paths, size).filter(pot => isTilePointInTrialArea(this.tileX, this.tileY, pot.x, pot.z, size)).map(pot => ({...pot, y: 0, type: <const>'flowerPot'})));
 			this.scooters = this.createScooters(paths);
 			return [];
 		}

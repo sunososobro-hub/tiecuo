@@ -216,7 +216,7 @@ async function main() {
 		return h.plan.rooms.find(r => z >= r.z0 && z <= r.z1 && Math.abs(me.y - r.y) < 1) ?? null;
 	}
 	const found = () => { const w = roomHere()?.weapon; return w ? (input.isTouch || phone ? `這裡有${w}，點「撿」` : `這裡有${w}，按 G 拿`) : ''; };
-	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); const got = loot(room); if (got) rounds[held] += got; say(`拿起${held}。${got ? `撿到${got}發子彈。` : ''}${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
+	function pickUp() { const room = roomHere(); if (!room?.weapon) return; held = take(room, held); hands?.hold(held); const got = loot(room); if (got) rounds[held] += got; say(`拿起${held}。${got ? `撿到${got}發子彈。` : ''}${room.weapon ? (room.stock ? `架上還有${room.stock.length + 1}件。` : `${room.weapon}放在這裡。`) : ''}`); }
 	addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) pickUp(); });
 	{ const b = document.createElement('button'); b.textContent = '撿'; b.onclick = () => { pickUp(); b.blur(); }; $('places').append(b); }
 
@@ -253,7 +253,7 @@ async function main() {
 	let last = performance.now();
 	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
 	// people and hands too
-	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
+	const inhabited = Promise.all([createHands({scene, url, loader}).then(h => { hands = h; h.hold(held); h.resize(camera.aspect); if (me.bitten) h.hurt(WOUND.bite); }),
 		createCrowd({scene, url, loader, textures, level: phone ? 1 : 0, world: {blocked, floor: floorHeight}}).then(c => { for (const p of [...CAST, ...DEAD]) c.add(p); for (const p of c.people) if (p.friend !== undefined) p.friend = c.people[p.friend]; crowd = c; })]).then(() => { Object.assign(window.street, {crowd, hands, inhabited: true}); }).catch(e => console.error(e));
 	// furniture comes in after the street is already walkable
 	furnish(scene, url, loader, furniture).then(() => { return inhabited.then(() => { window.street.furnished = true; }); }).catch(e => console.error(e));

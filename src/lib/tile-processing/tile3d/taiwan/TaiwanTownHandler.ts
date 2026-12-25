@@ -160,7 +160,7 @@ export default class TaiwanTownHandler implements Handler {
 		return [
 			...getGutters(paths, isWanted).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
 			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole})),
-			...getCrosswalks(paths, (x, z) => isTilePointInTrialArea(this.tileX, this.tileY, x, z, size), size)
+			...getCrosswalks(paths, () => true, size)
 				.map(({line, width}) => ({line, width, repeat: 1, textureId: ProjectedTextures.RoadPaint}))
 		];
 	}

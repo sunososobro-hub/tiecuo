@@ -3,13 +3,11 @@ import SceneSystem from "./SceneSystem";
 import ControlsSystem from "./ControlsSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelLibrary from "../world/ModelLibrary";
-import {inTrialArea} from "../world/story/trialArea";
 import HandPose from "../world/hands/handPose";
 import getHandModel from "../world/hands/handModel";
 import parseGLB from "../objects/models/parseGLB";
 import {RunSpeed} from "../controls/walkSpeed";
 import Mat4 from "~/lib/math/Mat4";
-import MathUtils from "~/lib/math/MathUtils";
 
 const File = 'styles/modern/realistic/characters/hands_human.glb';
 const MaxDeltaTime = 0.1;
@@ -67,7 +65,7 @@ export default class HandsSystem extends System {
 		const {objects} = this.systemManager.getSystem(SceneSystem);
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const {x, z} = objects.camera.position;
-		const isShown = controls.walkState === 'walking' && inTrialArea(MathUtils.meters2degrees(x, z));
+		const isShown = controls.walkState === 'walking';
 
 		if (!isShown) {
 			objects.hands = [];

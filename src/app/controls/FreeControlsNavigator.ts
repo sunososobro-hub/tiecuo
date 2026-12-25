@@ -8,6 +8,7 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import getWalkFov from "~/app/controls/walkFov";
+import stepEyeHeight, {CrouchSpeed, StandingEyeHeight} from "~/app/controls/crouch";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -21,8 +22,7 @@ const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
 const NearPlane = 2;
 const FarPlane = 100000;
-// Walking: eye height, speed and near plane in meters, and how far a click may move and still be a click
-const EyeHeight = 1.7;
+// Walking: speed and near plane in meters, and how far a click may move and still be a click
 // The same pace as on the sample street, src/street/street.js
 const WalkSpeed = 3.2;
 const RunSpeed = 6.5;
@@ -67,6 +67,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private lookTouch: TouchPoint = null;
 	private needsGroundHeight: boolean = false;
 	private readonly headBob: HeadBob = new HeadBob();
+	/** Above the feet, lower while crouching */
+	private eyeHeight: number = StandingEyeHeight;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -180,7 +182,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.stopBobbing();
 		this.camera.position.x = spot.x;
-		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + EyeHeight;
+		this.eyeHeight = StandingEyeHeight;
+		this.camera.position.y = this.getGroundHeight(spot.x, spot.z) + this.eyeHeight;
 		this.camera.position.z = spot.z;
 		this.camera.near = WalkNearPlane;
 		this.camera.updateProjectionMatrix();
@@ -469,7 +472,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			(isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
+			this.pressedKeys.has('KeyC') ? CrouchSpeed : (isFast || this.isStickRunning() ? RunSpeed : WalkSpeed) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-Acceleration * deltaTime);
@@ -481,7 +484,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		);
 	}
 
-	private updateHeight(): void {
+	private updateHeight(deltaTime: number): void {
 		const {x, z} = this.camera.position;
 		const height = this.getGroundHeight(x, z);
 
@@ -495,11 +498,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		const floor = this.walkState === 'walking' ?
-			this.collision.getFloorHeight(x, z, this.camera.position.y - EyeHeight) :
+			this.collision.getFloorHeight(x, z, this.camera.position.y - this.eyeHeight) :
 			null;
 
+		if (this.walkState === 'walking') {
+			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.pressedKeys.has('KeyC'), deltaTime);
+		}
+
 		this.camera.position.y = this.walkState === 'walking' ?
-			Math.max(height, floor ?? height) + EyeHeight :
+			Math.max(height, floor ?? height) + this.eyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
 	}
 
@@ -507,7 +514,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private walk(deltaTime: number): void {
 		const length = Math.hypot(this.velocity.x, this.velocity.z) * deltaTime;
 		const steps = Math.max(1, Math.ceil(length / MaxWalkStep));
-		const feet = this.camera.position.y - EyeHeight;
+		const feet = this.camera.position.y - this.eyeHeight;
 
 		for (let i = 0; i < steps; i++) {
 			const {x, z} = this.collision.push(
@@ -575,7 +582,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.position.z += this.velocity.z * deltaTime;
 		}
 
-		this.updateHeight();
+		this.updateHeight(deltaTime);
 		this.camera.position.y += this.bobOffset;
 		this.updateFieldOfView();
 

@@ -11,7 +11,7 @@ const HALF = 2.25, DEPTH = 12, GROUND = 3.6, FLOOR = 3.3, ARCADE = 3.2, CURB = .
 const EYE = 1.62, BODY = .24, STEP = .5, WALK = 3.2, RUN = 6.5, FLY = 9, FLY_FAST = 26, GRAVITY = 14, BOUNDS = {x: 60, z: 60, y: 70};
 
 const $ = id => document.getElementById(id), phone = matchMedia('(pointer:coarse)').matches;
-const load = Partmoor.createLoading({title: '樣品街', first: 'list', text: {slow: '網路有點慢，再等一下…', fail: '載入失敗，可能是網路斷了。', reload: '重新整理'}, steps: {
+const load = Partmoor.createLoading({title: '《鐵皮末日》', first: 'list', text: {slow: '網路有點慢，再等一下…', fail: '載入失敗，可能是網路斷了。', reload: '重新整理'}, steps: {
 	list: {at: .05, next: .15, sec: 2, msg: '讀零件清單…'}, parts: {at: .15, next: .7, sec: 5, msg: '下載零件…'}, build: {at: .75, next: .97, sec: 3, msg: '蓋房子…'}}});
 
 const FRONT = {w: 'front_wide', t: 'front_two', b: 'front_balcony'};

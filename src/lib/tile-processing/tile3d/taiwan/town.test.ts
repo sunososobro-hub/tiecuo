@@ -1,7 +1,13 @@
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
+import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+
+// Not modules jest can read; only roofs and rotated surfaces need them
+jest.mock('~/lib/math/OMBB', () => ({}));
+jest.mock('straight-skeleton', () => ({}));
 
 const Size = 611;
 const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));
@@ -14,7 +20,13 @@ const grid = Array.from({length: 8}, (_, i) => 40 + i * 75).flatMap((v, i) => [
 ]);
 const field = [[200, 200], [330, 200], [330, 330], [200, 330], [200, 200]];
 
-function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = () => 0): Tile3DInstance[] {
+const flat = (): number => 0;
+
+function build(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat): Tile3DInstance[] {
+	return <Tile3DInstance[]>buildAll(polylines, areas, getHeight).filter(feature => feature.type === 'instance');
+}
+
+function buildAll(polylines: any[], areas: any[] = [], getHeight: (x: number) => number = flat): Tile3DFeature[] {
 	const handler = new TaiwanTownHandler({nodes: [], polylines, areas} as VectorFeatureCollection, 54822, 28050);
 	handler.setMercatorScale(1);
 	const request = handler.getRequestedHeightPositions();
@@ -70,5 +82,16 @@ describe('Taiwan town', () => {
 		expect(build([road(1, [[0, 300], [Size, 300]])])).toHaveLength(0);
 		expect(build(grid.map((r, i) => road(i, r.nodes.map((n: any) => [n.x, n.y]), 'motorway')))).toHaveLength(0);
 		expect(build(grid, [], x => x)).toHaveLength(0);
+	});
+
+	it('should put concrete under every house and mark built-up land inside the tile, only in towns', () => {
+		const features = buildAll(grid);
+		const count = (type: string): number => features.filter(feature => feature.type === type).length;
+		const mask = <Tile3DTerrainMaskGeometry>features.find(feature => feature.type === 'mask');
+
+		expect(count('projected')).toBe(count('instance'));
+		expect(Math.min(...mask.positionBuffer)).toBeGreaterThanOrEqual(0);
+		expect(Math.max(...mask.positionBuffer)).toBeLessThanOrEqual(Size + 0.5);
+		expect(buildAll([road(1, [[0, 300], [Size, 300]])])).toHaveLength(0);
 	});
 });

@@ -1,8 +1,7 @@
 #include <versionPrecision>
 #include <gBufferOut>
 
-#define USED_TEXTURE_SCALE 8000.
-#define GRASS_SCALE 8.
+#define GRASS_SIZE 4.
 
 in vec4 vNormalUV;
 in vec2 vDetailUV;
@@ -58,6 +57,7 @@ uniform sampler2D tWaterNormal;
 #include <textureNoTile>
 #include <sampleWaterNormal>
 #include <RNM>
+#include <ground>
 
 vec3 sampleNormalMap() {
     vec2 size = vec2(textureSize(tNormal, 0));
@@ -100,18 +100,6 @@ bool isPointMasked(vec2 maskUV, sampler2D mask) {
     return texelFetch(mask, ivec2(maskUV * size), 0).r > 0.5;
 }
 
-float remap(float value, float from1, float to1, float from2, float to2) {
-    return (value - from1) / (to1 - from1) * (to2 - from2) + from2;
-}
-
-// http://untitledgam.es/2017/01/height-blending-shader/
-vec3 heightblend(vec3 input1, float height1, vec3 input2, float height2) {
-    float height_start = max(height1, height2) - 0.02;
-    float level1 = max(height1 - height_start, 0.);
-    float level2 = max(height2 - height_start, 0.);
-    return ((input1 * level1) + (input2 * level2)) / (level1 + level2);
-}
-
 void main() {
     if (edgeFactor() > 0.9) {
         //discard;
@@ -148,8 +136,15 @@ void main() {
     }
 
     vec2 normalizedTileUV = fract(vDetailUV / (TILE_SIZE * DETAIL_UV_SCALE));
-    vec3 detailNormal = textureNoTile(tDetailNoise, tDetailMaps, 1., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE);
-    vec3 detailColor = textureNoTile(tDetailNoise, tDetailMaps, 0., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE) * vBiomeColor;
+    // Mercator meters
+    vec2 groundPosition = normalizedTileUV * TILE_SIZE * DETAIL_UV_SCALE;
+    float pixelSize = length(fwidth(vDetailUV));
+
+    // Fields are patchy: some places drier, some darker
+    float dryness = groundNoise(groundPosition / 60.) * 0.45 + groundNoise(groundPosition / 13.) * 0.3 + groundNoise(groundPosition / 2.1) * 0.25;
+    vec3 detailNormal = groundTexture(tDetailMaps, 1., groundPosition, GRASS_SIZE).rgb;
+    vec3 detailColor = groundTexture(tDetailMaps, 0., groundPosition, GRASS_SIZE).rgb * mix(vBiomeColor, vec3(0.42, 0.47, 0.23), 0.65);
+    detailColor *= mix(vec3(0.95, 1.05, 0.95), vec3(1.42, 1.3, 1.35), smoothstep(0.25, 0.75, dryness));
 
     vec3 waterUV = vec3(0);
     waterUV.xy = transformWater0.xy + vWaterUV * transformWater0.zw;
@@ -164,18 +159,34 @@ void main() {
 
     outColor = vec4(detailColor, 1);
     outGlow = vec3(0);
-    outNormal = packNormal(getNormal(detailNormal));
     outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
 
-    usageFactor = remap(usageFactor, -0.2, 2., 0., 1.);
+    // Built-up land: patches of concrete, soil and weeds
+    if (usageFactor > 0.) {
+        vec3 yard = groundYard(groundPosition, 0.5 * smoothstep(0., 0.8, usageFactor), pixelSize);
+        vec3 concrete = groundTexture(tUsageMaps, 0., groundPosition, 3.).rgb * yard.z;
+        vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
+        vec3 weeds = groundTexture(tUsageMaps, 4., groundPosition, 2.).rgb;
+        // Uneven growth, or it looks like a lawn
+        weeds *= mix(vec3(0.62, 0.72, 0.7), vec3(1.38, 1.18, 1.2), groundNoise(groundPosition / 0.45) * 0.5 + groundNoise(groundPosition / 2.6 + 7.) * 0.5);
+        float weedHeight = clamp(weeds.g * 2.2 - 0.35, 0., 1.);
+        float weedFactor = groundBlend(yard.y, soil.r, weedHeight, 0.2);
+        // Weeds hang over the edge of the concrete
+        float concreteFactor = smoothstep(0.25, 0.75, yard.x - weedHeight * 0.3 * (1. - yard.x));
 
-    vec3 usedTerrainColor = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 0)).rgb;
-    float usedTerrainHeight = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 1)).r;
+        vec3 usedColor = mix(mix(soil, weeds, weedFactor), concrete, concreteFactor);
+        vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
+        vec3 concreteNormal = groundTexture(tUsageMaps, 1., groundPosition, 3.).rgb;
+        vec3 usedNormal = mix(mix(soilNormal, detailNormal, weedFactor), concreteNormal, concreteFactor);
+        float edge = groundBlend(usageFactor, groundNoise(groundPosition / 0.6), 0.5, 0.3);
 
-    outColor.rgb = heightblend(outColor.rgb, 1. - usageFactor, usedTerrainColor, usedTerrainHeight);
+        outColor.rgb = mix(outColor.rgb, usedColor, edge);
+        detailNormal = mix(detailNormal, usedNormal, edge);
+    }
+
+    outNormal = packNormal(getNormal(detailNormal));
 
     if (waterFactor > 0.5) {
-        vec2 normalizedTileUV = fract(vDetailUV / (TILE_SIZE * DETAIL_UV_SCALE));
         normalizedTileUV = vec2(normalizedTileUV.y, 1. - normalizedTileUV.x);
 
         vec3 waterNormal = sampleWaterNormal(tWaterNormal, tDetailNoise, normalizedTileUV, time);

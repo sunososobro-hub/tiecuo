@@ -53,6 +53,7 @@ export default function createProjectedMeshTexture(renderer: AbstractRenderer): 
 		'sandRoadDiffuse', 'sandRoadNormal', 'sandRoadMask',
 		'railwayTopDiffuse', 'railwayNormal', 'railwayMask',
 		'railDiffuse', 'railwayNormal', 'railwayMask',
-		'pitchGenericDiffuse', 'pitchGenericNormal', 'commonMask'
+		'pitchGenericDiffuse', 'pitchGenericNormal', 'commonMask',
+		'concreteDiffuse', 'concreteNormal', 'concreteMask'
 	]);
 }

@@ -1,6 +1,13 @@
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
+import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
+import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
+import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
+import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -28,6 +35,14 @@ const AlleyWidth: [number, number] = [2.2, 4.5];
 const RepeatProbability = 0.35;
 const MaxSlope = 3.5;
 const RetryStep = 1.5;
+
+/** Built-up land: blots of this radius along roads, more of them the more houses there are */
+const BlotRadius: [number, number] = [22, 62];
+const BlotSpacing = 16;
+/** Concrete around a house: up to the road, and a yard behind it */
+const FrontSlab = 0.6;
+const YardDepth: [number, number] = [1.2, 4.5];
+const SlabTextureSize = 3;
 
 interface Path {
 	points: [number, number][];
@@ -121,6 +136,7 @@ function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boo
 export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
+	private blots: number[] = [];
 
 	public constructor(
 		private readonly collection: VectorFeatureCollection,
@@ -165,8 +181,17 @@ export default class TaiwanTownHandler implements Handler {
 		};
 	}
 
-	public getFeatures(): Tile3DInstance[] {
-		return this.houses.map(house => ({
+	public getFeatures(): Tile3DFeature[] {
+		const features: Tile3DFeature[] = this.houses.map(house => this.createSlab(house));
+
+		if (this.blots.length > 0) {
+			features.push(<Tile3DTerrainMaskGeometry>{
+				type: 'mask',
+				positionBuffer: new Float32Array(this.blots.map(v => v * this.mercatorScale))
+			});
+		}
+
+		features.push(...this.houses.map(house => (<Tile3DInstance>{
 			type: 'instance',
 			instanceType: `house${house.recipe}`,
 			x: house.x * this.mercatorScale,
@@ -174,7 +199,70 @@ export default class TaiwanTownHandler implements Handler {
 			z: house.z * this.mercatorScale,
 			scale: this.mercatorScale,
 			rotation: Math.atan2(house.fx, house.fz)
+		})));
+
+		return features;
+	}
+
+	private createSlab(house: House): Tile3DFeature {
+		const rnd = new SeededRandom(Math.floor(house.x * 131 + house.z * 17));
+		const back = -HouseDepth - YardDepth[0] - rnd.generate() * (YardDepth[1] - YardDepth[0]);
+		const half = HouseWidth / 2;
+		const builder = new Tile3DProjectedGeometryBuilder();
+
+		builder.addRing(Tile3DRingType.Outer, [
+			[-half, FrontSlab], [half, FrontSlab], [half, back], [-half, back], [-half, FrontSlab]
+		].map(([x, z]) => {
+			const [worldX, worldZ] = this.toWorld(house, x, z);
+
+			return new Vec2(worldX * this.mercatorScale, worldZ * this.mercatorScale);
 		}));
+		builder.setZIndex(ZIndexMap.Construction);
+		builder.addPolygon({
+			height: 0,
+			textureId: ProjectedTextures.Concrete,
+			uvScale: SlabTextureSize * this.mercatorScale
+		});
+
+		return builder.getGeometry();
+	}
+
+	/** Land around town roads is concrete, soil and weeds instead of grass: triangles of a mask, overlapping */
+	private createBlots(roads: Path[], density: (x: number, z: number) => number, size: number): number[] {
+		const triangles: number[] = [];
+		const clamp = (v: number): number => Math.min(size, Math.max(0, v));
+
+		for (const {points, id} of roads) {
+			const rnd = new SeededRandom(Math.floor((id % 1e6) * 11 + points[0][0] * 7 + points[0][1] * 5));
+
+			for (let i = 0; i < points.length - 1; i++) {
+				const length = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+				const steps = Math.ceil(length / BlotSpacing);
+
+				for (let j = 0; j < steps; j++) {
+					const t = (j + rnd.generate()) / steps;
+					const x = points[i][0] + (points[i + 1][0] - points[i][0]) * t;
+					const z = points[i][1] + (points[i + 1][1] - points[i][1]) * t;
+					const radius = BlotRadius[0] + rnd.generate() * (BlotRadius[1] - BlotRadius[0]);
+					const turn = rnd.generate() * Math.PI;
+
+					if (rnd.generate() > density(x, z) * 1.5) {
+						continue;
+					}
+
+					const corners = Array.from({length: 7}, (_, k) => [
+						clamp(x + Math.cos(turn + k * Math.PI * 2 / 7) * radius),
+						clamp(z + Math.sin(turn + k * Math.PI * 2 / 7) * radius)
+					]);
+
+					for (let k = 1; k < 6; k++) {
+						triangles.push(...corners[0], ...corners[k + 1], ...corners[k]);
+					}
+				}
+			}
+		}
+
+		return triangles;
 	}
 
 	private toWorld({x, z, fx, fz}: House, localX: number, localZ: number): [number, number] {
@@ -213,6 +301,7 @@ export default class TaiwanTownHandler implements Handler {
 		const paths = this.getPaths();
 		const roads = paths.filter(path => path.roadClass !== null);
 		const density = this.getDensityMap(roads, size);
+		this.blots = this.createBlots(roads, density, size);
 		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
 		const areas = new Grid<[number, number][]>();
 		const houseGrid = new Grid<House>();

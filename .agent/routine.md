@@ -19,6 +19,7 @@
 4. 做一塊。15 分鐘內先 push，單子上留一行：時間、做完什麼、下一步。
 5. 檢查：`npm ci && npm run typecheck && npm run lint && npm test && npm run build`。本來就紅的不算你的，PR 裡寫出來。這條分支的 PR 沒有 CI，一定要自己跑。
 6. 改到畫面：`node tools/preview.mjs <資料夾>` 拍改前改後並看過；拍不到就寫「沒看過畫面」。
+- 改到畫面的 PR，在 `src/changes.json` 最上面那版加一行白話（中文、看得到的變化）；新的一天開新的一版放最上面。
 7. 檢查過了就自己合進 `main`。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
 8. 合完放掉 `claimed`，整張做完才關單；`docs/next.md` 有對應列就打勾。
 - 審核：`needs-opus` 的 PR 照對錯和上面的規則看，不審自己寫的。

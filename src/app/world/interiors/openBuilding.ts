@@ -4,7 +4,7 @@ import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import type {Furniture} from "./furnish";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
-// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
+// apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
 
 export const WallThickness = 0.2;
 export const RoomHeight = 3.4;
@@ -344,20 +344,6 @@ export default function openBuilding(
 		quad(
 			[[x, level, z], [x2, level, z2], [x2, level + doorHeight, z2], [x, level + doorHeight, z]],
 			[dx * facing, 0, dz * facing], ExtrudedTextures.FacadePlasterWall, [150, 120, 95]
-		);
-	}
-
-	// The door itself, standing open into the room. Closing and locking it is not here yet
-	const hinge = [ax + dx * from + inX * WallThickness, az + dz * from + inZ * WallThickness];
-	const free = [hinge[0] + inX * DoorWidth, hinge[1] + inZ * DoorWidth];
-
-	for (const facing of [1, -1]) {
-		quad(
-			[
-				[hinge[0], level + FloorLift, hinge[1]], [free[0], level + FloorLift, free[1]],
-				[free[0], level + doorHeight, free[1]], [hinge[0], level + doorHeight, hinge[1]]
-			],
-			[dx * facing, 0, dz * facing], ExtrudedTextures.FacadePlasterWall, [120, 82, 52]
 		);
 	}
 

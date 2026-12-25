@@ -6,6 +6,7 @@ import CursorStyleSystem from './systems/CursorStyleSystem';
 import SystemManager from "./SystemManager";
 import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
+import DoorSystem from "./systems/DoorSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
 import MapWorkerSystem from "./systems/MapWorkerSystem";
@@ -51,6 +52,7 @@ class App {
 				TileObjectsSystem,
 				PeopleSystem,
 				FurnitureSystem,
+				DoorSystem,
 				SlippyMapSystem,
 				VehicleSystem,
 				RenderSystem,

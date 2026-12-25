@@ -200,7 +200,7 @@ export default class HouseModels {
 
 		const {left, right, top: doorTop} = HouseDoorway;
 		builder.addPart(cutDoorway(parts.get(house.shutter), left, right, doorTop), sockets('arcade', 'shutter')[0], house.shutterColor);
-		this.addDoor(builder);
+		this.addDoorFrame(builder);
 
 		// The part of a closed shutter has no back: from inside one would look right through it
 		if (house.shutter === 'shutter') {
@@ -271,17 +271,15 @@ export default class HouseModels {
 		return builder.build(this.getBoundingBox(house));
 	}
 
-	/** The frame of the doorway in the shutter, and the door standing open along the side wall */
-	private static addDoor(builder: HouseBuilder): void {
-		const {left, right, top, leaf} = HouseDoorway;
+	/** The frame of the doorway in the shutter. The door in it opens and shuts, so it is drawn by DoorSystem */
+	private static addDoorFrame(builder: HouseBuilder): void {
+		const {left, right, top} = HouseDoorway;
 		const [floor, lintel, post] = [HouseCurb, HouseCurb + top, 0.05];
 		const [front, back] = [-ArcadeDepth + 0.02, -ArcadeDepth - 0.2];
 
 		builder.addBox([left - post, floor, back], [left, lintel, front], DoorFrame);
 		builder.addBox([right, floor, back], [right + post, lintel, front], DoorFrame);
 		builder.addBox([left - post, lintel, back], [right + post, lintel + post, front], DoorFrame, 1, '');
-		builder.addBox([left - post, floor + 0.01, back - leaf], [left, lintel - 0.02, back], DoorWood);
-		builder.addBox([left, floor + 1, back - leaf + 0.08], [left + 0.05, floor + 1.05, back - leaf + 0.2], Steel, 1, '');
 	}
 
 	/** Reaches into the ground, for houses on a slope */
@@ -332,7 +330,7 @@ export default class HouseModels {
 		const {left, right, top: doorTop} = HouseDoorway;
 		builder.addQuad([
 			[left, HouseCurb, -3.13], [right, HouseCurb, -3.13], [right, HouseCurb + doorTop, -3.13], [left, HouseCurb + doorTop, -3.13]
-		], Shade, 0.25);
+		], DoorWood, 0.8);
 
 		// Upper floors
 		builder.addBox([-Half, HouseGroundFloor, -HouseDepth], [Half, top + 1.06, 0], Cement, DirtBrightness, 'tdf');

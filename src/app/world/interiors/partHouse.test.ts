@@ -1,6 +1,7 @@
 import {describe, expect, it} from "@jest/globals";
 import MathUtils from "~/lib/math/MathUtils";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
+import {useDoor} from "~/app/world/interiors/doors";
 import cutDoorway from "~/app/objects/models/cutDoorway";
 import {GLBGeometry} from "~/app/objects/models/parseGLB";
 import {ArcadeDepth, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -55,8 +56,29 @@ describe('a townhouse made of parts', () => {
 		return {x, z};
 	};
 	const doorX = (HouseDoorway.left + HouseDoorway.right) / 2;
+	const openDoors = (): void => collision.getDoors(tile).forEach(({state}) => state.isOpen = true);
+
+	it('is shut until its door is opened, and again after it is shut', () => {
+		const {state} = collision.findDoor(...toWorld(0, doorX, -ArcadeDepth + 0.8));
+		const [x, z] = toWorld(0, doorX, -ArcadeDepth - 2);
+		const getDistance = (): number => {
+			const end = walk(0, [doorX, 1], [doorX, -ArcadeDepth - 2]);
+
+			return Math.hypot(end.x - x, end.z - z);
+		};
+
+		expect(collision.findDoor(...toWorld(0, doorX, 2))).toBeNull();
+		expect(getDistance()).toBeGreaterThan(1.8);
+		state.isLocked = false;
+		useDoor(state);
+		expect(getDistance()).toBeLessThan(0.6);
+		useDoor(state);
+		expect(getDistance()).toBeGreaterThan(1.8);
+	});
 
 	it('is walked into through its door, in every house', () => {
+		openDoors();
+
 		for (let i = 0; i < Count; i++) {
 			const end = walk(i, [doorX, 1], [doorX, -ArcadeDepth - 2]);
 			const [x, z] = toWorld(i, doorX, -ArcadeDepth - 2);

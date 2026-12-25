@@ -58,6 +58,9 @@ export default class ControlsSystem extends System {
 	private activeNavigator: ControlsNavigator = null;
 	private walkSounds: WalkSounds;
 
+	/** What the walking person bumps into, and the doors. Null until the first update */
+	public collision: WalkCollision = null;
+
 	public constructor() {
 		super();
 
@@ -89,9 +92,9 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		const collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
-		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, collision);
-		this.walkSounds = new WalkSounds(this.camera, collision, terrainHeightProvider);
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
+		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision);
+		this.walkSounds = new WalkSounds(this.camera, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 
 		this.activeNavigator = this.slippyNavigator;

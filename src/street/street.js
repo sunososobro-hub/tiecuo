@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {planInterior, floorAt} from './interior.js';
 
-const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96;
+const LIBRARY = 'https://models.jovenven.com/', SHELF = 'styles/taiwan/lowpoly/', FURNITURE = 'styles/modern/realistic/', TILE = 'base/textures/surface/wall_tile_1024_', TILE_SIZE = .96, TEXTURE_SIZE = 1.6;
 const HALF = 2.25, DEPTH = 12, GROUND = 3.6, FLOOR = 3.3, ARCADE = 3.2, CURB = .15, ROAD = 9;      // sizes of the house parts, metres
-const EYE = 1.62, CROUCH = .95, BODY = .24, STEP = .5, WALK = 3.2, RUN = 6.5, FLY = 9, FLY_FAST = 26, GRAVITY = 14, BOUNDS = {x: 60, z: 60, y: 70};
+const EYE = 1.62, BODY = .24, STEP = .5, WALK = 3.2, RUN = 6.5, FLY = 9, FLY_FAST = 26, GRAVITY = 14, BOUNDS = {x: 60, z: 60, y: 70};
 
 const $ = id => document.getElementById(id), phone = matchMedia('(pointer:coarse)').matches;
 const load = Partmoor.createLoading({title: '樣品街', first: 'list', text: {slow: '網路有點慢，再等一下…', fail: '載入失敗，可能是網路斷了。', reload: '重新整理'}, steps: {
@@ -43,7 +44,33 @@ async function main() {
 	const scene = new THREE.Scene(), renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, powerPreference: 'high-performance'});
 	renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82;
 
-	const piles = new Map(), walls = [], houses = [];
+	const piles = new Map(), walls = [], houses = [], furniture = new Map(), shutters = [];
+	const maps = new Map();
+	const map = (path, kind) => { if (!maps.has(path + kind)) { const t = textures.load(url(`base/textures/${path}_1024_${kind}.webp`), () => window.street && (renderer.shadowMap.needsUpdate = true)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (kind === 'c') t.colorSpace = THREE.SRGBColorSpace; maps.set(path + kind, t); } return maps.get(path + kind); };
+	/** Walls and floors inside; the texture runs on in metres from box to box */
+	function paint({color, texture}, geometry) {
+		const key = 'paint' + color + texture, {position, normal, uv} = geometry.attributes;
+		for (let i = 0; i < position.count; i++) {
+			const flat = Math.abs(normal.getY(i)) > .5, side = Math.abs(normal.getX(i)) > .5;
+			uv.setXY(i, (side ? position.getZ(i) : position.getX(i)) / TEXTURE_SIZE, (flat ? position.getZ(i) : position.getY(i)) / TEXTURE_SIZE);
+		}
+		if (!piles.has(key)) piles.set(key, {material: new THREE.MeshStandardMaterial({color, map: map(texture, 'c'), normalMap: map(texture, 'n'), roughness: .85}), list: []});
+		piles.get(key).list.push(geometry);
+	}
+	/** One roll-up door per house, each its own mesh so it can be opened and closed */
+	function shutter(base, h, solid) {
+		const name = h.shutter === 'shutter_dented' ? h.shutter : 'shutter', group = new THREE.Group(), door = new THREE.Group();
+		for (const {name: kind, material, geometry} of models[name]) {
+			const m = material.clone(); if (kind.startsWith('tint')) m.color.set(h.roll); m.vertexColors = true;
+			const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = mesh.receiveShadow = true; door.add(mesh);
+		}
+		group.applyMatrix4(base.clone().multiply(pose(sockets('arcade', 'shutter')[0]))); group.add(door); scene.add(group);
+		solid(-1.85, -ARCADE - .2, 1.85, -ARCADE - .02, 0, GROUND - .7);
+		const p = new THREE.Vector3(0, 0, 0).applyMatrix4(group.matrix.compose(group.position, group.quaternion, group.scale));
+		const item = {door, wall: walls[walls.length - 1], x: p.x, z: p.z, open: false};
+		shutters.push(item); setShutter(item, h.open);
+	}
+	function setShutter(s, open) { s.open = s.wall.off = open; s.door.scale.y = open ? .1 : 1; s.door.position.y = open ? 2.75 * .9 : 0; renderer.shadowMap.needsUpdate = true; }
 	/** Parts are only collected here; `finish` merges them */
 	function put(name, matrix, tint) {
 		for (const {name: kind, material, geometry} of models[name]) {
@@ -63,9 +90,16 @@ async function main() {
 		const base = pose([x, 0, z, back ? 180 : 0]), at = (name, p, tint) => put(name, base.clone().multiply(pose(p)), tint), sign = back ? -1 : 1;
 		/** a solid box in house coordinates */
 		const solid = (x0, z0, x1, z1, y0, y1) => { const X = [x + sign * x0, x + sign * x1].sort((a, b) => a - b), Z = [z + sign * z0, z + sign * z1].sort((a, b) => a - b); walls.push({x0: X[0], x1: X[1], z0: Z[0], z1: Z[1], y0, y1}); };
-		at('arcade', [0, 0, 0], h.wall); at('room', [0, 0, 0]); at('window_half', sockets('room', 'window_half')[0]); at(h.shutter, sockets('arcade', 'shutter')[0], h.roll);
-		for (const s of [-1, 1]) { solid(s * 1.93, -.5, s * HALF, 0, 0, GROUND); solid(s * 1.85, -ARCADE - .2, s * HALF, -ARCADE, 0, GROUND); solid(s * (HALF - .1), -DEPTH, s * HALF, -ARCADE, 0, GROUND); }
-		solid(-HALF, -DEPTH, HALF, -DEPTH + .12, 0, GROUND); if (h.shutter !== 'shutter_half') solid(-1.85, -ARCADE - .2, 1.85, -ARCADE - .02, 0, GROUND);
+		at('arcade', [0, 0, 0], h.wall);
+		// the inside: its own for every house
+		const plan = planInterior(h.floors, h.seed);
+		for (const b of plan.boxes) paint(b, new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0).translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).applyMatrix4(base));
+		for (const w of plan.solids) solid(w.x0, w.z0, w.x1, w.z1, w.y0, w.y1);
+		for (const o of [...plan.items, ...plan.lamps]) { if (!furniture.has(o.model)) furniture.set(o.model, []); furniture.get(o.model).push(base.clone().multiply(pose([o.x, o.y, o.z, o.turn]))); }
+		at('window_half', [-1.1, 1, -DEPTH, 180]);
+		shutter(base, h, solid);
+
+		for (const s of [-1, 1]) { solid(s * 1.93, -.5, s * HALF, 0, 0, GROUND); solid(s * 1.85, -ARCADE - .2, s * HALF, -ARCADE, 0, GROUND); }
 		let y = GROUND;
 		for (const f of h.floors) {
 			const o = [0, y, 0], front = FRONT[f], caged = random() < .5; at('shell', o); at(front, o, h.wall);
@@ -81,11 +115,11 @@ async function main() {
 			if (h.top === 'room') { at('tin_room', [0, y, -3], h.tin); solid(-2.1, -8.2, 2.1, -3, y, y + 2.8); at('water_tank', add(s, sockets('stair_house', 'water_tank')[0])); }
 			else { at('water_tank', [-1.2, y, -4.4]); at('water_tank_flat', [.9, y, -4.4]); solid(-1.8, -5, 1.95, -3.8, y, y + 2.4); }
 		}
-		houses.push({x0: x - HALF, x1: x + HALF, z0: Math.min(z, z - sign * DEPTH), z1: Math.max(z, z - sign * DEPTH), curb: z + sign * .12, roof: y, half: h.shutter === 'shutter_half', door: z - sign * (ARCADE + .1), x, z, sign});
+		houses.push({x0: x - HALF, x1: x + HALF, z0: Math.min(z, z - sign * DEPTH), z1: Math.max(z, z - sign * DEPTH), curb: z + sign * .12, roof: y, x, z, sign, plan});
 	}
 	let i = 0;
 	for (const [plan, z, back] of [[NORTH, -ROAD / 2, false], [SOUTH, ROAD / 2, true]]) for (const [k, [floors, top]] of plan.entries()) {
-		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length]}); i++;
+		house((k - 4) * HALF * 2, z, back, {floors, top, wall: WALL[(i * 3 + (back ? 2 : 0)) % WALL.length], tin: TIN[(i + (back ? 1 : 0)) % TIN.length], roll: pick(ROLL), cage: pick(CAGE), shutter: SHUTTERS[(k + (back ? 4 : 0)) % SHUTTERS.length], seed: i * 7919 + 31, open: (!back && k === 1) || random() < .5}); i++;
 	}
 	const poleZ = -ROAD / 2 + 1.4;
 	for (const x of [-15.75, 2.25, 20.25]) { put('utility_pole', pose([x, 0, poleZ, 90])); walls.push({x0: x - .2, x1: x + .2, z0: poleZ - .2, z1: poleZ + .2, y0: 0, y1: 10}); }
@@ -103,18 +137,23 @@ async function main() {
 		onLook(dx, dy) { me.yaw -= dx; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy)); }, onTouch() { document.body.classList.add('touch'); hint(); }
 	});
 	const PLACES = [      // name, x, height of the feet, z, yaw, pitch, flying
-		['街上', -17, 0, 1.4, -1.5, .14, false], ['騎樓', -12.6, CURB, -6.1, -1.57, 0, false], ['屋子裡', -13.5, CURB, -13.5, Math.PI, .02, false], ['頂樓', -12.1, GROUND + 3 * FLOOR, -6.2, -1.75, -.2, false], ['空中', -27, 23.4, 27, -.78, -.6, true]];
+		['街上', -17, 0, 1.4, -1.5, .14, false], ['騎樓', -12.6, CURB, -6.1, -1.57, 0, false], ['屋子裡', -13.5, CURB, -8.4, -.12, -.12, false], ['二樓', -13.2, GROUND, -9, .25, -.3, false], ['頂樓', -12.1, GROUND + 3 * FLOOR, -6.2, -1.75, -.2, false], ['空中', -27, 23.4, 27, -.78, -.6, true]];
 	const setFly = on => { me.fly = on; me.fall = 0; $('fly').setAttribute('aria-pressed', on); document.body.classList.toggle('fly', on); hint(); };
 	function go([, x, y, z, yaw, pitch, fly]) { Object.assign(me, {x, y, z, yaw, pitch}); setFly(fly); }
-	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看' + (me.fly ? '，▲▼ 升降' : '') : '點畫面用滑鼠看，WASD 走，Shift 加速，F 切換飛行' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, 7000); }
+	function hint() { $('hint').hidden = false; $('hint').textContent = input.isTouch || phone ? '左邊拖著走，右邊拖著看' + (me.fly ? '，▲▼ 升降' : '') : '點畫面用滑鼠看，WASD 走，Shift 加速，E 開關鐵門，F 切換飛行' + (me.fly ? '，空白上升，Q 下降' : ''); clearTimeout(hint.timer); hint.timer = setTimeout(() => { $('hint').hidden = true; }, 7000); }
 	for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => { go(p); b.blur(); }; $('places').append(b); }
 	{ const b = document.createElement('button'); b.id = 'fly'; b.textContent = '飛行'; b.onclick = () => { setFly(!me.fly); b.blur(); }; $('places').append(b); }
 	for (const k of ['up', 'down']) { const b = $(k); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); lift[k] = true; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { lift[k] = false; }; b.oncontextmenu = e => e.preventDefault(); }
-	addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!me.fly); });
+	addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!me.fly); if (e.code === 'KeyE' && !e.repeat) toggleShutter(); });
+	function toggleShutter() {
+		const s = shutters.filter(s => Math.hypot(s.x - me.x, s.z - me.z) < 3 && me.y < 1).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+		if (s && !(s.open && Math.abs(me.z - s.z) < .4 && Math.abs(me.x - s.x) < 2)) setShutter(s, !s.open);      // never closed on top of the player
+	}
+	{ const b = document.createElement('button'); b.textContent = '鐵門'; b.onclick = () => { toggleShutter(); b.blur(); }; $('places').append(b); }
 
 	const under = () => houses.find(h => me.x > h.x0 && me.x < h.x1 && me.z > h.z0 && me.z < h.z1);
-	function floorHeight() { const h = under(); if (h) return me.y > h.roof - STEP ? h.roof : CURB; return 0; }
-	function blocked(x, z) { return walls.some(w => x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && me.y + 1.6 > w.y0 && me.y + .3 < w.y1); }
+	function floorHeight() { const h = under(); if (h) return me.y > h.roof - STEP ? h.roof : floorAt(h.plan, h.sign * (me.x - h.x), h.sign * (me.z - h.z), me.y, STEP); return 0; }
+	function blocked(x, z) { return walls.some(w => !w.off && x > w.x0 - BODY && x < w.x1 + BODY && z > w.z0 - BODY && z < w.z1 + BODY && me.y + 1.6 > w.y0 && me.y + .3 < w.y1); }
 	function step(dt) {
 		const {x: mx, y: my} = input.move, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), fast = input.held('ShiftLeft') || input.held('ShiftRight');
 		if (me.fly) {
@@ -124,7 +163,7 @@ async function main() {
 			const v = (fast ? RUN : WALK) * dt, dx = (mx * cos - my * sin) * v, dz = (-mx * sin - my * cos) * v, stuck = blocked(me.x, me.z);      // already inside a wall (landed there): let the player walk out
 			if (stuck || !blocked(me.x + dx, me.z)) me.x += dx; if (stuck || !blocked(me.x, me.z + dz)) me.z += dz;
 			const floor = floorHeight(); if (me.y > floor + .02) { me.fall += GRAVITY * dt; me.y = Math.max(floor, me.y - me.fall * dt); } else { me.y += (floor - me.y) * Math.min(1, dt * 12); me.fall = 0; }
-			const h = under(), low = h?.half && Math.abs(me.z - h.door) < .75 && me.y < 1; me.eye += ((low ? CROUCH : EYE) - me.eye) * Math.min(1, dt * 9);
+			me.eye = EYE;
 		}
 		me.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, me.x)); me.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, me.z));
 	}
@@ -133,7 +172,23 @@ async function main() {
 	addEventListener('resize', resize); resize(); go(PLACES[0]); draw(); load.done();
 	let last = performance.now();
 	renderer.setAnimationLoop(now => { step(Math.min(.05, Math.max(0, now - last) / 1000)); last = now; draw(); });
-	window.street = {me, step, draw, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests
+	// furniture comes in after the street is already walkable
+	furnish(scene, url, loader, furniture).then(() => { window.street.furnished = true; }).catch(e => console.error(e));
+	window.street = {me, step, draw, shutters, scene, info: renderer.info.render, stop: () => renderer.setAnimationLoop(null)};      // for tests
+}
+
+/** One InstancedMesh per mesh of each furniture model, for all the places it stands */
+async function furnish(scene, url, loader, furniture) {
+	const index = await fetch(url(FURNITURE + 'index.json')).then(r => r.json()), items = Object.assign({}, ...Object.values(index.categories).map(c => c.items));
+	await Promise.all([...furniture].map(async ([name, places]) => {
+		const root = (await loader.loadAsync(url(FURNITURE + items[name].file))).scene; root.updateMatrixWorld(true);
+		root.traverse(o => {
+			if (!o.isMesh) return;
+			const mesh = new THREE.InstancedMesh(o.geometry, o.material, places.length);
+			places.forEach((m, i) => mesh.setMatrixAt(i, m.clone().multiply(o.matrixWorld)));
+			mesh.receiveShadow = true; scene.add(mesh);
+		});
+	}));
 }
 
 /** One entry per mesh, moved into model space, all with the same attributes so they can be merged */

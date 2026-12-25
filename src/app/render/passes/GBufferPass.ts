@@ -1,3 +1,5 @@
+import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
+import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractMaterial from "~/lib/renderer/abstract-renderer/AbstractMaterial";
 import {
 	UniformFloat1,
@@ -76,6 +78,7 @@ export default class GBufferPass extends Pass<{
 	private terrainMaterial: AbstractMaterial;
 	private treeMaterial: AbstractMaterial;
 	private genericInstanceMaterial: AbstractMaterial;
+	private pictureInstanceMaterial: AbstractMaterial;
 	private advancedInstanceMaterial: AbstractMaterial;
 	private aircraftMaterial: AbstractMaterial;
 	private cameraMatrixWorldInversePrev: Mat4 = null;
@@ -126,6 +129,9 @@ export default class GBufferPass extends Pass<{
 		this.terrainMaterial = new TerrainMaterialContainer(this.renderer).material;
 
 		this.genericInstanceMaterial = new GenericInstanceMaterialContainer(this.renderer).material;
+		// hair is one sheet of strands, seen from both sides
+		this.pictureInstanceMaterial =
+			new GenericInstanceMaterialContainer(this.renderer, RendererTypes.CullMode.None).material;
 		this.genericInstanceMaterial.getUniform<UniformTexture2DArray>('tMap').value =
 			<AbstractTexture2DArray>this.manager.texturePool.get('instance');
 
@@ -437,10 +443,17 @@ export default class GBufferPass extends Pass<{
 			};
 
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
-			const material = materials[config.structure];
+			const picture = instancedObject instanceof GenericInstancedObject ? instancedObject.picture : null;
+			const material = picture ? this.pictureInstanceMaterial : materials[config?.structure ?? InstanceStructure.Generic];
 			const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, instancedObject.matrixWorld);
 
 			this.renderer.useMaterial(material);
+
+			if (picture) {
+				material.getUniform<UniformTexture2DArray>('tMap').value =
+					<AbstractTexture2DArray>this.manager.texturePool.getPicture(picture);
+				material.updateUniform('tMap');
+			}
 
 			material.getUniform('projectionMatrix', 'MainBlock').value = new Float32Array(camera.jitteredProjectionMatrix.values);
 			material.getUniform('modelMatrix', 'MainBlock').value = new Float32Array(instancedObject.matrixWorld.values);

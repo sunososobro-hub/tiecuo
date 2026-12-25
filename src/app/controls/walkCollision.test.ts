@@ -1,0 +1,52 @@
+import {describe, expect, it} from "@jest/globals";
+import WalkCollision, {CollisionTile} from "./WalkCollision";
+
+// One house at (100, 100) facing +z, on flat ground at height 0: front wall of the lot z = 100, back z = 88
+const tile: CollisionTile = {
+	position: {x: 1000, z: 2000},
+	extrudedMesh: {positions: new Float32Array([
+		// An upright 10 m wall of a mapped building, along x = 200
+		200, 0, 100, 200, 0, 120, 200, 10, 120,
+		200, 0, 100, 200, 10, 120, 200, 10, 100
+	])},
+	instanceBuffers: new Map([['house0', {rawLOD0: new Float32Array([100, 0, 100, 1, 0])}]])
+};
+const collision = new WalkCollision(() => [tile], 611);
+const ground = (): number => 0;
+
+/** Walks in steps of 0.25 m and returns where the person ends up */
+function walk(x: number, z: number, dx: number, dz: number, steps: number): {x: number; z: number} {
+	let point = {x, z};
+
+	for (let i = 0; i < steps; i++) {
+		point = collision.push(point.x + dx, point.z + dz, 0, 0.4);
+	}
+
+	return point;
+}
+
+describe('WalkCollision', () => {
+	it('stops at the back wall of a house', () => {
+		expect(walk(1100, 2080, 0, 0.25, 100).z).toBeCloseTo(2087.6, 3);
+	});
+
+	it('lets the person into the arcade, not further', () => {
+		expect(walk(1100, 2105, 0, -0.25, 100).z).toBeCloseTo(2097.2, 3);
+	});
+
+	it('stops at a wall of a mapped building and slides along it', () => {
+		const end = walk(1195, 2105, 0.2, 0.1, 40);
+
+		expect(end.x).toBeCloseTo(1199.6, 3);
+		expect(end.z).toBeCloseTo(2109, 3);
+	});
+
+	it('moves a click on a roof to the nearest open spot', () => {
+		expect(collision.isIndoors(1100, 2094, 0)).toBe(true);
+
+		const spot = collision.findOutdoors(1101, 2094, ground, 0.4);
+
+		expect(collision.isIndoors(spot.x, spot.z, 0)).toBe(false);
+		expect(Math.hypot(spot.x - 1101, spot.z - 2094)).toBeLessThan(2.5);
+	});
+});

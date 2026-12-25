@@ -1,3 +1,5 @@
+import {Home} from "./Settlement";
+
 /** People strolling around a point. Plain numbers only: no drawing here */
 export interface Walker {
 	x: number;
@@ -8,6 +10,20 @@ export interface Walker {
 	walking: boolean;
 	/** Fraction of the current motion, 0..1 */
 	phase: number;
+	/** Nowhere to be right now: not drawn */
+	hidden?: boolean;
+	/** Somebody of the book of households, who stays around this home. Without it: a passer-by */
+	resident?: {id: string; home: Home};
+}
+
+/** Where people may be. See Settlement */
+export interface Town {
+	allows(x: number, z: number): boolean;
+	count(x: number, z: number, radius: number): number;
+	/** Homes whose people are to be met around the point */
+	getHomes?(x: number, z: number, radius: number): Home[];
+	/** Where everybody has a home, there are no passers-by */
+	isHomesOnly?(x: number, z: number): boolean;
 }
 
 const Count = 30;
@@ -19,14 +35,116 @@ export const WalkSpeed = 1.2;
 /** Metres covered by one whole walking motion (two steps) */
 const StrideLength = 1.4;
 const IdleSeconds = 4;
+/** A careful person steps away from somebody closer than this, metres */
+const KeepAway = 2.5;
+const PeoplePerBuilding = 2;
+const PlaceTries = 8;
+/** 估：同一時間在外面走動的人佔幾成，其他人在家裡或出門了 */
+const OutShare = 0.3;
+/** How far from the walls of their home people stroll, metres */
+const HomeReach = 15;
+const DoorStep = 2;
+/** Seconds between two looks at who lives around here */
+const RosterSeconds = 1;
+const Anywhere: Town = {allows: () => true, count: () => Count};
+
+/** 0..1, always the same for the same words */
+function getShare(text: string): number {
+	let hash = 0x811C9DC5;
+
+	for (let i = 0; i < text.length; i++) {
+		hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+	}
+
+	hash = Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B);
+
+	return ((hash ^ (hash >>> 13)) >>> 0) / 2 ** 32;
+}
 
 export default class Crowd {
 	public walkers: Walker[] = [];
+	private rosterWait: number = 0;
 
-	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
+	public constructor(
+		private readonly looks: number,
+		private readonly random: () => number = Math.random,
+		private readonly town: Town = Anywhere
+	) {
 	}
 
+	private allows(walker: Walker, x: number, z: number): boolean {
+		return this.town.allows(x, z) && (Boolean(walker.resident) || !this.town.isHomesOnly?.(x, z));
+	}
+
+	/** Somebody in front of their own home. The same person always looks the same and comes from the same side */
+	private leaveHome(id: string, home: Home, scale: number): Walker {
+		const angle = getShare(`${id} side`) * Math.PI * 2;
+		const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+		// from the middle to the wall in that direction
+		const wall = Math.min(home.halfX / Math.abs(dx || 1e-6), home.halfZ / Math.abs(dz || 1e-6));
+		const distance = wall + DoorStep * scale;
+
+		return {
+			x: home.x + dx * distance,
+			z: home.z + dz * distance,
+			heading: angle,
+			look: Math.floor(getShare(`${id} look`) * this.looks),
+			walking: getShare(`${id} walks`) >= IdleShare,
+			phase: this.random(),
+			resident: {id, home}
+		};
+	}
+
+	/** Lets the people who live around the point take the places of passers-by */
+	private callResidents(x: number, z: number, scale: number): void {
+		const here = new Set(this.walkers.map(walker => walker.resident?.id));
+		const free = this.walkers.flatMap((walker, i) => walker.resident ? [] : [i]);
+		const out: {id: string; share: number; home: Home}[] = [];
+
+		for (const home of this.town.getHomes?.(x, z, Spread * scale) ?? []) {
+			for (const {id} of home.residents) {
+				const share = getShare(id);
+
+				if (share < OutShare && !here.has(id)) {
+					out.push({id, share, home});
+				}
+			}
+		}
+
+		// more people than places: the same ones win every time
+		out.sort((a, b) => a.share - b.share);
+
+		for (const {id, home} of out.slice(0, free.length)) {
+			this.walkers[free.shift()] = this.leaveHome(id, home, scale);
+		}
+	}
+
+	/** Has gone far enough from home, and is still going */
+	private isLeaving({resident: {home}, x, z}: Walker, nextX: number, nextZ: number, scale: number): boolean {
+		const reach = Math.hypot(home.halfX, home.halfZ) + HomeReach * scale;
+		const next = Math.hypot(nextX - home.x, nextZ - home.z);
+
+		return next > reach && next > Math.hypot(x - home.x, z - home.z);
+	}
+
+	/** A spot in town around the point; hidden if none is found */
 	private place(x: number, z: number, scale: number, index: number): Walker {
+		let walker: Walker;
+
+		for (let i = 0; i < PlaceTries; i++) {
+			walker = this.pick(x, z, scale, index);
+
+			if (this.allows(walker, walker.x, walker.z)) {
+				return walker;
+			}
+		}
+
+		walker.hidden = true;
+
+		return walker;
+	}
+
+	private pick(x: number, z: number, scale: number, index: number): Walker {
 		const angle = this.random() * Math.PI * 2;
 		const distance = (Near + Math.sqrt(this.random()) * (Spread - Near)) * scale;
 
@@ -43,17 +161,38 @@ export default class Crowd {
 	/**
 	 * @param scale map units per metre here (the map is stretched away from the equator)
 	 */
-	public update(x: number, z: number, scale: number, deltaTime: number): void {
+	public update(x: number, z: number, scale: number, deltaTime: number, wary: (walker: Walker) => boolean = (): boolean => false): void {
 		while (this.walkers.length < Count) {
 			this.walkers.push(this.place(x, z, scale, this.walkers.length));
 		}
 
+		this.rosterWait -= deltaTime;
+
+		if (this.rosterWait <= 0) {
+			this.rosterWait = RosterSeconds;
+			this.callResidents(x, z, scale);
+		}
+
+		// a lone farmhouse has a couple of people, not a whole street of them
+		const most = this.town.count(x, z, Spread * scale) * PeoplePerBuilding;
+
 		for (let i = 0; i < this.walkers.length; i++) {
 			const walker = this.walkers[i];
+			const far = Math.hypot(walker.x - x, walker.z - z) > Lost * scale;
 
-			if (Math.hypot(walker.x - x, walker.z - z) > Lost * scale) {
+			if (i >= most && !walker.resident) {
+				walker.hidden = true;
+				continue;
+			}
+
+			if (far || walker.hidden || !this.allows(walker, walker.x, walker.z)) {
 				this.walkers[i] = this.place(x, z, scale, i);
 				continue;
+			}
+
+			if (Math.hypot(walker.x - x, walker.z - z) < KeepAway * scale && wary(walker)) {
+				walker.heading = Math.atan2(walker.x - x, walker.z - z);
+				walker.walking = true;
 			}
 
 			if (!walker.walking) {
@@ -62,8 +201,23 @@ export default class Crowd {
 			}
 
 			walker.heading += (this.random() - 0.5) * deltaTime;
-			walker.x += Math.sin(walker.heading) * WalkSpeed * scale * deltaTime;
-			walker.z += Math.cos(walker.heading) * WalkSpeed * scale * deltaTime;
+			const nextX = walker.x + Math.sin(walker.heading) * WalkSpeed * scale * deltaTime;
+			const nextZ = walker.z + Math.cos(walker.heading) * WalkSpeed * scale * deltaTime;
+
+			if (walker.resident && this.isLeaving(walker, nextX, nextZ, scale)) {
+				const {home} = walker.resident;
+				walker.heading = Math.atan2(home.x - walker.x, home.z - walker.z);
+				continue;
+			}
+
+			// at the edge of town one turns back
+			if (!this.allows(walker, nextX, nextZ)) {
+				walker.heading += Math.PI;
+				continue;
+			}
+
+			walker.x = nextX;
+			walker.z = nextZ;
 			walker.phase = (walker.phase + WalkSpeed * deltaTime / StrideLength) % 1;
 		}
 	}

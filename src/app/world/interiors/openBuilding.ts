@@ -1,8 +1,9 @@
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
+import type {Furniture} from "./furnish";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
-// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture and stairs are not here yet
+// apart from the doorway. Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
 
 export const WallThickness = 0.2;
 export const RoomHeight = 3.4;
@@ -20,7 +21,22 @@ export interface Vertex {
 	localId: number;
 }
 
+export interface RoomWall {
+	ax: number;
+	az: number;
+	bx: number;
+	bz: number;
+	/** The way into the house */
+	inX: number;
+	inZ: number;
+}
+
 export interface OpenedBuilding {
+	/** The outline of the ground floor */
+	walls: RoomWall[];
+	ceilingHeight: number;
+	/** Filled by whoever furnishes the room */
+	furniture?: Furniture[];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
 	/** Floor triangles seen from above, to stand on */
@@ -353,5 +369,11 @@ export default function openBuilding(
 		}
 	}
 
-	return {vertices, floor, floorHeight: level + FloorLift, door};
+	const walls = edges.map(e => {
+		const [inX, inZ] = inward(e);
+
+		return {ax: e[0], az: e[1], bx: e[2], bz: e[3], inX, inZ};
+	});
+
+	return {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
 }

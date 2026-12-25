@@ -1,5 +1,6 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import SeededRandom from "~/lib/math/SeededRandom";
+import getTempleStyle from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 // All sizes are in meters or square meters
 const HouseMinArea = 25;
@@ -40,6 +41,7 @@ export interface IronRoof {
 export interface TaiwanBuildingStyle {
 	descriptor: VectorAreaDescriptor;
 	ironRoof: IronRoof | null;
+	templeRidge?: boolean;
 }
 
 function pick(list: number[], random: number): number {
@@ -52,12 +54,24 @@ function pick(list: number[], random: number): number {
  */
 export default function getTaiwanBuildingStyle(
 	descriptor: VectorAreaDescriptor,
-	{id, area, rectangularity}: {id: number; area: number; rectangularity: number}
+	{id, area, rectangularity, isTestArea}: {id: number; area: number; rectangularity: number; isTestArea?: boolean}
 ): TaiwanBuildingStyle {
 	const result: VectorAreaDescriptor = {...descriptor};
 
 	if (descriptor.type !== 'building' || !descriptor.buildingWindows) {
 		return {descriptor: result, ironRoof: null};
+	}
+
+	// Only where OSM says nothing about its shape, and for now only in the test area
+	if (
+		isTestArea &&
+		descriptor.buildingKind === 'temple' &&
+		descriptor.buildingFoundation &&
+		descriptor.buildingRoofType === 'flat' &&
+		descriptor.buildingRoofMaterial === 'default' &&
+		descriptor.buildingFacadeColor === UntaggedFacadeColor
+	) {
+		return {descriptor: getTempleStyle(result), ironRoof: null, templeRidge: true};
 	}
 
 	// The order of these calls defines how every building looks, append new ones to the end

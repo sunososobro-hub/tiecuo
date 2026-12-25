@@ -55,6 +55,19 @@ export function createSupplyLedger(worldSeed: number = 0): SupplyLedger {
 	return {worldSeed, taken: {}};
 }
 
+/** The one book of this game: whoever takes food or weapons takes it from here */
+export const gameSupplies = createSupplyLedger();
+
+/** 全台食物 as the screen shows it, a guess: the screen marks it so */
+export function formatFood(supplies: Supplies): string {
+	return `約 ${(totalFood(supplies) / 1e8).toFixed(2)} 億人天`;
+}
+
+/** The site of a place found on the map, or null when it keeps no stock (a school, a spring) */
+export function shopSite({shop, id, osmType}: {shop?: ShopType; id: number; osmType?: number}): Site | null {
+	return shop ? {shop, id, osmType} : null;
+}
+
 function emptySupplies(): Supplies {
 	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0};
 }

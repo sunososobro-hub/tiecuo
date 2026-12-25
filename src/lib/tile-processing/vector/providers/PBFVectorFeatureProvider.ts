@@ -14,7 +14,7 @@ import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorT
 
 const proto = require('./pbf/vector_tile.js').Tile;
 
-const PBFTagTypesMap: TagTypesMap = {
+export const PBFTagTypesMap: TagTypesMap = {
 	"@ombb00": TagTypes.Double,
 	"@ombb01": TagTypes.Double,
 	"@ombb10": TagTypes.Double,

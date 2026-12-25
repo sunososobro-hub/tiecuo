@@ -11,7 +11,7 @@ import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'flowerPot' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors` */
 export type ScooterInstanceType = `scooter${number}`;
@@ -203,6 +203,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	betelPalm: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	flowerPot: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 500,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

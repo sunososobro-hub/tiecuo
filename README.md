@@ -21,7 +21,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | 推到 `main`，Cloudflare Pages 自動更新 |
 
-貼圖是自己畫的或用 meshmoor 的 CC0 材質（`tools/own_textures.py`、`tools/ground.py`）；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，`tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 Esri 補。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
+貼圖是自己畫的或用 meshmoor 的 CC0 材質（`tools/own_textures.py`、`tools/ground.py`）；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，`tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 
@@ -74,7 +74,7 @@ Streets GL uses two sources of data to render the map:
 
 - Vector tiles generated from OpenStreetMap data using [modified Planetiler](https://github.com/strandedkitty/planetiler).
 - [2026 年版全臺灣 20 公尺網格 DTM](https://data.gov.tw/dataset/178729), Ministry of the Interior, Taiwan (Open Government Data License 1.0).
-- [Terrain 3D](https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4) tileset by Esri to visualize terrain elevation.
+- [Terrain Tiles](https://registry.opendata.aws/terrain-tiles) (Mapzen, on AWS) where the DTM has no data; [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Vector tiles are generated from the latest OSM data pulled from [Planet.osm](https://planet.openstreetmap.org/) or its mirrors. Water bodies formed by coastlines are filled using Shapefiles from [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/data/water-polygons.html). Currently, there's no automated pipeline to update the vector tiles, so they are updated manually 2-4 times a month.
 

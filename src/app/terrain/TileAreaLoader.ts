@@ -81,6 +81,13 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 		return this.tiles.get(`${x},${y}`);
 	}
 
+	public getLoadedTile(x: number, y: number): T {
+		return this.getTile(x, y);
+	}
+
+	/** Goes up with every tile that arrives */
+	public loadedCount: number = 0;
+
 	private setTile(x: number, y: number, tile: T): void {
 		this.tiles.set(`${x},${y}`, tile);
 	}
@@ -176,6 +183,7 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 		this.tileLoadingCount--;
 
 		this.setTile(x, y, tile);
+		++this.loadedCount;
 		tile.markUsed();
 
 		if (this.tiles.size > this.maxStoredTiles) {

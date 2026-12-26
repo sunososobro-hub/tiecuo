@@ -1,0 +1,125 @@
+import * as THREE from 'three/webgpu';
+import MathUtils from "~/lib/math/MathUtils";
+import TerrainSystem from "~/app/systems/TerrainSystem";
+import Terrain from "~/app/objects/Terrain";
+import {fillRing, RingCells, RingCorners} from "~/app/three/ringGrid";
+
+/** Corners of the finest ring from Mercator 0 to the edge of the world: they are the pixels of the height tiles of zoom 12 */
+const HalfWorld = 2 ** 19;
+const WorldSize = 40075016.68;
+const FineZoom = 12;
+const CoarseZoom = 9;
+/** Tiles that arrive one after the other share an update. Milliseconds */
+const RefillDelay = 250;
+
+/** The height of the ground around the camera, one layer of a texture for each ring. Both the ground and what lies on it read it */
+export default class GroundHeights {
+	public readonly texture: any;
+	/** South-west corners of the rings in meters, absolute */
+	public readonly origins: {x: number; z: number}[] = [];
+	public readonly cellSizes: number[] = [];
+	private readonly keys: string[] = [];
+	private tileCount: number = -1;
+	private lastRefill: number = -Infinity;
+	private isEnabled: boolean = true;
+	private readonly scales: Map<number, number> = new Map();
+
+	public constructor(private readonly terrainSystem: TerrainSystem, ringCount: number) {
+		const data = new Float32Array(RingCorners ** 2 * 4 * ringCount);
+
+		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount);
+		this.texture.format = THREE.RGBAFormat;
+		this.texture.type = THREE.FloatType;
+		this.texture.minFilter = THREE.NearestFilter;
+		this.texture.magFilter = THREE.NearestFilter;
+		this.texture.generateMipmaps = false;
+		this.texture.needsUpdate = true;
+
+		for (let i = 0; i < ringCount; i++) {
+			this.origins.push({x: 0, z: 0});
+			this.cellSizes.push(WorldSize / (HalfWorld * 2) * 2 ** i);
+		}
+	}
+
+	public setEnabled(value: boolean): void {
+		this.isEnabled = value;
+		this.keys.length = 0;
+	}
+
+	public update(terrain: Terrain, now: number): void {
+		const {height0, height1} = this.terrainSystem.areaLoaders;
+		const tileCount = height0.loadedCount * 1000 + height1.loadedCount;
+
+		if (tileCount !== this.tileCount && now - this.lastRefill > RefillDelay) {
+			this.tileCount = tileCount;
+			this.lastRefill = now;
+			this.keys.length = 0;
+		}
+
+		for (let ring = 0; ring < this.origins.length; ring++) {
+			const {position, size} = terrain.children[ring];
+			const cell = this.cellSizes[ring];
+			const x = Math.round((position.x - size / 2) / cell);
+			const z = Math.round((position.z - size / 2) / cell);
+			const key = `${x},${z}`;
+
+			if (this.keys[ring] === key) {
+				continue;
+			}
+
+			this.keys[ring] = key;
+			this.origins[ring].x = x * cell;
+			this.origins[ring].z = z * cell;
+
+			const step = 2 ** ring;
+			const heightAt = this.isEnabled ?
+				(cx: number, cz: number): number => this.getHeight(cx * step, cz * step) :
+				(): number => 0;
+
+			fillRing(this.texture.image.data, ring * RingCorners ** 2 * 4, x, z, cell, heightAt);
+			this.texture.addLayerUpdate(ring);
+			this.texture.needsUpdate = true;
+		}
+	}
+
+	/** The ring a tile lies on, as in `Terrain.getTileParams`. -1 where nothing is drawn on the ground any more */
+	public getRing(centerX: number, centerZ: number, tileSize: number): number {
+		for (let ring = 0; ring < this.origins.length - 1; ring++) {
+			const {x, z} = this.origins[ring];
+			const size = this.cellSizes[ring] * RingCells;
+			const margin = tileSize / 2;
+
+			if (centerX > x - margin && centerX < x + size + margin && centerZ > z - margin && centerZ < z + size + margin) {
+				return ring;
+			}
+		}
+
+		return -1;
+	}
+
+	private getHeight(cornerX: number, cornerZ: number): number {
+		const column = cornerZ + HalfWorld;
+		const row = HalfWorld - cornerX - 1;
+		const fine = this.terrainSystem.terrainHeightProvider.heightLoader.getBitmap(column >> 8, row >> 8, FineZoom, 1);
+
+		if (fine) {
+			return fine.data[(row & 255) * 256 + (column & 255)] * this.getScale(column >> 8, row >> 8, FineZoom);
+		}
+
+		const [x, y] = [column >> 2, row >> 2];
+		const coarse = this.terrainSystem.areaLoaders.height1.getLoadedTile(x >> 9, y >> 9)?.data;
+
+		return coarse ? coarse[(y & 511) * 512 + (x & 511)] * this.getScale(x >> 9, y >> 9, CoarseZoom) : 0;
+	}
+
+	/** Mercator stretches everything with the latitude, heights have to follow */
+	private getScale(x: number, y: number, zoom: number): number {
+		const key = y * 32 + zoom;
+
+		if (!this.scales.has(key)) {
+			this.scales.set(key, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+		}
+
+		return this.scales.get(key);
+	}
+}

@@ -46,69 +46,6 @@ export interface Place {
 	front?: StoreFront;
 }
 
-export function overpassQuery(lat: number, lon: number, radius: number): string {
-	const around = `(around:${radius},${lat.toFixed(5)},${lon.toFixed(5)})`;
-
-	return '[out:json][timeout:25];(' +
-		`nwr["amenity"~"^(hospital|clinic|police|school|marketplace)$"]${around};` +
-		`nwr["amenity"="fast_food"]["cuisine"~"breakfast"]${around};` +
-		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself|grocery|general)$"]${around};` +
-		`nwr["landuse"="military"]${around};` +
-		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
-		`nwr["natural"="spring"]${around};` +
-		`nwr["man_made"="water_well"]${around};` +
-		');out center 300;';
-}
-
-/** How long one server gets before the next is asked */
-const RequestTimeout = 30000;
-
-/**
- * The places from the first server that answers. When none does, the error says why the first one failed:
- * an HTTP status, 逾時, 連不上 or 伺服器忙 (an answer that says itself it is incomplete)
- */
-export async function fetchPlaces(urls: string[], query: string, signal: AbortSignal, request: typeof fetch = fetch): Promise<Place[]> {
-	let reason: string | null = null;
-
-	for (const url of urls) {
-		const attempt = new AbortController();
-		const stop = (): void => attempt.abort();
-		const timer = setTimeout(stop, RequestTimeout);
-		signal.addEventListener('abort', stop);
-
-		try {
-			const response = await request(url, {method: 'POST', body: new URLSearchParams({data: query}), signal: attempt.signal});
-
-			if (!response.ok) {
-				throw new Error(String(response.status));
-			}
-
-			const json = await response.json();
-			const places = parsePlaces(json);
-
-			// Overpass answers 200 with a remark when the query ran out of time or memory: not the same as nothing around
-			if (places.length === 0 && /error/i.test(json.remark ?? '')) {
-				throw new Error('伺服器忙');
-			}
-
-			return places;
-		} catch (e) {
-			if (signal.aborted) {
-				throw e;
-			}
-
-			console.warn('No places with supplies from', url, e);
-			const message = (e as Error).message;
-			reason = reason ?? (attempt.signal.aborted ? '逾時' : /^\d+$|伺服器忙/.test(message) ? message : '連不上');
-		} finally {
-			clearTimeout(timer);
-			signal.removeEventListener('abort', stop);
-		}
-	}
-
-	throw new Error(reason ?? '沒有伺服器');
-}
-
 interface OverpassElement {
 	type?: string;
 	id?: number;

@@ -21,7 +21,9 @@ CALL = '''    processSupply(sourceFeature, features);
 # the same places the game asked Overpass for; the names tell the two big chains apart
 SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, FeatureCollector features) {
     if (!(sourceFeature instanceof OsmSourceFeature) || !(
-      sourceFeature.hasTag("amenity", "hospital", "clinic", "police", "school", "pharmacy", "drinking_water") ||
+      sourceFeature.hasTag("amenity", "hospital", "clinic", "police", "school", "pharmacy", "drinking_water", "marketplace") ||
+      (sourceFeature.hasTag("amenity", "fast_food") &&
+        String.valueOf(sourceFeature.getTag("cuisine")).contains("breakfast")) ||
       sourceFeature.hasTag("shop", "convenience", "supermarket", "hardware", "doityourself", "grocery", "general") ||
       sourceFeature.hasTag("landuse", "military") ||
       sourceFeature.hasTag("natural", "spring") ||
@@ -31,7 +33,7 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
 
     var feature = features.centroid("supply");
 
-    for (var key : new String[]{"amenity", "shop", "landuse", "natural", "man_made", "name", "name:en", "brand", "brand:en", "operator"}) {
+    for (var key : new String[]{"amenity", "cuisine", "shop", "landuse", "natural", "man_made", "name", "name:en", "brand", "brand:en", "operator"}) {
       feature.setAttr(key, sourceFeature.getTag(key));
     }
 

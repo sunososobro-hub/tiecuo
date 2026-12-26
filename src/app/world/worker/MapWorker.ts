@@ -8,6 +8,7 @@ export interface TileRequestParams {
 	isTerrainHeightEnabled: boolean;
 	/** Roads are cut into the land, which only the new engine draws */
 	hasEarthworks: boolean;
+	isForestDense: boolean;
 }
 
 export default class MapWorker {

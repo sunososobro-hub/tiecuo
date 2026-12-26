@@ -65,4 +65,6 @@ export default interface Tile3DBuffers {
 	roads: Float32Array;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
+	/** See `forestRoom.ts` */
+	forestRoom: Uint8Array | null;
 }

@@ -20,4 +20,6 @@ export default interface Tile3DFeatureCollection {
 	roads?: Float32Array;
 	/** How roads change the land; not there where they do not */
 	earthworks?: EarthworksBuffers;
+	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */
+	forestRoom?: Uint8Array;
 }

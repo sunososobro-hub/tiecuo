@@ -10,6 +10,7 @@ export namespace WorkerMessage {
 		overpassEndpoint?: string;
 		isTerrainHeightEnabled?: boolean;
 		hasEarthworks?: boolean;
+		isForestDense?: boolean;
 		height?: Float64Array;
 	}
 

@@ -24,7 +24,10 @@
 	.search {
 		width: calc(100% - 148px);
 	}
+}
 
+// Walking on a phone, upright or sideways: only the round button, the view stays free (#271)
+@media (max-width: 480px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
 	:global(body.walking) .search:not(.search--open) {
 		width: auto;
 

@@ -7,7 +7,12 @@ export function countdownText(secondsLeft: number): string | null {
 		return null;
 	}
 
+	return `天黑前囤貨　還有 ${formatTime(secondsLeft)}`;
+}
+
+/** Minutes and seconds, 4:00 */
+export function formatTime(secondsLeft: number): string {
 	const seconds = Math.ceil(secondsLeft);
 
-	return `天黑前囤貨　還有 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

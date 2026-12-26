@@ -5,6 +5,8 @@ import Vec2 from "~/lib/math/Vec2";
 import {readGame, SaveKey} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
+import Menu from "../menu/menuState";
+import {getGameStorage} from "../debug";
 import System from "../System";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
@@ -45,7 +47,7 @@ export enum NavigationMode {
 /** Null for a new game, or where the browser keeps none */
 function savedHome(): Place | null {
 	try {
-		const game = readGame(localStorage.getItem(SaveKey));
+		const game = readGame(getGameStorage().getItem(SaveKey));
 
 		return game && asHome(game.home, Config.StartPosition);
 	} catch (e) {
@@ -64,6 +66,8 @@ export default class ControlsSystem extends System {
 	private wheelZoomScale: number = 0;
 	private wheelZoomScaleTarget: number = 0;
 	private preferFlight: boolean = true;
+	/** The home page is up: nobody has woken yet */
+	private awaiting: boolean = false;
 	/** The walk began at a link: the address stays, so that a reload comes back there */
 	private walkingFromLink: boolean = false;
 	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
@@ -144,8 +148,29 @@ export default class ControlsSystem extends System {
 			}
 
 			this.updatePositionFromState(this.state);
-			this.wake(startPosition.x, startPosition.y);
+
+			if (Menu.open) {
+				this.awaiting = true;
+			} else {
+				this.wake(startPosition.x, startPosition.y);
+			}
 		}
+	}
+
+	/** Somebody was chosen on the home page: a new one wakes in their town, an old one at their home */
+	private startFromMenu(): void {
+		const start = Menu.takeStart();
+
+		if (!start) {
+			return;
+		}
+
+		this.awaiting = false;
+		const {lat, lon} = start.place ?? Config.StartPosition;
+		const town = MathUtils.degrees2meters(lat, lon);
+		const home = !start.who && savedHome();
+
+		this.wake(home ? home.x : town.x, home ? home.z : town.y);
 	}
 
 	/** Close to the ground means walking there; from higher up it is a view to fly over. ?fly keeps every link a view */
@@ -408,6 +433,11 @@ export default class ControlsSystem extends System {
 	}
 
 	private updateHash(): void {
+		// an address written now would skip the home page on the next visit
+		if (this.awaiting) {
+			return;
+		}
+
 		const [newState, changedByUser] = this.urlHandler.getStateFromHash();
 
 		if (newState && changedByUser) {
@@ -472,6 +502,10 @@ export default class ControlsSystem extends System {
 		if (this.clickedPoint) {
 			this.walkFromMap(this.clickedPoint.x, this.clickedPoint.y);
 			this.clickedPoint = null;
+		}
+
+		if (this.awaiting) {
+			this.startFromMenu();
 		}
 
 		this.activeNavigator.update(deltaTime);

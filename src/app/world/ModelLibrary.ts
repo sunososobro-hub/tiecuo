@@ -24,14 +24,18 @@ interface LibraryFile {
 interface LibraryModel extends LibraryFile {
 	min: number[];
 	max: number[];
+	sockets?: Record<string, number[][]>;
 }
 
 const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 const Textures = libraryTextures.files as Record<string, string>;
-/** Files asked for by their path in the library, and their bundled copies */
-const Files = libraryFiles as Record<string, string>;
+/** The bundled copy of every file, by its path in the library: models and house parts can be asked for that way too */
+const Files: Record<string, string> = {
+	...libraryFiles,
+	...Object.fromEntries([...Object.values(Models), ...Object.values(HouseParts)].map(({path, local}) => [path, local]))
+};
 
 /**
  * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
@@ -96,6 +100,11 @@ export default new class ModelLibrary {
 
 	public async loadModel(name: string): Promise<GLBGeometry> {
 		return this.loadFile(Models[name], name);
+	}
+
+	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
+	public getSockets(name: string): Record<string, number[][]> {
+		return Models[name].sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {

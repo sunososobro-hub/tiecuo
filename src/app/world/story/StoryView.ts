@@ -1,39 +1,46 @@
 import type {Goods, ShopView} from "../../../lib/game/foraging";
+import type {Status} from "../../../lib/game/status";
+import getActionDock from "./ActionDock";
+import {countdownText, formatTime} from "./trialArea";
+import styles from "./Hud.scss";
 
 const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
 
+/** The first day's countdown is on the screen this long at its start and at its end, seconds */
+const FirstCall = 20;
+const LastCall = 60;
+
 /** The phone's news and what a neighbour says, as plain boxes over the map. Same look as `/street/` */
 export default class StoryView {
-	private readonly news = StoryView.box('z-index:40;top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
-	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
-	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
+	private readonly news = StoryView.box('z-index:40;top:76px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
+	private readonly speech = StoryView.box('bottom:56px;left:50%;transform:translateX(-50%);max-width:min(82vw,440px);background:#000c;color:#fff');
 	private readonly timers = new Map<HTMLElement, number>();
-	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;pointer-events:auto;background:#000c;color:#fff');
-	private readonly bodyText = document.createElement('span');
+	private readonly status = document.createElement('button');
+	private readonly line = StoryView.span(styles.status__line);
+	private readonly warning = StoryView.span(styles.status__warning);
+	/** The time left on the first day, and the shop one stands at */
+	private readonly note = StoryView.span(styles.status__note);
+	private readonly shopNote = StoryView.span(styles.status__note);
+	private readonly details = document.createElement('dl');
+	private detailsText = '';
+	private countdownText: string = null;
+	private isOpen = false;
+	private readonly dock = getActionDock();
+	/** The keys of the buttons made here, to take them all away at once */
+	private readonly keys = new Set<string>();
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
-	/** The same for a button at a shop, or T, Y, U for food, water and medicine */
+	/** The same for a button at a shop, or T, Y, B for food, water and medicine */
 	public onTake: (goods: Goods) => void = () => {};
-	private readonly shop = document.createElement('div');
-	private readonly shopText = document.createElement('span');
-	private readonly takeButtons = ShopKeys.map(([goods]) => StoryView.button('', () => this.onTake(goods)));
 	/** The button or H was pressed at home */
 	public onHome: () => void = () => {};
-	private readonly homeButton = StoryView.button('', () => this.onHome());
 	/** The button or J was pressed beside a home */
 	public onSearch: () => void = () => {};
-	private readonly searchButton = StoryView.button('', () => this.onSearch());
-
-	/** Buttons that come and go with what can be done right now, by their key */
-	private readonly actions = new Map<string, {button: HTMLButtonElement; run: () => void}>();
 
 	/** The button, R or the locked mouse: hit what is in front */
 	public onSwing: () => void = () => {};
 	/** The button or X: something else in the hands */
 	public onSwitch: () => void = () => {};
-	private readonly fight = StoryView.box('right:16px;bottom:calc(150px + env(safe-area-inset-bottom));padding:0;pointer-events:auto;flex-direction:column;align-items:flex-end;gap:8px');
-	private readonly swingButton = StoryView.button('揮', () => this.onSwing());
-	private readonly switchButton = StoryView.button('', () => this.onSwitch());
 
 	/** Where a gun points: the middle of the picture */
 	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
@@ -42,84 +49,49 @@ export default class StoryView {
 		this.aim.className = 'story-aim';
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
-		this.body.className = 'story-body';
-		this.homeButton.style.display = 'none';
-		this.shop.style.cssText = 'display:none;margin-top:8px';
-		this.shop.append(this.shopText, ...this.takeButtons);
-		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
-		this.fight.className = 'story-fight';
-		this.switchButton.style.cssText += ';margin:0;border:0;border-radius:8px;background:#000c;color:#fff';
-		this.swingButton.style.cssText += ';margin:0;width:72px;height:72px;border:0;border-radius:50%;background:#000c;color:#fff;font-size:22px;touch-action:manipulation';
-		this.fight.append(this.switchButton, this.swingButton);
+		this.status.className = `${styles.status} game-status`;
+		this.details.className = `${styles.details} game-details`;
+		this.status.hidden = this.details.hidden = true;
+		this.status.setAttribute('aria-expanded', 'false');
+		this.status.append(this.line, this.warning, this.note, this.shopNote);
+		this.status.addEventListener('click', () => {
+			this.status.blur();
+			this.isOpen = !this.isOpen;
+			this.status.setAttribute('aria-expanded', String(this.isOpen));
+			this.details.hidden = !this.isOpen;
+		});
+		document.body.append(this.status, this.details);
+
 		// the click that locks the pointer comes before it is locked, so it does not swing
 		window.addEventListener('mousedown', e => {
-			if (e.button === 0 && document.pointerLockElement && this.body.style.display !== 'none') {
+			if (e.button === 0 && document.pointerLockElement && !this.status.hidden) {
 				this.onSwing();
-			}
-		});
-		window.addEventListener('keydown', e => {
-			const typing = e.target instanceof HTMLInputElement;
-
-			if (e.repeat || typing || this.body.style.display === 'none') {
-				return;
-			}
-
-			if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) {
-				this.onSwing();
-			} else if (e.code === 'KeyX' && !e.ctrlKey && !e.metaKey) {
-				this.onSwitch();
-			} else if (e.code === 'KeyG') {
-				this.onEat();
-			} else if (ShopKeys.some(([, key]) => e.code === `Key${key}`) && !e.ctrlKey && !e.metaKey) {
-				this.onTake(ShopKeys.find(([, key]) => e.code === `Key${key}`)[0]);
-			} else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && this.homeButton.style.display !== 'none') {
-				this.onHome();
-			}
-
-			const action = !e.ctrlKey && !e.metaKey && this.actions.get(e.code);
-
-			if (action && action.button.style.display !== 'none') {
-				action.run();
-			}
-
-			const canSearch = this.body.style.display !== 'none' && this.searchButton.style.display !== 'none';
-
-			if (e.code === 'KeyJ' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && canSearch) {
-				this.onSearch();
 			}
 		});
 	}
 
-	private static button(text: string, onClick: () => void): HTMLButtonElement {
-		const button = document.createElement('button');
-		button.textContent = text;
-		button.style.cssText = 'margin-left:12px;padding:6px 14px;font:inherit;cursor:pointer';
-		button.addEventListener('click', () => {
-			onClick();
-			button.blur();
-		});
+	private static span(className: string): HTMLSpanElement {
+		const span = document.createElement('span');
+		span.className = className;
 
-		return button;
+		return span;
 	}
 
-	/** The shop one stands at, a line under the player's numbers; null when there is none */
-	public showShop(offer: ShopView | null): void {
-		this.shop.style.display = offer ? 'block' : 'none';
-
-		if (offer && this.shopText.textContent !== offer.text) {
-			this.shopText.textContent = offer.text;
+	/** Asked every frame, so only a change touches the page */
+	private static write(element: HTMLElement, text: string): void {
+		if (element.textContent !== text) {
+			element.textContent = text;
 		}
+	}
 
-		ShopKeys.forEach(([goods, key], i) => {
-			const button = this.takeButtons[i];
+	/** The shop one stands at; null when there is none */
+	public showShop(offer: ShopView | null): void {
+		StoryView.write(this.shopNote, offer?.text ?? '');
+
+		for (const [goods, key] of ShopKeys) {
 			const found = offer?.buttons.find(b => b.goods === goods);
-			const label = found && `${found.label}（${key}）`;
-			button.style.display = found ? 'inline-block' : 'none';
-
-			if (found && button.textContent !== label) {
-				button.textContent = label;
-			}
-		});
+			this.showAction(key, found?.label ?? null, () => this.onTake(goods));
+		}
 	}
 
 	/** Darkness over the map, warmer beside a lit lamp */
@@ -134,72 +106,72 @@ export default class StoryView {
 		}
 	}
 
-	/** A button under the player's numbers, with its key; a null label takes it away */
-	public showAction(key: string, label: string | null, run: () => void): void {
-		let action = this.actions.get(`Key${key}`);
+	/** A button at the lower right, with its key; a null label takes it away */
+	public showAction(key: string, label: string | null, run: () => void, isKeyFree: boolean = false): void {
+		this.keys.add(key);
+		this.dock.show(key, label, run, isKeyFree);
+	}
 
-		if (!action) {
-			if (label === null) {
-				return;
-			}
+	/** One short line at the top edge, with what cannot wait under it; the rest opens with a tap */
+	public showStatus({line, warnings, rows}: Status): void {
+		this.status.hidden = false;
+		this.details.hidden = !this.isOpen || rows.length === 0;
+		StoryView.write(this.line, line);
+		StoryView.write(this.warning, warnings.join('　'));
 
-			const made = {button: null as HTMLButtonElement, run};
-			made.button = StoryView.button('', () => made.run());
-			this.body.insertBefore(made.button, this.shop);
-			this.actions.set(`Key${key}`, action = made);
+		if (this.countdownText) {
+			rows = [['天黑前', this.countdownText], ...rows];
 		}
 
-		action.run = run;
-		action.button.style.display = label === null ? 'none' : 'inline-block';
-		const text = `${label}（${key}）`;
+		const text = rows.join('\n');
 
-		if (label !== null && action.button.textContent !== text) {
-			action.button.textContent = text;
+		if (this.isOpen && this.detailsText !== text) {
+			this.detailsText = text;
+			this.details.replaceChildren(...rows.flatMap(row => row.map((value, i) => {
+				const cell = document.createElement(i ? 'dd' : 'dt');
+				cell.textContent = value;
+
+				return cell;
+			})));
 		}
 	}
 
-	/** The buttons of a fight, with what is in the hands; null takes them away. A gun is aimed: `isAiming` shows where */
-	public showFight(held: string | null, isGun: boolean = false, isAiming: boolean = false): void {
-		const verb = isGun ? '射' : '揮';
+	public hideStatus(): void {
+		this.status.hidden = this.details.hidden = true;
+		this.aim.style.display = 'none';
 
-		if (this.swingButton.textContent !== verb) {
-			this.swingButton.textContent = verb;
-		}
-
-		this.aim.style.display = held !== null && isGun && isAiming ? 'block' : 'none';
-		this.fight.style.display = held === null ? 'none' : 'flex';
-		const label = `手上：${held}（X）`;
-
-		if (held !== null && this.switchButton.textContent !== label) {
-			this.switchButton.textContent = label;
+		for (const key of this.keys) {
+			this.dock.hide(key);
 		}
 	}
 
-	/** The player's own numbers; null hides them */
-	public showBody(text: string | null): void {
-		this.body.style.display = text === null ? 'none' : 'block';
+	/**
+	 * The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player.
+	 * A gun is aimed: `isAiming` shows where
+	 */
+	public showFight(held: string | null, {isNear, hasChoice, isGun, isAiming}: {
+		isNear: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean;
+	}): void {
+		const isAlive = held !== null;
 
-		if (text !== null && this.bodyText.textContent !== text) {
-			this.bodyText.textContent = text;
-		}
+		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
+		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => this.onSwing(), isAlive);
+		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? `換掉${held}` : null, () => this.onSwitch(), isAlive);
+	}
+
+	/** The button is there when one is hungry enough or has the details open; the key always works */
+	public showEat(isHungry: boolean, hasFood: boolean): void {
+		this.showAction('G', isHungry || this.isOpen && hasFood ? '吃' : null, () => this.onEat(), true);
 	}
 
 	/** The button that only shows at home; null takes it away */
 	public showHome(label: string | null): void {
-		this.homeButton.style.display = label === null ? 'none' : 'inline-block';
-
-		if (label !== null && this.homeButton.textContent !== label) {
-			this.homeButton.textContent = label;
-		}
+		this.showAction('H', label, () => this.onHome());
 	}
 
 	/** The button that only shows beside a home with something to find; null takes it away */
 	public showSearch(label: string | null): void {
-		this.searchButton.style.display = label === null ? 'none' : 'inline-block';
-
-		if (label !== null && this.searchButton.textContent !== label) {
-			this.searchButton.textContent = label;
-		}
+		this.showAction('J', label, () => this.onSearch());
 	}
 
 	private static box(style: string): HTMLDivElement {
@@ -224,24 +196,22 @@ export default class StoryView {
 		this.show(this.news, 9);
 	}
 
-	public say(line: string): void {
-		this.speech.textContent = `「${line}」`;
+	public say(line: string, name: string = ''): void {
+		this.speech.textContent = `${name && `${name}：`}「${line}」`;
 		this.show(this.speech, 4);
 	}
 
-	/** Stays up as long as there is a text; asked every frame, so only a change touches the page */
-	public countdown(text: string | null): void {
-		if (this.timer.textContent !== (text ?? '')) {
-			this.timer.textContent = text ?? '';
-		}
+	/** How long until the first night: said at the start and near the end, and in the details in between */
+	public countdown(secondsLeft: number, day: number): void {
+		const text = countdownText(secondsLeft);
+		const isPressing = secondsLeft <= LastCall || secondsLeft > day - FirstCall;
 
-		this.timer.style.display = text ? 'block' : 'none';
+		this.countdownText = text && formatTime(secondsLeft);
+		StoryView.write(this.note, text && isPressing ? text : '');
 	}
 
 	public hide(): void {
-		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
-		this.dusk.style.display = 'none';
-		this.fight.style.display = 'none';
-		this.aim.style.display = 'none';
+		this.news.style.display = this.speech.style.display = this.dusk.style.display = 'none';
+		this.hideStatus();
 	}
 }

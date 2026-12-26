@@ -1,7 +1,7 @@
-import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseOutline, getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -23,7 +23,11 @@ const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
-const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
+/** The cones can be walked over */
+const Boxes: Record<string, readonly [number, number, number]> = {
+	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox,
+	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
+};
 /** Farther than this from a building nothing stands in the way of its door, in meters */
 const ObstacleReach = 4;
 const SearchStep = 0.5;
@@ -43,6 +47,11 @@ export interface CollisionTile {
 	buildingOffsetMap?: Map<number, [number, number]>;
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
+	closeInteriors?: () => void;
+	/** What is left of buildings with a shop in them, and the shops (#243) */
+	cutBuildings?: Map<number, Vertex[]>;
+	shopTriangles?: Float32Array[];
+	shopFloors?: {floor: number[][][]; floorHeight: number}[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -230,6 +239,9 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 
+	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
+	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
 	}
 
@@ -299,7 +311,7 @@ export default class WalkCollision {
 
 		// An opened building is walked into as its hollow self: its solid triangles shrink to nothing
 		for (const [id, [start, size]] of tile.buildingOffsetMap ?? []) {
-			if (tile.interiors?.length && !tile.isBuildingVisible(id)) {
+			if ((tile.interiors?.length || tile.cutBuildings?.size) && !tile.isBuildingVisible(id)) {
 				positions.fill(0, start * 3, (start + size) * 3);
 			}
 		}
@@ -311,6 +323,18 @@ export default class WalkCollision {
 				if (!isSill(corners, interior)) {
 					addTriangle(grid, corners.flat());
 				}
+			}
+		}
+
+		for (const vertices of tile.cutBuildings?.values() ?? []) {
+			for (let i = 0; i < vertices.length; i += 3) {
+				addTriangle(grid, vertices.slice(i, i + 3).flatMap(v => v.position));
+			}
+		}
+
+		for (const triangles of tile.shopTriangles ?? []) {
+			for (let i = 0; i + 9 <= triangles.length; i += 9) {
+				addTriangle(grid, Array.from(triangles.subarray(i, i + 9)));
 			}
 		}
 
@@ -389,6 +413,27 @@ export default class WalkCollision {
 		return false;
 	}
 
+	/**
+	 * Changes the buildings of a tile. The houses that were open are opened again at once, so that whoever is in one
+	 * of them stays in
+	 */
+	public rebuild(
+		tile: CollisionTile, change: () => void, x: number, z: number, getGround: (x: number, z: number) => number | null
+	): void {
+		const count = tile.interiors?.length ?? 0;
+
+		this.grids.delete(tile);
+		this.buildings.delete(tile);
+		this.rooms.delete(tile);
+		this.doors.delete(tile);
+		tile.closeInteriors?.();
+		change();
+
+		for (let i = 0; i < count && tile.interiors.length < count; i += OpenPerCall) {
+			this.openNear(x, z, getGround);
+		}
+	}
+
 	/** Gives the buildings around the point their door and ground floor */
 	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null): void {
 		let left = OpenPerCall;
@@ -432,7 +477,8 @@ export default class WalkCollision {
 				const interior = openBuilding(
 					tile.extrudedMesh.data, start, size, worldGround,
 					getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
-					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2))
+					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
+					building.id
 				);
 
 				building.done = true;
@@ -487,13 +533,14 @@ export default class WalkCollision {
 				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
 				addFurniture(grid, room);
 
+				room.shell = getPartHouseShell(x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
 				room.floor = getStandingFloor(x, z, scale, rotation);
 				tile.interiors.push(room);
 			}
 		}
 	}
 
-	/** The floor of an opened building under the feet, or null outside */
+	/** The floor of an opened building or the pavement of a shop under the feet, or null outside */
 	public getFloorHeight(x: number, z: number, feet: number): number | null {
 		for (const tile of this.getTiles()) {
 			const localX = x - tile.position.x;
@@ -502,6 +549,12 @@ export default class WalkCollision {
 			for (const interior of tile.interiors ?? []) {
 				if (Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor)) {
 					return interior.floorHeight;
+				}
+			}
+
+			for (const {floor, floorHeight} of tile.shopFloors ?? []) {
+				if (Math.abs(floorHeight - feet) < FloorReach && isOnFloor(localX, localZ, floor)) {
+					return floorHeight;
 				}
 			}
 		}
@@ -678,6 +731,17 @@ export default class WalkCollision {
 			point.x = tile.position.x + px;
 			point.z = tile.position.z + pz;
 		});
+
+		for (const trunk of this.getTrunks(point.x, point.z, 1)) {
+			const [dx, dz] = [point.x - trunk.x, point.z - trunk.z];
+			const distance = Math.hypot(dx, dz);
+			const apart = trunk.radius + radius;
+
+			if (distance > 1e-6 && distance < apart) {
+				point.x += dx / distance * (apart - distance);
+				point.z += dz / distance * (apart - distance);
+			}
+		}
 
 		return point;
 	}

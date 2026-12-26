@@ -66,7 +66,8 @@ const ShopTags: Record<string, ShopType> = {
 const OsmTypes = ['node', 'way', 'relation'];
 
 function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: ShopType} {
-	const shop = ShopTags[tags.shop];
+	const shop = ShopTags[tags.shop] ??
+		(tags.amenity === 'marketplace' ? 'market' : /breakfast/.test(tags.cuisine ?? '') ? 'breakfast' : undefined);
 
 	if (shop) {
 		return {kind: shop === 'hardware' ? 'hardware' : 'food', shop};

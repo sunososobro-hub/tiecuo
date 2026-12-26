@@ -7,7 +7,8 @@ const models = {
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
 	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',
-	scooter: 'vehicles/scooter'
+	scooter: 'vehicles/scooter',
+	storeFrontA: 'street/store_front_a', storeFrontB: 'street/store_front_b', storeShell: 'street/store_shell'
 };
 const houses = JSON.parse(fs.readFileSync(path.join(from, S, 'index.json'))).categories.house_parts.items, parts = {};      // townhouses, put together by src/app/objects/models/HouseModels.ts
 const images = {treeTall: 'tree_broadleaf_tall', treeWide: 'tree_broadleaf_wide', treeCedar: 'cedar', treeBanyan: 'banyan'};

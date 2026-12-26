@@ -295,6 +295,48 @@
 				0.8659512400627136
 			]
 		},
+		"storeFrontA": {
+			"path": "styles/taiwan/lowpoly/street/store_front_a.glb",
+			"local": "/models/store_front_a.glb",
+			"min": [
+				-4.050000190734863,
+				-1.0,
+				0.0
+			],
+			"max": [
+				4.050000190734863,
+				4.199999809265137,
+				2.5
+			]
+		},
+		"storeFrontB": {
+			"path": "styles/taiwan/lowpoly/street/store_front_b.glb",
+			"local": "/models/store_front_b.glb",
+			"min": [
+				-4.050000190734863,
+				-1.0,
+				0.0
+			],
+			"max": [
+				4.050000190734863,
+				4.199999809265137,
+				2.5
+			]
+		},
+		"storeShell": {
+			"path": "styles/taiwan/lowpoly/street/store_shell.glb",
+			"local": "/models/store_shell.glb",
+			"min": [
+				-4.059999942779541,
+				-1.0,
+				-4.059999942779541
+			],
+			"max": [
+				4.059999942779541,
+				4.139999866485596,
+				0.0
+			]
+		},
 		"steelFloorNet": {
 			"path": "styles/taiwan/lowpoly/construction/site_floor_net.glb",
 			"local": "/models/site_floor_net.glb",

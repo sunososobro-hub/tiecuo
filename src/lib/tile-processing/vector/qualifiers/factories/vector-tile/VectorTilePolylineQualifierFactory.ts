@@ -44,7 +44,7 @@ export default class VectorTilePolylineQualifierFactory extends AbstractQualifie
 			switch (params.type) {
 				case "roadway": {
 					const qualifiers: Qualifier<VectorPolylineDescriptor>[] = [];
-					const lanes = getPathLanes(tags, params.defaultLanes);
+					const lanes = getPathLanes(tags, params.defaultLanes, params.defaultOnewayLanes);
 					const roadwayWidth = getPathWidth(tags, lanes.forward, lanes.backward, params.defaultWidth);
 					const isMarked = <boolean>tags.laneMarkings ?? params.defaultIsMarked;
 

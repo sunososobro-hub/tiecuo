@@ -1,4 +1,5 @@
 import type {ShopType} from "./supplies";
+import {getStoreFront, StoreFront} from "./storeFronts";
 
 // The numbers of the neighbourhood and the places with supplies, as the screen shows them
 
@@ -41,6 +42,8 @@ export interface Place {
 	osmType: number;
 	/** Set when the supply book has stock for it */
 	shop?: ShopType;
+	/** Convenience stores only: which of the two store fronts stands there (#183) */
+	front?: StoreFront;
 }
 
 export function overpassQuery(lat: number, lon: number, radius: number): string {
@@ -158,8 +161,11 @@ export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
 			continue;
 		}
 
+		const front = tags.shop === 'convenience' ? getStoreFront(tags, element.id ?? 0) : undefined;
+
 		places.push({
 			...placeKind(tags),
+			...(front ? {front} : {}),
 			lat: at.lat,
 			lon: at.lon,
 			id: element.id ?? 0,

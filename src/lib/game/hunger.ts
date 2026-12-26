@@ -14,6 +14,8 @@ export interface Survivor {
 	meals: number;
 	/** Seconds lived */
 	lived: number;
+	/** How it ended, when it was not hunger */
+	cause?: 'turned' | 'fever';
 }
 
 export function createSurvivor(): Survivor {
@@ -48,7 +50,9 @@ export function eat(survivor: Survivor): boolean {
 export function describeSurvivor(survivor: Survivor, day: number): string {
 	const days = Math.floor(survivor.lived / day) + 1;
 
+	const end = {turned: '你變成殭屍了', fever: '傷口惡化，你沒撐過去'}[survivor.cause] ?? '你餓死了';
+
 	return isDead(survivor) ?
-		`你餓死了。活到第 ${days} 天。` :
+		`${end}。活到第 ${days} 天。` :
 		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%　乾糧 ${survivor.meals}`;
 }

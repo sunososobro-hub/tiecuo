@@ -85,5 +85,9 @@
 	"styles/modern/realistic/nature/pots/pot_plastic.glb": "/library/plants/pots/pot_plastic.glb",
 	"styles/modern/realistic/nature/pots/pot_plastic_mid.glb": "/library/plants/pots/pot_plastic_mid.glb",
 	"styles/modern/realistic/nature/pots/foam_box.glb": "/library/plants/pots/foam_box.glb",
-	"styles/modern/realistic/nature/pots/foam_box_mid.glb": "/library/plants/pots/foam_box_mid.glb"
+	"styles/modern/realistic/nature/pots/foam_box_mid.glb": "/library/plants/pots/foam_box_mid.glb",
+	"base/textures/surface/plaster_1024_c.webp": "/library/plaster_1024_c.webp",
+	"base/textures/surface/wood_strips_1024_c.webp": "/library/wood_strips_1024_c.webp",
+	"base/textures/surface/floor_tile_1024_c.webp": "/library/floor_tile_1024_c.webp",
+	"styles/modern/realistic/lighting/tube_lamp.glb": "/library/tube_lamp.glb"
 }

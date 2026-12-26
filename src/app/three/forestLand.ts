@@ -14,11 +14,22 @@ const smooth = (a: number, b: number, x: number): number => {
 	return t * t * (3 - 2 * t);
 };
 
-/** What grows where, by the meters to the nearest road, river, house or field: 0 to 1 each */
-export function getForestShares(room: number): {trees: number; plants: number; edge: number} {
+/** Rise per meter: from here to there the earth no longer holds a wood (#283) */
+const [CliffFrom, CliffTo] = [1.2, 1.8];
+/** The same beside roads and houses, where a steep cut is held by concrete */
+const [WallFrom, WallTo] = [0.55, 0.85];
+/** Meters from the road that such a wall takes */
+const WallWidth = 5;
+
+export const getHold = (slope: any): any => smoothstep(CliffFrom, CliffTo, slope).oneMinus();
+
+/** What grows where, by the meters to the nearest road, river, house or field and the rise per meter: 0 to 1 each */
+export function getForestShares(room: number, slope: number = 0): {trees: number; plants: number; edge: number} {
+	const hold = (1 - smooth(CliffFrom, CliffTo, slope)) * (room < WallWidth ? 1 - smooth(WallFrom, WallTo, slope) : 1);
+
 	return {
-		trees: smooth(2.2, 4, room),
-		plants: smooth(0.2, 0.8, room),
+		trees: smooth(2.2, 4, room) * hold,
+		plants: smooth(0.2, 0.8, room) * hold,
 		// Silvergrass, shrubs and flowers in the sun
 		edge: room > 0 ? 1 - smooth(4, 9, room) : 0
 	};

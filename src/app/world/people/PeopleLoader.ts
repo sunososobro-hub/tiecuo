@@ -10,9 +10,9 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 // The other models are pinned to an older commit of the library; moving that pin would change the town too
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
-const Looks = 24;
+const Looks = 16;
 const Level = 1;
-export const Frames = {Walk: 12, Idle: 4};
+export const Frames = {Walk: 20, Idle: 8};
 
 export interface PersonModels {
 	Walk: ModelSourceBuffers[];

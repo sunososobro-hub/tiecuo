@@ -64,7 +64,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 路寬照舊：有 `width` 用 `width`，沒有就一線 3 公尺。臺北市道路區塊 SHP 還沒拿到，邊緣沒驗過。
 
-拍真實圖磚：`node tools/real-tiles.mjs x.json 25.0330 121.5637 3`，再 `FLAT_LAND=1 TILES=x.json node tools/preview.mjs <資料夾> ...`。
+拍真實圖磚：`REAL=1 FLAT_LAND=1 node tools/preview.mjs <資料夾> ...`。
 
 ## 電線杆
 

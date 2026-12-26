@@ -12,14 +12,14 @@ import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
-import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
-import {gameSupplies, setDaysSheltered} from "../../lib/game/supplies";
+import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
+import {gameSupplies, setDaysSheltered, Site} from "../../lib/game/supplies";
 import {Game, readGame, writeGame} from "../../lib/game/save";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
-import Settlement, {Home} from "../world/people/Settlement";
-import {describeOffer, findShop, Offer, takeFood} from "../../lib/game/foraging";
+import Settlement from "../world/people/Settlement";
+import {describeOffer, findShop, Offer, ShopReach, takeFood} from "../../lib/game/foraging";
 import {getPlaces} from "../../lib/game/survival";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -66,8 +66,8 @@ export default class PeopleSystem extends System {
 	private readonly arms: Arms = {};
 	private readonly homeArms: Arms = {};
 	private settlement: Settlement = null;
-	/** The home one stands beside */
-	private beside: Home = null;
+	/** The home or hardware shop one can search */
+	private beside: Site = null;
 	/** Where the player first set out from, map units */
 	private home: {x: number; z: number} = null;
 	private daySettled: boolean = false;
@@ -152,7 +152,7 @@ export default class PeopleSystem extends System {
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
 				if (this.beside) {
-					takeArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
+					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
 			this.view.onTake = (): void => {
@@ -256,16 +256,19 @@ export default class PeopleSystem extends System {
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
-	/** A search button beside a home that still has something */
+	/** A search button at a hardware shop, or beside a home, that still has something */
 	private updateSearch(x: number, z: number, scale: number): void {
 		const reach = SearchRange * scale;
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
-		this.beside = this.settlement.getHomes(x, z, 40 * scale).find(home => (
+		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
 			Math.hypot(Math.max(0, Math.abs(x - home.x) - home.halfX), Math.max(0, Math.abs(z - home.z) - home.halfZ)) <= reach
-		)) ?? null;
-		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
+		));
+		this.beside = hardware || (home ? {building: home.building} : null);
+		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
-		this.view.showSearch(found ? `找到${found.label}，拿走（J）` : null);
+		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
 	}
 
 	/** The player's own body, seen from behind the shoulder */

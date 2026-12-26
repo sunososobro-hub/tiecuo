@@ -25,6 +25,8 @@ const highwayTable: Record<string, {
 	type: VectorPolylineDescriptor['pathType'];
 	defaultMaterial: VectorPolylineDescriptor['pathMaterial'];
 	defaultLanes: number;
+	// One-way half of a main road with no lanes tag: still two lanes, not one
+	defaultOnewayLanes?: number;
 	defaultWidth?: number;
 	defaultIsMarked?: boolean;
 }> = {
@@ -56,18 +58,21 @@ const highwayTable: Record<string, {
 		type: 'roadway',
 		defaultMaterial: 'asphalt',
 		defaultLanes: 2,
+		defaultOnewayLanes: 2,
 		defaultIsMarked: true
 	},
 	secondary: {
 		type: 'roadway',
 		defaultMaterial: 'asphalt',
 		defaultLanes: 2,
+		defaultOnewayLanes: 2,
 		defaultIsMarked: true
 	},
 	primary: {
 		type: 'roadway',
 		defaultMaterial: 'asphalt',
 		defaultLanes: 2,
+		defaultOnewayLanes: 2,
 		defaultIsMarked: true
 	},
 	living_street: {
@@ -80,12 +85,14 @@ const highwayTable: Record<string, {
 		type: 'roadway',
 		defaultMaterial: 'asphalt',
 		defaultLanes: 2,
+		defaultOnewayLanes: 2,
 		defaultIsMarked: true
 	},
 	motorway: {
 		type: 'roadway',
 		defaultMaterial: 'asphalt',
 		defaultLanes: 2,
+		defaultOnewayLanes: 2,
 		defaultIsMarked: true
 	},
 	motorway_link: {
@@ -142,6 +149,7 @@ export default function getPathParams(tags: VectorTile.FeatureTags): {
 	type: VectorPolylineDescriptor['pathType'];
 	material: VectorPolylineDescriptor['pathMaterial'];
 	defaultLanes: number;
+	defaultOnewayLanes?: number;
 	defaultWidth?: number;
 	defaultIsMarked: boolean;
 } {
@@ -157,6 +165,7 @@ export default function getPathParams(tags: VectorTile.FeatureTags): {
 		type: highwayParams.type,
 		material: material,
 		defaultLanes: highwayParams.defaultLanes ?? 1,
+		defaultOnewayLanes: highwayParams.defaultOnewayLanes,
 		defaultWidth: highwayParams.defaultWidth,
 		defaultIsMarked: highwayParams.defaultIsMarked ?? true
 	};

@@ -1,4 +1,4 @@
-import {float, If, mix, smoothstep, vec2, vec3} from 'three/tsl';
+import {float, fract, If, mix, select, smoothstep, vec2, vec3} from 'three/tsl';
 import {getGroundPlace, groundNoise, groundTexture} from './groundNodes';
 
 /** Where the two rock pictures are in LandPictures, and how light each is on average */
@@ -6,20 +6,26 @@ const CliffLayer = 7;
 const LayeredLayer = 8;
 const CliffLight = 0.55;
 const LayeredLight = 0.45;
+/** The concrete picture in LandPictures, and how light it is on average */
+const ConcreteLayer = 0;
+const ConcreteLight = 0.55;
+/** From the middle of one beam of the lattice to the next, and half the width of a beam. Meters */
+const LatticeSize = 2.2;
+const BeamHalf = 0.2;
 
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
  * the two sides instead. at: place in meters, height: meters, slope: rise per meter towards x and z,
- * open: 0 where the ground is built on. Returns the color (sRGB) and how much of it is steep.
+ * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB) and how much of it is steep.
  */
-export function getSteepGround(land: any, at: any, height: any, slope: any, open: any): {color: any; amount: any} {
+export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any} {
 	// The wall facing x shows z and height, the wall facing z shows x and height
 	const alongX = getGroundPlace(vec2(at.y, height).toVar());
 	const alongZ = getGroundPlace(vec2(at.x, height).toVar());
 	// A wide ragged way from one to the other, so there is no line
 	const steepness = slope.length().add(groundNoise(at.div(13).add(27)).sub(0.5).mul(0.35))
 		.add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.15));
-	const amount = smoothstep(0.45, 1.1, steepness).mul(open).toVar();
+	const amount = smoothstep(0.45, 1.1, steepness).mul(smoothstep(0.75, 0.95, usage).oneMinus()).toVar();
 	const color = vec3(0).toVar();
 
 	If(amount.greaterThan(0), () => {
@@ -40,6 +46,40 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, open
 		const rock = vec3(0.45, 0.43, 0.39);
 
 		color.assign(mix(earth, rock, rocky).mul(stone));
+
+		// Beside roads and houses it is Taiwan's concrete and no natural cliff: a lattice with plants in it, or sprayed concrete
+		const beside = smoothstep(0.03, 0.2, usage.add(groundNoise(at.div(6).add(91)).sub(0.5).mul(0.08))).toVar();
+
+		If(beside.greaterThan(0), () => {
+			const side = facingX.greaterThan(0.5);
+			const along = select(side, at.y, at.x).toVar();
+			const pixel = select(side, alongX.pixel, alongZ.pixel).toVar();
+			const concrete = picture(ConcreteLayer, 3, ConcreteLight).toVar();
+			// Water running down, in narrow dark stripes
+			const streak = smoothstep(0.55, 0.85, groundNoise(vec2(along.div(0.7), height.div(9)))).mul(0.3);
+			const growth = smoothstep(0.55, 0.75, groundNoise(vec2(along.div(2.6).add(7), height.div(1.9)))
+				.mul(0.7).add(groundNoise(vec2(along, height).div(0.5)).mul(0.3))).toVar();
+			const green = mix(vec3(0.25, 0.31, 0.15), vec3(0.4, 0.42, 0.21), groundNoise(vec2(along, height).div(0.35)));
+
+			const sprayed = mix(vec3(0.57, 0.55, 0.5).mul(concrete).mul(groundNoise(vec2(along, height).div(1.4)).mul(0.25).add(0.87)),
+				green, growth.mul(0.55));
+
+			// Distance to the nearest beam, both ways
+			const cell = fract(vec2(along, height.mul(1.25)).div(LatticeSize)).sub(0.5).abs().oneMinus().sub(0.5).mul(LatticeSize);
+			const soft = pixel.max(0.02);
+			const beam = smoothstep(soft.negate().add(BeamHalf), soft.add(BeamHalf), cell.x.min(cell.y)).oneMinus();
+			// Far away the beams are thinner than a pixel: their share of the wall instead
+			const share = float(1 - (1 - BeamHalf * 2 / LatticeSize) ** 2);
+			const framed = mix(beam, share, smoothstep(0.25, 0.9, pixel));
+			const planted = mix(mix(vec3(0.42, 0.36, 0.26), green, smoothstep(0.2, 0.6, groundNoise(vec2(along, height).div(0.8)))),
+				green, growth);
+			const lattice = mix(planted, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
+
+			// Which of the two, in long stretches
+			const wall = mix(sprayed, lattice, smoothstep(0.48, 0.52, groundNoise(at.div(31).add(5))));
+
+			color.assign(mix(color, wall.mul(streak.oneMinus()), beside));
+		});
 	});
 
 	return {color, amount};

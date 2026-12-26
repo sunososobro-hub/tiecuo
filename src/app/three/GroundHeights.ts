@@ -19,12 +19,17 @@ export default class GroundHeights {
 	public readonly origins: {x: number; z: number}[] = [];
 	public readonly cellSizes: number[] = [];
 	private readonly keys: string[] = [];
+	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
 	private lastRefill: number = -Infinity;
 	private isEnabled: boolean = true;
 	private readonly scales: Map<number, number> = new Map();
 
-	public constructor(private readonly terrainSystem: TerrainSystem, ringCount: number) {
+	public constructor(
+		private readonly terrainSystem: TerrainSystem,
+		ringCount: number,
+		private readonly work: PartmoorBudget
+	) {
 		const data = new Float32Array(RingCorners ** 2 * 4 * ringCount);
 
 		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount);
@@ -53,7 +58,11 @@ export default class GroundHeights {
 		if (tileCount !== this.tileCount && now - this.lastRefill > RefillDelay) {
 			this.tileCount = tileCount;
 			this.lastRefill = now;
-			this.keys.length = 0;
+
+			// Heights have arrived: one ring after the other, the nearest first
+			for (let ring = 0; ring < this.keys.length; ring++) {
+				this.work.add(() => this.fill(ring), {order: ring - this.origins.length, key: `height${ring}`});
+			}
 		}
 
 		for (let ring = 0; ring < this.origins.length; ring++) {
@@ -70,16 +79,24 @@ export default class GroundHeights {
 			this.keys[ring] = key;
 			this.origins[ring].x = x * cell;
 			this.origins[ring].z = z * cell;
-
-			const step = 2 ** ring;
-			const heightAt = this.isEnabled ?
-				(cx: number, cz: number): number => this.getHeight(cx * step, cz * step) :
-				(): number => 0;
-
-			fillRing(this.texture.image.data, ring * RingCorners ** 2 * 4, x, z, cell, heightAt);
-			this.texture.addLayerUpdate(ring);
-			this.texture.needsUpdate = true;
+			this.corners[ring] = {x, z};
+			// Its place and its heights belong together: this one cannot wait
+			this.work.drop(`height${ring}`);
+			this.fill(ring);
 		}
+	}
+
+	private fill(ring: number): void {
+		const {x, z} = this.corners[ring];
+		const step = 2 ** ring;
+		const getHeight = this.createHeightReader();
+		const heightAt = this.isEnabled ?
+			(cx: number, cz: number): number => getHeight(cx * step, cz * step) :
+			(): number => 0;
+
+		fillRing(this.texture.image.data, ring * RingCorners ** 2 * 4, x, z, this.cellSizes[ring], heightAt);
+		this.texture.addLayerUpdate(ring);
+		this.texture.needsUpdate = true;
 	}
 
 	/** The ring a tile lies on, as in `Terrain.getTileParams`. -1 where nothing is drawn on the ground any more */
@@ -97,19 +114,34 @@ export default class GroundHeights {
 		return -1;
 	}
 
-	private getHeight(cornerX: number, cornerZ: number): number {
-		const column = cornerZ + HalfWorld;
-		const row = HalfWorld - cornerX - 1;
-		const fine = this.terrainSystem.terrainHeightProvider.heightLoader.getBitmap(column >> 8, row >> 8, FineZoom, 1);
+	/** Seventeen thousand corners are asked for in a row, and nearly all lie in the same height tile as the one before */
+	private createHeightReader(): (cornerX: number, cornerZ: number) => number {
+		const {heightLoader} = this.terrainSystem.terrainHeightProvider;
+		const {height1} = this.terrainSystem.areaLoaders;
+		let [tileX, tileY] = [NaN, NaN];
+		let fine: Float32Array = null;
+		let coarse: Float32Array = null;
+		let scale = 0;
 
-		if (fine) {
-			return fine.data[(row & 255) * 256 + (column & 255)] * this.getScale(column >> 8, row >> 8, FineZoom);
-		}
+		return (cornerX, cornerZ) => {
+			const column = cornerZ + HalfWorld;
+			const row = HalfWorld - cornerX - 1;
 
-		const [x, y] = [column >> 2, row >> 2];
-		const coarse = this.terrainSystem.areaLoaders.height1.getLoadedTile(x >> 9, y >> 9)?.data;
+			if (column >> 8 !== tileX || row >> 8 !== tileY) {
+				tileX = column >> 8;
+				tileY = row >> 8;
+				// eight fine tiles lie side by side in a coarse one
+				fine = heightLoader.getBitmap(tileX, tileY, FineZoom, 1)?.data;
+				coarse = fine ? null : height1.getLoadedTile(tileX >> 3, tileY >> 3)?.data;
+				scale = fine ? this.getScale(tileX, tileY, FineZoom) : this.getScale(tileX >> 3, tileY >> 3, CoarseZoom);
+			}
 
-		return coarse ? coarse[(y & 511) * 512 + (x & 511)] * this.getScale(x >> 9, y >> 9, CoarseZoom) : 0;
+			if (fine) {
+				return fine[(row & 255) * 256 + (column & 255)] * scale;
+			}
+
+			return coarse ? coarse[(row >> 2 & 511) * 512 + (column >> 2 & 511)] * scale : 0;
+		};
 	}
 
 	/** Mercator stretches everything with the latitude, heights have to follow */

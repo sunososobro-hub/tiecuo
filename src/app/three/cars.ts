@@ -105,7 +105,14 @@ class Piece extends Copies {
 		const solid = new THREE.Mesh(geometries.solid, createSolidMaterial(context, pictures));
 
 		solid.castShadow = solid.receiveShadow = true;
-		this.setMeshes([solid, ...(geometries.glass ? [new THREE.Mesh(geometries.glass, glass)] : [])]);
+		const meshes = [solid, ...(geometries.glass ? [new THREE.Mesh(geometries.glass, glass)] : [])];
+
+		// Its shaders and pictures are on the graphics card before it is seen: no hitch when a car drives up
+		for (const mesh of meshes) {
+			await context.warmup.prepare(mesh);
+		}
+
+		this.setMeshes(meshes);
 	}
 
 	public dispose(): void {
@@ -198,7 +205,8 @@ class Cars implements ThreePart {
 			return;
 		}
 
-		const level = this.getLevel(car, Math.max(0, inView.length() - reach) / scale);
+		// A slow graphics card gets the simple versions nearer by
+		const level = this.getLevel(car, Math.max(0, inView.length() - reach) / scale / this.context.quality.level.houseReach);
 		const place = new THREE.Vector3(x - this.group.position.x, y, z - this.group.position.z);
 		const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, heading, roll, 'YXZ'));
 		const [paint, accent] = this.paints[car.kind][car.paint];

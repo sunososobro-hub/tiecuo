@@ -9,6 +9,7 @@ import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
+import createPacer from "../world/pacer";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
@@ -309,10 +310,17 @@ export default class PeopleSystem extends System {
 	private async loadCast(): Promise<number> {
 		const bodies = await loadBodies();
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const pace = createPacer();
+		const masked = await maskedPicture(bodies.picture);
 
+		await pace();
+
+		const dead = await deadPicture(bodies.picture);
+
+		await pace();
 		this.tall = bodies.models.map(person => person.tall);
 		this.cast = new Cast(
-			bodies, await maskedPicture(bodies.picture), await deadPicture(bodies.picture),
+			bodies, masked, dead,
 			(x, z) => heights.getHeightGlobalInterpolated(x, z, true)
 		);
 

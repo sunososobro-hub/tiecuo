@@ -269,7 +269,7 @@ export default class MapMaterials {
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).oneMinus());
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 
 			color.assign(mix(color, steep.color, steep.amount));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
@@ -502,14 +502,12 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, 0.45, 0)))};
 	}
 
-	/** Worn white paint: the road shows through where it has flaked off */
+	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
 	private getPaint(at: any, up: any): Surface {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
 
-		Discard(wear.greaterThan(0.68));
-
 		return {
-			color: vec3(0.8, 0.79, 0.75).mul(mix(1, 0.78, smoothstep(0.35, 0.68, wear))),
+			color: vec3(0.82, 0.815, 0.79).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
 			roughness: float(0.85),
 			normal: up
 		};

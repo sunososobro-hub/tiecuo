@@ -3,6 +3,9 @@ import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedR
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
+import PictureQuality, {PictureLevels} from "./PictureQuality";
+import SettingsContainer from "~/app/settings/SettingsContainer";
+import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 test('the new engine draws unless the address asks for the old one', () => {
@@ -93,4 +96,74 @@ it('falls back to the old engine at the same place', () => {
 	expect(isThreeEngine(new URL(url).search)).toBe(false);
 	expect(new URL(url).searchParams.has('fly')).toBe(true);
 	expect(new URL(url).hash).toBe('#24.9,121.1,25,0,250');
+});
+
+describe('picture quality', () => {
+	const run = (setting: string): {seen: number[]; frames: (seconds: number, fps: number, isBusy?: boolean) => void; settings: SettingsContainer} => {
+		const settings = new SettingsContainer({quality: {statusValue: setting}});
+		const quality = new PictureQuality(settings, localStorage);
+		const seen: number[] = [];
+		let now = 0;
+
+		quality.onChange((_, index) => seen.push(index));
+
+		return {seen, settings, frames: (seconds, fps, isBusy = false): void => {
+			for (let i = 0; i < seconds * fps; i++) {
+				quality.tick(now += 1000 / fps, isBusy);
+			}
+		}};
+	};
+
+	beforeAll(() => {
+		(global as any).localStorage = {getItem: (): string => null, setItem: (): void => undefined, removeItem: (): void => undefined};
+	});
+
+	afterAll(() => {
+		delete (global as any).localStorage;
+	});
+
+	test('every level draws less than the one before, and has a name in the settings', () => {
+		const {status, statusLabels} = Config.SettingsSchema.quality;
+
+		expect(statusLabels.slice(1)).toEqual(PictureLevels.map(({name}) => name));
+		expect(status.slice(1)).toEqual(PictureLevels.map((_, i) => String(i)));
+
+		PictureLevels.slice(1).forEach((level, i) => {
+			const better = PictureLevels[i];
+
+			expect(level.pixels).toBeLessThan(better.pixels);
+			expect(level.shadowReach).toBeLessThan(better.shadowReach);
+			expect(level.houseReach).toBeLessThan(better.houseReach);
+			expect(level.smallestThing).toBeGreaterThan(better.smallestThing);
+		});
+	});
+
+	test('a slow card gets less to draw, and more again when it can', () => {
+		const {seen, frames} = run('auto');
+
+		frames(10, 60);
+		frames(5, 25);
+		expect(seen).toEqual([0, 1]);
+		frames(40, 60);
+		expect(seen).toEqual([0, 1, 0]);
+	});
+
+	test('a map that is still being built does not count as a slow card', () => {
+		const {seen, frames} = run('auto');
+
+		frames(25, 15, true);
+		expect(seen).toEqual([0]);
+		frames(20, 60);
+		expect(seen).toEqual([0]);
+	});
+
+	test('what the player has chosen stays', () => {
+		const {seen, frames, settings} = run('2');
+
+		frames(60, 10);
+		expect(seen).toEqual([2]);
+		settings.update('quality', {statusValue: 'auto'});
+		frames(40, 60);
+		expect(seen).toEqual([2, 1]);
+	});
 });

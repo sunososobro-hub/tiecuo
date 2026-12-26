@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {attribute, cameraViewMatrix, Fn, int, ivec2, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
 import PeopleSystem from "~/app/systems/PeopleSystem";
-import {Costume} from "~/app/world/people/Cast";
+import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
 
@@ -31,6 +31,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const materials: Map<ImageBitmap, any> = new Map();
 	const holder = new THREE.Group();
 
+	context.quality.onChange(({people}) => {
+		PeopleDetail.near = people;
+	});
 	poses.minFilter = poses.magFilter = THREE.NearestFilter;
 	poses.needsUpdate = true;
 	context.world.add(holder);
@@ -79,7 +82,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		const geometry = new THREE.InstancedBufferGeometry();
 		const rows = new THREE.InstancedBufferAttribute(new Float32Array(MaxPeople), 1);
 
-		if (!materials.has(picture)) {
+		const isNew = !materials.has(picture);
+
+		if (isNew) {
 			materials.set(picture, createMaterial(picture));
 		}
 
@@ -98,7 +103,13 @@ export default function createPeople(context: ThreeContext): ThreePart {
 
 		mesh.frustumCulled = false;
 		mesh.castShadow = mesh.receiveShadow = true;
-		holder.add(mesh);
+
+		// The first in these clothes waits for the shaders, a few frames
+		if (isNew) {
+			context.warmup.prepare(mesh).then(() => holder.add(mesh));
+		} else {
+			holder.add(mesh);
+		}
 
 		return {mesh, rows, count: 0};
 	};

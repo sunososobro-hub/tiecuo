@@ -4,6 +4,7 @@ import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
 import createInteriors from "~/app/three/interiors";
+import createShutters from "~/app/three/shutters";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import createForest from "~/app/three/forest";
@@ -57,5 +58,6 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
 	createHands,
-	createInteriors
+	createInteriors,
+	createShutters
 ];

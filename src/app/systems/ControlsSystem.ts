@@ -286,6 +286,11 @@ export default class ControlsSystem extends System {
 		this.walkSounds.fight(names);
 	}
 
+	/** One of DOORS in sounds.js */
+	public playDoorSound(name: string): void {
+		this.walkSounds.door(name);
+	}
+
 	public toggleWalk(): void {
 		if (!this.isFlying) {
 			this.toggleFlight();

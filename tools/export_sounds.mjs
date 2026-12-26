@@ -10,13 +10,13 @@ const out = process.argv[2], src = path.join(import.meta.dirname, '../src/street
 assert.ok(out, 'usage: node tools/export_sounds.mjs <folder>');
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
-const code = fs.readFileSync(path.join(src, 'sounds.js'), 'utf8').replace(/^export /gm, '') + '\nglobalThis.sounds = {FIGHT, GROUND};';
+const code = fs.readFileSync(path.join(src, 'sounds.js'), 'utf8').replace(/^export /gm, '') + '\nglobalThis.sounds = {FIGHT, GROUND, DOORS};';
 const browser = await chromium.launch(), page = await browser.newPage();
 await page.addScriptTag({content: fs.readFileSync(path.join(src, 'partmoor/sound.js'), 'utf8')});
 await page.addScriptTag({content: code});
 
 const results = await page.evaluate(async () => {
-	const RATE = 44100, {FIGHT, GROUND} = globalThis.sounds;
+	const RATE = 44100, {FIGHT, GROUND, DOORS} = globalThis.sounds;
 	// the same "random" noise every time
 	let seed = 1;
 	Math.random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
@@ -35,9 +35,10 @@ const results = await page.evaluate(async () => {
 	};
 	const list = [];
 	for (const [floor, s] of Object.entries(GROUND)) list.push([`step_${floor}`, s.seconds + .05, sound => sound.noise(s)]);
-	for (const [name, parts] of Object.entries(FIGHT)) {
+	const all = [...Object.entries(FIGHT).map(([name, parts]) => [`fight_${name}`, parts]), ...Object.entries(DOORS)];
+	for (const [name, parts] of all) {
 		const seconds = Math.max(...parts.map(([, n]) => (n.after || 0) + (n.attack || .003) + n.seconds)) + .05;
-		list.push([`fight_${name}`, seconds, sound => parts.forEach(([make, n]) => sound[make](n))]);
+		list.push([name, seconds, sound => parts.forEach(([make, n]) => sound[make](n))]);
 	}
 	list.push(['wind_gust', 3.5, sound => sound.noise({type: 'bandpass', from: 450, to: 700, q: .8, attack: 1.2, seconds: 2.2, volume: .06})]);
 	list.push(['wind_loop', 4, sound => sound.hum({frequency: 260, volume: .09})]);

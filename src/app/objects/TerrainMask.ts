@@ -12,6 +12,11 @@ export default class TerrainMask extends RenderableObject3D {
 		this.verticesBuffer = vertices;
 	}
 
+	/** Triangles over the built-up land of a tile, in tiles */
+	public get vertices(): Float32Array {
+		return this.verticesBuffer;
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null;
 	}

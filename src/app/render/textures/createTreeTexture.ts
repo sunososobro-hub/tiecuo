@@ -3,6 +3,13 @@ import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTex
 import {createLazyTexture2DArray} from "~/app/render/textures/lazyTextures";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
+export const TreePictures: string[] = [
+	'treeTallDiffuse', 'treeTallNormal',
+	'treeCedarDiffuse', 'treeCedarNormal',
+	'treeWideDiffuse', 'treeWideNormal',
+	'treeBanyanDiffuse', 'treeBanyanNormal'
+];
+
 export default function createTreeTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
 	return createLazyTexture2DArray(renderer, {
 		width: 512,
@@ -14,10 +21,5 @@ export default function createTreeTexture(renderer: AbstractRenderer): AbstractT
 		wrap: RendererTypes.TextureWrap.Repeat,
 		format: RendererTypes.TextureFormat.RGBA8Unorm,
 		mipmaps: true
-	}, [
-		'treeTallDiffuse', 'treeTallNormal',
-		'treeCedarDiffuse', 'treeCedarNormal',
-		'treeWideDiffuse', 'treeWideNormal',
-		'treeBanyanDiffuse', 'treeBanyanNormal'
-	]);
+	}, TreePictures);
 }

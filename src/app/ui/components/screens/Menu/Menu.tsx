@@ -4,7 +4,7 @@ import Menu from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
-import {AgeBand, AgeBands, AgeLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
+import {AgeBand, AgeBands, AgeLabels, TransportLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
 import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
@@ -125,6 +125,10 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 				<strong>{life.name}</strong>
 				<div>{life.years} 歲{body && `　${body.height} 公分　${describeBuild(body.weight)}`}</div>
 				<div>住在 {who.county}{life.town[0]}</div>
+				<div>家人：{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
+					({relation, name, years}) => `${relation} ${name}（${years}）`
+				).join('、')}</div>
+				<div>交通工具：{TransportLabels[life.transport]}</div>
 			</div>
 			<div className={classes.actions}>
 				<button onClick={(): void => change({seed: newSeed()})}>重骰</button>

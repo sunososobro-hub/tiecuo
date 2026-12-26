@@ -1,5 +1,5 @@
 import {CarKinds, pickCarKind, RoadRank} from './cars';
-import {createLane, drive, isMountainRoad, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads} from './traffic';
+import {createLane, createOwnCar, drive, isMountainRoad, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads} from './traffic';
 
 const road: RoadLine = {points: [[0, 0], [100, 0], [100, 100]], half: 4, oneway: false, rank: RoadRank.Main};
 
@@ -86,4 +86,14 @@ test('a road is in the mountains where the land around it is steep, whatever the
 	expect(isMountainRoad(road, scale, x => x * 0.3)).toBe(true);
 	expect(isMountainRoad(road, scale, x => x * 0.05)).toBe(false);
 	expect(isMountainRoad(road, scale, () => null)).toBeNull();
+});
+
+test('the player has a car of a household, the same one every time', () => {
+	for (let i = 0; i < 97; i++) {
+		const car = createOwnCar(i);
+
+		expect(CarKinds[car.kind].paints[car.paint]).toBeDefined();
+		expect(CarKinds[car.kind].body).not.toMatch(/truck|bus|taxi/);
+		expect(createOwnCar(i)).toEqual(car);
+	}
 });

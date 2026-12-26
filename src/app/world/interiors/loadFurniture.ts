@@ -7,6 +7,8 @@ import Vec3 from "~/lib/math/Vec3";
 // Furniture comes only from the model library (R2 behind a CDN). Without it the rooms stay empty
 
 const Shelf = 'styles/modern/realistic/';
+/** What is not on that shelf's index */
+const Elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
 /** A picture repeating over a surface cannot be drawn by the instance shader: its middle color is used */
 const PlainSize = 4;
 
@@ -44,30 +46,41 @@ function plainPicture(source?: ImageBitmap): Promise<ImageBitmap> {
 const toSRGB = (v: number): number => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
 
 export default async function loadFurniture(model: string): Promise<FurniturePart[]> {
-	// a failed index is asked for again with the next model
-	index = index ?? readIndex().catch(e => {
-		index = null;
-		throw e;
-	});
 	white = white ?? plainPicture();
 
-	const item = (await index)[model];
+	let path = Elsewhere[model];
 
-	if (!item) {
-		throw new Error(`Not in the furniture index: ${model}`);
+	if (!path) {
+		// a failed index is asked for again with the next model
+		index = index ?? readIndex().catch(e => {
+			index = null;
+			throw e;
+		});
+
+		const item = (await index)[model];
+
+		if (!item) {
+			throw new Error(`Not in the furniture index: ${model}`);
+		}
+
+		path = Shelf + item.file;
 	}
 
-	const geometry = parseGLB(await ModelLibrary.loadRemote(Shelf + item.file));
+	const geometry = parseGLB(await ModelLibrary.loadRemote(path));
 	const color = geometry.color.map(toSRGB);
 	const boundingBox = new AABB3D(new Vec3(-2, 0, -2), new Vec3(2, 3, 2));
 
-	return Promise.all(geometry.parts.map(async ({start, count, image}: GLBPart) => {
+	return Promise.all(geometry.parts.map(async ({start, count, image, imageURI}: GLBPart) => {
 		const indices = geometry.indices.slice(start, start + count);
 		let picture = await white;
 		let uv = geometry.uv;
 
-		if (image) {
-			const bitmap = await createImageBitmap(new Blob([image.bytes], {type: image.type}), {premultiplyAlpha: 'none'});
+		// The picture is in the file, or beside it
+		const blob = image ? new Blob([image.bytes], {type: image.type}) :
+			imageURI ? new Blob([await ModelLibrary.loadRemote(new URL(imageURI, `file:///${path}`).pathname.slice(1))]) : null;
+
+		if (blob) {
+			const bitmap = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
 
 			if (indices.every(i => uv[i * 2] > -0.01 && uv[i * 2] < 1.01 && uv[i * 2 + 1] > -0.01 && uv[i * 2 + 1] < 1.01)) {
 				picture = bitmap;

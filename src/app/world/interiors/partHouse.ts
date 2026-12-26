@@ -86,9 +86,9 @@ export function getPartHouseRoom(x: number, y: number, z: number, scale: number,
 
 	return {
 		walls,
-		// Nothing behind the shutter either: that is where one walks in
-		taken: [...Fixed, [-ShutterHalf, RoomFront - 1.1, ShutterHalf, RoomFront]]
-			.map(box => rectangleOf(box).map(([cx, cz]) => place(cx, cz))),
+		taken: Fixed.map(box => rectangleOf(box).map(([cx, cz]) => place(cx, cz))),
+		// Behind the shutter one walks in
+		avoided: [rectangleOf([-ShutterHalf, RoomFront - 0.8, ShutterHalf, RoomFront]).map(([cx, cz]) => place(cx, cz))],
 		vertices: [],
 		floor: [[corners[0], corners[1], corners[2]], [corners[0], corners[2], corners[3]]],
 		// On a slope the floor is high above the lower ground, and there is nothing below it to walk in

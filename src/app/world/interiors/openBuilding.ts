@@ -51,6 +51,8 @@ export interface OpenedBuilding {
 	furniture?: Furniture[];
 	/** Rectangles of the floor where something stands already */
 	taken?: number[][][];
+	/** And where something may stand only if there is no other place for it */
+	avoided?: number[][][];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
 	shell?: RoomShell;

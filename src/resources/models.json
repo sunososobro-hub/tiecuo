@@ -43,6 +43,21 @@
 				0.36000001430511475
 			]
 		},
+		"trafficLight": {
+			"ref": "6ead2cc8eb98c87d2918608b3b8f50a38929fde3",
+			"path": "styles/taiwan/lowpoly/street/traffic_light.glb",
+			"local": "/models/traffic_light.glb",
+			"min": [
+				-4.741479873657227,
+				-0.5,
+				-0.3619999885559082
+			],
+			"max": [
+				0.3199999928474426,
+				6.289999961853027,
+				0.4699999988079071
+			]
+		},
 		"wire": {
 			"path": "styles/taiwan/lowpoly/street/wire.glb",
 			"local": "/models/wire.glb",

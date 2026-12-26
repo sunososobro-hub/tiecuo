@@ -140,7 +140,8 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.info.autoReset = false;
 		// Model and view are multiplied before they get to the graphics card, which would lose the centimeters
 		this.renderer.highPrecision = true;
-		this.renderer.toneMapping = THREE.NeutralToneMapping;
+		// Like the old engine: what is too bright is white. The curves of three.js turn the night black
+		this.renderer.toneMapping = THREE.NoToneMapping;
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -344,13 +345,13 @@ export default class ThreeRenderSystem extends System {
 		glow.value.setRGB(1, 0.5, 0.25).lerp(new THREE.Color(1, 0.95, 0.85), noon).multiplyScalar(day);
 
 		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.91, 0.78), noon);
-		this.sun.intensity = 7 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
+		this.sun.intensity = 6.4 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
 		// a sun below the ground would light the houses from below
 		this.sun.target.position.copy(this.camera.position);
 		this.sun.position.set(-x, Math.max(0.03, height), -z).multiplyScalar(1000).add(this.camera.position);
-		this.skyLight.color.setRGB(0.05, 0.07, 0.13).lerp(new THREE.Color(0.82, 0.88, 1), day);
-		this.skyLight.groundColor.setRGB(0.02, 0.02, 0.03).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
-		this.skyLight.intensity = 3;
+		this.skyLight.color.setRGB(0.23, 0.23, 0.25).lerp(new THREE.Color(0.82, 0.88, 1), day);
+		this.skyLight.groundColor.setRGB(0.18, 0.18, 0.19).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
+		this.skyLight.intensity = 2.8;
 		this.view.windowLight.value = time.windowLightThreshold;
 	}
 

@@ -8,6 +8,7 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import ModelPalette from "../objects/models/ModelPalette";
 import ModelLibrary from "../world/ModelLibrary";
+import createPacer from "../world/pacer";
 import {CutHouse, cutHouse, cutTile, getFootprints, getLining, getShopsIn, HouseCorner, PlacedShop} from "../world/stores/cutTown";
 import Config from "~/app/Config";
 import AABB3D from "~/lib/math/AABB3D";
@@ -64,6 +65,7 @@ export default class StoreSystem extends System {
 	private readonly things: Set<string> = new Set();
 	private nearHouses: string = '';
 	private isChanged: boolean = false;
+	private isBuilding: Promise<void> = null;
 	private wait: number = 0;
 	private thingsAt: {x: number; z: number} = {x: Infinity, z: Infinity};
 
@@ -374,25 +376,54 @@ export default class StoreSystem extends System {
 
 		const names = Array.from(new Set(shops.map(shop => shop.model)));
 
-		Promise.all(names.map(name => this.load(name, true))).then(() => {
-			if (tile.disposed || this.tiles.get(tile) !== entry) {
-				return;
-			}
+		Promise.all(names.map(name => this.load(name, true)))
+			.then(() => this.build(tile, entry, shops.filter(shop => this.models.has(shop.model))))
+			.catch(e => console.error(e));
+	}
 
-			entry.shops = shops.filter(shop => this.models.has(shop.model));
+	/** Spread over some frames; nothing of it is seen before the end */
+	private async build(tile: Tile, entry: TileShops, shops: Shop[]): Promise<void> {
+		const pace = createPacer();
+		const isGone = (): boolean => tile.disposed || this.tiles.get(tile) !== entry;
 
-			for (const shop of entry.shops) {
+		// one tile after the other
+		while (this.isBuilding) {
+			await this.isBuilding;
+		}
+
+		if (isGone()) {
+			return;
+		}
+
+		let done: () => void = null;
+		this.isBuilding = new Promise(resolve => {
+			done = resolve;
+		});
+
+		try {
+			entry.shops = shops;
+
+			for (const shop of shops) {
 				this.addToWalk(tile, shop);
+				await pace();
 			}
 
-			for (const other of this.systemManager.getSystem(TileSystem).tiles.values()) {
-				if (other.extrudedMesh) {
-					this.cutInto(other, entry.shops);
+			for (const other of Array.from(this.systemManager.getSystem(TileSystem).tiles.values())) {
+				if (other.extrudedMesh && !isGone()) {
+					this.cutInto(other, shops);
+					await pace();
 				}
 			}
 
+			for (const house of Array.from(this.tiles.values()).flatMap(({houses}) => houses)) {
+				cutHouse(house, this.getHouseModel(`${house.type}Mid`));
+				await pace();
+			}
+		} finally {
+			this.isBuilding = null;
 			this.isChanged = true;
-		});
+			done();
+		}
 	}
 
 	private getObject(name: string, model: ModelSourceBuffers): GenericInstancedObject {
@@ -545,7 +576,7 @@ export default class StoreSystem extends System {
 	public update(deltaTime: number): void {
 		this.wait -= deltaTime || 0;
 
-		if (this.wait > 0) {
+		if (this.wait > 0 || this.isBuilding) {
 			return;
 		}
 

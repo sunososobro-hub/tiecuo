@@ -10,20 +10,20 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
-import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
-import {gameSupplies, isEmptyHome, setDaysSheltered, shopSite, siteKey, Site} from "../../lib/game/supplies";
+import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, writeGame} from "../../lib/game/save";
 import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
-import {CutShare, describeOffer, findLeft, findPharmacy, findShop, Offer, ShopReach, takeFood, takeLeft, takeMedicine} from "../../lib/game/foraging";
+import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import Outbreak, {Around, HerdSize} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
-import {canTreat, createHealth, describeWound, hurt, MaxMedicine, passWound, treat} from "../../lib/game/health";
+import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
@@ -193,15 +193,18 @@ export default class PeopleSystem extends System {
 			this.people = people;
 			this.view = new StoryView();
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.arms, this.homeArms);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
 				if (this.beside) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
-			this.view.onTake = (): void => {
+			this.view.onTake = (goods): void => {
 				if (this.offer) {
-					takeFood(gameSupplies, this.offer, this.survivor);
+					if (takeGoods(gameSupplies, this.offer, this.survivor, this.health, goods, this.shopsOpen()) &&
+						goods === 'medicine') {
+						this.noticeMedicine();
+					}
 				}
 			};
 			this.story = createStory({
@@ -350,6 +353,11 @@ export default class PeopleSystem extends System {
 		return object;
 	}
 
+	/** 第一天天黑前店還開著，拿東西要付錢 */
+	private shopsOpen(): boolean {
+		return this.story.time < DAY;
+	}
+
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
 		this.talkWait -= deltaTime;
 
@@ -451,13 +459,13 @@ export default class PeopleSystem extends System {
 		this.home = this.home ?? {x, z};
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
-		const move = atHome ? homeMove(this.stash, this.survivor, this.arms) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
 		const where = atHome ? '在家' : `離家 ${Math.round(away)} 公尺`;
 
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
 		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${wound && `　${wound}`}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${this.lit ? '　家裡燈開著' : ''}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
@@ -491,15 +499,8 @@ export default class PeopleSystem extends System {
 		});
 	}
 
-	/** Medicine: from a pharmacy, and onto the wound */
-	private updateMedicine(lat: number, lon: number): void {
-		const pharmacy = !isDead(this.survivor) && this.health.medicine < MaxMedicine &&
-			findPharmacy(getPlaces(), gameSupplies, lat, lon);
-
-		this.view.showAction('B', pharmacy ? '藥局：拿藥' : null, () => {
-			takeMedicine(gameSupplies, shopSite(pharmacy), this.health);
-			this.noticeMedicine();
-		});
+	/** Medicine onto the wound */
+	private updateMedicine(): void {
 		this.view.showAction('U', !isDead(this.survivor) && canTreat(this.health) ? '上藥' : null, () => {
 			treat(this.health, DAY);
 			this.noticeMedicine();
@@ -582,8 +583,8 @@ export default class PeopleSystem extends System {
 				this.updateNight(x, z, scale);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
-				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor));
-				this.updateMedicine(lat, lon);
+				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor, this.health, this.shopsOpen()));
+				this.updateMedicine();
 				this.saveWait -= step;
 
 				if (this.saveWait <= 0) {
@@ -598,7 +599,7 @@ export default class PeopleSystem extends System {
 
 			if (!this.daySettled && this.story.time >= DAY && this.home) {
 				this.daySettled = true;
-				this.view.showNews('第一天結束', describeFirstDay(this.stash, this.survivor), '');
+				this.view.showNews('第一天結束', describeFirstDay(this.stash, this.survivor, this.health), '');
 			}
 
 			for (const walker of this.crowd.walkers) {

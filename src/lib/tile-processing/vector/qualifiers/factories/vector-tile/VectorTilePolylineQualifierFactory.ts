@@ -16,6 +16,9 @@ import getRailwayParams from "~/lib/tile-processing/vector/qualifiers/factories/
 import getFeatureHeightAndMinHeight
 	from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getHeightAndMinHeight";
 
+/** Two cars pass each other here without a line between them */
+const NarrowClasses = ['unclassified', 'residential', 'living_street'];
+
 export default class VectorTilePolylineQualifierFactory extends AbstractQualifierFactory<VectorPolylineDescriptor, VectorTile.FeatureTags> {
 	public fromTags(tags: VectorTile.FeatureTags): Qualifier<VectorPolylineDescriptor>[] {
 		if (tags.type === 'path') {
@@ -58,7 +61,9 @@ export default class VectorTilePolylineQualifierFactory extends AbstractQualifie
 							lanesForward: lanes.forward,
 							lanesBackward: lanes.backward,
 							width: roadwayWidth,
-							isRoadwayMarked: isMarked
+							isRoadwayMarked: isMarked,
+							// Lanes between houses have none, unless the map says that it was counted
+							hasCenterLine: !NarrowClasses.includes(<string>tags.pathType) || tags.lanes !== undefined || !!tags.laneMarkings
 						}
 					});
 

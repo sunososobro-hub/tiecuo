@@ -30,6 +30,7 @@ import {FineRings} from "~/app/three/ringGrid";
 import MapLight from "~/app/three/light";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
+import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
@@ -270,6 +271,7 @@ export default class ThreeRenderSystem extends System {
 		const size = phone ? 256 : 512;
 		const anisotropy = phone ? 4 : 8;
 		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, this.work, true);
+		const nearHouses = new PictureArray(NearPictures, 3, phone ? 512 : 1024, anisotropy, true, this.work);
 		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, this.work, true);
 		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
@@ -289,11 +291,11 @@ export default class ThreeRenderSystem extends System {
 		this.palette = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
 		this.palette.minFilter = this.palette.magFilter = THREE.NearestFilter;
 
-		this.pictures = [houses, ground, land, grass, trees];
+		this.pictures = [houses, nearHouses, ground, land, grass, trees];
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
-			this.view, {houses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette
 		);
 	}
 

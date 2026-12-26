@@ -9,6 +9,7 @@ import getTempleStyle from "~/lib/tile-processing/tile3d/taiwan/temple";
 // All sizes are in meters or square meters
 const HouseMinArea = 25;
 const HouseMaxArea = 250;
+const TowerMinLevels = 10;
 const HouseLevelHeight = 3.3;
 const HouseMinLevels = 2;
 const HouseMaxLevels = 4;
@@ -157,6 +158,14 @@ export default function getTaiwanBuildingStyle(
 		}
 
 		result.buildingFacadeColor = pick(palette, facadeRandom);
+
+		// Towers are offices and new housing: glass curtain walls and stone, some still tiled (#407)
+		if (result.buildingLevels >= TowerMinLevels) {
+			const share = facadeMaterialRandom / (TileFacadeShare + PebbleFacadeShare + BrickFacadeShare) % 1;
+
+			result.buildingFacadeMaterial = share < 0.4 ? 'glass' : share < 0.75 ? 'stone' : 'tile';
+			result.buildingFacadeColor = pick(TileColors, facadeRandom);
+		}
 	}
 
 	const hasIronRoof = isHouseSized &&

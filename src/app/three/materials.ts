@@ -9,6 +9,7 @@ import Config from "~/app/Config";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
+import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {Nobody} from "~/app/three/vertexPacking";
@@ -190,6 +191,7 @@ const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.neg
 
 export interface MapPictures {
 	houses: PictureArray;
+	nearHouses: PictureArray;
 	ground: PictureArray;
 	land: PictureArray;
 	grass: PictureArray;
@@ -336,23 +338,28 @@ export default class MapMaterials {
 	}
 
 	private createHouse(): any {
-		const {view, pictures: {houses}} = this;
+		const {view, pictures: {houses, nearHouses}} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
 		const packed = attribute('normalId', 'vec4');
 		const paint = attribute('paint', 'vec4');
 		const place = uv();
 		const layers = tableNode(houses.table).element(int(varying(packed.w).mul(255).round())).toVar();
 		const picture = (layer: any): any => texture(houses.texture, place).depth(int(layer.round()));
-		const mask = picture(layers.z).toVar();
+		// Close by, the walls that have sharper pictures show those
+		const close = tableNode(getNearTable(nearHouses.table)).element(int(varying(packed.w).mul(255).round())).toVar();
+		const nearness = smoothstep(NearFrom, NearFull, positionView.length()).mul(close.w);
+		const seen = (far: any, near: any): any =>
+			mix(picture(far), texture(nearHouses.texture, place).depth(int(near.round())), nearness);
+		const mask = seen(layers.z, close.z).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
 		// The mesh of the tile says where it stands, not the table of `getTile`: in merged pages houses of far tiles
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
-		material.colorNode = Fn(() => vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
+		material.colorNode = Fn(() => vec4(toLinear(seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
 		material.roughnessNode = mask.x;
 		material.metalnessNode = mask.y;
-		material.normalNode = normalMap(picture(layers.y).xyz);
+		material.normalNode = normalMap(seen(layers.y, close.y).xyz);
 		material.emissiveNode = Fn(() => {
 			const glow = vec3(0).toVar();
 			const dx = dFdx(place).toVar();

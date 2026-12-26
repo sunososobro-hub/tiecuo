@@ -21,9 +21,12 @@ test('the line has the day and the stomach only; the rest is in the rows', () =>
 test('hunger and wounds come up by themselves', () => {
 	const hungry = {...createSurvivor(), food: 0.2};
 
-	expect(describeStatus({...base(), survivor: hungry}).warnings).toEqual(['快餓昏了，吃點東西']);
-	expect(describeStatus({...base(), survivor: {...hungry, meals: 0}}).warnings).toEqual(['快餓昏了，去找吃的']);
-	expect(describeStatus({...base(), health: {wound: 'cut', left: 100, medicine: 0}}).warnings[0]).toContain('割傷');
+	expect(describeStatus({...base(), survivor: hungry}).warnings).toEqual(['快餓昏了']);
+	expect(describeStatus({...base(), survivor: {...hungry, meals: 0}}).warnings).toEqual(['快餓昏了，沒東西吃']);
+
+	const cut = describeStatus({...base(), health: {wound: 'cut', left: 100, medicine: 0}});
+	expect(cut.warnings).toEqual(['割傷剩 1.0 天']);
+	expect(cut.rows[0][1]).toContain('上藥');
 });
 
 test('the dead are told how it ended and nothing else', () => {

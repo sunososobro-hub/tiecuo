@@ -31,6 +31,11 @@ export interface Status {
 	rows: [string, string][];
 }
 
+/** Short enough for one line on a phone; the row says what to do about it */
+function warnWound({wound, left}: Health, day: number): string {
+	return wound === 'none' ? '' : `${wound === 'bite' ? '被咬' : '割傷'}剩 ${Math.max(0, left / day).toFixed(1)} 天`;
+}
+
 export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day}: StatusOf): Status {
 	const line = describeSurvivor(survivor, day);
 
@@ -39,13 +44,14 @@ export function describeStatus({survivor, health, stash, arms, homeArms, away, a
 	}
 
 	const wound = describeWound(health, day);
-	const hungry = survivor.food <= HungryAt && (survivor.meals > 0 ? '快餓昏了，吃點東西' : '快餓昏了，去找吃的');
+	const hungry = survivor.food <= HungryAt && (survivor.meals > 0 ? '快餓昏了' : '快餓昏了，沒東西吃');
 	const stored = [String(bagLoad(stash, stash.medicine)), describeArms(homeArms)].filter(Boolean).join('、');
 
 	return {
 		line,
-		warnings: [hungry, wound].filter(Boolean) as string[],
+		warnings: [hungry, warnWound(health, day)].filter(Boolean) as string[],
 		rows: [
+			...(wound ? [['傷口', wound] as [string, string]] : []),
 			['乾糧', String(survivor.meals)],
 			['水', String(survivor.water)],
 			['藥', String(health.medicine)],

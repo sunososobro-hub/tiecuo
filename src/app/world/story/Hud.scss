@@ -123,7 +123,7 @@
 	grid-template-columns: auto auto;
 	gap: 4px 14px;
 	border-radius: 12px;
-	background: rgba(0, 0, 0, 0.85);
+	background: rgba(0, 0, 0, 0.92);
 	color: #fff;
 	font: 14px/1.5 sans-serif;
 
@@ -138,6 +138,18 @@
 
 	dd {
 		margin: 0;
+	}
+}
+
+// A phone held sideways: two buttons high, under the small map at the upper right (Minimap.scss)
+@media (max-height: 480px) and (orientation: landscape) {
+	.dock {
+		max-height: 100px;
+	}
+
+	.details {
+		max-width: 420px;
+		grid-template-columns: auto auto auto auto;
 	}
 }
 

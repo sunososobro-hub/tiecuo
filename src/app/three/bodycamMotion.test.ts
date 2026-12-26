@@ -1,4 +1,4 @@
-import {BodycamMotion, stepExposure} from "./bodycamMotion";
+import {BodycamMotion, isZombieView, lensAmount, stepExposure} from "./bodycamMotion";
 
 describe('bodycam', () => {
 	it('is still while one stands, and settles after a shot', () => {
@@ -28,5 +28,15 @@ describe('bodycam', () => {
 
 		expect(gain).toBeLessThan(1.1);
 		expect(stepExposure(1, false, true, 1, 0.016)).toBeLessThan(1);
+	});
+
+	it('keeps the fisheye lens for the zombie only', () => {
+		expect(isZombieView('')).toBe(false);
+		expect(isZombieView('?fly')).toBe(false);
+		expect(isZombieView('?zombie')).toBe(true);
+		expect(isZombieView('?as=zombie')).toBe(true);
+		expect(isZombieView('?as=human')).toBe(false);
+		expect(lensAmount(false)).toBe(0);
+		expect(lensAmount(true)).toBe(1);
 	});
 });

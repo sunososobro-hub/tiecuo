@@ -11,7 +11,10 @@ export interface Probe {
 }
 
 // calls use() once, with the address to draw; returns what gives up waiting
-export const findArt = (file: string, use: (url: string) => void, probe: () => Probe): () => void => {
+// `shipped` is what is used when the bucket has none; null when there is no copy with the site (#427)
+export const findArt = (
+	file: string, use: (url: string) => void, probe: () => Probe, shipped: string = `reserved/${file}`
+): () => void => {
 	let done = false;
 	const settle = (url: string): void => {
 		if (done) {
@@ -22,11 +25,11 @@ export const findArt = (file: string, use: (url: string) => void, probe: () => P
 		clearTimeout(late);
 		use(url);
 	};
-	const late = setTimeout(() => settle(`reserved/${file}`), ArtWait);
+	const late = setTimeout(() => settle(shipped), ArtWait);
 	const image = probe();
 
 	image.onload = (): void => settle(ArtHost + file);
-	image.onerror = (): void => settle(`reserved/${file}`);
+	image.onerror = (): void => settle(shipped);
 	image.src = ArtHost + file;
 
 	return (): void => {

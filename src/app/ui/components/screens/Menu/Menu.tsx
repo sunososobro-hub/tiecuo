@@ -10,6 +10,7 @@ import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import {findArt, Probe} from "./reservedArt";
+import {Tuning} from "../../../../../lib/game/tuning";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -22,10 +23,10 @@ const roll = (): Who => ({
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
 
 // null until it is known where the picture comes from
-const useArt = (file: string): string => {
+const useArt = (file: string, shipped?: string): string => {
 	const [url, setUrl] = useState<string>(null);
 
-	useEffect(() => findArt(file, setUrl, () => new Image() as unknown as Probe), [file]);
+	useEffect(() => findArt(file, setUrl, () => new Image() as unknown as Probe, shipped), [file, shipped]);
 
 	return url;
 };
@@ -41,7 +42,15 @@ const Progress: React.FC = () => {
 	</div>;
 };
 
-const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({onBack, onChoose}) => {
+interface ChooseProps {
+	// the owner's pictures, null when there is none
+	scene: string;
+	plate: string;
+	onBack: () => void;
+	onChoose: (who: Who) => void;
+}
+
+const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 	const [who, setWho] = useState<Who>(roll);
 	const [body, setBody] = useState<Body>(null);
 	const [failed, setFailed] = useState(false);
@@ -84,7 +93,12 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 		});
 	}, [preview, who]);
 
+	// read here, not when the module loads: config.json may arrive later (#416)
+	const look = Tuning.choose;
+
 	return <div className={classes.choose}>
+		{scene && <img className={classes.chooseScene} src={scene} alt={''} draggable={false}/>}
+		{look.shade > 0 && <div className={classes.dim} style={{opacity: look.shade}}/>}
 		<div
 			className={classes.stage}
 			onPointerDown={(e): void => {
@@ -104,11 +118,13 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 				drag.current = null;
 			}}
 		>
-			<div className={classes.pedestal}/>
+			<div className={classes.pedestal} style={{
+				'--stand-x': `${look.standX}%`, '--stand-bottom': `${look.standBottom}%`, '--stand-size': look.standSize
+			} as React.CSSProperties}/>
 			<canvas ref={canvas}/>
 			<div className={failed || !body ? classes.wait : classes.hint}>{failed ? '這台裝置畫不出人物' : body ? '左右拖曳可以轉著看' : '人物載入中…'}</div>
 		</div>
-		<div className={classes.panel}>
+		<div className={classes.panel} style={plate ? {background: `#222123 url("${plate}") center / cover`} : undefined}>
 			<h2>你是誰</h2>
 			<div className={classes.card}>
 				<strong>{life.name}</strong>
@@ -142,6 +158,9 @@ const MenuScreen: React.FC = () => {
 	const [settings, setSettings] = useState(false);
 	const scene = useArt('home-bg.jpg');
 	const sign = useArt('tin_sign_title.webp');
+	// asked for with the home page, so that they are there when the page is opened (#427)
+	const chooseScene = useArt('choose-bg.jpg', null);
+	const choosePlate = useArt('choose-panel.webp', null);
 	// the entry with the triangle before it: the one last pointed at, at first the first one
 	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
@@ -251,7 +270,9 @@ const MenuScreen: React.FC = () => {
 				<button onClick={(): void => setPage('home')}>返回</button>
 			</div>
 		</div>}
-		{page === 'choose' && <Choose onBack={(): void => setPage('home')} onChoose={begin}/>}
+		{page === 'choose' && <Choose
+			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')} onChoose={begin}
+		/>}
 		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
 	</div>;
 };

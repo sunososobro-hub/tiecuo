@@ -10,7 +10,7 @@ import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
-import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {Nobody} from "~/app/three/vertexPacking";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
@@ -40,6 +40,7 @@ export interface ViewUniforms {
 	windowLight: any;
 	windowGlow: any;
 	windowLit: any;
+	glassGlow: any;
 	wallNight: any;
 	/** Rain on the streets, 0..1. Nothing sets it yet */
 	wetness: any;
@@ -62,6 +63,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		windowLight: uniform(0).setGroup(renderGroup),
 		windowGlow: uniform(Tuning.light.windowGlow).setGroup(renderGroup),
 		windowLit: uniform(Tuning.light.windowLit).setGroup(renderGroup),
+		glassGlow: uniform(Tuning.light.glassGlow).setGroup(renderGroup),
 		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
@@ -374,7 +376,11 @@ export default class MapMaterials {
 			const dy = dFdy(place).toVar();
 
 			If(view.windowLight.greaterThan(0), () => {
-				const window = vec2(floor(place.x.add(floor(place.y).mul(3)).mul(0.25)), floor(place.y));
+				// The glow of a curtain wall fills its whole picture: lit by four modules like the other walls it
+				// makes blocks of 16 m (#444). There each pane, two to a module, has a lamp of its own
+				const isGlass = layers.w.sub(houses.table[ExtrudedTextures.FacadeGlass][3]).abs().lessThan(0.5);
+				const window = vec2(select(isGlass, floor(place.x.mul(2)),
+					floor(place.x.add(floor(place.y).mul(3)).mul(0.25))), floor(place.y));
 				const noise = groundHash(window.add(500)).toVar();
 				// Some floors are busier than others, so that the lit windows do not make an even grid
 				const busy = groundHash(vec2(floor(window.x.div(3)), window.y).add(90)).add(0.5);
@@ -385,8 +391,18 @@ export default class MapMaterials {
 					vec3(0.62, 0.76, 1), step(0.85, hue));
 				const bright = groundHash(window.add(210));
 
+				const power = isLit.mul(bright.mul(bright).mul(0.6).add(0.15)).toVar();
+
+				If(isGlass, () => {
+					// Panes smaller than a pixel would flicker: far away all get the average
+					const far = smoothstep(0.6, 1.5, max(dx.x.abs(), dy.x.abs()).mul(2));
+					const mean = view.windowLight.mul(view.windowLit).mul(0.35);
+					// Brighter under the ceiling, so that floors stay apart
+					power.assign(mix(power.mul(mix(0.35, 1, fract(place.y))), mean.mul(0.675), far).mul(view.glassGlow));
+				});
+
 				glow.assign(texture(houses.texture, place).depth(int(layers.w.round())).grad(dx, dy).rgb
-					.mul(lamp).mul(isLit).mul(bright.mul(bright).mul(0.6).add(0.15)));
+					.mul(lamp).mul(power));
 
 				// A little of the town's light on the walls, so that a tower keeps its shape against the sky
 				const wall = toLinear(texture(houses.texture, place).depth(int(layers.x.round())).grad(dx, dy).rgb);

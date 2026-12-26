@@ -169,7 +169,7 @@ test('the fine rings go over into each other and into the land', () => {
 		const ring = new Float32Array(RingCorners ** 2 * 4);
 		const middle = [128, 64, 32][level];
 
-		fillFineRing(ring, 0, level, middle - 64, middle - 64, landAt, (l, x, z, out) => map.read(l, x, z, out));
+		fillFineRing(ring, 0, level, middle - 64, middle - 64, landAt, (x, z) => map.getBlock(x, z));
 
 		return ring;
 	});

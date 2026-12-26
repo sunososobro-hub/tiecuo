@@ -245,10 +245,14 @@ export default class Earthworks {
 				const toZ = Math.min(last, Math.floor((Math.max(a.z, b.z) + reach) / size));
 
 				for (let cornerZ = fromZ; cornerZ <= toZ; cornerZ++) {
+					const z = cornerZ * size;
+
 					for (let cornerX = fromX; cornerX <= toX; cornerX++) {
-						const [x, z] = [cornerX * size, cornerZ * size];
+						const x = cornerX * size;
 						const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq));
-						const edge = Math.hypot(a.x + dx * t - x, a.z + dz * t - z) - halfWidth;
+						const awayX = a.x + dx * t - x;
+						const awayZ = a.z + dz * t - z;
+						const edge = Math.sqrt(awayX * awayX + awayZ * awayZ) - halfWidth;
 
 						if (edge >= Reach) {
 							continue;
@@ -258,7 +262,8 @@ export default class Earthworks {
 						const share = a.share + (b.share - a.share) * t;
 						// The nearest thing decides about the level ground around it; between two of them the land goes
 						// from one to the other, as between the legs of a hairpin
-						const weight = edge < margin ? Math.exp(3 * (margin - edge)) : (1 + 2 * (edge - margin)) ** -2;
+						const away = 1 + 2 * (edge - margin);
+						const weight = edge < margin ? Math.exp(3 * (margin - edge)) : 1 / (away * away);
 
 						sums[at * 3] += weight;
 						sums[at * 3 + 1] += weight * share * (a.height + (b.height - a.height) * t);

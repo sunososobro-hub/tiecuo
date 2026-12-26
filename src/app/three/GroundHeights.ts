@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
@@ -25,7 +26,8 @@ export default class GroundHeights {
 	private readonly keys: string[] = [];
 	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
-	private earthworksVersion: number = 0;
+	/** A road has been cut into the land of the fine rings since they were filled */
+	private hasNewEarthworks: boolean = false;
 	private lastRefill: number = -Infinity;
 	private isEnabled: boolean = true;
 	private readonly scales: Map<number, number> = new Map();
@@ -37,6 +39,14 @@ export default class GroundHeights {
 	) {
 		const ringCount = FineRings + landRingCount;
 		const data = new Float32Array(RingCorners ** 2 * 4 * ringCount);
+
+		terrainSystem.terrainHeightProvider.earthworks.onChange = (x, z): void => {
+			const {origins: {[FineRings - 1]: origin}, cellSizes: {[FineRings - 1]: cell}} = this;
+			const isNear = (at: number, from: number): boolean =>
+				at + Config.TileSize * 1.1 > from && at - Config.TileSize * 0.1 < from + cell * RingCells;
+
+			this.hasNewEarthworks ||= isNear(x, origin.x) && isNear(z, origin.z);
+		};
 
 		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount);
 		this.texture.format = THREE.RGBAFormat;
@@ -59,15 +69,14 @@ export default class GroundHeights {
 
 	public update(terrain: Terrain, camera: {x: number; z: number}, now: number): void {
 		const {height0, height1} = this.terrainSystem.areaLoaders;
-		const {earthworks} = this.terrainSystem.terrainHeightProvider;
 		const tileCount = height0.loadedCount * 1000 + height1.loadedCount;
 
 		if (now - this.lastRefill > RefillDelay) {
 			const isNewLand = tileCount !== this.tileCount;
 
-			if (isNewLand || earthworks.version !== this.earthworksVersion) {
+			if (isNewLand || this.hasNewEarthworks) {
 				this.tileCount = tileCount;
-				this.earthworksVersion = earthworks.version;
+				this.hasNewEarthworks = false;
 				this.lastRefill = now;
 
 				// Heights have arrived, or roads that only change the fine rings: one ring after the other, the nearest first
@@ -111,9 +120,7 @@ export default class GroundHeights {
 		if (ring < FineRings) {
 			const {earthworks} = this.terrainSystem.terrainHeightProvider;
 
-			fillFineRing(data, offset, ring, x, z, landAt, (level, cx, cz, out) => {
-				earthworks.read(level, cx, cz, out);
-			});
+			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
 		} else {
 			const step = 2 ** (ring - FineRings);
 

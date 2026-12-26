@@ -1,4 +1,4 @@
-import {CellSize, getCornerWeights, LevelCount, LevelSquares} from "~/lib/earthworks/grid";
+import {CellSize, LevelCount, LevelOffsets, LevelSquares} from "~/lib/earthworks/grid";
 
 /**
  * The ground as rings of squares around the camera, each ring twice as coarse as the one inside (the first one with
@@ -105,8 +105,7 @@ export function fillRing(
 	cellSize: number,
 	heightAt: (x: number, z: number) => number
 ): void {
-	const side = RingCorners + 2;
-	const heights = new Float32Array(side * side);
+	const side = Side;
 
 	for (let z = 0; z < side; z++) {
 		for (let x = 0; x < side; x++) {
@@ -128,8 +127,16 @@ export function fillRing(
 	}
 }
 
-/** Meters up or down and the share of made ground at a corner of the grid of a level */
-type ReadEarthworks = (level: number, x: number, z: number, out: [change: number, share: number]) => void;
+/** What was built into a cell: `data` from `at` on, laid out as in `lib/earthworks/grid`. Null for untouched land */
+type GetBlock = (cellX: number, cellZ: number) => {data: Float32Array; at: number} | null;
+
+/** One around the ring on each side, for the slopes. Kept, because a ring is filled again every few steps */
+const Side = RingCorners + 2;
+const heights = new Float32Array(Side * Side);
+const shares = new Float32Array(Side * Side);
+const next = new Float32Array(Side * Side);
+const slopesX = new Float32Array(Side * Side);
+const slopesZ = new Float32Array(Side * Side);
 
 /**
  * Fills one of the fine rings: the land between its known heights, and what was built into it. Towards its edge a ring
@@ -143,87 +150,100 @@ export function fillFineRing(
 	originX: number,
 	originZ: number,
 	landAt: (x: number, z: number) => number,
-	read: ReadEarthworks
+	getBlock: GetBlock
 ): void {
 	const squares = LevelSquares[level];
 	const cellSize = CellSize / squares;
-	const side = RingCorners + 2;
-	const land = new Land(
-		Math.floor((originX - 1) / squares), Math.floor((originZ - 1) / squares), Math.ceil(side / squares) + 2, landAt
-	);
-	const heights = new Float32Array(side * side);
-	const next = new Float32Array(side * side);
-	const shares = new Float32Array(side * side);
-	const changed: [number, number] = [0, 0];
+	const [fromX, fromZ] = [Math.floor((originX - 1) / squares), Math.floor((originZ - 1) / squares)];
+	const [toX, toZ] = [Math.floor((originX + RingCorners) / squares), Math.floor((originZ + RingCorners) / squares)];
+	// The known corners around it, with one more on each side
+	const wide = toX - fromX + 4;
+	const land = new Float64Array(wide * (toZ - fromZ + 4));
 
-	for (let z = 0; z < side; z++) {
-		for (let x = 0; x < side; x++) {
-			const [cornerX, cornerZ] = [originX + x - 1, originZ + z - 1];
-			const at = z * side + x;
-			const height = land.getAt(cornerX / squares, cornerZ / squares, 0);
+	for (let i = 0; i < land.length; i++) {
+		land[i] = landAt(fromX - 1 + i % wide, fromZ - 1 + Math.floor(i / wide));
+	}
 
-			read(level, cornerX, cornerZ, changed);
-			heights[at] = height + changed[0];
-			shares[at] = changed[1];
-			next[at] = height;
+	for (let cellZ = fromZ; cellZ <= toZ; cellZ++) {
+		for (let cellX = fromX; cellX <= toX; cellX++) {
+			const at = (cellZ - fromZ + 1) * wide + cellX - fromX + 1;
+			const isEven = (cellX + cellZ & 1) === 0;
+			const [startX, startZ] = [cellX * squares - originX + 1, cellZ * squares - originZ + 1];
 
-			if (level + 1 < LevelCount && (cornerX & 1) === 0 && (cornerZ & 1) === 0) {
-				read(level + 1, cornerX / 2, cornerZ / 2, changed);
-				next[at] += changed[0];
-			}
+			fillCell(heights, startX, startZ, squares, isEven, land[at], land[at + 1], land[at + wide], land[at + wide + 1]);
+			fillCell(
+				slopesX, startX, startZ, squares, isEven,
+				(land[at + 1] - land[at - 1]) / (2 * CellSize), (land[at + 2] - land[at]) / (2 * CellSize),
+				(land[at + wide + 1] - land[at + wide - 1]) / (2 * CellSize), (land[at + wide + 2] - land[at + wide]) / (2 * CellSize)
+			);
+			fillCell(
+				slopesZ, startX, startZ, squares, isEven,
+				(land[at + wide] - land[at - wide]) / (2 * CellSize), (land[at + wide + 1] - land[at - wide + 1]) / (2 * CellSize),
+				(land[at + wide * 2] - land[at]) / (2 * CellSize), (land[at + wide * 2 + 1] - land[at + 1]) / (2 * CellSize)
+			);
+			addBlock(getBlock(cellX, cellZ), level, startX, startZ, squares);
 		}
 	}
 
 	for (let z = 0; z < RingCorners; z++) {
 		for (let x = 0; x < RingCorners; x++) {
-			const at = (z + 1) * side + x + 1;
-			const [globalX, globalZ] = [originX + x, originZ + z];
+			const at = (z + 1) * Side + x + 1;
 			const i = offset + (z * RingCorners + x) * 4;
 			const share = shares[at];
 
 			out[i] = heights[at];
-			out[i + 1] = getCoarse(next, at, side, globalX, globalZ);
+			out[i + 1] = getCoarse(next, at, Side, originX + x, originZ + z);
 			// The land is shaded as in the coarser rings, round over its large triangles; made ground as it is
-			out[i + 2] = land.getAt(globalX / squares, globalZ / squares, 1) * (1 - share) +
-				(heights[at + 1] - heights[at - 1]) / (2 * cellSize) * share;
-			out[i + 3] = land.getAt(globalX / squares, globalZ / squares, 2) * (1 - share) +
-				(heights[at + side] - heights[at - side]) / (2 * cellSize) * share;
+			out[i + 2] = slopesX[at] * (1 - share) + (heights[at + 1] - heights[at - 1]) / (2 * cellSize) * share;
+			out[i + 3] = slopesZ[at] * (1 - share) + (heights[at + Side] - heights[at - Side]) / (2 * cellSize) * share;
 		}
 	}
 }
 
-/** Height and the slope towards x and z of some of the land, between its corners */
-class Land {
-	private readonly values: Float64Array;
+/** Between four corners (0 0, 1 0, 0 1, 1 1), on the two triangles they span */
+function fillCell(
+	out: Float32Array, startX: number, startZ: number, squares: number, isEven: boolean, a: number, b: number, c: number, d: number
+): void {
+	for (let j = Math.max(0, -startZ); j < squares && startZ + j < Side; j++) {
+		const v = j / squares;
 
-	public constructor(
-		private readonly fromX: number,
-		private readonly fromZ: number,
-		private readonly side: number,
-		heightAt: (x: number, z: number) => number
-	) {
-		const wide = side + 2;
-		const heights = Float64Array.from({length: wide * wide}, (_, i) =>
-			heightAt(fromX + i % wide - 1, fromZ + Math.floor(i / wide) - 1));
+		for (let i = Math.max(0, -startX); i < squares && startX + i < Side; i++) {
+			const u = i / squares;
+			let value: number;
 
-		this.values = new Float64Array(side * side * 3);
+			if (isEven) {
+				value = u > v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
+			} else {
+				value = u + v > 1 ? d + (c - d) * (1 - u) + (b - d) * (1 - v) : a + (b - a) * u + (c - a) * v;
+			}
 
-		for (let i = 0; i < side * side; i++) {
-			const at = (Math.floor(i / side) + 1) * wide + i % side + 1;
-
-			this.values[i * 3] = heights[at];
-			this.values[i * 3 + 1] = (heights[at + 1] - heights[at - 1]) / (2 * CellSize);
-			this.values[i * 3 + 2] = (heights[at + wide] - heights[at - wide]) / (2 * CellSize);
+			out[(startZ + j) * Side + startX + i] = value;
 		}
 	}
+}
 
-	/** x, z counted in corners of the land. part: 0 height, 1 and 2 slope */
-	public getAt(x: number, z: number, part: 0 | 1 | 2): number {
-		const [cornerX, cornerZ] = [Math.floor(x), Math.floor(z)];
-		const weights = getCornerWeights(cornerX, cornerZ, x - cornerX, z - cornerZ);
-		const at = (cornerZ - this.fromZ) * this.side + cornerX - this.fromX;
+function addBlock(block: ReturnType<GetBlock>, level: number, startX: number, startZ: number, squares: number): void {
+	const hasNext = level + 1 < LevelCount;
 
-		return weights[0] * this.values[at * 3 + part] + weights[1] * this.values[(at + 1) * 3 + part] +
-			weights[2] * this.values[(at + this.side) * 3 + part] + weights[3] * this.values[(at + this.side + 1) * 3 + part];
+	for (let j = Math.max(0, -startZ); j < squares && startZ + j < Side; j++) {
+		for (let i = Math.max(0, -startX); i < squares && startX + i < Side; i++) {
+			const at = (startZ + j) * Side + startX + i;
+
+			next[at] = heights[at];
+			shares[at] = 0;
+
+			if (block === null) {
+				continue;
+			}
+
+			const from = block.at + (LevelOffsets[level] + j * squares + i) * 2;
+
+			if (hasNext && (i & 1) === 0 && (j & 1) === 0) {
+				next[at] += block.data[block.at + (LevelOffsets[level + 1] + j * squares / 4 + i / 2) * 2];
+			}
+
+			heights[at] += block.data[from];
+			shares[at] = block.data[from + 1];
+		}
 	}
 }

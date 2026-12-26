@@ -447,8 +447,9 @@ export default class PeopleSystem extends System {
 		const collision: WalkCollision = controls.collision;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const indoors = ground !== null && collision.isIndoors(x, z, ground);
-		// behind nailed doors and windows one is neither seen nor heard
-		const player = walking && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
+		// behind nailed doors and windows one is neither seen nor heard, and nobody climbs stairs after one
+		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
+		const player = walking && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
 			indoors
 		} : null;
@@ -521,7 +522,9 @@ export default class PeopleSystem extends System {
 		const {x, z} = controls.personPosition;
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 		this.held = getHeld(this.arms, this.choice);
-		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale,
+		// A knife does not go through the floor; from a window one can still shoot
+		const herd = !isGun(this.held) && controls.collision.isUpstairs(x, z, controls.feetHeight) ? [] : this.outbreak.herd;
+		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, herd, scale,
 			this.rounds, target => !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {

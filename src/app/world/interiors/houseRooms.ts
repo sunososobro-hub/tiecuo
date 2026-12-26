@@ -1,8 +1,10 @@
 import {OpenedBuilding, WallThickness} from "./openBuilding";
 import furnish, {BackRooms, Furniture, GroundRooms, UpperRooms} from "./furnish";
-import {coverFloor, getCorners, getStairArea, getStairHole, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
+import {coverFloor, Flight, getCorners, getStairArea, getStairHole, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
 
 // Fills the rooms of a planned house (housePlan.ts) with furniture, every room by itself
+
+const StairEnd = 1.5;
 
 type Door = OpenedBuilding['door'];
 
@@ -16,6 +18,11 @@ function getThreshold({ax, az, bx, bz, from, to}: Partition, unit: number): Poin
 	return [at(from, -clear), at(to, -clear), at(to, clear), at(from, clear)];
 }
 
+/** More room at the ends of the stairs than a wall has to leave: one comes up there and turns round */
+const getStairEnds = (flight: Flight, unit: number): Point[] => (
+	getStrip(flight, -StairEnd * unit, flight.run + StairEnd * unit, -flight.width / 2, flight.width / 2)
+);
+
 /** One room as furnish.ts wants it. Its walls start as far behind what one sees as those of an opened building */
 function getRoom({storeys, flights, unit}: House, level: number, index: number, door: Door): OpenedBuilding {
 	const {rooms, partitions, floorHeight, ceilingHeight} = storeys[level];
@@ -28,7 +35,7 @@ function getRoom({storeys, flights, unit}: House, level: number, index: number, 
 			return {ax: ax - inX * back, az: az - inZ * back, bx: bx - inX * back, bz: bz - inZ * back, inX, inZ};
 		}),
 		floor: coverFloor(getCorners(sides)),
-		taken: [...partitions.map(p => getThreshold(p, unit)), ...flights.slice(0, 1).map(f => getStairArea(f, unit))],
+		taken: [...partitions.map(p => getThreshold(p, unit)), ...flights.slice(0, 1).flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
 		vertices: [], floorHeight, ceilingHeight, door
 	};
 }

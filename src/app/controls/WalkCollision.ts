@@ -667,6 +667,13 @@ export default class WalkCollision {
 		return null;
 	}
 
+	/** On a floor above the ground floor, or nearly there. The dead do not climb stairs yet */
+	public isUpstairs(x: number, z: number, feet: number): boolean {
+		const found = this.findHouse(x, z, feet + StepUp);
+
+		return found?.house.storeys.length > 1 && feet > found.house.storeys[1].floorHeight - StepUp;
+	}
+
 	/** How steeply the steps under the feet go up the way one looks: 0 on a level floor, and on the way down */
 	public getClimb(x: number, z: number, feet: number, yaw: number): number {
 		const found = this.findHouse(x, z, feet + StepUp);

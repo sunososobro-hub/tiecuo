@@ -12,3 +12,4 @@ All rights reserved. Not covered by the MIT License and not CC0.
 - 首頁先讀專用 R2 bucket `tiecuo-art`（https://art.jovenven.com/ 加同樣的檔名），讀不到才用這個資料夾隨網站出貨的那份。
 - **換圖**：Cloudflare 後台 R2 → `tiecuo-art` 上傳同名檔，約 5 分鐘生效，不用改程式、不用部署。
 - 之後的保留素材（音樂等）也放那裡；一律不准進 meshmoor、partmoor。
+- 選角頁的 `choose-bg.jpg`、`choose-panel.webp` 也從那裡讀，但網站不附備援檔（#427，見 [`../../../docs/choose-page.md`](../../../docs/choose-page.md)）。

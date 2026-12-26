@@ -28,6 +28,15 @@ describe('reserved art', () => {
 		expect(seen).toEqual(['reserved/a.jpg']);
 	});
 
+	it('gives nothing when there is no shipped copy', () => {
+		const seen: string[] = [];
+		const image: {onerror?: () => void} = {};
+
+		findArt('a.jpg', url => seen.push(url), () => image as any, null);
+		image.onerror();
+		expect(seen).toEqual([null]);
+	});
+
 	it('does not wait long, and does not change afterwards', () => {
 		const {seen, image} = run();
 

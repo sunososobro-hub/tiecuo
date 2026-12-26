@@ -29,6 +29,16 @@ const Ranges = {
 		windowGlow: [1.5, 0, 6],
 		streetLampPower: [90, 0, 400],
 		streetPoolStrength: [0.28, 0, 1]
+	},
+	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
+	choose: {
+		shade: [0, 0, 0.9],
+		standX: [0, -40, 40],
+		standBottom: [4.5, 0, 60],
+		standSize: [1, 0.3, 2],
+		personX: [0, -40, 40],
+		personY: [0, -30, 30],
+		personSize: [1, 0.5, 1.5]
 	}
 };
 

@@ -139,6 +139,14 @@ export default class Tile extends Object3D {
 		}
 	}
 
+	/** Takes one thing away, or puts it back: 0 is not seen and not bumped into. `at` is where it starts in the buffer */
+	public setInstanceScale(instanceName: Tile3DInstanceType, at: number, scale: number): void {
+		const buffers = this.instanceBuffers.get(instanceName);
+		buffers.rawLOD0[at + 3] = scale;
+		// copied when the tile was loaded: only the place is worked out anew
+		buffers.transformedLOD0[at + 3] = scale;
+	}
+
 	public getInstancesBoundingBox(instanceName: Tile3DInstanceType, lod: number): AABB3D {
 		const buffers = this.instanceBuffers.get(instanceName);
 

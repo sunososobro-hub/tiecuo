@@ -69,7 +69,7 @@ const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
 const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
-const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
+const WithoutShadow = ['shrubbery', 'flowerPot', 'wire', 'rice', 'riceFar'];
 
 /** Cars and scooters, and who rides them: they lean with the road */
 const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;

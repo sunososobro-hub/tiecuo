@@ -1,5 +1,5 @@
 import Vec2 from "~/lib/math/Vec2";
-import {getHouseTest, getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getHouseTest, getOrchard, suitsGround} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 
 const square = (a: number, b: number): Vec2[] => [[a, a], [b, a], [b, b], [a, b], [a, a]].map(([x, y]) => new Vec2(x, y));
 const ids = Array.from({length: 600}, (_, id) => id + 1);
@@ -48,5 +48,21 @@ describe('Orchards', () => {
 
 	it('should plant nothing on a plot too small for one plant', () => {
 		expect(getOrchard(plotsOf('banana')[0], [square(10, 11)], 1, 611)).toBeNull();
+	});
+});
+
+describe('The ground of the crops', () => {
+	it('should keep paddies flat and low, and acacia on the low hills', () => {
+		expect(suitsGround('rice', [20, 21, 22])).toBe(true);
+		expect(suitsGround('rice', [20, 30])).toBe(false);
+		expect(suitsGround('rice', [900, 901])).toBe(false);
+		expect(suitsGround('acacia', [5, 8])).toBe(false);
+		expect(suitsGround('acacia', [200, 230])).toBe(true);
+		expect(suitsGround('betelPalm', [5, 80])).toBe(true);
+	});
+
+	it('should plant rice and acacia on some plots, in square rows', () => {
+		expect(plotsOf('rice').length).toBeGreaterThan(50);
+		expect(plotsOf('acacia').length).toBeGreaterThan(50);
 	});
 });

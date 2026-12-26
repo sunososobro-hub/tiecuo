@@ -9,6 +9,9 @@ const LayeredLight = 0.45;
 /** The concrete picture in LandPictures, and how light it is on average */
 const ConcreteLayer = 0;
 const ConcreteLight = 0.55;
+/** The weeds picture in LandPictures, for the plants in the lattice */
+const WeedsLayer = 4;
+const WeedsLight = 0.3;
 /** From the middle of one beam of the lattice to the next, and half the width of a beam. Meters */
 const LatticeSize = 2.2;
 const BeamHalf = 0.2;
@@ -79,7 +82,9 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			const framed = mix(beam, share, smoothstep(0.25, 0.9, pixel));
 			const planted = mix(mix(vec3(0.42, 0.36, 0.26), green, smoothstep(0.2, 0.6, groundNoise(vec2(along, height).div(0.8)))),
 				green, growth);
-			const lattice = mix(planted, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
+			// Leaves and clumps seen close up: the light and dark of the weeds on the flat ground
+			const leafy = planted.mul(picture(WeedsLayer, 1.6, WeedsLight));
+			const lattice = mix(leafy, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
 
 			// A retaining wall: cast in lifts, with joints and a row of drain holes that leave a stain below
 			const course = fract(height.div(LiftHeight)).mul(LiftHeight).toVar();
@@ -96,10 +101,11 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			// A rockfall net: thin wire in diamonds over the bare rock, rusty in places
 			const wires = fract(vec2(along.add(height), along.sub(height)).div(NetSize)).sub(0.5).abs()
 				.oneMinus().sub(0.5).mul(NetSize);
-			const wire = mix(smoothstep(soft.add(0.025), soft.add(0.045), wires.x.min(wires.y)).oneMinus(),
-				float(0.12), smoothstep(0.03, 0.12, pixel));
+			const fine = pixel.max(0.004);
+			const wire = mix(smoothstep(float(0.008), fine.add(0.01), wires.x.min(wires.y)).oneMinus(),
+				float(0.07), smoothstep(0.02, 0.1, pixel));
 			const netted = mix(mix(color, green, growth.mul(0.5)),
-				mix(vec3(0.62, 0.63, 0.62), vec3(0.45, 0.3, 0.2), smoothstep(0.55, 0.8, groundNoise(at.div(4).add(33)))),
+				mix(vec3(0.34, 0.35, 0.34), vec3(0.36, 0.22, 0.14), smoothstep(0.55, 0.8, groundNoise(at.div(4).add(33)))),
 				wire);
 
 			// Which of the four, in long stretches

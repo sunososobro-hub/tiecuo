@@ -52,9 +52,26 @@ describe('Rows of houses along a street', () => {
 		expect(build([school, tower])).toEqual({areas: [school, tower], polylines: street, lots: [], lotAreas: []});
 	});
 
-	it('should do nothing outside of the street', () => {
+	it('should line the outer sides of a divided road, and leave its median alone', () => {
+		const oneway = (id: number, points: number[][]): any => {
+			const line = road(id, points, 'secondary', 6);
+			Object.assign(line.descriptor, {lanesForward: 2, lanesBackward: 0});
+			return line;
+		};
+		const roads = [oneway(1, [[300, 500], [560, 500]]), oneway(2, [[560, 480], [300, 480]])];
+		const {lots, polylines} = build([building(1, 380, 512, 120, 12), building(2, 380, 456, 120, 12)], roads);
+
+		expect(lots.filter((lot: any) => lot.z > 500).length).toBeGreaterThan(20);
+		expect(lots.filter((lot: any) => lot.z < 480).length).toBeGreaterThan(20);
+		expect(lots.every((lot: any) => lot.z > 500 || lot.z < 480)).toBe(true);
+		// 20 m apart: room for three lanes each and a median
+		expect(polylines.map((p: any) => Math.round(p.descriptor.width * 10))).toEqual([96, 96]);
+	});
+
+	it('should work far from Luzhou, but only along busy roads of some size', () => {
 		const block = building(1, 380, 510, 60, 12);
-		expect(build([block], street, TileY + 5).areas).toEqual([block]);
+		// Buildings on one side only are not a street; on both sides they are, anywhere
+		expect(build([building(1, 380, 510, 60, 12), building(2, 380, 478, 60, 12)], street, TileY + 500).lots.length).toBeGreaterThan(20);
 		expect(build([block], [road(1, [[300, 500], [560, 500]], 'residential')]).lots).toHaveLength(0);
 	});
 

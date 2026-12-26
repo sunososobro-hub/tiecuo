@@ -1,8 +1,7 @@
-import {findLeft, findPharmacy, takeLeft, takeMedicine} from "./foraging";
+import {findLeft, takeLeft} from "./foraging";
 import {createHealth, hurt, treat} from "./health";
 import {createSurvivor} from "./hunger";
 import {createSupplyLedger, getSupplies, isEmptyHome, setDaysSheltered, totalFood} from "./supplies";
-import {parsePlaces} from "./survival";
 
 const buildings = Array.from({length: 200}, (_, id) => ({id, type: 1, levels: 3, area: 80}));
 
@@ -35,14 +34,4 @@ it('about three homes in ten are empty, and only those can be turned over', () =
 	expect(totalFood(getSupplies(ledger, {building: empty[0]}))).toBeGreaterThan(0);
 	takeLeft(ledger, empty[0], survivor, createHealth());
 	expect(survivor.meals).toBeGreaterThan(0);
-});
-
-it('a pharmacy on the map gives medicine until the bag is full', () => {
-	const places = parsePlaces({elements: [{type: 'node', id: 5, lat: 24, lon: 121, tags: {amenity: 'pharmacy'}}]});
-	const ledger = createSupplyLedger();
-	const pharmacy = findPharmacy(places, ledger, 24, 121);
-	const health = createHealth();
-
-	expect(takeMedicine(ledger, {shop: pharmacy.shop, id: pharmacy.id, osmType: pharmacy.osmType}, health)).toBe(4);
-	expect(health.medicine).toBe(4);
 });

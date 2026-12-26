@@ -270,6 +270,22 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.pitch ?? 0;
 	}
 
+	/** Where the walking person faces, in radians: 0 is towards +x */
+	public get walkYaw(): number {
+		return this.freeNavigator?.yaw ?? 0;
+	}
+
+	/** One fights seeing one's own hands */
+	public lookThroughEyes(): void {
+		if (this.walkState === 'walking') {
+			this.freeNavigator.isThirdPerson = false;
+		}
+	}
+
+	public playFight(names: string[]): void {
+		this.walkSounds.fight(names);
+	}
+
 	public toggleWalk(): void {
 		if (!this.isFlying) {
 			this.toggleFlight();

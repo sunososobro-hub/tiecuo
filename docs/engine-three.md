@@ -82,9 +82,18 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
+| `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
+
+## 人怎麼動（#234）
+
+- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。舊引擎還是輪播靜態模型。
+- 算骨架的是 partmoor 的 `motion`：照真的速度混合站、走、跑，腳踩住不滑，肩膀和手比屁股晚一點。要改走法去改 partmoor，不要改 `partmoor/` 裡的複製品。
+- 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
+- **近景人數**：`Cast.ts` 的 `PeopleDetail.near`（預設 8），隨時可改；自動降畫質就調這個。其他人每 2、3 格算一次、錯開。
+- 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
 
 ## 跟舊引擎不一樣的地方
 

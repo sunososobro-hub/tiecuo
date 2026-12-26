@@ -52,6 +52,10 @@ R2 連不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建�
 | `glassGlow` | 玻璃帷幕大樓窗燈的亮度倍率，再乘在 `windowGlow` 上（只有新引擎） | 0.7 | 0～2 |
 | `streetLampPower` | 路燈真光源強度（只有最近幾盞） | 90 | 0～400 |
 | `streetPoolStrength` | 路燈照在地上那圈光的濃度 | 0.28 | 0～1 |
+| `sun` / `moon` / `fill` | 太陽／月光／天光強度倍率（#448） | 1 | 0～3 |
+| `shadowBias` / `shadowNormalBias` | 影子偏移（#448） | -0.0002 / 0.05 | -0.01～0.01 / 0～1 |
+| `shadowFar` / `shadowSize` | 影子距離／解析度倍率（#448） | 1 | 0.25～3 / 0.25～2 |
+| `keys` | 太陽/天色表覆寫（#448）：`[{el, fill:[r,g,b], sun:[...], sky:[...]}]`，el 對上 partmoor 的高度段才生效，缺的欄位用原本的 | 無 | el -30～90 |
 
 `startMeals`、`startMoney` 只影響新遊戲。`/street/` 試玩頁不讀這份設定。
 

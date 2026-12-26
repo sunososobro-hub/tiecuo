@@ -42,7 +42,14 @@ const Ranges = {
 		wallNight: [0.03, 0, 0.3],
 		glassGlow: [0.7, 0, 2],
 		streetLampPower: [90, 0, 400],
-		streetPoolStrength: [0.28, 0, 1]
+		streetPoolStrength: [0.28, 0, 1],
+		sun: [1, 0, 3],
+		moon: [1, 0, 3],
+		fill: [1, 0, 3],
+		shadowBias: [-0.0002, -0.01, 0.01],
+		shadowNormalBias: [0.05, 0, 1],
+		shadowFar: [1, 0.25, 3],
+		shadowSize: [1, 0.25, 2]
 	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {
@@ -110,8 +117,22 @@ function take(into: object, allRanges: Record<string, Record<string, number[]>>,
 	}
 }
 
+export type LightKey = {el: number; fill?: number[]; sun?: number[]; sky?: number[]; horizon?: number[]; ground?: number[]};
+/** Sun/sky table from config tuning.light.keys (#448); empty means partmoor's own table */
+export let LightKeys: LightKey[] = [];
+
+function takeKeys(raw: unknown): LightKey[] {
+	const given = (raw as any)?.light?.keys;
+	if (!Array.isArray(given)) return [];
+	const color = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10) ? v as number[] : undefined;
+	return given.filter(k => Number.isFinite(k?.el) && k.el >= -30 && k.el <= 90)
+		.map(k => ({el: k.el, fill: color(k.fill), sun: color(k.sun), sky: color(k.sky), horizon: color(k.horizon), ground: color(k.ground)}))
+		.filter(k => k.fill || k.sun || k.sky || k.horizon || k.ground).slice(0, 16);
+}
+
 export function applyTuning(raw?: unknown): void {
 	take(Tuning, Ranges, raw);
+	LightKeys = takeKeys(raw);
 	setDay(Tuning.game.daySeconds);
 }
 

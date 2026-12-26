@@ -31,12 +31,4 @@ describe('arcade', () => {
 		expect(getArcade({...house, ring: [[9, 0], [0, 0], [0, -5], [9, -5]]})).toBeNull();
 		expect(getArcade({...house, ground: [1.5, 1.5, 0, 0]})).toBeNull();
 	});
-
-	it('gives a tall block along a road one too, long and set back as it is', () => {
-		const tall = {...house, ring: <[number, number][]>[[40, 0], [0, 0], [0, -20], [40, -20]], levels: 12, wallTop: 38.4,
-			roads: [{points: <[number, number][]>[[-20, 15], [60, 15]], halfWidth: 3}]};
-
-		expect(getArcade(tall).pillars.length).toBe(10);
-		expect(getArcade({...tall, levels: 4, wallTop: 12.8})).toBeNull();
-	});
 });

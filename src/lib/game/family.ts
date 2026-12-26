@@ -2,11 +2,11 @@
 // vehicle waits at the door. Pure numbers; what is a wall or a road is asked of the caller.
 // 自己寫 擺放和吃飯：只有這款有家和存糧
 
-import {DaysWithoutFood, MealValue} from "./hunger";
 import {Stash} from "./stash";
+import {Tuning} from "./tuning";
 
 /** 估：一個人一天吃幾份，跟玩家一樣多 */
-export const MealsADay = 1 / (DaysWithoutFood * MealValue);
+export const mealsADay = (): number => 1 / (Tuning.game.daysWithoutFood * Tuning.game.mealValue);
 
 export interface Table {
 	/** Meals they would have eaten by now and have not */
@@ -18,7 +18,7 @@ export const isHungry = (table: Table, stash: Stash): boolean => table.owed >= 1
 /** @returns how many meals were taken from what is put away */
 export function feedFamily(table: Table, stash: Stash, members: number, seconds: number, day: number): number {
 	// nobody makes up for more than the one meal each that they missed
-	table.owed = Math.min(members, table.owed + members * MealsADay * seconds / day);
+	table.owed = Math.min(members, table.owed + members * mealsADay() * seconds / day);
 	const eaten = Math.min(Math.floor(table.owed), Math.floor(stash.meals));
 	table.owed -= eaten;
 	stash.meals -= eaten;

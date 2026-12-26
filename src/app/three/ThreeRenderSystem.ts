@@ -40,6 +40,7 @@ import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
 import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import TilePages, {Lot} from "~/app/three/TilePages";
+import {Tuning} from "~/lib/game/tuning";
 import {
 	GroundLayout, GroundOwner, Nobody, packGround, WaterLayout
 } from "~/app/three/vertexPacking";
@@ -458,6 +459,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.update(this.systemManager, this.camera.position);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
+		this.view.windowGlow.value = Tuning.light.windowGlow;
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
 		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));

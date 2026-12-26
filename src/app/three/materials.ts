@@ -21,6 +21,7 @@ import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
+import {Tuning} from "~/lib/game/tuning";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -36,6 +37,7 @@ export interface ViewUniforms {
 	mapCorner: any;
 	time: any;
 	windowLight: any;
+	windowGlow: any;
 	/** Rain on the streets, 0..1. Nothing sets it yet */
 	wetness: any;
 	/** Points to the sun */
@@ -55,6 +57,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		time: uniform(0).setGroup(renderGroup),
 		windowLight: uniform(0).setGroup(renderGroup),
+		windowGlow: uniform(Tuning.light.windowGlow).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
@@ -374,7 +377,7 @@ export default class MapMaterials {
 					.mul(vec3(1, 0.9, 0.7)).mul(isLit).mul(fract(noise.mul(10)).mul(0.6).add(0.4)));
 			});
 
-			return glow.mul(1.5);
+			return glow.mul(view.windowGlow);
 		})();
 
 		return material;

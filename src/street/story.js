@@ -1,6 +1,7 @@
 // How it starts: somebody bites people at the airport, far from this small town. Pure data and a clock, no three.js, so it can be tested with node.
 // The street has one ordinary day before the dead come. Where the sickness comes from is never said. All names are made up except the airport.
-export const DAY = 240, OPEN = 8 * 60, CLOSE = 18 * 60;      // seconds of play in one day, and the minutes of the clock they stand for
+export let DAY = 240;                                         // seconds of play in one day; the map sets it from its tuning (#416)
+export const OPEN = 8 * 60, CLOSE = 18 * 60;                  // the minutes of the clock a day stands for
 
 /** at: seconds since the start; news is what the phone shows, event is what changes on the street */
 export const EVENTS = [
@@ -15,6 +16,12 @@ export const EVENTS = [
 	{at: DAY + 6, news: ['警報', '請留在家中，鎖好門窗。不要靠近被咬的人']},
 	{at: DAY + 14, event: 'dead'}
 ];
+
+/** Another length of day: what happens when it ends moves with it */
+export function setDay(seconds) {
+	for (const e of EVENTS) if (e.at >= DAY) e.at += seconds - DAY;
+	DAY = seconds;
+}
 
 /** What the neighbours say when you walk up to them: first day, after the second report, and once it is here */
 export const LINES = {

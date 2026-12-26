@@ -2,6 +2,7 @@ import {
 	AverageHouseholdSize,
 	getHomeType,
 	getHouseholds,
+	NonHomeKinds,
 	HouseholdSizeShares,
 	LedgerBuilding
 } from "./households";
@@ -75,4 +76,13 @@ describe('households', () => {
 		expect([1, 2]).toContain(getHouseholds(townhouse).length);
 		expect(getHouseholds({id: 1, area: 440, levels: 5}).length).toBe(16);
 	});
+});
+
+test('a building whose use is not living has nobody in it', () => {
+	const school = {id: 12, area: 400, levels: 4, noHome: true};
+
+	expect(getHomeType(school)).toBe('none');
+	expect(getHouseholds(school)).toEqual([]);
+	expect(NonHomeKinds).toEqual(expect.arrayContaining(['school', 'factory', 'industrial']));
+	expect(NonHomeKinds).not.toContain('residential');
 });

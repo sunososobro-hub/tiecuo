@@ -15,7 +15,6 @@ export interface AtomsCollection {
 	resourcesLoadingProgress: RecoilState<number>;
 	resourceInProgressPath: RecoilState<string>;
 	renderGraph: RecoilState<RenderGraphSnapshot>;
-	northDirection: RecoilState<number>;
 	isFlying: RecoilState<boolean>;
 	flightSpeed: RecoilState<number>;
 	walkState: RecoilState<string>;
@@ -65,10 +64,6 @@ export const getAtoms = (
 		renderGraph: atom({
 			key: 'renderGraph',
 			effects: [bidirectionalSyncEffect('renderGraph', commonStorage)]
-		}),
-		northDirection: atom({
-			key: 'northDirection',
-			effects: [bidirectionalSyncEffect('northDirection', commonStorage)]
 		}),
 		isFlying: atom({
 			key: 'isFlying',

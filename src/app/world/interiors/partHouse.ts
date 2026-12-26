@@ -44,6 +44,14 @@ export function getPartHouseWalls(x: number, z: number, scale: number, rotation:
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);
 }
 
+/** The corners of the whole house, its arcade too */
+export function getPartHouseOutline(x: number, z: number, scale: number, rotation: number): number[][] {
+	const place = placeIn(x, z, scale, rotation);
+	const half = HouseWidth / 2;
+
+	return [place(-half, 0), place(half, 0), place(half, -HouseDepth), place(-half, -HouseDepth)];
+}
+
 /** The room as furnish.ts wants it. */
 export function getPartHouseRoom(x: number, y: number, z: number, scale: number, rotation: number): OpenedBuilding {
 	const place = placeIn(x, z, scale, rotation);

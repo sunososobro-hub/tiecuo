@@ -9,6 +9,7 @@ import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import {buildBagModel, buildCarModel} from "../world/street/vehicleModels";
 import loadRiders, {Riders} from "../world/street/riders";
 import MathUtils from "~/lib/math/MathUtils";
+import RoadSpace from "../../lib/game/roadSpace";
 import {CarColors, createLane, drive, isOnRoad, Lane, place, RoadLine, ScooterKinds, unpackRoads} from "../../lib/game/traffic";
 import {DAY} from "../../street/story";
 
@@ -37,6 +38,18 @@ export default class StreetSystem extends System {
 	/** Is this the carriageway, of the roads around the camera */
 	public isOnRoad(x: number, z: number): boolean {
 		return isOnRoad(this.roads, x, z);
+	}
+
+	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null (roadSpace.ts) */
+	public keepOffRoads(x: number, z: number, radius: number, scale: number): [number, number] | null {
+		// metres from the point itself: world coordinates are too big to divide and multiply back
+		const roads = this.roads.map(({points, half}) => ({
+			points: points.map(([px, pz]): [number, number] => [(px - x) / scale, (pz - z) / scale]),
+			halfWidth: half / scale
+		}));
+		const to = new RoadSpace(roads).place(0, 0, radius);
+
+		return to && [x + to[0] * scale, z + to[1] * scale];
 	}
 
 	private load(): void {
@@ -153,11 +166,11 @@ export default class StreetSystem extends System {
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
-		const put = (name: string, px: number, pz: number, heading: number): void => {
+		const put = (name: string, px: number, pz: number, heading: number, lift: number = 0): void => {
 			const height = heights.getHeightGlobalInterpolated(px, pz, true);
 
 			if (height !== null && Math.hypot(px - x, pz - z) < ViewRadius * scale) {
-				lists.get(name).push(px - originX, height, pz - originZ, scale, heading);
+				lists.get(name).push(px - originX, height + lift, pz - originZ, scale, heading);
 			}
 		};
 
@@ -190,8 +203,8 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		for (const {x: px, z: pz, heading} of visible ? people.bags : []) {
-			put('bag', px, pz, heading);
+		for (const {x: px, z: pz, heading, y: lift} of visible ? people.bags : []) {
+			put('bag', px, pz, heading, lift);
 		}
 
 		for (const [name, object] of this.objects) {

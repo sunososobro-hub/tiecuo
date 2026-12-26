@@ -150,6 +150,8 @@
 "farmland1Normal": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAQCdASoQABAAAkA4JaACdADGKDYAAPc16BZx4iNtv/yU/+8r/Xdo+tIhvQAA",
 "farmland2Diffuse": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAQCdASoQABAAAkA4JQBOgCHfwF2AAP7o9eIwbNAc+juf2lviLp7wBu5oAAAA",
 "farmland2Normal": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAACwAQCdASoQABAAAkA4JagCdADGKEkAAPxe+u+Dl5Msylaf/nEv/oF/4C9DxUQR3A1Kiy0AAAA=",
+"cliffRockDiffuse": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAQCdASoQABAAAkA4JaQAAvenHLoAAOFwtO5bOCpO9TKQRLvQgAAA",
+"rockLayeredDiffuse": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoQABAAAkA4JYwCdADOBhNJpYAA/qjSLLV3kyr6TpCKX3YaJvCBo/zKG63HvR1UN6xvYIQNwNUWkOWbUCAAAA==",
 "gravelDiffuse": "data:image/webp;base64,UklGRioAAABXRUJQVlA4IB4AAABwAQCdASoQABAAAkA4JZQCdAFAAAD+7HDCML42IAA=",
 "gravelNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAIHgAD+zoL/ziX/0C/8Bd+N7loiAAAA",
 "gravelMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoQABAAAkA4JaACdLoB+AADsAD+8iJf/CrcMQzVf/ewX3YL7sF/rYAA",

@@ -8,6 +8,7 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
+import getTrafficLights, {hidesTrafficLight} from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
 import getCrosswalks from "~/lib/tile-processing/tile3d/taiwan/crosswalks";
 import getDividers, {DividerArea, Strip} from "~/lib/tile-processing/tile3d/taiwan/dividers";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
@@ -98,6 +99,9 @@ interface Path {
 	roadClass: string | null;
 	id: number;
 	oneway?: number;
+	/** For cars, of any class */
+	isRoadway: boolean;
+	pathClass?: string;
 }
 
 interface House {
@@ -131,7 +135,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private slabs: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery' | 'trafficLight'; scale?: number}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -760,7 +764,9 @@ export default class TaiwanTownHandler implements Handler {
 				clearance: isRailway ? RailwayClearance : RoadClearance,
 				roadClass: isRoad ? descriptor.roadClass : null,
 				id: osmReference?.id || 0,
-				oneway: !isRoad ? 0 : descriptor.lanesBackward === 0 ? 1 : descriptor.lanesForward === 0 ? -1 : 0
+				isRoadway: descriptor.pathType === 'roadway',
+				pathClass: descriptor.roadClass,
+				oneway: descriptor.pathType !== 'roadway' ? 0 : descriptor.lanesBackward === 0 ? 1 : descriptor.lanesForward === 0 ? -1 : 0
 			});
 		}
 
@@ -791,9 +797,17 @@ export default class TaiwanTownHandler implements Handler {
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
+			// Before the trees and scooters: those make room for them
+			const signals = this.collection.nodes.filter(({descriptor}) => descriptor.type === 'trafficSignals')
+				.map(({x, y}) => <[number, number]>[x / this.mercatorScale, y / this.mercatorScale]);
+			const standing = this.poles.slice();
+			const lights = getTrafficLights(signals, paths, (x, z) =>
+				standing.some(pole => Math.hypot(pole.x - x, pole.z - z) < 1.5) ||
+				blocked.some(polygon => isInsidePolygon(x, z, polygon)), size);
+			this.poles.push(...lights.map(light => ({...light, y: 0, type: <const>'trafficLight'})));
 			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
 				// in town only, like the poles: a country road is not lined with them
-				.filter(tree => isNearBuilding(tree.x, tree.z))
+				.filter(tree => isNearBuilding(tree.x, tree.z) && !hidesTrafficLight(tree, lights))
 				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
 			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[

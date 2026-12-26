@@ -104,6 +104,9 @@ export default class UISystem extends System {
 			setFlightSpeed: (speed: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
 			},
+			toggleThirdPerson: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleThirdPerson();
+			},
 			setCrouchToggled: (value: boolean) => {
 				this.systemManager.getSystem(ControlsSystem).setCrouchToggled(value);
 			},

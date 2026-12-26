@@ -39,15 +39,4 @@ describe('a shot in the street', () => {
 		outbreak.update(around({seconds: 100}));
 		expect(fill()).toBe(4);
 	});
-
-	it('leaves the one it fells lying there, facing the shot', () => {
-		const outbreak = new Outbreak(1);
-		const target = createDead(0, 10, 0, 0);
-		outbreak.herd = [target];
-
-		expect(outbreak.strike(target, 'pistol', 0, 0, 1)).toBe(true);
-		expect(outbreak.herd).toHaveLength(0);
-		expect(outbreak.fallen).toHaveLength(1);
-		expect(Math.cos(outbreak.fallen[0].heading)).toBeCloseTo(-1);
-	});
 });

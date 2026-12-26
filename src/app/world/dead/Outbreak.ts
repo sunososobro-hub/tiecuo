@@ -25,9 +25,6 @@ const CallFades = 30;
 const CalledNear = 42;
 const CalledFar = 60;
 const CalledFor = 90;
-/** The fallen lie where they fell: how many, how long the fall takes, seconds */
-const MaxFallen = 16;
-export const FallSeconds = 0.75;
 /** Walls stop them this far off, metres */
 const Body = 0.3;
 
@@ -49,18 +46,7 @@ export interface Around {
 	push(x: number, z: number, radius: number): {x: number; z: number};
 }
 
-/** One that went down */
-export interface Fallen {
-	x: number;
-	z: number;
-	heading: number;
-	look: number;
-	/** Seconds since */
-	age: number;
-}
-
 export default class Outbreak {
-	public fallen: Fallen[] = [];
 	/** How many more than usual have heard the shots */
 	private called: number = 0;
 	/** Where the last shot was heard */
@@ -82,7 +68,6 @@ export default class Outbreak {
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
 
-		this.fallen = this.fallen.filter(one => Math.hypot(one.x - x, one.z - z) <= Lost * scale);
 		const total = size + Math.ceil(this.called);
 
 		for (let tries = 0; tries < SpawnTries && this.herd.length < total; tries++) {
@@ -116,7 +101,6 @@ export default class Outbreak {
 		const {x, z, scale, seconds, crowd, player} = around;
 		this.struckAgo += seconds;
 		this.called = Math.max(0, this.called - seconds / CallFades);
-		this.fallen.forEach(one => one.age += seconds);
 
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
 			Math.hypot(walker.x - x, walker.z - z) < PreyRange * scale;
@@ -157,6 +141,7 @@ export default class Outbreak {
 
 			if (dead) {
 				walker.heading = Math.atan2(walker.x - dead.x, walker.z - dead.z);
+				walker.turning = undefined;
 				walker.walking = true;
 			}
 		}
@@ -198,14 +183,6 @@ export default class Outbreak {
 
 	/** A blow landing on one of the herd. True when it is down */
 	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
-		const isDown = strikeDead(this.herd, target, weapon, x, z, scale);
-
-		if (isDown) {
-			// over backwards, away from the blow
-			this.fallen.push({x: target.x, z: target.z, heading: Math.atan2(x - target.x, z - target.z), look: target.look, age: 0});
-			this.fallen.splice(0, this.fallen.length - MaxFallen);
-		}
-
-		return isDown;
+		return strikeDead(this.herd, target, weapon, x, z, scale);
 	}
 }

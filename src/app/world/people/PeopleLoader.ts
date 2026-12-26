@@ -1,5 +1,6 @@
 import '../../../../partmoor/people.js';
-import {bakePose, PosedMesh, readMotions} from "./bakePeople";
+import '../../../../partmoor/motion.js';
+import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters from "./characters";
 import ModelLibrary from "../ModelLibrary";
@@ -9,6 +10,8 @@ import Vec3 from "~/lib/math/Vec3";
 
 const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
+/** Walking and standing with both hands free */
+const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 // Named by its commit: these files came into the library after some of the versions the game was pinned to
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
@@ -17,15 +20,12 @@ const Level = 1;
 /** How many of the looks can be seen as the dead: each takes its own still pictures */
 export const DeadLooks = 6;
 export const Frames = {Walk: 20, Idle: 8};
-const FallFrames = 7;
 
 export interface PersonModels {
 	Walk: ModelSourceBuffers[];
 	Idle: ModelSourceBuffers[];
 	/** The walk of the dead (#4): arms out, bent forward. Only the first few looks have it */
 	Shamble?: ModelSourceBuffers[];
-	/** Going down over backwards, the last one flat on the ground (#37). As many looks as the dead have */
-	Fall?: ModelSourceBuffers[];
 	/** The colors with gloves on, for the careful ones (#24) */
 	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
@@ -43,6 +43,26 @@ export interface People {
 	models: PersonModels[];
 	/** The one picture everybody's skin, hair and clothes are on */
 	picture: ImageBitmap;
+}
+
+/** A body with its bones, for the new engine */
+export interface PersonBody {
+	mesh: PartmoorPerson['mesh'];
+	bones: PartmoorPerson['bones'];
+	gloved: Float32Array;
+	tall: number;
+}
+
+export interface HeroBody {
+	mesh: PartmoorPerson['mesh'];
+	bones: PartmoorPerson['bones'];
+	picture: ImageBitmap;
+}
+
+export interface PeopleBodies {
+	models: PersonBody[];
+	picture: ImageBitmap;
+	motions: Record<string, PartmoorMotionClip>;
 }
 
 /** Blue rubber over the hands: the points that move with the grip bones (8 and 14 of partmoor) */
@@ -74,44 +94,6 @@ const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new 
 	['Forearm.R.rotation', pitch(-0.35)]
 ]);
 
-/** The arms fly up and drop beside the body, the knees give: `k` from 0, standing, to 1, down */
-const falling = (tracks: Map<string, number[]>, k: number): Map<string, number[]> => {
-	const spread = (angle: number): number[] => [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)];
-	const bend = Math.sin(k * Math.PI) * 0.5;
-
-	return new Map([
-		...tracks,
-		['Chest.rotation', pitch(0.28 * (1 - k) - 0.06 * k)],
-		['Head.rotation', pitch(0.15 - 0.4 * bend)],
-		['UpperArm.L.rotation', k < 0.6 ? pitch(-1.25 * (1 - k)) : spread(0.55 * k)],
-		['UpperArm.R.rotation', k < 0.6 ? pitch(-1.05 * (1 - k)) : spread(-0.3 * k)],
-		['Forearm.L.rotation', pitch(-0.25)],
-		['Forearm.R.rotation', pitch(-0.5)],
-		['Thigh.L.rotation', pitch(-bend - 0.12 * k)],
-		['Shin.L.rotation', pitch(bend * 1.6 + 0.2 * k)]
-	]);
-};
-
-/** How thick the body is behind the heels: a lying one rests on its back, not in the ground. Metres */
-const BackDepth = 0.13;
-
-/** Turned over backwards about the heels, the head away from where it looks */
-function topple(pose: PosedMesh, angle: number): PosedMesh {
-	const [c, s] = [Math.cos(angle), Math.sin(angle)];
-	const turn = (values: Float32Array, lift: number): Float32Array => {
-		const out = values.slice();
-
-		for (let i = 0; i < values.length; i += 3) {
-			out[i + 1] = values[i + 1] * c + values[i + 2] * s + lift;
-			out[i + 2] = values[i + 2] * c - values[i + 1] * s;
-		}
-
-		return out;
-	};
-
-	return {position: turn(pose.position, BackDepth * s), normal: turn(pose.normal, 0)};
-}
-
 export interface PeopleFiles {
 	maker: ReturnType<typeof Partmoor.createPeople>;
 	/** The one picture everybody's skin, hair and clothes are on */
@@ -141,7 +123,31 @@ async function fetchPeopleFiles(): Promise<PeopleFiles> {
 	};
 }
 
-/** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
+/** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
+export async function loadBodies(): Promise<PeopleBodies> {
+	const [{maker, picture}, clips, moves] = await Promise.all([
+		loadPeopleFiles(),
+		ModelLibrary.loadRemote(Clips),
+		// younger than the pinned commit; without it people walk as in the old clips
+		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
+			console.warn('People keep their old way of walking', e);
+
+			return null;
+		})
+	]);
+	const models: PersonBody[] = [];
+
+	for (let seed = 0; seed < Looks; seed++) {
+		const {mesh, bones, tall} = maker.make(seed, {level: Level});
+
+		models.push({mesh, bones, tall, gloved: glove(mesh)});
+		await new Promise(resolve => setTimeout(resolve));
+	}
+
+	return {models, picture, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};
+}
+
+/** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
 export default async function loadPeople(): Promise<People> {
 	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
 	const motions = readMotions(clips, Frames);
@@ -156,21 +162,19 @@ export default async function loadPeople(): Promise<People> {
 		));
 		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
 
-		const fall = seed < DeadLooks ? Array.from({length: FallFrames}, (_, i) => {
-			const k = (i + 1) / FallFrames;
-
-			return {
-				...topple(bakePose(person, falling(motions.Idle[0], k)), k * Math.PI / 2), uv, color, indices,
-				boundingBox: new AABB3D(new Vec3(-2, -1, -2), new Vec3(2, 2, 2))
-			};
-		}) : undefined;
-
-		models.push({Fall: fall, Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
+		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
 		// one person per turn, so the picture keeps moving
 		await new Promise(resolve => setTimeout(resolve));
 	}
 
 	return {models, picture};
+}
+
+/** The player's model with its bones, for the new engine */
+export async function loadHeroBody(): Promise<HeroBody> {
+	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+
+	return {mesh, bones, picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})};
 }
 
 /** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */

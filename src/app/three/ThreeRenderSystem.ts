@@ -50,6 +50,8 @@ const ViewMargin = 120;
 const StartTime = 30000;
 /** Radius over distance of the smallest thing that is drawn: about a pixel and a half */
 const SmallestThing = 0.0015;
+/** Only the shadow maps see what is on this layer */
+const ShadowLayer = 1;
 /** The corners of the picture are farther away than its middle */
 const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
@@ -76,6 +78,10 @@ interface InstanceMesh {
 	structure: InstanceStructure;
 	/** For each shadow map: how many of the instances it can see */
 	shadowCounts: number[];
+	/** Throws the shadow of a model with too many triangles for that: the same places, a simpler model */
+	stand: any;
+	standModel: object;
+	standInstances: Float32Array;
 }
 
 /** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
@@ -415,6 +421,7 @@ export default class ThreeRenderSystem extends System {
 			const every = 2 ** i;
 
 			// The first time there is nothing to keep
+			shadow.camera.layers.enable(ShadowLayer);
 			shadow.autoUpdate = shadow.map === null;
 			shadow.needsUpdate = this.frame % every === every >> 1;
 		});
@@ -602,6 +609,10 @@ export default class ThreeRenderSystem extends System {
 		if (object.instanceCount === 0) {
 			if (entry) {
 				entry.mesh.visible = false;
+
+				if (entry.stand) {
+					entry.stand.visible = false;
+				}
 			}
 
 			return;
@@ -621,10 +632,13 @@ export default class ThreeRenderSystem extends System {
 
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
-			mesh.castShadow = !WithoutShadow.includes(name);
+			mesh.castShadow = !WithoutShadow.includes(name) && !Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow;
 			this.scene.add(mesh);
-			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: []};
-			this.limitShadows(entry);
+			entry = {
+				mesh, model: object.model, instances: null, structure, shadowCounts: [],
+				stand: entry?.stand, standModel: entry?.standModel, standInstances: null
+			};
+			this.limitShadows(entry, mesh);
 			this.instances.set(object, entry);
 		}
 
@@ -643,11 +657,50 @@ export default class ThreeRenderSystem extends System {
 
 		entry.mesh.visible = entry.mesh.geometry.instanceCount > 0;
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
+
+		if (Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow) {
+			this.updateStand(name, entry);
+		}
+	}
+
+	/** A townhouse up close has 15000 triangles; its shadow is that of the townhouse across the street */
+	private updateStand(name: string, entry: InstanceMesh): void {
+		const {model} = this.systemManager.getSystem(SceneSystem).objects.instancedObjects.get(`${name}Mid`);
+		const {instanceCount, userData} = entry.mesh.geometry;
+		const instances = userData.buffer.array.subarray(0, instanceCount * userData.stride);
+
+		if (!entry.stand || entry.standModel !== model) {
+			if (entry.stand) {
+				this.scene.remove(entry.stand);
+				entry.stand.geometry.dispose();
+			}
+
+			entry.stand = new THREE.Mesh(createInstanceGeometry(model, entry.structure, instanceCount), entry.mesh.material);
+			entry.standModel = model;
+			entry.stand.layers.set(ShadowLayer);
+			entry.stand.castShadow = true;
+			entry.stand.frustumCulled = false;
+			this.limitShadows(entry, entry.stand);
+			this.scene.add(entry.stand);
+			entry.standInstances = null;
+		}
+
+		if (entry.standInstances !== entry.instances) {
+			if (!setInstances(entry.stand.geometry, instances)) {
+				entry.stand.geometry.dispose();
+				entry.stand.geometry = createInstanceGeometry(model, entry.structure, instanceCount);
+				setInstances(entry.stand.geometry, instances);
+			}
+
+			entry.standInstances = entry.instances;
+		}
+
+		entry.stand.visible = instanceCount > 0;
+		entry.stand.position.copy(entry.mesh.position);
 	}
 
 	/** The instances are sorted by distance, so each shadow map draws only the first of them */
-	private limitShadows(entry: InstanceMesh): void {
-		const {mesh} = entry;
+	private limitShadows(entry: InstanceMesh, mesh: any): void {
 		let all = 0;
 
 		mesh.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {

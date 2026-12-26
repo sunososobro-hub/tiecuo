@@ -13,21 +13,22 @@ export interface Survivor {
 	food: number;
 	meals: number;
 	water: number;
-	medicine: number;
 	/** 只有第一天花得掉 */
 	money: number;
 	/** Seconds lived */
 	lived: number;
+	/** How it ended, when it was not hunger */
+	cause?: 'turned' | 'fever';
 }
 
 /** 估：出門時身上的錢 */
 export const StartMoney = 600;
 
 /** How many places of the bag are used: food, water and medicine share it */
-export const bagLoad = ({meals, water, medicine}: {meals: number; water: number; medicine: number}): number => meals + water + medicine;
+export const bagLoad = ({meals, water}: {meals: number; water: number}, medicine: number): number => meals + water + medicine;
 
 export function createSurvivor(): Survivor {
-	return {food: 1, meals: StartMeals, water: 0, medicine: 0, money: StartMoney, lived: 0};
+	return {food: 1, meals: StartMeals, water: 0, money: StartMoney, lived: 0};
 }
 
 export const isDead = (survivor: Survivor): boolean => survivor.food <= 0;
@@ -58,8 +59,9 @@ export function eat(survivor: Survivor): boolean {
 export function describeSurvivor(survivor: Survivor, day: number): string {
 	const days = Math.floor(survivor.lived / day) + 1;
 
+	const end = {turned: '你變成殭屍了', fever: '傷口惡化，你沒撐過去'}[survivor.cause] ?? '你餓死了';
+
 	return isDead(survivor) ?
-		`你餓死了。活到第 ${days} 天。` :
-		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%　乾糧 ${survivor.meals}` +
-			`${survivor.water ? `　水 ${survivor.water}` : ''}${survivor.medicine ? `　藥 ${survivor.medicine}` : ''}`;
+		`${end}。活到第 ${days} 天。` :
+		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%　乾糧 ${survivor.meals}${survivor.water ? `　水 ${survivor.water}` : ''}`;
 }

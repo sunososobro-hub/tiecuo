@@ -1,8 +1,10 @@
 // The weapons the player finds in homes and carries (#37). Pure numbers: what is taken comes out of the book of supplies.
 
+import {Health} from "./health";
 import {isDead, Survivor} from "./hunger";
 import {moveAtHome, Stash, useHome} from "./stash";
-import {getSupplies, SupplyKind, SupplyLedger, Site, takeSupplies} from "./supplies";
+import {getSupplies, shopSite, SupplyKind, SupplyLedger, Site, takeSupplies} from "./supplies";
+import {distanceAndBearing, Place} from "./survival";
 
 /** This close to the walls of a home one can search it, metres. 估 */
 export const SearchRange = 3;
@@ -35,6 +37,28 @@ export function takeArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, si
 	}
 }
 
+/** The site of the nearest hardware shop within `reach` metres that still has something to take; null when none */
+export function findHardware(places: Place[], ledger: SupplyLedger, lat: number, lon: number, reach: number): Site | null {
+	let best: Site = null;
+	let nearest = reach;
+
+	for (const place of places) {
+		if (place.shop !== 'hardware') {
+			continue;
+		}
+
+		const {distance} = distanceAndBearing(lat, lon, place.lat, place.lon);
+		const site = shopSite(place);
+
+		if (distance <= nearest && HomeArms.some(({kind}) => getSupplies(ledger, site)[kind] > 0)) {
+			best = site;
+			nearest = distance;
+		}
+	}
+
+	return best;
+}
+
 export interface HomeMove {
 	label: string;
 	food: boolean;
@@ -42,12 +66,12 @@ export interface HomeMove {
 }
 
 /** What the one button at home does: weapons are put down with the food, and food is only taken back with no weapon in hand */
-export function homeMove(stash: Stash, survivor: Survivor, arms: Arms): HomeMove | null {
+export function homeMove(stash: Stash, survivor: Survivor, health: Health, arms: Arms): HomeMove | null {
 	if (isDead(survivor)) {
 		return null;
 	}
 
-	const move = moveAtHome(stash, survivor);
+	const move = moveAtHome(stash, survivor, health);
 
 	if (carried(arms) > 0) {
 		const food = move === 'store';
@@ -58,11 +82,11 @@ export function homeMove(stash: Stash, survivor: Survivor, arms: Arms): HomeMove
 	return move && {label: move === 'store' ? '放下物資' : '拿回物資', food: true, arms: false};
 }
 
-export function useHomeWithArms(stash: Stash, survivor: Survivor, arms: Arms, stored: Arms): void {
-	const move = homeMove(stash, survivor, arms);
+export function useHomeWithArms(stash: Stash, survivor: Survivor, health: Health, arms: Arms, stored: Arms): void {
+	const move = homeMove(stash, survivor, health, arms);
 
 	if (move?.food) {
-		useHome(stash, survivor);
+		useHome(stash, survivor, health);
 	}
 
 	if (move?.arms) {

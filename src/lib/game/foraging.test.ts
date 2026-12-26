@@ -1,4 +1,5 @@
 import {BagSize, describeOffer, findShop, takeGoods} from "./foraging";
+import {createHealth, MaxMedicine} from "./health";
 import {bagLoad, createSurvivor, passTime, StartMeals, StartMoney} from "./hunger";
 import {createSupplyLedger, getSupplies, shopSite, SupplyKinds, takeSupplies} from "./supplies";
 import {parsePlaces, Place} from "./survival";
@@ -41,37 +42,39 @@ test('each thing from the nearest shop within reach that has it', () => {
 test('while the shops are open a portion costs money and leaves the book', () => {
 	const ledger = createSupplyLedger();
 	const survivor = createSurvivor();
+	const health = createHealth();
 	const pharmacy = shop(1, 5, 'pharmacy');
 	const before = getSupplies(ledger, shopSite(pharmacy)).medicine;
 	const offer = findShop([pharmacy], ledger, lat, lon);
 
-	expect(takeGoods(ledger, offer, survivor, 'food', true)).toBe(false);
-	expect(takeGoods(ledger, offer, survivor, 'medicine', true)).toBe(true);
-	expect(survivor.medicine).toBe(1);
+	expect(takeGoods(ledger, offer, survivor, health, 'food', true)).toBe(false);
+	expect(takeGoods(ledger, offer, survivor, health, 'medicine', true)).toBe(true);
+	expect(health.medicine).toBe(1);
 	expect(survivor.money).toBe(StartMoney - 150);
 	expect(getSupplies(ledger, shopSite(pharmacy)).medicine).toBe(before - 1);
 
 	survivor.money = 100;
-	expect(takeGoods(ledger, offer, survivor, 'medicine', true)).toBe(false);
-	expect(describeOffer(offer, survivor, true)).toEqual({text: '藥局　背包 3/6　錢 $100', buttons: []});
+	expect(takeGoods(ledger, offer, survivor, health, 'medicine', true)).toBe(false);
+	expect(describeOffer(offer, survivor, health, true)).toEqual({text: '藥局　背包 3/6　錢 $100', buttons: []});
 });
 
 test('afterwards nothing costs, but the bag has an end for everything together', () => {
 	const ledger = createSupplyLedger();
 	const survivor = createSurvivor();
+	const health = createHealth();
 	const offer = findShop([shop(1, 5), shop(2, 8, 'pharmacy')], ledger, lat, lon);
 	survivor.money = 0;
 
-	expect(describeOffer(offer, survivor, false).buttons.map(b => b.label)).toEqual(['拿乾糧', '拿水', '拿藥']);
+	expect(describeOffer(offer, survivor, health, false).buttons.map(b => b.label)).toEqual(['拿乾糧', '拿水', '拿藥']);
 
 	for (let i = 0; i < BagSize; i++) {
-		takeGoods(ledger, offer, survivor, i % 2 ? 'water' : 'medicine', false);
+		takeGoods(ledger, offer, survivor, health, i % 2 ? 'water' : 'medicine', false);
 	}
 
-	expect(bagLoad(survivor)).toBe(BagSize);
+	expect(bagLoad(survivor, health.medicine)).toBe(BagSize);
 	expect(survivor.meals).toBe(StartMeals);
-	expect(takeGoods(ledger, offer, survivor, 'food', false)).toBe(false);
-	expect(describeOffer(offer, survivor, false).buttons).toEqual([]);
+	expect(takeGoods(ledger, offer, survivor, health, 'food', false)).toBe(false);
+	expect(describeOffer(offer, survivor, health, false).buttons).toEqual([]);
 });
 
 test('an empty shop gives nothing', () => {
@@ -81,14 +84,29 @@ test('an empty shop gives nothing', () => {
 	const offer = findShop([near], ledger, lat, lon);
 
 	expect(offer.from).toEqual({});
-	expect(describeOffer(offer, createSurvivor(), true)).toEqual({text: '便利商店　架上空了', buttons: []});
+	expect(describeOffer(offer, createSurvivor(), createHealth(), true)).toEqual({text: '便利商店　架上空了', buttons: []});
 	expect(findShop([near, shop(2, 20)], ledger, lat, lon).from.food.id).toBe(2);
 });
 
 test('the dead take nothing', () => {
 	const ledger = createSupplyLedger();
 	const survivor = createSurvivor();
+	const health = createHealth();
 	passTime(survivor, 1000, 100);
 
-	expect(takeGoods(ledger, findShop([shop(1, 5)], ledger, lat, lon), survivor, 'food', false)).toBe(false);
+	expect(takeGoods(ledger, findShop([shop(1, 5)], ledger, lat, lon), survivor, health, 'food', false)).toBe(false);
+});
+
+test('no more medicine than one can carry', () => {
+	const ledger = createSupplyLedger();
+	const survivor = createSurvivor();
+	const health = createHealth();
+	survivor.meals = 0;
+	const offer = findShop([shop(1, 5, 'pharmacy')], ledger, lat, lon);
+
+	for (let i = 0; i < BagSize; i++) {
+		takeGoods(ledger, offer, survivor, health, 'medicine', false);
+	}
+
+	expect(health.medicine).toBe(MaxMedicine);
 });

@@ -4,7 +4,7 @@ import {createSupplyLedger, getSupplies, takeSupplies} from './supplies';
 import {createStory, DAY} from '../../street/story';
 
 const game = (): Game => ({
-	survivor: {food: 0.4, meals: 1, water: 2, medicine: 1, money: 140, lived: 300}, stash: {meals: 3, water: 1, medicine: 2}, arms: {knife: 1}, homeArms: {tool: 2},
+	survivor: {food: 0.4, meals: 1, water: 2, money: 140, lived: 300}, stash: {meals: 3, water: 1, medicine: 2}, arms: {knife: 1}, homeArms: {tool: 2}, health: {wound: 'bite', left: 10, medicine: 2},
 	taken: {'home/1/5': {knife: 1}}, home: {x: -12.5, z: 40}, story: 290, savedAt: 1000
 });
 
@@ -50,10 +50,10 @@ test('the story goes on from where it was, without the old news again', () => {
 	expect(news.length).toBeGreaterThan(0);
 });
 
-test('a game saved before water, medicine and money still comes back', () => {
+test('a game saved before water and money still comes back', () => {
 	const old = {...game(), version: 1, survivor: {food: 0.4, meals: 1, lived: 300}, stash: {meals: 3}};
 	const read = readGame(JSON.stringify(old));
 
-	expect(read.survivor).toMatchObject({water: 0, medicine: 0, money: StartMoney});
+	expect(read.survivor).toMatchObject({water: 0, money: StartMoney});
 	expect(read.stash).toEqual({meals: 3, water: 0, medicine: 0});
 });

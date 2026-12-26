@@ -1,6 +1,6 @@
 import type {Goods, ShopView} from "../../../lib/game/foraging";
 
-const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'U']];
+const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
 
 /** The phone's news and what a neighbour says, as plain boxes over the map. Same look as `/street/` */
 export default class StoryView {
@@ -24,6 +24,9 @@ export default class StoryView {
 	public onSearch: () => void = () => {};
 	private readonly searchButton = StoryView.button('', () => this.onSearch());
 
+	/** Buttons that come and go with what can be done right now, by their key */
+	private readonly actions = new Map<string, {button: HTMLButtonElement; run: () => void}>();
+
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
@@ -45,6 +48,12 @@ export default class StoryView {
 				this.onTake(ShopKeys.find(([, key]) => e.code === `Key${key}`)[0]);
 			} else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && this.homeButton.style.display !== 'none') {
 				this.onHome();
+			}
+
+			const action = !e.ctrlKey && !e.metaKey && this.actions.get(e.code);
+
+			if (action && action.button.style.display !== 'none') {
+				action.run();
 			}
 
 			const canSearch = this.body.style.display !== 'none' && this.searchButton.style.display !== 'none';
@@ -85,6 +94,30 @@ export default class StoryView {
 				button.textContent = label;
 			}
 		});
+	}
+
+	/** A button under the player's numbers, with its key; a null label takes it away */
+	public showAction(key: string, label: string | null, run: () => void): void {
+		let action = this.actions.get(`Key${key}`);
+
+		if (!action) {
+			if (label === null) {
+				return;
+			}
+
+			const made = {button: null as HTMLButtonElement, run};
+			made.button = StoryView.button('', () => made.run());
+			this.body.insertBefore(made.button, this.shop);
+			this.actions.set(`Key${key}`, action = made);
+		}
+
+		action.run = run;
+		action.button.style.display = label === null ? 'none' : 'inline-block';
+		const text = `${label}（${key}）`;
+
+		if (label !== null && action.button.textContent !== text) {
+			action.button.textContent = text;
+		}
 	}
 
 	/** The player's own numbers; null hides them */

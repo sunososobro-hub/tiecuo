@@ -1,9 +1,12 @@
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
+import fitRow, {Row} from "~/lib/tile-processing/tile3d/taiwan/rowParts";
+import type {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 
 // Rows of townhouses are often recognized as one block. Big untagged blocks are cut into houses about
-// 4.5 m wide along the nearest road. Every house is a part of the original outline. All sizes are in meters.
+// 4.5 m wide along the nearest road. Every house is a part of the original outline, made of parts where they fit
+// (rowParts.ts). All sizes are in meters.
 
 const MinArea = 250;
 const MaxArea = 1200;
@@ -19,6 +22,7 @@ const MinWingRectangularity = 0.8;
 const HouseWidth = 4.5;
 const MinHouseArea = 15;
 const MaxRoadDistance = 40;
+const TileSize = 611.4962158203125;
 const SnapAngle = Math.PI / 6;
 const PlainKinds = [undefined, 'yes', 'house', 'terrace', 'residential', 'detached', 'semidetached_house'];
 // The tiles have no school grounds or industrial zones, so the neighbours tell: a block with no public road
@@ -189,6 +193,22 @@ function getCenter(points: Point[]): Point {
 interface HousePart {
 	index: number;
 	points: Point[];
+	row: Row;
+}
+
+/** Is the road on the side the across axis points to (1) or on the other (-1)? */
+function getRoadSide(points: Point[], along: Point, across: Point, roads: VectorPolyline[], scale: number): number {
+	const [start, end] = getSpan(points, along);
+	const [near, far] = getSpan(points, across);
+	const u = (start + end) / 2;
+	const [toNear, toFar] = [near, far].map(v => {
+		const middle: Point = [along[0] * u + across[0] * v, along[1] * u + across[1] * v];
+		const road = getClosestRoad(middle, roads, (MaxRoadDistance + MaxDepth) * scale);
+
+		return road ? Math.hypot(road.point[0] - middle[0], road.point[1] - middle[1]) : Infinity;
+	});
+
+	return toFar < toNear ? 1 : -1;
 }
 
 /** Cuts an outline into houses along its nearest road, or null if it is not the shape of a row of houses */
@@ -245,11 +265,15 @@ function cutRow(points: Point[], roads: VectorPolyline[], minRectangularity: num
 	const rows = isDouble ? [clip(points, across, middle, -1), clip(points, across, middle, 1)] : [points];
 
 	rows.forEach((row, rowIndex) => {
+		// The two rows of a deep block face away from each other, a single row faces the nearer road
+		const side = isDouble ? rowIndex * 2 - 1 : getRoadSide(row, along, across, roads, scale);
+		const face: Row = {points: row, along, front: [across[0] * side, across[1] * side]};
+
 		for (let i = 0; i < count; i++) {
 			const part = clip(clip(row, along, start + step * i, 1), along, start + step * (i + 1), -1);
 
 			if (part.length >= 3 && Math.abs(getSignedArea(part)) / scale ** 2 >= MinHouseArea) {
-				houses.push({index: rowIndex * 1000 + i, points: part});
+				houses.push({index: rowIndex * 1000 + i, points: part, row: face});
 			}
 		}
 	});
@@ -344,7 +368,61 @@ function cutWings(points: Point[], roads: VectorPolyline[], scale: number): Hous
 	return best;
 }
 
-function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number): VectorArea[] {
+function toHouseArea(area: VectorArea, index: number, points: Point[]): VectorArea {
+	return {
+		type: 'area',
+		osmReference: {
+			type: OSMReferenceType.Way,
+			id: getHouseId(area.osmReference.type, area.osmReference.id, index)
+		},
+		descriptor: {...area.descriptor, ombb: undefined, poi: undefined},
+		rings: [{
+			type: VectorAreaRingType.Outer,
+			nodes: [...points, points[0]].map(([x, y]) =>
+				({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
+		}]
+	};
+}
+
+/** Puts houses of parts where the rows of a cut block have room for them, and says what to still draw of each house */
+function useParts(area: VectorArea, houses: HousePart[], areas: VectorArea[], scale: number, parts: RowParts): void {
+	const rows = [...new Set(houses.map(house => house.row))];
+
+	// A block near the edge of a tile is on the next one too, whole: only the tile with its middle puts the houses there
+	const points = rows.flatMap(row => row.points);
+	const isOwnTile = getCenter(points).every(v => v >= 0 && v < TileSize);
+
+	rows.forEach((row, rowIndex) => {
+		const own = areas.filter((_, i) => houses[i].row === row);
+		const fitted = fitRow(row, scale);
+
+		own.forEach(house => parts.extruded.set(house, fitted ? [] : [house]));
+
+		if (!fitted) {
+			return;
+		}
+
+		if (fitted.rear) {
+			parts.extruded.set(own[0], [toHouseArea(area, 9000 + rowIndex, fitted.rear)]);
+		}
+
+		if (!isOwnTile) {
+			return;
+		}
+
+		fitted.houses.forEach(([x, z], i) => parts.lots.push({
+			id: getHouseId(area.osmReference.type, area.osmReference.id, rowIndex * 1000 + i),
+			x: x / scale,
+			z: z / scale,
+			fx: row.front[0],
+			fz: row.front[1]
+		}));
+	});
+}
+
+function splitBlock(
+	area: VectorArea, roads: VectorPolyline[], compounds: Point[][], scale: number, parts?: RowParts
+): VectorArea[] {
 	const d = area.descriptor;
 
 	if (!isPlain(d) || !area.osmReference || area.rings.length !== 1 || area.rings[0].type !== VectorAreaRingType.Outer) {
@@ -367,29 +445,34 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 
 	const houses = cutRow(points, roads, MinRectangularity, scale) ?? cutWings(points, roads, scale);
 
-	return houses?.map(house => ({
-		type: 'area',
-		osmReference: {
-			type: OSMReferenceType.Way,
-			id: getHouseId(area.osmReference.type, area.osmReference.id, house.index)
-		},
-		descriptor: {...d, ombb: undefined, poi: undefined},
-		rings: [{
-			type: VectorAreaRingType.Outer,
-			nodes: [...house.points, house.points[0]].map(([x, y]) =>
-				({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
-		}]
-	})) ?? [area];
+	if (!houses) {
+		return [area];
+	}
+
+	const areas = houses.map(house => toHouseArea(area, house.index, house.points));
+
+	if (parts) {
+		useParts(area, houses, areas, scale, parts);
+	}
+
+	return areas;
+}
+
+/** Houses of parts in the rows, and for every house cut out of a block what is still to be drawn of its outline */
+export interface RowParts {
+	lots: MappedLot[];
+	extruded: Map<VectorArea, VectorArea[]>;
 }
 
 export default function splitRowHouses(
 	areas: VectorArea[],
 	polylines: VectorPolyline[],
 	mercatorScale: number,
-	keep: (area: VectorArea) => boolean = (): boolean => false
+	keep: (area: VectorArea) => boolean = (): boolean => false,
+	parts?: RowParts
 ): VectorArea[] {
 	const roads = polylines.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway');
 	const compounds = getCompoundOutlines(areas, mercatorScale);
 
-	return areas.flatMap(area => keep(area) ? [area] : splitBlock(area, roads, compounds, mercatorScale));
+	return areas.flatMap(area => keep(area) ? [area] : splitBlock(area, roads, compounds, mercatorScale, parts));
 }

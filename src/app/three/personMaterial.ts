@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import {attribute, dFdx, dFdy, float, inverseSqrt, max, positionView, texture, uv, varying, vec4} from 'three/tsl';
+import {attribute, dFdx, dFdy, float, inverseSqrt, max, positionView, texture, uv, varying, vec3, vec4} from 'three/tsl';
 import {toLinear} from "~/app/three/groundNodes";
 import {Costume} from "~/app/world/people/Cast";
+import {MaterialScale} from "~/app/three/materialScale";
 
 const open = (picture: ImageBitmap): any => {
 	const image = new THREE.Texture(picture);
@@ -39,8 +40,9 @@ export default function dressPerson(material: any, {picture, relief, surface}: C
 
 	material.maskNode = color.a.greaterThan(0.4);
 	material.colorNode = vec4(toLinear(color.rgb).mul(varying(attribute('color', 'vec3'))), 1);
-	material.normalNode = tilt(normal, bumps.xyz.mul(2).sub(1));
-	material.roughnessNode = rough.g;
+	const {roughness, normal: strength} = MaterialScale.person;
+	material.normalNode = tilt(normal, bumps.xyz.mul(2).sub(1).mul(vec3(strength, strength, 1)));
+	material.roughnessNode = rough.g.mul(roughness).min(1);
 	material.aoNode = rough.r;
 	material.metalness = 0;
 }

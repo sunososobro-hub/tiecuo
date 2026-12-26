@@ -74,7 +74,7 @@ declare const Partmoor: {
 	OUTDOOR_KEYS: {el: number; fill: number[]}[];
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
-	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
 	createMotion(options: {
 		motions: Record<string, PartmoorMotionClip>;

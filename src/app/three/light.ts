@@ -77,6 +77,11 @@ export default class MapLight {
 		this.finish.set({contact: corners && index < 3, bounce: corners && index < 2, glare: glare && index < 2, beams: glare && index < 2});
 	}
 
+	/** What the town is drawn into on its way to the screen, null when it goes straight there */
+	public get target(): any {
+		return this.finish.on.contact ? this.finish.target : null;
+	}
+
 	/** Instead of `renderer.render(scene, camera)` */
 	public draw(): void {
 		this.finish.render();

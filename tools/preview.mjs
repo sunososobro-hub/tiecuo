@@ -50,9 +50,9 @@ const RV={x:54848,y:28120},rv=(e,s)=>[RV.x+.5+e/LZm,RV.y+.5+s/LZm];
  RV.roads=[['secondary',[rv(0,-700),rv(0,700)]],['residential',[rv(-600,-140),rv(700,-140)]],['residential',[rv(330,-500),rv(350,500)]]]}
 // Sutherland-Hodgman against the tile with its buffer
 function clipArea(p){for(const[k,lim,sign]of[[0,-.03,1],[0,1.03,-1],[1,-.03,1],[1,1.03,-1]]){const o=[];p.forEach((b,i)=>{const a=p.at(i-1),da=(a[k]-lim)*sign,db=(b[k]-lim)*sign;if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}if(db>=0)o.push(b)});p=o;if(!p.length)break}return p}
-function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
+function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
- const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'?'double_value':'sint_value',v))}
+ const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'||k[0]==='@'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
  const area=(type,poly)=>{const c=clipArea(poly.map(([a,b])=>[a-x,b-y]));if(c.length>2)add(3,{type,osmId:7000000+(x%100)*100+y%100,osmType:1},c)};
  const far=Math.max(Math.abs(x-cx),Math.abs(y-cy));let id=(x%1000)*100000+(y%1000)*100+1;const road=(c,p)=>add(2,{type:'path',osmId:id++,osmType:1,pathType:c},p);
@@ -82,6 +82,9 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
   if(x===cx&&y===cy){const m=1/553;for(const[v0,deep]of[[.2+5*m,12],[.2-17*m,12]]){let u=.4;for(const w of[6,6.4,5.8,6.6,13,6,6.2]){add(3,{type:'building',osmId:id++,osmType:1},[[u,v0],[u+w*m,v0],[u+w*m,v0+deep*m],[u,v0+deep*m]]);u+=w*m}}}
   if((x+y)%3==0)add(3,{type:'farmland',osmId:id++,osmType:1},[[.4,.55],[.55,.55],[.55,.75],[.4,.75]])
   if((x+y)%3==1)add(3,{type:'grass',osmId:id++,osmType:1},[[.63,.25],[.82,.25],[.82,.45],[.63,.45]])
+  // two building sites (#199): open ground east of the town, and a building going up (site= in the views)
+  if(x===cx+1&&y===cy){add(3,{type:'construction',osmId:7300001,osmType:1,'@poiX':(x+.48)/n,'@poiY':(y+.35)/n,'@poiR':50/40075016.7},[[.4,.25],[.56,.25],[.56,.45],[.4,.45]]);
+   add(3,{type:'building',buildingType:'construction',osmId:7300002,osmType:1},[[.64,.55],[.72,.55],[.72,.6],[.64,.6]])}
  }else road('unclassified',[[0,.4],[1,.4]]);
  const p=new Pbf();Tile.write({layers:[{version:2,name:'a',features,keys,values,extent:E}]},p);return Buffer.from(p.finish())}
 // The supply layer (zoom 14, tools/map/profile.py): a police station and an army post

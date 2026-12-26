@@ -24,6 +24,7 @@ interface LibraryFile {
 interface LibraryModel extends LibraryFile {
 	min: number[];
 	max: number[];
+	sockets?: Record<string, number[][]>;
 }
 
 const Models = modelList.models as Record<string, LibraryModel>;
@@ -99,6 +100,11 @@ export default new class ModelLibrary {
 
 	public async loadModel(name: string): Promise<GLBGeometry> {
 		return this.loadFile(Models[name], name);
+	}
+
+	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
+	public getSockets(name: string): Record<string, number[][]> {
+		return Models[name].sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {

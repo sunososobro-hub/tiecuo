@@ -66,4 +66,4 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
 
-招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `src/resources/signGlyphs.json`。
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。

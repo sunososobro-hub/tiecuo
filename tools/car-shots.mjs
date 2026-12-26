@@ -25,7 +25,7 @@ renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.NeutralToneMappi
 let part;
 const look = (level, turn, high) => { const away = 50, middle = x / 2;
 	camera.position.set(middle + Math.sin(turn) * away, away * high, Math.cos(turn) * away); camera.lookAt(middle, 0.9, 0); camera.fov = 2 * Math.atan(Math.max(2, x * 0.22) / away) * 180 / Math.PI; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
-window.draw = async (level, turn, high) => { if (!part) { await renderer.init(); part = createCars({renderer, scene, camera, world, sky, view: {windowLight: uniform(night ? 0.5 : 0)}, systemManager: {getSystem: () => street}}); }
+window.draw = async (level, turn, high) => { if (!part) { await renderer.init(); part = createCars({renderer, scene, camera, world, sky, view: {windowLight: uniform(night ? 0.5 : 0), time: uniform(0.02)}, systemManager: {getSystem: () => street}}); }
 	look(level, turn, high); part.limits = {near: [1e3, 1e3], mid: [0, 1e3], far: [0, 0]}[level];
 	for (let i = 0; i < 400 && (i < 3 || part.loads > 0 || part.wanted.size > 0); i++) { part.update(0.016); await new Promise(done => setTimeout(done, 50)); }
 	scene.updateMatrixWorld(); part.update(0.016); scene.updateMatrixWorld(); renderer.render(scene, camera); return renderer.info.render.triangles; };

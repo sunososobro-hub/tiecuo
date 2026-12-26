@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, Fn, max, mix, positionGeometry, positionView,
-	positionViewDirection, pow, property, reflect, select, smoothstep, texture, uv, varying, vec2, vec3, vec4
+	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, fract, Fn, max, mix, positionGeometry, positionView,
+	positionViewDirection, pow, property, reflect, select, smoothstep, step, texture, uv, varying, vec2, vec3, vec4
 } from 'three/tsl';
 import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
 import {AccentNames} from "~/app/world/street/carModels";
 import {linearToSRGB} from "~/app/objects/models/ModelPalette";
+import {ViewUniforms} from "~/app/three/materials";
 import {SkyUniforms, ThreeContext} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
 
@@ -19,7 +20,18 @@ enum Stuff {
 	/** Where a bus goes: letters of light by day too */
 	Sign,
 	/** On the roof of a taxi */
-	SignLamp
+	SignLamp,
+	/** These flash in turn */
+	Beacon,
+	Beacon_red,
+	Beacon_blue
+}
+
+/** Of a flashing light: two quick ones, then dark while the other has its turn */
+function getFlash(view: ViewUniforms, late: number): any {
+	const turn = fract(view.time.mul(1.1).add(late)).toVar();
+
+	return step(turn, 0.38).mul(step(0.4, fract(turn.mul(5.2)).oneMinus()));
 }
 
 /** Per car: place and size, how it is turned (quaternion), paint and whether somebody drives it, second paint */
@@ -198,7 +210,9 @@ export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPict
 		const light = select(is(Stuff.Headlight), lamps.mul(6), 0)
 			.add(select(is(Stuff.Taillight), lamps.mul(2.5), 0))
 			.add(select(is(Stuff.SignLamp), lamps.mul(1.2), 0))
-			.add(select(is(Stuff.Sign), paint.w.mul(0.9), 0));
+			.add(select(is(Stuff.Sign), paint.w.mul(0.9), 0))
+			.add(select(is(Stuff.Beacon_red), getFlash(view, 0).mul(paint.w).mul(1.5), 0))
+			.add(select(is(Stuff.Beacon_blue), getFlash(view, 0.5).mul(paint.w).mul(1.5), 0));
 
 		glow.assign(mirrored.mul(mix(vec3(getGloss(normal)), color, metalness)).add(color.mul(light)));
 
@@ -213,7 +227,7 @@ export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPict
 }
 
 /** One for all cars: windows and the covers of lamps have no picture */
-export function createGlassMaterial({sky}: ThreeContext): any {
+export function createGlassMaterial({sky, view}: ThreeContext): any {
 	const material = new THREE.MeshStandardNodeMaterial({
 		side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, roughness: 0.08, metalness: 0
 	});
@@ -229,10 +243,14 @@ export function createGlassMaterial({sky}: ThreeContext): any {
 		const gloss = getGloss(normal).toVar();
 		const solid = mix(tone.a, 1, gloss).toVar();
 
-		// What it mirrors does not get thinner with the glass
-		glow.assign(getMirrored(sky, normal).mul(gloss).div(solid));
+		const color = toLinear(tone.rgb).toVar();
+		const isBeacon = varying(attribute('look', 'vec4')).x.mul(255).round().equal(Stuff.Beacon);
+		const flash = select(isBeacon, getFlash(view, 0).mul(varying(attribute('paint', 'vec4')).w).mul(2), 0);
 
-		return vec4(toLinear(tone.rgb), solid);
+		// What it mirrors does not get thinner with the glass
+		glow.assign(getMirrored(sky, normal).mul(gloss).div(solid).add(color.mul(flash)));
+
+		return vec4(color, solid);
 	})();
 	material.normalNode = normal;
 	material.emissiveNode = glow;

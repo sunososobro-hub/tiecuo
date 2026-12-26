@@ -70,6 +70,10 @@ export const CarKinds: CarKind[] = [
 		paints: [...Everyday, [0x7FB0C4], [0xC9A93B], [0x9FB59A]],
 		axles: [axle('car_wheel_cap', 0.655, 0.28, 1.22, 0.875), axle('car_wheel_cap', 0.655, 0.28, -1.2, 0.875)]
 	}, {
+		body: 'sedan_90s_body', share: 6, from: RoadRank.Lane, length: 4.45, width: 1.7,
+		paints: [White, Silver, Silver, [0x385F50], [0x9A8F78], [0x6B1F24], [0x1E3558]],
+		axles: [axle('car_wheel_cap', 0.745, 0.3, 1.32, 0.9375), axle('car_wheel_cap', 0.745, 0.3, -1.25, 0.9375)]
+	}, {
 		body: 'coupe_body', share: 1.5, from: RoadRank.Lane, length: 4.38, width: 1.8,
 		paints: [White, Grey, Black, [0x9C1B1E], [0x1C3F7A]],
 		axles: [axle('car_wheel_alloy', 0.795, 0.335, 1.36, 1.047), axle('car_wheel_alloy', 0.795, 0.335, -1.26, 1.047)]
@@ -99,6 +103,15 @@ export const CarKinds: CarKind[] = [
 		body: 'truck_box', share: 3, from: RoadRank.Lane, length: 6.17, width: 2.1,
 		paints: [[0xDCDDDA, 0xDCDDDA], [0xDCDDDA, 0xB4B8BB], [0x2A5FA5, 0xDCDDDA]],
 		axles: [axle('truck_wheel', 0.775, 0.38, 2.1, 0.95), axle('truck_wheel', 0.865, 0.38, -1.62, 0.95, 0.605)]
+	}, {
+		body: 'truck_garbage', share: 0.8, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
+		axles: [axle('truck_wheel', 0.9, 0.46, 2.62, 1.15), axle('truck_wheel', 0.965, 0.46, -1.3, 1.15, 0.65)]
+	}, {
+		body: 'police_car', share: 0.8, from: RoadRank.Lane, length: 4.9, width: 1.86, paints: [[0xDCDDDA, 0x1D45AE]],
+		axles: [axle('service_wheel_small', 0.775, 0.335, 1.4), axle('service_wheel_small', 0.775, 0.335, -1.4)]
+	}, {
+		body: 'fire_engine', share: 0.3, from: RoadRank.Street, length: 8.51, width: 2.5, paints: [[0xBC1916, 0xF5F5EE]],
+		axles: [axle('service_wheel_large', 1.075, 0.478, 2.75), axle('service_wheel_dual', 1.075, 0.478, -1.75)]
 	}, {
 		body: 'bus_city', share: 2.5, from: RoadRank.Street, length: 11.92, width: 2.5,
 		paints: [[0xDCDDDA, 0x1F8A7D], [0xDCDDDA, 0x2B62A8], [0xDCDDDA, 0xD9742B]],

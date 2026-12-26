@@ -17,6 +17,8 @@ const PatientTimeout = 60000;
 interface LibraryFile {
 	path: string;
 	local: string;
+	/** The commit of the library to take it from, for a file younger than the one all models are pinned to */
+	ref?: string;
 }
 
 interface LibraryModel extends LibraryFile {
@@ -50,7 +52,7 @@ export default new class ModelLibrary {
 	}
 
 	public getImageURLs(name: string): string[] {
-		return Images[name] ? this.getURLs(Images[name]) : [];
+		return Images[name] ? this.getURLs(Images[name], this.files) : [];
 	}
 
 	/**
@@ -95,7 +97,9 @@ export default new class ModelLibrary {
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
 		await this.ready;
 
-		for (const url of this.getURLs(file)) {
+		const files = file.ref ? await this.fetchPinnedList(file.ref).catch((): Record<string, string> => ({})) : this.files;
+
+		for (const url of this.getURLs(file, files)) {
 			try {
 				const response = await fetch(url);
 
@@ -170,8 +174,8 @@ export default new class ModelLibrary {
 		return list;
 	}
 
-	private getURLs(file: LibraryFile): string[] {
-		const remote = this.files[file.path];
+	private getURLs(file: LibraryFile, files: Record<string, string>): string[] {
+		const remote = files[file.path];
 
 		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}

@@ -14,9 +14,12 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 const Staying: Tile3DInstanceType[] = ['wire', 'transmissionTower', 'windTurbine', 'towerCrane'];
 /** More of a building than this under the shop: nothing worth keeping is left of it */
 const Swallowed = 0.6;
+/** A sign this near to a wall hangs on it, meters */
+const SignGap = 0.6;
 /** Half the width of a sign board, meters */
 const SignReach = HouseWidth / 2;
 const LiningColor = [0.7, 0.68, 0.64];
+const isSign = (type: string): boolean => type.startsWith('shopSign');
 const isHouse = (type: string): boolean => /^house\d+$/.test(type);
 
 export interface PlacedShop extends ShopSpot {
@@ -25,6 +28,16 @@ export interface PlacedShop extends ShopSpot {
 	body: ShopBody;
 	scale: number;
 	tile: {x: number; z: number};
+}
+
+/** Whether the sign at the point hangs on a wall of the building */
+export function isOnWall({walls}: Pick<Footprint, 'walls'>, x: number, z: number, gap: number): boolean {
+	return walls.some(({ax, az, bx, bz}) => {
+		const [ux, uz] = [bx - ax, bz - az];
+		const t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
+
+		return Math.hypot(x - ax - ux * t, z - az - uz * t) < gap;
+	});
 }
 
 /** A townhouse with a shop in it, drawn on its own */
@@ -161,6 +174,7 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 	const local = shops.map(shop => moveTo(shop, tile));
 	const cuts = new Map<number, Vertex[]>();
 	const houses: CutHouse[] = [];
+	const removed: Footprint[] = [];
 
 	for (const footprint of getFootprints(tile, scale)) {
 		if (footprint.id.startsWith('house')) {
@@ -176,6 +190,7 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 
 		if (local.some(s => s.swaps.includes(footprint.id) || getOverlap(footprint, s) > footprint.area * Swallowed)) {
 			cuts.set(id, []);
+			removed.push(footprint);
 			continue;
 		}
 
@@ -212,10 +227,15 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 			return gone.has(`${type}:${x}:${z}`);
 		}
 
+		// Nothing is left for it to hang on
+		if (isSign(type) && removed.some(footprint => isOnWall(footprint, x, z, SignGap * scale))) {
+			return true;
+		}
+
 		return !Staying.includes(type) && local.some(shop => {
 			const {across, along} = toLocal(shop, x, z);
 			// The board of the house next door would hang before the shop
-			const half = type.startsWith('shopSign') ? shop.half + SignReach * shop.scale : shop.half;
+			const half = isSign(type) ? shop.half + SignReach * shop.scale : shop.half;
 
 			// A pole may stand on the pavement before the shop
 			return Math.abs(across) < half && along > shop.back &&

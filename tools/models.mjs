@@ -8,6 +8,7 @@ const models = {
 	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	scooter: 'vehicles/scooter', helmet: 'handheld/helmet',
 	stoolRed: 'outdoor/stool_red', tableWood: 'outdoor/table_wood',
+	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',
 	// the buildings of shops, banks, stations ...: which place on the map gets which is in src/lib/game/shopKinds.ts
 	storeFrontAGemini: 'street/store_front_a-gemini', storeFrontBGemini: 'street/store_front_b-gemini',
 	drinkShop: 'shops/drink_shop', breakfastShop: 'shops/breakfast_shop', coffeeShop: 'shops/coffee_shop', fastFoodShop: 'shops/fast_food_shop',

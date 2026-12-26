@@ -1,7 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu from "~/app/menu/menuState";
-import ModelLibrary from "~/app/world/ModelLibrary";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
 import {AgeBand, AgeBands, AgeLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
@@ -9,21 +8,6 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
-
-const Backdrops = 'styles/taiwan/realistic/backdrops/';
-
-/** A picture from the model library, as an address for the page; empty until it has come */
-function useLibraryPicture(name: string): string {
-	const [url, setUrl] = useState('');
-
-	useEffect(() => {
-		ModelLibrary.loadNewest(Backdrops + name)
-			.then(file => setUrl(URL.createObjectURL(new Blob([file], {type: 'image/webp'}))))
-			.catch(e => console.warn('No backdrop', e));
-	}, []);
-
-	return url;
-}
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -161,8 +145,6 @@ const MenuScreen: React.FC = () => {
 			return [];
 		}
 	});
-	const backdrop = useLibraryPicture('tin_shed_street_dusk.webp');
-	const sign = useLibraryPicture('tin_sign_title.webp');
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -213,11 +195,10 @@ const MenuScreen: React.FC = () => {
 	};
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
-		<div className={classes.backdrop} style={backdrop ? {backgroundImage: `url(${backdrop})`} : {}}/>
+		{/* plain colours until it is settled where the key visual may be kept (#328) */}
+		<div className={classes.backdrop}/>
 		{page === 'home' && <div className={classes.home}>
-			<h1 className={backdrop ? classes.painted : ''}>
-				{sign ? <img src={sign} alt={'鐵皮末日'}/> : '鐵皮末日'}
-			</h1>
+			<h1>鐵皮末日</h1>
 			<div className={classes.buttons}>
 				{games.length > 0 && <button
 					className={classes.main}

@@ -52,18 +52,12 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 }
 
-// the sign painted on the backdrop sits top left, so that corner stays
+// dusk over corrugated iron
 .backdrop {
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(#2a3038, #15110e) center / cover no-repeat;
-	background-position: left top;
-}
-
-.menu--choose .backdrop, .menu--continue .backdrop {
-	background-position: left center;
-	filter: blur(9px) brightness(0.45);
-	transform: scale(1.06);
+	background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 14px, rgba(0, 0, 0, 0.18) 14px 28px),
+		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
 }
 
 .home {
@@ -84,29 +78,10 @@ $steel: rgba(30, 32, 36, 0.86);
 		text-align: center;
 		text-shadow: 0 2px 12px #000;
 
-		img {
-			display: block;
-			width: min(440px, 80vw);
-		}
 	}
 
 	h2 {
 		margin: auto 0 0;
-	}
-}
-
-// the backdrop shows the title itself
-@media (orientation: landscape) {
-	.painted {
-		visibility: hidden;
-	}
-}
-
-@media (orientation: portrait) {
-	// cut off the top, where the painted sign is: the title stands there on its own
-	.menu--home .backdrop {
-		background-size: auto 142%;
-		background-position: 31% bottom;
 	}
 }
 

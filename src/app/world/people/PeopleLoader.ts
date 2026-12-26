@@ -14,8 +14,6 @@ const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 /** Walking and standing with both hands free */
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
-// Named by its commit: these files came into the library after some of the versions the game was pinned to
-const DataRef = 'a928f6847e113612867cf039eab569feb4bb7be7';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -122,7 +120,7 @@ export function loadPeopleFiles(onProgress?: (share: number) => void): Promise<P
 async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<PeopleFiles> {
 	let come = 0;
 	const [male, female, webp] = await Promise.all(
-		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef).then(file => {
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name).then(file => {
 			onProgress?.(++come / 3);
 
 			return file;
@@ -155,8 +153,8 @@ export async function loadBodies(): Promise<PeopleBodies> {
 export async function loadMotions(): Promise<Record<string, PartmoorMotionClip>> {
 	const [clips, moves] = await Promise.all([
 		ModelLibrary.loadRemote(Clips),
-		// younger than the pinned commit; without it people walk as in the old clips
-		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
+		// without it people walk as in the old clips
+		ModelLibrary.loadRemote(Moves).catch((e): ArrayBuffer => {
 			console.warn('People keep their old way of walking', e);
 
 			return null;
@@ -205,7 +203,7 @@ export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: n
 		return {mesh, bones, tall, weight, picture};
 	}
 
-	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadRemote(characters.hero));
 
 	return {mesh, bones, picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})};
 }
@@ -219,7 +217,7 @@ export async function loadHero(who: Who | null): Promise<Hero> {
 	if (who) {
 		({person, picture} = await makeHero(who));
 	} else {
-		const model = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+		const model = readCharacter(await ModelLibrary.loadRemote(characters.hero));
 
 		person = {sex: 'male', tall: 1, mesh: model.mesh, bones: model.bones};
 		picture = await createImageBitmap(new Blob([model.picture.bytes], {type: model.picture.type}), {premultiplyAlpha: 'none'});

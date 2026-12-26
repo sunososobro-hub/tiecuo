@@ -14,22 +14,6 @@ import {
 
 const Suffixes = ['', '_mid', '_far'];
 
-/** A file of the list, from R2; the copy bundled by tools/plants.mjs when that cannot be reached */
-async function loadFile(path: string): Promise<ArrayBuffer> {
-	try {
-		return await ModelLibrary.loadRemote(path, plants.ref);
-	} catch (e) {
-		console.warn(`Using the bundled copy of ${path}`, e);
-	}
-
-	const response = await fetch(`/models/plants/${path.slice(plants.root.length)}`);
-
-	if (!response.ok) {
-		throw new Error(`${path}: ${response.status}`);
-	}
-
-	return response.arrayBuffer();
-}
 /** Phones show less of every level of detail and half the picture */
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
@@ -51,8 +35,8 @@ interface Sorted {
 export type TileInstances = [Tile, Float32Array];
 
 /**
- * Trees, shrubs, weeds and flower pots as the models listed in objects/models/plantList.ts: change a name or the commit
- * there and every one on the map is replaced
+ * Trees, shrubs, weeds and flower pots as the models listed in objects/models/plantList.ts: change a name there and
+ * every one on the map is replaced
  */
 export default class Plants {
 	private readonly kinds: Map<string, Kind> = new Map();
@@ -65,7 +49,7 @@ export default class Plants {
 
 		const getPicture = (path: string): Promise<ImageBitmap> => {
 			if (!pictures.has(path)) {
-				pictures.set(path, loadFile(path).then(async bytes => {
+				pictures.set(path, ModelLibrary.loadRemote(path).then(async bytes => {
 					const blob = new Blob([bytes], {type: 'image/webp'});
 					const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
 
@@ -86,7 +70,7 @@ export default class Plants {
 			kind.levels = await Promise.all(PlantDistances[group].map(async (_, level) => {
 				const path = `${plants.root}${name}${Suffixes[level]}.glb`;
 				const {position, normal, color, uv, indices, parts} =
-					parseGLB(await loadFile(path));
+					parseGLB(await ModelLibrary.loadRemote(path));
 				const box = new AABB3D();
 
 				for (let i = 0; i < position.length; i += 3) {

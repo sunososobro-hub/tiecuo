@@ -15,13 +15,14 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 要做什麼 | 怎麼做 |
 |---|---|
 | 跑起來 | `npm ci`，然後 `npm run dev` |
-| 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
-| 換花草樹盆栽 | 改 `src/app/objects/models/plantList.ts`（名字或 `ref`），跑 `node tools/plants.mjs ../meshmoor` |
-| 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署。線上抓的是這一版；`models.json` 只管打包的備用檔和尺寸，兩邊要一起換 |
+| 換或加模型、音效、任何看得到聽得到的檔 | 先放進 meshmoor 的 `main`，再登記：照名字用的模型改 `tools/models.mjs` 的對照表，照路徑抓的檔在 `src/resources/libraryFiles.json` 加一行；跑 `node tools/library.mjs ../meshmoor`（一次更新全部打包備援和 `tools/library-list.json`；和別人撞到就重跑）。漏了 `npm test` 會紅（`library.test.ts`） |
+| 換花草樹盆栽 | 改 `src/app/objects/models/plantList.ts` 的名字，跑 `node tools/library.mjs ../meshmoor` |
+| 只換東西的樣子 | 改 meshmoor 的 `main` 就好，約兩分鐘後線上就是新的，不用改這裡、不用部署：開發期間遊戲直接讀最新清單（R2 的 `v/main.json`）。抓不到才用 `games/tiecuo/version.json` 那一版，再不行才用打包備援。會改到大小、原點、節點名的，先讓遊戲端合進去並部署 |
+| 正式上線（還沒） | `src/app/Config.ts` 的 `LibraryIsPinned` 改成 `true`，之後只有 `games/tiecuo/version.json` 的 `ref` 那一版會上線 |
 | 換主角（或之後其他固定角色）的長相 | 改 `src/app/world/people/characters.ts` 那一行；模型要有 `people_clips` 的骨頭名稱、靜止時不轉、一張圖包在檔案裡（產生器 meshmoor `tools/hero/hero.py`） |
-| 房門、招牌重出 GLB | 形狀在 `tools/built/`（只給這支工具用，遊戲只讀 GLB）：`node tools/export_models.mjs <資料夾>`，放進 meshmoor 的 `doors/`、`signs/`，再跑 `tools/models.mjs` |
+| 房門、招牌重出 GLB | 形狀在 `tools/built/`（只給這支工具用，遊戲只讀 GLB）：`node tools/export_models.mjs <資料夾>`，放進 meshmoor 的 `doors/`、`signs/`，再跑 `tools/library.mjs` |
 | 合成音效匯出成 WAV | `node tools/export_sounds.mjs <資料夾>`（放在 meshmoor `base/sfx/`；改了數字要重出、推上去、更新 `src/street/sounds.js` 的 `SFX_COMMIT`） |
-| 加貼圖 | 放進 meshmoor `base/textures/`，登記在 `resources.json` 和 `libraryTextures.json`，跑 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py` |
+| 加貼圖 | 放進 meshmoor `base/textures/`，登記在 `resources.json` 和 `libraryTextures.json`，跑 `node tools/library.mjs ../meshmoor && python3 tools/textures.py` |
 | 改誰能看 | 網站公開、免費，不用通行碼（owner 2026-12-25 說發布） |
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，只用來快速試玩，新功能做在地圖上（`docs/test-area.md`）。零件永遠抓最新版。地面是 partmoor 的 `layerGround` 混土、草、苔、碎石，配方在 `groundLayers`；拍圖用 `node tools/street-shots.mjs <資料夾> ../meshmoor`（`PHONE=1` 手機直拿） |
 | 房子裡面 | `src/street/interior.js`：每棟照自己的種子決定房型、家具、顏色和地板，樓梯走得上去；走路測試 `node tools/interior.test.mjs`。樣品街按 E 開關鐵門 |

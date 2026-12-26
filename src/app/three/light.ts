@@ -26,6 +26,9 @@ export default class MapLight {
 	private groundHeight: number = NaN;
 	/** Of the sun, nearest first */
 	public getShadows: () => any[] = () => [];
+	private quality: number = 0;
+	private hasCorners: boolean = true;
+	private hasGlare: boolean = true;
 
 	private readonly finish: any;
 
@@ -44,14 +47,23 @@ export default class MapLight {
 	public listenToSettings(systemManager: SystemManager): void {
 		const {settings} = systemManager.getSystem(SettingsSystem);
 
-		settings.onChange('ssao', ({statusValue}) => this.finish.set({
-			contact: statusValue === 'on' && !isPhone(),
-			bounce: statusValue === 'on' && !isPhone()
-		}), true);
-		settings.onChange('bloom', ({statusValue}) => this.finish.set({
-			glare: statusValue === 'on' && !isPhone(),
-			beams: statusValue === 'on' && !isPhone()
-		}), true);
+		settings.onChange('ssao', ({statusValue}) => {
+			this.hasCorners = statusValue === 'on';
+			this.setQuality(this.quality);
+		}, true);
+		settings.onChange('bloom', ({statusValue}) => {
+			this.hasGlare = statusValue === 'on';
+			this.setQuality(this.quality);
+		}, true);
+	}
+
+	/** @param index 0 is the best picture, 3 the lightest (PictureQuality.ts), which draws straight to the screen */
+	public setQuality(index: number): void {
+		const corners = this.hasCorners && !isPhone();
+		const glare = this.hasGlare && !isPhone();
+
+		this.quality = index;
+		this.finish.set({contact: corners && index < 3, bounce: corners && index < 2, glare: glare && index < 2, beams: glare && index < 2});
 	}
 
 	/** Instead of `renderer.render(scene, camera)` */

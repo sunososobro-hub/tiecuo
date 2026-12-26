@@ -1,4 +1,4 @@
-// What the neighbours are called (#286). Nothing is kept: the same resident of the book of households always has the
+// The names people in Taiwan have, for the player (who.ts) and for the neighbours (#286). Nothing is kept: the same resident of the book of households always has the
 // same name, and one household shares its surname (the second one there married in and kept their own).
 import {share} from "./ledger";
 
@@ -9,6 +9,7 @@ export const Surnames = '陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖�
 /** The share of each of the first surnames, about as common as they are; the rest share what is left */
 const SurnameWeights = [111, 83, 60, 53, 51, 41, 40, 32, 29, 27];
 const OtherWeight = 8;
+export const surnameWeight = (index: number): number => SurnameWeights[index] ?? OtherWeight;
 
 export const GivenNames: Record<Sex, Record<AgeBand, string[]>> = {
 	male: {
@@ -27,7 +28,7 @@ export const GivenNames: Record<Sex, Record<AgeBand, string[]>> = {
 export const ageBand = (age: number): AgeBand => age < 0.32 ? 'young' : age < 0.7 ? 'middle' : 'old';
 
 function surnameOf(words: string): string {
-	const weights = Array.from(Surnames, (_, i) => SurnameWeights[i] ?? OtherWeight);
+	const weights = Array.from(Surnames, (_, i) => surnameWeight(i));
 	let left = share(`${words} surname`) * weights.reduce((sum, weight) => sum + weight, 0);
 
 	return Surnames[Math.max(0, weights.findIndex(weight => (left -= weight) < 0))];

@@ -5,6 +5,7 @@ import {GunKinds, MaxRounds, Rounds} from "./guns";
 import {Ledger, readLedger} from "./ledger";
 import {createHealth, Health, MaxMedicine} from "./health";
 import {isDead, StartMoney, Survivor} from "./hunger";
+import {readWho, Who} from "./who";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 
@@ -31,6 +32,8 @@ export interface Game {
 	ledger?: Ledger;
 	/** Map units */
 	home: {x: number; z: number};
+	/** Who the player is (#292); games saved before it have none and keep the old look */
+	who?: Who;
 	/** Seconds into the story */
 	story: number;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -118,6 +121,7 @@ export function readGame(text: string | null): Game | null {
 			{...createHealth(), medicine},
 		ledger: readLedger(raw.ledger),
 		home: {x: home.x, z: home.z},
+		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt

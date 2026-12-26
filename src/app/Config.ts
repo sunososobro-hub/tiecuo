@@ -114,7 +114,7 @@ const Config = {
 			category: 'graphics'
 		},
 		bloom: {
-			label: '光暈',
+			label: '光暈、光束',
 			status: ['off', 'on'],
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
@@ -128,7 +128,7 @@ const Config = {
 			category: 'graphics'
 		},
 		ssao: {
-			label: '角落陰影（SSAO）',
+			label: '角落陰影、反彈光',
 			status: ['off', 'on'],
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',

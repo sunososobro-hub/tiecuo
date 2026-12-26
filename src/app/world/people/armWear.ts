@@ -26,8 +26,8 @@ export function wearOnArm(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, what: 
 		from: `Forearm.${bone}`,
 		to: `Grip.${bone}`,
 		at: Spots[spot],
-		long: isBandage ? 0.12 : 0.1,
-		around: isBandage ? Infinity : 0.1,
+		long: 0.12,
+		around: isBandage ? Infinity : 0.115,
 		facing: [bone === 'L' ? -0.7 : 0.7, 0, 0.7],
 		lift: isBandage ? 0.005 : 0.0012,
 		picture: Tiles[what]

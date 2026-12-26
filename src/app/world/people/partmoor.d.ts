@@ -5,6 +5,8 @@ interface PartmoorPerson {
 	age?: number;
 	/** Scale to the person's own height */
 	tall: number;
+	/** -1 thin to 1 heavy */
+	weight?: number;
 	mesh: {
 		position: Float32Array;
 		normal: Float32Array;
@@ -72,11 +74,19 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+interface PartmoorRandom {
+	(): number;
+	int(a: number, b: number): number;
+	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;
+	fork(name: string): PartmoorRandom;
+}
+
 declare const Partmoor: {
+	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
-	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
 	createMotion(options: {
 		motions: Record<string, PartmoorMotionClip>;
@@ -84,7 +94,13 @@ declare const Partmoor: {
 		near?: number;
 	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
-		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'; sleeves?: boolean}): PartmoorPerson;
+		make(seed: number, options?: {
+			level?: number;
+			sex?: 'male' | 'female';
+			age?: 'young' | 'middle' | 'old';
+			outfit?: 'jacket';
+			sleeves?: boolean;
+		}): PartmoorPerson;
 	};
 	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
 	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {

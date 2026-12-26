@@ -49,8 +49,10 @@ const MaxViewHeight = 120;
 /** 估：手提的袋子離身體中線多遠，公尺 */
 const BagAside = 0.34;
 const PlayerLook = 0;
-/** The handles of the bag above its own ground, and somebody's eyes, metres */
-const BagHandle = 0.78;
+/** From the bottom of the bag (shopping_bag in the library) to the hand that holds it, metres */
+const BagHandle = 0.45;
+/** From the ground to the bottom of a bag, for the old engine's people, whose hands are not known */
+const BagLift = 0.34;
 const EyeHeight = 1.55;
 /** Whoever passes this close is looked at, metres */
 const GlanceFrom = 4;
@@ -629,7 +631,8 @@ export default class PeopleSystem extends System {
 			this.bags.push({
 				x: x + Math.cos(heading) * BagAside * side * scale,
 				z: z - Math.sin(heading) * BagAside * side * scale,
-				heading
+				heading,
+				y: BagLift * scale
 			});
 		}
 	}

@@ -1,5 +1,5 @@
 {
-	"ref": "886074515996bb7cba14a9ba9d7309e3d625a166",
+	"ref": "cec9dfb36a161dc14b5829f52aac76c4b326bf00",
 	"models": {
 		"adColumn": {
 			"path": "styles/taiwan/lowpoly/street/ad_pillar.glb",
@@ -44,7 +44,6 @@
 			]
 		},
 		"trafficLight": {
-			"ref": "6ead2cc8eb98c87d2918608b3b8f50a38929fde3",
 			"path": "styles/taiwan/lowpoly/street/traffic_light.glb",
 			"local": "/models/traffic_light.glb",
 			"min": [
@@ -420,6 +419,20 @@
 				1.399999976158142,
 				2.319999933242798,
 				0.0949999988079071
+			]
+		},
+		"shoppingBag": {
+			"path": "styles/taiwan/lowpoly/handheld/shopping_bag.glb",
+			"local": "/models/shopping_bag.glb",
+			"min": [
+				-0.09927999973297119,
+				0,
+				-0.17204000055789948
+			],
+			"max": [
+				0.0945499986410141,
+				0.4569999873638153,
+				0.179749995470047
 			]
 		},
 		"shopSign01": {

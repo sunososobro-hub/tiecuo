@@ -92,7 +92,7 @@ export default class HandsSystem extends System {
 
 	private async loadHand(shape: HandShape): Promise<void> {
 		const file = HandFiles[shape];
-		const hand = parseGLB(await ModelLibrary.loadNewest(file));
+		const hand = parseGLB(await ModelLibrary.loadRemote(file));
 
 		for (const {start, count, image, imageURI} of hand.parts) {
 			// the skin is a file beside the model in the library (`../tex/…`), the same one for every shape
@@ -100,7 +100,7 @@ export default class HandsSystem extends System {
 			let picture = this.skins.get(path);
 
 			if (!picture) {
-				const bytes = image?.bytes ?? (path && await ModelLibrary.loadNewest(path));
+				const bytes = image?.bytes ?? (path && await ModelLibrary.loadRemote(path));
 				picture = bytes ?
 					await createImageBitmap(new Blob([bytes], {type: image?.type}), {premultiplyAlpha: 'none'}) :
 					await HandsSystem.createWhite();
@@ -118,7 +118,7 @@ export default class HandsSystem extends System {
 
 	private async loadWeapon(arm: ArmKind): Promise<void> {
 		const {file, roughness} = HeldFiles[arm];
-		const weapon = parseGLB(await ModelLibrary.loadNewest(file));
+		const weapon = parseGLB(await ModelLibrary.loadRemote(file));
 
 		for (const {start, count, image} of weapon.parts) {
 			const picture = image ?

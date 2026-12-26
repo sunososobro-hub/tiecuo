@@ -807,6 +807,8 @@ export default class TaiwanTownHandler implements Handler {
 
 				this.poles = this.poles.filter(pole => pole.type === 'trafficLight' || isClear(pole));
 				this.scooters = this.scooters.filter(isClear);
+				// A pole that is left out gets no height: its wires would lie at sea level, across the road
+				this.wires = this.wires.filter(ends => ends.every(isClear));
 			}
 
 			return [];

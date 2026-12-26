@@ -65,3 +65,16 @@ test('those who are brought stand in front and come closer; after a clearing nob
 	outbreak.gather(around as unknown as Around, 6);
 	expect(outbreak.herd).toHaveLength(6);
 });
+
+test('a group brought at once wears no look or tint twice, and none move as one (#406)', () => {
+	let seed = 7;
+	const outbreak = new Outbreak(6, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+
+	outbreak.bring({x: 0, z: 0, scale: 1, allows: () => true}, 6, 0);
+
+	expect(new Set(outbreak.herd.map(dead => dead.look)).size).toBe(6);
+	expect(new Set(outbreak.herd.map(dead => dead.tint)).size).toBe(6);
+	expect(new Set(outbreak.herd.map(dead => dead.phase)).size).toBeGreaterThan(1);
+	expect(new Set(outbreak.herd.map(dead => dead.pace)).size).toBeGreaterThan(1);
+	expect(new Set(outbreak.herd.map(dead => dead.tall)).size).toBeGreaterThan(1);
+});

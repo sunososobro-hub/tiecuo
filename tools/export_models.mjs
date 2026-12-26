@@ -1,4 +1,4 @@
-// Write the doors and shop signs that the game builds in code as GLB files, ready for the model library.
+// Write the doors and shop signs (their shapes are in tools/built/, the game itself only reads the files) as GLB, ready for the model library.
 //   node tools/export_models.mjs <folder>
 // Each file is read back with the game's own parseGLB and compared, so it looks the same as the built one.
 import assert from 'node:assert';
@@ -10,8 +10,8 @@ const out = process.argv[2], root = path.join(import.meta.dirname, '..');
 assert.ok(out, 'usage: node tools/export_models.mjs <folder>');
 const bundle = await esbuild.build({
 	stdin: {
-		contents: `export {default as door} from '~/app/objects/models/doorModel';
-			export {default as signs} from '~/app/objects/models/ShopSignModels';
+		contents: `export {default as door} from './tools/built/doorModel';
+			export {default as signs} from './tools/built/ShopSignModels';
 			export {default as parseGLB} from '~/app/objects/models/parseGLB';`,
 		resolveDir: root, loader: 'ts'
 	},

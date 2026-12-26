@@ -31,7 +31,6 @@ export default class UISystem extends System {
 		renderGraph: null,
 		resourcesLoadingProgress: 0,
 		resourceInProgressPath: '',
-		northDirection: 0,
 		isFlying: true,
 		walkState: 'off',
 		flightSpeed: Config.FlightDefaultSpeed,
@@ -229,7 +228,6 @@ export default class UISystem extends System {
 	private updateNorthDirection(): void {
 		const controlsSystem = this.systemManager.getSystem(ControlsSystem);
 		if (controlsSystem) {
-			this.ui.setStateFieldValue('northDirection', Math.round(-MathUtils.toDeg(controlsSystem.northDirection)));
 			this.ui.setStateFieldValue('isFlying', controlsSystem.isFlying);
 			this.ui.setStateFieldValue('walkState', controlsSystem.walkState);
 			this.ui.setStateFieldValue('flightSpeed', Math.round(controlsSystem.flightSpeed));

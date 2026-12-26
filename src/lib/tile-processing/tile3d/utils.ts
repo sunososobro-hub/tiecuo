@@ -53,6 +53,7 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.extruded.idBuffer.buffer,
 		buffers.extruded.offsetBuffer.buffer,
 		buffers.extruded.localIdBuffer.buffer,
+		buffers.extruded.noHomeBuffer.buffer,
 		buffers.projected.positionBuffer.buffer,
 		buffers.projected.normalBuffer.buffer,
 		buffers.projected.uvBuffer.buffer,

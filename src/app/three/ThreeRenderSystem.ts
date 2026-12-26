@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {densityFogFactor, float, fog, Fn, mix, normalize, positionWorldDirection, pow, smoothstep, uniform} from 'three/tsl';
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
+import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -328,7 +329,9 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.info.reset();
 
 		// With the flat map over everything there is nothing to see of the town
-		if (this.mapShare < 1) {
+		if (Menu.open) {
+			// the home page covers the town: no need to draw it yet
+		} else if (this.mapShare < 1) {
 			this.renderer.render(this.scene, this.camera);
 		} else {
 			this.renderer.clear();

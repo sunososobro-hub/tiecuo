@@ -1,5 +1,6 @@
 import React, {useEffect} from "react";
 import LoadingScreen from "~/app/ui/components/screens/LoadingScreen";
+import MenuScreen from "~/app/ui/components/screens/Menu";
 import MainScreen from "~/app/ui/components/screens/MainScreen";
 import './styles/root.scss';
 
@@ -30,6 +31,7 @@ const Root: React.FC = () => {
 	return <>
 		<MainScreen/>
 		<LoadingScreen/>
+		<MenuScreen/>
 	</>;
 }
 

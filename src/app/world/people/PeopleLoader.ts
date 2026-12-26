@@ -3,6 +3,7 @@ import '../../../../partmoor/motion.js';
 import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters from "./characters";
+import {Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
@@ -13,7 +14,7 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 /** Walking and standing with both hands free */
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 // Named by its commit: these files came into the library after some of the versions the game was pinned to
-const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
+const DataRef = 'a928f6847e113612867cf039eab569feb4bb7be7';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -37,6 +38,7 @@ export interface Hero {
 	Walk: ModelSourceBuffers[];
 	Idle: ModelSourceBuffers[];
 	picture: ImageBitmap;
+	tall: number;
 }
 
 export interface People {
@@ -57,6 +59,8 @@ export interface HeroBody {
 	mesh: PartmoorPerson['mesh'];
 	bones: PartmoorPerson['bones'];
 	picture: ImageBitmap;
+	/** Height compared with the data's 1.70 m; 1 when the model has its own height */
+	tall?: number;
 }
 
 export interface PeopleBodies {
@@ -103,18 +107,25 @@ export interface PeopleFiles {
 let files: Promise<PeopleFiles> = null;
 
 /** What people are made from: downloaded once, for those on foot and those on scooters */
-export function loadPeopleFiles(): Promise<PeopleFiles> {
+export function loadPeopleFiles(onProgress?: (share: number) => void): Promise<PeopleFiles> {
 	if (!files) {
-		files = fetchPeopleFiles();
+		files = fetchPeopleFiles(onProgress);
 		files.catch(() => files = null);
+	} else {
+		files.then(() => onProgress?.(1), () => {});
 	}
 
 	return files;
 }
 
-async function fetchPeopleFiles(): Promise<PeopleFiles> {
+async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<PeopleFiles> {
+	let come = 0;
 	const [male, female, webp] = await Promise.all(
-		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef))
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef).then(file => {
+			onProgress?.(++come / 3);
+
+			return file;
+		}))
 	);
 
 	return {
@@ -125,16 +136,7 @@ async function fetchPeopleFiles(): Promise<PeopleFiles> {
 
 /** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
 export async function loadBodies(): Promise<PeopleBodies> {
-	const [{maker, picture}, clips, moves] = await Promise.all([
-		loadPeopleFiles(),
-		ModelLibrary.loadRemote(Clips),
-		// younger than the pinned commit; without it people walk as in the old clips
-		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
-			console.warn('People keep their old way of walking', e);
-
-			return null;
-		})
-	]);
+	const [{maker, picture}, motions] = await Promise.all([loadPeopleFiles(), loadMotions()]);
 	const models: PersonBody[] = [];
 
 	for (let seed = 0; seed < Looks; seed++) {
@@ -144,7 +146,22 @@ export async function loadBodies(): Promise<PeopleBodies> {
 		await new Promise(resolve => setTimeout(resolve));
 	}
 
-	return {models, picture, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};
+	return {models, picture, motions};
+}
+
+/** How people stand and walk, for those with bones */
+export async function loadMotions(): Promise<Record<string, PartmoorMotionClip>> {
+	const [clips, moves] = await Promise.all([
+		ModelLibrary.loadRemote(Clips),
+		// younger than the pinned commit; without it people walk as in the old clips
+		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
+			console.warn('People keep their old way of walking', e);
+
+			return null;
+		})
+	]);
+
+	return {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})};
 }
 
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
@@ -170,20 +187,45 @@ export default async function loadPeople(): Promise<People> {
 	return {models, picture};
 }
 
-/** The player's model with its bones, for the new engine */
-export async function loadHeroBody(): Promise<HeroBody> {
+/** The chosen person, close up and dressed for trouble: the same on the page where they are chosen and in the game */
+async function makeHero(who: Who): Promise<{person: PartmoorPerson; picture: ImageBitmap}> {
+	const {maker, picture} = await loadPeopleFiles();
+
+	return {person: maker.make(who.seed, {level: 0, sex: who.sex, age: who.age, outfit: 'jacket'}), picture};
+}
+
+/** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
+export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
+	if (who) {
+		const {person, picture} = await makeHero(who);
+		const {mesh, bones, tall, weight} = person;
+
+		return {mesh, bones, tall, weight, picture};
+	}
+
 	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadNewest(characters.hero));
 
 	return {mesh, bones, picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})};
 }
 
-/** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */
-export async function loadHero(): Promise<Hero> {
-	const [model, clips] = await Promise.all([ModelLibrary.loadNewest(characters.hero), ModelLibrary.loadRemote(Clips)]);
-	const {mesh, bones, picture} = readCharacter(model);
+/** The player's still pictures, for the old engine */
+export async function loadHero(who: Who | null): Promise<Hero> {
+	const clips = await ModelLibrary.loadRemote(Clips);
+	let person: PartmoorPerson;
+	let picture: ImageBitmap;
+
+	if (who) {
+		({person, picture} = await makeHero(who));
+	} else {
+		const model = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+
+		person = {sex: 'male', tall: 1, mesh: model.mesh, bones: model.bones};
+		picture = await createImageBitmap(new Blob([model.picture.bytes], {type: model.picture.type}), {premultiplyAlpha: 'none'});
+	}
+
+	const {mesh} = person;
 	const motions = readMotions(clips, Frames);
 	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
-	const person: PartmoorPerson = {sex: 'male', tall: 1, mesh, bones};
 	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
 		const out: ModelSourceBuffers[] = [];
 
@@ -198,9 +240,5 @@ export async function loadHero(): Promise<Hero> {
 		return out;
 	};
 
-	return {
-		Walk: await build(motions.Walk),
-		Idle: await build(motions.Idle),
-		picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})
-	};
+	return {Walk: await build(motions.Walk), Idle: await build(motions.Idle), picture, tall: person.tall};
 }

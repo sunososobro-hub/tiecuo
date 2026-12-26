@@ -19,6 +19,8 @@ import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
 import Config from "../Config";
+import Menu from "../menu/menuState";
+import {Who} from "../../lib/game/who";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -99,6 +101,7 @@ export default class PeopleSystem extends System {
 	/** The new engine draws people with bones instead of the still pictures above */
 	public cast: Cast = null;
 	private heroBody: HeroBody = null;
+	private heroTall: number = 1;
 	private loading: boolean = false;
 	private people: People = null;
 	private masked: ImageBitmap = null;
@@ -140,6 +143,9 @@ export default class PeopleSystem extends System {
 	private daySettled: boolean = false;
 	/** The game of an earlier visit */
 	private saved: Game = null;
+	private restored: boolean = false;
+	/** Who the player is; nobody for a game from before one could choose */
+	private who: Who = null;
 	private saveWait: number = SaveEvery;
 	private speakers: Map<string, {seed: number; careful: boolean; lines?: string; said?: number; teased?: boolean}> = new Map();
 	/** Neighbours whose sleeve has been looked under, and what was there */
@@ -166,7 +172,6 @@ export default class PeopleSystem extends System {
 	public swings: number = 0;
 
 	public postInit(): void {
-		this.restore();
 		// a phone may drop the page any time after it goes to the background
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState === 'hidden') {
@@ -191,6 +196,7 @@ export default class PeopleSystem extends System {
 		if (this.saved) {
 			const {survivor, stash, arms, homeArms, taken, home, story, health} = this.saved;
 			Object.assign(this.health, health);
+			this.who = this.saved.who ?? null;
 
 			Object.assign(this.survivor, survivor);
 			Object.assign(this.stash, stash);
@@ -240,6 +246,7 @@ export default class PeopleSystem extends System {
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
 			home: this.home,
+			...(this.who ? {who: this.who} : {}),
 			boarded: this.boarded,
 			story: this.story.time,
 			savedAt: Date.now()
@@ -354,11 +361,12 @@ export default class PeopleSystem extends System {
 
 	private async addHero(): Promise<void> {
 		if (this.cast) {
-			this.heroBody = await loadHeroBody();
+			this.heroBody = await loadHeroBody(this.who);
 			return;
 		}
 
-		const {picture, ...motions} = await loadHero();
+		const {picture, tall, ...motions} = await loadHero(this.who);
+		this.heroTall = tall;
 		const scene = this.systemManager.getSystem(SceneSystem);
 		const hero = {} as Record<Motion, GenericInstancedObject[]>;
 
@@ -764,11 +772,22 @@ export default class PeopleSystem extends System {
 		const motion: Motion = isWalking ? 'Walk' : 'Idle';
 		const object = (this.hero ?? this.objects[PlayerLook])[motion][Math.floor(phase * Frames[motion])];
 		const list = instances.get(object) ?? [];
-		list.push(body.x - originX, body.y, body.z - originZ, scale * (this.hero ? 1 : this.tall[PlayerLook]), heading);
+		list.push(body.x - originX, body.y, body.z - originZ, scale * (this.hero ? this.heroTall : this.tall[PlayerLook]), heading);
 		instances.set(object, list);
 	}
 
 	public update(deltaTime: number): void {
+		// nothing of the game happens behind the home page, and which game it is, is chosen there
+		if (Menu.open) {
+			return;
+		}
+
+		if (!this.restored) {
+			this.restored = true;
+			this.restore();
+			this.who = this.who ?? (this.saved ? null : Menu.who);
+		}
+
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {x, y, z} = this.systemManager.getSystem(ControlsSystem).personPosition;

@@ -29,6 +29,7 @@ import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materi
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import {ThreePart, ThreeParts} from "~/app/three/parts";
+import timing, {measure} from "~/app/three/timing";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
 	createGroundGeometries, createHouseGeometry, createInstanceGeometry, createTerrainGeometry, setHidden, setInstances
@@ -143,6 +144,10 @@ export default class ThreeRenderSystem extends System {
 		window.addEventListener('resize', () => this.resize());
 		this.parts = ThreeParts.map(create => create(this));
 		this.isReady = true;
+
+		if (timing) {
+			timing.renderer = this.renderer;
+		}
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
 	}
@@ -265,18 +270,15 @@ export default class ThreeRenderSystem extends System {
 		this.updatePivot();
 		this.updateCamera();
 		this.updateLight();
-		this.pictures.find(picture => !picture.isComplete)?.update(deltaTime);
-		this.updateGround(now);
-		this.updateTiles();
-		this.updateInstances(now);
-
-		for (const part of this.parts) {
-			part.update?.(deltaTime);
-		}
+		measure('貼圖', () => this.pictures.find(picture => !picture.isComplete)?.update(deltaTime));
+		measure('地面', () => this.updateGround(now));
+		measure('圖磚', () => this.updateTiles());
+		measure('挑選', () => this.updateInstances(now));
+		measure('零件', () => this.parts.forEach(part => part.update?.(deltaTime)));
 
 		this.updateShadows();
 		this.renderer.info.reset();
-		this.renderer.render(this.scene, this.camera);
+		measure('畫圖', () => this.renderer.render(this.scene, this.camera));
 	}
 
 	private updatePivot(): void {

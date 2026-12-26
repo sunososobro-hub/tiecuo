@@ -14,6 +14,7 @@ import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import {measure} from "~/app/three/timing";
 
 interface QueueItem {
 	position: Vec2;
@@ -80,8 +81,10 @@ export default class TileSystem extends System {
 				}
 
 				const instancedObjects = this.systemManager.getSystem(SceneSystem).objects.instancedObjects;
-				tile.load(tileData);
-				tile.updateInstancesBoundingBoxes(instancedObjects);
+				measure('收圖磚', () => {
+					tile.load(tileData);
+					tile.updateInstancesBoundingBoxes(instancedObjects);
+				});
 			}
 		});
 	}

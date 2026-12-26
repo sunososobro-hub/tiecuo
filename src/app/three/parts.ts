@@ -5,6 +5,8 @@ import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
 import createInteriors from "~/app/three/interiors";
 import Tile from "~/app/objects/Tile";
+import GroundHeights from "~/app/three/GroundHeights";
+import createForest from "~/app/three/forest";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
@@ -24,6 +26,10 @@ export interface ThreeContext {
 	sun: any;
 	skyLight: any;
 	materials: MapMaterials;
+	/** The height of the ground, also for the processor */
+	heights: GroundHeights;
+	/** The CSMShadowNode, null without shadows */
+	shadows: any;
 	/** How much a slow graphics card is spared: `quality.onChange` */
 	quality: PictureQuality;
 	/** For work that need not be done at once: `work.add(function*() {...})` with a `yield` every few milliseconds */
@@ -47,6 +53,7 @@ export interface ThreePart {
 
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
+	createForest,
 	createFlatMap,
 	createPeople,
 	createHands,

@@ -13,7 +13,11 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import Road from "~/lib/road-graph/Road";
 import Intersection, {IntersectionDirection} from "~/lib/road-graph/Intersection";
 import {VectorAreaDescriptor, VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
-import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getRank} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
+import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+
+/** By rank: a driveway lies under a street, a street under a big road */
+const AsphaltLevels = [ZIndexMap.AsphaltRoadway, ZIndexMap.AsphaltDriveway, ZIndexMap.AsphaltLane, ZIndexMap.AsphaltRoadway];
 
 export default class VectorPolylineHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -94,12 +98,14 @@ export default class VectorPolylineHandler implements Handler {
 		const params = VectorPolylineHandler.getPathParams(
 			this.descriptor.pathType,
 			this.descriptor.pathMaterial,
+			this.descriptor.roadClass,
 			this.descriptor.isRoadwayMarked,
 			this.descriptor.lanesForward,
 			this.descriptor.lanesBackward,
 			this.descriptor.width,
 			this.mercatorScale,
-			this.osmReference?.id ?? 0
+			this.osmReference?.id ?? 0,
+			this.descriptor.hasCenterLine !== false
 		);
 		const {vertices, vertexAdjacentToStart, vertexAdjacentToEnd} = this.getPathBuilderVertices();
 
@@ -262,12 +268,14 @@ export default class VectorPolylineHandler implements Handler {
 	private static getPathParams(
 		pathType: VectorPolylineDescriptor['pathType'],
 		pathMaterial: VectorPolylineDescriptor['pathMaterial'],
+		roadClass: string,
 		isRoadwayMarked: boolean,
 		lanesForward: number,
 		lanesBackward: number,
 		width: number,
 		mercatorScale: number,
-		seed: number
+		seed: number,
+		hasCenterLine: boolean
 	): {
 		textureId: number;
 		widthScale: number;
@@ -311,13 +319,13 @@ export default class VectorPolylineHandler implements Handler {
 					default: {
 						params[0].textureId = ProjectedTextures.Pavement;
 						params[0].zIndex = ZIndexMap.Footway;
-						params[0].uvScale = 10;
+						params[0].uvScale = PavementSize * mercatorScale;
 					}
 				}
 				break;
 			}
 			case 'roadway': {
-				const uvXParams = getRoadUV(lanesForward, lanesBackward, seed);
+				const uvXParams = getRoadUV(lanesForward, lanesBackward, seed, hasCenterLine);
 				params[0].uvMinX = uvXParams.minX;
 				params[0].uvMaxX = uvXParams.maxX;
 				params[0].uvFollowRoad = true;
@@ -325,7 +333,7 @@ export default class VectorPolylineHandler implements Handler {
 				switch (pathMaterial) {
 					case 'asphalt': {
 						params[0].textureId = isRoadwayMarked ? ProjectedTextures.AsphaltRoad : ProjectedTextures.AsphaltUnmarkedRoad;
-						params[0].zIndex = ZIndexMap.AsphaltRoadway;
+						params[0].zIndex = AsphaltLevels[getRank(roadClass)];
 						params[0].uvScaleY = 12;
 						params[0].needsUsageMask = true;
 						break;

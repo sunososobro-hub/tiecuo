@@ -2,7 +2,7 @@ import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 
-/** What the map says lies on a spot. Plants of any kind ask here, so that no two of them grow in the same place */
+/** What the map says lies on a spot. Where the wood stands is known elsewhere, see `forestRoom.ts` */
 export enum Land {
 	/** Nothing drawn, or grass and scrub */
 	Open,
@@ -10,9 +10,7 @@ export enum Land {
 	/** Houses */
 	Built,
 	/** Water, fields, yards, pitches, paths, rails: nothing grows by itself */
-	Taken,
-	/** The wood (#250) grows here, others only along its edges. The map data does not say yet where: a forest has trees but no ground of its own */
-	Wood
+	Taken
 }
 
 /** Asphalt is what crossings and car parks are made of */

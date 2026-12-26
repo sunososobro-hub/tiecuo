@@ -27,6 +27,7 @@ import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolyg
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
@@ -37,15 +38,20 @@ import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
+	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
+	isForestDense?: boolean;
 }
-import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
-import RoadSpace, {Carriageway} from "~/lib/game/roadSpace";
+import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
+import RoadSpace from "~/lib/game/roadSpace";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 
 const TileSize = 611.4962158203125;
+/** A road further from a house than this has no say in which wall is its front. Meters */
+const FrontRoadReach = 60;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
@@ -73,9 +79,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+		const {isForestDense} = this.params;
+		const forestRoom = isForestDense ? getForestRoom(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)) : null;
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
+		let roadSurface: RoadSurfaceHandler = null;
 
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
@@ -93,6 +102,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			mappedLots = mappedLots.concat(street.lots);
 			// Not extruded, but poles and scooters keep clear of them
 			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
+			roadSurface = new RoadSurfaceHandler(vectorTile, scale);
+			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
 		}
 
 		let roadSpace: RoadSpace = null;
@@ -103,13 +114,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
+		if (isForestDense) {
+			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
+		}
+
 		// Replaced houses are not extruded, but still count as buildings for the town around them
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
-		const town = isInTaiwan(lat, lon) ? new TaiwanTownHandler(vectorTile, x, y, false, mappedLots) : null;
-
-		if (town) {
-			handlers.push(town);
+		if (roadSurface) {
+			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
@@ -117,19 +130,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
 		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
-		const junctions = Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
+		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers, roadSurface !== null);
 
 		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
 
-		if (town) {
+		if (roadSurface) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
-			// Again with what was only known by now: junctions and the roads beside dividers
-			const space = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom, junctions, town.getRoadStrips());
+			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
+			const space = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom, roadSurface.shape.fills);
 
 			collection.instances = await keepOffRoads(collection.instances, space, scale, this.params.heightPromise);
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
+		collection.forestRoom = forestRoom;
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;
@@ -154,8 +168,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		x: number,
 		y: number,
 		zoom: number,
-		junctions: Point[][] = [],
-		strips: Carriageway[] = []
+		fills: Point[][] = []
 	): RoadSpace {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const toMeters = (nodes: {x: number; y: number}[]): Point[] => nodes.map(n => <Point>[n.x / scale, n.y / scale]);
@@ -167,9 +180,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			.flatMap(a => a.rings.map(r => toMeters(r.nodes)));
 
 		return new RoadSpace(
-			roads.concat(strips),
-			outlines(['roadway', 'roadwayIntersection'])
-				.concat(junctions.map(polygon => polygon.map(([px, pz]) => <Point>[px / scale, pz / scale]))),
+			roads,
+			outlines(['roadway', 'roadwayIntersection']).concat(fills),
 			outlines(['building', 'buildingPart', 'water'])
 		);
 	}
@@ -313,8 +325,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		node.y = x;
 	}
 
-	/** Returns the outlines of the junctions */
-	private static addRoadGraphToHandlers(handlers: Handler[]): Point[][] {
+	private static addRoadGraphToHandlers(handlers: Handler[], hasRoadSurface: boolean): void {
 		const graph = new RoadGraph();
 		const roadIntersectionMaterials = new Map<Road, VectorAreaDescriptor['intersectionMaterial']>();
 
@@ -331,16 +342,22 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		graph.initIntersections();
-		return this.addIntersectionPolygonsToHandlers(graph, handlers, roadIntersectionMaterials);
+
+		if (hasRoadSurface) {
+			// It paves the junctions itself, and the roads run on below that
+			graph.skipIntersections();
+			return;
+		}
+
+		this.addIntersectionPolygonsToHandlers(graph, handlers, roadIntersectionMaterials);
 	}
 
 	private static addIntersectionPolygonsToHandlers(
 		graph: RoadGraph,
 		handlers: Handler[],
 		intersectionMaterials: Map<Road, VectorAreaDescriptor['intersectionMaterial']>
-	): Point[][] {
+	): void {
 		const intersectionPolygons = graph.buildIntersectionPolygons(0);
-		const outlines: Point[][] = [];
 
 		for (const {intersection, polygon} of intersectionPolygons) {
 			const material = this.getIntersectionMaterial(intersection, intersectionMaterials);
@@ -353,7 +370,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			polygon.push(polygon[0]);
 			polygon.reverse();
-			outlines.push(polygon.map(p => <Point>[p.x, p.y]));
 
 			handlers.push(new VectorAreaHandler({
 				type: 'area',
@@ -377,8 +393,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				osmReference: null
 			}));
 		}
-
-		return outlines;
 	}
 
 	private static getIntersectionMaterial(
@@ -531,6 +545,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			halfWidth: (p.descriptor.width || 2) / 2
 		}));
 
+		const getBox = (points: Point[]): number[] => [0, 1].flatMap(k => {
+			const values = points.map(p => p[k]);
+
+			return [Math.min(...values), Math.max(...values)];
+		});
+		const roadBoxes = new Map(roads.map(points => [points, getBox(points)]));
+		const arcadeBoxes = new Map(arcadeRoads.map(road => [road, getBox(road.points)]));
+
 		collection.areas.forEach(area => {
 			const nodes = area.rings[0]?.nodes;
 
@@ -538,13 +560,22 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				return;
 			}
 
-			if (isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
+			if (!isTownKind(area.descriptor.buildingKind) && isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
 				return;
 			}
 
 			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
 
-			(handler as VectorAreaHandler | undefined)?.addShopFront(roads, arcadeRoads);
+			const [minX, maxX, minZ, maxZ] = getBox(nodes.map(node => [node.x, node.y]));
+			const reach = FrontRoadReach * scale;
+			const isNear = ([x0, x1, z0, z1]: number[]): boolean => (
+				x1 > minX - reach && x0 < maxX + reach && z1 > minZ - reach && z0 < maxZ + reach
+			);
+
+			(handler as VectorAreaHandler | undefined)?.addShopFront(
+				roads.filter(road => isNear(roadBoxes.get(road))),
+				arcadeRoads.filter(road => isNear(arcadeBoxes.get(road)))
+			);
 		});
 	}
 

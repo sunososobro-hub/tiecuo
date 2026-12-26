@@ -1,4 +1,4 @@
-import '../../../partmoor/forest.js';
+import ForestParts from "~/app/three/forestParts";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Config from "~/app/Config";
 import BankGrowth from "~/app/three/bankGrowth";
@@ -35,7 +35,7 @@ function createHill(rise: number): {land: LandCover; growth: BankGrowth} {
 		[ProjectedTextures.Farmland0, rectangle(0, 320, 200, 330)]
 	));
 
-	return {land, growth: new BankGrowth(land, height)};
+	return {land, growth: new BankGrowth(land, height, (x, z) => x > 400 && z > 306)};
 }
 
 const step = (z: number, x: number = 260): [number, number] => [x, z];
@@ -132,6 +132,14 @@ describe('what grows beside a mountain road', () => {
 		expect(hill.growth.getCover(...step(400))).toBe(0);
 	});
 
+	test('in a wood only its edge: the wood has plants of its own', () => {
+		const hill = createHill(0.4);
+
+		look(hill);
+		expect(hill.growth.getCover(...step(309, 440))).toBeGreaterThan(0.8);
+		expect(hill.growth.getCover(...step(320, 440))).toBe(0);
+	});
+
 	test('nothing on level land: that belongs to the streets and meadows', () => {
 		const level = createHill(0.02);
 
@@ -153,12 +161,12 @@ describe('what grows beside a mountain road', () => {
 
 		look({land});
 
-		const rules = Partmoor.bankRules({
-			height: (_x, z) => z * 0.4,
+		const rules = ForestParts.bankRules({
+			height: (_x: number, z: number) => z * 0.4,
 			cover: (x, z) => growth.getCover(x, z),
 			edge: (x, z) => land.getRoadDistance(x, z)
 		});
-		const all = [rules.plants, rules.stones].flatMap(({big, young, under}: any) =>
+		const all = [rules.plants, rules.stones].flatMap(({big, young, under}) =>
 			[big, young, under].flatMap(grow => grow?.(200, 290, 248, 330) ?? []));
 
 		expect(all.length).toBeGreaterThan(3000);

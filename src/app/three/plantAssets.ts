@@ -1,60 +1,59 @@
-import '../../../partmoor/forest.js';
 import * as THREE from 'three/webgpu';
-import {loadPlantFile} from "~/app/objects/Plants";
+import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
-import plants from "~/app/objects/models/plantList";
-import {isPhone} from "~/app/three/engineChoice";
+import ForestParts from "~/app/three/forestParts";
+import {createPicture} from "~/app/three/forestPicture";
 
-const Suffixes = ['', '_mid', '_far'];
+const Folder = 'styles/modern/realistic/nature/';
 const pictures: Map<string, Promise<any>> = new Map();
 
-/** Each picture goes to the graphics card once, whoever draws with it */
-function getPicture(path: string): Promise<any> {
+/** Each picture is fetched and sent to the graphics card once, whoever draws with it */
+function getPicture(path: string, isColor: boolean): Promise<any> {
 	if (!pictures.has(path)) {
-		pictures.set(path, loadPlantFile(path).then(async bytes => {
-			const blob = new Blob([bytes], {type: 'image/webp'});
-			const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
-			const texture = new THREE.Texture(isPhone() ? await createImageBitmap(blob, {
-				premultiplyAlpha: 'none', resizeWidth: image.width / 2, resizeHeight: image.height / 2, resizeQuality: 'high'
-			}) : image);
+		const picture = createPicture(ModelLibrary.loadRemote(path), isColor);
 
-			texture.flipY = false;
-			texture.colorSpace = THREE.SRGBColorSpace;
-			texture.needsUpdate = true;
-
-			return texture;
-		}));
+		picture.catch(() => pictures.delete(path));
+		pictures.set(path, picture);
 	}
 
 	return pictures.get(path);
 }
 
 /**
- * Plants for `createForestAround` of partmoor, from the library.
- * @param kinds for each name its files under `plantList.root`: near, middle, far
+ * Plants and stones from the model library for `createForestAround`.
+ * @param getFile the file of a name such as `fern_clump_mid`, under `styles/modern/realistic/nature/`, without its ending
+ * @param kinds leave it out for all of the wood
  */
-export default async function loadPlantAssets(kinds: Record<string, string[]>): Promise<any> {
-	const load = async (name: string): Promise<any> => {
-		const level = Math.max(0, Suffixes.indexOf(name.slice(-4)));
-		const kind = level ? name.slice(0, -4) : name;
-		const path = `${plants.root}${kinds[kind][level]}.glb`;
-		const {position, normal, uv, uv1, color, indices, parts} = parseGLB(await loadPlantFile(path));
+export default async function loadPlantAssets(getFile: (name: string) => string, kinds?: string[]): Promise<any> {
+	return ForestParts.loadForestPlants(THREE, async (name: string) => {
+		const path = `${Folder}${getFile(name)}.glb`;
+		const model = parseGLB(await ModelLibrary.loadRemote(path));
 		const geometry = new THREE.BufferGeometry();
+		const color = new Float32Array(model.color.length / 3 * 4).fill(1);
 
-		for (const [key, array, size] of <[string, Float32Array, number][]>[
-			['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['uv1', uv1, 2], ['color', color, 3]
-		]) {
-			geometry.setAttribute(key, new THREE.BufferAttribute(array, size));
+		for (let i = 0; i < color.length / 4; i++) {
+			color.set(model.color.subarray(i * 3, i * 3 + 3), i * 4);
 		}
 
-		geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+		geometry.setIndex(new THREE.BufferAttribute(model.indices, 1));
+		geometry.setAttribute('position', new THREE.BufferAttribute(model.position, 3));
+		geometry.setAttribute('normal', new THREE.BufferAttribute(model.normal, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(model.uv, 2));
+		geometry.setAttribute('uv1', new THREE.BufferAttribute(model.uv1, 2));
+		geometry.setAttribute('color', new THREE.BufferAttribute(color, 4));
 
-		const {imageURI} = parts[0];
-		const map = imageURI ? await getPicture(new URL(imageURI, `file:///${path}`).pathname.slice(1)) : null;
+		const {imageURI} = model.parts[0];
+		const picture = imageURI && new URL(imageURI, `file:///${path}`).pathname.slice(1);
+		const mesh = {
+			isMesh: true,
+			geometry,
+			material: picture ? {
+				map: await getPicture(picture, true),
+				// Only the leaves near by have one
+				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
+			} : {}
+		};
 
-		// what GLTFLoader would give
-		return {scene: {traverse: (visit: (mesh: any) => void) => visit({isMesh: true, geometry, material: {map}})}};
-	};
-
-	return Partmoor.loadForestPlants(THREE, load, Object.keys(kinds));
+		return {scene: {traverse: (callback: (object: any) => void): void => callback(mesh)}};
+	}, kinds);
 }

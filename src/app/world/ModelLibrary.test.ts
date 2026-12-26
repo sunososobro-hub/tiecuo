@@ -1,30 +1,30 @@
 import {readFileSync} from 'fs';
 import {join} from 'path';
-import ModelLibrary from "~/app/world/ModelLibrary";
 
 // webpack gives JSON a default export, the tests' compiler does not
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
-jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {}}}));
+jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
+jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
 
+const URL = 'https://models.jovenven.com/';
+const Ref = 'a'.repeat(40);
+const {path: file, local} = jest.requireActual('~/resources/models.json').models.trafficLight;
 const bundled = join(__dirname, '../../resources/models/traffic_light.glb');
 
-/** Answers for the library: `lists` by commit, every file is the bundled traffic light */
-function serve(lists: Record<string, Record<string, string>>): string[] {
+/** Answers with the lists, by their address; every other file is the bundled traffic light */
+function serve(lists: Record<string, any>): string[] {
 	const asked: string[] = [];
 
 	global.fetch = <any>(async (url: string) => {
 		asked.push(url);
 
-		const list = url.match(/\/r\/(\w+)\.json$/);
-
-		if (list && !lists[list[1]]) {
-			return {ok: false, status: 404};
-		}
+		const list = lists[url.replace(URL, '')];
 
 		return {
-			ok: true,
-			json: async () => list ? {files: lists[list[1]]} : {ref: 'a'.repeat(40)},
+			ok: !!list || !url.endsWith('.json'),
+			status: 404,
+			json: async () => list,
 			arrayBuffer: async () => new Uint8Array(readFileSync(bundled)).buffer
 		};
 	});
@@ -33,22 +33,65 @@ function serve(lists: Record<string, Record<string, string>>): string[] {
 }
 
 describe('ModelLibrary', () => {
-	const {path: file, local, ref} = jest.requireActual('~/resources/models.json').models.trafficLight;
+	let library: typeof import('~/app/world/ModelLibrary').default;
+	let errors: jest.SpyInstance;
+
+	beforeEach(() => {
+		jest.resetModules();
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		library = require('~/app/world/ModelLibrary').default;
+		errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	});
 
 	afterEach(() => {
 		delete global.fetch;
+		errors.mockRestore();
 	});
 
-	test('a file younger than the pinned commit is bundled when its own list is not there, and comes from R2 when it is', async () => {
-		const offline = serve({['a'.repeat(40)]: {}});
+	it('takes everything from the newest list', async () => {
+		const asked = serve({'v/main.json': {files: {[file]: '1.glb', 'styles/b.bin': '2.bin', 'base/a.webp': '3.webp'}}});
 
-		ModelLibrary.connect();
-		await ModelLibrary.loadModel('trafficLight');
-		expect(offline[offline.length - 1]).toBe(local);
+		library.connect();
+		await library.loadModel('trafficLight');
+		await library.loadRemote('styles/b.bin');
 
-		const asked = serve({['a'.repeat(40)]: {}, [ref]: {[file]: 'abc.glb'}});
+		expect(asked).toEqual([`${URL}v/main.json`, `${URL}o/1.glb`, `${URL}o/2.bin`]);
+		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/3.webp`, '/textures/a.webp']);
+		expect(errors).not.toHaveBeenCalled();
+	});
 
-		await ModelLibrary.loadModel('trafficLight');
-		expect(asked).toEqual([`https://models.jovenven.com/r/${ref}.json`, 'https://models.jovenven.com/o/abc.glb']);
+	it('says so when a file is not in the list, and uses the bundled copy', async () => {
+		const asked = serve({'v/main.json': {files: {other: '1.glb'}}});
+
+		library.connect();
+		await library.loadModel('trafficLight');
+		await library.loadModel('trafficLight');
+		await library.loadRemote('styles/b.bin');
+		await library.loadRemote(file);
+
+		expect(asked.slice(1)).toEqual([local, local, '/library/b.bin', local]);
+		expect(errors.mock.calls.map(([text]) => text)).toEqual([
+			`Not in the model library, using the bundled copy: ${file}`,
+			'Not in the model library, using the bundled copy: styles/b.bin'
+		]);
+	});
+
+	it('falls back to the pinned version, then to the bundled copies', async () => {
+		const pinned = serve({'v/tiecuo/version.json': {ref: Ref}, [`r/${Ref}.json`]: {files: {[file]: '1.glb'}}});
+
+		library.connect();
+		await library.loadModel('trafficLight');
+		expect(pinned[pinned.length - 1]).toBe(`${URL}o/1.glb`);
+
+		jest.resetModules();
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		library = require('~/app/world/ModelLibrary').default;
+
+		const down = serve({});
+
+		library.connect();
+		await library.loadModel('trafficLight');
+		expect(down[down.length - 1]).toBe(local);
+		expect(errors).toHaveBeenCalled();
 	});
 });

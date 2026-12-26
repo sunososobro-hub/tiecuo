@@ -3,8 +3,8 @@ import LandCover, {FarthestEdge, Land} from "~/app/three/landCover";
 
 /** Grass goes this far from the road, then thins out over the last part of it. Meters */
 const Reach = 40;
-/** In a wood the bank is only its edge: what grows further in belongs to the wood (#250) */
-export const WoodReach = 7;
+/** In a wood the bank is only its sunny edge: what grows further in belongs to the wood (`forest.ts`, #250) */
+export const WoodReach = 6;
 /** Grass leans over the road from so far in */
 const OverRoad = 0.35;
 /** Concrete holds the bank as far from a road or house as this, see `getSteepGround` */
@@ -39,7 +39,11 @@ export default class BankGrowth {
 	/** From Mercator meters to where the patterns on the ground start */
 	private readonly pattern = {x: 0, z: 0};
 
-	public constructor(private readonly land: LandCover, private readonly getHeight: (x: number, z: number) => number) {
+	public constructor(
+		private readonly land: LandCover,
+		private readonly getHeight: (x: number, z: number) => number,
+		private readonly isWood: (x: number, z: number) => boolean
+	) {
 	}
 
 	public setPivot(x: number, z: number): void {
@@ -60,7 +64,7 @@ export default class BankGrowth {
 			return 0;
 		}
 
-		const reach = kind === Land.Wood ? WoodReach : Reach;
+		const reach = this.isWood(x, z) ? WoodReach : Reach;
 		// The end is ragged, not a line along the road
 		const ragged = edge + (groundNoise(x / 9, z / 9) - 0.5) * reach * 0.5;
 		const cover = smoothstep(reach * 0.75, reach, ragged);

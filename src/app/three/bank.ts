@@ -1,35 +1,41 @@
-import '../../../partmoor/forest.js';
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import plants from "~/app/objects/models/plantList";
-import TerrainSystem from "~/app/systems/TerrainSystem";
 import BankGrowth from "~/app/three/bankGrowth";
 import {isPhone} from "~/app/three/engineChoice";
+import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
-import {ThreeContext, ThreePart} from "~/app/three/parts";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
+import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
 const LandReach = 260;
-/** At each level of the picture's quality: a share of everything that grows and lies there */
-const Amounts = [1, 0.85, 0.6, 0.35];
 /** A shadow map this wide shows no blade of grass. Meters */
 const WidestShadow = 260;
+const RetryAfter = 20000;
 
 /** The slopes beside roads (#297): long grass over the kerb, shrubs and stones that lie half in the earth. Three draw calls */
 export default function createBank(context: ThreeContext): ThreePart {
-	const {scene, pivot, sun, quality, warmup, work, systemManager} = context;
-	const heights = systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-	const getHeight = (x: number, z: number): number => heights.getHeightGlobalInterpolated(x, z, true);
-	const height = (x: number, z: number): number => getHeight(x, z) ?? 0;
-	const land = new LandCover(getHeight);
-	const growth = new BankGrowth(land, height);
+	const {scene, pivot, sun, quality, warmup, work, heights} = context;
+	const {TileSize} = Config;
+	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
 	const tiles: Map<Tile, boolean> = new Map();
-	const middle = ({position}: Tile): [number, number] => [position.x + Config.TileSize / 2, position.z + Config.TileSize / 2];
-	const groves: PartmoorGrove[] = [];
-	const rules = Partmoor.bankRules({
+	const middle = ({position}: Tile): [number, number] => [position.x + TileSize / 2, position.z + TileSize / 2];
+	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null);
+	const growth = new BankGrowth(land, height, (x, z) => {
+		for (const [{position, forestRoom}] of tiles) {
+			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
+				return !!forestRoom && readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
+			}
+		}
+
+		return false;
+	});
+	const groves: AroundForest[] = [];
+	const rules = ForestParts.bankRules({
 		seed: 297,
 		// the sun of `outdoor` is strong
 		light: 0.74,
@@ -39,40 +45,58 @@ export default function createBank(context: ThreeContext): ThreePart {
 		dry: (_x, _z, y) => growth.getDryness(y)
 	});
 
-	const add = async (kinds: Record<string, string[]>, options: Record<string, unknown>): Promise<void> => {
-		const grove = Partmoor.createForestAround(THREE, TSL, {
-			assets: await loadPlantAssets(kinds),
+	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>): Promise<void> => {
+		const assets = await loadPlantAssets(name => {
+			// The nearest silvergrass is its middle model: the full one has 4000 triangles
+			const isFull = name === 'silvergrass';
+
+			return isFull ? 'silvergrass_mid' : (/^(bank|silvergrass)_/.exec(name) ? (name.startsWith('bank') ? 'bank/' : '') : 'forest/') + name;
+		}, kinds);
+		const grove = ForestParts.createForestAround(THREE, TSL, {
+			assets,
+			rules: own,
 			height,
 			sun,
 			lean: true,
 			sink: 0,
 			farShadow: false,
-			// the light keeps something else in the alpha of the picture
+			// The alpha of the picture is the share of the sky's light (#281)
 			coverage: false,
 			buildMs: 1.5,
 			origin: [pivot.x, pivot.y],
-			ready: (x0: number, z0: number, x1: number, z1: number) =>
-				land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now()),
+			ready: (x0, z0, x1, z1) => land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now()),
 			...options
 		});
 
 		grove.uniforms.glow.value = 0.45;
 		limitShadows(grove);
+
+		// The shaders are made on the side
+		for (const mesh of [grove.near, grove.far]) {
+			mesh.visible = true;
+			mesh.geometry.instanceCount = 1;
+		}
+
 		await warmup.prepare(grove.object);
 		scene.add(grove.object);
 		groves.push(grove);
-		quality.onChange((_, index) => grove.setAmount(Amounts[index]));
+		quality.onChange(({forest}) => grove.setAmount(forest));
 	};
 	const near = isPhone() ? 0.65 : 1;
 	const reach = (...levels: number[]): number[] => levels.map(level => level * near);
-	const failed = (e: unknown): void => console.error('Nothing grows on the banks', e);
+	const tryToAdd = (...what: Parameters<typeof add>): void => {
+		add(...what).catch(error => {
+			console.warn('Nothing grows on the banks, trying again', error);
+			setTimeout(() => tryToAdd(...what), RetryAfter);
+		});
+	};
 
-	add(plants.bank.plants, {
-		rules: rules.plants, levels: reach(18, 48, 130), underLevels: reach(9, 19, 36), most: [16000, 14000], sway: 1.3
-	}).catch(failed);
-	add(plants.bank.stones, {
-		rules: rules.stones, solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]
-	}).catch(failed);
+	tryToAdd(plants.bank.plants, rules.plants, {
+		levels: reach(18, 48, 130), underLevels: reach(9, 19, 36), most: [16000, 14000], sway: 1.3
+	});
+	tryToAdd(plants.bank.stones, rules.stones, {
+		solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]
+	});
 
 	/** The land of the tiles around the camera, one after the other in spare time */
 	const updateLand = (): void => {
@@ -80,7 +104,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 		for (const [tile, isKnown] of tiles) {
 			const [north, east] = middle(tile);
-			const distance = Math.max(Math.abs(north - pivot.x - x), Math.abs(east - pivot.y - z)) - Config.TileSize / 2;
+			const distance = Math.max(Math.abs(north - pivot.x - x), Math.abs(east - pivot.y - z)) - TileSize / 2;
 
 			if (!isKnown && distance < LandReach) {
 				tiles.set(tile, true);
@@ -92,7 +116,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 						land.setTile(north, east, tile.localId, cells);
 					}
 				}, {order: distance, key: `land${tile.localId}`});
-			} else if (isKnown && distance > LandReach + Config.TileSize) {
+			} else if (isKnown && distance > LandReach + TileSize) {
 				tiles.set(tile, false);
 				work.drop(`land${tile.localId}`);
 				land.removeTile(north, east);
@@ -123,7 +147,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 }
 
 /** What stands first in the buffers is nearest: each shadow map draws only as many as it can show */
-function limitShadows({near, within}: PartmoorGrove): void {
+function limitShadows({near, within}: AroundForest): void {
 	const {geometry} = near;
 	let all = 0;
 

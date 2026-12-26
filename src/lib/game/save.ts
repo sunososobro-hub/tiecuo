@@ -1,9 +1,11 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
 import {ArmKinds, Arms} from "./arms";
+import {GunKinds, MaxRounds, Rounds} from "./guns";
 import {Ledger, readLedger} from "./ledger";
 import {createHealth, Health, MaxMedicine} from "./health";
 import {isDead, StartMoney, Survivor} from "./hunger";
+import {readWho, Who} from "./who";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 
@@ -18,6 +20,8 @@ export interface Game {
 	stash: Stash;
 	arms: Arms;
 	homeArms: Arms;
+	/** Rounds in the pocket (#37); games saved before the guns have none */
+	rounds?: Rounds;
 	/** What has been taken from homes and shops */
 	taken: SupplyLedger['taken'];
 	/** The wound (#4); games saved before it have none */
@@ -28,6 +32,8 @@ export interface Game {
 	ledger?: Ledger;
 	/** Map units */
 	home: {x: number; z: number};
+	/** Who the player is (#292); games saved before it have none and keep the old look */
+	who?: Who;
 	/** Seconds into the story */
 	story: number;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -63,6 +69,12 @@ function readArms(value: any): Arms {
 	}
 
 	return arms;
+}
+
+function readRounds(value: any): Rounds {
+	return Object.fromEntries(GunKinds
+		.filter(kind => isAmount(value?.[kind]) && value[kind] > 0)
+		.map(kind => [kind, Math.min(MaxRounds[kind], Math.floor(value[kind]))]));
 }
 
 /** null when the text is missing, damaged or from an older version */
@@ -102,12 +114,14 @@ export function readGame(text: string | null): Game | null {
 		stash: {meals: stash.meals, water: or(stash.water, 0), medicine: or(stash.medicine, 0)},
 		arms: readArms(raw.arms),
 		homeArms: readArms(raw.homeArms),
+		...(raw.rounds ? {rounds: readRounds(raw.rounds)} : {}),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),
 		health: ['cut', 'bite'].includes(raw.health?.wound) && isAmount(raw.health.left) ?
 			{wound: raw.health.wound, left: raw.health.left, medicine} :
 			{...createHealth(), medicine},
 		ledger: readLedger(raw.ledger),
 		home: {x: home.x, z: home.z},
+		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt

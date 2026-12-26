@@ -1,4 +1,4 @@
-import {describeArms, findArm, MaxCarried, takeArm, Arms, homeMove, useHomeWithArms, findHardware} from "./arms";
+import {describeArms, findArm, takeArm, Arms, homeMove, useHomeWithArms, findHardware} from "./arms";
 import {createStash} from "./stash";
 import {createSurvivor} from "./hunger";
 import {createHealth} from "./health";
@@ -19,10 +19,20 @@ describe('arms found in homes', () => {
 		const after = getSupplies(ledger, site);
 		const taken = before.knife + before.tool - after.knife - after.tool;
 
-		expect(taken).toBe(Math.min(MaxCarried, before.knife + before.tool));
-		expect((arms.knife ?? 0) + (arms.tool ?? 0)).toBe(taken);
+		// one of each at most (#271)
+		expect(taken).toBe(Math.min(1, before.knife) + Math.min(1, before.tool));
+		expect((arms.knife ?? 0) + (arms.bat ?? 0)).toBe(taken);
 		expect(findArm(arms, createSurvivor(), ledger, site)).toBeNull();
 		expect(describeArms(arms)).toContain('菜刀');
+	});
+
+	it('are not offered twice (#271)', () => {
+		const ledger = createSupplyLedger();
+		const survivor = createSurvivor();
+
+		expect(findArm({}, survivor, ledger, site)?.kind).toBe('knife');
+		expect(findArm({knife: 1}, survivor, ledger, site)?.kind).not.toBe('knife');
+		expect(findArm({knife: 0}, survivor, ledger, site)?.kind).toBe('knife');
 	});
 
 	it('are put down at home, with the food carried and without taking any back', () => {

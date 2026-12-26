@@ -3,6 +3,7 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createGrass from "~/app/three/grass";
+import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
@@ -50,8 +51,8 @@ export interface ThreePart {
 	update?(deltaTime: number): void;
 	/** After the picture of the town, for what lies on top of it: render with `renderer`, which keeps what is there */
 	draw?(): void;
-	/** A tile has arrived. What is added to `group` is in tile coordinates (x north, z east) and goes away with it */
-	addTile?(tile: Tile, group: any): void;
+	/** A tile has arrived. What is added to `group` is in tile coordinates (x north, z east) and goes away with it. `ground` is what the map has on the ground there, roads and lawns and water, until the tile goes */
+	addTile?(tile: Tile, group: any, ground: GroundPiece[]): void;
 	/** Free geometries here; the group is already out of the scene */
 	removeTile?(tile: Tile, group: any): void;
 }

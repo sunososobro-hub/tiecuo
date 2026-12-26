@@ -71,11 +71,9 @@ describe('what the map has at a place', () => {
 		return {position: corners.flatMap(([x, z]) => [x, 0, z]), uv: corners.flatMap(([x]) => [x === 0 ? across[0] : across[1], 0]), ids: corners.map(() => id)};
 	};
 	const build = (...squares: ReturnType<typeof square>[]): GroundIndex => {
-		const work = GroundIndex.build({
-			positionBuffer: new Float32Array(squares.flatMap(s => s.position)),
-			uvBuffer: new Float32Array(squares.flatMap(s => s.uv)),
-			textureIdBuffer: new Uint8Array(squares.flatMap(s => s.ids))
-		});
+		const work = GroundIndex.build(squares.map(({position, uv, ids}) => ({
+			position: new Float32Array(position), uv: new Float32Array(uv), normalId: new Uint8Array(ids.flatMap(id => [0, 0, 0, id]))
+		})));
 
 		for (;;) {
 			const {done, value} = work.next();

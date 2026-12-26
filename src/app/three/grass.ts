@@ -9,7 +9,7 @@ import parseGLB from "~/app/objects/models/parseGLB";
 import MathUtils from "~/lib/math/MathUtils";
 import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
-import {Bare, getGrowth, getStraw, GroundIndex, Growth, smooth} from "~/app/three/grassLand";
+import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
@@ -54,6 +54,7 @@ async function loadTuft(): Promise<any> {
 export default function createGrass(context: ThreeContext): ThreePart {
 	const {heights, builtUp, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
+	const pieces: Map<Tile, GroundPiece[]> = new Map();
 	/** Null while it is being worked out */
 	const grounds: Map<Tile, GroundIndex | null> = new Map();
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
@@ -66,9 +67,10 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		if (!grounds.has(tile)) {
 			grounds.set(tile, null);
 			context.work.add(function* () {
-				const index = yield* GroundIndex.build(tile.projectedMesh.data);
+				// It may have gone by now
+				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
-				if (grounds.has(tile)) {
+				if (pieces.has(tile)) {
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});
@@ -227,12 +229,14 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			grass.update(deltaTime, camera);
 			grass.object.visible = grass.count > 0;
 		},
-		addTile(tile: Tile): void {
+		addTile(tile: Tile, _group: any, ground: GroundPiece[]): void {
+			pieces.set(tile, ground);
 			tiles.set(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2), tile);
 		},
 		removeTile(tile: Tile): void {
 			tiles.delete(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2));
 			grounds.delete(tile);
+			pieces.delete(tile);
 		}
 	};
 }

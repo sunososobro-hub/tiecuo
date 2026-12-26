@@ -138,35 +138,46 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 }
 
 const CellSize = 8;
+/** More vertices than one piece has */
+const PieceSize = 2 ** 24;
+
+/** Triangles that lie on the ground, three vertices each, in the coordinates of the tile */
+export interface GroundPiece {
+	/** x, y, z */
+	position: Float32Array;
+	uv: Float32Array;
+	/** Four bytes for each vertex, the last one is the texture (`packGround`) */
+	normalId: Uint8Array;
+}
 
 /** Finds what of the map lies on the ground at a place: the last of the triangles there covers the others */
 export class GroundIndex {
 	private readonly cells: Map<number, number[]> = new Map();
 
-	private constructor(private readonly position: Float32Array, private readonly uv: Float32Array, private readonly ids: Uint8Array) {
+	private constructor(private readonly pieces: GroundPiece[]) {
 	}
 
-	/** A few hundred triangles in each step */
-	public static *build(
-		{positionBuffer, uvBuffer, textureIdBuffer}: {positionBuffer: Float32Array; uvBuffer: Float32Array; textureIdBuffer: Uint8Array}
-	): Generator<void, GroundIndex> {
-		const index = new GroundIndex(positionBuffer, uvBuffer, textureIdBuffer);
+	/** A few hundred triangles in each step. @param pieces the later ones lie on top */
+	public static *build(pieces: GroundPiece[]): Generator<void, GroundIndex> {
+		const index = new GroundIndex(pieces);
 
-		for (let i = 0; i < textureIdBuffer.length; i += 3) {
-			if (textureIdBuffer[i] !== T.RoadPaint) {
-				index.insert(i);
-			}
+		for (const [n, {normalId}] of pieces.entries()) {
+			for (let i = 0; i < normalId.length / 4; i += 3) {
+				if (normalId[i * 4 + 3] !== T.RoadPaint) {
+					index.insert(n, i);
+				}
 
-			if (i % 1500 === 1497) {
-				yield;
+				if (i % 1500 === 1497) {
+					yield;
+				}
 			}
 		}
 
 		return index;
 	}
 
-	private insert(first: number): void {
-		const [ax, , az, bx, , bz, cx, , cz] = this.position.subarray(first * 3, first * 3 + 9);
+	private insert(piece: number, first: number): void {
+		const [ax, , az, bx, , bz, cx, , cz] = this.pieces[piece].position.subarray(first * 3, first * 3 + 9);
 
 		for (let i = Math.floor(Math.min(ax, bx, cx) / CellSize); i <= Math.floor(Math.max(ax, bx, cx) / CellSize); i++) {
 			for (let j = Math.floor(Math.min(az, bz, cz) / CellSize); j <= Math.floor(Math.max(az, bz, cz) / CellSize); j++) {
@@ -176,7 +187,7 @@ export class GroundIndex {
 					this.cells.set(key, []);
 				}
 
-				this.cells.get(key).push(first);
+				this.cells.get(key).push(piece * PieceSize + first);
 			}
 		}
 	}
@@ -186,9 +197,9 @@ export class GroundIndex {
 		const triangles = this.cells.get(Math.floor(x / CellSize) * 4096 + Math.floor(z / CellSize)) ?? [];
 
 		for (let n = triangles.length - 1; n >= 0; n--) {
-			const first = triangles[n];
-			const p = first * 3;
-			const [ax, az, bx, bz, cx, cz] = [0, 2, 3, 5, 6, 8].map(k => this.position[p + k]);
+			const first = triangles[n] % PieceSize;
+			const {position, uv, normalId} = this.pieces[Math.floor(triangles[n] / PieceSize)];
+			const [ax, az, bx, bz, cx, cz] = [0, 2, 3, 5, 6, 8].map(k => position[first * 3 + k]);
 			const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
 			const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
 			const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
@@ -197,8 +208,8 @@ export class GroundIndex {
 				continue;
 			}
 
-			const id = this.ids[first];
-			const across = this.uv[first * 2] * u + this.uv[first * 2 + 2] * v + this.uv[first * 2 + 4] * (1 - u - v);
+			const id = normalId[first * 4 + 3];
+			const across = uv[first * 2] * u + uv[first * 2 + 2] * v + uv[first * 2 + 4] * (1 - u - v);
 
 			// The water ends at the bank, and the edge of an area is ragged: `getWater` and `isOutsideFringe` in materials.ts
 			if (id === T.Shore ? across < 0 : id >= FringeFlag && Math.abs(across * 2 - 1) > smooth(0.22, 0.78, getFringePatches(px, pz))) {

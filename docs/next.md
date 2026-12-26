@@ -29,7 +29,7 @@ owner 的要求：照規則把台灣地圖建起來；不想付費；技術的�
 **12-25 18:30**：owner 看線上 24.8992,121.1758：沒有紅字，看起來還是平的。SRTM 30 m 實際高度（opentopodata）：該點 246 m、西 288、西南 (24.888,121.165) 322、北 212、西北 (24.91,121.165) 180，約 2.5 km 內差 140 m 的緩坡。還沒分清是「沒套到高度」還是「高空看不出緩坡」：要貼地拍一張，或把真實高度餵進 `preview.mjs` 比對。
 
 **12-25 16:25 做到哪**：用假的山和台地邊拍過，地面、房子、路都跟著高低走，畫法沒壞。加了抓失敗重試兩次，還是失敗或設定被關掉時，畫面下方出紅字（括號裡是原因）。雲端視窗連不到 Esri 的圖磚和線上網站，所以線上為什麼平還沒查出來。
-a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988）。之後上線一樣要手動跑：`gh workflow run deploy.yml --ref main`。
+a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988）。之後合進 `main` 就自動上線，不用手動跑（12-26 起）。
 下一步看 owner 開楊梅的結果：有紅字就照原因修（Esri 不給抓 → 換內政部 DTM）；沒紅字還是平的，先查鏡頭附近實際高度。
 
 
@@ -44,7 +44,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 
 ## 現成的東西
 
-- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖用 `python3 tools/ground.py ../meshmoor && python3 tools/textures.py` 重做。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：`python3 tools/own_textures.py ../meshmoor && python3 tools/textures.py`
+- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖在 meshmoor `base/textures/`：改那邊的 `tools/surfaces/ground.py`，再 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py`。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：meshmoor 的 `tools/surfaces/drawn.py`，拿回來的指令同上
 - 哪裡算鎮上：`TaiwanTownHandler.ts` 的 `getDensityMap`。房子的位置也在那裡，路邊的東西可以跟著房子放，走同一套實例（`Tile3DInstance`）
 - 電線杆模型是 `utilityPole`，地圖上已經會畫；電線接法看 `PowerlineHandler.ts`。機車在 meshmoor `styles/taiwan/lowpoly/vehicles/scooter.glb`，還沒登記到 `tools/models.mjs`，全部是紅的，要能換色
 
@@ -57,5 +57,5 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 ## 踩過的坑
 
 - `src/street` 的檔案照原樣複製，不要讓 webpack 壓縮（會變成 `require is not defined`）
-- commit 訊息開頭加 `[CF-Pages-Skip]` 就不會部署；改了畫面不要加
+- commit 訊息開頭一律加 `[CF-Pages-Skip]`（擋 Cloudflare 自己的建置）；上線走 `deploy.yml`，加了照樣會上線
 - 推之前先 `git pull --rebase`，同時有別的視窗在推

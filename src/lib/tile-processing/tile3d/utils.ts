@@ -21,7 +21,7 @@ export function applyMercatorFactorToExtrudedFeatures(extruded: Tile3DExtrudedGe
  * (3 * (forward + 9 * backward + 81 * seed) + 1, seed 0..7; times 3 because a wide road spans -0.5..1.5): the texture repeats, so the picture is the same,
  * and projected.frag reads from it where the edges of the road are.
  */
-export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0): {minX: number; maxX: number} {
+export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0, hasCenterLine: boolean = true): {minX: number; maxX: number} {
 	const texLanes = 8;
 	const laneMarkWidth = 1 / texLanes * 0.05;
 	const laneWidth = 1 / texLanes;
@@ -35,7 +35,7 @@ export function getRoadUV(lanesForward: number, lanesBackward: number, seed: num
 	const min = minLane * laneWidth + 0.5;
 	const max = maxLane * laneWidth + 0.5;
 
-	const code = 3 * (lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8)) + 1;
+	const code = 3 * (lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8 + (hasCenterLine ? 0 : 8))) + 1;
 
 	return {
 		minX: code + min + laneMarkWidth,
@@ -68,6 +68,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.roads.buffer
 	];
 
+	if (buffers.forestRoom) {
+		transferables.push(buffers.forestRoom.buffer);
+	}
+
 	for (const instance of Object.values(buffers.instances)) {
 		transferables.push(instance.interleavedBufferLOD0.buffer);
 		transferables.push(instance.interleavedBufferLOD1.buffer);
@@ -87,6 +91,11 @@ export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType'])
 	};
 
 	return lookup[type] ?? lookup.genericBroadleaved;
+}
+
+/** What grows in a mapped forest: the same, without the banyan (3), a temple tree with a red cloth around its trunk */
+export function getForestTextureIdFromType(type: VectorNodeDescriptor['treeType']): number[] {
+	return getTreeTextureIdFromType(type).filter(id => id !== 3);
 }
 
 export function getTreeHeightRangeFromTextureId(textureId: number): [number, number] {

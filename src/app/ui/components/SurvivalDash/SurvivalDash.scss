@@ -38,31 +38,8 @@
 }
 
 @media (max-height: 480px) and (orientation: landscape) {
+	// under the round button: left of it is the small map (#271)
 	:global(.walk-mute) {
-		right: 96px;
-	}
-}
-
-// StoryView.ts places its boxes itself; walking on a phone they stack above the round buttons at the right
-@media (max-width: 480px) and (orientation: portrait) {
-	:global(body.walking .story-body) {
-		bottom: 200px !important;
-	}
-
-	// three things to buy stand on one row
-	:global(body.walking .story-body button) {
-		margin: 4px 0 0 6px !important;
-		padding: 4px 8px !important;
-		font-size: 13px !important;
-	}
-
-	:global(body.walking .story-speech) {
-		bottom: 440px !important;
-		width: max-content;
-	}
-
-	:global(body.walking .story-news) {
-		top: auto !important;
-		bottom: 500px !important;
+		top: calc(76px + env(safe-area-inset-top));
 	}
 }

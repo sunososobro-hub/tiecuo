@@ -5,7 +5,7 @@ type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' |
 
 export interface VectorNodeDescriptor {
 	type?: 'tree' | 'rock' | 'hydrant' | 'transmissionTower' | 'utilityPole' | 'artwork' | 'adColumn' | 'windTurbine' |
-	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture';
+	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture' | 'trafficSignals';
 	treeType?: TreeType;
 	direction?: number;
 	height?: number;
@@ -20,6 +20,8 @@ export interface VectorPolylineDescriptor {
 	roadClass?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
+	/** False: lines along the edges only */
+	hasCenterLine?: boolean;
 	fenceMaterial?: 'wood' | 'chainLink' | 'metal' | 'concrete';
 	width?: number;
 	height?: number;

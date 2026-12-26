@@ -1,0 +1,151 @@
+import * as THREE from 'three/webgpu';
+import {atan, attribute, cos, float, length, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
+import SceneSystem from "~/app/systems/SceneSystem";
+import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
+import {toLinear} from "~/app/three/groundNodes";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
+
+/** The view of the hands is their own, as in the old engine (handProjection.ts). Degrees */
+const Fov = 52;
+const UprightFov = 62;
+
+/** The fire at the muzzle, across, metres; and how much light it throws on the hands */
+const FlashSize = 0.34;
+const FlashLight = 1.6;
+
+/** A star of fire that faces the eyes: white in the middle, thin tongues of orange, then nothing. Another star for every shot */
+function createFlash(strength: any, turn: any): any {
+	const place = uv().sub(0.5).mul(2);
+	const away = length(place);
+	const angle = atan(place.y, place.x).add(turn);
+	// a few long thin tongues between many short ones
+	const tongues = pow(cos(angle.mul(2.5)).abs(), float(14)).mul(0.62).add(pow(cos(angle.mul(4.5).add(turn.mul(3))).abs(), float(9)).mul(0.34)).add(0.2);
+	const fire = pow(max(float(0), float(1).sub(away.div(tongues))), float(1.4));
+	const core = pow(max(float(0), float(1).sub(away.div(0.42))), float(2));
+	const material = new THREE.MeshBasicNodeMaterial({
+		transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+	});
+
+	material.colorNode = vec4(vec3(1, 0.5, 0.14).mul(fire.mul(4)).add(vec3(1, 0.86, 0.6).mul(core.mul(5))).mul(strength), 1);
+
+	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FlashSize, FlashSize), material);
+
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 1;
+
+	return mesh;
+}
+
+/** The player's own hands: drawn last, in the space of the eyes, so that no wall is ever in front of them */
+export default function createHands(context: ThreeContext): ThreePart {
+	const scene = new THREE.Scene();
+	const camera = new THREE.PerspectiveCamera(Fov, 1, 0.02, 5);
+	const sun = new THREE.DirectionalLight();
+	const skyLight = new THREE.HemisphereLight();
+	const meshes: Map<HandPart['object'], any> = new Map();
+	const toEyes = new THREE.Quaternion();
+
+	const strength = uniform(0);
+	const turn = uniform(0);
+	const flash = createFlash(strength, turn);
+	const flashLight = new THREE.PointLight(0xffb060, 0, 3);
+	let wasFlashing = false;
+
+	flash.visible = false;
+	scene.add(sun, sun.target, skyLight, flash, flashLight);
+
+	const createMesh = ({object, roughness}: HandPart): any => {
+		const {position, normal, uv: place, color, indices} = object.model;
+		const geometry = new THREE.BufferGeometry();
+
+		geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+		geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(place, 2));
+		geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+
+		const picture = new THREE.Texture(object.picture);
+
+		picture.flipY = false;
+		picture.needsUpdate = true;
+
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
+
+		material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
+
+		const mesh = new THREE.Mesh(geometry, material);
+
+		mesh.matrixAutoUpdate = false;
+		mesh.frustumCulled = false;
+		meshes.set(object, mesh);
+		scene.add(mesh);
+
+		return mesh;
+	};
+
+	return {
+		draw(): void {
+			const {hands, camera: source} = context.systemManager.getSystem(SceneSystem).objects;
+
+			for (const mesh of meshes.values()) {
+				mesh.visible = false;
+			}
+
+			if (hands.length === 0 || context.mapShare === 1) {
+				return;
+			}
+
+			for (const part of hands) {
+				const {object, matrix} = part;
+
+				if (!object.model) {
+					continue;
+				}
+
+				const mesh = meshes.get(object) ?? createMesh(part);
+
+				mesh.visible = true;
+				mesh.matrix.fromArray(matrix.values);
+				mesh.matrixWorldNeedsUpdate = true;
+			}
+
+			const fov = source.aspect < 1 ? UprightFov : Fov;
+
+			if (camera.fov !== fov || camera.aspect !== source.aspect) {
+				camera.fov = fov;
+				camera.aspect = source.aspect;
+				camera.updateProjectionMatrix();
+			}
+
+			// The same sun and sky as outside, turned into what the eyes see
+			toEyes.copy(context.camera.quaternion).invert();
+			sun.color.copy(context.sun.color);
+			sun.intensity = context.sun.intensity;
+			sun.position.copy(context.sun.position).sub(context.sun.target.position).applyQuaternion(toEyes);
+			skyLight.color.copy(context.skyLight.color);
+			skyLight.groundColor.copy(context.skyLight.groundColor);
+			skyLight.intensity = context.skyLight.intensity;
+			skyLight.position.set(0, 1, 0).applyQuaternion(toEyes);
+
+			const fire = context.systemManager.getSystem(HandsSystem).flash;
+
+			if (fire && !wasFlashing) {
+				turn.value = Math.random() * Math.PI * 2;
+			}
+
+			wasFlashing = !!fire;
+			flash.visible = wasFlashing;
+			strength.value = fire?.strength ?? 0;
+			flashLight.intensity = strength.value * FlashLight;
+
+			if (fire) {
+				const [x, y, z] = Array.from(fire.matrix.values).slice(12, 15);
+				flash.position.set(x, y, z);
+				flashLight.position.set(x, y + 0.05, z + 0.05);
+			}
+
+			context.renderer.clearDepth();
+			context.renderer.render(scene, camera);
+		}
+	};
+}

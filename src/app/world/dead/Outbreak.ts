@@ -2,7 +2,7 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadWorld, FightNoise, findTarget, Prey, StrikePause, strikeDead, updateDead, WalkNoise} from "../../../lib/game/dead";
+import {createDead, Dead, DeadWorld, FightNoise, Prey, strikeDead, updateDead, WalkNoise, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 
 /** 估：一群幾隻 */
@@ -15,6 +15,16 @@ const FleeFrom = 6;
 const PreyRange = 30;
 const SpawnTries = 8;
 const StillNoise = 1.5;
+/** A noise heard farther than this brings some from the next streets, metres */
+const LoudNoise = 40;
+/** 估：一槍多引來幾隻，最多幾隻；多久忘掉一隻，秒 */
+const CalledByShot = 2;
+const MaxCalled = 8;
+const CallFades = 30;
+/** Those come from farther off, metres, and keep at it this long, seconds */
+const CalledNear = 42;
+const CalledFar = 60;
+const CalledFor = 90;
 /** Walls stop them this far off, metres */
 const Body = 0.3;
 
@@ -37,12 +47,18 @@ export interface Around {
 }
 
 export default class Outbreak {
+	/** How many more than usual have heard the shots */
+	private called: number = 0;
+	/** Where the last shot was heard */
+	private callFrom: {x: number; z: number} = null;
 	public herd: Dead[] = [];
 	/** Bitten neighbours, and the seconds they still have */
 	public readonly sick: Map<string, number> = new Map();
 	/** Neighbours who are dead or walking dead: they do not come out of their homes again */
 	public readonly gone: Set<string> = new Set();
 	private struckAgo: number = Infinity;
+	/** How far off the last blow is heard, metres */
+	private struckNoise: number = FightNoise;
 
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
@@ -52,9 +68,13 @@ export default class Outbreak {
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
 
-		for (let tries = 0; tries < SpawnTries && this.herd.length < size; tries++) {
+		const total = size + Math.ceil(this.called);
+
+		for (let tries = 0; tries < SpawnTries && this.herd.length < total; tries++) {
 			const angle = this.random() * Math.PI * 2;
-			const distance = (SpawnNear + this.random() * (SpawnFar - SpawnNear)) * scale;
+			const isCalled = this.herd.length >= size;
+			const [near, far] = isCalled ? [CalledNear, CalledFar] : [SpawnNear, SpawnFar];
+			const distance = (near + this.random() * (far - near)) * scale;
 			const px = x + Math.cos(angle) * distance;
 			const pz = z + Math.sin(angle) * distance;
 
@@ -62,8 +82,12 @@ export default class Outbreak {
 				continue;
 			}
 
-			for (let i = 0; i < GroupSize && this.herd.length < size; i++) {
+			for (let i = 0; i < GroupSize && this.herd.length < (isCalled ? total : size); i++) {
 				this.add(px + (this.random() - 0.5) * 3 * scale, pz + (this.random() - 0.5) * 3 * scale);
+
+				if (isCalled) {
+					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
+				}
 			}
 		}
 	}
@@ -76,6 +100,7 @@ export default class Outbreak {
 	public update(around: Around): boolean {
 		const {x, z, scale, seconds, crowd, player} = around;
 		this.struckAgo += seconds;
+		this.called = Math.max(0, this.called - seconds / CallFades);
 
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
 			Math.hypot(walker.x - x, walker.z - z) < PreyRange * scale;
@@ -83,7 +108,7 @@ export default class Outbreak {
 		const prey: Prey[] = neighbours.map(walker => ({x: walker.x, z: walker.z, noise: walker.walking ? WalkNoise / 2 : StillNoise}));
 
 		if (player) {
-			const noise = this.struckAgo < 2 ? FightNoise : player.moving ? WalkNoise : StillNoise;
+			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? WalkNoise : StillNoise;
 			// walls hide from the eyes, not from the ears
 			prey.push({x, z, noise, hidden: player.indoors});
 		}
@@ -116,6 +141,7 @@ export default class Outbreak {
 
 			if (dead) {
 				walker.heading = Math.atan2(walker.x - dead.x, walker.z - dead.z);
+				walker.turning = undefined;
 				walker.walking = true;
 			}
 		}
@@ -144,20 +170,19 @@ export default class Outbreak {
 		}
 	}
 
-	public target(x: number, z: number, scale: number): Dead | null {
-		return this.struckAgo < StrikePause ? null : findTarget(this.herd, x, z, scale);
+	/** A blow was swung or a shot fired, hit or miss: for a while the player is heard this far off, metres */
+	public noise(reach: number, x: number, z: number): void {
+		this.struckAgo = 0;
+		this.struckNoise = reach;
+
+		if (reach >= LoudNoise) {
+			this.called = Math.min(MaxCalled, this.called + CalledByShot);
+			this.callFrom = {x, z};
+		}
 	}
 
-	/** True when it is down */
-	public strike(weapon: 'knife' | 'tool', x: number, z: number, scale: number): boolean {
-		const target = this.target(x, z, scale);
-
-		if (!target) {
-			return false;
-		}
-
-		this.struckAgo = 0;
-
+	/** A blow landing on one of the herd. True when it is down */
+	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
 		return strikeDead(this.herd, target, weapon, x, z, scale);
 	}
 }

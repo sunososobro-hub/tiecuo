@@ -1,6 +1,7 @@
 import '~/street/partmoor/sound.js';
 import {createStreetSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
+import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
 
@@ -10,7 +11,7 @@ import {CrouchStepLoudness} from "./crouch";
 const MaxStep = 5;
 
 export default class WalkSounds {
-	private readonly sounds = createStreetSounds();
+	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path));
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
 
@@ -48,6 +49,13 @@ export default class WalkSounds {
 
 	private updateLabel(): void {
 		this.button.textContent = this.sounds.quiet ? '開聲音' : '靜音';
+	}
+
+	/** The sounds of a blow, at the player's own hands */
+	public fight(names: string[]): void {
+		for (const name of names) {
+			this.sounds.fight(name);
+		}
 	}
 
 	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {

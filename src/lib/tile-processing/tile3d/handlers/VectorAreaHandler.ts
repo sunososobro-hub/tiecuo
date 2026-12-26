@@ -20,7 +20,7 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {
 	getTreeHeightRangeFromTextureId,
-	getTreeTextureIdFromType,
+	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -48,6 +48,16 @@ const ShutterTextureSize = 2.4;
 
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
+
+/** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
+const FringeWidths: Record<number, number> = Object.fromEntries([
+	...[
+		ProjectedTextures.ManicuredGrass, ProjectedTextures.Garden, ProjectedTextures.Soil, ProjectedTextures.Grass,
+		ProjectedTextures.Rock, ProjectedTextures.Sand, ProjectedTextures.ForestFloor, ProjectedTextures.GenericPitch,
+		ProjectedTextures.Farmland0, ProjectedTextures.Farmland1, ProjectedTextures.Farmland2
+	].map(id => [id, 5]),
+	[ProjectedTextures.Asphalt, 2]
+]);
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -907,6 +917,10 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask: addUsageMask
 		});
 
+		if (textureId in FringeWidths) {
+			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
+		}
+
 		const features: Tile3DFeature[] = [builder.getGeometry()];
 
 		if (addUsageMask) {
@@ -922,7 +936,7 @@ export default class VectorAreaHandler implements Handler {
 
 		const rotation = rnd.generate() * Math.PI * 2;
 
-		const textureIdList = getTreeTextureIdFromType(this.descriptor.treeType);
+		const textureIdList = getForestTextureIdFromType(this.descriptor.treeType);
 		const textureId = textureIdList[Math.floor(rnd.generate() * textureIdList.length)];
 		const textureScale = getTreeTextureScaling(textureId);
 

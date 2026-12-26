@@ -1,6 +1,7 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
-import {Arms} from "./arms";
+import {ArmKinds, Arms} from "./arms";
+import {GunKinds, MaxRounds, Rounds} from "./guns";
 import {Ledger, readLedger} from "./ledger";
 import {createHealth, Health, MaxMedicine} from "./health";
 import {isDead, StartMoney, Survivor} from "./hunger";
@@ -10,11 +11,16 @@ import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
 
+/** The name the game is kept under in the browser */
+export const SaveKey = 'survival';
+
 export interface Game {
 	survivor: Survivor;
 	stash: Stash;
 	arms: Arms;
 	homeArms: Arms;
+	/** Rounds in the pocket (#37); games saved before the guns have none */
+	rounds?: Rounds;
 	/** What has been taken from homes and shops */
 	taken: SupplyLedger['taken'];
 	/** The wound (#4); games saved before it have none */
@@ -48,6 +54,24 @@ function readCounts(value: any): Partial<Supplies> {
 	}
 
 	return counts;
+}
+
+function readArms(value: any): Arms {
+	const arms: Arms = {};
+
+	for (const kind of ArmKinds) {
+		if (isAmount(value?.[kind])) {
+			arms[kind] = value[kind];
+		}
+	}
+
+	return arms;
+}
+
+function readRounds(value: any): Rounds {
+	return Object.fromEntries(GunKinds
+		.filter(kind => isAmount(value?.[kind]) && value[kind] > 0)
+		.map(kind => [kind, Math.min(MaxRounds[kind], Math.floor(value[kind]))]));
 }
 
 /** null when the text is missing, damaged or from an older version */
@@ -85,8 +109,9 @@ export function readGame(text: string | null): Game | null {
 			lived: survivor.lived
 		},
 		stash: {meals: stash.meals, water: or(stash.water, 0), medicine: or(stash.medicine, 0)},
-		arms: readCounts(raw.arms),
-		homeArms: readCounts(raw.homeArms),
+		arms: readArms(raw.arms),
+		homeArms: readArms(raw.homeArms),
+		...(raw.rounds ? {rounds: readRounds(raw.rounds)} : {}),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),
 		health: ['cut', 'bite'].includes(raw.health?.wound) && isAmount(raw.health.left) ?
 			{wound: raw.health.wound, left: raw.health.left, medicine} :

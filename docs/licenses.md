@@ -1,12 +1,14 @@
 # 授權盤點（2026-12-25，#8）
 
+名稱、劇情文字、招牌角色、音樂、主視覺保留權利，不在 MIT 裡，見 [`../LICENSE-RESERVED.md`](../LICENSE-RESERVED.md)（#304）。
+
 結論：貼圖和模型已是自己的或 CC0。別人的免費伺服器已照 #41 的決定改（#80），只剩補給點換自己的 R2。這是工程盤點，不是法律意見。
 
 ## 檔案（src/resources 和打包內容）
 
 | 檔案 | 來源 | 授權 | 商用 |
 |---|---|---|---|
-| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（`tools/own_textures.py`、`ground.py`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
+| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
 | `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
@@ -25,6 +27,7 @@
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
+| Boost 1.0 | clipper-lib（算路面形狀，#197） |
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
 
@@ -62,10 +65,8 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 | tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留。地圖只用自己的圖資：台灣以外空白、R2 掛了沒有備援（#80 拿掉別人的圖磚備援、時間戳和飛機資料） |
 | nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留**（#80 已改）：按 Enter 才查，不做自動完成；`src/app/Config.ts` 的 `NominatimEnabled` 設 `false` 就不問（搜尋只剩座標、存地點不查地名），不用改程式邏輯 |
 | tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |
-| overpass.private.coffee | 「附近這一區」找補給（地圖圖資不走這裡） | 可商用、免註冊；大量查詢要先通知；無保證、可隨時停：<https://osm.hpi.de/overpass/index.html> | **暫時用這個**（#80 已換，舊的三台已拿掉，舊版存下的清單也會清掉）；之後**換自己的**：切圖時一起切補給點放 R2（動 `tools/map/`，要 `needs-owner`） |
 
-注意：找補給只問 `Config.OverpassEndpoints` 裡啟用的。地圖圖資不用 Overpass，設定裡的伺服器清單對地圖沒有作用。`tools/map/check.mjs` 切圖時跟別人比對不在執行時，沒動。
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
 
-招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `src/resources/signGlyphs.json`。
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。

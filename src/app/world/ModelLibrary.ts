@@ -1,14 +1,20 @@
 import modelList from '~/resources/models.json';
 import houseParts from '~/resources/houseParts.json';
+import libraryTextures from '~/resources/libraryTextures.json';
+import libraryFiles from '~/resources/libraryFiles.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
+import Config from "~/app/Config";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
-const LibraryTimeout = 4000;
-/** For what is asked for in the middle of the game: nothing waits for it, and a slow phone is busy drawing */
-const PatientTimeout = 60000;
+// The clock also runs while the main thread is busy drawing: 4 s was too short for a slow device, which then used only bundled files
+const LibraryTimeout = 20000;
+/** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
+const PinnedTimeout = 8000;
+/** The very first pictures hold up the start: they do not wait for the library longer than this */
+const FirstFrameTimeout = 4000;
 
 interface LibraryFile {
 	path: string;
@@ -23,19 +29,24 @@ interface LibraryModel extends LibraryFile {
 const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
+const Textures = libraryTextures.files as Record<string, string>;
+/** Files asked for by their path in the library, and their bundled copies */
+const Files = libraryFiles as Record<string, string>;
 
 /**
- * Models come from meshmoor through R2, so they can be changed without deploying this app.
- * If R2 can't be reached, the copies bundled with the app are used.
+ * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
+ * If R2 can't be reached, the copies bundled with the app are used. That is never quiet: a file the library
+ * does not have is an error on the console, or nobody would notice that the live site shows old copies (#270).
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
-	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
+	private isListLoaded: boolean = false;
+	private readonly missing: Set<string> = new Set();
 	public ready: Promise<void> = Promise.resolve();
 
 	public connect(): void {
 		this.ready = this.fetchFileList().catch(e => {
-			console.warn('Model library is not available, using bundled models', e);
+			console.error('Model library is not available, using bundled copies of everything', e);
 		});
 	}
 
@@ -45,6 +56,36 @@ export default new class ModelLibrary {
 
 	public getImageURLs(name: string): string[] {
 		return Images[name] ? this.getURLs(Images[name]) : [];
+	}
+
+	/**
+	 * Where to get a flat texture, best first. `local` is its bundled copy
+	 * @param isFirst needed before the first frame: a slow library is not waited for
+	 */
+	public async getTextureURLs(local: string, isFirst: boolean = false): Promise<string[]> {
+		const path = Textures[local];
+
+		if (!path) {
+			return [local];
+		}
+
+		if (isFirst) {
+			const late = new Promise<boolean>(resolve => setTimeout(() => resolve(true), FirstFrameTimeout));
+
+			if (await Promise.race([this.ready.then(() => false), late])) {
+				return [local];
+			}
+		}
+
+		await this.ready;
+
+		const remote = this.files[path];
+
+		if (!remote) {
+			this.reportMissing(path);
+		}
+
+		return remote ? [`${LibraryURL}o/${remote}`, local] : [local];
 	}
 
 	public getBoundingBox(name: string): AABB3D {
@@ -60,7 +101,12 @@ export default new class ModelLibrary {
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
 		await this.ready;
 
-		for (const url of this.getURLs(file)) {
+		return ModelLibrary.loadFirst(this.getURLs(file), name, parseGLB);
+	}
+
+	/** The first of the addresses that works. An unreadable file counts as one that is not there */
+	private static async loadFirst<T>(urls: string[], name: string, read: (data: ArrayBuffer) => T): Promise<T> {
+		for (const url of urls) {
 			try {
 				const response = await fetch(url);
 
@@ -68,13 +114,13 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return parseGLB(await response.arrayBuffer());
+				return read(await response.arrayBuffer());
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}
 		}
 
-		throw new Error(`Failed to load model ${name}`);
+		throw new Error(`Failed to load ${name}`);
 	}
 
 	/** A part of the townhouses: no size is known for these, they are only used to build whole houses */
@@ -82,73 +128,78 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/**
-	 * A file that is only in the library, by its path there
-	 * @param ref take it from this commit of the library instead of the one all models are pinned to
-	 */
-	public async loadRemote(path: string, ref?: string): Promise<ArrayBuffer> {
+	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
+	public async loadRemote(path: string): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const files = ref ? await this.fetchPinnedList(ref) : this.files;
-		const file = files[path];
+		const remote = this.files[path];
+		const local = Files[path];
 
-		if (!file) {
-			throw new Error(`Not in the model library: ${path}`);
+		if (!remote) {
+			this.reportMissing(path);
 		}
 
-		const response = await fetch(`${LibraryURL}o/${file}`);
-
-		if (!response.ok) {
-			throw new Error(`${path}: ${response.status}`);
+		if (!local) {
+			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 
-		return response.arrayBuffer();
+		return ModelLibrary.loadFirst(
+			[remote && `${LibraryURL}o/${remote}`, local].filter(Boolean), path, data => data
+		);
 	}
 
-	/** Like `loadRemote`, but from the newest list of the library: for files younger than the commit the models are pinned to */
-	public async loadNewest(path: string): Promise<ArrayBuffer> {
-		const file = (await this.fetchJSON('v/main.json', PatientTimeout)).files[path];
-
-		if (!file) {
-			throw new Error(`Not in the model library: ${path}`);
-		}
-
-		const response = await fetch(`${LibraryURL}o/${file}`);
-
-		if (!response.ok) {
-			throw new Error(`${path}: ${response.status}`);
-		}
-
-		return response.arrayBuffer();
+	/** The same: for branches begun before there was only one list (#270) */
+	public loadNewest(path: string): Promise<ArrayBuffer> {
+		return this.loadRemote(path);
 	}
 
-	/** The list of one commit never changes: asked for once, however many files are taken from it */
-	private fetchPinnedList(ref: string): Promise<Record<string, string>> {
-		let list = this.pinnedLists.get(ref);
-
-		if (!list) {
-			list = this.fetchJSON(`r/${ref}.json`).then(json => json.files);
-			list.catch(() => this.pinnedLists.delete(ref));
-			this.pinnedLists.set(ref, list);
+	/** Once for each file. When the whole list is missing, `connect` has said so already */
+	private reportMissing(path: string): void {
+		if (this.isListLoaded && !this.missing.has(path)) {
+			this.missing.add(path);
+			console.error(`Not in the model library, using the bundled copy: ${path}`);
 		}
-
-		return list;
 	}
 
 	private getURLs(file: LibraryFile): string[] {
 		const remote = this.files[file.path];
 
+		if (!remote) {
+			this.reportMissing(file.path);
+		}
+
 		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}
 
+	/** The newest list, so that whatever is in the library is in the game. The pinned version is for the release, and for when that one is broken */
 	private async fetchFileList(): Promise<void> {
-		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`);
+		if (!Config.LibraryIsPinned) {
+			try {
+				this.setFiles((await this.fetchJSON('v/main.json')).files);
+
+				return;
+			} catch (e) {
+				console.error('No newest list of the model library, trying the pinned version', e);
+			}
+		}
+
+		const timeout = Config.LibraryIsPinned ? LibraryTimeout : PinnedTimeout;
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout);
 
 		if (!/^[0-9a-f]{40}$/.test(ref)) {
 			throw new Error('Invalid model library version');
 		}
 
-		this.files = (await this.fetchJSON(`r/${ref}.json`)).files;
+		this.setFiles((await this.fetchJSON(`r/${ref}.json`, timeout)).files);
+	}
+
+	private setFiles(files: Record<string, string>): void {
+		if (!files || Object.keys(files).length === 0) {
+			throw new Error('Empty list');
+		}
+
+		this.files = files;
+		this.isListLoaded = true;
 	}
 
 	private async fetchJSON(path: string, timeout: number = LibraryTimeout): Promise<any> {

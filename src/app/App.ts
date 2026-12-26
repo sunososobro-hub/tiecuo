@@ -23,11 +23,17 @@ import VehicleSystem from "./systems/VehicleSystem";
 import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
+import System from "~/app/System";
+import FrameMeter from "~/app/three/FrameMeter";
+import timing, {measure} from "~/app/three/timing";
+import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
 	private systemManager: SystemManager;
+	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
+	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
 		this.init();
@@ -41,9 +47,12 @@ class App {
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
 		ModelLibrary.connect();
-		ResourceLoader.loadEssentials((progress: number) => {
-			this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(progress);
-		}).then(() => {
+		Promise.all([
+			ResourceLoader.loadEssentials((progress: number) => {
+				this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(progress);
+			}),
+			this.loadEngine()
+		]).then(() => {
 			this.systemManager.addSystems(
 				ControlsSystem,
 				MapTimeSystem,
@@ -61,7 +70,7 @@ class App {
 				HandsSystem,
 				SlippyMapSystem,
 				VehicleSystem,
-				RenderSystem,
+				this.renderSystem,
 				MapWorkerSystem,
 				TileLoadingSystem,
 			);
@@ -72,6 +81,25 @@ class App {
 		this.update();
 	}
 
+	/** `?engine=old` does not download the new engine */
+	private async loadEngine(): Promise<void> {
+		if (!isThreeEngine(location.search)) {
+			return;
+		}
+
+		try {
+			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
+		} catch (error) {
+			fallBackToOldEngine(error);
+		}
+	}
+
+	private get engineNote(): string {
+		const system = this.systemManager.getSystem(this.renderSystem);
+
+		return system && 'note' in system ? String(system.note) : '舊引擎';
+	}
+
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
@@ -79,7 +107,18 @@ class App {
 		const deltaTime = (rafTime - this.time) / 1e3;
 		this.time = rafTime;
 
-		this.systemManager.updateSystems(deltaTime);
+		timing?.frame(rafTime);
+
+		// The new engine counts its own parts
+		this.systemManager.updateSystems(deltaTime, (type, update) => {
+			if (type === this.renderSystem && type !== RenderSystem) {
+				update();
+			} else {
+				measure(type === RenderSystem ? '畫圖' : '模擬', update);
+			}
+		});
+
+		this.frameMeter?.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

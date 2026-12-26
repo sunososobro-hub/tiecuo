@@ -3,18 +3,28 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, People} from "../world/people/PeopleLoader";
+import Cast, {Eye, Place} from "../world/people/Cast";
+import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
+import createPacer from "../world/pacer";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
-import {countdownText, isCareful} from "../world/story/trialArea";
-import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {isCareful} from "../world/story/trialArea";
+import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
+import {describeStatus} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
-import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
+import {
+	ArmLabels, Arms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
+	takeStored, useHomeWithArms
+} from "../../lib/game/arms";
+import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
-import {Game, readGame, writeGame} from "../../lib/game/save";
+import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
+import {asHome} from "../../lib/game/home";
+import Config from "../Config";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -22,9 +32,10 @@ import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
+import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
-import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
+import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
@@ -39,6 +50,13 @@ const MaxViewHeight = 120;
 /** 估：手提的袋子離身體中線多遠，公尺 */
 const BagAside = 0.34;
 const PlayerLook = 0;
+/** From the bottom of the bag (shopping_bag in the library) to the hand that holds it, metres */
+const BagHandle = 0.45;
+/** From the ground to the bottom of a bag, for the old engine's people, whose hands are not known */
+const BagLift = 0.34;
+const EyeHeight = 1.55;
+/** Whoever passes this close is looked at, metres */
+const GlanceFrom = 4;
 /** 估：第幾天（遊戲天）過完，店裡就賣完了（#24） */
 const SoldOutAfterDays = 2;
 const PlayerStride = 1.4;
@@ -55,6 +73,12 @@ const TalkPause = 6;
 const Hoard = 4;
 /** Seconds into the first day when the careful ones start going home */
 const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
+/** 估：殭屍離這麼近，揮的按鈕才出來，公尺 */
+const FightRange = 8;
+/** 估：手上是槍，遠一點就出來 */
+const ShotRange = 45;
+/** 估：體力低於這個就一直寫出來 */
+const TiredAt = 40;
 /** Seconds into the story when the dead are in the streets */
 const DeadFrom = EVENTS.find(e => e.event === 'dead').at;
 /** A step of the player faster than this is heard as walking, metres a second */
@@ -64,7 +88,6 @@ const HeardSpeed = 0.5;
 /** 左上角「活人」算多遠以內的住戶，公尺；多久算一次，秒 */
 const CountRadius = 300;
 const CountEvery = 1;
-const SaveKey = 'survival';
 const SaveEvery = 5;
 
 /** 0..1, always the same for the same words */
@@ -78,13 +101,23 @@ const getShare = (text: string): number => {
 	return (Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B) >>> 0) / 2 ** 32;
 };
 
+/** How high above the feet a shot is aimed at, metres; how far off the middle it may be, radians beside the height of a body */
+const ChestHeight = 1.1;
+const HalfBody = 0.9;
+const AimSlack = 0.1;
+
 type Motion = keyof typeof Frames;
 
 export default class PeopleSystem extends System {
 	/** One object for every still picture: `objects[look][motion][frame]` */
 	private objects: Record<Motion, GenericInstancedObject[]>[] = [];
 	private tall: number[] = [];
+	/** The player's own model, `hero[motion][frame]`; until it has come the player looks like one of the others */
+	private hero: Record<Motion, GenericInstancedObject[]> = null;
 	private crowd: Crowd = null;
+	/** The new engine draws people with bones instead of the still pictures above */
+	public cast: Cast = null;
+	private heroBody: HeroBody = null;
 	private loading: boolean = false;
 	private people: People = null;
 	private masked: ImageBitmap = null;
@@ -94,12 +127,14 @@ export default class PeopleSystem extends System {
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
 	/** The bags in people's hands this frame, drawn by StreetSystem */
-	public bags: {x: number; z: number; heading: number}[] = [];
+	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
 		return this.story?.time ?? 0;
 	}
+	/** Whose hands have a bag in them */
+	private hands: {man: PartmoorMan; side: 'L' | 'R'; ground: number; scale: number}[] = [];
 	private countWait: number = 0;
 	/** Doors and windows at home are nailed shut: the dead hear nothing of who is inside */
 	private boarded: boolean = false;
@@ -110,6 +145,11 @@ export default class PeopleSystem extends System {
 	private readonly stash = createStash();
 	private readonly arms: Arms = {};
 	private readonly homeArms: Arms = {};
+	/** Rounds in the pocket: they only get fewer */
+	private readonly rounds: Rounds = {};
+	/** The police station or army post one stands at, and what was last said about it */
+	private post: PostFound = null;
+	private postNote: string = '';
 	private readonly health = createHealth();
 	private outbreak: Outbreak = null;
 	/** The dead, one object for every still picture: `dead[look][frame]` */
@@ -141,6 +181,16 @@ export default class PeopleSystem extends System {
 	private lit: boolean = false;
 	private wasNight: boolean = false;
 
+	private readonly fighter = createFighter();
+	/** Asked for with the switch button; undefined takes the best carried */
+	private choice: Held;
+	/** One of the dead is near, or one is out of breath */
+	private isFighting: boolean = false;
+	/** What the hands show (HandsSystem) */
+	public held: Held = null;
+	/** Blows thrown so far: a new one moves the hand */
+	public swings: number = 0;
+
 	public postInit(): void {
 		this.restore();
 		// a phone may drop the page any time after it goes to the background
@@ -165,19 +215,20 @@ export default class PeopleSystem extends System {
 		}
 
 		if (this.saved) {
-			const {survivor, stash, arms, homeArms, taken, home, story, health} = this.saved;
+			const {survivor, stash, arms, homeArms, rounds, taken, home, story, health} = this.saved;
 			Object.assign(this.health, health);
 
 			Object.assign(this.survivor, survivor);
 			Object.assign(this.stash, stash);
 			Object.assign(this.arms, arms);
 			Object.assign(this.homeArms, homeArms);
+			Object.assign(this.rounds, rounds);
 			gameSupplies.taken = taken;
 			// what was eaten stays eaten before the story clock next runs (#36)
 			this.saved.story = story + this.passAway(this.saved.savedAt);
 			setDaysSheltered(gameSupplies, this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
-			this.home = home;
+			this.home = asHome(home, Config.StartPosition);
 			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
@@ -212,6 +263,7 @@ export default class PeopleSystem extends System {
 			stash: this.stash,
 			arms: this.arms,
 			homeArms: this.homeArms,
+			rounds: this.rounds,
 			health: this.health,
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
@@ -237,18 +289,20 @@ export default class PeopleSystem extends System {
 		this.loading = true;
 
 		try {
-			const people = await loadPeople();
+			const looks = await (isThreeEngine(location.search) ? this.loadCast() : this.loadPictures());
 
-			this.addObjects(people);
-			this.addDeadObjects(people, await deadPicture(people.picture));
-			this.outbreak = new Outbreak(this.deadObjects.length);
-			this.masked = await maskedPicture(people.picture);
-			this.people = people;
+			this.outbreak = new Outbreak(DeadLooks);
 			this.view = new StoryView();
+			this.view.onSwing = (): void => this.swingNow();
+			this.view.onSwitch = (): void => {
+				this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
+			};
 			this.view.onEat = (): boolean => eat(this.survivor);
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
-				if (this.beside) {
+				if (this.post) {
+					this.takeFromPost();
+				} else if (this.beside) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
@@ -273,10 +327,45 @@ export default class PeopleSystem extends System {
 				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius),
 				isHomesOnly: () => true
 			};
-			this.crowd = new Crowd(people.models.length, Math.random, town);
+			this.crowd = new Crowd(looks, Math.random, town);
+			// not waited for: the streets fill while it loads
+			this.addHero().catch(e => console.warn('The player keeps the look of a passer-by', e));
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
+	}
+
+	/** @returns how many different people there are */
+	private async loadCast(): Promise<number> {
+		const bodies = await loadBodies();
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const pace = createPacer();
+		const masked = await maskedPicture(bodies.picture);
+
+		await pace();
+
+		const dead = await deadPicture(bodies.picture);
+
+		await pace();
+		this.tall = bodies.models.map(person => person.tall);
+		this.cast = new Cast(
+			bodies, masked, dead,
+			(x, z) => heights.getHeightGlobalInterpolated(x, z, true)
+		);
+
+		return bodies.models.length;
+	}
+
+	/** The same for the old engine */
+	private async loadPictures(): Promise<number> {
+		const people = await loadPeople();
+
+		this.addObjects(people);
+		this.addDeadObjects(people, await deadPicture(people.picture));
+		this.masked = await maskedPicture(people.picture);
+		this.people = people;
+
+		return people.models.length;
 	}
 
 	private addObjects({models, picture}: People): void {
@@ -298,6 +387,29 @@ export default class PeopleSystem extends System {
 
 			return motions;
 		});
+	}
+
+	private async addHero(): Promise<void> {
+		if (this.cast) {
+			this.heroBody = await loadHeroBody();
+			return;
+		}
+
+		const {picture, ...motions} = await loadHero();
+		const scene = this.systemManager.getSystem(SceneSystem);
+		const hero = {} as Record<Motion, GenericInstancedObject[]>;
+
+		for (const motion of Object.keys(Frames) as Motion[]) {
+			hero[motion] = motions[motion].map((model, frame) => {
+				const object = new GenericInstancedObject(model);
+				object.picture = picture;
+				scene.addInstancedObject(`person_hero_${motion}_${frame}`, object);
+
+				return object;
+			});
+		}
+
+		this.hero = hero;
 	}
 
 	private addDeadObjects({models}: People, picture: ImageBitmap): void {
@@ -347,7 +459,8 @@ export default class PeopleSystem extends System {
 			}
 		};
 
-		this.outbreak.gather(around, herdSize(this.page));
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
 		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
@@ -357,20 +470,73 @@ export default class PeopleSystem extends System {
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
-
-		this.updateStrike(x, z, scale, walking);
 	}
 
-	private updateStrike(x: number, z: number, scale: number, walking: boolean): void {
-		const weapon = this.arms.knife ? 'knife' : this.arms.tool ? 'tool' : null;
-		const able = walking && !isDead(this.survivor) && this.outbreak.target(x, z, scale);
+	private updateFight(x: number, z: number, scale: number): void {
+		const gun = isGun(this.held);
+		const isNear = this.outbreak.herd.some(dead => Math.hypot(dead.x - x, dead.z - z) < (gun ? ShotRange : FightRange) * scale);
+		const isAiming = gun && this.systemManager.getSystem(ControlsSystem).isFirstPerson;
+		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
-		this.view.showAction('K', able && weapon ? '打' : null, () => {
-			if (this.outbreak.strike(weapon, x, z, scale)) {
-				fell(this.page);
-				this.view.showNews('倒了一隻', '打鬥聲會把附近的引過來。', '');
-			}
+		this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), {
+			isNear: isNear || isAiming, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
 		});
+	}
+
+	/** Whether that one is in the sights: looked at, high and low too, and no wall between */
+	private isInSights(target: {x: number; z: number}, x: number, z: number, scale: number): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
+			.getHeightGlobalInterpolated(target.x, target.z, true);
+
+		if (feet === null) {
+			return false;
+		}
+
+		const {y} = controls.personPosition;
+		const chest = feet + ChestHeight * scale;
+		const distance = Math.hypot(target.x - x, target.z - z);
+		const down = Math.atan2(y - chest, distance);
+
+		return Math.abs(controls.walkPitch - down) < AimSlack + Math.atan2(HalfBody * scale, distance) &&
+			controls.collision.isClear({x, y, z}, {x: target.x, y: chest, z: target.z});
+	}
+
+	/** One swing or shot: it costs breath, is heard, and lands on whoever of the dead stands in front */
+	private swingNow(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (controls.walkState !== 'walking' || isDead(this.survivor)) {
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		this.held = getHeld(this.arms, this.choice);
+		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale,
+			this.rounds, target => !isGun(this.held) || this.isInSights(target, x, z, scale));
+
+		if (!blow) {
+			return;
+		}
+
+		if (blow.isEmpty) {
+			controls.playFight(blow.sounds);
+			this.view.showNews('沒子彈了', '按 X 換別的傢伙。', '');
+			return;
+		}
+
+		this.swings++;
+		controls.lookThroughEyes();
+		controls.playFight(blow.sounds);
+		this.outbreak.noise(blow.noise, x, z);
+
+		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
+			this.cast?.fell(blow.hit);
+			fell(this.page);
+			controls.playFight(['fall']);
+			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
+		}
 	}
 
 	private drawDead(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number): void {
@@ -380,6 +546,14 @@ export default class PeopleSystem extends System {
 			const height = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
 
 			if (height === null) {
+				continue;
+			}
+
+			if (this.cast) {
+				this.cast.putDead(
+					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale}, dead.wait, dead.hits,
+					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}
+				);
 				continue;
 			}
 
@@ -449,6 +623,26 @@ export default class PeopleSystem extends System {
 		this.talkWait = TalkPause;
 	}
 
+	/** With bones the bags hang in the hands, wherever those are */
+	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null): void {
+		const carry = {L: wary ? 1 : 0, R: wary || walker.look % 6 === 0 ? 1 : 0};
+		const man = this.cast.putPerson(walker, walker.look, wary, place, eyes, carry);
+
+		for (const side of ['L', 'R'] as const) {
+			if (carry[side]) {
+				this.hands.push({man, side, ground: place.y, scale: place.scale});
+			}
+		}
+	}
+
+	private hangBags(): void {
+		this.bags = this.hands.map(({man, side, ground, scale}) => {
+			const {x, y, z} = man.hand(side);
+
+			return {x, z, heading: man.turn, y: y - ground - BagHandle * scale};
+		});
+	}
+
 	/** Careful ones carry what they could get with both hands; some of the others are just back from the market */
 	private carry({x, z, heading, look}: Walker, wary: boolean, scale: number): void {
 		const sides = wary ? [-1, 1] : look % 6 === 0 ? [1] : [];
@@ -457,7 +651,8 @@ export default class PeopleSystem extends System {
 			this.bags.push({
 				x: x + Math.cos(heading) * BagAside * side * scale,
 				z: z - Math.sin(heading) * BagAside * side * scale,
-				heading
+				heading,
+				y: BagLift * scale
 			});
 		}
 	}
@@ -555,32 +750,80 @@ export default class PeopleSystem extends System {
 		});
 	}
 
-	/** The player's line of numbers, with the way home and what can be done there */
+	/** How the player is doing, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
-		this.home = this.home ?? {x, z};
+		this.home = this.home ?? asHome({x, z}, Config.StartPosition);
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
 		this.atHome = atHome;
-		const canBoard = atHome && !this.boarded && !isDead(this.survivor) && (this.arms.tool || this.homeArms.tool);
+		const canBoard = atHome && !this.boarded && !isDead(this.survivor) && (this.arms.tool || this.homeArms.tool || this.arms.bat || this.homeArms.bat);
 
 		this.view.showAction('N', canBoard ? '釘門窗' : null, () => {
 			this.boarded = true;
 			this.save();
 		});
-		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
-		const where = atHome ? `在家${this.boarded ? '（門窗釘好了）' : ''}` : `離家 ${Math.round(away)} 公尺`;
+		const stored = atHome ? findStored(this.arms, this.homeArms, this.survivor) : null;
 
-		const arms = describeArms(this.arms);
-		const stored = describeArms(this.homeArms);
-		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
-		this.view.showHome(move && `${move.label}（H）`);
+		this.view.showAction('Z', stored && `拿出${ArmLabels[stored]}`, () => {
+			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
+		});
+		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
+		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
+		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
+			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting
+		}));
+		this.view.showEat(wantsFood(survivor), survivor.meals > 0 && !isDead(survivor));
+		this.view.showHome(move && move.label);
+	}
+
+	/** Out of a police station or an army post: the gun goes straight into the hands */
+	private takeFromPost(): void {
+		const {gun} = Posts[this.post.post];
+
+		if (takeGun(this.arms, hasRoomForArm(this.arms), this.rounds, this.survivor, gameSupplies, this.post)) {
+			this.choice = gun;
+			this.systemManager.getSystem(ControlsSystem).playFight(['load']);
+			this.save();
+		}
+	}
+
+	/** What the police station or army post has: said once on coming there, and a button when there is something to take */
+	private updatePost(): void {
+		const say = (note: string, title: string, text: string): void => {
+			if (this.postNote !== note) {
+				this.postNote = note;
+				this.view.showNews(title, text, '');
+			}
+		};
+
+		const {post} = this.post;
+		const {name} = Posts[post];
+		const find = this.shopsOpen() ? null :
+			findGun(this.arms, hasRoomForArm(this.arms), this.rounds, this.survivor, gameSupplies, this.post);
+		const site = siteKey(this.post.site);
+
+		if (this.shopsOpen()) {
+			say(`${site} open`, name, post === 'police' ? '還有人值班，槍櫃鎖著。' : '門口有衛兵，進不去。');
+		} else if (find?.isFull) {
+			say(`${site} full`, name, `有一把${ArmLabels[find.gun]}，可是你手上滿了。先把傢伙放回家。`);
+		} else if (find) {
+			say(site, name, post === 'police' ? '人都不在了。槍聲會引來附近的。' : '裡面原本很多人，現在都在附近走動。');
+		} else if (getLoose(gameSupplies, this.post.site).guns + getLoose(gameSupplies, this.post.site).rounds === 0) {
+			say(`${site} empty`, name, '撿得到的都拿光了，剩下的鎖在槍櫃裡，打不開。');
+		}
+
+		const parts = find && !find.isFull && [
+			find.takesGun && ArmLabels[find.gun], find.rounds > 0 && `子彈 ${find.rounds} 發`
+		].filter(Boolean).join('、');
+
+		this.view.showSearch(parts ? `拿${parts}` : null);
 	}
 
 	/** A search button at a hardware shop, or beside a home, that still has something */
 	private updateSearch(x: number, z: number, scale: number): void {
 		const reach = SearchRange * scale;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		this.post = findPost(getPlaces(), lat, lon);
 		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
 		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
@@ -589,7 +832,14 @@ export default class PeopleSystem extends System {
 		this.beside = hardware || (home ? {building: home.building} : null);
 		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
-		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
+		if (this.post) {
+			this.updatePost();
+			this.updateLeft(home ? home.building : null);
+			return;
+		}
+
+		this.postNote = '';
+		this.view.showSearch(found ? `拿${found.label}` : null);
 		this.updateLeft(home ? home.building : null);
 	}
 
@@ -597,7 +847,7 @@ export default class PeopleSystem extends System {
 	private updateLeft(building: LedgerBuilding | null): void {
 		const found = building && findLeft(gameSupplies, building, this.survivor, this.health);
 
-		this.view.showAction('O', found ? `空屋：翻出${found}` : null, () => {
+		this.view.showAction('O', found ? `翻空屋：${found}` : null, () => {
 			takeLeft(gameSupplies, building, this.survivor, this.health);
 
 			// the same house cuts whoever turns it over
@@ -638,10 +888,15 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
+		if (this.cast) {
+			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: body.y, z: body.z, turn: heading, scale});
+			return;
+		}
+
 		const motion: Motion = isWalking ? 'Walk' : 'Idle';
-		const object = this.objects[PlayerLook][motion][Math.floor(phase * Frames[motion])];
+		const object = (this.hero ?? this.objects[PlayerLook])[motion][Math.floor(phase * Frames[motion])];
 		const list = instances.get(object) ?? [];
-		list.push(body.x - originX, body.y, body.z - originZ, scale * this.tall[PlayerLook], heading);
+		list.push(body.x - originX, body.y, body.z - originZ, scale * (this.hero ? 1 : this.tall[PlayerLook]), heading);
 		instances.set(object, list);
 	}
 
@@ -682,11 +937,14 @@ export default class PeopleSystem extends System {
 			this.talk(x, z, scale, step);
 			this.countAlive(x, z, scale, step);
 			this.updateDead(x, z, scale, step);
-			this.view.countdown(countdownText(DAY - this.story.time));
+			this.view.countdown(DAY - this.story.time, DAY);
 
 			// hunger only runs while one is on foot
 			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 				passTime(this.survivor, step, DAY);
+				this.fighter.update(step);
+				this.held = getHeld(this.arms, this.choice);
+				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
@@ -707,7 +965,7 @@ export default class PeopleSystem extends System {
 					this.save();
 				}
 			} else {
-				this.view.showBody(null);
+				this.view.hideStatus();
 				this.view.showNight(false, false);
 				this.offer = null;
 			}
@@ -718,6 +976,9 @@ export default class PeopleSystem extends System {
 			}
 
 			this.bags = [];
+			this.hands = [];
+			this.cast?.begin();
+			const onFoot = this.systemManager.getSystem(ControlsSystem).walkState === 'walking';
 
 			for (const walker of this.crowd.walkers) {
 				const height = heights.getHeightGlobalInterpolated(walker.x, walker.z, true);
@@ -726,6 +987,13 @@ export default class PeopleSystem extends System {
 
 				// after the first day the careful ones stay at home
 				if (walker.hidden || height === null || (wary && this.story.time >= DAY)) {
+					continue;
+				}
+
+				if (this.cast) {
+					const near = onFoot && (walker.watching || Math.hypot(walker.x - x, walker.z - z) < GlanceFrom * scale);
+
+					this.carryInHands(walker, wary, {x: walker.x, y: height, z: walker.z, turn: walker.heading, scale}, near ? {x, y, z} : null);
 					continue;
 				}
 
@@ -740,12 +1008,19 @@ export default class PeopleSystem extends System {
 
 			this.drawDead(instances, originX, originZ, scale);
 			this.drawPlayer(instances, originX, originZ, scale, step);
+
+			if (this.cast) {
+				this.cast.update(step, camera.position);
+				this.hangBags();
+			}
 		} else {
+			this.cast?.begin();
 			this.offer = null;
 			this.view.hide();
 		}
 
-		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat());
+		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(),
+			...(this.hero ? [...this.hero.Walk, ...this.hero.Idle] : []));
 
 		for (const object of all) {
 			const list = instances.get(object) ?? [];

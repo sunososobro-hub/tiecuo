@@ -52,6 +52,7 @@ module.exports = (env, argv) => ([{
 			patterns: [
 				{from: './src/resources/textures', to: path.resolve(__dirname, 'build/textures')},
 				{from: './src/resources/models', to: path.resolve(__dirname, 'build/models')},
+				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library')},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
@@ -119,7 +120,11 @@ module.exports = (env, argv) => ([{
 	resolve: {
 		extensions: ['.ts', '.js', '.tsx'],
 		alias: {
-			'~': path.resolve(__dirname, 'src')
+			'~': path.resolve(__dirname, 'src'),
+			// the map's new engine; /street/ keeps the older three.js it was made with
+			'three/webgpu$': 'three-webgpu/webgpu',
+			'three/tsl$': 'three-webgpu/tsl',
+			'three/addons': 'three-webgpu/addons'
 		},
 		fallback: {
 			url: require.resolve('url'),

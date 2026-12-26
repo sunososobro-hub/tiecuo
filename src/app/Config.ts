@@ -40,7 +40,7 @@ const Config = {
 	TerrainNormalMixRange: [10000, 14500],
 	TerrainUsageTextureSize: 512,
 	TerrainUsageTexturePadding: 3,
-	TerrainUsageSDFPasses: 3,
+	TerrainUsageSDFPasses: 4,
 	TerrainDetailUVScale: 64,
 	SlippyMapMinZoom: 0,
 	SlippyMapMaxZoom: 16,
@@ -66,6 +66,13 @@ const Config = {
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'general'
+		},
+		quality: {
+			label: '畫質',
+			status: ['auto', '0', '1', '2', '3'],
+			statusLabels: ['自動', '最高', '高', '中', '低'],
+			statusDefault: 'auto',
+			category: 'graphics'
 		},
 		shadows: {
 			label: '陰影',
@@ -107,7 +114,7 @@ const Config = {
 			category: 'graphics'
 		},
 		bloom: {
-			label: '光暈',
+			label: '光暈、光束',
 			status: ['off', 'on'],
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
@@ -121,7 +128,7 @@ const Config = {
 			category: 'graphics'
 		},
 		ssao: {
-			label: '角落陰影（SSAO）',
+			label: '角落陰影、反彈光',
 			status: ['off', 'on'],
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
@@ -134,6 +141,9 @@ const Config = {
 	],
 	// Set to false to stop asking Nominatim (search and saved-place names) without touching code (#80)
 	NominatimEnabled: true,
+	// false while the game is being made: the newest models, textures and sounds of meshmoor (`v/main.json`).
+	// true for the release: only what meshmoor's games/tiecuo/version.json names (README)
+	LibraryIsPinned: false,
 	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'

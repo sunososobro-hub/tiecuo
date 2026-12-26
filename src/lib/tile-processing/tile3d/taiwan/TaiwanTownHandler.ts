@@ -8,15 +8,15 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
-import getCrosswalks from "~/lib/tile-processing/tile3d/taiwan/crosswalks";
-import getDividers, {DividerArea, Strip} from "~/lib/tile-processing/tile3d/taiwan/dividers";
+import {RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
+import getTrafficLights, {hidesTrafficLight} from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
+import RoadSpace from "~/lib/game/roadSpace";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
-import {getRoadUV} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -54,9 +54,6 @@ const RepeatProbability = 0.35;
 const MaxSlope = 3.5;
 const RetryStep = 1.5;
 
-/** Built-up land: blots of this radius along roads, more of them the more houses there are */
-const BlotRadius: [number, number] = [22, 62];
-const BlotSpacing = 16;
 /** Concrete around a house: up to the road, and a yard behind it */
 const FrontSlab = 0.6;
 const YardDepth: [number, number] = [1.2, 4.5];
@@ -101,6 +98,9 @@ interface Path {
 	roadClass: string | null;
 	id: number;
 	oneway?: number;
+	/** For cars, of any class */
+	isRoadway: boolean;
+	pathClass?: string;
 }
 
 interface House {
@@ -133,8 +133,8 @@ function getOutlineDistance(x: number, z: number, polygon: [number, number][]): 
 export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
-	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
+	private slabs: number[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery' | 'trafficLight'; scale?: number}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -145,7 +145,9 @@ export default class TaiwanTownHandler implements Handler {
 		private readonly tileX: number,
 		private readonly tileY: number,
 		private readonly makeUpHouses: boolean = false,
-		private readonly mappedLots: MappedLot[] = []
+		private readonly mappedLots: MappedLot[] = [],
+		/** Nothing stands on it */
+		private readonly roadShape: RoadShape = null
 	) {
 	}
 
@@ -163,19 +165,19 @@ export default class TaiwanTownHandler implements Handler {
 	private createDrains(paths: Path[], isNearBuilding: (x: number, z: number) => boolean, size: number): TaiwanTownHandler['drains'] {
 		const isWanted = (x: number, z: number): boolean => x >= 0 && z >= 0 && x <= size && z <= size &&
 			isNearBuilding(x, z);
+		// Not across the open mouth of a side street, where the edge of the road goes round the corner
+		const isAtEdge = (x: number, z: number): boolean => isWanted(x, z) && !(this.roadShape?.getDepth(x, z) > GutterWidth * 1.5);
 
 		return [
-			...getGutters(paths, isWanted).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
-			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole})),
-			...getCrosswalks(paths, () => true, size)
-				.map(({line, width}) => ({line, width, repeat: 1, textureId: ProjectedTextures.RoadPaint}))
+			...getGutters(paths, isAtEdge).map(line => ({line, width: GutterWidth, repeat: 1, textureId: ProjectedTextures.DrainGrate})),
+			...getManholes(paths, isWanted).map(line => ({line, width: ManholeSize, repeat: ManholeSize, textureId: ProjectedTextures.Manhole}))
 		];
 	}
 
 	private createDrain({line, width, repeat, textureId}: TaiwanTownHandler['drains'][number]): Tile3DFeature {
 		const builder = new Tile3DProjectedGeometryBuilder();
 
-		builder.setZIndex(textureId === ProjectedTextures.RoadPaint ? ZIndexMap.RoadPaint : ZIndexMap.Drain);
+		builder.setZIndex(ZIndexMap.Drain);
 		builder.addRing(Tile3DRingType.Outer, line.map(([x, z]) => new Vec2(x * this.mercatorScale, z * this.mercatorScale)));
 		builder.addPath({
 			width: width * this.mercatorScale,
@@ -185,48 +187,6 @@ export default class TaiwanTownHandler implements Handler {
 		});
 
 		return builder.getGeometry();
-	}
-
-	/** The middle of roads drawn as two one-way lines, around Taipei 101 only (dividers.ts) */
-	private dividers: {fills: Strip[]; islands: Strip[]} = {fills: [], islands: []};
-
-	private createDividers(paths: Path[], size: number): TaiwanTownHandler['dividers'] {
-		const dividers = getDividers(paths, size, (x, z) => {
-			// x runs north from the south edge of the tile, z east from its west edge
-			const {lat, lon} = MathUtils.tile2degrees(this.tileX + z / size, this.tileY + 1 - x / size, 16);
-
-			return lat > DividerArea.minLat && lat < DividerArea.maxLat &&
-				lon > DividerArea.minLon && lon < DividerArea.maxLon;
-		});
-
-		// Nothing stands on the asphalt beside a divider, or on the divider itself
-		const isClear = ({x, z}: {x: number; z: number}): boolean => dividers.fills.every(({line, width}) =>
-			line.slice(1).every((b, i) => getSegmentDistance(x, z, line[i], b) > width / 2));
-		this.poles = this.poles.filter(isClear);
-		this.scooters = this.scooters.filter(isClear);
-
-		return dividers;
-	}
-
-	private createStrip({line, width}: Strip, textureId: number, zIndex: number): Tile3DFeature[] {
-		const builder = new Tile3DProjectedGeometryBuilder();
-		const isRoad = textureId === ProjectedTextures.AsphaltUnmarkedRoad;
-		const uv = isRoad ? getRoadUV(1, 1) : {minX: 0, maxX: 1};
-
-		builder.setZIndex(zIndex);
-		builder.addRing(Tile3DRingType.Outer, line.map(([x, z]) => new Vec2(x * this.mercatorScale, z * this.mercatorScale)));
-		builder.addPath({
-			width: width * this.mercatorScale,
-			uvFollowRoad: isRoad,
-			uvMinX: uv.minX,
-			uvMaxX: uv.maxX,
-			uvScale: isRoad ? 1 : 10,
-			uvScaleY: isRoad ? 12 : 1,
-			textureId
-		});
-
-		// The mask keeps the ground's own tufts off the asphalt
-		return isRoad ? [builder.getGeometry(), builder.getTerrainMaskGeometry()] : [builder.getGeometry()];
 	}
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
@@ -277,23 +237,11 @@ export default class TaiwanTownHandler implements Handler {
 
 		features.push(...this.drains.map(drain => this.createDrain(drain)));
 
-		for (const fill of this.dividers.fills) {
-			features.push(...this.createStrip(fill, ProjectedTextures.AsphaltUnmarkedRoad, ZIndexMap.RoadwayArea));
-		}
-
-		// A kerb, and grass inside it where there is room
-		for (const {line, width} of this.dividers.islands) {
-			features.push(...this.createStrip({line, width}, ProjectedTextures.Concrete, ZIndexMap.Drain));
-
-			if (width >= 1.2) {
-				features.push(...this.createStrip({line, width: width - 0.5}, ProjectedTextures.ManicuredGrass, ZIndexMap.RoadPaint));
-			}
-		}
-
-		if (this.blots.length > 0) {
+		// The ground turns to concrete, soil and gravel around these, as around the drawn buildings (terrain.frag)
+		if (this.slabs.length > 0) {
 			features.push(<Tile3DTerrainMaskGeometry>{
 				type: 'mask',
-				positionBuffer: new Float32Array(this.blots.map(v => v * this.mercatorScale))
+				positionBuffer: new Float32Array(this.slabs)
 			});
 		}
 
@@ -435,7 +383,7 @@ export default class TaiwanTownHandler implements Handler {
 
 	/** Poles beside roads where buildings are, never on any road or path, in water or against a wall */
 	private createPoles(paths: Path[], isNearBuilding: (x: number, z: number) => boolean, size: number): TaiwanTownHandler['poles'] {
-		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
+		const roadSpace = new RoadSpace(paths);
 		const blocked = new Grid<[number, number][]>();
 		const poleGrid = new Grid<[number, number, number]>();
 		const poles: TaiwanTownHandler['poles'] = [];
@@ -445,17 +393,6 @@ export default class TaiwanTownHandler implements Handler {
 
 		for (const path of paths) {
 			maxWidths.set(getKey(path), Math.max(maxWidths.get(getKey(path)) ?? 0, path.halfWidth));
-
-			for (let i = 0; i < path.points.length - 1; i++) {
-				const [a, b] = [path.points[i], path.points[i + 1]];
-				const reach = path.halfWidth + RoadClearance;
-
-				segments.add(
-					{a, b, reach},
-					Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach,
-					Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach
-				);
-			}
 		}
 
 		for (const {descriptor, rings} of this.collection.areas) {
@@ -491,10 +428,8 @@ export default class TaiwanTownHandler implements Handler {
 				}
 			}
 
-			for (const {a, b, reach} of segments.find(x, z, x, z)) {
-				if (getSegmentDistance(x, z, a, b) < reach) {
-					return false;
-				}
+			if (roadSpace.gap(x, z) < RoadClearance) {
+				return false;
 			}
 
 			for (const polygon of blocked.find(x, z, x, z)) {
@@ -572,7 +507,7 @@ export default class TaiwanTownHandler implements Handler {
 
 	/** Scooters along the road in front of buildings: never on any road or path, in water, in an arcade or in a pole */
 	private createScooters(paths: Path[]): TaiwanTownHandler['scooters'] {
-		const segments = new Grid<{a: [number, number]; b: [number, number]; reach: number}>();
+		const roadSpace = new RoadSpace(paths);
 		const walls = new Grid<{polygon: [number, number][]; isHouse: boolean}>();
 		const scooters: TaiwanTownHandler['scooters'] = [];
 		const parked = new Grid<TaiwanTownHandler['scooters'][number]>();
@@ -584,17 +519,6 @@ export default class TaiwanTownHandler implements Handler {
 
 		for (const path of paths) {
 			maxWidths.set(getKey(path), Math.max(maxWidths.get(getKey(path)) ?? 0, path.halfWidth));
-
-			for (let i = 0; i < path.points.length - 1; i++) {
-				const [a, b] = [path.points[i], path.points[i + 1]];
-				const reach = path.halfWidth + BayGap / 2;
-
-				segments.add(
-					{a, b, reach},
-					Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach,
-					Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach
-				);
-			}
 		}
 
 		for (const {descriptor, rings} of this.collection.areas) {
@@ -620,10 +544,8 @@ export default class TaiwanTownHandler implements Handler {
 				return false;
 			}
 
-			for (const {a, b, reach} of segments.find(x, z, x, z)) {
-				if (getSegmentDistance(x, z, a, b) < reach) {
-					return false;
-				}
+			if (roadSpace.gap(x, z) < BayGap / 2) {
+				return false;
 			}
 
 			for (const {polygon} of walls.find(x, z, x, z)) {
@@ -717,13 +639,16 @@ export default class TaiwanTownHandler implements Handler {
 		const front = house.strip ?? FrontSlab;
 		const builder = new Tile3DProjectedGeometryBuilder();
 
-		builder.addRing(Tile3DRingType.Outer, [
+		const corners = [
 			[-half, front], [half, front], [half, back], [-half, back], [-half, front]
 		].map(([x, z]) => {
 			const [worldX, worldZ] = this.toWorld(house, x, z);
 
 			return new Vec2(worldX * this.mercatorScale, worldZ * this.mercatorScale);
-		}));
+		});
+
+		builder.addRing(Tile3DRingType.Outer, corners);
+		this.slabs.push(...[0, 1, 2, 0, 2, 3].flatMap(i => [corners[i].x, corners[i].y]));
 		builder.setZIndex(ZIndexMap.Construction);
 		builder.addPolygon({
 			height: 0,
@@ -732,44 +657,6 @@ export default class TaiwanTownHandler implements Handler {
 		});
 
 		return builder.getGeometry();
-	}
-
-	/** Land around town roads is concrete, soil and weeds instead of grass: triangles of a mask, overlapping */
-	private createBlots(roads: Path[], density: (x: number, z: number) => number, size: number): number[] {
-		const triangles: number[] = [];
-		const clamp = (v: number): number => Math.min(size, Math.max(0, v));
-
-		for (const {points, id} of roads) {
-			const rnd = new SeededRandom(Math.floor((id % 1e6) * 11 + points[0][0] * 7 + points[0][1] * 5));
-
-			for (let i = 0; i < points.length - 1; i++) {
-				const length = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
-				const steps = Math.ceil(length / BlotSpacing);
-
-				for (let j = 0; j < steps; j++) {
-					const t = (j + rnd.generate()) / steps;
-					const x = points[i][0] + (points[i + 1][0] - points[i][0]) * t;
-					const z = points[i][1] + (points[i + 1][1] - points[i][1]) * t;
-					const radius = BlotRadius[0] + rnd.generate() * (BlotRadius[1] - BlotRadius[0]);
-					const turn = rnd.generate() * Math.PI;
-
-					if (rnd.generate() > density(x, z) * 1.5) {
-						continue;
-					}
-
-					const corners = Array.from({length: 7}, (_, k) => [
-						clamp(x + Math.cos(turn + k * Math.PI * 2 / 7) * radius),
-						clamp(z + Math.sin(turn + k * Math.PI * 2 / 7) * radius)
-					]);
-
-					for (let k = 1; k < 6; k++) {
-						triangles.push(...corners[0], ...corners[k + 1], ...corners[k]);
-					}
-				}
-			}
-		}
-
-		return triangles;
 	}
 
 	private toWorld({x, z, fx, fz}: House, localX: number, localZ: number): [number, number] {
@@ -797,7 +684,9 @@ export default class TaiwanTownHandler implements Handler {
 				clearance: isRailway ? RailwayClearance : RoadClearance,
 				roadClass: isRoad ? descriptor.roadClass : null,
 				id: osmReference?.id || 0,
-				oneway: !isRoad ? 0 : descriptor.lanesBackward === 0 ? 1 : descriptor.lanesForward === 0 ? -1 : 0
+				isRoadway: descriptor.pathType === 'roadway',
+				pathClass: descriptor.roadClass,
+				oneway: descriptor.pathType !== 'roadway' ? 0 : descriptor.lanesBackward === 0 ? 1 : descriptor.lanesForward === 0 ? -1 : 0
 			});
 		}
 
@@ -811,7 +700,6 @@ export default class TaiwanTownHandler implements Handler {
 		const roadDensity = this.getDensityMap(roads, size);
 		const isNearBuilding = this.getBuildingTest();
 		const density = (x: number, z: number): number => isNearBuilding(x, z) ? roadDensity(x, z) : 0;
-		this.blots = this.createBlots(roads, density, size);
 
 		this.drains = this.createDrains(paths, isNearBuilding, size);
 
@@ -829,9 +717,19 @@ export default class TaiwanTownHandler implements Handler {
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
+			// Before the trees and scooters: those make room for them
+			const signals = this.collection.nodes.filter(({descriptor}) => descriptor.type === 'trafficSignals')
+				.map(({x, y}) => <[number, number]>[x / this.mercatorScale, y / this.mercatorScale]);
+			const standing = this.poles.slice();
+			const lights = getTrafficLights(signals, paths, (x, z) =>
+				standing.some(pole => Math.hypot(pole.x - x, pole.z - z) < 1.5) ||
+				// Behind the kerb, which goes round the corner
+				this.roadShape?.getDepth(x, z) > -RoadClearance ||
+				blocked.some(polygon => isInsidePolygon(x, z, polygon)), size);
+			this.poles.push(...lights.map(light => ({...light, y: 0, type: <const>'trafficLight'})));
 			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
 				// in town only, like the poles: a country road is not lined with them
-				.filter(tree => isNearBuilding(tree.x, tree.z))
+				.filter(tree => isNearBuilding(tree.x, tree.z) && !hidesTrafficLight(tree, lights))
 				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
 			this.scooters = this.createScooters(paths);
 			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
@@ -839,8 +737,14 @@ export default class TaiwanTownHandler implements Handler {
 			])));
 			this.poles.push(...getWeeds(isNearBuilding, paths, mapped, [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
 				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
-			// After the poles and scooters: it clears its own asphalt of them
-			this.dividers = this.createDividers(paths, size);
+
+			if (this.roadShape) {
+				const isClear = ({x, z}: {x: number; z: number}): boolean => this.roadShape.getDepth(x, z) < -RoadClearance;
+
+				this.poles = this.poles.filter(pole => pole.type === 'trafficLight' || isClear(pole));
+				this.scooters = this.scooters.filter(isClear);
+			}
+
 			return [];
 		}
 

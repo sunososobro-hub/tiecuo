@@ -1,0 +1,113 @@
+# 換引擎：three.js + WebGPU（#224）
+
+so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新引擎在 `main`、是預設，畫面的單直接做進 `main`。
+
+## 怎麼開
+
+預設就是新引擎。網址加 `?engine=old` 回舊引擎（先不拆）。新引擎下載不到、啟動 30 秒沒好、或開頭出錯，會自己換成 `?engine=old` 重開（`engineChoice.ts`）。
+
+- `&gpu=webgl`：假裝沒有 WebGPU，看退回 WebGL2 的樣子（平常會自己退）
+- `&fps`：畫面下方顯示引擎、畫質、畫了幾次、每秒幾格、最慢一格。**點一下就複製整份紀錄**（最慢的 20 格各在忙什麼、中途編了幾個著色器）。舊引擎也能用，兩邊比就看這個
+- 拍圖：`ENGINE=three node tools/preview.mjs <資料夾> …`（WebGPU）；加 `GPU=webgl` 快很多，看樣子用這個就好
+
+## 怎麼加一種東西
+
+1. 自己開一個檔 `src/app/three/<名字>.ts`，輸出 `(context: ThreeContext) => ThreePart`（型別在 `parts.ts`），在 `parts.ts` 的 `ThreeParts` 加一行。`ThreeRenderSystem.ts` 不用動。
+2. 跟著圖磚走的：`addTile(tile, group)` 把 mesh 加進 `group`，座標是圖磚裡的（x 北、z 東，公尺）；`removeTile` 釋放 geometry。不屬於圖磚的：加進 `context.world`，用 Mercator 公尺，跟 `Tile.position` 一樣。
+3. 貼地的東西：高度在頂點著色器算，用 `materials.shape.getAt(xz, ring)`；一般物件用資料層給的 y 就好。
+4. 材質用 `MeshStandardNodeMaterial`；貼圖顏色先過 `toLinear`。地面雜訊和混色在 `groundNodes.ts`。鏤空用 `maskNode`，不要用 `Discard`，不然影子是一整塊方的。`If` 裡取貼圖一定要給 `.grad()`，WebGPU 不准不給。
+5. 只是同一個模型放很多份：不用寫新引擎的程式，照舊 `SceneSystem.addInstancedObject`，兩個引擎都會畫。
+
+`mesh.receiveShadow`、`castShadow` 要自己開。three.js 的型別都是 `any`（它的型別要新版 TypeScript）。
+
+## 怎麼不拖慢（#285）
+
+- **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
+- **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
+- **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
+- **量**：`?fps`。沒有顯示卡時：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
+
+## 上線時還少的（2026-12-26）
+
+- 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標），舊引擎也沒有；要做路名得先有資料來源
+- TAA、景深
+- 水面的反射和流動（#248）
+- 設定裡上面這幾項的開關在新引擎沒作用
+
+## 光（#281）
+
+- 太陽、天空、星月、陰影裡的光、霧、色調全在 partmoor 的 `outdoor`；`light.ts` 只告訴它幾點、地面多高、設定開了什麼。要調顏色改那邊的 `OUTDOOR_KEYS`（太陽每個高度一列），不要在材質裡補光。
+- **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
+- 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
+- 晚上 `context.sun` 是月亮；影子照畫。
+- 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
+- 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
+- 反彈光（同一個開關）：陰影裡的點往四周問影子圖有沒有曬到，靠近曬到的地面就亮一點、暖一點。光暈、光束（設定「光暈、光束」）只在太陽低或晚上畫。這幾樣在畫質「最高、高」才有，手機都沒有。
+- 拍一整天：`TIME=2026-12-25T23:20Z,2026-12-26T04:00Z,…` 逗號分開，一次載入拍好幾張；`MOUNTAINS=1` 加假的遠山。
+
+## 盤點：什麼留、什麼換
+
+| 層 | 在哪 | 怎麼辦 |
+|---|---|---|
+| 圖磚、OSM、生成規則 | `lib/tile-processing`、`app/world/worker` | 留。吐出來的就是頂點陣列（`Tile3DBuffers`），新引擎直接吃 |
+| 地形高度 | `app/terrain` 的載入器 | 留。高度在 CPU 上本來就有一份 |
+| 帳本、遊戲規則 | `lib/game` | 留 |
+| 走路、碰撞、鏡頭、時間 | `app/controls`、`MapTimeSystem` | 留。相機是自己的，每格抄進 three 的相機 |
+| 場景 | `SceneSystem`、`app/objects` | 留資料，不用它建 GPU 緩衝（`updateMesh`、`draw`） |
+| 介面 | `app/ui` | 留 |
+| 畫面 | `app/render`（14 個 pass）、`lib/renderer`、`lib/render-graph`、`resources/shaders`（88 個檔） | 換，見下表 |
+
+接縫只有一個：`App.ts` 選 `RenderSystem` 或 `ThreeRenderSystem`。
+
+## 畫面一項一項搬
+
+| 現有的 | 新引擎的做法 | 段 |
+|---|---|---|
+| 地面六圈 + 地形高度 | 一張高度圖陣列，頂點著色器讀 | 1 |
+| 地面混色（草、土、水泥、碎石） | TSL 重寫 `terrain.frag`、`ground.glsl` | 1 |
+| 房子（`extruded`）、窗光 | TSL 材質 + 貼圖陣列 | 1 |
+| 路、標線（`projected`） | TSL 重寫 `wearRoad` | 1 |
+| 透天厝、電線杆、樹、機車、人（實例） | `InstancedBufferGeometry` + TSL | 1 |
+| 太陽影子 | three 的 `CSMShadowNode` | 1 |
+| 天空、遠處的霧 | partmoor `outdoor`（#281） | 1 → 2 ☑ |
+| 圍牆、樹籬（`hugging`） | 跟路同一套 | 1 |
+| 水面、河岸 | 重寫 `water.glsl`、`bank.glsl` | 2 |
+| 環境反光、SSAO、TAA、光暈、景深 | three 的 TSL 後製節點 | 2 |
+| 手、室內、門 | 手要自己的投影；室內跟房子同材質 | 2 |
+| 2D 地圖模式、飛機、星空、月光（地圖文字見下面，不用搬） | 重寫 | 3 |
+| 效能：遮擋剔除、GPU 實例剔除、貼圖壓縮（KTX2） | WebGPU 才做得到的 | 3 |
+| 拿掉舊引擎（預設已是 three） | 全部不輸現在、so 哥看過之後 | 4 |
+
+## 檔案
+
+| 檔 | 做什麼 |
+|---|---|
+| `ThreeRenderSystem.ts` | 接到遊戲：相機、光、天空、圖磚進出、實例 |
+| `materials.ts`、`groundNodes.ts` | 所有材質（TSL）；一份程式 WebGPU 和 WebGL2 都能跑 |
+| `GroundHeights.ts`、`ringGrid.ts` | 地面六圈的高度和格子 |
+| `BuiltUpLand.ts` | 哪裡是房子和路邊（水泥、碎石） |
+| `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
+| `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
+| `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
+| `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
+| `parts.ts` | 掛新東西的地方 |
+| `PictureQuality.ts` | 四級畫質和自動升降 |
+| `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
+| `hands.ts` | 第一人稱的手和手上的武器 |
+| `flatMap.ts` | 拉很遠時的 2D 地圖 |
+
+## 人怎麼動（#234）
+
+- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。舊引擎還是輪播靜態模型。
+- 算骨架的是 partmoor 的 `motion`：照真的速度混合站、走、跑，腳踩住不滑，肩膀和手比屁股晚一點。要改走法去改 partmoor，不要改 `partmoor/` 裡的複製品。
+- 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
+- **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
+- 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
+
+## 跟舊引擎不一樣的地方
+
+- 座標：以「支點」為原點（鏡頭離開 2 公里就搬），不是以鏡頭為原點，所以圖磚不用每格重算
+- 遠的影子兩格、四格才重畫一次；草叢、盆栽、電線沒有影子
+- three.js 用 0.188（套件名 `three-webgpu`）；`/street/` 還是 0.170，兩個不相干

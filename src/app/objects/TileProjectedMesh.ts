@@ -23,6 +23,10 @@ export default class TileProjectedMesh extends RenderableObject3D {
 		);
 	}
 
+	public get data(): Tile3DBuffersProjected {
+		return this.buffers;
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null;
 	}

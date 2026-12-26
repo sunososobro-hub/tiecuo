@@ -95,7 +95,8 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		}
 
 		if (best) {
-			dead.goal = {x: best.x, z: best.z, left: Interest};
+			// what was heard from far off is walked to all the way
+			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / ShambleSpeed)};
 			calls.push(dead);
 		} else if (!dead.goal && world.light && world.night &&
 			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= LightReach * scale) {
@@ -119,7 +120,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.heading += (random() - 0.5) * seconds;
 		}
 
-		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.7 * scale;
+		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		const step = near ? 0 : ShambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
@@ -156,7 +157,8 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 }
 
 /** 估：打幾下才倒 */
-export const BlowsToFell = {knife: 3, tool: 2};
+export const BlowsToFell = {hand: 6, knife: 3, tool: 2, bat: 2, pistol: 1, rifle: 1};
+export type Weapon = keyof typeof BlowsToFell;
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;
 /** How far off a fight is heard, metres */
@@ -181,7 +183,7 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 }
 
 /** One blow, which also drives it back. True when it is down, and gone from the herd */
-export function strikeDead(herd: Dead[], target: Dead, weapon: 'knife' | 'tool', x: number, z: number, scale: number): boolean {
+export function strikeDead(herd: Dead[], target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
 	target.x += Math.sin(away) * 0.6 * scale;

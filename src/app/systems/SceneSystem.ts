@@ -20,14 +20,17 @@ import InstancedTree from "~/app/objects/InstancedTree";
 import AdvancedInstancedObject from "~/app/objects/AdvancedInstancedObject";
 import InstancedObject from "~/app/objects/InstancedObject";
 import Config from "~/app/Config";
-import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {HouseMidDistance, HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
-import ShopSignModels from "~/app/objects/models/ShopSignModels";
+import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
+import Plants, {TileInstances} from "~/app/objects/Plants";
+import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 
 interface SceneObjects {
 	wrapper: Object3D;
@@ -46,14 +49,17 @@ interface SceneObjects {
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
 	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'flowerPot',
-	'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
+	'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 
 export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
 	public pivotDelta: Vec2 = new Vec2();
+	/** How far away houses turn into plain ones, of the usual distance: less on a slow graphics card */
+	public houseReach: number = 1;
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
+	private plants: Plants = null;
 
 	public postInit(): void {
 		this.initScene();
@@ -109,12 +115,20 @@ export default class SceneSystem extends System {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
 		}
 
-		ShopSignModels.getModels().forEach((model, i) => {
-			this.objects.instancedObjects.set(`shopSign${i}`, new GenericInstancedObject(model));
-		});
+		for (let i = 0; i < ShopSignCount; i++) {
+			const model = `shopSign${String(i + 1).padStart(2, '0')}`;
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(model));
+
+			this.objects.instancedObjects.set(`shopSign${i}`, object);
+			this.waitingModels.set(`shopSign${i}`, () => ModelManager.loadExactColors(model)
+				.then(loaded => object.setModel(loaded))
+				.catch(e => console.error(e)));
+		}
 
 		for (let i = 0; i < ScooterColors.length; i++) {
-			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			for (const name of [`scooter${i}`, `scooter${i}Far`]) {
+				this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			}
 		}
 
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
@@ -141,17 +155,45 @@ export default class SceneSystem extends System {
 		// The rest is downloaded when the first one of its kind is there to be seen (#7)
 		let scooters: Promise<void> = null;
 		const loadScooters = (): Promise<void> => scooters ??= ModelManager.loadScooters()
-			.then(models => models.forEach((model, i) => this.objects.instancedObjects.get(`scooter${i}`).setModel(model)))
+			.then(models => models.forEach(({parked, far}, i) => {
+				this.objects.instancedObjects.get(`scooter${i}`).setModel(parked);
+				this.objects.instancedObjects.get(`scooter${i}Far`).setModel(far);
+			}))
 			.catch(e => console.error(e));
 
 		for (let i = 0; i < ScooterColors.length; i++) {
 			this.waitingModels.set(`scooter${i}`, loadScooters);
+			this.waitingModels.set(`scooter${i}Far`, loadScooters);
 		}
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
 			this.waitingModels.set(name, () => ModelManager.loadModel(name)
 				.then(model => this.objects.instancedObjects.get(name).setModel(model))
 				.catch(e => console.error(e)));
+		}
+
+		this.waitForPlants();
+	}
+
+	/** The models of objects/models/plantList.ts. The simple ones of before stay for when the library cannot be reached */
+	private waitForPlants(): void {
+		const fallbacks = PlantSources.map(name => this.waitingModels.get(name)).filter(Boolean);
+		let loading: Promise<void> = null;
+		const load = (): Promise<void> => loading ??= Plants.load()
+			.then(plants => {
+				this.plants = plants;
+
+				for (const [name, object] of plants.getObjects()) {
+					this.addInstancedObject(name, object);
+				}
+			})
+			.catch(async e => {
+				console.warn('No plants from the model library', e);
+				await Promise.all(fallbacks.map(fallback => fallback()));
+			});
+
+		for (const name of PlantSources) {
+			this.waitingModels.set(name, load);
 		}
 	}
 
@@ -239,12 +281,14 @@ export default class SceneSystem extends System {
 		{source, range, noShadow}: LODConfig,
 		tiles: Tile[],
 		camera: Camera,
-		origin: Vec2
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean
 	): void {
 		const isShadow = camera !== this.objects.camera;
 		const {x, y, z} = this.objects.camera.position;
-		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : range[0]);
-		const to = range[1];
+		const reach = (distance: number): number => distance === HouseMidDistance ? distance * this.houseReach : distance;
+		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
+		const to = reach(range[1]);
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
 		const buffers: Float32Array[] = [];
 
@@ -254,7 +298,7 @@ export default class SceneSystem extends System {
 			if (
 				!bbox || tile.distanceToCamera - tileRadius > to ||
 				Math.hypot(tile.distanceToCamera + tileRadius, y) < from ||
-				!camera.isFrustumIntersectsBoundingBox(bbox.toSpace(tile.matrixWorld))
+				!isSeen(bbox.toSpace(tile.matrixWorld))
 			) {
 				continue;
 			}
@@ -290,7 +334,8 @@ export default class SceneSystem extends System {
 	public updateInstancedObjectsBuffers(
 		tiles: Tile[],
 		camera: Camera,
-		origin: Vec2
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean = (box): boolean => camera.isFrustumIntersectsBoundingBox(box)
 	): void {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
@@ -302,11 +347,11 @@ export default class SceneSystem extends System {
 			}
 
 			if (config.source) {
-				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin);
+				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin, isSeen);
 				continue;
 			}
 
-			let count = 0;
+			const tileInstances: TileInstances[] = [];
 
 			for (const tile of tiles) {
 				const bbox0 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 0);
@@ -316,14 +361,14 @@ export default class SceneSystem extends System {
 				}
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox0.toSpace(tile.matrixWorld)) &&
+					isSeen(bbox0.toSpace(tile.matrixWorld)) &&
 					tile.distanceToCamera < config.LOD0MaxDistance
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 0, origin);
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 
 					continue;
@@ -332,14 +377,14 @@ export default class SceneSystem extends System {
 				const bbox1 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 1);
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox1.toSpace(tile.matrixWorld)) &&
+					isSeen(bbox1.toSpace(tile.matrixWorld)) &&
 					tile.distanceToCamera < config.LOD1MaxDistance
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 1, origin);
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 				}
 			}
@@ -349,7 +394,12 @@ export default class SceneSystem extends System {
 			instancedObject.updateMatrixWorld();
 
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
-			instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+			// Loaded plants draw these themselves and leave only what stays a flat picture or a simple model
+			const isPlant = this.plants !== null && PlantSources.includes(name);
+
+			instancedObject.setInstancesInterleavedBuffer(isPlant ? this.plants.place(
+				name as PlantSource, tileInstances, this.objects.camera.position, origin, camera !== this.objects.camera
+			) : mergedBuffer);
 			this.loadIfSeen(name, mergedBuffer);
 		}
 	}

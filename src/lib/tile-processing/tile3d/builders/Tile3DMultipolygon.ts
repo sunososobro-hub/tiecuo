@@ -246,6 +246,7 @@ export default class Tile3DMultipolygon {
 		return this.cachedPoleOfInaccessibility;
 	}
 
+	/** One point anywhere in each covered cell: kept near the middle of the cell they stand in rows */
 	public populateWithPoints(resolution: number, tileSize: number): Vec2[] {
 		const tiles = this.getCoveredTiles(resolution, tileSize);
 		const points: Vec2[] = [];
@@ -253,8 +254,8 @@ export default class Tile3DMultipolygon {
 		for (const tile of tiles) {
 			const [x, y] = tile.split(' ').map(v => +v);
 			const point = new Vec2(
-				(x + 0.75 - Math.random() * 0.5) / resolution * tileSize,
-				(y + 0.75 - Math.random() * 0.5) / resolution * tileSize,
+				(x + Math.random()) / resolution * tileSize,
+				(y + Math.random()) / resolution * tileSize,
 			);
 
 			let isInMultipolygon = true;

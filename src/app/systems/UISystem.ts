@@ -104,6 +104,9 @@ export default class UISystem extends System {
 			setFlightSpeed: (speed: number) => {
 				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
 			},
+			toggleThirdPerson: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleThirdPerson();
+			},
 			setCrouchToggled: (value: boolean) => {
 				this.systemManager.getSystem(ControlsSystem).setCrouchToggled(value);
 			},
@@ -166,6 +169,12 @@ export default class UISystem extends System {
 
 	private getRenderGraph(): RenderGraphSnapshot {
 		const renderSystem = this.systemManager.getSystem(RenderSystem);
+
+		// The new engine has no render graph
+		if (!renderSystem) {
+			return null;
+		}
+
 		const sourceGraph = renderSystem.getLastRenderGraph();
 		const sourcePassList = renderSystem.getLastRenderGraphPassList();
 

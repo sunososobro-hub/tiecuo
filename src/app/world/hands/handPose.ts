@@ -1,4 +1,6 @@
 import Mat4 from "~/lib/math/Mat4";
+import {ArmKind} from "~/lib/game/arms";
+import getHeldPose, {HeldPose} from "./heldWeapon";
 
 // How the two hands hang in front of the eyes and swing with the steps: the numbers of `createHands` in src/street/people.js
 
@@ -9,6 +11,11 @@ const FullSwingSpeed = 3;
 /** Looking down by more than this brings the hands up, radians */
 const RaisePitch = 0.25;
 const MaxRaise = 0.5;
+/** A blow is over in about 0.3 s: per second */
+const PunchRate = 3.2;
+/** Something new comes up from below in this many seconds, from this far down, metres */
+const DrawSeconds = 0.3;
+const DrawDepth = 0.3;
 
 export interface Arm {
 	/** Left is -1, right is 1 */
@@ -21,6 +28,45 @@ export default class HandPose {
 	private swing: number = 0;
 	private swingSize: number = 0;
 	private raise: number = 0;
+	private punch: number = 0;
+	/** How far into the blow the right hand is, 0 at rest and 1 stretched out */
+	public jab: number = 0;
+
+	private held: ArmKind = null;
+	private sinceBlow: number = Infinity;
+	/** Not drawn yet: however slow the device, its first moment is seen (the fire at a muzzle) */
+	private isNewBlow: boolean = false;
+	private sinceDrawn: number = Infinity;
+
+	public throwPunch(): void {
+		this.punch = 1;
+		this.isNewBlow = true;
+	}
+
+	/** What the hands close around, null when they are empty */
+	public hold(held: ArmKind | null): void {
+		if (held !== this.held) {
+			this.held = held;
+			this.sinceDrawn = 0;
+			this.sinceBlow = Infinity;
+		}
+	}
+
+	/** The hands around what they hold, after `update`; null when they are empty */
+	public getHeld(aspect: number): HeldPose | null {
+		if (!this.held) {
+			return null;
+		}
+
+		const size = this.swingSize;
+		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth;
+
+		return getHeldPose(this.held, this.sinceBlow, [
+			Math.sin(this.swing / 2) * size * 0.012,
+			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05,
+			Math.sin(this.swing) * size * 0.012
+		], aspect);
+	}
 
 	/**
 	 * @param speed meters per second, really moved
@@ -33,6 +79,12 @@ export default class HandPose {
 		const raiseTarget = Math.max(0, Math.min(MaxRaise, pitch - RaisePitch));
 		this.raise += (raiseTarget - this.raise) * Math.min(1, deltaTime * 7);
 
+		this.sinceBlow = this.isNewBlow ? 0 : this.sinceBlow + deltaTime;
+		this.isNewBlow = false;
+		this.sinceDrawn += deltaTime;
+		this.punch = Math.max(0, this.punch - deltaTime * PunchRate);
+		this.jab = Math.sin(this.punch * Math.PI);
+
 		return [1, -1].map(side => ({side, matrix: this.getMatrix(side, aspect)}));
 	}
 
@@ -40,6 +92,9 @@ export default class HandPose {
 		this.swing = 0;
 		this.swingSize = 0;
 		this.raise = 0;
+		this.punch = 0;
+		this.jab = 0;
+		this.sinceBlow = Infinity;
 	}
 
 	private getMatrix(side: number, aspect: number): Mat4 {
@@ -49,7 +104,7 @@ export default class HandPose {
 		const swing = Math.sin(this.swing + (side > 0 ? 0 : Math.PI)) * swingSize;
 		const x = side * (width * 1.2 - raise * (isUpright ? 0.02 : 0.08));
 		const y = -0.31 + raise * 0.13 + Math.abs(Math.cos(this.swing)) * swingSize * 0.012;
-		const z = -0.52 + swing * 0.05 - raise * 0.02;
+		const z = -0.52 + swing * 0.05 - raise * 0.02 - this.jab * (side > 0 ? 0.2 : 0.08);
 
 		let matrix = Mat4.translation(x, y, z);
 		matrix = Mat4.xRotate(matrix, 0.32 + raise * 0.5 + swing * 0.1);

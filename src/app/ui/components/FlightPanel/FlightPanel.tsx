@@ -3,6 +3,7 @@ import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import devTools from "~/app/ui/devTools";
+import FoldingHint from "./FoldingHint";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -29,7 +30,7 @@ const CrouchButton: React.FC = () => {
 	const [isCrouching, setCrouching] = useState(false);
 
 	return <button
-		className={styles.button + ' ' + styles.crouch}
+		className={styles.button + ' ' + styles.touchOnly}
 		aria-pressed={isCrouching}
 		onClick={(): void => {
 			actions.setCrouchToggled(!isCrouching);
@@ -72,16 +73,22 @@ const FlightPanel: React.FC = () => {
 				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : '回飛行'}
 			</button>
 			{walkState === 'walking' && <CrouchButton/>}
-			<div className={styles.hint}>
-				{
-					walkState === 'placing' ? '點地面，就站到那裡' :
-					walkState === 'landing' ? '載入中，馬上落地…' :
-					walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲' :
-					isFlying ?
-						'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
-						'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
-				}
-			</div>
+			{walkState === 'walking' && <button
+				className={styles.button}
+				onClick={(e): void => {
+					// Keep the keys for walking: a focused button would take Space and Enter
+					e.currentTarget.blur();
+					actions.toggleThirdPerson();
+				}}
+			>換視角</button>}
+			<FoldingHint key={`${walkState}-${isFlying}`} text={
+				walkState === 'placing' ? '點地面，就站到那裡' :
+				walkState === 'landing' ? '載入中，馬上落地…' :
+				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲，V 換視角' :
+				isFlying ?
+					'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
+					'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
+			}/>
 			<div className={styles.touchHint + (walkState === 'walking' ? ' ' + styles['touchHint--fade'] : '')}>
 				{
 					!isFlying ? '點地面，就站到那裡' :

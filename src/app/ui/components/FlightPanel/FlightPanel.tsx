@@ -73,8 +73,12 @@ const FlightPanel: React.FC = () => {
 			</button>
 			{walkState === 'walking' && <CrouchButton/>}
 			{walkState === 'walking' && <button
-				className={styles.button + ' ' + styles.touchOnly}
-				onClick={(): void => actions.toggleThirdPerson()}
+				className={styles.button}
+				onClick={(e): void => {
+					// Keep the keys for walking: a focused button would take Space and Enter
+					e.currentTarget.blur();
+					actions.toggleThirdPerson();
+				}}
 			>換視角</button>}
 			<div className={styles.hint}>
 				{

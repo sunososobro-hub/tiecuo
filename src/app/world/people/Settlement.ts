@@ -9,6 +9,7 @@ export interface SettlementTile {
 	position: {x: number; z: number};
 	extrudedMesh?: {positions: Float32Array; data?: {textureIdBuffer: Uint8Array}};
 	buildingOffsetMap?: Map<number, [number, number]>;
+	nonHomes?: Set<number>;
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -77,10 +78,10 @@ export default class Settlement {
 
 	/** One building with its people, given by the box around it */
 	private addHome(
-		houses: Houses, id: number, area: number, levels: number, minX: number, maxX: number, minZ: number, maxZ: number
+		houses: Houses, id: number, area: number, levels: number, minX: number, maxX: number, minZ: number, maxZ: number, noHome: boolean = false
 	): void {
 		this.add(houses, minX, maxX, minZ, maxZ);
-		const building = {id: id % TypeUnit, osmType: Math.floor(id / TypeUnit), area, levels};
+		const building = {id: id % TypeUnit, osmType: Math.floor(id / TypeUnit), area, levels, noHome};
 		houses.homes.push({
 			id,
 			x: (minX + maxX) / 2,
@@ -109,7 +110,7 @@ export default class Settlement {
 				positions, start, size, this.scale, tile.extrudedMesh.data?.textureIdBuffer
 			);
 
-			this.addHome(houses, packedId, area, levels, minX, maxX, minZ, maxZ);
+			this.addHome(houses, packedId, area, levels, minX, maxX, minZ, maxZ, tile.nonHomes?.has(packedId));
 		}
 
 		// townhouses made of parts: x, y, z of the middle of the front, scale, rotation
@@ -177,6 +178,11 @@ export default class Settlement {
 		}
 
 		return count;
+	}
+
+	/** How many people live within the radius */
+	public countResidents(x: number, z: number, radius: number): number {
+		return this.getHomes(x, z, radius).reduce((sum, home) => sum + home.residents.length, 0);
 	}
 
 	/** The buildings around a point with the people who live there, always the same ones. World coordinates */

@@ -20,7 +20,7 @@ import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement, {Home} from "../world/people/Settlement";
 import {describeOffer, findShop, Offer, takeFood} from "../../lib/game/foraging";
-import {getPlaces} from "../../lib/game/survival";
+import {getPlaces, setCounts} from "../../lib/game/survival";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -41,6 +41,9 @@ const TalkPause = 6;
 const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
 
 /** Where this browser keeps the player's game, and how often it is written, seconds */
+/** 左上角「活人」算多遠以內的住戶，公尺；多久算一次，秒 */
+const CountRadius = 300;
+const CountEvery = 1;
 const SaveKey = 'survival';
 const SaveEvery = 5;
 
@@ -59,6 +62,7 @@ export default class PeopleSystem extends System {
 	private player: {x: number; z: number; heading: number; phase: number} = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
+	private countWait: number = 0;
 	private readonly survivor = createSurvivor();
 	/** The shop the player stands at, only while on foot */
 	private offer: Offer = null;
@@ -242,6 +246,20 @@ export default class PeopleSystem extends System {
 		this.talkWait = TalkPause;
 	}
 
+	/** The living around the player, from the book of households. Nobody is infected or dead on the map yet */
+	private countAlive(x: number, z: number, scale: number, deltaTime: number): void {
+		this.countWait -= deltaTime;
+
+		if (this.countWait > 0) {
+			return;
+		}
+
+		this.countWait = CountEvery;
+		const alive = this.settlement.countResidents(x, z, CountRadius * scale);
+		// no building loaded yet is not the same as nobody
+		setCounts(alive > 0 ? {alive, infected: 0, zombie: 0} : null);
+	}
+
 	/** The player's line of numbers, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
 		this.home = this.home ?? {x, z};
@@ -327,6 +345,7 @@ export default class PeopleSystem extends System {
 			// everybody shelters at home and eats what is there (#36)
 			setDaysSheltered(gameSupplies, this.story.time / DAY);
 			this.talk(x, z, scale, step);
+			this.countAlive(x, z, scale, step);
 			this.view.countdown(countdownText(DAY - this.story.time));
 
 			// hunger only runs while one is on foot

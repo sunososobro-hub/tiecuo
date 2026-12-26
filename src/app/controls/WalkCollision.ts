@@ -45,6 +45,7 @@ export interface CollisionTile {
 	/** What is left of buildings with a shop in them, and the shops (#243) */
 	cutBuildings?: Map<number, Vertex[]>;
 	shopTriangles?: Float32Array[];
+	shopFloors?: {floor: number[][][]; floorHeight: number}[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -475,7 +476,7 @@ export default class WalkCollision {
 		}
 	}
 
-	/** The floor of an opened building under the feet, or null outside */
+	/** The floor of an opened building or the pavement of a shop under the feet, or null outside */
 	public getFloorHeight(x: number, z: number, feet: number): number | null {
 		for (const tile of this.getTiles()) {
 			const localX = x - tile.position.x;
@@ -484,6 +485,12 @@ export default class WalkCollision {
 			for (const interior of tile.interiors ?? []) {
 				if (Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor)) {
 					return interior.floorHeight;
+				}
+			}
+
+			for (const {floor, floorHeight} of tile.shopFloors ?? []) {
+				if (Math.abs(floorHeight - feet) < FloorReach && isOnFloor(localX, localZ, floor)) {
+					return floorHeight;
 				}
 			}
 		}

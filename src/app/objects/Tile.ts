@@ -74,6 +74,8 @@ export default class Tile extends Object3D {
 	public readonly cutBuildings: Map<number, Vertex[]> = new Map();
 	/** The shops, for walking into them: nine numbers per triangle, in tile coordinates */
 	public readonly shopTriangles: Float32Array[] = [];
+	/** The pavements the shops stand on, seen from above, and how high they are */
+	public readonly shopFloors: {floor: number[][][]; floorHeight: number}[] = [];
 
 	public readonly usedHeightTiles: Vec2[] = [];
 

@@ -34,6 +34,8 @@ const RetryAfter = 30000;
 const MaxShops = 60;
 /** No height of the ground is known up to this far from the middle of a shop on a slope: the models go 1 m into the ground */
 const MaxSlope = 0.9;
+/** Metres, of the ground plate all models stand on */
+const PavementHeight = 0.11;
 /** Metres before the numbers get so large that things shake */
 const OriginReach = 1000;
 /** `?stores` puts one of each kind into the buildings around the start of the game, to look at them all */
@@ -290,21 +292,29 @@ export default class StoreSystem extends System {
 		return this.systemManager.getSystem(SceneSystem).objects.instancedObjects.get(name).model;
 	}
 
-	/** The triangles of a shop in the coordinates of its tile */
-	private getTriangles({x, y, z, rotation, scale, model}: Shop): Float32Array {
+	/** What one walks into and stands on, in the coordinates of the tile. The pavement is stepped onto, not walked into */
+	private addToWalk(tile: Tile, {x, y, z, rotation, scale, model, half, back, edge}: Shop): void {
 		const {position, indices} = this.models.get(model);
-		const [fx, fz] = [Math.sin(rotation) * scale, Math.cos(rotation) * scale];
-		const triangles = new Float32Array(indices.length * 3);
+		const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+		const place = (px: number, pz: number): [number, number] => [x + fz * px + fx * pz, z - fx * px + fz * pz];
+		const triangles: number[] = [];
 
-		indices.forEach((index, i) => {
-			const [px, py, pz] = position.subarray(index * 3, index * 3 + 3);
+		for (let i = 0; i < indices.length; i += 3) {
+			const corners = [indices[i], indices[i + 1], indices[i + 2]].map(index => position.subarray(index * 3, index * 3 + 3));
 
-			triangles[i * 3] = x + fz * px + fx * pz;
-			triangles[i * 3 + 1] = y + py * scale;
-			triangles[i * 3 + 2] = z - fx * px + fz * pz;
-		});
+			if (corners.some(corner => corner[1] > PavementHeight * 2)) {
+				for (const [px, py, pz] of corners) {
+					const [tileX, tileZ] = place(px * scale, pz * scale);
 
-		return triangles;
+					triangles.push(tileX, y + py * scale, tileZ);
+				}
+			}
+		}
+
+		const [a, b, c, d] = [place(-half, back), place(half, back), place(half, edge), place(-half, edge)];
+
+		tile.shopTriangles.push(new Float32Array(triangles));
+		tile.shopFloors.push({floor: [[a, b, c], [a, c, d]], floorHeight: y + PavementHeight * scale});
 	}
 
 	private look(): void {
@@ -372,7 +382,7 @@ export default class StoreSystem extends System {
 			entry.shops = shops.filter(shop => this.models.has(shop.model));
 
 			for (const shop of entry.shops) {
-				tile.shopTriangles.push(this.getTriangles(shop));
+				this.addToWalk(tile, shop);
 			}
 
 			for (const other of this.systemManager.getSystem(TileSystem).tiles.values()) {

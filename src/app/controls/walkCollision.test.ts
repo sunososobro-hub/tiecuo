@@ -1,5 +1,6 @@
 import {describe, expect, it} from "@jest/globals";
 import WalkCollision, {CollisionTile} from "./WalkCollision";
+import type {Vertex} from "~/app/world/interiors/openBuilding";
 
 // One house at (100, 100) facing +z, on flat ground at height 0: front wall of the lot z = 100, back z = 88
 const tile: CollisionTile = {
@@ -70,5 +71,49 @@ describe('WalkCollision', () => {
 	it('stops at the side and at the end of a parked scooter', () => {
 		expect(walk(1400, 2105, 0, -0.25, 40).z).toBeCloseTo(2100.72, 3);
 		expect(walk(1405, 2100, -0.25, 0, 40).x).toBeCloseTo(1401.26, 3);
+	});
+
+	it('walks into what is left of a building with a shop in it, onto the pavement of the shop and against its wall', () => {
+		const wall = (z: number, y: number): number[] => [0, y, z, 20, y, z, 20, 10, z, 0, y, z, 20, 10, z, 0, 10, z];
+		const vertices: Vertex[] = [];
+
+		// Above the shop the front of the building is still there
+		for (let i = 0, p = wall(10, 5); i < p.length; i += 3) {
+			vertices.push({position: p.slice(i, i + 3), uv: [0, 0], normal: [0, 0, 1], color: [0, 0, 0], textureId: 0, localId: 0});
+		}
+
+		const town: CollisionTile = {
+			position: {x: 0, z: 0},
+			extrudedMesh: {positions: new Float32Array(wall(10, 0))},
+			buildingOffsetMap: new Map([[7, [0, 6]]]),
+			isBuildingVisible: () => !town.cutBuildings.has(7),
+			instanceBuffers: new Map(),
+			interiors: [],
+			cutBuildings: new Map(),
+			shopTriangles: [],
+			shopFloors: []
+		};
+		const walls = new WalkCollision(() => [town], 611);
+		const goIn = (): number => {
+			let z = 15;
+
+			for (let i = 0; i < 40; i++) {
+				z = walls.push(10, z - 0.25, 0, 0.4).z;
+			}
+
+			return z;
+		};
+
+		expect(goIn()).toBeCloseTo(10.4, 3);
+		expect(walls.getFloorHeight(10, 9, 0)).toBeNull();
+
+		walls.rebuild(town, () => {
+			town.cutBuildings.set(7, vertices);
+			town.shopTriangles.push(new Float32Array(wall(8, 0)));
+			town.shopFloors.push({floor: [[[0, 5], [20, 5], [20, 11]], [[0, 5], [20, 11], [0, 11]]], floorHeight: 0.5});
+		}, 10, 15, ground);
+
+		expect(goIn()).toBeCloseTo(8.4, 3);
+		expect(walls.getFloorHeight(10, 9, 0)).toBe(0.5);
 	});
 });

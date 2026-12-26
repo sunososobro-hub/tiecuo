@@ -57,8 +57,11 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
-		tiles: uniformArray(Array.from({length: Nobody + 1}, () => new THREE.Vector4()), 'vec4').setGroup(renderGroup),
-		viewBit: uniform(1).setGroup(renderGroup)
+		// Not in the render group: a shared group buffer is only re-sent when its version moves, and in the
+		// user's Chrome some pages kept an old copy of this table, drawing far tiles at home (#363).
+		// In the object group every page is sent the table as it stands when that page is drawn.
+		tiles: uniformArray(Array.from({length: Nobody + 1}, () => new THREE.Vector4()), 'vec4'),
+		viewBit: uniform(1)
 	};
 }
 
@@ -376,7 +379,8 @@ export default class MapMaterials {
 	private getTile(slot: any): {place: any; ring: any; isSeen: any} {
 		const entry = this.view.tiles.element(int(slot.mul(255).round())).toVar();
 
-		return {place: entry.xy, ring: int(entry.z.round()), isSeen: mod(floor(entry.w.div(this.view.viewBit)), 2).greaterThan(0.5)};
+		return {place: entry.xy, ring: int(entry.z.round()), isSeen: entry.w.greaterThan(0).and(this.view.viewBit.greaterThan(0))
+				.and(mod(floor(entry.w.div(this.view.viewBit)), 2).greaterThan(0.5))};
 	}
 
 	/** Flat things that take their height from the ground, and the fences that stand on it */

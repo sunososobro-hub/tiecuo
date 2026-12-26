@@ -143,3 +143,17 @@ it('builds no new shapes in code', () => {
 	// an exception that is no longer needed goes away
 	expect(Object.keys(BuiltInCode).filter(file => !builders.includes(file))).toEqual([]);
 });
+
+it('paints no new pictures in code', () => {
+	const exceptions: Record<string, string> = {
+		'app/world/dead/deadPicture.ts': '#330',
+		'app/world/story/mask.ts': '#330',
+		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
+		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
+	};
+	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))
+		.map(file => path.relative(Source, file)).filter(file => file.startsWith('app') && !file.startsWith('app/ui'));
+
+	expect(painters.filter(file => !exceptions[file])).toEqual([]);
+	expect(Object.keys(exceptions).filter(file => !painters.includes(file))).toEqual([]);
+});

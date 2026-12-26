@@ -63,4 +63,6 @@ export default interface Tile3DBuffers {
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
 	roads: Float32Array;
+	/** See `forestRoom.ts` */
+	forestRoom: Uint8Array | null;
 }

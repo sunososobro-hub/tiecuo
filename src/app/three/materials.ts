@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	modelWorldMatrix, normalMap, positionGeometry, positionView, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
+	normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
 import Config from "~/app/Config";
@@ -10,12 +10,15 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import {Nobody} from "~/app/three/vertexPacking";
 import {RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
+import {getRoadWear, TarColor} from './roadWear';
+import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -29,17 +32,30 @@ export interface ViewUniforms {
 	mapCorner: any;
 	time: any;
 	windowLight: any;
+	/** Rain on the streets, 0..1. Nothing sets it yet */
+	wetness: any;
+	/** Points to the sun */
+	sun: any;
 	ringOrigins: any;
+	/** For each tile, by its number: where it stands (x, z), its ring of the ground, and the views that see it, a bit for each */
+	tiles: any;
+	/** The bit of what is being drawn right now: 1 is the picture, 2, 4 and 8 are the shadow maps */
+	viewBit: any;
 }
 
 export function createViewUniforms(ringCount: number): ViewUniforms {
 	return {
-		camera: uniform(new THREE.Vector2()),
-		patternOffset: uniform(new THREE.Vector2()),
-		mapCorner: uniform(new THREE.Vector2()),
-		time: uniform(0),
-		windowLight: uniform(0),
-		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2')
+		// Shared by all that is drawn in one go: written once, and not again for every mesh
+		camera: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		patternOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		time: uniform(0).setGroup(renderGroup),
+		windowLight: uniform(0).setGroup(renderGroup),
+		wetness: uniform(0).setGroup(renderGroup),
+		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
+		tiles: uniformArray(Array.from({length: Nobody + 1}, () => new THREE.Vector4()), 'vec4').setGroup(renderGroup),
+		viewBit: uniform(1).setGroup(renderGroup)
 	};
 }
 
@@ -50,6 +66,8 @@ interface Surface {
 	/** Points up the slope, in the world */
 	normal: any;
 	glow?: any;
+	/** Lies over it, already in linear color */
+	forest?: ForestLand;
 }
 
 /** One function gives all of a surface, so that nothing is sampled twice */
@@ -62,6 +80,14 @@ function setSurface(material: any, getSurface: () => Surface): void {
 
 		roughness.assign(surface.roughness);
 		normal.assign(surface.normal);
+
+		if (surface.forest) {
+			const {color, amount, normal: forestNormal} = surface.forest;
+
+			normal.assign(mix(normal, forestNormal, amount).normalize());
+
+			return vec4(mix(toLinear(surface.color), color, amount), 1);
+		}
 
 		return vec4(toLinear(surface.color), 1);
 	})();
@@ -215,12 +241,11 @@ export default class MapMaterials {
 				.and(tile.x.lessThan(Config.TerrainMaskResolution)).and(tile.y.lessThan(Config.TerrainMaskResolution));
 			const slot = textureLoad(builtUp.map, ivec2(tile.clamp(0, Config.TerrainMaskResolution - 1))).x.mul(255).round();
 			const inTile = fract(tile);
-			const usage = select(
-				inMap.and(slot.lessThan(254)),
-				texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
-					.depth(int(slot)).level(0).x,
-				0
-			).toVar();
+			const isLoaded = inMap.and(slot.lessThan(254)).toVar();
+			const landUse = texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
+				.depth(int(slot)).level(0).xy.toVar();
+			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
+			const usage = select(isLoaded, landUse.x, 0).toVar();
 
 			// One earth everywhere, as in terrain.frag: grass and trodden patches only tint it. The pictures give light and dark
 			const luminance = (picture: any): any => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
@@ -275,10 +300,18 @@ export default class MapMaterials {
 			color.assign(mix(color, steep.color, steep.amount));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
 
+			const forest = getForestLand({
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
+			});
+
+			// No wood on a wall, and none on a cliff
+			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
 			return {
 				color,
 				roughness: float(0.9),
-				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1))
+				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1)),
+				forest
 			};
 		});
 
@@ -296,7 +329,11 @@ export default class MapMaterials {
 		const mask = picture(layers.z).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
-		material.positionNode = select(paint.w.greaterThan(0.5), vec3(0), positionGeometry);
+		material.positionNode = Fn(() => {
+			const tile = this.getTile(paint.w);
+
+			return select(tile.isSeen, positionGeometry.add(vec3(tile.place.x, 0, tile.place.y)), vec3(0));
+		})();
 		material.colorNode = Fn(() => vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
 		material.roughnessNode = mask.x;
 		material.metalnessNode = mask.y;
@@ -321,6 +358,13 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** Where a tile stands, from its number (0 to 1, as a byte arrives), and whether this view sees it. See `TilePages` */
+	private getTile(slot: any): {place: any; ring: any; isSeen: any} {
+		const entry = this.view.tiles.element(int(slot.mul(255).round())).toVar();
+
+		return {place: entry.xy, ring: int(entry.z.round()), isSeen: mod(floor(entry.w.div(this.view.viewBit)), 2).greaterThan(0.5)};
+	}
+
 	/** Flat things that take their height from the ground, and the fences that stand on it */
 	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence'): any {
 		const {view} = this;
@@ -332,22 +376,30 @@ export default class MapMaterials {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -2
 		});
-		const ring = uniform(0, 'int').onObjectUpdate(({object}: any) => object.userData.ring ?? 0);
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 
 		material.positionNode = Fn(() => {
-			const xz = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xz.toVar();
-			const shape = this.shape.getAt(xz, ring);
+			const tile = this.getTile(packed.y);
+			const position = vec3(0).toVar();
 
-			vSlope.assign(shape.yz);
-			vPlace.assign(xz);
+			// Nothing is worked out for tiles that this view does not see
+			If(tile.isSeen.and(tile.ring.greaterThanEqual(0)), () => {
+				const xz = positionGeometry.xz.add(tile.place).toVar();
+				const shape = this.shape.getAt(xz, tile.ring);
 
-			return positionGeometry.add(vec3(0, shape.x, 0));
+				vSlope.assign(shape.yz);
+				vPlace.assign(xz);
+				position.assign(vec3(xz.x, positionGeometry.y.add(shape.x), xz.y));
+			});
+
+			return position;
 		})();
 
-		const vNormal = varying(packed.xyz.mul(255).sub(128).div(127));
+		const flat = packed.xz.mul(255).sub(128).div(127);
+		// y is not stored, see `packGround`
+		const vNormal = varying(vec3(flat.x, sqrt(flat.dot(flat).oneMinus().max(0)), flat.y));
 		const id = varying(packed.w).mul(255).round();
 
 		if (isFence) {
@@ -367,6 +419,7 @@ export default class MapMaterials {
 					return this.getPaint(at, up);
 			}
 
+			const place = getGroundPlace(at);
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
 			const picture = this.getGroundPicture(
 				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
@@ -385,8 +438,17 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			const color = picture.color.rgb.toVar();
+
+			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			If(id.equal(ProjectedTextures.Concrete), () => {
+				const yard = groundYard(at, float(0.5), place.pixel);
+
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+			});
+
 			return {
-				color: picture.color.rgb,
+				color,
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy)
 			};
@@ -411,9 +473,10 @@ export default class MapMaterials {
 		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};
 	}
 
-	/** `wearRoad` of projected.frag: asphalt of small stones, crisp lines, a few quiet repairs, dust at the very edge */
+	/** `wearRoad` of projected.frag: asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
 	private getRoad(at: any, id: any, up: any): Surface {
 		const {ground: pictures} = this.pictures;
+		const {wetness} = this.view;
 		const {Asphalt, AsphaltRoad, AsphaltUnmarkedRoad, ConcreteRoad, Gravel} = ProjectedTextures;
 		const [gravelLayer, gravelNormalLayer] = pictures.table[Gravel - 1];
 		const lanesAcross = 8;
@@ -442,6 +505,7 @@ export default class MapMaterials {
 			.mul(mix(0.96, 1.04, fine)).mul(mix(0.62, 1.38, stone));
 		const color = select(isAsphalt, asphalt, concrete).toVar();
 		const roughness = float(0.9).toVar();
+		const bump = float(1).toVar();
 
 		If(isArea.not(), () => {
 			// The whole number in front of the U says how many lanes there are, see getRoadUV
@@ -456,23 +520,21 @@ export default class MapMaterials {
 			const road = vec2(across.sub(left).mul(width), place.y.mul(12)).toVar();
 
 			If(isAsphalt, () => {
-				// Repairs: a few rectangles along the road, slightly darker, with a thin seam of tar
-				const size = vec2(laneMeters, 14);
-				const cell = floor(road.div(size)).toVar();
-				const seed = cell.add(vec2(floor(code.div(81)).mul(37), 0)).add(500).toVar();
-				const extent = vec2(groundHash(seed.add(3)).mul(0.5).add(0.4), groundHash(seed.add(7)).mul(2).add(0.6)).toVar();
-				const center = mix(extent.add(0.3), size.sub(extent).sub(0.3), vec2(groundHash(seed.add(11)), groundHash(seed.add(13))));
-				const outside = road.sub(cell.mul(size)).sub(center).abs().sub(extent);
-				const border = max(outside.x, outside.y).toVar();
-				const exists = step(groundHash(seed), 0.14).toVar();
-				const soft = ground.pixel.max(0.02);
+				const seed = mod(floor(code.div(81)), 8);
+				const busy = select(isMarked.and(code.lessThan(81 * 8)), 1, 0);
+				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel});
+				// Wheels and repairs leave less of the stones to see
+				const smooth = wear.track.mul(0.35).add(wear.repair.mul(0.3)).toVar();
+				// Rain stands in the tracks first
+				const water = smoothstep(0, 0.35, wetness.sub(wear.track.mul(0.5).add(0.15).oneMinus().mul(0.65))).toVar();
 
-				color.mulAssign(exists.mul(0.13).mul(smoothstep(soft.negate(), soft, border).oneMinus()).oneMinus());
-				color.mulAssign(exists.mul(0.3).mul(paintLine(border.abs(), 0.02, ground.pixel)).oneMinus());
-
-				// Tyres leave two smooth, slightly darker tracks in each lane
-				const track = fract(road.x.div(laneMeters)).sub(0.5).abs().mul(laneMeters).sub(0.75).abs();
-				color.mulAssign(smoothstep(0.1, 0.45, track).oneMinus().mul(0.09).oneMinus());
+				color.assign(mix(color, vec3(0.3, 0.3, 0.295), smooth).mul(wear.tone));
+				color.mulAssign(wear.crack.mul(0.62).oneMinus());
+				color.assign(mix(color, TarColor, wear.tar.mul(0.82)));
+				color.mulAssign(wetness.mul(0.4).oneMinus());
+				roughness.assign(mix(wear.track.mul(-0.2).add(0.9), 0.5, wear.tar));
+				roughness.assign(mix(roughness, 0.08, water));
+				bump.assign(mix(smooth.oneMinus(), 0, max(wear.tar.mul(0.8), water)));
 			});
 
 			If(isMarked, () => {
@@ -494,15 +556,16 @@ export default class MapMaterials {
 				color.assign(mix(color, vec3(0.8, 0.6, 0.13).mul(shade), yellow.mul(worn)));
 			});
 
-			// Dust and small stones collect against the edge, they do not reach the line
-			If(edge.lessThan(0.4), () => {
-				const dust = smoothstep(0.26, 0, edge.add(fine.sub(0.5).mul(0.22)));
+			// The edge crumbles, dust and small stones collect there; they do not reach the line
+			If(edge.lessThan(0.5), () => {
+				const ragged = groundNoise(road.mul(vec2(3.1, 2.3))).sub(0.5).mul(0.34).add(groundNoise(road.mul(11)).sub(0.5).mul(0.1));
+				const dust = smoothstep(0.2, 0.04, edge.add(ragged)).add(smoothstep(0.3, 0, edge).mul(0.25)).clamp(0, 1).toVar();
 
-				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.65)));
+				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8)));
 			});
 		});
 
-		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, 0.45, 0)))};
+		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)))};
 	}
 
 	/** White paint, whole and clean (#203): only a little darker where wheels go over it */

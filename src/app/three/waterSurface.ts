@@ -39,7 +39,8 @@ interface RunningWater {
  * @param pixel meters one pixel covers
  */
 function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: any): RunningWater {
-	const flow = varying(attribute('flow', 'vec4')).toVar();
+	// Bytes, 128 for 0: see packGround
+	const flow = varying(attribute('flow', 'vec4').mul(255).sub(128).div(127)).toVar();
 	const current = smoothstep(0.03, 0.5, flow.xy.length()).toVar();
 	const ripples = vec2(0).toVar();
 	const streaks = float(0).toVar();

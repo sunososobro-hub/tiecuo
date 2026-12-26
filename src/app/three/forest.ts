@@ -1,0 +1,144 @@
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import ForestParts, {AroundForest} from "~/app/three/forestParts";
+import Config from "~/app/Config";
+import Tile from "~/app/objects/Tile";
+import ControlsSystem from "~/app/systems/ControlsSystem";
+import {isPhone} from "~/app/three/engineChoice";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {CrownsFrom, getForestShares} from "~/app/three/forestLand";
+import loadPlants from "~/app/three/forestPlants";
+import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+
+const Seed = 250;
+/** Farther than any shadow map of the wood reaches over its edge. Meters */
+const ShadowLength = 60;
+/** Half the width of a trunk that is walked into, at scale 1 */
+const TrunkHalf = 0.28;
+const RetryAfter = 20000;
+/** No leaf right on the eyes. Meters */
+const NearestLeaf = 0.5;
+
+/** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
+export default function createForest(context: ThreeContext): ThreePart {
+	const {heights, systemManager} = context;
+	const tiles: Map<string, Tile> = new Map();
+	const {TileSize} = Config;
+	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
+	const getTile = (x: number, z: number): Tile => tiles.get(toKey(x, z));
+	const getRoom = (x: number, z: number): number => {
+		const tile = getTile(x, z);
+
+		return tile?.forestRoom ?
+			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
+	};
+	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
+		const room = getRoom(x, z);
+
+		return getForestShares(room, room > 0 ? heights.getSlopeAt(x, z) : 0);
+	};
+	let forest: AroundForest = null;
+
+	const start = async (): Promise<void> => {
+		const assets = await loadPlants();
+		const phone = isPhone();
+
+		const made = ForestParts.createForestAround(THREE, TSL, {
+			assets,
+			seed: Seed,
+			sun: context.sun,
+			// The alpha of the picture is the share of the sky's light (#281)
+			coverage: false,
+			origin: [context.pivot.x, context.pivot.y],
+			height: (x, z) => heights.getHeightAt(x, z),
+			trees: (x, z) => getShares(x, z).trees,
+			plants: (x, z) => getShares(x, z).plants,
+			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
+			ready: (x0, z0, x1, z1) => {
+				if (!heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+					return false;
+				}
+
+				// A square on the seam is planted again when the other tile arrives
+				const corners = [getTile(x0, z0), getTile(x1, z0), getTile(x0, z1), getTile(x1, z1)];
+
+				return corners.some(tile => tile) && corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0);
+			},
+			levels: phone ? [16, 48, CrownsFrom[1]] : [30, 85, CrownsFrom[1]],
+			underLevels: phone ? [6, 16, 34] : [11, 26, 58],
+			most: phone ? [12000, 16000] : [26000, 26000]
+		});
+
+		// The shaders are made on the side, and the first picture with the woods does not wait for them
+		for (const mesh of [made.near, made.far]) {
+			mesh.visible = true;
+			mesh.geometry.instanceCount = 1;
+		}
+
+		await context.warmup.prepare(made.object);
+		forest = made;
+		limitShadows(forest);
+		context.quality.onChange(({forest: share}) => forest.setAmount(phone ? share * 0.6 : share));
+		context.scene.add(forest.object);
+		systemManager.getSystem(ControlsSystem).collision.getTrunks = (x, z, reach): {x: number; z: number; radius: number}[] => (
+			forest.rules.big(x - reach, z - reach, x + reach, z + reach)
+				.map(tree => ({x: tree.x, z: tree.z, radius: TrunkHalf * tree.scale}))
+		);
+	};
+
+	/** Each shadow map draws only the trees that stand within it: the plants are sorted by distance */
+	const limitShadows = ({near, far, within}: AroundForest): void => {
+		for (const [mesh, key] of [[near, 'near'], [far, 'far']] as [any, 'near' | 'far'][]) {
+			let all = 0;
+
+			mesh.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
+				const {lights, breaks, maxFar} = context.shadows;
+				const map = lights.findIndex(({shadow}: any) => shadow.camera === shadowCamera);
+				const [from, to] = [map > 0 ? breaks[map - 1] * maxFar : 0, (breaks[map] ?? 1) * maxFar + ShadowLength];
+				// What has branches stands close to the camera, and no tree farther than the last
+				const isEmpty = from > (key === 'near' ? CrownsFrom[1] / 4 : CrownsFrom[1]);
+
+				all = mesh.geometry.instanceCount;
+				mesh.geometry.instanceCount = isEmpty ? 0 : Math.min(all, within(to * 1.2)[key]);
+			};
+			mesh.onAfterShadow = (): void => {
+				mesh.geometry.instanceCount = all;
+			};
+		}
+	};
+
+	const tryToStart = (): void => {
+		start().catch(error => {
+			// Until then the crowns on the ground stand for the wood
+			console.warn('No plants for the woods, trying again', error);
+			setTimeout(tryToStart, RetryAfter);
+		});
+	};
+
+	tryToStart();
+
+	return {
+		update(deltaTime: number): void {
+			if (!forest) {
+				return;
+			}
+
+			forest.object.visible = context.mapShare < 1;
+
+			if (forest.object.visible) {
+				const body = systemManager.getSystem(ControlsSystem).body;
+
+				// Behind the person the camera stands in the leaves: those between the two are left out
+				forest.uniforms.clear.value = body ? Math.max(NearestLeaf, body.cameraDistance * 0.9) : NearestLeaf;
+				forest.setOrigin(context.pivot.x, context.pivot.y);
+				forest.update(deltaTime, context.camera);
+			}
+		},
+		addTile(tile: Tile): void {
+			tiles.set(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2), tile);
+		},
+		removeTile(tile: Tile): void {
+			tiles.delete(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2));
+		}
+	};
+}

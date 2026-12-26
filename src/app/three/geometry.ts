@@ -1,31 +1,12 @@
 import * as THREE from 'three/webgpu';
-import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {HouseLayout, packHouses, VertexArrays} from "~/app/three/vertexPacking";
 import {createRingGeometry} from "~/app/three/ringGrid";
 
 /** Room for more of the same model, so that the buffer is not made again with every one that comes into view */
 const SpareInstances = 1.5;
-
-/** Normal and texture in four bytes instead of thirteen */
-export function packNormalId(normals: Float32Array, ids: Uint8Array): Uint8Array {
-	const packed = new Uint8Array(ids.length * 4);
-
-	for (let i = 0; i < ids.length; i++) {
-		packed[i * 4] = normals[i * 3] * 127 + 128.5;
-		packed[i * 4 + 1] = normals[i * 3 + 1] * 127 + 128.5;
-		packed[i * 4 + 2] = normals[i * 3 + 2] * 127 + 128.5;
-		packed[i * 4 + 3] = ids[i];
-	}
-
-	return packed;
-}
-
-function setBounds(geometry: any, {minX, minY, minZ, maxX, maxY, maxZ}: Tile3DBuffersExtruded['boundingBox']): void {
-	geometry.boundingBox = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ));
-	geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
-}
 
 export function createTerrainGeometry(ringCount: number): any {
 	const {position, index} = createRingGeometry(ringCount);
@@ -37,63 +18,19 @@ export function createTerrainGeometry(ringCount: number): any {
 	return geometry;
 }
 
-export function createHouseGeometry(data: Tile3DBuffersExtruded): any {
+/** For the hollow houses around the walking person, which change as one mesh */
+export function createHouseGeometry(data: Tile3DBuffersExtruded, slot: number): any {
+	return createPackedGeometry(packHouses(data, slot), HouseLayout);
+}
+
+export function createPackedGeometry(arrays: VertexArrays, layout: Record<string, number>): any {
 	const geometry = new THREE.BufferGeometry();
-	const count = data.positionBuffer.length / 3;
-	const paint = new Uint8Array(count * 4);
 
-	for (let i = 0; i < count; i++) {
-		paint[i * 4] = data.colorBuffer[i * 3];
-		paint[i * 4 + 1] = data.colorBuffer[i * 3 + 1];
-		paint[i * 4 + 2] = data.colorBuffer[i * 3 + 2];
+	for (const [name, numbers] of Object.entries(layout)) {
+		geometry.setAttribute(name, new THREE.BufferAttribute(arrays[name], numbers, arrays[name] instanceof Uint8Array));
 	}
-
-	geometry.setAttribute('position', new THREE.BufferAttribute(data.positionBuffer, 3));
-	geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvBuffer, 2));
-	geometry.setAttribute('normalId', new THREE.BufferAttribute(packNormalId(data.normalBuffer, data.textureIdBuffer), 4, true));
-	geometry.setAttribute('paint', new THREE.BufferAttribute(paint, 4, true));
-	setBounds(geometry, data.boundingBox);
 
 	return geometry;
-}
-
-/** @param value 255 hides the vertices, 0 shows them again */
-export function setHidden(geometry: any, start: number, count: number, value: number): void {
-	const {paint} = geometry.attributes;
-
-	for (let i = start; i < start + count; i++) {
-		paint.array[i * 4 + 3] = value;
-	}
-
-	paint.addUpdateRange(start * 4, count * 4);
-	paint.needsUpdate = true;
-}
-
-/** One geometry for each run; they share their buffers */
-export function createGroundGeometries(data: Omit<Tile3DBuffersProjected, 'flowBuffer'> & {flowBuffer?: Int8Array}): {run: GroundRun; geometry: any}[] {
-	const position = new THREE.BufferAttribute(data.positionBuffer, 3);
-	const uv = new THREE.BufferAttribute(data.uvBuffer, 2);
-	const normalId = new THREE.BufferAttribute(packNormalId(data.normalBuffer, data.textureIdBuffer), 4, true);
-
-	let flow: any = null;
-
-	return getGroundRuns(data.textureIdBuffer).map(run => {
-		const geometry = new THREE.BufferGeometry();
-
-		geometry.setAttribute('position', position);
-		geometry.setAttribute('uv', uv);
-		geometry.setAttribute('normalId', normalId);
-
-		if (run.kind === GroundKind.Water) {
-			flow ??= new THREE.BufferAttribute(data.flowBuffer ?? new Int8Array(data.textureIdBuffer.length * 4), 4, true);
-			geometry.setAttribute('flow', flow);
-		}
-
-		geometry.setDrawRange(run.start, run.count);
-		setBounds(geometry, data.boundingBox);
-
-		return {run, geometry};
-	});
 }
 
 const Layouts: Record<InstanceStructure, [name: string, size: number, offset: number][]> = {

@@ -1,8 +1,12 @@
 /** Types for the copies of partmoor's parts in /partmoor (a plain script that sets `globalThis.Partmoor`) */
 interface PartmoorPerson {
 	sex: 'male' | 'female';
+	/** 0 young, 1 old */
+	age?: number;
 	/** Scale to the person's own height */
 	tall: number;
+	/** -1 thin to 1 heavy */
+	weight?: number;
 	mesh: {
 		position: Float32Array;
 		normal: Float32Array;
@@ -54,6 +58,8 @@ interface PartmoorMan {
 	readonly body: object;
 	/** 1 for the nearest few */
 	readonly detail: number;
+	/** How far from the eye, metres */
+	readonly away: number;
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -68,11 +74,21 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+interface PartmoorRandom {
+	(): number;
+	int(a: number, b: number): number;
+	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;
+	fork(name: string): PartmoorRandom;
+}
+
 declare const Partmoor: {
+	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
+	/** The sky, fill and haze per height of the sun */
+	OUTDOOR_KEYS: {el: number; fill: number[]}[];
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
-	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
 	createMotion(options: {
 		motions: Record<string, PartmoorMotionClip>;
@@ -80,8 +96,25 @@ declare const Partmoor: {
 		near?: number;
 	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
-		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
+		make(seed: number, options?: {
+			level?: number;
+			sex?: 'male' | 'female';
+			age?: 'young' | 'middle' | 'old';
+			outfit?: 'jacket';
+			sleeves?: boolean;
+		}): PartmoorPerson;
 	};
+	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
+	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {
+		from: string;
+		to: string;
+		at?: number;
+		long?: number;
+		around?: number;
+		facing?: number[];
+		lift?: number;
+		picture?: number[];
+	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;
 		x?: number;

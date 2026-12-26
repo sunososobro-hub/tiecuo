@@ -3,6 +3,8 @@ import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedR
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
+import Places from "./Places";
+import {packGround} from "./vertexPacking";
 import PictureQuality, {PictureLevels} from "./PictureQuality";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import Config from "~/app/Config";
@@ -166,4 +168,61 @@ describe('picture quality', () => {
 		frames(40, 60);
 		expect(seen).toEqual([2, 1]);
 	});
+});
+
+describe('places in a page', () => {
+	test('are given out from the start, and gaps are filled first', () => {
+		const places = new Places(100);
+
+		expect([places.take(30), places.take(20), places.take(40)]).toEqual([0, 30, 50]);
+		expect(places.take(20)).toBe(-1);
+		places.giveBack(30, 20);
+		expect(places.take(8)).toBe(30);
+		expect(places.take(12)).toBe(38);
+		expect(places.take(10)).toBe(90);
+		expect(places.take(1)).toBe(-1);
+	});
+
+	test('neighbours that are free become one, and what is free at the end was never used', () => {
+		const places = new Places(100);
+
+		[10, 10, 10, 10].forEach(count => places.take(count));
+		places.giveBack(10, 10);
+		places.giveBack(20, 10);
+		expect(places.take(20)).toBe(10);
+		places.giveBack(10, 20);
+		places.giveBack(30, 10);
+		expect(places.end).toBe(10);
+		places.giveBack(0, 10);
+		expect(places.end).toBe(0);
+		expect(places.take(100)).toBe(0);
+	});
+});
+
+test('a tile gets its number into every vertex on the ground, its normals can still be read', () => {
+	const run = {kind: GroundKind.Surface, start: 3, count: 3};
+	const {position, normalId} = packGround({
+		positionBuffer: new Float32Array(18).map((_, i) => i),
+		uvBuffer: new Float32Array(12),
+		normalBuffer: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0]),
+		textureIdBuffer: new Uint8Array([1, 1, 1, 7, 7, 7]),
+		boundingBox: null
+	}, run, 42);
+
+	expect(Array.from(position)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
+	expect(Array.from(normalId)).toEqual([255, 42, 128, 7, 128, 42, 1, 7, 128, 42, 128, 7]);
+});
+
+test('only water gets its flow, and still water where nothing is known', () => {
+	const data = {
+		positionBuffer: new Float32Array(9), uvBuffer: new Float32Array(6), normalBuffer: new Float32Array(9),
+		textureIdBuffer: new Uint8Array(3), boundingBox: <any>null
+	};
+	const flowBuffer = new Int8Array([127, -127, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0]);
+	const run = {start: 0, count: 3};
+
+	expect(Array.from(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Water}, 1).flow))
+		.toEqual([255, 1, 128, 128, 129, 130, 131, 128, 128, 128, 128, 128]);
+	expect(Array.from(packGround(data, {...run, kind: GroundKind.Water}, 1).flow)).toEqual(Array(12).fill(128));
+	expect(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Road}, 1).flow).toBeUndefined();
 });

@@ -45,7 +45,8 @@ export class Tile3DFeaturesToBuffersConverter {
 			terrainMask: this.getTerrainMaskBuffers(collection.terrainMask, collection.zoom),
 			labels: this.getLabelsBuffers(collection.labels),
 			instances: this.getInstanceBuffers(collection.instances),
-			roads: collection.roads ?? new Float32Array(0)
+			roads: collection.roads ?? new Float32Array(0),
+			forestRoom: collection.forestRoom ?? null
 		};
 	}
 

@@ -50,6 +50,8 @@ export default new class ModelLibrary {
 	private files: Record<string, string> = {};
 	/** Files swapped by the list on R2: the usual path in the library to the one to use instead */
 	private swaps: Record<string, string> = {};
+	/** Size and sockets that come with a swapped model, by code name: they follow the model, not the slot (#348) */
+	private swappedShape: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
 	public ready: Promise<void> = Promise.resolve();
@@ -104,7 +106,9 @@ export default new class ModelLibrary {
 	}
 
 	public getBoundingBox(name: string): AABB3D {
-		const {min, max} = Models[name];
+		const shape = this.swappedShape[name];
+		const min = shape?.min ?? Models[name].min;
+		const max = shape?.max ?? Models[name].max;
 
 		return new AABB3D(new Vec3(min[0], min[1], min[2]), new Vec3(max[0], max[1], max[2]));
 	}
@@ -127,7 +131,7 @@ export default new class ModelLibrary {
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
 	public getSockets(name: string): Record<string, number[][]> {
-		return Models[name].sockets ?? {};
+		return this.swappedShape[name]?.sockets ?? Models[name].sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
@@ -211,9 +215,16 @@ export default new class ModelLibrary {
 	private async fetchSwaps(): Promise<void> {
 		const {models} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
-		for (const [name, path] of Object.entries(models as Record<string, string>)) {
-			if (Slots[name] && Slots[name] !== path) {
+		// An entry is a path, or {path, min, max, sockets} when the swapped model's size or mounts differ
+		for (const [name, entry] of Object.entries(models as Record<string, any>)) {
+			const path = typeof entry === 'string' ? entry : entry?.path;
+
+			if (Slots[name] && path && Slots[name] !== path) {
 				this.swaps[Slots[name]] = path;
+
+				if (typeof entry === 'object') {
+					this.swappedShape[name] = entry;
+				}
 			}
 		}
 	}

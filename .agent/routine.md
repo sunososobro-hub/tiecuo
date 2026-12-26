@@ -33,7 +33,7 @@
 4. 做一塊。15 分鐘內先 push，單子上留一行：時間、做完什麼、下一步。
 5. 檢查：`npm ci && npm run typecheck && npm run lint && npm test && npm run build`。本來就紅的不算你的，PR 裡寫出來。PR 上會再跑一次同樣的檢查，沒過合不進去。
 6. 改到畫面：`node tools/preview.mjs <資料夾>` 拍改前改後並看過；拍不到就寫「沒看過畫面」。
-7. 檢查過了就開 PR、開自動合併：`gh pr merge <PR> --auto --merge`，檢查一過就自己合併、上線，不用等。不要直接推 `main`（只改文件可以）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
+7. 檢查過了就開 PR、開自動合併：`gh api -X PUT repos/sunososobro-hub/tiecuo/pulls/<PR>/ccr/auto_merge -f merge_method=merge`（`gh pr merge --auto` 在工人這裡不能用），檢查一過就自己合併、上線，不用等。不要直接推 `main`（只改文件可以）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
 8. 合完放掉 `claimed`，整張做完才關單；`docs/next.md` 有對應列就打勾。
 9. 單子狀態：做完 → 上線 → 等 so 哥看。開了自動合併就收尾：肉眼看得出的貼 `可以看`、留一行去哪看，整張做完就關單，不要停在待做；`看過` 只由 so 哥決定。
 - 審核：`needs-opus` 的 PR 照對錯和上面的規則看，不審自己寫的。

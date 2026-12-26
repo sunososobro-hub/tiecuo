@@ -14,6 +14,7 @@ import {RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {getSteepGround} from './steepGround';
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -191,6 +192,7 @@ export default class MapMaterials {
 		const material = new THREE.MeshStandardNodeMaterial();
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
+		const vHeight = varyingProperty('float', 'vHeight');
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
@@ -198,6 +200,7 @@ export default class MapMaterials {
 
 			vSlope.assign(shape.yz);
 			vPlace.assign(xz);
+			vHeight.assign(shape.x);
 
 			return vec3(xz.x, shape.x, xz.y);
 		})();
@@ -265,6 +268,11 @@ export default class MapMaterials {
 				color.assign(mix(color, concrete, laid));
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
+
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).oneMinus());
+
+			color.assign(mix(color, steep.color, steep.amount));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
 
 			return {
 				color,

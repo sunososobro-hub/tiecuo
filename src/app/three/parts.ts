@@ -3,9 +3,16 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
+import createCars from "~/app/three/cars";
 import Tile from "~/app/objects/Tile";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
+
+/** The colors of the sky, linear */
+export interface SkyUniforms {
+	horizon: any;
+	zenith: any;
+}
 
 /** What a part of the picture gets to work with */
 export interface ThreeContext {
@@ -22,6 +29,8 @@ export interface ThreeContext {
 	mapShare: number;
 	sun: any;
 	skyLight: any;
+	/** For what mirrors it */
+	sky: SkyUniforms;
 	materials: MapMaterials;
 	/** How much a slow graphics card is spared: `quality.onChange` */
 	quality: PictureQuality;
@@ -48,5 +57,6 @@ export interface ThreePart {
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
-	createHands
+	createHands,
+	createCars
 ];

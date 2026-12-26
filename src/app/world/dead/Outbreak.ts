@@ -2,7 +2,7 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadWorld, FightNoise, findTarget, Prey, StrikePause, strikeDead, updateDead, WalkNoise} from "../../../lib/game/dead";
+import {createDead, Dead, DeadWorld, FightNoise, Prey, strikeDead, updateDead, WalkNoise, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 
 /** 估：一群幾隻 */
@@ -43,6 +43,8 @@ export default class Outbreak {
 	/** Neighbours who are dead or walking dead: they do not come out of their homes again */
 	public readonly gone: Set<string> = new Set();
 	private struckAgo: number = Infinity;
+	/** How far off the last blow is heard, metres */
+	private struckNoise: number = FightNoise;
 
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
@@ -83,7 +85,7 @@ export default class Outbreak {
 		const prey: Prey[] = neighbours.map(walker => ({x: walker.x, z: walker.z, noise: walker.walking ? WalkNoise / 2 : StillNoise}));
 
 		if (player) {
-			const noise = this.struckAgo < 2 ? FightNoise : player.moving ? WalkNoise : StillNoise;
+			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? WalkNoise : StillNoise;
 			// walls hide from the eyes, not from the ears
 			prey.push({x, z, noise, hidden: player.indoors});
 		}
@@ -144,20 +146,14 @@ export default class Outbreak {
 		}
 	}
 
-	public target(x: number, z: number, scale: number): Dead | null {
-		return this.struckAgo < StrikePause ? null : findTarget(this.herd, x, z, scale);
+	/** A blow was swung, hit or miss: for a while the player is heard this far off, metres */
+	public noise(reach: number): void {
+		this.struckAgo = 0;
+		this.struckNoise = reach;
 	}
 
-	/** True when it is down */
-	public strike(weapon: 'knife' | 'tool', x: number, z: number, scale: number): boolean {
-		const target = this.target(x, z, scale);
-
-		if (!target) {
-			return false;
-		}
-
-		this.struckAgo = 0;
-
+	/** A blow landing on one of the herd. True when it is down */
+	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
 		return strikeDead(this.herd, target, weapon, x, z, scale);
 	}
 }

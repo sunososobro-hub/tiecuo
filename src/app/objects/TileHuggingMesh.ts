@@ -19,6 +19,10 @@ export default class TileHuggingMesh extends RenderableObject3D {
 		);
 	}
 
+	public get data(): Tile3DBuffersHugging {
+		return this.buffers;
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null;
 	}

@@ -1,0 +1,69 @@
+import * as THREE from 'three/webgpu';
+import ResourceLoader from "~/app/world/ResourceLoader";
+import getLayerTable from "~/app/three/layerTable";
+
+/** Reading a picture back takes milliseconds, so only this many are done in one frame */
+const PicturesPerFrame = 2;
+
+/** Pictures of one size as the layers of one texture. They start blurred and get sharp as the files arrive */
+export default class PictureArray {
+	public readonly texture: any;
+	/** For every texture id: the layers of its pictures */
+	public readonly table: number[][];
+	private readonly waiting: {layer: number; image: CanvasImageSource}[] = [];
+	private readonly context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+
+	public constructor(
+		names: string[],
+		perTexture: number,
+		private readonly size: number,
+		anisotropy: number,
+		private readonly isFlipped: boolean
+	) {
+		const {layers, table} = getLayerTable(names, perTexture);
+		const canvas = document.createElement('canvas');
+
+		canvas.width = canvas.height = size;
+		this.context = canvas.getContext('2d', {willReadFrequently: true});
+		this.table = table;
+
+		this.texture = new THREE.DataArrayTexture(new Uint8Array(size * size * 4 * layers.length), size, size, layers.length);
+		this.texture.format = THREE.RGBAFormat;
+		this.texture.type = THREE.UnsignedByteType;
+		// Colors, normals and masks share the texture: the shader turns colors into linear ones
+		this.texture.colorSpace = THREE.NoColorSpace;
+		this.texture.minFilter = THREE.LinearMipmapLinearFilter;
+		this.texture.magFilter = THREE.LinearFilter;
+		this.texture.wrapS = this.texture.wrapT = THREE.RepeatWrapping;
+		this.texture.anisotropy = anisotropy;
+		this.texture.generateMipmaps = true;
+
+		layers.forEach((name, layer) => {
+			this.write(layer, ResourceLoader.get(name));
+			ResourceLoader.onImageLoad(name, image => this.waiting.push({layer, image}));
+		});
+
+		this.texture.needsUpdate = true;
+	}
+
+	public update(): void {
+		for (const {layer, image} of this.waiting.splice(0, PicturesPerFrame)) {
+			this.write(layer, image);
+			this.texture.addLayerUpdate(layer);
+			this.texture.needsUpdate = true;
+		}
+	}
+
+	public get isComplete(): boolean {
+		return this.waiting.length === 0;
+	}
+
+	private write(layer: number, image: CanvasImageSource): void {
+		const {context, size} = this;
+
+		context.setTransform(1, 0, 0, this.isFlipped ? -1 : 1, 0, this.isFlipped ? size : 0);
+		context.clearRect(0, 0, size, size);
+		context.drawImage(image, 0, 0, size, size);
+		this.texture.image.data.set(context.getImageData(0, 0, size, size).data, layer * size * size * 4);
+	}
+}

@@ -88,9 +88,9 @@ async function draw(card) {
 	if (!card.path.endsWith('.glb')) throw new Error('不是 GLB，沒有預覽');
 	const data = await (await fetch(url(card.path))).arrayBuffer();
 	const {scene: model} = await loader.parseAsync(data, 'lib:/' + card.path.replace(/[^/]+$/, ''));
-	let tris = 0;
+	let tris = 0, parts = 0;
 	model.traverse(o => {
-		if (o.isMesh) tris += (o.geometry.index || o.geometry.attributes.position).count / 3;
+		if (o.isMesh) { parts++; tris += (o.geometry.index || o.geometry.attributes.position).count / 3; }
 	});
 	const box = new THREE.Box3().setFromObject(model);
 	const middle = box.getCenter(new THREE.Vector3());
@@ -105,9 +105,24 @@ async function draw(card) {
 	card.picture.replaceWith(image);
 	card.tris = Math.round(tris);
 	const size = box.getSize(new THREE.Vector3());
-	const bytes = data.byteLength;
-	const fileSize = bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
-	card.info.innerHTML = `${card.tris.toLocaleString()} 面<br>${fileSize}<br>${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
+	const fmtSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
+	const lines = [`${card.tris.toLocaleString()} 面`, fmtSize(data.byteLength),
+		`${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`, `${parts} 件`];
+	// 中／遠版（LOD）不在清單裡，照檔名找同層的 _mid／_far，只讀檔頭算面數
+	for (const [suffix, label] of [['_mid', '中'], ['_far', '遠']]) {
+		const lodPath = card.path.replace(/\.glb$/, suffix + '.glb');
+		if (!files[lodPath]) continue;
+		try {
+			const lod = await (await fetch(url(lodPath))).arrayBuffer();
+			const jsonLength = new DataView(lod).getUint32(12, true);
+			const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(lod, 20, jsonLength)));
+			let lodTris = 0;
+			for (const mesh of gltf.meshes || []) for (const prim of mesh.primitives)
+				lodTris += gltf.accessors[prim.indices ?? prim.attributes.POSITION].count / 3;
+			lines.push(`${label} ${Math.round(lodTris).toLocaleString()} 面・${fmtSize(lod.byteLength)}`);
+		} catch { /* LOD 讀不到就不顯示 */ }
+	}
+	card.info.innerHTML = lines.join('<br>');
 }
 
 arrange();

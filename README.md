@@ -4,6 +4,8 @@
 
 Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
 
+授權：程式是 MIT；名稱、劇情、角色、音樂、主視覺保留權利，見 [`LICENSE-RESERVED.md`](LICENSE-RESERVED.md)。
+
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
 - 網址不帶 `#` 打開時先到首頁，背景同時載入；「開始生存」挑縣市、年紀、性別並重骰人（`src/app/menu`、`lib/game/who.ts`：只記種子和挑的東西，同一顆種子同一個人），在那個鄉鎮的屋裡起床。舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`

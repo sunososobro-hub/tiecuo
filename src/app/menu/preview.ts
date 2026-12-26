@@ -41,8 +41,8 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 	const scene = new THREE.Scene();
 	const camera = new THREE.PerspectiveCamera(Fov, 1, 0.1, 50);
 	// a dim tin room: warm light from the door, a cold one from behind
-	const sky = new THREE.HemisphereLight(0xcfd8ea, 0x3a2c22, 2.6);
-	const key = new THREE.DirectionalLight(0xffe0bd, 3.4);
+	const sky = new THREE.HemisphereLight(0xcfd8ea, 0x55443a, 3.2);
+	const key = new THREE.DirectionalLight(0xffe0bd, 4.4);
 	const rim = new THREE.DirectionalLight(0x8fb4ff, 2);
 
 	scene.add(sky, key, rim);
@@ -132,6 +132,9 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 			part = createPeople({
 				world: holder,
 				camera,
+				// one person and nothing else: no lower quality to fall to, no other work to make room for
+				quality: {onChange: (): void => {}},
+				warmup: {prepare: (): Promise<void> => Promise.resolve()},
 				systemManager: {getSystem: () => ({cast: shown})}
 			} as unknown as ThreeContext);
 

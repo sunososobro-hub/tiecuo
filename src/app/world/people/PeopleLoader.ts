@@ -5,6 +5,7 @@ import readCharacter from "./readCharacter";
 import characters from "./characters";
 import {Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
+import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -138,12 +139,13 @@ async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<P
 export async function loadBodies(): Promise<PeopleBodies> {
 	const [{maker, picture}, motions] = await Promise.all([loadPeopleFiles(), loadMotions()]);
 	const models: PersonBody[] = [];
+	const pace = createPacer();
 
 	for (let seed = 0; seed < Looks; seed++) {
 		const {mesh, bones, tall} = maker.make(seed, {level: Level});
 
 		models.push({mesh, bones, tall, gloved: glove(mesh)});
-		await new Promise(resolve => setTimeout(resolve));
+		await pace();
 	}
 
 	return {models, picture, motions};

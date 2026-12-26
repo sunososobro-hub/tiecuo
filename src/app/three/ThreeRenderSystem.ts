@@ -76,7 +76,8 @@ const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 
 /** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
 const WorkTime = 4;
-const WorkTimeMost = 40;
+/** A slow frame must not buy more work: at 40 ms the building itself was the lag, and flying kept it busy every frame */
+const WorkTimeMost = 6;
 
 /** Long enough for the nearest shadow map to be drawn anew at any quality */
 const SampleFrames = 4;
@@ -460,7 +461,7 @@ export default class ThreeRenderSystem extends System {
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
-		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
+		measure('補東西', () => this.work.run(Math.min(WorkTimeMost, Math.max(WorkTime, deltaTime * 25))));
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));

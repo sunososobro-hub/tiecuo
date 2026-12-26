@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, Fn, max, mix, positionGeometry, positionView,
-	positionViewDirection, pow, property, reflect, select, smoothstep, texture, uv, varying, vec3, vec4
+	positionViewDirection, pow, property, reflect, select, smoothstep, texture, uv, varying, vec2, vec3, vec4
 } from 'three/tsl';
 import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
 import {AccentNames} from "~/app/world/street/carModels";
@@ -25,6 +25,12 @@ enum Stuff {
 /** Per car: place and size, how it is turned (quaternion), paint and whether somebody drives it, second paint */
 export const CarStride = 16;
 const Layout: [name: string, size: number, offset: number][] = [['place', 4, 0], ['turned', 4, 4], ['paint', 4, 8], ['accent', 3, 12]];
+
+function placeInstances(geometry: any, buffer: any): void {
+	for (const [name, size, offset] of Layout) {
+		geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, offset));
+	}
+}
 
 /** Everything of one car in one mesh, its glass in a second: the numbers of the materials go with the corners */
 export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: any; glass: any} {
@@ -55,10 +61,6 @@ export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: an
 		look: new THREE.BufferAttribute(look, 4, true)
 	};
 
-	for (const [name, size, offset] of Layout) {
-		attributes[name] = new THREE.InterleavedBufferAttribute(buffer, size, offset);
-	}
-
 	const create = (lists: Uint32Array[]): any => {
 		if (lists.length === 0) {
 			return null;
@@ -73,6 +75,8 @@ export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: an
 		for (const [name, value] of Object.entries(attributes)) {
 			geometry.setAttribute(name, value);
 		}
+
+		placeInstances(geometry, buffer);
 
 		return geometry;
 	};
@@ -234,4 +238,24 @@ export function createGlassMaterial({sky}: ThreeContext): any {
 	material.emissiveNode = glow;
 
 	return material;
+}
+
+/** The dark under a car, flat on the road: where no sun comes it would float. Length and width are in the place of its second paint */
+export function createUnderside(buffer: any): any {
+	const geometry = new THREE.InstancedBufferGeometry();
+	const material = new THREE.MeshBasicNodeMaterial({
+		color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8
+	});
+	const place = attribute('place', 'vec4');
+	const size = attribute('accent', 'vec3');
+	const flat = positionGeometry.mul(vec3(size.x, 1, size.y));
+	const fromEdge = varying(vec2(size.x, size.y)).mul(0.5).sub(varying(flat.xz).abs());
+
+	geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5]), 3));
+	geometry.setIndex([0, 1, 2, 0, 2, 3]);
+	placeInstances(geometry, buffer);
+	material.positionNode = rotate(flat, attribute('turned', 'vec4')).mul(place.w).add(place.xyz);
+	material.opacityNode = smoothstep(0, 0.55, fromEdge.x).mul(smoothstep(0, 0.55, fromEdge.y)).mul(0.6);
+
+	return new THREE.Mesh(geometry, material);
 }

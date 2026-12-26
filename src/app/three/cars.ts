@@ -5,7 +5,7 @@ import {CarKinds} from "~/lib/game/cars";
 import {Vehicle} from "~/lib/game/traffic";
 import loadCarModel, {CarLevel, getWheels} from "~/app/world/street/carModels";
 import {
-	CarPictures, CarStride, createCarGeometries, createCarPictures, createGlassMaterial, createSolidMaterial
+	CarPictures, CarStride, createCarGeometries, createCarPictures, createGlassMaterial, createSolidMaterial, createUnderside
 } from "~/app/three/carMaterials";
 import {isPhone} from "~/app/three/engineChoice";
 
@@ -27,43 +27,24 @@ const RetryAfter = 30000;
 const Up = new THREE.Vector3(0, 1, 0);
 const LargestCount = 256;
 
-/** One body or wheel at one level, for all cars that show it */
-class Piece {
-	public readonly numbers = new Float32Array(LargestCount * CarStride);
+/** The same thing in many places */
+class Copies {
+	private readonly numbers = new Float32Array(LargestCount * CarStride);
+	protected readonly buffer: any = new THREE.InstancedInterleavedBuffer(this.numbers, CarStride, 1);
+	protected meshes: any[] = [];
 	public count: number = 0;
-	public idle: number = 0;
-	private buffer: any = null;
-	private meshes: any[] = [];
-	private pictures: CarPictures = null;
 
-	public constructor(public readonly name: string, public readonly level: CarLevel) {
-	}
-
-	public get isLoaded(): boolean {
-		return this.meshes.length > 0;
-	}
-
-	public async load(context: ThreeContext, glass: any, parent: any): Promise<void> {
-		const model = await loadCarModel(this.name, this.level);
-		const pictures = await createCarPictures(model, isPhone() ? 1024 : 2048);
-
-		this.pictures = pictures;
-		this.buffer = new THREE.InstancedInterleavedBuffer(this.numbers, CarStride, 1);
+	public constructor(protected readonly parent: any) {
 		this.buffer.setUsage(THREE.DynamicDrawUsage);
+	}
 
-		const geometries = createCarGeometries(model, this.buffer);
+	protected setMeshes(meshes: any[]): void {
+		this.meshes = meshes;
 
-		this.meshes = [new THREE.Mesh(geometries.solid, createSolidMaterial(context, pictures))];
-		this.meshes[0].castShadow = this.meshes[0].receiveShadow = true;
-
-		if (geometries.glass) {
-			this.meshes.push(new THREE.Mesh(geometries.glass, glass));
-		}
-
-		for (const mesh of this.meshes) {
+		for (const mesh of meshes) {
 			mesh.frustumCulled = false;
 			mesh.visible = false;
-			parent.add(mesh);
+			this.parent.add(mesh);
 		}
 	}
 
@@ -90,6 +71,42 @@ class Piece {
 			this.buffer.needsUpdate = true;
 		}
 	}
+}
+
+class Undersides extends Copies {
+	public constructor(parent: any) {
+		super(parent);
+		this.setMeshes([createUnderside(this.buffer)]);
+		// before the windows that are seen in front of it
+		this.meshes[0].renderOrder = -1;
+	}
+}
+
+/** One body or wheel at one level, for all cars that show it */
+class Piece extends Copies {
+	public idle: number = 0;
+	private pictures: CarPictures = null;
+
+	public constructor(parent: any, public readonly name: string, public readonly level: CarLevel) {
+		super(parent);
+	}
+
+	public get isLoaded(): boolean {
+		return this.meshes.length > 0;
+	}
+
+	public async load(context: ThreeContext, glass: any): Promise<void> {
+		const model = await loadCarModel(this.name, this.level);
+		const pictures = await createCarPictures(model, isPhone() ? 1024 : 2048);
+
+		this.pictures = pictures;
+
+		const geometries = createCarGeometries(model, this.buffer);
+		const solid = new THREE.Mesh(geometries.solid, createSolidMaterial(context, pictures));
+
+		solid.castShadow = solid.receiveShadow = true;
+		this.setMeshes([solid, ...(geometries.glass ? [new THREE.Mesh(geometries.glass, glass)] : [])]);
+	}
 
 	public dispose(): void {
 		for (const mesh of this.meshes) {
@@ -114,6 +131,8 @@ class Piece {
 class Cars implements ThreePart {
 	private readonly group: any = new THREE.Group();
 	private readonly glass: any;
+	private readonly undersides: Undersides;
+	private readonly sizes: any[] = CarKinds.map(({width, length}) => new THREE.Color(width + 0.3, length + 0.3, 0));
 	private readonly pieces: Map<string, Piece> = new Map();
 	private readonly wanted: Set<Piece> = new Set();
 	private loads: number = 0;
@@ -125,6 +144,7 @@ class Cars implements ThreePart {
 
 	public constructor(private readonly context: ThreeContext) {
 		this.glass = createGlassMaterial(context);
+		this.undersides = new Undersides(this.group);
 		context.world.add(this.group);
 	}
 
@@ -141,9 +161,13 @@ class Cars implements ThreePart {
 			this.group.position.set(Math.round(cars[0].x), 0, Math.round(cars[0].z));
 		}
 
+		this.undersides.count = 0;
+
 		for (const view of cars) {
 			this.addCar(view, street.isTraffic);
 		}
+
+		this.undersides.show();
 
 		for (const [key, piece] of this.pieces) {
 			piece.show();
@@ -179,7 +203,14 @@ class Cars implements ThreePart {
 		const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, heading, roll, 'YXZ'));
 		const [paint, accent] = this.paints[car.kind][car.paint];
 
-		this.getPiece(body, level)?.add(place, scale, turned, paint, isDriven, accent);
+		const shown = this.getPiece(body, level);
+
+		if (!shown) {
+			return;
+		}
+
+		shown.add(place, scale, turned, paint, isDriven, accent);
+		this.undersides.add(place.clone().setY(y + 0.03), scale, turned, paint, isDriven, this.sizes[car.kind]);
 
 		for (const axle of axles) {
 			const {size = 1} = axle;
@@ -221,7 +252,7 @@ class Cars implements ThreePart {
 		let piece = this.pieces.get(key);
 
 		if (!piece) {
-			piece = new Piece(name, level);
+			piece = new Piece(this.group, name, level);
 			this.pieces.set(key, piece);
 			this.wanted.add(piece);
 		}
@@ -237,7 +268,7 @@ class Cars implements ThreePart {
 
 			++this.loads;
 			this.wanted.delete(piece);
-			piece.load(this.context, this.glass, this.group)
+			piece.load(this.context, this.glass)
 				.catch(e => {
 					console.warn(`No ${piece.name} at level ${piece.level}`, e);
 					setTimeout(() => this.wanted.add(piece), RetryAfter);

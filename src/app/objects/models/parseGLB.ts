@@ -100,7 +100,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, jsonStart, jsonLength)));
 	const binaryStart = jsonStart + jsonLength + ChunkHeaderSize;
 
-	const readAccessor = (index: number): {values: number[]; size: number} => {
+	const readAccessor = (index: number): {values: Float64Array; size: number} => {
 		const accessor = gltf.accessors[index];
 		const bufferView = gltf.bufferViews[accessor.bufferView];
 		const component = readComponent[accessor.componentType];
@@ -108,11 +108,11 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const stride = bufferView.byteStride ?? component.size * size;
 		const start = binaryStart + (bufferView.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
 		const divider = accessor.normalized ? component.max : 1;
-		const values: number[] = [];
+		const values = new Float64Array(accessor.count * size);
 
 		for (let i = 0; i < accessor.count; i++) {
 			for (let j = 0; j < size; j++) {
-				values.push(component.read(view, start + i * stride + j * component.size) / divider);
+				values[i * size + j] = component.read(view, start + i * stride + j * component.size) / divider;
 			}
 		}
 
@@ -172,16 +172,18 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		for (let i = 0; i < vertexCount; i++) {
 			uv.push(uvs ? uvs[i * 2] : 0, uvs ? uvs[i * 2 + 1] : 0);
 
-			const [x, y, z] = positions.slice(i * 3, i * 3 + 3);
-			const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
-			const n = [0, 1, 2].map(k => m[k] * nx + m[4 + k] * ny + m[8 + k] * nz);
-			const length = Math.hypot(n[0], n[1], n[2]) || 1;
+			const [x, y, z] = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+			const [nx, ny, nz] = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]];
+			const [a, b, c] = [
+				m[0] * nx + m[4] * ny + m[8] * nz, m[1] * nx + m[5] * ny + m[9] * nz, m[2] * nx + m[6] * ny + m[10] * nz
+			];
+			const length = Math.sqrt(a * a + b * b + c * c) || 1;
 
 			tint.push(isTinted ? 1 : 0);
+			normal.push(a / length, b / length, c / length);
 
 			for (let k = 0; k < 3; k++) {
 				position.push(m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]);
-				normal.push(n[k] / length);
 				color.push(base[k] * (colors ? colors.values[i * colors.size + k] : 1));
 			}
 		}

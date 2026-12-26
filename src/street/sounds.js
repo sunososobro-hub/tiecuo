@@ -56,9 +56,31 @@ async function loadFiles(sound, load) {
 	} catch (e) { console.warn('Sound files are not available, making the sounds instead', e); }
 }
 
+let micWanted = false;
+/** The body camera's microphone on the chest (#403): everything squeezed together and the highs gone */
+export function setBodycamMic(on) { micWanted = !!on; }
+
+/** Puts a filter and a squeeze of its own behind everything partmoor plays, once, and turns them as wanted */
+function createMic(sound) {
+	let low = null, squeeze = null, on = false;
+	return () => {
+		if (!sound.out || !low && !micWanted || low && on === micWanted) return;
+		if (!low) {
+			const context = sound.context;
+			low = context.createBiquadFilter(); low.type = 'lowpass';
+			squeeze = context.createDynamicsCompressor();
+			sound.out.disconnect(); sound.out.connect(low); low.connect(squeeze); squeeze.connect(context.destination);
+		}
+		on = micWanted;
+		low.frequency.value = on ? 3800 : 20000;
+		squeeze.threshold.value = on ? -32 : -16; squeeze.ratio.value = on ? 12 : 6;
+	};
+}
+
 /** load: gives the bytes of a file of the library; with it nothing is made on the spot */
 export function createStreetSounds(load) {
 	const sound = Partmoor.createSound();
+	const mic = createMic(sound);
 	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
@@ -83,6 +105,7 @@ export function createStreetSounds(load) {
 		    loudness scales the step only, under 1 for someone sneaking */
 		update(dt, metres, floor, indoors, footfall, loudness = 1) {
 			if (!sound.on) return;
+			mic();
 			if (!wind && (!load || sound.has('wind_loop') && sound.has('air_loop'))) {      // or the files are still on their way
 				wind = background('wind_loop', {frequency: 260, volume: .09}, .025);
 				air = background('air_loop', {type: 'bandpass', frequency: 900, q: .5, volume: .015}, .003);

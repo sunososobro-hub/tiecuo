@@ -15,7 +15,7 @@ export interface PictureLevel {
 	shadowReach: number;
 	/** Radius over distance of the smallest thing that is drawn: grass and small things go first. 0.0015 is a pixel and a half */
 	smallestThing: number;
-	/** How far away houses stop being drawn with their windows and eaves, of the usual distance */
+	/** How far away houses stop being drawn with their windows and eaves, and cars get simpler, of the usual distance */
 	houseReach: number;
 	/** How many of the nearest people have feet that stay put and move in every frame */
 	people: number;

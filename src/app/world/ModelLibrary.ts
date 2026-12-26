@@ -148,14 +148,17 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
-	public async loadRemote(path: string): Promise<ArrayBuffer> {
+	/**
+	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
+	 * @param isDetail there is a simpler one with a copy, shown in its place when the library cannot be reached
+	 */
+	public async loadRemote(path: string, isDetail: boolean = false): Promise<ArrayBuffer> {
 		await this.ready;
 
 		const remotes = this.remoteURLs(path);
 		const local = Files[path];
 
-		if (!local) {
+		if (!local && !isDetail) {
 			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 

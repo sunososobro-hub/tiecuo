@@ -34,7 +34,7 @@ import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
-import {ThreePart, ThreeParts} from "~/app/three/parts";
+import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
 import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import TilePages, {Lot} from "~/app/three/TilePages";
@@ -490,6 +490,10 @@ export default class ThreeRenderSystem extends System {
 
 	public get skyLight(): any {
 		return this.light.skyLight;
+	}
+
+	public get sky(): SkyUniforms {
+		return this.light.sky;
 	}
 
 	/** How much of the picture is the flat map, 0 to 1 */

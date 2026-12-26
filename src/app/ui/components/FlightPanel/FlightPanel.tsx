@@ -4,6 +4,7 @@ import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import devTools from "~/app/ui/devTools";
 import FoldingHint from "./FoldingHint";
+import {IoAirplane, IoCamera} from "react-icons/io5";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -70,7 +71,10 @@ const FlightPanel: React.FC = () => {
 					actions.toggleFlight();
 				}
 			}}>
-				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : '回飛行'}
+				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : <>
+					<IoAirplane className={styles.deskOnly}/>回飛行
+					{walkState === 'walking' && <kbd className={styles.deskOnly}>F</kbd>}
+				</>}
 			</button>
 			{walkState === 'walking' && <CrouchButton/>}
 			{walkState === 'walking' && <button
@@ -80,7 +84,9 @@ const FlightPanel: React.FC = () => {
 					e.currentTarget.blur();
 					actions.toggleThirdPerson();
 				}}
-			>換視角</button>}
+			>
+				<IoCamera className={styles.deskOnly}/>換視角<kbd className={styles.deskOnly}>V</kbd>
+			</button>}
 			<FoldingHint key={`${walkState}-${isFlying}`} text={
 				walkState === 'placing' ? '點地面，就站到那裡' :
 				walkState === 'landing' ? '載入中，馬上落地…' :

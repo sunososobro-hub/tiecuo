@@ -58,3 +58,12 @@
 		background-color: themed('bg-primary');
 	}
 }
+
+// A computer's screen (#300): dark like the panels
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.nav__icon {
+		background: rgba(0, 0, 0, 0.62) !important;
+		border: 1px solid rgba(255, 255, 255, 0.14) !important;
+		color: #fff !important;
+	}
+}

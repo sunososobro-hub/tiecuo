@@ -1,5 +1,5 @@
 import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import type {GroundRun} from "~/app/three/projectedRuns";
+import {GroundKind, GroundRun} from "~/app/three/projectedRuns";
 
 /** In the place of the number of a tile: not drawn */
 export const Nobody = 255;
@@ -48,7 +48,12 @@ export function packHouses(data: Tile3DBuffersExtruded, slot: number): VertexArr
 export const GroundLayout = {position: 3, uv: 2, normalId: 4};
 export const GroundOwner: [string, number] = ['normalId', 1];
 
-export function packGround(data: Tile3DBuffersProjected, {start, count}: GroundRun, slot: number): VertexArrays {
+/** Water also has where it runs to, see `Tile3DProjectedGeometry.flowBuffer`; 128 stands for 0 */
+export const WaterLayout = {...GroundLayout, flow: 4};
+
+type GroundData = Omit<Tile3DBuffersProjected, 'flowBuffer'> & {flowBuffer?: Int8Array};
+
+export function packGround(data: GroundData, {kind, start, count}: GroundRun, slot: number): VertexArrays {
 	const end = start + count;
 	const normalId = packNormalId(data.normalBuffer.subarray(start * 3, end * 3), data.textureIdBuffer.subarray(start, end));
 
@@ -59,6 +64,9 @@ export function packGround(data: Tile3DBuffersProjected, {start, count}: GroundR
 	return {
 		position: data.positionBuffer.subarray(start * 3, end * 3),
 		uv: data.uvBuffer.subarray(start * 2, end * 2),
-		normalId
+		normalId,
+		...(kind === GroundKind.Water && {
+			flow: Uint8Array.from({length: count * 4}, (_, i) => (data.flowBuffer?.[start * 4 + i] ?? 0) + 128)
+		})
 	};
 }

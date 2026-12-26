@@ -930,7 +930,7 @@ export default class PeopleSystem extends System {
 			this.view.hide();
 		}
 
-		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(),
+		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(), ...this.fallObjects.flat(),
 			...(this.hero ? [...this.hero.Walk, ...this.hero.Idle] : []));
 
 		for (const object of all) {

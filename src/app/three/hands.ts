@@ -10,7 +10,7 @@ const Fov = 52;
 const UprightFov = 62;
 
 /** The fire at the muzzle, across, metres; and how much light it throws on the hands */
-const FlashSize = 0.3;
+const FlashSize = 0.24;
 const FlashLight = 1.6;
 
 /** A star of fire that faces the eyes: white in the middle, yellow, then nothing. Another star for every shot */
@@ -25,7 +25,7 @@ function createFlash(strength: any, turn: any): any {
 		transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
 	});
 
-	material.colorNode = vec4(vec3(1, 0.62, 0.22).mul(fire.mul(2.2)).add(vec3(1, 0.93, 0.75).mul(core.mul(1.6))).mul(strength), 1);
+	material.colorNode = vec4(vec3(1, 0.62, 0.22).mul(pow(fire, float(0.7)).mul(3)).add(vec3(1, 0.93, 0.75).mul(core.mul(1.6))).mul(strength), 1);
 
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FlashSize, FlashSize), material);
 

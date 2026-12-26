@@ -85,7 +85,7 @@ const BlowShare = 0.24;
 
 /** A gun: where its grip is held, how hard it kicks */
 const Holds: Record<'pistol' | 'rifle', {rest: Pose; kick: number; rise: number; seconds: number}> = {
-	pistol: {rest: {at: [0.09, -0.135, -0.38], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32},
+	pistol: {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32},
 	rifle: {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45}
 };
 const FlashSeconds = 0.07;

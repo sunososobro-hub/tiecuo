@@ -66,6 +66,31 @@ export function readDebugStart(search: string): DebugStart {
 	};
 }
 
+/** The night of the fixed pictures: 23:00 in Taiwan */
+const FixedNight = Date.parse('2026-12-26T15:00:00Z');
+
+export interface SkyStart {
+	/** As in the time panel: 0 follows the clock, 1 is the fixed morning sun */
+	mode: number;
+	time: number;
+	/** How fast the clock goes */
+	multiplier: number;
+}
+
+/**
+ * The sky and the sun go with the real time. The test game stands still instead, so two pictures from one spot can be
+ * compared (#420): always the same sun by day, or the same night with &night
+ */
+export function skyStart(search: string, now: number): SkyStart {
+	if (!isDebugAddress(search)) {
+		return {mode: 0, time: now, multiplier: 1};
+	}
+
+	return readDebugStart(search).night ?
+		{mode: 0, time: FixedNight, multiplier: 0} :
+		{mode: 1, time: now, multiplier: 0};
+}
+
 export const whenIs = (story: number, day: number): {day: number; night: boolean} => (
 	{day: Math.floor(story / day) + 1, night: isNight(story, day)}
 );

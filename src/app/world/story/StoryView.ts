@@ -10,6 +10,7 @@ export default class StoryView {
 	private readonly timers = new Map<HTMLElement, number>();
 	private readonly body = StoryView.box('bottom:160px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;pointer-events:auto;background:#000c;color:#fff');
 	private readonly bodyText = document.createElement('span');
+	private readonly placeText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
 	/** The same for a button at a shop, or T, Y, U for food, water and medicine */
@@ -30,11 +31,15 @@ export default class StoryView {
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
+		this.timer.className = 'story-timer';
 		this.body.className = 'story-body';
+		// on a phone these stand at the top, apart from the buttons (SurvivalDash.scss)
+		this.bodyText.className = 'story-numbers';
+		this.placeText.className = 'story-place';
 		this.homeButton.style.display = 'none';
 		this.shop.style.cssText = 'display:none;margin-top:8px';
 		this.shop.append(this.shopText, ...this.takeButtons);
-		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
+		this.body.append(this.bodyText, this.placeText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
@@ -132,12 +137,16 @@ export default class StoryView {
 		}
 	}
 
-	/** The player's own numbers; null hides them */
-	public showBody(text: string | null): void {
+	/** The player's own numbers, then home and what is carried; null hides them */
+	public showBody(text: string | null, place = ''): void {
 		this.body.style.display = text === null ? 'none' : 'block';
 
 		if (text !== null && this.bodyText.textContent !== text) {
 			this.bodyText.textContent = text;
+		}
+
+		if (this.placeText.textContent !== place) {
+			this.placeText.textContent = place;
 		}
 	}
 

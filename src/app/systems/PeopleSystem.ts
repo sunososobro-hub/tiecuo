@@ -573,7 +573,10 @@ export default class PeopleSystem extends System {
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
 		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
+		this.view.showBody(
+			`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}`,
+			`家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`
+		);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 

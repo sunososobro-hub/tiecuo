@@ -277,7 +277,7 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
-		if (this.walkState !== 'walking' || this.ride || !this.freeNavigator.isThirdPerson) {
+		if (this.walkState !== 'walking' || this.ride || this.freeNavigator.cameraDistance === 0) {
 			return null;
 		}
 

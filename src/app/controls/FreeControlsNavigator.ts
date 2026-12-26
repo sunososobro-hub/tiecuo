@@ -11,7 +11,7 @@ import Breath from "~/app/controls/breath";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {getSwitchedPitch, StandPitch, getBoom, BoomIndoors, BoomOutdoors} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -128,6 +128,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** 1 behind the shoulder, 0 through the eyes; glides over ViewSwitchSeconds when the view switches */
+	private viewBlend: number = 1;
 	/** Hides the loading world until the person stands at home */
 	private cover: HTMLElement = null;
 	private coverTime: number = 0;
@@ -180,11 +182,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** From behind the shoulder to the person's own eyes and back */
 	public toggleThirdPerson(): void {
+		// Only the target flips here; addBoom glides the camera and pitch over, so fighting
+		// does not jump-cut from behind the shoulder into the person's eyes
 		this.isThirdPerson = !this.isThirdPerson;
-
-		if (this.walkState === 'walking') {
-			this.pitch = getSwitchedPitch(this.pitch, this.isThirdPerson);
-		}
 	}
 
 	public toggleWalk(): void {
@@ -423,7 +423,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** How far the camera is behind the person, 0 when looking through their eyes */
 	public get cameraDistance(): number {
-		return this.walkState === 'walking' && this.isThirdPerson ? this.boomDistance : 0;
+		return this.walkState === 'walking' ? this.boomDistance : 0;
 	}
 
 	private removeBoom(): void {
@@ -434,7 +434,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private addBoom(deltaTime: number): void {
-		if (this.walkState !== 'walking' || !this.isThirdPerson) {
+		if (this.walkState !== 'walking') {
+			this.boomDistance = 0;
+			this.viewBlend = this.isThirdPerson ? 1 : 0;
+			return;
+		}
+
+		const previousBlend = this.viewBlend;
+
+		this.viewBlend = this.isMotionReduced ?
+			(this.isThirdPerson ? 1 : 0) : stepViewBlend(this.viewBlend, this.isThirdPerson, deltaTime);
+		// The look levels out as the camera comes in, by the same total the old instant switch used
+		this.pitch += (this.viewBlend - previousBlend) * StandPitch;
+
+		if (this.viewBlend === 0) {
 			this.boomDistance = 0;
 			return;
 		}
@@ -451,7 +464,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return (ground !== null && y < ground + CameraRadius) ||
 				(headroom !== null && y > headroom - CameraRadius) ||
 				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-		}, ceiling === null ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
+		}, (ceiling === null ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;

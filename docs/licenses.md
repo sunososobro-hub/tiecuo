@@ -1,5 +1,7 @@
 # 授權盤點（2026-12-25，#8）
 
+名稱、劇情文字、招牌角色、音樂、主視覺保留權利，不在 MIT 裡，見 [`../LICENSE-RESERVED.md`](../LICENSE-RESERVED.md)（#304）。
+
 結論：貼圖和模型已是自己的或 CC0。別人的免費伺服器已照 #41 的決定改（#80），只剩補給點換自己的 R2。這是工程盤點，不是法律意見。
 
 ## 檔案（src/resources 和打包內容）
@@ -25,6 +27,7 @@
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
+| Boost 1.0 | clipper-lib（算路面形狀，#197） |
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
 

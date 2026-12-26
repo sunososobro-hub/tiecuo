@@ -25,13 +25,14 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
 import FrameMeter from "~/app/three/FrameMeter";
+import timing, {measure} from "~/app/three/timing";
 import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
 	private systemManager: SystemManager;
-	private readonly frameMeter: FrameMeter = new URLSearchParams(location.search).has('fps') ? new FrameMeter() : null;
+	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
@@ -93,6 +94,12 @@ class App {
 		}
 	}
 
+	private get engineNote(): string {
+		const system = this.systemManager.getSystem(this.renderSystem);
+
+		return system && 'note' in system ? String(system.note) : '舊引擎';
+	}
+
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
@@ -100,13 +107,18 @@ class App {
 		const deltaTime = (rafTime - this.time) / 1e3;
 		this.time = rafTime;
 
-		this.systemManager.updateSystems(deltaTime);
+		timing?.frame(rafTime);
 
-		this.frameMeter?.update(frameStart, () => {
-			const system = this.systemManager.getSystem(this.renderSystem);
-
-			return system && 'note' in system ? String(system.note) : '舊引擎';
+		// The new engine counts its own parts
+		this.systemManager.updateSystems(deltaTime, (type, update) => {
+			if (type === this.renderSystem && type !== RenderSystem) {
+				update();
+			} else {
+				measure(type === RenderSystem ? '畫圖' : '模擬', update);
+			}
 		});
+
+		this.frameMeter?.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

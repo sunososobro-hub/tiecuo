@@ -2,15 +2,18 @@ import * as THREE from 'three/webgpu';
 import ResourceLoader from "~/app/world/ResourceLoader";
 import getLayerTable from "~/app/three/layerTable";
 
-/** Reading a picture back takes milliseconds, so they are spread out: one for every so many milliseconds that pass */
-const PictureEvery = 8;
+/** WebGL makes the small copies of all layers again when one changes: then several arrive together. Milliseconds */
+const SendEvery = 250;
+/** Among the other work of a frame: after the tiles around the camera, before those far away */
+const Order = 400;
 
 /** Pictures of one size as the layers of one texture. They start blurred and get sharp as the files arrive */
 export default class PictureArray {
 	public readonly texture: any;
 	/** For every texture id: the layers of its pictures */
 	public readonly table: number[][];
-	private readonly waiting: {layer: number; image: CanvasImageSource}[] = [];
+	private isChanged: boolean = false;
+	private sentAt: number = 0;
 	private readonly context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
 	public constructor(
@@ -19,6 +22,8 @@ export default class PictureArray {
 		private readonly size: number,
 		anisotropy: number,
 		private readonly isFlipped: boolean,
+		/** Reading a picture back takes milliseconds, so they are spread out */
+		work: PartmoorBudget,
 		/** Wait for a tile that uses the picture, see `requestMeshTextures` */
 		onDemand: boolean = false
 	) {
@@ -42,23 +47,25 @@ export default class PictureArray {
 
 		layers.forEach((name, layer) => {
 			this.write(layer, ResourceLoader.get(name));
-			ResourceLoader.onImageLoad(name, image => this.waiting.push({layer, image}), onDemand);
+			ResourceLoader.onImageLoad(name, image => work.add(() => this.change(layer, image), {order: Order}), onDemand);
 		});
 
 		this.texture.needsUpdate = true;
 	}
 
-	/** @param deltaTime seconds since the last frame */
-	public update(deltaTime: number): void {
-		for (const {layer, image} of this.waiting.splice(0, Math.max(1, Math.round(deltaTime * 1000 / PictureEvery)))) {
-			this.write(layer, image);
-			this.texture.addLayerUpdate(layer);
+	/** @param isWebGL sends the changes less often */
+	public update(now: number, isWebGL: boolean): void {
+		if (this.isChanged && (!isWebGL || now - this.sentAt > SendEvery)) {
+			this.isChanged = false;
+			this.sentAt = now;
 			this.texture.needsUpdate = true;
 		}
 	}
 
-	public get isComplete(): boolean {
-		return this.waiting.length === 0;
+	private change(layer: number, image: CanvasImageSource): void {
+		this.write(layer, image);
+		this.texture.addLayerUpdate(layer);
+		this.isChanged = true;
 	}
 
 	private write(layer: number, image: CanvasImageSource): void {

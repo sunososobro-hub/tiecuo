@@ -1,5 +1,5 @@
 import {describe, expect, test} from '@jest/globals';
-import {findFrontWall, getStoreFront} from './storeFronts';
+import {findFrontWall, getStoreFront, Showcase} from './storeFronts';
 import {parsePlaces} from './survival';
 
 // An upright wall from (ax, az) to (bx, bz): it faces left of that direction seen with x right and z up
@@ -52,5 +52,18 @@ describe('store fronts', () => {
 
 		expect(findFrontWall([...wall(20, 0, 0, 0), ...roof], 10, -1, 1)).toBeNull();
 		expect(findFrontWall([...wall(20, 0, 0, 0), ...roof, ...wall(0, 8, 20, 8)], 10, -1, 1).z).toBeCloseTo(8);
+	});
+});
+
+describe('Showcase', () => {
+	it('stands in the test area, each #183 front west of its second take', () => {
+		for (const {lat, lon} of Showcase) {
+			expect(lat).toBeGreaterThan(24.91235);
+			expect(lat).toBeLessThan(24.91505);
+			expect(lon).toBeGreaterThan(121.14421);
+			expect(lon).toBeLessThan(121.14719);
+		}
+
+		expect(Showcase.map(s => s.model)).toEqual(['storeFrontA', 'storeFrontAGemini', 'storeFrontB', 'storeFrontBGemini']);
 	});
 });

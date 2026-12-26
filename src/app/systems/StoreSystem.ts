@@ -17,6 +17,7 @@ import {getShopTile, readShopSites, ShopSite} from "~/lib/game/ownPlaces";
 import {getShopModel, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
 import placeShop, {Rect, toLocal} from "~/lib/game/shopPlacing";
 import {unpackRoads} from "~/lib/game/traffic";
+import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // The buildings of shops, banks, stations ... where the map says there is one (#243): which one is in lib/game/shopKinds.ts,
 // where it stands in lib/game/shopPlacing.ts. A tile gets all of its shops at once, when the camera comes near
@@ -59,7 +60,7 @@ export default class StoreSystem extends System {
 	private readonly origin: {x: number; z: number} = {x: Infinity, z: Infinity};
 	/** Scooters, stools ...: what has been asked for so far */
 	private readonly things: Set<string> = new Set();
-	private houseModels: string = '';
+	private nearHouses: string = '';
 	private isChanged: boolean = false;
 	private wait: number = 0;
 	private thingsAt: {x: number; z: number} = {x: Infinity, z: Infinity};
@@ -216,7 +217,7 @@ export default class StoreSystem extends System {
 	}
 
 	/** Cuts all shops that are there into the buildings of a tile, if one of `added` reaches into it, and tells the walking person's walls */
-	private cutInto(tile: Tile, added: Shop[]): void {
+	private cutInto(tile: Tile, added: Shop[]): boolean {
 		const isNear = ({x, z, edge, half, tile: from}: Shop): boolean => {
 			const [localX, localZ] = [x + from.x - tile.position.x, z + from.z - tile.position.z];
 			// Buildings stick out of their tile
@@ -227,7 +228,7 @@ export default class StoreSystem extends System {
 		};
 
 		if (!this.systemManager.getSystem(ControlsSystem).collision || !added.some(isNear)) {
-			return;
+			return false;
 		}
 
 		const reach = this.getShops().filter(isNear);
@@ -260,6 +261,8 @@ export default class StoreSystem extends System {
 				other.forgetCuts(Array.from(tile.cutBuildings.keys()).filter(id => !other.isBuildingVisible(id)));
 			}
 		}
+
+		return true;
 	}
 
 	/** What is walked into afterwards is there when this is done */
@@ -326,8 +329,7 @@ export default class StoreSystem extends System {
 			const isBack = Array.from(tile.cutBuildings.keys()).some(id => tile.isBuildingVisible(id));
 
 			if (isNew || isBack) {
-				this.cutInto(tile, ready);
-				this.isChanged = true;
+				this.isChanged = this.cutInto(tile, ready) || this.isChanged;
 			}
 		}
 
@@ -462,17 +464,17 @@ export default class StoreSystem extends System {
 	}
 
 	/** The townhouses with a shop in them and the linings of the holes, all in one: each is cut differently */
-	private showHouses(): void {
-		const houses = Array.from(this.tiles.values()).flatMap(entry => entry.houses);
+	private showHouses(name: string, houses: {house: CutHouse; model: string}[], shops: Shop[]): void {
 		const white = ModelPalette.getUVs(new Float32Array([1, 1, 1]));
-		const pieces = houses.map(house => ({x: house.x, y: house.y, z: house.z, corners: cutHouse(house, this.getHouseModel(house.type))}))
-			.concat(this.getShops().map(shop => (
-				{x: shop.x + shop.tile.x, y: shop.y, z: shop.z + shop.tile.z, corners: getLining(shop, white)}
-			)));
+		const pieces = houses.map(({house, model}) => (
+			{x: house.x, y: house.y, z: house.z, corners: cutHouse(house, this.getHouseModel(model))}
+		)).concat(shops.map(shop => (
+			{x: shop.x + shop.tile.x, y: shop.y, z: shop.z + shop.tile.z, corners: getLining(shop, white)}
+		)));
 		const count = pieces.reduce((sum, piece) => sum + piece.corners.length, 0) / HouseCorner;
 
 		if (count === 0) {
-			this.objects.get('shop_houses')?.setInstancesInterleavedBuffer(new Float32Array(0));
+			this.objects.get(name)?.setInstancesInterleavedBuffer(new Float32Array(0));
 			return;
 		}
 
@@ -507,15 +509,27 @@ export default class StoreSystem extends System {
 		model.boundingBox.min = new Vec3(model.boundingBox.min.x - 20, model.boundingBox.min.y - 20, model.boundingBox.min.z - 20);
 		model.boundingBox.max = new Vec3(model.boundingBox.max.x + 20, model.boundingBox.max.y + 30, model.boundingBox.max.z + 20);
 
-		this.getObject('shop_houses', model).setModel(model);
-		this.show('shop_houses', model, [0, 0, 0, 1, 0]);
+		this.getObject(name, model).setModel(model);
+		this.show(name, model, [0, 0, 0, 1, 0]);
 	}
 
-	/** Changes when the detailed townhouses have been downloaded */
-	private getHouseModelKey(): string {
-		const types = new Set(Array.from(this.tiles.values()).flatMap(entry => entry.houses.map(house => house.type)));
+	/** The detailed townhouses have many thousands of triangles each: only near ones are drawn with them, as SceneSystem does */
+	private updateHouses(x: number, z: number): void {
+		const all = Array.from(this.tiles.values()).flatMap(entry => entry.houses)
+			.map(house => ({house, isNear: Math.hypot(house.x - x, house.z - z) < HouseNearDistance * house.scale}));
+		const near = all.filter(({isNear}) => isNear).map(({house}) => ({house, model: house.type}));
+		// also changes when the detailed ones have been downloaded
+		const key = near.map(({house, model}) => `${house.x},${house.z},${this.getHouseModel(model).indices.length}`).join();
 
-		return Array.from(types, type => `${type}${this.getHouseModel(type).indices.length}`).join();
+		if (this.isChanged || key !== this.nearHouses) {
+			this.nearHouses = key;
+			this.showHouses('shop_houses_near', near, []);
+			this.showHouses(
+				'shop_houses_far',
+				all.filter(({isNear}) => !isNear).map(({house}) => ({house, model: `${house.type}Mid`})),
+				this.getShops()
+			);
+		}
 	}
 
 	public update(deltaTime: number): void {
@@ -539,12 +553,7 @@ export default class StoreSystem extends System {
 			this.isChanged = true;
 		}
 
-		const key = this.getHouseModelKey();
-
-		if (this.isChanged || key !== this.houseModels) {
-			this.houseModels = key;
-			this.showHouses();
-		}
+		this.updateHouses(x, z);
 
 		if (this.isChanged) {
 			this.showShops();

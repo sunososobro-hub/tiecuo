@@ -14,6 +14,8 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 const Staying: Tile3DInstanceType[] = ['wire', 'transmissionTower', 'windTurbine', 'towerCrane'];
 /** More of a building than this under the shop: nothing worth keeping is left of it */
 const Swallowed = 0.6;
+/** Half the width of a sign board, meters */
+const SignReach = HouseWidth / 2;
 const LiningColor = [0.7, 0.68, 0.64];
 const isHouse = (type: string): boolean => /^house\d+$/.test(type);
 
@@ -35,8 +37,8 @@ export interface CutHouse {
 	scale: number;
 	rotation: number;
 	shops: PlacedShop[];
-	/** What is left of it, see `cutHouse` */
-	left?: {model: ModelSourceBuffers; count: number; corners: Float32Array};
+	/** What is left of it, see `cutHouse`: near and far */
+	left?: Map<ModelSourceBuffers, {count: number; corners: Float32Array}>;
 }
 
 /** Numbers of one corner in what `cutHouse` gives back */
@@ -212,9 +214,11 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 
 		return !Staying.includes(type) && local.some(shop => {
 			const {across, along} = toLocal(shop, x, z);
+			// The board of the house next door would hang before the shop
+			const half = type.startsWith('shopSign') ? shop.half + SignReach * shop.scale : shop.half;
 
 			// A pole may stand on the pavement before the shop
-			return Math.abs(across) < shop.half && along > shop.back &&
+			return Math.abs(across) < half && along > shop.back &&
 				along < (type === 'utilityPole' ? shop.body.front * shop.scale : shop.edge);
 		});
 	});
@@ -227,8 +231,10 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
  * normal and color, two for the picture. Kept until its model or its shops change
  */
 export function cutHouse(house: CutHouse, model: ModelSourceBuffers): Float32Array {
-	if (house.left?.model === model && house.left.count === house.shops.length) {
-		return house.left.corners;
+	const known = house.left?.get(model);
+
+	if (known?.count === house.shops.length) {
+		return known.corners;
 	}
 
 	const [fx, fz] = [Math.sin(house.rotation), Math.cos(house.rotation)];
@@ -260,7 +266,8 @@ export function cutHouse(house: CutHouse, model: ModelSourceBuffers): Float32Arr
 		}));
 	}
 
-	house.left = {model, count: house.shops.length, corners};
+	house.left ??= new Map();
+	house.left.set(model, {count: house.shops.length, corners});
 
 	return corners;
 }

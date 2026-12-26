@@ -34,7 +34,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 第一人稱雙手 | `people.js` 的 `createHands` | 試作區走路時有空手的雙手，會擺、低頭抬起、不穿牆（`app/world/hands`、`HandsSystem.ts`，#18）；手上拿得到菜刀、球棒、棍子，按 R（或「揮」鈕）揮、耗體力、打得到殭屍、打鬥聲引牠們過來（`lib/game/fight.ts`，#37）；手上的傷還沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 路上走動的人看得到手臂有沒有傷（文字，I 鍵；`lib/game/inspect.ts`）；身上看得見的傷口、包紮、名字還沒有 |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 全台有（#4）：慢、成群、看得到聽得到、咬了 2 天後變身、拿傢伙能打、晚上家裡開燈會引來（`lib/game/dead.ts`、`app/world/dead`） |
-| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 全台有新聞、第一天、兩種態度和台詞（`app/world/story`）；謹慎的戴口罩手套、兩手提袋、盯著你、提早回家；路上有車和機車、爆發後停在路邊（`app/systems/StreetSystem.ts`、`lib/game/traffic.ts`）；第 2 天過完店裡賣完；菜市場、早餐店也能買；在家拿著工具能釘門窗（#24；花錢、水、藥是 #64）。車是程式拼的方塊，meshmoor 有車款再換 |
+| 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 全台有新聞、第一天、兩種態度和台詞（`app/world/story`）；謹慎的戴口罩手套、兩手提袋、盯著你、提早回家；路上有車和機車、爆發後停在路邊（`app/systems/StreetSystem.ts`、`lib/game/traffic.ts`）；第 2 天過完店裡賣完；菜市場、早餐店也能買；在家拿著工具能釘門窗（#24；花錢、水、藥是 #64）。車是 meshmoor 的寫實車（#261，種類在 `lib/game/cars.ts`；提袋還是方塊） |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 全台落地走路有（`app/controls/WalkSounds.ts`，#45） |
 | 從店家拿食物 | （直接做在地圖）`lib/game/foraging.ts` | 走路時，便利商店、超市 25 公尺內可以拿；藥局拿藥、空屋翻吃的和藥（`supplies.ts` 的帳本扣），有存檔 |

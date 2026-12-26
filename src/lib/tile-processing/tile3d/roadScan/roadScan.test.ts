@@ -18,6 +18,7 @@ import PBFVectorFeatureProvider from "~/lib/tile-processing/vector/providers/PBF
 import MathUtils from "~/lib/math/MathUtils";
 import {unpackRoads} from "~/lib/game/traffic";
 import {Showcase} from "~/lib/game/storeFronts";
+import {RoadRank} from "~/lib/game/cars";
 
 /** On roads by right, as the ticket says, or not standing on the ground */
 const Allowed = /^(wire|house|shopSign|scooter)/;
@@ -36,7 +37,8 @@ async function getRoadTest(x: number, y: number, carRoads: Float32Array): Promis
 		.map(p => ({
 			points: p.nodes.map(n => <[number, number]>[size - n.y, n.x]),
 			half: p.descriptor.width / 2 * scale,
-			oneway: false
+			oneway: false,
+			rank: RoadRank.Lane
 		})));
 
 	/** How deep inside a road, metres */

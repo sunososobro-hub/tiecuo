@@ -44,6 +44,7 @@ import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-proce
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import RoadSpace, {Carriageway} from "~/lib/game/roadSpace";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
+import {getRoadRank} from "~/lib/game/cars";
 
 const TileSize = 611.4962158203125;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -144,7 +145,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			.map(({descriptor, nodes}) => ({
 				points: nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (descriptor.width || 6) / 2 * scale,
-				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0,
+				rank: getRoadRank(descriptor.roadClass)
 			})));
 	}
 

@@ -1,6 +1,7 @@
 import Earthworks, {Reach, Strip} from "./Earthworks";
 import EarthworksMap, {getFirstCell} from "./EarthworksMap";
 import {CellSize, TileCells} from "./grid";
+import LandHeights from "./landHeights";
 import getRoadStrips, {RoadLine} from "./roadStrips";
 import {fillFineRing, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {Corner, CutGeometry, cutInCell, isCellChanged, useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -58,6 +59,17 @@ test('two hundred meters of winding road can be walked: no steps, no holes', () 
 	}
 
 	expect(length).toBeGreaterThan(200);
+});
+
+test('heights that are missing beyond the tile are no cliff', async () => {
+	const land = await LandHeights.load(async positions => Float64Array.from({length: positions.length / 2}, (_, i) => {
+		const [x, z] = [positions[i * 2], positions[i * 2 + 1]];
+
+		return x < -1 ? 0 : 800 + z * 0.1;
+	}));
+
+	expect(land.getAt(300, 200)).toBeCloseTo(820, 5);
+	expect(land.getAt(-50, 200)).toBeCloseTo(820, 5);
 });
 
 test('the two legs of a hairpin keep their own heights', () => {

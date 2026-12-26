@@ -17,7 +17,14 @@ export default class LandHeights {
 			positions[i * 2 + 1] = (Math.floor(i / Side) - Around) * CellSize;
 		}
 
-		return new LandHeights(await getHeights(positions));
+		const heights = await getHeights(positions);
+
+		// What is not loaded beyond the edge comes as 0: better the height at the edge than a cliff
+		return new LandHeights(heights.map((height, i) => {
+			const [x, z] = [i % Side, Math.floor(i / Side)].map(v => Math.max(Around, Math.min(TileCells + Around, v)));
+
+			return height === 0 ? heights[z * Side + x] : height;
+		}));
 	}
 
 	public getAt(x: number, z: number): number {

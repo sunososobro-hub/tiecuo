@@ -14,6 +14,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 跑起來 | `npm ci`，然後 `npm run dev` |
 | 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
+| 房門、招牌匯出成 GLB | `node tools/export_models.mjs <資料夾>`（要放進 meshmoor，#204） |
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
 | 改誰能看 | 網站公開、免費，不用通行碼（owner 2026-12-25 說發布） |
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，只用來快速試玩，新功能做在地圖上（`docs/test-area.md`）。零件永遠抓最新版。地面是 partmoor 的 `layerGround` 混土、草、苔、碎石，配方在 `groundLayers`；拍圖用 `node tools/street-shots.mjs <資料夾> ../meshmoor`（`PHONE=1` 手機直拿） |

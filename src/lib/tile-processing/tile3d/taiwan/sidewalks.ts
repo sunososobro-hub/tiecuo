@@ -4,10 +4,12 @@ import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 // from there, or from the edge of a lane, up to the front of the houses. Open country keeps its earth. All sizes are in meters
 
 /** How wide the sidewalk is, by class of road. Lanes have none: their concrete runs to the edge of the asphalt */
-const WalkWidths: Record<string, number> = {primary: 3, secondary: 2.6, tertiary: 2.2};
+const WalkWidths: Record<string, number> = {trunk: 3, primary: 3, secondary: 2.6, tertiary: 2.2};
 /** A house further from the road than this has a garden, not a forecourt */
-const YardReach: Record<string, number> = {primary: 14, secondary: 14, tertiary: 12};
+const YardReach: Record<string, number> = {trunk: 14, primary: 14, secondary: 14, tertiary: 12, service: 5};
 const LaneYardReach = 12;
+/** In town a lane has this much concrete along its edge where no house stands */
+const LaneShoulder = 1.4;
 const Step = 2;
 /** Openings between two houses up to this long are paved as well */
 const MaxGap = 9;
@@ -53,6 +55,8 @@ export interface Paving {
 	/** Closed outlines of concrete */
 	yards: Point[][];
 	kerbs: Point[][];
+	/** Places along the edge of the road which face its other half */
+	medians: Point[];
 }
 
 interface Segment {
@@ -77,6 +81,7 @@ interface Sample {
 	nz: number;
 	/** From the edge to the first wall, Infinity without one */
 	wall: number;
+	shoulder: number;
 	isTown: boolean;
 	/** On the asphalt of another road, or outside the tile */
 	isBlocked: boolean;
@@ -217,7 +222,7 @@ function takeSamples(
 			}
 
 			samples.push({
-				x, z, nx, nz, isBlocked, isTown: isUrban(x, z),
+				x, z, nx, nz, isBlocked, isTown: isUrban(x, z), shoulder: 0,
 				wall: wall <= reach && wall <= land ? wall : Infinity,
 				isMedian
 			});
@@ -269,7 +274,7 @@ export default function getPaving(
 	const segments = new Grid<Segment>();
 	const walls = new Grid<Wall>();
 	const ramps = new Grid<Point[]>();
-	const paving: Paving = {walks: [], yards: [], kerbs: []};
+	const paving: Paving = {walks: [], yards: [], kerbs: [], medians: []};
 
 	for (const road of roads) {
 		road.points.slice(1).forEach((b, i) => {
@@ -304,7 +309,13 @@ export default function getPaving(
 		const reach = YardReach[road.roadClass] ?? LaneYardReach;
 
 		for (const side of [1, -1]) {
-			const samples = takeSamples(road, side, reach, size, segments, walls, walkWidth > 0 ? isUrban : (): boolean => false);
+			const samples = takeSamples(road, side, reach, size, segments, walls, road.roadClass === 'trunk' ? (): boolean => false : isUrban);
+
+			paving.medians.push(...samples.filter(({isMedian}) => isMedian).map(({x, z}): Point => [x, z]));
+
+			if (walkWidth === 0) {
+				samples.filter(({isTown}) => isTown).forEach(sample => sample.shoulder = LaneShoulder);
+			}
 
 			fillIn(samples);
 
@@ -312,8 +323,11 @@ export default function getPaving(
 			// Where a wall stands closer than the sidewalk is wide, it ends there
 			const getWalkEnd = (i: number): number => Math.min(walkWidth, samples[i].wall + UnderWall);
 
-			for (const run of getRuns(samples, sample => isOpen(sample) && sample.wall < Infinity)) {
-				paving.yards.push(...pave(samples, run, i => Math.max(0, getWalkEnd(i) - 0.1), i => samples[i].wall + UnderWall));
+			// Where there is no house, up to the end of the shoulder
+			const getYardEnd = ({wall, shoulder}: Sample): number => wall < Infinity ? wall + UnderWall : shoulder;
+
+			for (const run of getRuns(samples, sample => !sample.isBlocked && !sample.isMedian && getYardEnd(sample) > 0)) {
+				paving.yards.push(...pave(samples, run, i => Math.max(0, getWalkEnd(i) - 0.1), i => getYardEnd(samples[i])));
 			}
 
 			if (walkWidth === 0) {

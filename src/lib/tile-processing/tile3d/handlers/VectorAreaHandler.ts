@@ -23,7 +23,7 @@ import {
 	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
-import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
@@ -460,7 +460,7 @@ export default class VectorAreaHandler implements Handler {
 					textureId: ProjectedTextures.Pavement,
 					isOriented: false,
 					zIndex: ZIndexMap.FootwayArea,
-					uvScale: 10,
+					uvScale: PavementSize * this.mercatorScale,
 				});
 			}
 			case 'helipad': {

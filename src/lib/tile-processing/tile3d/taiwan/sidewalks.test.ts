@@ -29,7 +29,10 @@ test('a lane has concrete but no sidewalk, open country has neither', () => {
 	expect(lane.walks).toEqual([]);
 	expect(lane.kerbs).toEqual([]);
 	expect(covers(lane.yards, 40, 104)).toBe(true);
-	expect(getPaving([main], [], [], [], 600, never)).toEqual({walks: [], yards: [], kerbs: []});
+	// In town the lane has a shoulder where no house stands
+	expect(covers(lane.yards, 40, 96)).toBe(true);
+	expect(covers(getPaving([road('residential', main.points)], row, [], [], 600, never).yards, 40, 96)).toBe(false);
+	expect(getPaving([main], [], [], [], 600, never)).toEqual({walks: [], yards: [], kerbs: [], medians: []});
 	expect(covers(getPaving([main], [], [], [], 600, always).walks, 40, 104)).toBe(true);
 });
 
@@ -49,9 +52,11 @@ test('stops at a side road, a crossing and a field', () => {
 
 test('no sidewalk between the two halves of a divided road', () => {
 	const other = road('secondary', [[120, 88], [10, 88]], 3, 1);
-	const {walks} = getPaving([{...main, oneway: 1}, other], row, [], [], 600, always);
+	const {walks, medians} = getPaving([{...main, oneway: 1}, other], row, [], [], 600, always);
 
 	expect(covers(walks, 40, 95.5)).toBe(false);
+	expect(medians.length).toBeGreaterThan(50);
+	expect(medians.every(([, z]) => z === 97 || z === 91)).toBe(true);
 	expect(covers(walks, 40, 104)).toBe(true);
 	expect(covers(walks, 40, 84)).toBe(true);
 });

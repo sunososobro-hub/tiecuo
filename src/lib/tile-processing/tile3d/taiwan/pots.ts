@@ -1,4 +1,5 @@
 import SeededRandom from "~/lib/math/SeededRandom";
+import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 
 // Flower pots by the walls that face a road. All sizes are in meters
 
@@ -54,6 +55,12 @@ export function getFlowerPots(buildings: Point[][], roads: PotRoad[], size: numb
 		return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 	});
 
+	const segments = new Grid<{a: Point; b: Point; halfWidth: number}>();
+
+	for (const {points, halfWidth} of roads) {
+		points.slice(1).forEach((b, i) => segments.addAround({a: points[i], b, halfWidth}, [points[i], b], halfWidth + RoadReach));
+	}
+
 	buildings.forEach(polygon => {
 		for (let i = 0; i < polygon.length - 1; i++) {
 			const [[ax, az], [bx, bz]] = [polygon[i], polygon[i + 1]];
@@ -84,15 +91,13 @@ export function getFlowerPots(buildings: Point[][], roads: PotRoad[], size: numb
 			let isOnRoad = false;
 			let isFacingRoad = false;
 
-			for (const {points, halfWidth} of roads) {
-				for (let k = 0; k < points.length - 1; k++) {
-					const gap = distance(x, z, points[k], points[k + 1]) - halfWidth;
-					// The road has to be in front of the wall, not behind the building
-					const isAhead = distance(x + nx, z + nz, points[k], points[k + 1]) < gap + halfWidth - 0.3;
+			for (const {a, b, halfWidth} of segments.find(x, z, x, z)) {
+				const gap = distance(x, z, a, b) - halfWidth;
+				// The road has to be in front of the wall, not behind the building
+				const isAhead = distance(x + nx, z + nz, a, b) < gap + halfWidth - 0.3;
 
-					isOnRoad = isOnRoad || gap < RoadClearance;
-					isFacingRoad = isFacingRoad || (gap <= RoadReach && isAhead);
-				}
+				isOnRoad = isOnRoad || gap < RoadClearance;
+				isFacingRoad = isFacingRoad || (gap <= RoadReach && isAhead);
 			}
 
 			if (!isOnRoad && isFacingRoad) {

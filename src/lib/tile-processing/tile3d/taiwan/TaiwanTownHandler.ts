@@ -8,6 +8,7 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
+import getTrafficLights from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
 import getCrosswalks from "~/lib/tile-processing/tile3d/taiwan/crosswalks";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
@@ -132,7 +133,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private blots: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery' | 'trafficLight'; scale?: number}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -776,6 +777,12 @@ export default class TaiwanTownHandler implements Handler {
 				// in town only, like the poles: a country road is not lined with them
 				.filter(tree => isNearBuilding(tree.x, tree.z))
 				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
+			// Before the scooters, so that none is parked into one
+			const signals = this.collection.nodes.filter(({descriptor}) => descriptor.type === 'trafficSignals')
+				.map(({x, y}) => <[number, number]>[x / this.mercatorScale, y / this.mercatorScale]);
+			const isInArea = (x: number, z: number): boolean => blocked.some(polygon => isInsidePolygon(x, z, polygon));
+			this.poles.push(...getTrafficLights(signals, paths, isInArea, size)
+				.map(light => ({...light, y: 0, type: <const>'trafficLight'})));
 			this.scooters = this.createScooters(paths);
 			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 				node.x / this.mercatorScale, node.y / this.mercatorScale

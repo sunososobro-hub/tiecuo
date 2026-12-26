@@ -83,6 +83,18 @@ export default class StoryView {
 		this.takeButton.style.display = offer?.canTake ? 'inline-block' : 'none';
 	}
 
+	/** Darkness over the map, warmer beside a lit lamp */
+	private readonly dusk = StoryView.box('inset:0;z-index:5;padding:0;border-radius:0');
+
+	public showNight(night: boolean, lit: boolean): void {
+		this.dusk.style.display = night ? 'block' : 'none';
+		const colour = lit ? 'rgba(60, 36, 8, 0.3)' : 'rgba(6, 10, 28, 0.55)';
+
+		if (this.dusk.style.backgroundColor !== colour) {
+			this.dusk.style.backgroundColor = colour;
+		}
+	}
+
 	/** A button under the player's numbers, with its key; a null label takes it away */
 	public showAction(key: string, label: string | null, run: () => void): void {
 		let action = this.actions.get(`Key${key}`);
@@ -172,5 +184,6 @@ export default class StoryView {
 
 	public hide(): void {
 		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
+		this.dusk.style.display = 'none';
 	}
 }

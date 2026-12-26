@@ -17,7 +17,7 @@ import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/h
 import {describeStatus} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {
-	ArmLabels, Arms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
+	ArmKind, ArmLabels, Arms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
 	takeStored, useHomeWithArms
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
@@ -26,6 +26,8 @@ import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
 import Config from "../Config";
 import Menu from "../menu/menuState";
+import {getGameStorage, isDebugMode} from "../debug";
+import {fill, FirstDebugDay, giveArm, heal, keepAlive, readImmortal, storyAt, whenIs, writeImmortal} from "../../lib/game/debug";
 import {Who} from "../../lib/game/who";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
@@ -109,6 +111,21 @@ const HalfBody = 0.9;
 const AimSlack = 0.1;
 
 type Motion = keyof typeof Frames;
+
+/** What ?debug can set, all through the rules of the game (#338) */
+export interface DebugTools {
+	state(): {day: number; night: boolean; immortal: boolean; held: Held};
+	setTime(day: number, night: boolean): void;
+	give(kind: ArmKind): void;
+	fill(): void;
+	rest(): void;
+	heal(): void;
+	setImmortal(on: boolean): void;
+	bringDead(count: number): void;
+	clearDead(): void;
+	/** Throws the test game away and starts it again */
+	restart(): void;
+}
 
 export default class PeopleSystem extends System {
 	/** One object for every still picture: `objects[look][motion][frame]` */
@@ -197,6 +214,11 @@ export default class PeopleSystem extends System {
 	/** Blows thrown so far: a new one moves the hand */
 	public swings: number = 0;
 
+	/** ?debug: hunger and wounds end nothing */
+	private immortal: boolean = false;
+	/** ?debug: the test game was thrown away, nothing is written any more */
+	private isOver: boolean = false;
+
 	public postInit(): void {
 		// a phone may drop the page any time after it goes to the background
 		document.addEventListener('visibilitychange', () => {
@@ -214,7 +236,7 @@ export default class PeopleSystem extends System {
 
 	private restore(): void {
 		try {
-			this.saved = readGame(localStorage.getItem(SaveKey));
+			this.saved = readGame(getGameStorage().getItem(SaveKey));
 		} catch (e) {
 			console.warn('The game cannot be kept in this browser', e);
 		}
@@ -238,10 +260,20 @@ export default class PeopleSystem extends System {
 			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
+
+		if (isDebugMode) {
+			this.immortal = readImmortal(getGameStorage());
+			fill(this.survivor);
+		}
 	}
 
 	/** Seconds of the story that went by since then; the player themselves waited it out */
 	private passAway(since: number): number {
+		// a test goes on where it was left
+		if (isDebugMode) {
+			return 0;
+		}
+
 		const days = daysAway(since, Date.now());
 		this.away += days;
 
@@ -260,7 +292,7 @@ export default class PeopleSystem extends System {
 
 	/** Only once one has set out on foot: looking at the map from above starts no game */
 	private save(): void {
-		if (!this.story || !this.home) {
+		if (!this.story || !this.home || this.isOver) {
 			return;
 		}
 
@@ -282,9 +314,9 @@ export default class PeopleSystem extends System {
 
 		try {
 			if (text) {
-				localStorage.setItem(SaveKey, text);
+				getGameStorage().setItem(SaveKey, text);
 			} else {
-				localStorage.removeItem(SaveKey);
+				getGameStorage().removeItem(SaveKey);
 			}
 		} catch (e) {
 			// storage is full or not allowed: play goes on without it
@@ -322,6 +354,11 @@ export default class PeopleSystem extends System {
 				}
 			};
 			this.story = this.createStory(this.saved?.story);
+
+			if (isDebugMode) {
+				this.setTime(FirstDebugDay, false);
+			}
+
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
@@ -440,7 +477,10 @@ export default class PeopleSystem extends System {
 		const moved = this.lastStep ? Math.hypot(x - this.lastStep.x, z - this.lastStep.z) / scale : 0;
 		this.lastStep = {x, z};
 
-		if (this.story.time < DeadFrom) {
+		const isEarly = this.story.time < DeadFrom;
+
+		// only ?debug has any of them this early
+		if (isEarly && this.outbreak.herd.length === 0) {
 			return;
 		}
 
@@ -468,16 +508,78 @@ export default class PeopleSystem extends System {
 		};
 
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
+		this.outbreak.gather(around, isEarly ? 0 : herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
 		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
 			this.save();
 		}
 
+		if (this.immortal) {
+			keepAlive(this.survivor, this.health, step);
+		}
+
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	/** Another day or hour, with the world as it is then (?debug) */
+	private setTime(day: number, night: boolean): void {
+		const time = storyAt(day, night, DAY);
+
+		this.story = this.createStory(time);
+		this.survivor.lived = time;
+		this.daySettled = time >= DAY;
+		// the book only goes forward: it is opened anew and brought up to that day
+		this.ledger = {};
+		gameSupplies.days = time / DAY;
+		this.outbreak.reset();
+	}
+
+	/** Null without ?debug, and until one is on foot */
+	public get debugTools(): DebugTools | null {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (!isDebugMode || !this.story || !this.crowd || controls?.walkState !== 'walking') {
+			return null;
+		}
+
+		return {
+			state: () => ({...whenIs(this.story.time, DAY), immortal: this.immortal, held: this.held}),
+			setTime: (day, night): void => this.setTime(day, night),
+			give: (kind): void => {
+				giveArm(this.arms, this.rounds, kind);
+				this.choice = kind;
+				controls.lookThroughEyes();
+				controls.playFight(['load']);
+				this.save();
+			},
+			fill: (): void => fill(this.survivor),
+			// long enough for all the breath to come back
+			rest: (): void => this.fighter.update(60),
+			heal: (): void => heal(this.health),
+			setImmortal: (on): void => {
+				this.immortal = on;
+				writeImmortal(getGameStorage(), on);
+			},
+			bringDead: (count): void => {
+				const {x, z} = controls.personPosition;
+				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+
+				this.outbreak.bring({x, z, scale, allows: (px, pz) => this.settlement.allows(px, pz)}, count, controls.walkYaw);
+			},
+			clearDead: (): void => {
+				this.outbreak.herd = [];
+				this.outbreak.isQuiet = true;
+			},
+			restart: (): void => {
+				this.isOver = true;
+				getGameStorage().removeItem(SaveKey);
+				writeImmortal(getGameStorage(), false);
+				location.reload();
+			}
+		};
 	}
 
 	private updateFight(x: number, z: number, scale: number): void {
@@ -960,6 +1062,10 @@ export default class PeopleSystem extends System {
 
 			// hunger only runs while one is on foot
 			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
+				if (this.immortal) {
+					keepAlive(this.survivor, this.health, step);
+				}
+
 				passTime(this.survivor, step, DAY);
 				this.fighter.update(step);
 				this.held = getHeld(this.arms, this.choice);

@@ -1,5 +1,5 @@
 {
-	"ref": "cec9dfb36a161dc14b5829f52aac76c4b326bf00",
+	"ref": "ca305c1db4fedac47fea86e8e6d7674f1b2052f7",
 	"files": {
 		"base/README.md": "a4591518920d080040dbfe22b459e1384cfc3930.md",
 		"base/sfx/ambience/air_loop.wav": "ac00993a3f73671a817f9f3183083df7f397f612.wav",
@@ -1219,9 +1219,6 @@
 		"styles/taiwan/lowpoly/vehicles/scooter.glb": "62b898200d553a139316f6600a34ac8e00de3383.glb",
 		"styles/taiwan/lowpoly/vehicles/surfboard.glb": "1454380852fcb9daa993eba1e054cad6acecd533.glb",
 		"styles/taiwan/realistic/README.md": "799f36a8ae9c8ec3e36f122444b40c273310fb78.md",
-		"styles/taiwan/realistic/backdrops/README.md": "845ae35f945180159cad108207b7d5da362b45ce.md",
-		"styles/taiwan/realistic/backdrops/tin_shed_street_dusk.webp": "e86106877897e455e511d253dc4f921dd7b8b262.webp",
-		"styles/taiwan/realistic/backdrops/tin_sign_title.webp": "9f1a06ad0c86b0e6a9107e31b00bc32e62b751e5.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_1_c.webp": "1d4d4b280c21c8d1134e13395f605c921a5fbb26.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_2_c.webp": "a04a9d5e7fc8d65ff69e23d2a211ca550f1d8d1c.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_3_c.webp": "641b5493af31235b2cacf75953dc55c9bd24bd52.webp",

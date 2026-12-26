@@ -1,5 +1,5 @@
 import {IoCloseOutline, IoSearch} from "react-icons/io5";
-import React, {useRef} from "react";
+import React, {useEffect, useRef} from "react";
 import styles from './SearchBar.scss';
 
 const SearchBar: React.FC<{
@@ -8,12 +8,26 @@ const SearchBar: React.FC<{
 }> = ({search, reset}) => {
 	const inputRef = useRef<HTMLInputElement>(null);
 
+	// Q goes to the box, unless a gun or the flight controls hold the mouse (Q goes down there)
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent): void => {
+			if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+				!document.pointerLockElement && !(e.target instanceof HTMLInputElement)) {
+				e.preventDefault();
+				inputRef.current.focus();
+			}
+		};
+		window.addEventListener('keydown', onKey);
+
+		return () => window.removeEventListener('keydown', onKey);
+	}, []);
+
 	return <div className={styles.searchBar}>
 		<div className={styles.searchBar__leftIcon + ' ' + styles.icon}><IoSearch size={20}/></div>
 		<input
 			type={'text'}
 			className={styles.searchBar__input}
-			placeholder={'搜尋地點'}
+			placeholder={window.matchMedia('(pointer: fine)').matches ? '搜尋地點 (Q)' : '搜尋地點'}
 			ref={inputRef}
 			onKeyPress={(e): void => {
 				if (e.code === 'Enter') {

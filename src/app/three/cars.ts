@@ -171,7 +171,7 @@ class Cars implements ThreePart {
 		this.undersides.count = 0;
 
 		for (const view of cars) {
-			this.addCar(view, street.isTraffic);
+			this.addCar(view, street.isTraffic && !view.isParked);
 		}
 
 		this.undersides.show();

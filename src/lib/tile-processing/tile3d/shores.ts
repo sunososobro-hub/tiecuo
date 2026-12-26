@@ -12,6 +12,8 @@ const MinLineDepth = 4;
 /** Same grid and diagonals as the terrain, or the triangles would cut through a slope */
 const TerrainCells = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 const CellsPerTerrainCell = 8;
+/** The same out in a river, where only its direction changes */
+const RiverCells = 4;
 /** Lines narrower than this many meters get smaller cells: [width, times smaller] */
 const NarrowLines: [number, number][] = [[5, 4], [10, 2]];
 
@@ -223,6 +225,44 @@ export function getShoreTriangles(shores: Shores): {position: number[]; distance
 						add(corners[k][0], corners[k][1]);
 					}
 				}
+			}
+		}
+	}
+
+	return {position, distance};
+}
+
+/** Flowing water further from the bank than `getShoreTriangles` goes: small enough triangles to turn with the river */
+export function getRiverTriangles(shores: Shores, isFlowing: (x: number, z: number) => boolean): {position: number[]; distance: number[]} {
+	const position: number[] = [];
+	const distance: number[] = [];
+	const count = TerrainCells * RiverCells;
+	const step = shores.size / count;
+	const known: number[] = [];
+
+	for (let i = 0; i <= count; i++) {
+		for (let j = 0; j <= count; j++) {
+			known.push(shores.getDistance(i * step, j * step));
+		}
+	}
+
+	for (let i = 0; i < count; i++) {
+		for (let j = 0; j < count; j++) {
+			const corners = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]];
+			const distances = corners.map(([a, b]) => known[a * (count + 1) + b]);
+
+			// Where it is not all water a bank is near, and that has its own triangles
+			if (Math.min(...distances) <= 0 || Math.max(...distances) < shores.waterReach ||
+				!corners.some(([a, b]) => isFlowing(a * step, b * step))) {
+				continue;
+			}
+
+			// The diagonals of the terrain
+			const order = (Math.floor(i / RiverCells) + Math.floor(j / RiverCells)) % 2 === 0 ? [0, 1, 2, 0, 2, 3] : [0, 1, 3, 1, 2, 3];
+
+			for (const k of order) {
+				position.push(corners[k][0] * step, 0, corners[k][1] * step);
+				distance.push(distances[k]);
 			}
 		}
 	}

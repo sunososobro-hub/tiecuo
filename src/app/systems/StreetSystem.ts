@@ -13,7 +13,7 @@ import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import RoadSpace from "../../lib/game/roadSpace";
 import {
-	createLane, drive, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
+	createLane, createOwnCar, drive, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
@@ -40,6 +40,8 @@ export interface CarView {
 	roll: number;
 	/** Map units in a meter */
 	scale: number;
+	/** Nobody sits in it: no lights */
+	isParked: boolean;
 }
 
 export default class StreetSystem extends System {
@@ -55,6 +57,8 @@ export default class StreetSystem extends System {
 	/** Somebody sits in them: until the outbreak */
 	public isTraffic: boolean = true;
 	private oldEngineCars: OldEngineCars = null;
+	/** The player's, at the door */
+	private ownCar: Vehicle = null;
 
 	public postInit(): void {
 	}
@@ -196,15 +200,16 @@ export default class StreetSystem extends System {
 			}
 		}
 
+		const people = this.systemManager.getSystem(PeopleSystem);
+
 		if (!this.objects) {
-			if (this.near.length === 0 && this.systemManager.getSystem(RideSystem).owned.length === 0) {
+			if (this.near.length === 0 && !people.parked && this.systemManager.getSystem(RideSystem).owned.length === 0) {
 				return;
 			}
 
 			this.load();
 		}
 
-		const people = this.systemManager.getSystem(PeopleSystem);
 		const broken = people.storyTime >= DAY;
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
@@ -266,10 +271,25 @@ export default class StreetSystem extends System {
 			if (vehicle.type === 'car') {
 				// from the driver's seat the body is left out: the models are not made to be seen from inside
 				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-					this.addCar(vehicle, pose, scale);
+					this.addCar(vehicle, pose, scale, ride.driven !== owned);
 				}
 			} else {
 				this.putOwnScooter(put, owned, ride.driven === owned);
+			}
+		}
+
+		// the player's own, at the door (#292)
+		if (visible && people.parked) {
+			const {kind, color, x: px, z: pz, heading} = people.parked;
+
+			if (kind === 'car') {
+				if (this.ownCar?.rider !== color) {
+					this.ownCar = createOwnCar(color);
+				}
+
+				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true);
+			} else {
+				put(`parked${color % ScooterKinds}`, px, pz, heading);
 			}
 		}
 
@@ -305,7 +325,7 @@ export default class StreetSystem extends System {
 	}
 
 	/** On its four wheels */
-	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number): void {
+	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {width} = CarKinds[car.kind];
 		const [front, rear] = getAxleReach(CarKinds[car.kind]);
@@ -321,7 +341,7 @@ export default class StreetSystem extends System {
 		const slope = (a - b) / (front - rear);
 
 		this.cars.push({
-			car, x, z, heading, scale,
+			car, x, z, heading, scale, isParked,
 			y: b - slope * rear,
 			pitch: Math.atan(slope / scale),
 			roll: Math.atan((left - right) / (width * scale))

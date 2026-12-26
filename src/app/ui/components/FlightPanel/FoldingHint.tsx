@@ -3,6 +3,7 @@
 // 自己寫 hint：這次排程拿不到 partmoor 倉庫，之後搬成 partmoor 零件
 import React, {useEffect, useState} from "react";
 import styles from './FlightPanel.scss';
+import {IoBulbOutline} from 'react-icons/io5';
 
 const FoldAfter = 10000;
 const MoveKeys = /^(Key[WASDQ]|Arrow(Up|Down|Left|Right)|Space)$/;
@@ -52,7 +53,10 @@ const FoldingHint: React.FC<{text: string}> = ({text}) => {
 				setOpen(!isOpen);
 			}}
 		>操作提示 {isOpen ? '▴' : '▾'}</button>
-		{isOpen && <div className={styles.hint}>{text}</div>}
+		{isOpen && <div className={styles.hint}>
+			<IoBulbOutline className={styles.deskOnly}/>
+			<span><b className={styles.deskOnly}>操作提示：</b>{text}</span>
+		</div>}
 	</div>;
 };
 

@@ -212,3 +212,17 @@ test('a tile gets its number into every vertex on the ground, its normals can st
 	expect(Array.from(position)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
 	expect(Array.from(normalId)).toEqual([255, 42, 128, 7, 128, 42, 1, 7, 128, 42, 128, 7]);
 });
+
+test('only water gets its flow, and still water where nothing is known', () => {
+	const data = {
+		positionBuffer: new Float32Array(9), uvBuffer: new Float32Array(6), normalBuffer: new Float32Array(9),
+		textureIdBuffer: new Uint8Array(3), boundingBox: <any>null
+	};
+	const flowBuffer = new Int8Array([127, -127, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0]);
+	const run = {start: 0, count: 3};
+
+	expect(Array.from(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Water}, 1).flow))
+		.toEqual([255, 1, 128, 128, 129, 130, 131, 128, 128, 128, 128, 128]);
+	expect(Array.from(packGround(data, {...run, kind: GroundKind.Water}, 1).flow)).toEqual(Array(12).fill(128));
+	expect(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Road}, 1).flow).toBeUndefined();
+});

@@ -20,7 +20,7 @@ import {
 import InstancedObject from "~/app/objects/InstancedObject";
 import TerrainMask from "~/app/objects/TerrainMask";
 import EventEmitter from "~/app/EventEmitter";
-import {OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import {OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
 
 export type InstanceBufferInterleaved = Float32Array;
 
@@ -71,6 +71,13 @@ export default class Tile extends Object3D {
 	/** The buildings around the walking person, hollow. Drawn instead of their solid selves */
 	public interiorMesh: TileExtrudedMesh;
 	public readonly interiors: OpenedBuilding[] = [];
+	private readonly openedBuildings: Set<number> = new Set();
+	/** What is left of the buildings that have a shop in them (#243), three vertices per triangle. Drawn with the interiors */
+	public readonly cutBuildings: Map<number, Vertex[]> = new Map();
+	/** The shops, for walking into them: nine numbers per triangle, in tile coordinates */
+	public readonly shopTriangles: Float32Array[] = [];
+	/** The pavements the shops stand on, seen from above, and how high they are */
+	public readonly shopFloors: {floor: number[][][]; floorHeight: number}[] = [];
 
 	public readonly usedHeightTiles: Vec2[] = [];
 
@@ -236,9 +243,82 @@ export default class Tile extends Object3D {
 	/** Swaps one solid building for its hollow self */
 	public addInterior(packedId: number, interior: OpenedBuilding): void {
 		this.hideBuilding(packedId);
+		this.openedBuildings.add(packedId);
 		this.interiors.push(interior);
+		this.updateInteriorMesh();
+	}
 
-		const vertices = this.interiors.flatMap(i => i.vertices);
+	/** All opened buildings are solid again */
+	public closeInteriors(): void {
+		for (const id of this.openedBuildings) {
+			if (!this.cutBuildings.has(id)) {
+				this.showBuilding(id);
+			}
+		}
+
+		this.openedBuildings.clear();
+		this.interiors.length = 0;
+		this.updateInteriorMesh();
+	}
+
+	/** Swaps solid buildings for what is left of them. Close the interiors first */
+	public cut(buildings: Map<number, Vertex[]>): void {
+		for (const [id, vertices] of buildings) {
+			if (this.isBuildingVisible(id)) {
+				this.hideBuilding(id);
+			}
+
+			this.cutBuildings.set(id, vertices);
+		}
+
+		this.updateInteriorMesh();
+	}
+
+	/** Another tile draws them now */
+	public forgetCuts(ids: Iterable<number>): void {
+		let isChanged = false;
+
+		for (const id of ids) {
+			isChanged = this.cutBuildings.delete(id) || isChanged;
+		}
+
+		if (isChanged) {
+			this.updateInteriorMesh();
+		}
+	}
+
+	/** Takes away the street things and townhouses for which `isGone` says yes */
+	public removeInstances(isGone: (type: Tile3DInstanceType, x: number, z: number) => boolean): void {
+		for (const [type, buffers] of this.instanceBuffers) {
+			const {structure} = Tile3DInstanceLODConfig[type];
+			const size = InstanceStructureSchemas[structure].componentsPerInstance;
+
+			for (const lod of ['LOD0', 'LOD1'] as const) {
+				const raw = buffers[`raw${lod}`];
+				const kept: number[] = [];
+
+				for (let i = 0; i < raw.length; i += size) {
+					if (!isGone(type, raw[i], raw[i + 2])) {
+						kept.push(i);
+					}
+				}
+
+				if (kept.length * size === raw.length) {
+					continue;
+				}
+
+				const left = new Float32Array(kept.length * size);
+
+				kept.forEach((from, i) => left.set(raw.subarray(from, from + size), i * size));
+				buffers[`raw${lod}`] = left;
+				buffers[`transformed${lod}`] = left.slice();
+				buffers[`transformOrigin${lod}`] = new Vec2(NaN, NaN);
+			}
+		}
+	}
+
+	private updateInteriorMesh(): void {
+		const vertices = [...this.interiors, ...Array.from(this.cutBuildings.values(), left => ({vertices: left}))].flatMap(i => i.vertices);
 		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
 
 		for (const {position: [x, y, z]} of vertices) {
@@ -253,6 +333,11 @@ export default class Tile extends Object3D {
 		if (this.interiorMesh) {
 			this.remove(this.interiorMesh);
 			this.interiorMesh.dispose();
+			this.interiorMesh = null;
+		}
+
+		if (vertices.length === 0) {
+			return;
 		}
 
 		this.interiorMesh = new TileExtrudedMesh({

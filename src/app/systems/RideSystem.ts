@@ -1,6 +1,7 @@
 import System from "../System";
 import ControlsSystem from "./ControlsSystem";
 import StreetSystem from "./StreetSystem";
+import PeopleSystem from "./PeopleSystem";
 import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
 import getActionDock from "../world/story/ActionDock";
@@ -10,7 +11,7 @@ import {
 } from "../vehicles/drive/drive";
 import {Ride} from "../controls/FreeControlsNavigator";
 import MathUtils from "~/lib/math/MathUtils";
-import {Lane, place, placeCar, Vehicle} from "../../lib/game/traffic";
+import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {ScooterInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
@@ -85,6 +86,31 @@ export default class RideSystem extends System {
 
 		yield* this.getTraffic(x, z, scale);
 		yield* this.getParked(x, z, scale);
+		yield* this.getOwnAtTheDoor(x, z, scale);
+	}
+
+	/** The one the player came home with (#292) */
+	private *getOwnAtTheDoor(x: number, z: number, scale: number): Generator<Candidate> {
+		const people = this.systemManager.getSystem(PeopleSystem);
+		const parked = people.parked;
+
+		if (!parked || Math.hypot(parked.x - x, parked.z - z) > Around * scale) {
+			return;
+		}
+
+		const vehicle: Vehicle = parked.kind === 'car' ? createOwnCar(parked.color) : {
+			type: 'scooter', kind: parked.color % ScooterKinds, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length,
+			s: 0, forward: true, left: true, askew: 0
+		};
+		const spec = getVehicleSpec(vehicle.type, vehicle.kind);
+
+		yield {
+			pose: parked, spec, take: (): Owned => {
+				people.parked = null;
+
+				return this.keep(vehicle, parked, spec);
+			}
+		};
 	}
 
 	private *getTraffic(x: number, z: number, scale: number): Generator<Candidate> {

@@ -14,6 +14,11 @@ import {isPhone} from "~/app/three/engineChoice";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
+/** How much of partmoor's light from all around is left, per height of the sun (issue #296: after sunset it has to get dark, not only blue) */
+const AllAround: Record<number, number> = {[-3]: 0.7, [-8]: 0.42, [-14]: 0.36};
+/** Moonlight, dimmer than partmoor's: it still shows where one walks and who stands there */
+const Moon = [0.25, 0.34, 0.54];
+
 /** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
 export default class MapLight {
 	public readonly sun: any = new THREE.DirectionalLight();
@@ -21,7 +26,13 @@ export default class MapLight {
 	public readonly skyLight: any = new THREE.HemisphereLight();
 	/** 0 clear sky, 1 overcast. There is no weather yet: `?cloud=1` in the address */
 	public clouds: number = 0;
-	private readonly outdoor: any = Partmoor.createOutdoorLight(THREE, TSL, {sun: this.sun});
+	private readonly outdoor: any = Partmoor.createOutdoorLight(THREE, TSL, {
+		sun: this.sun,
+		moon: Moon,
+		keys: Partmoor.OUTDOOR_KEYS.map((key: {el: number; fill: number[]}) => {
+			return {...key, fill: key.fill.map(v => v * (AllAround[key.el] ?? 1))};
+		})
+	});
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;

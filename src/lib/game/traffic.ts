@@ -73,7 +73,7 @@ export interface Vehicle {
 	kind: number;
 	/** Of a car: which of the paints of its kind */
 	paint: number;
-	/** Whoever is on the scooter: a number, the same person as long as the road is loaded */
+	/** Whoever is on the scooter: a number, the same person as long as the road is loaded. Of the player's car: its number */
 	rider: number;
 	/** Meters */
 	length: number;
@@ -162,6 +162,17 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 	}
 
 	return {road, length: roadLength, vehicles};
+}
+
+/** Bodies for the car of a household */
+const FamilyCars = ['sedan_body', 'hatchback_body', 'suv_small', 'suv_family', 'sedan_90s_body'];
+
+/** The car of the player. The same number is always the same car */
+export function createOwnCar(number: number): Vehicle {
+	const kind = CarKinds.findIndex(({body}) => body === FamilyCars[number % FamilyCars.length]);
+	const {length, paints} = CarKinds[kind];
+
+	return {type: 'car', kind, paint: number * 7 % paints.length, rider: number, length, s: 0, forward: true, left: true, askew: 0};
 }
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */

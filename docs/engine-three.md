@@ -34,7 +34,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 
 - 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標），舊引擎也沒有；要做路名得先有資料來源
 - TAA、景深
-- 水面的反射和流動（#248）
+- 溪的河道高低、落差、水花（#248 第 3、4 塊；流向已做，`waterSurface.ts`）
 - 設定裡上面這幾項的開關在新引擎沒作用
 
 ## 怎麼加一種車（#261）
@@ -53,6 +53,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。
+- 夜晚比 partmoor 預設暗（#296）：`light.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
 - 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
 - 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
 - 反彈光（同一個開關）：陰影裡的點往四周問影子圖有沒有曬到，靠近曬到的地面就亮一點、暖一點。光暈、光束（設定「光暈、光束」）只在太陽低或晚上畫。這幾樣在畫質「最高、高」才有，手機都沒有。
@@ -102,6 +103,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
 | `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `forest.ts`、`forestLand.ts`、`forestPlants.ts` | 樹林：接 partmoor 的 `forest`，整片兩次繪製；規則看 `map-rules.md`「樹林」 |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
@@ -109,6 +111,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureQuality.ts` | 四級畫質和自動升降 |
 | `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
+| `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
@@ -119,6 +122,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
 - **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
 - 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
+- **身上的傷和繃帶**（#286）：`Cast.ts` 給每個人多一件 `worn`，是貼著前臂的一小片網格（partmoor 的 `wear`），跟身體用同一列骨架畫；貼圖是 meshmoor 的 `base/textures/skin/wounds.webp`。要加別的東西（臂章、手錶）照 `armWear.ts` 加一種。骨頭名字的 `.L` 是這個人自己的右手，寫文字時用 `Hurt.arm`，不要看骨頭名字。
 
 ## 跟舊引擎不一樣的地方
 

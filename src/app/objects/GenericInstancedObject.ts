@@ -10,6 +10,11 @@ export default class GenericInstancedObject extends InstancedObject {
 
 	/** A picture of its own; without one the shared color palette is used */
 	public picture: ImageBitmap = null;
+	/**
+	 * 1: cut-out leaves, seen from both sides, lit by their own normals, and not thinned out by distance.
+	 * 2: whole plants as flat pictures, which also fade when seen from their edge
+	 */
+	public foliage: 0 | 1 | 2 = 0;
 
 	public constructor(instanceBuffers: ModelSourceBuffers) {
 		super(instanceBuffers);

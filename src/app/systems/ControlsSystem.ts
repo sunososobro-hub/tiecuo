@@ -1,6 +1,9 @@
 import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
 import URLControlsStateHandler from "../controls/URLControlsStateHandler";
+import Vec2 from "~/lib/math/Vec2";
+import {readGame, SaveKey} from "../../lib/game/save";
+import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import System from "../System";
 import SceneSystem from './SceneSystem';
@@ -37,6 +40,17 @@ export enum NavigationMode {
 	Ground,
 	Free,
 	Slippy
+}
+
+/** Null for a new game, or where the browser keeps none */
+function savedHome(): Place | null {
+	try {
+		const game = readGame(localStorage.getItem(SaveKey));
+
+		return game && asHome(game.home, Config.StartPosition);
+	} catch (e) {
+		return null;
+	}
 }
 
 export default class ControlsSystem extends System {
@@ -116,7 +130,10 @@ export default class ControlsSystem extends System {
 			this.openLink(newState);
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
-			const startPosition = MathUtils.degrees2meters(lat, lon);
+			const start = MathUtils.degrees2meters(lat, lon);
+			// a game kept from before wakes up at its own home (#259)
+			const home = savedHome();
+			const startPosition = home ? new Vec2(home.x, home.z) : start;
 
 			this.state = {
 				x: startPosition.x,

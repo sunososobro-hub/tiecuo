@@ -27,6 +27,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
 - **量**：`?fps`。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
 

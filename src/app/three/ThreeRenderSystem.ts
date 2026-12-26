@@ -775,7 +775,7 @@ export default class ThreeRenderSystem extends System {
 
 		tile.projectedMesh.release();
 		tile.huggingMesh.release();
-		this.builtUp.add(tile);
+		yield* this.builtUp.add(tile);
 		yield;
 
 		this.parts.forEach(part => part.addTile?.(tile, group));

@@ -6,9 +6,14 @@ import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import {buildBagModel, buildCarModel, buildRiderModel} from "../world/street/vehicleModels";
+import {buildBagModel, buildRiderModel} from "../world/street/vehicleModels";
+import OldEngineCars from "../world/street/OldEngineCars";
+import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
-import {CarColors, createLane, drive, isOnRoad, Lane, place, RoadLine, ScooterKinds, unpackRoads} from "../../lib/game/traffic";
+import {
+	createLane, drive, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
+} from "../../lib/game/traffic";
+import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
@@ -19,12 +24,31 @@ const ViewRadius = 180;
 const LookEvery = 1;
 const MaxDeltaTime = 0.1;
 
+/** A car as it stands on the road */
+export interface CarView {
+	car: Vehicle;
+	x: number;
+	y: number;
+	z: number;
+	heading: number;
+	/** The slope it stands on, radians: nose up, left side up */
+	pitch: number;
+	roll: number;
+	/** Map units in a meter */
+	scale: number;
+}
+
 export default class StreetSystem extends System {
 	private objects: Map<string, GenericInstancedObject> = null;
 	private roads: RoadLine[] = [];
 	private readonly lanes: Map<string, Lane> = new Map();
 	private near: Lane[] = [];
 	private wait: number = 0;
+	/** The cars around the player in this frame. The new engine draws them in `three/cars.ts` */
+	public cars: CarView[] = [];
+	/** Somebody sits in them: until the outbreak */
+	public isTraffic: boolean = true;
+	private oldEngineCars: OldEngineCars = null;
 
 	public postInit(): void {
 	}
@@ -45,8 +69,8 @@ export default class StreetSystem extends System {
 			return object;
 		};
 
-		for (let i = 0; i < CarColors; i++) {
-			add(`car${i}`, buildCarModel(i));
+		if (!isThreeEngine(location.search)) {
+			this.oldEngineCars = new OldEngineCars((name, object) => scene.addInstancedObject(name, object));
 		}
 
 		add('rider', buildRiderModel());
@@ -143,6 +167,9 @@ export default class StreetSystem extends System {
 			}
 		};
 
+		this.cars = [];
+		this.isTraffic = !broken;
+
 		for (const lane of visible ? this.near : []) {
 			if (!broken) {
 				drive(lane, step, scale, onFoot);
@@ -153,10 +180,20 @@ export default class StreetSystem extends System {
 					continue;
 				}
 
-				const at = place(lane, vehicle, scale, broken);
-				put(`${vehicle.type}${vehicle.color}`, at.x, at.z, at.heading);
+				if (vehicle.type === 'car') {
+					const at = placeCar(lane, vehicle, scale, broken);
 
-				if (vehicle.type === 'scooter' && !broken) {
+					if (Math.hypot(at.x - x, at.z - z) < ViewRadius * scale) {
+						this.addCar(vehicle, at, scale);
+					}
+
+					continue;
+				}
+
+				const at = place(lane, vehicle, scale, broken);
+				put(`scooter${vehicle.kind}`, at.x, at.z, at.heading);
+
+				if (!broken) {
 					put('rider', at.x, at.z, at.heading);
 				}
 			}
@@ -178,5 +215,31 @@ export default class StreetSystem extends System {
 			object.updateMatrixWorld();
 			object.setInstancesInterleavedBuffer(new Float32Array(list));
 		}
+
+		this.oldEngineCars?.update(this.cars, originX, originZ);
+	}
+
+	/** On its four wheels */
+	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number): void {
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const {width} = CarKinds[car.kind];
+		const [front, rear] = getAxleReach(CarKinds[car.kind]);
+		const [sin, cos] = [Math.sin(heading) * scale, Math.cos(heading) * scale];
+		const at = (ahead: number, left: number): number =>
+			heights.getHeightGlobalInterpolated(x + sin * ahead + cos * left, z + cos * ahead - sin * left, true);
+		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
+
+		if (a === null || b === null || left === null || right === null) {
+			return;
+		}
+
+		const slope = (a - b) / (front - rear);
+
+		this.cars.push({
+			car, x, z, heading, scale,
+			y: b - slope * rear,
+			pitch: Math.atan(slope / scale),
+			roll: Math.atan((left - right) / (width * scale))
+		});
 	}
 }

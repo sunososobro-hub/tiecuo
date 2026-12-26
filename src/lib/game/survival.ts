@@ -51,7 +51,7 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
 
 	return '[out:json][timeout:25];(' +
 		`nwr["amenity"~"^(hospital|clinic|police|school)$"]${around};` +
-		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself)$"]${around};` +
+		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself|grocery|general)$"]${around};` +
 		`nwr["landuse"="military"]${around};` +
 		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
 		`nwr["natural"="spring"]${around};` +
@@ -122,7 +122,7 @@ const AmenityKinds: Record<string, Place['kind']> = {
 };
 
 const ShopTags: Record<string, ShopType> = {
-	convenience: 'convenience', supermarket: 'supermarket', hardware: 'hardware', doityourself: 'hardware'
+	convenience: 'convenience', supermarket: 'supermarket', hardware: 'hardware', doityourself: 'hardware', grocery: 'grocery', general: 'grocery'
 };
 
 const OsmTypes = ['node', 'way', 'relation'];

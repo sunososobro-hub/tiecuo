@@ -21,6 +21,8 @@ export interface PersonModels {
 	Idle: ModelSourceBuffers[];
 	/** The walk of the dead (#4): arms out, bent forward. Only the first few looks have it */
 	Shamble?: ModelSourceBuffers[];
+	/** The colors with gloves on, for the careful ones (#24) */
+	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
 	tall: number;
 }
@@ -29,6 +31,21 @@ export interface People {
 	models: PersonModels[];
 	/** The one picture everybody's skin, hair and clothes are on */
 	picture: ImageBitmap;
+}
+
+/** Blue rubber over the hands: the points that move with the grip bones (8 and 14 of partmoor) */
+function glove({color, joints, weights}: {color: Float32Array; joints: Uint8Array; weights: Uint8Array}): Float32Array {
+	const gloved = color.slice();
+
+	for (let v = 0; v < color.length / 3; v++) {
+		const hand = [0, 1, 2, 3].reduce((sum, k) => sum + ([8, 14].includes(joints[v * 4 + k]) ? weights[v * 4 + k] : 0), 0);
+
+		if (hand > 127) {
+			gloved.set([0.25, 0.65, 1.25], v * 3);
+		}
+	}
+
+	return gloved;
 }
 
 /** Turned about the line through the shoulders; negative swings a hanging arm forward */
@@ -67,7 +84,7 @@ export default async function loadPeople(): Promise<People> {
 		));
 		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
 
-		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, tall: person.tall});
+		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
 		// one person per turn, so the picture keeps moving
 		await new Promise(resolve => setTimeout(resolve));
 	}

@@ -1,5 +1,6 @@
 // The weapons the player finds in homes and carries (#37). Pure numbers: what is taken comes out of the book of supplies.
 
+import {Health} from "./health";
 import {isDead, Survivor} from "./hunger";
 import {moveAtHome, Stash, useHome} from "./stash";
 import {getSupplies, shopSite, SupplyKind, SupplyLedger, Site, takeSupplies} from "./supplies";
@@ -65,27 +66,27 @@ export interface HomeMove {
 }
 
 /** What the one button at home does: weapons are put down with the food, and food is only taken back with no weapon in hand */
-export function homeMove(stash: Stash, survivor: Survivor, arms: Arms): HomeMove | null {
+export function homeMove(stash: Stash, survivor: Survivor, health: Health, arms: Arms): HomeMove | null {
 	if (isDead(survivor)) {
 		return null;
 	}
 
-	const move = moveAtHome(stash, survivor);
+	const move = moveAtHome(stash, survivor, health);
 
 	if (carried(arms) > 0) {
 		const food = move === 'store';
 
-		return {label: food ? '放下乾糧和傢伙' : '放下傢伙', food, arms: true};
+		return {label: food ? '放下物資和傢伙' : '放下傢伙', food, arms: true};
 	}
 
-	return move && {label: move === 'store' ? '放下乾糧' : '拿回乾糧', food: true, arms: false};
+	return move && {label: move === 'store' ? '放下物資' : '拿回物資', food: true, arms: false};
 }
 
-export function useHomeWithArms(stash: Stash, survivor: Survivor, arms: Arms, stored: Arms): void {
-	const move = homeMove(stash, survivor, arms);
+export function useHomeWithArms(stash: Stash, survivor: Survivor, health: Health, arms: Arms, stored: Arms): void {
+	const move = homeMove(stash, survivor, health, arms);
 
 	if (move?.food) {
-		useHome(stash, survivor);
+		useHome(stash, survivor, health);
 	}
 
 	if (move?.arms) {

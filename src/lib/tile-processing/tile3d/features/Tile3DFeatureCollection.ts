@@ -15,4 +15,6 @@ export default interface Tile3DFeatureCollection {
 	terrainMask: Tile3DTerrainMaskGeometry[];
 	labels: Tile3DLabel[];
 	instances: Tile3DInstance[];
+	/** Where cars drive, packed by `packRoads` */
+	roads?: Float32Array;
 }

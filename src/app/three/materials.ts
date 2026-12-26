@@ -16,7 +16,7 @@ import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getSteepGround} from './steepGround';
-import {ForestLand, getForestLand, guessWood, toRoom} from "~/app/three/forestLand";
+import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -240,8 +240,7 @@ export default class MapMaterials {
 			const landUse = texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
 				.depth(int(slot)).level(0).xy.toVar();
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
-			// Beside a road through the wood the shrubs come up to the asphalt
-			const usage = select(isLoaded, landUse.x, 0).mul(smoothstep(0, 2, room).mul(0.6).oneMinus()).toVar();
+			const usage = select(isLoaded, landUse.x, 0).toVar();
 
 			// One earth everywhere, as in terrain.frag: grass and trodden patches only tint it. The pictures give light and dark
 			const luminance = (picture: any): any => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
@@ -296,13 +295,18 @@ export default class MapMaterials {
 			color.assign(mix(color, steep.color, steep.amount));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
 
+			const forest = getForestLand({
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
+			});
+
+			// No wood on a wall, and none on a cliff
+			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
 			return {
 				color,
 				roughness: float(0.9),
 				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1)),
-				forest: getForestLand({
-					land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
-				})
+				forest
 			};
 		});
 
@@ -410,6 +414,7 @@ export default class MapMaterials {
 					return this.getPaint(at, up);
 			}
 
+			const place = getGroundPlace(at);
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
 			const picture = this.getGroundPicture(
 				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
@@ -428,8 +433,17 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			const color = picture.color.rgb.toVar();
+
+			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			If(id.equal(ProjectedTextures.Concrete), () => {
+				const yard = groundYard(at, float(0.5), place.pixel);
+
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+			});
+
 			return {
-				color: picture.color.rgb,
+				color,
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy)
 			};

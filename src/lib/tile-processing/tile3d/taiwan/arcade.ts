@@ -14,14 +14,19 @@ export const ArcadeDepth = 2.5;
 const PillarSize = 0.35;
 const Headroom = 2.4;
 /** From the edge of the road to the wall */
-const MaxRoadGap = 8;
+const MaxRoadGap = 12;
 const MinFront = 3.2;
-const MaxFront = 14;
+const MaxFront = 40;
 /** How far other corners may stick out past the front wall */
 const FrontSlack = 0.6;
 const MinRoomArea = 25;
 const MinRoomDepth = 4;
-const MaxArea = 500;
+const MaxArea = 1500;
+/** Buildings of more floors than a townhouse (#91) are longer and larger, and stand further back */
+const TallLevels = 6;
+const MaxTallArea = 4000;
+const MaxTallFront = 70;
+const MaxTallRoadGap = 14;
 const MinLevels = 2;
 const SignProbability = 0.85;
 /** In the sign models: the bottom of the board, and how much of it hangs below the upper floor */
@@ -93,7 +98,10 @@ export default function getArcade(
 		id: number;
 	}
 ): Arcade | null {
-	if (levels < MinLevels || ring.length < 3 || getArea(ring) / (scale * scale) > MaxArea) {
+	const isTall = levels >= TallLevels;
+	const maxGap = isTall ? MaxTallRoadGap : MaxRoadGap;
+
+	if (levels < MinLevels || ring.length < 3 || getArea(ring) / (scale * scale) > (isTall ? MaxTallArea : MaxArea)) {
 		return null;
 	}
 
@@ -102,11 +110,11 @@ export default function getArcade(
 		const units = Math.hypot(b[0] - a[0], b[1] - a[1]);
 		const normal: Point = [(b[1] - a[1]) / (units || 1), -(b[0] - a[0]) / (units || 1)];
 		const length = units / scale;
-		const gap = length >= MinFront && length <= MaxFront ?
+		const gap = length >= MinFront && length <= (isTall ? MaxTallFront : MaxFront) ?
 			getRoadGap([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], normal, roads, scale) : Infinity;
 
 		return {a, b, i, length, normal, gap};
-	}).filter(e => e.gap <= MaxRoadGap).sort((a, b) => a.gap - b.gap)[0];
+	}).filter(e => e.gap <= maxGap).sort((a, b) => a.gap - b.gap)[0];
 
 	if (!front) {
 		return null;

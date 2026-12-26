@@ -1,4 +1,5 @@
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import {VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 
@@ -148,9 +149,12 @@ const getRings = ({rings}: VectorArea): Point[][] => rings.map(({nodes}) => node
 /**
  * @param collection in the coordinates of the tile, x north and y east
  * @param scale map units per meter here
+ * @param laid what lies on the ground: streets with their corners, sidewalks, the concrete in front of houses
  * @returns 0 to 255 stand for `RoomLowest` to `RoomReach`; null where the tile has no wood
  */
-export default function getForestRoom({areas, polylines, nodes}: VectorFeatureCollection, scale: number): Uint8Array | null {
+export default function getForestRoom(
+	{areas, polylines, nodes}: VectorFeatureCollection, scale: number, laid: Pick<Tile3DProjectedGeometry, 'zIndex' | 'positionBuffer'>[] = []
+): Uint8Array | null {
 	const woods = areas.filter(({descriptor}) => descriptor.type === 'forest');
 
 	if (woods.length === 0) {
@@ -166,6 +170,12 @@ export default function getForestRoom({areas, polylines, nodes}: VectorFeatureCo
 	for (const area of areas) {
 		if (area.descriptor.type !== 'forest' && area.descriptor.type !== 'shrubbery') {
 			fill(getRings(area), i => room[i] = 0);
+		}
+	}
+
+	for (const {zIndex, positionBuffer: p} of laid) {
+		for (let i = 0; zIndex >= ZIndexMap.FootwayArea && i < p.length; i += 9) {
+			fill([[[p[i], p[i + 2]], [p[i + 3], p[i + 5]], [p[i + 6], p[i + 8]]]], at => room[at] = 0);
 		}
 	}
 

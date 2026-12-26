@@ -1,5 +1,7 @@
 import '../../../../partmoor/motion.js';
 import {PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
+import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
+import {Hurt} from "~/lib/game/inspect";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume {
@@ -7,6 +9,15 @@ export interface Costume {
 	/** Instead of the colors of the mesh */
 	color?: Float32Array;
 	picture: ImageBitmap;
+	/** Lies on the skin, see-through at its edges */
+	isOnSkin?: boolean;
+}
+
+/** The arms of a neighbour (#286) */
+export interface ArmLook {
+	hurt: Hurt;
+	/** Holds the arm up for the player: sleeve rolled up, bandage off */
+	isShowing: boolean;
 }
 
 /** Where somebody is right now. Map units; `turn` as atan2(dx, dz) */
@@ -22,6 +33,9 @@ export interface Place {
 interface Role {
 	man: PartmoorMan;
 	costume: Costume;
+	/** A wound or a bandage, drawn with the same bones */
+	worn?: Costume;
+	isShowing?: boolean;
 	/** The frame in which they were last asked for */
 	seen: number;
 	/** Lying on the ground for so many seconds; not set for those who stand */
@@ -93,12 +107,40 @@ export default class Cast {
 	}
 
 	/** A neighbour. `who` stays the same object for as long as it is the same one */
-	public putPerson(who: object, look: number, careful: boolean, place: Place, eyes: Eye | null, carry: {L: number; R: number}): PartmoorMan {
-		const {man} = this.put(who, 'living', this.people.models[look], careful ? 'careful' : 'plain', look, place);
+	public putPerson(who: object, look: number, careful: boolean, place: Place, eyes: Eye | null, carry: {L: number; R: number}, arms?: ArmLook): PartmoorMan {
+		const isSleeved = arms?.hurt.cover === 'sleeves' && !arms.isShowing;
+		const clothes = `${careful ? 'careful' : 'plain'}${isSleeved ? ' sleeved' : ''}`;
+		const role = this.put(who, 'living', this.people.models[look], clothes, look, place);
+		const {man} = role;
+
+		role.worn = arms ? this.getWorn(look, arms) : undefined;
+		this.showArm(role, arms);
 		man.look = eyes;
 		man.carry = carry;
 
 		return man;
+	}
+
+	private showArm(role: Role, arms?: ArmLook): void {
+		const isShowing = Boolean(arms?.isShowing);
+
+		if (isShowing === Boolean(role.isShowing)) {
+			return;
+		}
+
+		role.isShowing = isShowing;
+
+		if (!isShowing) {
+			role.man.stop(0.5);
+			return;
+		}
+
+		const motion = `ShowArm${armBone(arms.hurt)}`;
+
+		// younger than the other motions: without it the arm just hangs
+		if (this.people.motions[motion]) {
+			role.man.play(motion, {legs: false, hold: true, fade: 0.45});
+		}
 	}
 
 	/** @param wait seconds until it can bite again: when that starts anew without a blow, it has just bitten */
@@ -209,16 +251,41 @@ export default class Cast {
 		return this.bodies.get(bones);
 	}
 
+	private getWorn(look: number, {hurt, isShowing}: ArmLook): Costume | undefined {
+		const what: OnArm | null = this.people.wounds ? seenOnArm(hurt, isShowing) : null;
+
+		if (!what) {
+			return undefined;
+		}
+
+		const key = `${what} ${hurt.arm} ${hurt.spot} ${look}`;
+		let costume = this.costumes.get(key);
+
+		if (!costume) {
+			costume = {
+				mesh: wearOnArm(this.people.models[look], what, hurt),
+				picture: this.people.wounds,
+				isOnSkin: what !== 'bandage'
+			};
+			this.costumes.set(key, costume);
+		}
+
+		return costume;
+	}
+
 	private getCostume(body: PersonBody | HeroBody, clothes: string, look: number): Costume {
 		const key = clothes === 'hero' ? clothes : `${clothes} ${look}`;
 		let costume = this.costumes.get(key);
 
 		if (!costume) {
+			const isCareful = clothes.startsWith('careful');
+			const worn = clothes.endsWith(' sleeved') && 'sleeved' in body ? body.sleeved : body;
+
 			costume = {
-				mesh: body.mesh,
-				color: clothes === 'careful' ? (body as PersonBody).gloved : undefined,
+				mesh: worn.mesh,
+				color: isCareful ? (worn as PersonBody).gloved : undefined,
 				picture: 'picture' in body ? body.picture :
-					clothes === 'careful' ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture
+					isCareful ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture
 			};
 			this.costumes.set(key, costume);
 		}

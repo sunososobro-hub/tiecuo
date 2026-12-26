@@ -1,5 +1,6 @@
 import getForestRoom, {readForestRoom, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
+import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import {getForestShares} from "~/app/three/forestLand";
 
 jest.mock('three/webgpu', () => ({}), {virtual: true});
@@ -73,5 +74,23 @@ describe('Where the dense wood stands', () => {
 		expect(getForestShares(at(room, 500, 100)).plants).toBe(1);
 		expect(at(room, 500, 300)).toBeLessThan(0);
 		expect(at(room, 200, 400)).toBeCloseTo(RoomReach, 1);
+	});
+
+	it('should keep off sidewalks and the concrete in front of houses, but grow beside grass painted on the map', () => {
+		const triangle = new Float32Array([100, 0, 100, 160, 0, 100, 100, 0, 160]);
+		const room = getForestRoom({areas: [everywhere], polylines: [], nodes: []}, 1, [
+			{zIndex: ZIndexMap.ConcreteArea, positionBuffer: triangle},
+			{zIndex: ZIndexMap.Grass, positionBuffer: triangle.map(v => v && v + 200)}
+		]);
+
+		expect(at(room, 115, 115)).toBeLessThan(0);
+		expect(at(room, 315, 315)).toBeCloseTo(RoomReach, 1);
+	});
+
+	it('should leave cliffs bare, and the walls beside roads', () => {
+		expect(getForestShares(16, 0.9)).toEqual({trees: 1, plants: 1, edge: 0});
+		expect(getForestShares(16, 2)).toMatchObject({trees: 0, plants: 0});
+		expect(getForestShares(3, 0.4).plants).toBe(1);
+		expect(getForestShares(3, 0.9).plants).toBe(0);
 	});
 });

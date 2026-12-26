@@ -76,11 +76,11 @@ describe('Taiwan town', () => {
 	it('should add nothing but instances and paint unless made-up houses are asked for', () => {
 		const features = buildAll(grid, town, flat, false);
 
-		// drain covers and manholes are projected onto the road
-		expect(features.filter(feature => !['instance', 'projected'].includes(feature.type)).map(feature => feature.type))
+		// drain covers and manholes are projected onto the road, the paving beside it tints the ground
+		expect(features.filter(feature => !['instance', 'projected', 'mask'].includes(feature.type)).map(feature => feature.type))
 			.toEqual([]);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree', 'shrubbery'].includes(instance.instanceType) ||
+			.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree', 'shrubbery', 'trafficCone'].includes(instance.instanceType) ||
 				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 

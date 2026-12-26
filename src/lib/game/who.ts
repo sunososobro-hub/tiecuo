@@ -4,11 +4,12 @@
 
 import '../../../partmoor/random.js';
 import {Counties, Town} from "./counties";
+import {AgeBand, GivenNames, Sex, Surnames, surnameWeight} from "./names";
 
-export const AgeBands = ['young', 'middle', 'old'] as const;
-export type AgeBand = typeof AgeBands[number];
+export type {AgeBand, Sex} from "./names";
+
+export const AgeBands: AgeBand[] = ['young', 'middle', 'old'];
 export const AgeLabels: Record<AgeBand, string> = {young: '青年', middle: '中年', old: '老年'};
-export type Sex = 'male' | 'female';
 
 export interface Who {
 	seed: number;
@@ -50,7 +51,7 @@ const OnScooter = 0.55;
 const MostRelatives = 3;
 
 const pickSurname = (random: ReturnType<typeof Partmoor.createRandom>): string =>
-	random.pick(Array.from(Surnames), (_, i) => SurnameWeights[i] ?? 8);
+	random.pick(Array.from(Surnames), (_, i) => surnameWeight(i));
 
 const bandOf = (years: number): AgeBand => AgeBands.find(band => years <= Years[band][1]) ?? 'old';
 
@@ -135,21 +136,6 @@ function pickTransport(seed: number): Transport {
 	return share < NoVehicle ? 'none' : share < NoVehicle + OnScooter ? 'scooter' : 'car';
 }
 
-const Surnames = '陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余趙盧梁顏柯翁魏孫戴';
-/** The share of each of the first surnames, about as common as they are; the rest share what is left */
-const SurnameWeights = [111, 83, 60, 53, 51, 41, 40, 32, 29, 27];
-const GivenNames: Record<Sex, Record<AgeBand, string[]>> = {
-	male: {
-		young: ['冠宇', '承翰', '柏翰', '家豪', '宗翰', '彥廷', '宇軒', '柏宇', '品睿', '冠廷', '哲瑋', '子軒'],
-		middle: ['志明', '俊傑', '建宏', '志偉', '文雄', '俊宏', '明哲', '國華', '信宏', '正偉', '家銘', '振宇'],
-		old: ['添財', '清水', '金龍', '阿福', '春生', '進財', '水木', '榮華', '武雄', '正雄', '義明', '萬得']
-	},
-	female: {
-		young: ['怡君', '雅婷', '詩涵', '宜庭', '郁婷', '欣妤', '佳穎', '思妤', '子晴', '品妤', '佩珊', '筱涵'],
-		middle: ['淑芬', '雅惠', '美玲', '淑娟', '佩君', '麗華', '秀玲', '慧君', '靜宜', '雅雯', '欣怡', '惠雯'],
-		old: ['秀英', '阿滿', '玉蘭', '寶珠', '金枝', '素貞', '月娥', '美雲', '罔腰', '秋菊', '碧霞', '招治']
-	}
-};
 const Years: Record<AgeBand, [number, number]> = {young: [18, 29], middle: [30, 59], old: [60, 80]};
 
 export function describeLife(who: Who): Life {

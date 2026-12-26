@@ -8,7 +8,8 @@
 	border-radius: 50%;
 	border: 3px solid rgba(255, 255, 255, 0.85);
 	background: #2b2f2a;
-	pointer-events: none;
+	// a tap on the map turns the view back to north
+	cursor: pointer;
 }
 
 @media (max-width: 480px) {

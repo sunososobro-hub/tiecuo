@@ -12,11 +12,15 @@ const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
 const Looks = 24;
 const Level = 1;
+/** How many of the looks can be seen as the dead: each takes its own still pictures */
+export const DeadLooks = 6;
 export const Frames = {Walk: 12, Idle: 4};
 
 export interface PersonModels {
 	Walk: ModelSourceBuffers[];
 	Idle: ModelSourceBuffers[];
+	/** The walk of the dead (#4): arms out, bent forward. Only the first few looks have it */
+	Shamble?: ModelSourceBuffers[];
 	/** Height compared with the data's 1.70 m */
 	tall: number;
 }
@@ -26,6 +30,20 @@ export interface People {
 	/** The one picture everybody's skin, hair and clothes are on */
 	picture: ImageBitmap;
 }
+
+/** Turned about the line through the shoulders; negative swings a hanging arm forward */
+const pitch = (angle: number): number[] => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)];
+
+/** A step of the living made into one of the dead */
+const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new Map([
+	...tracks,
+	['Chest.rotation', pitch(0.28)],
+	['Head.rotation', pitch(0.15)],
+	['UpperArm.L.rotation', pitch(-1.25)],
+	['UpperArm.R.rotation', pitch(-1.05)],
+	['Forearm.L.rotation', pitch(-0.2)],
+	['Forearm.R.rotation', pitch(-0.35)]
+]);
 
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
 export default async function loadPeople(): Promise<People> {
@@ -44,11 +62,12 @@ export default async function loadPeople(): Promise<People> {
 		const person = maker.make(seed, {level: Level});
 		const {indices, uv, color} = person.mesh;
 		const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
-		const build = (motion: string): ModelSourceBuffers[] => motions[motion].map(tracks => (
+		const build = (frames: Map<string, number[]>[]): ModelSourceBuffers[] => frames.map(tracks => (
 			{...bakePose(person, tracks), uv, color, indices, boundingBox}
 		));
+		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
 
-		models.push({Walk: build('Walk'), Idle: build('Idle'), tall: person.tall});
+		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, tall: person.tall});
 		// one person per turn, so the picture keeps moving
 		await new Promise(resolve => setTimeout(resolve));
 	}

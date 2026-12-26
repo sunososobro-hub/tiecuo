@@ -25,6 +25,19 @@ const HighRiseMinLevels = 7;
 const ApartmentUnitArea = 110;
 const HighRiseUnitArea = 130;
 
+/**
+ * 估：OpenStreetMap 上標了這些用途的建物沒人住（學校、工廠、廟、醫院、公家、棚子）。
+ * 沒標用途的照大小猜；商業、店面常常樓上住人，不列
+ */
+export const NonHomeKinds = [
+	'school', 'kindergarten', 'college', 'university', 'sports_hall', 'sports_centre', 'gymnasium',
+	'industrial', 'warehouse', 'factory', 'manufacture', 'storage_tank', 'silo', 'hangar',
+	'temple', 'shrine', 'church', 'chapel', 'mosque', 'cathedral',
+	'hospital', 'office', 'government', 'public', 'civic', 'train_station', 'transportation', 'supermarket',
+	'parking', 'garage', 'garages', 'shed', 'roof', 'hut', 'greenhouse', 'barn', 'farm_auxiliary', 'stable', 'sty',
+	'cowshed', 'toilets', 'service', 'ruins'
+];
+
 export type HomeType = 'none' | 'townhouse' | 'apartment' | 'highrise';
 
 export interface LedgerBuilding {
@@ -35,6 +48,8 @@ export interface LedgerBuilding {
 	/** Footprint of the whole building, not of the part inside one tile */
 	area: number;
 	levels: number;
+	/** Its use on the map says nobody lives there, see `NonHomeKinds` */
+	noHome?: boolean;
 }
 
 export interface Resident {
@@ -50,8 +65,8 @@ export interface Household {
 	residents: Resident[];
 }
 
-export function getHomeType({area, levels}: LedgerBuilding): HomeType {
-	if (area < MinHomeArea || (levels <= 2 && area > MaxLowRiseHomeArea)) {
+export function getHomeType({area, levels, noHome}: LedgerBuilding): HomeType {
+	if (noHome || area < MinHomeArea || (levels <= 2 && area > MaxLowRiseHomeArea)) {
 		return 'none';
 	}
 

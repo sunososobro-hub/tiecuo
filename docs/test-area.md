@@ -39,6 +39,6 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 全台落地走路有（`app/controls/WalkSounds.ts`，#45） |
 | 從店家拿食物 | （直接做在地圖）`lib/game/foraging.ts` | 走路時，便利商店、超市 25 公尺內可以拿，從 `supplies.ts` 的帳本扣（#4）；藥、空屋還沒有，重新整理會歸零 |
 
-全台的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；
+全台的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；圖上標成學校、工廠、廟等用途的不住人（`NonHomeKinds`），左上角「活人」是 300 公尺內的住戶。
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

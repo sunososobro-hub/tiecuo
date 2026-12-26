@@ -24,7 +24,8 @@ const SettingsModalPanel: React.FC<{
 		const categories: Record<string, SettingsGroupStructure[]> = {};
 
 		for (const [key, schemaEntry] of Object.entries(schema)) {
-			if (schemaEntry.parent) {
+			// The map draws no text (#187), so its switch is not offered
+			if (schemaEntry.parent || key === 'labels') {
 				continue;
 			}
 

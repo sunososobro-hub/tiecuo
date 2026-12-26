@@ -1,26 +1,38 @@
 import Vec2 from "~/lib/math/Vec2";
-import {getOrchardPoints} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 
 const square = (a: number, b: number): Vec2[] => [[a, a], [b, a], [b, b], [a, b], [a, a]].map(([x, y]) => new Vec2(x, y));
+const ids = Array.from({length: 600}, (_, id) => id + 1);
+const plotsOf = (type: string): number[] => ids.filter(id => getOrchard(id, [square(100, 160)], 1, 611)?.type === type);
 
-describe('Betel palm orchards', () => {
-	it('should plant some plots only, inside the plot and the tile, out of its holes, the same every time', () => {
-		const planted = Array.from({length: 200}, (_, id) => id + 1)
-			.filter(id => getOrchardPoints(id, [square(100, 160)], 1, 611).length > 0);
+describe('Orchards', () => {
+	it('should plant some plots only, more with betel palms than with bananas', () => {
+		expect(plotsOf('betelPalm').length).toBeGreaterThan(100);
+		expect(plotsOf('betelPalm').length).toBeLessThan(200);
+		expect(plotsOf('banana').length).toBeGreaterThan(25);
+		expect(plotsOf('banana').length).toBeLessThan(80);
+	});
 
-		expect(planted.length).toBeGreaterThan(20);
-		expect(planted.length).toBeLessThan(90);
+	for (const type of ['betelPalm', 'banana']) {
+		it(`should keep ${type} inside the plot and the tile, out of its holes, the same every time`, () => {
+			const [id] = plotsOf(type);
+			const rings = [square(-30, 80), square(20, 50)];
+			const orchard = getOrchard(id, rings, 1, 611);
 
-		const rings = [square(-30, 80), square(20, 50)];
-		const points = getOrchardPoints(planted[0], rings, 1, 611);
+			expect(orchard.plants.length).toBeGreaterThan(100);
+			expect(getOrchard(id, rings, 1, 611)).toEqual(orchard);
 
-		expect(points.length).toBeGreaterThan(100);
-		expect(getOrchardPoints(planted[0], rings, 1, 611)).toEqual(points);
+			for (const {x, y, scale} of orchard.plants) {
+				expect(Math.min(x, y)).toBeGreaterThan(-0.5);
+				expect(Math.max(x, y)).toBeLessThan(80);
+				expect(x > 20 && x < 50 && y > 20 && y < 50).toBe(false);
+				expect(scale).toBeGreaterThan(0.7);
+				expect(scale).toBeLessThan(1.2);
+			}
+		});
+	}
 
-		for (const {x, y} of points) {
-			expect(Math.min(x, y)).toBeGreaterThan(-0.5);
-			expect(Math.max(x, y)).toBeLessThan(80);
-			expect(x > 20 && x < 50 && y > 20 && y < 50).toBe(false);
-		}
+	it('should plant nothing on a plot too small for one plant', () => {
+		expect(getOrchard(plotsOf('banana')[0], [square(10, 11)], 1, 611)).toBeNull();
 	});
 });

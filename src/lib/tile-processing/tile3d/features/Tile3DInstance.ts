@@ -9,9 +9,13 @@ import {
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
+/** Metres from the camera. A grove has over a thousand plants to the hectare, so the finer model is for the nearest ones only */
+const BananaNearDistance = 40;
+const BananaFarDistance = 700;
+
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'flowerPot' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors` */
 export type ScooterInstanceType = `scooter${number}`;
@@ -205,6 +209,23 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD0MaxDistance: 1500,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
+	},
+	// The tile only stores `banana`: each plant is drawn in one of the two by its own distance
+	banana: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: BananaFarDistance,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+		source: 'banana',
+		range: [0, BananaNearDistance]
+	},
+	bananaFar: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: BananaFarDistance,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+		source: 'banana',
+		range: [BananaNearDistance, BananaFarDistance]
 	},
 	flowerPot: {
 		structure: InstanceStructure.Generic,

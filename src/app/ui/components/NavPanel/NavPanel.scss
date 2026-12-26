@@ -19,18 +19,42 @@
 		@extend %panel-bg;
 		@extend %panel-border;
 
-		&--active {
+	}
 
+	&__menu {
+		position: absolute;
+		top: 56px;
+		right: 0;
+		// above the small map and the version label (version.js, 70)
+		z-index: 75;
+		display: flex;
+		flex-direction: column;
+		width: max-content;
+		overflow: hidden;
+		@extend %panel-bg;
+		@extend %panel-border;
+		@extend %panel-border-radius;
+
+		button {
+			min-height: 44px;
+			padding: 0 20px;
+			border: 0;
+			background: none;
+			font: inherit;
+			font-size: 15px;
+			text-align: left;
+			cursor: pointer;
 		}
 	}
 }
 
 @include themify($themes) {
-	.nav__icon {
+	.nav__icon, .nav__menu button {
 		color: themed('text-color');
+	}
 
-		&--active {
-			background: themed('nav-icon-selected-bg');
-		}
+	// solid: the small map lies under it
+	.nav__menu {
+		background-color: themed('bg-primary');
 	}
 }

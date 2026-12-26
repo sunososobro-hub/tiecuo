@@ -503,13 +503,15 @@ export default class MapMaterials {
 
 			If(isMarked, () => {
 				const middle = across.sub(0.5).mul(width).toVar();
-				const isTwoWay = forward.greaterThan(0).and(backward.greaterThan(0));
+				// The seed counts to 8, streets without a line in the middle add 8 to it
+				const isDivided = code.lessThan(81 * 8);
+				const isTwoWay = isDivided.and(forward.greaterThan(0)).and(backward.greaterThan(0));
 				const yellow = select(isTwoWay, paintLine(middle.abs().sub(0.12).abs(), 0.06, sidePixel), 0);
 				// Between lanes of one direction: 4 m of line, 6 m without
 				const lane = fract(road.x.div(laneMeters).add(0.5)).sub(0.5).abs().mul(laneMeters);
 				const dash = paintLine(mod(road.y, 10).sub(5).abs(), 2, ground.pixel);
-				const white = paintLine(edge.sub(0.35).abs(), 0.075, sidePixel)
-					.max(paintLine(lane, 0.05, sidePixel).mul(dash).mul(step(1, edge)).mul(step(1, middle.abs())));
+				const white = paintLine(edge.sub(0.7).abs(), 0.075, sidePixel)
+					.max(paintLine(lane, 0.05, sidePixel).mul(dash).mul(step(1, edge)).mul(step(1, middle.abs())).mul(select(isDivided, 1, 0)));
 				// Paint fills the gaps between the stones and wears off their tops first
 				const worn = smoothstep(0.62, 0.9, stone.mul(0.55).add(fine.mul(0.25)).add(big.mul(0.35))).mul(0.45).add(0.1).oneMinus();
 				const shade = mix(0.9, 1.05, stone);

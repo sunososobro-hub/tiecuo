@@ -35,7 +35,11 @@ export default class StoryView {
 	private readonly swingButton = StoryView.button('揮', () => this.onSwing());
 	private readonly switchButton = StoryView.button('', () => this.onSwitch());
 
+	/** Where a gun points: the middle of the picture */
+	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
+
 	public constructor() {
+		this.aim.className = 'story-aim';
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
 		this.body.className = 'story-body';
@@ -154,8 +158,15 @@ export default class StoryView {
 		}
 	}
 
-	/** The buttons of a fight, with what is in the hands; null takes them away */
-	public showFight(held: string | null): void {
+	/** The buttons of a fight, with what is in the hands; null takes them away. A gun is aimed: `isAiming` shows where */
+	public showFight(held: string | null, isGun: boolean = false, isAiming: boolean = false): void {
+		const verb = isGun ? '射' : '揮';
+
+		if (this.swingButton.textContent !== verb) {
+			this.swingButton.textContent = verb;
+		}
+
+		this.aim.style.display = held !== null && isGun && isAiming ? 'block' : 'none';
 		this.fight.style.display = held === null ? 'none' : 'flex';
 		const label = `手上：${held}（X）`;
 
@@ -231,5 +242,6 @@ export default class StoryView {
 		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
 		this.dusk.style.display = 'none';
 		this.fight.style.display = 'none';
+		this.aim.style.display = 'none';
 	}
 }

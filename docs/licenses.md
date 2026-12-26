@@ -6,7 +6,7 @@
 
 | 檔案 | 來源 | 授權 | 商用 |
 |---|---|---|---|
-| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（`tools/own_textures.py`、`ground.py`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
+| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
 | `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |

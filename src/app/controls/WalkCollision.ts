@@ -264,17 +264,13 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 
-<<<<<<< HEAD
+	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
+	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
+
 	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
 	public constructor(
 		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false
 	) {
-=======
-	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
-	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
-
-	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
->>>>>>> origin/main
 	}
 
 	private getDoorState(id: number, isUsable: boolean): DoorState {

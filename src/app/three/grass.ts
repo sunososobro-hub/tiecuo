@@ -101,12 +101,6 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			isRoad(x + RoadReach, z) || isRoad(x - RoadReach, z) || isRoad(x, z + RoadReach) || isRoad(x, z - RoadReach);
 	};
 
-	const getSlope = (x: number, z: number): number => {
-		const here = heights.getHeightAt(x, z);
-
-		return Math.hypot(heights.getHeightAt(x + 1, z) - here, heights.getHeightAt(x, z + 1) - here);
-	};
-
 	/** A house stands there, or a shop with its pavement */
 	const isCovered = (x: number, z: number): boolean => {
 		const {collision} = controls;
@@ -137,7 +131,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			return Bare;
 		}
 
-		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, getSlope(x, z)));
+		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)));
 
 		// There is no house where nothing is built up
 		return share <= lot || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};

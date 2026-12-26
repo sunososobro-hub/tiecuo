@@ -180,7 +180,7 @@ export default class RoadSurfaceHandler implements Handler {
 	private createTop(piece: Piece, height: number, textureId: number, textureSize: number): Tile3DHuggingGeometry {
 		const builder = this.createBuilder(piece, 0);
 
-		builder.addPolygon({height: height * this.scale, textureId, uvScale: textureSize * this.scale});
+		builder.addPolygon({height: height * this.scale, textureId, uvScale: textureSize * this.scale, isPlanted: true});
 
 		return {...builder.getGeometry(), type: 'hugging'};
 	}

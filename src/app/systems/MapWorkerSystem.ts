@@ -13,7 +13,7 @@ export default class MapWorkerSystem extends System {
 			let isError: boolean = false;
 
 			for (let i = 0; i < positions.length; i += 2) {
-				const height = heightProvider.getHeightGlobalInterpolated(positions[i], positions[i + 1], false);
+				const height = heightProvider.getLandHeight(positions[i], positions[i + 1], false);
 
 				if (height === null) {
 					isError = true;

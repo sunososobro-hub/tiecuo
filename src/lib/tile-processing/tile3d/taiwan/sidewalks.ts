@@ -1,7 +1,7 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 
-// What lies between a town road and the houses along it (#222): a sidewalk with a kerb beside the bigger roads, and concrete
-// from there, or from the edge of a lane, up to the front of the houses. Open country keeps its earth. All sizes are in meters
+// What lies between a town road and the houses along it (#222): a sidewalk beside the bigger roads, and concrete from
+// there, or from the edge of a lane, up to the front of the houses. The kerb is the road's own (kerbs.ts). Open country keeps its earth. All sizes are in meters
 
 /** How wide the sidewalk is, by class of road. Lanes have none: their concrete runs to the edge of the asphalt */
 const WalkWidths: Record<string, number> = {trunk: 3, primary: 3, secondary: 2.6, tertiary: 2.2};
@@ -20,9 +20,6 @@ const TownShare = 0.35;
 const TownWindow = 50;
 /** Under the wall, so that no earth shows at its foot */
 const UnderWall = 0.3;
-/** The gutter ends at the edge of the asphalt: the kerb stands right behind it */
-export const KerbWidth = 0.18;
-export const KerbHeight = 0.13;
 /** A road which runs this close along the other side leaves a verge, not a sidewalk */
 const VergeReach = 5;
 /** The same for the other half of a divided road */
@@ -34,8 +31,6 @@ const RoadGap = 0.15;
 const PieceSamples = 12;
 /** Bends smaller than this do not get a corner of their own */
 const Flatness = 0.04;
-/** Room to walk down to a crossing */
-const RampClearance = 0.5;
 
 export type Point = [number, number];
 
@@ -56,7 +51,6 @@ export interface Paving {
 	walks: Point[][];
 	/** Closed outlines of concrete */
 	yards: Point[][];
-	kerbs: Point[][];
 	/** Places along the edge of the road which face its other half */
 	medians: Point[];
 }
@@ -280,22 +274,19 @@ function fillIn(samples: Sample[]): void {
 }
 
 /**
- * `roads` has every road and path, `buildings` and `land` (parks, fields, water) closed outlines, `crossings` the bars of
- * zebra crossings.
+ * `roads` has every road and path, `buildings` and `land` (parks, fields, water) closed outlines.
  * `isUrban` says where a main road gets a sidewalk even without houses right beside it
  */
 export default function getPaving(
 	roads: TownRoad[],
 	buildings: Point[][],
 	land: Point[][],
-	crossings: {line: Point[]}[],
 	size: number,
 	isUrban: (x: number, z: number) => boolean
 ): Paving {
 	const segments = new Grid<Segment>();
 	const walls = new Grid<Wall>();
-	const ramps = new Grid<Point[]>();
-	const paving: Paving = {walks: [], yards: [], kerbs: [], medians: []};
+	const paving: Paving = {walks: [], yards: [], medians: []};
 
 	for (const road of roads) {
 		road.points.slice(1).forEach((b, i) => {
@@ -309,11 +300,6 @@ export default function getPaving(
 			outline.slice(1).forEach((b, i) => walls.addAround({a: outline[i], b, isLand}, [outline[i], b], 0));
 		}
 	}
-
-	crossings.forEach(({line}) => ramps.addAround(line, line, RampClearance));
-
-	const isAtCrossing = (x: number, z: number): boolean => Array.from(ramps.find(x, z, x, z))
-		.some(line => getDistance(x, z, line[0], line[1]) < RampClearance);
 
 	const getKey = ({points}: TownRoad): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
 	const widest = new Map<string, number>();
@@ -357,12 +343,6 @@ export default function getPaving(
 
 			for (const run of getRuns(samples, isOpen)) {
 				paving.walks.push(...pave(samples, run, () => -0.05, getWalkEnd));
-			}
-
-			const kerbAt = ({x, z, nx, nz}: Sample): Point => [x + nx * KerbWidth / 2, z + nz * KerbWidth / 2];
-
-			for (const run of getRuns(samples, sample => isOpen(sample) && !isAtCrossing(sample.x, sample.z))) {
-				paving.kerbs.push(straighten(run.map(i => kerbAt(samples[i]))));
 			}
 		}
 	}

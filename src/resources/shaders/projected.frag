@@ -135,13 +135,15 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 
 	if (isMarked) {
 		float middle = (across - 0.5) * ROAD_LANES * LANE_METERS;
-		float yellow = forward > 0. && backward > 0. ? paintLine(abs(abs(middle) - 0.12), 0.06, sidePixel) : 0.;
-		float white = paintLine(abs(edge - 0.35), 0.075, sidePixel);
+		// The seed counts to 8, streets without a line in the middle add 8 to it
+		bool isDivided = code < 648.;
+		float yellow = isDivided && forward > 0. && backward > 0. ? paintLine(abs(abs(middle) - 0.12), 0.06, sidePixel) : 0.;
+		float white = paintLine(abs(edge - 0.7), 0.075, sidePixel);
 
 		// Between lanes of one direction: 4 m of line, 6 m without
 		float lane = abs(fract(road.x / LANE_METERS + 0.5) - 0.5) * LANE_METERS;
 		float dash = paintLine(abs(mod(road.y, 10.) - 5.), 2., pixelSize);
-		white = max(white, paintLine(lane, 0.05, sidePixel) * dash * step(1., edge) * step(1., abs(middle)));
+		white = max(white, isDivided ? paintLine(lane, 0.05, sidePixel) * dash * step(1., edge) * step(1., abs(middle)) : 0.);
 
 		// Paint fills the gaps between the stones and wears off their tops first
 		float worn = 0.1 + 0.45 * smoothstep(0.62, 0.9, stone * 0.55 + fine * 0.25 + big * 0.35);
@@ -254,16 +256,12 @@ void main() {
 
 	#if IS_EXTRUDED == 0
 		if (vTextureId == ROAD_PAINT) {
-			// Worn white paint: the road shows through where it has flaked off
+			// White paint, whole and clean: a little darker where wheels go over it
 			float size = TILE_SIZE * DETAIL_UV_SCALE;
 			vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
 			float wear = groundNoise(at / 0.9 + 21.) * 0.6 + groundNoise(at / 0.12 + 57.) * 0.4;
 
-			if (wear > 0.68) {
-				discard;
-			}
-
-			color = vec4(vec3(0.8, 0.79, 0.75) * mix(1., 0.78, smoothstep(0.35, 0.68, wear)), 1.);
+			color = vec4(vec3(0.82, 0.815, 0.79) * mix(1., 0.86, smoothstep(0.4, 0.8, wear)), 1.);
 			normalMapUnpacked = vec3(0, 0, 1);
 			mask = vec3(0.85, 0, 0);
 		}

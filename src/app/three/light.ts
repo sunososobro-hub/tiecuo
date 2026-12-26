@@ -1,0 +1,94 @@
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import {ao} from 'three/addons/tsl/display/GTAONode.js';
+import '../../../partmoor/outdoor.js';
+import SystemManager from "~/app/SystemManager";
+import MapTimeSystem from "~/app/systems/MapTimeSystem";
+import SceneSystem from "~/app/systems/SceneSystem";
+import TerrainSystem from "~/app/systems/TerrainSystem";
+import SettingsSystem from "~/app/systems/SettingsSystem";
+import {isPhone} from "~/app/three/engineChoice";
+
+/** Meters between the sun of the shadows and the camera */
+const SunDistance = 1000;
+
+/** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
+export default class MapLight {
+	public readonly sun: any = new THREE.DirectionalLight();
+	/** Not in the scene, `fill` lights that. Sky and ground in two colors, for what is drawn apart from the town (hands) */
+	public readonly skyLight: any = new THREE.HemisphereLight();
+	/** 0 clear sky, 1 overcast. There is no weather yet: `?cloud=1` in the address */
+	public clouds: number = 0;
+	private readonly outdoor: any = Partmoor.createOutdoorLight(THREE, TSL, {sun: this.sun});
+	private readonly toSun: any = new THREE.Vector3();
+	private readonly toMoon: any = new THREE.Vector3();
+	private groundHeight: number = NaN;
+	private quality: number = 0;
+	private hasCorners: boolean = true;
+
+	private readonly finish: any;
+
+	public constructor(renderer: any, scene: any, camera: any) {
+		scene.add(this.sun, this.sun.target, this.outdoor.fill);
+		scene.backgroundNode = this.outdoor.skyNode;
+		scene.fogNode = this.outdoor.airNode;
+		this.outdoor.filmColor(renderer);
+		// The night sky would show its steps
+		renderer.dithering = true;
+		this.finish = this.outdoor.finish({renderer, scene, camera, ao});
+		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
+	}
+
+	/** Dark corners: what stands on the ground looks as if it does. A phone leaves them out */
+	public listenToSettings(systemManager: SystemManager): void {
+		const {settings} = systemManager.getSystem(SettingsSystem);
+
+		settings.onChange('ssao', ({statusValue}) => {
+			this.hasCorners = statusValue === 'on';
+			this.setQuality(this.quality);
+		}, true);
+	}
+
+	/** @param index 0 is the best picture, 3 the lightest (PictureQuality.ts), which draws straight to the screen */
+	public setQuality(index: number): void {
+		this.quality = index;
+		this.finish.set({contact: this.hasCorners && !isPhone() && index < 3});
+	}
+
+	/** Instead of `renderer.render(scene, camera)` */
+	public draw(): void {
+		this.finish.render();
+	}
+
+	/** @param position of the camera in the scene */
+	public update(systemManager: SystemManager, position: any): void {
+		const {sunDirection, moonDirection} = systemManager.getSystem(MapTimeSystem);
+		const {x, z} = systemManager.getSystem(SceneSystem).objects.camera.position;
+		const height = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) ?? 0;
+
+		// The mist lies on the land around: a step over a ledge does not move it
+		this.groundHeight = Number.isNaN(this.groundHeight) ? height : THREE.MathUtils.lerp(this.groundHeight, height, 0.02);
+
+		const moment = this.outdoor.apply({
+			toSun: this.toSun.set(-sunDirection.x, -sunDirection.y, -sunDirection.z),
+			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
+			ground: this.groundHeight,
+			clouds: this.clouds
+		});
+
+		this.sun.target.position.copy(position);
+		this.sun.position.copy(position).addScaledVector(this.outdoor.toLight, SunDistance);
+
+		const strongest = Math.max(...moment.horizon, ...moment.ground, 1e-4);
+		const [r, g, b] = [0, 1, 2].map(i => (moment.horizon[i] + moment.zenith[i]) / 2);
+
+		this.skyLight.intensity = strongest * Math.PI;
+		this.skyLight.color.setRGB(r, g, b).multiplyScalar(1 / strongest).add(this.spread(moment.fill, strongest));
+		this.skyLight.groundColor.setRGB(moment.ground[0], moment.ground[1], moment.ground[2]).multiplyScalar(1 / strongest)
+			.add(this.spread(moment.fill, strongest));
+	}
+
+	private spread(fill: number[], strongest: number): any {
+		return new THREE.Color().setRGB(fill[0], fill[1], fill[2]).multiplyScalar(1 / strongest / Math.PI);
+	}
+}

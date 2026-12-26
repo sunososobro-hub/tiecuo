@@ -20,7 +20,7 @@ import InstancedTree from "~/app/objects/InstancedTree";
 import AdvancedInstancedObject from "~/app/objects/AdvancedInstancedObject";
 import InstancedObject from "~/app/objects/InstancedObject";
 import Config from "~/app/Config";
-import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {HouseMidDistance, HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
@@ -56,6 +56,8 @@ export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
 	public pivotDelta: Vec2 = new Vec2();
+	/** How far away houses turn into plain ones, of the usual distance: less on a slow graphics card */
+	public houseReach: number = 1;
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
 
@@ -284,8 +286,9 @@ export default class SceneSystem extends System {
 	): void {
 		const isShadow = camera !== this.objects.camera;
 		const {x, y, z} = this.objects.camera.position;
-		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : range[0]);
-		const to = range[1];
+		const reach = (distance: number): number => distance === HouseMidDistance ? distance * this.houseReach : distance;
+		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
+		const to = reach(range[1]);
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
 		const buffers: Float32Array[] = [];
 

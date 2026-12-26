@@ -1,11 +1,11 @@
 import getLayerTable from "./layerTable";
 import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
-import {isThreeEngine, isWebGLForced} from "./engineChoice";
+import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-test('the new engine draws unless the old one is asked for', () => {
+test('the new engine draws unless the address asks for the old one', () => {
 	expect(isThreeEngine('')).toBe(true);
 	expect(isThreeEngine('?fly')).toBe(true);
 	expect(isThreeEngine('?fly&engine=old')).toBe(false);
@@ -74,11 +74,23 @@ test('the edge of a ring takes the shape of the coarser ring', () => {
 	}
 });
 
-test('only what is too small to see is left out', () => {
+test('what is too small to see is left out, the rest comes in bands from near to far', () => {
 	const near = [0, 0, 100, 1, 0];
 	const far = [0, 0, 900, 1, 0];
 	const farAndBig = [0, 0, 900, 5, 0];
+	const eye = {x: 0, y: 0, z: 0};
+	const all = new Float32Array([...far, ...farAndBig, ...near]);
+	const {instances, counts} = thinOut(all, 5, 0.5, eye, 0.0015, [50, 200]);
 
-	expect(Array.from(thinOut(new Float32Array([...far, ...near, ...farAndBig]), 5, 0.5, {x: 0, y: 0, z: 0}, 0.0015)))
-		.toEqual([...near, ...farAndBig]);
+	expect(Array.from(instances)).toEqual([...near, ...farAndBig]);
+	expect(counts).toEqual([0, 1]);
+	expect(thinOut(all, 5, 0.5, eye, 0, []).instances).toEqual(all);
+});
+
+it('falls back to the old engine at the same place', () => {
+	const url = getOldEngineUrl('https://tiecuo.pages.dev/?fly&engine=three#24.9,121.1,25,0,250');
+
+	expect(isThreeEngine(new URL(url).search)).toBe(false);
+	expect(new URL(url).searchParams.has('fly')).toBe(true);
+	expect(new URL(url).hash).toBe('#24.9,121.1,25,0,250');
 });

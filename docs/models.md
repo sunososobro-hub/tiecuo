@@ -129,7 +129,7 @@
 | `male` | 路人・男 | `styles/taiwan/realistic/characters/people/male.bin` |
 | `female` | 路人・女 | `styles/taiwan/realistic/characters/people/female.bin` |
 | `survivor_man` | 主角・年輕男子（工作外套、牛仔褲、背包） | `styles/taiwan/realistic/characters/people/survivor_man.glb` |
-| `survivor_young_man` | 主角・年輕男子（新版） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
+| `survivor_young_man` | 寫實主角・青年男（#322，選角選到青年男時） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |

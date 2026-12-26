@@ -5,6 +5,7 @@ import UI from "../ui/UI";
 import RenderSystem from "./RenderSystem";
 import * as RG from "~/lib/render-graph";
 import ControlsSystem from "./ControlsSystem";
+import PeopleSystem from "./PeopleSystem";
 import {getAtoms} from "~/app/ui/state/atoms";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PickingSystem from "~/app/systems/PickingSystem";
@@ -126,6 +127,7 @@ export default class UISystem extends System {
 			getControlsStateHash: (): string => {
 				return this.systemManager.getSystem(ControlsSystem).getCurrentStateHash();
 			},
+			getDebugTools: () => this.systemManager.getSystem(PeopleSystem)?.debugTools ?? null,
 			getViewpoint: () => {
 				const controls = this.systemManager.getSystem(ControlsSystem);
 

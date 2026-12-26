@@ -26,6 +26,8 @@ export interface StatusOf {
 	stamina: number;
 	/** Breath matters right now */
 	isFighting: boolean;
+	/** How those at home are doing (#292); nothing for one who lives alone */
+	family?: string;
 	/** Seconds of play in one day */
 	day: number;
 }
@@ -42,7 +44,7 @@ function warnWound({wound, left}: Health, day: number): string {
 	return wound === 'none' ? '' : `${wound === 'bite' ? '被咬' : '割傷'}剩 ${Math.max(0, left / day).toFixed(1)} 天`;
 }
 
-export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting}: StatusOf): Status {
+export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting, family}: StatusOf): Status {
 	const breath = `體力 ${Math.floor(stamina)}`;
 	const line = describeSurvivor(survivor, day);
 
@@ -66,6 +68,7 @@ export function describeStatus({survivor, health, stash, arms, homeArms, away, a
 			['手上', held],
 			['身上', describeArms(arms) || '空手'],
 			['家裡存', stored],
+			...(family && atHome ? [['家人', family] as [string, string]] : []),
 			['位置', atHome ? '在家' : `離家 ${Math.round(away)} 公尺`],
 			...(boarded ? [['門窗', '釘好了'] as [string, string]] : []),
 			...(lit ? [['家裡的燈', '開著'] as [string, string]] : [])

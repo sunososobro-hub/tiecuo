@@ -31,7 +31,8 @@ export interface Preview {
 }
 
 export default async function createPreview(canvas: HTMLCanvasElement): Promise<Preview> {
-	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true});
+	// WebGL2, apart from the game's WebGPU device: on the live site nobody showed here (#292), and one person needs no more
+	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true, forceWebGL: true});
 
 	await renderer.init();
 	renderer.toneMapping = THREE.NeutralToneMapping;
@@ -63,6 +64,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 			scene.remove(holder);
 			holder.traverse((object: any) => {
 				object.geometry?.dispose();
+				object.material?.userData.images?.forEach((image: any) => image.dispose());
 				object.material?.dispose();
 			});
 			holder = null;
@@ -138,7 +140,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 				systemManager: {getSystem: () => ({cast: shown})}
 			} as unknown as ThreeContext);
 
-			return {height: Math.round((next.tall ?? 1) * 170), weight: next.weight ?? 0};
+			return {height: Math.round((next.height ?? (next.tall ?? 1) * 1.7) * 100), weight: next.weight ?? 0};
 		},
 		turn: (by): void => {
 			angle += by;

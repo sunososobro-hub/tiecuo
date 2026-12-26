@@ -1,8 +1,7 @@
 import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import {GroundRooms} from "~/app/world/interiors/furnish";
-import {ROOMS} from "~/street/interior";
+import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -15,8 +14,7 @@ const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|
 const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
-	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library',
-	'app/world/street/vehicleModels.ts': 'cars #261'
+	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
 };
 
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -80,11 +78,14 @@ it('has a place in the library for every flat texture', () => {
 	expect(urls.filter(url => !textures[url] && !Exempt.includes(url))).toEqual([]);
 });
 
+// all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
+const Reserved = ['/reserved/home-bg.jpg', '/reserved/tin_sign_title.webp'];
+
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);
 
 	expect(walk(Source).filter(file => Media.test(file)).map(file => `/${path.relative(Resources, file)}`)
-		.filter(file => !known.has(file))).toEqual([]);
+		.filter(file => !known.has(file) && !Reserved.includes(file))).toEqual([]);
 });
 
 it('knows every place in the library that is written in the code', () => {
@@ -117,10 +118,11 @@ it('has the furniture of every room and every sound of the street', () => {
 	const shelf = 'styles/modern/realistic/';
 	const items = Object.assign({}, ...Object.values(read(path.join(Resources, files[`${shelf}index.json`])).categories)
 		.map((category: any) => category.items));
-	const rooms = ROOMS as unknown as Record<string, string[][]>;
-	const wanted = new Set(GroundRooms.flatMap(room => rooms[room].flat()));
+	const wanted = new Set(GroundRooms.flatMap(room => Rooms[room].flat()));
+	// the altar table stands on another shelf of the library (loadFurniture.ts)
+	const elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
 
-	expect([...wanted].filter(model => !files[shelf + items[model]?.file])).toEqual([]);
+	expect([...wanted].filter(model => !files[elsewhere[model] ?? shelf + items[model]?.file])).toEqual([]);
 
 	const sounds = fs.readFileSync(path.join(Source, 'street/sounds.js'), 'utf8');
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
@@ -132,6 +134,26 @@ it('has the furniture of every room and every sound of the street', () => {
 
 	expect(wantedSounds.length).toBeGreaterThan(10);
 	expect(wantedSounds.filter(name => !files[`base/sfx/${name}.wav`])).toEqual([]);
+});
+
+it('has the pictures that lie beside the furniture models', () => {
+	const missing: string[] = [];
+
+	for (const [file, local] of Object.entries(files).filter(([name]) => name.includes('/furniture/') && name.endsWith('.glb'))) {
+		const data = fs.readFileSync(path.join(Resources, local));
+		const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
+
+		for (const material of gltf.materials ?? []) {
+			const texture = gltf.textures?.[material.pbrMetallicRoughness?.baseColorTexture?.index];
+			const uri = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source]?.uri;
+
+			if (uri && !files[path.posix.join(path.posix.dirname(file), uri)]) {
+				missing.push(`${file}: ${uri}`);
+			}
+		}
+	}
+
+	expect(missing).toEqual([]);
 });
 
 it('builds no new shapes in code', () => {
@@ -157,3 +179,14 @@ it('paints no new pictures in code', () => {
 	expect(painters.filter(file => !exceptions[file])).toEqual([]);
 	expect(Object.keys(exceptions).filter(file => !painters.includes(file))).toEqual([]);
 });
+
+it('every model has a line in the route list, so it can be swapped on R2 (#348)', () => {
+		const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+		const used: string[] = [
+			...Object.values<any>(read(path.join(Resources, 'models.json')).models).map(model => model.path),
+			...Object.values<any>(read(path.join(Resources, 'houseParts.json'))).map(part => part.path),
+			...Object.keys(read(path.join(Resources, 'libraryFiles.json')))
+		].filter(file => /\.(glb|bin)$/.test(file) && !/_(mid|far)\.glb$/.test(file));
+
+		expect(used.filter(file => !listed.has(file))).toEqual([]);
+	});

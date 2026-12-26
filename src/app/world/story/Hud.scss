@@ -199,3 +199,10 @@
 		right: 200px !important;
 	}
 }
+
+// A computer's screen (#300): the buttons stand above the panel of the hands (DeskHud.scss)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	:global(body.desk-hud) .dock {
+		bottom: 160px !important;
+	}
+}

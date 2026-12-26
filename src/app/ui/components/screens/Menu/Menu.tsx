@@ -4,7 +4,7 @@ import Menu from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
-import {AgeBand, AgeBands, AgeLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
+import {AgeBands, TransportLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
 import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
@@ -12,6 +12,11 @@ import {DAY} from "../../../../../street/story";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+// everything is rolled, nothing is picked (#292)
+const roll = (): Who => ({
+	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
+});
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
 
@@ -27,9 +32,7 @@ const Progress: React.FC = () => {
 };
 
 const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({onBack, onChoose}) => {
-	const [who, setWho] = useState<Who>(() => ({
-		seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: '桃園市'
-	}));
+	const [who, setWho] = useState<Who>(roll);
 	const [body, setBody] = useState<Body>(null);
 	const [failed, setFailed] = useState(false);
 	const [preview, setPreview] = useState<Preview>(null);
@@ -69,21 +72,7 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 			console.warn('The person cannot be shown', e);
 			setFailed(true);
 		});
-	}, [preview, who.seed, who.sex, who.age]);
-
-	const change = (part: Partial<Who>): void => setWho(current => ({...current, ...part}));
-	const options = <T extends string>(label: string, list: readonly T[], names: Record<T, string>, value: T, set: (next: T) => void): React.ReactNode => (
-		<div className={classes.row}>
-			<span>{label}</span>
-			<div className={classes.options}>
-				{list.map(item => (
-					<button key={item} className={item === value ? classes.on : ''} aria-pressed={item === value} onClick={(): void => set(item)}>
-						{names[item]}
-					</button>
-				))}
-			</div>
-		</div>
-	);
+	}, [preview, who]);
 
 	return <div className={classes.choose}>
 		<div
@@ -107,27 +96,22 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 		>
 			<div className={classes.pedestal}/>
 			<canvas ref={canvas}/>
-			<div className={classes.hint}>{failed ? '這台裝置畫不出人物' : body ? '左右拖曳可以轉著看' : '人物載入中…'}</div>
+			<div className={failed || !body ? classes.wait : classes.hint}>{failed ? '這台裝置畫不出人物' : body ? '左右拖曳可以轉著看' : '人物載入中…'}</div>
 		</div>
 		<div className={classes.panel}>
 			<h2>你是誰</h2>
-			<div className={classes.picks}>
-				<div className={classes.row}>
-					<span>縣市</span>
-					<select value={who.county} aria-label={'縣市'} onChange={(e): void => change({county: e.target.value})}>
-						{Object.keys(Counties).map(county => <option key={county}>{county}</option>)}
-					</select>
-				</div>
-				{options('年紀', AgeBands, AgeLabels, who.age, (age: AgeBand) => change({age}))}
-				{options('性別', ['male', 'female'] as const, {male: '男', female: '女'}, who.sex, (sex: Sex) => change({sex}))}
-			</div>
 			<div className={classes.card}>
 				<strong>{life.name}</strong>
-				<div>{life.years} 歲{body && `　${body.height} 公分　${describeBuild(body.weight)}`}</div>
+				<div>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</div>
+				<div>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</div>
 				<div>住在 {who.county}{life.town[0]}</div>
+				<div>家人：{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
+					({relation, name, years}) => `${relation} ${name}（${years}）`
+				).join('、')}</div>
+				<div>交通工具：{TransportLabels[life.transport]}</div>
 			</div>
 			<div className={classes.actions}>
-				<button onClick={(): void => change({seed: newSeed()})}>重骰</button>
+				<button onClick={(): void => setWho(roll())}>重骰</button>
 				<button className={classes.main} onClick={(): void => onChoose(who)}>就是他了</button>
 				<button className={classes.back} onClick={onBack}>返回</button>
 			</div>
@@ -196,10 +180,13 @@ const MenuScreen: React.FC = () => {
 	};
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
-		{/* plain colours until it is settled where the key visual may be kept (#328) */}
 		<div className={classes.backdrop}/>
+		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328) */}
+		{page !== 'choose' && <div className={classes.art}>
+			<img className={classes.scene} src={'reserved/home-bg.jpg'} alt={''} draggable={false}/>
+			<img className={classes.sign} src={'reserved/tin_sign_title.webp'} alt={'鐵皮末日'} draggable={false}/>
+		</div>}
 		{page === 'home' && <div className={classes.home}>
-			<h1>鐵皮末日</h1>
 			<div className={classes.buttons}>
 				{games.length > 0 && <button
 					className={classes.main}

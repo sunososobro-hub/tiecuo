@@ -12,7 +12,7 @@ const Views = {      // the first two are the spots of tools/preview.mjs
 	air: '24.912380,121.144043,24,60,130',
 	town: '24.91100,121.14600,40,30,900'
 };
-const Own = 'tiecuo-map', Original = 'tiles.streets.gl';
+const Own = 'map.jovenven.com', Original = 'tiles.streets.gl';
 const Size = {width: 960, height: 540}, WaitMs = Number(process.env.WAIT ?? 90000);
 const Types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.wasm': 'application/wasm'};
 

@@ -68,6 +68,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.roads.buffer
 	];
 
+	if (buffers.projected.flowBuffer) {
+		transferables.push(buffers.projected.flowBuffer.buffer);
+	}
+
 	if (buffers.forestRoom) {
 		transferables.push(buffers.forestRoom.buffer);
 	}

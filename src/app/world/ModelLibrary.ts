@@ -2,6 +2,7 @@ import modelList from '~/resources/models.json';
 import houseParts from '~/resources/houseParts.json';
 import libraryTextures from '~/resources/libraryTextures.json';
 import libraryFiles from '~/resources/libraryFiles.json';
+import modelSlots from '~/resources/modelSlots.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -15,6 +16,9 @@ const LibraryTimeout = 20000;
 const PinnedTimeout = 8000;
 /** The very first pictures hold up the start: they do not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
+
+/** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
+const Slots = modelSlots.models as Record<string, string>;
 
 interface LibraryFile {
 	path: string;
@@ -44,14 +48,21 @@ const Files: Record<string, string> = {
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
+	/** Files swapped by the list on R2: the usual path in the library to the one to use instead */
+	private swaps: Record<string, string> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
 	public ready: Promise<void> = Promise.resolve();
 
 	public connect(): void {
-		this.ready = this.fetchFileList().catch(e => {
-			console.error('Model library is not available, using bundled copies of everything', e);
-		});
+		this.ready = Promise.all([
+			this.fetchFileList().catch(e => {
+				console.error('Model library is not available, using bundled copies of everything', e);
+			}),
+			this.fetchSwaps().catch(e => {
+				console.warn('No list of swapped models, using the usual ones', e);
+			})
+		]).then(() => undefined);
 	}
 
 	public getImageNames(): string[] {
@@ -137,24 +148,21 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
-	public async loadRemote(path: string): Promise<ArrayBuffer> {
+	/**
+	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
+	 * @param isDetail there is a simpler one with a copy, shown in its place when the library cannot be reached
+	 */
+	public async loadRemote(path: string, isDetail: boolean = false): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const remote = this.files[path];
+		const remotes = this.remoteURLs(path);
 		const local = Files[path];
 
-		if (!remote) {
-			this.reportMissing(path);
-		}
-
-		if (!local) {
+		if (!local && !isDetail) {
 			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 
-		return ModelLibrary.loadFirst(
-			[remote && `${LibraryURL}o/${remote}`, local].filter(Boolean), path, data => data
-		);
+		return ModelLibrary.loadFirst([...remotes, local].filter(Boolean), path, data => data);
 	}
 
 	/** The same: for branches begun before there was only one list (#270) */
@@ -171,13 +179,31 @@ export default new class ModelLibrary {
 	}
 
 	private getURLs(file: LibraryFile): string[] {
-		const remote = this.files[file.path];
+		return [...this.remoteURLs(file.path), file.local];
+	}
 
-		if (!remote) {
-			this.reportMissing(file.path);
+	/** Where the library has a file, best first: the one swapped in, then the usual one */
+	private remoteURLs(path: string): string[] {
+		const paths = this.swaps[path] ? [this.swaps[path], path] : [path];
+
+		return paths.filter(p => {
+			if (!this.files[p]) {
+				this.reportMissing(p);
+			}
+
+			return this.files[p];
+		}).map(p => `${LibraryURL}o/${this.files[p]}`);
+	}
+
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model */
+	private async fetchSwaps(): Promise<void> {
+		const {models} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+
+		for (const [name, path] of Object.entries(models as Record<string, string>)) {
+			if (Slots[name] && Slots[name] !== path) {
+				this.swaps[Slots[name]] = path;
+			}
 		}
-
-		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}
 
 	/** The newest list, so that whatever is in the library is in the game. The pinned version is for the release, and for when that one is broken */

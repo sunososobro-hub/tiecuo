@@ -34,6 +34,8 @@ export interface Game {
 	home: {x: number; z: number};
 	/** Who the player is (#292); games saved before it have none and keep the old look */
 	who?: Who;
+	/** Meals the family would have eaten and has not (#292) */
+	familyOwed?: number;
 	/** Seconds into the story */
 	story: number;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -122,6 +124,7 @@ export function readGame(text: string | null): Game | null {
 		ledger: readLedger(raw.ledger),
 		home: {x: home.x, z: home.z},
 		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
+		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt

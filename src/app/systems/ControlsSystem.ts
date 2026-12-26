@@ -12,7 +12,7 @@ import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import ControlsNavigator from "../controls/ControlsNavigator";
-import FreeControlsNavigator, {WalkState} from "../controls/FreeControlsNavigator";
+import FreeControlsNavigator, {Ride, WalkState} from "../controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -277,7 +277,7 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
-		if (this.walkState !== 'walking' || !this.freeNavigator.isThirdPerson) {
+		if (this.walkState !== 'walking' || this.ride || !this.freeNavigator.isThirdPerson) {
 			return null;
 		}
 
@@ -287,7 +287,30 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isFirstPerson(): boolean {
-		return this.walkState === 'walking' && !this.freeNavigator.isThirdPerson;
+		return this.walkState === 'walking' && !this.ride && !this.freeNavigator.isThirdPerson;
+	}
+
+	/** The vehicle being driven, or null */
+	public get ride(): Ride | null {
+		return this.freeNavigator?.ride ?? null;
+	}
+
+	/** Shut in a car, not out on two wheels */
+	public get isInCar(): boolean {
+		return this.ride?.spec.lean === 0;
+	}
+
+	/** Seen from behind, whether on foot or driving */
+	public get isThirdPerson(): boolean {
+		return this.freeNavigator?.isThirdPerson ?? true;
+	}
+
+	public getIn(ride: Ride): void {
+		this.freeNavigator.getIn(ride);
+	}
+
+	public getOut(x: number, z: number): void {
+		this.freeNavigator.getOut(x, z);
 	}
 
 	/** Where the walking person looks, in radians: positive is down */
@@ -336,6 +359,13 @@ export default class ControlsSystem extends System {
 		this.preferFlight = true;
 		this.activateNavigator(NavigationMode.Free);
 		this.freeNavigator.walkTo(position.x, position.y);
+	}
+
+	/** On foot somewhere else, map units: like opening a link there (?debug) */
+	public teleport(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(x, z, this.walkYaw);
 	}
 
 	/** In the map mode, a click on the ground stands the person there */
@@ -412,7 +442,13 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
-			this.toggleFlight();
+
+			// On foot F does what the button says: back up into the air (#300)
+			if (e.code === 'KeyF' && this.walkState === 'walking') {
+				this.toggleWalk();
+			} else {
+				this.toggleFlight();
+			}
 		}
 	}
 

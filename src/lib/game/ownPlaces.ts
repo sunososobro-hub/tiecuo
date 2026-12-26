@@ -1,6 +1,7 @@
 import Pbf from 'pbf';
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import {parsePlaces, Place} from "./survival";
+import {distanceAndBearing, parsePlaces, Place, toPlaces} from "./survival";
+import type {ShopType} from "./supplies";
 import {getShopKind, ShopKindName} from "./shopKinds";
 
 // The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
@@ -88,6 +89,47 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 		.slice(0, MaxPlaces);
 
 	return parsePlaces({elements});
+}
+
+/** How many tiles of about 2.2 km `findNearest` goes out, at most */
+const MaxRings = 7;
+
+/** The nearest place of this kind, however far within some 15 km; null when there is none. For ?debug (#338) */
+export async function findNearest(lat: number, lon: number, shop: ShopType): Promise<Place | null> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const [cx, cy] = [tileX(lon), tileY(lat)];
+	const away = (place: Place): number => distanceAndBearing(lat, lon, place.lat, place.lon).distance;
+	let best: Place = null;
+
+	for (let ring = 0; ring <= MaxRings; ring++) {
+		const tiles: Promise<any[]>[] = [];
+
+		for (let x = cx - ring; x <= cx + ring; x++) {
+			for (let y = cy - ring; y <= cy + ring; y++) {
+				if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === ring) {
+					tiles.push(readTile(x, y, 'supply'));
+				}
+			}
+		}
+
+		const hadOne = best !== null;
+
+		for (const place of toPlaces({elements: (await Promise.all(tiles)).flat()})) {
+			if (place.shop === shop && (!best || away(place) < away(best))) {
+				best = place;
+			}
+		}
+
+		// one just over the edge of the next ring can still be nearer
+		if (hadOne) {
+			break;
+		}
+	}
+
+	return best;
 }
 
 /** A place with a building of its own */

@@ -60,6 +60,28 @@ $steel: rgba(30, 32, 36, 0.86);
 		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
 }
 
+// the picture (1344 x 756) covers the window from its top left corner; the sign lies exactly over the one painted in it
+.art {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: max(100vw, 177.78vh);
+	aspect-ratio: 16 / 9;
+}
+
+.scene {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.sign {
+	position: absolute;
+	left: 3.7%;
+	top: 6.9%;
+	width: 34.1%;
+}
+
 .home {
 	position: absolute;
 	inset: 0;
@@ -70,18 +92,9 @@ $steel: rgba(30, 32, 36, 0.86);
 	gap: 14px;
 	padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
 
-	h1 {
-		margin: 0 0 auto;
-		padding-top: 6vh;
-		font-size: 48px;
-		letter-spacing: 6px;
-		text-align: center;
-		text-shadow: 0 2px 12px #000;
-
-	}
-
 	h2 {
 		margin: auto 0 0;
+		text-shadow: 0 2px 8px #000;
 	}
 }
 
@@ -179,6 +192,18 @@ $steel: rgba(30, 32, 36, 0.86);
 	pointer-events: none;
 }
 
+// until the person stands there: where they will stand, so that it is not taken for nothing
+.wait {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 45%;
+	text-align: center;
+	font-size: 16px;
+	text-shadow: 0 1px 4px #000;
+	pointer-events: none;
+}
+
 // a plate of rusty iron
 .panel {
 	width: min(360px, 48%);
@@ -196,45 +221,6 @@ $steel: rgba(30, 32, 36, 0.86);
 		margin: 0;
 		font-size: 26px;
 		letter-spacing: 4px;
-	}
-}
-
-.picks {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.row {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-
-	> span {
-		width: 34px;
-		flex: none;
-		font-size: 14px;
-	}
-
-	select {
-		flex: 1;
-		min-width: 0;
-	}
-}
-
-.options {
-	display: flex;
-	flex: 1;
-	gap: 6px;
-
-	button {
-		flex: 1;
-		padding: 6px 4px;
-	}
-
-	button.on {
-		background: $rust;
-		border-color: $paper;
 	}
 }
 
@@ -264,11 +250,6 @@ $steel: rgba(30, 32, 36, 0.86);
 
 // a phone held sideways: all of the panel has to fit in little height
 @media (max-height: 460px) {
-	.home h1 {
-		padding-top: 0;
-		font-size: 32px;
-	}
-
 	.panel {
 		gap: 6px;
 		padding: 8px 12px;
@@ -276,10 +257,6 @@ $steel: rgba(30, 32, 36, 0.86);
 		h2 {
 			display: none;
 		}
-	}
-
-	.picks {
-		gap: 4px;
 	}
 
 	.menu button, .menu select {
@@ -302,6 +279,35 @@ $steel: rgba(30, 32, 36, 0.86);
 @media (orientation: portrait) {
 	.choose {
 		flex-direction: column;
+	}
+
+	// held upright: the sign on top, under it the picture from below the painted sign (its top 28 % is cut away),
+	// with the man by the railing in the middle
+	.art {
+		top: 20vh;
+		width: 100%;
+		height: 80vh;
+		aspect-ratio: auto;
+		overflow: hidden;
+	}
+
+	.scene {
+		position: absolute;
+		height: 111vh;
+		width: 197.4vh;
+		max-width: none;
+		bottom: 0;
+		// 33.5 % of the picture is where he stands
+		left: calc(50vw - 66vh);
+		-webkit-mask-image: linear-gradient(transparent 28%, #000 33%);
+		mask-image: linear-gradient(transparent 28%, #000 33%);
+	}
+
+	.sign {
+		position: fixed;
+		left: 5%;
+		top: calc(3vh + env(safe-area-inset-top));
+		width: 90%;
 	}
 
 	.panel {

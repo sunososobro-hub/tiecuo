@@ -230,6 +230,20 @@ const Minimap: React.FC = () => {
 				context.fillText(text, x, y + 2);
 			}
 
+			// short marks between the four directions (#300)
+			context.strokeStyle = 'rgba(232, 228, 216, 0.8)';
+			context.lineWidth = 3;
+
+			for (let degrees = 30; degrees < 360; degrees += 30) {
+				if (degrees % 90 !== 0) {
+					const angle = degrees * Math.PI / 180 - heading;
+					context.beginPath();
+					context.moveTo(Size / 2 + Math.sin(angle) * (GroundRadius + 6), Size / 2 - Math.cos(angle) * (GroundRadius + 6));
+					context.lineTo(Size / 2 + Math.sin(angle) * (GroundRadius + 18), Size / 2 - Math.cos(angle) * (GroundRadius + 18));
+					context.stroke();
+				}
+			}
+
 			// the player, always pointing up
 			context.fillStyle = '#ffd400';
 			context.strokeStyle = '#222';

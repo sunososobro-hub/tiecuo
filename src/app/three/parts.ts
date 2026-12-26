@@ -3,13 +3,21 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
+import createCars from "~/app/three/cars";
 import createInteriors from "~/app/three/interiors";
+import createStreetLights from "~/app/three/streetLights";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import createForest from "~/app/three/forest";
 import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
+
+/** The colors of the sky, linear */
+export interface SkyUniforms {
+	horizon: any;
+	zenith: any;
+}
 
 /** What a part of the picture gets to work with */
 export interface ThreeContext {
@@ -26,6 +34,8 @@ export interface ThreeContext {
 	mapShare: number;
 	sun: any;
 	skyLight: any;
+	/** For what mirrors it */
+	sky: SkyUniforms;
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
@@ -59,5 +69,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
 	createHands,
-	createInteriors
+	createCars,
+	createInteriors,
+	createStreetLights
 ];

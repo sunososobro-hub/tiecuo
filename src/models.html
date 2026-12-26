@@ -20,7 +20,7 @@ td img,.no{width:56px;height:56px;background:#b9b4aa;border-radius:4px;display:g
 <span id="msg">讀清單中…</span>
 </nav>
 <main></main>
-<details id="sounds"><summary id="sounds-title">📁 音效</summary><table><thead><tr><th>名稱<th>代號<th>試聽<th>長度</tr></thead><tbody></tbody></table></details>
+<details id="sounds"><summary id="sounds-title">📁 音效</summary></details>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
 // Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
@@ -166,7 +166,26 @@ const soundNames = {
 	fight_rifle: '步槍', fight_load: '裝彈', fight_empty: '空槍', fight_bitten: '被咬',
 	wind_loop: '風（循環）', air_loop: '環境底噪（循環）', wind_gust: '陣風'
 };
-for (const [code, {file}] of Object.entries(soundFiles())) {
+// folders like the models' ones; a code in none of them lands in 其他
+const soundGroups = {
+	'腳步': ['step_road', 'step_tile', 'step_soil'],
+	'近戰': ['fight_swing', 'fight_thud', 'fight_slash', 'fight_fall', 'fight_bitten'],
+	'槍': ['fight_shot', 'fight_rifle', 'fight_load', 'fight_empty'],
+	'環境': ['wind_loop', 'air_loop', 'wind_gust']
+};
+const sounds = soundFiles();
+const grouped = Object.values(soundGroups).flat();
+soundGroups['其他'] = Object.keys(sounds).filter(code => !grouped.includes(code));
+function soundFolder(title, codes) {
+	if (!codes.length) return;
+	const folder = $('sounds').appendChild(document.createElement('details'));
+	folder.appendChild(Object.assign(document.createElement('summary'), {textContent: `📁 ${title}（${codes.length}）`}));
+	const table = folder.appendChild(document.createElement('table'));
+	table.innerHTML = '<thead><tr><th>名稱<th>代號<th>試聽<th>長度</tr></thead>';
+	const body = table.appendChild(document.createElement('tbody'));
+	for (const code of codes) body.appendChild(soundRow(code, sounds[code].file));
+}
+function soundRow(code, file) {
 	const card = document.createElement('tr');
 	const cell = (tag, text) => {
 		const td = card.appendChild(document.createElement('td'));
@@ -181,9 +200,10 @@ for (const [code, {file}] of Object.entries(soundFiles())) {
 		const length = cell('span', '');
 		audio.onloadedmetadata = () => { length.textContent = `${audio.duration.toFixed(2)} 秒`; };
 	} else cell('span', '模型庫沒有這個檔');
-	$('sounds').querySelector('tbody').appendChild(card);
+	return card;
 }
-$('sounds').firstElementChild.textContent = `📁 音效（${$('sounds').querySelector('tbody').children.length}）`;
+for (const [title, codes] of Object.entries(soundGroups)) soundFolder(title, codes.filter(code => sounds[code]));
+$('sounds').firstElementChild.textContent = `📁 音效（${Object.keys(sounds).length}）`;
 $('sounds').ontoggle = () => {
 	for (const audio of $('sounds').querySelectorAll('audio:not([src])')) Object.assign(audio, {preload: 'metadata', src: audio.dataset.src});
 };

@@ -76,7 +76,7 @@ const tableNode = (table: number[][]): any =>
 	uniformArray(table.map(row => new THREE.Vector4(row[0], row[1] ?? 0, row[2] ?? 0, row[3] ?? 0)), 'vec4');
 
 /** Height and slope of the ground */
-class GroundShape {
+export class GroundShape {
 	private readonly cells: any;
 
 	public constructor(private readonly heights: GroundHeights, private readonly view: ViewUniforms) {
@@ -162,7 +162,8 @@ export default class MapMaterials {
 	public readonly fence: any;
 	public readonly tree: any;
 	public readonly wire: any;
-	private readonly shape: GroundShape;
+	/** For what lies or stands on the ground: height and slope at a place */
+	public readonly shape: GroundShape;
 	private readonly groundTable: any;
 
 	public constructor(

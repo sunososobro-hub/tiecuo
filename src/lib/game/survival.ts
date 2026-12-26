@@ -140,7 +140,11 @@ function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: S
 
 	const kind = AmenityKinds[tags.amenity] ?? 'water';
 
-	return kind === 'police' ? {kind, shop: 'police'} : {kind};
+	if (kind === 'police' || tags.amenity === 'pharmacy') {
+		return {kind, shop: tags.amenity as ShopType};
+	}
+
+	return {kind};
 }
 
 let latest: Place[] = [];

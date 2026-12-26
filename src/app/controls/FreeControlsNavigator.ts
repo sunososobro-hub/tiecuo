@@ -104,7 +104,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
-	private landing: {x: number; z: number; waited: number; atHome: boolean; ready: number; tries: number} = null;
+	private landing: {x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number} = null;
 	/** Seen from behind the shoulder; V looks through the person's own eyes */
 	public isThirdPerson: boolean = true;
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
@@ -200,17 +200,24 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	/** Stands at a place that may be far away. The person lands there when the map around it is loaded */
-	public walkTo(x: number, z: number): void {
+	public walkTo(x: number, z: number, yaw: number = 0): void {
 		this.velocity.set(0, 0, 0);
-		this.syncWithState({x, z, pitch: LandingPitch, yaw: 0, distance: LandingDistance});
-		this.landing = {x, z, waited: 0, atHome: false, ready: 0, tries: 0};
+		this.syncWithState({x, z, pitch: LandingPitch, yaw, distance: LandingDistance});
+		this.landing = {x, z, waited: 0, atHome: false, maxWait: MaxLandingWait, ready: 0, tries: 0};
 		this.walkState = 'landing';
+	}
+
+	/** Opened from an address: nothing is loaded yet, so it waits longer for the map than a walk from the sky */
+	public walkToLink(x: number, z: number, yaw: number): void {
+		this.walkTo(x, z, yaw);
+		this.landing.maxWait = MaxHomeMapWait;
 	}
 
 	/** The start of the game: wakes up inside a house near this place, with the rest hidden until then */
 	public wakeAt(x: number, z: number): void {
 		this.walkTo(x, z);
 		this.landing.atHome = true;
+		this.landing.maxWait = MaxHomeMapWait;
 
 		this.cover = document.createElement('div');
 		this.cover.textContent = '起床中…';
@@ -335,8 +342,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.landing.waited += deltaTime;
 
 		// waking up waits longer for the map: the screen is covered meanwhile
-		const maxWait = this.landing.atHome ? MaxHomeMapWait : MaxLandingWait;
-		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > maxWait;
+		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > this.landing.maxWait;
 
 		if (!isReady || this.getGroundHeight(x, z) === null) {
 			return;

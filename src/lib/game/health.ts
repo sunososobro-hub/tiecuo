@@ -12,9 +12,11 @@ export interface Health {
 	wound: Wound;
 	/** Seconds until the wound ends it */
 	left: number;
+	/** Portions of medicine carried */
+	medicine: number;
 }
 
-export const createHealth = (): Health => ({wound: 'none', left: 0});
+export const createHealth = (): Health => ({wound: 'none', left: 0, medicine: 0});
 
 /** A bite outweighs a cut; being bitten again changes nothing */
 export function hurt(health: Health, wound: 'cut' | 'bite', day: number): boolean {
@@ -42,6 +44,29 @@ export function passWound(health: Health, survivor: Survivor, seconds: number): 
 
 	survivor.cause = health.wound === 'bite' ? 'turned' : 'fever';
 	survivor.food = 0;
+
+	return true;
+}
+
+/** 估：身上最多帶幾份藥 */
+export const MaxMedicine = 4;
+
+export const canTreat = ({wound, medicine}: Health): boolean => wound !== 'none' && medicine > 0;
+
+/** One portion: heals a cut; a bite it only holds back, by one day. True when one was used */
+export function treat(health: Health, day: number): boolean {
+	if (!canTreat(health)) {
+		return false;
+	}
+
+	health.medicine--;
+
+	if (health.wound === 'cut') {
+		health.wound = 'none';
+		health.left = 0;
+	} else {
+		health.left += day;
+	}
 
 	return true;
 }

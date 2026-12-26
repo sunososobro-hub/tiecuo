@@ -154,15 +154,16 @@ export default class StreetSystem extends System {
 			}
 		}
 
+		const people = this.systemManager.getSystem(PeopleSystem);
+
 		if (!this.objects) {
-			if (this.near.length === 0) {
+			if (this.near.length === 0 && !people.parked) {
 				return;
 			}
 
 			this.load();
 		}
 
-		const people = this.systemManager.getSystem(PeopleSystem);
 		const broken = people.storyTime >= DAY;
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
@@ -202,6 +203,13 @@ export default class StreetSystem extends System {
 					put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
 				}
 			}
+		}
+
+		// the player's own, at the door (#292)
+		if (visible && people.parked) {
+			const {kind, color, x: px, z: pz, heading} = people.parked;
+
+			put(kind === 'car' ? `car${color % CarColors}` : `parked${color % ScooterKinds}`, px, pz, heading);
 		}
 
 		for (const {x: px, z: pz, heading, y: lift} of visible ? people.bags : []) {

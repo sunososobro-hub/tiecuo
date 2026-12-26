@@ -45,7 +45,8 @@ void main() {
         discard;
     }
 
-    outColor = vec4(color.rgb, 1);
+    // Lifted to the colour of the leaves of the models that stand in front of these pictures (objects/models/plantList.ts)
+    outColor = vec4(min(color.rgb * vec3(1.3, 1.42, 1.15), 1.), 1);
     outGlow = vec3(0);
     outNormal = packNormal(getNormal());
     outRoughnessMetalnessF0 = vec3(0.9, 0, 0.03);

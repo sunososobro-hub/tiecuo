@@ -1,6 +1,7 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {measure} from "~/app/three/timing";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -59,7 +60,7 @@ export default class MapWorker {
 				break;
 			case WorkerMessage.FromWorkerType.RequestHeight:
 				const positions = data.payload as Float64Array;
-				const heightArray = this.terrainHeightCallback(positions);
+				const heightArray = measure('算高度', () => this.terrainHeightCallback(positions));
 
 				this.sendMessage({
 					type: WorkerMessage.ToWorkerType.Height,

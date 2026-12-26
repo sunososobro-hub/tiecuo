@@ -216,6 +216,13 @@ export default class ShadowMappingPass extends Pass<{
 
 			if (textureIdUniform) {
 				textureIdUniform.value = new Float32Array([0]);
+
+				const foliage = material.getUniform('foliage', 'PerInstanceType');
+
+				if (foliage) {
+					foliage.value = new Float32Array([(<GenericInstancedObject>instancedObject).foliage]);
+				}
+
 				material.updateUniformBlock('PerInstanceType');
 			}
 

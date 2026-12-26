@@ -1,12 +1,17 @@
 name: deploy
+# Every push to main goes live by itself (owner 2026-12-26). By hand, for a preview of another branch: gh workflow run deploy.yml --ref <branch>
 # Cloudflare Pages direct upload: uses no Pages build quota. Needs secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', '.agent/**', 'shots/**']
   workflow_dispatch:
 permissions:
   contents: read
+# One at a time. A running deploy is never cut off; of the waiting ones only the newest stays, so many merges in a row still end live.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -15,8 +20,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: npm ci
+      - name: Check
+        run: npm run typecheck && npm test
       - name: Build
-        run: npm ci && npm run build
+        run: npm run build
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

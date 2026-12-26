@@ -68,10 +68,13 @@ export default abstract class InstancedObject extends RenderableObject3D {
 		const modelBoundingBox = this.instanceBuffers.boundingBox;
 		const totalBoundingBox = new AABB3D();
 
-		for (let i = 0; i < interleavedBuffer.length; i += this.schema.componentsPerInstance) {
-			const components: number[] = Array.from(
-				interleavedBuffer.slice(i, i + this.schema.componentsPerInstance)
-			);
+		const size = this.schema.componentsPerInstance;
+		const components: number[] = new Array(size);
+
+		for (let i = 0; i < interleavedBuffer.length; i += size) {
+			for (let k = 0; k < size; k++) {
+				components[k] = interleavedBuffer[i + k];
+			}
 
 			const transformed = this.schema.transformBoundingBox(modelBoundingBox, components);
 			totalBoundingBox.includeAABB(transformed);

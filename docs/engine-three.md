@@ -7,7 +7,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 預設就是新引擎。網址加 `?engine=old` 回舊引擎（先不拆）。新引擎下載不到、啟動 30 秒沒好、或開頭出錯，會自己換成 `?engine=old` 重開（`engineChoice.ts`）。
 
 - `&gpu=webgl`：假裝沒有 WebGPU，看退回 WebGL2 的樣子（平常會自己退）
-- `&fps`：畫面下方顯示引擎、畫了幾次、每秒幾格、最慢一格。舊引擎也能用，兩邊比就看這個
+- `&fps`：畫面下方顯示引擎、畫質、畫了幾次、每秒幾格、最慢一格。**點一下就複製整份紀錄**（最慢的 20 格各在忙什麼、中途編了幾個著色器）。舊引擎也能用，兩邊比就看這個
 - 拍圖：`ENGINE=three node tools/preview.mjs <資料夾> …`（WebGPU）；加 `GPU=webgl` 快很多，看樣子用這個就好
 
 ## 怎麼加一種東西
@@ -19,6 +19,14 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 5. 只是同一個模型放很多份：不用寫新引擎的程式，照舊 `SceneSystem.addInstancedObject`，兩個引擎都會畫。
 
 `mesh.receiveShadow`、`castShadow` 要自己開。three.js 的型別都是 `any`（它的型別要新版 TypeScript）。
+
+## 怎麼不拖慢（#285）
+
+- **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
+- **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
+- **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
+- **量**：`?fps`。沒有顯示卡時：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
 
 ## 上線時還少的（2026-12-26）
 
@@ -72,9 +80,20 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
 | `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
+| `PictureQuality.ts` | 四級畫質和自動升降 |
+| `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
+
+## 人怎麼動（#234）
+
+- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。舊引擎還是輪播靜態模型。
+- 算骨架的是 partmoor 的 `motion`：照真的速度混合站、走、跑，腳踩住不滑，肩膀和手比屁股晚一點。要改走法去改 partmoor，不要改 `partmoor/` 裡的複製品。
+- 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
+- **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
+- 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
 
 ## 跟舊引擎不一樣的地方
 

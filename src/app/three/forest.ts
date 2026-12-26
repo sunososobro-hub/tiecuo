@@ -36,7 +36,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 		const assets = await loadPlants();
 		const phone = isPhone();
 
-		forest = Partmoor.createForestAround(THREE, TSL, {
+		const made = Partmoor.createForestAround(THREE, TSL, {
 			assets,
 			seed: Seed,
 			sun: context.sun,
@@ -60,11 +60,16 @@ export default function createForest(context: ThreeContext): ThreePart {
 			most: phone ? [12000, 16000] : [26000, 26000]
 		});
 
-		if (phone) {
-			forest.setAmount(0.6);
+		// The shaders are made on the side, and the first picture with the woods does not wait for them
+		for (const mesh of [made.near, made.far]) {
+			mesh.visible = true;
+			mesh.geometry.instanceCount = 1;
 		}
 
+		await context.warmup.prepare(made.object);
+		forest = made;
 		limitShadows(forest);
+		context.quality.onChange(({forest: share}) => forest.setAmount(phone ? share * 0.6 : share));
 		context.scene.add(forest.object);
 		systemManager.getSystem(ControlsSystem).collision.getTrunks = (x, z, reach): {x: number; z: number; radius: number}[] => (
 			forest.rules.big(x - reach, z - reach, x + reach, z + reach)

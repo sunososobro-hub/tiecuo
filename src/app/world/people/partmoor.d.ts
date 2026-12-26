@@ -15,7 +15,68 @@ interface PartmoorPerson {
 	bones: {name: string; parent: number; at: number[]; position: number[]}[];
 }
 
+/** Work that is spread over frames */
+interface PartmoorBudget {
+	/** Steps or jobs that are left */
+	readonly size: number;
+	/** One step, or a generator with a step up to each `yield`. Lowest order first; the same key takes the place of the old one */
+	add(work: () => unknown, options?: {order?: number; key?: unknown}): void;
+	drop(key: unknown): boolean;
+	run(milliseconds?: number): number;
+}
+
+/** Builds shaders and sends vertices beside the game, not in the frame that draws them first */
+interface PartmoorWarmup {
+	/** Something is still on its way */
+	readonly busy: boolean;
+	/** For what is not in the scene yet. One after the other, never fails */
+	prepare(object: any): Promise<void>;
+}
+
+interface PartmoorMotionClip {
+	name: string;
+	seconds: number;
+	metres: number;
+}
+
+/** Somebody with bones. The game sets where and how, the part works out `bones`: twelve numbers for each */
+interface PartmoorMan {
+	x: number;
+	y: number;
+	z: number;
+	turn: number;
+	scale: number;
+	slopeX: number;
+	slopeZ: number;
+	look: {x: number; y: number; z: number} | null;
+	carry: {L: number; R: number};
+	readonly bones: Float32Array;
+	readonly body: object;
+	/** 1 for the nearest few */
+	readonly detail: number;
+	/** False makes a fresh start: no steps from the last place to this one */
+	ready: boolean;
+	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
+	stop(fade?: number): void;
+	hand(side: 'L' | 'R'): {x: number; y: number; z: number};
+}
+
+interface PartmoorMotion {
+	near: number;
+	body(bones: PartmoorPerson['bones']): object;
+	person(body: object, options: {style: string; seed: number}): PartmoorMan;
+	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
+}
+
 declare const Partmoor: {
+	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
+	createMotion(options: {
+		motions: Record<string, PartmoorMotionClip>;
+		styles: Record<string, {still: string[]; moves: string[]}>;
+		near?: number;
+	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
 		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
 	};
@@ -45,6 +106,29 @@ declare const Partmoor: {
 		/** Meters on the ground, its normal, meters per pixel */
 		crowns(xz: any, normal: any, pixel?: any): {colour: any; normal: any; lit: any};
 		wave(p: any): any;
+	};
+	createTiming(options: {title: string; label?: () => string; extra?: () => string}): {
+		/** Browser time in milliseconds, null while paused */
+		frame(now: number | null): void;
+		part<T>(name: string, work: () => T): T;
+		stats(): {fps: number; longest: number; hitches: number; parts: Record<string, number>};
+		text(): string;
+		reset(): void;
+		/** The three.js renderer, for the number of draw calls and new shaders */
+		renderer: any;
+	};
+	copyText(text: string): Promise<boolean>;
+	createQuality(options: {
+		maxLevel: number;
+		storageKey?: string;
+		storage?: Storage;
+		apply: (level: number) => void;
+	}): {
+		readonly level: number;
+		readonly auto: boolean;
+		tick(now: number): void;
+		force(level: number): void;
+		resumeAuto(): void;
 	};
 };
 

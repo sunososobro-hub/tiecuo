@@ -28,9 +28,10 @@ export default class SystemManager {
 		}
 	}
 
-	public updateSystems(deltaTime: number): void {
-		for (const system of this.systems.values()) {
-			system.update(deltaTime);
+	/** @param run calls the update of a system, to see how long it takes */
+	public updateSystems(deltaTime: number, run: (type: AbstractSystemType, update: () => void) => void): void {
+		for (const [type, system] of this.systems) {
+			run(type, () => system.update(deltaTime));
 		}
 	}
 

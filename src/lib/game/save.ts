@@ -1,7 +1,7 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
 import {Arms} from "./arms";
-import {createHealth, Health} from "./health";
+import {createHealth, Health, MaxMedicine} from "./health";
 import {isDead, Survivor} from "./hunger";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
@@ -66,6 +66,8 @@ export function readGame(text: string | null): Game | null {
 		return null;
 	}
 
+	const medicine = isAmount(raw.health?.medicine) ? Math.min(MaxMedicine, raw.health.medicine) : 0;
+
 	return {
 		survivor: {food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived},
 		stash: {meals: stash.meals},
@@ -73,7 +75,8 @@ export function readGame(text: string | null): Game | null {
 		homeArms: readCounts(raw.homeArms),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),
 		health: ['cut', 'bite'].includes(raw.health?.wound) && isAmount(raw.health.left) ?
-			{wound: raw.health.wound, left: raw.health.left} : createHealth(),
+			{wound: raw.health.wound, left: raw.health.left, medicine} :
+			{...createHealth(), medicine},
 		home: {x: home.x, z: home.z},
 		story,
 		savedAt

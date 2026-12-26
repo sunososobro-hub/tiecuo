@@ -13,8 +13,6 @@ const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 /** Walking and standing with both hands free */
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
-// Named by its commit: these files came into the library after some of the versions the game was pinned to
-const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -115,7 +113,7 @@ export function loadPeopleFiles(): Promise<PeopleFiles> {
 
 async function fetchPeopleFiles(): Promise<PeopleFiles> {
 	const [male, female, webp] = await Promise.all(
-		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef))
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name))
 	);
 
 	return {
@@ -129,8 +127,8 @@ export async function loadBodies(): Promise<PeopleBodies> {
 	const [{maker, picture}, clips, moves] = await Promise.all([
 		loadPeopleFiles(),
 		ModelLibrary.loadRemote(Clips),
-		// younger than the pinned commit; without it people walk as in the old clips
-		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
+		// without it people walk as in the old clips
+		ModelLibrary.loadRemote(Moves).catch((e): ArrayBuffer => {
 			console.warn('People keep their old way of walking', e);
 
 			return null;
@@ -174,14 +172,14 @@ export default async function loadPeople(): Promise<People> {
 
 /** The player's model with its bones, for the new engine */
 export async function loadHeroBody(): Promise<HeroBody> {
-	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadRemote(characters.hero));
 
 	return {mesh, bones, picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})};
 }
 
-/** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */
+/** The player's model (`characters.ts`). */
 export async function loadHero(): Promise<Hero> {
-	const [model, clips] = await Promise.all([ModelLibrary.loadNewest(characters.hero), ModelLibrary.loadRemote(Clips)]);
+	const [model, clips] = await Promise.all([ModelLibrary.loadRemote(characters.hero), ModelLibrary.loadRemote(Clips)]);
 	const {mesh, bones, picture} = readCharacter(model);
 	const motions = readMotions(clips, Frames);
 	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));

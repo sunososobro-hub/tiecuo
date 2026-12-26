@@ -226,6 +226,9 @@ export default class RideSystem extends System {
 	}
 
 	private updateReadout(): void {
+		// the panels hide what is only for walking
+		document.body.classList.toggle('riding', this.current !== null);
+
 		if (!this.current) {
 			if (this.readout) {
 				this.readout.hidden = true;
@@ -237,7 +240,7 @@ export default class RideSystem extends System {
 		if (!this.readout) {
 			this.readout = document.createElement('div');
 			this.readout.dataset.ride = '';
-			this.readout.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 8px);' +
+			this.readout.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom, 0px) + 30px);' +
 				'transform:translateX(-50%);z-index:5;pointer-events:none;white-space:nowrap;padding:4px 12px;border-radius:14px;' +
 				'background:rgba(20,17,13,.72);color:#e8e0d0;font:14px sans-serif;';
 			document.body.appendChild(this.readout);

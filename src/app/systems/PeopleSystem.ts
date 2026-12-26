@@ -479,7 +479,8 @@ export default class PeopleSystem extends System {
 		const isAiming = gun && this.systemManager.getSystem(ControlsSystem).isFirstPerson;
 		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
-		this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), {
+		// no hand is free at the wheel (#309)
+		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null : getHeldLabel(this.held, this.rounds), {
 			isNear: isNear || isAiming, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
 		});
 	}

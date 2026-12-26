@@ -33,5 +33,5 @@ export function getWheels({at: [x, y, z], inner}: Axle): {at: [number, number, n
 export default async function loadCarModel(name: string, level: CarLevel): Promise<GLBGeometry> {
 	const folder = OlderNames.includes(name) ? OlderFolder : Folder;
 
-	return parseGLB(await (ModelLibrary.loadRemote as (path: string, ref?: string) => Promise<ArrayBuffer>).call(ModelLibrary, `${folder}${name}${Endings[level]}.glb`, CarsRef));
+	return parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, CarsRef));
 }

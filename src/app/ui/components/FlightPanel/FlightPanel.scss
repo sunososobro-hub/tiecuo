@@ -157,3 +157,8 @@
 		visibility: hidden;
 	}
 }
+
+// nobody crouches at the wheel (#309)
+:global(body.riding) [data-crouch] {
+	display: none;
+}

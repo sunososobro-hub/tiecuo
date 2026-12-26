@@ -264,7 +264,10 @@ export default class StreetSystem extends System {
 			}
 
 			if (vehicle.type === 'car') {
-				this.addCar(vehicle, pose, scale);
+				// from the driver's seat the body is left out: the models are not made to be seen from inside
+				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+					this.addCar(vehicle, pose, scale);
+				}
 			} else {
 				this.putOwnScooter(put, owned, ride.driven === owned);
 			}

@@ -5,8 +5,7 @@
 import {createDead, Dead, DeadWorld, FightNoise, findTarget, Prey, StrikePause, strikeDead, updateDead, WalkNoise} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 
-/** 估：附近最多幾隻，一群幾隻 */
-export const HerdSize = 10;
+/** 估：一群幾隻 */
 const GroupSize = 4;
 const SpawnNear = 25;
 const SpawnFar = 45;

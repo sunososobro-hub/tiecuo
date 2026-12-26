@@ -3,7 +3,7 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, loadHero, People} from "../world/people/PeopleLoader";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
@@ -85,6 +85,8 @@ export default class PeopleSystem extends System {
 	/** One object for every still picture: `objects[look][motion][frame]` */
 	private objects: Record<Motion, GenericInstancedObject[]>[] = [];
 	private tall: number[] = [];
+	/** The player's own model, `hero[motion][frame]`; until it has come the player looks like one of the others */
+	private hero: Record<Motion, GenericInstancedObject[]> = null;
 	private crowd: Crowd = null;
 	private loading: boolean = false;
 	private people: People = null;
@@ -275,6 +277,8 @@ export default class PeopleSystem extends System {
 				isHomesOnly: () => true
 			};
 			this.crowd = new Crowd(people.models.length, Math.random, town);
+			// not waited for: the streets fill while it loads
+			this.addHero().catch(e => console.warn('The player keeps the look of a passer-by', e));
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
@@ -299,6 +303,24 @@ export default class PeopleSystem extends System {
 
 			return motions;
 		});
+	}
+
+	private async addHero(): Promise<void> {
+		const {picture, ...motions} = await loadHero();
+		const scene = this.systemManager.getSystem(SceneSystem);
+		const hero = {} as Record<Motion, GenericInstancedObject[]>;
+
+		for (const motion of Object.keys(Frames) as Motion[]) {
+			hero[motion] = motions[motion].map((model, frame) => {
+				const object = new GenericInstancedObject(model);
+				object.picture = picture;
+				scene.addInstancedObject(`person_hero_${motion}_${frame}`, object);
+
+				return object;
+			});
+		}
+
+		this.hero = hero;
 	}
 
 	private addDeadObjects({models}: People, picture: ImageBitmap): void {
@@ -640,9 +662,9 @@ export default class PeopleSystem extends System {
 		}
 
 		const motion: Motion = isWalking ? 'Walk' : 'Idle';
-		const object = this.objects[PlayerLook][motion][Math.floor(phase * Frames[motion])];
+		const object = (this.hero ?? this.objects[PlayerLook])[motion][Math.floor(phase * Frames[motion])];
 		const list = instances.get(object) ?? [];
-		list.push(body.x - originX, body.y, body.z - originZ, scale * this.tall[PlayerLook], heading);
+		list.push(body.x - originX, body.y, body.z - originZ, scale * (this.hero ? 1 : this.tall[PlayerLook]), heading);
 		instances.set(object, list);
 	}
 
@@ -746,7 +768,8 @@ export default class PeopleSystem extends System {
 			this.view.hide();
 		}
 
-		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat());
+		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(),
+			...(this.hero ? [...this.hero.Walk, ...this.hero.Idle] : []));
 
 		for (const object of all) {
 			const list = instances.get(object) ?? [];

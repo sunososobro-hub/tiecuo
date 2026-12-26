@@ -23,9 +23,9 @@ interface Point {
 	natural: number;
 	height: number;
 	share: number;
-	/** Where the map of this tile ends */
+	/** Where the map of this tile or the road ends */
 	isFixed: boolean;
-	beside: Point[];
+	beside: {point: Point; near: number}[];
 }
 
 const smoothstep = (from: number, to: number, value: number): number => {
@@ -73,8 +73,11 @@ export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNa
 				line.push(point);
 
 				if (last) {
-					last.beside.push(point);
-					point.beside.push(last);
+					// One over the distance: a road that climbs evenly is even already, however its points lie
+					const near = 1 / Math.max(0.05, Math.hypot(point.x - last.x, point.z - last.z));
+
+					last.beside.push({point, near});
+					point.beside.push({point: last, near});
 				}
 			}
 
@@ -99,7 +102,7 @@ export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNa
 	}
 
 	const all = Array.from(points.values());
-	const free = all.filter(({isFixed}) => !isFixed);
+	const free = all.filter(({isFixed, beside}) => !isFixed && beside.some(({point}) => point !== beside[0].point));
 
 	if (all.every(({share}) => share === 0)) {
 		return [];
@@ -125,8 +128,14 @@ function evenOut(points: Point[], key: 'height' | 'share', times: number): void 
 
 	for (let i = 0; i < times; i++) {
 		points.forEach((point, j) => {
-			next[j] = point.beside.length === 0 ? point[key] :
-				(point[key] + point.beside.reduce((sum, other) => sum + other[key], 0) / point.beside.length) / 2;
+			let [sum, weight] = [0, 0];
+
+			for (const {point: other, near} of point.beside) {
+				sum += other[key] * near;
+				weight += near;
+			}
+
+			next[j] = (point[key] + sum / weight) / 2;
 		});
 		points.forEach((point, j) => {
 			point[key] = next[j];

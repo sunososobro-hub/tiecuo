@@ -60,6 +60,9 @@ const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
 const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
+/** Cars and scooters, and who rides them: they lean with the road */
+const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
+
 const LandPictures = [
 	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse',
 	'cliffRockDiffuse', 'rockLayeredDiffuse'
@@ -114,6 +117,7 @@ export default class ThreeRenderSystem extends System {
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
+	private readonly wheelMaterials: Map<ImageBitmap, any> = new Map();
 	/** Leaves cut out of a picture, near and far */
 	private readonly foliageMaterials: Map<ImageBitmap, any>[] = [new Map(), new Map()];
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
@@ -631,7 +635,7 @@ export default class ThreeRenderSystem extends System {
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
-				this.getInstanceMaterial(object, structure)
+				this.getInstanceMaterial(object, structure, OnWheels.test(name))
 			);
 
 			mesh.frustumCulled = false;
@@ -749,7 +753,7 @@ export default class ThreeRenderSystem extends System {
 		return materials.get(picture);
 	}
 
-	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure): any {
+	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure, isOnWheels: boolean): any {
 		if (structure === InstanceStructure.Tree) {
 			return this.materials.tree;
 		}
@@ -764,7 +768,9 @@ export default class ThreeRenderSystem extends System {
 			return this.getFoliageMaterial(object.picture, object.foliage === 2);
 		}
 
-		if (!this.pictureMaterials.has(picture)) {
+		const materials = isOnWheels ? this.wheelMaterials : this.pictureMaterials;
+
+		if (!materials.has(picture)) {
 			const texture = picture && new THREE.Texture(picture);
 
 			if (texture) {
@@ -772,9 +778,9 @@ export default class ThreeRenderSystem extends System {
 				texture.needsUpdate = true;
 			}
 
-			this.pictureMaterials.set(picture, this.materials.createInstance(texture ?? undefined));
+			materials.set(picture, this.materials.createInstance(texture ?? undefined, isOnWheels));
 		}
 
-		return this.pictureMaterials.get(picture);
+		return materials.get(picture);
 	}
 }

@@ -18,6 +18,8 @@ import {getSteepGround} from './steepGround';
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
+/** Steeper than this nothing is parked. Rise per meter */
+const MaxLean = 0.5;
 
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
@@ -557,14 +559,20 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	private placeInstance(material: any): void {
+	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
 		const s = sin(angle);
 		const rotate = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
 
-		material.positionNode = rotate(positionGeometry).mul(place.w).add(place.xyz);
+		material.positionNode = isOnWheels ? Fn(() => {
+			const offset = rotate(positionGeometry).mul(place.w).toVar();
+			const slope = this.shape.getAt(modelWorldMatrix.mul(vec4(place.xyz, 1)).xz, FineRings).yz.clamp(-MaxLean, MaxLean);
+
+			// All wheels on the ground: what is longer than wide goes up the road with its nose first
+			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
+		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
 	}
 
@@ -572,11 +580,14 @@ export default class MapMaterials {
 		return cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
 	}
 
-	/** @param picture a picture of its own; without one the shared palette is used */
-	public createInstance(picture?: any): any {
+	/**
+	 * @param picture a picture of its own; without one the shared palette is used
+	 * @param isOnWheels leans with the ground it stands on
+	 */
+	public createInstance(picture?: any, isOnWheels: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
-		this.placeInstance(material);
+		this.placeInstance(material, isOnWheels);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
 			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));

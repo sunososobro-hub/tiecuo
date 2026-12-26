@@ -564,10 +564,17 @@ export default class PeopleSystem extends System {
 				writeImmortal(getGameStorage(), on);
 			},
 			bringDead: (count): void => {
-				const {x, z} = controls.personPosition;
+				const {x, y, z} = controls.personPosition;
 				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+				const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+				// where they can be seen: no wall between, open fields too
+				const allows = (px: number, pz: number): boolean => {
+					const feet = heights.getHeightGlobalInterpolated(px, pz, true);
 
-				this.outbreak.bring({x, z, scale, allows: (px, pz) => this.settlement.allows(px, pz)}, count, controls.walkYaw);
+					return feet !== null && controls.collision.isClear({x, y, z}, {x: px, y: feet + ChestHeight * scale, z: pz});
+				};
+
+				this.outbreak.bring({x, z, scale, allows}, count, controls.walkYaw);
 			},
 			clearDead: (): void => {
 				this.outbreak.herd = [];

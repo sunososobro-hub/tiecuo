@@ -24,6 +24,9 @@ export const ZIndexMap = {
 	AsphaltFootway: 17,
 	FootwayArea: 18,
 	Cycleway: 19,
+	/** Below the streets they lead into: its lines go on across the mouth */
+	AsphaltDriveway: 19.4,
+	AsphaltLane: 19.7,
 	AsphaltRoadway: 20,
 	ConcreteRoadway: 21,
 	WoodRoadway: 22,

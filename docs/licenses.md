@@ -27,6 +27,7 @@
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
+| Boost 1.0 | clipper-lib（算路面形狀，#197） |
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
 

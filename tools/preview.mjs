@@ -5,7 +5,7 @@
 // WALK=1 clicks the middle of the picture to stand there, with made-up hands in the place of the library's; WALK=forward also walks on. TILT=300 turns the head down by that many pixels of mouse. SIZE=390x844 sets the window
 // River country (issue #121) is at 24.72438,121.29181; views in docs/map-rules.md
 // FRAMES=1 prints how long a frame takes (software drawing: only good for before and after) and how many triangles it has, shadows too, BUILD=folder takes another build
-// REAL=1 uses the real map (needs curl and the network), CHROME=path picks the browser
+// REAL=1 uses the real map (needs curl and the network; what came once is kept in /tmp/tiecuo-map-cache), CHROME=path picks the browser
 // ENGINE=three draws with the new engine on WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
@@ -111,7 +111,7 @@ const [,,out,...asked]=process.argv;fs.mkdirSync(out,{recursive:true});const vie
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 await c.route(/^https:/,r=>{const u=r.request().url();
  // REAL=1 reads our own map over the network instead (roads and houses as they are; the hills stay made up, so use FLAT_LAND=1)
- if(process.env.REAL&&u.startsWith('https://tiecuo-map.')){const range=r.request().headers().range;const body=execFileSync('curl',['-sSf',...(range?['-H','range: '+range]:[]),u],{maxBuffer:1e8});tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
+ if(process.env.REAL&&u.startsWith('https://tiecuo-map.')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west

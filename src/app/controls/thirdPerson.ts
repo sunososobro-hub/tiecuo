@@ -20,7 +20,7 @@ export function getSwitchedPitch(pitch: number, isThirdPerson: boolean): number 
 }
 
 /** Seconds for the camera to glide between behind the shoulder and the person's own eyes, instead of jumping */
-export const ViewSwitchSeconds = 0.25;
+export const ViewSwitchSeconds = 0.4;
 
 /** One step of that glide: blend 1 is behind the shoulder, 0 is through the eyes. Eased at both ends */
 export function stepViewBlend(blend: number, isThirdPerson: boolean, deltaTime: number): number {
@@ -61,7 +61,9 @@ export function getBoom(
 		right[1] * side - forward[2] * distance
 	];
 	const isFree = ([x, y, z]: number[]): boolean => !isBlocked(eye.x + x, eye.y + y, eye.z + z);
-	const side = isFree(at(0, Shoulder)) ? Shoulder : 0;
+	// The shoulder offset fades with the reach, or the last frame of the glide
+	// into the eyes would snap sideways by the whole shoulder width
+	const side = isFree(at(0, Shoulder)) ? Shoulder * Math.min(1, reach) : 0;
 	let distance = 0;
 
 	while (distance < reach) {

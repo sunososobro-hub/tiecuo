@@ -442,8 +442,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const previousBlend = this.viewBlend;
 
-		this.viewBlend = this.isMotionReduced ?
-			(this.isThirdPerson ? 1 : 0) : stepViewBlend(this.viewBlend, this.isThirdPerson, deltaTime);
+		// Even with reduced motion the camera glides: a jump-cut into the eyes
+		// is the jarring part, and the owner still saw one with the instant path
+		this.viewBlend = stepViewBlend(this.viewBlend, this.isThirdPerson, deltaTime);
 		// The look levels out as the camera comes in, by the same total the old instant switch used
 		this.pitch += (this.viewBlend - previousBlend) * StandPitch;
 
@@ -897,7 +898,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// The window or the settings may change while standing by a wall
 		const near = this.walkState === 'walking' ?
-			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, this.isThirdPerson ? CameraRadius : BodyRadius) :
+			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius + (CameraRadius - BodyRadius) * this.viewBlend) :
 			this.camera.near;
 
 		if (isChanged || this.camera.near !== near) {
@@ -961,7 +962,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			// Counted with reduced motion too, only the eyes stay level then
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			const breath = this.breath.update(moved, deltaTime, WalkSpeed, RunSpeed);
-			this.bobOffset = this.isMotionReduced || this.isThirdPerson ? 0 : bob + breath;
+			this.bobOffset = this.isMotionReduced ? 0 : (bob + breath) * (1 - this.viewBlend);
 			this.isFootfall = this.headBob.isFootfall;
 			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
 				0 :

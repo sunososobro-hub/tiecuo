@@ -33,11 +33,12 @@ describe('switching between the two views', () => {
 });
 
 describe('gliding between the two views', () => {
-	it('takes about a quarter second, not one frame', () => {
+	it('takes a while, not one frame', () => {
 		const afterFrame = stepViewBlend(1, false, 1 / 60);
 
 		expect(afterFrame).toBeLessThan(1);
 		expect(afterFrame).toBeGreaterThan(0.9);
+		expect(stepViewBlend(1, false, 0.25)).toBeGreaterThan(0);
 		expect(stepViewBlend(1, false, ViewSwitchSeconds)).toBe(0);
 		expect(stepViewBlend(0, true, ViewSwitchSeconds)).toBe(1);
 	});
@@ -47,5 +48,15 @@ describe('gliding between the two views', () => {
 		expect(easeViewBlend(1)).toBe(1);
 		expect(easeViewBlend(0.5)).toBeCloseTo(0.5);
 		expect(stepViewBlend(0.1, false, 1)).toBe(0);
+	});
+});
+
+describe('the shoulder offset at the end of the glide', () => {
+	it('fades out instead of snapping sideways', () => {
+		const near = getBoom(eye, 0, 0, () => false, 0.05, 0.05, 0.1);
+		const nearer = getBoom(eye, 0, 0, () => false, 0.01, 0.01, 0.1);
+
+		expect(Math.abs(near.z)).toBeLessThan(0.05);
+		expect(Math.abs(nearer.z)).toBeLessThan(Math.abs(near.z));
 	});
 });

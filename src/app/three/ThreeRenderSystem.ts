@@ -28,7 +28,7 @@ import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
-import {ThreePart, ThreeParts} from "~/app/three/parts";
+import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
 	createGroundGeometries, createHouseGeometry, createInstanceGeometry, createTerrainGeometry, setHidden, setInstances
@@ -91,7 +91,7 @@ export default class ThreeRenderSystem extends System {
 	private parts: ThreePart[] = [];
 	private readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
-	private readonly sky = {
+	public readonly sky: SkyUniforms = {
 		horizon: uniform(new THREE.Color()),
 		zenith: uniform(new THREE.Color()),
 		sun: uniform(new THREE.Vector3(0, 1, 0)),

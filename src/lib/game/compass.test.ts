@@ -3,7 +3,7 @@ import {compassMarks} from "./compass";
 describe('compassMarks', () => {
 	it('facing north puts north in the middle, east right, west left', () => {
 		const marks = compassMarks(0);
-		const at = (label: string) => marks.find(m => m.label === label)?.at;
+		const at = (label: string): number => marks.find(m => m.label === label)?.at;
 
 		expect(at('北')).toBe(0);
 		expect(at('東')).toBe(1);
@@ -14,7 +14,7 @@ describe('compassMarks', () => {
 
 	it('facing east centres east and slides north to the left edge', () => {
 		const marks = compassMarks(90);
-		const at = (label: string) => marks.find(m => m.label === label)?.at;
+		const at = (label: string): number => marks.find(m => m.label === label)?.at;
 
 		expect(at('東')).toBe(0);
 		expect(at('北')).toBe(-1);

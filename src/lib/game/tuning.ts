@@ -22,6 +22,17 @@ const Ranges = {
 		daysToTurn: [2, 0.1, 14],
 		daysToFester: [4, 0.1, 30]
 	},
+	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
+	start: {
+		day: [30, 0, 365],
+		hotDead: [0.55, 0, 0.9],
+		homeDead: [0.15, 0, 0.9],
+		ruralDead: [0.05, 0, 0.9],
+		weeklyRise: [0.09, 0, 0.5],
+		billhook: [1, 0, 1],
+		pistol: [1, 0, 1],
+		rounds: [6, 0, 24]
+	},
 	light: {
 		exposure: [1, 0.5, 1.8],
 		haze: [1, 0, 5],
@@ -71,7 +82,7 @@ const MaterialRanges = {
 	hands: Rough
 };
 
-const Whole = ['startMeals'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

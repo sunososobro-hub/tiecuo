@@ -27,6 +27,16 @@ it('the world gets worse while one is away, with no limit, and some are left', (
 	expect(end.dead).toBeLessThan(0.001);
 });
 
+it('a month in: thick at stations, thin in the country, past two in five in the second month (#431)', () => {
+	const dead = (kind: 'hot' | 'home' | 'rural', day: number): number => touch({}, key, day, kind).dead;
+
+	expect(dead('hot', 0)).toBeGreaterThanOrEqual(0.5);
+	expect(dead('home', 0)).toBeCloseTo(0.15, 1);
+	expect(dead('rural', 0)).toBeLessThan(0.06);
+	expect(0.15 * dead('hot', 0) + 0.7 * dead('home', 0) + 0.15 * dead('rural', 0)).toBeCloseTo(0.2, 1);
+	expect(dead('home', 30)).toBeGreaterThan(0.38);
+});
+
 it('shares stay a whole', () => {
 	const ledger: Ledger = {};
 

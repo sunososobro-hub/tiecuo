@@ -30,6 +30,7 @@ import {canTreat, createHealth, describeWound, hurt, MaxMedicine, passWound, tre
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
+import {CaughtLines, InspectReach, InspectResult, neighbourWound, OffendedLines, SeenReach, SuspectLines} from "../../lib/game/inspect";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -120,6 +121,10 @@ export default class PeopleSystem extends System {
 	private saved: Game = null;
 	private saveWait: number = SaveEvery;
 	private speakers: Map<string, {seed: number; careful: boolean; lines?: string; said?: number; teased?: boolean}> = new Map();
+	/** Neighbours whose sleeve has been looked under, and what was there */
+	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
+	/** Somebody has seen the player with medicine: they keep away and ask to see */
+	private suspected: boolean = false;
 
 	public postInit(): void {
 		this.restore();
@@ -378,8 +383,17 @@ export default class PeopleSystem extends System {
 		const speaker = this.speakers.get(name) ??
 			{seed: index, careful: isCareful(look), lines: !isCareful(look) && index % 5 === 0 ? 'cut' : undefined};
 		this.speakers.set(name, speaker);
-		const hoards = this.survivor.meals >= Hoard && !speaker.careful && this.story.time < DAY;
-		this.view.say(hoards && !speaker.teased ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker, this.story.stage()));
+		const checked = this.checked.get(name);
+		const lines = checked === 'caught' ? CaughtLines : checked ? OffendedLines : this.suspected ? SuspectLines : null;
+		const hoards = !lines && this.survivor.meals >= Hoard && !speaker.careful && this.story.time < DAY && !speaker.teased;
+
+		if (lines) {
+			speaker.said = (speaker.said ?? speaker.seed) + 1;
+			this.view.say(lines[speaker.said % lines.length]);
+		} else {
+			this.view.say(hoards ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker, this.story.stage()));
+		}
+
 		speaker.teased = speaker.teased || hoards;
 		this.talkWait = TalkPause;
 	}
@@ -410,6 +424,40 @@ export default class PeopleSystem extends System {
 		const {gone, sick, herd} = this.outbreak;
 		// no building loaded yet is not the same as nobody
 		setCounts(residents > 0 ? {alive: Math.max(0, residents - gone.size), infected: sick.size, zombie: herd.length} : null);
+	}
+
+	/** Looking under the sleeve of whoever stands right there, once per person */
+	private updateInspect(x: number, z: number, scale: number): void {
+		const near = !isDead(this.survivor) && this.crowd.walkers.find(walker => (
+			!walker.hidden && walker.resident && !this.checked.has(walker.resident.id) &&
+			Math.hypot(walker.x - x, walker.z - z) < InspectReach * scale
+		));
+
+		this.view.showAction('I', near ? '查看手臂' : null, () => {
+			const {id} = near.resident;
+			const wound = neighbourWound(this.outbreak.sick.has(id), getShare(`${id} cut`));
+			const {title, text} = InspectResult[wound];
+
+			this.checked.set(id, wound === 'bite' ? 'caught' : 'offended');
+			this.view.showNews(title, text, '');
+			// turns away either way
+			near.heading = Math.atan2(near.x - x, near.z - z);
+			near.walking = true;
+		});
+	}
+
+	/** Taking or using medicine in front of others gives one away (#17 A5) */
+	private noticeMedicine(): void {
+		const {x, z} = this.systemManager.getSystem(ControlsSystem).personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const seen = this.crowd.walkers.some(walker => (
+			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < SeenReach * scale
+		));
+
+		if (seen && !this.suspected) {
+			this.suspected = true;
+			this.view.showNews('被看到了', '旁邊的人看到你拿藥，開始躲著你。', '');
+		}
 	}
 
 	/** The player's line of numbers, with the way home and what can be done there */
@@ -464,9 +512,11 @@ export default class PeopleSystem extends System {
 
 		this.view.showAction('B', pharmacy ? '藥局：拿藥' : null, () => {
 			takeMedicine(gameSupplies, shopSite(pharmacy), this.health);
+			this.noticeMedicine();
 		});
 		this.view.showAction('U', !isDead(this.survivor) && canTreat(this.health) ? '上藥' : null, () => {
 			treat(this.health, DAY);
+			this.noticeMedicine();
 		});
 	}
 
@@ -523,8 +573,9 @@ export default class PeopleSystem extends System {
 		if (visible) {
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
 			const careful = (walker: Walker): boolean => isCareful(walker.look);
+			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
 
-			this.crowd.update(x, z, scale, step, careful, walker => (
+			this.crowd.update(x, z, scale, step, wary, walker => (
 				this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
 				this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 			));
@@ -541,6 +592,7 @@ export default class PeopleSystem extends System {
 				passTime(this.survivor, step, DAY);
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
+				this.updateInspect(x, z, scale);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了

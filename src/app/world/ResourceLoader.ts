@@ -117,7 +117,9 @@ export default new class ResourceLoader {
 
 	private async loadByName(name: string): Promise<void> {
 		const url = this.urls.get(name);
-		const candidates = url ? [url] : ModelLibrary.getImageURLs(name);
+		// the first frame does not wait for the library
+		const candidates = !url ? ModelLibrary.getImageURLs(name) :
+			EssentialImages.includes(name) ? [url] : await ModelLibrary.getTextureURLs(url);
 
 		for (const candidate of candidates) {
 			try {

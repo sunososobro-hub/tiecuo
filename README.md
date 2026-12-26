@@ -16,14 +16,14 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
 | 房門、招牌匯出成 GLB | `node tools/export_models.mjs <資料夾>`（要放進 meshmoor，#204） |
 | 合成音效匯出成 WAV | `node tools/export_sounds.mjs <資料夾>`（要放進 meshmoor，#205） |
-| 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
+| 加貼圖 | 放進 meshmoor `base/textures/`，登記在 `resources.json` 和 `libraryTextures.json`，跑 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py` |
 | 改誰能看 | 網站公開、免費，不用通行碼（owner 2026-12-25 說發布） |
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，只用來快速試玩，新功能做在地圖上（`docs/test-area.md`）。零件永遠抓最新版。地面是 partmoor 的 `layerGround` 混土、草、苔、碎石，配方在 `groundLayers`；拍圖用 `node tools/street-shots.mjs <資料夾> ../meshmoor`（`PHONE=1` 手機直拿） |
 | 房子裡面 | `src/street/interior.js`：每棟照自己的種子決定房型、家具、顏色和地板，樓梯走得上去；走路測試 `node tools/interior.test.mjs`。樣品街按 E 開關鐵門 |
 | 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | 推到 `main`，Cloudflare Pages 自動更新 |
 
-貼圖是自己畫的或用 meshmoor 的 CC0 材質（`tools/own_textures.py`、`tools/ground.py`）；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，`tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
+貼圖是自己畫的或用 meshmoor 的 CC0 材質，成品放在 meshmoor `base/textures/`（產生腳本在那邊的 `tools/surfaces/`），遊戲從 R2 下載，抓不到用內建的；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，`tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 

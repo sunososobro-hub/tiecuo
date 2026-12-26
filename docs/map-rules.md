@@ -28,7 +28,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 真房子的外牆
 
-圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 `tools/own_textures.py` 從 meshmoor 的材質做。改前改後：`docs/shots/house-walls.jpg`。
+圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 meshmoor 的 `tools/surfaces/drawn.py` 從那邊的材質做。改前改後：`docs/shots/house-walls.jpg`。
 
 零件透天厝牆色的面另外畫二丁掛磚縫（`instanceGeneric.frag`，遠了淡成平均色）。改前改後：`docs/shots/map-house-tiles.jpg`。
 

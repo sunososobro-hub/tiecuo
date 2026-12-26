@@ -12,6 +12,11 @@ const ConcreteLight = 0.55;
 /** From the middle of one beam of the lattice to the next, and half the width of a beam. Meters */
 const LatticeSize = 2.2;
 const BeamHalf = 0.2;
+/** A retaining wall: the height of one pour, and from one drain hole to the next. Meters */
+const LiftHeight = 1.8;
+const HoleSpacing = 2;
+/** The diamonds of a rockfall net. Meters */
+const NetSize = 0.45;
 
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
@@ -75,8 +80,31 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 				green, growth);
 			const lattice = mix(planted, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
 
-			// Which of the two, in long stretches
-			const wall = mix(sprayed, lattice, smoothstep(0.48, 0.52, groundNoise(at.div(31).add(5))));
+			// A retaining wall: cast in lifts, with joints and a row of drain holes that leave a stain below
+			const course = fract(height.div(LiftHeight)).mul(LiftHeight).toVar();
+			const bay = fract(along.div(HoleSpacing)).sub(0.5).mul(HoleSpacing).toVar();
+			const joint = smoothstep(soft, soft.add(0.05), course.min(fract(along.div(8)).mul(8))).oneMinus()
+				.mul(smoothstep(0.1, 0.5, pixel).oneMinus());
+			const hole = smoothstep(0.09, soft.add(0.11), vec2(bay, course.sub(0.6)).length()).oneMinus()
+				.mul(smoothstep(0.1, 0.4, pixel).oneMinus());
+			const seep = smoothstep(0.05, 0.2, bay.abs()).oneMinus().mul(smoothstep(0, 0.6, course).oneMinus())
+				.mul(smoothstep(0.35, 0.65, groundNoise(vec2(along.div(HoleSpacing).add(19), height.div(LiftHeight)))));
+			const retaining = mix(vec3(0.6, 0.59, 0.55).mul(concrete), green, growth.mul(joint).mul(0.8))
+				.mul(joint.mul(0.3).oneMinus()).mul(seep.mul(0.35).oneMinus()).mul(hole.mul(0.7).oneMinus());
+
+			// A rockfall net: thin wire in diamonds over the bare rock, rusty in places
+			const wires = fract(vec2(along.add(height), along.sub(height)).div(NetSize)).sub(0.5).abs()
+				.oneMinus().sub(0.5).mul(NetSize);
+			const wire = mix(smoothstep(soft.add(0.025), soft.add(0.045), wires.x.min(wires.y)).oneMinus(),
+				float(0.12), smoothstep(0.03, 0.12, pixel));
+			const netted = mix(mix(color, green, growth.mul(0.5)),
+				mix(vec3(0.62, 0.63, 0.62), vec3(0.45, 0.3, 0.2), smoothstep(0.55, 0.8, groundNoise(at.div(4).add(33)))),
+				wire);
+
+			// Which of the four, in long stretches
+			const made = mix(sprayed, lattice, smoothstep(0.48, 0.52, groundNoise(at.div(31).add(5))));
+			const walled = mix(made, retaining, smoothstep(0.58, 0.62, groundNoise(at.div(43).add(71))));
+			const wall = mix(walled, netted, smoothstep(0.6, 0.64, groundNoise(at.div(29).add(38))));
 
 			color.assign(mix(color, wall.mul(streak.oneMinus()), beside));
 		});

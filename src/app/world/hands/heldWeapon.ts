@@ -1,26 +1,181 @@
 import Mat4 from "~/lib/math/Mat4";
 import {ArmKind} from "~/lib/game/arms";
+import {isGun} from "~/lib/game/fight";
 
-// What the right hand holds: the files and numbers of `HELD` in src/street/people.js
+// How the hands close around what they hold, and move with it: strokes of a blade or a bat, the kick of a gun (#37).
+// The hands are four models of the same hand (meshmoor, tools/cruise/hand_grips.py): open, closed, a finger on a trigger, under a barrel.
 
-const Weapons = 'styles/modern/lowpoly/weapons/';
-/** From the middle of the hand model to the fist */
-const Fist = [0, -0.02, -0.1];
-/** Tipped forward at rest, and further in a blow, radians */
-const Turn = -1.05;
-const Chop = 0.9;
+/** Which of the hand models */
+export type HandShape = 'open' | 'grip' | 'trigger' | 'support';
 
-export const HeldFiles: Record<ArmKind, {file: string; grip: number[]}> = {
-	knife: {file: `${Weapons}cleaver.glb`, grip: [0, 0.055, 0]},
-	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, 0.06, 0]},
-	tool: {file: `${Weapons}stick.glb`, grip: [0, 0.11, 0]}
+const Hands = 'styles/modern/realistic/characters/hands_human';
+export const HandFiles: Record<HandShape, string> = {
+	open: `${Hands}.glb`, grip: `${Hands}_grip.glb`, trigger: `${Hands}_trigger.glb`, support: `${Hands}_support.glb`
 };
 
-/** From the weapon to the eyes, `hand` being that of the right hand */
-export function getHeldMatrix(hand: Mat4, kind: ArmKind, jab: number): Mat4 {
-	const [gx, gy, gz] = HeldFiles[kind].grip;
-	let matrix = Mat4.translate(hand, Fist[0], Fist[1], Fist[2]);
-	matrix = Mat4.xRotate(matrix, Turn - jab * Chop);
+type Vector = [number, number, number];
+/** Where, and turned how far about x, then y, then z of the eyes: metres and radians */
+interface Pose {
+	at: Vector;
+	turn: Vector;
+}
 
-	return Mat4.translate(matrix, -gx, -gy, -gz);
+interface HeldWeapon {
+	file: string;
+	/** The middle of the fist, in the weapon's own metres */
+	grip: Vector;
+	/** How shiny: 0 a mirror, 1 chalk */
+	roughness: number;
+	/** The muzzle, for the flash */
+	muzzle?: Vector;
+}
+
+const Weapons = 'styles/modern/lowpoly/weapons/';
+const Guns = 'styles/modern/realistic/weapons/';
+
+export const HeldFiles: Record<ArmKind, HeldWeapon> = {
+	knife: {file: `${Weapons}cleaver.glb`, grip: [0, 0.055, 0], roughness: 0.45},
+	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, 0.09, 0], roughness: 0.6},
+	tool: {file: `${Weapons}stick.glb`, grip: [0, 0.11, 0], roughness: 0.8},
+	pistol: {file: `${Guns}service_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.15]},
+	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]}
+};
+
+/** The middle of a closed fist, from the wrist */
+const Fist: Vector = [0, -0.038, -0.088];
+
+/** A blade or a bat: the hand at rest, drawn back, at the end of the stroke */
+interface Stroke {
+	rest: Pose;
+	back: Pose;
+	through: Pose;
+	/** How far the weapon tips forward in the fist at each of them, radians */
+	lean: Vector;
+	/** Seconds from the press to being back at rest */
+	seconds: number;
+}
+
+// The arm always comes from below: the model of it ends at the elbow, which must stay out of sight
+const Strokes: Record<'knife' | 'bat' | 'tool', Stroke> = {
+	knife: {
+		rest: {at: [0.21, -0.2, -0.46], turn: [0.3, 0.28, 0.12]},
+		back: {at: [0.22, -0.05, -0.4], turn: [0.95, 0.1, -0.2]},
+		through: {at: [0.05, -0.2, -0.62], turn: [0.05, 0.42, 0.5]},
+		lean: [0.35, 0, 1.15],
+		seconds: 0.42
+	},
+	bat: {
+		rest: {at: [0.24, -0.23, -0.46], turn: [0.25, 0.25, 0.28]},
+		back: {at: [0.27, -0.08, -0.4], turn: [0.8, -0.1, -0.55]},
+		through: {at: [-0.04, -0.2, -0.6], turn: [0.1, 0.6, 1.0]},
+		lean: [0.3, -0.1, 1.05],
+		seconds: 0.62
+	},
+	tool: {
+		rest: {at: [0.24, -0.23, -0.46], turn: [0.25, 0.25, 0.28]},
+		back: {at: [0.26, -0.06, -0.4], turn: [0.9, 0, -0.35]},
+		through: {at: [0.02, -0.21, -0.62], turn: [0.05, 0.45, 0.65]},
+		lean: [0.35, 0, 1.15],
+		seconds: 0.52
+	}
+};
+/** Share of a stroke that goes into drawing back, and into the blow itself; the rest brings the hand home */
+const DrawShare = 0.16;
+const BlowShare = 0.24;
+
+/** A gun: where its grip is held, how hard it kicks */
+const Holds: Record<'pistol' | 'rifle', {rest: Pose; kick: number; rise: number; seconds: number}> = {
+	pistol: {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32},
+	rifle: {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45}
+};
+const FlashSeconds = 0.07;
+
+export interface HeldPose {
+	weapon: Mat4;
+	right: {matrix: Mat4; shape: HandShape};
+	left: {matrix: Mat4; shape: HandShape} | null;
+	/** 0 to 1 */
+	flash: number;
+	muzzle: Mat4 | null;
+}
+
+const place = ({at, turn}: Pose): Mat4 => (
+	Mat4.zRotate(Mat4.yRotate(Mat4.xRotate(Mat4.translation(...at), turn[0]), turn[1]), turn[2])
+);
+const mix = (a: Pose, b: Pose, k: number): Pose => {
+	const blend = (from: Vector, to: Vector): Vector => <Vector>from.map((v, i) => v + (to[i] - v) * k);
+
+	return {at: blend(a.at, b.at), turn: blend(a.turn, b.turn)};
+};
+const ease = (t: number): number => t * t * (3 - 2 * t);
+
+/** The columns are where x, y and z of the one go in the other */
+const basis = (x: Vector, y: Vector, z: Vector): Mat4 => new Mat4(new Float64Array([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]));
+/** From a weapon to the fist around it: up is towards the thumb, forward away from the arm */
+const InFist = basis([0, -1, 0], [-1, 0, 0], [0, 0, -1]);
+/** Standing up in the right hand: the thumb on top, the palm to the left */
+const Upright = Mat4.zRotation(-Math.PI / 2);
+/** From a gun to the eyes: it points away */
+const Away = Mat4.yRotation(Math.PI);
+
+/** @param t 0 at the press, 1 at rest again */
+function stroke({rest, back, through, lean}: Stroke, t: number): {pose: Pose; lean: number} {
+	const between = (from: Pose, to: Pose, a: number, b: number, k: number): {pose: Pose; lean: number} => (
+		{pose: mix(from, to, k), lean: a + (b - a) * k}
+	);
+
+	if (t < DrawShare) {
+		return between(rest, back, lean[0], lean[1], ease(t / DrawShare));
+	}
+
+	if (t < DrawShare + BlowShare) {
+		// slow at first, fastest where it lands
+		return between(back, through, lean[1], lean[2], ((t - DrawShare) / BlowShare) ** 2);
+	}
+
+	return between(through, rest, lean[2], lean[0], ease((t - DrawShare - BlowShare) / (1 - DrawShare - BlowShare)));
+}
+
+/** How long a stroke or a kick is seen, seconds */
+export const getStrokeSeconds = (kind: ArmKind): number => isGun(kind) ? Holds[kind].seconds : Strokes[<'knife'>kind].seconds;
+
+/**
+ * @param since seconds since the press, Infinity at rest
+ * @param sway what the steps add
+ * @param aspect width of the screen by its height: an upright phone is a narrow slit
+ */
+export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, aspect: number): HeldPose {
+	const t = Math.min(1, since / getStrokeSeconds(kind));
+	const narrow = Math.min(1, 0.35 + 0.5 * aspect);
+	const shift = ({at: [x, y, z], turn}: Pose): Pose => ({at: [x * narrow + sway[0], y + sway[1], z + sway[2]], turn});
+
+	if (isGun(kind)) {
+		const {rest, kick, rise} = Holds[kind];
+		// back at once, and home again
+		const back = t < 0.12 ? t / 0.12 : 1 - ease((t - 0.12) / 0.88);
+		const {at, turn} = shift(rest);
+		const weapon = Mat4.multiply(place({at: [at[0], at[1] + back * rise * 0.06, at[2] + back * kick], turn: [turn[0] + back * rise, turn[1], turn[2]]}), Away);
+		const hold = (on: Vector, turned: Mat4): Mat4 => (
+			Mat4.translate(Mat4.multiply(Mat4.translate(weapon, ...on), turned), -Fist[0], -Fist[1], -Fist[2])
+		);
+		const right = hold([0, -0.008, 0], Mat4.multiply(Mat4.xRotation(-0.1), Mat4.inverse(InFist)));
+		const left = kind === 'pistol' ?
+			// around the fingers of the other hand
+			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
+			// under the front, thumb along it
+			hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
+
+		return {
+			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'pistol' ? 'grip' : 'support'},
+			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
+			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle)
+		};
+	}
+
+	const {pose, lean} = stroke(Strokes[<'knife'>kind], t);
+	const right = Mat4.multiply(place(shift(pose)), Upright);
+	const [gx, gy, gz] = HeldFiles[kind].grip;
+	const weapon = Mat4.translate(Mat4.xRotate(Mat4.multiply(Mat4.translate(right, ...Fist), InFist), lean), -gx, -gy, -gz);
+
+	return {weapon, right: {matrix: right, shape: 'grip'}, left: null, flash: 0, muzzle: null};
 }

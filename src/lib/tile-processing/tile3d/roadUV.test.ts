@@ -16,3 +16,8 @@ test('road U carries the lanes and keeps the picture', () => {
 		}
 	}
 });
+
+test('a street without a line in the middle says so', () => {
+	expect(Math.floor(getRoadUV(1, 1, 7).minX / 3)).toBeLessThan(81 * 8);
+	expect(Math.floor(getRoadUV(1, 1, 0, false).minX / 3)).toBeGreaterThanOrEqual(81 * 8);
+});

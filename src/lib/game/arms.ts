@@ -13,15 +13,18 @@ export const MaxCarried = 2;
 
 /**
  * What can be in one's hands, the better one first. The book of supplies only knows knives and tools:
- * a tool out of a home is a bat, one from a hardware shop is a stick.
+ * a tool out of a home is a bat, one from a hardware shop is a stick. The guns come last: nobody shoots unasked (guns.ts)
  */
-export const ArmKinds = ['knife', 'bat', 'tool'] as const;
+export const ArmKinds = ['knife', 'bat', 'tool', 'pistol', 'rifle'] as const;
 export type ArmKind = typeof ArmKinds[number];
-export const ArmLabels: Record<ArmKind, '菜刀' | '球棒' | '棍子'> = {knife: '菜刀', bat: '球棒', tool: '棍子'};
+export const ArmLabels: Record<ArmKind, '菜刀' | '球棒' | '棍子' | '手槍' | '步槍'> =
+	{knife: '菜刀', bat: '球棒', tool: '棍子', pistol: '手槍', rifle: '步槍'};
 
 export type Arms = Partial<Record<ArmKind, number>>;
 
 const carried = (arms: Arms): number => ArmKinds.reduce((sum, kind) => sum + (arms[kind] ?? 0), 0);
+
+export const hasRoomForArm = (arms: Arms): boolean => carried(arms) < MaxCarried;
 
 export interface Found {
 	/** What leaves the book */
@@ -33,7 +36,7 @@ export interface Found {
 
 /** What searching this home would give: null when hands are full, the home has none left, or one is dead */
 export function findArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, site: Site): Found | null {
-	if (isDead(survivor) || carried(arms) >= MaxCarried) {
+	if (isDead(survivor) || !hasRoomForArm(arms)) {
 		return null;
 	}
 
@@ -116,6 +119,22 @@ export function useHomeWithArms(stash: Stash, survivor: Survivor, health: Health
 			arms[kind] = 0;
 		}
 	}
+}
+
+/** Which one of those put away at home comes out next, the guns first; null with full hands or none there */
+export function findStored(arms: Arms, stored: Arms, survivor: Survivor): ArmKind | null {
+	return isDead(survivor) || !hasRoomForArm(arms) ? null : [...ArmKinds].reverse().find(kind => stored[kind]) ?? null;
+}
+
+export function takeStored(arms: Arms, stored: Arms, survivor: Survivor): ArmKind | null {
+	const kind = findStored(arms, stored, survivor);
+
+	if (kind) {
+		stored[kind]--;
+		arms[kind] = (arms[kind] ?? 0) + 1;
+	}
+
+	return kind;
 }
 
 /** For the player's line: empty when nothing is carried */

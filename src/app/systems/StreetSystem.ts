@@ -13,7 +13,7 @@ import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import RoadSpace from "../../lib/game/roadSpace";
 import {
-	createLane, drive, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
+	createLane, drive, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
@@ -114,6 +114,7 @@ export default class StreetSystem extends System {
 
 	/** The roads of the loaded tiles that come near the point, and their traffic */
 	private look(x: number, z: number, scale: number): void {
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const size = MathUtils.getTileSizeInMeters(16);
 		const reach = ViewRadius * scale;
 		const near: Lane[] = [];
@@ -146,9 +147,21 @@ export default class StreetSystem extends System {
 				}
 
 				seen.add(key);
-				const lane = this.lanes.get(key) ?? createLane(road, scale);
-				this.lanes.set(key, lane);
 				this.roads.push(road);
+				let lane = this.lanes.get(key);
+
+				if (!lane) {
+					const isMountain = isMountainRoad(road, scale, (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true));
+
+					// the ground is not here yet: next time
+					if (isMountain === null) {
+						continue;
+					}
+
+					lane = createLane(road, scale, isMountain);
+					this.lanes.set(key, lane);
+				}
+
 				near.push(lane);
 			}
 		}

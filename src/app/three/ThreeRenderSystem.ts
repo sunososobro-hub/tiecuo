@@ -1,7 +1,6 @@
 import '../../../partmoor/budget.js';
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
-import {densityFogFactor, float, fog, Fn, mix, normalize, positionWorldDirection, pow, smoothstep, uniform} from 'three/tsl';
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import System from "~/app/System";
 import SceneSystem from "~/app/systems/SceneSystem";
@@ -26,6 +25,7 @@ import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
+import MapLight from "~/app/three/light";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
@@ -107,14 +107,7 @@ export default class ThreeRenderSystem extends System {
 	private parts: ThreePart[] = [];
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
-	public readonly sky: SkyUniforms = {
-		horizon: uniform(new THREE.Color()),
-		zenith: uniform(new THREE.Color()),
-		sun: uniform(new THREE.Vector3(0, 1, 0)),
-		glow: uniform(new THREE.Color())
-	};
-	public readonly sun: any = new THREE.DirectionalLight();
-	public readonly skyLight: any = new THREE.HemisphereLight();
+	private light: MapLight;
 	private shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
@@ -198,13 +191,13 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.info.autoReset = false;
 		// Model and view are multiplied before they get to the graphics card, which would lose the centimeters
 		this.renderer.highPrecision = true;
-		this.renderer.toneMapping = THREE.NeutralToneMapping;
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-		this.createSky();
+		this.light = new MapLight(this.renderer, this.scene, this.camera);
+		this.light.listenToSettings(this.systemManager);
 		this.createTerrain();
-		this.scene.add(this.sun, this.sun.target, this.skyLight, this.world);
+		this.scene.add(this.world);
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
@@ -337,21 +330,6 @@ export default class ThreeRenderSystem extends System {
 		}
 	}
 
-	private createSky(): void {
-		const {horizon, zenith, sun, glow} = this.sky;
-
-		this.scene.backgroundNode = Fn(() => {
-			const direction = normalize(positionWorldDirection);
-			const up = direction.y.max(0);
-			const toSun = direction.dot(sun).max(0);
-			const sky = mix(horizon, zenith, pow(up, 0.5));
-			const disc = smoothstep(0.99993, 0.99996, toSun).mul(8);
-
-			return sky.add(glow.mul(pow(toSun, 8).mul(0.15).add(pow(toSun, 400).mul(0.6)).add(disc)));
-		})();
-		this.scene.fogNode = fog(horizon, densityFogFactor(float(0.0002)));
-	}
-
 	private createTerrain(): void {
 		const mesh = new THREE.Mesh(createTerrainGeometry(Config.TerrainRingCount), this.materials.terrain);
 
@@ -368,7 +346,10 @@ export default class ThreeRenderSystem extends System {
 		settings.onChange('terrainHeight', ({statusValue}) => this.heights.setEnabled(statusValue === 'on'), true);
 		settings.onChange('shadows', ({statusValue}) => this.setShadows(statusValue), true);
 		this.quality = new PictureQuality(settings);
-		this.quality.onChange(() => this.applyQuality());
+		this.quality.onChange((_, index) => {
+			this.light.setQuality(index);
+			this.applyQuality();
+		});
 	}
 
 	private setShadows(quality: string): void {
@@ -432,7 +413,8 @@ export default class ThreeRenderSystem extends System {
 		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
 		this.updatePivot();
 		this.updateCamera();
-		this.updateLight();
+		this.light.update(this.systemManager, this.camera.position);
+		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
 		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
@@ -450,7 +432,7 @@ export default class ThreeRenderSystem extends System {
 	private drawPicture(): void {
 		// With the flat map over everything there is nothing to see of the town
 		if (this.mapShare < 1) {
-			this.renderer.render(this.scene, this.camera);
+			this.light.draw();
 		} else {
 			this.renderer.clear();
 		}
@@ -462,6 +444,18 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.renderer.autoClear = true;
+	}
+
+	public get sun(): any {
+		return this.light.sun;
+	}
+
+	public get skyLight(): any {
+		return this.light.skyLight;
+	}
+
+	public get sky(): SkyUniforms {
+		return this.light.sky;
 	}
 
 	/** How much of the picture is the flat map, 0 to 1 */
@@ -515,30 +509,6 @@ export default class ThreeRenderSystem extends System {
 
 		camera.updateMatrixWorld();
 		this.view.camera.value.set(camera.position.x, camera.position.z);
-	}
-
-	private updateLight(): void {
-		const time = this.systemManager.getSystem(MapTimeSystem);
-		const {x, y, z} = time.sunDirection;
-		const height = -y;
-		const day = THREE.MathUtils.smoothstep(height, -0.12, 0.2);
-		const noon = THREE.MathUtils.smoothstep(height, 0, 0.45);
-		const {horizon, zenith, sun, glow} = this.sky;
-
-		sun.value.set(-x, -y, -z);
-		horizon.value.setRGB(0.012, 0.018, 0.035).lerp(new THREE.Color(0.95, 0.55, 0.32), day * (1 - noon)).lerp(new THREE.Color(0.52, 0.68, 0.86), noon);
-		zenith.value.setRGB(0.004, 0.007, 0.018).lerp(new THREE.Color(0.12, 0.27, 0.56), day);
-		glow.value.setRGB(1, 0.5, 0.25).lerp(new THREE.Color(1, 0.95, 0.85), noon).multiplyScalar(day);
-
-		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.91, 0.78), noon);
-		this.sun.intensity = 7 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
-		// a sun below the ground would light the houses from below
-		this.sun.target.position.copy(this.camera.position);
-		this.sun.position.set(-x, Math.max(0.03, height), -z).multiplyScalar(1000).add(this.camera.position);
-		this.skyLight.color.setRGB(0.3, 0.37, 0.55).lerp(new THREE.Color(0.82, 0.88, 1), day);
-		this.skyLight.groundColor.setRGB(0.12, 0.12, 0.14).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
-		this.skyLight.intensity = 3;
-		this.view.windowLight.value = time.windowLightThreshold;
 	}
 
 	/** At the best, the nearest shadows are drawn anew in every frame, the next ones in every second, the farthest in every fourth */

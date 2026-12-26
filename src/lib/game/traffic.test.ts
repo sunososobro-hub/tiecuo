@@ -1,5 +1,5 @@
 import {CarKinds, pickCarKind, RoadRank} from './cars';
-import {createLane, drive, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads} from './traffic';
+import {createLane, drive, isMountainRoad, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads} from './traffic';
 
 const road: RoadLine = {points: [[0, 0], [100, 0], [100, 100]], half: 4, oneway: false, rank: RoadRank.Main};
 
@@ -68,4 +68,22 @@ test('a long car turns through a bend, and keeps clear of the next one by its le
 	lane.vehicles = [{...bus, s: 10}, {...bus, s: 24}];
 	drive(lane, 1, 1, null);
 	expect(lane.vehicles[0].s).toBe(10);
+});
+
+test('most cars on a mountain road are pickups, in town a few', () => {
+	const pickup = CarKinds.findIndex(({body}) => body === 'pickup_body');
+	const count = (isMountain: boolean): number =>
+		Array.from({length: 1000}, (_, i) => pickCarKind(RoadRank.Lane, i / 1000, isMountain)).filter(kind => kind === pickup).length;
+
+	expect(count(true)).toBeGreaterThan(500);
+	expect(count(false)).toBeGreaterThan(20);
+	expect(count(false)).toBeLessThan(100);
+});
+
+test('a road is in the mountains where the land around it is steep, whatever the map scale', () => {
+	const scale = 1.1;
+
+	expect(isMountainRoad(road, scale, x => x * 0.3)).toBe(true);
+	expect(isMountainRoad(road, scale, x => x * 0.05)).toBe(false);
+	expect(isMountainRoad(road, scale, () => null)).toBeNull();
 });

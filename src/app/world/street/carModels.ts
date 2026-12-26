@@ -3,6 +3,9 @@ import {Axle} from "~/lib/game/cars";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 
 const Folder = 'styles/modern/realistic/vehicles/cars/';
+/** These are older than that folder: one up */
+const OlderFolder = 'styles/modern/realistic/vehicles/';
+const OlderNames = ['pickup_body', 'offroad_wheel'];
 /** Commit of the library that has every file named in `lib/game/cars.ts` */
 const CarsRef = '34e4ae55b09c5e3fa470fb94c3d125c81145a151';
 
@@ -28,5 +31,7 @@ export function getWheels({at: [x, y, z], inner}: Axle): {at: [number, number, n
 
 /** @param name body or wheel in `lib/game/cars.ts` */
 export default async function loadCarModel(name: string, level: CarLevel): Promise<GLBGeometry> {
-	return parseGLB(await ModelLibrary.loadRemote(`${Folder}${name}${Endings[level]}.glb`, CarsRef));
+	const folder = OlderNames.includes(name) ? OlderFolder : Folder;
+
+	return parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, CarsRef));
 }

@@ -7,12 +7,13 @@ import HandPose from "../world/hands/handPose";
 import getHandModel from "../world/hands/handModel";
 import parseGLB from "../objects/models/parseGLB";
 import PeopleSystem from "./PeopleSystem";
-import {getHeldMatrix, HeldFiles} from "../world/hands/heldWeapon";
-import {ArmKind, ArmKinds} from "../../lib/game/arms";
+import {HandFiles, HandShape, HeldFiles} from "../world/hands/heldWeapon";
+import {ArmKind} from "../../lib/game/arms";
 import {RunSpeed} from "../controls/walkSpeed";
+import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import Mat4 from "~/lib/math/Mat4";
 
-const File = 'styles/modern/realistic/characters/hands_human.glb';
+const OpenHandRoughness = 0.8;
 const MaxDeltaTime = 0.1;
 
 /** A piece of a hand: drawn by the GBufferPass with a projection of its own, never by the shadow pass */
@@ -21,6 +22,10 @@ export interface HandPart {
 	side: number;
 	/** A piece of this weapon, held by the hand of that side */
 	arm?: ArmKind;
+	/** Or a piece of the hand in this shape */
+	shape?: HandShape;
+	/** 0 a mirror, 1 chalk */
+	roughness: number;
 	/** From the hand to the eyes, in this frame and in the last one */
 	matrix: Mat4;
 	matrixPrev: Mat4;
@@ -35,6 +40,10 @@ export default class HandsSystem extends System {
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	private swings: number = 0;
+	private readonly asked: Set<string> = new Set();
+	private readonly skins: Map<string, ImageBitmap> = new Map();
+	/** The fire at the muzzle: where, seen from the eyes, and how bright, 0 to 1 */
+	public flash: {matrix: Mat4; strength: number} = null;
 
 	public postInit(): void {
 	}
@@ -44,49 +53,79 @@ export default class HandsSystem extends System {
 		this.isLoading = true;
 
 		try {
-			const hand = parseGLB(await ModelLibrary.loadNewest(File));
-			const white = await createImageBitmap(new ImageData(new Uint8ClampedArray(4 * 4 * 4).fill(255), 4, 4));
-			const parts: HandPart[] = [];
-
-			for (const {start, count, image, imageURI} of hand.parts) {
-				// the skin is a file beside the model in the library (`../tex/…`)
-				const bytes = image?.bytes ??
-					(imageURI && await ModelLibrary.loadNewest(new URL(imageURI, `file:///${File}`).pathname.slice(1)));
-				const picture = bytes ?
-					await createImageBitmap(new Blob([bytes], {type: image?.type}), {premultiplyAlpha: 'none'}) :
-					white;
-
-				for (const side of [1, -1]) {
-					const object = new GenericInstancedObject(getHandModel(hand, start, count, side));
-					object.picture = picture;
-					object.setInstancesInterleavedBuffer(new Float32Array([0, 0, 0, 1, 0]));
-					this.systemManager.getSystem(SceneSystem).objects.wrapper.add(object);
-					parts.push({object, side, matrix: null, matrixPrev: null});
-				}
-			}
-
-			this.parts = parts;
-
-			// a weapon that does not come leaves the hand empty
-			for (const kind of ArmKinds) {
-				this.loadWeapon(kind, white).catch(e => console.warn(`No model for ${kind}`, e));
-			}
+			await this.loadHand('open');
 		} catch (e) {
 			console.warn('No hands: the model library is not available', e);
 		}
 	}
 
-	private async loadWeapon(arm: ArmKind, white: ImageBitmap): Promise<void> {
-		const weapon = parseGLB(await ModelLibrary.loadNewest(HeldFiles[arm].file));
+	/** What is held, and the hands that close around it: only once it is held for the first time */
+	private require(held: ArmKind): void {
+		const {right, left} = this.pose.getHeld(1);
+
+		for (const shape of [right.shape, left?.shape]) {
+			if (shape && !this.asked.has(shape)) {
+				this.asked.add(shape);
+				this.loadHand(shape).catch(e => console.warn(`No hand to ${shape}`, e));
+			}
+		}
+
+		// a weapon that does not come leaves the hand empty
+		if (!this.asked.has(held)) {
+			this.asked.add(held);
+			this.loadWeapon(held).catch(e => console.warn(`No model for ${held}`, e));
+		}
+	}
+
+	private static createWhite(): Promise<ImageBitmap> {
+		return createImageBitmap(new ImageData(new Uint8ClampedArray(4 * 4 * 4).fill(255), 4, 4));
+	}
+
+	private addPart(model: ModelSourceBuffers, picture: ImageBitmap, part: Omit<HandPart, 'object' | 'matrix' | 'matrixPrev'>): void {
+		const object = new GenericInstancedObject(model);
+
+		object.picture = picture;
+		object.setInstancesInterleavedBuffer(new Float32Array([0, 0, 0, 1, 0]));
+		this.systemManager.getSystem(SceneSystem).objects.wrapper.add(object);
+		this.parts.push({object, ...part, matrix: null, matrixPrev: null});
+	}
+
+	private async loadHand(shape: HandShape): Promise<void> {
+		const file = HandFiles[shape];
+		const hand = parseGLB(await ModelLibrary.loadNewest(file));
+
+		for (const {start, count, image, imageURI} of hand.parts) {
+			// the skin is a file beside the model in the library (`../tex/…`), the same one for every shape
+			const path = imageURI && new URL(imageURI, `file:///${file}`).pathname.slice(1);
+			let picture = this.skins.get(path);
+
+			if (!picture) {
+				const bytes = image?.bytes ?? (path && await ModelLibrary.loadNewest(path));
+				picture = bytes ?
+					await createImageBitmap(new Blob([bytes], {type: image?.type}), {premultiplyAlpha: 'none'}) :
+					await HandsSystem.createWhite();
+
+				if (path) {
+					this.skins.set(path, picture);
+				}
+			}
+
+			for (const side of [1, -1]) {
+				this.addPart(getHandModel(hand, start, count, side), picture, {side, shape, roughness: OpenHandRoughness});
+			}
+		}
+	}
+
+	private async loadWeapon(arm: ArmKind): Promise<void> {
+		const {file, roughness} = HeldFiles[arm];
+		const weapon = parseGLB(await ModelLibrary.loadNewest(file));
 
 		for (const {start, count, image} of weapon.parts) {
-			const object = new GenericInstancedObject(getHandModel(weapon, start, count, 1));
-			object.picture = image ?
+			const picture = image ?
 				await createImageBitmap(new Blob([image.bytes], {type: image.type}), {premultiplyAlpha: 'none'}) :
-				white;
-			object.setInstancesInterleavedBuffer(new Float32Array([0, 0, 0, 1, 0]));
-			this.systemManager.getSystem(SceneSystem).objects.wrapper.add(object);
-			this.parts.push({object, side: 1, arm, matrix: null, matrixPrev: null});
+				await HandsSystem.createWhite();
+
+			this.addPart(getHandModel(weapon, start, count, 1), picture, {side: 1, arm, roughness});
 		}
 	}
 
@@ -98,6 +137,7 @@ export default class HandsSystem extends System {
 
 		if (!isShown) {
 			objects.hands = [];
+			this.flash = null;
 			this.lastPosition = null;
 			this.pose.reset();
 			return;
@@ -112,18 +152,47 @@ export default class HandsSystem extends System {
 		const speed = step > 0 && !this.isMotionReduced ? Math.min(RunSpeed, moved / step) : 0;
 		const people = this.systemManager.getSystem(PeopleSystem);
 
+		this.pose.hold(people.held);
+
+		if (people.held) {
+			this.require(people.held);
+		}
+
 		if (this.swings !== people.swings) {
 			this.swings = people.swings;
 			this.pose.throwPunch();
 		}
 
 		const arms = this.pose.update(step, speed, controls.walkPitch, objects.camera.aspect);
-		// Coming back into view, nothing has moved yet
-		const shown = this.parts.filter(({arm}) => !arm || arm === people.held);
+		const held = this.pose.getHeld(objects.camera.aspect);
+		const hasShape = (shape: HandShape): boolean => this.parts.some(part => part.shape === shape);
+		const matrices: Map<HandPart, Mat4> = new Map();
+
+		for (const part of this.parts) {
+			const {side, shape, arm} = part;
+
+			if (arm) {
+				if (held && arm === people.held) {
+					matrices.set(part, held.weapon);
+				}
+
+				continue;
+			}
+
+			const hand = held && (side > 0 ? held.right : held.left);
+			// the open hand stands in for one that closes until that has come
+			const isClosed = hand && hasShape(hand.shape);
+
+			if (shape === (isClosed ? hand.shape : 'open')) {
+				matrices.set(part, isClosed ? hand.matrix : arms.find(one => one.side === side).matrix);
+			}
+		}
+
+		this.flash = held?.flash ? {matrix: held.muzzle, strength: held.flash} : null;
+		const shown = Array.from(matrices.keys());
 
 		for (const part of shown) {
-			const hand = arms.find(({side}) => side === part.side).matrix;
-			const matrix = part.arm ? getHeldMatrix(hand, part.arm, this.pose.jab) : hand;
+			const matrix = matrices.get(part);
 			// Coming into view, nothing has moved yet
 			part.matrixPrev = objects.hands.includes(part) ? part.matrix : matrix;
 			part.matrix = matrix;

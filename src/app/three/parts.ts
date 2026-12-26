@@ -12,8 +12,6 @@ import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 export interface SkyUniforms {
 	horizon: any;
 	zenith: any;
-	sun: any;
-	glow: any;
 }
 
 /** What a part of the picture gets to work with */

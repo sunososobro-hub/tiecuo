@@ -100,8 +100,35 @@ const getLength = (points: [number, number][], scale: number): number => points.
 	(sum, [x, z], i) => i === 0 ? 0 : sum + Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) / scale, 0
 );
 
+/** 估：路旁這個半徑內，高低差平均超過這麼多就算山路，公尺 */
+const MountainReach = 100;
+const MountainRelief = 35;
+
+/**
+ * Does the road go through mountains
+ * @param getHeight of the ground in map units, null where it is not known
+ * @returns null if no height is known yet
+ */
+export function isMountainRoad(
+	{points}: RoadLine, scale: number, getHeight: (x: number, z: number) => number | null
+): boolean | null {
+	const reliefs: number[] = [];
+
+	for (const [x, z] of [points[0], points[points.length >> 1], points[points.length - 1]]) {
+		const around = Array.from({length: 8}, (_, i) => getHeight(
+			x + Math.cos(i * Math.PI / 4) * MountainReach * scale, z + Math.sin(i * Math.PI / 4) * MountainReach * scale
+		)).filter(height => height !== null);
+
+		if (around.length === 8) {
+			reliefs.push((Math.max(...around) - Math.min(...around)) / scale);
+		}
+	}
+
+	return reliefs.length === 0 ? null : reliefs.reduce((sum, relief) => sum + relief, 0) / reliefs.length > MountainRelief;
+}
+
 /** The same road always gets the same vehicles */
-export function createLane(road: RoadLine, scale: number): Lane {
+export function createLane(road: RoadLine, scale: number, isMountain: boolean = false): Lane {
 	let seed = Math.abs(Math.floor(road.points[0][0] * 7 + road.points[0][1] * 13 + road.points.length)) % 2147483646 + 1;
 	const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
 	// the first numbers of near seeds are near too
@@ -116,7 +143,7 @@ export function createLane(road: RoadLine, scale: number): Lane {
 
 		for (let s = phase; s < roadLength; s += Spacing) {
 			const scooter = random() < ScooterShare;
-			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random());
+			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random(), isMountain);
 			const length = scooter ? ScooterLength : CarKinds[kind].length;
 
 			vehicles.push({

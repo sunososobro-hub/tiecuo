@@ -34,6 +34,8 @@ export interface CarKind {
 	body: string;
 	/** 估：每一百輛裡有幾輛 */
 	share: number;
+	/** The same on a mountain road, where it is not `share` */
+	mountain?: number;
 	/** The smallest road it uses */
 	from: RoadRank;
 	length: number;
@@ -57,7 +59,7 @@ const Everyday: Paint[] = [
 const axle = (wheel: string, x: number, y: number, z: number, size?: number, inner?: number): Axle =>
 	({wheel, at: [x, y, z], size, inner});
 
-/** One line for each body in `vehicles/cars` of the library. Sizes and wheels: `index.json` there */
+/** One line for each body in `vehicles/cars` of the library, and the pickup beside that folder. Sizes and wheels: `index.json` there */
 export const CarKinds: CarKind[] = [
 	{
 		body: 'sedan_body', share: 24, from: RoadRank.Lane, length: 4.66, width: 1.8, paints: Everyday,
@@ -92,6 +94,11 @@ export const CarKinds: CarKind[] = [
 	}, {
 		body: 'taxi_estate', share: 6, from: RoadRank.Lane, length: 4.69, width: 1.8, paints: [[0xF2B200]],
 		axles: [axle('suv_wheel', 0.75, 0.32, 1.36, 0.955), axle('suv_wheel', 0.75, 0.32, -1.36, 0.955)]
+	}, {
+		// 山路一半以上是它（so 哥 2026-12-26，#261）
+		body: 'pickup_body', share: 6, mountain: 180, from: RoadRank.Lane, length: 5.71, width: 1.95,
+		paints: [White, White, Silver, Grey, Grey, Black, [0x2F4A3A], [0x1E3558], [0x7A1518], [0x8A7A5C]],
+		axles: [axle('offroad_wheel', 0.85, 0.44, 1.62), axle('offroad_wheel', 0.85, 0.44, -1.68)]
 	}, {
 		body: 'truck_flatbed', share: 9, from: RoadRank.Lane, length: 4.16, width: 1.6, paints: [[0x2A5FA5], [0x2A5FA5], White],
 		axles: [axle('truck_wheel_small', 0.635, 0.29, 1.27), axle('truck_wheel_small', 0.64, 0.29, -1.16)]
@@ -139,8 +146,8 @@ export function getAxleReach({axles}: CarKind): [front: number, rear: number] {
 }
 
 /** @param random 0..1 @returns index in `CarKinds` */
-export function pickCarKind(rank: RoadRank, random: number): number {
-	const shares = CarKinds.map(({share, from}) => from <= rank ? share : 0);
+export function pickCarKind(rank: RoadRank, random: number, isMountain: boolean = false): number {
+	const shares = CarKinds.map(({share, mountain, from}) => from <= rank ? (isMountain && mountain || share) : 0);
 	let rest = random * shares.reduce((sum, share) => sum + share, 0);
 
 	return Math.max(0, shares.findIndex(share => (rest -= share) < 0));

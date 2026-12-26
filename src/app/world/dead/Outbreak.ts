@@ -15,6 +15,16 @@ const FleeFrom = 6;
 const PreyRange = 30;
 const SpawnTries = 8;
 const StillNoise = 1.5;
+/** A noise heard farther than this brings some from the next streets, metres */
+const LoudNoise = 40;
+/** 估：一槍多引來幾隻，最多幾隻；多久忘掉一隻，秒 */
+const CalledByShot = 2;
+const MaxCalled = 8;
+const CallFades = 30;
+/** Those come from farther off, metres, and keep at it this long, seconds */
+const CalledNear = 42;
+const CalledFar = 60;
+const CalledFor = 90;
 /** Walls stop them this far off, metres */
 const Body = 0.3;
 
@@ -37,6 +47,10 @@ export interface Around {
 }
 
 export default class Outbreak {
+	/** How many more than usual have heard the shots */
+	private called: number = 0;
+	/** Where the last shot was heard */
+	private callFrom: {x: number; z: number} = null;
 	public herd: Dead[] = [];
 	/** Bitten neighbours, and the seconds they still have */
 	public readonly sick: Map<string, number> = new Map();
@@ -54,9 +68,13 @@ export default class Outbreak {
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
 
-		for (let tries = 0; tries < SpawnTries && this.herd.length < size; tries++) {
+		const total = size + Math.ceil(this.called);
+
+		for (let tries = 0; tries < SpawnTries && this.herd.length < total; tries++) {
 			const angle = this.random() * Math.PI * 2;
-			const distance = (SpawnNear + this.random() * (SpawnFar - SpawnNear)) * scale;
+			const isCalled = this.herd.length >= size;
+			const [near, far] = isCalled ? [CalledNear, CalledFar] : [SpawnNear, SpawnFar];
+			const distance = (near + this.random() * (far - near)) * scale;
 			const px = x + Math.cos(angle) * distance;
 			const pz = z + Math.sin(angle) * distance;
 
@@ -64,8 +82,12 @@ export default class Outbreak {
 				continue;
 			}
 
-			for (let i = 0; i < GroupSize && this.herd.length < size; i++) {
+			for (let i = 0; i < GroupSize && this.herd.length < (isCalled ? total : size); i++) {
 				this.add(px + (this.random() - 0.5) * 3 * scale, pz + (this.random() - 0.5) * 3 * scale);
+
+				if (isCalled) {
+					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
+				}
 			}
 		}
 	}
@@ -78,6 +100,7 @@ export default class Outbreak {
 	public update(around: Around): boolean {
 		const {x, z, scale, seconds, crowd, player} = around;
 		this.struckAgo += seconds;
+		this.called = Math.max(0, this.called - seconds / CallFades);
 
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
 			Math.hypot(walker.x - x, walker.z - z) < PreyRange * scale;
@@ -148,10 +171,15 @@ export default class Outbreak {
 		}
 	}
 
-	/** A blow was swung, hit or miss: for a while the player is heard this far off, metres */
-	public noise(reach: number): void {
+	/** A blow was swung or a shot fired, hit or miss: for a while the player is heard this far off, metres */
+	public noise(reach: number, x: number, z: number): void {
 		this.struckAgo = 0;
 		this.struckNoise = reach;
+
+		if (reach >= LoudNoise) {
+			this.called = Math.min(MaxCalled, this.called + CalledByShot);
+			this.callFrom = {x, z};
+		}
 	}
 
 	/** A blow landing on one of the herd. True when it is down */

@@ -297,5 +297,67 @@
 		"path": "styles/taiwan/lowpoly/house_parts/utilities/water_tank_flat.glb",
 		"local": "/models/water_tank_flat.glb",
 		"sockets": {}
+	},
+	"skirting": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/skirting.glb",
+		"local": "/models/skirting.glb",
+		"sockets": {}
+	},
+	"door_frame": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/door_frame.glb",
+		"local": "/models/door_frame.glb",
+		"sockets": {}
+	},
+	"shutter_curtain": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb",
+		"local": "/models/shutter_curtain.glb",
+		"sockets": {}
+	},
+	"shutter_frame": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_frame.glb",
+		"local": "/models/shutter_frame.glb",
+		"sockets": {}
+	},
+	"room_open": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/room_open.glb",
+		"local": "/models/room_open.glb",
+		"sockets": {
+			"window_half": [
+				[
+					1.1,
+					1,
+					-12,
+					180
+				]
+			],
+			"stairs": [
+				[
+					1.635,
+					0.15,
+					-7.6,
+					180
+				]
+			]
+		}
+	},
+	"stairs": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/stairs.glb",
+		"local": "/models/stairs.glb",
+		"sockets": {}
+	},
+	"stair_rail": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb",
+		"local": "/models/stair_rail.glb",
+		"sockets": {}
+	},
+	"floor_rail": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb",
+		"local": "/models/floor_rail.glb",
+		"sockets": {}
+	},
+	"rail_post": {
+		"path": "styles/taiwan/lowpoly/house_parts/interior/rail_post.glb",
+		"local": "/models/rail_post.glb",
+		"sockets": {}
 	}
 }

@@ -814,6 +814,8 @@ export default class WalkCollision {
 			let px = localX;
 			let pz = localZ;
 
+			// More than one pass: pushed out of one wall in a corner, the person can land inside the next
+			for (let pass = 0; pass < 3; pass++) {
 			for (const {ax, az, bx, bz, bottom, top, isThere, thing} of walls) {
 				if (thing && thing.buffer[thing.at + 3] === 0) {
 					continue;
@@ -838,7 +840,14 @@ export default class WalkCollision {
 				if (distance > 1e-6 && distance < radius) {
 					px += offsetX / distance * (radius - distance);
 					pz += offsetZ / distance * (radius - distance);
+				} else if (distance <= 1e-6) {
+					// Dead centre on the wall line: out along its normal, either side beats inside the wall
+					const length = Math.hypot(dx, dz) || 1;
+
+					px += -dz / length * radius;
+					pz += dx / length * radius;
 				}
+			}
 			}
 
 			point.x = tile.position.x + px;

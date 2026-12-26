@@ -44,6 +44,63 @@ $steel: rgba(30, 32, 36, 0.86);
 		font-weight: bold;
 	}
 
+	// the entries of the home page: words only, the chosen one on a stroke of brick-orange paint
+	button.item {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: clamp(40px, 8vh, 62px);
+		padding: 4px 14px 4px 36px;
+		font-size: clamp(20px, 4.2vh, 34px);
+		font-weight: 900;
+		letter-spacing: 3px;
+		white-space: nowrap;
+		text-align: left;
+		color: #fff;
+		text-shadow: 0 2px 6px #000;
+		background: none;
+		border: 0;
+
+		&:disabled {
+			color: #8d8d8d;
+		}
+	}
+
+	button.selected::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		background: linear-gradient(90deg, #b9491f 0, #c4532a 60%, rgba(185, 73, 31, 0.85));
+		// ragged, as a brush leaves it
+		clip-path: polygon(1% 18%, 7% 7%, 19% 13%, 34% 4%, 52% 10%, 68% 3%, 83% 11%, 97% 6%, 93% 24%, 100% 33%,
+			94% 46%, 99% 60%, 92% 68%, 96% 88%, 81% 85%, 70% 96%, 53% 89%, 37% 97%, 22% 88%, 8% 94%, 2% 80%,
+			5% 63%, 0 49%, 4% 36%);
+	}
+
+	button.selected::after {
+		content: '\25B6\FE0E';
+		position: absolute;
+		left: 12px;
+		font-size: 0.55em;
+	}
+
+	button.item small {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		letter-spacing: 1px;
+		opacity: 1;
+
+		svg {
+			width: 13px;
+			height: 13px;
+		}
+	}
+
 	small {
 		display: block;
 		font-size: 12px;
@@ -75,6 +132,13 @@ $steel: rgba(30, 32, 36, 0.86);
 	height: 100%;
 }
 
+// the left side darkened, so that the words can be read
+.shade {
+	position: fixed;
+	inset: 0;
+	background: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0, rgba(0, 0, 0, 0.65) 24%, transparent 55%);
+}
+
 .sign {
 	position: absolute;
 	left: 3.7%;
@@ -98,15 +162,27 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 }
 
-.buttons {
+// the home page: one column on the left, under the sign (in the picture it ends 15.9 % of the picture's width down);
+// the right side is left to the picture
+.column {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(3.7% + env(safe-area-inset-left));
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
+	align-items: flex-start;
 	justify-content: center;
-	gap: 10px;
+	gap: clamp(6px, 1.6vh, 14px);
+	width: clamp(230px, 26vw, 340px);
+	padding: calc(0.159 * max(100vw, 177.78vh)) 0 calc(8px + env(safe-area-inset-bottom));
+}
 
-	button {
-		min-width: 148px;
-	}
+.entries {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(2px, 1vh, 10px);
+	width: 100%;
 }
 
 .games {
@@ -125,6 +201,7 @@ $steel: rgba(30, 32, 36, 0.86);
 	align-items: center;
 	gap: 10px;
 	font-size: 13px;
+	white-space: nowrap;
 	text-shadow: 0 1px 4px #000;
 }
 
@@ -263,6 +340,10 @@ $steel: rgba(30, 32, 36, 0.86);
 		min-height: 36px;
 	}
 
+	.menu button.item {
+		min-height: 38px;
+	}
+
 	.card {
 		line-height: 1.4;
 
@@ -297,8 +378,8 @@ $steel: rgba(30, 32, 36, 0.86);
 		width: 197.4vh;
 		max-width: none;
 		bottom: 0;
-		// 33.5 % of the picture is where he stands
-		left: calc(50vw - 66vh);
+		// 33.5 % of the picture is where he stands: right of the column of entries
+		left: calc(70vw - 66vh);
 		-webkit-mask-image: linear-gradient(transparent 28%, #000 33%);
 		mask-image: linear-gradient(transparent 28%, #000 33%);
 	}
@@ -327,8 +408,13 @@ $steel: rgba(30, 32, 36, 0.86);
 		flex-basis: 0;
 	}
 
-	.home .buttons {
-		flex-direction: column;
-		width: min(260px, 100%);
+	.column {
+		justify-content: flex-end;
+		width: min(250px, 66vw);
+		padding-bottom: calc(14px + env(safe-area-inset-bottom));
+	}
+
+	.shade {
+		background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0, rgba(0, 0, 0, 0.6) 45%, transparent 82%);
 	}
 }

@@ -119,10 +119,19 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 	</div>;
 };
 
+type Entry = 'continue' | 'start' | 'zombie' | 'settings';
+
+const Lock: React.FC = () => <svg viewBox={'0 0 16 16'} aria-hidden={true}>
+	<path d={'M4.5 7V5a3.5 3.5 0 0 1 7 0v2'} fill={'none'} stroke={'currentColor'} strokeWidth={1.8}/>
+	<rect x={2.5} y={7} width={11} height={8} rx={1} fill={'currentColor'}/>
+</svg>;
+
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
+	// the entry with the brush stroke under it: the one last pointed at, at first the first one
+	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
 		try {
 			return listGames(getGameStorage());
@@ -155,6 +164,13 @@ const MenuScreen: React.FC = () => {
 
 	const close = (): void => setOpen(false);
 
+	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
+		className: (selected ?? (games.length > 0 ? 'continue' : 'start')) === name
+			? `${classes.item} ${classes.selected}` : classes.item,
+		onPointerEnter: (): void => setSelected(name),
+		onFocus: (): void => setSelected(name)
+	});
+
 	const begin = (who: Who): void => {
 		const [, lat, lon] = describeLife(who).town;
 
@@ -184,19 +200,23 @@ const MenuScreen: React.FC = () => {
 		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328) */}
 		{page !== 'choose' && <div className={classes.art}>
 			<img className={classes.scene} src={'reserved/home-bg.jpg'} alt={''} draggable={false}/>
+			{page === 'home' && <div className={classes.shade}/>}
 			<img className={classes.sign} src={'reserved/tin_sign_title.webp'} alt={'鐵皮末日'} draggable={false}/>
 		</div>}
-		{page === 'home' && <div className={classes.home}>
-			<div className={classes.buttons}>
+		{page === 'home' && <div className={classes.column}>
+			<div className={classes.entries}>
 				{games.length > 0 && <button
-					className={classes.main}
+					{...entry('continue')}
 					onClick={(): void => games.length === 1 ? goOn(games[0].index) : setPage('continue')}
 				>
 					繼續
 				</button>}
-				<button className={games.length > 0 ? '' : classes.main} onClick={(): void => setPage('choose')}>開始生存</button>
-				<button disabled>扮演喪屍<small>還沒開放</small></button>
-				<button onClick={(): void => setSettings(true)}>設定</button>
+				<button {...entry('start')} onClick={(): void => setPage('choose')}>開始生存</button>
+				<button className={classes.item} disabled>
+					扮演喪屍
+					<small><Lock/>尚未開放</small>
+				</button>
+				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>
 			<a className={classes.credit} href={'https://www.openstreetmap.org/copyright'} target={'_blank'} rel={'noreferrer'}>

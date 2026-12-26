@@ -1,6 +1,7 @@
 // The book of the outbreak (#5): one page for each cell of about 600 m, in shares of its people. A page is only
 // opened when somebody comes there, and is then brought up to date at once, however long it has been: there is no
 // limit. Same seed, same day, same page on every device. Every number is 估.
+import {Tuning} from "./tuning";
 
 /** Degrees, about 600 m each way in Taiwan */
 const CellLat = 0.0054;
@@ -17,8 +18,6 @@ export const Sheltered = 0.1;
 const Quiet = 1e-4;
 /** 估：一格住幾個人，打倒一隻算掉多少 */
 export const CellPeople = 1500;
-/** 估：現實過多久，遊戲裡過一天（離開的時候） */
-export const AwayMsPerDay = 3600 * 1000;
 
 export interface Page {
 	/** The day it was brought up to */
@@ -98,7 +97,7 @@ export function fateOf(page: Page, id: string): Fate {
 }
 
 /** Days that went by while the player was away */
-export const daysAway = (savedAt: number, now: number): number => Math.max(0, now - savedAt) / AwayMsPerDay || 0;
+export const daysAway = (savedAt: number, now: number): number => Math.max(0, now - savedAt) / (Tuning.game.awaySecondsPerDay * 1000) || 0;
 
 /** Only well-formed pages of a saved book */
 export function readLedger(raw: any): Ledger {

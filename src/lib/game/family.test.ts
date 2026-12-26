@@ -1,4 +1,4 @@
-import {feedFamily, isHungry, MealsADay, parkingSpot, standingSpots} from "./family";
+import {feedFamily, isHungry, mealsADay, parkingSpot, standingSpots} from "./family";
 
 test('each of them eats from what is put away as much as the player does', () => {
 	const table = {owed: 0};
@@ -9,7 +9,7 @@ test('each of them eats from what is put away as much as the player does', () =>
 		eaten += feedFamily(table, stash, 2, 1, 100);
 	}
 
-	expect(eaten).toBe(Math.floor(2 * 3 * MealsADay));
+	expect(eaten).toBe(Math.floor(2 * 3 * mealsADay()));
 	expect(stash.meals).toBe(10 - eaten);
 	expect(isHungry(table, stash)).toBe(false);
 });

@@ -12,6 +12,7 @@ import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
+import ModelLibrary from "~/app/world/ModelLibrary";
 import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
 import {describeStatus, HungryAt} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
@@ -260,6 +261,14 @@ export default class PeopleSystem extends System {
 	private isOver: boolean = false;
 
 	public postInit(): void {
+		// a new game was made before the config came: what one sets out with follows it
+		ModelLibrary.tuned.then(() => {
+			if (!this.saved && !isDebugMode && this.survivor.lived === 0) {
+				const {meals, money} = createSurvivor();
+				Object.assign(this.survivor, {meals, money});
+			}
+		});
+
 		// a phone may drop the page any time after it goes to the background
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState === 'hidden') {

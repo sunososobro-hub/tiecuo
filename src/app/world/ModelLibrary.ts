@@ -7,6 +7,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+import {applyTuning} from "~/lib/game/tuning";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -55,16 +56,19 @@ export default new class ModelLibrary {
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
 	public ready: Promise<void> = Promise.resolve();
+	/** The config on R2 has come or been given up on: `Tuning` holds what it says */
+	public tuned: Promise<void> = Promise.resolve();
 
 	public connect(): void {
-		this.ready = Promise.all([
-			this.fetchFileList().catch(e => {
-				console.error('Model library is not available, using bundled copies of everything', e);
-			}),
-			this.fetchSwaps().catch(e => {
-				console.warn('No list of swapped models, using the usual ones', e);
-			})
-		]).then(() => undefined);
+		// the list is asked for first, as before
+		const list = this.fetchFileList().catch(e => {
+			console.error('Model library is not available, using bundled copies of everything', e);
+		});
+
+		this.tuned = this.fetchSwaps().catch(e => {
+			console.warn('No config on R2, using the usual models and numbers', e);
+		});
+		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
 
 	public getImageNames(): string[] {
@@ -211,9 +215,11 @@ export default new class ModelLibrary {
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model */
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, or a number under `tuning` */
 	private async fetchSwaps(): Promise<void> {
-		const {models} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, tuning} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+
+		applyTuning(tuning);
 
 		// An entry is a path, or {path, min, max, sockets} when the swapped model's size or mounts differ
 		for (const [name, entry] of Object.entries(models as Record<string, any>)) {

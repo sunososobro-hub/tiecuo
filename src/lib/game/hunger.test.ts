@@ -1,4 +1,5 @@
-import {createSurvivor, describeSurvivor, eat, isDead, passTime, StartMeals} from "./hunger";
+import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "./hunger";
+import {Tuning} from "./tuning";
 
 const day = 100;
 
@@ -16,7 +17,7 @@ test('eating fills up, until nothing is left to eat', () => {
 	const survivor = createSurvivor();
 	passTime(survivor, 120, day);
 
-	for (let i = 0; i < StartMeals; i++) {
+	for (let i = 0; i < Tuning.game.startMeals; i++) {
 		expect(eat(survivor)).toBe(true);
 	}
 

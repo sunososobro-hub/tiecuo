@@ -101,6 +101,11 @@ const Minimap: React.FC = () => {
 	}, []);
 
 	useEffect(() => {
+		// the canvas is only there while the map is shown
+		if (!shown) {
+			return undefined;
+		}
+
 		const context = canvas.current.getContext('2d');
 		const tiles = new Map<string, Shapes>();
 
@@ -270,10 +275,6 @@ const Minimap: React.FC = () => {
 			context.stroke();
 			context.fill();
 		};
-
-		if (!shown) {
-			return undefined;
-		}
 
 		const timer = window.setInterval(draw, 100);
 

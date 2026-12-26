@@ -192,3 +192,10 @@
 		bottom: 124px !important;
 	}
 }
+
+// With a mouse: clear of the version number, the mute button and the small map at the right
+@media (pointer: fine) {
+	:global(body.walking .story-news) {
+		right: 200px !important;
+	}
+}

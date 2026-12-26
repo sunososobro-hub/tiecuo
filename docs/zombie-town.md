@@ -78,6 +78,15 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 離開時現實 1 小時算 1 個遊戲天（`AwayMsPerDay`）；玩家自己的飢餓和傷不算時間
 - 還沒做：玩家當殭屍（第二版）、避難所、窗戶亮燈
 
+## 打鬥和槍（#37，2026-12-26；數字都是估的）
+- 按鍵：滑鼠左鍵、R 或「揮／射」鈕打，X 換手上的，J 拿，Z 在家拿出來。準星只有拿槍、第一人稱才有
+- 近戰：菜刀、球棒（房子）、棍子（五金行），耗體力，18～20 公尺內聽得到
+- 槍：第一天天黑後才拿得到（之前有人值班）。派出所 1 把手槍 12 發，營區 2 把步槍 10 發，站到 25／60 公尺內按 J；位置是 OSM 的，小地圖有「警」「營」。店裡帳上更多的鎖在槍櫃裡。子彈只減不補，存檔會記
+- 一槍一隻，要對準（高低也算），牆擋得住。手槍 45 公尺、步槍 80 公尺內的殭屍會一路走過來，再從 42～60 公尺外多引 2 隻（最多 8，慢慢散）。營區 150 公尺內多 6 隻
+- 規則：`lib/game/guns.ts`、`fight.ts`、`arms.ts`；手勢、揮法、後座：`app/world/hands/heldWeapon.ts`；火光：`app/three/hands.ts`
+- 模型都在 meshmoor：手的四種手勢 `tools/cruise/hand_grips.py`，槍 `tools/firearms.py`；聲音 `fight_*`
+- 拍圖：`SAVE='{"arms":{"pistol":1},"rounds":{"pistol":12}}' KEYS=KeyR`（`tools/preview.mjs`）；圖 `shots/guns.jpg`
+
 ## 模型現況
 - 路邊設施 10 件、機具 3 件、樹的平面圖：在 meshmoor，推 `main` 會自動送 R2
 - 房子：零件做好了（23 件，meshmoor `styles/taiwan/lowpoly/house_parts/`，拼法在那個畫風的 README）。樣品街在 `/street/`。地圖沿路自動長的透天厝已經用這些零件（`map-rules.md`）；OpenStreetMap 原本就有畫的房子還是 `buildingStyle.ts` 的方塊

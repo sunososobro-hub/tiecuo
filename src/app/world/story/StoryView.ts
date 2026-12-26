@@ -42,7 +42,11 @@ export default class StoryView {
 	/** The button or X: something else in the hands */
 	public onSwitch: () => void = () => {};
 
+	/** Where a gun points: the middle of the picture */
+	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
+
 	public constructor() {
+		this.aim.className = 'story-aim';
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
 		this.status.className = `${styles.status} game-status`;
@@ -134,17 +138,24 @@ export default class StoryView {
 
 	public hideStatus(): void {
 		this.status.hidden = this.details.hidden = true;
+		this.aim.style.display = 'none';
 
 		for (const key of this.keys) {
 			this.dock.hide(key);
 		}
 	}
 
-	/** The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player */
-	public showFight(held: string | null, isNear: boolean, hasChoice: boolean): void {
+	/**
+	 * The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player.
+	 * A gun is aimed: `isAiming` shows where
+	 */
+	public showFight(held: string | null, {isNear, hasChoice, isGun, isAiming}: {
+		isNear: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean;
+	}): void {
 		const isAlive = held !== null;
 
-		this.showAction('R', isAlive && isNear ? '揮' : null, () => this.onSwing(), isAlive);
+		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
+		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => this.onSwing(), isAlive);
 		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? `換掉${held}` : null, () => this.onSwitch(), isAlive);
 	}
 

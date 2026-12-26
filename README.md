@@ -14,6 +14,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 跑起來 | `npm ci`，然後 `npm run dev` |
 | 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
+| 換主角（或之後其他固定角色）的長相 | 改 `src/app/world/people/characters.ts` 那一行；模型要有 `people_clips` 的骨頭名稱、靜止時不轉、一張圖包在檔案裡（產生器 meshmoor `tools/hero/hero.py`） |
 | 房門、招牌匯出成 GLB | `node tools/export_models.mjs <資料夾>`（要放進 meshmoor，#204） |
 | 合成音效匯出成 WAV | `node tools/export_sounds.mjs <資料夾>`（放在 meshmoor `base/sfx/`；改了數字要重出、推上去、更新 `src/street/sounds.js` 的 `SFX_COMMIT`） |
 | 加貼圖 | 放進 meshmoor `base/textures/`，登記在 `resources.json` 和 `libraryTextures.json`，跑 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py` |

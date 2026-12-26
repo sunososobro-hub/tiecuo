@@ -50,6 +50,13 @@ export default class WalkSounds {
 		this.button.textContent = this.sounds.quiet ? '開聲音' : '靜音';
 	}
 
+	/** The sounds of a blow, at the player's own hands */
+	public fight(names: string[]): void {
+		for (const name of names) {
+			this.sounds.fight(name);
+		}
+	}
+
 	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
 		const {x, z} = this.getPosition();
 

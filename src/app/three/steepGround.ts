@@ -24,9 +24,9 @@ const NetSize = 0.45;
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
  * the two sides instead. at: place in meters, height: meters, slope: rise per meter towards x and z,
- * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB) and how much of it is steep.
+ * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB), how much of it is steep, and how much of that is made by people.
  */
-export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any} {
+export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any; wall: any} {
 	// The wall facing x shows z and height, the wall facing z shows x and height
 	const alongX = getGroundPlace(vec2(at.y, height).toVar());
 	const alongZ = getGroundPlace(vec2(at.x, height).toVar());
@@ -35,6 +35,7 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 		.add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.15));
 	const amount = smoothstep(0.45, 1.1, steepness).mul(smoothstep(0.75, 0.95, usage).oneMinus()).toVar();
 	const color = vec3(0).toVar();
+	const wall = float(0).toVar();
 
 	If(amount.greaterThan(0), () => {
 		const weights = slope.mul(slope).toVar();
@@ -110,11 +111,12 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			// Which of the four, in long stretches
 			const made = mix(sprayed, lattice, smoothstep(0.48, 0.52, groundNoise(at.div(31).add(5))));
 			const walled = mix(made, retaining, smoothstep(0.58, 0.62, groundNoise(at.div(43).add(71))));
-			const wall = mix(walled, netted, smoothstep(0.6, 0.64, groundNoise(at.div(29).add(38))));
+			const built = mix(walled, netted, smoothstep(0.6, 0.64, groundNoise(at.div(29).add(38))));
 
-			color.assign(mix(color, wall.mul(streak.oneMinus()), beside));
+			color.assign(mix(color, built.mul(streak.oneMinus()), beside));
+			wall.assign(beside);
 		});
 	});
 
-	return {color, amount};
+	return {color, amount, wall};
 }

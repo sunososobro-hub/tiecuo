@@ -40,7 +40,10 @@
 | 名稱 | README、網頁標題、載入畫面等處的《鐵皮末日》 | 名稱本身 |
 | logo | `src/resources/images/favicon.png` | 網站小圖（Gemini 生成，so 哥選定） |
 
-招牌角色、音樂、主視覺：倉庫裡目前沒有這類檔案。主角模型在 meshmoor，是 CC0；`src/app/world/people/characters.ts` 只寫路徑。音效是程式合成的，不是音樂。`shots/`、`docs/shots/` 是開發截圖，不是主視覺。
+| 主視覺 | `src/resources/reserved/home-bg.jpg` | 整張圖（首頁底圖，Gemini 生成） |
+| logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《鐵皮末日》招牌） |
+
+招牌角色、音樂：倉庫裡目前沒有這類檔案。主角模型在 meshmoor，是 CC0；`src/app/world/people/characters.ts` 只寫路徑。音效是程式合成的，不是音樂。`shots/`、`docs/shots/` 是開發截圖，不是主視覺。
 
 ---
 

@@ -9,10 +9,21 @@ import RoadBuilder, {RoadSide} from "~/lib/tile-processing/tile3d/builders/RoadB
 import {projectGeometryOnTerrain, projectLineOnTerrain} from "~/lib/tile-processing/tile3d/builders/utils";
 import FenceBuilder from "~/lib/tile-processing/tile3d/builders/FenceBuilder";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {appendArrayInPlace} from "~/lib/tile-processing/utils";
 
 /** Added to the texture of an area in its fringe, see addFringe and projected.frag */
 const FringeTextureFlag = 128;
+
+const SoftGrounds: number[] = [
+	ProjectedTextures.Water, ProjectedTextures.Shore, ProjectedTextures.ManicuredGrass, ProjectedTextures.Rock,
+	ProjectedTextures.Sand, ProjectedTextures.Garden, ProjectedTextures.Soil, ProjectedTextures.Grass,
+	ProjectedTextures.ForestFloor, ProjectedTextures.Farmland0, ProjectedTextures.Farmland1, ProjectedTextures.Farmland2
+];
+
+/** Plants, soil and water end where a road is cut into the land; what is paved goes on */
+const isSoftGround = (textureId: number): boolean =>
+	SoftGrounds.includes(textureId) || SoftGrounds.includes(textureId - FringeTextureFlag);
 
 export default class Tile3DProjectedGeometryBuilder {
 	private readonly arrays: {
@@ -54,7 +65,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			isOriented = false,
 			stretch = false,
 			orientation = SurfaceBuilderOrientation.Along,
-			addUsageMask
+			addUsageMask,
+			isPlanted = false
 		}: {
 			height: number;
 			textureId: number;
@@ -63,6 +75,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			stretch?: boolean;
 			orientation?: SurfaceBuilderOrientation;
 			addUsageMask?: boolean;
+			/** Grass that somebody put on the road itself: it does not end where the ground is made */
+			isPlanted?: boolean;
 		}
 	): void {
 		const surface = SurfaceBuilder.build({
@@ -77,7 +91,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			position: surface.position,
 			uv: surface.uv,
 			textureId: textureId,
-			height: height
+			height: height,
+			isSoft: !isPlanted && isSoftGround(textureId)
 		});
 
 		if (addUsageMask) {
@@ -251,15 +266,17 @@ export default class Tile3DProjectedGeometryBuilder {
 			position,
 			uv,
 			textureId,
-			height = 0
+			height = 0,
+			isSoft = isSoftGround(textureId)
 		}: {
 			position: number[];
 			uv: number[];
 			textureId: number;
 			height?: number;
+			isSoft?: boolean;
 		}
 	): void {
-		const projected = projectGeometryOnTerrain({position, uv, height});
+		const projected = projectGeometryOnTerrain({position, uv, height, isSoft});
 
 		appendArrayInPlace(this.arrays.position, projected.position);
 		appendArrayInPlace(this.arrays.uv, projected.uv);
@@ -268,7 +285,8 @@ export default class Tile3DProjectedGeometryBuilder {
 		const vertexCount = projected.position.length / 3;
 
 		for (let i = 0; i < vertexCount; i++) {
-			this.arrays.normal.push(0, 1, 0);
+			// x: how much of the ground is made here (earthworksCutter); what grows on the land ends there
+			this.arrays.normal.push(projected.share[i], 1, 0);
 			this.arrays.textureId.push(textureId);
 		}
 	}

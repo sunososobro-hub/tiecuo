@@ -2,14 +2,14 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 178 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 185 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
 - 貼圖、音效、樣品街不在這張表。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
-## 地圖上的東西、店面、公共建築（70）
+## 地圖上的東西、店面、公共建築（78）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -32,6 +32,14 @@
 | `betelPalm` | 檳榔樹 | `styles/taiwan/lowpoly/nature/betel_palm_mid.glb` |
 | `banana` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_mid.glb` |
 | `bananaFar` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_far.glb` |
+| `rice` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_mid.glb` |
+| `riceFar` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_far.glb` |
+| `acacia` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_mid.glb` |
+| `acaciaFar` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_far.glb` |
+| `riverRocks` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_mid.glb` |
+| `riverRocksFar` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_far.glb` |
+| `giantTaro` | 姑婆芋 | `styles/taiwan/lowpoly/nature/giant_taro_mid.glb` |
+| `giantTaroFar` | 姑婆芋 | `styles/taiwan/lowpoly/nature/giant_taro_far.glb` |
 | `flowerPot` | 大花盆 | `styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb` |
 | `windTurbine` | 風力發電機（1 公尺高，遊戲自己放大） | `styles/taiwan/lowpoly/machines/wind_turbine.glb` |
 | `steelFloorNet` | 鋼骨樓層（防塵網） | `styles/taiwan/lowpoly/construction/site_floor_net.glb` |

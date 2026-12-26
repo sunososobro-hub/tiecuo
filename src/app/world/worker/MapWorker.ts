@@ -6,6 +6,8 @@ import {measure} from "~/app/three/timing";
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
+	/** Roads are cut into the land, which only the new engine draws */
+	hasEarthworks: boolean;
 	isForestDense: boolean;
 }
 

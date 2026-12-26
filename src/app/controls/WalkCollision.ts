@@ -23,9 +23,10 @@ const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
+const AcaciaBox = [0.25, 0.25, 3] as const;
 /** The cones can be walked over */
 const Boxes: Record<string, readonly [number, number, number]> = {
-	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox,
+	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox,
 	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
 };
 /** Farther than this from a building nothing stands in the way of its door, in meters */
@@ -64,6 +65,8 @@ interface Wall {
 	top: number;
 	/** Only in the way while the door is this way: shut, or open into the room */
 	door?: {state: DoorState; whenOpen: boolean};
+	/** A thing that can be taken away: its place in the instance buffer of its tile */
+	thing?: {buffer: Float32Array; at: number};
 }
 
 /** A triangle seen from above, with the height of each corner */
@@ -209,7 +212,14 @@ function addDoor(grid: Grid, {state, hingeX: ax, hingeZ: az, alongX, alongZ, inX
 }
 
 /** A thing standing at the point: four walls around its footprint */
-function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, number, number], x: number, y: number, z: number, scale: number, rotation: number): void {
+function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, number, number], buffer: Float32Array, at: number): void {
+	// taken away with a scale of 0, and put back with what it had: the size is the one at the time of building
+	const [x, y, z, scale, rotation] = buffer.subarray(at, at + 5);
+
+	if (scale === 0) {
+		return;
+	}
+
 	const fx = Math.sin(rotation) * scale;
 	const fz = Math.cos(rotation) * scale;
 	const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => (
@@ -219,7 +229,7 @@ function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, n
 	corners.forEach(([ax, az], i) => {
 		const [bx, bz] = corners[(i + 1) % corners.length];
 
-		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: y + height * scale}, [ax, bx], [az, bz]);
+		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: y + height * scale, thing: {buffer, at}}, [ax, bx], [az, bz]);
 	});
 }
 
@@ -353,14 +363,14 @@ export default class WalkCollision {
 
 			if (box) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
-					addBox(grid, box, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+					addBox(grid, box, rawLOD0, i);
 				}
 			}
 
 			// Trees have their picture's number after the rotation, and their scale is their height, not a factor of the model
 			if (name === 'tree') {
 				for (let i = 0; i < rawLOD0.length; i += 6) {
-					addBox(grid, TrunkBox, rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], 1, rawLOD0[i + 4]);
+					addBox(grid, TrunkBox, new Float32Array([rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], 1, rawLOD0[i + 4]]), 0);
 				}
 			}
 
@@ -728,7 +738,11 @@ export default class WalkCollision {
 			let px = localX;
 			let pz = localZ;
 
-			for (const {ax, az, bx, bz, bottom, top, door} of walls) {
+			for (const {ax, az, bx, bz, bottom, top, door, thing} of walls) {
+				if (thing && thing.buffer[thing.at + 3] === 0) {
+					continue;
+				}
+
 				if (door && door.state.isOpen !== door.whenOpen) {
 					continue;
 				}
@@ -785,7 +799,11 @@ export default class WalkCollision {
 				grid.walls.get(key)?.forEach(wall => walls.add(wall));
 			}
 
-			for (const {ax: wx, az: wz, bx, bz, bottom, top, door} of walls) {
+			for (const {ax: wx, az: wz, bx, bz, bottom, top, door, thing} of walls) {
+				if (thing && thing.buffer[thing.at + 3] === 0) {
+					continue;
+				}
+
 				if (!isClear || door && door.state.isOpen !== door.whenOpen) {
 					continue;
 				}

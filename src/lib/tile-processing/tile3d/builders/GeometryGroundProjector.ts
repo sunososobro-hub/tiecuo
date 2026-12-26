@@ -9,20 +9,23 @@ export default class GeometryGroundProjector {
 			attributes,
 			tileSize,
 			segmentCount,
-			height = 0
+			height = 0,
+			onCell
 		}: {
 			triangle: [number, number][];
 			attributes: {[name: string]: [number, number][]};
 			tileSize: number;
 			segmentCount: number;
 			height?: number;
+			/** Asked for every square under the triangle; true leaves that square to the caller */
+			onCell?: (x: number, z: number) => boolean;
 		}
 	): {
 		position: Float32Array;
 		attributes: {[name: string]: Float32Array};
 	} {
 		const triangleNormalized = this.normalizeTriangle(triangle, tileSize);
-		const groundTriangles = this.getIntersectingGroundTrianglesForTriangle(triangleNormalized, segmentCount);
+		const groundTriangles = this.getIntersectingGroundTrianglesForTriangle(triangleNormalized, segmentCount, onCell);
 		const flatTriangle = triangleNormalized.flat();
 
 		const positionArrays: Float32Array[] = [];
@@ -150,7 +153,11 @@ export default class GeometryGroundProjector {
 		]);
 	}
 
-	private static getIntersectingGroundTrianglesForTriangle(triangle: [number, number][], segmentCount: number): [number, number][][] {
+	private static getIntersectingGroundTrianglesForTriangle(
+		triangle: [number, number][],
+		segmentCount: number,
+		onCell: (x: number, z: number) => boolean = (): boolean => false
+	): [number, number][][] {
 		const groundTriangles: [number, number][][] = [];
 		const coveredTiles = MathUtils.getTilesUnderTriangle(
 			triangle,
@@ -160,6 +167,10 @@ export default class GeometryGroundProjector {
 		);
 
 		for (const tilePos of coveredTiles) {
+			if (onCell(tilePos.x, tilePos.y)) {
+				continue;
+			}
+
 			groundTriangles.push(
 				this.getTriangle(tilePos.x, tilePos.y, 0, segmentCount),
 				this.getTriangle(tilePos.x, tilePos.y, 1, segmentCount)

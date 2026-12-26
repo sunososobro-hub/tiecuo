@@ -26,6 +26,7 @@ import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
+import {FineRings} from "~/app/three/ringGrid";
 import MapLight from "~/app/three/light";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
@@ -68,7 +69,10 @@ const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
 const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
-const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
+const WithoutShadow = ['shrubbery', 'flowerPot', 'wire', 'rice', 'riceFar'];
+
+/** Cars and scooters, and who rides them: they lean with the road */
+const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 
 /** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
 const WorkTime = 4;
@@ -119,7 +123,7 @@ export default class ThreeRenderSystem extends System {
 	public readonly world: any = new THREE.Group();
 	private parts: ThreePart[] = [];
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
-	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
+	public readonly view: ViewUniforms = createViewUniforms(FineRings + Config.TerrainRingCount);
 	private light: MapLight;
 	public shadows: any = null;
 	private lensKey: string = '';
@@ -155,6 +159,7 @@ export default class ThreeRenderSystem extends System {
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
+	private readonly wheelMaterials: Map<ImageBitmap, any> = new Map();
 	/** Leaves cut out of a picture, near and far */
 	private readonly foliageMaterials: Map<ImageBitmap, any>[] = [new Map(), new Map()];
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
@@ -334,7 +339,9 @@ export default class ThreeRenderSystem extends System {
 		add(river, water);
 		add(ground, fence, true);
 		add(instance(InstanceStructure.Tree), tree, true);
-		add(instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic), true);
+		[false, true].forEach(isOnWheels => add(
+			instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
+		));
 		add(instance(InstanceStructure.Advanced), wire);
 
 		this.warmup.prepare(samples).then(() => {
@@ -366,7 +373,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private createTerrain(): void {
-		const mesh = new THREE.Mesh(createTerrainGeometry(Config.TerrainRingCount), this.materials.terrain);
+		const mesh = new THREE.Mesh(createTerrainGeometry(FineRings + Config.TerrainRingCount), this.materials.terrain);
 
 		mesh.frustumCulled = false;
 		mesh.receiveShadow = true;
@@ -574,11 +581,11 @@ export default class ThreeRenderSystem extends System {
 
 	private updateGround(now: number): void {
 		const terrainSystem = this.systemManager.getSystem(TerrainSystem);
-		const {terrain} = this.systemManager.getSystem(SceneSystem).objects;
+		const {terrain, camera} = this.systemManager.getSystem(SceneSystem).objects;
 		const {maskOrigin} = terrainSystem;
 		const corner = MathUtils.tile2meters(maskOrigin.x, maskOrigin.y);
 
-		this.heights.update(terrain, now);
+		this.heights.update(terrain, camera.position, now);
 		this.heights.origins.forEach(({x, z}, i) => {
 			this.view.ringOrigins.array[i].set(x - this.pivot.x, z - this.pivot.y);
 		});
@@ -896,7 +903,7 @@ export default class ThreeRenderSystem extends System {
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
-				this.getInstanceMaterial(object, structure)
+				this.getInstanceMaterial(object, structure, OnWheels.test(name))
 			);
 
 			mesh.frustumCulled = false;
@@ -1047,7 +1054,7 @@ export default class ThreeRenderSystem extends System {
 		return materials.get(picture);
 	}
 
-	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure): any {
+	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure, isOnWheels: boolean): any {
 		if (structure === InstanceStructure.Tree) {
 			return this.materials.tree;
 		}
@@ -1062,7 +1069,9 @@ export default class ThreeRenderSystem extends System {
 			return this.getFoliageMaterial(object.picture, object.foliage === 2);
 		}
 
-		if (!this.pictureMaterials.has(picture)) {
+		const materials = isOnWheels ? this.wheelMaterials : this.pictureMaterials;
+
+		if (!materials.has(picture)) {
 			const texture = picture && new THREE.Texture(picture);
 
 			if (texture) {
@@ -1070,9 +1079,9 @@ export default class ThreeRenderSystem extends System {
 				texture.needsUpdate = true;
 			}
 
-			this.pictureMaterials.set(picture, this.materials.createInstance(texture ?? undefined));
+			materials.set(picture, this.materials.createInstance(texture ?? undefined, isOnWheels));
 		}
 
-		return this.pictureMaterials.get(picture);
+		return materials.get(picture);
 	}
 }

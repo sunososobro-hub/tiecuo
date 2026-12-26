@@ -1,3 +1,4 @@
+import {getFirstCell} from "~/lib/earthworks/EarthworksMap";
 import Tile from "../objects/Tile";
 import Frustum from "~/lib/core/Frustum";
 import Vec2 from "~/lib/math/Vec2";
@@ -83,8 +84,14 @@ export default class TileSystem extends System {
 				}
 
 				this.arrived.push(() => {
-					if (!tile.disposed) {
-						tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
+					if (tile.disposed) {
+						return;
+					}
+
+					tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
+
+					if (tile.earthworks) {
+						this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.earthworks.add(tile.earthworks, ...getFirstCell(x, y));
 					}
 				});
 			}
@@ -108,6 +115,10 @@ export default class TileSystem extends System {
 			if (tile) {
 				tile.tracker.release(tile);
 			}
+		}
+
+		if (tile.earthworks) {
+			heightProvider.earthworks.remove(tile.earthworks, ...getFirstCell(x, y));
 		}
 
 		tile.dispose();

@@ -62,6 +62,8 @@ const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */
 const StopGap = 3;
 const ScooterLength = 1.9;
+/** 估：走到車旁這麼近（離車中線，公尺），車就停下來等 */
+const HoldAside = 3;
 /** 爆發後還留在路邊的車佔幾成 */
 const LeftShare = 0.4;
 
@@ -225,13 +227,17 @@ export function placeCar(lane: Lane, car: Vehicle, scale: number, parked: boolea
 }
 
 /** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
-export function drive(lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null): void {
+export function drive(
+	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false
+): void {
 	for (const vehicle of lane.vehicles) {
 		const {x, z, heading} = place(lane, vehicle, scale, false);
 		const [dx, dz] = person ? [(person.x - x) / scale, (person.z - z) / scale] : [Infinity, Infinity];
 		const ahead = dx * Math.sin(heading) + dz * Math.cos(heading);
 		const aside = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
 		const blocked = person !== null && ahead > 0 && ahead < vehicle.length / 2 + StopGap && aside < 1.5 ||
+			// somebody walking up to its side: it waits, to be got into (#309)
+			isOnFoot && person !== null && Math.abs(ahead) < vehicle.length / 2 + 1 && aside < HoldAside ||
 			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
 				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap);
 

@@ -32,6 +32,7 @@ const CrouchButton: React.FC = () => {
 
 	return <button
 		className={styles.button + ' ' + styles.touchOnly}
+		data-crouch
 		aria-pressed={isCrouching}
 		onClick={(): void => {
 			actions.setCrouchToggled(!isCrouching);

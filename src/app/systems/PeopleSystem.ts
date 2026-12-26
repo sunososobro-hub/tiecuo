@@ -538,7 +538,8 @@ export default class PeopleSystem extends System {
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const indoors = ground !== null && collision.isIndoors(x, z, ground);
 		// behind nailed doors and windows one is neither seen nor heard
-		const player = walking && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
+		// shut in a car one is not seen (#309)
+		const player = walking && !controls.isInCar && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
 			moving: step > 0 && moved / step > HeardSpeed,
 			indoors
 		} : null;
@@ -686,7 +687,8 @@ export default class PeopleSystem extends System {
 		const isAiming = gun && this.systemManager.getSystem(ControlsSystem).isFirstPerson;
 		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
-		this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), {
+		// no hand is free at the wheel (#309)
+		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null : getHeldLabel(this.held, this.rounds), {
 			isNear: isNear || isAiming, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
 		});
 	}
@@ -714,7 +716,7 @@ export default class PeopleSystem extends System {
 	private swingNow(): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 
-		if (controls.walkState !== 'walking' || isDead(this.survivor)) {
+		if (controls.walkState !== 'walking' || controls.ride || isDead(this.survivor)) {
 			return;
 		}
 

@@ -1,5 +1,6 @@
 // Getting into a vehicle, driving it and getting out again (#309). Nothing here knows about this game: no imports, no drawing.
 // It is meant to move to partmoor as it is; each game only says how big and how fast its vehicles are and where one sits.
+// 自己寫 drive：這次工作拿不到 partmoor（403），搬過去之前先放這裡
 //
 // Ground plane x, z with y up, right-handed. `heading` 0 faces +z and turns towards +x (turning right makes it smaller).
 // Sizes, speeds and places in a `VehicleSpec` are meters; `scale` is how many units of the world make a meter.

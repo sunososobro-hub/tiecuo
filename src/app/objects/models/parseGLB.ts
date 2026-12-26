@@ -4,6 +4,8 @@ export interface GLBPart {
 	count: number;
 	/** The picture of its material, if it has one */
 	image?: {bytes: Uint8Array; type: string};
+	/** Or the picture is a file beside the model: its path from there */
+	imageURI?: string;
 }
 
 export interface GLBGeometry {
@@ -106,9 +108,13 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const uv: number[] = [];
 	const parts: GLBPart[] = [];
 
-	const readImage = (material: any): GLBPart['image'] => {
+	const readPicture = (material: any): any => {
 		const texture = gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index];
-		const image = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source];
+		return gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source];
+	};
+
+	const readImage = (material: any): GLBPart['image'] => {
+		const image = readPicture(material);
 
 		if (image?.bufferView === undefined) {
 			return undefined;
@@ -151,7 +157,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material])});
+		parts.push({start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material]),
+			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 
 		for (const index of primitiveIndices) {
 			indices.push(firstVertex + index);

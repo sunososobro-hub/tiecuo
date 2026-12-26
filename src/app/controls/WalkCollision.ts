@@ -23,7 +23,11 @@ const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
-const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
+/** The cones can be walked over */
+const Boxes: Record<string, readonly [number, number, number]> = {
+	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox,
+	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
+};
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */

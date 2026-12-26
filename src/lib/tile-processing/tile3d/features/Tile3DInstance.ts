@@ -7,6 +7,7 @@ import {
 	HouseRecipes
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
+import {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 /** Metres from the camera. A grove has over a thousand plants to the hectare, so the finer model is for the nearest ones only */
@@ -15,7 +16,7 @@ const BananaFarDistance = 700;
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | 'trafficLight' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | 'trafficLight' | RoadsideType | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors` */
 export type ScooterInstanceType = `scooter${number}`;
@@ -236,6 +237,30 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	trafficLight: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 700,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	streetLamp: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 700,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	transformerBox: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	mailboxPair: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	trafficCone: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 250,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

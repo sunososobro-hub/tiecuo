@@ -358,6 +358,7 @@ export default class MapMaterials {
 					return this.getPaint(at, up);
 			}
 
+			const place = getGroundPlace(at);
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
 			const picture = this.getGroundPicture(
 				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
@@ -376,8 +377,17 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			const color = picture.color.rgb.toVar();
+
+			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			If(id.equal(ProjectedTextures.Concrete), () => {
+				const yard = groundYard(at, float(0.5), place.pixel);
+
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+			});
+
 			return {
-				color: picture.color.rgb,
+				color,
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy)
 			};

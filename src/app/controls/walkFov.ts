@@ -22,3 +22,14 @@ export function getRunFov(speed: number, walkSpeed: number, runSpeed: number): n
 
 	return Math.round(run * RunExtraFov * 10) / 10;
 }
+
+/** A swing pushes the view in a little instead of switching to the eyes (#377):
+ *  degrees taken off the field of view at the moment of the blow */
+export const FightPushFov = -4;
+/** Seconds for that push to let go again */
+const FightPushSeconds = 0.35;
+
+/** One step of the fight push letting go: from FightPushFov back to 0, never past it */
+export function stepFightFov(fightFov: number, deltaTime: number): number {
+	return Math.min(0, fightFov - FightPushFov * deltaTime / FightPushSeconds);
+}

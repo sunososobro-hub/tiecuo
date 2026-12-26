@@ -109,6 +109,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
 - **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
 - 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
+- **身上的傷和繃帶**（#286）：`Cast.ts` 給每個人多一件 `worn`，是貼著前臂的一小片網格（partmoor 的 `wear`），跟身體用同一列骨架畫；貼圖是 meshmoor 的 `base/textures/skin/wounds.webp`。要加別的東西（臂章、手錶）照 `armWear.ts` 加一種。骨頭名字的 `.L` 是這個人自己的右手，寫文字時用 `Hurt.arm`，不要看骨頭名字。
 
 ## 跟舊引擎不一樣的地方
 

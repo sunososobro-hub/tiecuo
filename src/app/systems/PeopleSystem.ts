@@ -45,7 +45,11 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
 import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
-import {CaughtLines, InspectReach, InspectResult, neighbourWound, OffendedLines, SeenReach, SuspectLines} from "../../lib/game/inspect";
+import {
+	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
+} from "../../lib/game/inspect";
+import {nameOf, Sex} from "../../lib/game/names";
+import {armBone} from "../world/people/armWear";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -105,6 +109,13 @@ const getShare = (text: string): number => {
 	return (Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B) >>> 0) / 2 ** 32;
 };
 
+interface Speaker {
+	seed: number;
+	careful: boolean;
+	said?: number;
+	teased?: boolean;
+}
+
 /** How high above the feet a shot is aimed at, metres; how far off the middle it may be, radians beside the height of a body */
 const ChestHeight = 1.1;
 const HalfBody = 0.9;
@@ -131,6 +142,8 @@ export default class PeopleSystem extends System {
 	/** One object for every still picture: `objects[look][motion][frame]` */
 	private objects: Record<Motion, GenericInstancedObject[]>[] = [];
 	private tall: number[] = [];
+	/** What goes with a face when it gets a name */
+	private readonly faces: {sex: Sex; age: number}[] = [];
 	/** The player's own model, `hero[motion][frame]`; until it has come the player looks like one of the others */
 	private hero: Record<Motion, GenericInstancedObject[]> = null;
 	private crowd: Crowd = null;
@@ -155,6 +168,8 @@ export default class PeopleSystem extends System {
 	}
 	/** Whose hands have a bag in them */
 	private hands: {man: PartmoorMan; side: 'L' | 'R'; ground: number; scale: number}[] = [];
+	/** Bags put down for a moment */
+	private standing: PeopleSystem['bags'] = [];
 	private countWait: number = 0;
 	/** Doors and windows at home are nailed shut: the dead hear nothing of who is inside */
 	private boarded: boolean = false;
@@ -188,7 +203,7 @@ export default class PeopleSystem extends System {
 	/** Who the player is; nobody for a game from before one could choose */
 	private who: Who = null;
 	private saveWait: number = SaveEvery;
-	private speakers: Map<string, {seed: number; careful: boolean; lines?: string; said?: number; teased?: boolean}> = new Map();
+	private speakers: Map<string, Speaker> = new Map();
 	/** Neighbours whose sleeve has been looked under, and what was there */
 	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
 	/** Somebody has seen the player with medicine: they keep away and ask to see */
@@ -392,6 +407,7 @@ export default class PeopleSystem extends System {
 
 		await pace();
 		this.tall = bodies.models.map(person => person.tall);
+		this.faces.push(...bodies.models);
 		this.cast = new Cast(
 			bodies, masked, dead,
 			(x, z) => heights.getHeightGlobalInterpolated(x, z, true)
@@ -416,6 +432,7 @@ export default class PeopleSystem extends System {
 		const scene = this.systemManager.getSystem(SceneSystem);
 
 		this.tall = models.map(person => person.tall);
+		this.faces.push(...models);
 		this.objects = models.map((person, look) => {
 			const motions = {} as Record<Motion, GenericInstancedObject[]>;
 
@@ -710,40 +727,86 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
-		const index = this.crowd.walkers.findIndex(walker => (
-			!walker.hidden && Math.hypot(walker.x - x, walker.z - z) < TalkDistance * scale
-		));
+		const walker = this.findNear(x, z, TalkDistance * scale);
 
-		if (index === -1) {
+		if (!walker) {
 			return;
 		}
 
-		const {look, resident} = this.crowd.walkers[index];
+		const {look, resident} = walker;
+		const index = this.crowd.walkers.indexOf(walker);
 		// places in the crowd change hands, a neighbour stays the same one
-		const name = resident?.id ?? String(index);
-		// one in five of the easy ones has a cut on the hand and thinks nothing of it
-		const speaker = this.speakers.get(name) ??
-			{seed: index, careful: isCareful(look), lines: !isCareful(look) && index % 5 === 0 ? 'cut' : undefined};
-		this.speakers.set(name, speaker);
-		const checked = this.checked.get(name);
-		const lines = checked === 'caught' ? CaughtLines : checked ? OffendedLines : this.suspected ? SuspectLines : null;
+		const key = resident?.id ?? String(index);
+		const speaker: Speaker = this.speakers.get(key) ?? {seed: index, careful: isCareful(look)};
+		this.speakers.set(key, speaker);
+		const checked = this.checked.get(key);
+		// who has a wound that others can see talks about nothing else
+		const lines = checked === 'caught' ? CaughtLines : checked ? OffendedLines : this.suspected ? SuspectLines :
+			resident ? woundLines(this.armsOf(walker)) : null;
 		const hoards = !lines && this.survivor.meals >= Hoard && !speaker.careful && this.story.time < DAY && !speaker.teased;
+		const name = this.nameOf(walker);
 
 		if (lines) {
 			speaker.said = (speaker.said ?? speaker.seed) + 1;
-			this.view.say(lines[speaker.said % lines.length]);
+			this.view.say(lines[speaker.said % lines.length], name);
 		} else {
-			this.view.say(hoards ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker, this.story.stage()));
+			this.view.say(hoards ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker, this.story.stage()), name);
 		}
 
 		speaker.teased = speaker.teased || hoards;
 		this.talkWait = TalkPause;
 	}
 
+	/** The nearest of the neighbours within reach, map units */
+	private findNear(x: number, z: number, reach: number, fits: (walker: Walker) => boolean = (): boolean => true): Walker | null {
+		let found: Walker = null;
+
+		for (const walker of this.crowd.walkers) {
+			const distance = Math.hypot(walker.x - x, walker.z - z);
+
+			if (!walker.hidden && distance < reach && fits(walker)) {
+				[found, reach] = [walker, distance];
+			}
+		}
+
+		return found;
+	}
+
+	private nameOf({look, resident}: Walker): string {
+		const face = this.faces[look];
+
+		return resident && face ? nameOf(resident.id, face.sex, face.age) : '';
+	}
+
+	/** The arms of a neighbour: what is written about them and what is drawn on them */
+	private armsOf(walker: Walker): Hurt {
+		const {id} = walker.resident;
+		const isBitten = this.outbreak.sick.has(id) || Boolean(this.page) && fateOf(this.page, id) === 'bitten';
+
+		if (!walker.hurt) {
+			walker.hurt = hurtOf(id, isBitten);
+		} else if (isBitten && walker.hurt.kind !== 'bite') {
+			walker.hurt = bittenNow(walker.hurt);
+		}
+
+		return walker.hurt;
+	}
+
 	/** With bones the bags hang in the hands, wherever those are */
 	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null): void {
 		const carry = {L: wary ? 1 : 0, R: wary || walker.look % 6 === 0 ? 1 : 0};
-		const man = this.cast.putPerson(walker, walker.look, wary, place, eyes, carry);
+		const arms = walker.resident && {hurt: this.armsOf(walker), isShowing: walker.showing > 0};
+		const raised = arms?.isShowing ? armBone(arms.hurt) : null;
+
+		// the bag of the arm that is held up stands on the ground meanwhile
+		if (raised && carry[raised]) {
+			const aside = (raised === 'L' ? -BagAside : BagAside) * place.scale;
+
+			carry[raised] = 0;
+			this.standing.push({x: place.x + Math.cos(place.turn) * aside, z: place.z - Math.sin(place.turn) * aside, heading: place.turn});
+		}
+
+		const man = this.cast.putPerson(walker, walker.look, wary, place, eyes, carry, arms);
 
 		for (const side of ['L', 'R'] as const) {
 			if (carry[side]) {
@@ -753,11 +816,11 @@ export default class PeopleSystem extends System {
 	}
 
 	private hangBags(): void {
-		this.bags = this.hands.map(({man, side, ground, scale}) => {
+		this.bags = [...this.standing, ...this.hands.map(({man, side, ground, scale}) => {
 			const {x, y, z} = man.hand(side);
 
 			return {x, z, heading: man.turn, y: y - ground - BagHandle * scale};
-		});
+		})];
 	}
 
 	/** Careful ones carry what they could get with both hands; some of the others are just back from the market */
@@ -817,23 +880,19 @@ export default class PeopleSystem extends System {
 
 	/** Looking under the sleeve of whoever stands right there, once per person */
 	private updateInspect(x: number, z: number, scale: number): void {
-		const near = !isDead(this.survivor) && this.crowd.walkers.find(walker => (
-			!walker.hidden && walker.resident && !this.checked.has(walker.resident.id) &&
-			Math.hypot(walker.x - x, walker.z - z) < InspectReach * scale
+		const near = isDead(this.survivor) ? null : this.findNear(x, z, InspectReach * scale, ({resident}) => (
+			resident && !this.checked.has(resident.id)
 		));
 
 		this.view.showAction('I', near ? '查看手臂' : null, () => {
 			const {id} = near.resident;
-			const wound = neighbourWound(
-				this.outbreak.sick.has(id) || fateOf(this.page, id) === 'bitten', getShare(`${id} cut`)
-			);
-			const {title, text} = InspectResult[wound];
+			const hurt = this.armsOf(near);
+			const {title, text} = describeHurt(hurt);
 
-			this.checked.set(id, wound === 'bite' ? 'caught' : 'offended');
-			this.view.showNews(title, text, '');
-			// turns away either way
-			near.heading = Math.atan2(near.x - x, near.z - z);
-			near.walking = true;
+			this.checked.set(id, hurt.kind === 'bite' ? 'caught' : 'offended');
+			this.view.showNews(`${this.nameOf(near)}：${title}`, text, '');
+			// rolls the sleeve up and holds the arm out, then turns away either way
+			near.showing = ShowSeconds;
 		});
 	}
 
@@ -1109,6 +1168,7 @@ export default class PeopleSystem extends System {
 
 			this.bags = [];
 			this.hands = [];
+			this.standing = [];
 			this.cast?.begin();
 			const onFoot = this.systemManager.getSystem(ControlsSystem).walkState === 'walking';
 

@@ -5,9 +5,10 @@ import {isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-test('the new engine is only for those who ask for it', () => {
-	expect(isThreeEngine('')).toBe(false);
-	expect(isThreeEngine('?fly')).toBe(false);
+test('the new engine draws unless the old one is asked for', () => {
+	expect(isThreeEngine('')).toBe(true);
+	expect(isThreeEngine('?fly')).toBe(true);
+	expect(isThreeEngine('?fly&engine=old')).toBe(false);
 	expect(isThreeEngine('?fly&engine=three')).toBe(true);
 	expect(isWebGLForced('?engine=three&gpu=webgl')).toBe(true);
 	expect(isWebGLForced('?engine=three')).toBe(false);

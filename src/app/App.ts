@@ -80,10 +80,14 @@ class App {
 		this.update();
 	}
 
-	/** The new engine is only downloaded by those who ask for it */
+	/** A download of its own. When it does not come, the old engine draws */
 	private async loadEngine(): Promise<void> {
 		if (isThreeEngine(location.search)) {
-			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
+			try {
+				this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
+			} catch (e) {
+				console.error('The new engine did not load, taking the old one', e);
+			}
 		}
 	}
 

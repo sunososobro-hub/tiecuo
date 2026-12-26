@@ -57,7 +57,7 @@ export default class DeskHud {
 			]
 		});
 		this.where = Partmoor.createDash({
-			side: 'right', x: 16, y: 302, layout: 'column', className: `${styles.panel} ${styles.where}`,
+			side: 'right', x: 16, y: 120, layout: 'column', className: `${styles.panel} ${styles.where}`,
 			items: [{key: 'time', value: ''}, {key: 'home', value: ''}]
 		});
 		this.hide();

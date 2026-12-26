@@ -59,3 +59,32 @@
 		bottom: 404px !important;
 	}
 }
+
+// With a mouse the lower left corner is free: the player's numbers go there, clear of the hands and what they hold (#37)
+@media (pointer: fine) {
+	:global(body.walking .story-body) {
+		left: 16px !important;
+		bottom: 56px !important;
+		transform: none !important;
+		max-width: min(340px, 40vw) !important;
+		text-align: left !important;
+	}
+}
+
+// A phone: the fight buttons go in one row under the player's numbers (those sit at 160 px or higher)
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(.story-fight) {
+		flex-direction: row !important;
+		align-items: center !important;
+		bottom: calc(122px + env(safe-area-inset-bottom)) !important;
+	}
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(.story-fight) {
+		flex-direction: row !important;
+		align-items: center !important;
+		right: 90px !important;
+		bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+	}
+}

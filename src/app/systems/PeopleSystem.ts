@@ -21,6 +21,8 @@ import TileSystem from "./TileSystem";
 import Settlement from "../world/people/Settlement";
 import {describeOffer, findShop, Offer, ShopReach, takeFood} from "../../lib/game/foraging";
 import {getPlaces} from "../../lib/game/survival";
+import {createFighter, getHeld, getHeldLabel, Held, nextHeld, swing, Target} from "../../lib/game/fight";
+import Noises from "../../lib/game/noise";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -75,6 +77,17 @@ export default class PeopleSystem extends System {
 	private saved: Game = null;
 	private saveWait: number = SaveEvery;
 	private speakers: Map<string, {seed: number; careful: boolean; said?: number}> = new Map();
+
+	private readonly fighter = createFighter();
+	/** Asked for with the switch button; undefined takes the best carried */
+	private choice: Held;
+	/** What the hands show (HandsSystem) */
+	public held: Held = null;
+	/** Blows thrown so far: a new one moves the hand */
+	public swings: number = 0;
+	/** What blows can reach. Empty until the dead walk the map (#4), who also listen to `noises` */
+	public targets: Target[] = [];
+	public readonly noises = new Noises();
 
 	public postInit(): void {
 		this.restore();
@@ -137,6 +150,25 @@ export default class PeopleSystem extends System {
 		}
 	}
 
+	private swingNow(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (controls.walkState !== 'walking' || isDead(this.survivor)) {
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		this.held = getHeld(this.arms, this.choice);
+		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.targets, this.noises, scale);
+
+		if (blow) {
+			this.swings++;
+			controls.lookThroughEyes();
+			controls.playFight(blow.sounds);
+		}
+	}
+
 	/** Loaded the first time the camera comes down, so a visit from above costs nothing */
 	private async load(): Promise<void> {
 		this.loading = true;
@@ -148,6 +180,10 @@ export default class PeopleSystem extends System {
 			this.masked = await maskedPicture(people.picture);
 			this.people = people;
 			this.view = new StoryView();
+			this.view.onSwing = (): void => this.swingNow();
+			this.view.onSwitch = (): void => {
+				this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
+			};
 			this.view.onEat = (): boolean => eat(this.survivor);
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
@@ -252,7 +288,7 @@ export default class PeopleSystem extends System {
 
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　體力 ${Math.floor(this.fighter.stamina)}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
@@ -335,6 +371,10 @@ export default class PeopleSystem extends System {
 			// hunger only runs while one is on foot
 			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 				passTime(this.survivor, step, DAY);
+				this.fighter.update(step);
+				this.noises.update(step);
+				this.held = getHeld(this.arms, this.choice);
+				this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held));
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
@@ -348,6 +388,7 @@ export default class PeopleSystem extends System {
 				}
 			} else {
 				this.view.showBody(null);
+				this.view.showFight(null);
 				this.offer = null;
 			}
 

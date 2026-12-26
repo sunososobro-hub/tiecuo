@@ -1,6 +1,6 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
-import {Arms} from "./arms";
+import {ArmKinds, Arms} from "./arms";
 import {isDead, Survivor} from "./hunger";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
@@ -42,6 +42,18 @@ function readCounts(value: any): Partial<Supplies> {
 	return counts;
 }
 
+function readArms(value: any): Arms {
+	const arms: Arms = {};
+
+	for (const kind of ArmKinds) {
+		if (isAmount(value?.[kind])) {
+			arms[kind] = value[kind];
+		}
+	}
+
+	return arms;
+}
+
 /** null when the text is missing, damaged or from an older version */
 export function readGame(text: string | null): Game | null {
 	let raw: any = null;
@@ -66,8 +78,8 @@ export function readGame(text: string | null): Game | null {
 	return {
 		survivor: {food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived},
 		stash: {meals: stash.meals},
-		arms: readCounts(raw.arms),
-		homeArms: readCounts(raw.homeArms),
+		arms: readArms(raw.arms),
+		homeArms: readArms(raw.homeArms),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),
 		home: {x: home.x, z: home.z},
 		story,

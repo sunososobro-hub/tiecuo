@@ -6,6 +6,7 @@ import {readGame, SaveKey} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu from "../menu/menuState";
+import {getGameStorage} from "../debug";
 import System from "../System";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
@@ -46,7 +47,7 @@ export enum NavigationMode {
 /** Null for a new game, or where the browser keeps none */
 function savedHome(): Place | null {
 	try {
-		const game = readGame(localStorage.getItem(SaveKey));
+		const game = readGame(getGameStorage().getItem(SaveKey));
 
 		return game && asHome(game.home, Config.StartPosition);
 	} catch (e) {

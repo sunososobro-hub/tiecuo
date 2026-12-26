@@ -1,7 +1,7 @@
 import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import {GroundRooms} from "~/app/world/interiors/furnish";
+import {BackRooms, GroundRooms, UpperRooms} from "~/app/world/interiors/furnish";
 import {ROOMS} from "~/street/interior";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
@@ -118,7 +118,7 @@ it('has the furniture of every room and every sound of the street', () => {
 	const items = Object.assign({}, ...Object.values(read(path.join(Resources, files[`${shelf}index.json`])).categories)
 		.map((category: any) => category.items));
 	const rooms = ROOMS as unknown as Record<string, string[][]>;
-	const wanted = new Set(GroundRooms.flatMap(room => rooms[room].flat()));
+	const wanted = new Set([...GroundRooms, ...BackRooms, ...UpperRooms].flatMap(room => rooms[room].flat()));
 
 	expect([...wanted].filter(model => !files[shelf + items[model]?.file])).toEqual([]);
 

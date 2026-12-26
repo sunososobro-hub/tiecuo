@@ -1,6 +1,7 @@
 import {describe, expect, it} from "@jest/globals";
 import furnish from "./furnish";
 import {OpenedBuilding} from "./openBuilding";
+import {getPartHouseRoom} from "./partHouse";
 
 /** A room of 8 x 10 m with its door in the middle of the z = 0 side */
 const room: OpenedBuilding = {
@@ -51,5 +52,22 @@ describe('furnish', () => {
 				expect(height).toBeLessThanOrEqual(1.5);
 			}
 		}
+	});
+
+	it('puts what a home must have even into the narrow townhouse', () => {
+		const home = getPartHouseRoom(0, 0, 0, 1, 0);
+		const homes = Array.from({length: 400}, (_, i) => furnish(home, (i + 1) * 977, 1));
+		const share = (name: string, model: string): number => {
+			const rooms = homes.filter(items => items[0]?.room === name);
+
+			return rooms.filter(items => items.some(item => item.model === model)).length / rooms.length;
+		};
+
+		for (const [room, model] of [['客廳', 'sofa'], ['客廳', 'altar_table'], ['客廳', 'coffee_table'], ['臥室', 'double_bed'], ['臥室', 'wardrobe'], ['廚房', 'fridge']]) {
+			expect(share(room, model)).toBeGreaterThan(0.9);
+		}
+
+		// the stairs leave no wall for all four: the television is the one that has to go now and then
+		expect(share('客廳', 'tv_cabinet')).toBeGreaterThan(0.6);
 	});
 });

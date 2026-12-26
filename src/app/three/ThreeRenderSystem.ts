@@ -35,11 +35,13 @@ import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
-import {ThreePart, ThreeParts} from "~/app/three/parts";
+import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
 import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import TilePages, {Lot} from "~/app/three/TilePages";
-import {GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses} from "~/app/three/vertexPacking";
+import {
+	GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses, WaterLayout
+} from "~/app/three/vertexPacking";
 import {
 	createHouseGeometry, createInstanceGeometry, createPackedGeometry, createTerrainGeometry, setInstances
 } from "~/app/three/geometry";
@@ -310,7 +312,9 @@ export default class ThreeRenderSystem extends System {
 			boundingBox: {minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0}
 		};
 		const model = ModelManager.getEmptyModel('wire');
-		const ground = createPackedGeometry(packGround(flat, {kind: GroundKind.Surface, start: 0, count: corners}, Nobody), GroundLayout);
+		const run = {kind: GroundKind.Surface, start: 0, count: corners};
+		const ground = createPackedGeometry(packGround(flat, run, Nobody), GroundLayout);
+		const river = createPackedGeometry(packGround(flat, {...run, kind: GroundKind.Water}, Nobody), WaterLayout);
 		const instance = (structure: InstanceStructure): any => {
 			const geometry = createInstanceGeometry(model, structure, 1);
 
@@ -331,7 +335,8 @@ export default class ThreeRenderSystem extends System {
 		};
 
 		add(createHouseGeometry(flat as Tile3DBuffersExtruded, Nobody), house, true);
-		[surface, road, water, paint].forEach(material => add(ground, material));
+		[surface, road, paint].forEach(material => add(ground, material));
+		add(river, water);
 		add(ground, fence, true);
 		add(instance(InstanceStructure.Tree), tree, true);
 		[false, true].forEach(isOnWheels => add(
@@ -492,6 +497,10 @@ export default class ThreeRenderSystem extends System {
 
 	public get skyLight(): any {
 		return this.light.skyLight;
+	}
+
+	public get sky(): SkyUniforms {
+		return this.light.sky;
 	}
 
 	/** How much of the picture is the flat map, 0 to 1 */
@@ -706,7 +715,7 @@ export default class ThreeRenderSystem extends System {
 
 			this.groundPages.set(key, new TilePages(this.scene, {
 				material,
-				layout: GroundLayout,
+				layout: kind === GroundKind.Water ? WaterLayout : GroundLayout,
 				owner: GroundOwner,
 				// after the ground
 				renderOrder: kind === 'fence' ? 0 : 2 + layer,
@@ -745,7 +754,7 @@ export default class ThreeRenderSystem extends System {
 			yield;
 		}
 
-		const add = (pages: TilePages, data: Tile3DBuffersProjected, run: GroundRun): void => {
+		const add = (pages: TilePages, data: Parameters<typeof packGround>[0], run: GroundRun): void => {
 			meshes.ground.push({pages, lot: pages.add(run.count, slot, packGround(data, run, slot))});
 		};
 

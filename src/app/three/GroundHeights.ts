@@ -186,6 +186,13 @@ export default class GroundHeights {
 			plane(corner(0, 0), corner(1, 0), corner(0, 1), u, v);
 	}
 
+	/** Rise per meter. Mercator meters */
+	public getSlopeAt(x: number, z: number): number {
+		const here = this.getHeightAt(x, z);
+
+		return Math.hypot(this.getHeightAt(x + 1, z) - here, this.getHeightAt(x, z + 1) - here);
+	}
+
 	/** Seventeen thousand corners are asked for in a row, and nearly all lie in the same height tile as the one before */
 	private createHeightReader(): (cornerX: number, cornerZ: number) => number {
 		const {heightLoader} = this.terrainSystem.terrainHeightProvider;

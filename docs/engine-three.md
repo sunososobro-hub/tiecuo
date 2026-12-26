@@ -34,8 +34,18 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 
 - 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標），舊引擎也沒有；要做路名得先有資料來源
 - TAA、景深
-- 水面的反射和流動（#248）
+- 溪的河道高低、落差、水花（#248 第 3、4 塊；流向已做，`waterSurface.ts`）
 - 設定裡上面這幾項的開關在新引擎沒作用
+
+## 怎麼加一種車（#261）
+
+1. 車身進了 meshmoor 的 `styles/modern/realistic/vehicles/cars/` 之後，在 `src/lib/game/cars.ts` 的 `CarKinds` 加一行：檔名、佔幾成、最小走哪種路、長寬、漆色、輪子（`index.json` 的 `wheels` 或 `note`；後軸雙輪的裡面那顆寫在 `inner`）。山路另外算比例寫 `mountain`（皮卡）；哪條算山路看 `traffic.ts` 的 `isMountainRoad`：路旁 100 公尺內高低差平均超過 35 公尺。
+2. 遠景版（`_far`）在 `src/resources/libraryFiles.json` 加一行，再跑 `node tools/library.mjs ../meshmoor`；近、中景只在 R2，不打包（二十幾台共 100 MB）。車有第二種可染色的材質名就加進 `AccentNames`。
+3. 看圖：`ONLY=<檔名> node tools/car-shots.mjs ../meshmoor <資料夾>`，幾秒一張，不用整張地圖；`NIGHT=1` 看車燈。
+
+`outdoor`（#281）只有漫射的天光，沒有鏡面反光，所以車漆和玻璃的反光是 `carMaterials.ts` 的 `getMirrored` 自己算的（`context.sky` 的天色、一圈暗的房子、路面）。哪天做了環境反光貼圖就拿掉它，不然會反兩次。R2 連不到時路上是打包的遠景版，近、中景 30 秒後再試。
+
+對照圖 `shots/cars-261.jpg`：左上改前、右上改後、左下晚上、右下爆發後。
 
 ## 光（#281）
 
@@ -93,6 +103,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
 | `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `forest.ts`、`forestLand.ts`、`forestPlants.ts` | 樹林：接 partmoor 的 `forest`，整片兩次繪製；規則看 `map-rules.md`「樹林」 |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
@@ -100,7 +111,9 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureQuality.ts` | 四級畫質和自動升降 |
 | `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
+| `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
+| `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
 ## 路挖進地裡（#290，`src/lib/earthworks`）
 

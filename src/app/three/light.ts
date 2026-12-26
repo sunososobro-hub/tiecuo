@@ -8,6 +8,7 @@ import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
 
 /** Meters between the sun of the shadows and the camera */
@@ -52,6 +53,11 @@ export default class MapLight {
 		renderer.dithering = true;
 		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
 		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
+	}
+
+	/** For what mirrors the sky: `fill` has only the light that comes from everywhere */
+	public get sky(): SkyUniforms {
+		return this.outdoor.uniforms;
 	}
 
 	/** Dark corners and light thrown back by sunlit ground; glare and beams while the sun is low. A phone leaves them all out */

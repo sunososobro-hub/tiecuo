@@ -72,6 +72,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
 	}
 
+	if (buffers.projected.flowBuffer) {
+		transferables.push(buffers.projected.flowBuffer.buffer);
+	}
+
 	if (buffers.forestRoom) {
 		transferables.push(buffers.forestRoom.buffer);
 	}

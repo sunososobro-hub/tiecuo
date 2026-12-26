@@ -28,6 +28,8 @@ export interface Tile3DBuffersProjected {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
+	/** See `Tile3DProjectedGeometry`. Null where no water runs */
+	flowBuffer: Int8Array;
 	boundingBox: BoundingBox;
 }
 

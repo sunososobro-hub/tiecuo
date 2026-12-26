@@ -223,6 +223,22 @@ async function makeHero(who: Who): Promise<{person: PartmoorPerson; picture: Ima
 	return {person: maker.make(who.seed, {level: 0, sex: who.sex, age: who.age, outfit: 'jacket'}), picture};
 }
 
+/** Those who live with the player (#292), for the new engine */
+export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age: 'young' | 'middle' | 'old'}[]): Promise<HeroBody[]> {
+	const {maker, picture} = await loadPeopleFiles();
+	const pace = createPacer();
+	const bodies: HeroBody[] = [];
+
+	for (const {seed, sex, age} of family) {
+		const {mesh, bones, tall} = maker.make(seed, {level: Level, sex, age});
+
+		bodies.push({mesh, bones, tall, picture});
+		await pace();
+	}
+
+	return bodies;
+}
+
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
 	if (who) {

@@ -12,6 +12,8 @@ export interface Survivor {
 	/** 1 full, 0 starved to death */
 	food: number;
 	meals: number;
+	/** 身上的錢，元；沒寫就是還沒花過（foraging.ts） */
+	money?: number;
 	/** Seconds lived */
 	lived: number;
 	/** How it ended, when it was not hunger */

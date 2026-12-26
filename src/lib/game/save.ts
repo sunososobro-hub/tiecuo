@@ -67,7 +67,10 @@ export function readGame(text: string | null): Game | null {
 	}
 
 	return {
-		survivor: {food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived},
+		survivor: {
+			food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived,
+			...(isAmount(survivor.money) ? {money: survivor.money} : {})
+		},
 		stash: {meals: stash.meals},
 		arms: readCounts(raw.arms),
 		homeArms: readCounts(raw.homeArms),

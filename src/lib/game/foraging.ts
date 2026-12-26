@@ -9,6 +9,13 @@ import {distanceAndBearing, Place} from "./survival";
 export const ShopReach = 25;
 /** 估：身上最多帶幾份 */
 export const BagSize = 6;
+/** 估：出門時身上的錢、一份多少錢（元）。限制靠錢、手提得動多少、店裡剩多少（#24） */
+export const StartMoney = 1500;
+export const MealPrice = 150;
+/** 估：第幾天（遊戲天）過完，店裡就賣完了 */
+export const SoldOutAfterDays = 2;
+
+export const getMoney = ({money = StartMoney}: Survivor): number => money;
 
 const ShopNames: Partial<Record<ShopType, string>> = {convenience: '便利商店', supermarket: '超市'};
 
@@ -53,13 +60,15 @@ export function takeFood(ledger: SupplyLedger, {place}: Offer, survivor: Survivo
 		return 0;
 	}
 
+	const room = Math.min(BagSize - survivor.meals, Math.floor(getMoney(survivor) / MealPrice));
 	let got = 0;
 
 	for (const kind of FoodKinds) {
-		got += takeSupplies(ledger, shopSite(place), kind, BagSize - survivor.meals - got);
+		got += takeSupplies(ledger, shopSite(place), kind, room - got);
 	}
 
 	survivor.meals += got;
+	survivor.money = getMoney(survivor) - got * MealPrice;
 
 	return got;
 }
@@ -70,5 +79,13 @@ export function describeOffer({name, stocked}: Offer, survivor: Survivor): {text
 		return {text: `${name}　架上空了`, canTake: false};
 	}
 
-	return survivor.meals >= BagSize ? {text: `${name}　背包滿了`, canTake: false} : {text: name, canTake: true};
+	const money = getMoney(survivor);
+
+	if (survivor.meals >= BagSize) {
+		return {text: `${name}　背包滿了`, canTake: false};
+	}
+
+	return money < MealPrice ?
+		{text: `${name}　錢不夠（剩 ${money} 元）`, canTake: false} :
+		{text: `${name}　一份 ${MealPrice} 元（剩 ${money} 元）`, canTake: true};
 }

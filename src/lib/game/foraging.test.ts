@@ -1,4 +1,4 @@
-import {BagSize, describeOffer, findShop, takeFood} from "./foraging";
+import {BagSize, describeOffer, findShop, MealPrice, takeFood} from "./foraging";
 import {createSurvivor, passTime, StartMeals} from "./hunger";
 import {createSupplyLedger, FoodKinds, getSupplies, shopSite, takeSupplies, totalFood} from "./supplies";
 import {Place} from "./survival";
@@ -30,7 +30,7 @@ test('what goes into the bag leaves the book, and the bag has an end', () => {
 	const before = totalFood(getSupplies(ledger, shopSite(place)));
 	const offer = findShop([place], ledger, lat, lon);
 
-	expect(describeOffer(offer, survivor)).toEqual({text: '便利商店', canTake: true});
+	expect(describeOffer(offer, survivor)).toEqual({text: '便利商店　一份 150 元（剩 1500 元）', canTake: true});
 	expect(takeFood(ledger, offer, survivor)).toBe(BagSize - StartMeals);
 	expect(survivor.meals).toBe(BagSize);
 	expect(totalFood(getSupplies(ledger, shopSite(place)))).toBe(before - BagSize + StartMeals);
@@ -57,4 +57,14 @@ test('the dead take nothing', () => {
 	passTime(survivor, 1000, 100);
 
 	expect(takeFood(ledger, findShop([shop(1, 5)], ledger, lat, lon), survivor)).toBe(0);
+});
+
+test('the money runs out before the bag does', () => {
+	const ledger = createSupplyLedger();
+	const survivor = {...createSurvivor(), money: MealPrice + 10};
+	const offer = findShop([shop(1, 5)], ledger, lat, lon);
+
+	expect(takeFood(ledger, offer, survivor)).toBe(1);
+	expect(survivor.money).toBe(10);
+	expect(describeOffer(offer, survivor)).toEqual({text: '便利商店　錢不夠（剩 10 元）', canTake: false});
 });

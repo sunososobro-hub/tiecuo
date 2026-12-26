@@ -52,6 +52,8 @@ export interface VectorAreaDescriptor {
 	buildingKind?: string;
 	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble';
 	buildingFacadeColor?: number;
+	/** Houses cut from one outline share this seed, so one continuous wall keeps one facade (#339) */
+	buildingFacadeSeed?: number;
 	buildingRoofMaterial?: 'default' | 'tiles' | 'metal' | 'concrete' | 'thatch' | 'eternit' | 'grass' | 'glass' |
 		'tar';
 	buildingRoofColor?: number;

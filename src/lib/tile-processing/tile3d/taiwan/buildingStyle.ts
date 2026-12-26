@@ -113,10 +113,22 @@ export default function getTaiwanBuildingStyle(
 	// The order of these calls defines how every building looks, append new ones to the end
 	const rnd = new SeededRandom(id);
 	const levelsRandom = rnd.generate();
-	const facadeRandom = rnd.generate();
+	let facadeRandom = rnd.generate();
 	const ironRandom = rnd.generate();
 	const ironColorRandom = rnd.generate();
-	const facadeMaterialRandom = rnd.generate();
+	let facadeMaterialRandom = rnd.generate();
+
+	// Houses cut from one outline are one continuous wall: same facade material and color for all of
+	// them, drawn from the original outline's seed in the same positions as an uncut building (#339)
+	if (descriptor.buildingFacadeSeed !== undefined && descriptor.buildingFacadeSeed !== id) {
+		const facadeRnd = new SeededRandom(descriptor.buildingFacadeSeed);
+
+		facadeRnd.generate();
+		facadeRandom = facadeRnd.generate();
+		facadeRnd.generate();
+		facadeRnd.generate();
+		facadeMaterialRandom = facadeRnd.generate();
+	}
 
 	const isHouseSized = area >= HouseMinArea && area <= HouseMaxArea;
 	const isRoofUntagged = descriptor.buildingRoofType === 'flat' && descriptor.buildingRoofMaterial === 'default';

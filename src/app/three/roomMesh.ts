@@ -239,7 +239,8 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 						const [x, , z] = points[k];
 						const meets = Math.min(s, length - s, Math.min(y - floorHeight, ceilingHeight - y) + 0.25 * unit);
 
-						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit));
+						const grime = 0.72 + 0.28 * Math.min(1, (y - floorHeight) / (0.9 * unit)) + 0.05 * Math.sin(s * 12.9898 + y * 78.233);
+						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit) * grime);
 					});
 
 					for (const corner of [[0, 1, 2], [0, 2, 3]]) {

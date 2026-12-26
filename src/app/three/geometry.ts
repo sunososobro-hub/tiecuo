@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {getGroundRuns, GroundRun} from "~/app/three/projectedRuns";
+import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import {createRingGeometry} from "~/app/three/ringGrid";
 
 /** Room for more of the same model, so that the buffer is not made again with every one that comes into view */
@@ -70,10 +70,12 @@ export function setHidden(geometry: any, start: number, count: number, value: nu
 }
 
 /** One geometry for each run; they share their buffers */
-export function createGroundGeometries(data: Tile3DBuffersProjected): {run: GroundRun; geometry: any}[] {
+export function createGroundGeometries(data: Omit<Tile3DBuffersProjected, 'flowBuffer'> & {flowBuffer?: Int8Array}): {run: GroundRun; geometry: any}[] {
 	const position = new THREE.BufferAttribute(data.positionBuffer, 3);
 	const uv = new THREE.BufferAttribute(data.uvBuffer, 2);
 	const normalId = new THREE.BufferAttribute(packNormalId(data.normalBuffer, data.textureIdBuffer), 4, true);
+
+	let flow: any = null;
 
 	return getGroundRuns(data.textureIdBuffer).map(run => {
 		const geometry = new THREE.BufferGeometry();
@@ -81,6 +83,12 @@ export function createGroundGeometries(data: Tile3DBuffersProjected): {run: Grou
 		geometry.setAttribute('position', position);
 		geometry.setAttribute('uv', uv);
 		geometry.setAttribute('normalId', normalId);
+
+		if (run.kind === GroundKind.Water) {
+			flow ??= new THREE.BufferAttribute(data.flowBuffer ?? new Int8Array(data.textureIdBuffer.length * 4), 4, true);
+			geometry.setAttribute('flow', flow);
+		}
+
 		geometry.setDrawRange(run.start, run.count);
 		setBounds(geometry, data.boundingBox);
 

@@ -40,6 +40,10 @@ export default class CombinedVectorFeatureProvider extends VectorFeatureProvider
 		});
 	}
 
+	public getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection> {
+		return this.pbfProvider.getFeaturesOfTypes(x, y, zoom, types);
+	}
+
 	private mergeCollections(...collections: VectorFeatureCollection[]): VectorFeatureCollection {
 		return {
 			nodes: [].concat(...collections.map(c => c.nodes)),

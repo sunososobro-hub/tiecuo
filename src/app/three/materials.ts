@@ -15,6 +15,7 @@ import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getSteepGround} from './steepGround';
+import {getWaterSurface} from "~/app/three/waterSurface";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -361,7 +362,7 @@ export default class MapMaterials {
 				case 'road':
 					return this.getRoad(at, id, up);
 				case 'water':
-					return this.getWater(at, id, up);
+					return this.getWater(at, id);
 				case 'paint':
 					return this.getPaint(at, up);
 			}
@@ -515,27 +516,11 @@ export default class MapMaterials {
 		};
 	}
 
-	/** Only the color and the ripples of water.glsl so far; the bank is still grass */
-	private getWater(at: any, id: any, up: any): Surface {
-		const {time} = this.view;
+	private getWater(at: any, id: any): Surface {
 		// Meters to the bank; plain water is out of reach of any
 		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
-		const pixel = fwidth(at).length().toVar();
-		const waves = (size: number, x: number, z: number): any =>
-			texture(this.pictures.water, at.add(vec2(x, z).mul(time)).div(size)).xy.mul(2).sub(1);
-		const ripples = waves(17, 0.5, 0.3).add(waves(6.3, 0.35, -0.45)).mul(mix(0.5, 0.15, smoothstep(0.05, 0.6, pixel))).toVar();
 
-		Discard(shore.lessThan(0));
-
-		const silt = groundNoise(at.div(29).add(time.mul(0.01))).mul(0.6).add(groundNoise(at.div(9).add(30)).mul(0.4)).toVar();
-		const depth = smoothstep(0, 9, shore.add(silt.sub(0.5).mul(3)));
-		const deep = mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
-
-		return {
-			color: mix(vec3(0.37, 0.36, 0.26), deep, depth.sqrt()),
-			roughness: float(0.12),
-			normal: vec3(ripples.x, 1.6, ripples.y).normalize()
-		};
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time);
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */

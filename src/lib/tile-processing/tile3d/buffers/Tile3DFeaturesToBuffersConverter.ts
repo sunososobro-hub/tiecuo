@@ -189,11 +189,16 @@ export class Tile3DFeaturesToBuffersConverter {
 		const normalBufferMerged = Utils.mergeTypedArrays(Float32Array, normalBuffers);
 		const textureIdBufferMerged = Utils.mergeTypedArrays(Uint8Array, textureIdBuffers);
 
+		const flowBuffer = sortedFeatures.some(feature => feature.flowBuffer) ? Utils.mergeTypedArrays(
+			Int8Array, sortedFeatures.map(feature => feature.flowBuffer ?? new Int8Array(feature.textureIdBuffer.length * 4))
+		) : null;
+
 		return {
 			positionBuffer: positionBufferMerged,
 			normalBuffer: normalBufferMerged,
 			uvBuffer: uvBufferMerged,
 			textureIdBuffer: textureIdBufferMerged,
+			flowBuffer,
 			boundingBox: this.boundingBoxToFlatObject(boundingBox)
 		};
 	}

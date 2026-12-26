@@ -6,7 +6,7 @@ import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 /** How wide the sidewalk is, by class of road. Lanes have none: their concrete runs to the edge of the asphalt */
 const WalkWidths: Record<string, number> = {trunk: 3, primary: 3, secondary: 2.6, tertiary: 2.2};
 /** A house further from the road than this has a garden, not a forecourt */
-const YardReach: Record<string, number> = {trunk: 14, primary: 14, secondary: 14, tertiary: 12, service: 5};
+const YardReach: Record<string, number> = {trunk: 14, primary: 14, secondary: 14, tertiary: 12, service: 8};
 const LaneYardReach = 12;
 /** In town a lane has this much concrete along its edge where no house stands */
 const LaneShoulder = 1.4;

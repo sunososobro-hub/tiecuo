@@ -74,17 +74,18 @@ export function getJointDistance(x: number, z: number): number {
 }
 
 /** Weeds of the concrete stand in the joints, and thicker and taller where nobody steps: along walls, poles and the edge of the road */
-function getYardGrowth(x: number, z: number, isAtEdge: () => boolean): Growth {
+function getYardGrowth(x: number, z: number, isAtEdge: () => boolean, lot: number): Growth {
 	const weeds = getWeeds(x, z);
+	const most = smooth(0.42, 0.6, weeds) * 0.9;
 
-	if (weeds < 0.42) {
+	if (most <= lot) {
 		return Bare;
 	}
 
 	const joint = getJointDistance(x, z) < 0.1 ? smooth(0.5, 0.66, weeds) : 0;
 
 	return isAtEdge() ?
-		{density: smooth(0.42, 0.6, weeds) * 0.9, scale: 0.5 + smooth(0.45, 0.8, weeds) * 0.7} :
+		{density: most, scale: 0.5 + smooth(0.45, 0.8, weeds) * 0.7} :
 		{density: joint, scale: 0.3 + 0.25 * smooth(0.5, 0.8, weeds)};
 }
 
@@ -102,11 +103,12 @@ const Paved: number[] = [T.Pavement, T.Cobblestone, T.Concrete];
  * @param texture what the map has there (`GroundIndex`), or -1 for open land
  * @param usage how built up it is, 0 to 1, from `BuiltUpLand`
  * @param isAtEdge a wall, a pole or a road within reach: asked only where it matters
+ * @param lot whoever needs no density up to this gets none
  */
-export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean): Growth {
+export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0): Growth {
 	if (texture >= 0) {
 		if (Paved.includes(texture)) {
-			return getYardGrowth(x, z, isAtEdge);
+			return getYardGrowth(x, z, isAtEdge, lot);
 		}
 
 		const lawn = Lawns[texture] ?? Bare;
@@ -128,7 +130,7 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 	const reach = usage + ragged * (1 - smooth(0.85, 1, usage));
 
 	if (reach > 0.62) {
-		return getYardGrowth(x, z, isAtEdge);
+		return getYardGrowth(x, z, isAtEdge, lot);
 	}
 
 	return {
@@ -199,7 +201,9 @@ export class GroundIndex {
 		for (let n = triangles.length - 1; n >= 0; n--) {
 			const first = triangles[n] % PieceSize;
 			const {position, uv, normalId} = this.pieces[Math.floor(triangles[n] / PieceSize)];
-			const [ax, az, bx, bz, cx, cz] = [0, 2, 3, 5, 6, 8].map(k => position[first * 3 + k]);
+			// No lists: this is asked thousands of times
+			const p = first * 3;
+			const ax = position[p], az = position[p + 2], bx = position[p + 3], bz = position[p + 5], cx = position[p + 6], cz = position[p + 8];
 			const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
 			const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
 			const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;

@@ -107,18 +107,18 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		return Math.hypot(heights.getHeightAt(x + 1, z) - here, heights.getHeightAt(x, z + 1) - here);
 	};
 
-	const last = {x: NaN, z: NaN, growth: Bare};
+	/** A house stands there, or a shop with its pavement */
+	const isCovered = (x: number, z: number): boolean => {
+		const {collision} = controls;
 
-	/** Asked twice in a row for each place: how much, then how tall */
-	const getAt = (x: number, z: number): Growth => {
-		if (last.x !== x || last.z !== z) {
-			Object.assign(last, {x, z, growth: findGrowth(x, z)});
-		}
-
-		return last.growth;
+		return collision.getFloorHeight(x, z, heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
 	};
 
-	const findGrowth = (x: number, z: number): Growth => {
+	/** How tall is asked right after how much, for the same place */
+	let lastScale = 0;
+
+	/** @param lot what the density has to be above for this one to grow: the costly questions are asked last, and only then */
+	const findGrowth = (x: number, z: number, lot: number): Growth => {
 		const tile = getTile(x, z);
 
 		if (!tile) {
@@ -130,13 +130,17 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		// Dead leaves lie in the wood, and beside a road through it the shrubs come up to the asphalt: as the ground is drawn
 		const open = 1 - smooth(-0.2, 2.5, room);
 		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));
-		const {density, scale} = open > 0 ? getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z)) : Bare;
+		const {density, scale} = open > lot ?
+			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
 
-		if (density <= 0 || controls.collision.getRoofHeight(x, z) !== null) {
+		if (density * open <= lot) {
 			return Bare;
 		}
 
-		return {density: density * open * (1 - smooth(SlopeFrom, SlopeTo, getSlope(x, z))), scale};
+		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, getSlope(x, z)));
+
+		// There is no house where nothing is built up
+		return share <= lot || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
 	};
 
 	const start = async (): Promise<void> => {
@@ -163,8 +167,14 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			dry: '#bba769',
 			dryShare: 0.03,
 			height: (x: number, z: number) => heights.getHeightAt(x, z),
-			density: (x: number, z: number) => getAt(x, z).density,
-			scale: (x: number, z: number) => getAt(x, z).scale * scale,
+			density: (x: number, z: number, lot: number): number => {
+				const growth = findGrowth(x, z, lot);
+
+				lastScale = growth.scale;
+
+				return growth.density;
+			},
+			scale: () => lastScale * scale,
 			// The lawns of the map are green, open land is yellowish everywhere
 			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
@@ -179,8 +189,8 @@ export default function createGrass(context: ThreeContext): ThreePart {
 					return false;
 				}
 
-				// A square on the seam is sown again when the other tile arrives
-				return corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0);
+				// A square on the seam is sown again when the other tile arrives, and all of them when a shop is put up
+				return corners.reduce((sum, tile) => (sum * 31 + (tile ? tile.localId * 64 + tile.shopFloors.length + 1 : 0)) % 2 ** 40, 0);
 			}
 		});
 

@@ -20,7 +20,8 @@ const ScooterFarDistance = 600;
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | 'trafficLight' | RoadsideType | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
 export type ScooterInstanceType = `scooter${number}` | `scooter${number}Far`;
@@ -152,6 +153,36 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	trackedCrane: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 2000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelFloorNet: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelFloorSlab: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelFloorFrame: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelTop: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	siteFence: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

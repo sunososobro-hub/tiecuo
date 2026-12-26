@@ -132,7 +132,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 路燈、變電箱、郵筒、交通錐
 
-全台（#222）。只放在上面那些鋪面上，不壓路、不進房子、離別的東西有距離。路燈在電線杆對面那側，32 公尺一支，手臂伸向馬路（末日停電，不亮）；變電箱、郵筒在電線杆那側，每 58、170 公尺一個位置，擲骰決定有沒有；交通錐在路邊，巷子也有。模型在 meshmoor `styles/taiwan/lowpoly/street/`，數字在 `taiwan/roadside.ts`。
+全台（#222）。只放在上面那些鋪面上，不壓路、不進房子、離別的東西有距離。路燈在電線杆對面那側，32 公尺一支，手臂伸向馬路；天黑會亮（#296：`three/streetLights.ts`，停電開關 `StreetPower`）；變電箱、郵筒在電線杆那側，每 58、170 公尺一個位置，擲骰決定有沒有；交通錐在路邊，巷子也有。模型在 meshmoor `styles/taiwan/lowpoly/street/`，數字在 `taiwan/roadside.ts`。
 
 ## 電線杆
 
@@ -258,3 +258,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 ## 地圖上畫的小房子
 
 只在[試作區](test-area.md)：沒有任何標籤、輪廓約一到三戶透天大小（每戶寬 3.5～5.5 公尺、整排最多比零件窄 0.7 公尺、深 9～15 公尺、接近長方形、40 公尺內有路）的房子，換成零件蓋的透天，正面朝路。其他照舊。數字在 `taiwan/mappedHouses.ts`。
+
+## 工地（#199）
+
+全台。`construction`、`brownfield` 範圍和 `building=construction` 的建物，放一棟蓋到一半的鋼骨高樓：18×12 m、每層 3.2 m、14～16 層（資料樓層更高照資料，最多 40），下面防塵網、中間樓板、上面鋼架，外面圍籬、旁邊塔吊。整組不壓房子和馬路；放不下先拿掉塔吊，建物輪廓上的再拿掉圍籬，還放不下維持原樣。數字在 `taiwan/constructionSite.ts`，模型在 meshmoor `styles/taiwan/lowpoly/construction/`。

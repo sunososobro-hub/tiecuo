@@ -118,14 +118,24 @@
 	min-width: 0;
 
 	> :global(.pm-dash-line) {
-		width: 76px;
+		display: flex;
+		flex-direction: column;
+		min-width: 76px;
 		height: 64px;
+		padding: 0 10px;
+		gap: 4px;
+		white-space: nowrap;
 		border-radius: 12px;
 		background: rgba(20, 22, 26, 0.45);
 		backdrop-filter: blur(8px);
 		border: 1px solid rgba(255, 184, 77, 0.55);
 		justify-content: center;
 		text-align: center;
+	}
+
+	// The key sits under the words, not beside them: there is no room for both (#405)
+	> :global(.pm-dash-line) > :global(kbd) {
+		margin: 0;
 	}
 }
 

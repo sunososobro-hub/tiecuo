@@ -80,7 +80,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {isForestDense} = this.params;
-		const forestRoom = isForestDense ? getForestRoom(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)) : null;
+		// As the map has it, with the viaducts: no tree stands where one goes over
+		const woods = {...vectorTile};
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
@@ -146,7 +147,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
-		collection.forestRoom = forestRoom;
+		collection.forestRoom = isForestDense ?
+			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;

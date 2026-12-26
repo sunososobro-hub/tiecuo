@@ -17,6 +17,9 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 /** Bite, cut, scratch and bandage on one picture (`armWear.ts`) */
 const Wounds = 'base/textures/skin/wounds.webp';
+/** The same picture with masks / dead skin, made by meshmoor tools/people/skins.py (#330) */
+const Masked = Data + 'people_masked.webp';
+const Dead = Data + 'people_dead.webp';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -156,6 +159,25 @@ async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<P
 		maker: Partmoor.createPeople({male, female}),
 		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
 	};
+}
+
+/** Masked and dead pictures from the library; the plain picture stands in until they are there */
+export async function loadSkinPictures(picture: ImageBitmap): Promise<{masked: ImageBitmap; dead: ImageBitmap}> {
+	const load = async (path: string): Promise<ImageBitmap> => {
+		try {
+			const file = await ModelLibrary.loadRemote(path, true);
+
+			return await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
+		} catch (e) {
+			console.warn(`No ${path} in the model library yet, using the plain picture`, e);
+
+			return picture;
+		}
+	};
+
+	const [masked, dead] = await Promise.all([load(Masked), load(Dead)]);
+
+	return {masked, dead};
 }
 
 async function loadWounds(): Promise<ImageBitmap | null> {

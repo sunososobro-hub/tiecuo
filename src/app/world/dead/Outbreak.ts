@@ -2,7 +2,7 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadWorld, Prey, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
+import {createDead, Dead, DeadTints, DeadWorld, Prey, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 import {Tuning} from "../../../lib/game/tuning";
 
@@ -90,7 +90,7 @@ export default class Outbreak {
 			}
 
 			for (let i = 0; i < GroupSize && this.herd.length < (isCalled ? total : size); i++) {
-				this.add(px + (this.random() - 0.5) * 3 * scale, pz + (this.random() - 0.5) * 3 * scale);
+				this.add(px + (this.random() - 0.5) * 5 * scale, pz + (this.random() - 0.5) * 5 * scale);
 
 				if (isCalled) {
 					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
@@ -125,8 +125,32 @@ export default class Outbreak {
 		}
 	}
 
+	/** Looks and tints still to hand out: shuffled bags, so one group never wears the same twice (#406) */
+	private lookBag: number[] = [];
+	private tintBag: number[] = [];
+
+	private draw(bag: number[], count: number): number {
+		if (!bag.length) {
+			bag.push(...Array.from({length: count}, (_, i) => i));
+
+			for (let i = bag.length - 1; i > 0; i--) {
+				const j = Math.floor(this.random() * (i + 1));
+
+				[bag[i], bag[j]] = [bag[j], bag[i]];
+			}
+		}
+
+		return bag.pop();
+	}
+
 	private add(x: number, z: number): void {
-		this.herd.push(createDead(x, z, Math.floor(this.random() * this.looks), this.random() * Math.PI * 2));
+		this.herd.push(createDead(x, z, this.draw(this.lookBag, this.looks), this.random() * Math.PI * 2, {
+			phase: this.random(),
+			pace: 0.72 + this.random() * 0.56,
+			tall: 0.92 + this.random() * 0.16,
+			tint: this.draw(this.tintBag, DeadTints),
+			drift: (this.random() - 0.5) * 0.24
+		}));
 	}
 
 	/** @returns true when the player has just been bitten */

@@ -764,8 +764,8 @@ export default class PeopleSystem extends System {
 
 			if (this.cast) {
 				this.cast.putDead(
-					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale}, dead.wait, dead.hits,
-					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}
+					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale: scale * dead.tall}, dead.wait, dead.hits,
+					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}, dead.tint
 				);
 				continue;
 			}
@@ -773,7 +773,7 @@ export default class PeopleSystem extends System {
 			const frames = this.deadObjects[dead.look];
 			const object = frames[Math.floor(dead.phase * frames.length)];
 			const list = instances.get(object) ?? [];
-			list.push(dead.x - originX, height, dead.z - originZ, scale * this.tall[dead.look], dead.heading);
+			list.push(dead.x - originX, height, dead.z - originZ, scale * this.tall[dead.look] * dead.tall, dead.heading);
 			instances.set(object, list);
 		}
 	}

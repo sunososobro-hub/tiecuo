@@ -29,6 +29,7 @@ const Ranges = {
 		windowGlow: [1.5, 0, 6],
 		windowLit: [0.35, 0, 1],
 		wallNight: [0.03, 0, 0.3],
+		glassGlow: [0.7, 0, 2],
 		streetLampPower: [90, 0, 400],
 		streetPoolStrength: [0.28, 0, 1]
 	},

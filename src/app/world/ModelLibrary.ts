@@ -30,8 +30,11 @@ const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 const Textures = libraryTextures.files as Record<string, string>;
-/** Files asked for by their path in the library, and their bundled copies */
-const Files = libraryFiles as Record<string, string>;
+/** The bundled copy of every file, by its path in the library: models and house parts can be asked for that way too */
+const Files: Record<string, string> = {
+	...libraryFiles,
+	...Object.fromEntries([...Object.values(Models), ...Object.values(HouseParts)].map(({path, local}) => [path, local]))
+};
 
 /**
  * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.

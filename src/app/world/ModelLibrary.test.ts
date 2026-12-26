@@ -67,8 +67,9 @@ describe('ModelLibrary', () => {
 		await library.loadModel('trafficLight');
 		await library.loadModel('trafficLight');
 		await library.loadRemote('styles/b.bin');
+		await library.loadRemote(file);
 
-		expect(asked.slice(1)).toEqual([local, local, '/library/b.bin']);
+		expect(asked.slice(1)).toEqual([local, local, '/library/b.bin', local]);
 		expect(errors.mock.calls.map(([text]) => text)).toEqual([
 			`Not in the model library, using the bundled copy: ${file}`,
 			'Not in the model library, using the bundled copy: styles/b.bin'

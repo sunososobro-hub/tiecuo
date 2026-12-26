@@ -277,8 +277,8 @@ export default class ControlsSystem extends System {
 
 	/** One fights seeing one's own hands */
 	public lookThroughEyes(): void {
-		if (this.walkState === 'walking') {
-			this.freeNavigator.isThirdPerson = false;
+		if (this.walkState === 'walking' && this.freeNavigator.isThirdPerson) {
+			this.freeNavigator.toggleThirdPerson();
 		}
 	}
 
@@ -341,6 +341,10 @@ export default class ControlsSystem extends System {
 
 	public setFlightSpeed(speed: number): void {
 		this.freeNavigator?.setSpeed(speed);
+	}
+
+	public toggleThirdPerson(): void {
+		this.freeNavigator?.toggleThirdPerson();
 	}
 
 	public setCrouchToggled(value: boolean): void {

@@ -259,8 +259,9 @@ export default function getJunctionPaint(
 		const inner = half - half * 2 * incoming / (incoming + outgoing);
 		const own = getBox(at(0, 0), at(barsAndStop, 0), half * 2);
 
+		// Two roads drawn over each other, such as a bus lane in the big road: one set of bars, and no lines through it
 		if (taken.some(box => doBoxesOverlap(box, own))) {
-			return null;
+			return start + barsAndStop;
 		}
 
 		taken.push(own);

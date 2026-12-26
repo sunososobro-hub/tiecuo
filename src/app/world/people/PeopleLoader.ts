@@ -1,5 +1,7 @@
 import '../../../../partmoor/people.js';
 import {bakePose, readMotions} from "./bakePeople";
+import readCharacter from "./readCharacter";
+import characters from "./characters";
 import ModelLibrary from "../ModelLibrary";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
@@ -7,7 +9,7 @@ import Vec3 from "~/lib/math/Vec3";
 
 const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
-// The other models are pinned to an older commit of the library; moving that pin would change the town too
+// Named by its commit: these files came into the library after some of the versions the game was pinned to
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
 const Looks = 16;
@@ -25,6 +27,13 @@ export interface PersonModels {
 	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
 	tall: number;
+}
+
+/** A character with a model and a picture of its own, at its own height */
+export interface Hero {
+	Walk: ModelSourceBuffers[];
+	Idle: ModelSourceBuffers[];
+	picture: ImageBitmap;
 }
 
 export interface People {
@@ -62,16 +71,38 @@ const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new 
 	['Forearm.R.rotation', pitch(-0.35)]
 ]);
 
+export interface PeopleFiles {
+	maker: ReturnType<typeof Partmoor.createPeople>;
+	/** The one picture everybody's skin, hair and clothes are on */
+	picture: ImageBitmap;
+}
+
+let files: Promise<PeopleFiles> = null;
+
+/** What people are made from: downloaded once, for those on foot and those on scooters */
+export function loadPeopleFiles(): Promise<PeopleFiles> {
+	if (!files) {
+		files = fetchPeopleFiles();
+		files.catch(() => files = null);
+	}
+
+	return files;
+}
+
+async function fetchPeopleFiles(): Promise<PeopleFiles> {
+	const [male, female, webp] = await Promise.all(
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef))
+	);
+
+	return {
+		maker: Partmoor.createPeople({male, female}),
+		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
+	};
+}
+
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
 export default async function loadPeople(): Promise<People> {
-	const [male, female, webp, clips] = await Promise.all([
-		ModelLibrary.loadRemote(`${Data}male.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}female.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}people.webp`, DataRef),
-		ModelLibrary.loadRemote(Clips)
-	]);
-	const picture = await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
-	const maker = Partmoor.createPeople({male, female});
+	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
 	const motions = readMotions(clips, Frames);
 	const models: PersonModels[] = [];
 
@@ -90,4 +121,32 @@ export default async function loadPeople(): Promise<People> {
 	}
 
 	return {models, picture};
+}
+
+/** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */
+export async function loadHero(): Promise<Hero> {
+	const [model, clips] = await Promise.all([ModelLibrary.loadNewest(characters.hero), ModelLibrary.loadRemote(Clips)]);
+	const {mesh, bones, picture} = readCharacter(model);
+	const motions = readMotions(clips, Frames);
+	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
+	const person: PartmoorPerson = {sex: 'male', tall: 1, mesh, bones};
+	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
+		const out: ModelSourceBuffers[] = [];
+
+		for (const tracks of frames) {
+			out.push({...bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
+			// many points: a turn every few still pictures, so the map keeps moving and the player does not stay a passer-by for long
+			if (out.length % 4 === 0) {
+				await new Promise(resolve => setTimeout(resolve));
+			}
+		}
+
+		return out;
+	};
+
+	return {
+		Walk: await build(motions.Walk),
+		Idle: await build(motions.Idle),
+		picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})
+	};
 }

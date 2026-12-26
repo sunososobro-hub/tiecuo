@@ -48,6 +48,8 @@ export interface OpenedBuilding {
 	ceilingHeight: number;
 	/** Filled by whoever furnishes the room */
 	furniture?: Furniture[];
+	/** Rectangles of the floor where something stands already */
+	taken?: number[][][];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
 	/** Floor triangles seen from above, to stand on */

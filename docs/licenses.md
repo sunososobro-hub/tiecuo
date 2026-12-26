@@ -6,7 +6,7 @@
 
 | 檔案 | 來源 | 授權 | 商用 |
 |---|---|---|---|
-| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（`tools/own_textures.py`、`ground.py`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
+| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
 | `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
@@ -66,4 +66,4 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
 
-招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `src/resources/signGlyphs.json`。
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。

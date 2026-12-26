@@ -6,7 +6,8 @@ import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import {buildBagModel, buildCarModel, buildRiderModel} from "../world/street/vehicleModels";
+import {buildBagModel, buildCarModel} from "../world/street/vehicleModels";
+import loadRiders, {Riders} from "../world/street/riders";
 import MathUtils from "~/lib/math/MathUtils";
 import {CarColors, createLane, drive, isOnRoad, Lane, place, RoadLine, ScooterKinds, unpackRoads} from "../../lib/game/traffic";
 import {DAY} from "../../street/story";
@@ -18,6 +19,8 @@ const MaxViewHeight = 400;
 const ViewRadius = 180;
 const LookEvery = 1;
 const MaxDeltaTime = 0.1;
+/** Riders and their scooters are drawn in full this near the camera, metres. Farther they have a tenth of the triangles */
+const RiderNearDistance = 35;
 
 export default class StreetSystem extends System {
 	private objects: Map<string, GenericInstancedObject> = null;
@@ -25,6 +28,8 @@ export default class StreetSystem extends System {
 	private readonly lanes: Map<string, Lane> = new Map();
 	private near: Lane[] = [];
 	private wait: number = 0;
+	/** Nobody rides before the people are here: a scooter does not go by itself */
+	private ridersReady: boolean = false;
 
 	public postInit(): void {
 	}
@@ -49,12 +54,25 @@ export default class StreetSystem extends System {
 			add(`car${i}`, buildCarModel(i));
 		}
 
-		add('rider', buildRiderModel());
 		add('bag', buildBagModel());
-		const scooters = Array.from({length: ScooterKinds}, (_, i) => add(`scooter${i}`, ModelManager.getEmptyModel('scooter')));
+		const levels = Array.from({length: ScooterKinds}, (_, i) => (
+			['parked', 'ridden', 'far'].map(level => add(`${level}${i}`, ModelManager.getEmptyModel('scooter')))
+		));
 		ModelManager.loadScooters()
-			.then(models => scooters.forEach((object, i) => object.setModel(models[i])))
+			.then(models => levels.forEach(([parked, ridden, far], i) => {
+				parked.setModel(models[i].parked);
+				ridden.setModel(models[i].ridden);
+				far.setModel(models[i].far);
+			}))
 			.catch(e => console.error(e));
+
+		loadRiders()
+			.then(({near, far, picture}) => {
+				near.forEach((model, i) => add(`rider${i}`, model).picture = picture);
+				far.forEach((model, i) => add(`riderFar${i}`, model).picture = picture);
+				this.ridersReady = true;
+			})
+			.catch(e => console.warn('No riders: the model library is not available', e));
 	}
 
 	/** The roads of the loaded tiles that come near the point, and their traffic */
@@ -154,10 +172,20 @@ export default class StreetSystem extends System {
 				}
 
 				const at = place(lane, vehicle, scale, broken);
-				put(`${vehicle.type}${vehicle.color}`, at.x, at.z, at.heading);
 
-				if (vehicle.type === 'scooter' && !broken) {
-					put('rider', at.x, at.z, at.heading);
+				if (vehicle.type === 'car') {
+					put(`car${vehicle.color}`, at.x, at.z, at.heading);
+					continue;
+				}
+
+				const isNear = Math.hypot(at.x - camera.position.x, ground - camera.position.y, at.z - camera.position.z) <
+					RiderNearDistance * scale;
+
+				if (broken) {
+					put(`${isNear ? 'parked' : 'far'}${vehicle.color}`, at.x, at.z, at.heading);
+				} else if (this.ridersReady) {
+					put(`${isNear ? 'ridden' : 'far'}${vehicle.color}`, at.x, at.z, at.heading);
+					put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
 				}
 			}
 		}

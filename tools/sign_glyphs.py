@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Outlines of the characters on shop signs, from Noto Sans CJK TC Black (SIL OFL 1.1).
-    python3 tools/sign_glyphs.py [NotoSansCJK-Black.ttc]     writes src/resources/signGlyphs.json. Needs fonttools
+    python3 tools/sign_glyphs.py [NotoSansCJK-Black.ttc]     writes tools/built/signGlyphs.json. Needs fonttools
 Per character a list of polygons, each a list of rings (the first is the outline, the others are holes): x, y, x, y ... from 0 to 200, y up."""
 import json, pathlib, re, sys
 from fontTools.ttLib import TTCollection
@@ -46,5 +46,5 @@ for char in chars:
         owners = [p for p in outer if sum(inside(q, p[0]) for q in hole) > len(hole) / 2]
         if owners: min(owners, key=lambda p: abs(area(p[0]))).append(hole)
     data[char] = [[[v for q in r for v in q] for r in p] for p in outer]
-(root / 'src/resources/signGlyphs.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
+(root / 'tools/built/signGlyphs.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
 print(len(data), 'characters')

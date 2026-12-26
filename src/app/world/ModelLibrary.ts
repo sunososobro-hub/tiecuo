@@ -162,7 +162,7 @@ export default new class ModelLibrary {
 		let list = this.pinnedLists.get(ref);
 
 		if (!list) {
-			list = this.fetchJSON(`r/${ref}.json`).then(json => json.files);
+			list = this.fetchJSON(`r/${ref}.json`, PatientTimeout).then(json => json.files);
 			list.catch(() => this.pinnedLists.delete(ref));
 			this.pinnedLists.set(ref, list);
 		}

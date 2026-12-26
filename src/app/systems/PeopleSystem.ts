@@ -13,20 +13,23 @@ import {countdownText, isCareful} from "../world/story/trialArea";
 import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
-import {gameSupplies, setDaysSheltered, Site} from "../../lib/game/supplies";
+import {gameSupplies, isEmptyHome, setDaysSheltered, shopSite, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, writeGame} from "../../lib/game/save";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
-import {describeOffer, findShop, Offer, ShopReach, SoldOutAfterDays, takeFood} from "../../lib/game/foraging";
+import {
+	CutShare, describeOffer, findLeft, findPharmacy, findShop, Offer, ShopReach, SoldOutAfterDays, takeFood, takeLeft, takeMedicine
+} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import Outbreak, {Around, HerdSize} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
-import {createHealth, describeWound, hurt, passWound} from "../../lib/game/health";
+import {canTreat, createHealth, describeWound, hurt, MaxMedicine, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
+import {LedgerBuilding} from "../../lib/game/households";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -60,6 +63,17 @@ const CountRadius = 300;
 const CountEvery = 1;
 const SaveKey = 'survival';
 const SaveEvery = 5;
+
+/** 0..1, always the same for the same words */
+const getShare = (text: string): number => {
+	let hash = 0x811C9DC5;
+
+	for (let i = 0; i < text.length; i++) {
+		hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+	}
+
+	return (Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B) >>> 0) / 2 ** 32;
+};
 
 type Motion = keyof typeof Frames;
 
@@ -409,7 +423,7 @@ export default class PeopleSystem extends System {
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
 		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${wound && `　${wound}`}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${wound && `　${wound}`}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}`);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
@@ -426,6 +440,34 @@ export default class PeopleSystem extends System {
 		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
 		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
+		this.updateLeft(home ? home.building : null);
+	}
+
+	/** An empty home can be turned over for food and medicine, at the risk of a cut from the tin roofing */
+	private updateLeft(building: LedgerBuilding | null): void {
+		const found = building && findLeft(gameSupplies, building, this.survivor, this.health);
+
+		this.view.showAction('O', found ? `空屋：翻出${found}` : null, () => {
+			takeLeft(gameSupplies, building, this.survivor, this.health);
+
+			// the same house cuts whoever turns it over
+			if (getShare(siteKey({building})) < CutShare && hurt(this.health, 'cut', DAY)) {
+				this.view.showNews('割傷了', '翻東西被鐵皮劃了一道。這不是咬的，可是別人看不出來。', '');
+			}
+		});
+	}
+
+	/** Medicine: from a pharmacy, and onto the wound */
+	private updateMedicine(lat: number, lon: number): void {
+		const pharmacy = !isDead(this.survivor) && this.health.medicine < MaxMedicine &&
+			findPharmacy(getPlaces(), gameSupplies, lat, lon);
+
+		this.view.showAction('B', pharmacy ? '藥局：拿藥' : null, () => {
+			takeMedicine(gameSupplies, shopSite(pharmacy), this.health);
+		});
+		this.view.showAction('U', !isDead(this.survivor) && canTreat(this.health) ? '上藥' : null, () => {
+			treat(this.health, DAY);
+		});
 	}
 
 	/** The player's own body, seen from behind the shoulder */
@@ -483,7 +525,8 @@ export default class PeopleSystem extends System {
 			const careful = (walker: Walker): boolean => isCareful(walker.look);
 
 			this.crowd.update(x, z, scale, step, careful, walker => (
-				this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id)
+				this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
+				this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 			));
 			this.story.update(step);
 			// everybody shelters at home and eats what is there (#36)
@@ -505,6 +548,7 @@ export default class PeopleSystem extends System {
 					this.offer = {...this.offer, stocked: false};
 				}
 				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor));
+				this.updateMedicine(lat, lon);
 				this.saveWait -= step;
 
 				if (this.saveWait <= 0) {

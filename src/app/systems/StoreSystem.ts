@@ -7,7 +7,7 @@ import ModelManager from "../objects/models/ModelManager";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {getPlaces, Place} from "../../lib/game/survival";
-import {findFrontWall, Spot, StoreFront} from "../../lib/game/storeFronts";
+import {findFrontWall, Showcase, Spot} from "../../lib/game/storeFronts";
 
 // The fronts of convenience stores (#183), where the map says there is one. Loaded only when the camera comes near
 
@@ -16,10 +16,10 @@ const MaxViewHeight = 600;
 const ViewRadius = 300;
 /** Seconds between looks at what is around: tiles and places arrive while one stands there */
 const LookEvery = 1;
-const Names = ['storeFrontA', 'storeFrontB', 'storeShell'] as const;
+const Names = ['storeFrontA', 'storeFrontB', 'storeShell', 'storeFrontAGemini', 'storeFrontBGemini'] as const;
 
 interface Store extends Spot {
-	front: StoreFront;
+	model: typeof Names[number];
 	/** No building there: the store stands by itself and needs a back */
 	alone: boolean;
 }
@@ -50,6 +50,16 @@ export default class StoreSystem extends System {
 		const tiles = Array.from(this.systemManager.getSystem(TileSystem).tiles.values());
 		const tileSize = MathUtils.getTileSizeInMeters(16);
 		const stores: Store[] = [];
+
+		for (const {model, lat, lon, rotation} of Showcase) {
+			const at = MathUtils.degrees2meters(lat, lon);
+
+			if (Math.hypot(at.x - x, at.y - z) <= ViewRadius * scale) {
+				// the #183 fronts need their plain back here; the others are whole houses
+				const alone = !model.endsWith('Gemini');
+				stores.push({x: at.x, z: at.y, rotation, size: 1, model, alone});
+			}
+		}
 
 		for (const place of places) {
 			if (!place.front) {
@@ -93,9 +103,11 @@ export default class StoreSystem extends System {
 				tile.extrudedMesh.positions, at.x - tile.position.x, at.y - tile.position.z, scale, inHouse
 			);
 
+			const model = place.front === 'a' ? 'storeFrontA' : 'storeFrontB';
+
 			stores.push(spot ?
-				{...spot, x: spot.x + tile.position.x, z: spot.z + tile.position.z, front: place.front, alone: false} :
-				{x: at.x, z: at.y, rotation: 0, size: 1, front: place.front, alone: true});
+				{...spot, x: spot.x + tile.position.x, z: spot.z + tile.position.z, model, alone: false} :
+				{x: at.x, z: at.y, rotation: 0, size: 1, model, alone: true});
 		}
 
 		return stores;
@@ -125,7 +137,7 @@ export default class StoreSystem extends System {
 		}
 
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
-		const lists: Record<string, number[]> = {storeFrontA: [], storeFrontB: [], storeShell: []};
+		const lists: Record<string, number[]> = Object.fromEntries(Names.map(name => [name, []]));
 
 		for (const store of this.stores) {
 			// a step out from the wall, where the ground before the door is
@@ -139,7 +151,7 @@ export default class StoreSystem extends System {
 
 			const instance = [store.x - originX, height, store.z - originZ, scale * store.size, store.rotation];
 
-			lists[store.front === 'a' ? 'storeFrontA' : 'storeFrontB'].push(...instance);
+			lists[store.model].push(...instance);
 
 			if (store.alone) {
 				lists.storeShell.push(...instance);

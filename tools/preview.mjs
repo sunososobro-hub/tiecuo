@@ -11,7 +11,7 @@
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
 // MENU=1 goes through the home page and the page where one chooses (no address is used): pictures of both, then of the chosen town.
-//   COUNTY=台南市 picks the county, PICK=老年,女 the age and the sex, ROLLS=3 takes so many pictures of new people; use MESHMOOR=<checkout> for the people
+//   ROLLS=3 takes so many pictures of new people; use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
 // PACE=1 reads what frames spend their time on (?fps) while it stands still for PACEMS=20000 ms, then goes on with W held down for as long (over new tiles from the air, on foot with WALK; PACE=stand does not). QUERY=a&b=c adds to the address
@@ -125,7 +125,7 @@ if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;wind
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 await c.route(/^https:/,r=>{const u=r.request().url();
  // REAL=1 reads our own map over the network instead (roads and houses as they are; the hills stay made up, so use FLAT_LAND=1)
- if(process.env.REAL&&u.startsWith('https://tiecuo-map.')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
+ if(process.env.REAL&&u.startsWith('https://map.jovenven.com/')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
@@ -136,9 +136,9 @@ const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:120000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:120000});
  await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home');
- await button('開始生存');if(process.env.COUNTY)await p.selectOption('select',process.env.COUNTY);for(const pick of(process.env.PICK||'').split(',').filter(Boolean))await button(pick);
+ await button('開始生存');
  for(let i=0;i<+(process.env.ROLLS||1);i++){if(i)await button('重骰');await p.getByText('左右拖曳可以轉著看').waitFor({timeout:180000});await p.waitForTimeout(+(process.env.ROLLWAIT||6000));await shot('choose'+i)}
- console.log(await p.locator('h2 ~ div').nth(1).innerText());await button('就是他了');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
+ console.log(await p.locator('h2 ~ div').first().innerText());await button('就是他了');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
  // and once more: the game is kept when the page goes, and 繼續 takes it up again
  await p.reload({waitUntil:'commit'});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home-again');console.log('kept',await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('survival')||'{}').who||null)));await button('繼續');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-again');
  await b.close();s.close();process.exit(0)}

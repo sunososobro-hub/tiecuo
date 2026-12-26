@@ -78,11 +78,14 @@ it('has a place in the library for every flat texture', () => {
 	expect(urls.filter(url => !textures[url] && !Exempt.includes(url))).toEqual([]);
 });
 
+// all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
+const Reserved = ['/reserved/home-bg.jpg', '/reserved/tin_sign_title.webp'];
+
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);
 
 	expect(walk(Source).filter(file => Media.test(file)).map(file => `/${path.relative(Resources, file)}`)
-		.filter(file => !known.has(file))).toEqual([]);
+		.filter(file => !known.has(file) && !Reserved.includes(file))).toEqual([]);
 });
 
 it('knows every place in the library that is written in the code', () => {

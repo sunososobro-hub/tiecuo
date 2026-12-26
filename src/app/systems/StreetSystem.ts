@@ -4,6 +4,7 @@ import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
 import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
+import RideSystem, {Owned} from "./RideSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import OldEngineCars from "../world/street/OldEngineCars";
@@ -60,6 +61,11 @@ export default class StreetSystem extends System {
 	private ownCar: Vehicle = null;
 
 	public postInit(): void {
+	}
+
+	/** The traffic around: RideSystem takes vehicles out of it (#309) */
+	public get nearLanes(): readonly Lane[] {
+		return this.near;
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -197,7 +203,7 @@ export default class StreetSystem extends System {
 		const people = this.systemManager.getSystem(PeopleSystem);
 
 		if (!this.objects) {
-			if (this.near.length === 0 && !people.parked) {
+			if (this.near.length === 0 && !people.parked && this.systemManager.getSystem(RideSystem).owned.length === 0) {
 				return;
 			}
 
@@ -221,7 +227,7 @@ export default class StreetSystem extends System {
 
 		for (const lane of visible ? this.near : []) {
 			if (!broken) {
-				drive(lane, step, scale, onFoot);
+				drive(lane, step, scale, onFoot, !this.systemManager.getSystem(ControlsSystem).ride);
 			}
 
 			for (const vehicle of lane.vehicles) {
@@ -249,6 +255,26 @@ export default class StreetSystem extends System {
 					put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
 					put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
 				}
+			}
+		}
+
+		// the ones somebody has been in (#309)
+		const ride = this.systemManager.getSystem(RideSystem);
+
+		for (const owned of visible ? ride.owned : []) {
+			const {pose, vehicle} = owned;
+
+			if (Math.hypot(pose.x - x, pose.z - z) > ViewRadius * scale) {
+				continue;
+			}
+
+			if (vehicle.type === 'car') {
+				// from the driver's seat the body is left out: the models are not made to be seen from inside
+				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+					this.addCar(vehicle, pose, scale, ride.driven !== owned);
+				}
+			} else {
+				this.putOwnScooter(put, owned, ride.driven === owned);
 			}
 		}
 
@@ -285,6 +311,17 @@ export default class StreetSystem extends System {
 		}
 
 		this.oldEngineCars?.update(this.cars, originX, originZ);
+	}
+
+	/** Ridden by the player it has its stand up, and seen from behind somebody sits on it */
+	private putOwnScooter(
+		put: (name: string, x: number, z: number, heading: number) => void, {pose, vehicle}: Owned, isRidden: boolean
+	): void {
+		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading);
+
+		if (isRidden && this.ridersReady && this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+			put('rider0', pose.x, pose.z, pose.heading);
+		}
 	}
 
 	/** On its four wheels */

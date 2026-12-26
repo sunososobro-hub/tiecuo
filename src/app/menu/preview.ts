@@ -31,7 +31,8 @@ export interface Preview {
 }
 
 export default async function createPreview(canvas: HTMLCanvasElement): Promise<Preview> {
-	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true});
+	// WebGL2, apart from the game's WebGPU device: on the live site nobody showed here (#292), and one person needs no more
+	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true, forceWebGL: true});
 
 	await renderer.init();
 	renderer.toneMapping = THREE.NeutralToneMapping;

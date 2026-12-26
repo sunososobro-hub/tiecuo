@@ -17,6 +17,9 @@ import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
 import getWalkSpeed, {getKeyTurnSpeed, getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
+import {
+	Depth, DriveState, getChaseCamera, getDriveInput, getDriverEye, getForwardYaw, stepDrive, VehicleSpec
+} from "~/app/vehicles/drive/drive";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -61,6 +64,21 @@ const LeaveHeight = 60;
 const LeavePitch = MathUtils.toRad(30);
 
 export type WalkState = 'off' | 'placing' | 'landing' | 'walking';
+
+/** A vehicle being driven */
+export interface Ride {
+	state: DriveState;
+	spec: VehicleSpec;
+	/** Units of the world in a meter */
+	scale: number;
+	/** Other vehicles in the way. Walls are asked for here */
+	depth: Depth;
+}
+
+// The camera comes back behind the vehicle this long after it was last turned, and this fast
+const LookBackDelay = 1.5;
+const LookBackRate = 3;
+const RidePitch = MathUtils.toRad(12);
 const MovementKeys: string[] = [
 	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
@@ -182,6 +200,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.stopBobbing();
+		this.endRide();
 
 		if (this.walkState === 'walking') {
 			this.camera.near = NearPlane;
@@ -201,6 +220,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Stands at a place that may be far away. The person lands there when the map around it is loaded */
 	public walkTo(x: number, z: number, yaw: number = 0): void {
+		this.endRide();
+		this.boom.set(0, 0, 0);
 		this.velocity.set(0, 0, 0);
 		this.syncWithState({x, z, pitch: LandingPitch, yaw, distance: LandingDistance});
 		this.landing = {x, z, waited: 0, atHome: false, maxWait: MaxLandingWait, ready: 0, tries: 0};
@@ -211,6 +232,108 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public walkToLink(x: number, z: number, yaw: number): void {
 		this.walkTo(x, z, yaw);
 		this.landing.maxWait = MaxHomeMapWait;
+	}
+
+	/**
+	 * The vehicle the walking person drives, or null. While in one the walking keys and the thumb drive it (#309).
+	 * `walkState` stays 'walking': the person is still in the street
+	 */
+	public ride: Ride = null;
+	/** How far the camera is turned away from straight ahead */
+	private rideLook: number = 0;
+	private rideYaw: number = 0;
+	private sinceLook: number = 0;
+
+	public getIn(ride: Ride): void {
+		this.stopBobbing();
+		this.removeBoom();
+		this.velocity.set(0, 0, 0);
+		this.isCrouchToggled = false;
+		this.ride = ride;
+		this.rideLook = 0;
+		this.rideYaw = getForwardYaw(ride.state.heading);
+		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
+		this.pitch = this.isThirdPerson ? RidePitch : 0;
+		this.boomDistance = 0;
+	}
+
+	/** Stands at (x, z) beside the vehicle, which stops where it is */
+	public getOut(x: number, z: number): void {
+		const {state} = this.ride;
+		this.endRide();
+		this.boom.set(0, 0, 0);
+		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = 0;
+		this.camera.position.x = x;
+		this.camera.position.y = (this.getGroundHeight(x, z) ?? this.camera.position.y - StandingEyeHeight) + StandingEyeHeight;
+		this.camera.position.z = z;
+		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
+		this.camera.updateProjectionMatrix();
+		this.pitch = this.isThirdPerson ? StandPitch : 0;
+		this.yaw = MathUtils.normalizeAngle(getForwardYaw(state.heading));
+		this.boomDistance = 0;
+	}
+
+	private endRide(): void {
+		if (this.ride) {
+			this.ride.state.speed = 0;
+			this.ride = null;
+		}
+	}
+
+	private getDepth(x: number, z: number, radius: number): number {
+		const ground = this.getGroundHeight(x, z);
+
+		// the map is not there yet: as good as a wall
+		if (ground === null || !this.collision.isLoaded(x, z)) {
+			return radius;
+		}
+
+		const pushed = this.collision.push(x, z, ground, radius);
+
+		return Math.hypot(pushed.x - x, pushed.z - z) + this.ride.depth(x, z, radius);
+	}
+
+	private updateRide(deltaTime: number): void {
+		const {state, spec, scale} = this.ride;
+		const [stickX, stickY] = this.getStick();
+		const input = getDriveInput(this.pressedKeys, stickX, stickY);
+
+		this.removeBoom();
+		stepDrive(state, input, spec, deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius));
+
+		const ground = this.getGroundHeight(state.x, state.z) ?? this.camera.position.y - this.eyeHeight;
+		// what the mouse or the thumb turned since the last frame
+		const turned = MathUtils.normalizeAngle(this.yaw - this.rideYaw + Math.PI) - Math.PI;
+		this.sinceLook = Math.abs(turned) > 1e-6 || this.lookTouch ? 0 : this.sinceLook + deltaTime;
+		this.rideLook += turned;
+
+		if (this.sinceLook > LookBackDelay && Math.abs(state.speed) > 1) {
+			this.rideLook *= Math.exp(-LookBackRate * deltaTime);
+		}
+
+		this.rideYaw = getForwardYaw(state.heading) + this.rideLook;
+		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
+		this.rideYaw = this.yaw;
+
+		const eye = getDriverEye(state, spec, ground, scale);
+		this.eyeHeight = eye.y - ground;
+		this.camera.position.set(eye.x, eye.y, eye.z);
+
+		if (this.isThirdPerson) {
+			const camera = getChaseCamera(state, spec, ground, this.yaw, this.pitch, scale, (x, y, z) => {
+				const floor = this.getGroundHeight(x, z);
+				const pushed = this.collision.push(x, z, ground, CameraRadius);
+
+				return (floor !== null && y < floor + CameraRadius) || Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+			});
+			this.boom.set(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z);
+			// coming in is at once, or it would look through
+			this.boomDistance = camera.distance;
+			this.camera.position.set(camera.x, camera.y, camera.z);
+		} else {
+			this.boomDistance = 0;
+		}
 	}
 
 	/** The start of the game: wakes up inside a house near this place, with the rest hidden until then */
@@ -595,6 +718,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public syncWithState(state: ControlsState): void {
 		// Jumping to a place (search, address bar) leaves the person behind
 		this.walkState = 'off';
+		this.endRide();
 		this.stopBobbing();
 		this.boom.set(0, 0, 0);
 		this.updateFieldOfView();
@@ -782,7 +906,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// After a stall the camera must not jump through half of the town
 		const deltaTime = Math.min(frameTime, MaxTimeStep);
 
-		const turn = getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
+		// in a vehicle the arrows drive
+		const turn = this.ride ? 0 : getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
 		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * turn;
 		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * turn;
 		this.pitch = MathUtils.clamp(
@@ -792,9 +917,18 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		);
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
+		this.isFootfall = false;
+
+		if (this.ride) {
+			this.stickRing.update(this.stickTouch, false);
+			this.updateRide(deltaTime);
+			this.finishUpdate(frameTime);
+
+			return;
+		}
+
 		this.updateVelocity(deltaTime);
 		this.updateStickRing();
-		this.isFootfall = false;
 
 		this.removeBoom();
 		this.camera.position.y -= this.bobOffset;
@@ -828,6 +962,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.updateHeight(deltaTime);
 		this.camera.position.y += this.bobOffset;
 		this.addBoom(deltaTime);
+		this.finishUpdate(frameTime);
+	}
+
+	private finishUpdate(frameTime: number): void {
 		this.updateFieldOfView();
 		this.updateCover(frameTime);
 

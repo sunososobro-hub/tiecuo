@@ -1,5 +1,5 @@
 import earcut from 'earcut';
-import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getOrchard, suitsGround} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -233,10 +233,20 @@ export default class VectorAreaHandler implements Handler {
 			return {
 				positions: new Float64Array(orchard.plants.flatMap(p => [p.x, p.y])),
 				callback: (heights: Float64Array): void => {
+					if (!suitsGround(orchard.type, heights)) {
+						return;
+					}
+
 					orchard.plants.forEach(({x, y, scale}, i) => {
 						const instance = this.createGenericInstance(x, heights[i], y, orchard.type);
 
 						instance.scale *= scale;
+
+						// The rows of a paddy are square to each other: turned any other way the patches leave gaps
+						if (orchard.type === 'rice') {
+							instance.rotation = Math.floor(instance.rotation / (Math.PI / 2)) * Math.PI / 2;
+						}
+
 						this.instances.push(instance);
 					});
 				}

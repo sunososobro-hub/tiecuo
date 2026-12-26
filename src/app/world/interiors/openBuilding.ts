@@ -1,6 +1,7 @@
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
+import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 import type {Furniture} from "./furnish";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
@@ -12,7 +13,11 @@ export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
 const GroundSamples = 6;
-const TempleRidge = [TempleRidgeColor >> 16, (TempleRidgeColor >> 8) & 0xff, TempleRidgeColor & 0xff];
+const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, color & 0xff];
+const TempleRidge = rgb(TempleRidgeColor);
+const Pillar = rgb(PillarColor);
+const RoomCeiling = rgb(RoomCeilingColor);
+const hasColor = (v: {color: number[]}, color: number[]): boolean => v.color.every((c, i) => c === color[i]);
 
 export interface Vertex {
 	position: number[];
@@ -127,26 +132,37 @@ export default function openBuilding(
 		source.push(readVertex(buffers, i));
 	}
 
-	if (source.length < 3 || source.some(v => v.color.every((c, i) => c === TempleRidge[i]))) {
+	if (source.length < 3 || source.some(v => hasColor(v, TempleRidge))) {
 		return null;
 	}
 
-	const base = source.reduce((min, v) => Math.min(min, v.position[1]), Infinity);
+	// Pillars of an arcade go deeper than the walls
+	const base = source.reduce((min, v) => hasColor(v, Pillar) ? min : Math.min(min, v.position[1]), Infinity);
 	const top = source.reduce((max, v) => Math.max(max, v.position[1]), -Infinity);
 	const edges: number[][] = [];
-	const floor: number[][][] = [];
+	let floor: number[][][] = [];
+	/** Only behind an arcade: the ground floor is smaller than the roof, and this is its ceiling (arcade.ts) */
+	const room: number[][][] = [];
+	let ceiling = Infinity;
 	let winding = 0;
 
 	for (let i = 0; i + 3 <= source.length; i += 3) {
 		const triangle = source.slice(i, i + 3);
 		const n = cross(triangle[0].position, triangle[1].position, triangle[2].position);
 
-		if (Math.hypot(n[0], n[1], n[2]) === 0) {
+		// The pillars of an arcade are no walls of a room
+		if (Math.hypot(n[0], n[1], n[2]) === 0 || hasColor(triangle[0], Pillar)) {
 			continue;
 		}
 
 		if (!isUpright(n)) {
 			floor.push(triangle.map(v => [v.position[0], v.position[2]]));
+
+			if (hasColor(triangle[0], RoomCeiling)) {
+				room.push(floor[floor.length - 1]);
+				ceiling = triangle[0].position[1];
+			}
+
 			continue;
 		}
 
@@ -198,6 +214,10 @@ export default function openBuilding(
 		return false;
 	};
 
+	if (room.length) {
+		floor = room;
+	}
+
 	if (!floor.length) {
 		return null;
 	}
@@ -221,7 +241,7 @@ export default function openBuilding(
 		return null;
 	}
 
-	const height = Math.min(RoomHeight, top - level - 0.05);
+	const height = Math.min(RoomHeight, top - level - 0.05, ceiling - level);
 	const doorHeight = Math.min(DoorHeight, height - 0.1);
 
 	// The longest wall which is wide enough and not against a neighbor

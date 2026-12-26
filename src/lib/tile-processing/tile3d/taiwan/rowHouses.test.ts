@@ -130,4 +130,11 @@ describe('Row houses', () => {
 
 		expect(splitRowHouses([row, court], [road], 1)).toHaveLength(11);
 	});
+
+	it('should give every house cut from one outline the same facade seed (#339)', () => {
+		const houses = splitRowHouses([block(45, 12)], [road], 1);
+
+		expect(houses.length).toBeGreaterThan(1);
+		expect(new Set(houses.map(h => h.descriptor.buildingFacadeSeed))).toEqual(new Set([4000000123]));
+	});
 });

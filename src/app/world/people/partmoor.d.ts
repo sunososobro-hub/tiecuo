@@ -84,6 +84,8 @@ interface PartmoorRandom {
 declare const Partmoor: {
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
+	/** The sky, fill and haze per height of the sun */
+	OUTDOOR_KEYS: {el: number; fill: number[]}[];
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;

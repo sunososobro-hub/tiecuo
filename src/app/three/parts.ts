@@ -1,4 +1,8 @@
 import SystemManager from "~/app/SystemManager";
+import Vec2 from "~/lib/math/Vec2";
+import createFlatMap from "~/app/three/flatMap";
+import createPeople from "~/app/three/people";
+import createHands from "~/app/three/hands";
 import Tile from "~/app/objects/Tile";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
@@ -11,6 +15,12 @@ export interface ThreeContext {
 	world: any;
 	/** Uniforms that change with the frame: time, camera, lit windows */
 	view: ViewUniforms;
+	/** Mercator meters of the scene's origin */
+	pivot: Vec2;
+	/** How much of the picture is the flat map, 0 to 1 */
+	mapShare: number;
+	sun: any;
+	skyLight: any;
 	materials: MapMaterials;
 	systemManager: SystemManager;
 }
@@ -19,6 +29,8 @@ export interface ThreeContext {
 export interface ThreePart {
 	/** Before every frame. Seconds since the last one */
 	update?(deltaTime: number): void;
+	/** After the picture of the town, for what lies on top of it: render with `renderer`, which keeps what is there */
+	draw?(): void;
 	/** A tile has arrived. What is added to `group` is in tile coordinates (x north, z east) and goes away with it */
 	addTile?(tile: Tile, group: any): void;
 	/** Free geometries here; the group is already out of the scene */
@@ -27,4 +39,7 @@ export interface ThreePart {
 
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
+	createFlatMap,
+	createPeople,
+	createHands
 ];

@@ -2,6 +2,7 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
+import StreetSystem from "./StreetSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager from "../objects/models/ModelManager";
 import MathUtils from "~/lib/math/MathUtils";
@@ -14,6 +15,8 @@ import {findFrontWall, Showcase, Spot} from "../../lib/game/storeFronts";
 const MaxViewHeight = 600;
 /** Metres */
 const ViewRadius = 300;
+/** 估: half the depth and width of a front that stands alone, metres */
+const AloneRadius = 4;
 /** Seconds between looks at what is around: tiles and places arrive while one stands there */
 const LookEvery = 1;
 const Names = ['storeFrontA', 'storeFrontB', 'storeShell', 'storeFrontAGemini', 'storeFrontBGemini'] as const;
@@ -105,9 +108,17 @@ export default class StoreSystem extends System {
 
 			const model = place.front === 'a' ? 'storeFrontA' : 'storeFrontB';
 
-			stores.push(spot ?
-				{...spot, x: spot.x + tile.position.x, z: spot.z + tile.position.z, model, alone: false} :
-				{x: at.x, z: at.y, rotation: 0, size: 1, model, alone: true});
+			if (spot) {
+				stores.push({...spot, x: spot.x + tile.position.x, z: spot.z + tile.position.z, model, alone: false});
+				continue;
+			}
+
+			// by itself at the point of the map, which may be on a road (#267)
+			const beside = this.systemManager.getSystem(StreetSystem).keepOffRoads(at.x, at.y, AloneRadius, scale);
+
+			if (beside) {
+				stores.push({x: beside[0], z: beside[1], rotation: 0, size: 1, model, alone: true});
+			}
 		}
 
 		return stores;

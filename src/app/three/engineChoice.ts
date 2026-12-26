@@ -12,8 +12,16 @@ export function getOldEngineUrl(href: string): string {
 	return url.href;
 }
 
+let isLeaving = false;
+
 /** Nobody is left in front of an empty page. The old engine never comes here, so this cannot go round in circles */
 export function fallBackToOldEngine(error: unknown): void {
+	// a failure that comes with every frame asks once
+	if (isLeaving) {
+		return;
+	}
+
+	isLeaving = true;
 	console.error(error);
 	location.replace(getOldEngineUrl(location.href));
 }

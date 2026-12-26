@@ -65,6 +65,8 @@ export interface Vehicle {
 	/** 'car' of one of `CarColors` paints, or a scooter in one of `ScooterKinds` */
 	type: 'car' | 'scooter';
 	color: number;
+	/** Whoever is on the scooter: a number, the same person as long as the road is loaded */
+	rider: number;
 	/** Metres run along its lane */
 	s: number;
 	forward: boolean;
@@ -109,6 +111,7 @@ export function createLane(road: RoadLine, scale: number): Lane {
 			vehicles.push({
 				type: scooter ? 'scooter' : 'car',
 				color: Math.floor(random() * (scooter ? ScooterKinds : CarColors)),
+				rider: vehicles.length * 5 + Math.floor(phase),
 				s, forward,
 				left: random() < LeftShare,
 				askew: (random() - 0.5) * 0.7

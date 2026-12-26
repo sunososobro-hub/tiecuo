@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
+import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import '../../../partmoor/outdoor.js';
 import SystemManager from "~/app/SystemManager";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
@@ -23,6 +24,8 @@ export default class MapLight {
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
+	/** Of the sun, nearest first */
+	public getShadows: () => any[] = () => [];
 
 	private readonly finish: any;
 
@@ -33,15 +36,22 @@ export default class MapLight {
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;
-		this.finish = this.outdoor.finish({renderer, scene, camera, ao});
+		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
 		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
 	}
 
-	/** Dark corners: what stands on the ground looks as if it does. A phone leaves them out */
+	/** Dark corners and light thrown back by sunlit ground; glare and beams while the sun is low. A phone leaves them all out */
 	public listenToSettings(systemManager: SystemManager): void {
 		const {settings} = systemManager.getSystem(SettingsSystem);
 
-		settings.onChange('ssao', ({statusValue}) => this.finish.set({contact: statusValue === 'on' && !isPhone()}), true);
+		settings.onChange('ssao', ({statusValue}) => this.finish.set({
+			contact: statusValue === 'on' && !isPhone(),
+			bounce: statusValue === 'on' && !isPhone()
+		}), true);
+		settings.onChange('bloom', ({statusValue}) => this.finish.set({
+			glare: statusValue === 'on' && !isPhone(),
+			beams: statusValue === 'on' && !isPhone()
+		}), true);
 	}
 
 	/** Instead of `renderer.render(scene, camera)` */

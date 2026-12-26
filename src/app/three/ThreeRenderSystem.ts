@@ -170,6 +170,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.light = new MapLight(this.renderer, this.scene, this.camera);
 		this.light.listenToSettings(this.systemManager);
+		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
 		this.createTerrain();
 		this.scene.add(this.world);
 		this.listenToSettings();

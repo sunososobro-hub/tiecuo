@@ -51,7 +51,7 @@ export default class SkyboxMaterialContainer extends MaterialContainer {
 						'starmap3',
 						'starmap4',
 						'starmap5'
-					])
+					], true)
 				}
 			],
 			primitive: {

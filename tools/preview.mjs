@@ -56,6 +56,8 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
    add(3,{type:'building',osmId:id++,osmType:1},[[.73,.514],[.81,.514],[.81,.534],[.73,.534]]);
    // an L-shaped block on the corner of two roads
    add(3,{type:'building',osmId:id++,osmType:1},[[.612,.211],[.688,.211],[.688,.232],[.633,.232],[.633,.28],[.612,.28]])}
+  // a row of townhouses as footprint data has them, right on the road: arcades and shop signs (#181)
+  if(x===cx&&y===cy){const m=1/553;for(const[v0,deep]of[[.2+5*m,12],[.2-17*m,12]]){let u=.4;for(const w of[6,6.4,5.8,6.6,13,6,6.2]){add(3,{type:'building',osmId:id++,osmType:1},[[u,v0],[u+w*m,v0],[u+w*m,v0+deep*m],[u,v0+deep*m]]);u+=w*m}}}
   if((x+y)%3==0)add(3,{type:'farmland',osmId:id++,osmType:1},[[.4,.55],[.55,.55],[.55,.75],[.4,.75]])
   if((x+y)%3==1)add(3,{type:'grass',osmId:id++,osmType:1},[[.63,.25],[.82,.25],[.82,.45],[.63,.45]])
  }else road('unclassified',[[0,.4],[1,.4]]);

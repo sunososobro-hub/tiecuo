@@ -21,8 +21,9 @@ const ScooterBox = [0.32, 0.86, 1.05] as const;
 const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 /** Only the trunk is in the way: the crown is walked under */
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
+const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
-const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox};
+const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */

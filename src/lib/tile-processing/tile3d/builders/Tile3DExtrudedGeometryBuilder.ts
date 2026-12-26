@@ -91,7 +91,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			color,
 			textureIdWindow,
 			textureIdWall,
-			windowSeed
+			windowSeed,
+			rings
 		}: {
 			terrainHeight: number;
 			minHeight: number;
@@ -103,6 +104,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWindow: number;
 			textureIdWall: number;
 			windowSeed: number;
+			/** Walls along these closed outlines instead of those of the building (the ground floor behind an arcade) */
+			rings?: Vec2[][];
 		}
 	): void {
 		const noWalls = minHeight >= height;
@@ -155,13 +158,13 @@ export default class Tile3DExtrudedGeometryBuilder {
 		if (!noWalls) {
 			const rng = new SeededRandom(windowSeed);
 
-			for (const ring of this.multipolygon.rings) {
+			for (const nodes of rings ?? this.multipolygon.rings.map(ring => ring.nodes)) {
 				const uvOffset = new Vec2(
 					Math.floor(rng.generate() * 256),
 					Math.floor(rng.generate() * 256)
 				);
 				const walls = WallsBuilder.build({
-					vertices: ring.nodes.slice(),
+					vertices: nodes.slice(),
 					minHeight,
 					height: height,
 					levels,

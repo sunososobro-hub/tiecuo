@@ -1,4 +1,5 @@
-import {getOrchardPoints} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import earcut from 'earcut';
+import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -10,7 +11,6 @@ import Vec2 from "~/lib/math/Vec2";
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
-import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import Tile3DMultipolygon, {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Config from "~/app/Config";
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -33,6 +33,7 @@ import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 import getShopFront, {hasShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 
 const TileSize = 611.4962158203125;
 // Metres
@@ -40,6 +41,9 @@ const MinSlopeForFoundation = 0.1;
 const FoundationDepth = 1.5;
 // Corrugated sheet turned on its side reads as a rolling shutter
 const ShutterTextureSize = 2.4;
+
+/** The ceiling under the upper floors, just below their soffit so the two don't flicker */
+const CeilingDrop = 0.02;
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -53,6 +57,7 @@ export default class VectorAreaHandler implements Handler {
 	private instances: Tile3DInstance[] = [];
 	private ironRoof: IronRoof | null = null;
 	private shopFrontRoads: Point[][] | null = null;
+	private arcadeRoads: ArcadeRoad[] = [];
 	private readonly groundHeights: Map<string, number> = new Map();
 	private templeRidge: boolean = false;
 	private schoolCorridors: boolean = false;
@@ -123,8 +128,9 @@ export default class VectorAreaHandler implements Handler {
 	}
 
 	/** Gives this house a shutter front towards these roads, if it is that kind of house */
-	public addShopFront(roads: Point[][]): void {
+	public addShopFront(roads: Point[][], arcadeRoads: ArcadeRoad[] = []): void {
 		this.shopFrontRoads = roads;
+		this.arcadeRoads = arcadeRoads;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -155,17 +161,20 @@ export default class VectorAreaHandler implements Handler {
 			const rings = this.rings.slice()
 				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
 				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
-			const points = getOrchardPoints(this.osmReference.id, rings, this.mercatorScale, TileSize);
+			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize);
 
-			if (points.length === 0) {
+			if (!orchard) {
 				return null;
 			}
 
 			return {
-				positions: new Float64Array(points.flatMap(p => [p.x, p.y])),
+				positions: new Float64Array(orchard.plants.flatMap(p => [p.x, p.y])),
 				callback: (heights: Float64Array): void => {
-					points.forEach(({x, y}, i) => {
-						this.instances.push(this.createGenericInstance(x, heights[i], y, 'betelPalm'));
+					orchard.plants.forEach(({x, y, scale}, i) => {
+						const instance = this.createGenericInstance(x, heights[i], y, orchard.type);
+
+						instance.scale *= scale;
+						this.instances.push(instance);
 					});
 				}
 			};
@@ -389,7 +398,7 @@ export default class VectorAreaHandler implements Handler {
 				});
 			}
 			case 'farmland': {
-				// this.instances holds the betel palms, if the plot is an orchard
+				// this.instances holds the betel palms or bananas, if the plot is an orchard
 				const rnd = new SeededRandom(this.osmReference.id);
 				const textureCount = 3;
 				const texture = Math.floor(rnd.generate() * textureCount);
@@ -527,23 +536,40 @@ export default class VectorAreaHandler implements Handler {
 
 		const facadeParams = this.getFacadeParams();
 
-		builder.addWalls({
+		const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
+		const isShopFront = this.shopFrontRoads && !this.templeRidge && hasShopFront(this.descriptor);
+		// Not under a roof which has walls of its own along the outline
+		const arcade = isShopFront && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
+		const room = arcade && [arcade.room.concat([arcade.room[0]]).map(([x, z]) => new Vec2(x, z))];
+		const walls = {
 			terrainHeight: facadeMinHeight,
-			levels: this.descriptor.buildingLevels,
 			windowWidth: facadeParams.windowWidth,
-			minHeight: this.descriptor.buildingMinHeight,
-			height: facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight),
-			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
 			textureIdWindow: facadeParams.textureIdWindow,
 			windowSeed: this.osmReference.id
-		});
+		};
 
-		if (this.shopFrontRoads && !this.templeRidge && hasShopFront(this.descriptor)) {
-			const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
+		if (arcade) {
+			const storey = arcade.ceiling - facadeMinHeight;
 
-			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight);
+			builder.addWalls({...walls, levels: 1, minHeight: 0, height: storey, skirt: null, rings: room});
+			builder.addWalls({
+				...walls, levels: this.descriptor.buildingLevels - 1, minHeight: storey, height: wallHeight, skirt: null
+			});
+			this.addArcade(builder, arcade);
+		} else {
+			builder.addWalls({
+				...walls,
+				levels: this.descriptor.buildingLevels,
+				minHeight: this.descriptor.buildingMinHeight,
+				height: wallHeight,
+				skirt: skirt
+			});
+		}
+
+		if (isShopFront) {
+			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
 		}
 
 		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
@@ -562,7 +588,9 @@ export default class VectorAreaHandler implements Handler {
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,
 				textureIdWindow: facadeParams.textureIdWall,
-				windowSeed: this.osmReference.id
+				windowSeed: this.osmReference.id,
+				// Under an arcade it would close the front again
+				rings: room ?? undefined
 			});
 		}
 
@@ -595,24 +623,93 @@ export default class VectorAreaHandler implements Handler {
 			builder.getTerrainMaskGeometry()
 		];
 
-		if (this.descriptor.label) {
-			const pole = this.getMultipolygon().getPoleOfInaccessibility();
-			const ironRoofHeight = this.ironRoof ? this.ironRoof.wallHeight + this.ironRoof.gableHeight : 0;
-			const height = facadeMinHeight + this.descriptor.buildingHeight + ironRoofHeight + 5;
-			const labelFeature: Tile3DLabel = {
-				type: 'label',
-				position: [pole.x, height, pole.y],
-				priority: pole.z,
-				text: this.descriptor.label
-			};
-
-			features.push(labelFeature);
+		for (const {x, y, z, rotation, scale, sign} of arcade?.signs ?? []) {
+			features.push(<Tile3DInstance>{
+				type: 'instance',
+				instanceType: `shopSign${sign}`,
+				x,
+				y: y * this.mercatorScale,
+				z,
+				scale: scale * this.mercatorScale,
+				rotation
+			});
 		}
+
+		// No names over buildings (#187): OpenStreetMap names show brands. The label still keeps named buildings from being replaced
 
 		return features;
 	}
 
-	private addShutters(builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number): void {
+	private getArcade(floor: number, wallTop: number): Arcade | null {
+		const rings = this.getMultipolygon().rings;
+
+		if (rings.length !== 1 || this.descriptor.label) {
+			return null;
+		}
+
+		const {nodes} = rings[0];
+		const closed = nodes.length > 1 && nodes[0].equals(nodes[nodes.length - 1]);
+		const ring = closed ? nodes.slice(1) : nodes;
+
+		return getArcade({
+			ring: ring.map(node => <Point>[node.x, node.y]),
+			ground: ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
+			roads: this.arcadeRoads,
+			scale: this.mercatorScale,
+			floor,
+			levels: this.descriptor.buildingLevels,
+			wallTop,
+			id: this.osmReference.id || 0
+		});
+	}
+
+	/** The pillars under the upper floors, and the ceiling of the ground floor room */
+	private addArcade(builder: Tile3DExtrudedGeometryBuilder, {room, pillars, ceiling}: Arcade): void {
+		// Into the ground: the walls can start on the highest ground under the house, above the ground at a pillar
+		const bottom = this.terrainMinHeight - FoundationDepth;
+
+		for (const corners of pillars) {
+			corners.forEach((p, i) => {
+				const q = corners[(i + 1) % corners.length];
+				const units = Math.hypot(q[0] - p[0], q[1] - p[1]);
+				const width = units / this.mercatorScale / 4;
+
+				builder.addPanel({
+					position: [
+						q[0], bottom, q[1], p[0], bottom, p[1], p[0], ceiling, p[1],
+						q[0], bottom, q[1], p[0], ceiling, p[1], q[0], ceiling, q[1]
+					],
+					normal: [(q[1] - p[1]) / units, 0, -(q[0] - p[0]) / units],
+					uv: [width, 0, 0, 0, 0, 1, width, 0, 0, 1, width, 1],
+					color: PillarColor,
+					textureId: ExtrudedTextures.FacadePlasterWall
+				});
+			});
+		}
+
+		const triangles = earcut(room.flat());
+
+		for (let i = 0; i < triangles.length; i += 3) {
+			let [a, b, c] = triangles.slice(i, i + 3).map(k => room[k]);
+
+			// It faces down
+			if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0) {
+				[b, c] = [c, b];
+			}
+
+			builder.addPanel({
+				position: [a, b, c].flatMap(([x, z]) => [x, ceiling - CeilingDrop, z]),
+				normal: [0, -1, 0],
+				uv: [a, b, c].flatMap(([x, z]) => [x / this.mercatorScale / 10, z / this.mercatorScale / 10]),
+				color: RoomCeilingColor,
+				textureId: ExtrudedTextures.RoofConcrete
+			});
+		}
+	}
+
+	private addShutters(
+		builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
+	): void {
 		for (const {type, nodes} of this.getMultipolygon().rings) {
 			if (type !== Tile3DRingType.Outer) {
 				continue;
@@ -620,9 +717,10 @@ export default class VectorAreaHandler implements Handler {
 
 			const closed = nodes.length > 1 && nodes[0].equals(nodes[nodes.length - 1]);
 			const ring = closed ? nodes.slice(1) : nodes;
+			// Behind an arcade the shutters are on the wall which stepped back
 			const panels = getShopFront({
-				ring: ring.map(node => <Point>[node.x, node.y]),
-				ground: ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
+				ring: arcade?.room ?? ring.map(node => <Point>[node.x, node.y]),
+				ground: arcade?.ground ?? ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
 				roads: this.shopFrontRoads,
 				scale: this.mercatorScale,
 				floor,

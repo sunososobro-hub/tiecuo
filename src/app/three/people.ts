@@ -188,8 +188,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 
 					putRow(costume, row, man.away);
 
-					if (worn && man.away < WoundsFrom) {
-						putRow(worn, row);
+					// wounds are too small to be seen from afar, an outfit is not
+					if (worn && (worn.relief || man.away < WoundsFrom)) {
+						putRow(worn, row, worn.relief ? man.away : 0);
 					}
 
 					data.set(man.bones, row * Texels * 4);

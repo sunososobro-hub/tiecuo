@@ -33,6 +33,10 @@ const OpenRadius = 25;
 /** At most this many in one call, so that a town block does not stall one frame */
 /** How near the middle of a doorway is under its lintel */
 const DoorwayDepth = 0.6;
+/** What is farther away throws no shadow that matters here, in meters */
+const ShadeReach = 150;
+/** Under an arcade or in a room the ceiling is about this far above the point, in meters */
+const CeilingAbove = 1.8;
 const OpenPerCall = 4;
 
 /** The parts of a Tile that are needed here */
@@ -721,5 +725,29 @@ export default class WalkCollision {
 		});
 
 		return isClear;
+	}
+
+	/**
+	 * Whether the light reaches a point at the height of the chest or the hands. Houses are in its way, trees are not
+	 * @param toLight of length 1
+	 */
+	public isLit(point: {x: number; y: number; z: number}, toLight: {x: number; y: number; z: number}): boolean {
+		if (toLight.y <= 0) {
+			return false;
+		}
+
+		const along = (distance: number): {x: number; y: number; z: number} => ({
+			x: point.x + toLight.x * distance, y: point.y + toLight.y * distance, z: point.z + toLight.z * distance
+		});
+
+		if (!this.isClear(point, along(ShadeReach))) {
+			return false;
+		}
+
+		// No wall in between, but maybe a ceiling: is there still a house overhead where the light comes through its height?
+		const ceiling = along(Math.min(ShadeReach, CeilingAbove / toLight.y));
+		const roof = this.getRoofHeight(ceiling.x, ceiling.z);
+
+		return roof === null || roof < ceiling.y;
 	}
 }

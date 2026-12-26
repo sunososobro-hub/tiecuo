@@ -57,6 +57,24 @@ describe('WalkCollision', () => {
 		expect(collision.isClear({...from, y: 12}, {x: 1210, y: 11, z: 2110})).toBe(true);
 	});
 
+	it('knows sun from shade: behind a wall, under a low and a high sun, in the arcade', () => {
+		const low = {x: Math.cos(0.3), y: Math.sin(0.3), z: 0};
+		const high = {x: Math.cos(1.4), y: Math.sin(1.4), z: 0};
+		const at = {x: 1190, y: 1.2, z: 2110};
+
+		expect(collision.isLit(at, low)).toBe(false);
+		expect(collision.isLit(at, high)).toBe(true);
+		// the other way there is nothing
+		expect(collision.isLit(at, {...low, x: -low.x})).toBe(true);
+		expect(collision.isLit(at, {x: 0, y: -1, z: 0})).toBe(false);
+
+		// Under the front of the house: only a low sun shines in
+		const arcade = {x: 1100, y: 1.2, z: 2098.5};
+
+		expect(collision.isLit(arcade, {x: 0, y: high.y, z: high.x})).toBe(false);
+		expect(collision.isLit(arcade, {x: 0, y: low.y, z: low.x})).toBe(true);
+	});
+
 	it('moves a click on a roof to the nearest open spot', () => {
 		expect(collision.isIndoors(1100, 2094, 0)).toBe(true);
 

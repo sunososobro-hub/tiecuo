@@ -79,7 +79,13 @@ export function getForestLand(
 		If(crowned.greaterThan(0), () => {
 			const crowns = canopy.crowns(at, up, pixel);
 
-			color.assign(mix(color, crowns.colour.mul(mix(float(0.4), float(1), crowns.lit)), crowned));
+			// Whole hillsides differ too: cedars planted on one, old broadleaved wood on the next
+			const stands = groundNoise(at.div(260).add(7)).mul(0.6).add(groundNoise(at.div(90).add(31)).mul(0.4));
+			const leafy = mix(vec3(1.55, 1.75, 1.15), vec3(2.7, 2.3, 1.25), smoothstep(0.25, 0.75, stands));
+			// From where cedars are planted (partmoor's `forest`: 500 to 1,200 m) the wood is darker
+			const tint = mix(leafy, leafy.mul(vec3(0.56, 0.72, 0.85)), smoothstep(500, 1200, position.y).mul(0.85));
+
+			color.assign(mix(color, crowns.colour.mul(tint).mul(mix(float(0.4), float(1), crowns.lit)), crowned));
 			normal.assign(mix(up, crowns.normal, crowned).normalize());
 		});
 	});

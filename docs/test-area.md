@@ -19,7 +19,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 
 還沒看過這塊的線上實景（房子夠不夠多、路好不好走）。不合適就改這裡的座標。
 
-超商兩版並排比較（#184）：中心東邊約 100 公尺的路邊，西到東是 #183 A、Gemini A、#183 B、Gemini B（`lib/game/storeFronts.ts` 的 `Showcase`）。打開：https://tiecuo.pages.dev/#24.913759,121.146770,20,0,55
+店家和公共建築（#243）：網址加 `?stores`，起點那一格的房子各換上一種（車站、消防隊、派出所、加油站、大賣場、超市、郵局、銀行、超商兩款、速食、早餐、飲料、咖啡、小吃、零售），只給看樣子用，不是真的店。打開：https://tiecuo.pages.dev/?stores&fly#24.91370,121.14570,40,0,260 （還沒上線）。真的店平常就照圖上的點出現，規則在 [`map-rules.md`](map-rules.md)「店家和公共建築」
 
 第二塊：蘆洲的熱鬧街道（#91），只做街景。規則在 [`map-rules.md`](map-rules.md)「熱鬧街道」。打開：https://tiecuo.pages.dev/#25.08046,121.48010,4.9,306,20
 
@@ -29,7 +29,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 |---|---|---|
 | 地面土、草、苔、碎石混色 | `street.js` 的 `groundLayers` | 有（#31）；路面的土、碎石、補丁、褪色標線也有，全圖生效 |
 | 草葉片 | PR #53 的 `grass.js`（還沒合） | 沒有（#32） |
-| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上有一扇小門）；門關著，走到門口按 E 試門把，約六成鎖著（估的；`doors.ts`）；隔間、樓梯、二樓還沒有（`app/world/interiors`，#14） |
+| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上有一扇小門）；門關著，走到門口按 E 試門把，約六成鎖著（估的；`doors.ts`）；屋內牆漆、磁磚或木地板、踢腳板、窗、日光燈、門框每戶固定（新引擎 `three/interiors.ts`，#194）；隔間、樓梯、二樓還沒有（`app/world/interiors`，#14） |
 | 鐵捲門按 E 開關 | `street.js` | 沒有 |
 | 第一人稱雙手 | `people.js` 的 `createHands` | 試作區走路時有空手的雙手，會擺、低頭抬起、不穿牆（`app/world/hands`、`HandsSystem.ts`，#18）；手上拿得到菜刀、球棒、棍子、手槍、步槍（`zombie-town.md`「打鬥和槍」），按 R（或「揮」鈕）揮、耗體力、打得到殭屍、打鬥聲引牠們過來（`lib/game/fight.ts`，#37）；手上的傷還沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 路上走動的人看得到手臂有沒有傷（文字，I 鍵；`lib/game/inspect.ts`）；身上看得見的傷口、包紮、名字還沒有 |

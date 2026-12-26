@@ -38,15 +38,20 @@ import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
+	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
+	isForestDense?: boolean;
 }
-import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
+import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import RoadSpace from "~/lib/game/roadSpace";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 
 const TileSize = 611.4962158203125;
+/** A road further from a house than this has no say in which wall is its front. Meters */
+const FrontRoadReach = 60;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
@@ -74,6 +79,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+		const {isForestDense} = this.params;
+		const forestRoom = isForestDense ? getForestRoom(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)) : null;
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
@@ -107,6 +114,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
+		if (isForestDense) {
+			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
+		}
+
 		// Replaced houses are not extruded, but still count as buildings for the town around them
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
@@ -132,6 +143,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
+		collection.forestRoom = forestRoom;
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;
@@ -533,6 +545,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			halfWidth: (p.descriptor.width || 2) / 2
 		}));
 
+		const getBox = (points: Point[]): number[] => [0, 1].flatMap(k => {
+			const values = points.map(p => p[k]);
+
+			return [Math.min(...values), Math.max(...values)];
+		});
+		const roadBoxes = new Map(roads.map(points => [points, getBox(points)]));
+		const arcadeBoxes = new Map(arcadeRoads.map(road => [road, getBox(road.points)]));
+
 		collection.areas.forEach(area => {
 			const nodes = area.rings[0]?.nodes;
 
@@ -540,13 +560,22 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				return;
 			}
 
-			if (isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
+			if (!isTownKind(area.descriptor.buildingKind) && isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
 				return;
 			}
 
 			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
 
-			(handler as VectorAreaHandler | undefined)?.addShopFront(roads, arcadeRoads);
+			const [minX, maxX, minZ, maxZ] = getBox(nodes.map(node => [node.x, node.y]));
+			const reach = FrontRoadReach * scale;
+			const isNear = ([x0, x1, z0, z1]: number[]): boolean => (
+				x1 > minX - reach && x0 < maxX + reach && z1 > minZ - reach && z0 < maxZ + reach
+			);
+
+			(handler as VectorAreaHandler | undefined)?.addShopFront(
+				roads.filter(road => isNear(roadBoxes.get(road))),
+				arcadeRoads.filter(road => isNear(arcadeBoxes.get(road)))
+			);
 		});
 	}
 

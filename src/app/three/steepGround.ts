@@ -9,6 +9,9 @@ const LayeredLight = 0.45;
 /** The concrete picture in LandPictures, and how light it is on average */
 const ConcreteLayer = 0;
 const ConcreteLight = 0.55;
+/** The weeds picture in LandPictures, for the plants in the lattice */
+const WeedsLayer = 4;
+const WeedsLight = 0.3;
 /** From the middle of one beam of the lattice to the next, and half the width of a beam. Meters */
 const LatticeSize = 2.2;
 const BeamHalf = 0.2;
@@ -21,9 +24,9 @@ const NetSize = 0.45;
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
  * the two sides instead. at: place in meters, height: meters, slope: rise per meter towards x and z,
- * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB) and how much of it is steep.
+ * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB), how much of it is steep, and how much of that is made by people.
  */
-export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any} {
+export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any; wall: any} {
 	// The wall facing x shows z and height, the wall facing z shows x and height
 	const alongX = getGroundPlace(vec2(at.y, height).toVar());
 	const alongZ = getGroundPlace(vec2(at.x, height).toVar());
@@ -32,6 +35,7 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 		.add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.15));
 	const amount = smoothstep(0.45, 1.1, steepness).mul(smoothstep(0.75, 0.95, usage).oneMinus()).toVar();
 	const color = vec3(0).toVar();
+	const wall = float(0).toVar();
 
 	If(amount.greaterThan(0), () => {
 		const weights = slope.mul(slope).toVar();
@@ -78,7 +82,9 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			const framed = mix(beam, share, smoothstep(0.25, 0.9, pixel));
 			const planted = mix(mix(vec3(0.42, 0.36, 0.26), green, smoothstep(0.2, 0.6, groundNoise(vec2(along, height).div(0.8)))),
 				green, growth);
-			const lattice = mix(planted, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
+			// Leaves and clumps seen close up: the light and dark of the weeds on the flat ground
+			const leafy = planted.mul(picture(WeedsLayer, 1.6, WeedsLight));
+			const lattice = mix(leafy, vec3(0.66, 0.64, 0.58).mul(concrete), framed);
 
 			// A retaining wall: cast in lifts, with joints and a row of drain holes that leave a stain below
 			const course = fract(height.div(LiftHeight)).mul(LiftHeight).toVar();
@@ -95,20 +101,22 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			// A rockfall net: thin wire in diamonds over the bare rock, rusty in places
 			const wires = fract(vec2(along.add(height), along.sub(height)).div(NetSize)).sub(0.5).abs()
 				.oneMinus().sub(0.5).mul(NetSize);
-			const wire = mix(smoothstep(soft.add(0.025), soft.add(0.045), wires.x.min(wires.y)).oneMinus(),
-				float(0.12), smoothstep(0.03, 0.12, pixel));
+			const fine = pixel.max(0.004);
+			const wire = mix(smoothstep(float(0.008), fine.add(0.01), wires.x.min(wires.y)).oneMinus(),
+				float(0.07), smoothstep(0.02, 0.1, pixel));
 			const netted = mix(mix(color, green, growth.mul(0.5)),
-				mix(vec3(0.62, 0.63, 0.62), vec3(0.45, 0.3, 0.2), smoothstep(0.55, 0.8, groundNoise(at.div(4).add(33)))),
+				mix(vec3(0.34, 0.35, 0.34), vec3(0.36, 0.22, 0.14), smoothstep(0.55, 0.8, groundNoise(at.div(4).add(33)))),
 				wire);
 
 			// Which of the four, in long stretches
 			const made = mix(sprayed, lattice, smoothstep(0.48, 0.52, groundNoise(at.div(31).add(5))));
 			const walled = mix(made, retaining, smoothstep(0.58, 0.62, groundNoise(at.div(43).add(71))));
-			const wall = mix(walled, netted, smoothstep(0.6, 0.64, groundNoise(at.div(29).add(38))));
+			const built = mix(walled, netted, smoothstep(0.6, 0.64, groundNoise(at.div(29).add(38))));
 
-			color.assign(mix(color, wall.mul(streak.oneMinus()), beside));
+			color.assign(mix(color, built.mul(streak.oneMinus()), beside));
+			wall.assign(beside);
 		});
 	});
 
-	return {color, amount};
+	return {color, amount, wall};
 }

@@ -5,18 +5,24 @@ const from = process.argv[2], root = path.join(import.meta.dirname, '../src/reso
 const models = {
 	adColumn: 'street/ad_pillar', transmissionTower: 'street/transmission_tower', utilityPole: 'street/utility_pole', trafficLight: 'street/traffic_light', wire: 'street/wire', hydrant: 'street/hydrant', bench: 'street/bench_park',
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
-	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far',
+	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
+	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',
 	rice: 'nature/rice_patch_mid', riceFar: 'nature/rice_patch_far', acacia: 'nature/acacia_mid', acaciaFar: 'nature/acacia_far', riverRocks: 'nature/river_rocks_mid', riverRocksFar: 'nature/river_rocks_far', giantTaro: 'nature/giant_taro_mid', giantTaroFar: 'nature/giant_taro_far',
-	flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	scooter: 'vehicles/scooter', helmet: 'handheld/helmet',
-	storeFrontA: 'street/store_front_a', storeFrontB: 'street/store_front_b', storeShell: 'street/store_shell',
+	stoolRed: 'outdoor/stool_red', tableWood: 'outdoor/table_wood',
+	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',
+	// the buildings of shops, banks, stations ...: which place on the map gets which is in src/lib/game/shopKinds.ts
 	storeFrontAGemini: 'street/store_front_a-gemini', storeFrontBGemini: 'street/store_front_b-gemini',
+	drinkShop: 'shops/drink_shop', breakfastShop: 'shops/breakfast_shop', coffeeShop: 'shops/coffee_shop', fastFoodShop: 'shops/fast_food_shop',
+	hotPotEatery: 'shops/hot_pot_eatery', retailShop: 'shops/retail_shop', supermarket: 'shops/supermarket', hypermarket: 'shops/hypermarket',
+	gasStation: 'shops/gas_station', postOffice: 'civic/post_office', bank: 'civic/bank', trainStation: 'civic/train_station',
+	metroEntrance: 'civic/metro_entrance', policeStation: 'civic/police_station', fireStation: 'civic/fire_station',
 	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',
 	shoppingBag: 'handheld/shopping_bag'
 };
 // in the order of ShopSigns in shopSigns.ts; the library has numbers, not names
 for (let i = 1; i <= 16; i++) { const n = String(i).padStart(2, '0'); models['shopSign' + n] = 'signs/shop_sign_' + n }
-const houses = JSON.parse(fs.readFileSync(path.join(from, S, 'index.json'))).categories.house_parts.items, parts = {};      // townhouses, put together by src/app/objects/models/HouseModels.ts
+const shelves = JSON.parse(fs.readFileSync(path.join(from, S, 'index.json'))).categories, houses = shelves.house_parts.items, parts = {};      // townhouses, put together by src/app/objects/models/HouseModels.ts
 const images = {treeTall: 'tree_broadleaf_tall', treeWide: 'tree_broadleaf_wide', treeCedar: 'cedar', treeBanyan: 'banyan'};
 const out = {ref: execFileSync('git', ['-C', from, 'rev-parse', 'HEAD']).toString().trim(), models: {}, images: {}};
 fs.rmSync(path.join(root, 'models'), {recursive: true, force: true}); fs.mkdirSync(path.join(root, 'models'), {recursive: true});
@@ -25,7 +31,8 @@ for (const [name, p] of Object.entries(models)) {
 	const file = S + p + '.glb', b = fs.readFileSync(path.join(from, file)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
 	const box = j.meshes.flatMap(m => m.primitives).map(q => j.accessors[q.attributes.POSITION]);
 	if (j.nodes.some(n => n.mesh !== undefined && (n.translation || n.rotation || n.scale || n.matrix))) console.warn(name, 'has moved nodes: check its size');
-	out.models[name] = {path: file, local: copy(file), min: [0, 1, 2].map(i => Math.min(...box.map(a => a.min[i]))), max: [0, 1, 2].map(i => Math.max(...box.map(a => a.max[i])))};
+	const [shelf, item] = p.split('/'), around = Object.entries(shelves[shelf]?.items[item]?.sockets ?? {}).map(([to, at]) => [Object.keys(models).find(k => models[k] === to), at]).filter(([k]) => k);      // things to stand around it, by our names
+	out.models[name] = {...(around.length && {sockets: Object.fromEntries(around)}), path: file, local: copy(file), min: [0, 1, 2].map(i => Math.min(...box.map(a => a.min[i]))), max: [0, 1, 2].map(i => Math.max(...box.map(a => a.max[i])))};
 }
 for (const [name, {file, sockets}] of Object.entries(houses)) parts[name] = {path: S + file, local: copy(S + file), sockets: sockets ?? {}};
 fs.writeFileSync(path.join(root, 'houseParts.json'), JSON.stringify(parts, null, '\t') + '\n');

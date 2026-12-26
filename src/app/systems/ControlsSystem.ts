@@ -6,6 +6,7 @@ import {readGame, SaveKey} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu from "../menu/menuState";
+import {getGameStorage} from "../debug";
 import System from "../System";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
@@ -46,7 +47,7 @@ export enum NavigationMode {
 /** Null for a new game, or where the browser keeps none */
 function savedHome(): Place | null {
 	try {
-		const game = readGame(localStorage.getItem(SaveKey));
+		const game = readGame(getGameStorage().getItem(SaveKey));
 
 		return game && asHome(game.home, Config.StartPosition);
 	} catch (e) {
@@ -337,6 +338,13 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.walkTo(position.x, position.y);
 	}
 
+	/** On foot somewhere else, map units: like opening a link there (?debug) */
+	public teleport(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(x, z, this.walkYaw);
+	}
+
 	/** In the map mode, a click on the ground stands the person there */
 	private walkFromMap(clientX: number, clientY: number): void {
 		if (this.mode !== NavigationMode.Ground) {
@@ -411,7 +419,13 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
-			this.toggleFlight();
+
+			// On foot F does what the button says: back up into the air (#300)
+			if (e.code === 'KeyF' && this.walkState === 'walking') {
+				this.toggleWalk();
+			} else {
+				this.toggleFlight();
+			}
 		}
 	}
 

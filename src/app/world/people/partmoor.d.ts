@@ -1,6 +1,8 @@
 /** Types for the copies of partmoor's parts in /partmoor (a plain script that sets `globalThis.Partmoor`) */
 interface PartmoorPerson {
 	sex: 'male' | 'female';
+	/** 0 young, 1 old */
+	age?: number;
 	/** Scale to the person's own height */
 	tall: number;
 	/** -1 thin to 1 heavy */
@@ -18,6 +20,13 @@ interface PartmoorPerson {
 }
 
 /** Work that is spread over frames */
+interface PartmoorDash {
+	set(values: Record<string, string | number>): void;
+	show(key: string, on: boolean): void;
+	destroy(): void;
+	hidden: boolean;
+}
+
 interface PartmoorBudget {
 	/** Steps or jobs that are left */
 	readonly size: number;
@@ -56,6 +65,8 @@ interface PartmoorMan {
 	readonly body: object;
 	/** 1 for the nearest few */
 	readonly detail: number;
+	/** How far from the eye, metres */
+	readonly away: number;
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -80,6 +91,8 @@ interface PartmoorRandom {
 declare const Partmoor: {
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
+	/** The sky, fill and haze per height of the sun */
+	OUTDOOR_KEYS: {el: number; fill: number[]}[];
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
@@ -95,19 +108,40 @@ declare const Partmoor: {
 			sex?: 'male' | 'female';
 			age?: 'young' | 'middle' | 'old';
 			outfit?: 'jacket';
+			sleeves?: boolean;
 		}): PartmoorPerson;
 	};
+	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
+	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {
+		from: string;
+		to: string;
+		at?: number;
+		long?: number;
+		around?: number;
+		facing?: number[];
+		lift?: number;
+		picture?: number[];
+	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;
+		side?: 'left' | 'right';
 		x?: number;
 		y?: number;
+		edge?: 'top' | 'bottom';
+		layout?: 'auto' | 'row' | 'column';
 		className?: string;
-		items: {key: string; label?: string; value: string | number; hidden?: boolean}[];
-	}): {
-		set(values: Record<string, string | number>): void;
-		show(key: string, on: boolean): void;
-		destroy(): void;
-	};
+		items: {
+			key: string;
+			label?: string;
+			value: string | number;
+			hidden?: boolean;
+			unit?: string;
+			max?: number;
+			hint?: string;
+			press?: () => void;
+			draw?: (box: HTMLElement, value: number) => void;
+		}[];
+	}): PartmoorDash;
 	placeAction(element: HTMLElement, options?: {side?: 'right' | 'center'; right?: number; bottom?: number; avoid?: HTMLElement[]; gap?: number}): {
 		update(): void;
 		destroy(): void;

@@ -98,7 +98,15 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 		return getCollectionFromVectorFeatures(features);
 	}
 
-	private static async fetchTile(x: number, y: number, zoom: number): Promise<VectorTile.Tile> {
+	/** Only the features whose `type` is one of these: much less work than the whole tile */
+	public async getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection> {
+		const vectorTile = await PBFVectorFeatureProvider.fetchTile(x, y, zoom, types);
+		const handlers = PBFVectorFeatureProvider.getVectorTileHandlers(vectorTile);
+
+		return getCollectionFromVectorFeatures(PBFVectorFeatureProvider.getFeaturesFromHandlers(handlers));
+	}
+
+	private static async fetchTile(x: number, y: number, zoom: number, types?: string[]): Promise<VectorTile.Tile> {
 		const size = 40075016.68 / (1 << zoom);
 		const data = await fetchVectorTile(x, y, zoom);
 
@@ -108,6 +116,15 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 
 		const pbf = new Pbf(data);
 		const obj = proto.read(pbf) as PBFTile;
+
+		if (types) {
+			for (const layer of obj.layers) {
+				const key = layer.keys.indexOf('type');
+
+				layer.features = layer.features.filter(({tags}) =>
+					tags.some((tag, i) => i % 2 === 0 && tag === key && types.includes(layer.values[tags[i + 1]].string_value)));
+			}
+		}
 
 		return PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
 	}

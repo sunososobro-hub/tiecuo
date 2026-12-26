@@ -7,6 +7,7 @@ import {
 	HouseRecipes
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
+import {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 /** Metres from the camera. A grove has over a thousand plants to the hectare, so the finer model is for the nearest ones only */
@@ -32,7 +33,8 @@ const ScooterFarDistance = 600;
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
 export type ScooterInstanceType = `scooter${number}` | `scooter${number}Far`;
@@ -167,6 +169,36 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
+	steelFloorNet: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelFloorSlab: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelFloorFrame: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	steelTop: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 3000,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	siteFence: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	towerCrane: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 3000,
@@ -258,6 +290,30 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	trafficLight: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 700,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	streetLamp: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 700,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	transformerBox: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	mailboxPair: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	trafficCone: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 250,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

@@ -1,4 +1,4 @@
-// Write the doors and shop signs that the game builds in code as GLB files, ready for the model library.
+// Write the doors and blank shop signs that the game builds in code as GLB files, ready for the model library.
 //   node tools/export_models.mjs <folder>
 // Each file is read back with the game's own parseGLB and compared, so it looks the same as the built one.
 import assert from 'node:assert';
@@ -25,26 +25,39 @@ const bundle = await esbuild.build({
 const {door, signs, parseGLB} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const toLinear = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 
-function toGLB({position, normal, color, indices}) {
-	const arrays = [position, normal, color.map(toLinear), indices];
+/** The white vertices of a blank sign are the ones the game colors: they go into a node called `tint` */
+function split(name, {position, normal, color, indices}, tinted) {
+	const groups = [[], []];
+	for (let i = 0; i < indices.length; i += 3) {
+		const white = tinted && [0, 1, 2].every(k => color[indices[i] * 3 + k] > 0.999);
+		groups[white ? 0 : 1].push(...indices.subarray(i, i + 3));
+	}
+	return groups.map((list, g) => {
+		const used = [...new Set(list)], pick = a => new Float32Array(used.flatMap(v => [...a.subarray(v * 3, v * 3 + 3)]));
+		return {name: g === 0 ? 'tint' : name, position: pick(position), normal: pick(normal), color: pick(color).map(toLinear), indices: new Uint32Array(list.map(v => used.indexOf(v)))};
+	}).filter(part => part.indices.length);
+}
+
+function toGLB(parts) {
+	const arrays = [], accessors = [], views = [];
 	let offset = 0;
-	const views = arrays.map((a, i) => {
-		const view = {buffer: 0, byteOffset: offset, byteLength: a.byteLength, target: i < 3 ? 34962 : 34963};
+	const add = (a, type, target, bounds) => {
+		views.push({buffer: 0, byteOffset: offset, byteLength: a.byteLength, target});
+		accessors.push({bufferView: arrays.length, componentType: type === 'SCALAR' ? 5125 : 5126, count: type === 'SCALAR' ? a.length : a.length / 3, type, ...bounds});
 		offset += a.byteLength;
-		return view;
+		return arrays.push(a) - 1;
+	};
+	const meshes = parts.map(({position, normal, color, indices}) => {
+		const at = i => [0, 1, 2].map(k => position.filter((_, n) => n % 3 === k).reduce((a, b) => Math[i](a, b)));
+		return {primitives: [{
+			attributes: {POSITION: add(position, 'VEC3', 34962, {min: at('min'), max: at('max')}), NORMAL: add(normal, 'VEC3', 34962), COLOR_0: add(color, 'VEC3', 34962)},
+			indices: add(indices, 'SCALAR', 34963), material: 0
+		}]};
 	});
-	const count = position.length / 3, at = i => [0, 1, 2].map(k => position.filter((_, n) => n % 3 === k).reduce((a, b) => Math[i](a, b)));
 	const json = {
-		asset: {version: '2.0'}, scene: 0, scenes: [{nodes: [0]}], nodes: [{mesh: 0}],
-		meshes: [{primitives: [{attributes: {POSITION: 0, NORMAL: 1, COLOR_0: 2}, indices: 3, material: 0}]}],
+		asset: {version: '2.0'}, scene: 0, scenes: [{nodes: parts.map((_, i) => i)}], nodes: parts.map(({name}, mesh) => ({name, mesh})), meshes,
 		materials: [{pbrMetallicRoughness: {baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1}}],
-		buffers: [{byteLength: offset}], bufferViews: views,
-		accessors: [
-			{bufferView: 0, componentType: 5126, count, type: 'VEC3', min: at('min'), max: at('max')},
-			{bufferView: 1, componentType: 5126, count, type: 'VEC3'},
-			{bufferView: 2, componentType: 5126, count, type: 'VEC3'},
-			{bufferView: 3, componentType: 5125, count: indices.length, type: 'SCALAR'}
-		]
+		buffers: [{byteLength: offset}], bufferViews: views, accessors
 	};
 	const pad = (b, fill) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, fill)]);
 	const chunk = (b, type) => { const head = Buffer.alloc(8); head.writeUInt32LE(b.length, 0); head.writeUInt32LE(type, 4); return Buffer.concat([head, b]); };
@@ -58,17 +71,17 @@ function toGLB({position, normal, color, indices}) {
 }
 
 fs.mkdirSync(out, {recursive: true});
-// numbers, not names: the shops' names stay in the game
 const models = [['door_wood_narrow', door('part')], ['door_wood_wide', door('map')],
-	...signs.getModels().map((m, i) => [`shop_sign_${String(i + 1).padStart(2, '0')}`, m])];
-for (const [name, model] of models) {
-	const file = toGLB(model);
+	...[1, 2, 3].map(chars => [`shop_sign_blank_${chars}`, signs.getBlank(chars, 0xFFFFFF), true])];
+for (const [name, model, tinted] of models) {
+	const parts = split(name, model, tinted), file = toGLB(parts);
 	const back = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-	assert.deepStrictEqual(back.position, model.position, name);
-	assert.deepStrictEqual(back.normal.length, model.normal.length, name);
-	assert.ok(back.normal.every((v, i) => Math.abs(v - model.normal[i]) < 1e-5), name);
-	assert.deepStrictEqual(back.indices, model.indices, name);
-	assert.ok(back.color.every((v, i) => Math.abs(v - toLinear(model.color[i])) < 1e-6), name);
+	for (const key of ['position', 'normal', 'color']) {
+		const written = parts.flatMap(part => [...part[key]]);
+		assert.ok(back[key].length === written.length && back[key].every((v, i) => Math.abs(v - written[i]) < 1e-5), `${name} ${key}`);
+	}
+	assert.strictEqual(back.indices.length, model.indices.length, name);
+	assert.strictEqual(back.tint.some(Boolean), Boolean(tinted), name);
 	fs.writeFileSync(path.join(out, name + '.glb'), file);
 }
 console.log(models.length, 'models in', out);

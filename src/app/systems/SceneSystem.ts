@@ -24,6 +24,8 @@ import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipe
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
 import ShopSignModels from "~/app/objects/models/ShopSignModels";
+import loadLibraryPart, {joinModels} from "~/app/objects/models/libraryParts";
+import {ShopSigns} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
@@ -129,6 +131,22 @@ export default class SceneSystem extends System {
 	}
 
 	private loadModels(): void {
+		// The boards come from the library, the lettering of each shop is put on them here
+		ShopSigns.forEach(async (sign, i) => {
+			const chars = sign.short.length;
+
+			try {
+				const blank = await loadLibraryPart(
+					`shopSignBlank${chars}`, ShopSignModels.getBlank(chars, sign.background), sign.background
+				);
+
+				this.objects.instancedObjects.get(`shopSign${i}`)
+					.setModel(joinModels(blank, ShopSignModels.getText(sign)));
+			} catch (e) {
+				console.error(e);
+			}
+		});
+
 		HouseModels.loadDetailedModels()
 			.then(models => {
 				for (const {name, model} of models) {

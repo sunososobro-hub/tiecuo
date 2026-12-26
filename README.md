@@ -14,7 +14,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 跑起來 | `npm ci`，然後 `npm run dev` |
 | 換或加模型 | 模型放進 meshmoor，改 `tools/models.mjs` 的對照表，跑 `node tools/models.mjs ../meshmoor` |
 | 只換模型的樣子 | 改 meshmoor 的 `games/tiecuo/version.json`，不用重新部署 |
-| 房門、招牌匯出成 GLB | `node tools/export_models.mjs <資料夾>`（要放進 meshmoor，#204） |
+| 房門、空白招牌匯出成 GLB | `node tools/export_models.mjs <資料夾>`，放進 meshmoor 再跑 `tools/models.mjs`；招牌的字在遊戲裡加 |
 | 合成音效匯出成 WAV | `node tools/export_sounds.mjs <資料夾>`（要放進 meshmoor，#205） |
 | 加貼圖 | 放進 `src/resources/textures`，登記在 `resources.json`，跑 `python3 tools/textures.py` |
 | 改誰能看 | 網站公開、免費，不用通行碼（owner 2026-12-25 說發布） |

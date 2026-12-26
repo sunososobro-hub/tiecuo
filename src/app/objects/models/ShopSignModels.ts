@@ -25,12 +25,58 @@ export default class ShopSignModels {
 		return ShopSigns.map(sign => this.build(sign));
 	}
 
-	private static build({name, short, background, text}: ShopSign): ModelSourceBuffers {
+	/** The board and the sign without lettering, for a short text of `chars` characters. This is what meshmoor holds */
+	public static getBlank(chars: number, background: number): ModelSourceBuffers {
 		const builder = new HouseBuilder(null);
+
+		this.addBlank(builder, chars, background);
+
+		return builder.build(this.getBoundingBox());
+	}
+
+	/** Only the lettering of one shop */
+	public static getText(sign: ShopSign): ModelSourceBuffers {
+		const builder = new HouseBuilder(null);
+
+		this.addText(builder, sign);
+
+		return builder.build(this.getBoundingBox());
+	}
+
+	private static getBoundingBox(): AABB3D {
+		return new AABB3D(
+			new Vec3(-Half, Board.bottom, 0),
+			new Vec3(Half, Blade.bottom + 3 * Blade.char + 0.2, Blade.back + Blade.char + 0.1)
+		);
+	}
+
+	private static build(sign: ShopSign): ModelSourceBuffers {
+		const builder = new HouseBuilder(null);
+
+		this.addBlank(builder, sign.short.length, sign.background);
+		this.addText(builder, sign);
+
+		return builder.build(this.getBoundingBox());
+	}
+
+	private static addBlank(builder: HouseBuilder, chars: number, background: number): void {
 		const [left, right] = [-Half + Board.margin, Half - Board.margin];
 
 		builder.addBox([left, Board.bottom, 0], [right, Board.top, Board.front], background, 1, 'b');
 
+		const height = chars * Blade.char + 0.2;
+		const [x0, x1] = [Blade.x - Blade.thickness / 2, Blade.x + Blade.thickness / 2];
+		const [z0, z1] = [Blade.back, Blade.back + Blade.char + 0.1];
+
+		builder.addBox([x0, Blade.bottom, z0], [x1, Blade.bottom + height, z1], background, 1, '');
+
+		for (const y of [Blade.bottom + 0.2, Blade.bottom + height - 0.25]) {
+			builder.addBox([Blade.x - 0.025, y, 0], [Blade.x + 0.025, y + 0.05, z0], Frame, 1, 'bf');
+		}
+	}
+
+	private static addText(builder: HouseBuilder, {name, short, text}: ShopSign): void {
+		const [left, right] = [-Half + Board.margin, Half - Board.margin];
 		const step = Math.min(0.8, (right - left - 0.3) / name.length);
 		const size = Math.min(step * 0.92, 0.66);
 
@@ -45,12 +91,6 @@ export default class ShopSignModels {
 		const [x0, x1] = [Blade.x - Blade.thickness / 2, Blade.x + Blade.thickness / 2];
 		const [z0, z1] = [Blade.back, Blade.back + Blade.char + 0.1];
 
-		builder.addBox([x0, Blade.bottom, z0], [x1, Blade.bottom + height, z1], background, 1, '');
-
-		for (const y of [Blade.bottom + 0.2, Blade.bottom + height - 0.25]) {
-			builder.addBox([Blade.x - 0.025, y, 0], [Blade.x + 0.025, y + 0.05, z0], Frame, 1, 'bf');
-		}
-
 		Array.from(short).forEach((char, i) => {
 			const size = Blade.char * 0.9;
 			const y = Blade.bottom + height - 0.1 - (i + 1) * Blade.char + (Blade.char - size) / 2;
@@ -59,11 +99,6 @@ export default class ShopSignModels {
 			this.addGlyph(builder, char, size, (u, v) => [x1 + TextGap, y + v, z + size / 2 - u], text);
 			this.addGlyph(builder, char, size, (u, v) => [x0 - TextGap, y + v, z - size / 2 + u], text);
 		});
-
-		return builder.build(new AABB3D(
-			new Vec3(-Half, Board.bottom, 0),
-			new Vec3(Half, Blade.bottom + 3 * Blade.char + 0.2, z1)
-		));
 	}
 
 	private static addGlyph(

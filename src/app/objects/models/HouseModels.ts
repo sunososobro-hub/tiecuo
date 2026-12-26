@@ -48,7 +48,7 @@ const DirtBrightness = 0.86;
 /** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
 const TiledOffset = 8;
 
-const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
+export const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 	const value = (hex >> shift & 255) / 255;
 	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 });

@@ -3,7 +3,9 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, loadHero, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, People} from "../world/people/PeopleLoader";
+import Cast, {Eye, Place} from "../world/people/Cast";
+import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
@@ -42,6 +44,13 @@ const MaxViewHeight = 120;
 /** 估：手提的袋子離身體中線多遠，公尺 */
 const BagAside = 0.34;
 const PlayerLook = 0;
+/** From the bottom of the bag (shopping_bag in the library) to the hand that holds it, metres */
+const BagHandle = 0.45;
+/** From the ground to the bottom of a bag, for the old engine's people, whose hands are not known */
+const BagLift = 0.34;
+const EyeHeight = 1.55;
+/** Whoever passes this close is looked at, metres */
+const GlanceFrom = 4;
 /** 估：第幾天（遊戲天）過完，店裡就賣完了（#24） */
 const SoldOutAfterDays = 2;
 const PlayerStride = 1.4;
@@ -89,6 +98,9 @@ export default class PeopleSystem extends System {
 	/** The player's own model, `hero[motion][frame]`; until it has come the player looks like one of the others */
 	private hero: Record<Motion, GenericInstancedObject[]> = null;
 	private crowd: Crowd = null;
+	/** The new engine draws people with bones instead of the still pictures above */
+	public cast: Cast = null;
+	private heroBody: HeroBody = null;
 	private loading: boolean = false;
 	private people: People = null;
 	private masked: ImageBitmap = null;
@@ -98,12 +110,14 @@ export default class PeopleSystem extends System {
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
 	/** The bags in people's hands this frame, drawn by StreetSystem */
-	public bags: {x: number; z: number; heading: number}[] = [];
+	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
 		return this.story?.time ?? 0;
 	}
+	/** Whose hands have a bag in them */
+	private hands: {man: PartmoorMan; side: 'L' | 'R'; ground: number; scale: number}[] = [];
 	private countWait: number = 0;
 	/** Doors and windows at home are nailed shut: the dead hear nothing of who is inside */
 	private boarded: boolean = false;
@@ -249,13 +263,9 @@ export default class PeopleSystem extends System {
 		this.loading = true;
 
 		try {
-			const people = await loadPeople();
+			const looks = await (isThreeEngine(location.search) ? this.loadCast() : this.loadPictures());
 
-			this.addObjects(people);
-			this.addDeadObjects(people, await deadPicture(people.picture));
-			this.outbreak = new Outbreak(this.deadObjects.length);
-			this.masked = await maskedPicture(people.picture);
-			this.people = people;
+			this.outbreak = new Outbreak(DeadLooks);
 			this.view = new StoryView();
 			this.view.onSwing = (): void => this.swingNow();
 			this.view.onSwitch = (): void => {
@@ -289,12 +299,38 @@ export default class PeopleSystem extends System {
 				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius),
 				isHomesOnly: () => true
 			};
-			this.crowd = new Crowd(people.models.length, Math.random, town);
+			this.crowd = new Crowd(looks, Math.random, town);
 			// not waited for: the streets fill while it loads
 			this.addHero().catch(e => console.warn('The player keeps the look of a passer-by', e));
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
+	}
+
+	/** @returns how many different people there are */
+	private async loadCast(): Promise<number> {
+		const bodies = await loadBodies();
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		this.tall = bodies.models.map(person => person.tall);
+		this.cast = new Cast(
+			bodies, await maskedPicture(bodies.picture), await deadPicture(bodies.picture),
+			(x, z) => heights.getHeightGlobalInterpolated(x, z, true)
+		);
+
+		return bodies.models.length;
+	}
+
+	/** The same for the old engine */
+	private async loadPictures(): Promise<number> {
+		const people = await loadPeople();
+
+		this.addObjects(people);
+		this.addDeadObjects(people, await deadPicture(people.picture));
+		this.masked = await maskedPicture(people.picture);
+		this.people = people;
+
+		return people.models.length;
 	}
 
 	private addObjects({models, picture}: People): void {
@@ -319,6 +355,11 @@ export default class PeopleSystem extends System {
 	}
 
 	private async addHero(): Promise<void> {
+		if (this.cast) {
+			this.heroBody = await loadHeroBody();
+			return;
+		}
+
 		const {picture, ...motions} = await loadHero();
 		const scene = this.systemManager.getSystem(SceneSystem);
 		const hero = {} as Record<Motion, GenericInstancedObject[]>;
@@ -418,6 +459,7 @@ export default class PeopleSystem extends System {
 		this.outbreak.noise(blow.noise);
 
 		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
+			this.cast?.fell(blow.hit);
 			fell(this.page);
 			this.view.showNews('倒了一隻', '打鬥聲會把附近的引過來。', '');
 		}
@@ -430,6 +472,14 @@ export default class PeopleSystem extends System {
 			const height = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
 
 			if (height === null) {
+				continue;
+			}
+
+			if (this.cast) {
+				this.cast.putDead(
+					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale}, dead.wait, dead.hits,
+					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}
+				);
 				continue;
 			}
 
@@ -499,6 +549,26 @@ export default class PeopleSystem extends System {
 		this.talkWait = TalkPause;
 	}
 
+	/** With bones the bags hang in the hands, wherever those are */
+	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null): void {
+		const carry = {L: wary ? 1 : 0, R: wary || walker.look % 6 === 0 ? 1 : 0};
+		const man = this.cast.putPerson(walker, walker.look, wary, place, eyes, carry);
+
+		for (const side of ['L', 'R'] as const) {
+			if (carry[side]) {
+				this.hands.push({man, side, ground: place.y, scale: place.scale});
+			}
+		}
+	}
+
+	private hangBags(): void {
+		this.bags = this.hands.map(({man, side, ground, scale}) => {
+			const {x, y, z} = man.hand(side);
+
+			return {x, z, heading: man.turn, y: y - ground - BagHandle * scale};
+		});
+	}
+
 	/** Careful ones carry what they could get with both hands; some of the others are just back from the market */
 	private carry({x, z, heading, look}: Walker, wary: boolean, scale: number): void {
 		const sides = wary ? [-1, 1] : look % 6 === 0 ? [1] : [];
@@ -507,7 +577,8 @@ export default class PeopleSystem extends System {
 			this.bags.push({
 				x: x + Math.cos(heading) * BagAside * side * scale,
 				z: z - Math.sin(heading) * BagAside * side * scale,
-				heading
+				heading,
+				y: BagLift * scale
 			});
 		}
 	}
@@ -688,6 +759,11 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
+		if (this.cast) {
+			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: body.y, z: body.z, turn: heading, scale});
+			return;
+		}
+
 		const motion: Motion = isWalking ? 'Walk' : 'Idle';
 		const object = (this.hero ?? this.objects[PlayerLook])[motion][Math.floor(phase * Frames[motion])];
 		const list = instances.get(object) ?? [];
@@ -772,6 +848,9 @@ export default class PeopleSystem extends System {
 			}
 
 			this.bags = [];
+			this.hands = [];
+			this.cast?.begin();
+			const onFoot = this.systemManager.getSystem(ControlsSystem).walkState === 'walking';
 
 			for (const walker of this.crowd.walkers) {
 				const height = heights.getHeightGlobalInterpolated(walker.x, walker.z, true);
@@ -780,6 +859,13 @@ export default class PeopleSystem extends System {
 
 				// after the first day the careful ones stay at home
 				if (walker.hidden || height === null || (wary && this.story.time >= DAY)) {
+					continue;
+				}
+
+				if (this.cast) {
+					const near = onFoot && (walker.watching || Math.hypot(walker.x - x, walker.z - z) < GlanceFrom * scale);
+
+					this.carryInHands(walker, wary, {x: walker.x, y: height, z: walker.z, turn: walker.heading, scale}, near ? {x, y, z} : null);
 					continue;
 				}
 
@@ -794,7 +880,13 @@ export default class PeopleSystem extends System {
 
 			this.drawDead(instances, originX, originZ, scale);
 			this.drawPlayer(instances, originX, originZ, scale, step);
+
+			if (this.cast) {
+				this.cast.update(step, camera.position);
+				this.hangBags();
+			}
 		} else {
+			this.cast?.begin();
 			this.offer = null;
 			this.view.hide();
 		}

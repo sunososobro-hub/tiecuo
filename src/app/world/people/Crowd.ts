@@ -10,6 +10,8 @@ export interface Walker {
 	walking: boolean;
 	/** Fraction of the current motion, 0..1 */
 	phase: number;
+	/** Turning round on the spot until the heading is this */
+	turning?: number;
 	/** Nowhere to be right now: not drawn */
 	hidden?: boolean;
 	/** A careful one stands and keeps an eye on whoever comes near */
@@ -38,6 +40,8 @@ export const WalkSpeed = 1.2;
 /** Metres covered by one whole walking motion (two steps) */
 const StrideLength = 1.4;
 const IdleSeconds = 4;
+/** Nobody turns round in an instant. Radians a second */
+const TurnSpeed = 3.5;
 /** A careful person steps away from somebody closer than this, metres */
 const KeepAway = 2.5;
 const WatchFrom = 7;
@@ -166,6 +170,19 @@ export default class Crowd {
 		return false;
 	}
 
+	private turn(walker: Walker, deltaTime: number): void {
+		const rest = walker.turning - walker.heading;
+		const left = Math.atan2(Math.sin(rest), Math.cos(rest));
+		const step = TurnSpeed * deltaTime;
+
+		if (Math.abs(left) <= step) {
+			walker.heading = walker.turning;
+			walker.turning = undefined;
+		} else {
+			walker.heading += Math.sign(left) * step;
+		}
+	}
+
 	/** Has gone far enough from home, and is still going */
 	private isLeaving({resident: {home}, x, z}: Walker, nextX: number, nextZ: number, scale: number): boolean {
 		const reach = Math.hypot(home.halfX, home.halfZ) + HomeReach * scale;
@@ -269,6 +286,12 @@ export default class Crowd {
 			if (gap < KeepAway && wary(walker)) {
 				walker.heading = Math.atan2(walker.x - x, walker.z - z);
 				walker.walking = true;
+				walker.turning = undefined;
+			}
+
+			if (walker.turning !== undefined) {
+				this.turn(walker, deltaTime);
+				continue;
 			}
 
 			if (!walker.walking) {
@@ -282,13 +305,13 @@ export default class Crowd {
 
 			if (walker.resident && this.isLeaving(walker, nextX, nextZ, scale)) {
 				const {home} = walker.resident;
-				walker.heading = Math.atan2(home.x - walker.x, home.z - walker.z);
+				walker.turning = Math.atan2(home.x - walker.x, home.z - walker.z);
 				continue;
 			}
 
 			// at the edge of town one turns back
 			if (!this.allows(walker, nextX, nextZ)) {
-				walker.heading += Math.PI;
+				walker.turning = walker.heading + Math.PI;
 				continue;
 			}
 

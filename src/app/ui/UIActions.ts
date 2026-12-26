@@ -10,6 +10,7 @@ export default interface UIActions {
 	toggleWalk: () => void;
 	setFlightSpeed: (speed: number) => void;
 	setFlightVerticalInput: (value: number) => void;
+	toggleThirdPerson: () => void;
 	setCrouchToggled: (value: boolean) => void;
 	setTime: (time: number) => void;
 	resetSettings: () => void;

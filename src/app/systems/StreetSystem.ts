@@ -20,8 +20,6 @@ const MaxViewHeight = 400;
 const ViewRadius = 180;
 const LookEvery = 1;
 const MaxDeltaTime = 0.1;
-/** From the ground to the bottom of a bag that hangs from a hand, metres */
-const BagLift = 0.34;
 /** Riders and their scooters are drawn in full this near the camera, metres. Farther they have a tenth of the triangles */
 const RiderNearDistance = 35;
 
@@ -173,7 +171,7 @@ export default class StreetSystem extends System {
 			const height = heights.getHeightGlobalInterpolated(px, pz, true);
 
 			if (height !== null && Math.hypot(px - x, pz - z) < ViewRadius * scale) {
-				lists.get(name).push(px - originX, height + lift * scale, pz - originZ, scale, heading);
+				lists.get(name).push(px - originX, height + lift, pz - originZ, scale, heading);
 			}
 		};
 
@@ -206,8 +204,8 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		for (const {x: px, z: pz, heading} of visible ? people.bags : []) {
-			put('bag', px, pz, heading, BagLift);
+		for (const {x: px, z: pz, heading, y: lift} of visible ? people.bags : []) {
+			put('bag', px, pz, heading, lift);
 		}
 
 		for (const [name, object] of this.objects) {

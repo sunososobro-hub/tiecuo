@@ -24,13 +24,13 @@ export interface RoomModels {
 const [DoorModelWidth, DoorModelHeight] = [1.4, 2.4];
 const [WindowModelWidth, WindowModelHeight, WindowModelBack] = [1.2, 1.4, 0.19];
 
-const WallColors = [0xF6EBD2, 0xFBF8F0, 0xF5DFA8, 0xD3E6CC, 0xF5DCC8, 0xD2E2EC];
+const WallColors = [0xD8C6A4, 0xDCD4C2, 0xD6BC8A, 0xB4C4AC, 0xD6BCA4, 0xAEC2D2];
 const WoodColors = [0xFFFFFF, 0xD8C0A8, 0xFFF2DC];
 const TileColors = [0xFFFFFF, 0xE8E4DC, 0xF2D9C4, 0xD5DDD8];
 const TrimColors = [0x8A6A4C, 0x6E5540, 0x9A9488, 0xC9B79C];
-const CeilingColor = 0xFFFFFF;
+const CeilingColor = 0xCFC8BA;
 const WoodShare = 0.4;
-const SkyColor = 0xC4DDF0;
+const SkyColor = 0x9DB8CC;
 
 /** How fine the surfaces are cut, so that the light can change across them. Meters */
 const Cell = 0.8;
@@ -199,7 +199,7 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 					if (target === 'glass') {
 						colors.push(rgb(SkyColor));
 					} else if (target === 'bright') {
-						colors.push([1.6, 1.55, 1.4]);
+						colors.push([1.15, 1.1, 1.0]);
 					} else {
 						const base = model.tint[index] ? tint : [0, 1, 2].map(k => model.color[index * 3 + k]);
 
@@ -239,7 +239,8 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 						const [x, , z] = points[k];
 						const meets = Math.min(s, length - s, Math.min(y - floorHeight, ceilingHeight - y) + 0.25 * unit);
 
-						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit));
+						const grime = 0.72 + 0.28 * Math.min(1, (y - floorHeight) / (0.9 * unit)) + 0.05 * Math.sin(s * 12.9898 + y * 78.233);
+						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit) * grime);
 					});
 
 					for (const corner of [[0, 1, 2], [0, 2, 3]]) {

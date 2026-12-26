@@ -2,7 +2,8 @@
 
 import {isDead, Survivor} from "./hunger";
 import {moveAtHome, Stash, useHome} from "./stash";
-import {getSupplies, SupplyKind, SupplyLedger, Site, takeSupplies} from "./supplies";
+import {getSupplies, shopSite, SupplyKind, SupplyLedger, Site, takeSupplies} from "./supplies";
+import {distanceAndBearing, Place} from "./survival";
 
 /** This close to the walls of a home one can search it, metres. 估 */
 export const SearchRange = 3;
@@ -33,6 +34,28 @@ export function takeArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, si
 	if (found) {
 		arms[found.kind] = (arms[found.kind] ?? 0) + takeSupplies(ledger, site, found.kind, 1);
 	}
+}
+
+/** The site of the nearest hardware shop within `reach` metres that still has something to take; null when none */
+export function findHardware(places: Place[], ledger: SupplyLedger, lat: number, lon: number, reach: number): Site | null {
+	let best: Site = null;
+	let nearest = reach;
+
+	for (const place of places) {
+		if (place.shop !== 'hardware') {
+			continue;
+		}
+
+		const {distance} = distanceAndBearing(lat, lon, place.lat, place.lon);
+		const site = shopSite(place);
+
+		if (distance <= nearest && HomeArms.some(({kind}) => getSupplies(ledger, site)[kind] > 0)) {
+			best = site;
+			nearest = distance;
+		}
+	}
+
+	return best;
 }
 
 export interface HomeMove {

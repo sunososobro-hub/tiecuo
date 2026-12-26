@@ -14,7 +14,6 @@ export default interface UISystemState {
 	renderGraph: RenderGraphSnapshot;
 	resourcesLoadingProgress: number;
 	resourceInProgressPath: string;
-	northDirection: number;
 	isFlying: boolean;
 	walkState: 'off' | 'placing' | 'landing' | 'walking';
 	flightSpeed: number;

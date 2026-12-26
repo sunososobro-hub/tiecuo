@@ -28,6 +28,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
 import MapLight from "~/app/three/light";
+import loadOutdoor from "~/app/three/outdoor";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
@@ -208,6 +209,9 @@ export default class ThreeRenderSystem extends System {
 		// Before anything is waited for: what nobody has asked for by then is not downloaded with the rest
 		this.createPictures();
 
+		// Fetched while the graphics card gets ready
+		const outdoor = loadOutdoor();
+
 		this.renderer = new THREE.WebGPURenderer({
 			canvas,
 			antialias: true,
@@ -229,7 +233,7 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
 		this.view.viewBit.onRenderUpdate(({camera}: any) => this.getViewBit(camera));
-		this.light = new MapLight(this.renderer, this.scene, this.camera);
+		this.light = new MapLight(this.renderer, this.scene, this.camera, await outdoor);
 		this.light.listenToSettings(this.systemManager);
 		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
 		this.createTerrain();

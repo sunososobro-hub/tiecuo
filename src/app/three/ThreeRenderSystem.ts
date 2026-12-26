@@ -23,6 +23,7 @@ import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
+import {FineRings} from "~/app/three/ringGrid";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
@@ -88,7 +89,7 @@ export default class ThreeRenderSystem extends System {
 	public readonly world: any = new THREE.Group();
 	private parts: ThreePart[] = [];
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
-	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
+	public readonly view: ViewUniforms = createViewUniforms(FineRings + Config.TerrainRingCount);
 	private readonly sky = {
 		horizon: uniform(new THREE.Color()),
 		zenith: uniform(new THREE.Color()),
@@ -243,7 +244,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private createTerrain(): void {
-		const mesh = new THREE.Mesh(createTerrainGeometry(Config.TerrainRingCount), this.materials.terrain);
+		const mesh = new THREE.Mesh(createTerrainGeometry(FineRings + Config.TerrainRingCount), this.materials.terrain);
 
 		mesh.frustumCulled = false;
 		mesh.receiveShadow = true;
@@ -423,11 +424,11 @@ export default class ThreeRenderSystem extends System {
 
 	private updateGround(now: number): void {
 		const terrainSystem = this.systemManager.getSystem(TerrainSystem);
-		const {terrain} = this.systemManager.getSystem(SceneSystem).objects;
+		const {terrain, camera} = this.systemManager.getSystem(SceneSystem).objects;
 		const {maskOrigin} = terrainSystem;
 		const corner = MathUtils.tile2meters(maskOrigin.x, maskOrigin.y);
 
-		this.heights.update(terrain, now);
+		this.heights.update(terrain, camera.position, now);
 		this.heights.origins.forEach(({x, z}, i) => {
 			this.view.ringOrigins.array[i].set(x - this.pivot.x, z - this.pivot.y);
 		});

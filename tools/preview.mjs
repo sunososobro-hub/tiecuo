@@ -4,7 +4,7 @@
 // WALK=1 clicks the middle of the picture to stand there, with made-up hands in the place of the library's; WALK=forward also walks on. TILT=300 turns the head down by that many pixels of mouse. SIZE=390x844 sets the window
 // River country (issue #121) is at 24.72438,121.29181; views in docs/map-rules.md
 // FRAMES=1 prints how long a frame takes (software drawing: only good for before and after), BUILD=folder takes another build
-// REAL=1 uses the real map (needs curl and the network), CHROME=path picks the browser
+// REAL=1 uses the real map (needs curl and the network; CACHE=folder keeps what was fetched), CHROME=path picks the browser
 // ENGINE=three draws with the new engine on WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
@@ -68,7 +68,9 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
  }else road('unclassified',[[0,.4],[1,.4]]);
  const p=new Pbf();Tile.write({layers:[{version:2,name:'a',features,keys,values,extent:E}]},p);return Buffer.from(p.finish())}
 // Made-up elevation as Terrarium PNG tiles (256 x 256): flat 150 m, a terrace 30 m higher north of the town and a 40 m hill east of it. FLAT=1 to leave it out
-const height=(e,n)=>process.env.FLAT_LAND?150:150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
+// RIDGE=lat,lon is a steep hillside there, rising to the north, bent: with REAL=1 it fills in what our own heights lack (Guanwu and other restricted mountains, really from Terrain Tiles)
+const ridge=process.env.RIDGE?.split(',').map(Number),ridgeAt=ridge&&[(ridge[1]-121.1457)*111320*Math.cos(lat),(ridge[0]-24.9137)*111320];
+const height=(e,n)=>ridge?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.FLAT_LAND?150:150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
  const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
@@ -93,7 +95,7 @@ const b=await chromium.launch({executablePath:process.env.CHROME||(fs.existsSync
 const [,,out,...asked]=process.argv;fs.mkdirSync(out,{recursive:true});const views=asked.length?asked:['street=24.912878,121.143494,14,0,45','air=24.912380,121.144043,24,60,130','street91=25.08046,121.48010,4.9,306,20','far=24.912131,121.144318,22,45,1500'];const c=await b.newContext({hasTouch:!!process.env.PHONE,isMobile:!!process.env.PHONE,deviceScaleFactor:+(process.env.DPR||1),viewport:(([width,height])=>({width,height}))((process.env.SIZE||'1000x600').split('x').map(Number))});if(process.env.TIME)await c.addInitScript(t=>{localStorage.setItem('mapTimeMode','0');const D=Date,shift=t-D.now();window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+shift)}static now(){return D.now()+shift}}},Date.parse(process.env.TIME));const h={'access-control-allow-origin':'*'};let tiles=0;
 await c.route(/^https:/,r=>{const u=r.request().url();
  // REAL=1 reads our own map over the network instead (roads and houses as they are; the hills stay made up, so use FLAT_LAND=1)
- if(process.env.REAL&&u.startsWith('https://tiecuo-map.')){const range=r.request().headers().range;const body=execFileSync('curl',['-sSf',...(range?['-H','range: '+range]:[]),u],{maxBuffer:1e8});tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
+ if(process.env.REAL&&u.startsWith('https://tiecuo-map.')){const range=r.request().headers().range,kept=process.env.CACHE&&path.join(process.env.CACHE,(u+(range||'')).replace(/\W+/g,'_'));if(kept&&!fs.existsSync(kept)){fs.mkdirSync(process.env.CACHE,{recursive:true});execFileSync('curl',['-sSf',...(range?['-H','range: '+range]:[]),'-o',kept,u])}const body=kept?fs.readFileSync(kept):execFileSync('curl',['-sSf',...(range?['-H','range: '+range]:[]),u],{maxBuffer:1e8});tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west

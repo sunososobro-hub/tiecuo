@@ -1,3 +1,4 @@
+import {isThreeEngine} from "~/app/three/engineChoice";
 import System from "../System";
 import MapWorkerSystem from "./MapWorkerSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -142,7 +143,8 @@ export default class TileLoadingSystem extends System {
 
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
-			isTerrainHeightEnabled: isTerrainHeightEnabled
+			isTerrainHeightEnabled: isTerrainHeightEnabled,
+			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search)
 		}).then(result => {
 			onLoad(result);
 		}, error => {

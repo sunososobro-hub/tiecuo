@@ -34,6 +34,7 @@ class WorkerInstance {
 					x,
 					y,
 					data.overpassEndpoint,
+					data.hasEarthworks
 				);
 			}
 		});
@@ -43,9 +44,11 @@ class WorkerInstance {
 		x: number,
 		y: number,
 		overpassEndpoint: string,
+		hasEarthworks: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			overpassEndpoint,
+			hasEarthworks,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions)
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});

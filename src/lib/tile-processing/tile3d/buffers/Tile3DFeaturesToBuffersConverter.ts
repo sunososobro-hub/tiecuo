@@ -45,7 +45,8 @@ export class Tile3DFeaturesToBuffersConverter {
 			terrainMask: this.getTerrainMaskBuffers(collection.terrainMask, collection.zoom),
 			labels: this.getLabelsBuffers(collection.labels),
 			instances: this.getInstanceBuffers(collection.instances),
-			roads: collection.roads ?? new Float32Array(0)
+			roads: collection.roads ?? new Float32Array(0),
+			earthworks: collection.earthworks ?? null
 		};
 	}
 
@@ -314,9 +315,10 @@ export class Tile3DFeaturesToBuffersConverter {
 		const heatMap: Tile3DInstance[][] = new Array(resolution ** 2).fill(null).map(() => []);
 
 		for (const instance of instances) {
-			const x = instance.x / TileSize * resolution;
-			const y = instance.z / TileSize * resolution;
-			const index = Math.floor(x) + Math.floor(y) * resolution;
+			// A thing that was pushed off a road can stand just outside the tile
+			const [x, y] = [instance.x, instance.z]
+				.map(v => Math.max(0, Math.min(resolution - 1, Math.floor(v / TileSize * resolution))));
+			const index = x + y * resolution;
 
 			heatMap[index].push(instance);
 		}

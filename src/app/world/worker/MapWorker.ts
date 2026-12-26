@@ -5,6 +5,8 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
+	/** Roads are cut into the land, which only the new engine draws */
+	hasEarthworks: boolean;
 }
 
 export default class MapWorker {

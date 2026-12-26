@@ -1,3 +1,4 @@
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -17,4 +18,6 @@ export default interface Tile3DFeatureCollection {
 	instances: Tile3DInstance[];
 	/** Where cars drive, packed by `packRoads` */
 	roads?: Float32Array;
+	/** How roads change the land; not there where they do not */
+	earthworks?: EarthworksBuffers;
 }

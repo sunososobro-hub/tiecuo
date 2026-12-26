@@ -9,6 +9,7 @@ export namespace WorkerMessage {
 		tile: [number, number];
 		overpassEndpoint?: string;
 		isTerrainHeightEnabled?: boolean;
+		hasEarthworks?: boolean;
 		height?: Float64Array;
 	}
 

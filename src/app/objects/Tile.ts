@@ -1,3 +1,4 @@
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import Object3D from "~/lib/core/Object3D";
 import MathUtils from "~/lib/math/MathUtils";
 import Camera from "~/lib/core/Camera";
@@ -53,6 +54,8 @@ export default class Tile extends Object3D {
 	public readonly nonHomes: Set<number> = new Set();
 	/** Where cars drive, see `unpackRoads` */
 	public roads: Float32Array = null;
+	/** How roads change the land here, null where they do not */
+	public earthworks: EarthworksBuffers = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -99,6 +102,7 @@ export default class Tile extends Object3D {
 	public load(buffers: Tile3DBuffers): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
 		this.roads = buffers.roads;
+		this.earthworks = buffers.earthworks;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

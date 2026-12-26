@@ -10,7 +10,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
-import {RingCells} from "~/app/three/ringGrid";
+import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
@@ -100,11 +100,22 @@ export class GroundShape {
 	/** Height and slope between the corners, on the very triangles the ground is drawn with */
 	public getAt(xz: any, tileRing: any): any {
 		const ring = int(tileRing).toVar();
-		const place = xz.sub(this.view.ringOrigins.element(ring)).div(this.cells.element(ring)).toVar();
+		const getPlace = (index: any): any => xz.sub(this.view.ringOrigins.element(index)).div(this.cells.element(index));
+		const isOutside = (at: any): any => at.x.lessThan(0).or(at.y.lessThan(0)).or(at.x.greaterThan(RingCells)).or(at.y.greaterThan(RingCells));
+		const place = getPlace(ring).toVar();
 
-		If(place.x.lessThan(0).or(place.y.lessThan(0)).or(place.x.greaterThan(RingCells)).or(place.y.greaterThan(RingCells)), () => {
+		If(isOutside(place), () => {
 			ring.addAssign(1);
-			place.assign(xz.sub(this.view.ringOrigins.element(ring)).div(this.cells.element(ring)));
+			place.assign(getPlace(ring));
+		}).ElseIf(ring.equal(FineRings), () => {
+			for (let fine = FineRings - 1; fine >= 0; fine--) {
+				const inFine = getPlace(int(fine)).toVar();
+
+				If(isOutside(inFine).not(), () => {
+					ring.assign(fine);
+					place.assign(inFine);
+				});
+			}
 		});
 
 		const cell = floor(place).clamp(0, RingCells - 1).toVar();
@@ -361,6 +372,7 @@ export default class MapMaterials {
 				case 'road':
 					return this.getRoad(at, id, up);
 				case 'water':
+					Discard(this.isMadeGround(at, vNormal.x));
 					return this.getWater(at, id, up);
 				case 'paint':
 					return this.getPaint(at, up);
@@ -380,6 +392,7 @@ export default class MapMaterials {
 			}
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
+			Discard(this.isMadeGround(at, vNormal.x));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
@@ -392,6 +405,13 @@ export default class MapMaterials {
 		});
 
 		return material;
+	}
+
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	private isMadeGround(at: any, share: any): any {
+		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
+
+		return share.greaterThan(patches.mul(0.5).add(0.08));
 	}
 
 	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */

@@ -37,15 +37,23 @@ import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
+	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
+	hasEarthworks?: boolean;
 }
 import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import RoadSpace, {Carriageway} from "~/lib/game/roadSpace";
+import Earthworks from "~/lib/earthworks/Earthworks";
+import LandHeights from "~/lib/earthworks/landHeights";
+import getRoadStrips from "~/lib/earthworks/roadStrips";
+import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 
 const TileSize = 611.4962158203125;
+/** Ways that are made level on a slope; a footpath goes as the land goes */
+const BuiltPaths = ['roadway', 'railway', 'tramway'];
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
@@ -103,6 +111,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
+		const earthworks = this.params.hasEarthworks ? await this.getEarthworks(vectorTile, x, y, zoom) : null;
+		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
+
 		// Replaced houses are not extruded, but still count as buildings for the town around them
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
@@ -116,23 +127,53 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
 		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
-		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
+		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, heightPromise);
 		const junctions = Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
-		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
+		const collection = useEarthworks(earthworks, () => Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers));
 
 		if (town) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 			// Again with what was only known by now: junctions and the roads beside dividers
 			const space = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom, junctions, town.getRoadStrips());
 
-			collection.instances = await keepOffRoads(collection.instances, space, scale, this.params.heightPromise);
+			collection.instances = await keepOffRoads(collection.instances, space, scale, heightPromise);
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
+		collection.earthworks = earthworks?.getBuffers();
 
 		return collection;
+	}
+
+	/** How the roads change the land; null where it is flat enough */
+	private async getEarthworks(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<Earthworks> {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const land = await LandHeights.load(this.params.heightPromise);
+		const getNatural = (px: number, pz: number): number => land.getAt(px, pz) * scale;
+		const roads = collection.polylines
+			.filter(({descriptor}) => descriptor.type === 'path' && BuiltPaths.includes(descriptor.pathType))
+			.map(({descriptor, nodes}) => ({
+				points: nodes.map((node): [number, number] => [node.x, node.y]),
+				halfWidth: (descriptor.width || 6) / 2 * scale * (descriptor.pathType === 'roadway' ? 1 : 2)
+			}));
+		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getNatural), getNatural);
+
+		return earthworks.isEmpty ? null : earthworks;
+	}
+
+	/** Meters, on the changed land */
+	private getHeightsOn(earthworks: Earthworks, x: number, y: number, zoom: number): Tile3DProviderParams['heightPromise'] {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+
+		return async positions => {
+			const changes = Array.from({length: positions.length / 2}, (_, i) =>
+				earthworks.getChange(positions[i * 2], positions[i * 2 + 1]) / scale);
+
+			// The positions are gone after this
+			return (await this.params.heightPromise(positions)).map((height, i) => height + changes[i]);
+		};
 	}
 
 	/** The carriageways cars drive on (#24), in the coordinates of the tile */

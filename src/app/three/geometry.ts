@@ -3,7 +3,7 @@ import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processi
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {getGroundRuns, GroundRun} from "~/app/three/projectedRuns";
-import {createRingGeometry} from "~/app/three/ringGrid";
+import {createRingGeometry, FineRings} from "~/app/three/ringGrid";
 
 /** Room for more of the same model, so that the buffer is not made again with every one that comes into view */
 const SpareInstances = 1.5;
@@ -28,7 +28,7 @@ function setBounds(geometry: any, {minX, minY, minZ, maxX, maxY, maxZ}: Tile3DBu
 }
 
 export function createTerrainGeometry(ringCount: number): any {
-	const {position, index} = createRingGeometry(ringCount);
+	const {position, index} = createRingGeometry(ringCount, FineRings);
 	const geometry = new THREE.BufferGeometry();
 
 	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));

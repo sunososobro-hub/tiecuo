@@ -7,6 +7,7 @@ import loadPeople, {Frames, loadHero, People} from "../world/people/PeopleLoader
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
+import createPacer from "../world/pacer";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
@@ -250,11 +251,15 @@ export default class PeopleSystem extends System {
 
 		try {
 			const people = await loadPeople();
+			const pace = createPacer();
 
 			this.addObjects(people);
+			await pace();
 			this.addDeadObjects(people, await deadPicture(people.picture));
 			this.outbreak = new Outbreak(this.deadObjects.length);
+			await pace();
 			this.masked = await maskedPicture(people.picture);
+			await pace();
 			this.people = people;
 			this.view = new StoryView();
 			this.view.onSwing = (): void => this.swingNow();

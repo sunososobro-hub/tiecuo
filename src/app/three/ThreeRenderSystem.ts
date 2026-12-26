@@ -60,6 +60,10 @@ const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
 const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
+/** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
+const WorkTime = 4;
+const WorkTimeMost = 40;
+
 /** Long enough for the nearest shadow map to be drawn anew at any quality */
 const SampleFrames = 4;
 
@@ -115,7 +119,7 @@ export default class ThreeRenderSystem extends System {
 	private shadowSize: number = 0;
 	private shadowFar: number = 0;
 	/** What need not be there at once, a few milliseconds in each frame: tiles, pictures, heights. Lowest order first, meters from the camera */
-	public readonly work: PartmoorBudget = Partmoor.createBudget({ms: isPhone() ? 3 : 4});
+	public readonly work: PartmoorBudget = Partmoor.createBudget();
 	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
 	public warmup: PartmoorWarmup;
 	/** Those of the samples whose shadow shaders have not been built yet */
@@ -128,6 +132,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
+	/** Their shaders are there */
+	private readonly readyMaterials: Set<any> = new Set();
 	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), time: 0, tiles: ''};
 
 	public postInit(): void {
@@ -299,6 +305,7 @@ export default class ThreeRenderSystem extends System {
 			this.scene.add(samples);
 			samples.children.forEach((mesh: any) => {
 				mesh.visible = false;
+				this.readyMaterials.add(mesh.material);
 			});
 			this.shadowSamples = samples.children.filter((mesh: any) => mesh.castShadow);
 		});
@@ -418,7 +425,8 @@ export default class ThreeRenderSystem extends System {
 		this.updateCamera();
 		this.updateLight();
 		measure('地面', () => this.updateGround(now));
-		measure('補東西', () => this.work.run());
+		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
+		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));
@@ -788,10 +796,18 @@ export default class ThreeRenderSystem extends System {
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
 			mesh.castShadow = !WithoutShadow.includes(name);
+			const isNewMaterial = !this.readyMaterials.has(mesh.material);
+
 			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: [], previous};
 			this.limitShadows(entry);
 			this.instances.set(object, entry);
-			this.showWhenReady(object, entry);
+
+			// Of a person there is one mesh for each moment of a step: those that share a material are drawn at once
+			if (isNewMaterial) {
+				this.showWhenReady(object, entry);
+			} else {
+				this.show(entry);
+			}
 		}
 
 		if (entry.instances !== object.instances) {
@@ -819,6 +835,11 @@ export default class ThreeRenderSystem extends System {
 			return;
 		}
 
+		this.readyMaterials.add(entry.mesh.material);
+		this.show(entry);
+	}
+
+	private show(entry: InstanceMesh): void {
 		if (entry.previous) {
 			this.scene.remove(entry.previous);
 			entry.previous.geometry.dispose();

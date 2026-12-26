@@ -3,6 +3,7 @@ import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters from "./characters";
 import ModelLibrary from "../ModelLibrary";
+import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -105,19 +106,30 @@ export default async function loadPeople(): Promise<People> {
 	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
 	const motions = readMotions(clips, Frames);
 	const models: PersonModels[] = [];
+	const pace = createPacer();
 
 	for (let seed = 0; seed < Looks; seed++) {
 		const person = maker.make(seed, {level: Level});
 		const {indices, uv, color} = person.mesh;
 		const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
-		const build = (frames: Map<string, number[]>[]): ModelSourceBuffers[] => frames.map(tracks => (
-			{...bakePose(person, tracks), uv, color, indices, boundingBox}
-		));
-		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
+		const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
+			const out: ModelSourceBuffers[] = [];
 
-		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
-		// one person per turn, so the picture keeps moving
-		await new Promise(resolve => setTimeout(resolve));
+			for (const tracks of frames) {
+				out.push({...bakePose(person, tracks), uv, color, indices, boundingBox});
+				await pace();
+			}
+
+			return out;
+		};
+
+		models.push({
+			Walk: await build(motions.Walk),
+			Idle: await build(motions.Idle),
+			Shamble: seed < DeadLooks ? await build(motions.Walk.map(shambling)) : undefined,
+			gloved: glove(person.mesh),
+			tall: person.tall
+		});
 	}
 
 	return {models, picture};
@@ -130,15 +142,13 @@ export async function loadHero(): Promise<Hero> {
 	const motions = readMotions(clips, Frames);
 	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
 	const person: PartmoorPerson = {sex: 'male', tall: 1, mesh, bones};
+	const pace = createPacer();
 	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
 		const out: ModelSourceBuffers[] = [];
 
 		for (const tracks of frames) {
 			out.push({...bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
-			// many points: a turn every few still pictures, so the map keeps moving and the player does not stay a passer-by for long
-			if (out.length % 4 === 0) {
-				await new Promise(resolve => setTimeout(resolve));
-			}
+			await pace();
 		}
 
 		return out;

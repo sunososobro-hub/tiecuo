@@ -10,6 +10,14 @@ export interface Dead {
 	look: number;
 	/** Fraction of the walking motion */
 	phase: number;
+	/** How fast this one shambles, compared with the rest (#406: a herd must not move as one) */
+	pace: number;
+	/** How tall this one is, compared with its look */
+	tall: number;
+	/** Which clothes tint it wears, see Cast */
+	tint: number;
+	/** Radians off the straight line to its goal, so a herd fans out instead of forming a row */
+	drift: number;
 	walking: boolean;
 	/** Blows taken */
 	hits: number;
@@ -44,8 +52,20 @@ const Interest = 6;
 const BitePause = 3;
 const Stride = 1;
 
-export const createDead = (x: number, z: number, look: number, heading: number = 0): Dead => ({
-	x, z, look, heading, phase: 0, walking: true, hits: 0, goal: null, wait: 0
+/** How many clothes tints the dead are handed out in (#406) */
+export const DeadTints = 8;
+
+export interface DeadVariety {
+	phase?: number;
+	pace?: number;
+	tall?: number;
+	tint?: number;
+	drift?: number;
+}
+
+export const createDead = (x: number, z: number, look: number, heading: number = 0, variety: DeadVariety = {}): Dead => ({
+	x, z, look, heading, phase: variety.phase ?? 0, pace: variety.pace ?? 1, tall: variety.tall ?? 1,
+	tint: variety.tint ?? 0, drift: variety.drift ?? 0, walking: true, hits: 0, goal: null, wait: 0
 });
 
 /** Whether this one notices the prey */
@@ -109,14 +129,14 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		}
 
 		if (dead.goal) {
-			dead.heading = Math.atan2(dead.goal.x - dead.x, dead.goal.z - dead.z);
+			dead.heading = Math.atan2(dead.goal.x - dead.x, dead.goal.z - dead.z) + dead.drift;
 			dead.goal.left -= seconds;
 		} else {
 			dead.heading += (random() - 0.5) * seconds;
 		}
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
-		const step = near ? 0 : Tuning.game.shambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const step = near ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 
@@ -129,7 +149,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.heading += Math.PI;
 		}
 
-		dead.phase = (dead.phase + seconds * (dead.walking ? Tuning.game.shambleSpeed / Stride : 0.2)) % 1;
+		dead.phase = (dead.phase + seconds * (dead.walking ? Tuning.game.shambleSpeed * dead.pace / Stride : 0.2)) % 1;
 
 		if (dead.goal && dead.goal.left <= 0) {
 			dead.goal = null;

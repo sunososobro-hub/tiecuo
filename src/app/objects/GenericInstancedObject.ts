@@ -15,6 +15,8 @@ export default class GenericInstancedObject extends InstancedObject {
 	 * 2: whole plants as flat pictures, which also fade when seen from their edge
 	 */
 	public foliage: 0 | 1 | 2 = 0;
+	/** Small things do without a shadow in the new engine */
+	public castsShadow: boolean = true;
 
 	public constructor(instanceBuffers: ModelSourceBuffers) {
 		super(instanceBuffers);

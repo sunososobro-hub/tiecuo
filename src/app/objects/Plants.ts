@@ -106,6 +106,7 @@ export default class Plants {
 					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1)
 				);
 				object.foliage = level === 2 ? 2 : 1;
+				object.castsShadow = group === 'tree';
 
 				return object;
 			}));

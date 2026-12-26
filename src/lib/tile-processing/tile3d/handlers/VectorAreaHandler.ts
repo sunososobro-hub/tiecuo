@@ -25,6 +25,7 @@ import {
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
+import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import MathUtils from "~/lib/math/MathUtils";
@@ -640,8 +641,11 @@ export default class VectorAreaHandler implements Handler {
 			});
 		}
 
+		const geometry = builder.getGeometry();
+		geometry.noHome = NonHomeKinds.includes(this.descriptor.buildingKind);
+
 		const features: Tile3DFeature[] = [
-			builder.getGeometry(),
+			geometry,
 			builder.getTerrainMaskGeometry()
 		];
 

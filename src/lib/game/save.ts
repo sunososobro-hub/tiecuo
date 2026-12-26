@@ -1,8 +1,9 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
 import {Arms} from "./arms";
+import {Ledger, readLedger} from "./ledger";
 import {createHealth, Health, MaxMedicine} from "./health";
-import {isDead, Survivor} from "./hunger";
+import {isDead, StartMoney, Survivor} from "./hunger";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 
@@ -18,6 +19,10 @@ export interface Game {
 	taken: SupplyLedger['taken'];
 	/** The wound (#4); games saved before it have none */
 	health?: Health;
+	/** Doors and windows at home are nailed shut (#24) */
+	boarded?: boolean;
+	/** The book of the outbreak (#5); games saved before it have none */
+	ledger?: Ledger;
 	/** Map units */
 	home: {x: number; z: number};
 	/** Seconds into the story */
@@ -68,16 +73,27 @@ export function readGame(text: string | null): Game | null {
 
 	const medicine = isAmount(raw.health?.medicine) ? Math.min(MaxMedicine, raw.health.medicine) : 0;
 
+	// games saved before water and money have none of them
+	const or = (value: unknown, otherwise: number): number => isAmount(value) ? value : otherwise;
+
 	return {
-		survivor: {food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived},
-		stash: {meals: stash.meals},
+		survivor: {
+			food: Math.min(1, survivor.food),
+			meals: survivor.meals,
+			water: or(survivor.water, 0),
+			money: or(survivor.money, StartMoney),
+			lived: survivor.lived
+		},
+		stash: {meals: stash.meals, water: or(stash.water, 0), medicine: or(stash.medicine, 0)},
 		arms: readCounts(raw.arms),
 		homeArms: readCounts(raw.homeArms),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),
 		health: ['cut', 'bite'].includes(raw.health?.wound) && isAmount(raw.health.left) ?
 			{wound: raw.health.wound, left: raw.health.left, medicine} :
 			{...createHealth(), medicine},
+		ledger: readLedger(raw.ledger),
 		home: {x: home.x, z: home.z},
+		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt
 	};

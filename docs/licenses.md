@@ -62,9 +62,7 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 | tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留。地圖只用自己的圖資：台灣以外空白、R2 掛了沒有備援（#80 拿掉別人的圖磚備援、時間戳和飛機資料） |
 | nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留**（#80 已改）：按 Enter 才查，不做自動完成；`src/app/Config.ts` 的 `NominatimEnabled` 設 `false` 就不問（搜尋只剩座標、存地點不查地名），不用改程式邏輯 |
 | tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |
-| overpass.private.coffee | 「附近這一區」找補給（地圖圖資不走這裡） | 可商用、免註冊；大量查詢要先通知；無保證、可隨時停：<https://osm.hpi.de/overpass/index.html> | **暫時用這個**（#80 已換，舊的三台已拿掉，舊版存下的清單也會清掉）；之後**換自己的**：切圖時一起切補給點放 R2（動 `tools/map/`，要 `needs-owner`） |
 
-注意：找補給只問 `Config.OverpassEndpoints` 裡啟用的。地圖圖資不用 Overpass，設定裡的伺服器清單對地圖沒有作用。`tools/map/check.mjs` 切圖時跟別人比對不在執行時，沒動。
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
 

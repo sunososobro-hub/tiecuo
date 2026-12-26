@@ -60,4 +60,5 @@ export default interface Tile3DBuffers {
 	terrainMask: Tile3DTerrainMask;
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
+	roads: Float32Array;
 }

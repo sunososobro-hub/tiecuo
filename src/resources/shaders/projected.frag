@@ -48,6 +48,8 @@ uniform sampler2D tWaterNoise;
 #include <getScreenDoorFactor>
 
 // Layers of tMap, see ProjectedTextures
+#define FRINGE 128
+#define FRINGE_UV_METERS 20.
 #define ASPHALT 2
 #define ASPHALT_ROAD 15
 #define ASPHALT_UNMARKED_ROAD 16
@@ -76,7 +78,7 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 	float pixelSize = length(fwidth(vPosition.xz));
 	float big = groundNoise(at / 17.) * 0.55 + groundNoise(at / 5.3 + 40.) * 0.3 + groundNoise(at / 1.4 + 80.) * 0.15;
 	float fine = groundNoise(at / 1.9 + 9.) * 0.6 + groundNoise(at / 0.45 + 70.) * 0.4;
-	bool isAsphalt = vTextureId <= ASPHALT_UNMARKED_ROAD;
+	bool isAsphalt = vTextureId <= ASPHALT_UNMARKED_ROAD || vTextureId == ASPHALT + FRINGE;
 	bool isMarked = vTextureId == ASPHALT_ROAD || vTextureId == CONCRETE_UNMARKED_ROAD - 1;
 
 	vec3 bare = isMarked ? texture(tMap, vec3(vUv, LAYER(vTextureId + 1))).rgb : color;
@@ -92,7 +94,7 @@ void wearRoad(inout vec3 color, inout vec3 normal, inout float roughness) {
 		roughness = 0.9;
 	}
 
-	if (vTextureId == ASPHALT) {
+	if (vTextureId == ASPHALT || vTextureId == ASPHALT + FRINGE) {
 		color = bare;
 		return;
 	}
@@ -228,10 +230,27 @@ void main() {
 		return;
 	}
 
-	int layer = (vTextureId - 1) * 3;
-	vec4 color = texture(tMap, vec3(vUv, layer));
-	vec3 normalMapUnpacked = texture(tMap, vec3(vUv, layer + 1)).xyz * 2. - 1.;
-	vec3 mask = texture(tMap, vec3(vUv, layer + 2)).rgb;
+	int textureId = vTextureId;
+	vec2 uv = vUv;
+
+	if (textureId >= FRINGE) {
+		// The edge of an area (addFringe): U runs across it. Ragged patches, fewer towards the outside and the inside
+		float size = TILE_SIZE * DETAIL_UV_SCALE;
+		vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
+		float patches = groundNoise(at / 2.6 + 31.) * 0.55 + groundNoise(at / 0.9 + 5.) * 0.3 + groundNoise(at / 0.3) * 0.15;
+
+		if (abs(vUv.x * 2. - 1.) > smoothstep(0.22, 0.78, patches)) {
+			discard;
+		}
+
+		textureId -= FRINGE;
+		uv = (vPosition.xz + detailTextureOffset) / FRINGE_UV_METERS;
+	}
+
+	int layer = (textureId - 1) * 3;
+	vec4 color = texture(tMap, vec3(uv, layer));
+	vec3 normalMapUnpacked = texture(tMap, vec3(uv, layer + 1)).xyz * 2. - 1.;
+	vec3 mask = texture(tMap, vec3(uv, layer + 2)).rgb;
 
 	#if IS_EXTRUDED == 0
 		if (vTextureId == ROAD_PAINT) {
@@ -255,7 +274,7 @@ void main() {
 	}
 
 	#if IS_EXTRUDED == 0
-		if (vTextureId == ASPHALT || (vTextureId >= ASPHALT_ROAD && vTextureId <= CONCRETE_UNMARKED_ROAD)) {
+		if (textureId == ASPHALT || (textureId >= ASPHALT_ROAD && vTextureId <= CONCRETE_UNMARKED_ROAD)) {
 			wearRoad(color.rgb, normalMapUnpacked, mask.r);
 		}
 	#endif
@@ -266,7 +285,7 @@ void main() {
 		vec3 heightMapWorldNormal = vec3(0, 1, 0);
 	#endif
 
-	mat3 tbn = getTBN(vNormal, vPosition, vec2(vUv.x, 1. - vUv.y));
+	mat3 tbn = getTBN(vNormal, vPosition, vec2(uv.x, 1. - uv.y));
 	vec3 normalMapWorld = normalize(tbn * normalMapUnpacked);
 	normalMapWorld *= float(gl_FrontFacing) * 2. - 1.;
 

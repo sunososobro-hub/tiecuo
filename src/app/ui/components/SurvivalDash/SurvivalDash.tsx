@@ -1,18 +1,16 @@
 import React, {useContext, useEffect, useRef} from "react";
 import '../../../../../partmoor/dash.js';
-import Config from "~/app/Config";
 import {ActionsContext} from "~/app/ui/UI";
 import {
 	arrow,
 	distanceAndBearing,
-	fetchPlaces,
 	getCounts,
 	nearest,
-	overpassQuery,
 	Place,
 	ResourceKinds
 } from "~/lib/game/survival";
 import {formatArms, formatFood, gameSupplies, getTaiwanSupplies} from "~/lib/game/supplies";
+import readPlaces from "~/lib/game/ownPlaces";
 import styles from './SurvivalDash.scss';
 
 /** Places are asked for this far around the player, and again after going `RefetchDistance` from there */
@@ -62,8 +60,7 @@ const SurvivalDash: React.FC = () => {
 			loading = true;
 
 			try {
-				const urls = Config.OverpassEndpoints.filter(endpoint => endpoint.isEnabled).map(endpoint => endpoint.url);
-				places = await fetchPlaces(urls, overpassQuery(lat, lon, SearchRadius), abort.signal);
+				places = await readPlaces(lat, lon, SearchRadius);
 				failed = null;
 			} catch (e) {
 				failed = (e as Error).message;

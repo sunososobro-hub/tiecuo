@@ -33,9 +33,50 @@ interface PartmoorWarmup {
 	prepare(object: any): Promise<void>;
 }
 
+interface PartmoorMotionClip {
+	name: string;
+	seconds: number;
+	metres: number;
+}
+
+/** Somebody with bones. The game sets where and how, the part works out `bones`: twelve numbers for each */
+interface PartmoorMan {
+	x: number;
+	y: number;
+	z: number;
+	turn: number;
+	scale: number;
+	slopeX: number;
+	slopeZ: number;
+	look: {x: number; y: number; z: number} | null;
+	carry: {L: number; R: number};
+	readonly bones: Float32Array;
+	readonly body: object;
+	/** 1 for the nearest few */
+	readonly detail: number;
+	/** False makes a fresh start: no steps from the last place to this one */
+	ready: boolean;
+	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
+	stop(fade?: number): void;
+	hand(side: 'L' | 'R'): {x: number; y: number; z: number};
+}
+
+interface PartmoorMotion {
+	near: number;
+	body(bones: PartmoorPerson['bones']): object;
+	person(body: object, options: {style: string; seed: number}): PartmoorMan;
+	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
+}
+
 declare const Partmoor: {
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
+	createMotion(options: {
+		motions: Record<string, PartmoorMotionClip>;
+		styles: Record<string, {still: string[]; moves: string[]}>;
+		near?: number;
+	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
 		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
 	};

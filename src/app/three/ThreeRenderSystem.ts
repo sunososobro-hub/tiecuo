@@ -68,7 +68,8 @@ const WorkTimeMost = 40;
 const SampleFrames = 4;
 
 const LandPictures = [
-	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'
+	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse',
+	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
 
 interface TileMeshes {

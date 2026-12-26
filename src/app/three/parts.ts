@@ -1,6 +1,7 @@
 import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
+import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
 import Tile from "~/app/objects/Tile";
 import PictureQuality from "~/app/three/PictureQuality";
@@ -46,5 +47,6 @@ export interface ThreePart {
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
+	createPeople,
 	createHands
 ];

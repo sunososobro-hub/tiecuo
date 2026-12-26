@@ -56,6 +56,10 @@ export function eat(survivor: Survivor): boolean {
 	return true;
 }
 
+/** There is a meal, and none of it would be wasted */
+export const wantsFood = (survivor: Survivor): boolean =>
+	!isDead(survivor) && survivor.meals >= 1 && survivor.food <= 1 - MealValue;
+
 export function describeSurvivor(survivor: Survivor, day: number): string {
 	const days = Math.floor(survivor.lived / day) + 1;
 
@@ -63,5 +67,5 @@ export function describeSurvivor(survivor: Survivor, day: number): string {
 
 	return isDead(survivor) ?
 		`${end}。活到第 ${days} 天。` :
-		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%　乾糧 ${survivor.meals}${survivor.water ? `　水 ${survivor.water}` : ''}`;
+		`第 ${days} 天　飽足 ${Math.ceil(survivor.food * 100)}%`;
 }

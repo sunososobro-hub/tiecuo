@@ -10,7 +10,8 @@ const models = {
 	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',
 	storeFrontA: 'street/store_front_a', storeFrontB: 'street/store_front_b', storeShell: 'street/store_shell',
 	storeFrontAGemini: 'street/store_front_a-gemini', storeFrontBGemini: 'street/store_front_b-gemini',
-	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide'
+	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',
+	shoppingBag: 'handheld/shopping_bag'
 };
 // in the order of ShopSigns in shopSigns.ts; the library has numbers, not names
 for (let i = 1; i <= 16; i++) { const n = String(i).padStart(2, '0'); models['shopSign' + n] = 'signs/shop_sign_' + n }

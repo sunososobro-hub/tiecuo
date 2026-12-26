@@ -3,6 +3,7 @@ import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import devTools from "~/app/ui/devTools";
+import FoldingHint from "./FoldingHint";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -80,16 +81,14 @@ const FlightPanel: React.FC = () => {
 					actions.toggleThirdPerson();
 				}}
 			>換視角</button>}
-			<div className={styles.hint}>
-				{
-					walkState === 'placing' ? '點地面，就站到那裡' :
-					walkState === 'landing' ? '載入中，馬上落地…' :
-					walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲，V 換視角' :
-					isFlying ?
-						'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
-						'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
-				}
-			</div>
+			<FoldingHint key={`${walkState}-${isFlying}`} text={
+				walkState === 'placing' ? '點地面，就站到那裡' :
+				walkState === 'landing' ? '載入中，馬上落地…' :
+				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲，V 換視角' :
+				isFlying ?
+					'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
+					'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'
+			}/>
 			<div className={styles.touchHint + (walkState === 'walking' ? ' ' + styles['touchHint--fade'] : '')}>
 				{
 					!isFlying ? '點地面，就站到那裡' :

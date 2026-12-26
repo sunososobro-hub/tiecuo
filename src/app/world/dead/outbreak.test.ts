@@ -1,20 +1,42 @@
 import Outbreak, {Around} from "./Outbreak";
-import Crowd from "../people/Crowd";
 import {createDead} from "../../../lib/game/dead";
+import Crowd from "../people/Crowd";
 
 const around = (over: Partial<Around> = {}): Around => ({
 	x: 0, z: 0, scale: 1, seconds: 0.1, player: {moving: false, indoors: false}, night: false, light: null, day: 240,
-	crowd: new Crowd(1, () => 0.5), isOut: () => true, allows: () => true, push: (x, z) => ({x, z}), ...over
+	crowd: {walkers: []} as unknown as Crowd, isOut: () => true, allows: () => true, push: (x, z) => ({x, z}), ...over
 });
 
-it('one of the dead beside the player walks up and bites', () => {
-	const outbreak = new Outbreak(1, () => 0.5);
-	outbreak.herd.push(createDead(0, 2, 0, Math.PI));
-	let bitten = false;
+describe('a shot in the street', () => {
+	it('is walked to all the way by one that heard it and sees nothing', () => {
+		const outbreak = new Outbreak(1, () => 0.5);
+		// looking the other way
+		outbreak.herd = [createDead(0, 40, 0, 0)];
+		outbreak.noise(45, 0, 0);
 
-	for (let i = 0; i < 100 && !bitten; i++) {
-		bitten = outbreak.update(around());
-	}
+		for (let i = 0; i < 600; i++) {
+			outbreak.update(around({player: i < 5 ? around().player : null}));
+		}
 
-	expect(bitten).toBe(true);
+		expect(Math.hypot(outbreak.herd[0].x, outbreak.herd[0].z)).toBeLessThan(2);
+	});
+
+	it('brings some more, who come from farther off and go away with time; a bat does not', () => {
+		const outbreak = new Outbreak(1);
+		const fill = (): number => {
+			outbreak.gather(around(), 4);
+			return outbreak.herd.length;
+		};
+
+		expect(fill()).toBe(4);
+		outbreak.noise(18, 0, 0);
+		expect(fill()).toBe(4);
+		outbreak.noise(80, 0, 0);
+		expect(fill()).toBe(6);
+		expect(outbreak.herd[5].goal).toMatchObject({x: 0, z: 0});
+
+		outbreak.herd = [];
+		outbreak.update(around({seconds: 100}));
+		expect(fill()).toBe(4);
+	});
 });

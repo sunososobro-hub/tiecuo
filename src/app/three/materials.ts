@@ -15,6 +15,7 @@ import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getSteepGround} from './steepGround';
+import {ForestLand, getForestLand, guessWood, toRoom} from "~/app/three/forestLand";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -28,6 +29,8 @@ export interface ViewUniforms {
 	mapCorner: any;
 	time: any;
 	windowLight: any;
+	/** Points to the sun */
+	sun: any;
 	ringOrigins: any;
 }
 
@@ -38,6 +41,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		mapCorner: uniform(new THREE.Vector2()),
 		time: uniform(0),
 		windowLight: uniform(0),
+		sun: uniform(new THREE.Vector3(0, 1, 0)),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2')
 	};
 }
@@ -49,6 +53,8 @@ interface Surface {
 	/** Points up the slope, in the world */
 	normal: any;
 	glow?: any;
+	/** Lies over it, already in linear color */
+	forest?: ForestLand;
 }
 
 /** One function gives all of a surface, so that nothing is sampled twice */
@@ -61,6 +67,14 @@ function setSurface(material: any, getSurface: () => Surface): void {
 
 		roughness.assign(surface.roughness);
 		normal.assign(surface.normal);
+
+		if (surface.forest) {
+			const {color, amount, normal: forestNormal} = surface.forest;
+
+			normal.assign(mix(normal, forestNormal, amount).normalize());
+
+			return vec4(mix(toLinear(surface.color), color, amount), 1);
+		}
 
 		return vec4(toLinear(surface.color), 1);
 	})();
@@ -214,12 +228,12 @@ export default class MapMaterials {
 				.and(tile.x.lessThan(Config.TerrainMaskResolution)).and(tile.y.lessThan(Config.TerrainMaskResolution));
 			const slot = textureLoad(builtUp.map, ivec2(tile.clamp(0, Config.TerrainMaskResolution - 1))).x.mul(255).round();
 			const inTile = fract(tile);
-			const usage = select(
-				inMap.and(slot.lessThan(254)),
-				texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
-					.depth(int(slot)).level(0).x,
-				0
-			).toVar();
+			const isLoaded = inMap.and(slot.lessThan(254)).toVar();
+			const landUse = texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
+				.depth(int(slot)).level(0).xy.toVar();
+			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
+			// Beside a road through the wood the shrubs come up to the asphalt
+			const usage = select(isLoaded, landUse.x, 0).mul(smoothstep(0, 2, room).mul(0.6).oneMinus()).toVar();
 
 			// One earth everywhere, as in terrain.frag: grass and trodden patches only tint it. The pictures give light and dark
 			const luminance = (picture: any): any => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
@@ -277,7 +291,10 @@ export default class MapMaterials {
 			return {
 				color,
 				roughness: float(0.9),
-				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1))
+				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1)),
+				forest: getForestLand({
+					land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
+				})
 			};
 		});
 

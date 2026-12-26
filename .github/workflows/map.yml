@@ -4,14 +4,28 @@ name: map
 on:
   push:
     branches: [main]
-    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, .github/workflows/map.yml]
+    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, tools/map/profile.py, .github/workflows/map.yml]
+  pull_request:                                 # builds and cuts a made-up corner only, nothing is uploaded
+    paths: [tools/map/profile.py, tools/map/try.py, .github/workflows/map.yml]
   workflow_dispatch:
+    inputs:
+      live: {description: 'Only go back to an older cut: the v/map.json it had, {"file":"t/….pmtiles","area":"taiwan","timestamp":"…"}', required: false}
 concurrency: {group: map, cancel-in-progress: false}
 env:
   PLANETILER: c7251a69b0f7ed4001013dc1febd9da356f31313      # StrandedKitty/planetiler, the one with StreetsProfile
 jobs:
+  back:
+    if: github.ref == 'refs/heads/main' && inputs.live != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - env: {LIVE: '${{ inputs.live }}'}
+        run: PYTHONPATH=tools/map python3 -c "import os, upload; upload.call('PUT', 'v/map.json', os.environ['LIVE'].encode())"
   cut:
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || github.event_name == 'pull_request') && !inputs.live
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: {contents: read, id-token: write}
@@ -24,13 +38,14 @@ jobs:
         with: {node-version: 22}
       - id: jar
         uses: actions/cache@v4
-        with: {path: planetiler.jar, key: 'planetiler-${{ env.PLANETILER }}'}
+        with: {path: planetiler.jar, key: "planetiler-${{ env.PLANETILER }}-${{ hashFiles('tools/map/profile.py') }}"}
       - name: Build planetiler
         if: steps.jar.outputs.cache-hit != 'true'
         run: |
           git init -q "$RUNNER_TEMP/planetiler" && cd "$RUNNER_TEMP/planetiler"
           git fetch -q --depth 1 https://github.com/StrandedKitty/planetiler "$PLANETILER" && git checkout -q FETCH_HEAD
           git submodule update --init --depth 1
+          python3 "$GITHUB_WORKSPACE/tools/map/profile.py" planetiler-examples/src/main/java/com/onthegomap/planetiler/examples/StreetsProfile.java
           # it asks for a test version of jts that is gone from the servers; 1.20.0 is what became of it
           sed -i 's/1\.20\.0-SNAPSHOT/1.20.0/' $(git ls-files '*pom.xml')
           mvn -B -q -DskipTests -pl planetiler-dist -am package
@@ -43,11 +58,22 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o water.zip https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip
           unzip -q -j water.zip -d water && rm water.zip
+      - name: Try the profile on a made-up corner
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 tools/map/try.py write try.osm
+          sudo apt-get update -qq && sudo apt-get install -qq -y osmium-tool >/dev/null
+          osmium cat try.osm -o try.osm.pbf   # planetiler reads PBF only
+          java -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile --osm_path=try.osm.pbf --water_path=water/water_polygons.shp \
+            --bounds=121.0,25.0,121.01,25.01 --minzoom=9 --maxzoom=16 --output=try.mbtiles --force
+          python3 tools/map/try.py read try.mbtiles
       - name: OpenStreetMap data of Taiwan
+        if: github.event_name != 'pull_request'
         run: |
           curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf -O https://download.geofabrik.de/asia/taiwan-latest.osm.pbf.md5 -O https://download.geofabrik.de/asia/taiwan.poly
           md5sum -c taiwan-latest.osm.pbf.md5
       - name: Buildings OpenStreetMap does not have
+        if: github.event_name != 'pull_request'
         run: |
           sudo apt-get update -qq && sudo apt-get install -qq -y osmium-tool >/dev/null
           pip install -q duckdb osmium shapely
@@ -59,18 +85,23 @@ jobs:
           osmium merge taiwan-latest.osm.pbf extra.osm.pbf --output-header="osmosis_replication_timestamp=$time" -o merged.osm.pbf
           rm drawn.* extra.osm.pbf
       - name: Cut
+        if: github.event_name != 'pull_request'
         run: |
           java -Xmx5g -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile \
             --osm_path=merged.osm.pbf --water_path=water/water_polygons.shp \
             --bounds="$(jq -r .bounds tools/map/area.json)" --minzoom=9 --maxzoom=16 --output=map.mbtiles --force
       - name: One PMTiles file
+        if: github.event_name != 'pull_request'
         run: |          # not written by planetiler itself: its tile numbers overflow at zoom 16 and every tile ends up in the wrong place
           curl -fsSL --retry 3 -o pmtiles.tgz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
           echo "3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f  pmtiles.tgz" | sha256sum -c
           tar xzf pmtiles.tgz pmtiles && ./pmtiles convert map.mbtiles map.pmtiles
-      - run: npm ci --ignore-scripts
+      - if: github.event_name != 'pull_request'
+        run: npm ci --ignore-scripts
       - name: Compare with the tiles of Streets GL
         id: check
+        if: github.event_name != 'pull_request'
         run: node tools/map/check.mjs map.pmtiles
       - name: Put it in R2
+        if: github.event_name != 'pull_request'
         run: python3 tools/map/upload.py map.pmtiles "$(jq -r .name tools/map/area.json)" "$(cat timestamp.txt)"

@@ -26,7 +26,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
-import splitRowHouses, {RowParts} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
@@ -80,19 +80,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
 			vectorTile.areas = street.areas;
 			vectorTile.polylines = street.polylines;
-			const rowParts: RowParts = {lots: [], extruded: new Map()};
 			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale, area => {
 				// A courtyard house (sanheyuan.ts) stays in one piece
 				const nodes = area.rings[0].nodes.slice(1);
 
 				return area.rings.length === 1 &&
 					isSanheyuan(nodes.map(n => [n.x / scale, n.y / scale]));
-			}, rowParts);
-			// Houses cut out of blocks have had their parts already, and only where they fit inside the outline
-			const drawn = vectorTile.areas.filter(area => !rowParts.extruded.has(area));
-			({areas: extruded, lots: mappedLots} = replaceMappedHouses(drawn, vectorTile.polylines, x, y, scale));
-			extruded = extruded.concat([...rowParts.extruded.values()].flat());
-			mappedLots = mappedLots.concat(rowParts.lots, street.lots);
+			});
+			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
+			mappedLots = mappedLots.concat(street.lots);
 			// Not extruded, but poles and scooters keep clear of them
 			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
 		}

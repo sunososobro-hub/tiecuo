@@ -1,8 +1,7 @@
 import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import {GroundRooms} from "~/app/world/interiors/furnish";
-import {ROOMS} from "~/street/interior";
+import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -120,10 +119,11 @@ it('has the furniture of every room and every sound of the street', () => {
 	const shelf = 'styles/modern/realistic/';
 	const items = Object.assign({}, ...Object.values(read(path.join(Resources, files[`${shelf}index.json`])).categories)
 		.map((category: any) => category.items));
-	const rooms = ROOMS as unknown as Record<string, string[][]>;
-	const wanted = new Set(GroundRooms.flatMap(room => rooms[room].flat()));
+	const wanted = new Set(GroundRooms.flatMap(room => Rooms[room].flat()));
+	// the altar table stands on another shelf of the library (loadFurniture.ts)
+	const elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
 
-	expect([...wanted].filter(model => !files[shelf + items[model]?.file])).toEqual([]);
+	expect([...wanted].filter(model => !files[elsewhere[model] ?? shelf + items[model]?.file])).toEqual([]);
 
 	const sounds = fs.readFileSync(path.join(Source, 'street/sounds.js'), 'utf8');
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
@@ -135,6 +135,26 @@ it('has the furniture of every room and every sound of the street', () => {
 
 	expect(wantedSounds.length).toBeGreaterThan(10);
 	expect(wantedSounds.filter(name => !files[`base/sfx/${name}.wav`])).toEqual([]);
+});
+
+it('has the pictures that lie beside the furniture models', () => {
+	const missing: string[] = [];
+
+	for (const [file, local] of Object.entries(files).filter(([name]) => name.includes('/furniture/') && name.endsWith('.glb'))) {
+		const data = fs.readFileSync(path.join(Resources, local));
+		const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
+
+		for (const material of gltf.materials ?? []) {
+			const texture = gltf.textures?.[material.pbrMetallicRoughness?.baseColorTexture?.index];
+			const uri = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source]?.uri;
+
+			if (uri && !files[path.posix.join(path.posix.dirname(file), uri)]) {
+				missing.push(`${file}: ${uri}`);
+			}
+		}
+	}
+
+	expect(missing).toEqual([]);
 });
 
 it('builds no new shapes in code', () => {

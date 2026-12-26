@@ -3,7 +3,7 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
 import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
@@ -21,14 +21,18 @@ import {
 	takeStored, useHomeWithArms
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
-import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
+import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
+import {findNearest} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
-import {fill, FirstDebugDay, giveArm, heal, keepAlive, readImmortal, storyAt, whenIs, writeImmortal} from "../../lib/game/debug";
-import {Who} from "../../lib/game/who";
+import {
+	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
+} from "../../lib/game/debug";
+import {feedFamily, isHungry, parkingSpot, standingSpots, Table} from "../../lib/game/family";
+import {describeLife, Life, Who} from "../../lib/game/who";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -121,6 +125,13 @@ const ChestHeight = 1.1;
 const HalfBody = 0.9;
 const AimSlack = 0.1;
 
+/** 家人離這麼近會開口，公尺 */
+const KinTalk = 1.3;
+const KinLines = ['回來啦。', '外面怎麼樣？', '門關好。', '小心點。', '東西放家裡就好。'];
+const HungryKinLines = ['家裡沒東西吃了。', '好餓……', '找得到吃的嗎？'];
+/** Seconds a home may take to get its room */
+const RoomWait = 8;
+
 type Motion = keyof typeof Frames;
 
 /** What ?debug can set, all through the rules of the game (#338) */
@@ -134,6 +145,8 @@ export interface DebugTools {
 	setImmortal(on: boolean): void;
 	bringDead(count: number): void;
 	clearDead(): void;
+	/** On foot at the nearest place of this kind, or back at home */
+	goTo(where: ShopType | 'home'): void;
 	/** Throws the test game away and starts it again */
 	restart(): void;
 }
@@ -161,6 +174,18 @@ export default class PeopleSystem extends System {
 	private talkWait: number = 0;
 	/** The bags in people's hands this frame, drawn by StreetSystem */
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
+
+	/** The player's scooter or car, at the door (#292); drawn by StreetSystem */
+	public parked: {kind: 'scooter' | 'car'; color: number; x: number; z: number; heading: number} = null;
+	private life: Life = null;
+	/** Meals those at home are owed */
+	private readonly table: Table = {owed: 0};
+	private wasHungry: boolean = false;
+	/** Where each of the family stands; null until the house is there */
+	private kin: {x: number; y: number; z: number; turn: number}[] = null;
+	private kinBodies: HeroBody[] = [];
+	private kinWait: number = 0;
+	private kinSaid: number = 0;
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
@@ -231,6 +256,8 @@ export default class PeopleSystem extends System {
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;
+	/** ?debug: what the address asks for, until one stands there */
+	private debugStart: DebugStart = null;
 	/** ?debug: the test game was thrown away, nothing is written any more */
 	private isOver: boolean = false;
 
@@ -259,6 +286,7 @@ export default class PeopleSystem extends System {
 		if (this.saved) {
 			const {survivor, stash, arms, homeArms, rounds, taken, home, story, health} = this.saved;
 			Object.assign(this.health, health);
+			this.table.owed = this.saved.familyOwed ?? 0;
 			this.who = this.saved.who ?? null;
 
 			Object.assign(this.survivor, survivor);
@@ -322,6 +350,7 @@ export default class PeopleSystem extends System {
 			ledger: this.ledger,
 			home: this.home,
 			...(this.who ? {who: this.who} : {}),
+			...(this.life?.family.length ? {familyOwed: this.table.owed} : {}),
 			boarded: this.boarded,
 			story: this.story.time,
 			savedAt: Date.now()
@@ -371,7 +400,8 @@ export default class PeopleSystem extends System {
 			this.story = this.createStory(this.saved?.story);
 
 			if (isDebugMode) {
-				this.setTime(FirstDebugDay, false);
+				this.debugStart = readDebugStart(location.search);
+				this.setTime(this.debugStart.day, this.debugStart.night);
 			}
 
 			const tiles = this.systemManager.getSystem(TileSystem);
@@ -453,6 +483,7 @@ export default class PeopleSystem extends System {
 	private async addHero(): Promise<void> {
 		if (this.cast) {
 			this.heroBody = await loadHeroBody(this.who);
+			this.kinBodies = await loadKin(this.life?.family ?? []);
 			return;
 		}
 
@@ -597,6 +628,7 @@ export default class PeopleSystem extends System {
 				this.outbreak.herd = [];
 				this.outbreak.isQuiet = true;
 			},
+			goTo: (where): void => void this.goTo(where),
 			restart: (): void => {
 				this.isOver = true;
 				getGameStorage().removeItem(SaveKey);
@@ -604,6 +636,46 @@ export default class PeopleSystem extends System {
 				location.reload();
 			}
 		};
+	}
+
+	private async goTo(where: ShopType | 'home'): Promise<void> {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (where === 'home') {
+			controls.teleport(this.home.x, this.home.z);
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+
+		try {
+			const place = await findNearest(lat, lon, where);
+
+			if (place) {
+				const to = MathUtils.degrees2meters(place.lat, place.lon);
+				controls.teleport(to.x, to.y);
+			} else {
+				this.view.showNews('去不了', '15 公里內沒有。', '');
+			}
+		} catch (e) {
+			this.view.showNews('去不了', '地圖沒有回答，再按一次。', '');
+		}
+	}
+
+	/** What the address of ?debug asks to have in the hands and in the street, as soon as one stands there */
+	private startDebug(): void {
+		const {arm, dead} = this.debugStart;
+		const tools = this.debugTools;
+		this.debugStart = null;
+
+		if (arm) {
+			tools.give(arm);
+		}
+
+		if (dead > 0) {
+			tools.bringDead(dead);
+		}
 	}
 
 	private updateFight(x: number, z: number, scale: number): void {
@@ -723,7 +795,7 @@ export default class PeopleSystem extends System {
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
 		this.talkWait -= deltaTime;
 
-		if (this.talkWait > 0) {
+		if (this.talkWait > 0 || this.talkWithKin(x, z, scale)) {
 			return;
 		}
 
@@ -946,7 +1018,8 @@ export default class PeopleSystem extends System {
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
 		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
-			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting
+			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting,
+			family: this.life?.family.length ? `${this.life.family.length} 人${isHungry(this.table, this.stash) ? '，在挨餓' : ''}` : undefined
 		}));
 		this.view.showEat(wantsFood(survivor), survivor.meals > 0 && !isDead(survivor));
 		this.view.showHome(move && move.label);
@@ -1041,6 +1114,101 @@ export default class PeopleSystem extends System {
 		});
 	}
 
+	/** The family finds its places in the house, and the vehicle its place at the door (#292) */
+	private settle(scale: number, deltaTime: number): void {
+		if (this.kin || !this.home || !this.life) {
+			return;
+		}
+
+		const collision: WalkCollision = this.systemManager.getSystem(ControlsSystem).collision;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const street = this.systemManager.getSystem(StreetSystem);
+		const {x, z} = this.home;
+		const room = collision.findRoom(x, z);
+		this.kinWait += deltaTime;
+
+		// the house opens a moment after the street around it: a home with no room is taken for one in the open
+		if (!room && (!collision.isLoaded(x, z) || this.kinWait < RoomWait)) {
+			return;
+		}
+
+		const ground = (px: number, pz: number): number => heights.getHeightGlobalInterpolated(px, pz, true);
+		const isClear = (px: number, pz: number, feet: number, radius: number): boolean => {
+			const pushed = collision.push(px, pz, feet, radius * scale);
+
+			return Math.hypot(pushed.x - px, pushed.z - pz) < 0.01;
+		};
+		const spots = standingSpots(this.home, this.life.family.length, (px, pz, radius) => (
+			room ? room.isFloor(px, pz) && isClear(px, pz, room.floorHeight, radius) && Math.hypot(px - room.door.x, pz - room.door.z) > scale :
+				ground(px, pz) !== null && isClear(px, pz, ground(px, pz), radius)
+		), scale);
+
+		this.kin = spots.map(spot => ({
+			...spot,
+			y: room ? room.floorHeight : ground(spot.x, spot.z),
+			turn: Math.atan2(x - spot.x, z - spot.z)
+		}));
+
+		const {transport} = this.life;
+
+		if (transport !== 'none') {
+			// without a door, beside where one set out
+			const door = room?.door ?? {x, z, inX: 1, inZ: 0};
+			const spot = parkingSpot(door, transport, (px, pz, radius) => (
+				ground(px, pz) !== null && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
+			), (px, pz) => street.isOnRoad(px, pz), scale);
+
+			this.parked = spot && {kind: transport, color: this.who.seed % 97, ...spot};
+		}
+	}
+
+	private drawKin(x: number, y: number, z: number, scale: number): void {
+		for (const [i, place] of (this.kin ?? []).entries()) {
+			const body = this.kinBodies[i];
+
+			if (body) {
+				const near = Math.hypot(place.x - x, place.z - z) < GlanceFrom * scale;
+
+				this.cast.putKin(place, body, i, {...place, scale}, near ? {x, y, z} : null);
+			}
+		}
+	}
+
+	/** Those at home eat from what is put away there */
+	private feed(seconds: number): void {
+		const family = this.life?.family;
+
+		if (!family?.length || isDead(this.survivor)) {
+			return;
+		}
+
+		const eaten = feedFamily(this.table, this.stash, family.length, seconds, DAY);
+		const hungry = isHungry(this.table, this.stash);
+
+		if (eaten > 0 && this.atHome) {
+			this.view.showNews('家裡開飯了', `家人吃掉 ${eaten} 份乾糧，家裡剩 ${Math.floor(this.stash.meals)} 份。`, '');
+		} else if (hungry && !this.wasHungry) {
+			this.view.showNews('家裡沒吃的了', `${family.map(one => one.relation).join('、')}在等你帶東西回來。`, '');
+		}
+
+		this.wasHungry = hungry;
+	}
+
+	/** A word from one of the family, when one of them is right there */
+	private talkWithKin(x: number, z: number, scale: number): boolean {
+		const index = (this.kin ?? []).findIndex(place => Math.hypot(place.x - x, place.z - z) < KinTalk * scale);
+
+		if (index === -1) {
+			return false;
+		}
+
+		const lines = isHungry(this.table, this.stash) ? HungryKinLines : KinLines;
+		this.view.say(`${this.life.family[index].relation}：${lines[(index + this.kinSaid++) % lines.length]}`);
+		this.talkWait = TalkPause;
+
+		return true;
+	}
+
 	/** The player's own body, seen from behind the shoulder */
 	private drawPlayer(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number, deltaTime: number): void {
 		const body = this.systemManager.getSystem(ControlsSystem).body;
@@ -1086,6 +1254,7 @@ export default class PeopleSystem extends System {
 			this.restored = true;
 			this.restore();
 			this.who = this.who ?? (this.saved ? null : Menu.who);
+			this.life = this.who ? describeLife(this.who) : null;
 		}
 
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
@@ -1133,10 +1302,17 @@ export default class PeopleSystem extends System {
 				}
 
 				passTime(this.survivor, step, DAY);
+				this.feed(step);
 				this.fighter.update(step);
+
+				if (this.debugStart) {
+					this.startDebug();
+				}
+
 				this.held = getHeld(this.arms, this.choice);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
+				this.settle(scale, step);
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
 				this.updateNight(x, z, scale);
@@ -1200,6 +1376,10 @@ export default class PeopleSystem extends System {
 
 			this.drawDead(instances, originX, originZ, scale);
 			this.drawPlayer(instances, originX, originZ, scale, step);
+
+			if (this.cast) {
+				this.drawKin(x, y, z, scale);
+			}
 
 			if (this.cast) {
 				this.cast.update(step, camera.position);

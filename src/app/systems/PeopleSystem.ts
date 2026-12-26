@@ -600,7 +600,7 @@ export default class PeopleSystem extends System {
 			give: (kind): void => {
 				giveArm(this.arms, this.rounds, kind);
 				this.choice = kind;
-				controls.lookThroughEyes();
+				controls.pushFightFov();
 				controls.playFight(['load']);
 				this.save();
 			},
@@ -735,7 +735,7 @@ export default class PeopleSystem extends System {
 		}
 
 		this.swings++;
-		controls.lookThroughEyes();
+		controls.pushFightFov();
 		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 

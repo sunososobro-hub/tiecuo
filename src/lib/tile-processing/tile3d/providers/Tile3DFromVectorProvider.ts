@@ -27,6 +27,7 @@ import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolyg
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
 import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
@@ -74,6 +75,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
+		let roadSurface: RoadSurfaceHandler = null;
 
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
@@ -97,7 +99,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
 		if (isInTaiwan(lat, lon)) {
-			handlers.push(new TaiwanTownHandler(vectorTile, x, y, false, mappedLots));
+			roadSurface = new RoadSurfaceHandler(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
@@ -105,7 +108,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
 		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
-		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
+		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers, roadSurface !== null);
 
 		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
 
@@ -238,7 +241,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		node.y = x;
 	}
 
-	private static addRoadGraphToHandlers(handlers: Handler[]): void {
+	private static addRoadGraphToHandlers(handlers: Handler[], hasRoadSurface: boolean): void {
 		const graph = new RoadGraph();
 		const roadIntersectionMaterials = new Map<Road, VectorAreaDescriptor['intersectionMaterial']>();
 
@@ -255,6 +258,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		graph.initIntersections();
+
+		if (hasRoadSurface) {
+			// It paves the junctions itself, and the roads run on below that
+			graph.skipIntersections();
+			return;
+		}
+
 		this.addIntersectionPolygonsToHandlers(graph, handlers, roadIntersectionMaterials);
 	}
 

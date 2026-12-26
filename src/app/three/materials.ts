@@ -14,6 +14,7 @@ import {RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {getBankGround} from './bankGround';
 import {getSteepGround} from './steepGround';
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
@@ -269,10 +270,20 @@ export default class MapMaterials {
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
+			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
+
+			// At the very edge of a road there is still some gravel
+			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
+			bump.assign(mix(bump, soilBump, bank.amount));
+
 			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 
-			color.assign(mix(color, steep.color, steep.amount));
-			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
+			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
+			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+
+			color.assign(mix(color, steep.color, steepness));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			return {
 				color,

@@ -1,0 +1,167 @@
+import '../../../partmoor/forest.js';
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import Config from "~/app/Config";
+import BankGrowth from "~/app/three/bankGrowth";
+import LandCover, {Cells, drawLand, fillTriangle, getDistances, getLand, Land} from "~/app/three/landCover";
+import {FringeFlag} from "~/app/three/projectedRuns";
+
+const Size = Config.TileSize;
+
+/** Two triangles, x north and z east in meters */
+function rectangle(x0: number, z0: number, x1: number, z1: number): number[] {
+	return [x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z0, x1, 0, z1, x0, 0, z1];
+}
+
+function draw(...areas: [number, number[]][]): Uint8Array {
+	const positions = new Float32Array(areas.flatMap(([, corners]) => corners));
+	const textures = new Uint8Array(areas.flatMap(([texture, corners]) => new Array(corners.length / 3).fill(texture)));
+	const steps = drawLand(new Float32Array(0), positions, textures);
+	let step = steps.next();
+
+	while (!step.done) {
+		step = steps.next();
+	}
+
+	return step.value as Uint8Array;
+}
+
+/** A road of 6 m to the north through the middle of a tile, on a hillside that rises to the east */
+function createHill(rise: number): {land: LandCover; growth: BankGrowth} {
+	const height = (_x: number, z: number): number => z * rise;
+	const land = new LandCover(height);
+
+	land.setTile(Size / 2, Size / 2, 1, draw(
+		[ProjectedTextures.AsphaltRoad, rectangle(0, 300, Size, 306)],
+		[ProjectedTextures.Farmland0, rectangle(0, 320, 200, 330)]
+	));
+
+	return {land, growth: new BankGrowth(land, height)};
+}
+
+const step = (z: number, x: number = 260): [number, number] => [x, z];
+
+describe('land around the camera', () => {
+	test('a triangle covers the cells whose middle it holds, whichever way round', () => {
+		for (const corners of [[0, 0, 8, 0, 0, 8], [0, 8, 8, 0, 0, 0]]) {
+			const cells = new Uint8Array(100);
+
+			fillTriangle(cells, 10, 1, ...corners as [number, number, number, number, number, number]);
+			expect(cells.reduce((a, b) => a + b, 0)).toBe(36);
+			expect(cells[0]).toBe(1);
+			expect(cells[99]).toBe(0);
+		}
+	});
+
+	test('what comes later covers what came before; fringes and paint do not count', () => {
+		const cells = draw(
+			[ProjectedTextures.Farmland0, rectangle(0, 0, 100, 100)],
+			[ProjectedTextures.AsphaltRoad, rectangle(0, 40, 100, 50)],
+			[ProjectedTextures.RoadPaint, rectangle(0, 44, 100, 45)],
+			[ProjectedTextures.Grass + FringeFlag, rectangle(0, 0, 100, 100)]
+		);
+		const at = (x: number, z: number): Land => cells[Math.floor(x / Size * Cells) * Cells + Math.floor(z / Size * Cells)];
+
+		expect(at(50, 20)).toBe(Land.Taken);
+		expect(at(50, 45)).toBe(Land.Road);
+		expect(at(150, 20)).toBe(Land.Open);
+		expect(getLand(ProjectedTextures.Water)).toBe(Land.Taken);
+		expect(getLand(ProjectedTextures.Shore)).toBe(Land.Taken);
+	});
+
+	test('distances are exact', () => {
+		const marked = new Uint8Array(400);
+
+		marked[5 * 20 + 5] = marked[15 * 20 + 2] = 1;
+
+		const distances = getDistances(marked, 20);
+
+		for (const [i, j] of [[0, 0], [5, 5], [19, 19], [14, 9]]) {
+			expect(distances[i * 20 + j]).toBeCloseTo(Math.min(Math.hypot(i - 5, j - 5), Math.hypot(i - 15, j - 2)), 4);
+		}
+	});
+
+	test('knows how far the road is and how steep the land, also next door to an unknown tile', () => {
+		const {land} = createHill(0.4);
+
+		expect(land.getState(260, 310, 0)).toBeTruthy();
+		expect(land.getState(260, 350, 0)).toBeTruthy();
+		expect(land.getRoadDistance(260, 316)).toBeCloseTo(10, 0);
+		expect(land.getRoadDistance(260, 303)).toBeLessThan(-2);
+		expect(land.getSteepness(260, 316)).toBeCloseTo(0.4, 2);
+		expect(land.getState(260, Size + 100, 0)).toBe(false);
+		expect(land.getState(5, 303, 0)).toBeTruthy();
+	});
+
+	test('a new neighbor or a new height is noticed', () => {
+		let rise = 0.4;
+		const land = new LandCover((_x, z) => z * rise);
+
+		land.setTile(Size / 2, Size / 2, 1, new Uint8Array(Cells * Cells));
+
+		const first = land.getState(10, 300, 0);
+
+		expect(land.getState(10, 300, 5000)).toBe(first);
+		land.setTile(-Size / 2, Size / 2, 2, new Uint8Array(Cells * Cells));
+
+		const second = land.getState(10, 300, 10000);
+
+		expect(second).not.toBe(first);
+		rise = 0.5;
+		expect(land.getState(10, 300, 15000)).not.toBe(second);
+	});
+});
+
+describe('what grows beside a mountain road', () => {
+	const look = ({land}: {land: LandCover}): void => {
+		for (let x = 24; x < 480; x += 48) {
+			for (let z = 24; z < 560; z += 48) {
+				land.getState(x, z, 0);
+			}
+		}
+	};
+
+	test('grass from the kerb to 40 meters away, none in the middle of the road or on a field', () => {
+		const hill = createHill(0.4);
+
+		look(hill);
+		expect(hill.growth.getCover(...step(303))).toBe(0);
+		expect(hill.growth.getCover(...step(305.9))).toBeGreaterThan(0.4);
+		expect(hill.growth.getCover(...step(308))).toBeGreaterThan(0.9);
+		expect(hill.growth.getCover(...step(325))).toBeGreaterThan(0.9);
+		expect(hill.growth.getCover(...step(325, 100))).toBe(0);
+		expect(hill.growth.getCover(...step(400))).toBe(0);
+	});
+
+	test('nothing on level land: that belongs to the streets and meadows', () => {
+		const level = createHill(0.02);
+
+		look(level);
+		expect(level.growth.getCover(...step(310))).toBe(0);
+	});
+
+	test('concrete holds a cutting beside the road: there it stays empty', () => {
+		const wall = createHill(1.4);
+
+		look(wall);
+		expect(wall.growth.getConcrete(...step(307))).toBeGreaterThan(0.9);
+		expect(wall.growth.getCover(...step(307))).toBeLessThan(0.1);
+		expect(wall.growth.getCover(...step(318))).toBeGreaterThan(0.9);
+	});
+
+	test('the rules of partmoor put nothing into the lanes', () => {
+		const {land, growth} = createHill(0.4);
+
+		look({land});
+
+		const rules = Partmoor.bankRules({
+			height: (_x, z) => z * 0.4,
+			cover: (x, z) => growth.getCover(x, z),
+			edge: (x, z) => land.getRoadDistance(x, z)
+		});
+		const all = [rules.plants, rules.stones].flatMap(({big, young, under}: any) =>
+			[big, young, under].flatMap(grow => grow?.(200, 290, 248, 330) ?? []));
+
+		expect(all.length).toBeGreaterThan(3000);
+		expect(all.filter(({z}) => z > 301 && z < 305)).toEqual([]);
+	});
+});

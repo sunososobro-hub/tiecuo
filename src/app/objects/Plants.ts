@@ -15,7 +15,7 @@ import {
 const Suffixes = ['', '_mid', '_far'];
 
 /** A file of the list, from R2; the copy bundled by tools/plants.mjs when that cannot be reached */
-async function loadFile(path: string): Promise<ArrayBuffer> {
+export async function loadPlantFile(path: string): Promise<ArrayBuffer> {
 	try {
 		return await ModelLibrary.loadRemote(path, plants.ref);
 	} catch (e) {
@@ -65,7 +65,7 @@ export default class Plants {
 
 		const getPicture = (path: string): Promise<ImageBitmap> => {
 			if (!pictures.has(path)) {
-				pictures.set(path, loadFile(path).then(async bytes => {
+				pictures.set(path, loadPlantFile(path).then(async bytes => {
 					const blob = new Blob([bytes], {type: 'image/webp'});
 					const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
 
@@ -86,7 +86,7 @@ export default class Plants {
 			kind.levels = await Promise.all(PlantDistances[group].map(async (_, level) => {
 				const path = `${plants.root}${name}${Suffixes[level]}.glb`;
 				const {position, normal, color, uv, indices, parts} =
-					parseGLB(await loadFile(path));
+					parseGLB(await loadPlantFile(path));
 				const box = new AABB3D();
 
 				for (let i = 0; i < position.length; i += 3) {

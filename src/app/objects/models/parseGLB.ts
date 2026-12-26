@@ -10,6 +10,8 @@ export interface GLBPart {
 
 export interface GLBGeometry {
 	uv: Float32Array;
+	/** TEXCOORD_1, zero where there is none. For plants: how much it moves in the wind, and a number for each leaf */
+	uv1: Float32Array;
 	parts: GLBPart[];
 	position: Float32Array;
 	normal: Float32Array;
@@ -106,6 +108,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const indices: number[] = [];
 	const tint: number[] = [];
 	const uv: number[] = [];
+	const uv1: number[] = [];
 	const parts: GLBPart[] = [];
 
 	const readPicture = (material: any): any => {
@@ -136,9 +139,12 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		const uvs = primitive.attributes.TEXCOORD_0 !== undefined ?
 			readAccessor(primitive.attributes.TEXCOORD_0).values : null;
+		const uvs1 = primitive.attributes.TEXCOORD_1 !== undefined ?
+			readAccessor(primitive.attributes.TEXCOORD_1).values : null;
 
 		for (let i = 0; i < vertexCount; i++) {
 			uv.push(uvs ? uvs[i * 2] : 0, uvs ? uvs[i * 2 + 1] : 0);
+			uv1.push(uvs1 ? uvs1[i * 2] : 0, uvs1 ? uvs1[i * 2 + 1] : 0);
 
 			const [x, y, z] = positions.slice(i * 3, i * 3 + 3);
 			const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
@@ -192,6 +198,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		color: new Float32Array(color),
 		indices: new Uint32Array(indices),
 		uv: new Float32Array(uv),
+		uv1: new Float32Array(uv1),
 		parts,
 		tint: new Uint8Array(tint)
 	};

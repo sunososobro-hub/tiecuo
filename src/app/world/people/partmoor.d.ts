@@ -68,9 +68,42 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+/** Something about a place on the map */
+type PartmoorLand = (x: number, z: number) => number;
+
+/** Plants that grow around the camera wherever it goes, in two draw calls, or one for stones */
+interface PartmoorGrove {
+	readonly object: any;
+	readonly near: any;
+	readonly far: any;
+	readonly busy: boolean;
+	/** `glow`: how much light comes through leaves */
+	readonly uniforms: {glow: {value: number}};
+	update(deltaTime: number, camera: any): void;
+	setOrigin(x: number, z: number): void;
+	/** A share of all, 0 to 1 */
+	setAmount(share: number): void;
+	/** How many instances throw a shadow and stand nearer than that */
+	within(meters: number): {near: number; far: number};
+	stats(): {triangles: number; calls: number; pieces: number[]; trees: number};
+	dispose(): void;
+}
+
 declare const Partmoor: {
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
+	/** Plants or stones for `createForestAround`. `load(name)` gives a scene as GLTFLoader does */
+	loadForestPlants(three: any, load: (name: string) => Promise<any>, kinds: string[]): Promise<any>;
+	createForestAround(three: any, tsl: any, options: Record<string, unknown>): PartmoorGrove;
+	bankRules(options: {
+		seed?: number;
+		height: PartmoorLand;
+		cover: PartmoorLand;
+		edge: PartmoorLand;
+		dry?: (x: number, z: number, height: number) => number;
+		stony?: PartmoorLand;
+		light?: number;
+	}): {plants: object; stones: object};
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;

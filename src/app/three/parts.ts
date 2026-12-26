@@ -3,6 +3,7 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
+import createBank from "~/app/three/bank";
 import Tile from "~/app/objects/Tile";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
@@ -48,5 +49,6 @@ export interface ThreePart {
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
-	createHands
+	createHands,
+	createBank
 ];

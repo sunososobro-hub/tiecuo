@@ -67,17 +67,22 @@ const PoleMappedClearance = 25;
 /** Wires, only in the test area: between neighbors on the same road, not over a gap where a pole is missing */
 const WireMaxSpan = PoleSpacing * 1.5;
 /**
- * Scooters parked at the roadside, only in the test area: a place every so often, up to a few in line, along the road.
- * Half their width and length, the gap kept to the road and to walls, and how near a building has to be
+ * Scooters parked at the roadside: a place every so often, up to a few side by side, each square to the road in a
+ * painted bay. Half their width and length, the size of a bay, and how near a building has to be
  */
 const ScooterHalfWidth = 0.32;
 const ScooterHalfLength = 0.87;
-const ScooterRoadGap = 0.05;
-const ScooterWallGap = 0.1;
+const BayWidth = 0.8;
+const BayDepth = 2;
+const BayLineWidth = 0.1;
+/** From the edge of the road, the facade or a wall to the middle of the line of a bay */
+const BayGap = 0.1;
+/** How much a scooter stands crooked (radians) and off the middle of its bay: never over the lines */
+const ScooterTurn = 0.05;
+const ScooterShift = 0.04;
 const ScooterSpot = 9;
 const ScooterProbability = 0.6;
 const ScooterGroup = 3;
-const ScooterPitch = 2.1;
 const ScooterHouseReach = 5;
 /** No two this close share a color */
 const ScooterColorReach = 6;
@@ -322,12 +327,14 @@ export default class TaiwanTownHandler implements Handler {
 				continue;
 			}
 
+			let lastOffset = -Infinity;
+
 			for (const {offset, turn} of getParkedScooters(Math.floor(Math.abs(house.x * 131 + house.z * 17)))) {
-				const middle = ScooterHalfLength + ScooterWallGap;
+				const middle = BayGap + BayDepth / 2;
 				const ends = [middle - ScooterHalfLength, middle, middle + ScooterHalfLength].map(d => this.toWorld(house, offset, d));
 				const [x, z] = ends[1];
 
-				if (this.poles.some(pole => ends.some(([ex, ez]) => Math.hypot(pole.x - ex, pole.z - ez) < ScooterHalfWidth + 0.35))) {
+				if (this.poles.some(pole => ends.some(([ex, ez]) => Math.hypot(pole.x - ex, pole.z - ez) < ScooterHalfWidth + 0.4))) {
 					continue;
 				}
 
@@ -335,12 +342,37 @@ export default class TaiwanTownHandler implements Handler {
 				const free = ScooterColors.map((_, c) => c).filter(c => !near.includes(c));
 				const pick = Math.floor(Math.abs(x * 7 + z * 13));
 
+				this.paintBay(
+					(across, along) => this.toWorld(house, offset + across, middle + along),
+					offset - lastOffset < BayWidth + 0.01
+				);
+				lastOffset = offset;
 				this.scooters.push({
 					x, z, y: 0,
 					rotation: Math.atan2(-house.fx, -house.fz) + turn,
 					color: free.length > 0 ? free[pick % free.length] : pick % ScooterColors.length
 				});
 			}
+		}
+	}
+
+	/**
+	 * The white lines around one scooter. `at` gives the place `across` to the side of the middle of the bay and `along`
+	 * its depth. A bay next to the one painted before leaves out the line they share
+	 */
+	private paintBay(at: (across: number, along: number) => number[], isShared: boolean): void {
+		const [w, d] = [BayWidth / 2, BayDepth / 2];
+		const lines: [number, number, number, number][] = [[-w, -d, w, -d], [-w, d, w, d], [w, -d, w, d]];
+
+		if (!isShared) {
+			lines.push([-w, -d, -w, d]);
+		}
+
+		for (const [a, b, c, e] of lines) {
+			this.drains.push({
+				line: <[number, number][]>[at(a, b), at(c, e)],
+				width: BayLineWidth, repeat: 1, textureId: ProjectedTextures.RoadPaint
+			});
 		}
 	}
 
@@ -498,7 +530,7 @@ export default class TaiwanTownHandler implements Handler {
 
 			for (let i = 0; i < path.points.length - 1; i++) {
 				const [a, b] = [path.points[i], path.points[i + 1]];
-				const reach = path.halfWidth + ScooterHalfWidth + ScooterRoadGap;
+				const reach = path.halfWidth + BayGap / 2;
 
 				segments.add(
 					{a, b, reach},
@@ -538,7 +570,7 @@ export default class TaiwanTownHandler implements Handler {
 			}
 
 			for (const {polygon} of walls.find(x, z, x, z)) {
-				if (isInsidePolygon(x, z, polygon) || getOutlineDistance(x, z, polygon) < ScooterHalfWidth + ScooterWallGap) {
+				if (isInsidePolygon(x, z, polygon) || getOutlineDistance(x, z, polygon) < BayGap / 2) {
 					return false;
 				}
 			}
@@ -555,7 +587,7 @@ export default class TaiwanTownHandler implements Handler {
 			.sort((a, b) => b.halfWidth - a.halfWidth || a.id - b.id);
 
 		for (const road of roads) {
-			const offset = (maxWidths.get(getKey(road)) ?? road.halfWidth) + ScooterHalfWidth + ScooterRoadGap + 0.05;
+			const offset = (maxWidths.get(getKey(road)) ?? road.halfWidth) + BayGap + BayDepth / 2;
 			const rnd = new SeededRandom(Math.floor((road.id % 1e6) * 13 + road.points[0][0] * 3 + road.points[0][1] * 7));
 
 			for (let i = 0; i < road.points.length - 1; i++) {
@@ -573,15 +605,20 @@ export default class TaiwanTownHandler implements Handler {
 
 						const count = 1 + Math.floor(rnd.generate() * ScooterGroup);
 
+						// The bay before this one along the road, to share its line
+						let last = -Infinity;
+
 						for (let k = 0; k < count; k++) {
-							const position = spot + k * ScooterPitch;
+							const position = spot + k * BayWidth;
 							const x = ax + dx * position - dz * side * offset;
 							const z = az + dz * position + dx * side * offset;
-							const ends = [-ScooterHalfLength, 0, ScooterHalfLength].map(t => [x + dx * t, z + dz * t]);
-							const isTaken = Array.from(parked.find(x - ScooterPitch, z - ScooterPitch, x + ScooterPitch, z + ScooterPitch))
-								.some(other => Math.hypot(other.x - x, other.z - z) < ScooterPitch - 0.1);
+							const [nx, nz] = [-dz * side, dx * side];
+							const at = (across: number, along: number): number[] => [x + dx * across + nx * along, z + dz * across + nz * along];
+							const outline = [-1, 0, 1].flatMap(s => [-1, 0, 1].map(t => at(s * BayWidth / 2, t * BayDepth / 2)));
+							const isTaken = Array.from(parked.find(x - BayDepth, z - BayDepth, x + BayDepth, z + BayDepth))
+								.some(other => Math.hypot(other.x - x, other.z - z) < BayWidth - 0.01);
 
-							if (position > length - CornerClearance || isTaken || !isByHouse(x, z) || !ends.every(([ex, ez]) => isFree(ex, ez))) {
+							if (position > length - CornerClearance || isTaken || !isByHouse(x, z) || !outline.every(([ex, ez]) => isFree(ex, ez))) {
 								continue;
 							}
 
@@ -595,13 +632,18 @@ export default class TaiwanTownHandler implements Handler {
 								continue;
 							}
 
-							// Parked facing the way the traffic on that side goes
+							this.paintBay(at, position - last < BayWidth + 0.01);
+							last = position;
+
+							// Nose away from the road, never quite straight
+							const [sx, sz] = at((rnd.generate() - 0.5) * 2 * ScooterShift, (rnd.generate() - 0.5) * 2 * ScooterShift);
+
 							scooters.push({
-								x, z, y: 0,
-								rotation: Math.atan2(dx * side, dz * side),
+								x: sx, z: sz, y: 0,
+								rotation: Math.atan2(nx, nz) + (rnd.generate() - 0.5) * 2 * ScooterTurn,
 								color: free[Math.floor(rnd.generate() * free.length)]
 							});
-							parked.add(scooters[scooters.length - 1], x, z, x, z);
+							parked.add(scooters[scooters.length - 1], sx, sz, sx, sz);
 						}
 					}
 				}

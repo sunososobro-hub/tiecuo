@@ -28,6 +28,7 @@ import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
+import {isNight} from "../../lib/game/night";
 import {CaughtLines, InspectReach, InspectResult, neighbourWound, OffendedLines, SeenReach, SuspectLines} from "../../lib/game/inspect";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -125,6 +126,9 @@ export default class PeopleSystem extends System {
 	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
 	/** Somebody has seen the player with medicine: they keep away and ask to see */
 	private suspected: boolean = false;
+	/** The lamp at home */
+	private lit: boolean = false;
+	private wasNight: boolean = false;
 
 	public postInit(): void {
 		this.restore();
@@ -292,8 +296,8 @@ export default class PeopleSystem extends System {
 		} : null;
 		const around: Around = {
 			x, z, scale, seconds: step, player,
-			night: false,
-			light: null,
+			night: isNight(this.story.time, DAY),
+			light: this.lit ? this.home : null,
 			day: DAY,
 			crowd: this.crowd,
 			isOut: walker => !(isCareful(walker.look) && this.story.time >= DAY),
@@ -468,6 +472,22 @@ export default class PeopleSystem extends System {
 		}
 	}
 
+	/** Night, and the lamp at home that the dead can see (#4) */
+	private updateNight(x: number, z: number, scale: number): void {
+		const night = isNight(this.story.time, DAY);
+		const atHome = this.home && Math.hypot(x - this.home.x, z - this.home.z) / scale <= HomeRange;
+
+		if (night && !this.wasNight) {
+			this.view.showNews('天黑了', this.lit ? '家裡的燈還亮著，外面看得到。' : '別開燈。外面看得到光。', '');
+		}
+
+		this.wasNight = night;
+		this.view.showNight(night, this.lit && atHome);
+		this.view.showAction('L', atHome && !isDead(this.survivor) ? (this.lit ? '關燈' : '開燈') : null, () => {
+			this.lit = !this.lit;
+		});
+	}
+
 	/** The player's line of numbers, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
 		this.home = this.home ?? {x, z};
@@ -479,7 +499,7 @@ export default class PeopleSystem extends System {
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
 		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
@@ -594,6 +614,7 @@ export default class PeopleSystem extends System {
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
+				this.updateNight(x, z, scale);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了（#24）
@@ -611,6 +632,7 @@ export default class PeopleSystem extends System {
 				}
 			} else {
 				this.view.showBody(null);
+				this.view.showNight(false, false);
 				this.offer = null;
 			}
 

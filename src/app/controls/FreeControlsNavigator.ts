@@ -11,6 +11,7 @@ import Breath from "~/app/controls/breath";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
+import {getBoom, BoomIndoors, BoomOutdoors} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -35,6 +36,22 @@ const ClickSlop = 5;
 const MaxDropDistance = 20000;
 // How close to a wall the person gets, and the longest move that cannot jump through a wall
 const BodyRadius = 0.4;
+// Room around the third person camera, and how far down it looks to start with
+const CameraRadius = 0.2;
+const StandPitch = MathUtils.toRad(15);
+// Waking up at home: a moment for the houses around to be opened, then farther places are tried
+const HomeSettleWait = 0.5;
+// Given up and stood outdoors after this long of looking (seconds) and this many tries: one slow frame is not a search.
+// MaxHomeMapWait is for a map that never comes
+const MaxHomeSearch = 8;
+const MinHomeTries = 20;
+const MaxHomeMapWait = 90;
+// every 40 m out to 80 m, nearest first: a house is opened within 25 m of each of these
+const HomeSearch = [-2, -1, 0, 1, 2].flatMap(i => [-2, -1, 0, 1, 2].map(j => [i * 40, j * 40]))
+	.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+const HomeRadius = 120;
+/** For the furniture and the door to be drawn before the cover is lifted */
+const CoverLinger = 1;
 const MaxWalkStep = 0.25;
 // Going straight to a place: where the camera waits for the map to load, and for how long at most (seconds)
 const LandingPitch = MathUtils.toRad(60);
@@ -88,7 +105,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
-	private landing: {x: number; z: number; waited: number} = null;
+	private landing: {x: number; z: number; waited: number; atHome: boolean; ready: number; tries: number} = null;
+	/** Seen from behind the shoulder; V looks through the person's own eyes */
+	public isThirdPerson: boolean = true;
+	/** From the person's eyes to the camera, taken off before the next move like the bob */
+	private readonly boom: Vec3 = new Vec3();
+	private boomDistance: number = 0;
+	/** Hides the loading world until the person stands at home */
+	private cover: HTMLElement = null;
+	private coverTime: number = 0;
 	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
 	public speed: number = Config.FlightDefaultSpeed;
 	/** Set by the on-screen buttons: 1 is up, -1 is down */
@@ -119,6 +144,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		window.addEventListener('mousemove', (e: MouseEvent) => this.mouseMoveEvent(e));
 		this.element.addEventListener('wheel', (e: WheelEvent) => this.wheelEvent(e), {passive: false});
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
+		document.addEventListener('keydown', (e: KeyboardEvent) => {
+			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
+				this.isThirdPerson = !this.isThirdPerson;
+			}
+		});
 		document.addEventListener('keyup', (e: KeyboardEvent) => this.pressedKeys.delete(e.code));
 		window.addEventListener('blur', () => this.releaseInput());
 		this.element.addEventListener('touchstart', (e: TouchEvent) => this.touchStartEvent(e), {passive: false});
@@ -150,6 +180,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.updateProjectionMatrix();
 		}
 
+		this.boom.set(0, 0, 0);
 		this.walkState = 'off';
 		this.updateFieldOfView();
 	}
@@ -164,17 +195,151 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public walkTo(x: number, z: number): void {
 		this.velocity.set(0, 0, 0);
 		this.syncWithState({x, z, pitch: LandingPitch, yaw: 0, distance: LandingDistance});
-		this.landing = {x, z, waited: 0};
+		this.landing = {x, z, waited: 0, atHome: false, ready: 0, tries: 0};
 		this.walkState = 'landing';
+	}
+
+	/** The start of the game: wakes up inside a house near this place, with the rest hidden until then */
+	public wakeAt(x: number, z: number): void {
+		this.walkTo(x, z);
+		this.landing.atHome = true;
+
+		this.cover = document.createElement('div');
+		this.cover.textContent = '起床中…';
+		this.cover.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;' +
+			'background:#14110d;color:#d8cfc0;font:18px sans-serif;';
+		document.body.appendChild(this.cover);
+		this.coverTime = CoverLinger;
+	}
+
+	private updateCover(deltaTime: number): void {
+		if (!this.cover || this.walkState === 'landing') {
+			return;
+		}
+
+		this.coverTime -= deltaTime;
+
+		if (this.coverTime <= 0 || this.walkState !== 'walking') {
+			this.cover.remove();
+			this.cover = null;
+		}
+	}
+
+	/** Opens the houses around and stands in the nearest one. False while still looking */
+	private wakeHome(deltaTime: number): boolean {
+		const {x, z} = this.landing;
+		const ground = (px: number, pz: number): number | null => this.getGroundHeight(px, pz);
+		// farther places are only tried when nothing opens near
+		const rings = Math.floor(this.landing.ready / (2 * HomeSettleWait));
+		const places = HomeSearch.filter(([dx, dz]) => Math.max(Math.abs(dx), Math.abs(dz)) <= 40 * rings);
+
+		for (const [dx, dz] of places) {
+			this.collision.openNear(x + dx, z + dz, ground);
+		}
+
+		// capped, so that a slow device gets as many looks as a fast one
+		this.landing.ready += Math.min(deltaTime, MaxTimeStep);
+		this.landing.tries++;
+
+		const home = this.landing.ready > HomeSettleWait && this.collision.findHome(x, z, BodyRadius);
+
+		if (!home || Math.hypot(home.x - x, home.z - z) > HomeRadius) {
+			const {ready, tries} = this.landing;
+			return ready > MaxHomeSearch && tries >= MinHomeTries && this.standAt(x, z);
+		}
+
+		this.standOn(home.x, home.z, home.floorHeight);
+		this.yaw = MathUtils.normalizeAngle(home.yaw);
+
+		return true;
+	}
+
+	/** Puts the eyes over this point, with the feet at this height */
+	private standOn(x: number, z: number, feet: number): void {
+		this.stopBobbing();
+		this.isCrouchToggled = false;
+		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = feet - (this.getGroundHeight(x, z) ?? feet);
+		this.camera.position.x = x;
+		this.camera.position.y = feet + this.eyeHeight;
+		this.camera.position.z = z;
+		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
+		this.camera.updateProjectionMatrix();
+		this.velocity.set(0, 0, 0);
+		this.pitch = StandPitch;
+		this.boomDistance = 0;
+		this.walkState = 'walking';
+	}
+
+	/** Where the walking person's eyes are: the camera may be behind them */
+	public get eye(): Vec3 {
+		const {x, y, z} = this.camera.position;
+
+		return new Vec3(x - this.boom.x, y - this.boom.y - this.bobOffset, z - this.boom.z);
+	}
+
+	/** How high the person's feet are */
+	public get feetHeight(): number {
+		return this.eye.y - this.eyeHeight;
+	}
+
+	/** How far the camera is behind the person, 0 when looking through their eyes */
+	public get cameraDistance(): number {
+		return this.walkState === 'walking' && this.isThirdPerson ? this.boomDistance : 0;
+	}
+
+	private removeBoom(): void {
+		this.camera.position.x -= this.boom.x;
+		this.camera.position.y -= this.boom.y;
+		this.camera.position.z -= this.boom.z;
+		this.boom.set(0, 0, 0);
+	}
+
+	private addBoom(deltaTime: number): void {
+		if (this.walkState !== 'walking' || !this.isThirdPerson) {
+			this.boomDistance = 0;
+			return;
+		}
+
+		const eye = this.camera.position;
+		const feet = eye.y - this.eyeHeight;
+		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
+		const boom = getBoom(eye, this.yaw, this.pitch, (x, y, z) => {
+			const ground = this.getGroundHeight(x, z);
+			const pushed = this.collision.push(x, z, feet, CameraRadius);
+
+			const headroom = this.collision.getHeadroom(x, z, feet);
+
+			return (ground !== null && y < ground + CameraRadius) ||
+				(headroom !== null && y > headroom - CameraRadius) ||
+				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+		}, ceiling === null ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
+
+		this.boom.set(boom.x, boom.y, boom.z);
+		this.boomDistance = boom.distance;
+		this.camera.position.x += boom.x;
+		this.camera.position.y += boom.y;
+		this.camera.position.z += boom.z;
 	}
 
 	private updateLanding(deltaTime: number): void {
 		const {x, z} = this.landing;
 		this.landing.waited += deltaTime;
 
-		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > MaxLandingWait;
+		// waking up waits longer for the map: the screen is covered meanwhile
+		const maxWait = this.landing.atHome ? MaxHomeMapWait : MaxLandingWait;
+		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > maxWait;
 
 		if (!isReady || this.getGroundHeight(x, z) === null) {
+			return;
+		}
+
+		if (this.landing.atHome) {
+			if (!this.wakeHome(deltaTime) && this.landing.ready > MaxHomeSearch && this.landing.tries >= MinHomeTries) {
+				// no house and no place to stand either
+				this.walkState = 'placing';
+			}
+
 			return;
 		}
 
@@ -202,7 +367,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
-		this.pitch = 0;
+		this.pitch = this.isThirdPerson ? StandPitch : 0;
+		this.boomDistance = 0;
 		const feet = this.camera.position.y - this.eyeHeight;
 		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {
 			const pushed = this.collision.push(spot.x + dx, spot.z + dz, feet, BodyRadius);
@@ -416,6 +582,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// Jumping to a place (search, address bar) leaves the person behind
 		this.walkState = 'off';
 		this.stopBobbing();
+		this.boom.set(0, 0, 0);
 		this.updateFieldOfView();
 
 		this.pitch = state.pitch;
@@ -435,7 +602,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Describes the camera by the point on the ground it looks at, the same way as the map mode does */
 	public getCurrentState(): ControlsState {
-		const {x, y, z} = this.camera.position;
+		const {x, y, z} = this.walkState === 'walking' ? this.eye : this.camera.position;
 		const pitch = Math.max(this.pitch, MinHashPitch);
 		const direction = MathUtils.polarToCartesian(this.yaw, -pitch);
 		const height = y - (this.getGroundHeight(x, z) ?? 0);
@@ -579,7 +746,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// The window or the settings may change while standing by a wall
 		const near = this.walkState === 'walking' ?
-			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius) :
+			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, this.isThirdPerson ? CameraRadius : BodyRadius) :
 			this.camera.near;
 
 		if (isChanged || this.camera.near !== near) {
@@ -615,6 +782,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.updateStickRing();
 		this.isFootfall = false;
 
+		this.removeBoom();
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
 
@@ -632,7 +800,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			// Counted with reduced motion too, only the eyes stay level then
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			const breath = this.breath.update(moved, deltaTime, WalkSpeed, RunSpeed);
-			this.bobOffset = this.isMotionReduced ? 0 : bob + breath;
+			this.bobOffset = this.isMotionReduced || this.isThirdPerson ? 0 : bob + breath;
 			this.isFootfall = this.headBob.isFootfall;
 			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
 				0 :
@@ -645,7 +813,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.updateHeight(deltaTime);
 		this.camera.position.y += this.bobOffset;
+		this.addBoom(deltaTime);
 		this.updateFieldOfView();
+		this.updateCover(frameTime);
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();

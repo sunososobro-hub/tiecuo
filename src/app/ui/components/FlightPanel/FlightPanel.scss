@@ -2,7 +2,7 @@
 
 .flightPanel {
 	position: absolute;
-	top: 300px;
+	top: 132px;
 	left: 16px;
 	max-width: 330px;
 	display: flex;
@@ -85,12 +85,12 @@
 	}
 }
 
-@media (max-height: 480px) and (orientation: landscape) {
-	.flightPanel {
-		top: 132px;
-	}
+// The opened numbers reach down to here (#180); on a phone they need the room below too (#18)
+:global(body.dash-open) .flightPanel {
+	top: 340px;
+}
 
-	// the opened numbers reach down to here (#18)
+@media (max-width: 480px), (max-height: 480px) {
 	:global(body.dash-open) .flightPanel {
 		display: none;
 	}
@@ -109,13 +109,16 @@
 	}
 }
 
-// Walking on a phone held upright: how to walk is said once, then makes room (#115)
+// A phone held upright: the small map is at the upper right
 @media (max-width: 480px) and (orientation: portrait) {
-	// the opened numbers reach down to here
-	:global(body.walking.dash-open) .flightPanel {
-		display: none;
+	.flightPanel {
+		max-width: calc(100% - 156px);
 	}
 
+	// walking, the small map moves to the upper left (Minimap.scss)
+	:global(body.walking) .flightPanel {
+		top: 244px;
+	}
 }
 
 // Said once on any phone, upright or sideways, then it leaves the thumb's side of the screen (#18)

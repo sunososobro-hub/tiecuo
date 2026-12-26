@@ -1,4 +1,7 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import SeededRandom from "~/lib/math/SeededRandom";
+import {HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 
 // Ground floor fronts of townhouses: rolling shutters on the wall which faces the road. Only in the test area
 // (docs/test-area.md) for now. Sizes are in meters; x and z of points are in map units (meters times the Mercator scale)
@@ -7,6 +10,7 @@ export type Point = [number, number];
 
 const MaxLevels = 5;
 const PlainKinds = [undefined, 'yes', 'house', 'terrace', 'residential', 'detached', 'semidetached_house', 'apartments'];
+const ShopKinds = ['retail', 'commercial', 'mixed', 'shop', 'kiosk'];
 const BayWidth = 3.6;
 const Pier = 0.25;
 const MinEdge = 2;
@@ -28,8 +32,27 @@ export interface ShutterPanel {
 	color: number;
 }
 
-export const hasShopFront = (d: VectorAreaDescriptor): boolean => d.type === 'building' && d.buildingWindows &&
-	!d.label && PlainKinds.includes(d.buildingKind) && !d.buildingMinHeight && d.buildingLevels <= MaxLevels;
+/** Signs on the wall over the shutters of a house without an arcade, one for each house width of it */
+export interface WallSign {
+	x: number;
+	y: number;
+	z: number;
+	rotation: number;
+	scale: number;
+	sign: number;
+}
+
+const isHome = (d: VectorAreaDescriptor): boolean => d.type === 'building' && d.buildingWindows &&
+	!d.label && [...PlainKinds, ...ShopKinds].includes(d.buildingKind) && !d.buildingMinHeight;
+
+export const hasShopFront = (d: VectorAreaDescriptor): boolean => isHome(d) && d.buildingLevels <= MaxLevels;
+
+/** A taller block of flats: shops in an arcade where it stands along a road, nothing else (#91) */
+export const hasTallShopFront = (d: VectorAreaDescriptor): boolean => isHome(d) && d.buildingLevels > MaxLevels;
+
+/** The map says it is a home or a shop: it is not part of the school or factory next to it */
+export const isTownKind = (kind: string | undefined): boolean =>
+	kind !== undefined && kind !== 'yes' && [...PlainKinds, ...ShopKinds].includes(kind);
 
 function getRoadDistance([x, z]: Point, [nx, nz]: Point, roads: Point[][]): number {
 	let best = Infinity;
@@ -116,4 +139,55 @@ export default function getShopFront(
 	}
 
 	return panels;
+}
+
+/** Shutters further than this from a road (its edge) belong to a home or a yard: no shop, no sign */
+const SignRoadGap = 14;
+const SignShare = 0.8;
+/** Some of the shops in a long building stand empty */
+const EmptyShare = 0.25;
+/** In the sign models: bottom and top of the board */
+const [BoardBottom, BoardTop] = [2.72, 3.56];
+
+/** `panels` are the shutters of one house, `roads` are streets, with half their width in meters */
+export function getWallSigns(
+	{panels, roads, scale, wallTop, id}: {
+		panels: ShutterPanel[]; roads: {points: Point[]; halfWidth: number}[]; scale: number; wallTop: number; id: number;
+	}
+): WallSign[] {
+	if (panels.length === 0) {
+		return [];
+	}
+
+	const [{a, normal}, {b}] = [panels[0], panels[panels.length - 1]];
+	const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+	const gap = Math.min(...roads.map(({points, halfWidth}) => getRoadDistance(middle, normal, [points]) / scale - halfWidth));
+	const rnd = new SeededRandom(id + 77);
+
+	if (gap > SignRoadGap || rnd.generate() > SignShare) {
+		return [];
+	}
+
+	const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / scale;
+	const count = Math.max(1, Math.round(length / HouseWidth));
+	const size = Math.min(1, length / count / HouseWidth);
+	// Right above the shutters, but not higher than the wall
+	const base = Math.min(Math.max(...panels.map(p => p.top)), wallTop - (BoardTop - BoardBottom) * size) - BoardBottom * size;
+	const first = Math.floor(rnd.generate() * ShopSignCount);
+	const signs: WallSign[] = [];
+
+	for (let k = 0; k < count; k++) {
+		if (count > 1 && rnd.generate() < EmptyShare) {
+			continue;
+		}
+
+		const t = (k + 0.5) / count;
+
+		signs.push({
+			x: a[0] + (b[0] - a[0]) * t, y: base, z: a[1] + (b[1] - a[1]) * t,
+			rotation: Math.atan2(normal[0], normal[1]), scale: size, sign: (first + k * 5) % ShopSignCount
+		});
+	}
+
+	return signs;
 }

@@ -66,6 +66,18 @@ describe('Taiwan building style', () => {
 		}
 	});
 
+	it('should put most big low blocks under a gable of steel sheets, but not a tagged one', () => {
+		const big = {area: 1300, rectangularity: 0.95};
+		const halls = ids.map(id => getTaiwanBuildingStyle(untagged, {id, ...big}).descriptor)
+			.filter(d => d.buildingRoofType === 'gabled' && d.buildingRoofMaterial === 'metal' && d.buildingLevels === 1);
+
+		expect(halls.length / ids.length).toBeGreaterThan(0.7);
+		expect(halls.length / ids.length).toBeLessThan(0.9);
+
+		const school = getTaiwanBuildingStyle({...untagged, buildingKind: 'hospital'}, {id: ids[0], ...big}).descriptor;
+		expect(school.buildingRoofType).toBe('flat');
+	});
+
 	it('should not put iron roofs on large or irregular buildings', () => {
 		for (const id of ids) {
 			expect(getTaiwanBuildingStyle(untagged, {id, area: 2000, rectangularity: 1}).ironRoof).toBeNull();

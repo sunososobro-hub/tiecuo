@@ -14,7 +14,7 @@ import Road from "~/lib/road-graph/Road";
 import Intersection, {IntersectionDirection} from "~/lib/road-graph/Intersection";
 import {VectorAreaDescriptor, VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {getRank} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
-import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 /** By rank: a driveway lies under a street, a street under a big road */
 const AsphaltLevels = [ZIndexMap.AsphaltRoadway, ZIndexMap.AsphaltDriveway, ZIndexMap.AsphaltLane, ZIndexMap.AsphaltRoadway];
@@ -319,7 +319,7 @@ export default class VectorPolylineHandler implements Handler {
 					default: {
 						params[0].textureId = ProjectedTextures.Pavement;
 						params[0].zIndex = ZIndexMap.Footway;
-						params[0].uvScale = 10;
+						params[0].uvScale = PavementSize * mercatorScale;
 					}
 				}
 				break;

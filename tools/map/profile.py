@@ -1,6 +1,7 @@
 """Adds what our map needs to StreetsProfile.java before planetiler is built (run by .github/workflows/map.yml):
   traffic lights (#212)  layer point, type trafficSignals, zoom 16
   supplies (#80)         layer supply, one point per shop, hospital, ... (the centre of an area), zoom 14
+  shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
 
@@ -15,6 +16,7 @@ SIGNALS = '''    if (sourceFeature.hasTag("highway", "traffic_signals")) {
     if (sourceFeature.hasTag("highway", "bus_stop")) {'''
 
 CALL = '''    processSupply(sourceFeature, features);
+    processShops(sourceFeature, features);
 
     if (StreetsUtils.isUnderground(sourceFeature)) {'''
 
@@ -34,6 +36,24 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     var feature = features.centroid("supply");
 
     for (var key : new String[]{"amenity", "cuisine", "shop", "landuse", "natural", "man_made", "name", "name:en", "brand", "brand:en", "operator"}) {
+      feature.setAttr(key, sourceFeature.getTag(key));
+    }
+
+    setCommonFeatureParams(feature, sourceFeature);
+    feature.setZoomRange(14, 14).setBufferPixels(0);
+  }
+
+  private static void processShops(SourceFeature sourceFeature, FeatureCollector features) {
+    if (!(sourceFeature instanceof OsmSourceFeature) || !(
+      sourceFeature.hasTag("amenity", "cafe", "fast_food", "restaurant", "food_court", "fuel", "post_office", "bank", "fire_station") ||
+      sourceFeature.hasTag("railway", "station", "halt", "subway_entrance") ||
+      sourceFeature.hasTag("shop"))) {
+      return;
+    }
+
+    var feature = features.centroid("shops");
+
+    for (var key : new String[]{"amenity", "cuisine", "shop", "railway", "station", "name", "name:en", "brand", "brand:en", "operator"}) {
       feature.setAttr(key, sourceFeature.getTag(key));
     }
 

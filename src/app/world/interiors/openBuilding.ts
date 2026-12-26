@@ -70,7 +70,7 @@ export interface Obstacle {
 	radius: number;
 }
 
-function readVertex(b: Tile3DBuffersExtruded, i: number): Vertex {
+export function readVertex(b: Tile3DBuffersExtruded, i: number): Vertex {
 	return {
 		position: [b.positionBuffer[i * 3], b.positionBuffer[i * 3 + 1], b.positionBuffer[i * 3 + 2]],
 		uv: [b.uvBuffer[i * 2], b.uvBuffer[i * 2 + 1]],

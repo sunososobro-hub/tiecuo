@@ -1,4 +1,5 @@
 import {Home} from "./Settlement";
+import {Hurt} from "~/lib/game/inspect";
 
 /** People strolling around a point. Plain numbers only: no drawing here */
 export interface Walker {
@@ -18,6 +19,10 @@ export interface Walker {
 	watching?: boolean;
 	/** Somebody of the book of households, who stays around this home. Without it: a passer-by */
 	resident?: {id: string; home: Home};
+	/** Stands and holds an arm up to be looked at, for so many seconds more; then turns away */
+	showing?: number;
+	/** The state of their arms, once somebody has asked for it */
+	hurt?: Hurt;
 }
 
 /** Where people may be. See Settlement */
@@ -170,6 +175,24 @@ export default class Crowd {
 		return false;
 	}
 
+	private show(walker: Walker, x: number, z: number, deltaTime: number): void {
+		walker.showing -= deltaTime;
+		walker.phase = (walker.phase + deltaTime / IdleSeconds) % 1;
+
+		if (walker.showing > 0) {
+			walker.walking = false;
+			walker.turning = Math.atan2(x - walker.x, z - walker.z);
+			this.turn(walker, deltaTime);
+			return;
+		}
+
+		// has had enough of it
+		walker.showing = undefined;
+		walker.turning = undefined;
+		walker.heading = Math.atan2(walker.x - x, walker.z - z);
+		walker.walking = true;
+	}
+
 	private turn(walker: Walker, deltaTime: number): void {
 		const rest = walker.turning - walker.heading;
 		const left = Math.atan2(Math.sin(rest), Math.cos(rest));
@@ -262,6 +285,11 @@ export default class Crowd {
 
 			if (far || walker.hidden || !this.allows(walker, walker.x, walker.z)) {
 				this.walkers[i] = this.place(x, z, scale, i);
+				continue;
+			}
+
+			if (walker.showing > 0) {
+				this.show(walker, x, z, deltaTime);
 				continue;
 			}
 

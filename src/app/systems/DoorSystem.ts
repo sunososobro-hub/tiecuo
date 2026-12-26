@@ -4,6 +4,7 @@ import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import buildDoorModel from "../objects/models/doorModel";
+import ModelManager from "../objects/models/ModelManager";
 import DoorButton from "../world/interiors/DoorButton";
 import {describeDoor, DoorKind, getDoorRotation, moveDoor, useDoor} from "../world/interiors/doors";
 import MathUtils from "~/lib/math/MathUtils";
@@ -22,7 +23,12 @@ export default class DoorSystem extends System {
 		const scene = this.systemManager.getSystem(SceneSystem);
 
 		for (const kind of Kinds) {
-			const object = new GenericInstancedObject(buildDoorModel(kind));
+			const built = buildDoorModel(kind);
+			const object = new GenericInstancedObject(built);
+
+			ModelManager.loadCopy(kind === 'part' ? 'doorPart' : 'doorMap', built)
+				.then(model => object.setModel(model))
+				.catch(e => console.error(e));
 
 			scene.addInstancedObject(`door_${kind}`, object);
 			this.objects.set(kind, object);

@@ -364,6 +364,258 @@
 				4.539999961853027,
 				2.950000047683716
 			]
+		},
+		"doorPart": {
+			"path": "styles/taiwan/lowpoly/doors/door_wood_narrow.glb",
+			"local": "/models/door_wood_narrow.glb",
+			"min": [
+				0,
+				0.019999999552965164,
+				-0.0949999988079071
+			],
+			"max": [
+				1.2000000476837158,
+				2.0799999237060547,
+				0.0949999988079071
+			]
+		},
+		"doorMap": {
+			"path": "styles/taiwan/lowpoly/doors/door_wood_wide.glb",
+			"local": "/models/door_wood_wide.glb",
+			"min": [
+				0,
+				0.019999999552965164,
+				-0.0949999988079071
+			],
+			"max": [
+				1.399999976158142,
+				2.319999933242798,
+				0.0949999988079071
+			]
+		},
+		"shopSign01": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_01.glb",
+			"local": "/models/shop_sign_01.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				4.980000019073486,
+				1
+			]
+		},
+		"shopSign02": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_02.glb",
+			"local": "/models/shop_sign_02.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign03": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_03.glb",
+			"local": "/models/shop_sign_03.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign04": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_04.glb",
+			"local": "/models/shop_sign_04.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign05": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_05.glb",
+			"local": "/models/shop_sign_05.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				6.539999961853027,
+				1
+			]
+		},
+		"shopSign06": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_06.glb",
+			"local": "/models/shop_sign_06.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign07": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_07.glb",
+			"local": "/models/shop_sign_07.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign08": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_08.glb",
+			"local": "/models/shop_sign_08.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign09": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_09.glb",
+			"local": "/models/shop_sign_09.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign10": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_10.glb",
+			"local": "/models/shop_sign_10.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign11": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_11.glb",
+			"local": "/models/shop_sign_11.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign12": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_12.glb",
+			"local": "/models/shop_sign_12.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				6.539999961853027,
+				1
+			]
+		},
+		"shopSign13": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_13.glb",
+			"local": "/models/shop_sign_13.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign14": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_14.glb",
+			"local": "/models/shop_sign_14.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign15": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_15.glb",
+			"local": "/models/shop_sign_15.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
+		},
+		"shopSign16": {
+			"path": "styles/taiwan/lowpoly/signs/shop_sign_16.glb",
+			"local": "/models/shop_sign_16.glb",
+			"min": [
+				-2.1419999599456787,
+				2.7200000286102295,
+				0
+			],
+			"max": [
+				2.130000114440918,
+				5.760000228881836,
+				1
+			]
 		}
 	},
 	"images": {

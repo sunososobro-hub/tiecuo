@@ -109,7 +109,13 @@ export default class SceneSystem extends System {
 		}
 
 		ShopSignModels.getModels().forEach((model, i) => {
-			this.objects.instancedObjects.set(`shopSign${i}`, new GenericInstancedObject(model));
+			const name = `shopSign${i}`;
+			const object = new GenericInstancedObject(model);
+
+			this.objects.instancedObjects.set(name, object);
+			this.waitingModels.set(name, () => ModelManager.loadCopy(`shopSign${String(i + 1).padStart(2, '0')}`, model)
+				.then(copy => object.setModel(copy))
+				.catch(e => console.error(e)));
 		});
 
 		for (let i = 0; i < ScooterColors.length; i++) {

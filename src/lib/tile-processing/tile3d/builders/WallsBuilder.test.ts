@@ -1,7 +1,7 @@
 import WallsBuilder from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
 import Vec2 from "~/lib/math/Vec2";
 
-const build = (width: number, depth: number) => WallsBuilder.build({
+const build = (width: number, depth: number): ReturnType<typeof WallsBuilder.build> => WallsBuilder.build({
 	vertices: [new Vec2(0, 0), new Vec2(width, 0), new Vec2(width, depth), new Vec2(0, depth), new Vec2(0, 0)],
 	minHeight: 0,
 	height: 6.6,

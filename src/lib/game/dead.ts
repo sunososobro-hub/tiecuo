@@ -156,7 +156,8 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 }
 
 /** 估：打幾下才倒 */
-export const BlowsToFell = {knife: 3, tool: 2};
+export const BlowsToFell = {hand: 6, knife: 3, tool: 2, bat: 2};
+export type Weapon = keyof typeof BlowsToFell;
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;
 /** How far off a fight is heard, metres */
@@ -181,7 +182,7 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 }
 
 /** One blow, which also drives it back. True when it is down, and gone from the herd */
-export function strikeDead(herd: Dead[], target: Dead, weapon: 'knife' | 'tool', x: number, z: number, scale: number): boolean {
+export function strikeDead(herd: Dead[], target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
 	target.x += Math.sin(away) * 0.6 * scale;

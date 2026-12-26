@@ -100,6 +100,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
+		if (isInTaiwan(lat, lon)) {
+			Tile3DFromVectorProvider.planConstructionSites(handlers, vectorTile, x, y, zoom);
+		}
+
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
@@ -428,6 +432,34 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			(handler as VectorAreaHandler | undefined)?.addShopFront(roads, arcadeRoads);
 		});
+	}
+
+	/** Half-built high-rises, clear of the houses and roads around them */
+	private static planConstructionSites(
+		handlers: Handler[],
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number
+	): void {
+		const buildings = collection.areas
+			.filter(({descriptor}) => descriptor.type === 'building' || descriptor.type === 'buildingPart' ||
+				descriptor.type === 'buildingConstruction')
+			.flatMap(area => area.rings.map(ring => ring.nodes.map(node => <Point>[node.x, node.y])));
+		const roads = collection.polylines
+			.filter(p => p.descriptor.type === 'path')
+			.map(p => ({
+				points: p.nodes.map(node => <Point>[node.x, node.y]),
+				halfWidth: (p.descriptor.width || 4) / 2
+			}));
+
+		// The buildings being built first: they are mapped where they stand. Each site stays off those before it
+		const sites = handlers.filter((h): h is VectorAreaHandler => h instanceof VectorAreaHandler)
+			.sort((a, b) => Number(b.isBuildingConstruction()) - Number(a.isBuildingConstruction()));
+
+		for (const handler of sites) {
+			buildings.push(...handler.planConstruction(buildings, roads));
+		}
 	}
 
 	private static async updateFeaturesHeight(

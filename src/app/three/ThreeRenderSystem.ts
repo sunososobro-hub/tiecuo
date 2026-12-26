@@ -16,6 +16,7 @@ import {ExtrudedPictures} from "~/app/render/textures/createExtrudedMeshTexture"
 import {ProjectedPictures} from "~/app/render/textures/createProjectedMeshTexture";
 import {TreePictures} from "~/app/render/textures/createTreeTexture";
 import {InstanceStructure, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
@@ -186,7 +187,7 @@ export default class ThreeRenderSystem extends System {
 
 			return sky.add(glow.mul(pow(toSun, 8).mul(0.15).add(pow(toSun, 400).mul(0.6)).add(disc)));
 		})();
-		this.scene.fogNode = fog(horizon, densityFogFactor(float(0.00016)));
+		this.scene.fogNode = fog(horizon, densityFogFactor(float(0.0002)));
 	}
 
 	private createTerrain(): void {
@@ -245,7 +246,7 @@ export default class ThreeRenderSystem extends System {
 		this.updatePivot();
 		this.updateCamera();
 		this.updateLight();
-		this.pictures.find(picture => !picture.isComplete)?.update();
+		this.pictures.find(picture => !picture.isComplete)?.update(deltaTime);
 		this.updateGround(now);
 		this.updateTiles();
 		this.updateInstances(now);
@@ -306,14 +307,14 @@ export default class ThreeRenderSystem extends System {
 		zenith.value.setRGB(0.004, 0.007, 0.018).lerp(new THREE.Color(0.12, 0.27, 0.56), day);
 		glow.value.setRGB(1, 0.5, 0.25).lerp(new THREE.Color(1, 0.95, 0.85), noon).multiplyScalar(day);
 
-		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.95, 0.87), noon);
-		this.sun.intensity = 4 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
+		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.93, 0.82), noon);
+		this.sun.intensity = 8 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
 		// a sun below the ground would light the houses from below
 		this.sun.target.position.copy(this.camera.position);
 		this.sun.position.set(-x, Math.max(0.03, height), -z).multiplyScalar(1000).add(this.camera.position);
-		this.skyLight.color.setRGB(0.05, 0.07, 0.13).lerp(new THREE.Color(0.72, 0.84, 1), day);
+		this.skyLight.color.setRGB(0.05, 0.07, 0.13).lerp(new THREE.Color(0.82, 0.88, 1), day);
 		this.skyLight.groundColor.setRGB(0.02, 0.02, 0.03).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
-		this.skyLight.intensity = 1.5;
+		this.skyLight.intensity = 3.3;
 		this.view.windowLight.value = time.windowLightThreshold;
 	}
 
@@ -414,11 +415,13 @@ export default class ThreeRenderSystem extends System {
 		this.builtUp.add(tile);
 	}
 
-	private createHouses(data: any): any {
+	private createHouses(data: Tile3DBuffersExtruded): any {
 		const mesh = new THREE.Mesh(createHouseGeometry(data), this.materials.house);
 
 		mesh.castShadow = mesh.receiveShadow = true;
 		mesh.matrixAutoUpdate = false;
+		// Open country has none
+		mesh.visible = data.positionBuffer.length > 0;
 
 		return mesh;
 	}

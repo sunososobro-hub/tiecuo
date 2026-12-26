@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import ResourceLoader from "~/app/world/ResourceLoader";
 import getLayerTable from "~/app/three/layerTable";
 
-/** Reading a picture back takes milliseconds, so only this many are done in one frame */
-const PicturesPerFrame = 2;
+/** Reading a picture back takes milliseconds, so they are spread out: one for every so many milliseconds that pass */
+const PictureEvery = 8;
 
 /** Pictures of one size as the layers of one texture. They start blurred and get sharp as the files arrive */
 export default class PictureArray {
@@ -46,8 +46,9 @@ export default class PictureArray {
 		this.texture.needsUpdate = true;
 	}
 
-	public update(): void {
-		for (const {layer, image} of this.waiting.splice(0, PicturesPerFrame)) {
+	/** @param deltaTime seconds since the last frame */
+	public update(deltaTime: number): void {
+		for (const {layer, image} of this.waiting.splice(0, Math.max(1, Math.round(deltaTime * 1000 / PictureEvery)))) {
 			this.write(layer, image);
 			this.texture.addLayerUpdate(layer);
 			this.texture.needsUpdate = true;

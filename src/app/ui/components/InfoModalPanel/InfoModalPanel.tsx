@@ -51,7 +51,7 @@ const InfoModalPanel: React.FC<{
 		<ModalCategoryContainer>
 			<ModalCategory>
 				<ModalPar isSmall={true}>
-					鐵皮台灣 v{VERSION}
+					鐵皮末日 v{VERSION}
 					{' '}
 					<ModalParAnchor
 						href={`${RepositoryURL}/commit/${COMMIT_SHA}`}

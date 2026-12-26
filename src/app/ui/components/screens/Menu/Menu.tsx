@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu from "~/app/menu/menuState";
+import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
 import {AgeBand, AgeBands, AgeLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
@@ -140,7 +141,7 @@ const MenuScreen: React.FC = () => {
 	const [settings, setSettings] = useState(false);
 	const [games] = useState(() => {
 		try {
-			return listGames(localStorage);
+			return listGames(getGameStorage());
 		} catch (e) {
 			return [];
 		}
@@ -174,7 +175,7 @@ const MenuScreen: React.FC = () => {
 		const [, lat, lon] = describeLife(who).town;
 
 		try {
-			setAside(localStorage);
+			setAside(getGameStorage());
 		} catch (e) {
 			console.warn('The earlier game cannot be put aside', e);
 		}
@@ -185,7 +186,7 @@ const MenuScreen: React.FC = () => {
 
 	const goOn = (index: number): void => {
 		try {
-			resume(localStorage, index);
+			resume(getGameStorage(), index);
 		} catch (e) {
 			console.warn('The earlier game cannot be taken up', e);
 		}

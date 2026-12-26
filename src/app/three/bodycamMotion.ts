@@ -83,3 +83,18 @@ export function stepExposure(gain: number, wasIndoors: boolean, isIndoors: boole
 
 	return 1 + (gain - 1) * Math.exp(-deltaTime / Adapt);
 }
+
+/**
+ * Whose eyes (#409): the fisheye body-camera lens is the zombie's, a living person's eyes do not bend.
+ * Playing as a zombie is the second version; until then `?zombie` (or `?as=zombie`) shows that picture.
+ */
+export function isZombieView(search: string): boolean {
+	const query = new URLSearchParams(search);
+
+	return query.has('zombie') || query.get('as') === 'zombie';
+}
+
+/** How much of the lens is on: 1 through a zombie's eyes, 0 through a living person's */
+export function lensAmount(isZombie: boolean): number {
+	return isZombie ? 1 : 0;
+}

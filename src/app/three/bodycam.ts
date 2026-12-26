@@ -3,7 +3,7 @@ import {Fn, float, screenCoordinate, screenSize, screenUV, smoothstep, uniform, 
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem from "~/app/systems/HandsSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
-import {BodycamMotion, stepExposure} from "~/app/three/bodycamMotion";
+import {BodycamMotion, isZombieView, lensAmount, stepExposure} from "~/app/three/bodycamMotion";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import {setBodycamMic} from "../../street/sounds";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -28,10 +28,12 @@ interface LensUniforms {
 	/** How bright the camera takes it: 1 once it has got used to the light */
 	gain: any;
 	seed: any;
+	/** How much of the lens is on (#409): 1 through a zombie's eyes, 0 through a living person's */
+	lens: any;
 }
 
 /** The picture as a body camera sees it (#401, #403): fisheye, colour fringes, dark corners, shake and grain, over the town and the hands */
-function createLens({offset, roll, smear, gain, seed}: LensUniforms): any {
+function createLens({offset, roll, smear, gain, seed, lens}: LensUniforms): any {
 	const material = new THREE.NodeMaterial();
 
 	material.depthTest = false;
@@ -44,14 +46,14 @@ function createLens({offset, roll, smear, gain, seed}: LensUniforms): any {
 		// The middle grows and the rim is squeezed: straight lines bow outwards, the corners look past the picture.
 		// The middle of the two nearer edges stays put, so the hands at the bottom are not cut off
 		const near = half.x.min(half.y).div(diagonal);
-		const bent = place.mul(far.mul(Bend).add(1).div(near.mul(near).mul(Bend).add(1))).toVar();
+		const bent = place.mul(far.mul(Bend).mul(lens).add(1).div(near.mul(near).mul(Bend).mul(lens).add(1))).toVar();
 		const toPicture = diagonal.div(screenSize);
 		const turned = vec2(
 			bent.x.mul(roll.cos()).sub(bent.y.mul(roll.sin())),
 			bent.x.mul(roll.sin()).add(bent.y.mul(roll.cos()))
 		).add(offset);
 		const at = turned.mul(toPicture).add(0.5).toVar();
-		const apart = bent.mul(far.mul(Fringe)).mul(toPicture).toVar();
+		const apart = bent.mul(far.mul(Fringe).mul(lens)).mul(toPicture).toVar();
 		const town = viewportSharedTexture(at);
 		const sharp = vec3(viewportSharedTexture(at.add(apart)).r, town.g, viewportSharedTexture(at.sub(apart)).b).toVar();
 		const pixel = vec2(1, 1).div(screenSize);
@@ -67,7 +69,7 @@ function createLens({offset, roll, smear, gain, seed}: LensUniforms): any {
 		// nothing is out there: black instead of the edge drawn out
 		const outside = at.sub(0.5).abs().sub(0.5).max(vec2(0, 0));
 		const inside = smoothstep(float(0), float(0.02), outside.x.max(outside.y)).oneMinus();
-		const light = smoothstep(float(0.5), float(1), place.length()).mul(Shade).oneMinus();
+		const light = smoothstep(float(0.5), float(1), place.length()).mul(Shade).mul(lens).oneMinus();
 
 		return vec4(rgb.max(0).mul(light).mul(inside), 1);
 	})();
@@ -101,13 +103,18 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 		roll: uniform(0),
 		smear: uniform(0),
 		gain: uniform(1),
-		seed: uniform(0)
+		seed: uniform(0),
+		lens: uniform(0)
 	};
+	// #409: the fisheye lens, the REC stamp and the camera mic are the zombie's; a living person keeps
+	// only the realistic parts (#403: shake, exposure, grain). `?zombie` shows the zombie picture for now.
+	const isZombie = typeof location !== 'undefined' && isZombieView(location.search);
 	const quad = new THREE.QuadMesh(createLens(uniforms));
 	const motion = new BodycamMotion();
 	const forward = new THREE.Vector3();
 	const stamp = createStamp();
 	let isWanted = true;
+	let isBroken = false;
 	let wasIndoors: boolean = null;
 
 	context.systemManager.getSystem(SettingsSystem).settings.onChange('bodycam', ({statusValue}) => {
@@ -117,10 +124,11 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 	return {
 		update(deltaTime: number): void {
 			const controls = context.systemManager.getSystem(ControlsSystem);
-			const isOn = isWanted && controls.isFirstPerson;
+			const isOn = isWanted && controls.isFirstPerson && !isBroken;
 
-			setBodycamMic(isOn);
-			stamp.hidden = !isOn;
+			uniforms.lens.value = lensAmount(isZombie);
+			setBodycamMic(isOn && isZombie);
+			stamp.hidden = !(isOn && isZombie);
 
 			if (!isOn) {
 				motion.reset();
@@ -130,10 +138,12 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			const text = getStampText(new Date());
+			if (isZombie) {
+				const text = getStampText(new Date());
 
-			if (stamp.textContent !== text) {
-				stamp.textContent = text;
+				if (stamp.textContent !== text) {
+					stamp.textContent = text;
+				}
 			}
 
 			const {x, y, z} = controls.personPosition;
@@ -155,8 +165,18 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 		},
 
 		draw(): void {
-			if (isWanted && context.systemManager.getSystem(ControlsSystem).isFirstPerson) {
+			if (isBroken || !isWanted || !context.systemManager.getSystem(ControlsSystem).isFirstPerson) {
+				return;
+			}
+
+			// the town is already drawn under this quad: if the lens shader ever fails to compile or
+			// render, drop the lens for good and keep the plain picture instead of a white screen
+			try {
 				quad.render(context.renderer);
+			} catch {
+				isBroken = true;
+				stamp.hidden = true;
+				setBodycamMic(false);
 			}
 		}
 	};

@@ -10,4 +10,6 @@ export default interface Tile3DExtrudedGeometry extends Tile3DFeature {
 	textureIdBuffer: Uint8Array;
 	colorBuffer: Uint8Array;
 	idBuffer: Uint32Array;
+	/** Nobody lives in this building */
+	noHome?: boolean;
 }

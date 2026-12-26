@@ -9,6 +9,7 @@ import PeopleSystem from "./systems/PeopleSystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
+import RideSystem from "./systems/RideSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
 import HandsSystem from "./systems/HandsSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
@@ -67,6 +68,7 @@ class App {
 				StreetSystem,
 				FurnitureSystem,
 				DoorSystem,
+				RideSystem,
 				HandsSystem,
 				SlippyMapSystem,
 				VehicleSystem,

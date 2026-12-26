@@ -63,6 +63,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 			scene.remove(holder);
 			holder.traverse((object: any) => {
 				object.geometry?.dispose();
+				object.material?.userData.images?.forEach((image: any) => image.dispose());
 				object.material?.dispose();
 			});
 			holder = null;
@@ -138,7 +139,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 				systemManager: {getSystem: () => ({cast: shown})}
 			} as unknown as ThreeContext);
 
-			return {height: Math.round((next.tall ?? 1) * 170), weight: next.weight ?? 0};
+			return {height: Math.round((next.height ?? (next.tall ?? 1) * 1.7) * 100), weight: next.weight ?? 0};
 		},
 		turn: (by): void => {
 			angle += by;

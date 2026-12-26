@@ -50,7 +50,7 @@ export interface VectorAreaDescriptor {
 	buildingRoofAngle?: number;
 	/** The value of the building tag */
 	buildingKind?: string;
-	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble';
+	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble' | 'stone';
 	buildingFacadeColor?: number;
 	/** Houses cut from one outline share this seed, so one continuous wall keeps one facade (#339) */
 	buildingFacadeSeed?: number;

@@ -40,8 +40,8 @@ export default class ModelManager {
 		};
 	}
 
-	public static async loadModel(name: string): Promise<ModelSourceBuffers> {
-		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);
+	public static async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name, level);
 
 		return {
 			position,

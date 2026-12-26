@@ -93,7 +93,7 @@ export default class StoreSystem extends System {
 
 	private load(name: string): Promise<void> {
 		if (!this.loading.has(name)) {
-			this.loading.set(name, ModelManager.loadModel(name)
+			this.loading.set(name, ModelManager.loadModel(name, 'mid')
 				.then(model => {
 					this.models.set(name, model);
 				})

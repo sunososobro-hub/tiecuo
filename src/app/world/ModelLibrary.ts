@@ -109,8 +109,20 @@ export default new class ModelLibrary {
 		return new AABB3D(new Vec3(min[0], min[1], min[2]), new Vec3(max[0], max[1], max[2]));
 	}
 
-	public async loadModel(name: string): Promise<GLBGeometry> {
-		return this.loadFile(Models[name], name);
+	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
+	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		const file = Models[name];
+
+		if (level !== 'near') {
+			await this.ready;
+			const path = file.path.replace(/\.glb$/, `_${level}.glb`);
+
+			if (this.files[path]) {
+				return ModelLibrary.loadFirst([`${LibraryURL}o/${this.files[path]}`, ...this.getURLs(file)], name, parseGLB);
+			}
+		}
+
+		return this.loadFile(file, name);
 	}
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */

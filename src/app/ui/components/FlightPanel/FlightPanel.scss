@@ -138,6 +138,9 @@
 	// walking, the small map moves to the upper left (Minimap.scss)
 	:global(body.walking) .flightPanel {
 		top: 244px;
+		// one above the other along the edge: in a row they reach into the middle (#271)
+		flex-direction: column;
+		align-items: flex-start;
 	}
 }
 

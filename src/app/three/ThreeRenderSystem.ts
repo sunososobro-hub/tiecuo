@@ -108,10 +108,10 @@ export default class ThreeRenderSystem extends System {
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
 	private light: MapLight;
-	private shadows: any = null;
+	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
-	private heights: GroundHeights;
+	public heights: GroundHeights;
 	private builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
@@ -196,6 +196,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.light = new MapLight(this.renderer, this.scene, this.camera);
 		this.light.listenToSettings(this.systemManager);
+		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
 		this.createTerrain();
 		this.scene.add(this.world);
 		this.listenToSettings();
@@ -414,6 +415,7 @@ export default class ThreeRenderSystem extends System {
 		this.updatePivot();
 		this.updateCamera();
 		this.light.update(this.systemManager, this.camera.position);
+		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner

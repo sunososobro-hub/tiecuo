@@ -53,6 +53,8 @@ function tile(x,y){const keys=['type','osmId','osmType','pathType','width','buil
   RV.houses.forEach((h,i)=>{const q=h.map(([a,b])=>[a-x,b-y]);if(q.every(([a,b])=>a>0&&a<1&&b>0&&b<1))add(3,{type:'building',osmId:7200000+i,osmType:1},q)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
+  // a signalised crossroads (#212), as the map would give it
+  if(x===cx&&y===cy)add(1,{type:'trafficSignals',osmId:id++,osmType:1},[[.35,.5]]);
   // drawn buildings only in the west half: made-up houses must stay near them, the east half has roads alone
   if(x<=cx)for(const u of[.17,.23,.42,.48,.67,.73])for(const v of[.24,.35,.46,.54,.65,.76])add(3,{type:'building',osmId:id++,osmType:1},[[u,v],[u+.02,v],[u+.02,v+.02],[u,v+.02]]);
   // big blocks as the footprint data has them (rows of houses seen as one), and a school which must stay whole

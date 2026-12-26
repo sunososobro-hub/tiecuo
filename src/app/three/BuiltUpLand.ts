@@ -126,7 +126,8 @@ export default class BuiltUpLand {
 						const row = Math.min(Size - 1, Math.max(0, y + dy));
 						const fade = dx && dy ? FadeDiagonal : (dx || dy ? FadeStraight : 0);
 
-						value = Math.max(value, pixels[(row * Size + column) * 4] - fade);
+						// A pixel that is half covered counts as built up, or roads would lose a meter on each side
+						value = Math.max(value, Math.min(255, pixels[(row * Size + column) * 4] * 2) - fade);
 					}
 				}
 

@@ -5,6 +5,7 @@ import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
 import createCars from "~/app/three/cars";
 import createInteriors from "~/app/three/interiors";
+import createStreetLights from "~/app/three/streetLights";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import createForest from "~/app/three/forest";
@@ -67,5 +68,6 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createPeople,
 	createHands,
 	createCars,
-	createInteriors
+	createInteriors,
+	createStreetLights
 ];

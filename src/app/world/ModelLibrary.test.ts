@@ -5,6 +5,7 @@ import {join} from 'path';
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
 jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
+jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin'}}}));
 jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
 
 const URL = 'https://models.jovenven.com/';
@@ -55,7 +56,7 @@ describe('ModelLibrary', () => {
 		await library.loadModel('trafficLight');
 		await library.loadRemote('styles/b.bin');
 
-		expect(asked).toEqual([`${URL}v/main.json`, `${URL}o/1.glb`, `${URL}o/2.bin`]);
+		expect(asked).toEqual([`${URL}v/main.json`, `${URL}v/tiecuo/config.json`, `${URL}o/1.glb`, `${URL}o/2.bin`]);
 		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/3.webp`, '/textures/a.webp']);
 		expect(errors).not.toHaveBeenCalled();
 	});
@@ -69,7 +70,7 @@ describe('ModelLibrary', () => {
 		await library.loadRemote('styles/b.bin');
 		await library.loadRemote(file);
 
-		expect(asked.slice(1)).toEqual([local, local, '/library/b.bin', local]);
+		expect(asked.slice(2)).toEqual([local, local, '/library/b.bin', local]);
 		expect(errors.mock.calls.map(([text]) => text)).toEqual([
 			`Not in the model library, using the bundled copy: ${file}`,
 			'Not in the model library, using the bundled copy: styles/b.bin'
@@ -93,5 +94,17 @@ describe('ModelLibrary', () => {
 		await library.loadModel('trafficLight');
 		expect(down[down.length - 1]).toBe(local);
 		expect(errors).toHaveBeenCalled();
+	});
+
+	it('uses the file the list on R2 swaps in, and the usual one when that file is not there', async () => {
+		const swapped = serve({
+			'v/main.json': {files: {'styles/b.bin': 'old.bin', 'styles/new.bin': 'new.bin'}},
+			'v/tiecuo/config.json': {models: {thing: 'styles/new.bin'}}
+		});
+
+		library.connect();
+		await library.loadRemote('styles/b.bin');
+
+		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.bin`);
 	});
 });

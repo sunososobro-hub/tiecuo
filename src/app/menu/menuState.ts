@@ -1,6 +1,7 @@
 // The pages before the game (#292): home and choosing who to be. What the game needs to know of them is here.
 
 import {Who} from "../../lib/game/who";
+import {isDebugAddress} from "../../lib/game/debug";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -8,7 +9,7 @@ export interface Start {
 	place?: {lat: number; lon: number};
 }
 
-/** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before */
+/** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before; ?debug too, unless ?menu=1 is asked for */
 const wantsMenu = (): boolean => {
 	if (typeof location === 'undefined' || location.hash) {
 		return false;
@@ -16,7 +17,7 @@ const wantsMenu = (): boolean => {
 
 	const query = new URLSearchParams(location.search);
 
-	return !query.has('fly') && query.get('menu') !== '0';
+	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
 };
 
 class Menu {

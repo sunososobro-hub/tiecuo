@@ -103,6 +103,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
 | `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `forest.ts`、`forestLand.ts`、`forestPlants.ts` | 樹林：接 partmoor 的 `forest`，整片兩次繪製；規則看 `map-rules.md`「樹林」 |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
@@ -120,6 +121,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
 - **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
 - 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
+- **身上的傷和繃帶**（#286）：`Cast.ts` 給每個人多一件 `worn`，是貼著前臂的一小片網格（partmoor 的 `wear`），跟身體用同一列骨架畫；貼圖是 meshmoor 的 `base/textures/skin/wounds.webp`。要加別的東西（臂章、手錶）照 `armWear.ts` 加一種。骨頭名字的 `.L` 是這個人自己的右手，寫文字時用 `Hurt.arm`，不要看骨頭名字。
 
 ## 跟舊引擎不一樣的地方
 

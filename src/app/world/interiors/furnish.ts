@@ -110,7 +110,8 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 			const z = wall.az + (wall.bz - wall.az) * t + wall.inZ * off;
 			const corners = rectangle(x, z, wall.inX, wall.inZ, width / 2, depth);
 
-			if (!fits(corners, interior, scale) || overlaps(corners, entrance) || items.some(o => overlaps(corners, o.corners))) {
+			if (!fits(corners, interior, scale) || overlaps(corners, entrance) ||
+				[...items.map(o => o.corners), ...interior.taken ?? []].some(o => overlaps(corners, o))) {
 				continue;
 			}
 

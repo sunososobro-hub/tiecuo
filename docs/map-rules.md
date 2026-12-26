@@ -243,3 +243,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 ## 地圖上畫的小房子
 
 只在[試作區](test-area.md)：沒有任何標籤、輪廓約一到三戶透天大小（每戶寬 3.5～5.5 公尺、整排最多比零件窄 0.7 公尺、深 9～15 公尺、接近長方形、40 公尺內有路）的房子，換成零件蓋的透天，正面朝路。其他照舊。數字在 `taiwan/mappedHouses.ts`。
+
+## 工地（#199）
+
+全台。`construction`、`brownfield` 範圍和 `building=construction` 的建物，放一棟蓋到一半的鋼骨高樓：18×12 m、每層 3.2 m、14～16 層（資料樓層更高照資料，最多 40），下面防塵網、中間樓板、上面鋼架，外面圍籬、旁邊塔吊。整組不壓房子和馬路；放不下先拿掉塔吊，建物輪廓上的再拿掉圍籬，還放不下維持原樣。數字在 `taiwan/constructionSite.ts`，模型在 meshmoor `styles/taiwan/lowpoly/construction/`。

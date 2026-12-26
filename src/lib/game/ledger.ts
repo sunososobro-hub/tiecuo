@@ -36,7 +36,8 @@ export const cellKey = (lat: number, lon: number): string => `${Math.floor(lat /
 
 export const unhurt = ({bitten, dead, gone}: Page): number => Math.max(0, 1 - bitten - dead - gone);
 
-function share(text: string): number {
+/** 0..1, always the same for the same words */
+export function share(text: string): number {
 	let hash = 0x811C9DC5;
 
 	for (let i = 0; i < text.length; i++) {

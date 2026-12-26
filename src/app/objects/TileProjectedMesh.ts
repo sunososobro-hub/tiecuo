@@ -27,6 +27,17 @@ export default class TileProjectedMesh extends RenderableObject3D {
 		return this.buffers;
 	}
 
+	/** Somebody else has copied the vertices: they are not kept twice */
+	public release(): void {
+		this.buffers = {
+			...this.buffers,
+			positionBuffer: new Float32Array(0),
+			normalBuffer: new Float32Array(0),
+			uvBuffer: new Float32Array(0),
+			textureIdBuffer: new Uint8Array(0)
+		};
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null;
 	}

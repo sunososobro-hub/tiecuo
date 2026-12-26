@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
-import {InstanceStructure} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {getGroundRuns, GroundRun} from "~/app/three/projectedRuns";
 import {createRingGeometry} from "~/app/three/ringGrid";
 
@@ -94,15 +94,9 @@ const Layouts: Record<InstanceStructure, [name: string, size: number, offset: nu
 	[InstanceStructure.Advanced]: [['place', 3, 0], ['stretch', 3, 3], ['turns', 3, 6]]
 };
 
-const Strides: Record<InstanceStructure, number> = {
-	[InstanceStructure.Generic]: 5,
-	[InstanceStructure.Tree]: 6,
-	[InstanceStructure.Advanced]: 9
-};
-
 export function createInstanceGeometry(model: ModelSourceBuffers, structure: InstanceStructure, count: number): any {
 	const geometry = new THREE.InstancedBufferGeometry();
-	const stride = Strides[structure];
+	const stride = InstanceStructureSchemas[structure].componentsPerInstance;
 	const room = Math.ceil(Math.max(1, count) * SpareInstances);
 	const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(room * stride), stride, 1);
 

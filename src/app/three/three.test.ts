@@ -2,6 +2,7 @@ import getLayerTable from "./layerTable";
 import {getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {isThreeEngine, isWebGLForced} from "./engineChoice";
+import thinOut from "./thinOut";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 test('the new engine is only for those who ask for it', () => {
@@ -67,4 +68,13 @@ test('the edge of a ring takes the shape of the coarser ring', () => {
 			expect(at(ring, x, z, 1)).toBeCloseTo(expected, 4);
 		}
 	}
+});
+
+test('only what is too small to see is left out', () => {
+	const near = [0, 0, 100, 1, 0];
+	const far = [0, 0, 900, 1, 0];
+	const farAndBig = [0, 0, 900, 5, 0];
+
+	expect(Array.from(thinOut(new Float32Array([...far, ...near, ...farAndBig]), 5, 0.5, {x: 0, y: 0, z: 0}, 0.0015)))
+		.toEqual([...near, ...farAndBig]);
 });

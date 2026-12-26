@@ -15,7 +15,9 @@ import ResourceLoader from "~/app/world/ResourceLoader";
 import {ExtrudedPictures} from "~/app/render/textures/createExtrudedMeshTexture";
 import {ProjectedPictures} from "~/app/render/textures/createProjectedMeshTexture";
 import {TreePictures} from "~/app/render/textures/createTreeTexture";
-import {InstanceStructure, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {
+	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
+} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
@@ -24,6 +26,7 @@ import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
+import thinOut from "~/app/three/thinOut";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
@@ -40,6 +43,11 @@ const ChooseTurn = 0.03;
 const ChooseEvery = 500;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
+
+/** Radius over distance of the smallest thing that is drawn: about a pixel and a half */
+const SmallestThing = 0.0015;
+/** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
+const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
 const LandPictures = [
 	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'
@@ -77,7 +85,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly sun: any = new THREE.DirectionalLight();
 	private readonly skyLight: any = new THREE.HemisphereLight();
 	private shadows: any = null;
-	private shadowKey: string = '';
+	private lensKey: string = '';
+	private frame: number = 0;
 	private heights: GroundHeights;
 	private builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
@@ -110,6 +119,7 @@ export default class ThreeRenderSystem extends System {
 		// Asks for WebGPU and takes WebGL2 when there is none
 		await this.renderer.init();
 
+		this.renderer.info.autoReset = false;
 		// Model and view are multiplied before they get to the graphics card, which would lose the centimeters
 		this.renderer.highPrecision = true;
 		this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -210,7 +220,7 @@ export default class ThreeRenderSystem extends System {
 	private setShadows(quality: string): void {
 		this.shadows?.dispose();
 		this.shadows = null;
-		this.shadowKey = '';
+		this.lensKey = '';
 		this.sun.castShadow = quality !== 'off';
 
 		if (quality === 'off') {
@@ -250,6 +260,8 @@ export default class ThreeRenderSystem extends System {
 		this.updateGround(now);
 		this.updateTiles();
 		this.updateInstances(now);
+		this.updateShadows();
+		this.renderer.info.reset();
 		this.renderer.render(this.scene, this.camera);
 	}
 
@@ -280,8 +292,8 @@ export default class ThreeRenderSystem extends System {
 
 		const key = [source.effectiveFov, source.aspect, source.near].join();
 
-		if (key !== this.shadowKey) {
-			this.shadowKey = key;
+		if (key !== this.lensKey) {
+			this.lensKey = key;
 			camera.fov = source.effectiveFov;
 			camera.aspect = source.aspect;
 			camera.near = source.near;
@@ -316,6 +328,19 @@ export default class ThreeRenderSystem extends System {
 		this.skyLight.groundColor.setRGB(0.02, 0.02, 0.03).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
 		this.skyLight.intensity = 3.3;
 		this.view.windowLight.value = time.windowLightThreshold;
+	}
+
+	/** The nearest shadows are drawn anew in every frame, the next ones in every second, the farthest in every fourth */
+	private updateShadows(): void {
+		++this.frame;
+
+		this.shadows?.lights.forEach(({shadow}: any, i: number) => {
+			const every = 2 ** i;
+
+			// The first time there is nothing to keep
+			shadow.autoUpdate = shadow.map === null;
+			shadow.needsUpdate = this.frame % every === every >> 1;
+		});
 	}
 
 	private updateGround(now: number): void {
@@ -515,24 +540,44 @@ export default class ThreeRenderSystem extends System {
 			);
 
 			mesh.frustumCulled = false;
-			mesh.castShadow = mesh.receiveShadow = true;
+			mesh.receiveShadow = true;
+			mesh.castShadow = !WithoutShadow.includes(name);
 			this.scene.add(mesh);
 			entry = {mesh, model: object.model, instances: null, structure};
 			this.instances.set(object, entry);
 		}
 
 		if (entry.instances !== object.instances) {
-			if (!setInstances(entry.mesh.geometry, object.instances)) {
+			const instances = this.getVisibleInstances(object, entry.structure);
+
+			if (!setInstances(entry.mesh.geometry, instances)) {
 				entry.mesh.geometry.dispose();
 				entry.mesh.geometry = createInstanceGeometry(object.model, entry.structure, object.instanceCount);
-				setInstances(entry.mesh.geometry, object.instances);
+				setInstances(entry.mesh.geometry, instances);
 			}
 
 			entry.instances = object.instances;
 		}
 
-		entry.mesh.visible = true;
+		entry.mesh.visible = entry.mesh.geometry.instanceCount > 0;
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
+	}
+
+	private getVisibleInstances(object: InstancedObject, structure: InstanceStructure): Float32Array {
+		if (structure === InstanceStructure.Advanced) {
+			return object.instances;
+		}
+
+		const {min, max} = object.model.boundingBox;
+		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+
+		return thinOut(
+			object.instances,
+			InstanceStructureSchemas[structure].componentsPerInstance,
+			Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
+			{x: x - object.position.x, y: y - object.position.y, z: z - object.position.z},
+			SmallestThing
+		);
 	}
 
 	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure): any {

@@ -4,12 +4,10 @@ import parseGLB from "~/app/objects/models/parseGLB";
 import {createPicture} from "~/app/three/forestPicture";
 
 const Folder = 'styles/modern/realistic/nature/';
-// Named by its commit: the plants came into the library after the version the game is pinned to
-const LibraryRef = '1ed66858f71694e881ef9989210de1e57863c208';
 
 /** The plants of the wood from the model library. All share three pictures, which are fetched once and not with every plant */
 export default async function loadPlants(): Promise<any> {
-	const load = (path: string): Promise<ArrayBuffer> => ModelLibrary.loadRemote(Folder + path, LibraryRef);
+	const load = (path: string): Promise<ArrayBuffer> => ModelLibrary.loadRemote(Folder + path);
 	const [near, normal, far] = await Promise.all([
 		createPicture(load('forest/tex/forest_c.webp'), true),
 		createPicture(load('forest/tex/forest_n.webp'), false),

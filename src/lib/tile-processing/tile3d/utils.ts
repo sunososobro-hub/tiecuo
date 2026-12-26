@@ -21,7 +21,7 @@ export function applyMercatorFactorToExtrudedFeatures(extruded: Tile3DExtrudedGe
  * (3 * (forward + 9 * backward + 81 * seed) + 1, seed 0..7; times 3 because a wide road spans -0.5..1.5): the texture repeats, so the picture is the same,
  * and projected.frag reads from it where the edges of the road are.
  */
-export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0): {minX: number; maxX: number} {
+export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0, hasCenterLine: boolean = true): {minX: number; maxX: number} {
 	const texLanes = 8;
 	const laneMarkWidth = 1 / texLanes * 0.05;
 	const laneWidth = 1 / texLanes;
@@ -35,7 +35,7 @@ export function getRoadUV(lanesForward: number, lanesBackward: number, seed: num
 	const min = minLane * laneWidth + 0.5;
 	const max = maxLane * laneWidth + 0.5;
 
-	const code = 3 * (lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8)) + 1;
+	const code = 3 * (lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8 + (hasCenterLine ? 0 : 8))) + 1;
 
 	return {
 		minX: code + min + laneMarkWidth,

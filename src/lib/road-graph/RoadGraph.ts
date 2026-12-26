@@ -126,6 +126,15 @@ export default class RoadGraph {
 		return polygons;
 	}
 
+	/** Roads are not cut back where more than two of them meet */
+	public skipIntersections(): void {
+		for (const {intersections} of this.groups.values()) {
+			for (const intersection of intersections) {
+				intersection.userData.skip = true;
+			}
+		}
+	}
+
 	private getClosestProjectionGlobal(point: Vec2): Vec2 {
 		let closest: Vec2 = null;
 		let closestDistance = Infinity;

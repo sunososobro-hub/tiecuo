@@ -52,6 +52,26 @@
 	display: none;
 }
 
+.folding {
+	width: 100%;
+}
+
+.foldButton {
+	margin-bottom: 4px;
+	padding: 4px 10px;
+	border: 0;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+	pointer-events: auto;
+	@extend %panel-bg;
+	@extend %panel-border-radius;
+}
+
+.folding .hint {
+	pointer-events: none;
+}
+
 .vertical {
 	display: none;
 	position: absolute;
@@ -62,7 +82,7 @@
 }
 
 @media (pointer: coarse) {
-	.hint {
+	.folding {
 		display: none;
 	}
 
@@ -80,7 +100,7 @@
 }
 
 @include themify($themes) {
-	.button, .hint, .touchHint {
+	.button, .hint, .touchHint, .foldButton {
 		color: themed('text-color');
 	}
 }

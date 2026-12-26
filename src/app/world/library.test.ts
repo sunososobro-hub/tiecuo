@@ -16,7 +16,7 @@ const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library',
-	'app/world/street/vehicleModels.ts': 'cars #261, riders #260'
+	'app/world/street/vehicleModels.ts': 'cars #261'
 };
 
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -37,11 +37,11 @@ const files: Record<string, string> = read(path.join(Resources, 'libraryFiles.js
 const modelFiles: {path: string; local: string}[] = [
 	...Object.values(models.models), ...Object.values(models.images), ...Object.values(read(path.join(Resources, 'houseParts.json')))
 ] as {path: string; local: string}[];
-const others = [
+const all = [
+	...modelFiles,
 	...Object.entries(textures).map(([local, file]) => ({path: file, local})),
 	...Object.entries(files).map(([file, local]) => ({path: file, local}))
 ];
-const all = [...modelFiles, ...others];
 const stored: Record<string, string> = read(path.join(Source, '../tools/library-list.json')).files;
 const code = walk(Source).filter(file => /\.(ts|tsx|js)$/.test(file) && !/\.test\.ts$/.test(file) && !file.includes('partmoor'));
 
@@ -71,7 +71,7 @@ it('finds every file in the library', async () => {
 
 it('has a bundled copy of every file, the same as in the library', () => {
 	expect(all.filter(({local}) => !fs.existsSync(path.join(Resources, local))).map(file => file.path)).toEqual([]);
-	expect(others.filter(file => blobName(path.join(Resources, file.local)) !== stored[file.path]).map(file => file.path)).toEqual([]);
+	expect(all.filter(file => blobName(path.join(Resources, file.local)) !== stored[file.path]).map(file => file.path)).toEqual([]);
 });
 
 it('has a place in the library for every flat texture', () => {

@@ -1,4 +1,4 @@
-// A small car and somebody on a scooter, out of boxes. 自己寫 models：meshmoor 的車款這裡拿不到（沒打包、R2 連不到），有了就換掉
+// A small car and a bag, out of boxes. 自己寫 models：meshmoor 的車款這裡拿不到（沒打包、R2 連不到），有了就換掉
 import {HouseBuilder} from "~/app/objects/models/HouseModels";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
@@ -37,19 +37,6 @@ export function buildCarModel(color: number): ModelSourceBuffers {
 		builder.addBox([x, 0.6, 2.09], [x + 0.3, 0.76, 2.13], Lamp, 1, '');
 		builder.addBox([x, 0.62, -2.13], [x + 0.3, 0.78, -2.09], Tail, 1, '');
 	}
-
-	return builder.build(bounds());
-}
-
-/** Who sits on a moving scooter: the scooter itself is the model of the library */
-export function buildRiderModel(): ModelSourceBuffers {
-	const builder = new HouseBuilder(null);
-
-	builder.addBox([-0.17, 0.72, -0.35], [0.17, 0.9, 0.2], 0x2C3644, 1, '');
-	builder.addBox([-0.17, 0.35, 0.08], [0.17, 0.8, 0.24], 0x2C3644, 1, '');
-	builder.addBox([-0.2, 0.88, -0.32], [0.2, 1.42, -0.06], 0x5A6470, 1, '');
-	builder.addBox([-0.24, 1.15, -0.1], [0.24, 1.28, 0.3], 0x5A6470, 1, '');
-	builder.addBox([-0.15, 1.42, -0.33], [0.15, 1.72, -0.02], 0xD8D6D0, 1, '');
 
 	return builder.build(bounds());
 }

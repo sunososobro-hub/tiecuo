@@ -1,4 +1,5 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
+import RoadSpace from "~/lib/game/roadSpace";
 import SeededRandom from "~/lib/math/SeededRandom";
 
 // Clumps of weeds on the empty ground between town houses (#9). All sizes are in meters
@@ -61,15 +62,9 @@ export function getWeeds(
 ): Weed[] {
 	const weeds: Weed[] = [];
 	const rnd = new SeededRandom(seed);
-	const segments = new Grid<{a: Point; b: Point; reach: number}>();
+	const roadSpace = new RoadSpace(roads);
 	const areas = new Grid<Point[]>();
 	const standing = new Grid<{x: number; z: number}>();
-
-	for (const {points, halfWidth} of roads) {
-		const reach = halfWidth + Clearance;
-
-		points.slice(1).forEach((b, i) => segments.addAround({a: points[i], b, reach}, [points[i], b], reach));
-	}
 
 	blocked.forEach(polygon => areas.addAround(polygon, polygon, Clearance));
 	taken.forEach(other => standing.add(other, other.x, other.z, other.x, other.z));
@@ -83,7 +78,7 @@ export function getWeeds(
 
 			if (
 				keep >= Share || x < 0 || z < 0 || x >= size || z >= size || !wanted(x, z) ||
-				Array.from(segments.find(x, z, x, z)).some(({a, b, reach}) => distance(x, z, a, b) < reach) ||
+				roadSpace.gap(x, z) < Clearance ||
 				Array.from(standing.find(x - ObjectClearance, z - ObjectClearance, x + ObjectClearance, z + ObjectClearance))
 					.some(other => Math.hypot(other.x - x, other.z - z) < ObjectClearance) ||
 				Array.from(areas.find(x, z, x, z)).some(polygon => isOnOrNear(x, z, polygon))

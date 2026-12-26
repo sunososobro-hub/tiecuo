@@ -37,6 +37,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import {ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
 import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {StreetPower} from "~/app/three/streetLights";
 import TilePages, {Lot} from "~/app/three/TilePages";
 import {GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses} from "~/app/three/vertexPacking";
 import {
@@ -58,6 +59,9 @@ const ViewMargin = 120;
 const StartTime = 30000;
 /** Only the shadow maps see what is on this layer */
 const ShadowLayer = 1;
+/** Models of `HouseModels`, at every distance */
+const TownhouseName = /^house\d+(Mid|Far)?$/;
+const ShopSignName = /^shopSign\d+/;
 /** Around the box of the houses, for the ground of the tile: how far below and above, meters */
 const GroundDepth = 100;
 const GroundHeight = 4000;
@@ -330,6 +334,11 @@ export default class ThreeRenderSystem extends System {
 		add(ground, fence, true);
 		add(instance(InstanceStructure.Tree), tree, true);
 		add(instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic), true);
+
+		for (const material of [this.materials.townhouse, this.materials.sign, this.materials.signal]) {
+			add(instance(InstanceStructure.Generic), material, true);
+		}
+
 		add(instance(InstanceStructure.Advanced), wire);
 
 		this.warmup.prepare(samples).then(() => {
@@ -378,6 +387,7 @@ export default class ThreeRenderSystem extends System {
 		this.quality = new PictureQuality(settings);
 		this.quality.onChange((_, index) => {
 			this.light.setQuality(index);
+			this.view.wallWear.value = index < 3 ? 1 : 0;
 			this.applyQuality();
 		});
 	}
@@ -446,6 +456,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.update(this.systemManager, this.camera.position);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
+		this.view.power.value = StreetPower.isOn ? 1 : 0;
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
 		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
@@ -887,7 +898,7 @@ export default class ThreeRenderSystem extends System {
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
-				this.getInstanceMaterial(object, structure)
+				this.getInstanceMaterial(object, structure, name)
 			);
 
 			mesh.frustumCulled = false;
@@ -1038,7 +1049,19 @@ export default class ThreeRenderSystem extends System {
 		return materials.get(picture);
 	}
 
-	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure): any {
+	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure, name: string = ''): any {
+		if (TownhouseName.test(name)) {
+			return this.materials.townhouse;
+		}
+
+		if (ShopSignName.test(name)) {
+			return this.materials.sign;
+		}
+
+		if (name === 'trafficLight') {
+			return this.materials.signal;
+		}
+
 		if (structure === InstanceStructure.Tree) {
 			return this.materials.tree;
 		}

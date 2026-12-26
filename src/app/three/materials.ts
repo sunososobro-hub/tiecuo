@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
+	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, min, mix, mod,
 	normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
@@ -17,10 +17,20 @@ import {
 } from "~/app/three/groundNodes";
 import {getSteepGround} from './steepGround';
 import {getRoadWear, TarColor} from './roadWear';
+import {getHouseSeed, getWallWear} from './wallWear';
+import {getArcadeLight, getRoomDice, getRoomLight, getSignalGlow, getSignGlow, isRoomLit} from './nightGlow';
+import {GlassOffset, TiledOffset} from "~/app/objects/models/HouseModels";
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
+
+/** How much of the dirt of a bare side wall the walls of drawn buildings get, 0 to 1 */
+const DrawnWallWear = 0.45;
+/** Meters added to their height: where their foot is they do not know, and it gets no dirt of its own */
+const GroundedWear = 100;
+/** The paint of signs fades in the sun: what is left of their color, 0 to 1 */
+const SignColor = [0.66, 0.92];
 
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
@@ -31,6 +41,10 @@ export interface ViewUniforms {
 	mapCorner: any;
 	time: any;
 	windowLight: any;
+	/** 0 leaves out the dirt on the buildings drawn from the map, on the lightest picture */
+	wallWear: any;
+	/** 0 when the power is cut: no sign and no traffic light burns */
+	power: any;
 	/** Rain on the streets, 0..1. Nothing sets it yet */
 	wetness: any;
 	/** Points to the sun */
@@ -50,6 +64,8 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		time: uniform(0).setGroup(renderGroup),
 		windowLight: uniform(0).setGroup(renderGroup),
+		wallWear: uniform(1).setGroup(renderGroup),
+		power: uniform(1).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
@@ -182,6 +198,10 @@ export interface MapPictures {
 export default class MapMaterials {
 	public readonly terrain: any;
 	public readonly house: any;
+	/** Townhouses put together from parts */
+	public readonly townhouse: any;
+	public readonly sign: any;
+	public readonly signal: any;
 	public readonly surface: any;
 	public readonly road: any;
 	public readonly water: any;
@@ -204,6 +224,9 @@ export default class MapMaterials {
 		this.groundTable = tableNode(pictures.ground.table);
 		this.terrain = this.createTerrain();
 		this.house = this.createHouse();
+		this.townhouse = this.createInstance(undefined, 'townhouse');
+		this.sign = this.createInstance(undefined, 'sign');
+		this.signal = this.createInstance(undefined, 'signal');
 		this.surface = this.createOnGround('surface');
 		this.road = this.createOnGround('road');
 		this.water = this.createOnGround('water');
@@ -326,6 +349,7 @@ export default class MapMaterials {
 		const layers = tableNode(houses.table).element(int(varying(packed.w).mul(255).round())).toVar();
 		const picture = (layer: any): any => texture(houses.texture, place).depth(int(layer.round()));
 		const mask = picture(layers.z).toVar();
+		const tileAt = this.getTile(paint.w);
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
 		material.positionNode = Fn(() => {
@@ -333,7 +357,22 @@ export default class MapMaterials {
 
 			return select(tile.isSeen, positionGeometry.add(vec3(tile.place.x, 0, tile.place.y)), vec3(0));
 		})();
-		material.colorNode = Fn(() => vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
+		material.colorNode = Fn(() => {
+			const color = picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z)).toVar();
+			const outward = varying(packed.xyz.mul(255).sub(128).div(127));
+			const at = varying(positionGeometry.add(vec3(tileAt.place.x.add(view.patternOffset.x), 0, tileAt.place.y.add(view.patternOffset.y))));
+			const pixel = fwidth(at).length().toVar();
+
+			// The same rain as on the townhouses between them, but not on the glass, and not where a pixel holds a whole floor
+			If(view.wallWear.greaterThan(0).and(outward.y.abs().lessThan(0.5)).and(mask.x.greaterThan(0.4)).and(pixel.lessThan(1.5)), () => {
+				const wall = vec2(at.x.mul(outward.z.negate()).add(at.z.mul(outward.x)), at.y);
+				const wear = getWallWear(wall.add(vec2(0, GroundedWear)), float(0.5), float(DrawnWallWear), pixel);
+
+				color.mulAssign(mix(wear, vec3(0.96), smoothstep(0.5, 1.5, pixel)));
+			});
+
+			return vec4(toLinear(color), 1);
+		})();
 		material.roughnessNode = mask.x;
 		material.metalnessNode = mask.y;
 		material.normalNode = normalMap(picture(layers.y).xyz);
@@ -345,13 +384,12 @@ export default class MapMaterials {
 			If(view.windowLight.greaterThan(0), () => {
 				const window = vec2(floor(place.x.add(floor(place.y).mul(3)).mul(0.25)), floor(place.y));
 				const noise = groundHash(window.add(500)).toVar();
-				const isLit = step(view.windowLight.mul(0.5).oneMinus(), noise);
 
 				glow.assign(texture(houses.texture, place).depth(int(layers.w.round())).grad(dx, dy).rgb
-					.mul(vec3(1, 0.9, 0.7)).mul(isLit).mul(fract(noise.mul(10)).mul(0.6).add(0.4)));
+					.mul(getRoomLight(noise)).mul(isRoomLit(noise, view.windowLight.mul(view.power))));
 			});
 
-			return glow.mul(1.5);
+			return glow;
 		})();
 
 		return material;
@@ -569,10 +607,11 @@ export default class MapMaterials {
 
 	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
 	private getPaint(at: any, up: any): Surface {
-		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
+		// No wide clouds: on a stripe of 40 cm they look like smoke. Dust and rubber lie in grains
+		const wear = groundNoise(at.div(0.35).add(21)).mul(0.35).add(groundNoise(at.div(0.05).add(57)).mul(0.65)).toVar();
 
 		return {
-			color: vec3(0.82, 0.815, 0.79).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
+			color: vec3(0.82, 0.815, 0.79).mul(mix(1, 0.92, smoothstep(0.35, 0.85, wear))),
 			roughness: float(0.85),
 			normal: up
 		};
@@ -617,23 +656,69 @@ export default class MapMaterials {
 		return cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
 	}
 
-	/** @param picture a picture of its own; without one the shared palette is used */
-	public createInstance(picture?: any): any {
+	/**
+	 * @param picture a picture of its own; without one the shared palette is used
+	 * @param kind 'townhouse' of HouseModels: walls get dirt and paint of their own, rooms light up. 'sign' and 'signal' burn too
+	 */
+	public createInstance(picture?: any, kind?: 'townhouse' | 'sign' | 'signal'): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
+
+		const {view} = this;
+		const isTownhouse = kind === 'townhouse';
+		const seed = varying(getHouseSeed(attribute('place', 'vec4').xz.add(view.patternOffset))).setInterpolation('flat');
+		const u = uv().x;
+		const isGlass = varying(u.lessThan(-(TiledOffset + GlassOffset) / 2).select(1, 0));
+		const isTiled = varying(u.lessThan(-TiledOffset / 2).and(u.greaterThan(-(TiledOffset + GlassOffset) / 2)).select(1, 0));
+		const place = varying(vec2(
+			u.add(u.lessThan(-(TiledOffset + GlassOffset) / 2).select(GlassOffset, u.lessThan(-TiledOffset / 2).select(TiledOffset, 0))), uv().y
+		));
+		const getColor = (): any => texture(picture ?? this.palette, place).mul(vec4(varying(attribute('color', 'vec3')), 1));
 
 		this.placeInstance(material);
 		material.colorNode = Fn(() => {
-			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
-			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
 			const normal = attribute('normal', 'vec3').abs();
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
-			const color = texture(picture ?? this.palette, place).toVar();
+			const color = getColor().toVar();
 			const shade = this.getTileShade(wall);
 
 			Discard(color.a.lessThan(0.5));
 
-			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
+			if (isTownhouse) {
+				const isUpright = varying(attribute('normal', 'vec3')).y.abs().lessThan(0.5).and(isGlass.lessThan(0.5));
+				const isSide = varying(normal.x.greaterThan(0.9).and(positionGeometry.x.abs().greaterThan(2.15)).select(1, 0));
+				const wear = getWallWear(wall, seed, isSide, fwidth(wall).length());
+
+				color.assign(vec4(color.rgb.mul(select(isUpright, wear, vec3(1))), color.a));
+			} else if (kind === 'sign') {
+				const gray = vec3(color.rgb.dot(vec3(0.3, 0.6, 0.1)));
+				const dust = groundNoise(wall.div(vec2(0.5, 1.3)).add(seed.mul(700))).mul(0.16).add(0.86);
+
+				color.assign(vec4(mix(gray, color.rgb, mix(SignColor[0], SignColor[1], fract(seed.mul(29)))).mul(dust), color.a));
+			}
+
+			return vec4(toLinear(color.rgb.mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();
+
+		if (isTownhouse) {
+			material.emissiveNode = Fn(() => {
+				const at = varying(positionGeometry);
+				const dice = getRoomDice(at, seed).toVar();
+				const lamp = getArcadeLight(at, varying(attribute('normal', 'vec3')).normalize(), seed, view.windowLight.mul(view.power));
+
+				return getRoomLight(dice).mul(isRoomLit(dice, view.windowLight.mul(view.power))).mul(isGlass)
+					.add(toLinear(getColor().rgb).mul(lamp).mul(isGlass.oneMinus()));
+			})();
+		} else if (kind === 'sign') {
+			material.emissiveNode = getSignGlow(toLinear(getColor().rgb), seed, view.windowLight.mul(view.power));
+		} else if (kind === 'signal') {
+			material.emissiveNode = Fn(() => {
+				const color = toLinear(getColor().rgb).toVar();
+				const most = max(color.r, max(color.g, color.b));
+				const isLens = most.sub(min(color.r, min(color.g, color.b))).greaterThan(most.mul(0.6)).and(positionGeometry.y.greaterThan(2.4));
+
+				return getSignalGlow(varying(positionGeometry), select(isLens, 1, 0), varying(attribute('turn', 'float')), view.time).mul(view.power);
+			})();
+		}
 
 		return material;
 	}

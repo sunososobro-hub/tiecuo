@@ -33,8 +33,9 @@ mat2 rotate2d(float angle){
 }
 
 void main() {
-	vTiled = uv.x < -4. ? 1. : 0.;
-	vUv = vec2(uv.x + 8. * vTiled, uv.y);
+	// Below -12 it is the glass of a window, which only the new engine lights
+	vTiled = uv.x < -4. && uv.x > -12. ? 1. : 0.;
+	vUv = vec2(uv.x + (uv.x < -12. ? 16. : 8. * vTiled), uv.y);
 	vWall = vec2(abs(normal.x) > abs(normal.z) ? position.z : position.x, position.y);
 	vColor = color;
 

@@ -46,7 +46,9 @@ const DoorFrame = 0x9AA3A6;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
 /** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
-const TiledOffset = 8;
+export const TiledOffset = 8;
+/** And further below, that it is the glass of a window, behind which a light may burn */
+export const GlassOffset = 16;
 
 const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 	const value = (hex >> shift & 255) / 255;
@@ -60,6 +62,7 @@ export class HouseBuilder {
 	private readonly color: number[] = [];
 	private readonly indices: number[] = [];
 	private readonly tiled: boolean[] = [];
+	private readonly glass: Set<number> = new Set();
 
 	/** What is painted in the color of the wall gets tiles; null for things without a wall */
 	public constructor(private readonly wall: number | null) {
@@ -89,6 +92,12 @@ export class HouseBuilder {
 		for (const index of part.indices) {
 			this.indices.push(first + index);
 		}
+
+		for (const {name, start, count} of part.parts) {
+			if (name === 'glass') {
+				part.indices.subarray(start, start + count).forEach(index => this.glass.add(first + index));
+			}
+		}
 	}
 
 	/** Counter-clockwise when seen from the front */
@@ -106,6 +115,10 @@ export class HouseBuilder {
 			this.normal.push(n[0] / length, n[1] / length, n[2] / length);
 			this.color.push(...linear);
 			this.tiled.push(color === this.wall);
+
+			if (color === Glass) {
+				this.glass.add(this.position.length / 3 - 1);
+			}
 		}
 
 		this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -143,6 +156,7 @@ export class HouseBuilder {
 				uv[i * 2] -= TiledOffset;
 			}
 		});
+		this.glass.forEach(i => uv[i * 2] -= GlassOffset);
 
 		return {
 			position: new Float32Array(this.position),
@@ -217,7 +231,7 @@ export default class HouseModels {
 			const front = `front_${type}`;
 			const isCaged = rnd.generate() < 0.5 && type !== 'balcony';
 
-			put('shell', floor);
+			put('shell_plain', floor);
 			put(front, floor, house.wall);
 
 			for (const kind of ['window_wide', 'window_half', 'door_balcony']) {
@@ -237,7 +251,7 @@ export default class HouseModels {
 			}
 
 			for (const kind of ['window_half', 'window_bath', 'ac']) {
-				for (const socket of sockets('shell', kind)) {
+				for (const socket of sockets('shell_plain', kind)) {
 					if (kind !== 'ac' || rnd.generate() < 0.6) {
 						put(kind === 'ac' ? 'ac_split' : kind, add(floor, socket));
 					}

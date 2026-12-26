@@ -92,6 +92,43 @@
 			]
 		}
 	},
+	"shell_plain": {
+		"path": "styles/taiwan/lowpoly/house_parts/walls/shell_plain.glb",
+		"local": "/models/shell_plain.glb",
+		"sockets": {
+			"window_half": [
+				[
+					-1,
+					1,
+					-12,
+					180
+				]
+			],
+			"window_bath": [
+				[
+					1.2,
+					1.75,
+					-12,
+					180
+				]
+			],
+			"ac": [
+				[
+					-1.9,
+					0.45,
+					-12,
+					180
+				]
+			],
+			"up": [
+				[
+					0,
+					3.3,
+					0
+				]
+			]
+		}
+	},
 	"front_wide": {
 		"path": "styles/taiwan/lowpoly/house_parts/walls/front_wide.glb",
 		"local": "/models/front_wide.glb",

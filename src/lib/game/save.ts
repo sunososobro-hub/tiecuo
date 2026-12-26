@@ -1,7 +1,7 @@
 // The player's game kept between visits (#4). Turns it into text and back; where the text is kept is up to the caller.
 
 import {Arms} from "./arms";
-import {isDead, Survivor} from "./hunger";
+import {isDead, StartMoney, Survivor} from "./hunger";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 
@@ -63,9 +63,19 @@ export function readGame(text: string | null): Game | null {
 		return null;
 	}
 
+	// games saved before water, medicine and money have none of them
+	const or = (value: unknown, otherwise: number): number => isAmount(value) ? value : otherwise;
+
 	return {
-		survivor: {food: Math.min(1, survivor.food), meals: survivor.meals, lived: survivor.lived},
-		stash: {meals: stash.meals},
+		survivor: {
+			food: Math.min(1, survivor.food),
+			meals: survivor.meals,
+			water: or(survivor.water, 0),
+			medicine: or(survivor.medicine, 0),
+			money: or(survivor.money, StartMoney),
+			lived: survivor.lived
+		},
+		stash: {meals: stash.meals, water: or(stash.water, 0), medicine: or(stash.medicine, 0)},
 		arms: readCounts(raw.arms),
 		homeArms: readCounts(raw.homeArms),
 		taken: Object.fromEntries(Object.entries(raw.taken ?? {}).map(([site, counts]) => [site, readCounts(counts)])),

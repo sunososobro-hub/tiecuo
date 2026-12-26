@@ -26,13 +26,15 @@ test('nothing to move, or starved: nothing happens', () => {
 });
 
 test('the first day in one line', () => {
-	expect(describeFirstDay({meals: 2}, createSurvivor())).toBe('家裡存了 2 份乾糧，身上還有 2 份。');
+	expect(describeFirstDay({meals: 2, water: 1, medicine: 0}, createSurvivor()))
+		.toBe('家裡存了乾糧 2、水 1、藥 0。身上還有乾糧 2、水 0、藥 0，沒花完的錢 $600。');
 });
 
 test('no more comes back from home than the bag holds', () => {
-	const stash = {meals: BagSize + 3};
+	const stash = {meals: BagSize - 1, water: 4, medicine: 2};
 	const survivor = createSurvivor();
 	survivor.meals = 0;
 	useHome(stash, survivor);
-	expect([stash.meals, survivor.meals]).toEqual([3, BagSize]);
+	expect(survivor).toMatchObject({meals: BagSize - 1, water: 1, medicine: 0});
+	expect(stash).toEqual({meals: 0, water: 3, medicine: 2});
 });

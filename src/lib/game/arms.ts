@@ -52,10 +52,10 @@ export function homeMove(stash: Stash, survivor: Survivor, arms: Arms): HomeMove
 	if (carried(arms) > 0) {
 		const food = move === 'store';
 
-		return {label: food ? '放下乾糧和傢伙' : '放下傢伙', food, arms: true};
+		return {label: food ? '放下物資和傢伙' : '放下傢伙', food, arms: true};
 	}
 
-	return move && {label: move === 'store' ? '放下乾糧' : '拿回乾糧', food: true, arms: false};
+	return move && {label: move === 'store' ? '放下物資' : '拿回物資', food: true, arms: false};
 }
 
 export function useHomeWithArms(stash: Stash, survivor: Survivor, arms: Arms, stored: Arms): void {

@@ -25,7 +25,7 @@ describe('arms found in homes', () => {
 	});
 
 	it('are put down at home, with the food carried and without taking any back', () => {
-		const stash = {meals: 3};
+		const stash = {...createStash(), meals: 3};
 		const survivor = createSurvivor();
 		const arms: Arms = {knife: 1, tool: 1};
 		const stored: Arms = {};
@@ -37,7 +37,7 @@ describe('arms found in homes', () => {
 		expect(survivor.meals).toBe(0);
 		expect(describeArms(arms)).toBe('');
 		expect(describeArms(stored)).toBe('菜刀 1、工具 1');
-		expect(homeMove(stash, survivor, arms)?.label).toBe('拿回乾糧');
+		expect(homeMove(stash, survivor, arms)?.label).toBe('拿回物資');
 
 		survivor.meals = 2;
 		useHomeWithArms(stash, survivor, {knife: 1}, stored);

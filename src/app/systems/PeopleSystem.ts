@@ -10,7 +10,7 @@ import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
-import {createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
 import {gameSupplies, setDaysSheltered} from "../../lib/game/supplies";
@@ -19,7 +19,7 @@ import {createStory, DAY, EVENTS, lineFor} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import Settlement, {Home} from "../world/people/Settlement";
-import {describeOffer, findShop, Offer, takeFood} from "../../lib/game/foraging";
+import {describeOffer, findShop, Offer, takeGoods} from "../../lib/game/foraging";
 import {getPlaces} from "../../lib/game/survival";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -155,9 +155,9 @@ export default class PeopleSystem extends System {
 					takeArm(this.arms, this.survivor, gameSupplies, {building: this.beside.building});
 				}
 			};
-			this.view.onTake = (): void => {
+			this.view.onTake = (goods): void => {
 				if (this.offer) {
-					takeFood(gameSupplies, this.offer, this.survivor);
+					takeGoods(gameSupplies, this.offer, this.survivor, goods, this.shopsOpen());
 				}
 			};
 			this.story = createStory({
@@ -218,6 +218,11 @@ export default class PeopleSystem extends System {
 		return object;
 	}
 
+	/** 第一天天黑前店還開著，拿東西要付錢 */
+	private shopsOpen(): boolean {
+		return this.story.time < DAY;
+	}
+
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
 		this.talkWait -= deltaTime;
 
@@ -252,7 +257,7 @@ export default class PeopleSystem extends System {
 
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${this.stash.meals}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　家裡 ${bagLoad(this.stash)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}`);
 		this.view.showHome(move && `${move.label}（H）`);
 	}
 
@@ -336,7 +341,7 @@ export default class PeopleSystem extends System {
 				this.updateSearch(x, z, scale);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
-				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor));
+				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor, this.shopsOpen()));
 				this.saveWait -= step;
 
 				if (this.saveWait <= 0) {

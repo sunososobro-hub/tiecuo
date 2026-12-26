@@ -6,12 +6,12 @@ import {AverageHouseholdSize, getHouseholds, LedgerBuilding} from "./households"
 // days people have been sheltering are kept. 估: everybody eats 1 人天 a day out of their own home, shops are not eaten.
 // Food is counted in 人天 (what one person needs for one day). Every amount and count here is 估, a guess.
 
-export const SupplyKinds = ['meal', 'snack', 'drink', 'knife', 'tool', 'gun', 'ammo'] as const;
+export const SupplyKinds = ['meal', 'snack', 'drink', 'knife', 'tool', 'gun', 'ammo', 'medicine'] as const;
 export type SupplyKind = typeof SupplyKinds[number];
 export const FoodKinds: SupplyKind[] = ['meal', 'snack', 'drink'];
 export type Supplies = Record<SupplyKind, number>;
 
-export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military';
+export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military' | 'pharmacy' | 'grocery';
 
 /** 估：最少和最多，每個數字出現的機會一樣 */
 type Range = [number, number];
@@ -28,6 +28,8 @@ export const ShopStock: Record<ShopType, Ranges> = {
 	supermarket: {meal: [3000, 9000], snack: [1000, 3000], drink: [1500, 4500], knife: [10, 50]},
 	hardware: {knife: [10, 50], tool: [100, 400]},
 	police: {tool: [10, 30], gun: [5, 25], ammo: [100, 900]},
+	pharmacy: {medicine: [100, 500]},
+	grocery: {meal: [100, 400], snack: [50, 300], drink: [100, 500], knife: [0, 4]},
 	military: {meal: [2000, 10000], drink: [1000, 5000], knife: [50, 150], gun: [200, 1000], ammo: [10000, 90000]}
 };
 
@@ -39,7 +41,9 @@ export const TaiwanShopCounts: Record<ShopType, number> = {
 	supermarket: 3000,
 	hardware: 6000,
 	police: 1500,
-	military: 300
+	military: 300,
+	pharmacy: 8000,
+	grocery: 10000
 };
 
 /** A home (all households of one building together) or a shop */
@@ -79,7 +83,7 @@ export function shopSite({shop, id, osmType}: {shop?: ShopType; id: number; osmT
 }
 
 function emptySupplies(): Supplies {
-	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0};
+	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0, medicine: 0};
 }
 
 /** Shops are kept apart from the homes: the same OSM object can be both a building and a shop */

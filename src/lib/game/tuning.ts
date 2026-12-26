@@ -38,7 +38,10 @@ const Ranges = {
 		standSize: [1, 0.3, 2],
 		personX: [0, -40, 40],
 		personY: [0, -30, 30],
-		personSize: [1, 0.5, 1.5]
+		personSize: [1, 0.5, 1.5],
+		// the data panel on the right: its width, percent of the page, and how dark it is (#434)
+		panelWidth: [42, 28, 60],
+		panelDark: [0.92, 0, 1]
 	}
 };
 

@@ -73,4 +73,11 @@ export const ExtrudedTextures = {
 	FacadeTileWindow: 22,
 	FacadePebbleWall: 23,
 	FacadePebbleWindow: 24,
+	// Not pictures: the inside of opened houses, painted by extruded.frag (roomLook.ts)
+	InteriorPaint: 64,
+	InteriorTile: 65,
+	InteriorWood: 66,
+	InteriorPlain: 67,
+	InteriorGlass: 68,
+	InteriorLamp: 69,
 } as const satisfies Record<string, number>;

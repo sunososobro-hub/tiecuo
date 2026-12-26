@@ -237,8 +237,17 @@ export default class Tile extends Object3D {
 	public addInterior(packedId: number, interior: OpenedBuilding): void {
 		this.hideBuilding(packedId);
 		this.interiors.push(interior);
+		this.drawInteriors();
+	}
 
-		const vertices = this.interiors.flatMap(i => i.vertices);
+	/** One mesh of everything there is to see inside the opened houses of the tile */
+	public drawInteriors(): void {
+		const vertices = this.interiors.flatMap(i => i.drawn ?? i.vertices);
+
+		if (!vertices.length) {
+			return;
+		}
+
 		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
 
 		for (const {position: [x, y, z]} of vertices) {

@@ -43,19 +43,53 @@
 	}
 }
 
-// StoryView.ts places its boxes itself; walking on a phone they stack above the round buttons at the right
+// StoryView.ts places its boxes itself. Walking on a phone held upright the middle of the screen belongs to the person,
+// seen left of the middle: the player's numbers go to the lower right corner, what comes and goes stays above the head (#194)
 @media (max-width: 480px) and (orientation: portrait) {
 	:global(body.walking .story-body) {
-		bottom: 200px !important;
+		left: auto !important;
+		right: 8px;
+		bottom: 136px !important;
+		transform: none !important;
+		width: 136px !important;
+		box-sizing: border-box;
+		padding: 6px 8px !important;
+		font-size: 12px !important;
+		// a thumb on the box still turns the head; only the buttons take it
+		pointer-events: none !important;
+
+		> :global(*) {
+			display: block;
+		}
+
+		:global(button) {
+			pointer-events: auto;
+			width: 100%;
+			min-height: 34px;
+			margin: 6px 0 0 !important;
+			padding: 4px 6px !important;
+			font-size: 13px !important;
+		}
 	}
 
 	:global(body.walking .story-speech) {
-		bottom: 344px !important;
+		top: 392px;
+		bottom: auto !important;
 		width: max-content;
+		font-size: 13px !important;
+		padding: 8px 10px !important;
 	}
 
 	:global(body.walking .story-news) {
-		top: auto !important;
-		bottom: 404px !important;
+		top: 296px !important;
+		right: 12px !important;
+		font-size: 13px !important;
+		padding: 8px 10px !important;
+	}
+
+	:global(body.walking .story-timer) {
+		top: 22px;
+		bottom: auto !important;
+		font-size: 13px !important;
 	}
 }

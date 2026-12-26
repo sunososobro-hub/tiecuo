@@ -1,4 +1,5 @@
-import {OpenedBuilding, RoomWall} from "./openBuilding";
+import type {OpenedBuilding, RoomWall, Vertex} from "./openBuilding";
+import buildRoomLook from "./roomLook";
 import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // The ground floor of a townhouse made of parts. Its walls, floor and ceiling are in the model already (HouseModels.ts),
@@ -62,6 +63,45 @@ export function getPartHouseRoom(x: number, y: number, z: number, scale: number,
 		ceilingHeight: y + CeilingHeight * scale,
 		door: {x: doorX, z: doorZ, inX: -frontX, inZ: -frontZ}
 	};
+}
+
+/** The window in the back wall, where the model has its own: middle, half width, bottom and top above the ground */
+const BackWindow = {x: 1.1, half: 0.55, bottom: 1.05, top: 2.35};
+/** The room is lined this far inside the walls of the model, so the two do not flicker */
+const Lining = 0.012;
+
+/** What is seen inside: drawn over the plain walls of the model */
+export function getPartHouseLook(x: number, y: number, z: number, scale: number, rotation: number, seed: number): Vertex[] {
+	const place = placeIn(x, z, scale, rotation);
+	const [side, front, back] = [RoomSide - Lining, RoomFront - Lining, RoomBack + Lining];
+	const corners = [place(-side, front), place(side, front), place(side, back), place(-side, back)];
+	const [frontX, frontZ] = [Math.sin(rotation), Math.cos(rotation)];
+	const [rightX, rightZ] = [frontZ, -frontX];
+	const inward = [[-frontX, -frontZ], [-rightX, -rightZ], [frontX, frontZ], [rightX, rightZ]];
+	const walls = corners.map(([ax, az], i) => {
+		const [bx, bz] = corners[(i + 1) % 4];
+
+		return {ax, az, bx, bz, inX: inward[i][0], inZ: inward[i][1]};
+	});
+	const {left, right, top} = HouseDoorway;
+	const floorHeight = y + (HouseCurb + 0.01) * scale;
+
+	return buildRoomLook({
+		walls,
+		floor: [[corners[0], corners[1], corners[2]], [corners[0], corners[2], corners[3]]],
+		floorHeight,
+		ceilingHeight: y + (CeilingHeight - 0.02) * scale,
+		// the back wall runs from right to left
+		windows: [{
+			wall: 2,
+			from: (side - BackWindow.x - BackWindow.half) * scale,
+			to: (side - BackWindow.x + BackWindow.half) * scale,
+			bottom: y + BackWindow.bottom * scale,
+			top: y + BackWindow.top * scale
+		}],
+		door: {wall: 0, from: (left + side) * scale, to: (right + side) * scale, bottom: floorHeight, top: y + (HouseCurb + top) * scale},
+		seed, localId: 0, unit: scale, winding: 1
+	});
 }
 
 /** From the step at the front of the arcade to the back wall */

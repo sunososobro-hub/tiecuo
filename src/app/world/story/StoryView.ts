@@ -24,6 +24,7 @@ export default class StoryView {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
 		this.body.className = 'story-body';
+		this.timer.className = 'story-timer';
 		this.homeButton.style.display = 'none';
 		this.shop.style.cssText = 'display:none;margin-top:8px';
 		this.shop.append(this.shopText, this.takeButton);

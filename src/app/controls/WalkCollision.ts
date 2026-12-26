@@ -1,7 +1,7 @@
 import openBuilding, {DoorHeight, isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {getPartHouseLook, getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -41,6 +41,7 @@ export interface CollisionTile {
 	buildingOffsetMap?: Map<number, [number, number]>;
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
+	drawInteriors?: () => void;
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -378,7 +379,7 @@ export default class WalkCollision {
 				}
 
 				const [start, size] = tile.buildingOffsetMap.get(building.id);
-				const interior = openBuilding(tile.extrudedMesh.data, start, size, worldGround);
+				const interior = openBuilding(tile.extrudedMesh.data, start, size, worldGround, building.id);
 
 				building.done = true;
 
@@ -411,6 +412,8 @@ export default class WalkCollision {
 
 		const rooms = this.rooms.get(tile);
 
+		let added = false;
+
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
 			if (!/^house\d+$/.test(name)) {
 				continue;
@@ -431,10 +434,16 @@ export default class WalkCollision {
 
 				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
 				addFurniture(grid, room);
+				room.drawn = getPartHouseLook(x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
+				added = true;
 
 				room.floor = getStandingFloor(x, z, scale, rotation);
 				tile.interiors.push(room);
 			}
+		}
+
+		if (added) {
+			tile.drawInteriors?.();
 		}
 	}
 

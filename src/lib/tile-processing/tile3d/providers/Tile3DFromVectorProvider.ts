@@ -38,7 +38,7 @@ export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 }
-import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
@@ -458,7 +458,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				return;
 			}
 
-			if (isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
+			if (!isTownKind(area.descriptor.buildingKind) && isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
 				return;
 			}
 

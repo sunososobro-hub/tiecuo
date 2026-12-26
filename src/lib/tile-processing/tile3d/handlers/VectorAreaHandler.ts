@@ -33,7 +33,7 @@ import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/S
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
-import getShopFront, {hasShopFront, hasTallShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getShopFront, {getWallSigns, hasShopFront, hasTallShopFront, Point, WallSign} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 
 const TileSize = 611.4962158203125;
@@ -590,8 +590,10 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		// A tall block without an arcade keeps its plain ground floor
+		const signs: WallSign[] = [...arcade?.signs ?? []];
+
 		if (isLow || arcade) {
-			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
+			this.addShutters(signs, builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
 		}
 
 		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
@@ -662,7 +664,7 @@ export default class VectorAreaHandler implements Handler {
 			builder.getTerrainMaskGeometry()
 		];
 
-		for (const {x, y, z, rotation, scale, sign} of arcade?.signs ?? []) {
+		for (const {x, y, z, rotation, scale, sign} of signs) {
 			features.push(<Tile3DInstance>{
 				type: 'instance',
 				instanceType: `shopSign${sign}`,
@@ -746,8 +748,9 @@ export default class VectorAreaHandler implements Handler {
 		}
 	}
 
+	/** Without an arcade the shops have their signs on the wall: they are added to `signs` */
 	private addShutters(
-		builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
+		signs: WallSign[], builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
 	): void {
 		for (const {type, nodes} of this.getMultipolygon().rings) {
 			if (type !== Tile3DRingType.Outer) {
@@ -767,6 +770,12 @@ export default class VectorAreaHandler implements Handler {
 				wallTop,
 				id: this.osmReference.id || 0
 			});
+
+			if (!arcade) {
+				signs.push(...getWallSigns({
+					panels, roads: this.arcadeRoads, scale: this.mercatorScale, wallTop, id: this.osmReference.id || 0
+				}));
+			}
 
 			for (const {a, b, bottomA, bottomB, top, normal, color} of panels) {
 				const width = Math.hypot(b[0] - a[0], b[1] - a[1]) / this.mercatorScale / ShutterTextureSize;

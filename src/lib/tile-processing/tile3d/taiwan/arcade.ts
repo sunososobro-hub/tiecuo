@@ -14,14 +14,14 @@ export const ArcadeDepth = 2.5;
 const PillarSize = 0.35;
 const Headroom = 2.4;
 /** From the edge of the road to the wall */
-const MaxRoadGap = 8;
+const MaxRoadGap = 12;
 const MinFront = 3.2;
-const MaxFront = 14;
+const MaxFront = 40;
 /** How far other corners may stick out past the front wall */
 const FrontSlack = 0.6;
 const MinRoomArea = 25;
 const MinRoomDepth = 4;
-const MaxArea = 500;
+const MaxArea = 1500;
 /** Buildings of more floors than a townhouse (#91) are longer and larger, and stand further back */
 const TallLevels = 6;
 const MaxTallArea = 4000;

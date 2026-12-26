@@ -41,6 +41,8 @@ export interface Tile3DProviderParams {
 import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
+import {CarRoads, packRoads} from "~/lib/game/traffic";
+
 const TileSize = 611.4962158203125;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
@@ -108,8 +110,22 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
+		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;
+	}
+
+	/** The carriageways cars drive on (#24), in the coordinates of the tile */
+	private static getCarRoads(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Float32Array {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+
+		return packRoads(collection.polylines
+			.filter(({descriptor}) => descriptor.pathType === 'roadway' && CarRoads.includes(descriptor.roadClass))
+			.map(({descriptor, nodes}) => ({
+				points: nodes.map((node): [number, number] => [node.x, node.y]),
+				half: (descriptor.width || 6) / 2 * scale,
+				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+			})));
 	}
 
 	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection): Handler[] {

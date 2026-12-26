@@ -51,6 +51,8 @@ export default class Tile extends Object3D {
 	public readonly buildingOffsetMap: Map<number, [number, number]> = new Map();
 	/** Buildings whose use says nobody lives there */
 	public readonly nonHomes: Set<number> = new Set();
+	/** Where cars drive, see `unpackRoads` */
+	public roads: Float32Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -96,6 +98,7 @@ export default class Tile extends Object3D {
 
 	public load(buffers: Tile3DBuffers): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
+		this.roads = buffers.roads;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

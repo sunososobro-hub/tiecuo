@@ -62,7 +62,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           python3 tools/map/try.py write try.osm
-          java -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile --osm_path=try.osm --water_path=water/water_polygons.shp \
+          sudo apt-get update -qq && sudo apt-get install -qq -y osmium-tool >/dev/null
+          osmium cat try.osm -o try.osm.pbf   # planetiler reads PBF only
+          java -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile --osm_path=try.osm.pbf --water_path=water/water_polygons.shp \
             --bounds=121.0,25.0,121.01,25.01 --minzoom=9 --maxzoom=16 --output=try.mbtiles --force
           python3 tools/map/try.py read try.mbtiles
       - name: OpenStreetMap data of Taiwan

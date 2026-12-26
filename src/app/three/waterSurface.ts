@@ -29,6 +29,8 @@ interface RunningWater {
 	streaks: any;
 	/** 0 to 1, white water */
 	foam: any;
+	/** 0 on level ground, 1 broken up all over */
+	rough: any;
 }
 
 /**
@@ -42,6 +44,7 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 	const ripples = vec2(0).toVar();
 	const streaks = float(0).toVar();
 	const foam = float(0).toVar();
+	const rough = float(0).toVar();
 	// Taken out here: inside a branch they are not allowed, and at the seams of the pattern they would be wrong
 	const dx = dFdx(at).toVar();
 	const dy = dFdy(at).toVar();
@@ -90,7 +93,8 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 
 		// Two patterns on top of each other are paler than one
 		const even = power.max(0.01).sqrt().toVar();
-		const rough = mix(0.35, 1.15, smoothstep(0.05, 0.5, steepness)).toVar();
+
+		rough.assign(smoothstep(0.05, 0.22, steepness));
 
 		ripples.divAssign(even);
 		streaks.assign(lights.div(even).mul(Contrast).clamp(-1, 1));
@@ -99,10 +103,10 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 		const threshold = mix(0.92, 0.2, white).toVar();
 
 		foam.assign(smoothstep(threshold, threshold.add(0.4), streaks).mul(0.8));
-		ripples.mulAssign(rough.mul(mix(1, 0.4, smoothstep(0.1, 1.2, pixel))));
+		ripples.mulAssign(mix(0.35, 0.6, rough).mul(mix(1, 0.4, smoothstep(0.1, 1.2, pixel))));
 	});
 
-	return {current, ripples, streaks, foam};
+	return {current, ripples, streaks, foam, rough};
 }
 
 /** All water of the map: color and still ripples of water.glsl of the old engine, and the current of a river. The bank is still grass */
@@ -118,12 +122,13 @@ export function getWaterSurface(picture: any, at: any, shore: any, time: any): {
 	const silt = groundNoise(at.div(29).add(time.mul(0.01))).mul(0.6).add(groundNoise(at.div(9).add(30)).mul(0.4)).toVar();
 	const depth = smoothstep(0, 9, shore.add(silt.sub(0.5).mul(3)));
 	const deep = mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
-	const color = mix(vec3(0.37, 0.36, 0.26), deep, depth.sqrt()).mul(running.streaks.mul(running.current).mul(0.2).add(1));
+	const color = mix(vec3(0.37, 0.36, 0.26), deep, depth.sqrt()).mul(running.streaks.mul(running.current).mul(mix(0.12, 0.2, running.rough)).add(1));
 	const slope = mix(still, running.ripples, running.current);
 	const foam = running.foam.mul(running.current).toVar();
 
 	return {
 		color: mix(color, vec3(0.66, 0.7, 0.68), foam),
+		// Not rougher where it is steep: the sun would spread over a whole bend, which then looks like paper
 		roughness: mix(0.12, 0.7, foam),
 		normal: vec3(slope.x, 1.6, slope.y).normalize()
 	};

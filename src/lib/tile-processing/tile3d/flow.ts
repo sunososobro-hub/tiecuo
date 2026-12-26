@@ -8,6 +8,8 @@ import {Point} from "~/lib/tile-processing/tile3d/shores";
 const Reach = 400;
 /** The current weakens from here to `Reach`: a lake or the sea stands still away from the river that runs into it */
 const FullReach = 180;
+/** Past the end of a waterway, where a river leaves it for the sea, so many times faster */
+const PastTheEnd = 2.5;
 /** Waterways are cut into pieces no longer than this */
 const PieceLength = 20;
 /** Where two waterways meet their directions blend over about this many units */
@@ -298,7 +300,8 @@ export default class WaterFlow {
 			const az = this.packed[k + 1] - z;
 			const dx = this.packed[k + 2];
 			const dz = this.packed[k + 3];
-			const t = Math.min(this.packed[k + 4], Math.max(0, -ax * dx - az * dz));
+			const along = -ax * dx - az * dz;
+			const t = Math.min(this.packed[k + 4], Math.max(0, along));
 			const px = ax + dx * t;
 			const pz = az + dz * t;
 			const squared = px * px + pz * pz;
@@ -316,7 +319,7 @@ export default class WaterFlow {
 			sumZ += dz * weight;
 			slope += this.packed[k + 6] * weight;
 			total += weight;
-			nearest = Math.min(nearest, distance);
+			nearest = Math.min(nearest, Math.sqrt(squared + (along - t) * (along - t) * (PastTheEnd * PastTheEnd - 1)));
 			beside = Math.min(beside, distance - this.packed[k + 7]);
 		}
 

@@ -29,6 +29,7 @@ export const LINES = {
 	careful: [['那個新聞你看了沒？我覺得怪怪的。', '不好意思，站遠一點講。'], ['你的手……怎麼了嗎？', '我東西買一買就要回去關門了。', '不要靠那麼近，拜託。'], ['不要過來！', '你有沒有被咬？手給我看！']],
 	hoard: ['買這麼多喔？你家要開店？', '你也在屯喔？笑死。', '吃到過期啦你。'],
 	cut: ['這個喔？鐵皮割到的，抹口水就好了。', '沒事啦，做工的誰沒割過。'],
+	month: [['還活著就好。', '吃的剩不多了。', '晚上燈關掉，不要出聲。'], ['那邊別去，人很多……你知道我說哪種人。', '有看到藥的話跟我講。']].flat(),
 	returnee: ['我從北部回來的，塞了六個小時。', '手喔？搬行李夾到的……沒什麼。', '不要一直看我的手啦。']
 };
 
@@ -48,12 +49,12 @@ export const clock = time => {
 };
 
 /** @param on {news(kind, text, clock), event(name)}  @param start seconds already played: what happened before is in `read` but not told again */
-export function createStory(on, start = 0) {
-	const past = EVENTS.filter(e => e.at <= start);
+export function createStory(on, start = 0, events = EVENTS) {
+	const past = events.filter(e => e.at <= start);
 	let next = past.length;
 	const story = {time: start, read: past.filter(e => e.news).map(e => [clock(e.at), ...e.news]).reverse(), update(dt) {
 		story.time += dt;
-		while (next < EVENTS.length && EVENTS[next].at <= story.time) { const e = EVENTS[next++]; if (e.news) { story.read.unshift([clock(e.at), ...e.news]); on.news(...e.news, clock(e.at)); } if (e.event) on.event(e.event); }
+		while (next < events.length && events[next].at <= story.time) { const e = events[next++]; if (e.news) { story.read.unshift([clock(e.at), ...e.news]); on.news(...e.news, clock(e.at)); } if (e.event) on.event(e.event); }
 	}, stage: () => stage(story.time), clock: () => clock(story.time)};
 	return story;
 }

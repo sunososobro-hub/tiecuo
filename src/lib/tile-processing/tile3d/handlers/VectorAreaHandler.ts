@@ -39,6 +39,8 @@ const TileSize = 611.4962158203125;
 // Metres
 const MinSlopeForFoundation = 0.1;
 const FoundationDepth = 1.5;
+const MaxBlankFoundation = 2.5;
+const FoundationStorey = 3;
 // Corrugated sheet turned on its side reads as a rolling shutter
 const ShutterTextureSize = 2.4;
 
@@ -576,22 +578,36 @@ export default class VectorAreaHandler implements Handler {
 		// the heights sampled at the corners, which shows as a gap under the building
 		if (this.descriptor.buildingMinHeight === 0 && foundationHeight > MinSlopeForFoundation) {
 			const bottom = this.terrainMinHeight - FoundationDepth;
-			const height = facadeMinHeight - bottom;
 
-			builder.addWalls({
-				terrainHeight: bottom,
-				levels: height / 4,
-				windowWidth: facadeParams.windowWidth,
-				minHeight: 0,
-				height: height,
-				skirt: null,
-				color: facadeParams.color,
-				textureIdWall: facadeParams.textureIdWall,
-				textureIdWindow: facadeParams.textureIdWall,
-				windowSeed: this.osmReference.id,
-				// Under an arcade it would close the front again
-				rings: room ?? undefined
-			});
+			// Where the low side stands this high out of the ground, the house gets more floors of
+			// windows downwards instead of one tall blank wall
+			const drop = facadeMinHeight - this.terrainMinHeight;
+			const floors = drop > MaxBlankFoundation ? Math.ceil(drop / FoundationStorey) : 0;
+			const windowsBottom = facadeMinHeight - floors * FoundationStorey;
+			const addPart = (from: number, to: number, levels: number, textureIdWindow: number): void => {
+				builder.addWalls({
+					terrainHeight: from,
+					levels,
+					windowWidth: facadeParams.windowWidth,
+					minHeight: 0,
+					height: to - from,
+					skirt: null,
+					color: facadeParams.color,
+					textureIdWall: facadeParams.textureIdWall,
+					textureIdWindow,
+					windowSeed: this.osmReference.id,
+					// Under an arcade it would close the front again
+					rings: room ?? undefined
+				});
+			};
+
+			if (floors > 0) {
+				addPart(windowsBottom, facadeMinHeight, floors, facadeParams.textureIdWindow);
+			}
+
+			if (windowsBottom > bottom) {
+				addPart(bottom, windowsBottom, (windowsBottom - bottom) / 4, facadeParams.textureIdWall);
+			}
 		}
 
 		if (this.templeRidge) {

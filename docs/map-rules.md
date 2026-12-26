@@ -62,7 +62,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 OSM `highway=traffic_signals` 的點，每個開向它的方向立一支：靠右、路緣外 0.5 公尺，橫臂伸到車道上，燈面朝來車；路口立在遠端。不亮（停電）、不加碰撞、不立在路上、房子裡和水上。程式：`taiwan/trafficLights.ts`。圖：`shots/traffic-lights.jpg`（假的路）。
 
-**地圖上還看不到**：現在切的圖磚沒有這個點（#212）。網站認的是點圖層 `type=trafficSignals`；切圖加上它就會出現。模型由 meshmoor 的 `tools/street/signals.py` 產生。
+**地圖上還看不到**：現在切的圖磚沒有這個點（#212）。網站認的是點圖層 `type=trafficSignals`；切圖加上它就會出現。模型產生腳本暫放 `tools/meshmoor_signals.py`，要搬到 meshmoor 的 `tools/street/signals.py`。
 
 ## 電線杆
 

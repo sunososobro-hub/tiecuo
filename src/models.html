@@ -4,13 +4,13 @@
 body{margin:0;padding:12px;background:#1d1f22;color:#eee;font:14px sans-serif}
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 select{font:inherit;padding:6px}
-details>div,#sounds>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-figure{margin:0;background:#2a2d31;border-radius:8px;padding:8px;overflow-wrap:anywhere}
-figure img,figure .no{width:100%;aspect-ratio:1;background:#b9b4aa;border-radius:4px;display:grid;place-items:center;color:#333;object-fit:contain}
-figure b{display:block;margin-top:6px}small{color:#aaa;display:block}
-.off{outline:2px solid #e0a030}
-audio{width:100%;margin-top:6px}
-summary{cursor:pointer;font-size:16px;padding:12px;background:#2a2d31;border-radius:8px;margin-bottom:8px}details[open]{margin-bottom:16px}
+main{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+details[open]{flex-basis:100%;overflow-x:auto}
+summary{cursor:pointer;padding:6px 10px;background:#2a2d31;border-radius:6px}
+table{border-collapse:collapse;width:100%;margin-top:4px;white-space:nowrap}
+th,td{border-bottom:1px solid #3a3e44;padding:2px 8px;text-align:left}th{color:#aaa;font-weight:normal}
+td img,.no{width:56px;height:56px;background:#b9b4aa;border-radius:4px;display:grid;place-items:center;color:#333;object-fit:contain;font-size:11px;white-space:normal;overflow:hidden}
+.off{outline:2px solid #e0a030}small{color:#aaa}audio{height:32px;vertical-align:middle}
 </style>
 <h1>鐵皮末日 模型圖鑑</h1>
 <nav>
@@ -20,7 +20,7 @@ summary{cursor:pointer;font-size:16px;padding:12px;background:#2a2d31;border-rad
 <span id="msg">讀清單中…</span>
 </nav>
 <main></main>
-<details id="sounds"><summary id="sounds-title">📁 音效</summary><div></div></details>
+<details id="sounds"><summary id="sounds-title">📁 音效</summary><table><thead><tr><th>名稱<th>代號<th>試聽<th>長度</tr></thead><tbody></tbody></table></details>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
 // Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
@@ -59,23 +59,29 @@ function grid(title) {
 	if (!grids.has(title)) {
 		const folder = document.createElement('details');
 		folder.appendChild(document.createElement('summary'));
-		grids.set(title, folder.appendChild(document.createElement('div')));
+		const table = folder.appendChild(document.createElement('table'));
+		table.innerHTML = '<thead><tr><th>圖<th>名稱<th>代號<th>面數<th>大小<th>尺寸 (m)<th>件<th>中／遠版</tr></thead>';
+		grids.set(title, table.appendChild(document.createElement('tbody')));
 		document.querySelector('main').appendChild(folder);
 	}
 	return grids.get(title);
 }
 
 const cards = Object.entries(models).map(([code, path], order) => {
-	const card = document.createElement('figure');
+	const card = document.createElement('tr');
 	const off = notWired.includes(code);
 	card.className = off ? 'off' : '';
-	const line = (tag, text) => card.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
-	const picture = line('div', '…');
+	const cell = (tag, text) => {
+		const td = card.appendChild(document.createElement('td'));
+		return td.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
+	};
+	const picture = cell('div', '…');
 	picture.className = 'no';
 	const base = path.replace(/_(mid|far)(?=\.glb)/, '');
-	line('b', names[path] || names[base] || code);
-	line('small', code + (off ? '・還沒接' : ''));
-	const info = line('small', '');
+	cell('b', names[path] || names[base] || code);
+	cell('small', code + (off ? '・還沒接' : ''));
+	// faces, size, dimensions, parts, LOD
+	const info = Array.from({length: 5}, () => cell('span', ''));
 	grid(folders[path] || folders[base] || '其他').appendChild(card);
 	return {card, picture, info, path, off, order, tris: null};
 });
@@ -89,8 +95,9 @@ function arrange() {
 	}
 	for (const [title, box] of grids) {
 		const count = [...box.children].filter(card => !card.hidden).length;
-		box.parentNode.hidden = !count;
-		box.previousElementSibling.textContent = `📁 ${title}（${count}）`;
+		const folder = box.closest('details');
+		folder.hidden = !count;
+		folder.firstElementChild.textContent = `📁 ${title}（${count}）`;
 	}
 }
 $('show').onchange = $('sort').onchange = arrange;
@@ -132,7 +139,7 @@ async function draw(card) {
 	const size = box.getSize(new THREE.Vector3());
 	const fmtSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
 	const lines = [`${card.tris.toLocaleString()} 面`, fmtSize(data.byteLength),
-		`${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`, `${parts} 件`];
+		`${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)}`, `${parts}`];
 	// 中／遠版（LOD）不在清單裡，照檔名找同層的 _mid／_far，只讀檔頭算面數
 	for (const [suffix, label] of [['_mid', '中'], ['_far', '遠']]) {
 		const lodPath = card.path.replace(/\.glb$/, suffix + '.glb');
@@ -149,7 +156,7 @@ async function draw(card) {
 			lines.push(`${label} ${Math.round(lodTris).toLocaleString()} 面・${fmtSize(lodBytes)}`);
 		} catch { /* LOD 讀不到就不顯示 */ }
 	}
-	card.info.innerHTML = lines.join('<br>');
+	card.info.forEach((span, i) => { span.textContent = i < 4 ? lines[i] : lines.slice(4).join('　'); });
 }
 
 // the same list the game plays from; only the Chinese names are written here
@@ -160,20 +167,23 @@ const soundNames = {
 	wind_loop: '風（循環）', air_loop: '環境底噪（循環）', wind_gust: '陣風'
 };
 for (const [code, {file}] of Object.entries(soundFiles())) {
-	const card = document.createElement('figure');
-	const line = (tag, text) => card.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
-	line('b', soundNames[code] || code);
-	line('small', code);
+	const card = document.createElement('tr');
+	const cell = (tag, text) => {
+		const td = card.appendChild(document.createElement('td'));
+		return td.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
+	};
+	cell('b', soundNames[code] || code);
+	cell('small', code);
 	if (files[file]) {
-		const length = line('small', '');
-		const audio = Object.assign(document.createElement('audio'), {controls: true, preload: 'none'});
+		const audio = cell('audio', '');
+		Object.assign(audio, {controls: true, preload: 'none'});
 		audio.dataset.src = url(file);
+		const length = cell('span', '');
 		audio.onloadedmetadata = () => { length.textContent = `${audio.duration.toFixed(2)} 秒`; };
-		card.appendChild(audio);
-	} else line('small', '模型庫沒有這個檔');
-	$('sounds').lastElementChild.appendChild(card);
+	} else cell('span', '模型庫沒有這個檔');
+	$('sounds').querySelector('tbody').appendChild(card);
 }
-$('sounds').firstElementChild.textContent = `📁 音效（${$('sounds').lastElementChild.children.length}）`;
+$('sounds').firstElementChild.textContent = `📁 音效（${$('sounds').querySelector('tbody').children.length}）`;
 $('sounds').ontoggle = () => {
 	for (const audio of $('sounds').querySelectorAll('audio:not([src])')) Object.assign(audio, {preload: 'metadata', src: audio.dataset.src});
 };

@@ -292,6 +292,10 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.setSpeed(speed);
 	}
 
+	public toggleThirdPerson(): void {
+		this.freeNavigator?.toggleThirdPerson();
+	}
+
 	public setCrouchToggled(value: boolean): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.isCrouchToggled = value;

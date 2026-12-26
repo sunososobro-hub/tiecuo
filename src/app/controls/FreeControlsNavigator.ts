@@ -11,7 +11,7 @@ import Breath from "~/app/controls/breath";
 import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {getBoom, BoomIndoors, BoomOutdoors} from "~/app/controls/thirdPerson";
+import {getSwitchedPitch, StandPitch, getBoom, BoomIndoors, BoomOutdoors} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -36,9 +36,8 @@ const ClickSlop = 5;
 const MaxDropDistance = 20000;
 // How close to a wall the person gets, and the longest move that cannot jump through a wall
 const BodyRadius = 0.4;
-// Room around the third person camera, and how far down it looks to start with
+// Room around the third person camera
 const CameraRadius = 0.2;
-const StandPitch = MathUtils.toRad(15);
 // Waking up at home: a moment for the houses around to be opened, then farther places are tried
 const HomeSettleWait = 0.5;
 // Given up and stood outdoors after this long of looking (seconds) and this many tries: one slow frame is not a search.
@@ -146,7 +145,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
 			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
-				this.isThirdPerson = !this.isThirdPerson;
+				this.toggleThirdPerson();
 			}
 		});
 		document.addEventListener('keyup', (e: KeyboardEvent) => this.pressedKeys.delete(e.code));
@@ -159,6 +158,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	public lookAtNorth(): void {
 		this.yaw = 0;
+	}
+
+	/** From behind the shoulder to the person's own eyes and back */
+	public toggleThirdPerson(): void {
+		this.isThirdPerson = !this.isThirdPerson;
+
+		if (this.walkState === 'walking') {
+			this.pitch = getSwitchedPitch(this.pitch, this.isThirdPerson);
+		}
 	}
 
 	public toggleWalk(): void {
@@ -266,7 +274,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
-		this.pitch = StandPitch;
+		this.pitch = this.isThirdPerson ? StandPitch : 0;
 		this.boomDistance = 0;
 		this.walkState = 'walking';
 	}

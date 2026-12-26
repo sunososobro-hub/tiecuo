@@ -11,6 +11,14 @@ const EaseOut = 4;
 /** Nearer than this the body would fill the screen, so it is not drawn */
 export const HideBodyDistance = 0.8;
 
+/** How far down the camera behind the person looks to start with. Through one's own eyes that is only the ground at the feet */
+export const StandPitch = 15 * Math.PI / 180;
+
+/** Where to look after the switch, so that a level look stays one. Radians, positive is down */
+export function getSwitchedPitch(pitch: number, isThirdPerson: boolean): number {
+	return pitch + (isThirdPerson ? StandPitch : -StandPitch);
+}
+
 export interface Boom {
 	/** From the eyes to the camera */
 	x: number;

@@ -1,8 +1,8 @@
 import Tile from "~/app/objects/Tile";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {readVertex, Vertex} from "~/app/world/interiors/openBuilding";
-import cutAway, {Corner, Side} from "~/lib/game/cutAway";
-import {Footprint, getHouseFootprint, getOverlap, readFootprint, Rect, ShopSpot, toLocal} from "~/lib/game/shopPlacing";
+import cutAway, {Side} from "~/lib/game/cutAway";
+import {Footprint, getHouseFootprint, getOverlap, getSides, readFootprint, Rect, ShopSpot, toLocal} from "~/lib/game/shopPlacing";
 import type {ShopBody} from "~/lib/game/shopKinds";
 import {getHouseHeight, HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -98,19 +98,7 @@ export function getShopsIn(house: CutHouse, shops: PlacedShop[]): PlacedShop[] {
 
 const getHouseRect = (shop: PlacedShop): Rect => ({...shop, half: shop.body.half * shop.scale});
 
-function getBox(shop: PlacedShop): {around: Side[]; top: number} {
-	const rect = getHouseRect(shop);
-
-	return {
-		around: [
-			(p: Corner): number => rect.half - toLocal(rect, p[0], p[2]).across,
-			(p: Corner): number => rect.half + toLocal(rect, p[0], p[2]).across,
-			(p: Corner): number => toLocal(rect, p[0], p[2]).along - rect.back,
-			(p: Corner): number => rect.edge - toLocal(rect, p[0], p[2]).along
-		],
-		top: shop.y + shop.body.top * shop.scale
-	};
-}
+const getBox = (shop: PlacedShop): Side[] => [...getSides(getHouseRect(shop)), [0, -1, 0, shop.y + shop.body.top * shop.scale]];
 
 /** The inside of the building around the shop, for where one can see past its roof and signs: like `cutHouse`, around the shop */
 export function getLining({body, scale, rotation, y, street}: PlacedShop, whiteUV: ArrayLike<number>): Float32Array {
@@ -145,19 +133,21 @@ export function getLining({body, scale, rotation, y, street}: PlacedShop, whiteU
 function cutBuilding(tile: Tile, id: number, shops: PlacedShop[]): Vertex[] {
 	const [start, count] = tile.buildingOffsetMap.get(id);
 	const source = Array.from({length: count}, (_, i) => readVertex(tile.extrudedMesh.data, start + i));
-	const {localId} = source[0];
-	let corners: Corner[] = source.map(v => [...v.position, ...v.uv, ...v.normal, ...v.color, v.textureId]);
+	const size = 12;
+	let corners = new Float32Array(source.flatMap(v => [...v.position, ...v.uv, ...v.normal, ...v.color, v.textureId]));
 
 	for (const shop of shops) {
-		const {around, top} = getBox(shop);
-
-		corners = cutAway(corners, [...around, (p): number => top - p[1]]);
+		corners = cutAway(corners, size, getBox(shop));
 	}
 
-	return corners.map(c => ({
-		position: c.slice(0, 3), uv: c.slice(3, 5), normal: c.slice(5, 8), color: c.slice(8, 11).map(Math.round),
-		textureId: Math.round(c[11]), localId
-	}));
+	return Array.from({length: corners.length / size}, (_, i) => {
+		const c = Array.from(corners.subarray(i * size, (i + 1) * size));
+
+		return {
+			position: c.slice(0, 3), uv: c.slice(3, 5), normal: c.slice(5, 8), color: c.slice(8, 11).map(Math.round),
+			textureId: Math.round(c[11]), localId: source[0].localId
+		};
+	});
 }
 
 /**
@@ -243,26 +233,34 @@ export function cutHouse(house: CutHouse, model: ModelSourceBuffers): Float32Arr
 
 	const [fx, fz] = [Math.sin(house.rotation), Math.cos(house.rotation)];
 	const {position, normal, uv, color, indices} = model;
-	const turn = (x: number, z: number): [number, number] => [fz * x + fx * z, -fx * x + fz * z];
-	let corners: Corner[] = Array.from(indices, i => {
-		const [x, z] = turn(position[i * 3] * house.scale, position[i * 3 + 2] * house.scale);
-		const [nx, nz] = turn(normal[i * 3], normal[i * 3 + 2]);
+	const {scale} = house;
+	let corners = new Float32Array(indices.length * HouseCorner);
 
-		return [
-			x, house.y + position[i * 3 + 1] * house.scale, z, nx, normal[i * 3 + 1], nz,
-			...(color ? color.subarray(i * 3, i * 3 + 3) : [1, 1, 1]), uv[i * 2], uv[i * 2 + 1]
-		];
-	});
+	for (let i = 0; i < indices.length; i++) {
+		const [from, to] = [indices[i] * 3, i * HouseCorner];
+		const [x, y, z] = [position[from], position[from + 1], position[from + 2]];
+		const [nx, nz] = [normal[from], normal[from + 2]];
 
-	for (const shop of house.shops) {
-		const here = {...shop, x: shop.x + shop.tile.x - house.x, z: shop.z + shop.tile.z - house.z};
-		const {around, top} = getBox(here);
-
-		corners = cutAway(corners, [...around, (p): number => top - p[1]]);
+		corners[to] = (fz * x + fx * z) * scale;
+		corners[to + 1] = house.y + y * scale;
+		corners[to + 2] = (-fx * x + fz * z) * scale;
+		corners[to + 3] = fz * nx + fx * nz;
+		corners[to + 4] = normal[from + 1];
+		corners[to + 5] = -fx * nx + fz * nz;
+		corners[to + 6] = color ? color[from] : 1;
+		corners[to + 7] = color ? color[from + 1] : 1;
+		corners[to + 8] = color ? color[from + 2] : 1;
+		corners[to + 9] = uv[indices[i] * 2];
+		corners[to + 10] = uv[indices[i] * 2 + 1];
 	}
 
-	house.left = {model, count: house.shops.length, corners: new Float32Array(corners.length * HouseCorner)};
-	corners.forEach((corner, i) => house.left.corners.set(corner, i * HouseCorner));
+	for (const shop of house.shops) {
+		corners = cutAway(corners, HouseCorner, getBox({
+			...shop, x: shop.x + shop.tile.x - house.x, z: shop.z + shop.tile.z - house.z
+		}));
+	}
 
-	return house.left.corners;
+	house.left = {model, count: house.shops.length, corners};
+
+	return corners;
 }

@@ -1,4 +1,4 @@
-import {clip} from "./cutAway";
+import {clip, Corner, Side} from "./cutAway";
 import {isOnRoad, RoadLine} from "./traffic";
 import type {ShopBody, ShopKind} from "./shopKinds";
 
@@ -68,14 +68,14 @@ export interface ShopSpot extends Rect {
 	street: number | null;
 }
 
-const side = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => (
+const getTurn = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => (
 	(bx - ax) * (z - az) - (bz - az) * (x - ax)
 );
 
 export function isUnder(roofs: Point[], x: number, z: number): boolean {
 	for (let i = 0; i + 3 <= roofs.length; i += 3) {
 		const [[ax, az], [bx, bz], [cx, cz]] = [roofs[i], roofs[i + 1], roofs[i + 2]];
-		const [d, e, f] = [side(ax, az, bx, bz, x, z), side(bx, bz, cx, cz, x, z), side(cx, cz, ax, az, x, z)];
+		const [d, e, f] = [getTurn(ax, az, bx, bz, x, z), getTurn(bx, bz, cx, cz, x, z), getTurn(cx, cz, ax, az, x, z)];
 
 		if ((d >= 0 && e >= 0 && f >= 0) || (d <= 0 && e <= 0 && f <= 0)) {
 			return true;
@@ -85,11 +85,11 @@ export function isUnder(roofs: Point[], x: number, z: number): boolean {
 	return false;
 }
 
-function getArea(polygon: number[][]): number {
-	return Math.abs(polygon.reduce((sum, [x, z], i) => {
-		const [nx, nz] = polygon[(i + 1) % polygon.length];
+function getArea(polygon: Corner[]): number {
+	return Math.abs(polygon.reduce((sum, a, i) => {
+		const b = polygon[(i + 1) % polygon.length];
 
-		return sum + x * nz - nx * z;
+		return sum + a[0] * b[2] - b[0] * a[2];
 	}, 0)) / 2;
 }
 
@@ -176,6 +176,18 @@ const getCorners = (rect: Rect): Point[] => [
 	toWorld(rect, rect.half, rect.edge), toWorld(rect, -rect.half, rect.edge)
 ];
 
+/** The upright sides of the box over the rectangle */
+export function getSides({x, z, rotation, half, back, edge}: Rect): Side[] {
+	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+	const across = -x * fz + z * fx;
+	const along = -x * fx - z * fz;
+
+	return [
+		[-fz, 0, fx, half - across], [fz, 0, -fx, half + across],
+		[fx, 0, fz, along - back], [-fx, 0, -fz, edge - along]
+	];
+}
+
 /** How much of the roofs lies in the rectangle */
 export function getOverlap({roofs, minX, minZ, maxX, maxZ}: Footprint, rect: Rect): number {
 	const corners = getCorners(rect);
@@ -185,17 +197,13 @@ export function getOverlap({roofs, minX, minZ, maxX, maxZ}: Footprint, rect: Rec
 		return 0;
 	}
 
+	const sides = getSides(rect);
 	let area = 0;
 
 	for (let i = 0; i + 3 <= roofs.length; i += 3) {
-		const sides = [
-			(p: number[]): number => rect.half - toLocal(rect, p[0], p[1]).across,
-			(p: number[]): number => rect.half + toLocal(rect, p[0], p[1]).across,
-			(p: number[]): number => toLocal(rect, p[0], p[1]).along - rect.back,
-			(p: number[]): number => rect.edge - toLocal(rect, p[0], p[1]).along
-		];
+		const triangle: Corner[] = roofs.slice(i, i + 3).map(([x, z]) => [x, 0, z]);
 
-		area += getArea(sides.reduce<number[][]>((polygon, s) => polygon.length ? clip(polygon, s) : polygon, roofs.slice(i, i + 3)));
+		area += getArea(sides.reduce((polygon, side) => polygon.length ? clip(polygon, side) : polygon, triangle));
 	}
 
 	return area;

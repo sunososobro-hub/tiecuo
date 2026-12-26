@@ -49,13 +49,17 @@ describe('shop kinds', () => {
 
 describe('cutAway', () => {
 	test('a hole in a wall: what is left has the area of the wall without the box', () => {
-		const wall = [[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 0, 0], [10, 10, 0], [0, 10, 0]];
-		const left = cutAway(wall, [(p): number => p[0] - 2, (p): number => 6 - p[0], (p): number => 5 - p[1]]);
+		// x, y, z and a number that goes along with x
+		const corner = (x: number, y: number): number[] => [x, y, 0, x * 2];
+		const wall = [corner(0, 0), corner(10, 0), corner(10, 10), corner(0, 0), corner(10, 10), corner(0, 10)];
+		const left = cutAway(new Float32Array(wall.flat()), 4, [[1, 0, 0, -2], [-1, 0, 0, 6], [0, -1, 0, 5]]);
 		let area = 0;
 
-		for (let i = 0; i < left.length; i += 3) {
-			const [a, b, c] = left.slice(i, i + 3);
-			area += ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+		for (let i = 0; i < left.length; i += 12) {
+			const [ax, ay, , a, bx, by, , , cx, cy] = left.subarray(i, i + 12);
+
+			area += ((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2;
+			expect(a).toBeCloseTo(ax * 2);
 		}
 
 		expect(area).toBeCloseTo(80);

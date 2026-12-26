@@ -492,10 +492,14 @@ export default class StoreSystem extends System {
 			model.boundingBox.includePoint(new Vec3(offsetX, place.y, offsetZ));
 
 			for (let from = 0; from < piece.length; from += HouseCorner, at++) {
-				model.position.set([piece[from] + offsetX, piece[from + 1], piece[from + 2] + offsetZ], at * 3);
-				model.normal.set(piece.subarray(from + 3, from + 6), at * 3);
-				model.color.set(piece.subarray(from + 6, from + 9), at * 3);
-				model.uv.set(piece.subarray(from + 9, from + 11), at * 2);
+				for (let k = 0; k < 3; k++) {
+					model.position[at * 3 + k] = piece[from + k] + (k === 0 ? offsetX : k === 2 ? offsetZ : 0);
+					model.normal[at * 3 + k] = piece[from + 3 + k];
+					model.color[at * 3 + k] = piece[from + 6 + k];
+				}
+
+				model.uv[at * 2] = piece[from + 9];
+				model.uv[at * 2 + 1] = piece[from + 10];
 			}
 		});
 

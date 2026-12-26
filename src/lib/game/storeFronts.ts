@@ -27,6 +27,17 @@ export function getStoreFront(tags: Record<string, string>, id: number): StoreFr
 	return id % 2 === 0 ? 'a' : 'b';
 }
 
+/**
+ * The two takes on the fronts (#183 and the one drawn after a reference picture, #184) side by side, on open ground
+ * in the test area (docs/test-area.md). From west to east, facing south; everywhere else the #183 fronts are used.
+ */
+export const Showcase = ([
+	['storeFrontA', 121.146599],
+	['storeFrontAGemini', 121.146713],
+	['storeFrontB', 121.146827],
+	['storeFrontBGemini', 121.146941]
+] as const).map(([model, lon]) => ({model, lat: 24.913759, lon, rotation: -Math.PI / 2}));
+
 export interface Spot {
 	x: number;
 	z: number;

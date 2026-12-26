@@ -19,6 +19,8 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 
 還沒看過這塊的線上實景（房子夠不夠多、路好不好走）。不合適就改這裡的座標。
 
+超商兩版並排比較（#184）：中心東邊約 100 公尺的路邊，西到東是 #183 A、Gemini A、#183 B、Gemini B（`lib/game/storeFronts.ts` 的 `Showcase`）。打開：https://tiecuo.pages.dev/#24.913759,121.146770,20,0,55
+
 第二塊：蘆洲的熱鬧街道（#91），只做街景。規則在 [`map-rules.md`](map-rules.md)「熱鬧街道」。打開：https://tiecuo.pages.dev/#25.08046,121.48010,4.9,306,20
 
 ## 搬移清單（現在在 `/street/`，之後搬進地圖；一次搬一樣）
@@ -37,6 +39,6 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 腳步聲、風聲、靜音鈕 | `sounds.js`（partmoor `sound`） | 全台落地走路有（`app/controls/WalkSounds.ts`，#45） |
 | 從店家拿食物 | （直接做在地圖）`lib/game/foraging.ts` | 走路時，便利商店、超市 25 公尺內可以拿，從 `supplies.ts` 的帳本扣（#4）；藥、空屋還沒有，重新整理會歸零 |
 
-全台的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；
+全台的路人來自 `lib/game/households.ts` 的帳本，每人綁一棟房子（#30，`app/world/people/Settlement.ts`）；圖上標成學校、工廠、廟等用途的不住人（`NonHomeKinds`），左上角「活人」是 300 公尺內的住戶。
 
 房屋零件、電線杆兩邊已經在用。地圖不是 three.js（自寫 WebGL2），畫面程式要改寫，不能直接複製。

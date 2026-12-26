@@ -159,6 +159,12 @@ export default class Crowd {
 		return next > reach && next > Math.hypot(x - home.x, z - home.z);
 	}
 
+	/** Takes a neighbour off the street for good (#4) */
+	public remove(index: number, x: number, z: number, scale: number): void {
+		this.indoors.add(this.walkers[index].resident.id);
+		this.walkers[index] = this.place(x, z, scale, index);
+	}
+
 	/** A spot in town around the point; hidden if none is found */
 	private place(x: number, z: number, scale: number, index: number): Walker {
 		let walker: Walker;

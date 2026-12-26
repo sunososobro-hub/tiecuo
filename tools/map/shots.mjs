@@ -60,7 +60,7 @@ for (const [view, hash] of Object.entries(Views).filter(([view]) => !process.env
 		page.on('console', message => ['error', 'warning'].includes(message.type()) && note(message.text().slice(0, 300)));
 
 		const start = Date.now();
-		await page.goto(`${site}/#${hash}`);
+		await page.goto(`${site}/?fly#${hash}`);
 		await page.waitForTimeout(WaitMs);
 		await page.screenshot({path: join(out, `${view}-${kind}.png`), timeout: 120000});
 		seen.seconds = Math.round((Date.now() - start) / 1000);

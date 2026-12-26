@@ -4,7 +4,7 @@ import {createSupplyLedger, getSupplies, takeSupplies} from './supplies';
 import {createStory, DAY} from '../../street/story';
 
 const game = (): Game => ({
-	survivor: {food: 0.4, meals: 1, lived: 300}, stash: {meals: 3}, arms: {knife: 1}, homeArms: {tool: 2},
+	survivor: {food: 0.4, meals: 1, lived: 300}, stash: {meals: 3}, arms: {knife: 1}, homeArms: {tool: 2}, health: {wound: 'bite', left: 10},
 	taken: {'home/1/5': {knife: 1}}, home: {x: -12.5, z: 40}, story: 290, savedAt: 1000
 });
 

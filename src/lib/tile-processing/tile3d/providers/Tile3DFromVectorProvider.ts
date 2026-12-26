@@ -32,6 +32,7 @@ import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
+import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
@@ -100,6 +101,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
+		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
@@ -389,6 +391,26 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			if (handler instanceof VectorAreaHandler) {
 				// The south-west corner of the tile, where its local coordinates start
 				handler.applyTaiwanStyle(MathUtils.tile2meters(x, y + 1, zoom));
+			}
+		}
+	}
+
+	private static clearOrchards(
+		handlers: Handler[],
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number
+	): void {
+		const outlines = collection.areas
+			.filter(a => a.descriptor.type === 'building' || a.descriptor.type === 'buildingPart')
+			.flatMap(a => a.rings.filter(r => r.type === VectorAreaRingType.Outer))
+			.map(r => r.nodes.map(n => new Vec2(n.x, n.y)));
+		const isHouse = getHouseTest(outlines, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+
+		for (const handler of handlers) {
+			if (handler instanceof VectorAreaHandler) {
+				handler.keepClearOfHouses(isHouse);
 			}
 		}
 	}

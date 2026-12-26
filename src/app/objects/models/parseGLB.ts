@@ -1,4 +1,6 @@
 export interface GLBPart {
+	/** Of its material */
+	name?: string;
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
@@ -166,7 +168,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material]),
+		parts.push({name: gltf.materials?.[primitive.material]?.name,
+			start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material]),
 			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 
 		for (const index of primitiveIndices) {

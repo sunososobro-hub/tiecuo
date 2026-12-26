@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
+import ForestParts from "~/app/three/forestParts";
 import {createPicture} from "~/app/three/forestPicture";
 
 const Folder = 'styles/modern/realistic/nature/';
@@ -14,7 +15,7 @@ export default async function loadPlants(): Promise<any> {
 		createPicture(load('forest/tex/forest_far_c.webp'), true)
 	]);
 
-	return Partmoor.loadForestPlants(THREE, async (name: string) => {
+	return ForestParts.loadForestPlants(THREE, async (name: string) => {
 		const model = parseGLB(await load(`${name.startsWith('silvergrass') ? '' : 'forest/'}${name}.glb`));
 		const geometry = new THREE.BufferGeometry();
 		const hasPicture = !!model.parts[0].imageURI;

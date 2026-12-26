@@ -5,7 +5,7 @@ import {getForestShares} from "~/app/three/forestLand";
 jest.mock('three/webgpu', () => ({}), {virtual: true});
 jest.mock('three/tsl', () => ({}), {virtual: true});
 jest.mock('~/app/three/groundNodes', () => ({}));
-jest.mock('../../../../partmoor/forest.js', () => ({}));
+jest.mock('~/app/three/forestParts', () => ({}));
 
 const Size = 611.4962158203125;
 const node = (x: number, y: number): any => ({x, y, descriptor: {}});

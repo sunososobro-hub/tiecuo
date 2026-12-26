@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {cameraPosition, float, If, mix, smoothstep, vec3} from 'three/tsl';
-import '../../../partmoor/forest.js';
+import ForestParts from "~/app/three/forestParts";
 import {groundNoise, groundTexture, GroundPlace, toLinear} from "~/app/three/groundNodes";
 import {RoomLowest, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 
@@ -55,7 +55,7 @@ export function getForestLand(
 	const amount = smoothstep(-0.2, 2.5, room).toVar();
 	const color = vec3(0).toVar();
 	const normal = up.toVar();
-	const canopy = Partmoor.forestCanopy(THREE, TSL, {sun});
+	const canopy = ForestParts.forestCanopy(THREE, TSL, {sun});
 
 	If(amount.greaterThan(0), () => {
 		const distance = cameraPosition.distance(position).toVar();

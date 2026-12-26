@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import '../../../partmoor/forest.js';
+import ForestParts, {AroundForest} from "~/app/three/forestParts";
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import ControlsSystem from "~/app/systems/ControlsSystem";
@@ -30,13 +30,13 @@ export default function createForest(context: ThreeContext): ThreePart {
 		return tile?.forestRoom ?
 			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
-	let forest: PartmoorForest = null;
+	let forest: AroundForest = null;
 
 	const start = async (): Promise<void> => {
 		const assets = await loadPlants();
 		const phone = isPhone();
 
-		const made = Partmoor.createForestAround(THREE, TSL, {
+		const made = ForestParts.createForestAround(THREE, TSL, {
 			assets,
 			seed: Seed,
 			sun: context.sun,
@@ -80,7 +80,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 	};
 
 	/** Each shadow map draws only the trees that stand within it: the plants are sorted by distance */
-	const limitShadows = ({near, far, within}: PartmoorForest): void => {
+	const limitShadows = ({near, far, within}: AroundForest): void => {
 		for (const [mesh, key] of [[near, 'near'], [far, 'far']] as [any, 'near' | 'far'][]) {
 			let all = 0;
 

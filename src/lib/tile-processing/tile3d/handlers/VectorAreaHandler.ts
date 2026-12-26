@@ -20,7 +20,7 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {
 	getTreeHeightRangeFromTextureId,
-	getTreeTextureIdFromType,
+	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -858,7 +858,7 @@ export default class VectorAreaHandler implements Handler {
 
 		const rotation = rnd.generate() * Math.PI * 2;
 
-		const textureIdList = getTreeTextureIdFromType(this.descriptor.treeType);
+		const textureIdList = getForestTextureIdFromType(this.descriptor.treeType);
 		const textureId = textureIdList[Math.floor(rnd.generate() * textureIdList.length)];
 		const textureScale = getTreeTextureScaling(textureId);
 

@@ -11,10 +11,10 @@ import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
-import getDividers, {Strip} from "~/lib/tile-processing/tile3d/taiwan/dividers";
+import getDividers from "~/lib/tile-processing/tile3d/taiwan/dividers";
 import getRoadShape, {Piece, RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
 import {getRank, NetworkRoad, Point} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
-import {close, getPieces, getRings, getStrip, grow, round, unite} from "~/lib/tile-processing/tile3d/taiwan/polygons";
+import {close, getArea, getPieces, getRings, grow, round} from "~/lib/tile-processing/tile3d/taiwan/polygons";
 import {getKerbMesh, getWallMesh, getWantedLines, KerbHeight, KerbMesh, KerbWidth} from "~/lib/tile-processing/tile3d/taiwan/kerbs";
 
 // The surface of the roads of a tile as one: corners, junctions, paint, dividers and kerbs (issue #197).
@@ -37,7 +37,7 @@ const HedgeTextureSize = 3;
 
 export default class RoadSurfaceHandler implements Handler {
 	public readonly shape: RoadShape;
-	private readonly islands: Strip[];
+	private readonly islands: Point[][];
 	private readonly roads: NetworkRoad[];
 	private readonly size: number;
 
@@ -156,7 +156,7 @@ export default class RoadSurfaceHandler implements Handler {
 	private createDividers(): Tile3DFeature[] {
 		const features: Tile3DFeature[] = [];
 		// Pieces of one divider, along the pieces of road the map has, become one
-		const islands = close(unite(this.islands.flatMap(({line, width}) => getStrip(line, width, 'round'))), IslandJoint);
+		const islands = close(getArea(this.islands), IslandJoint);
 		const hedges = round(grow(islands, -HedgeMargin), HedgeCorner);
 		const isInTile = (point: Point): boolean => this.isInTile(point);
 

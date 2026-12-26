@@ -59,11 +59,11 @@ export const close = (area: Area, radius: number): Area => grow(grow(area, radiu
 export const round = (area: Area, radius: number): Area => grow(grow(area, -radius), radius);
 
 /** A strip along a line, half to each side */
-export function getStrip(line: Point[], width: number, ends: 'flat' | 'round' = 'flat'): Area {
+export function getStrip(line: Point[], width: number): Area {
 	const offset = new ClipperOffset(2, ArcError);
 	const result = new Paths();
 
-	offset.AddPath(toPath(line), JoinType.jtRound, ends === 'flat' ? EndType.etOpenButt : EndType.etOpenRound);
+	offset.AddPath(toPath(line), JoinType.jtRound, EndType.etOpenButt);
 	offset.Execute(result, width / 2 * Unit);
 
 	return result;

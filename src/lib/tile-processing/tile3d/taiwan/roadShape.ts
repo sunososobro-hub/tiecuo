@@ -4,7 +4,6 @@ import getRoadNetwork, {
 	Arm, getArmPath, getNextNode, getRank, NetworkRoad, Point, RoadNode
 } from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
 import getJunctionPaint, {ArmPaint, isShortLink, Paint} from "~/lib/tile-processing/tile3d/taiwan/junctionPaint";
-import {Strip} from "~/lib/tile-processing/tile3d/taiwan/dividers";
 
 /**
  * The paved surface of all roads together (issue #197): strips along their lines, rounded corners where they meet, the
@@ -31,8 +30,8 @@ export interface RoadShapeInput {
 	/** Outlines nothing is paved under */
 	walls: Point[][];
 	signals: Point[];
-	/** Strips between the two halves of a divided road */
-	middles: Strip[];
+	/** Outlines, in short pieces, of what lies between the two halves of a divided road */
+	middles: Point[][];
 	/** Side of the tile; the roads reach some way out of it on all sides, so that neighbors agree */
 	size: number;
 }
@@ -183,7 +182,7 @@ function getNearPart(points: Point[], x: number, z: number, reach: number): Poin
 }
 
 /** What has to be paved between the roads around one junction to give it round corners and no holes */
-function getCorners({x, z, arms, rank}: RoadNode, roads: Grid<NetworkRoad>, middles: Strip[], walls: Grid<Point[]>): Area {
+function getCorners({x, z, arms, rank, isFull}: RoadNode, roads: Grid<NetworkRoad>, middles: Grid<Point[]>, walls: Grid<Point[]>): Area {
 	const radius = rank === 3 ? BigRadius : SmallRadius;
 	const reach = Math.max(...arms.map(arm => Math.hypot(Math.min(arm.near, 15), arm.road.halfWidth))) + radius * 1.5;
 	const outer = reach + radius * 2;
@@ -198,17 +197,15 @@ function getCorners({x, z, arms, rank}: RoadNode, roads: Grid<NetworkRoad>, midd
 		}
 	}
 
-	for (const {line, width} of middles) {
-		const part = getNearPart(line, x, z, outer);
-
-		if (part.length > 1) {
-			strips[1].push(...getStrip(part, width));
-		}
-	}
+	strips[1].push(...getArea(Array.from(middles.find(...around))));
 
 	const all = unite(...strips);
 	const rounded = unite(close(all, SmallRadius), rank === 3 && strips[1].length > 0 ? close(unite(strips[1]), BigRadius) : []);
-	const corners = subtract(intersect(rounded, getDisc([x, z], reach)), all);
+	const filled = subtract(intersect(rounded, getDisc([x, z], reach)), all);
+	// Where a side street ends, the far side of the big road stays as it is
+	const mouths = isFull ? [] : arms.filter(arm => arm.rank < rank);
+	const corners = mouths.length === 0 ? filled : getPieces(filled).filter(({outer: outline}) => mouths.some(({dx, dz}) =>
+		outline.reduce((sum, [px, pz]) => sum + (px - x) * dx + (pz - z) * dz, 0) > 0)).flatMap(({outer: outline}) => getArea([outline]));
 	const outlines = corners.length === 0 ? [] : Array.from(walls.find(x - reach, z - reach, x + reach, z + reach));
 
 	// A hair's breadth over the roads, which rounding would leave open between them
@@ -218,17 +215,19 @@ function getCorners({x, z, arms, rank}: RoadNode, roads: Grid<NetworkRoad>, midd
 export default function getRoadShape({roads, walls, signals, middles, size}: RoadShapeInput): RoadShape {
 	const network = getRoadNetwork(roads, signals);
 	const getStrips = (wanted: NetworkRoad[]): Area => wanted.flatMap(({points, halfWidth}) => getStrip(points, halfWidth * 2));
-	const middleArea = unite(middles.flatMap(({line, width}) => getStrip(line, width)));
+	const middleArea = getArea(middles);
 	const joined = roads.filter(({roadClass}) => getRank(roadClass) > 0);
 	const roadGrid = new Grid<NetworkRoad>();
 	const wallGrid = new Grid<Point[]>();
+	const middleGrid = new Grid<Point[]>();
 
 	joined.forEach(road => road.points.slice(1).forEach((b, i) => roadGrid.addAround(road, [road.points[i], b], road.halfWidth)));
+	middles.forEach(outline => middleGrid.addAround(outline, outline, 0));
 	walls.filter(outline => outline.length > 2).forEach(outline => wallGrid.addAround(outline, outline, WallGap));
 
 	// Corners are only rounded where roads meet: two roads side by side keep what is between them
 	const corners = network.filter(({arms, x, z}) => arms.length > 2 && isNear([x, z], size))
-		.flatMap(node => getCorners(node, roadGrid, middles, wallGrid));
+		.flatMap(node => getCorners(node, roadGrid, middleGrid, wallGrid));
 	const paved = unite(getStrips(joined), middleArea, getArea(getTapers(network)), corners);
 	const getDepth = createDepthTest(paved);
 

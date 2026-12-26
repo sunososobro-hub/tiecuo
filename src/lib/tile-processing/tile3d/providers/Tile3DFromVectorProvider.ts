@@ -3,6 +3,7 @@ import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/provider
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import VectorNodeHandler from "~/lib/tile-processing/tile3d/handlers/VectorNodeHandler";
 import VectorPolylineHandler from "~/lib/tile-processing/tile3d/handlers/VectorPolylineHandler";
+import BankHandler from "~/lib/tile-processing/tile3d/handlers/BankHandler";
 import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -134,6 +135,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (roadSurface) {
 			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
+		}
+
+		if (isInTaiwan(lat, lon)) {
+			handlers.push(new BankHandler(vectorTile.polylines));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
@@ -593,7 +598,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const isHouse = getHouseTest(outlines, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		for (const handler of handlers) {
-			if (handler instanceof VectorAreaHandler) {
+			if (handler instanceof VectorAreaHandler || handler instanceof BankHandler) {
 				handler.keepClearOfHouses(isHouse);
 			}
 		}

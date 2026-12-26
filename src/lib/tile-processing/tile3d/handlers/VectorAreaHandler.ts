@@ -48,6 +48,16 @@ const ShutterTextureSize = 2.4;
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
 
+/** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
+const FringeWidths: Record<number, number> = Object.fromEntries([
+	...[
+		ProjectedTextures.ManicuredGrass, ProjectedTextures.Garden, ProjectedTextures.Soil, ProjectedTextures.Grass,
+		ProjectedTextures.Rock, ProjectedTextures.Sand, ProjectedTextures.ForestFloor, ProjectedTextures.GenericPitch,
+		ProjectedTextures.Farmland0, ProjectedTextures.Farmland1, ProjectedTextures.Farmland2
+	].map(id => [id, 5]),
+	[ProjectedTextures.Asphalt, 2]
+]);
+
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
 	private descriptor: VectorAreaDescriptor;
@@ -842,6 +852,10 @@ export default class VectorAreaHandler implements Handler {
 			uvScale: uvScale,
 			addUsageMask: addUsageMask
 		});
+
+		if (textureId in FringeWidths) {
+			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
+		}
 
 		const features: Tile3DFeature[] = [builder.getGeometry()];
 

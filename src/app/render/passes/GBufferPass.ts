@@ -466,6 +466,14 @@ export default class GBufferPass extends Pass<{
 
 			if (textureIdUniform) {
 				textureIdUniform.value = new Float32Array([0]);
+
+				const foliage = material.getUniform('foliage', 'PerInstanceType');
+
+				if (foliage) {
+					const kind = instancedObject instanceof GenericInstancedObject ? instancedObject.foliage : 0;
+					foliage.value = new Float32Array([kind]);
+				}
+
 				material.updateUniformBlock('PerInstanceType');
 			}
 
@@ -494,6 +502,7 @@ export default class GBufferPass extends Pass<{
 			material.getUniform('modelViewMatrixPrev', 'MainBlock').value = new Float32Array(matrixPrev.values);
 			material.updateUniformBlock('MainBlock');
 			material.getUniform('textureId', 'PerInstanceType').value = new Float32Array([0]);
+			material.getUniform('foliage', 'PerInstanceType').value = new Float32Array([0]);
 			material.updateUniformBlock('PerInstanceType');
 
 			object.mesh.draw();

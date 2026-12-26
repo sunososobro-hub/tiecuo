@@ -17,6 +17,8 @@ const PatientTimeout = 60000;
 interface LibraryFile {
 	path: string;
 	local: string;
+	/** The commit of the library to take it from, for a file younger than the one all models are pinned to */
+	ref?: string;
 }
 
 interface LibraryModel extends LibraryFile {
@@ -52,7 +54,7 @@ export default new class ModelLibrary {
 	}
 
 	public getImageURLs(name: string): string[] {
-		return Images[name] ? this.getURLs(Images[name]) : [];
+		return Images[name] ? this.getURLs(Images[name], this.files) : [];
 	}
 
 	/**
@@ -114,7 +116,8 @@ export default new class ModelLibrary {
 		await this.ready;
 
 		const first = newest[file.path];
-		const urls = this.getURLs(file);
+		const files = file.ref ? await this.fetchPinnedList(file.ref).catch((): Record<string, string> => ({})) : this.files;
+		const urls = this.getURLs(file, files);
 
 		for (const url of first ? [`${LibraryURL}o/${first}`, ...urls] : urls) {
 			try {
@@ -183,7 +186,7 @@ export default new class ModelLibrary {
 		let list = this.pinnedLists.get(ref);
 
 		if (!list) {
-			list = this.fetchJSON(`r/${ref}.json`).then(json => json.files);
+			list = this.fetchJSON(`r/${ref}.json`, PatientTimeout).then(json => json.files);
 			list.catch(() => this.pinnedLists.delete(ref));
 			this.pinnedLists.set(ref, list);
 		}
@@ -191,8 +194,8 @@ export default new class ModelLibrary {
 		return list;
 	}
 
-	private getURLs(file: LibraryFile): string[] {
-		const remote = this.files[file.path];
+	private getURLs(file: LibraryFile, files: Record<string, string>): string[] {
+		const remote = files[file.path];
 
 		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}

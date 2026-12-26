@@ -1,7 +1,7 @@
-import openBuilding, {DoorHeight, isOnFloor, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
+import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {getPartHouseOutline, getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -24,6 +24,8 @@ const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
 const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
+/** Farther than this from a building nothing stands in the way of its door, in meters */
+const ObstacleReach = 4;
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */
@@ -113,6 +115,37 @@ function addTriangle(grid: Grid, p: number[]): void {
 	}, [x0, x1], [z0, z1]);
 }
 
+/** What stands in the street of this tile: its middle and how far it reaches */
+function getObstacles(tile: CollisionTile): Obstacle[] {
+	const obstacles: Obstacle[] = [];
+
+	for (const [name, {rawLOD0}] of tile.instanceBuffers) {
+		const box = name === 'tree' ? TrunkBox : /^scooter\d+$/.test(name) ? ScooterBox : Boxes[name];
+		const step = name === 'tree' ? 6 : 5;
+
+		for (let i = 0; box && i < rawLOD0.length; i += step) {
+			const scale = name === 'tree' ? 1 : rawLOD0[i + 3];
+
+			obstacles.push({x: rawLOD0[i], z: rawLOD0[i + 2], radius: Math.hypot(box[0], box[1]) * scale});
+		}
+	}
+
+	return obstacles;
+}
+
+/** The outlines of the townhouses made of parts, with their arcade */
+function getPartHouseOutlines(tile: CollisionTile): number[][][] {
+	const outlines: number[][][] = [];
+
+	for (const [name, {rawLOD0}] of tile.instanceBuffers) {
+		for (let i = 0; /^house\d+$/.test(name) && i < rawLOD0.length; i += 5) {
+			outlines.push(getPartHouseOutline(rawLOD0[i], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]));
+		}
+	}
+
+	return outlines;
+}
+
 function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number): void {
 	const fx = Math.sin(rotation);
 	const fz = Math.cos(rotation);
@@ -145,6 +178,18 @@ function addFurniture(grid: Grid, {furniture = [], floorHeight}: OpenedBuilding)
 			insert(grid.walls, {ax, az, bx, bz, bottom: floorHeight, top: floorHeight + height}, [ax, bx], [az, bz]);
 		});
 	}
+}
+
+/**
+ * The wall below an open doorway, where the floor is higher than the street: a step, not a wall. The floor reaches as
+ * far as the wall does, so whoever crosses it is lifted onto it (floorLift.ts)
+ */
+function isSill(corners: number[][], {door, floorHeight}: OpenedBuilding): boolean {
+	return corners.every(([x, y, z]) => (
+		y < floorHeight + 0.01 &&
+		Math.abs((x - door.x) * door.inX + (z - door.z) * door.inZ) < 0.1 &&
+		Math.abs((x - door.x) * door.inZ - (z - door.z) * door.inX) < DoorWidth / 2 + 0.01
+	));
 }
 
 /** The leaf in its doorway, and where it stands when it is open */
@@ -266,7 +311,11 @@ export default class WalkCollision {
 
 		for (const interior of tile.interiors ?? []) {
 			for (let i = 0; i < interior.vertices.length; i += 3) {
-				addTriangle(grid, interior.vertices.slice(i, i + 3).flatMap(v => v.position));
+				const corners = interior.vertices.slice(i, i + 3).map(v => v.position);
+
+				if (!isSill(corners, interior)) {
+					addTriangle(grid, corners.flat());
+				}
 			}
 		}
 
@@ -416,7 +465,13 @@ export default class WalkCollision {
 				}
 
 				const [start, size] = tile.buildingOffsetMap.get(building.id);
-				const interior = openBuilding(tile.extrudedMesh.data, start, size, worldGround);
+				const isNear = (px: number, pz: number, reach: number): boolean =>
+					Math.hypot(px - building.x, pz - building.z) < building.reach + reach;
+				const interior = openBuilding(
+					tile.extrudedMesh.data, start, size, worldGround,
+					getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
+					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2))
+				);
 
 				building.done = true;
 
@@ -457,7 +512,7 @@ export default class WalkCollision {
 			for (let i = 0; i < rawLOD0.length; i += 5) {
 				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
 
-				if (Math.hypot(x - localX, z - localZ) > (OpenRadius + HouseDepth) * scale || rooms.has(name + i)) {
+				if (Math.hypot(x - localX, z - localZ) > (OpenRadius + HouseDepth) * scale || rooms.has(`${name}:${i}`)) {
 					continue;
 				}
 
@@ -465,7 +520,7 @@ export default class WalkCollision {
 				const worldX = x + tile.position.x;
 				const worldZ = z + tile.position.z;
 
-				rooms.add(name + i);
+				rooms.add(`${name}:${i}`);
 
 				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
 				addFurniture(grid, room);

@@ -219,7 +219,7 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 
 			// A pole may stand on the pavement before the shop
 			return Math.abs(across) < half && along > shop.back &&
-				along < (type === 'utilityPole' ? shop.body.front * shop.scale : shop.edge);
+				along < (type === 'utilityPole' || type === 'trafficLight' ? shop.body.front * shop.scale : shop.edge);
 		});
 	});
 

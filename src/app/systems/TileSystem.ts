@@ -14,6 +14,7 @@ import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import {measure} from "~/app/three/timing";
 
 interface QueueItem {
 	position: Vec2;
@@ -24,6 +25,8 @@ interface QueueItem {
 export default class TileSystem extends System {
 	public readonly tiles: Map<string, Tile> = new Map();
 	private readonly queue: QueueItem[] = [];
+	/** Tiles the workers have finished. One in every frame is unpacked */
+	private readonly arrived: (() => void)[] = [];
 	private cameraFrustum: Frustum;
 	private objectsManager: TileObjectsSystem;
 	public enableTerrainHeight: boolean = true;
@@ -79,9 +82,11 @@ export default class TileSystem extends System {
 					return;
 				}
 
-				const instancedObjects = this.systemManager.getSystem(SceneSystem).objects.instancedObjects;
-				tile.load(tileData);
-				tile.updateInstancesBoundingBoxes(instancedObjects);
+				this.arrived.push(() => {
+					if (!tile.disposed) {
+						tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
+					}
+				});
 			}
 		});
 	}
@@ -168,6 +173,7 @@ export default class TileSystem extends System {
 		}
 
 		this.removeCulledTiles();
+		measure('收圖磚', () => this.arrived.shift()?.());
 	}
 
 	private updateTiles(): void {

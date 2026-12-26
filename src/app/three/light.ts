@@ -23,6 +23,8 @@ export default class MapLight {
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
+	private quality: number = 0;
+	private hasCorners: boolean = true;
 
 	private readonly finish: any;
 
@@ -41,7 +43,16 @@ export default class MapLight {
 	public listenToSettings(systemManager: SystemManager): void {
 		const {settings} = systemManager.getSystem(SettingsSystem);
 
-		settings.onChange('ssao', ({statusValue}) => this.finish.set({contact: statusValue === 'on' && !isPhone()}), true);
+		settings.onChange('ssao', ({statusValue}) => {
+			this.hasCorners = statusValue === 'on';
+			this.setQuality(this.quality);
+		}, true);
+	}
+
+	/** @param index 0 is the best picture, 3 the lightest (PictureQuality.ts), which draws straight to the screen */
+	public setQuality(index: number): void {
+		this.quality = index;
+		this.finish.set({contact: this.hasCorners && !isPhone() && index < 3});
 	}
 
 	/** Instead of `renderer.render(scene, camera)` */

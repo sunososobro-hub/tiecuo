@@ -101,6 +101,9 @@ export default class PeopleSystem extends System {
 		return this.story?.time ?? 0;
 	}
 	private countWait: number = 0;
+	/** Doors and windows at home are nailed shut: the dead hear nothing of who is inside */
+	private boarded: boolean = false;
+	private atHome: boolean = false;
 	private readonly survivor = createSurvivor();
 	/** The shop the player stands at, only while on foot */
 	private offer: Offer = null;
@@ -175,6 +178,7 @@ export default class PeopleSystem extends System {
 			setDaysSheltered(gameSupplies, this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
 			this.home = home;
+			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
 	}
@@ -212,6 +216,7 @@ export default class PeopleSystem extends System {
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
 			home: this.home,
+			boarded: this.boarded,
 			story: this.story.time,
 			savedAt: Date.now()
 		});
@@ -321,9 +326,11 @@ export default class PeopleSystem extends System {
 
 		const collision: WalkCollision = controls.collision;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
-		const player = walking && !isDead(this.survivor) ? {
+		const indoors = ground !== null && collision.isIndoors(x, z, ground);
+		// behind nailed doors and windows one is neither seen nor heard
+		const player = walking && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
 			moving: step > 0 && moved / step > HeardSpeed,
-			indoors: ground !== null && collision.isIndoors(x, z, ground)
+			indoors
 		} : null;
 		const around: Around = {
 			x, z, scale, seconds: step, player,
@@ -347,7 +354,7 @@ export default class PeopleSystem extends System {
 			this.save();
 		}
 
-		if (player) {
+		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
 
@@ -553,8 +560,15 @@ export default class PeopleSystem extends System {
 		this.home = this.home ?? {x, z};
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
+		this.atHome = atHome;
+		const canBoard = atHome && !this.boarded && !isDead(this.survivor) && (this.arms.tool || this.homeArms.tool);
+
+		this.view.showAction('N', canBoard ? '釘門窗' : null, () => {
+			this.boarded = true;
+			this.save();
+		});
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
-		const where = atHome ? '在家' : `離家 ${Math.round(away)} 公尺`;
+		const where = atHome ? `在家${this.boarded ? '（門窗釘好了）' : ''}` : `離家 ${Math.round(away)} 公尺`;
 
 		const arms = describeArms(this.arms);
 		const stored = describeArms(this.homeArms);

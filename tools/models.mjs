@@ -9,6 +9,7 @@ const models = {
 	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',
 	scooter: 'vehicles/scooter',
 	scooter: 'vehicles/scooter', helmet: 'handheld/helmet',
+	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',
 	storeFrontA: 'street/store_front_a', storeFrontB: 'street/store_front_b', storeShell: 'street/store_shell',
 	storeFrontAGemini: 'street/store_front_a-gemini', storeFrontBGemini: 'street/store_front_b-gemini',
 	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',

@@ -1,6 +1,6 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import SeededRandom from "~/lib/math/SeededRandom";
-import getFactoryStyle, {FactoryKinds} from "~/lib/tile-processing/tile3d/taiwan/factory";
+import getFactoryStyle, {FactoryKinds, getHallStyle} from "~/lib/tile-processing/tile3d/taiwan/factory";
 import getSanheyuanStyle from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import getSchoolStyle from "~/lib/tile-processing/tile3d/taiwan/school";
 import {isPlain} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
@@ -156,7 +156,9 @@ export default function getTaiwanBuildingStyle(
 		ironRandom < IronRoofProbability;
 
 	return {
-		descriptor: result,
+		descriptor: isPlain(descriptor) ? getHallStyle(result, {
+			area, rectangularity, minArea: HouseMaxArea, random: ironRandom, roofColor: pick(IronColors, ironColorRandom)
+		}) : result,
 		ironRoof: hasIronRoof ? {
 			color: pick(IronColors, ironColorRandom),
 			wallHeight: IronWallHeight,

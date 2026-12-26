@@ -59,6 +59,15 @@ export default class OSMNodeQualifierFactory extends AbstractQualifierFactory<Ve
 			}];
 		}
 
+		if (tags.highway === 'traffic_signals') {
+			return [{
+				type: QualifierType.Descriptor,
+				data: {
+					type: 'trafficSignals'
+				}
+			}];
+		}
+
 		if (tags.power === 'pole') {
 			return [{
 				type: QualifierType.Descriptor,

@@ -130,6 +130,34 @@ describe('a townhouse made of parts', () => {
 	});
 });
 
+describe('what the room has already', () => {
+	const world = createWorld();
+	openAll(world);
+
+	it('keeps furniture off the stairs, and nobody walks through them', () => {
+		for (const [i, {furniture}] of world.tile.interiors.entries()) {
+			const [cx, cz] = [world.toWorld(i, 0, 0)[0] - originX, world.toWorld(i, 0, 0)[1] - originZ];
+
+			for (const {corners} of furniture) {
+				const [x, z] = [0, 1].map(k => (corners[0][k] + corners[2][k]) / 2);
+				const localX = ((x - cx) * Math.cos(Turn) - (z - cz) * Math.sin(Turn)) / Scale;
+				const localZ = ((x - cx) * Math.sin(Turn) + (z - cz) * Math.cos(Turn)) / Scale;
+
+				expect(localX < -1.26 && localZ > -10.52 && localZ < -6.87).toBe(false);
+			}
+		}
+
+		let [x, z] = world.toWorld(0, 0, -8);
+		const [endX, endZ] = world.toWorld(0, -1.8, -8);
+
+		for (let k = 0; k < 40; k++) {
+			({x, z} = world.collision.push(x + (endX - x) / 10, z + (endZ - z) / 10, Ground, Radius));
+		}
+
+		expect(Math.hypot(x - endX, z - endZ) / Scale).toBeGreaterThan(0.8);
+	});
+});
+
 describe('cutDoorway', () => {
 	it('takes out exactly the doorway', () => {
 		const corners = [[-2, 0, 0], [2, 0, 0], [2, 3, 0], [-2, 3, 0]];

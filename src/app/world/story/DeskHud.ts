@@ -1,4 +1,5 @@
 import '../../../../partmoor/dash.js';
+import {compassMarks} from "../../../lib/game/compass";
 import styles from './DeskHud.scss';
 
 export interface DeskStatus {
@@ -18,6 +19,8 @@ export interface DeskStatus {
 	/** Metres from home */
 	away: number;
 	atHome: boolean;
+	/** Degrees clockwise from north, for the compass strip */
+	heading: number;
 }
 
 interface Presses {
@@ -35,6 +38,10 @@ export default class DeskHud {
 	private readonly me: PartmoorDash;
 	private readonly hands: PartmoorDash;
 	private readonly where: PartmoorDash;
+	/** The thin compass strip at the top edge (#380): cardinal marks sliding past a centre notch */
+	private readonly compass = document.createElement('div');
+	private readonly compassMarks: HTMLSpanElement[] = [];
+	private lastHeading = NaN;
 
 	public constructor({onEat, onSwitch, onSwing, onDetails}: Presses) {
 		this.me = Partmoor.createDash({
@@ -60,7 +67,44 @@ export default class DeskHud {
 			side: 'right', x: 16, y: 120, layout: 'column', className: `${styles.panel} ${styles.where}`,
 			items: [{key: 'time', value: ''}, {key: 'home', value: ''}]
 		});
+		this.compass.className = styles.compass;
+		this.compass.setAttribute('aria-hidden', 'true');
+
+		for (let i = 0; i < 5; i++) {
+			const mark = document.createElement('span');
+			this.compassMarks.push(mark);
+			this.compass.append(mark);
+		}
+
+		const notch = document.createElement('i');
+		notch.className = styles.compassNotch;
+		this.compass.append(notch);
+		document.body.append(this.compass);
 		this.hide();
+	}
+
+	/** Asked every frame; the marks only move when the heading does */
+	private showCompass(heading: number): void {
+		if (Math.abs(heading - this.lastHeading) < 0.1) {
+			return;
+		}
+
+		this.lastHeading = heading;
+		const marks = compassMarks(heading);
+
+		this.compassMarks.forEach((span, i) => {
+			const mark = marks[i];
+
+			if (!mark) {
+				span.style.display = 'none';
+				return;
+			}
+
+			span.style.display = '';
+			span.textContent = mark.label;
+			span.style.left = `${50 + mark.at * 48}%`;
+			span.className = mark.isNorth ? styles.compassNorth : '';
+		});
 	}
 
 	/** Asked every frame: the part only touches the page when a value changed. Null takes the panels away */
@@ -72,7 +116,9 @@ export default class DeskHud {
 			return;
 		}
 
-		const {day, time, food, stamina, meals, wound, woundDays, isHungry, held, isGun, away, atHome} = status;
+		const {day, time, food, stamina, meals, wound, woundDays, isHungry, held, isGun, away, atHome, heading} = status;
+		this.compass.style.display = '';
+		this.showCompass(heading);
 		const days = woundDays.toFixed(1);
 		const warnings = [
 			wound === 'bite' && `⚠ 被咬傷（${days} 天後變身）　☣ ${days}d`,
@@ -90,5 +136,7 @@ export default class DeskHud {
 	public hide(): void {
 		document.body.classList.remove('desk-hud');
 		this.me.hidden = this.hands.hidden = this.where.hidden = true;
+		this.compass.style.display = 'none';
+		this.lastHeading = NaN;
 	}
 }

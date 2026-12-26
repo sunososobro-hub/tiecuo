@@ -1034,7 +1034,8 @@ export default class PeopleSystem extends System {
 				held: getHeldLabel(this.held, this.rounds),
 				isGun: isGun(this.held),
 				away,
-				atHome
+				atHome,
+				heading: MathUtils.toDeg(this.systemManager.getSystem(ControlsSystem).northDirection)
 			});
 		}
 

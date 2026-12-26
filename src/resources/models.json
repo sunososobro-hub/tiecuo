@@ -44,6 +44,7 @@
 			]
 		},
 		"trafficLight": {
+			"ref": "6ead2cc8eb98c87d2918608b3b8f50a38929fde3",
 			"path": "styles/taiwan/lowpoly/street/traffic_light.glb",
 			"local": "/models/traffic_light.glb",
 			"min": [

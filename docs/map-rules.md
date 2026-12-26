@@ -60,9 +60,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 紅綠燈
 
-OSM `highway=traffic_signals` 的點，每個開向它的方向立一支：靠右、路緣外 0.5 公尺，橫臂伸到車道上，燈面朝來車；路口立在遠端。不亮（停電）、不加碰撞、不立在路上、房子裡和水上。程式：`taiwan/trafficLights.ts`。圖：`shots/traffic-lights.jpg`（假的路）。
+位置照 OSM `highway=traffic_signals`（圖磚點圖層 `trafficSignals`），全台生效、兩個引擎共用。模型是 meshmoor 的 `street/traffic_light`：不亮（停電）、不加碰撞。
 
-**地圖上還看不到**：現在切的圖磚沒有這個點（#212）。網站認的是點圖層 `type=trafficSignals`；切圖加上它就會出現。模型產生腳本暫放 `tools/meshmoor_signals.py`，要搬到 meshmoor 的 `tools/street/signals.py`。
+- 一個路口算一次：有分隔的大馬路，OSM 會在每個角或每條停止線各點一個，全部併成同一個路口，路口中間不立
+- 每個來車方向一支，立在路口最遠那頭、右邊路緣外 0.5 公尺，橫臂伸到車道上，燈面朝來車；那頭沒位置才立在停止線旁
+- 路在路口結束（丁字路口）：立在正對面。附近 45 公尺內沒有路口的，當行人穿越道，兩個方向各一支
+- 不立在車道上、房子裡、水上；離電線杆 1.5 公尺；路樹讓開橫臂和燈面前 12 公尺
+- 模型走 R2：`models.json` 的 `ref` 指到有它的那個 meshmoor commit，因為正式站的版本檔還釘在更早的；版本檔換新之後拿掉
+- 算在來車進路口那格圖磚，跨格的路口不會重複
+- 模型的顏色在一個三角形裡不能漸變，會變成彩條（調色盤貼圖，`ModelPalette.ts`）
+
+程式：`taiwan/trafficLights.ts`。圖：`shots/traffic-lights.jpg`（真的圖資：楊梅 24.913301,121.144844、台北 25.041624,121.543776，左改前右改後）。
 
 ## 分隔島
 

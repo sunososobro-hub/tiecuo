@@ -802,7 +802,7 @@ export default class TaiwanTownHandler implements Handler {
 				.map(({x, y}) => <[number, number]>[x / this.mercatorScale, y / this.mercatorScale]);
 			const standing = this.poles.slice();
 			const lights = getTrafficLights(signals, paths, (x, z) =>
-				standing.some(pole => Math.hypot(pole.x - x, pole.z - z) < 1) ||
+				standing.some(pole => Math.hypot(pole.x - x, pole.z - z) < 1.5) ||
 				blocked.some(polygon => isInsidePolygon(x, z, polygon)), size);
 			this.poles.push(...lights.map(light => ({...light, y: 0, type: <const>'trafficLight'})));
 			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)

@@ -327,14 +327,19 @@ export default function getTrafficLights(
 				.sort((a, b) => getAhead(b.node) - getAhead(a.node) || Math.abs(getAside(a.node)) - Math.abs(getAside(b.node)))[0];
 			const places: Point[] = [];
 			const addPlaces = ({x, z}: Node, dx: number, dz: number, ahead: number[], aside: number[]): void => {
-				ahead.forEach(a => aside.forEach(b => places.push([x + dx * a - dz * b, z + dz * a + dx * b])));
+				// Rather further along the kerb than away from it: the arm has to reach the lane
+				const getCost = ([a, b]: Point): number => Math.abs(a - ahead[0]) + Math.abs(b - aside[0]) * 2.5;
+
+				places.push(...ahead.flatMap(a => aside.map((b): Point => [a, b]))
+					.sort((p, q) => getCost(p) - getCost(q))
+					.map(([a, b]): Point => [x + dx * a - dz * b, z + dz * a + dx * b]));
 			};
 
 			if (exit) {
 				const start = getCrossing(exit.node, exit.dx, exit.dz) + 1;
 				const kerb = exit.road.halfWidth + KerbGap;
 
-				addPlaces(exit.node, exit.dx, exit.dz, [0, 1.5, 3, 5, 8].map(more => start + more), [kerb, kerb + 1, kerb + 2]);
+				addPlaces(exit.node, exit.dx, exit.dz, [0, 1, 2, 3, 5, 8].map(more => start + more), [kerb, kerb + 1, kerb + 2]);
 			} else {
 				// The road ends here: straight ahead, against the far kerb
 				const far = Array.from(junction).filter(other => Math.abs(getAside(other)) < 10)
@@ -348,7 +353,7 @@ export default function getTrafficLights(
 			// No room over there: beside the stop line
 			const stop = getCrossing(node, tx, tz) + 1.5;
 			const kerb = road.halfWidth + KerbGap;
-			addPlaces(node, tx, tz, [stop, stop + 2, stop + 4, stop + 7].map(back => -back), [kerb, kerb + 1, kerb + 2]);
+			addPlaces(node, tx, tz, [stop, stop + 1, stop + 2, stop + 4, stop + 7].map(back => -back), [kerb, kerb + 1, kerb + 2]);
 
 			const place = places.find(([x, z]) => isFree(x, z));
 

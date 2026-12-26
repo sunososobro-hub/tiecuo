@@ -179,7 +179,9 @@ export default class Cast {
 
 	/** The player's own body */
 	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
-		this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+
+		role.worn = hero?.outfit;
 	}
 
 	/** One of the dead is struck down: it falls over and stays there for a while */

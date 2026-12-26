@@ -4,6 +4,7 @@ import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
 import readPerson, {dye, Person} from "./readPerson";
+import {coverBody, fitOutfit} from "./outfit";
 import {Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
@@ -86,6 +87,8 @@ export interface HeroBody extends Fine {
 	tall?: number;
 	/** Metres, when it is known */
 	height?: number;
+	/** Clothes over the body, moved by the same bones (#429); drawn however far off */
+	outfit?: Fine & {mesh: PartmoorPerson['mesh']; picture: ImageBitmap};
 }
 
 export interface PeopleBodies {
@@ -339,8 +342,27 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 	return bodies;
 }
 
+/** In the outfit of `characters.ts`; as they are when the library cannot give it */
+async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promise<T> {
+	try {
+		const {person, bitmaps: [picture, relief, surface]} = await openPerson(characters.outfit, PictureSize);
+		const [mesh, ...farther] = person.levels.map(level => fitOutfit(level, person.bones, body.bones, body.weight ?? 0));
+		const cover = (source: PartmoorPerson['mesh']): PartmoorPerson['mesh'] => coverBody(source, body.bones);
+
+		return {...body, mesh: cover(body.mesh), farther: body.farther?.map(cover), outfit: {mesh, farther, picture, relief, surface}};
+	} catch (e) {
+		console.warn('The player keeps their own clothes', e);
+
+		return body;
+	}
+}
+
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
+	return dressHero(await loadBareHero(who));
+}
+
+async function loadBareHero(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
 	try {
 		const model = await loadModelHero(who ?? FirstWho);
 

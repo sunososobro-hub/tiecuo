@@ -2,6 +2,8 @@
  * Which model each named character is, by its path in the model library. To give one a new look, change its line here (#265)
  */
 export default {
+	/** What the chosen person wears, over any body (#429, meshmoor tools/people/outfit.py) */
+	outfit: 'styles/taiwan/realistic/characters/outfits/raincoat_rider.glb',
 	/** The player in the old engine, and until their own body has come: any skinned GLB with the bones of `people_clips.glb` and one picture inside */
 	hero: 'styles/taiwan/realistic/characters/people/survivor_man.glb'
 };

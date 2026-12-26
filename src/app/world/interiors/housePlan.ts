@@ -83,6 +83,7 @@ export interface House {
 	/** The one at i goes from storey i to the next */
 	flights: Flight[];
 	unit: number;
+	seed: number;
 	/** The least and the greatest x, then z */
 	bounds: [number, number, number, number];
 }
@@ -483,7 +484,7 @@ export default function planHouse(request: HouseRequest): House {
 	const corners = used.flatMap(({sides}) => getCorners(sides));
 	const [xs, zs] = [corners.map(p => p[0]), corners.map(p => p[1])];
 
-	return {storeys, flights, unit, bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]};
+	return {storeys, flights, unit, seed, bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]};
 }
 
 /** How high the steps are at this point, or null beside them: farther off than the slack on the open side or by the wall */

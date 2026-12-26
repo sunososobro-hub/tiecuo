@@ -3,7 +3,9 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createHands from "~/app/three/hands";
+import createInteriors from "~/app/three/interiors";
 import Tile from "~/app/objects/Tile";
+import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
 /** What a part of the picture gets to work with */
@@ -22,6 +24,12 @@ export interface ThreeContext {
 	sun: any;
 	skyLight: any;
 	materials: MapMaterials;
+	/** How much a slow graphics card is spared: `quality.onChange` */
+	quality: PictureQuality;
+	/** For work that need not be done at once: `work.add(function*() {...})` with a `yield` every few milliseconds */
+	work: PartmoorBudget;
+	/** For what comes in the middle of the game: `await warmup.prepare(mesh)`, then into the scene. What `addTile` adds is prepared with the tile */
+	warmup: PartmoorWarmup;
 	systemManager: SystemManager;
 }
 
@@ -41,5 +49,6 @@ export interface ThreePart {
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
-	createHands
+	createHands,
+	createInteriors
 ];

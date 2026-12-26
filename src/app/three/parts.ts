@@ -1,6 +1,15 @@
 import SystemManager from "~/app/SystemManager";
 import Tile from "~/app/objects/Tile";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
+import createCars from "~/app/three/cars";
+
+/** The colors of the sky, linear */
+export interface SkyUniforms {
+	horizon: any;
+	zenith: any;
+	sun: any;
+	glow: any;
+}
 
 /** What a part of the picture gets to work with */
 export interface ThreeContext {
@@ -11,6 +20,8 @@ export interface ThreeContext {
 	world: any;
 	/** Uniforms that change with the frame: time, camera, lit windows */
 	view: ViewUniforms;
+	/** For what mirrors it */
+	sky: SkyUniforms;
 	materials: MapMaterials;
 	systemManager: SystemManager;
 }
@@ -27,4 +38,5 @@ export interface ThreePart {
 
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
+	createCars
 ];

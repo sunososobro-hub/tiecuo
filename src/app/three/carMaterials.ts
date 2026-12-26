@@ -1,0 +1,236 @@
+import * as THREE from 'three/webgpu';
+import {
+	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, Fn, max, mix, positionGeometry, positionView,
+	positionViewDirection, pow, property, reflect, select, smoothstep, texture, uv, varying, vec3, vec4
+} from 'three/tsl';
+import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
+import {linearToSRGB} from "~/app/objects/models/ModelPalette";
+import {SkyUniforms, ThreeContext} from "~/app/three/parts";
+import {toLinear} from "~/app/three/groundNodes";
+
+/** What a triangle of a car is, by the name of its material in the library */
+enum Stuff {
+	Plain,
+	Paint,
+	Accent,
+	Headlight,
+	Taillight,
+	/** Where a bus goes: letters of light by day too */
+	Sign,
+	/** On the roof of a taxi */
+	SignLamp
+}
+
+/** Per car: place and size, how it is turned (quaternion), paint and whether somebody drives it, second paint */
+export const CarStride = 16;
+const Layout: [name: string, size: number, offset: number][] = [['place', 4, 0], ['turned', 4, 4], ['paint', 4, 8], ['accent', 3, 12]];
+
+/** Everything of one car in one mesh, its glass in a second: the numbers of the materials go with the corners */
+export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: any; glass: any} {
+	const count = model.position.length / 3;
+	const tone = new Uint8Array(count * 4);
+	const look = new Uint8Array(count * 4);
+	const indices: Record<'solid' | 'glass', Uint32Array[]> = {solid: [], glass: []};
+
+	for (const {start, count: size, image, material} of model.parts) {
+		const own = model.indices.subarray(start, start + size);
+		const {color, roughness, metalness, isBlended, name} = material;
+		const numbers = [Stuff[name as keyof typeof Stuff] ?? Stuff.Plain, roughness * 255, metalness * 255, image ? 255 : 0];
+		const rgba = [...color.slice(0, 3).map(linearToSRGB), color[3]].map(value => Math.round(value * 255));
+
+		for (const i of own) {
+			tone.set(rgba, i * 4);
+			look.set(numbers, i * 4);
+		}
+
+		indices[isBlended ? 'glass' : 'solid'].push(own);
+	}
+
+	const attributes: Record<string, any> = {
+		position: new THREE.BufferAttribute(model.position, 3),
+		normal: new THREE.BufferAttribute(model.normal, 3),
+		uv: new THREE.BufferAttribute(model.uv, 2),
+		tone: new THREE.BufferAttribute(tone, 4, true),
+		look: new THREE.BufferAttribute(look, 4, true)
+	};
+
+	for (const [name, size, offset] of Layout) {
+		attributes[name] = new THREE.InterleavedBufferAttribute(buffer, size, offset);
+	}
+
+	const create = (lists: Uint32Array[]): any => {
+		if (lists.length === 0) {
+			return null;
+		}
+
+		const geometry = new THREE.InstancedBufferGeometry();
+		const index = new Uint32Array(lists.reduce((sum, list) => sum + list.length, 0));
+
+		lists.reduce((at, list) => (index.set(list, at), at + list.length), 0);
+		geometry.setIndex(new THREE.BufferAttribute(index, 1));
+
+		for (const [name, value] of Object.entries(attributes)) {
+			geometry.setAttribute(name, value);
+		}
+
+		return geometry;
+	};
+
+	return {solid: create(indices.solid), glass: create(indices.glass)};
+}
+
+export interface CarPictures {
+	color: any;
+	normal: any;
+	surface: any;
+}
+
+async function createPicture(image: GLBMaterial['normal'], isColor: boolean, largest: number): Promise<any> {
+	const options: ImageBitmapOptions = {premultiplyAlpha: 'none', colorSpaceConversion: 'none'};
+	const blob = new Blob([image.bytes], {type: image.type});
+	let bitmap = await createImageBitmap(blob, options);
+
+	if (bitmap.width > largest) {
+		const full = bitmap;
+
+		bitmap = await createImageBitmap(full, {...options, resizeWidth: largest, resizeHeight: largest, resizeQuality: 'medium'});
+		full.close();
+	}
+
+	const picture = new THREE.Texture(bitmap);
+
+	picture.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+	picture.flipY = false;
+	picture.anisotropy = 4;
+	picture.needsUpdate = true;
+
+	return picture;
+}
+
+/** A car has one set of pictures for all of it */
+export async function createCarPictures(model: GLBGeometry, largest: number): Promise<CarPictures> {
+	const {image, material} = model.parts.find(part => part.image);
+	const [color, normal, surface] = await Promise.all([
+		createPicture(image, true, largest),
+		createPicture(material.normal, false, largest),
+		createPicture(material.surface, false, largest)
+	]);
+
+	return {color, normal, surface};
+}
+
+const rotate = (v: any, q: any): any => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+
+function placeCar(material: any): any {
+	const place = attribute('place', 'vec4');
+	const turned = attribute('turned', 'vec4');
+
+	material.positionNode = rotate(positionGeometry, turned).mul(place.w).add(place.xyz);
+
+	const normal = varying(rotate(attribute('normal', 'vec3'), turned));
+
+	return cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize().mul(faceDirection);
+}
+
+/** The normal of the picture, without tangents: how the UV run over the surface gives them (three's own way) */
+function bend(normal: any, picture: any): any {
+	const [q0, q1] = [dFdx(positionView), dFdy(positionView)];
+	const [st0, st1] = [dFdx(uv()), dFdy(uv())];
+	const q1perp = cross(q1, normal);
+	const q0perp = cross(normal, q0);
+	const t = q1perp.mul(st0.x).add(q0perp.mul(st1.x)).toVar();
+	const b = q1perp.mul(st0.y).add(q0perp.mul(st1.y)).toVar();
+	const length = max(t.dot(t), b.dot(b)).toVar();
+	const size = select(length.greaterThan(1e-20), length.max(1e-20).inverseSqrt(), 0).mul(faceDirection);
+
+	// V runs down in glTF
+	return t.mul(picture.x.mul(size)).add(b.mul(picture.y.negate().mul(size))).add(normal.mul(picture.z)).normalize();
+}
+
+/** What a shiny thing in the street mirrors: sky, a dark band of houses and trees around, the road */
+function getMirrored(sky: SkyUniforms, normal: any): any {
+	const inView = reflect(positionViewDirection.negate(), normal);
+	const height = vec4(inView, 0).mul(cameraViewMatrix).y.toVar();
+	const above = mix(sky.horizon, sky.zenith, height.max(0).sqrt());
+	const around = sky.horizon.mul(0.22);
+
+	return mix(around, above, smoothstep(0.02, 0.3, height)).mul(mix(0.55, 1, smoothstep(-0.4, 0, height)));
+}
+
+/** Share of the light a clear surface throws back */
+const getGloss = (normal: any): any => pow(float(1).sub(normal.dot(positionViewDirection).clamp(0, 1)), 5).mul(0.96).add(0.04);
+
+/** Paint, plastic, chrome, rubber and lamps of a car */
+export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPictures): any {
+	const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide});
+	const normal = property('vec3', 'carNormal');
+	const roughness = property('float', 'carRoughness');
+	const metalness = property('float', 'carMetalness');
+	const glow = property('vec3', 'carGlow');
+	const base = placeCar(material);
+
+	material.colorNode = Fn(() => {
+		const tone = varying(attribute('tone', 'vec4')).toVar();
+		const look = varying(attribute('look', 'vec4')).toVar();
+		const paint = varying(attribute('paint', 'vec4')).toVar();
+		const stuff = look.x.mul(255).round().toVar();
+		const is = (kind: Stuff): any => stuff.equal(kind);
+		const hasPicture = look.w.greaterThan(0.5).toVar();
+		const surface = texture(pictures.surface, uv()).toVar();
+		const own = select(is(Stuff.Paint), paint.rgb, select(is(Stuff.Accent), varying(attribute('accent', 'vec3')), toLinear(tone.rgb)));
+		const color = own.mul(select(hasPicture, texture(pictures.color, uv()).rgb, vec3(1))).toVar();
+		const open = select(hasPicture, surface.x, 1).toVar();
+
+		roughness.assign(select(hasPicture, surface.y, look.y).max(0.06));
+		metalness.assign(select(hasPicture, surface.z, look.z));
+		normal.assign(base);
+		normal.assign(bend(base, select(hasPicture, texture(pictures.normal, uv()).xyz.mul(2).sub(1), vec3(0, 0, 1))));
+
+		// Nothing else in the picture mirrors yet (docs/engine-three.md, part 2): cars look like plaster without it
+		const shine = float(1).sub(roughness);
+		const mirrored = getMirrored(sky, normal).mul(open).mul(shine.mul(shine));
+		const lamps = smoothstep(0, 0.1, view.windowLight).mul(paint.w).toVar();
+		const light = select(is(Stuff.Headlight), lamps.mul(6), 0)
+			.add(select(is(Stuff.Taillight), lamps.mul(2.5), 0))
+			.add(select(is(Stuff.SignLamp), lamps.mul(1.2), 0))
+			.add(select(is(Stuff.Sign), paint.w.mul(0.9), 0));
+
+		glow.assign(mirrored.mul(mix(vec3(getGloss(normal)), color, metalness)).add(color.mul(light)));
+
+		return vec4(color.mul(mix(0.45, 1, open)), 1);
+	})();
+	material.roughnessNode = roughness;
+	material.metalnessNode = metalness;
+	material.normalNode = normal;
+	material.emissiveNode = glow;
+
+	return material;
+}
+
+/** One for all cars: windows and the covers of lamps have no picture */
+export function createGlassMaterial({sky}: ThreeContext): any {
+	const material = new THREE.MeshStandardNodeMaterial({
+		side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, roughness: 0.08, metalness: 0
+	});
+	const normal = property('vec3', 'glassNormal');
+	const glow = property('vec3', 'glassGlow');
+	const base = placeCar(material);
+
+	material.colorNode = Fn(() => {
+		const tone = varying(attribute('tone', 'vec4')).toVar();
+
+		normal.assign(base);
+
+		const gloss = getGloss(normal).toVar();
+		const solid = mix(tone.a, 1, gloss).toVar();
+
+		// What it mirrors does not get thinner with the glass
+		glow.assign(getMirrored(sky, normal).mul(gloss).div(solid));
+
+		return vec4(toLinear(tone.rgb), solid);
+	})();
+	material.normalNode = normal;
+	material.emissiveNode = glow;
+
+	return material;
+}

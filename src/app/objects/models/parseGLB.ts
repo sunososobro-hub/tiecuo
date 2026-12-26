@@ -1,11 +1,30 @@
+export interface GLBImage {
+	bytes: Uint8Array;
+	type: string;
+}
+
+export interface GLBMaterial {
+	name: string;
+	/** Linear RGB and how solid it is */
+	color: number[];
+	/** Not all of it can be seen as solid: glass */
+	isBlended: boolean;
+	roughness: number;
+	metalness: number;
+	normal?: GLBImage;
+	/** Occlusion, roughness and metalness in R, G and B */
+	surface?: GLBImage;
+}
+
 export interface GLBPart {
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
 	/** The picture of its material, if it has one */
-	image?: {bytes: Uint8Array; type: string};
+	image?: GLBImage;
 	/** Or the picture is a file beside the model: its path from there */
 	imageURI?: string;
+	material: GLBMaterial;
 }
 
 export interface GLBGeometry {
@@ -113,9 +132,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		return gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source];
 	};
 
-	const readImage = (material: any): GLBPart['image'] => {
-		const image = readPicture(material);
-
+	const readImage = (image: any): GLBImage => {
 		if (image?.bufferView === undefined) {
 			return undefined;
 		}
@@ -124,6 +141,21 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		return {bytes: new Uint8Array(buffer, binaryStart + byteOffset, byteLength), type: image.mimeType};
 	};
+
+	const materials: GLBMaterial[] = [undefined, ...gltf.materials ?? []].map((material: any) => {
+		const look = material?.pbrMetallicRoughness ?? {};
+		const readMap = (map: any): GLBImage => readImage(gltf.images?.[gltf.textures?.[map?.index]?.source]);
+
+		return {
+			name: material?.name ?? '',
+			color: look.baseColorFactor ?? [1, 1, 1, 1],
+			isBlended: material?.alphaMode === 'BLEND',
+			roughness: look.roughnessFactor ?? 1,
+			metalness: look.metallicFactor ?? 1,
+			normal: readMap(material?.normalTexture),
+			surface: readMap(look.metallicRoughnessTexture)
+		};
+	});
 
 	const addPrimitive = (primitive: any, m: number[], isTinted: boolean): void => {
 		const positions = readAccessor(primitive.attributes.POSITION).values;
@@ -157,7 +189,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({start: indices.length, count: primitiveIndices.length, image: readImage(gltf.materials?.[primitive.material]),
+		parts.push({start: indices.length, count: primitiveIndices.length, material: materials[(primitive.material ?? -1) + 1],
+			image: readImage(readPicture(gltf.materials?.[primitive.material])),
 			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 
 		for (const index of primitiveIndices) {

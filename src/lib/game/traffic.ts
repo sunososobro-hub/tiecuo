@@ -1,4 +1,5 @@
 // Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
+import {CarKinds, pickCarKind, RoadRank} from './cars';
 
 /** Cars keep off footways, service lanes and tracks */
 export const CarRoads = [
@@ -12,11 +13,14 @@ export interface RoadLine {
 	/** Half the width of the carriageway, map units */
 	half: number;
 	oneway: boolean;
+	rank: RoadRank;
 }
 
-/** Flat numbers to hand over from the worker: points, half, oneway, then x and z of every point, road after road */
+/** Flat numbers to hand over from the worker: points, half, oneway, rank, then x and z of every point, road after road */
 export function packRoads(roads: RoadLine[]): Float32Array {
-	return new Float32Array(roads.flatMap(({points, half, oneway}) => [points.length, half, oneway ? 1 : 0, ...points.flat()]));
+	return new Float32Array(roads.flatMap(({points, half, oneway, rank}) => [
+		points.length, half, oneway ? 1 : 0, rank, ...points.flat()
+	]));
 }
 
 export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: number = 0): RoadLine[] {
@@ -25,10 +29,10 @@ export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: nu
 	for (let i = 0; i < data.length;) {
 		const count = data[i];
 		const points = Array.from({length: count}, (_, p): [number, number] => (
-			[data[i + 3 + p * 2] + offsetX, data[i + 4 + p * 2] + offsetZ]
+			[data[i + 4 + p * 2] + offsetX, data[i + 5 + p * 2] + offsetZ]
 		));
-		roads.push({points, half: data[i + 1], oneway: data[i + 2] === 1});
-		i += 3 + count * 2;
+		roads.push({points, half: data[i + 1], oneway: data[i + 2] === 1, rank: data[i + 3]});
+		i += 4 + count * 2;
 	}
 
 	return roads;
@@ -49,22 +53,26 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 	}));
 }
 
-export const CarColors = 5;
 export const ScooterKinds = 6;
 /** 估：一條車道每隔多遠一輛，公尺；每輛車是機車的機率 */
 const Spacing = 32;
 const ScooterShare = 0.55;
 /** 估：公尺每秒 */
 const Speed = 8;
-/** 前面這麼近有人或車就停，公尺 */
-const StopGap = 7;
+/** 車頭前面這麼近有人或車就停，公尺 */
+const StopGap = 3;
+const ScooterLength = 1.9;
 /** 爆發後還留在路邊的車佔幾成 */
 const LeftShare = 0.4;
 
 export interface Vehicle {
-	/** 'car' of one of `CarColors` paints, or a scooter in one of `ScooterKinds` */
 	type: 'car' | 'scooter';
-	color: number;
+	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds` */
+	kind: number;
+	/** Of a car: which of the paints of its kind */
+	paint: number;
+	/** Meters */
+	length: number;
 	/** Metres run along its lane */
 	s: number;
 	forward: boolean;
@@ -98,29 +106,34 @@ export function createLane(road: RoadLine, scale: number): Lane {
 	random();
 	random();
 
-	const length = getLength(road.points, scale);
+	const roadLength = getLength(road.points, scale);
 	const vehicles: Vehicle[] = [];
 
 	for (const forward of road.oneway ? [true] : [true, false]) {
 		const phase = random() * Spacing;
 
-		for (let s = phase; s < length; s += Spacing) {
+		for (let s = phase; s < roadLength; s += Spacing) {
 			const scooter = random() < ScooterShare;
+			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random());
+			const length = scooter ? ScooterLength : CarKinds[kind].length;
+
 			vehicles.push({
 				type: scooter ? 'scooter' : 'car',
-				color: Math.floor(random() * (scooter ? ScooterKinds : CarColors)),
-				s, forward,
+				kind,
+				paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
+				length, s, forward,
 				left: random() < LeftShare,
-				askew: (random() - 0.5) * 0.7
+				// a bus across the road would stand in the houses
+				askew: (random() - 0.5) * 0.7 * Math.min(1, 4.5 / length)
 			});
 		}
 	}
 
-	return {road, length, vehicles};
+	return {road, length: roadLength, vehicles};
 }
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
-export function place({road, length}: Lane, {s, forward, askew}: Vehicle, scale: number, parked: boolean): Placed {
+export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
 	const {points, half} = road;
 	let rest = forward ? s : length - s;
 
@@ -137,7 +150,7 @@ export function place({road, length}: Lane, {s, forward, askew}: Vehicle, scale:
 		const t = size > 0 ? Math.min(1, rest / size) : 0;
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
-		const aside = parked ? Math.max(half / 2, half - scale) : half / 2;
+		const aside = parked ? Math.max(half / 2, half - (type === 'car' ? CarKinds[kind].width / 2 + 0.1 : 1) * scale) : half / 2;
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {
@@ -150,6 +163,26 @@ export function place({road, length}: Lane, {s, forward, askew}: Vehicle, scale:
 	return {x: points[0][0], z: points[0][1], heading: 0};
 }
 
+/** Like `place`, for something long: both axles are on the road, so it turns through a bend instead of jumping round */
+export function placeCar(lane: Lane, car: Vehicle, scale: number, parked: boolean): Placed {
+	if (parked) {
+		return place(lane, car, scale, true);
+	}
+
+	const {front, rear} = CarKinds[car.kind];
+	const at = (s: number): Placed => place(lane, {...car, s: Math.max(0, Math.min(lane.length, s))}, scale, false);
+	const a = at(car.s + front.at[2]);
+	const b = at(car.s + rear.at[2]);
+	const [dx, dz] = [a.x - b.x, a.z - b.z];
+	const t = -rear.at[2] / (front.at[2] - rear.at[2]);
+
+	return {
+		x: b.x + dx * t,
+		z: b.z + dz * t,
+		heading: Math.hypot(dx, dz) > scale / 2 ? Math.atan2(dx, dz) : a.heading
+	};
+}
+
 /** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
 export function drive(lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null): void {
 	for (const vehicle of lane.vehicles) {
@@ -157,9 +190,9 @@ export function drive(lane: Lane, seconds: number, scale: number, person: {x: nu
 		const [dx, dz] = person ? [(person.x - x) / scale, (person.z - z) / scale] : [Infinity, Infinity];
 		const ahead = dx * Math.sin(heading) + dz * Math.cos(heading);
 		const aside = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
-		const blocked = person !== null && ahead > 0 && ahead < StopGap && aside < 1.5 ||
+		const blocked = person !== null && ahead > 0 && ahead < vehicle.length / 2 + StopGap && aside < 1.5 ||
 			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
-				other.s > vehicle.s && other.s - vehicle.s < StopGap);
+				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap);
 
 		if (!blocked) {
 			vehicle.s += Speed * seconds;

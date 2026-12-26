@@ -218,12 +218,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       }
       if (on.glare) { glare = bloom(color, c.glare, .5, 1.6); steps.push(glare); }
       material.fragmentNode = Fn(() => {
-        // Bodycam lens: barrel distortion with colour fringing toward the edges
-        const centred = screenUV.sub(.5).toVar(), r2 = centred.dot(centred).toVar();
-        const at = centred.mul(float(1).add(r2.mul(.16))).add(.5).toVar();
-        const fringe = centred.mul(r2.mul(.012)).toVar();
-        const town = color.sample(at).toVar();
-        const rgb = vec3(color.sample(at.add(fringe)).r, town.g, color.sample(at.sub(fringe)).b).toVar(), z = metres(depth.sample(at).r).toVar();
+        const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar(), z = metres(depth.sample(at).r).toVar();
         if (shade) {
           const open = gather(shade.getTextureNode(), at, z).r.clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
           rgb.mulAssign(mix(1, dark, town.a.mul(1 - c.onSun).add(c.onSun)));

@@ -235,7 +235,7 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	},
 	trafficLight: {
 		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: 1000,
+		LOD0MaxDistance: 700,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

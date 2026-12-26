@@ -135,11 +135,11 @@ export default class StreetSystem extends System {
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
-		const put = (name: string, px: number, pz: number, heading: number): void => {
+		const put = (name: string, px: number, pz: number, heading: number, lift: number = 0): void => {
 			const height = heights.getHeightGlobalInterpolated(px, pz, true);
 
 			if (height !== null && Math.hypot(px - x, pz - z) < ViewRadius * scale) {
-				lists.get(name).push(px - originX, height, pz - originZ, scale, heading);
+				lists.get(name).push(px - originX, height + lift, pz - originZ, scale, heading);
 			}
 		};
 
@@ -162,8 +162,8 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		for (const {x: px, z: pz, heading} of visible ? people.bags : []) {
-			put('bag', px, pz, heading);
+		for (const {x: px, z: pz, heading, y: lift} of visible ? people.bags : []) {
+			put('bag', px, pz, heading, lift);
 		}
 
 		for (const [name, object] of this.objects) {

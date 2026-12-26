@@ -118,6 +118,7 @@ export default class Outbreak {
 
 			if (dead) {
 				walker.heading = Math.atan2(walker.x - dead.x, walker.z - dead.z);
+				walker.turning = undefined;
 				walker.walking = true;
 			}
 		}

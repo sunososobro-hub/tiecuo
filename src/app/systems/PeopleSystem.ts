@@ -22,13 +22,14 @@ import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
-import Outbreak, {Around, HerdSize} from "../world/dead/Outbreak";
+import Outbreak, {Around} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
 import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
+import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
 import {CaughtLines, InspectReach, InspectResult, neighbourWound, OffendedLines, SeenReach, SuspectLines} from "../../lib/game/inspect";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -126,6 +127,13 @@ export default class PeopleSystem extends System {
 	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
 	/** Somebody has seen the player with medicine: they keep away and ask to see */
 	private suspected: boolean = false;
+	/** The book of the outbreak, and the page of where the player is */
+	private ledger: Ledger = {};
+	private page: Page = null;
+	/** Days that went by while the page was closed, until the player has been told */
+	private away: number = 0;
+	/** When the page was last put in the background */
+	private hiddenAt: number = 0;
 	/** The lamp at home */
 	private lit: boolean = false;
 	private wasNight: boolean = false;
@@ -135,7 +143,12 @@ export default class PeopleSystem extends System {
 		// a phone may drop the page any time after it goes to the background
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState === 'hidden') {
+				this.hiddenAt = Date.now();
 				this.save();
+			} else if (this.hiddenAt && this.story) {
+				// the pictures stood still, the world did not
+				this.story = this.createStory(this.story.time + this.passAway(this.hiddenAt));
+				this.hiddenAt = 0;
 			}
 		});
 		window.addEventListener('pagehide', () => this.save());
@@ -158,10 +171,30 @@ export default class PeopleSystem extends System {
 			Object.assign(this.homeArms, homeArms);
 			gameSupplies.taken = taken;
 			// what was eaten stays eaten before the story clock next runs (#36)
-			setDaysSheltered(gameSupplies, story / DAY);
+			this.saved.story = story + this.passAway(this.saved.savedAt);
+			setDaysSheltered(gameSupplies, this.saved.story / DAY);
+			this.ledger = this.saved.ledger;
 			this.home = home;
 			this.daySettled = story >= DAY;
 		}
+	}
+
+	/** Seconds of the story that went by since then; the player themselves waited it out */
+	private passAway(since: number): number {
+		const days = daysAway(since, Date.now());
+		this.away += days;
+
+		return days * DAY;
+	}
+
+	private createStory(start?: number): ReturnType<typeof createStory> {
+		// coming back in the dark is not nightfall
+		this.wasNight = isNight(start ?? 0, DAY);
+
+		return createStory({
+			news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
+			event: () => {}
+		}, start);
 	}
 
 	/** Only once one has set out on foot: looking at the map from above starts no game */
@@ -177,6 +210,7 @@ export default class PeopleSystem extends System {
 			homeArms: this.homeArms,
 			health: this.health,
 			taken: gameSupplies.taken,
+			ledger: this.ledger,
 			home: this.home,
 			story: this.story.time,
 			savedAt: Date.now()
@@ -221,10 +255,7 @@ export default class PeopleSystem extends System {
 					}
 				}
 			};
-			this.story = createStory({
-				news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
-				event: () => {}
-			}, this.saved?.story);
+			this.story = this.createStory(this.saved?.story);
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
@@ -309,7 +340,7 @@ export default class PeopleSystem extends System {
 			}
 		};
 
-		this.outbreak.gather(around, HerdSize);
+		this.outbreak.gather(around, herdSize(this.page));
 
 		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
@@ -329,6 +360,7 @@ export default class PeopleSystem extends System {
 
 		this.view.showAction('K', able && weapon ? '打' : null, () => {
 			if (this.outbreak.strike(weapon, x, z, scale)) {
+				fell(this.page);
 				this.view.showNews('倒了一隻', '打鬥聲會把附近的引過來。', '');
 			}
 		});
@@ -424,6 +456,27 @@ export default class PeopleSystem extends System {
 	}
 
 	/** The numbers in the corner: residents from the book of households, less those the dead have got */
+	/** Brings the book up to today where the player is, and says what happened while they were away */
+	private updatePage(x: number, z: number): void {
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		this.page = touch(this.ledger, cellKey(lat, lon), this.story.time / DAY);
+
+		if (this.away >= 0.5 && this.story.time >= DeadFrom) {
+			const share = (part: number): number => Math.round(part * 100);
+			this.view.showNews(
+				`你離開了 ${Math.round(this.away)} 天`,
+				`這一帶大約 ${share(this.page.dead)}% 的人變了殭屍，沒受傷的剩 ${share(unhurt(this.page))}%。`, ''
+			);
+			this.away = 0;
+		}
+	}
+
+	/** Gone to the dead, by the book */
+	private isFallen(walker: Walker): boolean {
+		return this.story.time >= DeadFrom && this.page && walker.resident &&
+			fateOf(this.page, walker.resident.id) === 'dead';
+	}
+
 	private countAlive(x: number, z: number, scale: number, deltaTime: number): void {
 		this.countWait -= deltaTime;
 
@@ -435,7 +488,12 @@ export default class PeopleSystem extends System {
 		const residents = this.settlement.countResidents(x, z, CountRadius * scale);
 		const {gone, sick, herd} = this.outbreak;
 		// no building loaded yet is not the same as nobody
-		setCounts(residents > 0 ? {alive: Math.max(0, residents - gone.size), infected: sick.size, zombie: herd.length} : null);
+		const {bitten, dead, gone: lost} = this.page;
+		setCounts(residents > 0 ? {
+			alive: Math.max(0, Math.round(residents * (1 - dead - lost)) - gone.size),
+			infected: Math.round(residents * bitten) + sick.size,
+			zombie: Math.max(herd.length, Math.round(residents * dead))
+		} : null);
 	}
 
 	/** Looking under the sleeve of whoever stands right there, once per person */
@@ -447,7 +505,9 @@ export default class PeopleSystem extends System {
 
 		this.view.showAction('I', near ? '查看手臂' : null, () => {
 			const {id} = near.resident;
-			const wound = neighbourWound(this.outbreak.sick.has(id), getShare(`${id} cut`));
+			const wound = neighbourWound(
+				this.outbreak.sick.has(id) || fateOf(this.page, id) === 'bitten', getShare(`${id} cut`)
+			);
 			const {title, text} = InspectResult[wound];
 
 			this.checked.set(id, wound === 'bite' ? 'caught' : 'offended');
@@ -598,9 +658,11 @@ export default class PeopleSystem extends System {
 
 			this.crowd.update(x, z, scale, step, wary, walker => (
 				this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
+				this.isFallen(walker) ||
 				this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 			));
 			this.story.update(step);
+			this.updatePage(x, z);
 			// everybody shelters at home and eats what is there (#36)
 			setDaysSheltered(gameSupplies, this.story.time / DAY);
 			this.talk(x, z, scale, step);

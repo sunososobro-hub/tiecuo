@@ -28,8 +28,13 @@ export interface ShutterPanel {
 	color: number;
 }
 
-export const hasShopFront = (d: VectorAreaDescriptor): boolean => d.type === 'building' && d.buildingWindows &&
-	!d.label && PlainKinds.includes(d.buildingKind) && !d.buildingMinHeight && d.buildingLevels <= MaxLevels;
+const isHome = (d: VectorAreaDescriptor): boolean => d.type === 'building' && d.buildingWindows &&
+	!d.label && PlainKinds.includes(d.buildingKind) && !d.buildingMinHeight;
+
+export const hasShopFront = (d: VectorAreaDescriptor): boolean => isHome(d) && d.buildingLevels <= MaxLevels;
+
+/** A taller block of flats: shops in an arcade where it stands along a road, nothing else (#91) */
+export const hasTallShopFront = (d: VectorAreaDescriptor): boolean => isHome(d) && d.buildingLevels > MaxLevels;
 
 function getRoadDistance([x, z]: Point, [nx, nz]: Point, roads: Point[][]): number {
 	let best = Infinity;

@@ -41,6 +41,7 @@ import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 const TileSize = 611.4962158203125;
+const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: CombinedVectorFeatureProvider;
@@ -392,7 +393,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 	}
 
-	/** Shutter fronts for houses in the test area (docs/test-area.md) */
+	/** Shutter fronts, arcades and shop signs for the houses drawn on the map */
 	private static addShopFronts(
 		handlers: Handler[],
 		collection: VectorFeatureCollection,
@@ -406,6 +407,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway');
 		const roads = roadLines.map(p => p.nodes.map(node => <Point>[node.x, node.y]));
 		const compounds = getCompoundOutlines(collection.areas, scale);
+		// Arcades are for streets of a town, not for lanes into a yard
+		const arcadeRoads = roadLines.filter(p => ArcadeRoadClasses.includes(p.descriptor.roadClass)).map(p => ({
+			points: p.nodes.map(node => <Point>[node.x, node.y]),
+			halfWidth: (p.descriptor.width || 2) / 2
+		}));
 
 		collection.areas.forEach(area => {
 			const nodes = area.rings[0]?.nodes;
@@ -420,7 +426,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
 
-			(handler as VectorAreaHandler | undefined)?.addShopFront(roads);
+			(handler as VectorAreaHandler | undefined)?.addShopFront(roads, arcadeRoads);
 		});
 	}
 

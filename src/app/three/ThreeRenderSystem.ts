@@ -26,8 +26,9 @@ import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
-import thinOut from "~/app/three/thinOut";
-import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
+import thinOut, {ThinnedOut} from "~/app/three/thinOut";
+import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
+import ControlsSystem from "~/app/systems/ControlsSystem";
 import {ThreePart, ThreeParts} from "~/app/three/parts";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
@@ -45,8 +46,14 @@ const ChooseEvery = 500;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
 
+/** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
+const StartTime = 30000;
 /** Radius over distance of the smallest thing that is drawn: about a pixel and a half */
 const SmallestThing = 0.0015;
+/** The corners of the picture are farther away than its middle */
+const CornerReach = 1.4;
+/** A shadow reaches this far out of the thing that throws it, at the most. Meters */
+const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
 const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
@@ -67,6 +74,8 @@ interface InstanceMesh {
 	model: object;
 	instances: Float32Array;
 	structure: InstanceStructure;
+	/** For each shadow map: how many of the instances it can see */
+	shadowCounts: number[];
 }
 
 /** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
@@ -77,7 +86,7 @@ export default class ThreeRenderSystem extends System {
 	public readonly camera: any = new THREE.PerspectiveCamera();
 	public readonly world: any = new THREE.Group();
 	private parts: ThreePart[] = [];
-	private readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
+	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
 	private readonly sky = {
 		horizon: uniform(new THREE.Color()),
@@ -85,8 +94,8 @@ export default class ThreeRenderSystem extends System {
 		sun: uniform(new THREE.Vector3(0, 1, 0)),
 		glow: uniform(new THREE.Color())
 	};
-	private readonly sun: any = new THREE.DirectionalLight();
-	private readonly skyLight: any = new THREE.HemisphereLight();
+	public readonly sun: any = new THREE.DirectionalLight();
+	public readonly skyLight: any = new THREE.HemisphereLight();
 	private shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
@@ -102,10 +111,35 @@ export default class ThreeRenderSystem extends System {
 	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), time: 0, tiles: ''};
 
 	public postInit(): void {
-		this.start().catch(e => {
-			console.error(e);
-			document.body.append('這台裝置開不了新引擎');
-		});
+		const patience = setTimeout(() => fallBackToOldEngine('it does not start'), StartTime);
+
+		this.start().then(() => clearTimeout(patience)).catch(fallBackToOldEngine);
+	}
+
+	/** Errors that do not throw and would leave the screen black */
+	private watchForFailure(): void {
+		const startedAt = performance.now();
+		const isStarting = (): boolean => performance.now() - startedAt < StartTime;
+		const {onError} = this.renderer;
+
+		this.renderer.onError = (info: unknown): void => {
+			onError.call(this.renderer, info);
+
+			if (isStarting()) {
+				fallBackToOldEngine(info);
+			}
+		};
+		this.renderer.debug.onShaderError = (gl: any, program: any): void => {
+			fallBackToOldEngine(gl.getProgramInfoLog(program));
+		};
+		// A phone takes the graphics card away from a page in the background: later, only start again
+		this.renderer.onDeviceLost = (info: unknown): void => {
+			if (isStarting()) {
+				fallBackToOldEngine(info);
+			} else {
+				location.reload();
+			}
+		};
 	}
 
 	private async start(): Promise<void> {
@@ -124,6 +158,7 @@ export default class ThreeRenderSystem extends System {
 		});
 		// Asks for WebGPU and takes WebGL2 when there is none
 		await this.renderer.init();
+		this.watchForFailure();
 
 		this.renderer.info.autoReset = false;
 		// Model and view are multiplied before they get to the graphics card, which would lose the centimeters
@@ -165,8 +200,8 @@ export default class ThreeRenderSystem extends System {
 		const anisotropy = phone ? 4 : 8;
 		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, true);
 		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, true);
-		const land = new PictureArray(LandPictures, 1, size, anisotropy, false);
-		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, anisotropy, false);
+		const land = new PictureArray(LandPictures, 1, size, 4, false);
+		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false);
 		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false);
 		const water = new THREE.Texture(ResourceLoader.get('waterNormal'));
 
@@ -257,6 +292,15 @@ export default class ThreeRenderSystem extends System {
 			return;
 		}
 
+		try {
+			this.draw(deltaTime);
+		} catch (e) {
+			this.isReady = false;
+			fallBackToOldEngine(e);
+		}
+	}
+
+	private draw(deltaTime: number): void {
 		const now = performance.now();
 
 		this.updatePivot();
@@ -273,7 +317,28 @@ export default class ThreeRenderSystem extends System {
 
 		this.updateShadows();
 		this.renderer.info.reset();
-		this.renderer.render(this.scene, this.camera);
+
+		// With the flat map over everything there is nothing to see of the town
+		if (this.mapShare < 1) {
+			this.renderer.render(this.scene, this.camera);
+		} else {
+			this.renderer.clear();
+		}
+
+		this.renderer.autoClear = false;
+
+		for (const part of this.parts) {
+			part.draw?.();
+		}
+
+		this.renderer.autoClear = true;
+	}
+
+	/** How much of the picture is the flat map, 0 to 1 */
+	public get mapShare(): number {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		return controls.isSlippyMapVisible ? Math.min(1, controls.slippyMapAndTilesFactor) : 0;
 	}
 
 	private updatePivot(): void {
@@ -336,8 +401,8 @@ export default class ThreeRenderSystem extends System {
 		// a sun below the ground would light the houses from below
 		this.sun.target.position.copy(this.camera.position);
 		this.sun.position.set(-x, Math.max(0.03, height), -z).multiplyScalar(1000).add(this.camera.position);
-		this.skyLight.color.setRGB(0.05, 0.07, 0.13).lerp(new THREE.Color(0.82, 0.88, 1), day);
-		this.skyLight.groundColor.setRGB(0.02, 0.02, 0.03).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
+		this.skyLight.color.setRGB(0.3, 0.37, 0.55).lerp(new THREE.Color(0.82, 0.88, 1), day);
+		this.skyLight.groundColor.setRGB(0.12, 0.12, 0.14).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
 		this.skyLight.intensity = 3;
 		this.view.windowLight.value = time.windowLightThreshold;
 	}
@@ -558,12 +623,13 @@ export default class ThreeRenderSystem extends System {
 			mesh.receiveShadow = true;
 			mesh.castShadow = !WithoutShadow.includes(name);
 			this.scene.add(mesh);
-			entry = {mesh, model: object.model, instances: null, structure};
+			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: []};
+			this.limitShadows(entry);
 			this.instances.set(object, entry);
 		}
 
 		if (entry.instances !== object.instances) {
-			const instances = this.getVisibleInstances(object, entry.structure);
+			const {instances, counts} = this.getVisibleInstances(object, entry.structure);
 
 			if (!setInstances(entry.mesh.geometry, instances)) {
 				entry.mesh.geometry.dispose();
@@ -572,26 +638,42 @@ export default class ThreeRenderSystem extends System {
 			}
 
 			entry.instances = object.instances;
+			entry.shadowCounts = counts;
 		}
 
 		entry.mesh.visible = entry.mesh.geometry.instanceCount > 0;
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
 	}
 
-	private getVisibleInstances(object: InstancedObject, structure: InstanceStructure): Float32Array {
-		if (structure === InstanceStructure.Advanced) {
-			return object.instances;
-		}
+	/** The instances are sorted by distance, so each shadow map draws only the first of them */
+	private limitShadows(entry: InstanceMesh): void {
+		const {mesh} = entry;
+		let all = 0;
 
+		mesh.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
+			const map = this.shadows.lights.findIndex(({shadow}: any) => shadow.camera === shadowCamera);
+
+			all = mesh.geometry.instanceCount;
+			mesh.geometry.instanceCount = entry.shadowCounts[map] ?? all;
+		};
+		mesh.onAfterShadow = (): void => {
+			mesh.geometry.instanceCount = all;
+		};
+	}
+
+	private getVisibleInstances(object: InstancedObject, structure: InstanceStructure): ThinnedOut {
 		const {min, max} = object.model.boundingBox;
 		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+		const reaches: number[] = this.shadows?.breaks.map((end: number) => end * this.shadows.maxFar * CornerReach + ShadowLength) ?? [];
 
 		return thinOut(
 			object.instances,
 			InstanceStructureSchemas[structure].componentsPerInstance,
 			Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
 			{x: x - object.position.x, y: y - object.position.y, z: z - object.position.z},
-			SmallestThing
+			// wires have three scales and no shadow
+			structure === InstanceStructure.Advanced ? 0 : SmallestThing,
+			reaches
 		);
 	}
 

@@ -1,12 +1,16 @@
 import modelList from '~/resources/models.json';
 import houseParts from '~/resources/houseParts.json';
+import libraryTextures from '~/resources/libraryTextures.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
-const LibraryTimeout = 4000;
+// The clock also runs while the main thread is busy drawing: 4 s was too short for a slow device, which then used only bundled files
+const LibraryTimeout = 20000;
+/** The very first pictures hold up the start: they do not wait for the library longer than this */
+const FirstFrameTimeout = 4000;
 /** For what is asked for in the middle of the game: nothing waits for it, and a slow phone is busy drawing */
 const PatientTimeout = 60000;
 
@@ -24,6 +28,7 @@ interface LibraryModel extends LibraryFile {
 const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
+const Textures = libraryTextures.files as Record<string, string>;
 
 /**
  * Models come from meshmoor through R2, so they can be changed without deploying this app.
@@ -34,6 +39,7 @@ export default new class ModelLibrary {
 	private newest: Promise<Record<string, string>> = null;
 	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
 	public ready: Promise<void> = Promise.resolve();
+	private textureList: Promise<Record<string, string>> = null;
 
 	public connect(): void {
 		this.ready = this.fetchFileList().catch(e => {
@@ -47,6 +53,35 @@ export default new class ModelLibrary {
 
 	public getImageURLs(name: string): string[] {
 		return Images[name] ? this.getURLs(Images[name]) : [];
+	}
+
+	/**
+	 * Where to get a flat texture, best first. `local` is its bundled copy
+	 * @param isFirst needed before the first frame: a slow library is not waited for
+	 */
+	public async getTextureURLs(local: string, isFirst: boolean = false): Promise<string[]> {
+		const path = Textures[local];
+
+		if (!path) {
+			return [local];
+		}
+
+		if (isFirst) {
+			const late = new Promise<boolean>(resolve => setTimeout(() => resolve(true), FirstFrameTimeout));
+
+			if (await Promise.race([this.ready.then(() => false), late])) {
+				return [local];
+			}
+		}
+
+		await this.ready;
+
+		// the commit the models are pinned to may be older than the textures; asked for once, even if it fails
+		this.textureList ??= this.files[path] ? null : this.fetchPinnedList(libraryTextures.ref).catch((): Record<string, string> => ({}));
+
+		const remote = this.files[path] ?? (await this.textureList)[path];
+
+		return remote ? [`${LibraryURL}o/${remote}`, local] : [local];
 	}
 
 	public getBoundingBox(name: string): AABB3D {

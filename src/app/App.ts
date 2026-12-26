@@ -25,7 +25,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
 import FrameMeter from "~/app/three/FrameMeter";
-import {isThreeEngine} from "~/app/three/engineChoice";
+import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
@@ -80,10 +80,16 @@ class App {
 		this.update();
 	}
 
-	/** The new engine is only downloaded by those who ask for it */
+	/** `?engine=old` does not download the new engine */
 	private async loadEngine(): Promise<void> {
-		if (isThreeEngine(location.search)) {
+		if (!isThreeEngine(location.search)) {
+			return;
+		}
+
+		try {
 			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
+		} catch (error) {
+			fallBackToOldEngine(error);
 		}
 	}
 

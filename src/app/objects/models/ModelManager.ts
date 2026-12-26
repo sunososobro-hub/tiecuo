@@ -1,8 +1,9 @@
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import ModelLibrary from "~/app/world/ModelLibrary";
-import ModelPalette from "~/app/objects/models/ModelPalette";
-import {paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
+import simplify from "~/app/objects/models/simplify";
+import {foldStand, paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export interface ModelSourceBuffers {
 	position: Float32Array;
@@ -14,7 +15,20 @@ export interface ModelSourceBuffers {
 	boundingBox: AABB3D;
 }
 
+/** What the far copy of a scooter leaves out, metres */
+const ScooterFarCell = 0.1;
+
+export interface ScooterModels {
+	parked: ModelSourceBuffers;
+	/** The stand is up */
+	ridden: ModelSourceBuffers;
+	/** Half the triangles, for either from a distance */
+	far: ModelSourceBuffers;
+}
+
 export default class ModelManager {
+	private static scooters: Promise<ScooterModels[]> = null;
+
 	/** Nothing is drawn, but the size is already right, so tiles can be culled before the model is loaded */
 	public static getEmptyModel(name: string): ModelSourceBuffers {
 		return {
@@ -39,14 +53,46 @@ export default class ModelManager {
 		};
 	}
 
-	/** The scooter in every one of its colors, in the order of `ScooterColors` */
-	public static async loadScooters(): Promise<ModelSourceBuffers[]> {
+	/** Like `loadModel`, with the exact colors of the file instead of the nearest ones of the palette */
+	public static async loadExactColors(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);
+
+		return {
+			position,
+			normal,
+			uv: ModelPalette.getUVs(new Float32Array(color.length).fill(1)),
+			color: color.map(linearToSRGB),
+			indices,
+			boundingBox: ModelLibrary.getBoundingBox(name)
+		};
+	}
+
+	/** The scooter in every one of its colors, in the order of `ScooterColors`. Made once, for the parked and the moving ones */
+	public static loadScooters(): Promise<ScooterModels[]> {
+		if (!this.scooters) {
+			this.scooters = this.makeScooters();
+			this.scooters.catch(() => this.scooters = null);
+		}
+
+		return this.scooters;
+	}
+
+	private static async makeScooters(): Promise<ScooterModels[]> {
 		const {position, normal, color, indices} = await ModelLibrary.loadModel('scooter');
 		const boundingBox = ModelLibrary.getBoundingBox('scooter');
+		const riddenIndices = foldStand(position, indices);
 
-		return ScooterColors.map((_, i) => ({
-			position, normal, indices, boundingBox, uv: ModelPalette.getUVs(paintScooter(color, i))
-		}));
+		return ScooterColors.map((_, i) => {
+			const paint = paintScooter(color, i);
+			const parked = {position, normal, indices, boundingBox, uv: ModelPalette.getUVs(paint)};
+			const far = simplify({position, normal, color: paint.map(linearToSRGB), indices: riddenIndices}, ScooterFarCell);
+
+			return {
+				parked,
+				ridden: {...parked, indices: riddenIndices},
+				far: {...far, boundingBox, uv: ModelPalette.getUVs(new Float32Array(far.color.length).fill(1))}
+			};
+		});
 	}
 
 	/** Two crossed squares, each visible from both sides */

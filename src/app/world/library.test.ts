@@ -168,8 +168,6 @@ it('builds no new shapes in code', () => {
 
 it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
-		'app/world/dead/deadPicture.ts': '#330',
-		'app/world/story/mask.ts': '#330',
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
 		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
 	};

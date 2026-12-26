@@ -3,14 +3,13 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadSkinPictures, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
 import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
-import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
 import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
@@ -42,7 +41,6 @@ import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
-import deadPicture from "../world/dead/deadPicture";
 import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
@@ -429,11 +427,7 @@ export default class PeopleSystem extends System {
 		const bodies = await loadBodies();
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const pace = createPacer();
-		const masked = await maskedPicture(bodies.picture);
-
-		await pace();
-
-		const dead = await deadPicture(bodies.picture);
+		const {masked, dead} = await loadSkinPictures(bodies.picture);
 
 		await pace();
 		this.tall = bodies.models.map(person => person.tall);
@@ -451,8 +445,10 @@ export default class PeopleSystem extends System {
 		const people = await loadPeople();
 
 		this.addObjects(people);
-		this.addDeadObjects(people, await deadPicture(people.picture));
-		this.masked = await maskedPicture(people.picture);
+		const skins = await loadSkinPictures(people.picture);
+
+		this.addDeadObjects(people, skins.dead);
+		this.masked = skins.masked;
 		this.people = people;
 
 		return people.models.length;

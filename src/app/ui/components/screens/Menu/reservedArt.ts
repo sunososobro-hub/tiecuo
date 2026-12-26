@@ -1,0 +1,36 @@
+// The rights-reserved pictures of the home page (#424): read from their own R2 bucket, so that the owner
+// can change one by uploading a file of the same name; the copy shipped with the site when that cannot be had.
+export const ArtHost = 'https://art.jovenven.com/';
+// after this long the shipped copy is shown, and stays: a picture that changes under the eyes is worse
+export const ArtWait = 2000;
+
+export interface Probe {
+	onload: () => void;
+	onerror: () => void;
+	src: string;
+}
+
+// calls use() once, with the address to draw; returns what gives up waiting
+export const findArt = (file: string, use: (url: string) => void, probe: () => Probe): () => void => {
+	let done = false;
+	const settle = (url: string): void => {
+		if (done) {
+			return;
+		}
+
+		done = true;
+		clearTimeout(late);
+		use(url);
+	};
+	const late = setTimeout(() => settle(`reserved/${file}`), ArtWait);
+	const image = probe();
+
+	image.onload = (): void => settle(ArtHost + file);
+	image.onerror = (): void => settle(`reserved/${file}`);
+	image.src = ArtHost + file;
+
+	return (): void => {
+		done = true;
+		clearTimeout(late);
+	};
+};

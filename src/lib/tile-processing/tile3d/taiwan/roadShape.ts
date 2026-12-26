@@ -45,6 +45,8 @@ export interface RoadShape {
 	/** What is paved but has no lines on it, on top of the roads themselves */
 	bare: Piece[];
 	paint: Paint[];
+	/** Closed outlines of what is paved beside the roads: corners and the middle of divided roads */
+	fills: Point[][];
 	/** Closed lines around everything that is paved */
 	outlines: Point[][];
 	network: RoadNode[];
@@ -242,6 +244,7 @@ export default function getRoadShape({roads, walls, signals, middles, size}: Roa
 	return {
 		bare: getPieces(bare),
 		paint: paint.paint,
+		fills: [...getPieces(unite(corners)).map(({outer}) => outer), ...middles].map(outline => [...outline, outline[0]]),
 		outlines: getRings(motorways.length > 0 ? unite(paved, motorways) : paved),
 		network,
 		getDepth

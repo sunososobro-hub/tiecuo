@@ -43,6 +43,8 @@ import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
+import RoadSpace from "~/lib/game/roadSpace";
+import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 
 const TileSize = 611.4962158203125;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -97,10 +99,18 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
 		}
 
+		let roadSpace: RoadSpace = null;
+
+		if (isInTaiwan(lat, lon)) {
+			// Before the wires are strung, so that they follow the poles
+			roadSpace = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom);
+			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+		}
+
 		// Replaced houses are not extruded, but still count as buildings for the town around them
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
-		if (isInTaiwan(lat, lon)) {
+		if (roadSurface) {
 			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
 		}
 
@@ -112,6 +122,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers, roadSurface !== null);
 
 		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
+
+		if (roadSurface) {
+			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
+			const space = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom, roadSurface.shape.fills);
+
+			collection.instances = await keepOffRoads(collection.instances, space, scale, this.params.heightPromise);
+		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
@@ -130,6 +148,59 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				half: (descriptor.width || 6) / 2 * scale,
 				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
 			})));
+	}
+
+	/** The carriageways of a tile and what nothing is pushed into, in metres (roadSpace.ts) */
+	private static getRoadSpace(
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number,
+		fills: Point[][] = []
+	): RoadSpace {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const toMeters = (nodes: {x: number; y: number}[]): Point[] => nodes.map(n => <Point>[n.x / scale, n.y / scale]);
+		const roads = collection.polylines
+			.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')
+			.map(({descriptor, nodes}) => ({points: toMeters(nodes), halfWidth: (descriptor.width || 6) / 2}));
+		const outlines = (types: string[]): Point[][] => collection.areas
+			.filter(a => types.includes(a.descriptor.type))
+			.flatMap(a => a.rings.map(r => toMeters(r.nodes)));
+
+		return new RoadSpace(
+			roads,
+			outlines(['roadway', 'roadwayIntersection']).concat(fills),
+			outlines(['building', 'buildingPart', 'water'])
+		);
+	}
+
+	/** Poles and towers of the map that are on a road step aside, with the ends of the lines that hang from them */
+	private static movePowerNodes(collection: VectorFeatureCollection, space: RoadSpace, scale: number): void {
+		const lines = collection.polylines.filter(p => p.descriptor.type === 'powerLine').flatMap(p => p.nodes);
+
+		collection.nodes = collection.nodes.filter(node => {
+			const type = node.descriptor?.type;
+
+			if (type !== 'utilityPole' && type !== 'transmissionTower') {
+				return true;
+			}
+
+			const [x, y] = [node.x, node.y];
+			const to = space.place(x / scale, y / scale, getClearance(type));
+
+			if (!to) {
+				return false;
+			}
+
+			if (to[0] !== x / scale || to[1] !== y / scale) {
+				for (const end of [node, ...lines.filter(end => end !== node && end.x === x && end.y === y)]) {
+					end.x = to[0] * scale;
+					end.y = to[1] * scale;
+				}
+			}
+
+			return true;
+		});
 	}
 
 	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection): Handler[] {

@@ -1,4 +1,5 @@
 import SeededRandom from "~/lib/math/SeededRandom";
+import RoadSpace from "~/lib/game/roadSpace";
 
 // Flower pots by the walls that face a road. All sizes are in meters
 
@@ -47,6 +48,7 @@ function isInside(x: number, z: number, polygon: Point[]): boolean {
 /** Closed building outlines in, pots out. `roads` has every road and path, `size` is the side of the tile */
 export function getFlowerPots(buildings: Point[][], roads: PotRoad[], size: number): Pot[] {
 	const pots: Pot[] = [];
+	const roadSpace = new RoadSpace(roads);
 	const boxes = buildings.map(polygon => {
 		const xs = polygon.map(p => p[0]);
 		const zs = polygon.map(p => p[1]);
@@ -81,7 +83,6 @@ export function getFlowerPots(buildings: Point[][], roads: PotRoad[], size: numb
 				continue;
 			}
 
-			let isOnRoad = false;
 			let isFacingRoad = false;
 
 			for (const {points, halfWidth} of roads) {
@@ -90,12 +91,11 @@ export function getFlowerPots(buildings: Point[][], roads: PotRoad[], size: numb
 					// The road has to be in front of the wall, not behind the building
 					const isAhead = distance(x + nx, z + nz, points[k], points[k + 1]) < gap + halfWidth - 0.3;
 
-					isOnRoad = isOnRoad || gap < RoadClearance;
 					isFacingRoad = isFacingRoad || (gap <= RoadReach && isAhead);
 				}
 			}
 
-			if (!isOnRoad && isFacingRoad) {
+			if (roadSpace.gap(x, z) >= RoadClearance && isFacingRoad) {
 				pots.push({x, z, rotation: Math.atan2(nx, nz)});
 			}
 		}

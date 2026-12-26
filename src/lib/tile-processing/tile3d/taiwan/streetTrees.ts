@@ -1,4 +1,5 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
+import RoadSpace from "~/lib/game/roadSpace";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {getTreeTextureScaling} from "~/lib/tile-processing/tile3d/utils";
 
@@ -67,15 +68,9 @@ export function getStreetTrees(roads: TreeRoad[], blocked: Point[][], taken: {x:
 		widths.set(getKey(road), Math.max(widths.get(getKey(road)) ?? 0, road.halfWidth));
 	}
 
-	const segments = new Grid<{a: Point; b: Point; reach: number}>();
+	const roadSpace = new RoadSpace(roads);
 	const walls = new Grid<Point[]>();
 	const standing = new Grid<{x: number; z: number}>();
-
-	for (const {points, halfWidth} of roads) {
-		const reach = halfWidth + RoadClearance;
-
-		points.slice(1).forEach((b, i) => segments.addAround({a: points[i], b, reach}, [points[i], b], reach));
-	}
 
 	blocked.forEach(polygon => walls.addAround(polygon, polygon, WallClearance));
 	taken.forEach(other => standing.add(other, other.x, other.z, other.x, other.z));
@@ -87,7 +82,7 @@ export function getStreetTrees(roads: TreeRoad[], blocked: Point[][], taken: {x:
 		x >= 0 && z >= 0 && x < size && z < size &&
 		!isNear(standing, x, z, ObjectClearance) &&
 		!isNear(planted, x, z, Spacing / 2) &&
-		!Array.from(segments.find(x, z, x, z)).some(({a, b, reach}) => distance(x, z, a, b) < reach) &&
+		roadSpace.gap(x, z) >= RoadClearance &&
 		!Array.from(walls.find(x, z, x, z)).some(polygon => isNearOutline(x, z, polygon));
 
 	for (const road of roads) {

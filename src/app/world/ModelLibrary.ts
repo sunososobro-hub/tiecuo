@@ -30,8 +30,11 @@ const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 const Textures = libraryTextures.files as Record<string, string>;
-/** Files asked for by their path in the library, and their bundled copies */
-const Files = libraryFiles as Record<string, string>;
+/** The bundled copy of every file, by its path in the library: models and house parts can be asked for that way too */
+const Files: Record<string, string> = {
+	...libraryFiles,
+	...Object.fromEntries([...Object.values(Models), ...Object.values(HouseParts)].map(({path, local}) => [path, local]))
+};
 
 /**
  * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
@@ -128,8 +131,11 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
-	public async loadRemote(path: string): Promise<ArrayBuffer> {
+	/**
+	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
+	 * @param isDetail there is a simpler one with a copy, shown in its place when the library cannot be reached
+	 */
+	public async loadRemote(path: string, isDetail: boolean = false): Promise<ArrayBuffer> {
 		await this.ready;
 
 		const remote = this.files[path];
@@ -139,7 +145,7 @@ export default new class ModelLibrary {
 			this.reportMissing(path);
 		}
 
-		if (!local) {
+		if (!local && !isDetail) {
 			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 

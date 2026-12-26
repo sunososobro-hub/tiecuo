@@ -2,6 +2,7 @@ import '../../../partmoor/budget.js';
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
+import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -20,7 +21,7 @@ import {TreePictures} from "~/app/render/textures/createTreeTexture";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
@@ -35,9 +36,11 @@ import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineCho
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
-import {GroundKind} from "~/app/three/projectedRuns";
+import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import TilePages, {Lot} from "~/app/three/TilePages";
+import {GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses} from "~/app/three/vertexPacking";
 import {
-	createGroundGeometries, createHouseGeometry, createInstanceGeometry, createTerrainGeometry, setHidden, setInstances
+	createHouseGeometry, createInstanceGeometry, createPackedGeometry, createTerrainGeometry, setInstances
 } from "~/app/three/geometry";
 
 /** Graphics cards count in floats: far from the origin everything would shake. Meters from the pivot before it moves along */
@@ -55,6 +58,9 @@ const ViewMargin = 120;
 const StartTime = 30000;
 /** Only the shadow maps see what is on this layer */
 const ShadowLayer = 1;
+/** Around the box of the houses, for the ground of the tile: how far below and above, meters */
+const GroundDepth = 100;
+const GroundHeight = 4000;
 /** The corners of the picture are farther away than its middle */
 const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
@@ -74,12 +80,16 @@ const LandPictures = [
 	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
 
+/** A tile in the picture. Its houses and its ground lie in the pages all tiles share, see `TilePages` */
 interface TileMeshes {
+	/** What the parts have added */
 	group: any;
-	houses: any;
+	slot: number;
+	houses: Lot;
+	ground: {pages: TilePages; lot: Lot}[];
 	interior: any;
 	interiorSource: object;
-	ground: any[];
+	box: any;
 }
 
 interface InstanceMesh {
@@ -89,6 +99,7 @@ interface InstanceMesh {
 	structure: InstanceStructure;
 	/** For each shadow map: how many of the instances it can see */
 	shadowCounts: number[];
+	throwsShadow: boolean;
 	/** Is drawn until this one is ready */
 	previous: any;
 	/** Throws the shadow of a model with too many triangles for that: the same places, a simpler model */
@@ -126,7 +137,19 @@ export default class ThreeRenderSystem extends System {
 	private shadowSamples: any[] = [];
 	private sampleFrames: number = 0;
 	/** Tiles that are being made into meshes */
-	private readonly building: Set<Tile> = new Set();
+	private readonly building: Map<Tile, TileMeshes> = new Map();
+	/** Houses and ground of all tiles. For the ground there is one for each kind and layer */
+	private housePages: TilePages;
+	private readonly groundPages: Map<string, TilePages> = new Map();
+	/** Numbers of tiles in `ViewUniforms.tiles` that are not used */
+	private readonly freeSlots: number[] = Array.from({length: Nobody}, (_, i) => Nobody - 1 - i);
+	/** For each number the views it is in, and whether the ground reaches so far */
+	private readonly seen: Uint8Array = new Uint8Array(Nobody + 1);
+	private readonly isGrounded: Uint8Array = new Uint8Array(Nobody + 1);
+	private readonly viewVolume: any = new THREE.Frustum();
+	private readonly viewMatrix: any = new THREE.Matrix4();
+	private readonly tileBox: any = new THREE.Box3();
+	private readonly tileCorner: any = new THREE.Vector3();
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
@@ -194,6 +217,10 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
+		this.view.viewBit.onRenderUpdate(({camera}: any) => this.getViewBit(camera));
+		this.housePages = new TilePages(this.scene, {
+			material: this.materials.house, layout: HouseLayout, owner: HouseOwner, getShadowView: camera => this.getViewBit(camera)
+		});
 		this.light = new MapLight(this.renderer, this.scene, this.camera);
 		this.light.listenToSettings(this.systemManager);
 		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
@@ -202,7 +229,9 @@ export default class ThreeRenderSystem extends System {
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
-		this.warmup = Partmoor.createWarmup(THREE, {renderer: this.renderer, scene: this.scene, camera: this.camera});
+		this.warmup = Partmoor.createWarmup(THREE, {
+			renderer: this.renderer, scene: this.scene, camera: this.camera, target: () => this.light.target
+		});
 		this.parts = ThreeParts.map(create => create(this));
 		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
 		await this.warmup.prepare(this.scene);
@@ -276,7 +305,7 @@ export default class ThreeRenderSystem extends System {
 			boundingBox: {minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0}
 		};
 		const model = ModelManager.getEmptyModel('wire');
-		const [{geometry: ground}] = createGroundGeometries(flat);
+		const ground = createPackedGeometry(packGround(flat, {kind: GroundKind.Surface, start: 0, count: corners}, Nobody), GroundLayout);
 		const instance = (structure: InstanceStructure): any => {
 			const geometry = createInstanceGeometry(model, structure, 1);
 
@@ -296,7 +325,7 @@ export default class ThreeRenderSystem extends System {
 			samples.add(mesh);
 		};
 
-		add(createHouseGeometry(flat as Tile3DBuffersExtruded), house, true);
+		add(createHouseGeometry(flat as Tile3DBuffersExtruded, Nobody), house, true);
 		[surface, road, water, paint].forEach(material => add(ground, material));
 		add(ground, fence, true);
 		add(instance(InstanceStructure.Tree), tree, true);
@@ -433,7 +462,9 @@ export default class ThreeRenderSystem extends System {
 
 	private drawPicture(): void {
 		// With the flat map over everything there is nothing to see of the town
-		if (this.mapShare < 1) {
+		if (Menu.open) {
+			// the home page covers the town: no need to draw it yet
+		} else if (this.mapShare < 1) {
 			this.light.draw();
 		} else {
 			this.renderer.clear();
@@ -565,105 +596,181 @@ export default class ThreeRenderSystem extends System {
 			}
 		}
 
-		for (const tile of this.building) {
+		for (const [tile, meshes] of this.building) {
 			if (!current.has(tile)) {
 				this.building.delete(tile);
 				this.work.drop(tile);
-				this.builtUp.remove(tile);
+				this.freeTile(tile, meshes);
 			}
 		}
 
 		for (const tile of current) {
-			if (!this.tiles.has(tile)) {
-				// The buffers arrive some time after the tile
-				if (!tile.extrudedMesh) {
-					continue;
-				}
+			const meshes = this.tiles.get(tile);
 
-				if (!this.building.has(tile)) {
-					this.building.add(tile);
-					this.work.add(() => this.buildTile(tile), {order: tile.distanceToCamera, key: tile});
+			if (!meshes) {
+				// The buffers arrive some time after the tile
+				if (tile.extrudedMesh && !this.building.has(tile) && this.freeSlots.length > 0) {
+					this.startTile(tile);
 				}
 
 				continue;
 			}
 
-			const meshes = this.tiles.get(tile);
-
-			this.updateRing(tile, meshes);
-
 			for (const {start, size, value} of tile.extrudedMesh.takeDisplayBufferPatches()) {
-				setHidden(meshes.houses.geometry, start, size, value);
+				this.housePages.setOwner(meshes.houses, start, size, value === Nobody ? Nobody : meshes.slot);
 			}
 
 			if (meshes.interiorSource !== (tile.interiorMesh ?? null)) {
 				this.updateInterior(tile, meshes);
 			}
 		}
+
+		this.updateTileTable();
 	}
 
-	/** A tile that lies far from the camera takes the ground of a coarser ring */
-	private updateRing(tile: Tile, {ground}: TileMeshes): void {
-		const ring = this.heights.getRing(tile.position.x + Config.TileSize / 2, tile.position.z + Config.TileSize / 2, Config.TileSize);
+	/** Where every tile stands, which ring of the ground it lies on, and who sees it: the picture and each shadow map */
+	private updateTileTable(): void {
+		const table = this.view.tiles.array;
+		const {x, z} = this.camera.position;
+		const reaches = this.getShadowReaches();
 
-		for (const mesh of ground) {
-			mesh.visible = ring !== -1;
-			mesh.userData.ring = ring;
+		this.seen.fill(0);
+		this.viewVolume.setFromProjectionMatrix(
+			this.viewMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
+			this.camera.coordinateSystem, this.camera.reversedDepth
+		);
+
+		for (const [tile, {slot, box}] of this.tiles) {
+			const [left, top] = [tile.position.x - this.pivot.x, tile.position.z - this.pivot.y];
+			const middle = Config.TileSize / 2;
+			const ring = this.heights.getRing(tile.position.x + middle, tile.position.z + middle, Config.TileSize);
+			const distance = Math.hypot(left + middle - x, top + middle - z) - Config.TileSize * Math.SQRT1_2;
+			let views = 0;
+
+			// what lies on the ground takes its height there, so the box is only sure from the side
+			this.tileBox.copy(box).translate(this.tileCorner.set(left, 0, top));
+
+			if (this.viewVolume.intersectsBox(this.tileBox)) {
+				views = 1;
+			}
+
+			reaches.forEach((reach, i) => {
+				if (distance < reach) {
+					views |= 2 << i;
+				}
+			});
+
+			this.seen[slot] = views;
+			// -1: too far for the ground to be drawn, the houses are
+			table[slot].set(left, top, ring, views);
+			this.isGrounded[slot] = ring === -1 ? 0 : 255;
+		}
+
+		this.housePages.update(this.seen);
+
+		for (let slot = 0; slot < Nobody; slot++) {
+			this.seen[slot] &= this.isGrounded[slot];
+		}
+
+		for (const pages of this.groundPages.values()) {
+			pages.update(this.seen);
 		}
 	}
 
-	/** Each step may be in another frame; `removeTile` can come in between */
-	private *buildTile(tile: Tile): Generator<void> {
-		const group = new THREE.Group();
-		const houses = this.createHouses(tile.extrudedMesh.data);
+	/** Of the shadow maps, from the nearest: meters from the camera from which something can throw a shadow into it */
+	private getShadowReaches(): number[] {
+		return this.shadows?.breaks.map((end: number) => end * this.shadows.maxFar * CornerReach + ShadowLength) ?? [];
+	}
 
-		yield;
+	/** The bit in `ViewUniforms.tiles` */
+	private getViewBit(camera: any): number {
+		const map = this.shadows?.lights.findIndex(({shadow}: any) => shadow.camera === camera) ?? -1;
 
-		const ground: any[] = [];
-		const materialOf = {
-			[GroundKind.Surface]: this.materials.surface,
-			[GroundKind.Road]: this.materials.road,
-			[GroundKind.Water]: this.materials.water,
-			[GroundKind.Paint]: this.materials.paint
+		return map < 0 ? 1 : 2 << map;
+	}
+
+	/** Things on the ground lie on top of each other: `layer` 0 is drawn first, and all tiles share its pages */
+	private getGroundPages(kind: GroundKind | 'fence', layer: number): TilePages {
+		const key = `${kind},${layer}`;
+
+		if (!this.groundPages.has(key)) {
+			const material = kind === 'fence' ? this.materials.fence : {
+				[GroundKind.Surface]: this.materials.surface,
+				[GroundKind.Road]: this.materials.road,
+				[GroundKind.Water]: this.materials.water,
+				[GroundKind.Paint]: this.materials.paint
+			}[kind];
+
+			this.groundPages.set(key, new TilePages(this.scene, {
+				material,
+				layout: GroundLayout,
+				owner: GroundOwner,
+				// after the ground
+				renderOrder: kind === 'fence' ? 0 : 2 + layer,
+				getShadowView: kind === 'fence' ? (camera): number => this.getViewBit(camera) : undefined
+			}));
+		}
+
+		return this.groundPages.get(key);
+	}
+
+	private startTile(tile: Tile): void {
+		const {minX, minY, minZ, maxX, maxY, maxZ} = tile.extrudedMesh.data.boundingBox;
+		const box = new THREE.Box3(
+			new THREE.Vector3(Math.min(0, minX), Math.min(-GroundDepth, minY), Math.min(0, minZ)),
+			new THREE.Vector3(Math.max(Config.TileSize, maxX), Math.max(GroundHeight, maxY), Math.max(Config.TileSize, maxZ))
+		);
+		const meshes: TileMeshes = {
+			group: new THREE.Group(), slot: this.freeSlots.pop(), houses: null, ground: [], interior: null, interiorSource: null, box
 		};
 
-		createGroundGeometries(tile.projectedMesh.data).forEach(({run, geometry}, i) => {
-			const mesh = new THREE.Mesh(geometry, materialOf[run.kind]);
+		this.building.set(tile, meshes);
+		this.work.add(() => this.buildTile(tile, meshes), {order: tile.distanceToCamera, key: tile});
+	}
 
-			// After the ground, one on top of the other
-			mesh.renderOrder = 2 + i;
-			ground.push(mesh);
-		});
+	/** Each step may be in another frame; the tile can go in between. Nobody sees it before the last one: its slot in the table is empty */
+	private *buildTile(tile: Tile, meshes: TileMeshes): Generator<void> {
+		const {group, slot} = meshes;
+		const houses = tile.extrudedMesh.data;
+		const count = houses.positionBuffer.length / 3;
 
-		yield;
-
-		if (tile.huggingMesh.data.positionBuffer.length > 0) {
-			for (const {geometry} of createGroundGeometries(tile.huggingMesh.data)) {
-				const mesh = new THREE.Mesh(geometry, this.materials.fence);
-
-				mesh.castShadow = true;
-				ground.push(mesh);
-			}
+		if (count > 0) {
+			meshes.houses = this.housePages.add(count, slot, packHouses(houses, slot));
+			// One copy is enough
+			houses.positionBuffer = this.housePages.getArray(meshes.houses, 'position');
+			houses.uvBuffer = this.housePages.getArray(meshes.houses, 'uv');
+			yield;
 		}
 
-		for (const mesh of ground) {
-			mesh.receiveShadow = true;
-			mesh.matrixAutoUpdate = false;
+		const add = (pages: TilePages, data: Tile3DBuffersProjected, run: GroundRun): void => {
+			meshes.ground.push({pages, lot: pages.add(run.count, slot, packGround(data, run, slot))});
+		};
+
+		for (const [layer, run] of getGroundRuns(tile.projectedMesh.data.textureIdBuffer).entries()) {
+			add(this.getGroundPages(run.kind, layer), tile.projectedMesh.data, run);
+			yield;
 		}
 
-		yield;
+		const fences = tile.huggingMesh.data.textureIdBuffer.length;
+
+		if (fences > 0) {
+			add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences});
+			yield;
+		}
+
+		tile.projectedMesh.release();
+		tile.huggingMesh.release();
 		this.builtUp.add(tile);
 		yield;
 
-		const meshes: TileMeshes = {group, houses, ground, interior: null, interiorSource: null};
-
-		group.add(houses, ...ground);
 		this.parts.forEach(part => part.addTile?.(tile, group));
 		this.placeTile(tile, group);
-		this.updateRing(tile, meshes);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
-		this.warmup.prepare(group).then(() => {
+
+		const ready = group.children.length > 0 ? this.warmup.prepare(group) : Promise.resolve();
+
+		ready.then(() => {
 			// it may have gone by now, or the origin has moved
 			if (this.tiles.get(tile) === meshes) {
 				this.placeTile(tile, group);
@@ -672,43 +779,51 @@ export default class ThreeRenderSystem extends System {
 		});
 	}
 
-	private createHouses(data: Tile3DBuffersExtruded): any {
-		const mesh = new THREE.Mesh(createHouseGeometry(data), this.materials.house);
-
-		mesh.castShadow = mesh.receiveShadow = true;
-		mesh.matrixAutoUpdate = false;
-		// Open country has none
-		mesh.visible = data.positionBuffer.length > 0;
-
-		return mesh;
-	}
-
 	/** The hollow houses around the walking person change as one mesh */
 	private updateInterior(tile: Tile, meshes: TileMeshes): void {
 		if (meshes.interior) {
-			meshes.group.remove(meshes.interior);
+			this.scene.remove(meshes.interior);
 			meshes.interior.geometry.dispose();
 		}
 
 		meshes.interiorSource = tile.interiorMesh ?? null;
-		meshes.interior = tile.interiorMesh ? this.createHouses(tile.interiorMesh.data) : null;
+		meshes.interior = null;
 
-		if (meshes.interior) {
-			meshes.group.add(meshes.interior);
-			meshes.interior.updateMatrixWorld(true);
+		if (tile.interiorMesh?.data.positionBuffer.length > 0) {
+			meshes.interior = new THREE.Mesh(createHouseGeometry(tile.interiorMesh.data, meshes.slot), this.materials.house);
+			meshes.interior.castShadow = meshes.interior.receiveShadow = true;
+			meshes.interior.matrixAutoUpdate = false;
+			// the table says where it stands
+			meshes.interior.frustumCulled = false;
+			this.scene.add(meshes.interior);
 		}
 	}
 
-	private removeTile(tile: Tile, {group, houses, interior, ground}: TileMeshes): void {
-		this.scene.remove(group);
+	private removeTile(tile: Tile, meshes: TileMeshes): void {
+		this.scene.remove(meshes.group);
 		this.tiles.delete(tile);
-		this.builtUp.remove(tile);
+		this.freeTile(tile, meshes);
 
-		for (const mesh of [houses, interior, ...ground]) {
-			mesh?.geometry.dispose();
+		if (meshes.interior) {
+			this.scene.remove(meshes.interior);
+			meshes.interior.geometry.dispose();
 		}
 
-		this.parts.forEach(part => part.removeTile?.(tile, group));
+		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
+	}
+
+	private freeTile(tile: Tile, {slot, houses, ground}: TileMeshes): void {
+		this.view.tiles.array[slot].set(0, 0, 0, 0);
+		this.freeSlots.push(slot);
+		this.builtUp.remove(tile);
+
+		if (houses) {
+			this.housePages.remove(houses);
+		}
+
+		for (const {pages, lot} of ground) {
+			pages.remove(lot);
+		}
 	}
 
 	private updateInstances(now: number): void {
@@ -781,13 +896,13 @@ export default class ThreeRenderSystem extends System {
 
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
-			mesh.castShadow = !WithoutShadow.includes(name) && !Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow &&
+			const throwsShadow = !WithoutShadow.includes(name) && !Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow &&
 				!(object instanceof GenericInstancedObject && !object.castsShadow);
 
 			const isNewMaterial = !this.readyMaterials.has(mesh.material);
 
 			entry = {
-				mesh, model: object.model, instances: null, structure, shadowCounts: [], previous,
+				mesh, model: object.model, instances: null, structure, shadowCounts: [], throwsShadow, previous,
 				stand: entry?.stand, standModel: entry?.standModel, standInstances: null
 			};
 			this.limitShadows(entry, mesh);
@@ -812,6 +927,8 @@ export default class ThreeRenderSystem extends System {
 
 			entry.instances = object.instances;
 			entry.shadowCounts = counts;
+			// A mesh that throws nothing still costs as much as the others
+			entry.mesh.castShadow = entry.throwsShadow && counts.some(count => count > 0);
 		}
 
 		entry.mesh.visible = entry.mesh.geometry.instanceCount > 0;
@@ -898,7 +1015,7 @@ export default class ThreeRenderSystem extends System {
 	private getVisibleInstances(object: InstancedObject, structure: InstanceStructure): ThinnedOut {
 		const {min, max} = object.model.boundingBox;
 		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
-		const reaches: number[] = this.shadows?.breaks.map((end: number) => end * this.shadows.maxFar * CornerReach + ShadowLength) ?? [];
+		const reaches = this.getShadowReaches();
 
 		return thinOut(
 			object.instances,

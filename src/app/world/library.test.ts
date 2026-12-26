@@ -15,8 +15,7 @@ const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|
 const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
-	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library',
-	'app/world/street/vehicleModels.ts': 'cars #261'
+	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
 };
 
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -142,4 +141,18 @@ it('builds no new shapes in code', () => {
 	expect(builders.filter(file => !BuiltInCode[file])).toEqual([]);
 	// an exception that is no longer needed goes away
 	expect(Object.keys(BuiltInCode).filter(file => !builders.includes(file))).toEqual([]);
+});
+
+it('paints no new pictures in code', () => {
+	const exceptions: Record<string, string> = {
+		'app/world/dead/deadPicture.ts': '#330',
+		'app/world/story/mask.ts': '#330',
+		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
+		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
+	};
+	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))
+		.map(file => path.relative(Source, file)).filter(file => file.startsWith('app') && !file.startsWith('app/ui'));
+
+	expect(painters.filter(file => !exceptions[file])).toEqual([]);
+	expect(Object.keys(exceptions).filter(file => !painters.includes(file))).toEqual([]);
 });

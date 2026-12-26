@@ -33,7 +33,7 @@ import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/S
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
-import getShopFront, {hasShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getShopFront, {hasShopFront, hasTallShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 
 const TileSize = 611.4962158203125;
@@ -556,9 +556,11 @@ export default class VectorAreaHandler implements Handler {
 		const facadeParams = this.getFacadeParams();
 
 		const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
-		const isShopFront = this.shopFrontRoads && !this.templeRidge && hasShopFront(this.descriptor);
+		const isTown = this.shopFrontRoads && !this.templeRidge;
+		const isTall = isTown && hasTallShopFront(this.descriptor);
+		const isLow = isTown && hasShopFront(this.descriptor);
 		// Not under a roof which has walls of its own along the outline
-		const arcade = isShopFront && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
+		const arcade = (isLow || isTall) && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
 		const room = arcade && [arcade.room.concat([arcade.room[0]]).map(([x, z]) => new Vec2(x, z))];
 		const walls = {
 			terrainHeight: facadeMinHeight,
@@ -587,7 +589,8 @@ export default class VectorAreaHandler implements Handler {
 			});
 		}
 
-		if (isShopFront) {
+		// A tall block without an arcade keeps its plain ground floor
+		if (isLow || arcade) {
 			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
 		}
 

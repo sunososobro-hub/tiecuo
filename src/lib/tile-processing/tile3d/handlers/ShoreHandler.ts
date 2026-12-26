@@ -5,7 +5,8 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
+import {getRiverTriangles, getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
+import WaterFlow from "~/lib/tile-processing/tile3d/flow";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
@@ -15,7 +16,8 @@ import Config from "~/app/Config";
 export default class ShoreHandler implements Handler {
 	private mercatorScale: number = 1;
 
-	public constructor(private readonly collection: VectorFeatureCollection) {
+	/** @param flow null where all water stands still */
+	public constructor(private readonly collection: VectorFeatureCollection, private readonly flow: WaterFlow = null) {
 	}
 
 	public setRoadGraph(): void {
@@ -48,7 +50,8 @@ export default class ShoreHandler implements Handler {
 
 		return [
 			...lines.map(line => this.getLine(line, shores)),
-			this.getShore(shores)
+			this.getShore(shores),
+			...(this.flow ? [this.getRiver(shores)] : [])
 		];
 	}
 
@@ -72,7 +75,13 @@ export default class ShoreHandler implements Handler {
 			uvBuffer[i * 2] = Math.max(halfWidth, shores.minLineDepth, distance) / this.mercatorScale;
 		}
 
-		return geometry;
+		return this.flow ? {...geometry, flowBuffer: this.flow.getBuffer(positionBuffer)} : geometry;
+	}
+
+	private getRiver(shores: Shores): Tile3DProjectedGeometry {
+		const {position, distance} = getRiverTriangles(shores, (x, z) => this.flow.getAt(x, z).some(v => v !== 0));
+
+		return this.createSheet(ZIndexMap.River, position, distance, () => 0);
 	}
 
 	private getShore(shores: Shores): Tile3DProjectedGeometry {
@@ -84,6 +93,16 @@ export default class ShoreHandler implements Handler {
 			Config.TileSize,
 			this.mercatorScale
 		);
+
+		return this.createSheet(ZIndexMap.Shore, position, distance, town);
+	}
+
+	private createSheet(
+		zIndex: number,
+		position: number[],
+		distance: number[],
+		town: (x: number, z: number) => number
+	): Tile3DProjectedGeometry {
 		const count = distance.length;
 		const normalBuffer = new Float32Array(count * 3);
 		const uvBuffer = new Float32Array(count * 2);
@@ -100,12 +119,13 @@ export default class ShoreHandler implements Handler {
 
 		return {
 			type: 'projected',
-			zIndex: ZIndexMap.Shore,
+			zIndex,
 			boundingBox,
 			positionBuffer: new Float32Array(position),
 			normalBuffer,
 			uvBuffer,
-			textureIdBuffer: new Uint8Array(count).fill(ProjectedTextures.Shore)
+			textureIdBuffer: new Uint8Array(count).fill(ProjectedTextures.Shore),
+			...(this.flow && {flowBuffer: this.flow.getBuffer(position)})
 		};
 	}
 }

@@ -49,6 +49,9 @@ export default class WalkSounds {
 
 	private updateLabel(): void {
 		this.button.textContent = this.sounds.quiet ? '開聲音' : '靜音';
+		// a computer's screen shows a round button with a speaker instead of the words (SurvivalDash.scss)
+		this.button.title = this.button.textContent;
+		this.button.setAttribute('aria-pressed', String(this.sounds.quiet));
 	}
 
 	/** The sounds of a blow, at the player's own hands */

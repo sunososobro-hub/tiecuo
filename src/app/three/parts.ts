@@ -5,14 +5,22 @@ import createPeople from "~/app/three/people";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
+import createCars from "~/app/three/cars";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
+import createStreetLights from "~/app/three/streetLights";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import createForest from "~/app/three/forest";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
+
+/** The colors of the sky, linear */
+export interface SkyUniforms {
+	horizon: any;
+	zenith: any;
+}
 
 /** What a part of the picture gets to work with */
 export interface ThreeContext {
@@ -29,6 +37,8 @@ export interface ThreeContext {
 	mapShare: number;
 	sun: any;
 	skyLight: any;
+	/** For what mirrors it */
+	sky: SkyUniforms;
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
@@ -64,6 +74,8 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createFlatMap,
 	createPeople,
 	createHands,
+	createCars,
 	createInteriors,
-	createShutters
+	createShutters,
+	createStreetLights
 ];

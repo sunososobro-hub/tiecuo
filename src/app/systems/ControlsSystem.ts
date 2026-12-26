@@ -343,6 +343,13 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.walkTo(position.x, position.y);
 	}
 
+	/** On foot somewhere else, map units: like opening a link there (?debug) */
+	public teleport(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(x, z, this.walkYaw);
+	}
+
 	/** In the map mode, a click on the ground stands the person there */
 	private walkFromMap(clientX: number, clientY: number): void {
 		if (this.mode !== NavigationMode.Ground) {
@@ -417,7 +424,13 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
-			this.toggleFlight();
+
+			// On foot F does what the button says: back up into the air (#300)
+			if (e.code === 'KeyF' && this.walkState === 'walking') {
+				this.toggleWalk();
+			} else {
+				this.toggleFlight();
+			}
 		}
 	}
 

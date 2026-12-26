@@ -14,11 +14,22 @@ const smooth = (a: number, b: number, x: number): number => {
 	return t * t * (3 - 2 * t);
 };
 
-/** What grows where, by the meters to the nearest road, river, house or field: 0 to 1 each */
-export function getForestShares(room: number): {trees: number; plants: number; edge: number} {
+/** Rise per meter: from here to there the earth no longer holds a wood (#283) */
+const [CliffFrom, CliffTo] = [1.2, 1.8];
+/** The same beside roads and houses, where a steep cut is held by concrete */
+const [WallFrom, WallTo] = [0.55, 0.85];
+/** Meters from the road that such a wall takes */
+const WallWidth = 5;
+
+export const getHold = (slope: any): any => smoothstep(CliffFrom, CliffTo, slope).oneMinus();
+
+/** What grows where, by the meters to the nearest road, river, house or field and the rise per meter: 0 to 1 each */
+export function getForestShares(room: number, slope: number = 0): {trees: number; plants: number; edge: number} {
+	const hold = (1 - smooth(CliffFrom, CliffTo, slope)) * (room < WallWidth ? 1 - smooth(WallFrom, WallTo, slope) : 1);
+
 	return {
-		trees: smooth(2.2, 4, room),
-		plants: smooth(0.2, 0.8, room),
+		trees: smooth(2.2, 4, room) * hold,
+		plants: smooth(0.2, 0.8, room) * hold,
 		// Silvergrass, shrubs and flowers in the sun
 		edge: room > 0 ? 1 - smooth(4, 9, room) : 0
 	};
@@ -66,8 +77,8 @@ export function getForestLand(
 			const leaves = toLinear(groundTexture(land, 5, ground, 2.6).rgb).toVar();
 			const patches = groundNoise(at.div(7)).mul(0.6).add(groundNoise(at.div(1.7).add(19)).mul(0.4));
 			const mossy = smoothstep(0.5, 0.75, patches);
-			const humus = mix(leaves.mul(vec3(0.62, 0.52, 0.42)), leaves.g.mul(vec3(0.42, 0.6, 0.22)), mossy)
-				.mul(mix(float(1), float(0.6), under));
+			const humus = mix(leaves.mul(vec3(1.1, 0.88, 0.64)), leaves.g.mul(vec3(0.6, 0.78, 0.3)), mossy)
+				.mul(mix(float(1), float(0.8), under));
 			// Too far off for ferns and shrubs: the ground takes their color
 			const away = smoothstep(26, 62, distance).mul(0.88);
 			const green = vec3(0.052, 0.078, 0.022).mul(groundNoise(at.div(1.1)).mul(0.7).add(groundNoise(at.div(4.3)).mul(0.6)).add(0.25))

@@ -9,7 +9,7 @@ import Vec3 from "~/lib/math/Vec3";
 
 const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
-// The other models are pinned to an older commit of the library; moving that pin would change the town too
+// Named by its commit: these files came into the library after some of the versions the game was pinned to
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
 const Looks = 16;
@@ -71,16 +71,38 @@ const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new 
 	['Forearm.R.rotation', pitch(-0.35)]
 ]);
 
+export interface PeopleFiles {
+	maker: ReturnType<typeof Partmoor.createPeople>;
+	/** The one picture everybody's skin, hair and clothes are on */
+	picture: ImageBitmap;
+}
+
+let files: Promise<PeopleFiles> = null;
+
+/** What people are made from: downloaded once, for those on foot and those on scooters */
+export function loadPeopleFiles(): Promise<PeopleFiles> {
+	if (!files) {
+		files = fetchPeopleFiles();
+		files.catch(() => files = null);
+	}
+
+	return files;
+}
+
+async function fetchPeopleFiles(): Promise<PeopleFiles> {
+	const [male, female, webp] = await Promise.all(
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef))
+	);
+
+	return {
+		maker: Partmoor.createPeople({male, female}),
+		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
+	};
+}
+
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
 export default async function loadPeople(): Promise<People> {
-	const [male, female, webp, clips] = await Promise.all([
-		ModelLibrary.loadRemote(`${Data}male.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}female.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}people.webp`, DataRef),
-		ModelLibrary.loadRemote(Clips)
-	]);
-	const picture = await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
-	const maker = Partmoor.createPeople({male, female});
+	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
 	const motions = readMotions(clips, Frames);
 	const models: PersonModels[] = [];
 

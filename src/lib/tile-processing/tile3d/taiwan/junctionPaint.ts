@@ -55,7 +55,9 @@ const PlainGap: Record<number, number> = {3: 4, 2: 2};
 const MaxNear = 24;
 const MaxBend = 0.35;
 /** Two junctions with less than this between them are one: no room for a stop line */
-export const MinLink = 14;
+export const MinLink = 18;
+/** Of a short road between two junctions, what the other one needs */
+const FarSide = 8;
 /** The tile next door paints the same, so what crosses the border is whole */
 const Overhang = 40;
 
@@ -86,7 +88,7 @@ function getCrossing(start: RoadNode, known: Map<RoadNode, Set<RoadNode>>): Set<
 		known.set(node, crossing);
 
 		for (const arm of node.arms) {
-			const next = arm.rank > 1 ? getNextNode(arm, 80) : null;
+			const next = arm.rank > 1 ? getNextNode(arm, 80, true) : null;
 
 			if (next && isShortLink(arm, next)) {
 				crossing.add(next.node);
@@ -98,7 +100,7 @@ function getCrossing(start: RoadNode, known: Map<RoadNode, Set<RoadNode>>): Set<
 }
 
 /** Between two junctions, both of which stop the paint, with no room for a stop line */
-export function isShortLink(arm: Arm, next = getNextNode(arm, 80)): boolean {
+export function isShortLink(arm: Arm, next = getNextNode(arm, 80, true)): boolean {
 	return !!next && arm.node.isFull && next.node.isFull && next.distance - arm.near - (next.arm?.near ?? 0) < MinLink;
 }
 
@@ -193,6 +195,8 @@ export default function getJunctionPaint(
 	const crossings = new Map<RoadNode, Set<RoadNode>>();
 	/** Of each crossing, so that two of them never lie over each other */
 	const taken: Box[] = [];
+	/** Bars beyond the lanes, when all the others have their place */
+	const flares: (() => void)[] = [];
 
 	for (const node of network) {
 		if (
@@ -215,6 +219,8 @@ export default function getJunctionPaint(
 			arms.set(arm, {end: painted ?? arm.near + PlainGap[Math.min(arm.rank, bigArms > 2 ? 3 : 2)]});
 		}
 	}
+
+	flares.forEach(add => add());
 
 	return {paint, arms};
 
@@ -268,7 +274,7 @@ export default function getJunctionPaint(
 			addBar((i - (count - 1) / 2) * BarStep);
 		}
 
-		for (const direction of [-1, 1]) {
+		flares.push(() => [-1, 1].forEach(direction => {
 			for (let more = 1; more * BarStep <= MaxFlare; more++) {
 				const side = direction * ((count - 1) / 2 + more) * BarStep;
 				const outside = side + direction * (BarWidth / 2 + 0.15);
@@ -284,7 +290,7 @@ export default function getJunctionPaint(
 				addBar(side);
 				taken.push(bar);
 			}
-		}
+		}));
 
 		if (!hasStop) {
 			return start + BarLength + 0.3;
@@ -298,7 +304,7 @@ export default function getJunctionPaint(
 		const laneWidth = half * 2 / (incoming + outgoing);
 		const getLane = (i: number): number => inner + laneWidth * (i + 0.5);
 		const canFit = (end: number): boolean => {
-			const path = start + end < room ? getArmPath(arm, start, start + end) : [];
+			const path = start + end < room - FarSide ? getArmPath(arm, start, start + end) : [];
 
 			return path.length > 1 && path.every(point => getBendAway(point, at(0, 0), at(10, 0)) < MaxBend);
 		};

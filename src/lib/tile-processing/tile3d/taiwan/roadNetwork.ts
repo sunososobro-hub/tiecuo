@@ -137,7 +137,16 @@ export default function getRoadNetwork(roads: NetworkRoad[], signals: Point[]): 
 	return all;
 }
 
-/** The middle of the road from `from` to `to` meters along an arm, on through plain bends; shorter where the next junction comes first */
+/** The way on after an arm: past a bend, and where the road goes on through a junction as if there were none */
+function getOnward({node, to, rank}: Arm, isPastMouths: boolean): Arm {
+	if (to.arms.length === 2 || isPastMouths && !to.isFull && rank === to.rank) {
+		return to.arms.find(other => other.to !== node && (to.arms.length === 2 || other.rank === rank));
+	}
+
+	return null;
+}
+
+/** The middle of the road from `from` to `to` meters along an arm, on through bends and past side streets; shorter where the next junction comes first */
 export function getArmPath(arm: Arm, from: number, to: number): Point[] {
 	const path: Point[] = [];
 	let done = 0;
@@ -163,7 +172,7 @@ export function getArmPath(arm: Arm, from: number, to: number): Point[] {
 			path.push([next.x, next.z]);
 		}
 
-		const onward = next.arms.length === 2 ? next.arms.find(other => other.to !== node) : null;
+		const onward = getOnward(current, true);
 
 		if (!onward || done > 200) {
 			return path;
@@ -174,7 +183,7 @@ export function getArmPath(arm: Arm, from: number, to: number): Point[] {
 }
 
 /** The next junction or end of the road along an arm, and how far it is. Null further away than `limit` */
-export function getNextNode(arm: Arm, limit: number): {node: RoadNode; arm: Arm; distance: number} {
+export function getNextNode(arm: Arm, limit: number, isPastMouths: boolean = false): {node: RoadNode; arm: Arm; distance: number} {
 	let current = arm;
 	let distance = 0;
 
@@ -186,15 +195,12 @@ export function getNextNode(arm: Arm, limit: number): {node: RoadNode; arm: Arm;
 		}
 
 		const next = current.to;
+		const onward = getOnward(current, isPastMouths);
 
-		if (next.arms.length !== 2) {
+		if (!onward) {
 			return {node: next, arm: next.arms.find(back => back.to === current.node), distance};
 		}
 
-		current = next.arms.find(other => other.to !== current.node);
-
-		if (!current) {
-			return null;
-		}
+		current = onward;
 	}
 }

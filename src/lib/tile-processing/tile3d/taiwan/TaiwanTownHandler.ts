@@ -15,7 +15,6 @@ import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
-import {getRoadUV} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";

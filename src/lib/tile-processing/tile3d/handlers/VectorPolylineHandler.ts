@@ -104,7 +104,8 @@ export default class VectorPolylineHandler implements Handler {
 			this.descriptor.lanesBackward,
 			this.descriptor.width,
 			this.mercatorScale,
-			this.osmReference?.id ?? 0
+			this.osmReference?.id ?? 0,
+			this.descriptor.hasCenterLine !== false
 		);
 		const {vertices, vertexAdjacentToStart, vertexAdjacentToEnd} = this.getPathBuilderVertices();
 
@@ -273,7 +274,8 @@ export default class VectorPolylineHandler implements Handler {
 		lanesBackward: number,
 		width: number,
 		mercatorScale: number,
-		seed: number
+		seed: number,
+		hasCenterLine: boolean
 	): {
 		textureId: number;
 		widthScale: number;
@@ -323,7 +325,7 @@ export default class VectorPolylineHandler implements Handler {
 				break;
 			}
 			case 'roadway': {
-				const uvXParams = getRoadUV(lanesForward, lanesBackward, seed);
+				const uvXParams = getRoadUV(lanesForward, lanesBackward, seed, hasCenterLine);
 				params[0].uvMinX = uvXParams.minX;
 				params[0].uvMaxX = uvXParams.maxX;
 				params[0].uvFollowRoad = true;

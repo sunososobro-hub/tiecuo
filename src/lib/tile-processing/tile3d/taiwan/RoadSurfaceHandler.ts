@@ -6,6 +6,7 @@ import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builder
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -13,8 +14,8 @@ import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import getDividers, {Strip} from "~/lib/tile-processing/tile3d/taiwan/dividers";
 import getRoadShape, {Piece, RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
 import {getRank, NetworkRoad, Point} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
-import {getArea, getPieces, getRings, getStrip, grow} from "~/lib/tile-processing/tile3d/taiwan/polygons";
-import {getKerbMesh, getWantedLines, KerbHeight, KerbMesh, KerbWidth} from "~/lib/tile-processing/tile3d/taiwan/kerbs";
+import {close, getPieces, getRings, getStrip, grow, round, unite} from "~/lib/tile-processing/tile3d/taiwan/polygons";
+import {getKerbMesh, getWallMesh, getWantedLines, KerbHeight, KerbMesh, KerbWidth} from "~/lib/tile-processing/tile3d/taiwan/kerbs";
 
 // The surface of the roads of a tile as one: corners, junctions, paint, dividers and kerbs (issue #197).
 // The rules are explained in docs/map-rules.md. All sizes are in meters
@@ -23,11 +24,16 @@ const TileSize = 611.4962158203125;
 const HardMaterials = ['asphalt', 'concrete'];
 /** A big road has a kerb where buildings stand this near */
 const TownReach = 45;
-/** Dividers from this width on have a hedge, this much narrower than they are */
-const HedgeMinWidth = 1.2;
-const HedgeMargin = 0.7;
-const HedgeHeight = 0.6;
-const Hedge = {textureScaleX: 3, textureScaleY: 3};
+const TramHalfWidth = 1.5;
+/** Tracks that stay on a road for longer than this do not cross it: they lie on a viaduct above it */
+const LevelCrossing = 40;
+/** Two dividers with a gap up to twice this between them are one */
+const IslandJoint = 1.2;
+/** Grass between the edge of a divider and its hedge; a narrow divider has none */
+const HedgeMargin = 0.5;
+const HedgeCorner = 0.15;
+const HedgeHeight = 0.75;
+const HedgeTextureSize = 3;
 
 export default class RoadSurfaceHandler implements Handler {
 	public readonly shape: RoadShape;
@@ -50,9 +56,15 @@ export default class RoadSurfaceHandler implements Handler {
 				lanesBackward: descriptor.lanesBackward ?? 1
 			}));
 
-		const {fills, islands} = getDividers(this.roads.filter(({roadClass}) => getRank(roadClass) > 1).map(road => ({
-			...road, oneway: road.lanesBackward === 0 ? 1 : road.lanesForward === 0 ? -1 : 0
-		})), this.size);
+		const {fills, islands} = getDividers([
+			...this.roads.filter(({roadClass}) => getRank(roadClass) > 1).map(road => ({
+				...road, oneway: road.lanesBackward === 0 ? 1 : road.lanesForward === 0 ? -1 : 0
+			})),
+			// Trams run where the divider would be
+			...collection.polylines.filter(({descriptor}) => descriptor.pathType === 'tramway').map(({nodes}) => ({
+				points: nodes.map(toMeters), halfWidth: TramHalfWidth, roadClass: 'tramway'
+			}))
+		], this.size);
 
 		this.islands = islands;
 		this.shape = getRoadShape({
@@ -60,10 +72,36 @@ export default class RoadSurfaceHandler implements Handler {
 			walls: collection.areas
 				.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map(toMeters)),
-			signals: collection.nodes.filter(({descriptor}) => <string>descriptor.type === 'trafficSignals').map(toMeters),
+			signals: collection.nodes.filter(({descriptor}) => descriptor.type === 'trafficSignals').map(toMeters),
 			middles: fills,
 			size: this.size
 		});
+	}
+
+	/** The map does not tell a viaduct from tracks on the ground, but the metro does not run along the middle of a street */
+	public isViaduct({descriptor, nodes}: VectorPolyline): boolean {
+		if (descriptor.pathType !== 'railway') {
+			return false;
+		}
+
+		let onRoad = 0;
+
+		for (let i = 1; i < nodes.length; i++) {
+			const [a, b] = [nodes[i - 1], nodes[i]].map(({x, y}): Point => [x / this.scale, y / this.scale]);
+			const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);
+
+			for (let j = 0; j < steps; j++) {
+				const t = (j + 0.5) / steps;
+
+				onRoad = this.shape.getDepth(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > 0 ? onRoad + 5 : 0;
+
+				if (onRoad > LevelCrossing) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	public setRoadGraph(): void {
@@ -117,40 +155,33 @@ export default class RoadSurfaceHandler implements Handler {
 
 	private createDividers(): Tile3DFeature[] {
 		const features: Tile3DFeature[] = [];
+		// Pieces of one divider, along the pieces of road the map has, become one
+		const islands = close(unite(this.islands.flatMap(({line, width}) => getStrip(line, width, 'round'))), IslandJoint);
+		const hedges = round(grow(islands, -HedgeMargin), HedgeCorner);
+		const isInTile = (point: Point): boolean => this.isInTile(point);
 
-		for (const {line, width} of this.islands) {
-			const outline = getStrip(line, width, 'round');
+		features.push(this.createMesh(getKerbMesh(getWantedLines(getRings(islands), isInTile), true)));
 
-			features.push(this.createMesh(getKerbMesh(getWantedLines(getRings(outline), point => this.isInTile(point)), true)));
+		for (const piece of getPieces(grow(islands, -KerbWidth))) {
+			features.push(this.createTop(piece, KerbHeight * 0.9, ProjectedTextures.ManicuredGrass, 4));
+		}
 
-			for (const piece of getPieces(grow(outline, -KerbWidth))) {
-				const top = this.createBuilder(piece, 0);
+		features.push(this.createMesh(
+			getWallMesh(getWantedLines(getRings(hedges), isInTile), HedgeHeight, HedgeTextureSize), ProjectedTextures.Hedge
+		));
 
-				top.addPolygon({
-					height: KerbHeight * 0.9 * this.scale,
-					textureId: width < HedgeMinWidth ? ProjectedTextures.Concrete : ProjectedTextures.ManicuredGrass,
-					uvScale: 4 * this.scale
-				});
-				features.push(this.toHugging(top));
-			}
-
-			if (width >= HedgeMinWidth) {
-				const hedge = this.createBuilder({outer: line, holes: []}, 0, true);
-
-				hedge.addExtrudedPath({
-					width: Math.min(1.4, width - HedgeMargin) * this.scale,
-					height: (KerbHeight + HedgeHeight) * this.scale,
-					textureId: ProjectedTextures.Hedge,
-					...Hedge
-				});
-				features.push(this.toHugging(hedge));
-			}
+		for (const piece of getPieces(hedges)) {
+			features.push(this.createTop(piece, HedgeHeight, ProjectedTextures.Hedge, HedgeTextureSize));
 		}
 
 		return features;
 	}
 
-	private toHugging(builder: Tile3DProjectedGeometryBuilder): Tile3DHuggingGeometry {
+	private createTop(piece: Piece, height: number, textureId: number, textureSize: number): Tile3DHuggingGeometry {
+		const builder = this.createBuilder(piece, 0);
+
+		builder.addPolygon({height: height * this.scale, textureId, uvScale: textureSize * this.scale});
+
 		return {...builder.getGeometry(), type: 'hugging'};
 	}
 
@@ -200,7 +231,7 @@ export default class RoadSurfaceHandler implements Handler {
 		});
 	}
 
-	private createMesh({position, uv, normal}: KerbMesh): Tile3DHuggingGeometry {
+	private createMesh({position, uv, normal}: KerbMesh, textureId: number = ProjectedTextures.Concrete): Tile3DHuggingGeometry {
 		const positionBuffer = new Float32Array(position.map(v => v * this.scale));
 		const boundingBox = new AABB3D();
 
@@ -214,7 +245,7 @@ export default class RoadSurfaceHandler implements Handler {
 			positionBuffer,
 			normalBuffer: new Float32Array(normal),
 			uvBuffer: new Float32Array(uv),
-			textureIdBuffer: new Uint8Array(position.length / 3).fill(ProjectedTextures.Concrete)
+			textureIdBuffer: new Uint8Array(position.length / 3).fill(textureId)
 		};
 	}
 }

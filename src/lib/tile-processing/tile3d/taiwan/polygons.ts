@@ -55,6 +55,9 @@ export function grow(area: Area, distance: number, isRound: boolean = true): Are
 /** Inner corners get this radius, and gaps narrower than twice that are closed */
 export const close = (area: Area, radius: number): Area => grow(grow(area, radius), -radius);
 
+/** Outer corners get this radius, and what is narrower than twice that goes */
+export const round = (area: Area, radius: number): Area => grow(grow(area, -radius), radius);
+
 /** A strip along a line, half to each side */
 export function getStrip(line: Point[], width: number, ends: 'flat' | 'round' = 'flat'): Area {
 	const offset = new ClipperOffset(2, ArcError);

@@ -19,8 +19,12 @@ const TaperRate = 5;
 const WallGap = 0.4;
 /** The edge line of a big road stops across the mouth of a side street: this far into it */
 const MouthReach = 0.6;
-const CellSize = 25;
+const RowSize = 5;
 const DepthReach = 3;
+/** What is further out of the tile than this is left to the tile next door */
+const Overhang = 40;
+
+const isNear = ([x, z]: Point, size: number): boolean => x > -Overhang && z > -Overhang && x < size + Overhang && z < size + Overhang;
 
 export interface RoadShapeInput {
 	roads: NetworkRoad[];
@@ -80,7 +84,7 @@ function getTapers(network: RoadNode[]): Point[][] {
 /** The part of an arm without lane lines */
 function getBareStrip(arm: Arm, paint: ArmPaint | undefined): Area {
 	const {node, road} = arm;
-	const next = getNextNode(arm, 90);
+	const next = getNextNode(arm, 80, true);
 	let from = 0;
 	let to = paint?.end ?? arm.near;
 
@@ -105,20 +109,38 @@ function getBareStrip(arm: Arm, paint: ArmPaint | undefined): Area {
 
 /** Meters to the edge of what is paved, negative outside it, up to `DepthReach` either way */
 function createDepthTest(area: Area): (x: number, z: number) => number {
+	type Edge = [number, number, number, number];
 	// Edges filed by row: a line to the north crosses an odd number of them from inside
-	const rows = new Map<number, [Point, Point][]>();
-	const edges = new Grid<[Point, Point]>();
+	const rows = new Map<number, Edge[]>();
+	/** And by the squares they come close to */
+	const cells = new Map<number, Edge[]>();
+	const file = (map: Map<number, Edge[]>, key: number, edge: Edge): void => {
+		const list = map.get(key);
+
+		if (!list) {
+			map.set(key, [edge]);
+		} else if (list[list.length - 1] !== edge) {
+			list.push(edge);
+		}
+	};
+	const getKey = (x: number, z: number): number => Math.floor(x / DepthReach) * 100000 + Math.floor(z / DepthReach);
 
 	for (const ring of getRings(area)) {
 		for (let i = 1; i < ring.length; i++) {
-			const edge: [Point, Point] = [ring[i - 1], ring[i]];
-			const [low, high] = [edge[0][1], edge[1][1]].sort((a, b) => a - b);
+			const [[ax, az], [bx, bz]] = [ring[i - 1], ring[i]];
+			const edge: Edge = [ax, az, bx, bz];
+			const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / DepthReach);
 
-			edges.addAround(edge, edge, DepthReach);
+			for (let row = Math.floor(Math.min(az, bz) / RowSize); row <= Math.floor(Math.max(az, bz) / RowSize); row++) {
+				file(rows, row, edge);
+			}
 
-			for (let row = Math.floor(low / CellSize); row <= Math.floor(high / CellSize); row++) {
-				rows.set(row, rows.get(row) ?? []);
-				rows.get(row).push(edge);
+			for (let j = 0; j <= steps; j++) {
+				const [x, z] = [ax + (bx - ax) * j / steps, az + (bz - az) * j / steps];
+
+				for (let n = 0; n < 9; n++) {
+					file(cells, getKey(x + (n % 3 - 1) * DepthReach, z + (Math.floor(n / 3) - 1) * DepthReach), edge);
+				}
 			}
 		}
 	}
@@ -127,13 +149,13 @@ function createDepthTest(area: Area): (x: number, z: number) => number {
 		let sign = -1;
 		let distance = DepthReach;
 
-		for (const [[ax, az], [bx, bz]] of rows.get(Math.floor(z / CellSize)) ?? []) {
+		for (const [ax, az, bx, bz] of rows.get(Math.floor(z / RowSize)) ?? []) {
 			if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) {
 				sign = -sign;
 			}
 		}
 
-		for (const [[ax, az], [bx, bz]] of edges.find(x, z, x, z)) {
+		for (const [ax, az, bx, bz] of cells.get(getKey(x, z)) ?? []) {
 			const [dx, dz] = [bx - ax, bz - az];
 			const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
 
@@ -144,48 +166,85 @@ function createDepthTest(area: Area): (x: number, z: number) => number {
 	};
 }
 
+/** A line cut down to the part that passes a place, with whole segments */
+function getNearPart(points: Point[], x: number, z: number, reach: number): Point[] {
+	let [first, last] = [-1, -1];
+
+	for (let i = 1; i < points.length; i++) {
+		const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+
+		if (Math.min(ax, bx) < x + reach && Math.max(ax, bx) > x - reach && Math.min(az, bz) < z + reach && Math.max(az, bz) > z - reach) {
+			first = first === -1 ? i - 1 : first;
+			last = i;
+		}
+	}
+
+	return first === -1 ? [] : points.slice(first, last + 1);
+}
+
+/** What has to be paved between the roads around one junction to give it round corners and no holes */
+function getCorners({x, z, arms, rank}: RoadNode, roads: Grid<NetworkRoad>, middles: Strip[], walls: Grid<Point[]>): Area {
+	const radius = rank === 3 ? BigRadius : SmallRadius;
+	const reach = Math.max(...arms.map(arm => Math.hypot(Math.min(arm.near, 15), arm.road.halfWidth))) + radius * 1.5;
+	const outer = reach + radius * 2;
+	const around: [number, number, number, number] = [x - outer, z - outer, x + outer, z + outer];
+	const strips: Area[] = [[], []];
+
+	for (const {points, halfWidth, roadClass} of roads.find(...around)) {
+		const part = getNearPart(points, x, z, outer + halfWidth);
+
+		if (part.length > 1) {
+			strips[getRank(roadClass) === 3 ? 1 : 0].push(...getStrip(part, halfWidth * 2));
+		}
+	}
+
+	for (const {line, width} of middles) {
+		const part = getNearPart(line, x, z, outer);
+
+		if (part.length > 1) {
+			strips[1].push(...getStrip(part, width));
+		}
+	}
+
+	const all = unite(...strips);
+	const rounded = unite(close(all, SmallRadius), rank === 3 && strips[1].length > 0 ? close(unite(strips[1]), BigRadius) : []);
+	const corners = subtract(intersect(rounded, getDisc([x, z], reach)), all);
+	const outlines = corners.length === 0 ? [] : Array.from(walls.find(x - reach, z - reach, x + reach, z + reach));
+
+	// A hair's breadth over the roads, which rounding would leave open between them
+	return grow(outlines.length === 0 ? corners : subtract(corners, grow(getArea(outlines), WallGap, false)), 0.01, false);
+}
+
 export default function getRoadShape({roads, walls, signals, middles, size}: RoadShapeInput): RoadShape {
 	const network = getRoadNetwork(roads, signals);
 	const getStrips = (wanted: NetworkRoad[]): Area => wanted.flatMap(({points, halfWidth}) => getStrip(points, halfWidth * 2));
 	const middleArea = unite(middles.flatMap(({line, width}) => getStrip(line, width)));
 	const joined = roads.filter(({roadClass}) => getRank(roadClass) > 0);
-	const big = unite(getStrips(joined.filter(({roadClass}) => getRank(roadClass) === 3)), middleArea);
-	const strips = unite(getStrips(joined), middleArea, getArea(getTapers(network)));
+	const roadGrid = new Grid<NetworkRoad>();
+	const wallGrid = new Grid<Point[]>();
+
+	joined.forEach(road => road.points.slice(1).forEach((b, i) => roadGrid.addAround(road, [road.points[i], b], road.halfWidth)));
+	walls.filter(outline => outline.length > 2).forEach(outline => wallGrid.addAround(outline, outline, WallGap));
 
 	// Corners are only rounded where roads meet: two roads side by side keep what is between them
-	const junctions = network.filter(({arms}) => arms.length > 2);
-	const reach = unite(junctions.flatMap(({x, z, arms, rank}) => getDisc(
-		[x, z], Math.max(...arms.map(arm => Math.hypot(Math.min(arm.near, 15), arm.road.halfWidth))) + (rank === 3 ? BigRadius : SmallRadius) * 1.5
-	)));
-	const rounded = unite(close(strips, SmallRadius), close(big, BigRadius));
-	const isNearJunction = getNearTest(junctions, 40);
-	const wallArea = grow(getArea(walls.filter(outline => outline.some(isNearJunction))), WallGap, false);
-	const corners = subtract(subtract(intersect(rounded, reach), strips), wallArea);
-	const paved = unite(strips, corners);
+	const corners = network.filter(({arms, x, z}) => arms.length > 2 && isNear([x, z], size))
+		.flatMap(node => getCorners(node, roadGrid, middles, wallGrid));
+	const paved = unite(getStrips(joined), middleArea, getArea(getTapers(network)), corners);
 	const getDepth = createDepthTest(paved);
 
 	const paint = getJunctionPaint(network, (x, z) => getDepth(x, z) > 0, size);
 	const cleared = unite(network.filter(({arms, rank}) => arms.length > 2 && rank > 1).flatMap(({arms}) =>
 		arms.filter(arm => arm.rank > 1).flatMap(arm => getBareStrip(arm, paint.arms.get(arm)))
 	));
-	const bare = unite(intersect(grow(corners, 0.2, false), paved), cleared, middleArea);
+	const bare = intersect(unite(grow(unite(corners), 0.2, false), cleared, middleArea), paved);
 	// Motorways cross on their own level, or join by a ramp: no edge there either
-	const all = unite(paved, getStrips(roads.filter(({roadClass}) => getRank(roadClass) === 0)));
+	const motorways = getStrips(roads.filter(({roadClass}) => getRank(roadClass) === 0));
 
 	return {
 		bare: getPieces(bare),
 		paint: paint.paint,
-		outlines: getRings(all),
+		outlines: getRings(motorways.length > 0 ? unite(paved, motorways) : paved),
 		network,
 		getDepth
 	};
-}
-
-function getNearTest(nodes: RoadNode[], distance: number): (point: Point) => boolean {
-	const grid = new Grid<RoadNode>();
-
-	nodes.forEach(node => grid.add(node, node.x, node.z, node.x, node.z));
-
-	return ([x, z]) => Array.from(grid.find(x - distance, z - distance, x + distance, z + distance))
-		.some(node => Math.hypot(node.x - x, node.z - z) < distance);
 }

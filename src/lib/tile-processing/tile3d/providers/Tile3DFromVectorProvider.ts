@@ -93,13 +93,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			mappedLots = mappedLots.concat(street.lots);
 			// Not extruded, but poles and scooters keep clear of them
 			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
+			roadSurface = new RoadSurfaceHandler(vectorTile, scale);
+			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
 		}
 
 		// Replaced houses are not extruded, but still count as buildings for the town around them
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
 
 		if (isInTaiwan(lat, lon)) {
-			roadSurface = new RoadSurfaceHandler(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
 		}
 

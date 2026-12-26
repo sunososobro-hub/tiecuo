@@ -93,11 +93,37 @@ export function getKerbMesh(lines: Point[][], isInward: boolean = false): KerbMe
 	return mesh;
 }
 
+/** Upright along lines that have the inside on their left */
+export function getWallMesh(lines: Point[][], height: number, textureSize: number): KerbMesh {
+	const mesh: KerbMesh = {position: [], uv: [], normal: []};
+
+	for (const line of lines) {
+		let along = 0;
+
+		for (let i = 1; i < line.length; i++) {
+			const [[ax, az], [bx, bz]] = [line[i - 1], line[i]];
+			const length = Math.hypot(bx - ax, bz - az);
+
+			if (length > 0) {
+				addQuad(
+					mesh, [ax, 0, az], [bx, 0, bz], [bx, height, bz], [ax, height, az],
+					[(bz - az) / length, 0, -(bx - ax) / length], along, along + length, height, textureSize
+				);
+			}
+
+			along += length;
+		}
+	}
+
+	return mesh;
+}
+
 function addQuad(
-	{position, uv, normal}: KerbMesh, a: number[], b: number[], c: number[], d: number[], n: number[], from: number, to: number, across: number
+	{position, uv, normal}: KerbMesh, a: number[], b: number[], c: number[], d: number[], n: number[], from: number, to: number, across: number,
+	textureSize: number = TextureSize
 ): void {
 	position.push(...a, ...b, ...c, ...a, ...c, ...d);
-	uv.push(...[[from, 0], [to, 0], [to, across], [from, 0], [to, across], [from, across]].flat().map(v => v / TextureSize));
+	uv.push(...[[from, 0], [to, 0], [to, across], [from, 0], [to, across], [from, across]].flat().map(v => v / textureSize));
 
 	for (let i = 0; i < 6; i++) {
 		normal.push(...n);

@@ -6,7 +6,7 @@ const weapon = more => ({...BLOW, ...more});
 const PISTOL = weapon({cost: 0, rest: .6, reach: 15, arc: .12, falls: 1, push: .3, noise: 45, shot: true}), ROUNDS = 12;
 /** The long gun of the barracks: the whole street in reach and the whole street hears it, slow to work and few rounds */
 const RIFLE = weapon({cost: 0, rest: 1.4, reach: 40, arc: .08, falls: 1, push: .6, noise: 80, shot: true}), RIFLE_ROUNDS = 5;
-export const WEAPONS = {球棒: weapon({cost: 28, rest: .8, reach: 2, push: .7, falls: 2, noise: 18}), 棍子: weapon({cost: 24, rest: .65, reach: 2.1, push: .8}), 菜刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 手槍: PISTOL, 步槍: RIFLE};
+export const WEAPONS = {球棒: weapon({cost: 28, rest: .8, reach: 2, push: .7, falls: 2, noise: 18}), 棍子: weapon({cost: 24, rest: .65, reach: 2.1, push: .8}), 菜刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 柴刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 手槍: PISTOL, 步槍: RIFLE};
 
 /** Puts what a house holds into its rooms (`room.weapon`). There is only what is put here: nothing comes back */
 export function stash(rooms, seed) {

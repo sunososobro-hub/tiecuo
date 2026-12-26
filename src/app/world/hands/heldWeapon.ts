@@ -34,6 +34,7 @@ const Weapons = 'styles/modern/lowpoly/weapons/';
 const Guns = 'styles/modern/realistic/weapons/';
 
 export const HeldFiles: Record<ArmKind, HeldWeapon> = {
+	billhook: {file: 'styles/taiwan/realistic/weapons/billhook.glb', grip: [0, 0.075, 0], roughness: 0.55},
 	knife: {file: `${Weapons}cleaver.glb`, grip: [0, 0.055, 0], roughness: 0.45},
 	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, 0.09, 0], roughness: 0.6},
 	tool: {file: `${Weapons}stick.glb`, grip: [0, 0.11, 0], roughness: 0.8},
@@ -56,14 +57,16 @@ interface Stroke {
 }
 
 // The arm always comes from below: the model of it ends at the elbow, which must stay out of sight
-const Strokes: Record<'knife' | 'bat' | 'tool', Stroke> = {
-	knife: {
-		rest: {at: [0.21, -0.2, -0.46], turn: [0.3, 0.28, 0.12]},
-		back: {at: [0.22, -0.05, -0.4], turn: [0.95, 0.1, -0.2]},
-		through: {at: [0.05, -0.2, -0.62], turn: [0.05, 0.42, 0.5]},
-		lean: [0.35, 0, 1.15],
-		seconds: 0.42
-	},
+const Chop: Stroke = {
+	rest: {at: [0.21, -0.2, -0.46], turn: [0.3, 0.28, 0.12]},
+	back: {at: [0.22, -0.05, -0.4], turn: [0.95, 0.1, -0.2]},
+	through: {at: [0.05, -0.2, -0.62], turn: [0.05, 0.42, 0.5]},
+	lean: [0.35, 0, 1.15],
+	seconds: 0.42
+};
+const Strokes: Record<'billhook' | 'knife' | 'bat' | 'tool', Stroke> = {
+	billhook: Chop,
+	knife: Chop,
 	bat: {
 		rest: {at: [0.24, -0.23, -0.46], turn: [0.25, 0.25, 0.28]},
 		back: {at: [0.27, -0.08, -0.4], turn: [0.8, -0.1, -0.55]},

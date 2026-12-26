@@ -11,7 +11,7 @@ export const PlantSources: readonly string[] = ['tree', 'shrubbery', 'flowerPot'
 /** How far each level of detail is drawn, in metres: near, middle, far (pots have no far one). Trees become flat pictures beyond the last */
 export const PlantDistances: Record<PlantGroup, number[]> = {
 	tree: [30, 130, 500],
-	bush: [20, 60, 250],
+	bush: [20, 60, 350],
 	pot: [18, 100]
 };
 

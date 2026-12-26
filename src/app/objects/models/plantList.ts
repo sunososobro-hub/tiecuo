@@ -1,6 +1,7 @@
 /**
  * The one list of the plants on the map: which model of meshmoor stands for what. To put in better ones, change a name
  * or `ref` (the commit of meshmoor they are taken from) here and every one on the map is replaced.
+ * After a change run tools/plants.mjs, which bundles the same files for when R2 is down.
  * Every name is <root><name>.glb with _mid and, but for pots, _far; one material with one cut-out picture each.
  */
 export default {

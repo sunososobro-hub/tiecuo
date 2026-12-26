@@ -133,6 +133,13 @@ const Config = {
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
+		},
+		bodycam: {
+			label: '密錄器鏡頭（第一人稱）',
+			status: ['off', 'on'],
+			statusLabels: ['關', '開'],
+			statusDefault: 'on',
+			category: 'graphics'
 		}
 	} as SettingsSchema,
 	// Finding supplies only; map tiles come from our own map below, not Overpass (#80)

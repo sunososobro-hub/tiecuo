@@ -39,6 +39,8 @@ export interface ViewUniforms {
 	time: any;
 	windowLight: any;
 	windowGlow: any;
+	windowLit: any;
+	wallNight: any;
 	/** Rain on the streets, 0..1. Nothing sets it yet */
 	wetness: any;
 	/** Points to the sun */
@@ -59,6 +61,8 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		time: uniform(0).setGroup(renderGroup),
 		windowLight: uniform(0).setGroup(renderGroup),
 		windowGlow: uniform(Tuning.light.windowGlow).setGroup(renderGroup),
+		windowLit: uniform(Tuning.light.windowLit).setGroup(renderGroup),
+		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
@@ -372,10 +376,23 @@ export default class MapMaterials {
 			If(view.windowLight.greaterThan(0), () => {
 				const window = vec2(floor(place.x.add(floor(place.y).mul(3)).mul(0.25)), floor(place.y));
 				const noise = groundHash(window.add(500)).toVar();
-				const isLit = step(view.windowLight.mul(0.5).oneMinus(), noise);
+				// Some floors are busier than others, so that the lit windows do not make an even grid
+				const busy = groundHash(vec2(floor(window.x.div(3)), window.y).add(90)).add(0.5);
+				const isLit = step(view.windowLight.mul(view.windowLit).mul(busy).oneMinus(), noise);
+				// Warm, plain and a few cold lamps; most of them dim, so that none burns out to white
+				const hue = groundHash(window.add(130)).toVar();
+				const lamp = mix(mix(vec3(1, 0.62, 0.3), vec3(1, 0.84, 0.6), smoothstep(0.35, 0.65, hue)),
+					vec3(0.62, 0.76, 1), step(0.85, hue));
+				const bright = groundHash(window.add(210));
 
 				glow.assign(texture(houses.texture, place).depth(int(layers.w.round())).grad(dx, dy).rgb
-					.mul(vec3(1, 0.9, 0.7)).mul(isLit).mul(fract(noise.mul(10)).mul(0.6).add(0.4)));
+					.mul(lamp).mul(isLit).mul(bright.mul(bright).mul(0.6).add(0.15)));
+
+				// A little of the town's light on the walls, so that a tower keeps its shape against the sky
+				const wall = toLinear(texture(houses.texture, place).depth(int(layers.x.round())).grad(dx, dy).rgb);
+
+				glow.addAssign(wall.add(0.04).mul(vec3(0.55, 0.68, 1)).mul(view.wallNight)
+					.mul(view.windowLight).div(view.windowGlow.max(0.001)));
 			});
 
 			return glow.mul(view.windowGlow);

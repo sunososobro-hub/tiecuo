@@ -461,6 +461,8 @@ export default class ThreeRenderSystem extends System {
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		this.view.windowGlow.value = Tuning.light.windowGlow;
+		this.view.windowLit.value = Tuning.light.windowLit;
+		this.view.wallNight.value = Tuning.light.wallNight;
 		updateMaterialScale();
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner

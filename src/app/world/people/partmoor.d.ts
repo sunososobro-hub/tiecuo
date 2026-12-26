@@ -15,7 +15,27 @@ interface PartmoorPerson {
 	bones: {name: string; parent: number; at: number[]; position: number[]}[];
 }
 
+/** Work that is spread over frames */
+interface PartmoorBudget {
+	/** Steps or jobs that are left */
+	readonly size: number;
+	/** One step, or a generator with a step up to each `yield`. Lowest order first; the same key takes the place of the old one */
+	add(work: () => unknown, options?: {order?: number; key?: unknown}): void;
+	drop(key: unknown): boolean;
+	run(milliseconds?: number): number;
+}
+
+/** Builds shaders and sends vertices beside the game, not in the frame that draws them first */
+interface PartmoorWarmup {
+	/** Something is still on its way */
+	readonly busy: boolean;
+	/** For what is not in the scene yet. One after the other, never fails */
+	prepare(object: any): Promise<void>;
+}
+
 declare const Partmoor: {
+	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
 		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
 	};

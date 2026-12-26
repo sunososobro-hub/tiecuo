@@ -117,20 +117,28 @@ export default class BuiltUpLand {
 		const first = slot * Size * Size;
 
 		for (let y = 0; y < Size; y++) {
+			const row = y * Size;
+			const above = y > 0 ? row - Size : row;
+			const below = y < Size - 1 ? row + Size : row;
+
 			for (let x = 0; x < Size; x++) {
-				let value = 0;
+				const left = x > 0 ? x - 1 : x;
+				const right = x < Size - 1 ? x + 1 : x;
+				let value = pixels[(row + x) * 4];
 
-				for (let dy = -1; dy <= 1; dy++) {
-					for (let dx = -1; dx <= 1; dx++) {
-						const column = Math.min(Size - 1, Math.max(0, x + dx));
-						const row = Math.min(Size - 1, Math.max(0, y + dy));
-						const fade = dx && dy ? FadeDiagonal : (dx || dy ? FadeStraight : 0);
+				// nothing around it can be more
+				if (value < 255) {
+					const straight = Math.max(
+						pixels[(above + x) * 4], pixels[(below + x) * 4], pixels[(row + left) * 4], pixels[(row + right) * 4]
+					);
+					const diagonal = Math.max(
+						pixels[(above + left) * 4], pixels[(above + right) * 4], pixels[(below + left) * 4], pixels[(below + right) * 4]
+					);
 
-						value = Math.max(value, pixels[(row * Size + column) * 4] - fade);
-					}
+					value = Math.max(value, straight - FadeStraight, diagonal - FadeDiagonal);
 				}
 
-				out[first + y * Size + x] = value;
+				out[first + row + x] = value;
 			}
 		}
 	}

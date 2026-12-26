@@ -25,6 +25,8 @@ interface QueueItem {
 export default class TileSystem extends System {
 	public readonly tiles: Map<string, Tile> = new Map();
 	private readonly queue: QueueItem[] = [];
+	/** Tiles the workers have finished. One in every frame is unpacked */
+	private readonly arrived: (() => void)[] = [];
 	private cameraFrustum: Frustum;
 	private objectsManager: TileObjectsSystem;
 	public enableTerrainHeight: boolean = true;
@@ -80,10 +82,10 @@ export default class TileSystem extends System {
 					return;
 				}
 
-				const instancedObjects = this.systemManager.getSystem(SceneSystem).objects.instancedObjects;
-				measure('收圖磚', () => {
-					tile.load(tileData);
-					tile.updateInstancesBoundingBoxes(instancedObjects);
+				this.arrived.push(() => {
+					if (!tile.disposed) {
+						tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
+					}
 				});
 			}
 		});
@@ -171,6 +173,7 @@ export default class TileSystem extends System {
 		}
 
 		this.removeCulledTiles();
+		measure('收圖磚', () => this.arrived.shift()?.());
 	}
 
 	private updateTiles(): void {

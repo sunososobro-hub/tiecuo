@@ -1,3 +1,5 @@
+import '../../../partmoor/budget.js';
+import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import {densityFogFactor, float, fog, Fn, mix, normalize, positionWorldDirection, pow, smoothstep, uniform} from 'three/tsl';
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
@@ -10,6 +12,7 @@ import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
+import ModelManager from "~/app/objects/models/ModelManager";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
@@ -57,6 +60,9 @@ const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
 const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
+/** Long enough for the nearest shadow map to be drawn anew at any quality */
+const SampleFrames = 4;
+
 const LandPictures = [
 	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'
 ];
@@ -76,6 +82,8 @@ interface InstanceMesh {
 	structure: InstanceStructure;
 	/** For each shadow map: how many of the instances it can see */
 	shadowCounts: number[];
+	/** Is drawn until this one is ready */
+	previous: any;
 }
 
 /** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
@@ -106,7 +114,15 @@ export default class ThreeRenderSystem extends System {
 	public quality: PictureQuality;
 	private shadowSize: number = 0;
 	private shadowFar: number = 0;
-	private hasNewTile: boolean = true;
+	/** What need not be there at once, a few milliseconds in each frame: tiles, pictures, heights. Lowest order first, meters from the camera */
+	public readonly work: PartmoorBudget = Partmoor.createBudget({ms: isPhone() ? 3 : 4});
+	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
+	public warmup: PartmoorWarmup;
+	/** Those of the samples whose shadow shaders have not been built yet */
+	private shadowSamples: any[] = [];
+	private sampleFrames: number = 0;
+	/** Tiles that are being made into meshes */
+	private readonly building: Set<Tile> = new Set();
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
@@ -177,7 +193,11 @@ export default class ThreeRenderSystem extends System {
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
+		this.warmup = Partmoor.createWarmup(THREE, {renderer: this.renderer, scene: this.scene, camera: this.camera});
 		this.parts = ThreeParts.map(create => create(this));
+		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
+		await this.warmup.prepare(this.scene);
+		this.createSamples();
 		this.isReady = true;
 
 		if (timing) {
@@ -206,11 +226,11 @@ export default class ThreeRenderSystem extends System {
 		const phone = isPhone();
 		const size = phone ? 256 : 512;
 		const anisotropy = phone ? 4 : 8;
-		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, true);
-		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, true);
-		const land = new PictureArray(LandPictures, 1, size, 4, false);
-		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false);
-		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false);
+		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, this.work, true);
+		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, this.work, true);
+		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
+		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
+		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false, this.work);
 		const water = new THREE.Texture(ResourceLoader.get('waterNormal'));
 
 		water.wrapS = water.wrapT = THREE.RepeatWrapping;
@@ -227,11 +247,78 @@ export default class ThreeRenderSystem extends System {
 		this.palette.minFilter = this.palette.magFilter = THREE.NearestFilter;
 
 		this.pictures = [houses, ground, land, grass, trees];
-		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount);
+		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
 			this.view, {houses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette
 		);
+	}
+
+	/** Most of the materials wait for the first tile, which takes a second or more to arrive: time enough to build their shaders */
+	private createSamples(): void {
+		const {house, surface, road, water, paint, fence, tree, wire} = this.materials;
+		const corners = 3;
+		const flat = {
+			positionBuffer: new Float32Array(corners * 3),
+			normalBuffer: new Float32Array(corners * 3),
+			uvBuffer: new Float32Array(corners * 2),
+			textureIdBuffer: new Uint8Array(corners),
+			colorBuffer: new Uint8Array(corners * 3),
+			boundingBox: {minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0}
+		};
+		const model = ModelManager.getEmptyModel('wire');
+		const [{geometry: ground}] = createGroundGeometries(flat);
+		const instance = (structure: InstanceStructure): any => {
+			const geometry = createInstanceGeometry(model, structure, 1);
+
+			geometry.instanceCount = 1;
+
+			return geometry;
+		};
+
+		const samples = new THREE.Group();
+
+		const add = (geometry: any, material: any, castShadow: boolean = false): void => {
+			const mesh = new THREE.Mesh(geometry, material);
+
+			mesh.frustumCulled = false;
+			mesh.receiveShadow = true;
+			mesh.castShadow = castShadow;
+			samples.add(mesh);
+		};
+
+		add(createHouseGeometry(flat as Tile3DBuffersExtruded), house, true);
+		[surface, road, water, paint].forEach(material => add(ground, material));
+		add(ground, fence, true);
+		add(instance(InstanceStructure.Tree), tree, true);
+		add(instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic), true);
+		add(instance(InstanceStructure.Advanced), wire);
+
+		this.warmup.prepare(samples).then(() => {
+			// They stay, unseen: a shader that nobody uses any more is thrown away
+			this.scene.add(samples);
+			samples.children.forEach((mesh: any) => {
+				mesh.visible = false;
+			});
+			this.shadowSamples = samples.children.filter((mesh: any) => mesh.castShadow);
+		});
+	}
+
+	/** The shaders of the shadow maps are only built when something is drawn into one: one sample in every few frames */
+	private castSampleShadows(): void {
+		const [sample] = this.shadowSamples;
+
+		if (!sample) {
+			return;
+		}
+
+		if (!sample.visible) {
+			sample.visible = true;
+			this.sampleFrames = SampleFrames;
+		} else if (--this.sampleFrames === 0) {
+			sample.visible = false;
+			this.shadowSamples.shift();
+		}
 	}
 
 	private createSky(): void {
@@ -326,17 +413,18 @@ export default class ThreeRenderSystem extends System {
 	private draw(deltaTime: number): void {
 		const now = performance.now();
 
-		this.quality.tick(now, this.hasNewTile || this.pictures.some(picture => !picture.isComplete));
-		this.hasNewTile = false;
+		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
 		this.updatePivot();
 		this.updateCamera();
 		this.updateLight();
-		measure('貼圖', () => this.pictures.find(picture => !picture.isComplete)?.update(deltaTime));
 		measure('地面', () => this.updateGround(now));
+		measure('補東西', () => this.work.run());
+		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));
 		measure('零件', () => this.parts.forEach(part => part.update?.(deltaTime)));
 
+		this.castSampleShadows();
 		this.updateShadows();
 		this.renderer.info.reset();
 		measure('畫圖', () => this.drawPicture());
@@ -487,6 +575,14 @@ export default class ThreeRenderSystem extends System {
 			}
 		}
 
+		for (const tile of this.building) {
+			if (!current.has(tile)) {
+				this.building.delete(tile);
+				this.work.drop(tile);
+				this.builtUp.remove(tile);
+			}
+		}
+
 		for (const tile of current) {
 			if (!this.tiles.has(tile)) {
 				// The buffers arrive some time after the tile
@@ -494,16 +590,17 @@ export default class ThreeRenderSystem extends System {
 					continue;
 				}
 
-				this.addTile(tile);
+				if (!this.building.has(tile)) {
+					this.building.add(tile);
+					this.work.add(() => this.buildTile(tile), {order: tile.distanceToCamera, key: tile});
+				}
+
+				continue;
 			}
 
 			const meshes = this.tiles.get(tile);
-			const ring = this.heights.getRing(tile.position.x + Config.TileSize / 2, tile.position.z + Config.TileSize / 2, Config.TileSize);
 
-			for (const mesh of meshes.ground) {
-				mesh.visible = ring !== -1;
-				mesh.userData.ring = ring;
-			}
+			this.updateRing(tile, meshes);
 
 			for (const {start, size, value} of tile.extrudedMesh.takeDisplayBufferPatches()) {
 				setHidden(meshes.houses.geometry, start, size, value);
@@ -515,11 +612,23 @@ export default class ThreeRenderSystem extends System {
 		}
 	}
 
-	private addTile(tile: Tile): void {
-		this.hasNewTile = true;
+	/** A tile that lies far from the camera takes the ground of a coarser ring */
+	private updateRing(tile: Tile, {ground}: TileMeshes): void {
+		const ring = this.heights.getRing(tile.position.x + Config.TileSize / 2, tile.position.z + Config.TileSize / 2, Config.TileSize);
 
+		for (const mesh of ground) {
+			mesh.visible = ring !== -1;
+			mesh.userData.ring = ring;
+		}
+	}
+
+	/** Each step may be in another frame; `removeTile` can come in between */
+	private *buildTile(tile: Tile): Generator<void> {
 		const group = new THREE.Group();
 		const houses = this.createHouses(tile.extrudedMesh.data);
+
+		yield;
+
 		const ground: any[] = [];
 		const materialOf = {
 			[GroundKind.Surface]: this.materials.surface,
@@ -536,6 +645,8 @@ export default class ThreeRenderSystem extends System {
 			ground.push(mesh);
 		});
 
+		yield;
+
 		if (tile.huggingMesh.data.positionBuffer.length > 0) {
 			for (const {geometry} of createGroundGeometries(tile.huggingMesh.data)) {
 				const mesh = new THREE.Mesh(geometry, this.materials.fence);
@@ -550,12 +661,25 @@ export default class ThreeRenderSystem extends System {
 			mesh.matrixAutoUpdate = false;
 		}
 
+		yield;
+		this.builtUp.add(tile);
+		yield;
+
+		const meshes: TileMeshes = {group, houses, ground, interior: null, interiorSource: null};
+
 		group.add(houses, ...ground);
 		this.parts.forEach(part => part.addTile?.(tile, group));
 		this.placeTile(tile, group);
-		this.scene.add(group);
-		this.tiles.set(tile, {group, houses, ground, interior: null, interiorSource: null});
-		this.builtUp.add(tile);
+		this.updateRing(tile, meshes);
+		this.building.delete(tile);
+		this.tiles.set(tile, meshes);
+		this.warmup.prepare(group).then(() => {
+			// it may have gone by now, or the origin has moved
+			if (this.tiles.get(tile) === meshes) {
+				this.placeTile(tile, group);
+				this.scene.add(group);
+			}
+		});
 	}
 
 	private createHouses(data: Tile3DBuffersExtruded): any {
@@ -642,16 +766,18 @@ export default class ThreeRenderSystem extends System {
 		if (object.instanceCount === 0) {
 			if (entry) {
 				entry.mesh.visible = false;
+
+				if (entry.previous) {
+					entry.previous.visible = false;
+				}
 			}
 
 			return;
 		}
 
 		if (!entry || entry.model !== object.model) {
-			if (entry) {
-				this.scene.remove(entry.mesh);
-				entry.mesh.geometry.dispose();
-			}
+			// The last one that was drawn: of a model that never got ready nobody has seen anything
+			const previous = entry && (entry.mesh.parent ? entry.mesh : entry.previous);
 
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
@@ -662,10 +788,10 @@ export default class ThreeRenderSystem extends System {
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
 			mesh.castShadow = !WithoutShadow.includes(name);
-			this.scene.add(mesh);
-			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: []};
+			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: [], previous};
 			this.limitShadows(entry);
 			this.instances.set(object, entry);
+			this.showWhenReady(object, entry);
 		}
 
 		if (entry.instances !== object.instances) {
@@ -683,6 +809,23 @@ export default class ThreeRenderSystem extends System {
 
 		entry.mesh.visible = entry.mesh.geometry.instanceCount > 0;
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
+	}
+
+	private async showWhenReady(object: InstancedObject, entry: InstanceMesh): Promise<void> {
+		await this.warmup.prepare(entry.mesh);
+
+		if (this.instances.get(object) !== entry) {
+			entry.mesh.geometry.dispose();
+			return;
+		}
+
+		if (entry.previous) {
+			this.scene.remove(entry.previous);
+			entry.previous.geometry.dispose();
+			entry.previous = null;
+		}
+
+		this.scene.add(entry.mesh);
 	}
 
 	/** The instances are sorted by distance, so each shadow map draws only the first of them */

@@ -40,6 +40,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 			assets,
 			seed: Seed,
 			sun: context.sun,
+			// The alpha of the picture is the share of the sky's light (#281)
+			coverage: false,
 			origin: [context.pivot.x, context.pivot.y],
 			height: (x, z) => heights.getHeightAt(x, z),
 			trees: (x, z) => getForestShares(getRoom(x, z)).trees,

@@ -124,7 +124,7 @@ export default class BuiltUpLand {
 			for (let x = 0; x < Size; x++) {
 				const left = x > 0 ? x - 1 : x;
 				const right = x < Size - 1 ? x + 1 : x;
-				let value = pixels[(row + x) * 4];
+				let value = Math.min(255, pixels[(row + x) * 4] * 2);
 
 				// nothing around it can be more
 				if (value < 255) {
@@ -135,7 +135,12 @@ export default class BuiltUpLand {
 						pixels[(above + left) * 4], pixels[(above + right) * 4], pixels[(below + left) * 4], pixels[(below + right) * 4]
 					);
 
-					value = Math.max(value, straight - FadeStraight, diagonal - FadeDiagonal);
+					// A pixel that is half covered counts as built up, or roads would lose a meter on each side
+					value = Math.max(
+						value,
+						Math.min(255, straight * 2) - FadeStraight,
+						Math.min(255, diagonal * 2) - FadeDiagonal
+					);
 				}
 
 				out[first + row + x] = value;

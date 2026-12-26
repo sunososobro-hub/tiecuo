@@ -41,4 +41,16 @@ declare const Partmoor: {
 		renderer: any;
 	};
 	copyText(text: string): Promise<boolean>;
+	createQuality(options: {
+		maxLevel: number;
+		storageKey?: string;
+		storage?: Storage;
+		apply: (level: number) => void;
+	}): {
+		readonly level: number;
+		readonly auto: boolean;
+		tick(now: number): void;
+		force(level: number): void;
+		resumeAuto(): void;
+	};
 };

@@ -3,6 +3,7 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createHands from "~/app/three/hands";
 import Tile from "~/app/objects/Tile";
+import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
 /** What a part of the picture gets to work with */
@@ -21,6 +22,8 @@ export interface ThreeContext {
 	sun: any;
 	skyLight: any;
 	materials: MapMaterials;
+	/** How much a slow graphics card is spared: `quality.onChange` */
+	quality: PictureQuality;
 	systemManager: SystemManager;
 }
 

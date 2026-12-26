@@ -26,6 +26,7 @@ import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
+import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
@@ -49,8 +50,6 @@ const ViewMargin = 120;
 
 /** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
 const StartTime = 30000;
-/** Radius over distance of the smallest thing that is drawn: about a pixel and a half */
-const SmallestThing = 0.0015;
 /** The corners of the picture are farther away than its middle */
 const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
@@ -104,6 +103,10 @@ export default class ThreeRenderSystem extends System {
 	private builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
+	public quality: PictureQuality;
+	private shadowSize: number = 0;
+	private shadowFar: number = 0;
+	private hasNewTile: boolean = true;
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
@@ -196,7 +199,7 @@ export default class ThreeRenderSystem extends System {
 
 		const {render} = this.renderer.info;
 
-		return `three ${this.backendName} · ${render.drawCalls} 次 · ${(render.triangles / 1e6).toFixed(1)} 百萬面`;
+		return `three ${this.backendName} · 畫質${this.quality.level.name} · ${render.drawCalls} 次 · ${(render.triangles / 1e6).toFixed(1)} 百萬面`;
 	}
 
 	private createPictures(): void {
@@ -261,6 +264,8 @@ export default class ThreeRenderSystem extends System {
 
 		settings.onChange('terrainHeight', ({statusValue}) => this.heights.setEnabled(statusValue === 'on'), true);
 		settings.onChange('shadows', ({statusValue}) => this.setShadows(statusValue), true);
+		this.quality = new PictureQuality(settings);
+		this.quality.onChange(() => this.applyQuality());
 	}
 
 	private setShadows(quality: string): void {
@@ -276,19 +281,32 @@ export default class ThreeRenderSystem extends System {
 		const phone = isPhone();
 		const size = quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048);
 
+		this.shadowSize = size;
+		this.shadowFar = phone ? 400 : 1200;
 		this.sun.shadow.mapSize.set(size, size);
 		this.sun.shadow.camera.near = 1;
 		this.sun.shadow.camera.far = 6000;
 		this.sun.shadow.bias = -0.0002;
 		this.sun.shadow.normalBias = 0.05;
-		this.shadows = new CSMShadowNode(this.sun, {cascades: phone ? 2 : 3, maxFar: phone ? 400 : 1200, mode: 'practical', lightMargin: 1000});
+		this.shadows = new CSMShadowNode(this.sun, {cascades: phone ? 2 : 3, maxFar: this.shadowFar, mode: 'practical', lightMargin: 1000});
 		this.shadows.fade = true;
 		this.sun.shadow.shadowNode = this.shadows;
 	}
 
+	/** All of it without new shaders: the maps change their size, not their number */
+	private applyQuality(): void {
+		const {houseReach} = this.quality.level;
+
+		this.resize();
+		this.lensKey = '';
+		// everything is chosen again
+		this.chosen.x = Infinity;
+		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
+	}
+
 	private resize(): void {
 		// The old engine draws one pixel for each pixel of the page; a phone has three, half of them is a fair middle
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
 		this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 	}
 
@@ -308,6 +326,8 @@ export default class ThreeRenderSystem extends System {
 	private draw(deltaTime: number): void {
 		const now = performance.now();
 
+		this.quality.tick(now, this.hasNewTile || this.pictures.some(picture => !picture.isComplete));
+		this.hasNewTile = false;
 		this.updatePivot();
 		this.updateCamera();
 		this.updateLight();
@@ -381,7 +401,11 @@ export default class ThreeRenderSystem extends System {
 			camera.near = source.near;
 			camera.far = source.far;
 			camera.updateProjectionMatrix();
-			this.shadows?.updateFrustums();
+
+			if (this.shadows) {
+				this.shadows.maxFar = this.shadowFar * this.quality.level.shadowReach;
+				this.shadows.updateFrustums();
+			}
 		}
 
 		camera.updateMatrixWorld();
@@ -412,16 +436,25 @@ export default class ThreeRenderSystem extends System {
 		this.view.windowLight.value = time.windowLightThreshold;
 	}
 
-	/** The nearest shadows are drawn anew in every frame, the next ones in every second, the farthest in every fourth */
+	/** At the best, the nearest shadows are drawn anew in every frame, the next ones in every second, the farthest in every fourth */
 	private updateShadows(): void {
+		const {shadowDivider, shadowEvery} = this.quality.level;
+		const size = this.shadowSize / shadowDivider;
+
 		++this.frame;
 
 		this.shadows?.lights.forEach(({shadow}: any, i: number) => {
-			const every = 2 ** i;
+			const every = shadowEvery * 2 ** i;
+			const isResized = shadow.mapSize.width !== size;
+
+			if (isResized) {
+				shadow.mapSize.set(size, size);
+			}
 
 			// The first time there is nothing to keep
 			shadow.autoUpdate = shadow.map === null;
-			shadow.needsUpdate = this.frame % every === every >> 1;
+			// never two of them in one frame, but for the nearest
+			shadow.needsUpdate = isResized || this.frame % every === every >> 1;
 		});
 	}
 
@@ -483,6 +516,8 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private addTile(tile: Tile): void {
+		this.hasNewTile = true;
+
 		const group = new THREE.Group();
 		const houses = this.createHouses(tile.extrudedMesh.data);
 		const ground: any[] = [];
@@ -677,7 +712,7 @@ export default class ThreeRenderSystem extends System {
 			Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
 			{x: x - object.position.x, y: y - object.position.y, z: z - object.position.z},
 			// wires have three scales and no shadow
-			structure === InstanceStructure.Advanced ? 0 : SmallestThing,
+			structure === InstanceStructure.Advanced ? 0 : this.quality.level.smallestThing,
 			reaches
 		);
 	}

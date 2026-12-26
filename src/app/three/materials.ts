@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad,
+	modelWorldMatrix, normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep,
+	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
 import Config from "~/app/Config";
@@ -11,7 +12,7 @@ import PictureArray from "~/app/three/PictureArray";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {Nobody} from "~/app/three/vertexPacking";
-import {RingCells} from "~/app/three/ringGrid";
+import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
@@ -23,6 +24,8 @@ import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
+/** Steeper than this nothing is parked. Rise per meter */
+const MaxLean = 0.5;
 
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
@@ -128,11 +131,22 @@ export class GroundShape {
 	/** Height and slope between the corners, on the very triangles the ground is drawn with */
 	public getAt(xz: any, tileRing: any): any {
 		const ring = int(tileRing).toVar();
-		const place = xz.sub(this.view.ringOrigins.element(ring)).div(this.cells.element(ring)).toVar();
+		const getPlace = (index: any): any => xz.sub(this.view.ringOrigins.element(index)).div(this.cells.element(index));
+		const isOutside = (at: any): any => at.x.lessThan(0).or(at.y.lessThan(0)).or(at.x.greaterThan(RingCells)).or(at.y.greaterThan(RingCells));
+		const place = getPlace(ring).toVar();
 
-		If(place.x.lessThan(0).or(place.y.lessThan(0)).or(place.x.greaterThan(RingCells)).or(place.y.greaterThan(RingCells)), () => {
+		If(isOutside(place), () => {
 			ring.addAssign(1);
-			place.assign(xz.sub(this.view.ringOrigins.element(ring)).div(this.cells.element(ring)));
+			place.assign(getPlace(ring));
+		}).ElseIf(ring.equal(FineRings), () => {
+			for (let fine = FineRings - 1; fine >= 0; fine--) {
+				const inFine = getPlace(int(fine)).toVar();
+
+				If(isOutside(inFine).not(), () => {
+					ring.assign(fine);
+					place.assign(inFine);
+				});
+			}
 		});
 
 		const cell = floor(place).clamp(0, RingCells - 1).toVar();
@@ -425,6 +439,7 @@ export default class MapMaterials {
 				case 'road':
 					return this.getRoad(at, id, up);
 				case 'water':
+					Discard(this.isMadeGround(at, vNormal.x));
 					return this.getWater(at, id);
 				case 'paint':
 					return this.getPaint(at, up);
@@ -445,6 +460,7 @@ export default class MapMaterials {
 			}
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
+			Discard(this.isMadeGround(at, vNormal.x));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
@@ -466,6 +482,13 @@ export default class MapMaterials {
 		});
 
 		return material;
+	}
+
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	private isMadeGround(at: any, share: any): any {
+		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
+
+		return share.greaterThan(patches.mul(0.5).add(0.08));
 	}
 
 	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */
@@ -598,14 +621,20 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	private placeInstance(material: any): void {
+	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
 		const s = sin(angle);
 		const rotate = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
 
-		material.positionNode = rotate(positionGeometry).mul(place.w).add(place.xyz);
+		material.positionNode = isOnWheels ? Fn(() => {
+			const offset = rotate(positionGeometry).mul(place.w).toVar();
+			const slope = this.shape.getAt(modelWorldMatrix.mul(vec4(place.xyz, 1)).xz, FineRings).yz.clamp(-MaxLean, MaxLean);
+
+			// All wheels on the ground: what is longer than wide goes up the road with its nose first
+			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
+		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
 	}
 
@@ -613,11 +642,14 @@ export default class MapMaterials {
 		return cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
 	}
 
-	/** @param picture a picture of its own; without one the shared palette is used */
-	public createInstance(picture?: any): any {
+	/**
+	 * @param picture a picture of its own; without one the shared palette is used
+	 * @param isOnWheels leans with the ground it stands on
+	 */
+	public createInstance(picture?: any, isOnWheels: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
-		this.placeInstance(material);
+		this.placeInstance(material, isOnWheels);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
 			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));

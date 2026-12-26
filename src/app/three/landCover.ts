@@ -33,6 +33,8 @@ const HeightMargin = 2;
 const HeightNodes = BlockSize / HeightStep + 1 + HeightMargin * 2;
 /** A block is looked at again after so many milliseconds: tiles and heights arrive bit by bit */
 const LookAgain = 900;
+/** Heights along each side of a block that tell whether the land has changed */
+const StampSteps = 6;
 /** Triangles that are drawn before the game gets a turn */
 const TrianglesAtOnce = 1500;
 
@@ -359,14 +361,17 @@ export default class LandCover {
 			return null;
 		}
 
-		for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 1], [0.5, 0.5], [0.25, 0.7], [0.7, 0.25]]) {
-			const height = this.getHeight(x0 + dx * BlockSize, z0 + dz * BlockSize);
+		// Close enough together to notice a road that has been cut into the slope (#290)
+		for (let i = 0; i <= StampSteps; i++) {
+			for (let j = 0; j <= StampSteps; j++) {
+				const height = this.getHeight(x0 + i / StampSteps * BlockSize, z0 + j / StampSteps * BlockSize);
 
-			if (height === null) {
-				return null;
+				if (height === null) {
+					return null;
+				}
+
+				parts.push(height.toFixed(2));
 			}
-
-			parts.push(height.toFixed(2));
 		}
 
 		return parts.join();

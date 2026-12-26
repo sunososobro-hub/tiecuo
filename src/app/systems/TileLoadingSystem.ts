@@ -144,6 +144,7 @@ export default class TileLoadingSystem extends System {
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
 			isTerrainHeightEnabled: isTerrainHeightEnabled,
+			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
 			isForestDense: isThreeEngine(location.search)
 		}).then(result => {
 			onLoad(result);

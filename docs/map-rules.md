@@ -61,6 +61,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 改前改後：`docs/shots/road-wear-282.jpg`。
 
+## 山路
+
+路左右同高，靠山切、靠谷填；相接的路同高，髮夾彎兩層各有自己的高度。平地不變。做法和數字看 `engine-three.md`「路挖進地裡」。程式：`src/lib/earthworks`。
+
 ## 水
 
 河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 `tile3d/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。

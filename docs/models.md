@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 172 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 179 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
@@ -184,7 +184,7 @@
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
-## 植物（另有中、遠兩級）（17）
+## 植物（另有中、遠兩級）（24）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -199,6 +199,13 @@
 | `cryptomeria_a` | 柳杉 | `styles/modern/realistic/nature/forest/cryptomeria_a.glb` |
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
+| `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
+| `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
+| `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |
+| `bank_sweep` | 一片長草（遠看） | `styles/modern/realistic/nature/bank/bank_sweep.glb` |
+| `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
+| `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
+| `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
 | `shrub_wild` | 野生灌木 | `styles/modern/realistic/nature/forest/shrub_wild.glb` |
 | `weed_flower` | 野花雜草 | `styles/modern/realistic/nature/forest/weed_flower.glb` |
 | `fern_clump` | 蕨叢 | `styles/modern/realistic/nature/forest/fern_clump.glb` |

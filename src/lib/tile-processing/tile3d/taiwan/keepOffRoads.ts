@@ -12,13 +12,13 @@ import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 const Exempt = /^(wire|house|shopSign|scooter)/;
 /** How far from a road's edge the middle of a thing stays, metres. A type not listed gets `DefaultClearance` */
 const Clearances: Partial<Record<Tile3DInstanceType, number>> = {
-	hydrant: 0.35, utilityPole: 0.3, trafficLight: 0.4, flowerPot: 0.35, tree: 0.5, shrubbery: 0.6, betelPalm: 0.5, banana: 1,
+	hydrant: 0.35, utilityPole: 0.3, trafficLight: 0.4, flowerPot: 0.35, tree: 0.5, shrubbery: 0.6, betelPalm: 0.5, banana: 1, rice: 1.3, acacia: 1, riverRocks: 1.5, giantTaro: 1,
 	adColumn: 0.7, bench: 1, picnicTable: 1.2, busStop: 1.2, memorial: 1, statueSmall: 1, statueBig: 2,
 	sculpture: 2, windTurbine: 4, towerCrane: 4, trackedCrane: 4, transmissionTower: 5
 };
 const DefaultClearance = 0.5;
 /** Plants of a wood or an orchard: one that is moved needs this much room to the others, or it is left out */
-const Plants = new Set<Tile3DInstanceType>(['tree', 'shrubbery', 'betelPalm', 'banana']);
+const Plants = new Set<Tile3DInstanceType>(['tree', 'shrubbery', 'betelPalm', 'banana', 'rice', 'acacia', 'riverRocks', 'giantTaro']);
 const PlantGap = 2;
 /** Turned to look at the road again once moved */
 const FacingRoad = new Set<Tile3DInstanceType>([

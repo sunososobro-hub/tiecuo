@@ -23,7 +23,8 @@ const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
-const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
+const AcaciaBox = [0.25, 0.25, 3] as const;
+const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox};
 /** Farther than this from a building nothing stands in the way of its door, in meters */
 const ObstacleReach = 4;
 const SearchStep = 0.5;

@@ -34,7 +34,7 @@ export interface Found {
 	label: string;
 }
 
-/** What searching this home would give: null when hands are full, the home has none left, or one is dead */
+/** What searching this home would give: null when hands are full, it has nothing one does not carry already, or one is dead */
 export function findArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, site: Site): Found | null {
 	if (isDead(survivor) || !hasRoomForArm(arms)) {
 		return null;
@@ -42,15 +42,11 @@ export function findArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, si
 
 	const left = getSupplies(ledger, site);
 
-	const kind = left.knife > 0 ? 'knife' : left.tool > 0 ? 'tool' : null;
+	const tool: ArmKind = 'building' in site ? 'bat' : 'tool';
+	const choices: [SupplyKind, ArmKind][] = [['knife', 'knife'], ['tool', tool]];
+	const found = choices.find(([kind, arm]) => left[kind] > 0 && !arms[arm]);
 
-	if (!kind) {
-		return null;
-	}
-
-	const arm: ArmKind = kind === 'tool' && 'building' in site ? 'bat' : kind;
-
-	return {kind, arm, label: ArmLabels[arm]};
+	return found ? {kind: found[0], arm: found[1], label: ArmLabels[found[1]]} : null;
 }
 
 export function takeArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, site: Site): void {

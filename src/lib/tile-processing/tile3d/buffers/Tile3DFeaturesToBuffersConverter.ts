@@ -315,12 +315,11 @@ export class Tile3DFeaturesToBuffersConverter {
 		const heatMap: Tile3DInstance[][] = new Array(resolution ** 2).fill(null).map(() => []);
 
 		for (const instance of instances) {
-			// A thing that was pushed off a road can stand just outside the tile
-			const [x, y] = [instance.x, instance.z]
-				.map(v => Math.max(0, Math.min(resolution - 1, Math.floor(v / TileSize * resolution))));
-			const index = x + y * resolution;
+			// What was pushed off a road (keepOffRoads.ts) may stand just over the border of the tile
+			const [x, y] = [instance.x, instance.z].map(position =>
+				Math.min(resolution - 1, Math.max(0, Math.floor(position / TileSize * resolution))));
 
-			heatMap[index].push(instance);
+			heatMap[x + y * resolution].push(instance);
 		}
 
 		const cleared: Tile3DInstance[] = [];

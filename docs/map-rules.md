@@ -61,7 +61,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 速度 | 平地每秒約 0.55 公尺，坡度 5% 約 1.6，60% 約 4；靠岸剩四成 |
 | 白水 | 坡度越大越多，平地幾乎沒有 |
 
-程式：`tile3d/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。連續畫面：`docs/shots/water-flow.jpg`。
+程式：`tile3d/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，下面六格各差半秒）。
 
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。只是畫在地上，沒有高低。改前改後：`docs/shots/river-bank.jpg`。
 

@@ -20,6 +20,13 @@ interface PartmoorPerson {
 }
 
 /** Work that is spread over frames */
+interface PartmoorDash {
+	set(values: Record<string, string | number>): void;
+	show(key: string, on: boolean): void;
+	destroy(): void;
+	hidden: boolean;
+}
+
 interface PartmoorBudget {
 	/** Steps or jobs that are left */
 	readonly size: number;
@@ -117,15 +124,24 @@ declare const Partmoor: {
 	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;
+		side?: 'left' | 'right';
 		x?: number;
 		y?: number;
+		edge?: 'top' | 'bottom';
+		layout?: 'auto' | 'row' | 'column';
 		className?: string;
-		items: {key: string; label?: string; value: string | number; hidden?: boolean}[];
-	}): {
-		set(values: Record<string, string | number>): void;
-		show(key: string, on: boolean): void;
-		destroy(): void;
-	};
+		items: {
+			key: string;
+			label?: string;
+			value: string | number;
+			hidden?: boolean;
+			unit?: string;
+			max?: number;
+			hint?: string;
+			press?: () => void;
+			draw?: (box: HTMLElement, value: number) => void;
+		}[];
+	}): PartmoorDash;
 	placeAction(element: HTMLElement, options?: {side?: 'right' | 'center'; right?: number; bottom?: number; avoid?: HTMLElement[]; gap?: number}): {
 		update(): void;
 		destroy(): void;

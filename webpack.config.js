@@ -57,6 +57,7 @@ module.exports = (env, argv) => ([{
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},

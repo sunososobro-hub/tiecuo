@@ -1,6 +1,7 @@
 import type {Goods, ShopView} from "../../../lib/game/foraging";
 import type {Status} from "../../../lib/game/status";
 import getActionDock from "./ActionDock";
+import DeskHud, {DeskStatus} from "./DeskHud";
 import {countdownText, formatTime} from "./trialArea";
 import styles from "./Hud.scss";
 
@@ -26,6 +27,19 @@ export default class StoryView {
 	private countdownText: string = null;
 	private isOpen = false;
 	private readonly dock = getActionDock();
+	/** A computer's screen has its own layout of the same things (#300); CSS decides which is seen */
+	private readonly desk = new DeskHud({
+		onEat: (): void => {
+			this.onEat();
+		},
+		onSwitch: (): void => {
+			this.onSwitch();
+		},
+		onSwing: (): void => {
+			this.onSwing();
+		},
+		onDetails: (): void => this.status.click()
+	});
 	/** The keys of the buttons made here, to take them all away at once */
 	private readonly keys = new Set<string>();
 	/** Set by whoever runs the game: the button or G was pressed */
@@ -113,6 +127,10 @@ export default class StoryView {
 	}
 
 	/** One short line at the top edge, with what cannot wait under it; the rest opens with a tap */
+	public showDesk(status: DeskStatus): void {
+		this.desk.show(status);
+	}
+
 	public showStatus({line, warnings, rows}: Status): void {
 		this.status.hidden = false;
 		this.details.hidden = !this.isOpen || rows.length === 0;
@@ -138,6 +156,7 @@ export default class StoryView {
 
 	public hideStatus(): void {
 		this.status.hidden = this.details.hidden = true;
+		this.desk.hide();
 		this.aim.style.display = 'none';
 
 		for (const key of this.keys) {

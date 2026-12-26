@@ -20,6 +20,7 @@ import {isOnRoad, unpackRoads} from "~/lib/game/traffic";
 import {ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
 import placeShop, {getHouseFootprint, isTouching, readFootprint, ShopSpot} from "~/lib/game/shopPlacing";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {RoadRank} from "~/lib/game/cars";
 
 /** On roads by right, as the ticket says, or not standing on the ground */
 const Allowed = /^(wire|house|shopSign|scooter)/;
@@ -38,7 +39,8 @@ async function getRoadTest(x: number, y: number, carRoads: Float32Array): Promis
 		.map(p => ({
 			points: p.nodes.map(n => <[number, number]>[size - n.y, n.x]),
 			half: p.descriptor.width / 2 * scale,
-			oneway: false
+			oneway: false,
+			rank: RoadRank.Lane
 		})));
 
 	/** How deep inside a road, metres */

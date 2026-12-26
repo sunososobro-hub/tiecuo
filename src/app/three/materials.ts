@@ -331,6 +331,10 @@ export default class MapMaterials {
 		const vNormal = varying(packed.xyz.mul(255).sub(128).div(127));
 		const id = varying(packed.w).mul(255).round();
 
+		if (isFence) {
+			material.maskNode = this.getGroundPicture(id).color.a.greaterThan(0.5);
+		}
+
 		setSurface(material, () => {
 			const up = slopeToNormal(vSlope).toVar();
 			const at = vPlace.add(view.patternOffset).toVar();
@@ -346,15 +350,21 @@ export default class MapMaterials {
 
 			const picture = this.getGroundPicture(id);
 
+			if (isFence) {
+				return {
+					color: picture.color.rgb,
+					roughness: picture.mask.x,
+					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
+				};
+			}
+
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
 			return {
 				color: picture.color.rgb,
 				roughness: picture.mask.x,
-				normal: isFence ?
-					select(vNormal.y.greaterThan(0.99), up, vNormal.normalize()) :
-					tilt(up, picture.normal.xy)
+				normal: tilt(up, picture.normal.xy)
 			};
 		});
 
@@ -550,14 +560,12 @@ export default class MapMaterials {
 		const material = new THREE.MeshStandardNodeMaterial({roughness: 0.9});
 		const layer = int(varying(attribute('seed', 'float')).round().mul(2));
 
+		const color = texture(trees.texture, uv()).depth(layer);
+
 		this.placeInstance(material);
-		material.colorNode = Fn(() => {
-			const color = texture(trees.texture, uv()).depth(layer).toVar();
-
-			Discard(color.a.lessThan(0.5));
-
-			return vec4(toLinear(color.rgb), 1);
-		})();
+		// A mask and not Discard: the shadow has to know the shape of the leaves
+		material.maskNode = color.a.greaterThan(0.5);
+		material.colorNode = vec4(toLinear(color.rgb), 1);
 
 		return material;
 	}

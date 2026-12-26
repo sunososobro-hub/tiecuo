@@ -319,14 +319,14 @@ export default class ThreeRenderSystem extends System {
 		zenith.value.setRGB(0.004, 0.007, 0.018).lerp(new THREE.Color(0.12, 0.27, 0.56), day);
 		glow.value.setRGB(1, 0.5, 0.25).lerp(new THREE.Color(1, 0.95, 0.85), noon).multiplyScalar(day);
 
-		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.93, 0.82), noon);
-		this.sun.intensity = 8 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
+		this.sun.color.setRGB(1, 0.48, 0.24).lerp(new THREE.Color(1, 0.91, 0.78), noon);
+		this.sun.intensity = 7 * THREE.MathUtils.smoothstep(height, -0.02, 0.18);
 		// a sun below the ground would light the houses from below
 		this.sun.target.position.copy(this.camera.position);
 		this.sun.position.set(-x, Math.max(0.03, height), -z).multiplyScalar(1000).add(this.camera.position);
 		this.skyLight.color.setRGB(0.05, 0.07, 0.13).lerp(new THREE.Color(0.82, 0.88, 1), day);
 		this.skyLight.groundColor.setRGB(0.02, 0.02, 0.03).lerp(new THREE.Color(0.42, 0.4, 0.34), day);
-		this.skyLight.intensity = 3.3;
+		this.skyLight.intensity = 3;
 		this.view.windowLight.value = time.windowLightThreshold;
 	}
 

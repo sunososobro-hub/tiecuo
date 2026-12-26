@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>鐵皮末日 模型圖鑑</title>
+<style>
+body{margin:0;padding:12px;background:#1d1f22;color:#eee;font:14px sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+select{font:inherit;padding:6px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+figure{margin:0;background:#2a2d31;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+figure img,figure .no{width:100%;aspect-ratio:1;background:#b9b4aa;border-radius:4px;display:grid;place-items:center;color:#333;object-fit:contain}
+figure b{display:block;margin-top:6px}small{color:#aaa;display:block}
+.off{outline:2px solid #e0a030}
+</style>
+<h1>鐵皮末日 模型圖鑑</h1>
+<nav>
+<select id="show" aria-label="顯示"><option value="all">全部</option><option value="off">做好了、還沒接進遊戲</option></select>
+<select id="sort" aria-label="排序"><option value="list">照清單</option><option value="low">面數少的在前（比較粗）</option><option value="high">面數多的在前（比較吃效能）</option></select>
+<span id="msg">讀清單中…</span>
+</nav>
+<main></main>
+<script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
+<script type="module">
+// Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const R2 = 'https://models.jovenven.com/';
+const $ = id => document.getElementById(id);
+const json = async path => {
+	const response = await fetch(R2 + path, {cache: 'no-store'});
+	if (!response.ok) throw new Error(path + ' ' + response.status);
+	return response.json();
+};
+const {files} = await json('v/main.json');
+const {models, notWired = []} = await json('v/tiecuo/config.json');
+const url = path => R2 + 'o/' + files[path];
+
+const names = {};
+for (const index of Object.keys(files).filter(p => /^styles\/[^/]+\/[^/]+\/index\.json$/.test(p))) {
+	// only for the Chinese names: a list that cannot be read is skipped
+	const {categories = {}} = await fetch(url(index)).then(r => r.json()).catch(() => ({}));
+	const style = index.slice(0, -'index.json'.length);
+	for (const category of Object.values(categories)) {
+		for (const item of Object.values(category.items || {})) {
+			if (item.file && item.zh) names[style + item.file] = item.zh;
+		}
+	}
+}
+
+const cards = Object.entries(models).map(([code, path], order) => {
+	const card = document.createElement('figure');
+	const off = notWired.includes(code);
+	card.className = off ? 'off' : '';
+	const line = (tag, text) => card.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
+	const picture = line('div', '…');
+	picture.className = 'no';
+	line('b', names[path] || names[path.replace(/_(mid|far)(?=\.glb)/, '')] || code);
+	line('small', code + (off ? '・還沒接' : ''));
+	line('small', path);
+	const info = line('small', '');
+	document.querySelector('main').appendChild(card);
+	return {card, picture, info, path, off, order, tris: null};
+});
+
+function arrange() {
+	const sort = $('sort').value;
+	const key = c => sort === 'list' || c.tris === null ? c.order : sort === 'low' ? c.tris : -c.tris;
+	for (const c of [...cards].sort((a, b) => (sort !== 'list') * ((a.tris === null) - (b.tris === null)) || key(a) - key(b))) {
+		c.card.hidden = $('show').value === 'off' && !c.off;
+		c.card.parentNode.appendChild(c.card);
+	}
+}
+$('show').onchange = $('sort').onchange = arrange;
+
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setSize(340, 340);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10000);
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(2, 3, 4);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x665544, 2), sun);
+
+// pictures beside a model are asked for by their path in the library, R2 has them by another name
+const manager = new THREE.LoadingManager();
+manager.setURLModifier(address => address.startsWith('lib:/') ? url(new URL(address).pathname.slice(1)) : address);
+const loader = new GLTFLoader(manager);
+
+async function draw(card) {
+	if (!files[card.path]) throw new Error('模型庫沒有這個檔');
+	if (!card.path.endsWith('.glb')) throw new Error('不是 GLB，沒有預覽');
+	const data = await (await fetch(url(card.path))).arrayBuffer();
+	const {scene: model} = await loader.parseAsync(data, 'lib:/' + card.path.replace(/[^/]+$/, ''));
+	let tris = 0;
+	model.traverse(o => {
+		if (o.isMesh) tris += (o.geometry.index || o.geometry.attributes.position).count / 3;
+	});
+	const box = new THREE.Box3().setFromObject(model);
+	const middle = box.getCenter(new THREE.Vector3());
+	const radius = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+	camera.position.set(1, 0.7, 1.6).normalize().multiplyScalar(radius * 3.8).add(middle);
+	camera.lookAt(middle);
+	scene.add(model);
+	renderer.render(scene, camera);
+	scene.remove(model);
+	const image = new Image();
+	image.src = renderer.domElement.toDataURL();
+	card.picture.replaceWith(image);
+	card.tris = Math.round(tris);
+	const size = box.getSize(new THREE.Vector3());
+	card.info.textContent = `${card.tris.toLocaleString()} 面・${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
+}
+
+arrange();
+let done = 0;
+for (const card of cards) {
+	try {
+		await draw(card);
+	} catch (e) {
+		card.picture.textContent = e.message;
+	}
+	$('msg').textContent = `${++done} / ${cards.length}`;
+}
+arrange();
+</script>

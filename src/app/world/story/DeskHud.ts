@@ -128,7 +128,7 @@ export default class DeskHud {
 
 		this.me.set({day, food, stamina, wound: warnings, meal: `🍱 吃・乾糧 x${meals}`});
 		this.me.show('wound', warnings !== '');
-		this.hands.set({held: `手上：${held} ✊`, swing: `${isGun ? '射擊' : '揮擊'} 👊`});
+		this.hands.set({held, swing: isGun ? '射擊' : '揮擊'});
 		this.where.set({time: `DAY ${day} · ${time}`, home: atHome ? '🏠 在家' : `🏠 離家 ${Math.round(away)} m`});
 		this.me.hidden = this.hands.hidden = this.where.hidden = false;
 	}

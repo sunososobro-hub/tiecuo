@@ -113,27 +113,32 @@ async function draw(card) {
 		const lodPath = card.path.replace(/\.glb$/, suffix + '.glb');
 		if (!files[lodPath]) continue;
 		try {
-			const lod = await (await fetch(url(lodPath))).arrayBuffer();
+			const lodResponse = await fetch(url(lodPath), {headers: {Range: 'bytes=0-65535'}});
+			const lod = await lodResponse.arrayBuffer();
+			const lodBytes = Number((lodResponse.headers.get('content-range') || '').split('/')[1]) || lod.byteLength;
 			const jsonLength = new DataView(lod).getUint32(12, true);
 			const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(lod, 20, jsonLength)));
 			let lodTris = 0;
 			for (const mesh of gltf.meshes || []) for (const prim of mesh.primitives)
 				lodTris += gltf.accessors[prim.indices ?? prim.attributes.POSITION].count / 3;
-			lines.push(`${label} ${Math.round(lodTris).toLocaleString()} 面・${fmtSize(lod.byteLength)}`);
+			lines.push(`${label} ${Math.round(lodTris).toLocaleString()} 面・${fmtSize(lodBytes)}`);
 		} catch { /* LOD 讀不到就不顯示 */ }
 	}
 	card.info.innerHTML = lines.join('<br>');
 }
 
 arrange();
-let done = 0;
-for (const card of cards) {
-	try {
-		await draw(card);
-	} catch (e) {
-		card.picture.textContent = e.message;
+let done = 0, queue = Promise.resolve();
+const observer = new IntersectionObserver(entries => {
+	for (const entry of entries) {
+		if (!entry.isIntersecting) continue;
+		observer.unobserve(entry.target);
+		const card = cards.find(c => c.card === entry.target);
+		queue = queue.then(async () => {
+			try { await draw(card); } catch (e) { card.picture.textContent = e.message; }
+			$('msg').textContent = `${++done} / ${cards.length}`;
+		});
 	}
-	$('msg').textContent = `${++done} / ${cards.length}`;
-}
-arrange();
+}, {rootMargin: '600px'});
+for (const card of cards) observer.observe(card.card);
 </script>

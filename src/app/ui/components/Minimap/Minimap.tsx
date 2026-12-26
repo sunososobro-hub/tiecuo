@@ -272,7 +272,7 @@ const Minimap: React.FC = () => {
 		};
 
 		if (!shown) {
-			return;
+			return undefined;
 		}
 
 		const timer = window.setInterval(draw, 100);

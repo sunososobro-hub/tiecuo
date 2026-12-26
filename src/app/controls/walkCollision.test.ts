@@ -35,11 +35,24 @@ function walk(x: number, z: number, dx: number, dz: number, steps: number): {x: 
 
 describe('WalkCollision', () => {
 	it('does not leave the person inside a wall when pushed into a corner', () => {
-		// Into the corner where the mapped wall x=1200 meets the house back wall z=2088
-		const end = walk(1195, 2082, 0.2, 0.2, 60);
+		// Two mapped walls that meet at (10, 10)
+		const corner: CollisionTile = {
+			position: {x: 0, z: 0},
+			extrudedMesh: {positions: new Float32Array([
+				10, 0, 0, 10, 0, 10, 10, 10, 10, 10, 0, 0, 10, 10, 10, 10, 10, 0,
+				0, 0, 10, 10, 0, 10, 10, 10, 10, 0, 0, 10, 10, 10, 10, 0, 10, 10
+			])},
+			instanceBuffers: new Map()
+		};
+		const walls = new WalkCollision(() => [corner], 611);
+		let end = {x: 8, z: 8};
 
-		expect(end.x).toBeLessThanOrEqual(1199.6 + 0.01);
-		expect(end.z).toBeLessThanOrEqual(2087.6 + 0.01);
+		for (let i = 0; i < 60; i++) {
+			end = walls.push(end.x + 0.2, end.z + 0.2, 0, 0.4);
+		}
+
+		expect(end.x).toBeLessThanOrEqual(9.6 + 0.01);
+		expect(end.z).toBeLessThanOrEqual(9.6 + 0.01);
 	});
 
 	it('pushes out a person standing dead centre on a wall line', () => {

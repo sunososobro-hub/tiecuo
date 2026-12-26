@@ -117,20 +117,33 @@ export default class BuiltUpLand {
 		const first = slot * Size * Size;
 
 		for (let y = 0; y < Size; y++) {
+			const row = y * Size;
+			const above = y > 0 ? row - Size : row;
+			const below = y < Size - 1 ? row + Size : row;
+
 			for (let x = 0; x < Size; x++) {
-				let value = 0;
+				const left = x > 0 ? x - 1 : x;
+				const right = x < Size - 1 ? x + 1 : x;
+				let value = Math.min(255, pixels[(row + x) * 4] * 2);
 
-				for (let dy = -1; dy <= 1; dy++) {
-					for (let dx = -1; dx <= 1; dx++) {
-						const column = Math.min(Size - 1, Math.max(0, x + dx));
-						const row = Math.min(Size - 1, Math.max(0, y + dy));
-						const fade = dx && dy ? FadeDiagonal : (dx || dy ? FadeStraight : 0);
+				// nothing around it can be more
+				if (value < 255) {
+					const straight = Math.max(
+						pixels[(above + x) * 4], pixels[(below + x) * 4], pixels[(row + left) * 4], pixels[(row + right) * 4]
+					);
+					const diagonal = Math.max(
+						pixels[(above + left) * 4], pixels[(above + right) * 4], pixels[(below + left) * 4], pixels[(below + right) * 4]
+					);
 
-						value = Math.max(value, pixels[(row * Size + column) * 4] - fade);
-					}
+					// A pixel that is half covered counts as built up, or roads would lose a meter on each side
+					value = Math.max(
+						value,
+						Math.min(255, straight * 2) - FadeStraight,
+						Math.min(255, diagonal * 2) - FadeDiagonal
+					);
 				}
 
-				out[first + y * Size + x] = value;
+				out[first + row + x] = value;
 			}
 		}
 	}

@@ -67,6 +67,13 @@ const Config = {
 			statusDefault: 'on',
 			category: 'general'
 		},
+		quality: {
+			label: '畫質',
+			status: ['auto', '0', '1', '2', '3'],
+			statusLabels: ['自動', '最高', '高', '中', '低'],
+			statusDefault: 'auto',
+			category: 'graphics'
+		},
 		shadows: {
 			label: '陰影',
 			status: ['off', 'low', 'medium', 'high'],

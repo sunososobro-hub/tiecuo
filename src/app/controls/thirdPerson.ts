@@ -19,6 +19,22 @@ export function getSwitchedPitch(pitch: number, isThirdPerson: boolean): number 
 	return pitch + (isThirdPerson ? StandPitch : -StandPitch);
 }
 
+/** Seconds for the camera to glide between behind the shoulder and the person's own eyes, instead of jumping */
+export const ViewSwitchSeconds = 0.25;
+
+/** One step of that glide: blend 1 is behind the shoulder, 0 is through the eyes. Eased at both ends */
+export function stepViewBlend(blend: number, isThirdPerson: boolean, deltaTime: number): number {
+	const target = isThirdPerson ? 1 : 0;
+	const step = deltaTime / ViewSwitchSeconds;
+	const next = blend < target ? Math.min(target, blend + step) : Math.max(target, blend - step);
+
+	return next;
+}
+
+export function easeViewBlend(blend: number): number {
+	return blend * blend * (3 - 2 * blend);
+}
+
 export interface Boom {
 	/** From the eyes to the camera */
 	x: number;

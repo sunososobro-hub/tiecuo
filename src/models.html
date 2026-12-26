@@ -55,7 +55,6 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	picture.className = 'no';
 	line('b', names[path] || names[path.replace(/_(mid|far)(?=\.glb)/, '')] || code);
 	line('small', code + (off ? '・還沒接' : ''));
-	line('small', path);
 	const info = line('small', '');
 	document.querySelector('main').appendChild(card);
 	return {card, picture, info, path, off, order, tris: null};
@@ -106,7 +105,9 @@ async function draw(card) {
 	card.picture.replaceWith(image);
 	card.tris = Math.round(tris);
 	const size = box.getSize(new THREE.Vector3());
-	card.info.textContent = `${card.tris.toLocaleString()} 面・${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
+	const bytes = data.byteLength;
+	const fileSize = bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
+	card.info.textContent = `${card.tris.toLocaleString()} 面・${fileSize}・${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
 }
 
 arrange();

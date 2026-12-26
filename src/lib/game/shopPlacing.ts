@@ -93,7 +93,8 @@ function getArea(polygon: Corner[]): number {
 	}, 0)) / 2;
 }
 
-/** @param positions x, y, z of each corner, as the buildings are drawn: outward when turning left. Null for what has no roof or no wall */
+/** @param positions x, y, z of each corner, as the buildings are drawn: outward when turning left. Null for what has no roof.
+ * A roof with no walls (building=roof, a gas station canopy) is a footprint too: it must make way for a shop (#357) */
 export function readFootprint(id: string, positions: ArrayLike<number>, start: number, count: number, scale: number): Footprint | null {
 	const footprint: Footprint = {
 		id, walls: [], roofs: [], area: 0, low: Infinity, high: -Infinity, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity
@@ -139,7 +140,7 @@ export function readFootprint(id: string, positions: ArrayLike<number>, start: n
 		}
 	}
 
-	return footprint.roofs.length > 0 && footprint.walls.length > 0 ? footprint : null;
+	return footprint.roofs.length > 0 ? footprint : null;
 }
 
 /** A house that is not among the drawn triangles but known by its box: the middle of its front, looking along the rotation */
@@ -280,8 +281,9 @@ export default function placeShop(
 		return Math.hypot(ax + dx * t - x, az + dz * t - z);
 	};
 
-	const own = near.filter(b => isUnder(b.roofs, x, z)).sort((a, b) => a.area - b.area)[0] ??
-		(stands === 'open' ? undefined : near
+	// A roof without walls is no house to stand in or to be kept out by: the shop goes under it and it is cut away
+	const own = near.filter(b => b.walls.length > 0 && isUnder(b.roofs, x, z)).sort((a, b) => a.area - b.area)[0] ??
+		(stands === 'open' ? undefined : near.filter(b => b.walls.length > 0)
 			.map(building => ({building, distance: Math.min(...building.walls.map(wallDistance))}))
 			.filter(({distance}) => distance < size(WallReach))
 			.sort((a, b) => a.distance - b.distance)[0]?.building);
@@ -306,7 +308,7 @@ export default function placeShop(
 
 			if (building === own && canSwap || overlap > building.area * Swallowed) {
 				spot.swaps.push(building.id);
-			} else if (!isInWall && overlap > groundArea * MaxOverlap) {
+			} else if (!isInWall && building.walls.length > 0 && overlap > groundArea * MaxOverlap) {
 				return null;
 			} else if (overlap > 0 && getOverlap(building, house) > 0) {
 				spot.cuts.push(building.id);
@@ -348,7 +350,7 @@ export default function placeShop(
 				const isOpen = Outside.every(out => {
 					const [px, pz] = [wx + nx * size(out), wz + nz * size(out)];
 
-					return !others.some(b => isUnder(b.roofs, px, pz));
+					return !others.some(b => b.walls.length > 0 && isUnder(b.roofs, px, pz));
 				});
 
 				if (!isOpen) {

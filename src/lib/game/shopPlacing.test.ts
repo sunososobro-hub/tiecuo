@@ -141,6 +141,30 @@ describe('placeShop', () => {
 		expect(placeShop(0, 50, policeStation, {buildings: [footprint('b', block(-50, 25, 50, 80, 20))], roads: [], scale: 1}, []).cuts).toEqual(['b']);
 	});
 
+	test('a roof without walls is read, and a gas station under its canopy cuts it away (#357)', () => {
+		// building=roof as the map draws it: one flat plane in the air, no walls (蘆洲中油, 318 m² at 4 m)
+		const canopy = (x0: number, z0: number, x1: number, z1: number): number[] => [
+			x0, 4, z0, x0, 4, z1, x1, 4, z1, x0, 4, z0, x1, 4, z1, x1, 4, z0
+		];
+		const roof = footprint('roof', canopy(-14, -6, 14, 12));
+
+		expect(roof.walls).toEqual([]);
+		expect(roof.area).toBeCloseTo(28 * 18);
+
+		// The point of the station is under its own canopy: it still stands, and the canopy makes way
+		const spot = placeShop(0, 3, gasStation, {buildings: [roof], roads: [road], scale: 1}, []);
+
+		expect(spot).not.toBeNull();
+		expect([...spot.swaps, ...spot.cuts]).toContain('roof');
+
+		// Even a canopy far bigger than the model does not keep the station out
+		const big = footprint('big', canopy(-30, -20, 30, 16));
+		const under = placeShop(0, 0, gasStation, {buildings: [big], roads: [road], scale: 1}, []);
+
+		expect(under).not.toBeNull();
+		expect([...under.swaps, ...under.cuts]).toContain('big');
+	});
+
 	test('the overlap with a rectangle', () => {
 		const rect: Rect = {x: 15, z: 12, rotation: 0, half: 5, back: -4, edge: 4};
 

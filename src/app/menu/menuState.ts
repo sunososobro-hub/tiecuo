@@ -8,10 +8,16 @@ export interface Start {
 	place?: {lat: number; lon: number};
 }
 
-/** A link with a place in it, or ?fly, goes straight to the map as before */
-const wantsMenu = (): boolean => (
-	typeof location !== 'undefined' && !location.hash && !new URLSearchParams(location.search).has('fly')
-);
+/** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before */
+const wantsMenu = (): boolean => {
+	if (typeof location === 'undefined' || location.hash) {
+		return false;
+	}
+
+	const query = new URLSearchParams(location.search);
+
+	return !query.has('fly') && query.get('menu') !== '0';
+};
 
 class Menu {
 	/** True while the pages are over the game, which then waits */

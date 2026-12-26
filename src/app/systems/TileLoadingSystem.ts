@@ -5,6 +5,7 @@ import Config from "~/app/Config";
 import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
+import {isThreeEngine} from "~/app/three/engineChoice";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 export interface OverpassEndpoint {
@@ -142,7 +143,8 @@ export default class TileLoadingSystem extends System {
 
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
-			isTerrainHeightEnabled: isTerrainHeightEnabled
+			isTerrainHeightEnabled: isTerrainHeightEnabled,
+			isForestDense: isThreeEngine(location.search)
 		}).then(result => {
 			onLoad(result);
 		}, error => {

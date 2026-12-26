@@ -19,6 +19,7 @@ const WoundsFrom = 40;
 
 /** From here on the middle body is drawn, then the far one, metres. The far one is about as many triangles as a passer-by of before */
 const LevelFrom = [8, 24];
+const LeastReach = 0.4;
 
 interface Group {
 	mesh: any;
@@ -144,7 +145,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	};
 
 	const putRow = (costume: Costume, row: number, away: number = 0): void => {
-		const level = costume.farther ? LevelFrom.filter(from => away > from).length : 0;
+		// a lower picture quality takes the lighter bodies sooner
+		const reach = Math.max(LeastReach, PeopleDetail.near / 8);
+		const level = costume.farther ? LevelFrom.filter(from => away > from * reach).length : 0;
 		const levels = groups.get(costume) ?? [];
 		const group = levels[level] ??= createGroup(costume, level > 0 ? costume.farther[level - 1] : costume.mesh);
 

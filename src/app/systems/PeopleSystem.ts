@@ -429,11 +429,13 @@ export default class PeopleSystem extends System {
 		const bodies = await loadBodies();
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const pace = createPacer();
-		const masked = await maskedPicture(bodies.picture);
+		// the people of #322 bring their own
+		const isSimple = bodies.models.some(({dress}) => !dress);
+		const masked = isSimple ? await maskedPicture(bodies.picture) : null;
 
 		await pace();
 
-		const dead = await deadPicture(bodies.picture);
+		const dead = isSimple ? await deadPicture(bodies.picture) : null;
 
 		await pace();
 		this.tall = bodies.models.map(person => person.tall);

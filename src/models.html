@@ -4,12 +4,13 @@
 body{margin:0;padding:12px;background:#1d1f22;color:#eee;font:14px sans-serif}
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 select{font:inherit;padding:6px}
-main,#sounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+details>div,#sounds>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 figure{margin:0;background:#2a2d31;border-radius:8px;padding:8px;overflow-wrap:anywhere}
 figure img,figure .no{width:100%;aspect-ratio:1;background:#b9b4aa;border-radius:4px;display:grid;place-items:center;color:#333;object-fit:contain}
 figure b{display:block;margin-top:6px}small{color:#aaa;display:block}
 .off{outline:2px solid #e0a030}
-audio{width:100%;margin-top:6px}h2{font-size:16px;margin-top:24px}
+audio{width:100%;margin-top:6px}
+summary{cursor:pointer;font-size:16px;padding:12px;background:#2a2d31;border-radius:8px;margin-bottom:8px}details[open]{margin-bottom:16px}
 </style>
 <h1>鐵皮末日 模型圖鑑</h1>
 <nav>
@@ -19,8 +20,7 @@ audio{width:100%;margin-top:6px}h2{font-size:16px;margin-top:24px}
 <span id="msg">讀清單中…</span>
 </nav>
 <main></main>
-<h2 id="sounds-title">音效</h2>
-<section id="sounds"></section>
+<details id="sounds"><summary id="sounds-title">📁 音效</summary><div></div></details>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
 // Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
@@ -39,16 +39,30 @@ const {files} = await json('v/main.json');
 const {models, notWired = []} = await json('v/tiecuo/config.json');
 const url = path => R2 + 'o/' + files[path];
 
-const names = {};
+// Chinese names and folders come from the library's own index of each style
+const names = {}, folders = {};
 for (const index of Object.keys(files).filter(p => /^styles\/[^/]+\/[^/]+\/index\.json$/.test(p))) {
-	// only for the Chinese names: a list that cannot be read is skipped
+	// a list that cannot be read is skipped: its models go to 其他
 	const {categories = {}} = await fetch(url(index)).then(r => r.json()).catch(() => ({}));
 	const style = index.slice(0, -'index.json'.length);
 	for (const category of Object.values(categories)) {
 		for (const item of Object.values(category.items || {})) {
 			if (item.file && item.zh) names[style + item.file] = item.zh;
+			if (item.file && category.zh) folders[style + item.file] = category.zh;
 		}
 	}
+}
+
+// a closed folder shows nothing, so nothing in it is loaded until it is opened
+const grids = new Map();
+function grid(title) {
+	if (!grids.has(title)) {
+		const folder = document.createElement('details');
+		folder.appendChild(document.createElement('summary'));
+		grids.set(title, folder.appendChild(document.createElement('div')));
+		document.querySelector('main').appendChild(folder);
+	}
+	return grids.get(title);
 }
 
 const cards = Object.entries(models).map(([code, path], order) => {
@@ -58,10 +72,11 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	const line = (tag, text) => card.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
 	const picture = line('div', '…');
 	picture.className = 'no';
-	line('b', names[path] || names[path.replace(/_(mid|far)(?=\.glb)/, '')] || code);
+	const base = path.replace(/_(mid|far)(?=\.glb)/, '');
+	line('b', names[path] || names[base] || code);
 	line('small', code + (off ? '・還沒接' : ''));
 	const info = line('small', '');
-	document.querySelector('main').appendChild(card);
+	grid(folders[path] || folders[base] || '其他').appendChild(card);
 	return {card, picture, info, path, off, order, tris: null};
 });
 
@@ -71,6 +86,11 @@ function arrange() {
 	for (const c of [...cards].sort((a, b) => (sort !== 'list') * ((a.tris === null) - (b.tris === null)) || key(a) - key(b))) {
 		c.card.hidden = $('show').value === 'off' && !c.off;
 		c.card.parentNode.appendChild(c.card);
+	}
+	for (const [title, box] of grids) {
+		const count = [...box.children].filter(card => !card.hidden).length;
+		box.parentNode.hidden = !count;
+		box.previousElementSibling.textContent = `📁 ${title}（${count}）`;
 	}
 }
 $('show').onchange = $('sort').onchange = arrange;
@@ -146,12 +166,19 @@ for (const [code, {file}] of Object.entries(soundFiles())) {
 	line('small', code);
 	if (files[file]) {
 		const length = line('small', '');
-		const audio = Object.assign(document.createElement('audio'), {controls: true, preload: 'metadata', src: url(file)});
+		const audio = Object.assign(document.createElement('audio'), {controls: true, preload: 'none'});
+		audio.dataset.src = url(file);
 		audio.onloadedmetadata = () => { length.textContent = `${audio.duration.toFixed(2)} 秒`; };
 		card.appendChild(audio);
 	} else line('small', '模型庫沒有這個檔');
-	$('sounds').appendChild(card);
+	$('sounds').lastElementChild.appendChild(card);
 }
+$('sounds').firstElementChild.textContent = `📁 音效（${$('sounds').lastElementChild.children.length}）`;
+$('sounds').ontoggle = () => {
+	for (const audio of $('sounds').querySelectorAll('audio:not([src])')) Object.assign(audio, {preload: 'metadata', src: audio.dataset.src});
+};
+// the link at the top opens the folder it jumps to
+document.querySelector('a[href="#sounds-title"]').onclick = () => { $('sounds').open = true; };
 
 arrange();
 let done = 0, queue = Promise.resolve();
@@ -162,9 +189,10 @@ const observer = new IntersectionObserver(entries => {
 		const card = cards.find(c => c.card === entry.target);
 		queue = queue.then(async () => {
 			try { await draw(card); } catch (e) { card.picture.textContent = e.message; }
-			$('msg').textContent = `${++done} / ${cards.length}`;
+			$('msg').textContent = `已載 ${++done} / ${cards.length}`;
 		});
 	}
 }, {rootMargin: '600px'});
 for (const card of cards) observer.observe(card.card);
+$('msg').textContent = '點資料夾打開';
 </script>

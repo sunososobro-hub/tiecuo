@@ -84,6 +84,10 @@ export interface House {
 	flights: Flight[];
 	unit: number;
 	seed: number;
+	/** Only of a townhouse made of parts: its place in the buffers of its tile */
+	key?: string;
+	/** And where it stands: the middle of its front, the turn, half the width between its walls, and how far behind the front its back wall, the ground floor and the floors above are */
+	frame?: {x: number; z: number; turn: number; halfWidth: number; back: number; ground: number; upper: number};
 	/** The least and the greatest x, then z */
 	bounds: [number, number, number, number];
 }

@@ -4,7 +4,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import Upstairs from "~/app/three/upstairs";
+import Upstairs, {setRoom} from "~/app/three/upstairs";
 import getStoreyShells from "~/app/world/interiors/houseShells";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 import buildRoom, {RoomModels, Surface, SurfaceName} from "~/app/three/roomMesh";
@@ -183,9 +183,10 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 
 			if (library) {
 				const {objects} = systemManager.getSystem(SceneSystem);
-				const {x, z} = objects.camera.position;
+				const {position} = objects.camera;
 
-				upstairs.update(objects.tiles, x, z);
+				upstairs.update(objects.tiles, position.x, position.z);
+				setRoom(view.room, objects.tiles, position, context.pivot);
 			}
 		}
 	};

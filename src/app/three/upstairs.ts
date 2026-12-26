@@ -1,6 +1,9 @@
 import type Tile from "~/app/objects/Tile";
 import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import getStoreyShells from "~/app/world/interiors/houseShells";
+import type {ViewUniforms} from "~/app/three/materials";
+import type Vec2 from "~/lib/math/Vec2";
+import {isInHouse} from "~/app/world/interiors/houseWalls";
 import {isInRing, getCorners} from "~/app/world/interiors/housePlan";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 
@@ -15,6 +18,28 @@ interface Storeys {
 	interior: OpenedBuilding;
 	/** One for each floor that is built, from the second one up */
 	floors: any[][];
+}
+
+/** Tells the materials which townhouse the camera is in, see `getNextDoor` in materials.ts */
+export function setRoom(room: ViewUniforms['room'], tiles: Iterable<Tile>, {x, y, z}: {x: number; y: number; z: number}, pivot: Vec2): void {
+	room.size.value.x = 0;
+
+	for (const {interiors, position} of tiles) {
+		const house = interiors.find(o => o.house?.key && isInHouse(o.house, x - position.x, z - position.z, y))?.house;
+
+		if (!house) {
+			continue;
+		}
+
+		const {storeys, unit, frame} = house;
+		const last = storeys[storeys.length - 1];
+
+		room.place.value.set(frame.x + position.x - pivot.x, frame.z + position.z - pivot.y, Math.sin(frame.turn), Math.cos(frame.turn));
+		room.size.value.set(frame.halfWidth + 0.05 * unit, frame.back, frame.ground, frame.upper);
+		room.height.value.set(storeys[0].floorHeight - 0.5 * unit, last.ceilingHeight + 0.5 * unit, storeys[0].ceilingHeight + 0.2 * unit);
+
+		return;
+	}
 }
 
 export default class Upstairs {

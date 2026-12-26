@@ -183,7 +183,7 @@ export function planPartHouse(
 	const [doorX, doorZ] = place((HouseDoorway.left + HouseDoorway.right) / 2, RoomFront);
 	const [stairX, stairZ] = place(StairFoot.x, StairFoot.z);
 
-	return planHouse({
+	const house = planHouse({
 		floors: [
 			shape(RoomFront, 0, HouseCurb, CeilingHeight, [
 				[ShutterHole, RoomFront, 'gap'], ...GroundBackHoles.map((hole): [Hole, number, 'gap'] => [hole, InnerBack, 'gap'])
@@ -203,4 +203,10 @@ export function planPartHouse(
 		door: {x: doorX, z: doorZ, inX: -frontX, inZ: -frontZ},
 		stairs: {x: stairX, z: stairZ, upX: frontX, upZ: frontZ, openX: -frontZ, openZ: frontX}
 	});
+
+	house.frame = {
+		x, z, turn: rotation, halfWidth: InnerSide * scale, back: -InnerBack * scale, ground: -RoomFront * scale, upper: -WindowDepth * scale
+	};
+
+	return house;
 }

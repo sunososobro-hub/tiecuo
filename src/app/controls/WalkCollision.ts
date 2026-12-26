@@ -6,7 +6,7 @@ import {
 } from "~/app/world/interiors/partHouse";
 import {House} from "~/app/world/interiors/housePlan";
 import {furnishGround, furnishUpstairs} from "~/app/world/interiors/houseRooms";
-import {getHouseLines, getStandingHeights, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
+import {getHouseLines, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -67,6 +67,11 @@ interface Wall {
 	/** Only in the way of feet between these heights */
 	from?: number;
 	to?: number;
+	/**
+	 * The outside of a building: the key of the townhouse, or 'map'. Houses in a row overlap a little, and inside one
+	 * house the outside of the next is neither seen nor felt
+	 */
+	outside?: string;
 	/** Only in the way while the door is this way: shut, or open into the room */
 	door?: {state: DoorState; whenOpen: boolean};
 }
@@ -95,7 +100,7 @@ function insert<T>(map: Map<number, T[]>, item: T, xs: number[], zs: number[]): 
 	}
 }
 
-function addTriangle(grid: Grid, p: number[]): void {
+function addTriangle(grid: Grid, p: number[], outside?: string): void {
 	const [ax, ay, az, bx, by, bz, cx, cy, cz] = p;
 	const ux = bx - ax, uy = by - ay, uz = bz - az;
 	const vx = cx - ax, vy = cy - ay, vz = cz - az;
@@ -120,7 +125,8 @@ function addTriangle(grid: Grid, p: number[]): void {
 	insert(grid.walls, {
 		ax: x0, az: z0, bx: x1, bz: z1,
 		bottom: Math.min(ay, by, cy),
-		top: Math.max(ay, by, cy)
+		top: Math.max(ay, by, cy),
+		outside
 	}, [x0, x1], [z0, z1]);
 }
 
@@ -156,7 +162,7 @@ function getPartHouseOutlines(tile: CollisionTile): number[][][] {
 }
 
 function addHouse(
-	grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number, hasUpstairs: boolean
+	grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number, hasUpstairs: boolean, key: string
 ): void {
 	const fx = Math.sin(rotation);
 	const fz = Math.cos(rotation);
@@ -172,7 +178,7 @@ function addHouse(
 
 	for (const [ax, az, bx, bz] of getPartHouseWalls(x, z, scale, rotation, hasUpstairs)) {
 		// Down to below the ground: a house on a slope stands on its highest corner
-		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: wallTop}, [ax, bx], [az, bz]);
+		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: wallTop, outside: key}, [ax, bx], [az, bz]);
 	}
 
 	if (hasUpstairs) {
@@ -247,6 +253,11 @@ function addBox(grid: Grid, [halfWidth, halfLength, height]: readonly [number, n
 		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: y + height * scale}, [ax, bx], [az, bz]);
 	});
 }
+
+/** Is this place of the wall inside the townhouse that one is in, and the wall that of another? */
+const isNextDoor = ({outside}: Wall, row: House | null, x: number, z: number): boolean => (
+	row !== null && outside !== undefined && outside !== row.key && isInFootprint(row, x, z)
+);
 
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
@@ -367,7 +378,7 @@ export default class WalkCollision {
 		}
 
 		for (let i = 0; i + 9 <= positions.length; i += 9) {
-			addTriangle(grid, Array.from(positions.subarray(i, i + 9)));
+			addTriangle(grid, Array.from(positions.subarray(i, i + 9)), 'map');
 		}
 
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
@@ -389,7 +400,7 @@ export default class WalkCollision {
 
 			if (match) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
-					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4], this.hasUpstairs);
+					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4], this.hasUpstairs, `${name}:${i}`);
 				}
 			}
 		}
@@ -552,6 +563,7 @@ export default class WalkCollision {
 				if (this.hasUpstairs) {
 					room.house = planPartHouse(HouseRecipes[recipe], x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
 					room.furniture = furnishGround(room.house, getPlaceId(worldX, worldZ), room.door);
+					room.house.key = `${name}:${i}`;
 					addRooms(grid, room.house);
 				} else {
 					room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
@@ -625,10 +637,21 @@ export default class WalkCollision {
 		);
 	}
 
+	/** The townhouse around the point, whatever the height, for what sticks into it from next door */
+	private findRow(tile: CollisionTile, localX: number, localZ: number): House | null {
+		if (!this.hasUpstairs) {
+			return null;
+		}
+
+		return tile.interiors?.find(({house}) => house?.key && isInFootprint(house, localX, localZ))?.house ?? null;
+	}
+
 	private isInWall(x: number, y: number, z: number, radius: number): boolean {
 		let isHit = false;
 
-		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ) => {
+		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ, tile) => {
+			const row = this.findRow(tile, localX, localZ);
+
 			for (const wall of this.getWallsNear(grid, localX, localZ, radius)) {
 				const {ax, az, bx, bz, bottom, top, door} = wall;
 
@@ -639,7 +662,7 @@ export default class WalkCollision {
 				const [dx, dz] = [bx - ax, bz - az];
 				const t = Math.max(0, Math.min(1, ((localX - ax) * dx + (localZ - az) * dz) / (dx * dx + dz * dz || 1)));
 
-				isHit = Math.hypot(localX - ax - dx * t, localZ - az - dz * t) < radius - 0.01;
+				isHit = Math.hypot(localX - ax - dx * t, localZ - az - dz * t) < radius - 0.01 && !isNextDoor(wall, row, ax + dx * t, az + dz * t);
 			}
 		});
 
@@ -795,7 +818,11 @@ export default class WalkCollision {
 			let px = localX;
 			let pz = localZ;
 
-			for (const {ax, az, bx, bz, bottom, top, from, to, door} of walls) {
+			const row = this.findRow(tile, localX, localZ);
+
+			for (const wall of walls) {
+				const {ax, az, bx, bz, bottom, top, from, to, door} = wall;
+
 				if (door && door.state.isOpen !== door.whenOpen || feet < from || feet > to) {
 					continue;
 				}
@@ -812,7 +839,7 @@ export default class WalkCollision {
 				const offsetZ = pz - az - dz * t;
 				const distance = Math.hypot(offsetX, offsetZ);
 
-				if (distance > 1e-6 && distance < radius) {
+				if (distance > 1e-6 && distance < radius && !isNextDoor(wall, row, ax + dx * t, az + dz * t)) {
 					px += offsetX / distance * (radius - distance);
 					pz += offsetZ / distance * (radius - distance);
 				}

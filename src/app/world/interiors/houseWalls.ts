@@ -92,6 +92,11 @@ export function getHouseLines({storeys, flights, unit}: House): HouseLine[] {
 
 const isNear = ({bounds: [x0, x1, z0, z1]}: House, x: number, z: number): boolean => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
+/** Over or under any of its floors */
+export const isInFootprint = (house: House, x: number, z: number): boolean => (
+	isNear(house, x, z) && house.storeys.some(({sides}) => isInRing(x, z, getCorners(sides)))
+);
+
 /** The floors and steps over and under the point */
 export function getStandingHeights(house: House, x: number, z: number): number[] {
 	if (!isNear(house, x, z)) {

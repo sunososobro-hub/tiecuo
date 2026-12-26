@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	modelWorldMatrix, normalMap, positionGeometry, positionView, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
+	modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
 import Config from "~/app/Config";
@@ -20,6 +20,9 @@ import {ForestLand, getForestLand, guessWood, toRoom} from "~/app/three/forestLa
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
 
+/** How far the side of the house next door may stick into a room, in map units */
+const NextDoorReach = 0.36;
+
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
 	camera: any;
@@ -32,6 +35,15 @@ export interface ViewUniforms {
 	/** Points to the sun */
 	sun: any;
 	ringOrigins: any;
+	/** The townhouse that the camera is in, so that the walls next door do not stick into it. See `getNextDoor` */
+	room: {
+		/** x, z of the middle of the front, then the way it faces */
+		place: any;
+		/** Half its width between the walls, 0 for none; how deep it is; where the ground floor and the floors above start behind the front */
+		size: any;
+		/** Its lowest and its highest point, and where the ground floor ends */
+		height: any;
+	};
 }
 
 export function createViewUniforms(ringCount: number): ViewUniforms {
@@ -42,7 +54,8 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		time: uniform(0),
 		windowLight: uniform(0),
 		sun: uniform(new THREE.Vector3(0, 1, 0)),
-		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2')
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2'),
+		room: {place: uniform(new THREE.Vector4()), size: uniform(new THREE.Vector4()), height: uniform(new THREE.Vector3())}
 	};
 }
 
@@ -307,13 +320,18 @@ export default class MapMaterials {
 		const packed = attribute('normalId', 'vec4');
 		const paint = attribute('paint', 'vec4');
 		const place = uv();
+		const isNextDoor = this.getNextDoor();
 		const layers = tableNode(houses.table).element(int(varying(packed.w).mul(255).round())).toVar();
 		const picture = (layer: any): any => texture(houses.texture, place).depth(int(layer.round()));
 		const mask = picture(layers.z).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
 		material.positionNode = select(paint.w.greaterThan(0.5), vec3(0), positionGeometry);
-		material.colorNode = Fn(() => vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
+		material.colorNode = Fn(() => {
+			Discard(isNextDoor);
+
+			return vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1);
+		})();
 		material.roughnessNode = mask.x;
 		material.metalnessNode = mask.y;
 		material.normalNode = normalMap(picture(layers.y).xyz);
@@ -555,6 +573,22 @@ export default class MapMaterials {
 		};
 	}
 
+	/**
+	 * Is this a piece of the house next door? Houses in a row overlap by some centimeters, and a wall of the one stood
+	 * in the rooms of the other: along the side walls of the house that the camera is in, nothing but its own rooms is drawn
+	 */
+	private getNextDoor(): any {
+		const {place, size, height} = this.view.room;
+		const from = positionWorld.xz.sub(place.xy);
+		const across = from.x.mul(place.w).sub(from.y.mul(place.z)).abs();
+		const behind = from.x.mul(place.z).add(from.y.mul(place.w)).negate();
+		const front = select(positionWorld.y.lessThan(height.z), size.z, size.w);
+
+		return size.x.greaterThan(0).and(across.lessThan(size.x)).and(across.greaterThan(size.x.sub(NextDoorReach)))
+			.and(behind.greaterThan(front)).and(behind.lessThan(size.y))
+			.and(positionWorld.y.greaterThan(height.x)).and(positionWorld.y.lessThan(height.y));
+	}
+
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
 	private placeInstance(material: any): void {
 		const place = attribute('place', 'vec4');
@@ -585,6 +619,11 @@ export default class MapMaterials {
 			const shade = this.getTileShade(wall);
 
 			Discard(color.a.lessThan(0.5));
+
+			// Furniture has pictures of its own, and stands along those walls
+			if (!picture) {
+				Discard(this.getNextDoor());
+			}
 
 			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();

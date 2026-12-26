@@ -12,11 +12,12 @@ import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
-import {countdownText, isCareful} from "../world/story/trialArea";
-import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {isCareful} from "../world/story/trialArea";
+import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
+import {describeStatus} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {
-	ArmLabels, Arms, describeArms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
+	ArmLabels, Arms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
 	takeStored, useHomeWithArms
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
@@ -36,7 +37,7 @@ import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
-import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
+import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
@@ -74,6 +75,12 @@ const TalkPause = 6;
 const Hoard = 4;
 /** Seconds into the first day when the careful ones start going home */
 const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
+/** 估：殭屍離這麼近，揮的按鈕才出來，公尺 */
+const FightRange = 8;
+/** 估：手上是槍，遠一點就出來 */
+const ShotRange = 45;
+/** 估：體力低於這個就一直寫出來 */
+const TiredAt = 40;
 /** Seconds into the story when the dead are in the streets */
 const DeadFrom = EVENTS.find(e => e.event === 'dead').at;
 /** A step of the player faster than this is heard as walking, metres a second */
@@ -183,6 +190,8 @@ export default class PeopleSystem extends System {
 	private readonly fighter = createFighter();
 	/** Asked for with the switch button; undefined takes the best carried */
 	private choice: Held;
+	/** One of the dead is near, or one is out of breath */
+	private isFighting: boolean = false;
 	/** What the hands show (HandsSystem) */
 	public held: Held = null;
 	/** Blows thrown so far: a new one moves the hand */
@@ -471,6 +480,17 @@ export default class PeopleSystem extends System {
 		}
 	}
 
+	private updateFight(x: number, z: number, scale: number): void {
+		const gun = isGun(this.held);
+		const isNear = this.outbreak.herd.some(dead => Math.hypot(dead.x - x, dead.z - z) < (gun ? ShotRange : FightRange) * scale);
+		const isAiming = gun && this.systemManager.getSystem(ControlsSystem).isFirstPerson;
+		this.isFighting = isNear || this.fighter.stamina < TiredAt;
+
+		this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), {
+			isNear: isNear || isAiming, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
+		});
+	}
+
 	/** Whether that one is in the sights: looked at, high and low too, and no wall between */
 	private isInSights(target: {x: number; z: number}, x: number, z: number, scale: number): boolean {
 		const controls = this.systemManager.getSystem(ControlsSystem);
@@ -738,7 +758,7 @@ export default class PeopleSystem extends System {
 		});
 	}
 
-	/** The player's line of numbers, with the way home and what can be done there */
+	/** How the player is doing, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
 		this.home = this.home ?? asHome({x, z}, Config.StartPosition);
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
@@ -756,13 +776,12 @@ export default class PeopleSystem extends System {
 			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
 		});
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
-		const where = atHome ? `在家${this.boarded ? '（門窗釘好了）' : ''}` : `離家 ${Math.round(away)} 公尺`;
-
-		const arms = describeArms(this.arms);
-		const atHomeArms = describeArms(this.homeArms);
-		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　體力 ${Math.floor(this.fighter.stamina)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${atHomeArms && `、${atHomeArms}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
-		this.view.showHome(move && `${move.label}（H）`);
+		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
+		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
+			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting
+		}));
+		this.view.showEat(wantsFood(survivor), survivor.meals > 0 && !isDead(survivor));
+		this.view.showHome(move && move.label);
 	}
 
 	/** Out of a police station or an army post: the gun goes straight into the hands */
@@ -805,7 +824,7 @@ export default class PeopleSystem extends System {
 			find.takesGun && ArmLabels[find.gun], find.rounds > 0 && `子彈 ${find.rounds} 發`
 		].filter(Boolean).join('、');
 
-		this.view.showSearch(parts ? `${name}有${parts}，拿走（J）` : null);
+		this.view.showSearch(parts ? `拿${parts}` : null);
 	}
 
 	/** A search button at a hardware shop, or beside a home, that still has something */
@@ -828,7 +847,7 @@ export default class PeopleSystem extends System {
 		}
 
 		this.postNote = '';
-		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
+		this.view.showSearch(found ? `拿${found.label}` : null);
 		this.updateLeft(home ? home.building : null);
 	}
 
@@ -836,7 +855,7 @@ export default class PeopleSystem extends System {
 	private updateLeft(building: LedgerBuilding | null): void {
 		const found = building && findLeft(gameSupplies, building, this.survivor, this.health);
 
-		this.view.showAction('O', found ? `空屋：翻出${found}` : null, () => {
+		this.view.showAction('O', found ? `翻空屋：${found}` : null, () => {
 			takeLeft(gameSupplies, building, this.survivor, this.health);
 
 			// the same house cuts whoever turns it over
@@ -937,17 +956,14 @@ export default class PeopleSystem extends System {
 			this.talk(x, z, scale, step);
 			this.countAlive(x, z, scale, step);
 			this.updateDead(x, z, scale, step);
-			this.view.countdown(countdownText(DAY - this.story.time));
+			this.view.countdown(DAY - this.story.time, DAY);
 
 			// hunger only runs while one is on foot
 			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 				passTime(this.survivor, step, DAY);
 				this.fighter.update(step);
 				this.held = getHeld(this.arms, this.choice);
-				this.view.showFight(
-					isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), isGun(this.held),
-					this.systemManager.getSystem(ControlsSystem).isFirstPerson
-				);
+				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
@@ -968,8 +984,7 @@ export default class PeopleSystem extends System {
 					this.save();
 				}
 			} else {
-				this.view.showBody(null);
-				this.view.showFight(null);
+				this.view.hideStatus();
 				this.view.showNight(false, false);
 				this.offer = null;
 			}

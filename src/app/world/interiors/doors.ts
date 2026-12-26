@@ -93,14 +93,14 @@ export function useDoor(state: DoorState): void {
 
 export function describeDoor({isOpen, isTried, isLocked}: DoorState): string {
 	if (isOpen) {
-		return '關門（E）';
+		return '關門';
 	}
 
 	if (!isTried) {
-		return '試門把（E）';
+		return '試門把';
 	}
 
-	return isLocked ? '鎖著，打不開（E）' : '開門（E）';
+	return isLocked ? '鎖著，打不開' : '開門';
 }
 
 export function moveDoor(state: DoorState, deltaTime: number): void {

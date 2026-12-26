@@ -3,6 +3,7 @@ import cutAway from './cutAway';
 import placeShop, {getHouseFootprint, getOverlap, isTouching, readFootprint, Rect, toLocal} from './shopPlacing';
 import {getShopKind, getShopModel, ShopKinds, ShopOrder} from './shopKinds';
 import {isOnRoad} from './traffic';
+import {RoadRank} from './cars';
 
 /** A block with a flat roof, as the map draws them: the corners go round so that the walls look out */
 export function block(x0: number, z0: number, x1: number, z1: number, height: number): number[] {
@@ -18,7 +19,7 @@ export function block(x0: number, z0: number, x1: number, z1: number, height: nu
 }
 
 const footprint = (id: string, positions: number[]): ReturnType<typeof readFootprint> => readFootprint(id, positions, 0, positions.length / 3, 1);
-const road = {points: [[-100, 20], [100, 20]] as [number, number][], half: 4, oneway: false};
+const road = {points: [[-100, 20], [100, 20]] as [number, number][], half: 4, oneway: false, rank: RoadRank.Lane};
 const {coffee, gasStation, policeStation} = ShopKinds;
 
 describe('shop kinds', () => {

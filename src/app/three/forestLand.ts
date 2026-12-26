@@ -77,8 +77,8 @@ export function getForestLand(
 			const leaves = toLinear(groundTexture(land, 5, ground, 2.6).rgb).toVar();
 			const patches = groundNoise(at.div(7)).mul(0.6).add(groundNoise(at.div(1.7).add(19)).mul(0.4));
 			const mossy = smoothstep(0.5, 0.75, patches);
-			const humus = mix(leaves.mul(vec3(0.62, 0.52, 0.42)), leaves.g.mul(vec3(0.42, 0.6, 0.22)), mossy)
-				.mul(mix(float(1), float(0.6), under));
+			const humus = mix(leaves.mul(vec3(1.1, 0.88, 0.64)), leaves.g.mul(vec3(0.6, 0.78, 0.3)), mossy)
+				.mul(mix(float(1), float(0.8), under));
 			// Too far off for ferns and shrubs: the ground takes their color
 			const away = smoothstep(26, 62, distance).mul(0.88);
 			const green = vec3(0.052, 0.078, 0.022).mul(groundNoise(at.div(1.1)).mul(0.7).add(groundNoise(at.div(4.3)).mul(0.6)).add(0.25))

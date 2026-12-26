@@ -111,7 +111,7 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 }
 
 /** All water of the map: color and still ripples of water.glsl of the old engine, and the current of a river. The bank is still grass */
-export function getWaterSurface(picture: any, at: any, shore: any, time: any): {color: any; roughness: any; normal: any} {
+export function getWaterSurface(picture: any, at: any, shore: any, time: any, strength: any): {color: any; roughness: any; normal: any} {
 	const pixel = fwidth(at).length().toVar();
 	const waves = (size: number, x: number, z: number): any =>
 		texture(picture, at.add(vec2(x, z).mul(time)).div(size)).xy.mul(2).sub(1);
@@ -124,7 +124,7 @@ export function getWaterSurface(picture: any, at: any, shore: any, time: any): {
 	const depth = smoothstep(0, 9, shore.add(silt.sub(0.5).mul(3)));
 	const deep = mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
 	const color = mix(vec3(0.37, 0.36, 0.26), deep, depth.sqrt()).mul(running.streaks.mul(running.current).mul(mix(0.12, 0.2, running.rough)).add(1));
-	const slope = mix(still, running.ripples, running.current);
+	const slope = mix(still, running.ripples, running.current).mul(strength);
 	const foam = running.foam.mul(running.current).toVar();
 
 	return {

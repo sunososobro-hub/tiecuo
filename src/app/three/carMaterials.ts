@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, fract, Fn, max, mix, positionGeometry, positionView,
-	positionViewDirection, pow, property, reflect, select, smoothstep, step, texture, uv, varying, vec2, vec3, vec4
+	positionViewDirection, pow, property, reflect, select, smoothstep, step, texture, uv, varying, vec2, vec3, vec4,
+	materialRoughness
 } from 'three/tsl';
+import {MaterialScale} from "~/app/three/materialScale";
 import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
 import {AccentNames} from "~/app/world/street/carModels";
 import {linearToSRGB} from "~/app/objects/models/ModelPalette";
@@ -201,10 +203,11 @@ export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPict
 		const color = own.mul(select(hasPicture, texture(pictures.color, uv()).rgb, vec3(1))).toVar();
 		const open = select(hasPicture, surface.x, 1).toVar();
 
-		roughness.assign(select(hasPicture, surface.y, look.y).max(0.06));
-		metalness.assign(select(hasPicture, surface.z, look.z));
+		roughness.assign(select(hasPicture, surface.y, look.y).max(0.06).mul(MaterialScale.car.roughness).clamp(0.06, 1));
+		metalness.assign(select(hasPicture, surface.z, look.z).mul(MaterialScale.car.metalness).min(1));
 		normal.assign(base);
-		normal.assign(bend(base, select(hasPicture, texture(pictures.normal, uv()).xyz.mul(2).sub(1), vec3(0, 0, 1))));
+		const strength = vec3(MaterialScale.car.normal, MaterialScale.car.normal, 1);
+		normal.assign(bend(base, select(hasPicture, texture(pictures.normal, uv()).xyz.mul(2).sub(1).mul(strength), vec3(0, 0, 1))));
 
 		// Nothing else in the picture mirrors yet (docs/engine-three.md, part 2): cars look like plaster without it
 		const shine = float(1).sub(roughness);
@@ -238,6 +241,7 @@ export function createGlassMaterial({sky, view}: ThreeContext): any {
 	const glow = property('vec3', 'glassGlow');
 	const base = placeCar(material);
 
+	material.roughnessNode = materialRoughness.mul(MaterialScale.glass.roughness).min(1);
 	material.colorNode = Fn(() => {
 		const tone = varying(attribute('tone', 'vec4')).toVar();
 

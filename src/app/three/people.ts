@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import {attribute, cameraViewMatrix, Fn, int, ivec2, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
+import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
 import dressPerson from "~/app/three/personMaterial";
+import {MaterialScale} from "~/app/three/materialScale";
 
 /** Most people in the picture at once */
 const MaxPeople = 96;
@@ -73,6 +74,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 			return vec3(...rows.map(line => line.dot(at))).add(read(int(Bones * 3)).xyz);
 		})();
 		material.normalNode = cameraViewMatrix.mul(vec4(vNormal, 0)).xyz.normalize();
+		// reads material.roughness, which blood lowers below
+		material.roughnessNode = materialRoughness.mul(MaterialScale.person.roughness).min(1);
 
 		if (relief) {
 			dressPerson(material, costume, material.normalNode);

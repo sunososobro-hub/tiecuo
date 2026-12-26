@@ -1,0 +1,158 @@
+import * as THREE from 'three/webgpu';
+import {attribute, cameraViewMatrix, Fn, int, ivec2, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
+import PeopleSystem from "~/app/systems/PeopleSystem";
+import {Costume} from "~/app/world/people/Cast";
+import {ThreeContext, ThreePart} from "~/app/three/parts";
+import {toLinear} from "~/app/three/groundNodes";
+
+/** Most people in the picture at once */
+const MaxPeople = 96;
+const Bones = 15;
+/** Three texels for every bone, and one for where the person is */
+const Texels = Bones * 3 + 1;
+/** Metres around the view in which somebody can still throw a shadow into it */
+const Margin = 12;
+const Tall = 2.2;
+
+interface Group {
+	mesh: any;
+	rows: any;
+	count: number;
+}
+
+/**
+ * People with bones. `Cast` works out how everybody stands right now; this puts the bones of all of them into one small picture, a row for each,
+ * and the graphics card bends the bodies by it. People in the same clothes are drawn in one go.
+ */
+export default function createPeople(context: ThreeContext): ThreePart {
+	const data = new Float32Array(Texels * MaxPeople * 4);
+	const poses = new THREE.DataTexture(data, Texels, MaxPeople, THREE.RGBAFormat, THREE.FloatType);
+	const groups: Map<Costume, Group> = new Map();
+	const materials: Map<ImageBitmap, any> = new Map();
+	const holder = new THREE.Group();
+
+	poses.minFilter = poses.magFilter = THREE.NearestFilter;
+	poses.needsUpdate = true;
+	context.world.add(holder);
+
+	const createMaterial = (picture: ImageBitmap): any => {
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.8});
+		const image = new THREE.Texture(picture);
+		const vNormal = varyingProperty('vec3', 'vPersonNormal');
+
+		image.flipY = false;
+		image.anisotropy = 4;
+		image.needsUpdate = true;
+
+		material.positionNode = Fn(() => {
+			const row = int(attribute('row', 'float'));
+			const joints = attribute('joints', 'vec4').mul(255).round();
+			const weights = attribute('weights', 'vec4');
+			const read = (column: any): any => textureLoad(poses, ivec2(column, row));
+			const rows = [0, 1, 2].map(() => vec4(0).toVar());
+
+			for (const k of ['x', 'y', 'z', 'w']) {
+				const first = int(joints[k]).mul(3).toVar();
+
+				rows.forEach((sum, i) => sum.addAssign(read(first.add(i)).mul(weights[k])));
+			}
+
+			const at = vec4(attribute('position', 'vec3'), 1).toVar();
+			const normal = attribute('normal', 'vec3').toVar();
+
+			vNormal.assign(vec3(...rows.map(line => line.xyz.dot(normal))));
+
+			return vec3(...rows.map(line => line.dot(at))).add(read(int(Bones * 3)).xyz);
+		})();
+		material.normalNode = cameraViewMatrix.mul(vec4(vNormal, 0)).xyz.normalize();
+
+		const color = texture(image, uv());
+
+		// a mask and not Discard: the shadow of the hair has its holes too
+		material.maskNode = color.a.greaterThan(0.45);
+		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+
+		return material;
+	};
+
+	const createGroup = ({mesh: source, color, picture}: Costume): Group => {
+		const geometry = new THREE.InstancedBufferGeometry();
+		const rows = new THREE.InstancedBufferAttribute(new Float32Array(MaxPeople), 1);
+
+		if (!materials.has(picture)) {
+			materials.set(picture, createMaterial(picture));
+		}
+
+		rows.setUsage(THREE.DynamicDrawUsage);
+		geometry.setIndex(new THREE.BufferAttribute(source.indices, 1));
+		geometry.setAttribute('position', new THREE.BufferAttribute(source.position, 3));
+		geometry.setAttribute('normal', new THREE.BufferAttribute(source.normal, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(source.uv, 2));
+		geometry.setAttribute('color', new THREE.BufferAttribute(color ?? source.color, 3));
+		geometry.setAttribute('joints', new THREE.BufferAttribute(source.joints, 4, true));
+		geometry.setAttribute('weights', new THREE.BufferAttribute(source.weights, 4, true));
+		geometry.setAttribute('row', rows);
+		geometry.instanceCount = 0;
+
+		const mesh = new THREE.Mesh(geometry, materials.get(picture));
+
+		mesh.frustumCulled = false;
+		mesh.castShadow = mesh.receiveShadow = true;
+		holder.add(mesh);
+
+		return {mesh, rows, count: 0};
+	};
+
+	const frustum = new THREE.Frustum();
+	const matrix = new THREE.Matrix4();
+	const ball = new THREE.Sphere();
+
+	return {
+		update: (): void => {
+			const cast = context.systemManager.getSystem(PeopleSystem).cast;
+			const {camera} = context;
+
+			for (const group of groups.values()) {
+				group.count = 0;
+			}
+
+			if (cast && cast.shown.length > 0) {
+				const {man: first} = cast.shown[0];
+				const origin = {x: Math.round(first.x), z: Math.round(first.z)};
+				const {x: worldX, z: worldZ} = context.world.position;
+				let row = 0;
+
+				holder.position.set(origin.x, 0, origin.z);
+				matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+				frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth);
+
+				for (const {man, costume} of cast.shown) {
+					ball.center.set(man.x + worldX, man.y + 1, man.z + worldZ);
+					ball.radius = Tall * man.scale + Margin;
+
+					if (row === MaxPeople || !man.ready || !frustum.intersectsSphere(ball)) {
+						continue;
+					}
+
+					const group = groups.get(costume) ?? createGroup(costume);
+
+					groups.set(costume, group);
+					data.set(man.bones, row * Texels * 4);
+					data.set([man.x - origin.x, man.y, man.z - origin.z, 1], (row * Texels + Bones * 3) * 4);
+					group.rows.array[group.count++] = row++;
+				}
+
+				poses.needsUpdate = row > 0;
+			}
+
+			for (const {mesh, rows, count} of groups.values()) {
+				mesh.visible = count > 0;
+				mesh.geometry.instanceCount = count;
+
+				if (count > 0) {
+					rows.needsUpdate = true;
+				}
+			}
+		}
+	};
+}

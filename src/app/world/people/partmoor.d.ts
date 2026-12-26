@@ -16,6 +16,8 @@ interface PartmoorPerson {
 }
 
 declare const Partmoor: {
+	/** three.js itself is `any` here, see app/three/three.d.ts */
+	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
 		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
 	};

@@ -1,6 +1,7 @@
 // The pages before the game (#292): dusk grey-blue and rust, as the backdrop
 $rust: #9a4a2c;
 $paper: #e6ded0;
+$red: #d9342b;
 $steel: rgba(30, 32, 36, 0.86);
 
 .menu {
@@ -44,10 +45,9 @@ $steel: rgba(30, 32, 36, 0.86);
 		font-weight: bold;
 	}
 
-	// the entries of the home page: words only, the chosen one on a stroke of brick-orange paint
+	// the entries of the home page: words only, a red triangle before the chosen one
 	button.item {
 		position: relative;
-		isolation: isolate;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -69,23 +69,12 @@ $steel: rgba(30, 32, 36, 0.86);
 		}
 	}
 
-	button.selected::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		inset: 0;
-		background: linear-gradient(90deg, #b9491f 0, #c4532a 60%, rgba(185, 73, 31, 0.85));
-		// ragged, as a brush leaves it
-		clip-path: polygon(1% 18%, 7% 7%, 19% 13%, 34% 4%, 52% 10%, 68% 3%, 83% 11%, 97% 6%, 93% 24%, 100% 33%,
-			94% 46%, 99% 60%, 92% 68%, 96% 88%, 81% 85%, 70% 96%, 53% 89%, 37% 97%, 22% 88%, 8% 94%, 2% 80%,
-			5% 63%, 0 49%, 4% 36%);
-	}
-
 	button.selected::after {
 		content: '\25B6\FE0E';
 		position: absolute;
-		left: 12px;
-		font-size: 0.55em;
+		left: 10px;
+		font-size: 0.6em;
+		color: $red;
 	}
 
 	button.item small {
@@ -94,6 +83,11 @@ $steel: rgba(30, 32, 36, 0.86);
 		gap: 4px;
 		letter-spacing: 1px;
 		opacity: 1;
+		// read over the bright street too
+		padding: 2px 6px;
+		color: #c4c0ba;
+		background: rgba(0, 0, 0, 0.6);
+		border-radius: 3px;
 
 		svg {
 			width: 13px;
@@ -117,33 +111,43 @@ $steel: rgba(30, 32, 36, 0.86);
 		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
 }
 
-// the picture (1344 x 756) covers the window from its top left corner; the sign lies exactly over the one painted in it
+// the picture (1838 x 856) fills the window; the sides give way first, the dark door on the left stays behind the words
 .art {
 	position: absolute;
-	top: 0;
-	left: 0;
-	width: max(100vw, 177.78vh);
-	aspect-ratio: 16 / 9;
+	inset: 0;
 }
 
 .scene {
 	display: block;
 	width: 100%;
 	height: 100%;
+	object-fit: cover;
+	object-position: 45% 50%;
 }
 
 // the left side darkened, so that the words can be read
 .shade {
 	position: fixed;
 	inset: 0;
-	background: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0, rgba(0, 0, 0, 0.65) 24%, transparent 55%);
+	background: linear-gradient(90deg, rgba(0, 0, 0, 0.75) 0, rgba(0, 0, 0, 0.5) 24%, transparent 46%);
+}
+
+// the big title at the top left; the column of entries starts under it (its height is two thirds of its width)
+.menu {
+	--sign: min(32vw, 52vh);
+	--sign-top: calc(max(8px, 4vh) + env(safe-area-inset-top));
 }
 
 .sign {
 	position: absolute;
-	left: 3.7%;
-	top: 6.9%;
-	width: 34.1%;
+	left: calc(3% + env(safe-area-inset-left));
+	top: var(--sign-top);
+	width: var(--sign);
+	// a swapped picture of another shape stays in the same room
+	height: calc(var(--sign) * 0.667);
+	object-fit: contain;
+	object-position: left top;
+	pointer-events: none;
 }
 
 .home {
@@ -162,20 +166,19 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 }
 
-// the home page: one column on the left, under the sign (in the picture it ends 15.9 % of the picture's width down);
-// the right side is left to the picture
+// the home page: one column on the left, under the sign; the right side is left to the picture
 .column {
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	left: calc(3.7% + env(safe-area-inset-left));
+	left: calc(3% + env(safe-area-inset-left));
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	justify-content: center;
-	gap: clamp(6px, 1.6vh, 14px);
+	gap: clamp(4px, 1.6vh, 14px);
 	width: clamp(230px, 26vw, 340px);
-	padding: calc(0.159 * max(100vw, 177.78vh)) 0 calc(8px + env(safe-area-inset-bottom));
+	padding: calc(var(--sign-top) + var(--sign) * 0.667 + 1vh) 0 calc(8px + env(safe-area-inset-bottom));
+	overflow-y: auto;
 }
 
 .entries {
@@ -200,13 +203,15 @@ $steel: rgba(30, 32, 36, 0.86);
 	display: flex;
 	align-items: center;
 	gap: 10px;
+	width: 100%;
 	font-size: 13px;
 	white-space: nowrap;
 	text-shadow: 0 1px 4px #000;
 }
 
 .bar {
-	width: 200px;
+	flex: 0 1 200px;
+	min-width: 40px;
 	height: 5px;
 	background: rgba(0, 0, 0, 0.55);
 	border-radius: 3px;
@@ -362,33 +367,24 @@ $steel: rgba(30, 32, 36, 0.86);
 		flex-direction: column;
 	}
 
-	// held upright: the sign on top, under it the picture from below the painted sign (its top 28 % is cut away),
-	// with the man by the railing in the middle
+	// held upright: the sign on top, the picture across the middle (the legs under the shutter and the one hiding
+	// both in the window), the entries below
+	.menu {
+		--sign: min(72vw, 30vh);
+		--sign-top: calc(2vh + env(safe-area-inset-top));
+	}
+
 	.art {
-		top: 20vh;
-		width: 100%;
-		height: 80vh;
-		aspect-ratio: auto;
-		overflow: hidden;
+		top: 22vh;
+		bottom: auto;
+		height: 50vh;
+		-webkit-mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
+		mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
 	}
 
+	// 46 to 88 % of the picture's width has to show
 	.scene {
-		position: absolute;
-		height: 111vh;
-		width: 197.4vh;
-		max-width: none;
-		bottom: 0;
-		// 33.5 % of the picture is where he stands: right of the column of entries
-		left: calc(70vw - 66vh);
-		-webkit-mask-image: linear-gradient(transparent 28%, #000 33%);
-		mask-image: linear-gradient(transparent 28%, #000 33%);
-	}
-
-	.sign {
-		position: fixed;
-		left: 5%;
-		top: calc(3vh + env(safe-area-inset-top));
-		width: 90%;
+		object-position: 80% 50%;
 	}
 
 	.panel {
@@ -409,12 +405,22 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 
 	.column {
-		justify-content: flex-end;
 		width: min(250px, 66vw);
-		padding-bottom: calc(14px + env(safe-area-inset-bottom));
+		padding-bottom: calc(10px + env(safe-area-inset-bottom));
+	}
+
+	// pushed to the bottom
+	.entries {
+		margin-top: auto;
+		gap: 2px;
+	}
+
+	.menu button.item {
+		min-height: 44px;
+		font-size: 22px;
 	}
 
 	.shade {
-		background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0, rgba(0, 0, 0, 0.6) 45%, transparent 82%);
+		background: linear-gradient(transparent 68%, rgba(0, 0, 0, 0.55));
 	}
 }

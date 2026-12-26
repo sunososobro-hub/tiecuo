@@ -9,6 +9,7 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
+import {findArt, Probe} from "./reservedArt";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -19,6 +20,15 @@ const roll = (): Who => ({
 });
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
+
+// null until it is known where the picture comes from
+const useArt = (file: string): string => {
+	const [url, setUrl] = useState<string>(null);
+
+	useEffect(() => findArt(file, setUrl, () => new Image() as unknown as Probe), [file]);
+
+	return url;
+};
 
 const Progress: React.FC = () => {
 	const [progress, setProgress] = useState(Menu.progress);
@@ -130,7 +140,9 @@ const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
-	// the entry with the brush stroke under it: the one last pointed at, at first the first one
+	const scene = useArt('home-bg.jpg');
+	const sign = useArt('tin_sign_title.webp');
+	// the entry with the triangle before it: the one last pointed at, at first the first one
 	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
 		try {
@@ -197,12 +209,14 @@ const MenuScreen: React.FC = () => {
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
-		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328) */}
-		{page !== 'choose' && <div className={classes.art}>
-			<img className={classes.scene} src={'reserved/home-bg.jpg'} alt={''} draggable={false}/>
+		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328, #424) */}
+		{page !== 'choose' && <>
+			<div className={classes.art}>
+				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
+			</div>
 			{page === 'home' && <div className={classes.shade}/>}
-			<img className={classes.sign} src={'reserved/tin_sign_title.webp'} alt={'鐵皮末日'} draggable={false}/>
-		</div>}
+			{sign && <img className={classes.sign} src={sign} alt={'鐵皮末日'} draggable={false}/>}
+		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
 				{games.length > 0 && <button

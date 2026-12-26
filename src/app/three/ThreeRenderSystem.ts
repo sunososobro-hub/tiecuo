@@ -58,7 +58,8 @@ const ShadowLength = 120;
 const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
 const LandPictures = [
-	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'
+	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse',
+	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
 
 interface TileMeshes {

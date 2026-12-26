@@ -13,6 +13,8 @@ const LaneShoulder = 1.4;
 const Step = 2;
 /** Openings between two houses up to this long are paved as well */
 const MaxGap = 9;
+/** From the last house to the corner of the street the forecourt goes on, up to this far */
+const MaxCorner = 16;
 /** Town: beside this share of the road, this far before and after a place, stand houses */
 const TownShare = 0.35;
 const TownWindow = 50;
@@ -82,6 +84,8 @@ interface Sample {
 	/** From the edge to the first wall, Infinity without one */
 	wall: number;
 	shoulder: number;
+	/** A park, a field or water begins within reach */
+	isLand: boolean;
 	isTown: boolean;
 	/** On the asphalt of another road, or outside the tile */
 	isBlocked: boolean;
@@ -222,7 +226,7 @@ function takeSamples(
 			}
 
 			samples.push({
-				x, z, nx, nz, isBlocked, isTown: isUrban(x, z), shoulder: 0,
+				x, z, nx, nz, isBlocked, isTown: isUrban(x, z), shoulder: 0, isLand: land <= reach,
 				wall: wall <= reach && wall <= land ? wall : Infinity,
 				isMedian
 			});
@@ -255,6 +259,23 @@ function fillIn(samples: Sample[]): void {
 		}
 
 		last = i;
+	}
+
+	for (const samplesToCorner of [samples, samples.slice().reverse()]) {
+		let last = -Infinity;
+
+		samplesToCorner.forEach((sample, i) => {
+			if (sample.wall < Infinity) {
+				last = i;
+			} else if (sample.isBlocked && samplesToCorner[i - 1]?.isBlocked === false && (i - last) * Step <= MaxCorner) {
+				// Past land that is no forecourt, or another half of the road, the house says nothing
+				const corner = samplesToCorner.slice(last + 1, i);
+
+				if (corner.every(({isLand, isMedian}) => !isLand && !isMedian)) {
+					corner.forEach(s => s.wall = samplesToCorner[last].wall);
+				}
+			}
+		});
 	}
 }
 

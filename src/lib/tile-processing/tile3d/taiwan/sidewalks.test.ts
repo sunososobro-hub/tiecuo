@@ -50,6 +50,14 @@ test('stops at a side road, a crossing and a field', () => {
 	expect(covers(getPaving([main], row, [box(0, 105.5, 200, 108)], [], 600, never).yards, 40, 107)).toBe(false);
 });
 
+test('the forecourt goes on to the corner of the street, but not over a park', () => {
+	const side = road('residential', [[80, 60], [80, 140]]);
+	const house = [box(20, 109, 68, 120)];
+
+	expect(covers(getPaving([main, side], house, [], [], 600, never).yards, 74, 107)).toBe(true);
+	expect(covers(getPaving([main, side], house, [box(69, 105, 76, 120)], [], 600, never).yards, 74, 107)).toBe(false);
+});
+
 test('no sidewalk between the two halves of a divided road', () => {
 	const other = road('secondary', [[120, 88], [10, 88]], 3, 1);
 	const {walks, medians} = getPaving([{...main, oneway: 1}, other], row, [], [], 600, always);

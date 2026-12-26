@@ -1,7 +1,7 @@
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import ModelLibrary from "~/app/world/ModelLibrary";
-import ModelPalette from "~/app/objects/models/ModelPalette";
+import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import {paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export interface ModelSourceBuffers {
@@ -33,6 +33,20 @@ export default class ModelManager {
 			position,
 			normal,
 			uv: ModelPalette.getUVs(color),
+			indices,
+			boundingBox: ModelLibrary.getBoundingBox(name)
+		};
+	}
+
+	/** Like `loadModel`, with the exact colors of the file instead of the nearest ones of the palette */
+	public static async loadExactColors(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);
+
+		return {
+			position,
+			normal,
+			uv: ModelPalette.getUVs(new Float32Array(color.length).fill(1)),
+			color: color.map(linearToSRGB),
 			indices,
 			boundingBox: ModelLibrary.getBoundingBox(name)
 		};

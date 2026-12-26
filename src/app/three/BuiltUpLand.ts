@@ -1,0 +1,137 @@
+import * as THREE from 'three/webgpu';
+import Tile from "~/app/objects/Tile";
+import Config from "~/app/Config";
+
+/** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
+const Size = 256;
+/** Pixels beyond the tile, so that the seams between tiles do not show */
+const Padding = 1;
+const Slots = 192;
+const Nowhere = 255;
+/** How much is left one pixel away, straight and diagonally */
+const [FadeStraight, FadeDiagonal] = [128, 180];
+
+/** Where the land is built up (concrete, soil, gravel) and where it is grass: one layer per tile and a small map that finds the layer */
+export default class BuiltUpLand {
+	public readonly texture: any;
+	public readonly map: any;
+	/** From the place in a tile, 0 to 1, to the texture: scale and offset */
+	public readonly uvScale: number = (Size - Padding * 2) / Size;
+	public readonly uvOffset: number = Padding / Size;
+	private readonly slots: Tile[] = new Array(Slots).fill(null);
+	private readonly slotOf: Map<Tile, number> = new Map();
+	private readonly context: CanvasRenderingContext2D;
+
+	public constructor() {
+		const canvas = document.createElement('canvas');
+
+		canvas.width = canvas.height = Size;
+		this.context = canvas.getContext('2d', {willReadFrequently: true});
+
+		this.texture = new THREE.DataArrayTexture(new Uint8Array(Size * Size * Slots), Size, Size, Slots);
+		this.texture.format = THREE.RedFormat;
+		this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter;
+		this.texture.needsUpdate = true;
+
+		const side = Config.TerrainMaskResolution;
+		this.map = new THREE.DataTexture(new Uint8Array(side * side).fill(Nowhere), side, side, THREE.RedFormat);
+		this.map.minFilter = this.map.magFilter = THREE.NearestFilter;
+		this.map.unpackAlignment = 1;
+		this.map.needsUpdate = true;
+	}
+
+	public add(tile: Tile): void {
+		const slot = this.slots.indexOf(null);
+
+		if (slot === -1) {
+			return;
+		}
+
+		this.slots[slot] = tile;
+		this.slotOf.set(tile, slot);
+		this.draw(tile.terrainMaskMesh.vertices, slot);
+		this.texture.addLayerUpdate(slot);
+		this.texture.needsUpdate = true;
+	}
+
+	public remove(tile: Tile): void {
+		if (this.slotOf.has(tile)) {
+			this.slots[this.slotOf.get(tile)] = null;
+			this.slotOf.delete(tile);
+		}
+	}
+
+	/** @param originX first tile of the map, from `TerrainSystem.maskOrigin` */
+	public updateMap(originX: number, originY: number): void {
+		const side = Config.TerrainMaskResolution;
+		const data = new Uint8Array(side * side).fill(Nowhere);
+
+		for (const [tile, slot] of this.slotOf) {
+			const x = tile.x - originX;
+			const y = tile.y - originY;
+
+			if (x >= 0 && x < side && y >= 0 && y < side) {
+				data[y * side + x] = slot;
+			}
+		}
+
+		const old: Uint8Array = this.map.image.data;
+
+		if (data.some((value, i) => value !== old[i])) {
+			old.set(data);
+			this.map.needsUpdate = true;
+		}
+	}
+
+	/** Triangles of x (north) and z (east), 0 to 1 */
+	private draw(vertices: Float32Array, slot: number): void {
+		const {context} = this;
+		const scale = Size - Padding * 2;
+
+		context.setTransform(1, 0, 0, 1, 0, 0);
+		context.fillStyle = '#000';
+		context.fillRect(0, 0, Size, Size);
+		context.setTransform(scale, 0, 0, scale, Padding, Padding);
+		context.fillStyle = '#fff';
+		context.beginPath();
+
+		for (let i = 0; i < vertices.length; i += 6) {
+			let [ax, az, bx, bz, cx, cz] = vertices.subarray(i, i + 6);
+
+			// All the same way round, or triangles that overlap cancel out
+			if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0) {
+				[bx, bz, cx, cz] = [cx, cz, bx, bz];
+			}
+
+			context.moveTo(az, ax);
+			context.lineTo(bz, bx);
+			context.lineTo(cz, cx);
+			context.closePath();
+		}
+
+		context.fill();
+
+		const pixels = context.getImageData(0, 0, Size, Size).data;
+		const out: Uint8Array = this.texture.image.data;
+
+		const first = slot * Size * Size;
+
+		for (let y = 0; y < Size; y++) {
+			for (let x = 0; x < Size; x++) {
+				let value = 0;
+
+				for (let dy = -1; dy <= 1; dy++) {
+					for (let dx = -1; dx <= 1; dx++) {
+						const column = Math.min(Size - 1, Math.max(0, x + dx));
+						const row = Math.min(Size - 1, Math.max(0, y + dy));
+						const fade = dx && dy ? FadeDiagonal : (dx || dy ? FadeStraight : 0);
+
+						value = Math.max(value, pixels[(row * Size + column) * 4] - fade);
+					}
+				}
+
+				out[first + y * Size + x] = value;
+			}
+		}
+	}
+}

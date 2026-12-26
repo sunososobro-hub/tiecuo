@@ -1,5 +1,5 @@
 import earcut from 'earcut';
-import signGlyphs from '~/resources/signGlyphs.json';
+import signGlyphs from './signGlyphs.json';
 import {HouseBuilder} from "~/app/objects/models/HouseModels";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";

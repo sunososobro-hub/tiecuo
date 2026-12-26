@@ -3,13 +3,14 @@ import ControlsSystem from "./ControlsSystem";
 import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
-import buildDoorModel from "../objects/models/doorModel";
+import ModelManager from "../objects/models/ModelManager";
 import getActionDock, {ActionDock} from "../world/story/ActionDock";
 import {describeDoor, DoorKind, getDoorRotation, moveDoor, useDoor} from "../world/interiors/doors";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 const Kinds: DoorKind[] = ['part', 'map'];
+const Models: Record<DoorKind, string> = {part: 'doorPart', map: 'doorMap'};
 /** Townhouses farther than this are drawn without a doorway; a bit more, so that no hole shows at the change */
 const DrawDistance = HouseNearDistance + 15;
 
@@ -22,7 +23,11 @@ export default class DoorSystem extends System {
 		const scene = this.systemManager.getSystem(SceneSystem);
 
 		for (const kind of Kinds) {
-			const object = new GenericInstancedObject(buildDoorModel(kind));
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(Models[kind]));
+
+			ModelManager.loadExactColors(Models[kind])
+				.then(model => object.setModel(model))
+				.catch(e => console.error(e));
 
 			scene.addInstancedObject(`door_${kind}`, object);
 			this.objects.set(kind, object);

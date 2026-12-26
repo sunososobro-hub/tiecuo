@@ -28,7 +28,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 真房子的外牆
 
-圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 `tools/own_textures.py` 從 meshmoor 的材質做。改前改後：`docs/shots/house-walls.jpg`。
+圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 meshmoor 的 `tools/surfaces/drawn.py` 從那邊的材質做。改前改後：`docs/shots/house-walls.jpg`。
 
 零件透天厝牆色的面另外畫二丁掛磚縫（`instanceGeneric.frag`，遠了淡成平均色）。改前改後：`docs/shots/map-house-tiles.jpg`。
 
@@ -88,7 +88,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 換成什麼 | 4.5 公尺一戶的騎樓透天，全部貼在離路邊 2.2 公尺的同一條線上。比 12 公尺深的部分留在後面 |
 | 空隙 | 兩棟之間 6 公尺內的補滿；更大的空地、路口、岔路留著 |
 | 路多寬 | 圖上沒標寬度的，照兩側房子的距離放得下幾線道就畫幾線（最多 6） |
-| 招牌 | 八成五的房子有，16 種假店名（`taiwan/shopSigns.ts`），橫的在騎樓上、直的伸出來。加字要重跑 `tools/sign_glyphs.py` |
+| 招牌 | 八成五的房子有，16 種假店名（`taiwan/shopSigns.ts`），橫的在騎樓上、直的伸出來。樣子是 meshmoor 的 GLB；改字要重跑 `tools/sign_glyphs.py`、`tools/export_models.mjs`，放進 meshmoor |
 | 機車 | 一戶門口 0～5 台，車頭朝騎樓橫著停，不擋電線杆 |
 
 改前改後：`docs/shots/street-91.jpg`（假的房子和路，左改前、右改後）。

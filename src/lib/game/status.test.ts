@@ -5,7 +5,7 @@ import {describeStatus, StatusOf} from "./status";
 
 const base = (): StatusOf => ({
 	survivor: createSurvivor(), health: createHealth(), stash: createStash(), arms: {}, homeArms: {},
-	away: 1136.4, atHome: false, boarded: false, lit: false, day: 100
+	away: 1136.4, atHome: false, boarded: false, lit: false, day: 100, held: '空手', stamina: 100, isFighting: false
 });
 
 test('the line has the day and the stomach only; the rest is in the rows', () => {
@@ -16,6 +16,10 @@ test('the line has the day and the stomach only; the rest is in the rows', () =>
 	expect(rows).toContainEqual(['乾糧', '2']);
 	expect(rows).toContainEqual(['身上', '菜刀 1']);
 	expect(rows).toContainEqual(['位置', '離家 1136 公尺']);
+});
+
+test('breath is on the line only while it matters', () => {
+	expect(describeStatus({...base(), isFighting: true, stamina: 40.7}).line).toBe('第 1 天　飽足 100%　體力 40');
 });
 
 test('hunger and wounds come up by themselves', () => {

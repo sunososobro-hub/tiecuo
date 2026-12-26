@@ -37,6 +37,11 @@ export default class StoryView {
 	/** The button or J was pressed beside a home */
 	public onSearch: () => void = () => {};
 
+	/** The button, R or the locked mouse: hit what is in front */
+	public onSwing: () => void = () => {};
+	/** The button or X: something else in the hands */
+	public onSwitch: () => void = () => {};
+
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
@@ -52,6 +57,13 @@ export default class StoryView {
 			this.details.hidden = !this.isOpen;
 		});
 		document.body.append(this.status, this.details);
+
+		// the click that locks the pointer comes before it is locked, so it does not swing
+		window.addEventListener('mousedown', e => {
+			if (e.button === 0 && document.pointerLockElement && !this.status.hidden) {
+				this.onSwing();
+			}
+		});
 	}
 
 	private static span(className: string): HTMLSpanElement {
@@ -126,6 +138,14 @@ export default class StoryView {
 		for (const key of this.keys) {
 			this.dock.hide(key);
 		}
+	}
+
+	/** The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player */
+	public showFight(held: string | null, isNear: boolean, hasChoice: boolean): void {
+		const isAlive = held !== null;
+
+		this.showAction('R', isAlive && isNear ? '揮' : null, () => this.onSwing(), isAlive);
+		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? `換掉${held}` : null, () => this.onSwitch(), isAlive);
 	}
 
 	/** The button is there when one is hungry enough or has the details open; the key always works */

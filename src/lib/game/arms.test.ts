@@ -21,7 +21,7 @@ describe('arms found in homes', () => {
 
 		// one of each at most (#271)
 		expect(taken).toBe(Math.min(1, before.knife) + Math.min(1, before.tool));
-		expect((arms.knife ?? 0) + (arms.tool ?? 0)).toBe(taken);
+		expect((arms.knife ?? 0) + (arms.bat ?? 0)).toBe(taken);
 		expect(findArm(arms, createSurvivor(), ledger, site)).toBeNull();
 		expect(describeArms(arms)).toContain('菜刀');
 	});
@@ -47,7 +47,7 @@ describe('arms found in homes', () => {
 		expect(stash.meals).toBe(3);
 		expect(survivor.meals).toBe(0);
 		expect(describeArms(arms)).toBe('');
-		expect(describeArms(stored)).toBe('菜刀 1、工具 1');
+		expect(describeArms(stored)).toBe('菜刀 1、棍子 1');
 		expect(homeMove(stash, survivor, createHealth(), arms)?.label).toBe('拿回物資');
 
 		survivor.meals = 2;

@@ -10,13 +10,19 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 // The other models are pinned to an older commit of the library; moving that pin would change the town too
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
-const Looks = 24;
+const Looks = 16;
 const Level = 1;
-export const Frames = {Walk: 12, Idle: 4};
+/** How many of the looks can be seen as the dead: each takes its own still pictures */
+export const DeadLooks = 6;
+export const Frames = {Walk: 20, Idle: 8};
 
 export interface PersonModels {
 	Walk: ModelSourceBuffers[];
 	Idle: ModelSourceBuffers[];
+	/** The walk of the dead (#4): arms out, bent forward. Only the first few looks have it */
+	Shamble?: ModelSourceBuffers[];
+	/** The colors with gloves on, for the careful ones (#24) */
+	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
 	tall: number;
 }
@@ -26,6 +32,35 @@ export interface People {
 	/** The one picture everybody's skin, hair and clothes are on */
 	picture: ImageBitmap;
 }
+
+/** Blue rubber over the hands: the points that move with the grip bones (8 and 14 of partmoor) */
+function glove({color, joints, weights}: {color: Float32Array; joints: Uint8Array; weights: Uint8Array}): Float32Array {
+	const gloved = color.slice();
+
+	for (let v = 0; v < color.length / 3; v++) {
+		const hand = [0, 1, 2, 3].reduce((sum, k) => sum + ([8, 14].includes(joints[v * 4 + k]) ? weights[v * 4 + k] : 0), 0);
+
+		if (hand > 127) {
+			gloved.set([0.25, 0.65, 1.25], v * 3);
+		}
+	}
+
+	return gloved;
+}
+
+/** Turned about the line through the shoulders; negative swings a hanging arm forward */
+const pitch = (angle: number): number[] => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)];
+
+/** A step of the living made into one of the dead */
+const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new Map([
+	...tracks,
+	['Chest.rotation', pitch(0.28)],
+	['Head.rotation', pitch(0.15)],
+	['UpperArm.L.rotation', pitch(-1.25)],
+	['UpperArm.R.rotation', pitch(-1.05)],
+	['Forearm.L.rotation', pitch(-0.2)],
+	['Forearm.R.rotation', pitch(-0.35)]
+]);
 
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
 export default async function loadPeople(): Promise<People> {
@@ -44,11 +79,12 @@ export default async function loadPeople(): Promise<People> {
 		const person = maker.make(seed, {level: Level});
 		const {indices, uv, color} = person.mesh;
 		const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
-		const build = (motion: string): ModelSourceBuffers[] => motions[motion].map(tracks => (
+		const build = (frames: Map<string, number[]>[]): ModelSourceBuffers[] => frames.map(tracks => (
 			{...bakePose(person, tracks), uv, color, indices, boundingBox}
 		));
+		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
 
-		models.push({Walk: build('Walk'), Idle: build('Idle'), tall: person.tall});
+		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
 		// one person per turn, so the picture keeps moving
 		await new Promise(resolve => setTimeout(resolve));
 	}

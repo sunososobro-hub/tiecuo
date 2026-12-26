@@ -16,6 +16,8 @@ export interface Tile3DBuffersExtruded {
 	idBuffer: Uint32Array;
 	offsetBuffer: Uint32Array;
 	localIdBuffer: Uint32Array;
+	/** One per building, in the order of `idBuffer`: 1 where nobody lives */
+	noHomeBuffer: Uint8Array;
 	boundingBox: BoundingBox;
 }
 
@@ -58,4 +60,5 @@ export default interface Tile3DBuffers {
 	terrainMask: Tile3DTerrainMask;
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
+	roads: Float32Array;
 }

@@ -7,6 +7,7 @@ import SystemManager from "./SystemManager";
 import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
 import StoreSystem from "./systems/StoreSystem";
+import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
 import HandsSystem from "./systems/HandsSystem";
@@ -54,6 +55,7 @@ class App {
 				TileObjectsSystem,
 				PeopleSystem,
 				StoreSystem,
+				StreetSystem,
 				FurnitureSystem,
 				DoorSystem,
 				HandsSystem,

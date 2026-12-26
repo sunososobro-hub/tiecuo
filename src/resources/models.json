@@ -406,6 +406,34 @@
 				2.5,
 				8.5600004196167
 			]
+		},
+		"storeFrontAGemini": {
+			"path": "styles/taiwan/lowpoly/street/store_front_a-gemini.glb",
+			"local": "/models/store_front_a-gemini.glb",
+			"min": [
+				-4.5,
+				-1.0,
+				-4.199999809265137
+			],
+			"max": [
+				4.300000190734863,
+				4.539999961853027,
+				2.950000047683716
+			]
+		},
+		"storeFrontBGemini": {
+			"path": "styles/taiwan/lowpoly/street/store_front_b-gemini.glb",
+			"local": "/models/store_front_b-gemini.glb",
+			"min": [
+				-4.5,
+				-1.0,
+				-4.199999809265137
+			],
+			"max": [
+				4.300000190734863,
+				4.539999961853027,
+				2.950000047683716
+			]
 		}
 	},
 	"images": {

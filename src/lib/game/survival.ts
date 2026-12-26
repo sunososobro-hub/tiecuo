@@ -50,8 +50,9 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
 	const around = `(around:${radius},${lat.toFixed(5)},${lon.toFixed(5)})`;
 
 	return '[out:json][timeout:25];(' +
-		`nwr["amenity"~"^(hospital|clinic|police|school)$"]${around};` +
-		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself)$"]${around};` +
+		`nwr["amenity"~"^(hospital|clinic|police|school|marketplace)$"]${around};` +
+		`nwr["amenity"="fast_food"]["cuisine"~"breakfast"]${around};` +
+		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself|grocery|general)$"]${around};` +
 		`nwr["landuse"="military"]${around};` +
 		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
 		`nwr["natural"="spring"]${around};` +
@@ -122,13 +123,14 @@ const AmenityKinds: Record<string, Place['kind']> = {
 };
 
 const ShopTags: Record<string, ShopType> = {
-	convenience: 'convenience', supermarket: 'supermarket', hardware: 'hardware', doityourself: 'hardware'
+	convenience: 'convenience', supermarket: 'supermarket', hardware: 'hardware', doityourself: 'hardware', grocery: 'grocery', general: 'grocery'
 };
 
 const OsmTypes = ['node', 'way', 'relation'];
 
 function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: ShopType} {
-	const shop = ShopTags[tags.shop];
+	const shop = ShopTags[tags.shop] ??
+		(tags.amenity === 'marketplace' ? 'market' : /breakfast/.test(tags.cuisine ?? '') ? 'breakfast' : undefined);
 
 	if (shop) {
 		return {kind: shop === 'hardware' ? 'hardware' : 'food', shop};
@@ -140,7 +142,11 @@ function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: S
 
 	const kind = AmenityKinds[tags.amenity] ?? 'water';
 
-	return kind === 'police' ? {kind, shop: 'police'} : {kind};
+	if (kind === 'police' || tags.amenity === 'pharmacy') {
+		return {kind, shop: tags.amenity as ShopType};
+	}
+
+	return {kind};
 }
 
 let latest: Place[] = [];

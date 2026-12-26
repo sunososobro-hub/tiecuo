@@ -32,6 +32,7 @@ import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
+import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
@@ -39,6 +40,8 @@ export interface Tile3DProviderParams {
 }
 import {Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
+
+import {CarRoads, packRoads} from "~/lib/game/traffic";
 
 const TileSize = 611.4962158203125;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -100,18 +103,32 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
+		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
 		if (isInTaiwan(lat, lon)) {
 			Tile3DFromVectorProvider.planConstructionSites(handlers, vectorTile, x, y, zoom);
 		}
-
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers);
 
 		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
+		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;
+	}
+
+	/** The carriageways cars drive on (#24), in the coordinates of the tile */
+	private static getCarRoads(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Float32Array {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+
+		return packRoads(collection.polylines
+			.filter(({descriptor}) => descriptor.pathType === 'roadway' && CarRoads.includes(descriptor.roadClass))
+			.map(({descriptor, nodes}) => ({
+				points: nodes.map((node): [number, number] => [node.x, node.y]),
+				half: (descriptor.width || 6) / 2 * scale,
+				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+			})));
 	}
 
 	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection): Handler[] {
@@ -393,6 +410,26 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			if (handler instanceof VectorAreaHandler) {
 				// The south-west corner of the tile, where its local coordinates start
 				handler.applyTaiwanStyle(MathUtils.tile2meters(x, y + 1, zoom));
+			}
+		}
+	}
+
+	private static clearOrchards(
+		handlers: Handler[],
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number
+	): void {
+		const outlines = collection.areas
+			.filter(a => a.descriptor.type === 'building' || a.descriptor.type === 'buildingPart')
+			.flatMap(a => a.rings.filter(r => r.type === VectorAreaRingType.Outer))
+			.map(r => r.nodes.map(n => new Vec2(n.x, n.y)));
+		const isHouse = getHouseTest(outlines, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+
+		for (const handler of handlers) {
+			if (handler instanceof VectorAreaHandler) {
+				handler.keepClearOfHouses(isHouse);
 			}
 		}
 	}

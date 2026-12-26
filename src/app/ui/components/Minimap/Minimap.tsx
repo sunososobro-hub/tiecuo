@@ -12,10 +12,15 @@ import styles from './Minimap.scss';
 const proto = require('~/lib/tile-processing/vector/providers/pbf/vector_tile.js').Tile;
 
 const Zoom = 16;
-/** Metres from the centre of the map to its rim */
+/** Metres from the centre of the map to the edge of the drawn ground */
 const Range = 180;
 /** Canvas pixels, shown smaller by CSS */
 const Size = 320;
+/** Width of the ring around the ground, kept for the four directions: place marks stay inside it */
+const Ring = 38;
+const GroundRadius = Size / 2 - Ring;
+/** Degrees clockwise from north */
+const Directions: [string, number][] = [['東', 90], ['南', 180], ['西', 270], ['北', 0]];
 
 const Marks: Record<Place['kind'], {letter: string; color: string}> = {
 	food: {letter: '食', color: '#e08a2b'},
@@ -77,7 +82,7 @@ function toTile(lat: number, lon: number): {x: number; y: number; metres: number
 	};
 }
 
-/** A round map in the top left corner that turns with the view: what is ahead is up */
+/** A round map that turns with the view: what is ahead is up. A click turns the view back to north */
 const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
@@ -112,11 +117,15 @@ const Minimap: React.FC = () => {
 			}
 
 			const centre = toTile(view.lat, view.lon);
-			const scale = Size / 2 / Range * centre.metres;
+			const scale = GroundRadius / Range * centre.metres;
 			const heading = view.heading * Math.PI / 180;
 
 			context.setTransform(1, 0, 0, 1, 0, 0);
 			context.clearRect(0, 0, Size, Size);
+			context.save();
+			context.beginPath();
+			context.arc(Size / 2, Size / 2, GroundRadius, 0, Math.PI * 2);
+			context.clip();
 			context.translate(Size / 2, Size / 2);
 			context.rotate(-heading);
 			context.scale(scale, scale);
@@ -161,7 +170,7 @@ const Minimap: React.FC = () => {
 				}
 			}
 
-			context.setTransform(1, 0, 0, 1, 0, 0);
+			context.restore();
 			context.font = 'bold 18px system-ui, sans-serif';
 			context.textAlign = 'center';
 			context.textBaseline = 'middle';
@@ -174,7 +183,7 @@ const Minimap: React.FC = () => {
 				context.fillStyle = '#fff';
 				context.fillText(text, Size / 2 + dx, Size / 2 + dy + 1);
 			};
-			const rim = Size / 2 - 18;
+			const rim = GroundRadius - 15;
 			const offset = (x: number, y: number): [number, number] => [
 				(x * Math.cos(heading) + y * Math.sin(heading)) * scale,
 				(y * Math.cos(heading) - x * Math.sin(heading)) * scale
@@ -202,7 +211,24 @@ const Minimap: React.FC = () => {
 				}
 			}
 
-			mark(...offset(0, -Range * 0.8 / centre.metres), '北', '#222');
+			// The directions turn with the view, on their own ring; north stands out
+			context.font = 'bold 28px system-ui, sans-serif';
+
+			for (const [text, degrees] of Directions) {
+				const angle = degrees * Math.PI / 180 - heading;
+				const x = Size / 2 + Math.sin(angle) * (Size / 2 - Ring / 2);
+				const y = Size / 2 - Math.cos(angle) * (Size / 2 - Ring / 2);
+
+				if (text === '北') {
+					context.fillStyle = '#e0362c';
+					context.beginPath();
+					context.arc(x, y, Ring / 2, 0, Math.PI * 2);
+					context.fill();
+				}
+
+				context.fillStyle = text === '北' ? '#fff' : '#e8e4d8';
+				context.fillText(text, x, y + 2);
+			}
 
 			// the player, always pointing up
 			context.fillStyle = '#ffd400';
@@ -223,7 +249,16 @@ const Minimap: React.FC = () => {
 		return () => window.clearInterval(timer);
 	}, []);
 
-	return <canvas ref={canvas} className={styles.minimap} width={Size} height={Size}/>;
+	return <canvas
+		ref={canvas}
+		className={styles.minimap}
+		width={Size}
+		height={Size}
+		role='button'
+		aria-label='回正北'
+		title='回正北'
+		onClick={actions.lookAtNorth}
+	/>;
 }
 
 export default React.memo(Minimap);

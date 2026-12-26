@@ -18,6 +18,8 @@ export interface Game {
 	taken: SupplyLedger['taken'];
 	/** The wound (#4); games saved before it have none */
 	health?: Health;
+	/** Doors and windows at home are nailed shut (#24) */
+	boarded?: boolean;
 	/** Map units */
 	home: {x: number; z: number};
 	/** Seconds into the story */
@@ -87,6 +89,7 @@ export function readGame(text: string | null): Game | null {
 			{wound: raw.health.wound, left: raw.health.left, medicine} :
 			{...createHealth(), medicine},
 		home: {x: home.x, z: home.z},
+		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt
 	};

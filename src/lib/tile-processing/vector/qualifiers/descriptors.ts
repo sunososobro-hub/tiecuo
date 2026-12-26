@@ -20,6 +20,8 @@ export interface VectorPolylineDescriptor {
 	roadClass?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
+	/** False: lines along the edges only */
+	hasCenterLine?: boolean;
 	fenceMaterial?: 'wood' | 'chainLink' | 'metal' | 'concrete';
 	width?: number;
 	height?: number;

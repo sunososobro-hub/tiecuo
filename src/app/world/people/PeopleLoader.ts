@@ -4,6 +4,7 @@ import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters from "./characters";
 import ModelLibrary from "../ModelLibrary";
+import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -161,17 +162,18 @@ export async function loadBodies(): Promise<PeopleBodies> {
 		})
 	]);
 	const models: PersonBody[] = [];
+	const pace = createPacer();
 
 	for (let seed = 0; seed < Looks; seed++) {
 		const {mesh, bones, tall, sex, age} = maker.make(seed, {level: Level});
 
 		models.push({mesh, bones, tall, sex, age, gloved: glove(mesh)});
-		await new Promise(resolve => setTimeout(resolve));
+		await pace();
 
 		const {mesh: sleeved} = maker.make(seed, {level: Level, sleeves: true});
 
 		models[seed].sleeved = {mesh: sleeved, gloved: glove(sleeved)};
-		await new Promise(resolve => setTimeout(resolve));
+		await pace();
 	}
 
 	return {models, picture, wounds, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};

@@ -148,6 +148,11 @@ export default new class ModelLibrary {
 		);
 	}
 
+	/** The same: for branches begun before there was only one list (#270) */
+	public loadNewest(path: string): Promise<ArrayBuffer> {
+		return this.loadRemote(path);
+	}
+
 	/** Once for each file. When the whole list is missing, `connect` has said so already */
 	private reportMissing(path: string): void {
 		if (this.isListLoaded && !this.missing.has(path)) {

@@ -102,9 +102,9 @@ it('knows every place in the library that is written in the code', () => {
 		}
 
 		for (const [, place] of text.matchAll(/['"`]((?:base|styles)\/[\w@./-]*)/g)) {
-			// a folder is fine when something in it is on the list; ModelLibrary complains about the rest when it is asked for
+			// the start of a name is fine when something on the list begins with it; ModelLibrary complains about the rest when it is asked for
 			if (isSample ? !inLibrary.some(one => one.startsWith(place)) :
-				!known.some(one => place.endsWith('/') ? one.startsWith(place) : one === place)) {
+				!known.some(one => /\.\w+$/.test(place) ? one === place : one.startsWith(place))) {
 				unknown.push(`${path.relative(Source, file)}: ${place}`);
 			}
 		}

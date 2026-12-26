@@ -1,7 +1,7 @@
 // What the street sounds like: the player's steps and the air around them, through partmoor's `sound`.
 // The files come from meshmoor's base/sfx (made from the numbers here by tools/export_sounds.mjs: change one, make them again).
 // In /street/ a file that has not arrived, or cannot, is made on the spot instead. The map gives `load`, which has a copy of each file for that.
-const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '751aa9c0449ca3b334c06fd365eeb37c8b97d333';
+const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '46b8e41d7bc9b3330e5eefec696224088965521f';
 const STRIDE = .75;      // metres per step when walking
 const GROUND = {          // each kind of floor: how a step on it sounds
 	road: {from: 2400, to: 320, seconds: .09, volume: .34},
@@ -16,6 +16,8 @@ export const FIGHT = {
 	slash: [['noise', {type: 'bandpass', from: 5200, to: 1400, q: 1.5, seconds: .12, volume: .4, after: .08}], ['tone', {from: 120, to: 55, seconds: .09, volume: .3, after: .08}]],
 	fall: [['tone', {from: 90, to: 35, seconds: .28, volume: .6, after: .5}], ['noise', {from: 700, to: 90, seconds: .3, volume: .35, after: .5}]],
 	shot: [['noise', {from: 7000, to: 250, seconds: .35, volume: 1}], ['tone', {type: 'square', from: 180, to: 40, seconds: .12, volume: .5}], ['noise', {from: 900, to: 120, attack: .03, seconds: .9, volume: .18, after: .12}]],
+	rifle: [['noise', {from: 9000, to: 200, seconds: .45, volume: .85}], ['tone', {type: 'square', from: 140, to: 32, seconds: .16, volume: .45}], ['noise', {from: 700, to: 90, attack: .04, seconds: 1.7, volume: .26, after: .14}]],
+	load: [['noise', {type: 'bandpass', from: 2600, to: 1500, q: 3, seconds: .05, volume: .5}], ['noise', {type: 'bandpass', from: 1700, to: 3200, q: 3, seconds: .06, volume: .6, after: .17}], ['tone', {from: 320, to: 140, seconds: .05, volume: .3, after: .17}]],
 	empty: [['tone', {type: 'square', from: 1900, to: 1400, seconds: .025, volume: .12}]],
 	bitten: [['noise', {type: 'bandpass', from: 900, to: 300, q: 2, attack: .02, seconds: .3, volume: .6}], ['tone', {type: 'sawtooth', from: 130, to: 70, seconds: .35, volume: .25}]]
 };
@@ -23,7 +25,7 @@ export const FIGHT = {
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
 	const hit = landed ? [weapon === '菜刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
-	return [shot ? 'shot' : 'swing', ...hit];
+	return [shot ? weapon === '步槍' ? 'rifle' : 'shot' : 'swing', ...hit];
 }
 
 /** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */

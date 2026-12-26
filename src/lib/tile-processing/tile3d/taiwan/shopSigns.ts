@@ -8,7 +8,7 @@ export interface ShopSign {
 
 const Red = 0xC02A22, Yellow = 0xF2C230, White = 0xF1EFE8, Blue = 0x1F5AA0, Green = 0x1E7A4C, Ink = 0x23262B, Orange = 0xDD6B1F;
 
-// After adding a character, run tools/sign_glyphs.py
+// The look is a file of the library with the same number (shopSign01 is the first). After a change here run tools/sign_glyphs.py and tools/export_models.mjs, and put the files in the library
 export const ShopSigns: ShopSign[] = [
 	{name: '阿福麵店', short: '麵', background: Red, text: White},
 	{name: '順安藥局', short: '藥局', background: White, text: Green},

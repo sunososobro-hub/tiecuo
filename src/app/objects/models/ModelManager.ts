@@ -52,6 +52,20 @@ export default class ModelManager {
 		};
 	}
 
+	/** Like `loadModel`, with the exact colors of the file instead of the nearest ones of the palette */
+	public static async loadExactColors(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);
+
+		return {
+			position,
+			normal,
+			uv: ModelPalette.getUVs(new Float32Array(color.length).fill(1)),
+			color: color.map(linearToSRGB),
+			indices,
+			boundingBox: ModelLibrary.getBoundingBox(name)
+		};
+	}
+
 	/** The scooter in every one of its colors, in the order of `ScooterColors`. Made once, for the parked and the moving ones */
 	public static loadScooters(): Promise<ScooterModels[]> {
 		if (!this.scooters) {

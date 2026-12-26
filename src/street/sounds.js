@@ -1,5 +1,7 @@
 // What the street sounds like: the player's steps and the air around them, through partmoor's `sound`.
-// meshmoor has no footstep or ambience files yet, so both are made on the spot; swap in `sound.load` when it does.
+// The files come from meshmoor's base/sfx (made from the numbers here by tools/export_sounds.mjs: change one, make them again).
+// A file that has not arrived, or cannot, is made on the spot instead.
+const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '751aa9c0449ca3b334c06fd365eeb37c8b97d333';
 const STRIDE = .75;      // metres per step when walking
 const GROUND = {          // each kind of floor: how a step on it sounds
 	road: {from: 2400, to: 320, seconds: .09, volume: .34},
@@ -7,7 +9,7 @@ const GROUND = {          // each kind of floor: how a step on it sounds
 	soil: {from: 1100, to: 160, seconds: .13, volume: .3}
 };
 
-/** What a fight sounds like, made on the spot until meshmoor has files: [noise or tone, its numbers] */
+/** What a fight sounds like, when made on the spot: [noise or tone, its numbers] */
 export const FIGHT = {
 	swing: [['noise', {type: 'bandpass', from: 500, to: 1700, q: 1.2, attack: .05, seconds: .14, volume: .22}]],
 	thud: [['tone', {from: 150, to: 45, seconds: .16, volume: .6, after: .08}], ['noise', {from: 1400, to: 150, seconds: .1, volume: .4, after: .08}]],
@@ -24,36 +26,67 @@ export function blowSounds(weapon, shot, landed) {
 	return [shot ? 'shot' : 'swing', ...hit];
 }
 
+/** Asks the library for the files; whatever fails stays made on the spot */
+async function loadFiles(sound) {
+	const table = Object.fromEntries([
+		...Object.keys(GROUND).map(name => ['steps', `step_${name}`]),
+		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
+		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
+	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
+	try {
+		const response = await fetch(`${LIBRARY}r/${SFX_COMMIT}.json`);
+		if (!response.ok) throw new Error(`${response.status}`);
+		const {files} = await response.json();
+		await sound.load(table, path => `${LIBRARY}o/${files[path]}`);
+	} catch (e) { console.warn('Sound files are not available, making the sounds instead', e); }
+}
+
 export function createStreetSounds() {
 	const sound = Partmoor.createSound();
-	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4;
+	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
 	// phones only allow sound from inside a tap or a key press
-	const wake = () => { if (!document.hidden) sound.start(); };
+	// the files are asked for then too, not before anyone is there to hear them
+	const wake = () => { if (!document.hidden && sound.start() && !asked) { asked = true; loadFiles(sound); } };
+	/** an endless background: its file if it is here, at a share of the file's own loudness, or filtered noise */
+	const background = (name, numbers, under) => sound.has(name)
+		? {handle: sound.loop(name), open: 1, under: under / numbers.volume}
+		: {handle: sound.hum(numbers), open: numbers.volume, under};
 	for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, wake, {capture: true, passive: true});
 	document.addEventListener('visibilitychange', () => { if (document.hidden) sound.context?.suspend(); else if (sound.context) sound.start(); });
 	return {
 		get quiet() { return quiet; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
-		stop() { wind?.stop(); air?.stop(); wind = air = null; walked = 0; },
+		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
 		/** one of FIGHT, at the player's own hands */
-		fight(name) { for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
+		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`); else for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */
 		update(dt, metres, floor, indoors, footfall, loudness = 1) {
 			if (!sound.on) return;
-			if (!wind) { wind = sound.hum({frequency: 260, volume: .09}); air = sound.hum({type: 'bandpass', frequency: 900, q: .5, volume: .015}); inside = null; }
-			if (inside !== indoors) { inside = indoors; wind.set({volume: indoors ? .025 : .09}, .6); air.set({volume: indoors ? .003 : .015}, .6); }
-			if ((gust -= dt) < 0) { gust = 5 + Math.random() * 9; if (!indoors) sound.noise({type: 'bandpass', from: 300 + Math.random() * 300, to: 700, q: .8, attack: 1.2, seconds: 2.2, volume: .06}); }
+			if (!wind) {
+				wind = background('wind_loop', {frequency: 260, volume: .09}, .025);
+				air = background('air_loop', {type: 'bandpass', frequency: 900, q: .5, volume: .015}, .003);
+				inside = null;
+			}
+			if (inside !== indoors) { inside = indoors; for (const b of [wind, air]) b.handle.set({volume: indoors ? b.under : b.open}, .6); }
+			if ((gust -= dt) < 0) {
+				gust = 5 + Math.random() * 9;
+				if (!indoors && !sound.has('wind_gust')) sound.noise({type: 'bandpass', from: 300 + Math.random() * 300, to: 700, q: .8, attack: 1.2, seconds: 2.2, volume: .06});
+				else if (!indoors) sound.play('wind_gust', {pitch: .2});
+			}
 			if (footfall === undefined) {
 				if (!metres) { walked = STRIDE * .6; return; }      // the first step comes soon after setting off
 				walked += metres;
 				if ((footfall = walked >= STRIDE)) walked %= STRIDE;
 			}
-			if (footfall) { const s = GROUND[floor]; sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * loudness * (.8 + Math.random() * .4)}); }
+			if (!footfall) return;
+			const s = GROUND[floor], louder = loudness * (.8 + Math.random() * .4);
+			if (sound.has(`step_${floor}`)) sound.play(`step_${floor}`, {volume: louder, pitch: .15});
+			else sound.noise({...s, from: s.from * (.85 + Math.random() * .3), volume: s.volume * louder});
 		}
 	};
 }

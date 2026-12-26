@@ -3,6 +3,7 @@ import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 import type {Furniture} from "./furnish";
+import type {Opening, RoomShell} from "./roomShell";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
 // apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
@@ -52,6 +53,7 @@ export interface OpenedBuilding {
 	taken?: number[][][];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
+	shell?: RoomShell;
 	/** Floor triangles seen from above, to stand on */
 	floor: number[][][];
 	floorHeight: number;
@@ -129,6 +131,78 @@ function isOnTriangle(x: number, z: number, [[ax, az], [bx, bz], [cx, cz]]: numb
 
 export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean => floor.some(t => isOnTriangle(x, z, t));
 
+type WindowPlace = Omit<Opening, 'wall' | 'kind'>;
+
+const WindowTextures: number[] = [
+	ExtrudedTextures.FacadeGlass, ExtrudedTextures.FacadeBrickWindow, ExtrudedTextures.FacadePlasterWindow,
+	ExtrudedTextures.FacadeWoodWindow, ExtrudedTextures.FacadeBlockWindow, ExtrudedTextures.FacadeTileWindow,
+	ExtrudedTextures.FacadePebbleWindow
+];
+/** The window in its picture, as a part of one repetition of it, the same both ways */
+const PaneFrom = 0.26;
+const PaneTo = 0.74;
+
+/**
+ * The windows that the outside shows on this wall between floor and ceiling, one row of them: in meters from the
+ * first end of the wall and in height. Taken from the uv of the outer walls, so inside and outside agree
+ */
+function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: number): WindowPlace[] {
+	const [x0, z0, x1, z1] = edge;
+	const l = Math.hypot(x1 - x0, z1 - z0);
+	const [dx, dz] = [(x1 - x0) / l, (z1 - z0) / l];
+	const found: WindowPlace[] = [];
+
+	for (let i = 0; i + 3 <= source.length; i += 3) {
+		const triangle = source.slice(i, i + 3);
+
+		if (!WindowTextures.includes(triangle[0].textureId) ||
+			triangle.some(v => Math.abs((v.position[0] - x0) * dz - (v.position[2] - z0) * dx) > 0.08)) {
+			continue;
+		}
+
+		const s = triangle.map(v => (v.position[0] - x0) * dx + (v.position[2] - z0) * dz);
+		const y = triangle.map(v => v.position[1]);
+		/** uv as a straight line of the position: a vertex far from the first one in that direction tells its slope */
+		const line = (at: number[], uv: number[]): [number, number] | null => {
+			const far = at[1] !== at[0] && Math.abs(at[1] - at[0]) > Math.abs(at[2] - at[0]) ? 1 : 2;
+			const slope = (uv[far] - uv[0]) / (at[far] - at[0]);
+
+			return Number.isFinite(slope) && Math.abs(slope) > 1e-4 ? [uv[0] - slope * at[0], slope] : null;
+		};
+		const across = line(s, triangle.map(v => v.uv[0]));
+		const up = line(y, triangle.map(v => v.uv[1]));
+
+		if (!across || !up) {
+			continue;
+		}
+
+		const cells = (from: number, to: number, [zero, slope]: [number, number]): number[][] => {
+			const [a, b] = [zero + slope * from, zero + slope * to].sort((p, q) => p - q);
+			const result: number[][] = [];
+
+			for (let n = Math.floor(a); n < b && result.length < 40; n++) {
+				result.push([(n + PaneFrom - zero) / slope, (n + PaneTo - zero) / slope].sort((p, q) => p - q));
+			}
+
+			return result;
+		};
+
+		for (const [from, to] of cells(Math.min(...s), Math.max(...s), across)) {
+			// the lowest row that one can see from inside
+			const row = cells(Math.min(...y), Math.max(...y), up).sort((a, b) => a[0] - b[0])
+				.map(([a, b]) => [Math.max(a, floor + 0.7), Math.min(b, ceiling - 0.15)])
+				.find(([a, b]) => b - a > 0.5);
+
+			if (row && from > 0.1 && to < l - 0.1 && from >= Math.min(...s) - 0.01 && to <= Math.max(...s) + 0.01 &&
+				!found.some(w => Math.abs(w.from - from) < 0.1)) {
+				found.push({from, to, bottom: row[0], top: row[1]});
+			}
+		}
+	}
+
+	return found;
+}
+
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
  * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
@@ -143,7 +217,9 @@ export default function openBuilding(
 	size: number,
 	getGround: (x: number, z: number) => number | null,
 	obstacles: Obstacle[] = [],
-	neighbors: number[][][] = []
+	neighbors: number[][][] = [],
+	/** Decides the looks of the room */
+	seed: number = 1
 ): OpenedBuilding | null {
 	const source: Vertex[] = [];
 
@@ -452,5 +528,52 @@ export default function openBuilding(
 		return {ax: e[0], az: e[1], bx: e[2], bz: e[3], inX, inZ};
 	});
 
-	return {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
+	/** Is there another building right outside this wall? */
+	const isShared = (e: number[]): boolean => {
+		const [x, z] = inward(e);
+		const px = (e[0] + e[2]) / 2 - x * 0.3;
+		const pz = (e[1] + e[3]) / 2 - z * 0.3;
+
+		return getRoofs().some(t => isOnTriangle(px, pz, t));
+	};
+	const openings: Opening[] = [];
+
+	edges.forEach((edge, index) => {
+		const [x0, z0, x1, z1] = edge;
+		const l = length(edge);
+		let gap: number[] = null;
+
+		if ([[x0, z0], [x1, z1]].every(([x, z]) => Math.abs((x - ax) * dz - (z - az) * dx) < 0.08)) {
+			const s0 = (x0 - ax) * dx + (z0 - az) * dz;
+			const s1 = (x1 - ax) * dx + (z1 - az) * dz;
+			const [p, q] = [(from - s0) / (s1 - s0), (to - s0) / (s1 - s0)].sort((a, b) => a - b)
+				.map(t => Math.max(0, Math.min(1, t)) * l);
+
+			if (q > p) {
+				gap = [p, q];
+				openings.push({wall: index, from: p, to: q, bottom: level, top: level + doorHeight, kind: 'door'});
+			}
+		}
+
+		// Nobody looks out into the neighbor's house
+		if (!isShared(edge)) {
+			for (const window of findWindows(source, edge, level, level + height)) {
+				if (!gap || window.to < gap[0] - 0.2 || window.from > gap[1] + 0.2) {
+					openings.push({wall: index, kind: 'window', ...window});
+				}
+			}
+		}
+	});
+
+	const shell: RoomShell = {
+		walls: walls.map(({ax: x0, az: z0, bx: x1, bz: z1, inX: nx, inZ: nz}) => ({
+			ax: x0 + nx * WallThickness, az: z0 + nz * WallThickness,
+			bx: x1 + nx * WallThickness, bz: z1 + nz * WallThickness,
+			inX: nx, inZ: nz
+		})),
+		floor, ceiling: floor, floorHeight: level + FloorLift, ceilingHeight: level + height,
+		openings, seed, unit: 1, hasLamps: true
+	};
+
+	return {shell, vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
 }

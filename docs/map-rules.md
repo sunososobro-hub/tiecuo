@@ -202,7 +202,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 加油站、捷運出入口 | 只站在空地，面向路、不壓路；點在大房子裡就不擺 |
 | 什麼時候載 | 圖磚離鏡頭 200 公尺內才排，用到的模型才下載；一格最多 60 家 |
 
-- 模型抓 meshmoor 最新的一版（`ModelLibrary.loadNewestModel`），同檔名換新不用改這裡；尺寸有變要重跑 `node tools/models.mjs ../meshmoor <名字>`，並改 `shopKinds.ts` 的尺寸
+- 模型抓 meshmoor 最新的一版，同檔名換新不用改這裡；尺寸有變要重跑 `node tools/library.mjs ../meshmoor`，並改 `shopKinds.ts` 的尺寸
 - 店可以走進騎樓、上得了地坪，牆會擋人；門還打不開
 - **圖磚現在只有**超商、超市（大賣場）、早餐店、派出所、藥局、五金雜貨這幾種點。其他的要在 `tools/map/profile.py` 多切一層 `shops`，切好就會自己出現（`lib/game/ownPlaces.ts` 已經會讀）
 - 抓漏：`tile3d/roadScan/roadScan.test.ts` 拿真圖磚擺一遍，壓到路或疊在一起就不過

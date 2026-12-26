@@ -40,9 +40,8 @@ export default class ModelManager {
 		};
 	}
 
-	/** @param isNewest see `ModelLibrary.loadNewestModel` */
-	public static async loadModel(name: string, isNewest: boolean = false): Promise<ModelSourceBuffers> {
-		const {position, normal, color, indices} = await (isNewest ? ModelLibrary.loadNewestModel(name) : ModelLibrary.loadModel(name));
+	public static async loadModel(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);
 
 		return {
 			position,

@@ -91,9 +91,9 @@ export default class StoreSystem extends System {
 		return this.sites.get(key);
 	}
 
-	private load(name: string, isNewest: boolean): Promise<void> {
+	private load(name: string): Promise<void> {
 		if (!this.loading.has(name)) {
-			this.loading.set(name, ModelManager.loadModel(name, isNewest)
+			this.loading.set(name, ModelManager.loadModel(name)
 				.then(model => {
 					this.models.set(name, model);
 				})
@@ -376,7 +376,7 @@ export default class StoreSystem extends System {
 
 		const names = Array.from(new Set(shops.map(shop => shop.model)));
 
-		Promise.all(names.map(name => this.load(name, true)))
+		Promise.all(names.map(name => this.load(name)))
 			.then(() => this.build(tile, entry, shops.filter(shop => this.models.has(shop.model))))
 			.catch(e => console.error(e));
 	}
@@ -497,7 +497,7 @@ export default class StoreSystem extends System {
 				this.show(`shop_thing_${name}`, this.models.get(name), lists.get(name) ?? []);
 			} else {
 				// looked at again when it is there
-				this.load(name, false).then(() => {
+				this.load(name).then(() => {
 					this.thingsAt.x = Infinity;
 				});
 			}

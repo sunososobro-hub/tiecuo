@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
+	normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
 import Config from "~/app/Config";
@@ -10,6 +10,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import {Nobody} from "~/app/three/vertexPacking";
 import {RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
@@ -35,6 +36,10 @@ export interface ViewUniforms {
 	/** Points to the sun */
 	sun: any;
 	ringOrigins: any;
+	/** For each tile, by its number: where it stands (x, z), its ring of the ground, and the views that see it, a bit for each */
+	tiles: any;
+	/** The bit of what is being drawn right now: 1 is the picture, 2, 4 and 8 are the shadow maps */
+	viewBit: any;
 	/** The townhouse that the camera is in, so that the walls next door do not stick into it. See `getNextDoor` */
 	room: {
 		/** x, z of the middle of the front, then the way it faces */
@@ -48,14 +53,20 @@ export interface ViewUniforms {
 
 export function createViewUniforms(ringCount: number): ViewUniforms {
 	return {
-		camera: uniform(new THREE.Vector2()),
-		patternOffset: uniform(new THREE.Vector2()),
-		mapCorner: uniform(new THREE.Vector2()),
-		time: uniform(0),
-		windowLight: uniform(0),
-		sun: uniform(new THREE.Vector3(0, 1, 0)),
-		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2'),
-		room: {place: uniform(new THREE.Vector4()), size: uniform(new THREE.Vector4()), height: uniform(new THREE.Vector3())}
+		// Shared by all that is drawn in one go: written once, and not again for every mesh
+		camera: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		patternOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		time: uniform(0).setGroup(renderGroup),
+		windowLight: uniform(0).setGroup(renderGroup),
+		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
+		tiles: uniformArray(Array.from({length: Nobody + 1}, () => new THREE.Vector4()), 'vec4').setGroup(renderGroup),
+		viewBit: uniform(1).setGroup(renderGroup),
+		room: {
+			place: uniform(new THREE.Vector4()).setGroup(renderGroup), size: uniform(new THREE.Vector4()).setGroup(renderGroup),
+			height: uniform(new THREE.Vector3()).setGroup(renderGroup)
+		}
 	};
 }
 
@@ -326,7 +337,11 @@ export default class MapMaterials {
 		const mask = picture(layers.z).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
-		material.positionNode = select(paint.w.greaterThan(0.5), vec3(0), positionGeometry);
+		material.positionNode = Fn(() => {
+			const tile = this.getTile(paint.w);
+
+			return select(tile.isSeen, positionGeometry.add(vec3(tile.place.x, 0, tile.place.y)), vec3(0));
+		})();
 		material.colorNode = Fn(() => {
 			Discard(isNextDoor);
 
@@ -355,6 +370,13 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** Where a tile stands, from its number (0 to 1, as a byte arrives), and whether this view sees it. See `TilePages` */
+	private getTile(slot: any): {place: any; ring: any; isSeen: any} {
+		const entry = this.view.tiles.element(int(slot.mul(255).round())).toVar();
+
+		return {place: entry.xy, ring: int(entry.z.round()), isSeen: mod(floor(entry.w.div(this.view.viewBit)), 2).greaterThan(0.5)};
+	}
+
 	/** Flat things that take their height from the ground, and the fences that stand on it */
 	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence'): any {
 		const {view} = this;
@@ -366,22 +388,30 @@ export default class MapMaterials {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -2
 		});
-		const ring = uniform(0, 'int').onObjectUpdate(({object}: any) => object.userData.ring ?? 0);
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 
 		material.positionNode = Fn(() => {
-			const xz = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xz.toVar();
-			const shape = this.shape.getAt(xz, ring);
+			const tile = this.getTile(packed.y);
+			const position = vec3(0).toVar();
 
-			vSlope.assign(shape.yz);
-			vPlace.assign(xz);
+			// Nothing is worked out for tiles that this view does not see
+			If(tile.isSeen.and(tile.ring.greaterThanEqual(0)), () => {
+				const xz = positionGeometry.xz.add(tile.place).toVar();
+				const shape = this.shape.getAt(xz, tile.ring);
 
-			return positionGeometry.add(vec3(0, shape.x, 0));
+				vSlope.assign(shape.yz);
+				vPlace.assign(xz);
+				position.assign(vec3(xz.x, positionGeometry.y.add(shape.x), xz.y));
+			});
+
+			return position;
 		})();
 
-		const vNormal = varying(packed.xyz.mul(255).sub(128).div(127));
+		const flat = packed.xz.mul(255).sub(128).div(127);
+		// y is not stored, see `packGround`
+		const vNormal = varying(vec3(flat.x, sqrt(flat.dot(flat).oneMinus().max(0)), flat.y));
 		const id = varying(packed.w).mul(255).round();
 
 		if (isFence) {
@@ -401,6 +431,7 @@ export default class MapMaterials {
 					return this.getPaint(at, up);
 			}
 
+			const place = getGroundPlace(at);
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
 			const picture = this.getGroundPicture(
 				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
@@ -419,8 +450,17 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			const color = picture.color.rgb.toVar();
+
+			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			If(id.equal(ProjectedTextures.Concrete), () => {
+				const yard = groundYard(at, float(0.5), place.pixel);
+
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+			});
+
 			return {
-				color: picture.color.rgb,
+				color,
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy)
 			};

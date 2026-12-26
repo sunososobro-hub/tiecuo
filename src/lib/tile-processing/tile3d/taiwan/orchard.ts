@@ -21,9 +21,64 @@ const Bananas: Crop = {type: 'banana', spacing: 3, jitter: 0.9, scale: [0.75, 1.
 /** One farmland plot in four has betel palms, one in twelve has bananas */
 const PlotKinds: (Crop | null)[] = [BetelPalms, Bananas, null, null, BetelPalms, null, null, null, BetelPalms, null, null, null];
 const Margin = 1.5;
+/** Plants keep this far from the walls of houses, so that no leaves go through them */
+const HouseClearance = 2;
+/** Houses are looked up in squares of this size */
+const BucketSize = 20;
+
+/** Tells if a point is in a house or too close to one. The outlines are in the units of the result's points */
+export function getHouseTest(outlines: Vec2[][], mercatorScale: number): (x: number, y: number) => boolean {
+	const distance = HouseClearance * mercatorScale;
+	const size = BucketSize * mercatorScale;
+	const buckets = new Map<string, Vec2[][]>();
+
+	for (const outline of outlines) {
+		const xs = outline.map(p => p.x);
+		const ys = outline.map(p => p.y);
+
+		for (let i = Math.floor((Math.min(...xs) - distance) / size); i <= Math.floor((Math.max(...xs) + distance) / size); i++) {
+			for (let j = Math.floor((Math.min(...ys) - distance) / size); j <= Math.floor((Math.max(...ys) + distance) / size); j++) {
+				const key = `${i},${j}`;
+
+				if (!buckets.has(key)) {
+					buckets.set(key, []);
+				}
+
+				buckets.get(key).push(outline);
+			}
+		}
+	}
+
+	return (x, y): boolean => (buckets.get(`${Math.floor(x / size)},${Math.floor(y / size)}`) ?? []).some(outline => {
+		let inside = false;
+
+		for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+			const [a, b] = [outline[i], outline[j]];
+
+			if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
+				inside = !inside;
+			}
+
+			const [dx, dy] = [b.x - a.x, b.y - a.y];
+			const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+
+			if (Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < distance) {
+				return true;
+			}
+		}
+
+		return inside;
+	});
+}
 
 /** What grows on a plot and where, in the units of the rings. Null for most plots. The first ring is the outline, the rest are holes */
-export function getOrchard(id: number, rings: Vec2[][], mercatorScale: number, tileSize: number): Orchard | null {
+export function getOrchard(
+	id: number,
+	rings: Vec2[][],
+	mercatorScale: number,
+	tileSize: number,
+	isHouse: (x: number, y: number) => boolean = (): boolean => false
+): Orchard | null {
 	const crop = PlotKinds[Math.floor(new SeededRandom(id).generate() * 1000) % PlotKinds.length];
 
 	if (!crop) {
@@ -60,7 +115,7 @@ export function getOrchard(id: number, rings: Vec2[][], mercatorScale: number, t
 			const x = i * step + (rnd.generate() - 0.5) * crop.jitter * mercatorScale;
 			const y = j * step + (rnd.generate() - 0.5) * crop.jitter * mercatorScale;
 
-			if ([[0, 0], [-margin, 0], [margin, 0], [0, -margin], [0, margin]].every(([dx, dy]) => isInside(x + dx, y + dy))) {
+			if ([[0, 0], [-margin, 0], [margin, 0], [0, -margin], [0, margin]].every(([dx, dy]) => isInside(x + dx, y + dy)) && !isHouse(x, y)) {
 				plants.push({x, y, scale: small + (big - small) * rnd.generate()});
 			}
 		}

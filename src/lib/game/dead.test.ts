@@ -1,0 +1,73 @@
+import {createDead, DeadWorld, findTarget, notices, strikeDead, updateDead} from "./dead";
+import {createHealth, describeWound, hurt, passWound} from "./health";
+import {createSurvivor, describeSurvivor, isDead} from "./hunger";
+
+const world = (over: Partial<DeadWorld> = {}): DeadWorld => ({
+	scale: 1, prey: [], light: null, night: false, allows: () => true, ...over
+});
+
+describe('the dead', () => {
+	it('see ahead, not behind, and less far at night', () => {
+		const dead = createDead(0, 0, 0, 0);
+
+		expect(notices(dead, {x: 0, z: 10, noise: 0}, world())).toBe(true);
+		expect(notices(dead, {x: 0, z: -10, noise: 0}, world())).toBe(false);
+		expect(notices(dead, {x: 0, z: 10, noise: 0}, world({night: true}))).toBe(false);
+		expect(notices(dead, {x: 0, z: -5, noise: 6}, world())).toBe(true);
+	});
+
+	it('walk slowly to their prey and bite', () => {
+		const herd = [createDead(0, 0, 0, 0)];
+		const w = world({prey: [{x: 0, z: 5, noise: 0}]});
+
+		updateDead(herd, w, 1, () => 0.5);
+		expect(herd[0].z).toBeCloseTo(0.75);
+
+		let bitten: number[] = [];
+
+		for (let i = 0; i < 100 && !bitten.length; i++) {
+			bitten = updateDead(herd, w, 0.1, () => 0.5);
+		}
+
+		expect(bitten).toEqual([0]);
+	});
+
+	it('bring the ones beside them along', () => {
+		const herd = [createDead(0, 0, 0, 0), createDead(3, 0, 0, Math.PI)];
+		updateDead(herd, world({prey: [{x: 0, z: 10, noise: 0}]}), 0.1, () => 0.5);
+
+		expect(herd[1].goal).not.toBeNull();
+	});
+
+	it('come to a light at night only', () => {
+		const herd = [createDead(0, 0, 0, 0)];
+		updateDead(herd, world({light: {x: 40, z: 0}}), 1, () => 0.5);
+		expect(herd[0].goal).toBeNull();
+		updateDead(herd, world({light: {x: 40, z: 0}, night: true}), 1, () => 0.5);
+		expect(herd[0].x).toBeGreaterThan(0);
+	});
+
+	it('fall after enough blows', () => {
+		const herd = [createDead(0, 1, 0)];
+		const target = findTarget(herd, 0, 0, 1);
+
+		expect(strikeDead(herd, target, 'tool', 0, 0, 1)).toBe(false);
+		expect(strikeDead(herd, target, 'tool', 0, 0, 1)).toBe(true);
+		expect(herd).toHaveLength(0);
+	});
+});
+
+describe('wounds', () => {
+	it('turns a while after the bite, not at once', () => {
+		const health = createHealth();
+		const survivor = createSurvivor();
+
+		expect(hurt(health, 'bite', 100)).toBe(true);
+		expect(hurt(health, 'cut', 100)).toBe(false);
+		expect(passWound(health, survivor, 199)).toBe(false);
+		expect(describeWound(health, 100)).toContain('被咬');
+		expect(passWound(health, survivor, 2)).toBe(true);
+		expect(isDead(survivor)).toBe(true);
+		expect(describeSurvivor(survivor, 100)).toContain('殭屍');
+	});
+});

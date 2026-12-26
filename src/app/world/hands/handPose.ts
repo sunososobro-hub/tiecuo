@@ -47,9 +47,9 @@ export default class HandPose {
 		const isUpright = aspect < 1;
 		const width = isUpright ? Math.min(0.115, 0.19 * aspect) : 0.215;
 		const swing = Math.sin(this.swing + (side > 0 ? 0 : Math.PI)) * swingSize;
-		const x = side * (width - raise * (isUpright ? 0.02 : 0.08));
-		const y = -0.235 + raise * 0.13 + Math.abs(Math.cos(this.swing)) * swingSize * 0.012;
-		const z = -0.4 + swing * 0.05 - raise * 0.02;
+		const x = side * (width * 1.2 - raise * (isUpright ? 0.02 : 0.08));
+		const y = -0.31 + raise * 0.13 + Math.abs(Math.cos(this.swing)) * swingSize * 0.012;
+		const z = -0.52 + swing * 0.05 - raise * 0.02;
 
 		let matrix = Mat4.translation(x, y, z);
 		matrix = Mat4.xRotate(matrix, 0.32 + raise * 0.5 + swing * 0.1);

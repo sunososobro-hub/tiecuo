@@ -8,9 +8,6 @@ import numpy as np, mapbox_earcut
 from fontTools.ttLib import TTCollection
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 
-fonts = TTCollection(sys.argv[2] if len(sys.argv) > 2 else '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc')
-font = next(f for f in fonts if f['name'].getDebugName(1).startswith('Noto Sans CJK TC'))
-glyphs, cmap, em = font.getGlyphSet(), font.getBestCmap(), font['head'].unitsPerEm
 
 def linear(rgb):
     return [(c / 3294.6 if c <= 10 else ((c / 255 + .055) / 1.055) ** 2.4) for c in ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)]
@@ -34,6 +31,9 @@ class Mesh:
             self.triangle((x, y, z), (x + r * np.cos(a), y + r * np.sin(a), z), (x + r * np.cos(b), y + r * np.sin(b), z), color)
     def text(self, string, x, y, size, z, color):
         """Centered at x, its square from y to y + size"""
+        fonts = TTCollection(sys.argv[2] if len(sys.argv) > 2 else '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc')
+        font = next(f for f in fonts if f['name'].getDebugName(1).startswith('Noto Sans CJK TC'))
+        glyphs, cmap, em = font.getGlyphSet(), font.getBestCmap(), font['head'].unitsPerEm
         for i, char in enumerate(string):
             left = x + (i - len(string) / 2) * size * 1.08 + size * .04
             pen = DecomposingRecordingPen(glyphs); glyphs[cmap[ord(char)]].draw(pen); rings = []
@@ -154,6 +154,7 @@ def shell():
     m.box(-4.06, 4.06, 4.0, 4.14, -4.06, 0, Floor)
     return m
 
-out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-for name, mesh in (('store_front_a', front(warm)), ('store_front_b', front(cool)), ('store_shell', shell())):
-    mesh.write(out / f'{name}.glb')
+if __name__ == '__main__':
+    out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+    for name, mesh in (('store_front_a', front(warm)), ('store_front_b', front(cool)), ('store_shell', shell())):
+        mesh.write(out / f'{name}.glb')

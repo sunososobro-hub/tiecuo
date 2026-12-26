@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	modelWorldMatrix, normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep,
+	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
@@ -22,6 +22,7 @@ import {getWaterSurface} from "~/app/three/waterSurface";
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
+import {MaterialScale} from "~/app/three/materialScale";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -81,14 +82,14 @@ interface Surface {
 }
 
 /** One function gives all of a surface, so that nothing is sampled twice */
-function setSurface(material: any, getSurface: () => Surface): void {
+function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}): void {
 	const roughness = property('float');
 	const normal = property('vec3');
 
 	material.colorNode = Fn(() => {
 		const surface = getSurface();
 
-		roughness.assign(surface.roughness);
+		roughness.assign(surface.roughness.mul(scale.roughness).min(1));
 		normal.assign(surface.normal);
 
 		if (surface.forest) {
@@ -332,10 +333,10 @@ export default class MapMaterials {
 			return {
 				color,
 				roughness: float(0.9),
-				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1)),
+				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)),
 				forest
 			};
-		});
+		}, MaterialScale.terrain);
 
 		return material;
 	}
@@ -360,9 +361,9 @@ export default class MapMaterials {
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
 		material.colorNode = Fn(() => vec4(toLinear(seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
-		material.roughnessNode = mask.x;
-		material.metalnessNode = mask.y;
-		material.normalNode = normalMap(seen(layers.y, close.y).xyz);
+		material.roughnessNode = mask.x.mul(MaterialScale.house.roughness).min(1);
+		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1);
+		material.normalNode = normalMap(seen(layers.y, close.y).xyz, MaterialScale.house.normal);
 		material.emissiveNode = Fn(() => {
 			const glow = vec3(0).toVar();
 			const dx = dFdx(place).toVar();
@@ -478,9 +479,9 @@ export default class MapMaterials {
 			return {
 				color,
 				roughness: picture.mask.x,
-				normal: tilt(up, picture.normal.xy)
+				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
 			};
-		});
+		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind]);
 
 		return material;
 	}
@@ -600,7 +601,7 @@ export default class MapMaterials {
 			});
 		});
 
-		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)))};
+		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
 	}
 
 	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
@@ -618,7 +619,7 @@ export default class MapMaterials {
 		// Meters to the bank; plain water is out of reach of any
 		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
 
-		return getWaterSurface(this.pictures.water, at, shore, this.view.time);
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal);
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
@@ -651,6 +652,7 @@ export default class MapMaterials {
 		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
 		this.placeInstance(material, isOnWheels);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
 			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
@@ -679,6 +681,7 @@ export default class MapMaterials {
 		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
 
 		this.placeInstance(material);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
 		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
 		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
 		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
@@ -722,6 +725,7 @@ export default class MapMaterials {
 		const color = texture(trees.texture, uv()).depth(layer);
 
 		this.placeInstance(material);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.tree.roughness).min(1);
 		// A mask and not Discard: the shadow has to know the shape of the leaves
 		material.maskNode = color.a.greaterThan(0.5);
 		// Toward the green of the models that stand nearer (plantList.ts), as in tree.frag of the old engine
@@ -738,6 +742,7 @@ export default class MapMaterials {
 
 		material.positionNode = rotate.mul(positionGeometry.mul(attribute('stretch', 'vec3'))).add(attribute('place', 'vec3'));
 		material.normalNode = this.toFacingView(varying(rotate.mul(attribute('normal', 'vec3'))));
+		material.roughnessNode = materialRoughness.mul(MaterialScale.wire.roughness).min(1);
 		material.colorNode = vec4(toLinear(texture(this.palette, uv()).rgb), 1);
 
 		return material;

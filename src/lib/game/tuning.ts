@@ -32,15 +32,43 @@ const Ranges = {
 	}
 };
 
+/** Multipliers on what a material has by itself (roughness, metalness, strength of its normals), "materials" of config.json */
+const Scale = [1, 0, 3];
+const Rough = {roughness: Scale};
+const Bumpy = {roughness: Scale, normal: Scale};
+const Metal = {roughness: Scale, metalness: Scale, normal: Scale};
+
+/** Only what the material really has: nothing here is without effect */
+const MaterialRanges = {
+	terrain: Bumpy,
+	ground: Bumpy,
+	road: Bumpy,
+	paint: Rough,
+	water: Bumpy,
+	house: Metal,
+	model: Rough,
+	foliage: Rough,
+	tree: Rough,
+	wire: Rough,
+	car: Metal,
+	glass: Rough,
+	person: Bumpy,
+	hands: Rough
+};
+
 const Whole = ['startMeals'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 
 export const Tuning = {} as Groups;
 
-/** Every number goes back to the usual one unless `raw` has a sensible one for it */
-export function applyTuning(raw?: unknown): void {
-	for (const [group, ranges] of Object.entries(Ranges)) {
+type MaterialGroups = {[G in keyof typeof MaterialRanges]: Record<keyof typeof MaterialRanges[G], number>};
+
+export const Materials = {} as MaterialGroups;
+
+/** Every number of `into` goes back to the usual one unless `raw` has a sensible one for it */
+function take(into: object, allRanges: Record<string, Record<string, number[]>>, raw: unknown): void {
+	for (const [group, ranges] of Object.entries(allRanges)) {
 		const given = (raw as any)?.[group];
 		const values: Record<string, number> = {};
 
@@ -51,10 +79,18 @@ export function applyTuning(raw?: unknown): void {
 			values[name] = fits ? value : usual;
 		}
 
-		(Tuning as any)[group] = values;
+		(into as any)[group] = values;
 	}
+}
 
+export function applyTuning(raw?: unknown): void {
+	take(Tuning, Ranges, raw);
 	setDay(Tuning.game.daySeconds);
 }
 
+export function applyMaterials(raw?: unknown): void {
+	take(Materials, MaterialRanges, raw);
+}
+
 applyTuning();
+applyMaterials();

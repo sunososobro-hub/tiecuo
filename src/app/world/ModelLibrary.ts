@@ -7,7 +7,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
-import {applyTuning} from "~/lib/game/tuning";
+import {applyMaterials, applyTuning} from "~/lib/game/tuning";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -215,11 +215,12 @@ export default new class ModelLibrary {
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, or a number under `tuning` */
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, or a number under `tuning` or `materials` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, tuning} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, tuning, materials} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
 		applyTuning(tuning);
+		applyMaterials(materials);
 
 		// An entry is a path, or {path, min, max, sockets} when the swapped model's size or mounts differ
 		for (const [name, entry] of Object.entries(models as Record<string, any>)) {

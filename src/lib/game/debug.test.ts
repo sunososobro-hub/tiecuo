@@ -63,7 +63,7 @@ test('a weapon goes into the hands at once, with no more than two carried', () =
 	giveArm(arms, rounds, 'pistol');
 	giveArm(arms, rounds, 'rifle');
 	expect(Object.entries(arms).filter(([, count]) => count)).toEqual([['pistol', 1], ['rifle', 1]]);
-	expect(rounds).toEqual(MaxRounds);
+	expect(rounds).toEqual({pistol: MaxRounds.pistol, rifle: MaxRounds.rifle});
 
 	rounds.pistol = 0;
 	giveArm(arms, rounds, 'pistol');

@@ -25,7 +25,7 @@ export const FIGHT = {
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
 	const hit = landed ? [weapon === '菜刀' || weapon === '柴刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
-	return [shot ? weapon === '步槍' ? 'rifle' : 'shot' : 'swing', ...hit];
+	return [shot ? weapon === '步槍' || weapon === '舊卡賓槍' ? 'rifle' : 'shot' : 'swing', ...hit];
 }
 
 /** Every sound file the game plays: name -> {file: path in the library} */

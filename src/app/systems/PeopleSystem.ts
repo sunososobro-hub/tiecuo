@@ -14,7 +14,9 @@ import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
 import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
-import {Game, readGame, writeGame} from "../../lib/game/save";
+import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
+import {asHome} from "../../lib/game/home";
+import Config from "../Config";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
@@ -64,7 +66,6 @@ const HeardSpeed = 0.5;
 /** 左上角「活人」算多遠以內的住戶，公尺；多久算一次，秒 */
 const CountRadius = 300;
 const CountEvery = 1;
-const SaveKey = 'survival';
 const SaveEvery = 5;
 
 /** 0..1, always the same for the same words */
@@ -177,7 +178,7 @@ export default class PeopleSystem extends System {
 			this.saved.story = story + this.passAway(this.saved.savedAt);
 			setDaysSheltered(gameSupplies, this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
-			this.home = home;
+			this.home = asHome(home, Config.StartPosition);
 			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
@@ -557,7 +558,7 @@ export default class PeopleSystem extends System {
 
 	/** The player's line of numbers, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
-		this.home = this.home ?? {x, z};
+		this.home = this.home ?? asHome({x, z}, Config.StartPosition);
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
 		const atHome = away <= HomeRange;
 		this.atHome = atHome;

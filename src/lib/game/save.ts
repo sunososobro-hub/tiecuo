@@ -10,6 +10,9 @@ import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
 
+/** The name the game is kept under in the browser */
+export const SaveKey = 'survival';
+
 export interface Game {
 	survivor: Survivor;
 	stash: Stash;

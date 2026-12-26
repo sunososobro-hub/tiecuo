@@ -346,11 +346,9 @@ export default class MapMaterials {
 		const mask = picture(layers.z).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
-		material.positionNode = Fn(() => {
-			const tile = this.getTile(paint.w);
-
-			return select(tile.isSeen, positionGeometry.add(vec3(tile.place.x, 0, tile.place.y)), vec3(0));
-		})();
+		// The mesh of the tile says where it stands, not the table of `getTile`: in merged pages houses of far tiles
+		// were drawn around the player (#363)
+		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
 		material.colorNode = Fn(() => vec4(toLinear(picture(layers.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
 		material.roughnessNode = mask.x;
 		material.metalnessNode = mask.y;

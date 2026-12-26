@@ -27,6 +27,14 @@ export default class StoryView {
 	/** Buttons that come and go with what can be done right now, by their key */
 	private readonly actions = new Map<string, {button: HTMLButtonElement; run: () => void}>();
 
+	/** The button, R or the locked mouse: hit what is in front */
+	public onSwing: () => void = () => {};
+	/** The button or X: something else in the hands */
+	public onSwitch: () => void = () => {};
+	private readonly fight = StoryView.box('right:16px;bottom:calc(150px + env(safe-area-inset-bottom));padding:0;pointer-events:auto;flex-direction:column;align-items:flex-end;gap:8px');
+	private readonly swingButton = StoryView.button('揮', () => this.onSwing());
+	private readonly switchButton = StoryView.button('', () => this.onSwitch());
+
 	public constructor() {
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
@@ -35,6 +43,16 @@ export default class StoryView {
 		this.shop.style.cssText = 'display:none;margin-top:8px';
 		this.shop.append(this.shopText, ...this.takeButtons);
 		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
+		this.fight.className = 'story-fight';
+		this.switchButton.style.cssText += ';margin:0;border:0;border-radius:8px;background:#000c;color:#fff';
+		this.swingButton.style.cssText += ';margin:0;width:72px;height:72px;border:0;border-radius:50%;background:#000c;color:#fff;font-size:22px;touch-action:manipulation';
+		this.fight.append(this.switchButton, this.swingButton);
+		// the click that locks the pointer comes before it is locked, so it does not swing
+		window.addEventListener('mousedown', e => {
+			if (e.button === 0 && document.pointerLockElement && this.body.style.display !== 'none') {
+				this.onSwing();
+			}
+		});
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
 
@@ -42,7 +60,11 @@ export default class StoryView {
 				return;
 			}
 
-			if (e.code === 'KeyG') {
+			if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) {
+				this.onSwing();
+			} else if (e.code === 'KeyX' && !e.ctrlKey && !e.metaKey) {
+				this.onSwitch();
+			} else if (e.code === 'KeyG') {
 				this.onEat();
 			} else if (ShopKeys.some(([, key]) => e.code === `Key${key}`) && !e.ctrlKey && !e.metaKey) {
 				this.onTake(ShopKeys.find(([, key]) => e.code === `Key${key}`)[0]);
@@ -132,6 +154,16 @@ export default class StoryView {
 		}
 	}
 
+	/** The buttons of a fight, with what is in the hands; null takes them away */
+	public showFight(held: string | null): void {
+		this.fight.style.display = held === null ? 'none' : 'flex';
+		const label = `手上：${held}（X）`;
+
+		if (held !== null && this.switchButton.textContent !== label) {
+			this.switchButton.textContent = label;
+		}
+	}
+
 	/** The player's own numbers; null hides them */
 	public showBody(text: string | null): void {
 		this.body.style.display = text === null ? 'none' : 'block';
@@ -198,5 +230,6 @@ export default class StoryView {
 	public hide(): void {
 		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
 		this.dusk.style.display = 'none';
+		this.fight.style.display = 'none';
 	}
 }

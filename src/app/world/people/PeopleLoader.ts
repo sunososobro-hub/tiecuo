@@ -1,5 +1,7 @@
 import '../../../../partmoor/people.js';
 import {bakePose, readMotions} from "./bakePeople";
+import readCharacter from "./readCharacter";
+import characters from "./characters";
 import ModelLibrary from "../ModelLibrary";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
@@ -25,6 +27,13 @@ export interface PersonModels {
 	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
 	tall: number;
+}
+
+/** A character with a model and a picture of its own, at its own height */
+export interface Hero {
+	Walk: ModelSourceBuffers[];
+	Idle: ModelSourceBuffers[];
+	picture: ImageBitmap;
 }
 
 export interface People {
@@ -112,4 +121,32 @@ export default async function loadPeople(): Promise<People> {
 	}
 
 	return {models, picture};
+}
+
+/** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */
+export async function loadHero(): Promise<Hero> {
+	const [model, clips] = await Promise.all([ModelLibrary.loadNewest(characters.hero), ModelLibrary.loadRemote(Clips)]);
+	const {mesh, bones, picture} = readCharacter(model);
+	const motions = readMotions(clips, Frames);
+	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
+	const person: PartmoorPerson = {sex: 'male', tall: 1, mesh, bones};
+	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
+		const out: ModelSourceBuffers[] = [];
+
+		for (const tracks of frames) {
+			out.push({...bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
+			// many points: a turn every few still pictures, so the map keeps moving and the player does not stay a passer-by for long
+			if (out.length % 4 === 0) {
+				await new Promise(resolve => setTimeout(resolve));
+			}
+		}
+
+		return out;
+	};
+
+	return {
+		Walk: await build(motions.Walk),
+		Idle: await build(motions.Idle),
+		picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})
+	};
 }

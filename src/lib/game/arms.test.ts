@@ -37,7 +37,7 @@ describe('arms found in homes', () => {
 		expect(stash.meals).toBe(3);
 		expect(survivor.meals).toBe(0);
 		expect(describeArms(arms)).toBe('');
-		expect(describeArms(stored)).toBe('菜刀 1、工具 1');
+		expect(describeArms(stored)).toBe('菜刀 1、棍子 1');
 		expect(homeMove(stash, survivor, createHealth(), arms)?.label).toBe('拿回物資');
 
 		survivor.meals = 2;

@@ -114,6 +114,11 @@ export default class Cast {
 		role.man.look = goal;
 	}
 
+	/** Somebody of the player's family, each in their own body */
+	public putKin(who: object, body: HeroBody, index: number, place: Place, eyes: Eye | null): void {
+		this.put(who, 'living', body, 'kin', index, place).man.look = eyes;
+	}
+
 	/** The player's own body */
 	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
 		this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);

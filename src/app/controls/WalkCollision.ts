@@ -557,6 +557,29 @@ export default class WalkCollision {
 		return home;
 	}
 
+	/** The opened room the point is in, with its front door, for those who live there (#292). Null outside */
+	public findRoom(x: number, z: number): {
+		floorHeight: number;
+		door: {x: number; z: number; inX: number; inZ: number};
+		isFloor: (px: number, pz: number) => boolean;
+	} | null {
+		for (const tile of this.getTiles()) {
+			const {x: tileX, z: tileZ} = tile.position;
+
+			for (const {door, floor, floorHeight} of tile.interiors ?? []) {
+				if (isOnFloor(x - tileX, z - tileZ, floor)) {
+					return {
+						floorHeight,
+						door: {x: door.x + tileX, z: door.z + tileZ, inX: door.inX, inZ: door.inZ},
+						isFloor: (px, pz): boolean => isOnFloor(px - tileX, pz - tileZ, floor)
+					};
+				}
+			}
+		}
+
+		return null;
+	}
+
 	/** The ceiling of the opened room over the point, or null outside */
 	public getCeilingHeight(x: number, z: number, feet: number): number | null {
 		for (const tile of this.getTiles()) {

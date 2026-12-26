@@ -90,9 +90,9 @@ function getYardGrowth(x: number, z: number, isAtEdge: () => boolean): Growth {
 
 /** Land with a name on the map that is grass, and how it is kept */
 const Lawns: Record<number, Growth> = {
-	[T.Grass]: {density: 0.95, scale: 0.9},
-	[T.Garden]: {density: 0.9, scale: 0.6},
-	[T.ManicuredGrass]: {density: 1, scale: 0.38},
+	[T.Grass]: {density: 0.75, scale: 0.9},
+	[T.Garden]: {density: 0.75, scale: 0.6},
+	[T.ManicuredGrass]: {density: 0.9, scale: 0.38},
 	[T.Soil]: {density: 0.15, scale: 0.8},
 	[T.Gravel]: {density: 0.05, scale: 0.6}
 };

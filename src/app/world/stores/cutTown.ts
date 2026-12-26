@@ -1,11 +1,10 @@
 import Tile from "~/app/objects/Tile";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {readVertex, Vertex} from "~/app/world/interiors/openBuilding";
-import cutAway, {clip, Corner, fan, Side} from "~/lib/game/cutAway";
+import cutAway, {Corner, Side} from "~/lib/game/cutAway";
 import {Footprint, getHouseFootprint, getOverlap, readFootprint, Rect, ShopSpot, toLocal} from "~/lib/game/shopPlacing";
 import type {ShopBody} from "~/lib/game/shopKinds";
 import {getHouseHeight, HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
-import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // Makes room for a shop in the town that is there (#243): what stands inside its walls is cut out of the buildings and
@@ -15,7 +14,7 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 const Staying: Tile3DInstanceType[] = ['wire', 'transmissionTower', 'windTurbine', 'towerCrane'];
 /** More of a building than this under the shop: nothing worth keeping is left of it */
 const Swallowed = 0.6;
-const CeilingColor = [200, 196, 188];
+const LiningColor = [0.7, 0.68, 0.64];
 const isHouse = (type: string): boolean => /^house\d+$/.test(type);
 
 export interface PlacedShop extends ShopSpot {
@@ -113,36 +112,46 @@ function getBox(shop: PlacedShop): {around: Side[]; top: number} {
 	};
 }
 
-/** The floor above the hole, seen from below */
-function getCeiling({roofs, high}: Footprint, shop: PlacedShop): Corner[] {
-	const {around, top} = getBox(shop);
-	const corners: Corner[] = [];
-
-	for (let i = 0; high > top + 0.5 && i + 3 <= roofs.length; i += 3) {
-		const [a, b, c] = roofs.slice(i, i + 3).map(([x, z]) => [x, top, z]);
-		const faces = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
-		const triangle = faces > 0 ? [a, c, b] : [a, b, c];
-
-		corners.push(...fan(around.reduce<Corner[]>((polygon, side) => polygon.length ? clip(polygon, side) : polygon, triangle)));
+/** The inside of the building around the shop, for where one can see past its roof and signs: like `cutHouse`, around the shop */
+export function getLining({body, scale, rotation, y, street}: PlacedShop, whiteUV: ArrayLike<number>): Float32Array {
+	if (street === null) {
+		return new Float32Array(0);
 	}
 
-	return corners;
+	const [half, wall, top, solid] = [body.half, body.wall, body.top, body.solid].map(value => value * scale);
+	const front = Math.max(wall, street);
+	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+	const turn = (x: number, z: number): number[] => [fz * x + fx * z, -fx * x + fz * z];
+	// Corners go round to the left as seen from the street
+	const sides: {normal: number[]; corners: number[][]}[] = [
+		{normal: [0, 0, 1], corners: [[-half, solid, wall], [half, solid, wall], [half, top, wall], [-half, top, wall]]},
+		{normal: [1, 0, 0], corners: [[-half, 0, front], [-half, 0, wall], [-half, top, wall], [-half, top, front]]},
+		{normal: [-1, 0, 0], corners: [[half, 0, wall], [half, 0, front], [half, top, front], [half, top, wall]]},
+		{normal: [0, -1, 0], corners: [[-half, top, wall], [half, top, wall], [half, top, front], [-half, top, front]]}
+	];
+
+	return new Float32Array(sides.flatMap(({normal: [nx, ny, nz], corners}) => {
+		const [tx, tz] = turn(nx, nz);
+
+		return [0, 1, 2, 0, 2, 3].flatMap(i => {
+			const [x, height, z] = corners[i];
+			const [px, pz] = turn(x, z);
+
+			return [px, y + height, pz, tx, ny, tz, ...LiningColor, whiteUV[0], whiteUV[1]];
+		});
+	}));
 }
 
-function cutBuilding(tile: Tile, id: number, footprint: Footprint, shops: PlacedShop[]): Vertex[] {
+function cutBuilding(tile: Tile, id: number, shops: PlacedShop[]): Vertex[] {
 	const [start, count] = tile.buildingOffsetMap.get(id);
 	const source = Array.from({length: count}, (_, i) => readVertex(tile.extrudedMesh.data, start + i));
 	const {localId} = source[0];
-	// The number of the vertex goes along as the texture and the building do: they are the same all over a triangle
 	let corners: Corner[] = source.map(v => [...v.position, ...v.uv, ...v.normal, ...v.color, v.textureId]);
 
 	for (const shop of shops) {
 		const {around, top} = getBox(shop);
 
 		corners = cutAway(corners, [...around, (p): number => top - p[1]]);
-		corners.push(...getCeiling(footprint, shop).map(([x, y, z]) => (
-			[x, y, z, x / 4, z / 4, 0, -1, 0, ...CeilingColor, ExtrudedTextures.FacadePlasterWall]
-		)));
 	}
 
 	return corners.map(c => ({
@@ -181,7 +190,7 @@ export function cutTile(tile: Tile, scale: number, shops: PlacedShop[]): CutHous
 		const inside = local.filter(s => getOverlap(footprint, getHouseRect(s)) > 0);
 
 		if (inside.length > 0) {
-			cuts.set(id, cutBuilding(tile, id, footprint, inside));
+			cuts.set(id, cutBuilding(tile, id, inside));
 		}
 	}
 
@@ -244,14 +253,12 @@ export function cutHouse(house: CutHouse, model: ModelSourceBuffers): Float32Arr
 			...(color ? color.subarray(i * 3, i * 3 + 3) : [1, 1, 1]), uv[i * 2], uv[i * 2 + 1]
 		];
 	});
-	const footprint = getHouseFootprintOf(house.type, '', [0, house.y, 0, house.scale, house.rotation]);
 
 	for (const shop of house.shops) {
 		const here = {...shop, x: shop.x + shop.tile.x - house.x, z: shop.z + shop.tile.z - house.z};
 		const {around, top} = getBox(here);
 
 		corners = cutAway(corners, [...around, (p): number => top - p[1]]);
-		corners.push(...getCeiling(footprint, here).map(([x, y, z]) => [x, y, z, 0, -1, 0, 0.6, 0.6, 0.57, uv[0], uv[1]]));
 	}
 
 	house.left = {model, count: house.shops.length, corners: new Float32Array(corners.length * HouseCorner)};

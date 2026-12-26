@@ -6,8 +6,9 @@ import ControlsSystem from "./ControlsSystem";
 import Tile from "../objects/Tile";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
+import ModelPalette from "../objects/models/ModelPalette";
 import ModelLibrary from "../world/ModelLibrary";
-import {CutHouse, cutHouse, cutTile, getFootprints, getShopsIn, HouseCorner, PlacedShop} from "../world/stores/cutTown";
+import {CutHouse, cutHouse, cutTile, getFootprints, getLining, getShopsIn, HouseCorner, PlacedShop} from "../world/stores/cutTown";
 import Config from "~/app/Config";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -460,11 +461,15 @@ export default class StoreSystem extends System {
 		}
 	}
 
-	/** The townhouses with a shop in them, all in one: each is cut differently */
+	/** The townhouses with a shop in them and the linings of the holes, all in one: each is cut differently */
 	private showHouses(): void {
 		const houses = Array.from(this.tiles.values()).flatMap(entry => entry.houses);
-		const pieces = houses.map(house => cutHouse(house, this.getHouseModel(house.type)));
-		const count = pieces.reduce((sum, piece) => sum + piece.length, 0) / HouseCorner;
+		const white = ModelPalette.getUVs(new Float32Array([1, 1, 1]));
+		const pieces = houses.map(house => ({x: house.x, y: house.y, z: house.z, corners: cutHouse(house, this.getHouseModel(house.type))}))
+			.concat(this.getShops().map(shop => (
+				{x: shop.x + shop.tile.x, y: shop.y, z: shop.z + shop.tile.z, corners: getLining(shop, white)}
+			)));
+		const count = pieces.reduce((sum, piece) => sum + piece.corners.length, 0) / HouseCorner;
 
 		if (count === 0) {
 			this.objects.get('shop_houses')?.setInstancesInterleavedBuffer(new Float32Array(0));
@@ -481,10 +486,10 @@ export default class StoreSystem extends System {
 		};
 		let at = 0;
 
-		pieces.forEach((piece, i) => {
-			const [offsetX, offsetZ] = [houses[i].x - this.origin.x, houses[i].z - this.origin.z];
+		pieces.forEach(({corners: piece, ...place}) => {
+			const [offsetX, offsetZ] = [place.x - this.origin.x, place.z - this.origin.z];
 
-			model.boundingBox.includePoint(new Vec3(offsetX, houses[i].y, offsetZ));
+			model.boundingBox.includePoint(new Vec3(offsetX, place.y, offsetZ));
 
 			for (let from = 0; from < piece.length; from += HouseCorner, at++) {
 				model.position.set([piece[from] + offsetX, piece[from + 1], piece[from + 2] + offsetZ], at * 3);

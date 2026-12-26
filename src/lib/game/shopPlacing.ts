@@ -64,6 +64,8 @@ export interface ShopSpot extends Rect {
 	swaps: string[];
 	/** Buildings that lose what is inside the shop */
 	cuts: string[];
+	/** How far the wall it stands in is from its middle; null for a shop that stands by itself */
+	street: number | null;
 }
 
 const side = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => (
@@ -287,8 +289,8 @@ export default function placeShop(
 	});
 
 	/** What happens to the houses around it, or null when it would stand in the middle of one that stays */
-	const settle = (rect: Rect, isInWall: boolean): ShopSpot | null => {
-		const spot: ShopSpot = {...rect, swaps: [], cuts: []};
+	const settle = (rect: Rect, isInWall: boolean, street: number | null = null): ShopSpot | null => {
+		const spot: ShopSpot = {...rect, swaps: [], cuts: [], street};
 		const house: Rect = {...rect, half: size(body.half)};
 
 		for (const building of near) {
@@ -351,7 +353,7 @@ export default function placeShop(
 					const rect: Rect = {x: wx + nx * out, z: wz + nz * out, rotation: Math.atan2(nx, nz), ...ground};
 
 					if (!isFrontOnRoad(rect)) {
-						const spot = isFree(rect) && settle(rect, true);
+						const spot = isFree(rect) && settle(rect, true, canSwap ? null : -out);
 
 						if (spot) {
 							return spot;

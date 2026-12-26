@@ -103,8 +103,10 @@ $steel: rgba(30, 32, 36, 0.86);
 }
 
 @media (orientation: portrait) {
+	// cut off the top, where the painted sign is: the title stands there on its own
 	.menu--home .backdrop {
-		background-position: 32% center;
+		background-size: auto 142%;
+		background-position: 31% bottom;
 	}
 }
 

@@ -14,7 +14,7 @@ import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
 import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
-import {describeStatus} from "../../lib/game/status";
+import {describeStatus, HungryAt} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
 import {
 	ArmKind, ArmLabels, Arms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
@@ -1021,6 +1021,25 @@ export default class PeopleSystem extends System {
 			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting,
 			family: this.life?.family.length ? `${this.life.family.length} 人${isHungry(this.table, this.stash) ? '，在挨餓' : ''}` : undefined
 		}));
+		if (isDead(survivor)) {
+			this.view.showDesk(null);
+		} else {
+			this.view.showDesk({
+				day: Math.floor(survivor.lived / DAY) + 1,
+				time: this.story.clock().slice(-5),
+				food: Math.ceil(survivor.food * 100),
+				stamina: Math.floor(this.fighter.stamina),
+				meals: survivor.meals,
+				wound: health.wound,
+				woundDays: Math.max(0, health.left / DAY),
+				isHungry: survivor.food <= HungryAt,
+				held: getHeldLabel(this.held, this.rounds),
+				isGun: isGun(this.held),
+				away,
+				atHome
+			});
+		}
+
 		this.view.showEat(wantsFood(survivor), survivor.meals > 0 && !isDead(survivor));
 		this.view.showHome(move && move.label);
 	}

@@ -157,3 +157,80 @@
 		visibility: hidden;
 	}
 }
+
+.deskOnly {
+	display: none;
+}
+
+// A computer's screen (#300)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.flightPanel {
+		top: 76px;
+		max-width: 340px;
+	}
+
+	// see-through and dark whatever the system's theme, like the panels
+	.button, .hint, .foldButton[aria-expanded='false'] {
+		background: rgba(0, 0, 0, 0.62) !important;
+		border: 1px solid rgba(255, 255, 255, 0.14) !important;
+		color: #fff !important;
+	}
+
+	.button:not(.touchOnly) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border-radius: 12px;
+	}
+
+	svg.deskOnly {
+		display: block;
+		flex: none;
+		font-size: 20px;
+	}
+
+	b.deskOnly, kbd.deskOnly {
+		display: inline;
+	}
+
+	kbd.deskOnly {
+		padding: 0 6px;
+		border: 1px solid rgba(255, 255, 255, 0.4);
+		border-radius: 5px;
+		font: 600 12px/1.6 sans-serif;
+	}
+
+	.folding {
+		position: relative;
+		min-height: 24px;
+	}
+
+	.hint {
+		display: flex;
+		gap: 10px;
+		padding: 10px 34px 10px 12px;
+		border-radius: 12px;
+	}
+
+	// open: only the arrow, in the box's upper right corner
+	.foldButton[aria-expanded='true'] {
+		color: #fff !important;
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		width: 24px;
+		height: 24px;
+		margin: 0;
+		padding: 0;
+		background: none;
+		overflow: hidden;
+		white-space: nowrap;
+		text-indent: -4.2em;
+		text-align: left;
+	}
+
+	// the numbers open beside the search box, not above these
+	:global(body.dash-open) .flightPanel {
+		top: 76px;
+	}
+}

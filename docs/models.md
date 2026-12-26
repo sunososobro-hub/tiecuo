@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 159 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 164 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
@@ -146,7 +146,7 @@
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
 
-## 家具（附備份的）（19）
+## 家具（附備份的）（24）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -169,6 +169,11 @@
 | `theatre_seat` | 劇院座椅 | `styles/modern/realistic/furniture/leisure/theatre_seat.glb` |
 | `wardrobe` | 衣櫃 | `styles/modern/realistic/furniture/cabin/wardrobe.glb` |
 | `wardrobe_clothes` | 衣櫃裡的衣服 | `styles/modern/realistic/furniture/cabin/wardrobe_clothes.glb` |
+| `sofa` | 三人沙發 | `styles/modern/realistic/furniture/home/sofa.glb` |
+| `coffee_table` | 茶几 | `styles/modern/realistic/furniture/home/coffee_table.glb` |
+| `tv_cabinet` | 電視櫃加電視 | `styles/modern/realistic/furniture/home/tv_cabinet.glb` |
+| `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
+| `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
 ## 植物（另有中、遠兩級）（17）
 

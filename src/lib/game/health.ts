@@ -1,12 +1,9 @@
 // The player's wound (#4, #17): a bite does not turn at once, and a cut from tin roofing is not a bite. Pure numbers, all 估.
 import {isDead, Survivor} from "./hunger";
+import {Tuning} from "./tuning";
 
 export type Wound = 'none' | 'cut' | 'bite';
 
-/** 被咬幾天後變身 */
-export const DaysToTurn = 2;
-/** 割傷不治，幾天後惡化到沒命 */
-export const DaysToFester = 4;
 
 export interface Health {
 	wound: Wound;
@@ -25,7 +22,7 @@ export function hurt(health: Health, wound: 'cut' | 'bite', day: number): boolea
 	}
 
 	health.wound = wound;
-	health.left = day * (wound === 'bite' ? DaysToTurn : DaysToFester);
+	health.left = day * (wound === 'bite' ? Tuning.game.daysToTurn : Tuning.game.daysToFester);
 
 	return true;
 }

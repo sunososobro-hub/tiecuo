@@ -5,6 +5,7 @@ import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {Tuning} from "~/lib/game/tuning";
 
 /** For the story: the power is cut, no street lamp burns */
 export const StreetPower = {isOn: true};
@@ -19,11 +20,9 @@ const PoolLift = 0.2;
 /** Squares along one side of the patch of light, so that it follows a slope */
 const PoolSteps = 4;
 const LampColor = [1, 0.66, 0.34];
-const PoolStrength = 0.28;
 /** Real lights for the lamps nearest to what is looked at; all others only glow. Their number never changes: that would rebuild shaders */
 const RealLights = 4;
 const RealLightsOnPhone = 2;
-const RealLightPower = 90;
 const RealLightReach = 20;
 /** How far ahead of the camera the lamps with a real light are looked for */
 const LookAhead = 10;
@@ -42,6 +41,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 	const {systemManager, heights} = context;
 	const {positionGeometry, attribute, uv, vec3, vec4, uniform, cameraViewMatrix, cameraProjectionMatrix, modelWorldMatrix} = TSL;
 	const strength = uniform(0);
+	const poolStrength = uniform(Tuning.light.streetPoolStrength);
 	const tiles: Map<Tile, Lamps> = new Map();
 	const color = vec3(...LampColor);
 
@@ -70,7 +70,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 	pool.polygonOffset = true;
 	pool.polygonOffsetFactor = -2;
 	pool.colorNode = color;
-	pool.opacityNode = falloff.pow(2).mul(PoolStrength).mul(strength);
+	pool.opacityNode = falloff.pow(2).mul(poolStrength).mul(strength);
 
 	const createGlow = (heads: Float32Array): any => {
 		const square = new THREE.PlaneGeometry(1.8, 1.8);
@@ -174,6 +174,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 			const night = StreetPower.isOn ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
 
 			strength.value = night;
+			poolStrength.value = Tuning.light.streetPoolStrength;
 			sinceChoice += deltaTime;
 
 			if (night > 0 && sinceChoice >= ChooseEvery) {
@@ -182,7 +183,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 			}
 
 			for (const light of lights) {
-				light.intensity = light.userData.hasLamp ? night * RealLightPower : 0;
+				light.intensity = light.userData.hasLamp ? night * Tuning.light.streetLampPower : 0;
 			}
 
 			for (const {meshes} of tiles.values()) {

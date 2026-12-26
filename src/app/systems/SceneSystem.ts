@@ -29,6 +29,8 @@ import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
+import Plants, {TileInstances} from "~/app/objects/Plants";
+import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 
 interface SceneObjects {
 	wrapper: Object3D;
@@ -46,7 +48,8 @@ interface SceneObjects {
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'flowerPot'
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'flowerPot',
+	'trafficLight'
 ];
 
 export default class SceneSystem extends System {
@@ -54,6 +57,7 @@ export default class SceneSystem extends System {
 	public objects: SceneObjects;
 	public pivotDelta: Vec2 = new Vec2();
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
+	private plants: Plants = null;
 
 	public postInit(): void {
 		this.initScene();
@@ -120,7 +124,9 @@ export default class SceneSystem extends System {
 		}
 
 		for (let i = 0; i < ScooterColors.length; i++) {
-			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			for (const name of [`scooter${i}`, `scooter${i}Far`]) {
+				this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			}
 		}
 
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
@@ -147,17 +153,45 @@ export default class SceneSystem extends System {
 		// The rest is downloaded when the first one of its kind is there to be seen (#7)
 		let scooters: Promise<void> = null;
 		const loadScooters = (): Promise<void> => scooters ??= ModelManager.loadScooters()
-			.then(models => models.forEach((model, i) => this.objects.instancedObjects.get(`scooter${i}`).setModel(model)))
+			.then(models => models.forEach(({parked, far}, i) => {
+				this.objects.instancedObjects.get(`scooter${i}`).setModel(parked);
+				this.objects.instancedObjects.get(`scooter${i}Far`).setModel(far);
+			}))
 			.catch(e => console.error(e));
 
 		for (let i = 0; i < ScooterColors.length; i++) {
 			this.waitingModels.set(`scooter${i}`, loadScooters);
+			this.waitingModels.set(`scooter${i}Far`, loadScooters);
 		}
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
 			this.waitingModels.set(name, () => ModelManager.loadModel(name)
 				.then(model => this.objects.instancedObjects.get(name).setModel(model))
 				.catch(e => console.error(e)));
+		}
+
+		this.waitForPlants();
+	}
+
+	/** The models of objects/models/plantList.ts. The simple ones of before stay for when the library cannot be reached */
+	private waitForPlants(): void {
+		const fallbacks = PlantSources.map(name => this.waitingModels.get(name)).filter(Boolean);
+		let loading: Promise<void> = null;
+		const load = (): Promise<void> => loading ??= Plants.load()
+			.then(plants => {
+				this.plants = plants;
+
+				for (const [name, object] of plants.getObjects()) {
+					this.addInstancedObject(name, object);
+				}
+			})
+			.catch(async e => {
+				console.warn('No plants from the model library', e);
+				await Promise.all(fallbacks.map(fallback => fallback()));
+			});
+
+		for (const name of PlantSources) {
+			this.waitingModels.set(name, load);
 		}
 	}
 
@@ -314,7 +348,7 @@ export default class SceneSystem extends System {
 				continue;
 			}
 
-			let count = 0;
+			const tileInstances: TileInstances[] = [];
 
 			for (const tile of tiles) {
 				const bbox0 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 0);
@@ -331,7 +365,7 @@ export default class SceneSystem extends System {
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 
 					continue;
@@ -347,7 +381,7 @@ export default class SceneSystem extends System {
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 				}
 			}
@@ -357,7 +391,12 @@ export default class SceneSystem extends System {
 			instancedObject.updateMatrixWorld();
 
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
-			instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+			// Loaded plants draw these themselves and leave only what stays a flat picture or a simple model
+			const isPlant = this.plants !== null && PlantSources.includes(name);
+
+			instancedObject.setInstancesInterleavedBuffer(isPlant ? this.plants.place(
+				name as PlantSource, tileInstances, this.objects.camera.position, origin, camera !== this.objects.camera
+			) : mergedBuffer);
 			this.loadIfSeen(name, mergedBuffer);
 		}
 	}

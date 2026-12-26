@@ -19,6 +19,7 @@ uniform MainBlock {
 
 uniform PerInstanceType {
     float textureId;
+    float foliage;
 };
 
 uniform sampler2DArray tMap;
@@ -50,10 +51,25 @@ vec3 getNormal() {
     return normalize(vNormal) * (float(gl_FrontFacing) * 2. - 1.);
 }
 
+/** Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there */
+float getFoliageAlpha(float alpha) {
+    vec2 texel = fwidth(vUv * vec2(textureSize(tMap, 0).xy));
+
+    return alpha * (1. + 0.25 * max(0., log2(max(texel.x, texel.y))));
+}
+
 void main() {
     vec4 color = readDiffuse(vUv);
 
-    if (color.a < 0.5) {
+    float alpha = foliage > 0.5 ? getFoliageAlpha(color.a) : color.a;
+
+    // The pictures of a far plant cross each other: the one seen from its edge would show as a line
+    if (foliage > 1.5) {
+        vec3 face = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
+        alpha *= smoothstep(0.12, 0.5, abs(dot(face, normalize(vPosition))));
+    }
+
+    if (alpha < (foliage > 0.5 ? 0.4 : 0.5)) {
         discard;
     }
 
@@ -61,8 +77,9 @@ void main() {
 
     outColor = vec4(color.rgb * vColor * shade, 1);
     outGlow = vec3(0);
-    outNormal = packNormal(getNormal());
-    outRoughnessMetalnessF0 = vec3(0.8, 0, 0.03);
+    // Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black
+    outNormal = packNormal(foliage > 0.5 ? normalize(vNormal) : getNormal());
+    outRoughnessMetalnessF0 = vec3(foliage > 0.5 ? 0.95 : 0.8, 0, 0.03);
     outMotion = getMotionVector(vClipPos, vClipPosPrev);
     outObjectId = 0u;
 }

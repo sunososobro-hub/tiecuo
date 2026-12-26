@@ -1,4 +1,5 @@
 import '../../../../partmoor/people.js';
+import '../../../../partmoor/motion.js';
 import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters from "./characters";
@@ -9,7 +10,9 @@ import Vec3 from "~/lib/math/Vec3";
 
 const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
-// The other models are pinned to an older commit of the library; moving that pin would change the town too
+/** Walking and standing with both hands free */
+const Moves = 'styles/modern/realistic/characters/people_moves.glb';
+// Named by its commit: these files came into the library after some of the versions the game was pinned to
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
 const Looks = 16;
@@ -42,6 +45,26 @@ export interface People {
 	picture: ImageBitmap;
 }
 
+/** A body with its bones, for the new engine */
+export interface PersonBody {
+	mesh: PartmoorPerson['mesh'];
+	bones: PartmoorPerson['bones'];
+	gloved: Float32Array;
+	tall: number;
+}
+
+export interface HeroBody {
+	mesh: PartmoorPerson['mesh'];
+	bones: PartmoorPerson['bones'];
+	picture: ImageBitmap;
+}
+
+export interface PeopleBodies {
+	models: PersonBody[];
+	picture: ImageBitmap;
+	motions: Record<string, PartmoorMotionClip>;
+}
+
 /** Blue rubber over the hands: the points that move with the grip bones (8 and 14 of partmoor) */
 function glove({color, joints, weights}: {color: Float32Array; joints: Uint8Array; weights: Uint8Array}): Float32Array {
 	const gloved = color.slice();
@@ -71,16 +94,62 @@ const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new 
 	['Forearm.R.rotation', pitch(-0.35)]
 ]);
 
-/** People come only from the model library (R2 behind a CDN). Without it the streets stay empty */
-export default async function loadPeople(): Promise<People> {
-	const [male, female, webp, clips] = await Promise.all([
-		ModelLibrary.loadRemote(`${Data}male.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}female.bin`, DataRef),
-		ModelLibrary.loadRemote(`${Data}people.webp`, DataRef),
-		ModelLibrary.loadRemote(Clips)
+export interface PeopleFiles {
+	maker: ReturnType<typeof Partmoor.createPeople>;
+	/** The one picture everybody's skin, hair and clothes are on */
+	picture: ImageBitmap;
+}
+
+let files: Promise<PeopleFiles> = null;
+
+/** What people are made from: downloaded once, for those on foot and those on scooters */
+export function loadPeopleFiles(): Promise<PeopleFiles> {
+	if (!files) {
+		files = fetchPeopleFiles();
+		files.catch(() => files = null);
+	}
+
+	return files;
+}
+
+async function fetchPeopleFiles(): Promise<PeopleFiles> {
+	const [male, female, webp] = await Promise.all(
+		['male.bin', 'female.bin', 'people.webp'].map(name => ModelLibrary.loadRemote(Data + name, DataRef))
+	);
+
+	return {
+		maker: Partmoor.createPeople({male, female}),
+		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
+	};
+}
+
+/** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
+export async function loadBodies(): Promise<PeopleBodies> {
+	const [{maker, picture}, clips, moves] = await Promise.all([
+		loadPeopleFiles(),
+		ModelLibrary.loadRemote(Clips),
+		// younger than the pinned commit; without it people walk as in the old clips
+		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
+			console.warn('People keep their old way of walking', e);
+
+			return null;
+		})
 	]);
-	const picture = await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
-	const maker = Partmoor.createPeople({male, female});
+	const models: PersonBody[] = [];
+
+	for (let seed = 0; seed < Looks; seed++) {
+		const {mesh, bones, tall} = maker.make(seed, {level: Level});
+
+		models.push({mesh, bones, tall, gloved: glove(mesh)});
+		await new Promise(resolve => setTimeout(resolve));
+	}
+
+	return {models, picture, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};
+}
+
+/** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
+export default async function loadPeople(): Promise<People> {
+	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
 	const motions = readMotions(clips, Frames);
 	const models: PersonModels[] = [];
 
@@ -99,6 +168,13 @@ export default async function loadPeople(): Promise<People> {
 	}
 
 	return {models, picture};
+}
+
+/** The player's model with its bones, for the new engine */
+export async function loadHeroBody(): Promise<HeroBody> {
+	const {mesh, bones, picture} = readCharacter(await ModelLibrary.loadNewest(characters.hero));
+
+	return {mesh, bones, picture: await createImageBitmap(new Blob([picture.bytes], {type: picture.type}), {premultiplyAlpha: 'none'})};
 }
 
 /** The player's model (`characters.ts`). Taken from the newest list of the library: a changed model needs no other change */

@@ -13,12 +13,16 @@ import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 const BananaNearDistance = 40;
 const BananaFarDistance = 700;
 
+/** Metres from the camera: farther parked scooters are drawn with half the triangles */
+export const ScooterNearDistance = 45;
+const ScooterFarDistance = 600;
+
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'flowerPot' | 'trafficLight' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
-/** A parked scooter in one of the `ScooterColors` */
-export type ScooterInstanceType = `scooter${number}`;
+/** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
+export type ScooterInstanceType = `scooter${number}` | `scooter${number}Far`;
 
 /** The boards of one of the `ShopSigns` on the front of a townhouse */
 export type ShopSignInstanceType = `shopSign${number}`;
@@ -233,6 +237,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
+	trafficLight: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 700,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	// power lines, etc.
 };
 
@@ -275,12 +285,21 @@ for (let i = 0; i < HouseRecipes.length; i++) {
 }
 
 for (let i = 0; i < ScooterColors.length; i++) {
-	Tile3DInstanceLODConfig[`scooter${i}`] = {
-		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: 600,
-		LOD1MaxDistance: 0,
-		LOD1Fraction: 0
-	};
+	const levels: [ScooterInstanceType, number, number][] = [
+		[`scooter${i}`, 0, ScooterNearDistance],
+		[`scooter${i}Far`, ScooterNearDistance, ScooterFarDistance]
+	];
+
+	for (const [name, from, to] of levels) {
+		Tile3DInstanceLODConfig[name] = {
+			structure: InstanceStructure.Generic,
+			LOD0MaxDistance: ScooterFarDistance,
+			LOD1MaxDistance: 0,
+			LOD1Fraction: 0,
+			source: `scooter${i}`,
+			range: [from, to]
+		};
+	}
 }
 
 for (let i = 0; i < ShopSignCount; i++) {

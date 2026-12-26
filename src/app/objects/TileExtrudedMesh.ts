@@ -11,12 +11,16 @@ interface MeshDisplayBufferPatch {
 	value: number;
 }
 
+import {requestExtrudedTextures} from "~/app/render/textures/requestMeshTextures";
+
 export default class TileExtrudedMesh extends RenderableObject3D {
 	public mesh: AbstractMesh = null;
 	private meshDisplayBufferPatches: MeshDisplayBufferPatch[] = [];
 
 	public constructor(private buffers: Tile3DBuffersExtruded) {
 		super();
+
+		requestExtrudedTextures(buffers.textureIdBuffer);
 
 		const box = buffers.boundingBox;
 

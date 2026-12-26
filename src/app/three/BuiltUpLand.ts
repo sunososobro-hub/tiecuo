@@ -2,12 +2,14 @@ import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
 
-/** Pixels per tile side: 2.4 m, the width of the seam between town and grass */
+/** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
 const Size = 256;
 /** Pixels beyond the tile, so that the seams between tiles do not show */
 const Padding = 1;
 const Slots = 192;
 const Nowhere = 255;
+/** How much is left one pixel away, straight and diagonally */
+const [FadeStraight, FadeDiagonal] = [128, 180];
 
 /** Where the land is built up (concrete, soil, gravel) and where it is grass: one layer per tile and a small map that finds the layer */
 export default class BuiltUpLand {
@@ -112,8 +114,24 @@ export default class BuiltUpLand {
 		const pixels = context.getImageData(0, 0, Size, Size).data;
 		const out: Uint8Array = this.texture.image.data;
 
-		for (let i = 0, o = slot * Size * Size; i < Size * Size; i++) {
-			out[o + i] = pixels[i * 4];
+		const first = slot * Size * Size;
+
+		for (let y = 0; y < Size; y++) {
+			for (let x = 0; x < Size; x++) {
+				let value = 0;
+
+				for (let dy = -1; dy <= 1; dy++) {
+					for (let dx = -1; dx <= 1; dx++) {
+						const column = Math.min(Size - 1, Math.max(0, x + dx));
+						const row = Math.min(Size - 1, Math.max(0, y + dy));
+						const fade = dx && dy ? FadeDiagonal : (dx || dy ? FadeStraight : 0);
+
+						value = Math.max(value, pixels[(row * Size + column) * 4] - fade);
+					}
+				}
+
+				out[first + y * Size + x] = value;
+			}
 		}
 	}
 }

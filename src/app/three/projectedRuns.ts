@@ -14,9 +14,13 @@ export interface GroundRun {
 	count: number;
 }
 
+/** Added to the texture of an area in its ragged fringe, see `Tile3DProjectedGeometryBuilder.addFringe` */
+export const FringeFlag = 128;
+
 const Roads: number[] = [
 	ProjectedTextures.Asphalt, ProjectedTextures.AsphaltRoad, ProjectedTextures.AsphaltUnmarkedRoad,
-	ProjectedTextures.ConcreteRoad, ProjectedTextures.ConcreteUnmarkedRoad
+	ProjectedTextures.ConcreteRoad, ProjectedTextures.ConcreteUnmarkedRoad,
+	ProjectedTextures.Asphalt + FringeFlag
 ];
 
 export function getGroundKind(textureId: number): GroundKind {

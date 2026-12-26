@@ -1,5 +1,5 @@
 import getLayerTable from "./layerTable";
-import {getGroundRuns, GroundKind} from "./projectedRuns";
+import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
@@ -32,6 +32,9 @@ test('what lies on the ground keeps its order', () => {
 		{kind: GroundKind.Paint, start: 18, count: 3}
 	]);
 	expect(getGroundRuns(new Uint8Array())).toEqual([]);
+	// the ragged edge of a car park is asphalt too, that of a lawn is not
+	expect(getGroundKind(ProjectedTextures.Asphalt + FringeFlag)).toBe(GroundKind.Road);
+	expect(getGroundKind(Grass + FringeFlag)).toBe(GroundKind.Surface);
 });
 
 test('all triangles of the ground look up', () => {

@@ -3,7 +3,7 @@ import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTex
 import {createLazyTexture2DArray} from "~/app/render/textures/lazyTextures";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
-export const ProjectedPictures: string[] = [
+export const ProjectedLayers: string[] = [
 	'pavementDiffuse', 'commonNormal', 'commonMask',
 	'asphaltDiffuse', 'asphaltNormal', 'commonMask',
 	'cobblestoneDiffuse', 'cobblestoneNormal', 'commonMask',
@@ -59,5 +59,5 @@ export default function createProjectedMeshTexture(renderer: AbstractRenderer): 
 		format: RendererTypes.TextureFormat.RGBA8Unorm,
 		mipmaps: true,
 		flipY: true
-	}, ProjectedPictures);
+	}, ProjectedLayers, true);
 }

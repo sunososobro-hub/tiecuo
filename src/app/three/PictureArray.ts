@@ -18,7 +18,9 @@ export default class PictureArray {
 		perTexture: number,
 		private readonly size: number,
 		anisotropy: number,
-		private readonly isFlipped: boolean
+		private readonly isFlipped: boolean,
+		/** Wait for a tile that uses the picture, see `requestMeshTextures` */
+		onDemand: boolean = false
 	) {
 		const {layers, table} = getLayerTable(names, perTexture);
 		const canvas = document.createElement('canvas');
@@ -40,7 +42,7 @@ export default class PictureArray {
 
 		layers.forEach((name, layer) => {
 			this.write(layer, ResourceLoader.get(name));
-			ResourceLoader.onImageLoad(name, image => this.waiting.push({layer, image}));
+			ResourceLoader.onImageLoad(name, image => this.waiting.push({layer, image}), onDemand);
 		});
 
 		this.texture.needsUpdate = true;

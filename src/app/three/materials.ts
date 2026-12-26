@@ -9,10 +9,14 @@ import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {FringeFlag} from "~/app/three/projectedRuns";
 import {RingCells} from "~/app/three/ringGrid";
 import {
-	getGroundPlace, groundBlend, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+
+/** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
+const FringeMeters = 20;
 
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
@@ -213,47 +217,51 @@ export default class MapMaterials {
 				0
 			).toVar();
 
-			const big = groundNoise(at.div(17)).mul(0.55).add(groundNoise(at.div(5.3).add(40)).mul(0.3))
-				.add(groundNoise(at.div(1.4).add(80)).mul(0.15)).toVar();
-			const fine = groundNoise(at.div(1.9).add(9)).mul(0.6).add(groundNoise(at.div(0.45).add(70)).mul(0.4)).toVar();
-			const dryness = groundNoise(at.div(60)).mul(0.45).add(groundNoise(at.div(13)).mul(0.3))
-				.add(groundNoise(at.div(2.1)).mul(0.25));
+			// One earth everywhere, as in terrain.frag: grass and trodden patches only tint it. The pictures give light and dark
+			const luminance = (picture: any): any => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
+			// Sampled through noise, so the pictures do not lie in a grid
+			const bent = at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5)).toVar();
+			const bentGround = {...ground, at: vec2(bent.y, bent.x), dx: ground.dx.yx, dy: ground.dy.yx};
+			const near = smoothstep(0.08, 0.6, ground.pixel).oneMinus().toVar();
 
-			const color = groundTexture(grass.texture, 0, ground, 4).rgb.mul(vec3(0.42, 0.47, 0.23).mul(1.12)).toVar();
-			const bump = groundTexture(grass.texture, 1, ground, 4).xyz.toVar();
-			const soil = groundTexture(land.texture, 2, ground, 2.7).rgb.toVar();
-			const moss = groundTexture(land.texture, 5, ground, 3.4).rgb.mul(vec3(0.8, 1.08, 1.02)).toVar();
-			const mossPatch = smoothstep(0.5, 0.68, big.oneMinus().add(fine.sub(0.5).mul(0.3))).toVar();
-			const bare = smoothstep(0.54, 0.68, big.add(fine.sub(0.5).mul(0.45))).toVar();
+			const grain = mix(1, luminance(groundTexture(land.texture, 2, ground, 2.7)).div(0.35), near.mul(0.7).add(0.15));
+			const coarse = luminance(groundTexture(land.texture, 2, bentGround, 14)).div(0.35).toVar();
+			const light = grain.mul(mix(1, coarse, 0.35)).toVar();
+			const patchy = groundNoise(bent.div(11)).mul(0.55).add(groundNoise(bent.div(3.7).add(40)).mul(0.3))
+				.add(groundNoise(at.div(1.1).add(80)).mul(0.15));
+			const straw = smoothstep(0.25, 0.75, groundNoise(bent.div(29).add(17)));
+			const trodden = smoothstep(
+				0.35, 0.8, groundNoise(bent.div(16).add(61)).mul(0.7).add(groundNoise(at.div(2.3).add(12)).mul(0.3))
+			).toVar();
+			const blade = mix(1, luminance(groundTexture(land.texture, 4, ground, 2)).div(0.3), near.mul(0.55));
+			const earth = mix(vec3(0.47, 0.39, 0.28), vec3(0.54, 0.46, 0.33), trodden).mul(light).toVar();
+			const green = mix(vec3(0.38, 0.41, 0.23), vec3(0.53, 0.48, 0.28), straw).mul(blade).mul(mix(1, coarse, 0.3));
+			const cover = smoothstep(0.25, 0.75, patchy).mul(trodden.mul(-0.6).add(1)).mul(0.85).toVar();
 
-			color.mulAssign(mix(vec3(0.95, 1.05, 0.95), vec3(1.42, 1.3, 1.35), smoothstep(0.25, 0.75, dryness)));
-			color.assign(mix(color, moss, mossPatch.mul(0.7)));
-			color.assign(mix(color, soil, bare));
+			const color = mix(earth, green, cover).mul(groundNoise(bent.div(43).add(5)).mul(0.2).add(0.9)).toVar();
+			const soilBump = groundTexture(land.texture, 3, ground, 2.7).xyz;
+			const bump = mix(soilBump, groundTexture(grass.texture, 1, ground, 4).xyz, cover).toVar();
 
-			// Patches of concrete, soil, weeds, moss and gravel
+			// Around houses and beside roads: concrete, then a wide way through bare earth and gravel to the land
 			If(usage.greaterThan(0), () => {
-				const yard = groundYard(at, smoothstep(0, 0.8, usage).mul(0.5), ground.pixel);
-				const concrete = groundTexture(land.texture, 0, ground, 3).rgb.mul(yard.z);
-				// Uneven growth, or it looks like a lawn
-				const weeds = groundTexture(land.texture, 4, ground, 2).rgb.mul(mix(
-					vec3(0.62, 0.72, 0.7), vec3(1.38, 1.18, 1.2),
-					groundNoise(at.div(0.45)).mul(0.5).add(groundNoise(at.div(2.6).add(7)).mul(0.5))
-				)).toVar();
-				const weedHeight = weeds.g.mul(2.2).sub(0.35).clamp(0, 1).toVar();
-				const weedFactor = groundBlend(yard.y, soil.r, weedHeight, 0.2).toVar();
-				// Weeds hang over the edge of the concrete
-				const concreteFactor = smoothstep(0.25, 0.75, yard.x.sub(weedHeight.mul(0.3).mul(yard.x.oneMinus()))).toVar();
-				// Gravel in heaps here and there, and in a band where the built-up land gives way to grass
-				const border = smoothstep(0.1, 0.45, usage).mul(smoothstep(0.55, 0.95, usage).oneMinus());
-				const heap = smoothstep(0.6, 0.7, groundNoise(at.div(3.7).add(23)).mul(0.65).add(fine.mul(0.35)));
-				const gravelFactor = max(heap, border.mul(smoothstep(0.25, 0.6, fine)));
-				const gravel = groundTexture(land.texture, 6, ground, 2.2).rgb;
-				const bareGround = mix(mix(soil, moss, mossPatch), gravel, gravelFactor);
-				const used = mix(mix(bareGround, weeds, weedFactor), concrete, concreteFactor);
-				const edge = groundBlend(usage, groundNoise(at.div(0.6)), 0.5, 0.3).toVar();
+				const ragged = groundNoise(at.div(2.9).add(23)).sub(0.5).mul(0.3).add(groundNoise(at.div(0.8).add(70)).sub(0.5).mul(0.14));
+				const reach = usage.add(ragged.mul(smoothstep(0.85, 1, usage).oneMinus())).toVar();
+				const stony = smoothstep(0.02, 0.55, reach)
+					.mul(smoothstep(0.3, 0.75, groundNoise(at.div(1.7).add(33)).mul(0.6).add(reach.mul(0.4))));
+				const gravel = vec3(0.53, 0.48, 0.39).mul(mix(1, luminance(groundTexture(land.texture, 6, ground, 2.2)).div(0.38), near));
 
-				color.assign(mix(color, used, edge));
-				bump.assign(mix(bump, vec3(0.5, 0.5, 1), edge.mul(concreteFactor)));
+				color.assign(mix(color, earth, smoothstep(0, 0.6, reach).mul(0.7)));
+				color.assign(mix(color, gravel, stony.mul(0.75)));
+
+				// Stains and joints between the slabs, weeds in them
+				const yard = groundYard(at, float(0.5), ground.pixel);
+				const slab = vec3(luminance(groundTexture(land.texture, 0, ground, 3)));
+				const concrete = mix(vec3(0.53, 0.5, 0.43), slab, 0.25).mul(mix(1, yard.z, 0.6))
+					.mul(groundNoise(bent.div(6)).mul(0.14).add(0.93));
+				const laid = smoothstep(0.45, 0.8, reach).toVar();
+
+				color.assign(mix(color, concrete, laid));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
 			return {
@@ -348,7 +356,10 @@ export default class MapMaterials {
 					return this.getPaint(at, up);
 			}
 
-			const picture = this.getGroundPicture(id);
+			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
+			const picture = this.getGroundPicture(
+				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
+			);
 
 			if (isFence) {
 				return {
@@ -357,6 +368,8 @@ export default class MapMaterials {
 					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
 				};
 			}
+
+			Discard(isFringe.and(this.isOutsideFringe(at)));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
@@ -371,10 +384,18 @@ export default class MapMaterials {
 		return material;
 	}
 
-	private getGroundPicture(id: any): {color: any; normal: any; mask: any; layers: any} {
+	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */
+	private isOutsideFringe(at: any): any {
+		const patches = groundNoise(at.div(2.6).add(31)).mul(0.55).add(groundNoise(at.div(0.9).add(5)).mul(0.3))
+			.add(groundNoise(at.div(0.3)).mul(0.15));
+
+		return uv().x.mul(2).sub(1).abs().greaterThan(smoothstep(0.22, 0.78, patches));
+	}
+
+	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {
 		const {ground} = this.pictures;
 		const layers = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).toVar();
-		const read = (layer: any): any => texture(ground.texture, uv()).depth(int(layer.round())).toVar();
+		const read = (layer: any): any => texture(ground.texture, place).depth(int(layer.round())).toVar();
 
 		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};
 	}
@@ -390,11 +411,15 @@ export default class MapMaterials {
 
 		const ground = getGroundPlace(at);
 		const place = uv();
-		const isAsphalt = id.lessThan(AsphaltUnmarkedRoad + 0.5);
+		const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
+		const isAsphalt = id.lessThan(AsphaltUnmarkedRoad + 0.5).or(isFringe);
 		const isMarked = id.equal(AsphaltRoad).or(id.equal(ConcreteRoad));
-		const isArea = id.equal(Asphalt);
+		const isArea = id.equal(Asphalt).or(isFringe);
+
+		Discard(isFringe.and(this.isOutsideFringe(at)));
+
 		const sidePixel = fwidth(place.x).mul(width).toVar();
-		const bareLayer = this.groundTable.element(int(select(isMarked, id, id.sub(1)))).x;
+		const bareLayer = this.groundTable.element(int(select(isMarked, id, id.sub(1)).clamp(0, pictures.table.length - 1))).x;
 		const concrete = texture(pictures.texture, place).depth(int(bareLayer.round())).rgb;
 		const big = groundNoise(at.div(17)).mul(0.55).add(groundNoise(at.div(5.3).add(40)).mul(0.3))
 			.add(groundNoise(at.div(1.4).add(80)).mul(0.15)).toVar();

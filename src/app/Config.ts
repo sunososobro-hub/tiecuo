@@ -40,7 +40,7 @@ const Config = {
 	TerrainNormalMixRange: [10000, 14500],
 	TerrainUsageTextureSize: 512,
 	TerrainUsageTexturePadding: 3,
-	TerrainUsageSDFPasses: 3,
+	TerrainUsageSDFPasses: 4,
 	TerrainDetailUVScale: 64,
 	SlippyMapMinZoom: 0,
 	SlippyMapMaxZoom: 16,

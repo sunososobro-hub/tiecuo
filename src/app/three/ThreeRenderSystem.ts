@@ -12,8 +12,8 @@ import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import {ExtrudedPictures} from "~/app/render/textures/createExtrudedMeshTexture";
-import {ProjectedPictures} from "~/app/render/textures/createProjectedMeshTexture";
+import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
+import {ProjectedLayers} from "~/app/render/textures/createProjectedMeshTexture";
 import {TreePictures} from "~/app/render/textures/createTreeTexture";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
@@ -28,6 +28,7 @@ import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import thinOut from "~/app/three/thinOut";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
+import {ThreePart, ThreeParts} from "~/app/three/parts";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
 	createGroundGeometries, createHouseGeometry, createInstanceGeometry, createTerrainGeometry, setHidden, setInstances
@@ -70,12 +71,14 @@ interface InstanceMesh {
 
 /** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
 export default class ThreeRenderSystem extends System {
-	private renderer: any;
+	public renderer: any;
 	private isReady: boolean = false;
-	private readonly scene: any = new THREE.Scene();
-	private readonly camera: any = new THREE.PerspectiveCamera();
+	public readonly scene: any = new THREE.Scene();
+	public readonly camera: any = new THREE.PerspectiveCamera();
+	public readonly world: any = new THREE.Group();
+	private parts: ThreePart[] = [];
 	private readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
-	private readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
+	public readonly view: ViewUniforms = createViewUniforms(Config.TerrainRingCount);
 	private readonly sky = {
 		horizon: uniform(new THREE.Color()),
 		zenith: uniform(new THREE.Color()),
@@ -90,7 +93,7 @@ export default class ThreeRenderSystem extends System {
 	private heights: GroundHeights;
 	private builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
-	private materials: MapMaterials;
+	public materials: MapMaterials;
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
@@ -107,6 +110,9 @@ export default class ThreeRenderSystem extends System {
 
 	private async start(): Promise<void> {
 		const canvas = <HTMLCanvasElement>document.getElementById('canvas');
+
+		// Before anything is waited for: what nobody has asked for by then is not downloaded with the rest
+		this.createPictures();
 
 		this.renderer = new THREE.WebGPURenderer({
 			canvas,
@@ -126,13 +132,13 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-		this.createPictures();
 		this.createSky();
 		this.createTerrain();
-		this.scene.add(this.sun, this.sun.target, this.skyLight);
+		this.scene.add(this.sun, this.sun.target, this.skyLight, this.world);
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
+		this.parts = ThreeParts.map(create => create(this));
 		this.isReady = true;
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
@@ -157,8 +163,8 @@ export default class ThreeRenderSystem extends System {
 		const phone = isPhone();
 		const size = phone ? 256 : 512;
 		const anisotropy = phone ? 4 : 8;
-		const houses = new PictureArray(ExtrudedPictures, 4, size, anisotropy, true);
-		const ground = new PictureArray(ProjectedPictures, 3, size, anisotropy, true);
+		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, true);
+		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, true);
 		const land = new PictureArray(LandPictures, 1, size, anisotropy, false);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, anisotropy, false);
 		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false);
@@ -260,6 +266,11 @@ export default class ThreeRenderSystem extends System {
 		this.updateGround(now);
 		this.updateTiles();
 		this.updateInstances(now);
+
+		for (const part of this.parts) {
+			part.update?.(deltaTime);
+		}
+
 		this.updateShadows();
 		this.renderer.info.reset();
 		this.renderer.render(this.scene, this.camera);
@@ -274,6 +285,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.pivot.set(Math.round(x / Config.TileSize) * Config.TileSize, Math.round(z / Config.TileSize) * Config.TileSize);
 		this.view.patternOffset.value.set(this.pivot.x % PatternSize, this.pivot.y % PatternSize);
+		this.world.position.set(-this.pivot.x, 0, -this.pivot.y);
 		this.chosen.x = Infinity;
 
 		for (const [tile, {group}] of this.tiles) {
@@ -434,6 +446,7 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		group.add(houses, ...ground);
+		this.parts.forEach(part => part.addTile?.(tile, group));
 		this.placeTile(tile, group);
 		this.scene.add(group);
 		this.tiles.set(tile, {group, houses, ground, interior: null, interiorSource: null});
@@ -475,6 +488,8 @@ export default class ThreeRenderSystem extends System {
 		for (const mesh of [houses, interior, ...ground]) {
 			mesh?.geometry.dispose();
 		}
+
+		this.parts.forEach(part => part.removeTile?.(tile, group));
 	}
 
 	private updateInstances(now: number): void {

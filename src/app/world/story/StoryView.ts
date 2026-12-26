@@ -1,6 +1,10 @@
+import type {Goods, ShopView} from "../../../lib/game/foraging";
+
+const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
+
 /** The phone's news and what a neighbour says, as plain boxes over the map. Same look as `/street/` */
 export default class StoryView {
-	private readonly news = StoryView.box('top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
+	private readonly news = StoryView.box('z-index:40;top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
 	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
@@ -8,11 +12,11 @@ export default class StoryView {
 	private readonly bodyText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
-	/** The same for the button or T at a shop */
-	public onTake: () => void = () => {};
+	/** The same for a button at a shop, or T, Y, U for food, water and medicine */
+	public onTake: (goods: Goods) => void = () => {};
 	private readonly shop = document.createElement('div');
 	private readonly shopText = document.createElement('span');
-	private readonly takeButton = StoryView.button('拿食物（T）', () => this.onTake());
+	private readonly takeButtons = ShopKeys.map(([goods]) => StoryView.button('', () => this.onTake(goods)));
 	/** The button or H was pressed at home */
 	public onHome: () => void = () => {};
 	private readonly homeButton = StoryView.button('', () => this.onHome());
@@ -29,7 +33,7 @@ export default class StoryView {
 		this.body.className = 'story-body';
 		this.homeButton.style.display = 'none';
 		this.shop.style.cssText = 'display:none;margin-top:8px';
-		this.shop.append(this.shopText, this.takeButton);
+		this.shop.append(this.shopText, ...this.takeButtons);
 		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
 		window.addEventListener('keydown', e => {
 			const typing = e.target instanceof HTMLInputElement;
@@ -40,8 +44,8 @@ export default class StoryView {
 
 			if (e.code === 'KeyG') {
 				this.onEat();
-			} else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey) {
-				this.onTake();
+			} else if (ShopKeys.some(([, key]) => e.code === `Key${key}`) && !e.ctrlKey && !e.metaKey) {
+				this.onTake(ShopKeys.find(([, key]) => e.code === `Key${key}`)[0]);
 			} else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && this.homeButton.style.display !== 'none') {
 				this.onHome();
 			}
@@ -73,14 +77,35 @@ export default class StoryView {
 	}
 
 	/** The shop one stands at, a line under the player's numbers; null when there is none */
-	public showShop(offer: {text: string; canTake: boolean} | null): void {
+	public showShop(offer: ShopView | null): void {
 		this.shop.style.display = offer ? 'block' : 'none';
 
 		if (offer && this.shopText.textContent !== offer.text) {
 			this.shopText.textContent = offer.text;
 		}
 
-		this.takeButton.style.display = offer?.canTake ? 'inline-block' : 'none';
+		ShopKeys.forEach(([goods, key], i) => {
+			const button = this.takeButtons[i];
+			const found = offer?.buttons.find(b => b.goods === goods);
+			const label = found && `${found.label}（${key}）`;
+			button.style.display = found ? 'inline-block' : 'none';
+
+			if (found && button.textContent !== label) {
+				button.textContent = label;
+			}
+		});
+	}
+
+	/** Darkness over the map, warmer beside a lit lamp */
+	private readonly dusk = StoryView.box('inset:0;z-index:5;padding:0;border-radius:0');
+
+	public showNight(night: boolean, lit: boolean): void {
+		this.dusk.style.display = night ? 'block' : 'none';
+		const colour = lit ? 'rgba(60, 36, 8, 0.3)' : 'rgba(6, 10, 28, 0.55)';
+
+		if (this.dusk.style.backgroundColor !== colour) {
+			this.dusk.style.backgroundColor = colour;
+		}
 	}
 
 	/** A button under the player's numbers, with its key; a null label takes it away */
@@ -172,5 +197,6 @@ export default class StoryView {
 
 	public hide(): void {
 		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
+		this.dusk.style.display = 'none';
 	}
 }

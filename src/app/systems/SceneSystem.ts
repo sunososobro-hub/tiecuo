@@ -53,6 +53,7 @@ export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
 	public pivotDelta: Vec2 = new Vec2();
+	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 
 	public postInit(): void {
 		this.initScene();
@@ -137,14 +138,29 @@ export default class SceneSystem extends System {
 			})
 			.catch(e => console.error(e));
 
-		ModelManager.loadScooters()
+		// The rest is downloaded when the first one of its kind is there to be seen (#7)
+		let scooters: Promise<void> = null;
+		const loadScooters = (): Promise<void> => scooters ??= ModelManager.loadScooters()
 			.then(models => models.forEach((model, i) => this.objects.instancedObjects.get(`scooter${i}`).setModel(model)))
 			.catch(e => console.error(e));
 
+		for (let i = 0; i < ScooterColors.length; i++) {
+			this.waitingModels.set(`scooter${i}`, loadScooters);
+		}
+
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
-			ModelManager.loadModel(name)
+			this.waitingModels.set(name, () => ModelManager.loadModel(name)
 				.then(model => this.objects.instancedObjects.get(name).setModel(model))
-				.catch(e => console.error(e));
+				.catch(e => console.error(e)));
+		}
+	}
+
+	private loadIfSeen(name: string, instances: Float32Array): void {
+		const load = instances.length > 0 && this.waitingModels.get(name);
+
+		if (load) {
+			this.waitingModels.delete(name);
+			load();
 		}
 	}
 
@@ -218,6 +234,7 @@ export default class SceneSystem extends System {
 
 	/** Levels of detail that are chosen by the distance of every single instance */
 	private updateRangedInstances(
+		name: string,
 		instancedObject: InstancedObject,
 		{source, range, noShadow}: LODConfig,
 		tiles: Tile[],
@@ -266,7 +283,9 @@ export default class SceneSystem extends System {
 		instancedObject.position.set(origin.x, 0, origin.y);
 		instancedObject.updateMatrix();
 		instancedObject.updateMatrixWorld();
-		instancedObject.setInstancesInterleavedBuffer(Utils.mergeTypedArrays(Float32Array, buffers));
+		const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
+		instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+		this.loadIfSeen(name, mergedBuffer);
 	}
 
 	public updateInstancedObjectsBuffers(
@@ -285,7 +304,7 @@ export default class SceneSystem extends System {
 			}
 
 			if (config.source) {
-				this.updateRangedInstances(instancedObject, config, tiles, camera, origin, isSeen);
+				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin, isSeen);
 				continue;
 			}
 
@@ -333,6 +352,7 @@ export default class SceneSystem extends System {
 
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
 			instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+			this.loadIfSeen(name, mergedBuffer);
 		}
 	}
 

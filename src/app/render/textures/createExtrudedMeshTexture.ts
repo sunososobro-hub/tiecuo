@@ -3,7 +3,7 @@ import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTex
 import {createLazyTexture2DArray} from "~/app/render/textures/lazyTextures";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
-export const ExtrudedPictures: string[] = [
+export const ExtrudedLayers: string[] = [
 	'roofGeneric1Diffuse', 'roofGeneric1Normal', 'roofCommonMask', 'noGlow',
 	'roofGeneric2Diffuse', 'roofGeneric2Normal', 'roofCommonMask', 'noGlow',
 	'roofGeneric3Diffuse', 'roofGeneric3Normal', 'roofCommonMask', 'noGlow',
@@ -43,5 +43,5 @@ export default function createExtrudedMeshTexture(renderer: AbstractRenderer): A
 		format: RendererTypes.TextureFormat.RGBA8Unorm,
 		mipmaps: true,
 		flipY: true
-	}, ExtrudedPictures);
+	}, ExtrudedLayers, true);
 }

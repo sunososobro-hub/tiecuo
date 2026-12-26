@@ -43,6 +43,11 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 		this.meshDisplayBufferPatches.push(patch);
 	}
 
+	/** For an engine that keeps its own copy of what is shown */
+	public takeDisplayBufferPatches(): MeshDisplayBufferPatch[] {
+		return this.meshDisplayBufferPatches.splice(0);
+	}
+
 	public isMeshReady(): boolean {
 		return this.mesh !== null && this.meshDisplayBufferPatches.length === 0;
 	}

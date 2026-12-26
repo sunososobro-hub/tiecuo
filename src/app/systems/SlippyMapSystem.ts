@@ -187,7 +187,7 @@ export default class SlippyMapSystem extends System {
 
 		return new Promise((resolve) => {
 			image.onload = (): void => {
-				const texture = this.systemManager.getSystem(RenderSystem).createTileTexture(image);
+				const texture = this.systemManager.getSystem(RenderSystem)?.createTileTexture(image);
 				const tile = {
 					x,
 					y,

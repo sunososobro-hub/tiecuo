@@ -23,8 +23,9 @@ import Config from "~/app/Config";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
-import ShopSignModels from "~/app/objects/models/ShopSignModels";
+import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
@@ -108,9 +109,15 @@ export default class SceneSystem extends System {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
 		}
 
-		ShopSignModels.getModels().forEach((model, i) => {
-			this.objects.instancedObjects.set(`shopSign${i}`, new GenericInstancedObject(model));
-		});
+		for (let i = 0; i < ShopSignCount; i++) {
+			const model = `shopSign${String(i + 1).padStart(2, '0')}`;
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(model));
+
+			this.objects.instancedObjects.set(`shopSign${i}`, object);
+			this.waitingModels.set(`shopSign${i}`, () => ModelManager.loadExactColors(model)
+				.then(loaded => object.setModel(loaded))
+				.catch(e => console.error(e)));
+		}
 
 		for (let i = 0; i < ScooterColors.length; i++) {
 			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
@@ -238,7 +245,8 @@ export default class SceneSystem extends System {
 		{source, range, noShadow}: LODConfig,
 		tiles: Tile[],
 		camera: Camera,
-		origin: Vec2
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean
 	): void {
 		const isShadow = camera !== this.objects.camera;
 		const {x, y, z} = this.objects.camera.position;
@@ -253,7 +261,7 @@ export default class SceneSystem extends System {
 			if (
 				!bbox || tile.distanceToCamera - tileRadius > to ||
 				Math.hypot(tile.distanceToCamera + tileRadius, y) < from ||
-				!camera.isFrustumIntersectsBoundingBox(bbox.toSpace(tile.matrixWorld))
+				!isSeen(bbox.toSpace(tile.matrixWorld))
 			) {
 				continue;
 			}
@@ -289,7 +297,8 @@ export default class SceneSystem extends System {
 	public updateInstancedObjectsBuffers(
 		tiles: Tile[],
 		camera: Camera,
-		origin: Vec2
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean = (box): boolean => camera.isFrustumIntersectsBoundingBox(box)
 	): void {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
@@ -301,7 +310,7 @@ export default class SceneSystem extends System {
 			}
 
 			if (config.source) {
-				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin);
+				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin, isSeen);
 				continue;
 			}
 
@@ -315,7 +324,7 @@ export default class SceneSystem extends System {
 				}
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox0.toSpace(tile.matrixWorld)) &&
+					isSeen(bbox0.toSpace(tile.matrixWorld)) &&
 					tile.distanceToCamera < config.LOD0MaxDistance
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 0, origin);
@@ -331,7 +340,7 @@ export default class SceneSystem extends System {
 				const bbox1 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 1);
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox1.toSpace(tile.matrixWorld)) &&
+					isSeen(bbox1.toSpace(tile.matrixWorld)) &&
 					tile.distanceToCamera < config.LOD1MaxDistance
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 1, origin);

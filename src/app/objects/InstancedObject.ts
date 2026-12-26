@@ -20,6 +20,14 @@ export default abstract class InstancedObject extends RenderableObject3D {
 		this.instanceBuffers = instanceBuffers;
 	}
 
+	public get model(): ModelSourceBuffers {
+		return this.instanceBuffers;
+	}
+
+	public get instances(): Float32Array {
+		return this.interleavedBuffer;
+	}
+
 	public setInstancesInterleavedBuffer(interleavedBuffer: Float32Array): void {
 		this.interleavedBuffer = interleavedBuffer;
 		this.instanceCount = interleavedBuffer.length / this.schema.componentsPerInstance;

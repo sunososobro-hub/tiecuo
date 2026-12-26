@@ -181,6 +181,16 @@ export default class VectorTileNodeQualifierFactory extends AbstractQualifierFac
 			}];
 		}
 
+		// Not in the map tiles yet: the cut has to carry `highway=traffic_signals` under this name (#212)
+		if (tags.type === 'trafficSignals') {
+			return [{
+				type: QualifierType.Descriptor,
+				data: {
+					type: 'trafficSignals'
+				}
+			}];
+		}
+
 		if (tags.type === 'transmissionTower') {
 			return [{
 				type: QualifierType.Descriptor,

@@ -16,6 +16,8 @@ const ShadowLength = 60;
 /** Half the width of a trunk that is walked into, at scale 1 */
 const TrunkHalf = 0.28;
 const RetryAfter = 20000;
+/** No leaf right on the eyes. Meters */
+const NearestLeaf = 0.5;
 
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
@@ -29,6 +31,11 @@ export default function createForest(context: ThreeContext): ThreePart {
 
 		return tile?.forestRoom ?
 			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
+	};
+	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
+		const room = getRoom(x, z);
+
+		return getForestShares(room, room > 0 ? heights.getSlopeAt(x, z) : 0);
 	};
 	let forest: AroundForest = null;
 
@@ -44,8 +51,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 			coverage: false,
 			origin: [context.pivot.x, context.pivot.y],
 			height: (x, z) => heights.getHeightAt(x, z),
-			trees: (x, z) => getForestShares(getRoom(x, z)).trees,
-			plants: (x, z) => getForestShares(getRoom(x, z)).plants,
+			trees: (x, z) => getShares(x, z).trees,
+			plants: (x, z) => getShares(x, z).plants,
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
 			ready: (x0, z0, x1, z1) => {
 				if (!heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
@@ -119,6 +126,10 @@ export default function createForest(context: ThreeContext): ThreePart {
 			forest.object.visible = context.mapShare < 1;
 
 			if (forest.object.visible) {
+				const body = systemManager.getSystem(ControlsSystem).body;
+
+				// Behind the person the camera stands in the leaves: those between the two are left out
+				forest.uniforms.clear.value = body ? Math.max(NearestLeaf, body.cameraDistance * 0.9) : NearestLeaf;
 				forest.setOrigin(context.pivot.x, context.pivot.y);
 				forest.update(deltaTime, context.camera);
 			}

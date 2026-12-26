@@ -20,11 +20,12 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {
 	getTreeHeightRangeFromTextureId,
-	getTreeTextureIdFromType,
+	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
+import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import MathUtils from "~/lib/math/MathUtils";
@@ -47,6 +48,16 @@ const ShutterTextureSize = 2.4;
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
 
+/** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
+const FringeWidths: Record<number, number> = Object.fromEntries([
+	...[
+		ProjectedTextures.ManicuredGrass, ProjectedTextures.Garden, ProjectedTextures.Soil, ProjectedTextures.Grass,
+		ProjectedTextures.Rock, ProjectedTextures.Sand, ProjectedTextures.ForestFloor, ProjectedTextures.GenericPitch,
+		ProjectedTextures.Farmland0, ProjectedTextures.Farmland1, ProjectedTextures.Farmland2
+	].map(id => [id, 5]),
+	[ProjectedTextures.Asphalt, 2]
+]);
+
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
 	private descriptor: VectorAreaDescriptor;
@@ -60,6 +71,7 @@ export default class VectorAreaHandler implements Handler {
 	private ironRoof: IronRoof | null = null;
 	private shopFrontRoads: Point[][] | null = null;
 	private arcadeRoads: ArcadeRoad[] = [];
+	private isHouse: (x: number, y: number) => boolean;
 	private readonly groundHeights: Map<string, number> = new Map();
 	private templeRidge: boolean = false;
 	private schoolCorridors: boolean = false;
@@ -125,6 +137,11 @@ export default class VectorAreaHandler implements Handler {
 		this.schoolCorridors = schoolCorridors === true;
 	}
 
+	/** Orchards on farmland leave out the plants which would stand in a house */
+	public keepClearOfHouses(isHouse: (x: number, y: number) => boolean): void {
+		this.isHouse = isHouse;
+	}
+
 	public isFor(area: VectorArea): boolean {
 		return this.rings === area.rings;
 	}
@@ -163,7 +180,7 @@ export default class VectorAreaHandler implements Handler {
 			const rings = this.rings.slice()
 				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
 				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
-			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize);
+			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize, this.isHouse);
 
 			if (!orchard) {
 				return null;
@@ -634,8 +651,11 @@ export default class VectorAreaHandler implements Handler {
 			});
 		}
 
+		const geometry = builder.getGeometry();
+		geometry.noHome = NonHomeKinds.includes(this.descriptor.buildingKind);
+
 		const features: Tile3DFeature[] = [
-			builder.getGeometry(),
+			geometry,
 			builder.getTerrainMaskGeometry()
 		];
 
@@ -833,6 +853,10 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask: addUsageMask
 		});
 
+		if (textureId in FringeWidths) {
+			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
+		}
+
 		const features: Tile3DFeature[] = [builder.getGeometry()];
 
 		if (addUsageMask) {
@@ -848,7 +872,7 @@ export default class VectorAreaHandler implements Handler {
 
 		const rotation = rnd.generate() * Math.PI * 2;
 
-		const textureIdList = getTreeTextureIdFromType(this.descriptor.treeType);
+		const textureIdList = getForestTextureIdFromType(this.descriptor.treeType);
 		const textureId = textureIdList[Math.floor(rnd.generate() * textureIdList.length)];
 		const textureScale = getTreeTextureScaling(textureId);
 

@@ -48,9 +48,12 @@ export default class HandsSystem extends System {
 			const white = await createImageBitmap(new ImageData(new Uint8ClampedArray(4 * 4 * 4).fill(255), 4, 4));
 			const parts: HandPart[] = [];
 
-			for (const {start, count, image} of hand.parts) {
-				const picture = image ?
-					await createImageBitmap(new Blob([image.bytes], {type: image.type}), {premultiplyAlpha: 'none'}) :
+			for (const {start, count, image, imageURI} of hand.parts) {
+				// the skin is a file beside the model in the library (`../tex/…`)
+				const bytes = image?.bytes ??
+					(imageURI && await ModelLibrary.loadNewest(new URL(imageURI, `file:///${File}`).pathname.slice(1)));
+				const picture = bytes ?
+					await createImageBitmap(new Blob([bytes], {type: image?.type}), {premultiplyAlpha: 'none'}) :
 					white;
 
 				for (const side of [1, -1]) {

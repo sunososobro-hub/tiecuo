@@ -12,6 +12,8 @@ export interface Walker {
 	phase: number;
 	/** Nowhere to be right now: not drawn */
 	hidden?: boolean;
+	/** A careful one stands and keeps an eye on whoever comes near */
+	watching?: boolean;
 	/** Somebody of the book of households, who stays around this home. Without it: a passer-by */
 	resident?: {id: string; home: Home};
 }
@@ -26,17 +28,19 @@ export interface Town {
 	isHomesOnly?(x: number, z: number): boolean;
 }
 
-const Count = 30;
+const Count = 20;
 const Near = 4;
 const Spread = 45;
 const Lost = 70;
-const IdleShare = 0.2;
+/** 街上是車多人少：路人大多站在家門口（#24） */
+const IdleShare = 0.55;
 export const WalkSpeed = 1.2;
 /** Metres covered by one whole walking motion (two steps) */
 const StrideLength = 1.4;
 const IdleSeconds = 4;
 /** A careful person steps away from somebody closer than this, metres */
 const KeepAway = 2.5;
+const WatchFrom = 7;
 const PeoplePerBuilding = 2;
 const PlaceTries = 8;
 /** 估：同一時間在外面走動的人佔幾成，其他人在家裡或出門了 */
@@ -80,15 +84,26 @@ export default class Crowd {
 
 	/** Somebody in front of their own home. The same person always looks the same and comes from the same side */
 	private leaveHome(id: string, home: Home, scale: number): Walker {
-		const angle = getShare(`${id} side`) * Math.PI * 2;
-		const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
-		// from the middle to the wall in that direction
-		const wall = Math.min(home.halfX / Math.abs(dx || 1e-6), home.halfZ / Math.abs(dz || 1e-6));
-		const distance = wall + DoorStep * scale;
+		const side = getShare(`${id} side`) * Math.PI * 2;
+		let angle: number, px: number, pz: number;
+
+		// the side of the house that faces the road is no place to stand: the next one then
+		for (let turn = 0; turn < 4; turn++) {
+			angle = side + turn * Math.PI / 2;
+			const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+			// from the middle to the wall in that direction
+			const wall = Math.min(home.halfX / Math.abs(dx || 1e-6), home.halfZ / Math.abs(dz || 1e-6));
+			const distance = wall + DoorStep * scale;
+			[px, pz] = [home.x + dx * distance, home.z + dz * distance];
+
+			if (this.town.allows(px, pz)) {
+				break;
+			}
+		}
 
 		return {
-			x: home.x + dx * distance,
-			z: home.z + dz * distance,
+			x: px,
+			z: pz,
 			heading: angle,
 			look: Math.floor(getShare(`${id} look`) * this.looks),
 			walking: getShare(`${id} walks`) >= IdleShare,
@@ -157,6 +172,12 @@ export default class Crowd {
 		const next = Math.hypot(nextX - home.x, nextZ - home.z);
 
 		return next > reach && next > Math.hypot(x - home.x, z - home.z);
+	}
+
+	/** Takes a neighbour off the street for good (#4) */
+	public remove(index: number, x: number, z: number, scale: number): void {
+		this.indoors.add(this.walkers[index].resident.id);
+		this.walkers[index] = this.place(x, z, scale, index);
 	}
 
 	/** A spot in town around the point; hidden if none is found */
@@ -236,7 +257,16 @@ export default class Crowd {
 				continue;
 			}
 
-			if (Math.hypot(walker.x - x, walker.z - z) < KeepAway * scale && wary(walker)) {
+			const gap = Math.hypot(walker.x - x, walker.z - z) / scale;
+			walker.watching = gap >= KeepAway && gap < WatchFrom && wary(walker);
+
+			if (walker.watching) {
+				walker.heading = Math.atan2(x - walker.x, z - walker.z);
+				walker.phase = (walker.phase + deltaTime / IdleSeconds) % 1;
+				continue;
+			}
+
+			if (gap < KeepAway && wary(walker)) {
 				walker.heading = Math.atan2(walker.x - x, walker.z - z);
 				walker.walking = true;
 			}

@@ -49,6 +49,10 @@ export default class Tile extends Object3D {
 	public readonly buildingLocalToPackedMap: Map<number, number> = new Map();
 	public readonly buildingPackedToLocalMap: Map<number, number> = new Map();
 	public readonly buildingOffsetMap: Map<number, [number, number]> = new Map();
+	/** Buildings whose use says nobody lives there */
+	public readonly nonHomes: Set<number> = new Set();
+	/** Where cars drive, see `unpackRoads` */
+	public roads: Float32Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -94,6 +98,7 @@ export default class Tile extends Object3D {
 
 	public load(buffers: Tile3DBuffers): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
+		this.roads = buffers.roads;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);
@@ -230,6 +235,10 @@ export default class Tile extends Object3D {
 			this.buildingPackedToLocalMap.set(packedId, i / 2);
 			this.buildingOffsetMap.set(packedId, [offset, nextOffset - offset]);
 			this.buildingVisibilityMap.set(packedId, true);
+
+			if (extrudedBuffers.noHomeBuffer[i / 2]) {
+				this.nonHomes.add(packedId);
+			}
 		}
 	}
 
@@ -263,6 +272,7 @@ export default class Tile extends Object3D {
 			textureIdBuffer: new Uint8Array(vertices.map(v => v.textureId)),
 			localIdBuffer: new Uint32Array(vertices.map(v => v.localId)),
 			idBuffer: new Uint32Array(0),
+			noHomeBuffer: new Uint8Array(0),
 			offsetBuffer: new Uint32Array(0),
 			boundingBox
 		});

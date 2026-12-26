@@ -1,6 +1,7 @@
 import {describeArms, findArm, MaxCarried, takeArm, Arms, homeMove, useHomeWithArms, findHardware} from "./arms";
 import {createStash} from "./stash";
 import {createSurvivor} from "./hunger";
+import {createHealth} from "./health";
 import {createSupplyLedger, getSupplies, takeSupplies} from "./supplies";
 
 const site = {building: {id: 12345, area: 80, levels: 3}};
@@ -25,26 +26,26 @@ describe('arms found in homes', () => {
 	});
 
 	it('are put down at home, with the food carried and without taking any back', () => {
-		const stash = {meals: 3};
+		const stash = {...createStash(), meals: 3};
 		const survivor = createSurvivor();
 		const arms: Arms = {knife: 1, tool: 1};
 		const stored: Arms = {};
 		survivor.meals = 0;
 
-		useHomeWithArms(stash, survivor, arms, stored);
+		useHomeWithArms(stash, survivor, createHealth(), arms, stored);
 
 		expect(stash.meals).toBe(3);
 		expect(survivor.meals).toBe(0);
 		expect(describeArms(arms)).toBe('');
 		expect(describeArms(stored)).toBe('菜刀 1、棍子 1');
-		expect(homeMove(stash, survivor, arms)?.label).toBe('拿回乾糧');
+		expect(homeMove(stash, survivor, createHealth(), arms)?.label).toBe('拿回物資');
 
 		survivor.meals = 2;
-		useHomeWithArms(stash, survivor, {knife: 1}, stored);
+		useHomeWithArms(stash, survivor, createHealth(), {knife: 1}, stored);
 
 		expect(stash.meals).toBe(5);
 		expect(stored.knife).toBe(2);
-		expect(homeMove(createStash(), {...survivor, food: 0}, {knife: 1})).toBeNull();
+		expect(homeMove(createStash(), {...survivor, food: 0}, createHealth(), {knife: 1})).toBeNull();
 	});
 
 	it('come from a hardware shop within reach, until its shelves are bare', () => {

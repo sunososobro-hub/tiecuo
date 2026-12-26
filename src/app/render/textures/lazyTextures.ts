@@ -13,7 +13,8 @@ const MipmapUpdateDelay = 300;
 export function createLazyTexture2DArray(
 	renderer: AbstractRenderer,
 	params: Omit<AbstractTexture2DArrayParams, 'data'>,
-	names: string[]
+	names: string[],
+	onDemand: boolean = false
 ): AbstractTexture2DArray {
 	const texture = renderer.createTexture2DArray({
 		...params,
@@ -29,7 +30,7 @@ export function createLazyTexture2DArray(
 				timer = null;
 				texture.generateMipmaps();
 			}, MipmapUpdateDelay);
-		});
+		}, onDemand);
 	});
 
 	return texture;
@@ -53,7 +54,8 @@ export function createLazyTexture2D(
 export function createLazyTextureCube(
 	renderer: AbstractRenderer,
 	params: Omit<AbstractTextureCubeParams, 'data'>,
-	names: string[]
+	names: string[],
+	onDemand: boolean = false
 ): AbstractTextureCube {
 	const texture = renderer.createTextureCube({
 		...params,
@@ -68,7 +70,7 @@ export function createLazyTextureCube(
 				texture.data = names.map(sideName => ResourceLoader.get(sideName)) as HTMLImageElement[];
 				texture.updateFromData();
 			}
-		});
+		}, onDemand);
 	});
 
 	return texture;

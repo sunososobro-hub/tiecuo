@@ -1,21 +1,14 @@
 // One blow on the map (#37). The numbers of a fight are those of `/street/` (street/melee.js): here only the map's
 // units and compass are turned into its own.
 
-import {createFighter, reached, strike, BLOW, WEAPONS} from "../../street/melee";
+import {createFighter, reached, BLOW, WEAPONS} from "../../street/melee";
 import {blowSounds} from "../../street/sounds";
 import {ArmKind, ArmKinds, ArmLabels, Arms} from "./arms";
-import Noises from "./noise";
 
 /** Whatever can be hit: the dead on the map. Places in map units */
 export interface Target {
 	x: number;
 	z: number;
-	/** Down for good */
-	felled?: boolean;
-	/** Seconds it staggers */
-	stun?: number;
-	/** 1 is down */
-	hurts?: number;
 }
 
 export type Fighter = ReturnType<typeof createFighter>;
@@ -45,37 +38,34 @@ export function nextHeld(arms: Arms, held: Held): Held {
 	return choices[(choices.indexOf(held) + 1) % choices.length];
 }
 
-export interface Blow {
+export interface Blow<T> {
 	/** Names for the sounds, see street/sounds.js */
 	sounds: string[];
-	hit: Target | null;
+	hit: T | null;
+	/** How far off it is heard, metres */
+	noise: number;
 }
 
 /**
  * Swings at whatever stands in front. null when nothing was swung: no breath, or the arms are not back yet.
+ * What the blow does to the one it reaches is up to the caller (`strikeDead`).
  * @param me place in map units, `yaw` as the walking camera has it (0 looks towards +x, a quarter turn towards +z)
  * @param scale map units per metre
  */
-export function swing(
-	fighter: Fighter, held: Held, me: {x: number; z: number; yaw: number}, targets: Target[], noises: Noises, scale: number
-): Blow | null {
+export function swing<T extends Target>(
+	fighter: Fighter, held: Held, me: {x: number; z: number; yaw: number}, targets: T[], scale: number
+): Blow<T> | null {
 	const blow = getBlow(held);
 
 	if (!fighter.swing(blow)) {
 		return null;
 	}
 
-	noises.make(me.x, me.z, blow.noise);
-
-	const near = targets.map(target => ({dead: true, x: target.x / scale, y: 0, z: target.z / scale, felled: target.felled, target}));
+	const near = targets.map(target => ({dead: true, x: target.x / scale, y: 0, z: target.z / scale, target}));
 	// the street's compass: 0 looks towards -z, turning left
 	const yaw = Math.atan2(-Math.cos(me.yaw), -Math.sin(me.yaw));
 	const found = reached({x: me.x / scale, y: 0, z: me.z / scale, yaw}, near, undefined, blow);
-	const hit: Target = found?.target ?? null;
+	const hit: T = found?.target ?? null;
 
-	if (hit) {
-		strike(hit, blow);
-	}
-
-	return {sounds: blowSounds(held && ArmLabels[held], false, hit), hit};
+	return {sounds: blowSounds(held && ArmLabels[held], false, hit), hit, noise: blow.noise};
 }

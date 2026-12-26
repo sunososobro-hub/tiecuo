@@ -11,6 +11,9 @@ import FenceBuilder from "~/lib/tile-processing/tile3d/builders/FenceBuilder";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import {appendArrayInPlace} from "~/lib/tile-processing/utils";
 
+/** Added to the texture of an area in its fringe, see addFringe and projected.frag */
+const FringeTextureFlag = 128;
+
 export default class Tile3DProjectedGeometryBuilder {
 	private readonly arrays: {
 		position: number[];
@@ -79,6 +82,30 @@ export default class Tile3DProjectedGeometryBuilder {
 
 		if (addUsageMask) {
 			this.addMaskGeometry(surface.position);
+		}
+	}
+
+	/**
+	 * A strip along every ring, half inside and half outside, that projected.frag draws in ragged patches: the area
+	 * then does not end in a straight line. textureId: the picture of the area. No usage mask: it is not built-up land
+	 */
+	public addFringe({width, textureId}: {width: number; textureId: number}): void {
+		for (const ring of this.multipolygon.rings) {
+			const road = RoadBuilder.build({
+				vertices: ring.nodes,
+				width,
+				// U runs across the strip, 0 to 1
+				uvFollowRoad: true,
+				uvMinX: 0,
+				uvMaxX: 1
+			});
+
+			this.projectAndAddGeometry({
+				position: road.position,
+				uv: road.uv,
+				textureId: textureId + FringeTextureFlag,
+				height: 0
+			});
 		}
 	}
 

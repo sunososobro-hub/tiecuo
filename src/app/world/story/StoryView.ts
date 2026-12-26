@@ -1,6 +1,10 @@
+import type {Goods, ShopView} from "../../../lib/game/foraging";
+
+const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
+
 /** The phone's news and what a neighbour says, as plain boxes over the map. Same look as `/street/` */
 export default class StoryView {
-	private readonly news = StoryView.box('top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
+	private readonly news = StoryView.box('z-index:40;top:48px;right:12px;width:min(300px,78vw);background:#f7f5efee;color:#1d2529');
 	private readonly speech = StoryView.box('bottom:96px;left:50%;transform:translateX(-50%);max-width:82vw;background:#000c;color:#fff');
 	private readonly timer = StoryView.box('bottom:48px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;background:#000c;color:#ffd27a');
 	private readonly timers = new Map<HTMLElement, number>();
@@ -8,17 +12,20 @@ export default class StoryView {
 	private readonly bodyText = document.createElement('span');
 	/** Set by whoever runs the game: the button or G was pressed */
 	public onEat: () => void = () => {};
-	/** The same for the button or T at a shop */
-	public onTake: () => void = () => {};
+	/** The same for a button at a shop, or T, Y, U for food, water and medicine */
+	public onTake: (goods: Goods) => void = () => {};
 	private readonly shop = document.createElement('div');
 	private readonly shopText = document.createElement('span');
-	private readonly takeButton = StoryView.button('拿食物（T）', () => this.onTake());
+	private readonly takeButtons = ShopKeys.map(([goods]) => StoryView.button('', () => this.onTake(goods)));
 	/** The button or H was pressed at home */
 	public onHome: () => void = () => {};
 	private readonly homeButton = StoryView.button('', () => this.onHome());
 	/** The button or J was pressed beside a home */
 	public onSearch: () => void = () => {};
 	private readonly searchButton = StoryView.button('', () => this.onSearch());
+
+	/** Buttons that come and go with what can be done right now, by their key */
+	private readonly actions = new Map<string, {button: HTMLButtonElement; run: () => void}>();
 
 	/** The button, R or the locked mouse: hit what is in front */
 	public onSwing: () => void = () => {};
@@ -34,7 +41,7 @@ export default class StoryView {
 		this.body.className = 'story-body';
 		this.homeButton.style.display = 'none';
 		this.shop.style.cssText = 'display:none;margin-top:8px';
-		this.shop.append(this.shopText, this.takeButton);
+		this.shop.append(this.shopText, ...this.takeButtons);
 		this.body.append(this.bodyText, StoryView.button('吃（G）', () => this.onEat()), this.homeButton, this.searchButton, this.shop);
 		this.fight.className = 'story-fight';
 		this.switchButton.style.cssText += ';margin:0;border:0;border-radius:8px;background:#000c;color:#fff';
@@ -59,10 +66,16 @@ export default class StoryView {
 				this.onSwitch();
 			} else if (e.code === 'KeyG') {
 				this.onEat();
-			} else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey) {
-				this.onTake();
+			} else if (ShopKeys.some(([, key]) => e.code === `Key${key}`) && !e.ctrlKey && !e.metaKey) {
+				this.onTake(ShopKeys.find(([, key]) => e.code === `Key${key}`)[0]);
 			} else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && this.homeButton.style.display !== 'none') {
 				this.onHome();
+			}
+
+			const action = !e.ctrlKey && !e.metaKey && this.actions.get(e.code);
+
+			if (action && action.button.style.display !== 'none') {
+				action.run();
 			}
 
 			const canSearch = this.body.style.display !== 'none' && this.searchButton.style.display !== 'none';
@@ -85,6 +98,62 @@ export default class StoryView {
 		return button;
 	}
 
+	/** The shop one stands at, a line under the player's numbers; null when there is none */
+	public showShop(offer: ShopView | null): void {
+		this.shop.style.display = offer ? 'block' : 'none';
+
+		if (offer && this.shopText.textContent !== offer.text) {
+			this.shopText.textContent = offer.text;
+		}
+
+		ShopKeys.forEach(([goods, key], i) => {
+			const button = this.takeButtons[i];
+			const found = offer?.buttons.find(b => b.goods === goods);
+			const label = found && `${found.label}（${key}）`;
+			button.style.display = found ? 'inline-block' : 'none';
+
+			if (found && button.textContent !== label) {
+				button.textContent = label;
+			}
+		});
+	}
+
+	/** Darkness over the map, warmer beside a lit lamp */
+	private readonly dusk = StoryView.box('inset:0;z-index:5;padding:0;border-radius:0');
+
+	public showNight(night: boolean, lit: boolean): void {
+		this.dusk.style.display = night ? 'block' : 'none';
+		const colour = lit ? 'rgba(60, 36, 8, 0.3)' : 'rgba(6, 10, 28, 0.55)';
+
+		if (this.dusk.style.backgroundColor !== colour) {
+			this.dusk.style.backgroundColor = colour;
+		}
+	}
+
+	/** A button under the player's numbers, with its key; a null label takes it away */
+	public showAction(key: string, label: string | null, run: () => void): void {
+		let action = this.actions.get(`Key${key}`);
+
+		if (!action) {
+			if (label === null) {
+				return;
+			}
+
+			const made = {button: null as HTMLButtonElement, run};
+			made.button = StoryView.button('', () => made.run());
+			this.body.insertBefore(made.button, this.shop);
+			this.actions.set(`Key${key}`, action = made);
+		}
+
+		action.run = run;
+		action.button.style.display = label === null ? 'none' : 'inline-block';
+		const text = `${label}（${key}）`;
+
+		if (label !== null && action.button.textContent !== text) {
+			action.button.textContent = text;
+		}
+	}
+
 	/** The buttons of a fight, with what is in the hands; null takes them away */
 	public showFight(held: string | null): void {
 		this.fight.style.display = held === null ? 'none' : 'flex';
@@ -93,17 +162,6 @@ export default class StoryView {
 		if (held !== null && this.switchButton.textContent !== label) {
 			this.switchButton.textContent = label;
 		}
-	}
-
-	/** The shop one stands at, a line under the player's numbers; null when there is none */
-	public showShop(offer: {text: string; canTake: boolean} | null): void {
-		this.shop.style.display = offer ? 'block' : 'none';
-
-		if (offer && this.shopText.textContent !== offer.text) {
-			this.shopText.textContent = offer.text;
-		}
-
-		this.takeButton.style.display = offer?.canTake ? 'inline-block' : 'none';
 	}
 
 	/** The player's own numbers; null hides them */
@@ -171,6 +229,7 @@ export default class StoryView {
 
 	public hide(): void {
 		this.news.style.display = this.speech.style.display = this.timer.style.display = this.body.style.display = 'none';
+		this.dusk.style.display = 'none';
 		this.fight.style.display = 'none';
 	}
 }

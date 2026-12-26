@@ -1,5 +1,5 @@
 import Vec2 from "~/lib/math/Vec2";
-import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getHouseTest, getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 
 const square = (a: number, b: number): Vec2[] => [[a, a], [b, a], [b, b], [a, b], [a, a]].map(([x, y]) => new Vec2(x, y));
 const ids = Array.from({length: 600}, (_, id) => id + 1);
@@ -31,6 +31,20 @@ describe('Orchards', () => {
 			}
 		});
 	}
+
+	it('should keep the plants out of houses and clear of their walls', () => {
+		const [id] = plotsOf('banana');
+		const isHouse = getHouseTest([square(30, 60), square(75, 90)], 1);
+		const plants = getOrchard(id, [square(0, 100)], 1, 611, isHouse).plants;
+
+		expect(plants.length).toBeGreaterThan(500);
+		expect(plants.length).toBeLessThan(getOrchard(id, [square(0, 100)], 1, 611).plants.length);
+
+		for (const {x, y} of plants) {
+			expect(x > 28 && x < 62 && y > 30 && y < 60).toBe(false);
+			expect(x > 73 && x < 92 && y > 75 && y < 90).toBe(false);
+		}
+	});
 
 	it('should plant nothing on a plot too small for one plant', () => {
 		expect(getOrchard(plotsOf('banana')[0], [square(10, 11)], 1, 611)).toBeNull();

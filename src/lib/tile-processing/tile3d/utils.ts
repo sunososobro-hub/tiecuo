@@ -53,6 +53,7 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.extruded.idBuffer.buffer,
 		buffers.extruded.offsetBuffer.buffer,
 		buffers.extruded.localIdBuffer.buffer,
+		buffers.extruded.noHomeBuffer.buffer,
 		buffers.projected.positionBuffer.buffer,
 		buffers.projected.normalBuffer.buffer,
 		buffers.projected.uvBuffer.buffer,
@@ -63,7 +64,8 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.hugging.textureIdBuffer.buffer,
 		buffers.terrainMask.positionBuffer.buffer,
 		buffers.labels.position.buffer,
-		buffers.labels.priority.buffer
+		buffers.labels.priority.buffer,
+		buffers.roads.buffer
 	];
 
 	for (const instance of Object.values(buffers.instances)) {
@@ -85,6 +87,11 @@ export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType'])
 	};
 
 	return lookup[type] ?? lookup.genericBroadleaved;
+}
+
+/** What grows in a mapped forest: the same, without the banyan (3), a temple tree with a red cloth around its trunk */
+export function getForestTextureIdFromType(type: VectorNodeDescriptor['treeType']): number[] {
+	return getTreeTextureIdFromType(type).filter(id => id !== 3);
 }
 
 export function getTreeHeightRangeFromTextureId(textureId: number): [number, number] {

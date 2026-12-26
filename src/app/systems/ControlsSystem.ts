@@ -1,6 +1,9 @@
 import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
 import URLControlsStateHandler from "../controls/URLControlsStateHandler";
+import Vec2 from "~/lib/math/Vec2";
+import {readGame, SaveKey} from "../../lib/game/save";
+import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import System from "../System";
 import SceneSystem from './SceneSystem';
@@ -19,6 +22,8 @@ const MinMapStartDistance = 200;
 const MinMapStartPitch = MathUtils.toRad(35);
 // A press that moves no further than this, in pixels, is a click and not a drag of the map
 const ClickSlop = 5;
+// A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
+const MaxStreetLinkDistance = 100;
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
@@ -37,6 +42,17 @@ export enum NavigationMode {
 	Slippy
 }
 
+/** Null for a new game, or where the browser keeps none */
+function savedHome(): Place | null {
+	try {
+		const game = readGame(localStorage.getItem(SaveKey));
+
+		return game && asHome(game.home, Config.StartPosition);
+	} catch (e) {
+		return null;
+	}
+}
+
 export default class ControlsSystem extends System {
 	private readonly element: HTMLElement;
 	public mode: NavigationMode = NavigationMode.Ground;
@@ -48,6 +64,8 @@ export default class ControlsSystem extends System {
 	private wheelZoomScale: number = 0;
 	private wheelZoomScaleTarget: number = 0;
 	private preferFlight: boolean = true;
+	/** The walk began at a link: the address stays, so that a reload comes back there */
+	private walkingFromLink: boolean = false;
 	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
 	/** A click on the map, walked to in the next update so that the flight controls do not see the same click */
 	private clickedPoint: {x: number; y: number} = null;
@@ -109,11 +127,13 @@ export default class ControlsSystem extends System {
 		const [newState] = this.urlHandler.getStateFromHash();
 
 		if (newState) {
-			this.state = newState;
-			this.updatePositionFromState(this.state);
+			this.openLink(newState);
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
-			const startPosition = MathUtils.degrees2meters(lat, lon);
+			const start = MathUtils.degrees2meters(lat, lon);
+			// a game kept from before wakes up at its own home (#259)
+			const home = savedHome();
+			const startPosition = home ? new Vec2(home.x, home.z) : start;
 
 			this.state = {
 				x: startPosition.x,
@@ -126,6 +146,21 @@ export default class ControlsSystem extends System {
 			this.updatePositionFromState(this.state);
 			this.wake(startPosition.x, startPosition.y);
 		}
+	}
+
+	/** Close to the ground means walking there; from higher up it is a view to fly over. ?fly keeps every link a view */
+	private openLink(state: ControlsState): void {
+		this.state = state;
+
+		if (state.distance > MaxStreetLinkDistance || new URLSearchParams(window.location.search).has('fly')) {
+			this.updatePositionFromState(state);
+			return;
+		}
+
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(state.x, state.z, state.yaw);
+		this.walkingFromLink = true;
 	}
 
 	/** Without an address to go to, the game starts inside a house */
@@ -372,18 +407,18 @@ export default class ControlsSystem extends System {
 		const [newState, changedByUser] = this.urlHandler.getStateFromHash();
 
 		if (newState && changedByUser) {
-			this.updatePositionFromState(newState);
-			this.state = newState;
+			this.openLink(newState);
 		} else {
 			this.updateStateFromPosition();
 		}
 
 		// Not while on foot: a reload then wakes up at home again
 		if (this.walkState !== 'off') {
-			if (window.location.hash) {
+			if (window.location.hash && !this.walkingFromLink) {
 				window.history.replaceState(null, '', window.location.pathname + window.location.search);
 			}
 		} else if (this.tick % 30 === 0) {
+			this.walkingFromLink = false;
 			this.urlHandler.setHashFromState(this.state);
 		}
 	}

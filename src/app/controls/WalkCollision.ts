@@ -6,7 +6,7 @@ import {
 } from "~/app/world/interiors/partHouse";
 import {House} from "~/app/world/interiors/housePlan";
 import {furnishGround, furnishUpstairs} from "~/app/world/interiors/houseRooms";
-import {getHouseLines, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
+import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -665,6 +665,13 @@ export default class WalkCollision {
 		}
 
 		return null;
+	}
+
+	/** How steeply the steps under the feet go up the way one looks: 0 on a level floor, and on the way down */
+	public getClimb(x: number, z: number, feet: number, yaw: number): number {
+		const found = this.findHouse(x, z, feet + StepUp);
+
+		return found ? Math.max(0, getSlope(found.house, x - found.tile.position.x, z - found.tile.position.z, feet, yaw)) : 0;
 	}
 
 	/**

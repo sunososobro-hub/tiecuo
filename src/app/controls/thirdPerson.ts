@@ -6,6 +6,10 @@ export const BoomIndoors = 2.6;
 const Shoulder = 0.35;
 const Lift = 0.4;
 const Step = 0.1;
+/** Nearer than this, right behind the person may be better than over the shoulder */
+const Close = 1.2;
+/** Going up steps, the camera stays this much of their slope lower behind: the next flight hangs over it */
+const ClimbShare = 0.6;
 /** How fast it goes back out after a wall, in meters per second. Coming in is at once, or it would look through */
 const EaseOut = 4;
 /** Nearer than this the body would fill the screen, so it is not drawn */
@@ -34,28 +38,45 @@ export function getBoom(
 	isBlocked: (x: number, y: number, z: number) => boolean,
 	wanted: number,
 	previous: number,
-	deltaTime: number
+	deltaTime: number,
+	/** How steeply the floor goes up ahead: 1 is as far up as forward, 0 is level or down */
+	climb: number = 0
 ): Boom {
 	const reach = Math.min(wanted, previous + EaseOut * deltaTime);
 	const forward = [Math.cos(pitch) * Math.cos(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)];
 	const right = [-Math.sin(yaw), Math.cos(yaw)];
 	const at = (distance: number, side: number): [number, number, number] => [
 		right[0] * side - forward[0] * distance,
-		(distance > 0 ? Lift * Math.min(1, distance) : 0) - forward[1] * distance,
+		(distance > 0 ? Lift * Math.min(1, distance) : 0) - forward[1] * distance - climb * ClimbShare * distance,
 		right[1] * side - forward[2] * distance
 	];
 	const isFree = ([x, y, z]: number[]): boolean => !isBlocked(eye.x + x, eye.y + y, eye.z + z);
-	const side = isFree(at(0, Shoulder)) ? Shoulder : 0;
-	let distance = 0;
+	const getDistance = (side: number): number => {
+		let distance = 0;
 
-	while (distance < reach) {
-		const next = Math.min(reach, distance + Step);
+		while (distance < reach) {
+			const next = Math.min(reach, distance + Step);
 
-		if (!isFree(at(next, side))) {
-			break;
+			if (!isFree(at(next, side))) {
+				break;
+			}
+
+			distance = next;
 		}
 
-		distance = next;
+		return distance;
+	};
+	let side = isFree(at(0, Shoulder)) ? Shoulder : 0;
+	let distance = getDistance(side);
+
+	// On narrow stairs the shoulder's side may end at a wall while there is room right behind
+	if (side && distance < Math.min(reach, Close)) {
+		const middle = getDistance(0);
+
+		if (middle > distance + Close / 2) {
+			side = 0;
+			distance = middle;
+		}
 	}
 
 	const [x, y, z] = at(distance, side);

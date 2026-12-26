@@ -38,6 +38,8 @@ const MaxDropDistance = 20000;
 const BodyRadius = 0.4;
 // Room around the third person camera
 const CameraRadius = 0.2;
+/** How fast the camera goes down behind somebody who starts up the stairs, per second */
+const ClimbRate = 4;
 // Waking up at home: a moment for the houses around to be opened, then farther places are tried
 const HomeSettleWait = 0.5;
 // Given up and stood outdoors after this long of looking (seconds) and this many tries: one slow frame is not a search.
@@ -110,6 +112,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** How steep the steps ahead are, eased: the camera must not jump at the foot of the stairs */
+	private climb: number = 0;
 	/** Hides the loading world until the person stands at home */
 	private cover: HTMLElement = null;
 	private coverTime: number = 0;
@@ -319,6 +323,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const eye = this.camera.position;
 		const feet = eye.y - this.eyeHeight;
 		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
+		const climb = this.collision.getClimb(eye.x, eye.z, feet, this.yaw);
+
+		this.climb = MathUtils.lerp(this.climb, climb, 1 - Math.exp(-ClimbRate * deltaTime));
+
 		const isBlockedInside = this.collision.getIndoorView(eye.x, eye.z, eye.y, CameraRadius);
 		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
 			const ground = this.getGroundHeight(x, z);
@@ -329,7 +337,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return (ground !== null && y < ground + CameraRadius) ||
 				(headroom !== null && y > headroom - CameraRadius) ||
 				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-		}), ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
+		}), ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime, this.climb);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;

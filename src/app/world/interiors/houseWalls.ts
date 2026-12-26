@@ -119,6 +119,17 @@ export function getStandingHeights(house: House, x: number, z: number): number[]
 	return heights;
 }
 
+/** Rise for each step forward, for somebody on a flight who looks this way */
+export function getSlope({flights, unit}: House, x: number, z: number, feet: number, yaw: number): number {
+	const flight = flights.find(o => {
+		const height = getFlightHeight(o, x, z, StepsSlack * unit, StairWidth * unit * 0.3);
+
+		return height !== null && Math.abs(height - feet) < 0.6 * unit;
+	});
+
+	return flight ? (flight.top - flight.bottom) / flight.run * (flight.upX * Math.cos(yaw) + flight.upZ * Math.sin(yaw)) : 0;
+}
+
 export const isInHouse = (house: House, x: number, z: number, y: number): boolean => isNear(house, x, z) && house.storeys.some((
 	{sides, floorHeight, ceilingHeight}, i, storeys
 ) => (

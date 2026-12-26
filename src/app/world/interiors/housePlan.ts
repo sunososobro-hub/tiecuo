@@ -126,6 +126,8 @@ const MinRoomArea = 9;
 const BigRoom = 26;
 const MaxRooms = 6;
 const SearchStep = 0.2;
+/** A window behind the stairs is as bad as a flight this many meters farther from its corner */
+const WindowPenalty = 2;
 /** Where a wall is wanted, as a share of the room. Chosen between these */
 const [LeastShare, MostShare] = [0.35, 0.65];
 
@@ -277,6 +279,19 @@ function getEntrance({x, z, inX, inZ}: HouseRequest['door'], unit: number): Poin
 	return [[x - inZ * w, z + inX * w], [x + inZ * w, z - inX * w], [x + inZ * w + inX * d, z - inX * w + inZ * d], [x - inZ * w + inX * d, z + inX * w + inZ * d]];
 }
 
+/** Is this window in the wall that the flight goes up along? It would stand out into the steps, and a floor would cross it */
+function isBesideFlight({ax, az, bx, bz, inset}: Side, {from, to, kind}: Gap, flight: Flight): boolean {
+	const l = Math.hypot(bx - ax, bz - az);
+	const places = [from, to].map(s => {
+		const [x, z] = [ax + (bx - ax) * s / l - flight.x, az + (bz - az) * s / l - flight.z];
+
+		return {along: x * flight.upX + z * flight.upZ, across: x * flight.openX + z * flight.openZ};
+	});
+
+	return kind === 'window' && places.every(({across}) => Math.abs(across + flight.width / 2) < inset + 0.1) &&
+		Math.max(...places.map(p => p.along)) > -0.1 && Math.min(...places.map(p => p.along)) < flight.run + 0.1;
+}
+
 /** Along a wall, where there is room for it on every floor and the front door is left alone */
 function findStairs({floors, unit, door}: HouseRequest, random: () => number): Flight | null {
 	const entrance = getEntrance(door, unit);
@@ -305,7 +320,11 @@ function findStairs({floors, unit, door}: HouseRequest, random: () => number): F
 				const corner = Math.min(from - landing, l - from - run - landing) / unit;
 				const distance = Math.hypot(flight.x - door.x, flight.z - door.z) / unit;
 
-				found.push({flight, score: corner + Math.abs(distance - 5) * 0.3 + random() * 2});
+				const windows = floors.reduce((sum, {sides}) => (
+					sum + sides.reduce((count, o) => count + o.gaps.filter(gap => isBesideFlight(o, gap, flight)).length, 0)
+				), 0);
+
+				found.push({flight, score: corner + Math.abs(distance - 5) * 0.3 + windows * WindowPenalty + random() * 2});
 			}
 		}
 	}
@@ -472,7 +491,10 @@ export default function planHouse(request: HouseRequest): House {
 	const random = createRandom(seed);
 	const settled = request.stairs && {...request.stairs, width: StairWidth * unit, run: StairRun * unit, bottom: 0, top: 0};
 	const stairs = floors.length > 1 ? settled ?? findStairs(request, random) : null;
-	const used = stairs ? floors : floors.slice(0, 1);
+	const used = (stairs ? floors : floors.slice(0, 1)).map(floor => ({
+		...floor,
+		sides: floor.sides.map(side => ({...side, gaps: side.gaps.filter(gap => !stairs || !isBesideFlight(side, gap, stairs))}))
+	}));
 	const flights = stairs ? used.slice(1).map((floor, i) => ({...stairs, bottom: used[i].floorHeight, top: floor.floorHeight})) : [];
 	const storeys = used.map((floor, i): Storey => {
 		const keep = stairs ? [getStairArea(stairs, unit)] : [];

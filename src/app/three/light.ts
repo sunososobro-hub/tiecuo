@@ -10,7 +10,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
 import type {Outdoor} from "~/app/three/outdoor";
-import {Tuning} from "~/lib/game/tuning";
+import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
@@ -43,9 +43,11 @@ export default class MapLight {
 	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
 		this.outdoor = createOutdoorLight(THREE, TSL, {
 			sun: this.sun,
-			moon: Moon,
+			moon: Moon.map(v => v * Tuning.light.moon),
 			keys: OUTDOOR_KEYS.map((key: {el: number; fill: number[]}) => {
-				return {...key, fill: key.fill.map(v => v * (AllAround[key.el] ?? 1))};
+				const over = LightKeys.find(k => k.el === key.el);
+				const merged = {...key, ...(over ?? {})};
+				return {...merged, fill: (merged.fill ?? key.fill).map((v: number) => v * (AllAround[key.el] ?? 1))};
 			})
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
@@ -117,6 +119,8 @@ export default class MapLight {
 		// the usual values of the moment, times what the config asks for
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
 		this.renderer.toneMappingExposure *= Tuning.light.exposure;
+		this.sun.intensity *= Tuning.light.sun;
+		if (this.outdoor.fill) this.outdoor.fill.intensity = (this.outdoor.fill.intensity ?? 1) * Tuning.light.fill;
 
 		this.sun.target.position.copy(position);
 		this.sun.position.copy(position).addScaledVector(this.outdoor.toLight, SunDistance);

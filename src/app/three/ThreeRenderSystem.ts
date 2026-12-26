@@ -411,15 +411,15 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		const phone = isPhone();
-		const size = quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048);
+		const size = Math.round((quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048)) * Tuning.light.shadowSize);
 
 		this.shadowSize = size;
-		this.shadowFar = phone ? 400 : 1200;
+		this.shadowFar = (phone ? 400 : 1200) * Tuning.light.shadowFar;
 		this.sun.shadow.mapSize.set(size, size);
 		this.sun.shadow.camera.near = 1;
 		this.sun.shadow.camera.far = 6000;
-		this.sun.shadow.bias = -0.0002;
-		this.sun.shadow.normalBias = 0.05;
+		this.sun.shadow.bias = Tuning.light.shadowBias;
+		this.sun.shadow.normalBias = Tuning.light.shadowNormalBias;
 		this.shadows = new CSMShadowNode(this.sun, {cascades: phone ? 2 : 3, maxFar: this.shadowFar, mode: 'practical', lightMargin: 1000});
 		this.shadows.fade = true;
 		this.sun.shadow.shadowNode = this.shadows;

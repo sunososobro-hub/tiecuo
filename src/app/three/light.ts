@@ -55,6 +55,11 @@ export default class MapLight {
 		this.finish.set({contact: this.hasCorners && !isPhone() && index < 3});
 	}
 
+	/** What the town is drawn into on its way to the screen, null when it goes straight there */
+	public get target(): any {
+		return this.finish.on.contact ? this.finish.target : null;
+	}
+
 	/** Instead of `renderer.render(scene, camera)` */
 	public draw(): void {
 		this.finish.render();

@@ -227,7 +227,9 @@ export default class ThreeRenderSystem extends System {
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
-		this.warmup = Partmoor.createWarmup(THREE, {renderer: this.renderer, scene: this.scene, camera: this.camera});
+		this.warmup = Partmoor.createWarmup(THREE, {
+			renderer: this.renderer, scene: this.scene, camera: this.camera, target: () => this.light.target
+		});
 		this.parts = ThreeParts.map(create => create(this));
 		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
 		await this.warmup.prepare(this.scene);

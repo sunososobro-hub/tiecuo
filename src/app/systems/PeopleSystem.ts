@@ -9,10 +9,11 @@ import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
-import {countdownText, isCareful} from "../world/story/trialArea";
-import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
+import {isCareful} from "../world/story/trialArea";
+import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
+import {describeStatus} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
-import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
+import {Arms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
 import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
@@ -26,7 +27,7 @@ import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
-import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
+import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
@@ -556,7 +557,7 @@ export default class PeopleSystem extends System {
 		});
 	}
 
-	/** The player's line of numbers, with the way home and what can be done there */
+	/** How the player is doing, with the way home and what can be done there */
 	private updateHome(x: number, z: number, scale: number): void {
 		this.home = this.home ?? asHome({x, z}, Config.StartPosition);
 		const away = Math.hypot(x - this.home.x, z - this.home.z) / scale;
@@ -569,13 +570,10 @@ export default class PeopleSystem extends System {
 			this.save();
 		});
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
-		const where = atHome ? `在家${this.boarded ? '（門窗釘好了）' : ''}` : `離家 ${Math.round(away)} 公尺`;
-
-		const arms = describeArms(this.arms);
-		const stored = describeArms(this.homeArms);
-		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
-		this.view.showHome(move && `${move.label}（H）`);
+		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
+		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY}));
+		this.view.showEat(wantsFood(survivor), survivor.meals > 0 && !isDead(survivor));
+		this.view.showHome(move && move.label);
 	}
 
 	/** A search button at a hardware shop, or beside a home, that still has something */
@@ -590,7 +588,7 @@ export default class PeopleSystem extends System {
 		this.beside = hardware || (home ? {building: home.building} : null);
 		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
-		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
+		this.view.showSearch(found ? `拿${found.label}` : null);
 		this.updateLeft(home ? home.building : null);
 	}
 
@@ -598,7 +596,7 @@ export default class PeopleSystem extends System {
 	private updateLeft(building: LedgerBuilding | null): void {
 		const found = building && findLeft(gameSupplies, building, this.survivor, this.health);
 
-		this.view.showAction('O', found ? `空屋：翻出${found}` : null, () => {
+		this.view.showAction('O', found ? `翻空屋：${found}` : null, () => {
 			takeLeft(gameSupplies, building, this.survivor, this.health);
 
 			// the same house cuts whoever turns it over
@@ -683,7 +681,7 @@ export default class PeopleSystem extends System {
 			this.talk(x, z, scale, step);
 			this.countAlive(x, z, scale, step);
 			this.updateDead(x, z, scale, step);
-			this.view.countdown(countdownText(DAY - this.story.time));
+			this.view.countdown(DAY - this.story.time, DAY);
 
 			// hunger only runs while one is on foot
 			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
@@ -708,7 +706,7 @@ export default class PeopleSystem extends System {
 					this.save();
 				}
 			} else {
-				this.view.showBody(null);
+				this.view.hideStatus();
 				this.view.showNight(false, false);
 				this.offer = null;
 			}

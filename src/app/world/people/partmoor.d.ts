@@ -30,4 +30,14 @@ declare const Partmoor: {
 		show(key: string, on: boolean): void;
 		destroy(): void;
 	};
+	placeAction(element: HTMLElement, options?: {side?: 'right' | 'center'; right?: number; bottom?: number; avoid?: HTMLElement[]; gap?: number}): {
+		update(): void;
+		destroy(): void;
+	};
+	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
+	press(element: HTMLElement, on: {up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
+	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
+		readonly kind: 'computer' | 'upright' | 'sideways';
+		destroy(): void;
+	};
 };

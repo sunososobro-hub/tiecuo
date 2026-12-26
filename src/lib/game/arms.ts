@@ -18,7 +18,7 @@ export type Arms = Partial<Record<SupplyKind, number>>;
 
 const carried = (arms: Arms): number => HomeArms.reduce((sum, {kind}) => sum + (arms[kind] ?? 0), 0);
 
-/** What searching this home would give: null when hands are full, the home has none left, or one is dead */
+/** What searching this home would give: null when hands are full, it has nothing one does not carry already, or one is dead */
 export function findArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, site: Site): {kind: SupplyKind; label: string} | null {
 	if (isDead(survivor) || carried(arms) >= MaxCarried) {
 		return null;
@@ -26,7 +26,7 @@ export function findArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, si
 
 	const left = getSupplies(ledger, site);
 
-	return HomeArms.find(({kind}) => left[kind] > 0) ?? null;
+	return HomeArms.find(({kind}) => left[kind] > 0 && !arms[kind]) ?? null;
 }
 
 export function takeArm(arms: Arms, survivor: Survivor, ledger: SupplyLedger, site: Site): void {

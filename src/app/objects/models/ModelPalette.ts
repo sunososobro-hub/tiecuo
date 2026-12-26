@@ -12,6 +12,8 @@ export const linearToSRGB = (x: number): number => x <= 0.0031308 ? x * 12.92 : 
 export default new class ModelPalette {
 	private readonly pixels: Uint8Array = new Uint8Array(Size * Size * 4);
 	private readonly texels: Map<number, number> = new Map();
+	/** Goes up with every new color */
+	public version: number = 0;
 	private texture: AbstractTexture2DArray = null;
 
 	public createTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
@@ -28,6 +30,10 @@ export default new class ModelPalette {
 		});
 
 		return this.texture;
+	}
+
+	public get image(): {data: Uint8Array; size: number} {
+		return {data: this.pixels, size: Size};
 	}
 
 	public getUVs(linearColors: Float32Array): Float32Array {
@@ -62,6 +68,7 @@ export default new class ModelPalette {
 			const texel = this.texels.size;
 			this.texels.set(key, texel);
 			this.pixels.set([...rgb, 255], texel * 4);
+			++this.version;
 		}
 
 		return this.texels.get(key);

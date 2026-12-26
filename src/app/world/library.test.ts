@@ -176,3 +176,14 @@ it('paints no new pictures in code', () => {
 	expect(painters.filter(file => !exceptions[file])).toEqual([]);
 	expect(Object.keys(exceptions).filter(file => !painters.includes(file))).toEqual([]);
 });
+
+it('every model has a line in the route list, so it can be swapped on R2 (#348)', () => {
+		const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+		const used: string[] = [
+			...Object.values<any>(read(path.join(Resources, 'models.json')).models).map(model => model.path),
+			...Object.values<any>(read(path.join(Resources, 'houseParts.json'))).map(part => part.path),
+			...Object.keys(read(path.join(Resources, 'libraryFiles.json')))
+		].filter(file => /\.(glb|bin)$/.test(file) && !/_(mid|far)\.glb$/.test(file));
+
+		expect(used.filter(file => !listed.has(file))).toEqual([]);
+	});

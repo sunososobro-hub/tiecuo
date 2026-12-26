@@ -2,13 +2,14 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 154 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 164 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
 - 貼圖、音效、樣品街不在這張表。
+- 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
-## 地圖上的東西、店面、公共建築（65）
+## 地圖上的東西、店面、公共建築（70）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -33,6 +34,11 @@
 | `bananaFar` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_far.glb` |
 | `flowerPot` | 大花盆 | `styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb` |
 | `windTurbine` | 風力發電機（1 公尺高，遊戲自己放大） | `styles/taiwan/lowpoly/machines/wind_turbine.glb` |
+| `steelFloorNet` | 鋼骨樓層（防塵網） | `styles/taiwan/lowpoly/construction/site_floor_net.glb` |
+| `steelFloorSlab` | 鋼骨樓層（灌好樓板） | `styles/taiwan/lowpoly/construction/site_floor_slab.glb` |
+| `steelFloorFrame` | 鋼骨樓層（只有鋼架） | `styles/taiwan/lowpoly/construction/site_floor_frame.glb` |
+| `steelTop` | 鋼骨樓頂 | `styles/taiwan/lowpoly/construction/site_top.glb` |
+| `siteFence` | 工地圍籬 | `styles/taiwan/lowpoly/construction/site_fence.glb` |
 | `scooter` | 機車 | `styles/taiwan/lowpoly/vehicles/scooter.glb` |
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
@@ -123,6 +129,7 @@
 | `male` | 路人・男 | `styles/taiwan/realistic/characters/people/male.bin` |
 | `female` | 路人・女 | `styles/taiwan/realistic/characters/people/female.bin` |
 | `survivor_man` | 主角・年輕男子（工作外套、牛仔褲、背包） | `styles/taiwan/realistic/characters/people/survivor_man.glb` |
+| `survivor_young_man` | 寫實主角・青年男（#322，選角選到青年男時） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
@@ -140,7 +147,7 @@
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
 
-## 家具（附備份的）（19）
+## 家具（附備份的）（24）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -163,6 +170,11 @@
 | `theatre_seat` | 劇院座椅 | `styles/modern/realistic/furniture/leisure/theatre_seat.glb` |
 | `wardrobe` | 衣櫃 | `styles/modern/realistic/furniture/cabin/wardrobe.glb` |
 | `wardrobe_clothes` | 衣櫃裡的衣服 | `styles/modern/realistic/furniture/cabin/wardrobe_clothes.glb` |
+| `sofa` | 三人沙發 | `styles/modern/realistic/furniture/home/sofa.glb` |
+| `coffee_table` | 茶几 | `styles/modern/realistic/furniture/home/coffee_table.glb` |
+| `tv_cabinet` | 電視櫃加電視 | `styles/modern/realistic/furniture/home/tv_cabinet.glb` |
+| `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
+| `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
 ## 植物（另有中、遠兩級）（17）
 

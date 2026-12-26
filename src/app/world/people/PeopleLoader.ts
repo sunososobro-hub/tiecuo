@@ -2,7 +2,8 @@ import '../../../../partmoor/people.js';
 import '../../../../partmoor/motion.js';
 import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
-import characters from "./characters";
+import characters, {Heroes} from "./characters";
+import readPerson, {dye, Person} from "./readPerson";
 import {Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
@@ -64,12 +65,24 @@ export interface PersonBody {
 	sleeved?: Pick<PersonBody, 'mesh' | 'gloved'>;
 }
 
-export interface HeroBody {
+/** What the models of #322 have more than one body and one picture */
+export interface Fine {
+	/** The same body with fewer triangles: middle, far */
+	farther?: PartmoorPerson['mesh'][];
+	/** Normals: creases, seams, pores */
+	relief?: ImageBitmap;
+	/** Red: how open to the sky; green: roughness */
+	surface?: ImageBitmap;
+}
+
+export interface HeroBody extends Fine {
 	mesh: PartmoorPerson['mesh'];
 	bones: PartmoorPerson['bones'];
 	picture: ImageBitmap;
 	/** Height compared with the data's 1.70 m; 1 when the model has its own height */
 	tall?: number;
+	/** Metres, when it is known */
+	height?: number;
 }
 
 export interface PeopleBodies {
@@ -223,6 +236,64 @@ async function makeHero(who: Who): Promise<{person: PartmoorPerson; picture: Ima
 	return {person: maker.make(who.seed, {level: 0, sex: who.sex, age: who.age, outfit: 'jacket'}), picture};
 }
 
+/** Phones have less room for pictures */
+const PictureSize = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1024 : 2048;
+
+/** Opens the pictures of a person of #322, no larger than `size` */
+function openPictures({pictures}: Person, size: number): Promise<ImageBitmap[]> {
+	return Promise.all(pictures.map(async (blob, i) => {
+		const options: ImageBitmapOptions = {premultiplyAlpha: 'none', colorSpaceConversion: 'none'};
+		const bitmap = await createImageBitmap(blob, options);
+		// the third is half as large as it is
+		const most = i === 2 ? size / 2 : size;
+
+		if (bitmap.width <= most) {
+			return bitmap;
+		}
+
+		const smaller = await createImageBitmap(bitmap, {...options, resizeWidth: most, resizeHeight: most, resizeQuality: 'high'});
+		bitmap.close();
+
+		return smaller;
+	}));
+}
+
+const opened: Map<string, Promise<{person: Person; bitmaps: ImageBitmap[]}>> = new Map();
+
+/** Each file once, however often somebody chooses anew */
+function openPerson(path: string, size: number): Promise<{person: Person; bitmaps: ImageBitmap[]}> {
+	if (!opened.has(path)) {
+		const coming = ModelLibrary.loadRemote(path).then(async file => {
+			const person = readPerson(file);
+
+			return {person, bitmaps: await openPictures(person, size)};
+		});
+
+		coming.catch(() => opened.delete(path));
+		opened.set(path, coming);
+	}
+
+	return opened.get(path);
+}
+
+/** One of the models that fits, always the same for the same person, in clothes of their own colours */
+async function loadModelHero({seed, sex, age}: Pick<Who, 'seed' | 'sex' | 'age'>): Promise<HeroBody | null> {
+	const fitting = Heroes.filter(hero => hero.sex === sex && hero.age === age);
+
+	if (fitting.length === 0) {
+		return null;
+	}
+
+	const {person, bitmaps: [picture, relief, surface]} = await openPerson(fitting[seed % fitting.length].path, PictureSize);
+	const colors = dye(person, seed);
+	const [mesh, ...farther] = person.levels.map((level, i) => ({...level, color: colors[i]}));
+
+	return {mesh, farther, bones: person.bones, picture, relief, surface, tall: 1, height: person.height};
+}
+
+/** Whoever has set out before one could choose */
+const FirstWho: Who = {seed: 0, sex: 'male', age: 'young', county: ''};
+
 /** Those who live with the player (#292), for the new engine */
 export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age: 'young' | 'middle' | 'old'}[]): Promise<HeroBody[]> {
 	const {maker, picture} = await loadPeopleFiles();
@@ -230,6 +301,13 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 	const bodies: HeroBody[] = [];
 
 	for (const {seed, sex, age} of family) {
+		const model = await loadModelHero({seed, sex, age}).catch((): HeroBody => null);
+
+		if (model) {
+			bodies.push(model);
+			continue;
+		}
+
 		const {mesh, bones, tall} = maker.make(seed, {level: Level, sex, age});
 
 		bodies.push({mesh, bones, tall, picture});
@@ -241,6 +319,16 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
+	try {
+		const model = await loadModelHero(who ?? FirstWho);
+
+		if (model) {
+			return model;
+		}
+	} catch (e) {
+		console.error('The player keeps the simpler body', e);
+	}
+
 	if (who) {
 		const {person, picture} = await makeHero(who);
 		const {mesh, bones, tall, weight} = person;

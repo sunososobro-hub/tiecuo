@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
+import {RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
-const Size = 256;
+const Size = RoomSize;
 /** Pixels beyond the tile, so that the seams between tiles do not show */
 const Padding = 1;
 const Slots = 192;
@@ -11,7 +12,7 @@ const Nowhere = 255;
 /** How much is left one pixel away, straight and diagonally */
 const [FadeStraight, FadeDiagonal] = [128, 180];
 
-/** Where the land is built up (concrete, soil, gravel) and where it is grass: one layer per tile and a small map that finds the layer */
+/** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer */
 export default class BuiltUpLand {
 	public readonly texture: any;
 	public readonly map: any;
@@ -28,8 +29,8 @@ export default class BuiltUpLand {
 		canvas.width = canvas.height = Size;
 		this.context = canvas.getContext('2d', {willReadFrequently: true});
 
-		this.texture = new THREE.DataArrayTexture(new Uint8Array(Size * Size * Slots), Size, Size, Slots);
-		this.texture.format = THREE.RedFormat;
+		this.texture = new THREE.DataArrayTexture(new Uint8Array(Size * Size * Slots * 2), Size, Size, Slots);
+		this.texture.format = THREE.RGFormat;
 		this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter;
 		this.texture.needsUpdate = true;
 
@@ -49,7 +50,7 @@ export default class BuiltUpLand {
 
 		this.slots[slot] = tile;
 		this.slotOf.set(tile, slot);
-		this.draw(tile.terrainMaskMesh.vertices, slot);
+		this.draw(tile.terrainMaskMesh.vertices, slot, tile.forestRoom);
 		this.texture.addLayerUpdate(slot);
 		this.texture.needsUpdate = true;
 	}
@@ -84,7 +85,7 @@ export default class BuiltUpLand {
 	}
 
 	/** Triangles of x (north) and z (east), 0 to 1 */
-	private draw(vertices: Float32Array, slot: number): void {
+	private draw(vertices: Float32Array, slot: number, room: Uint8Array | null): void {
 		const {context} = this;
 		const scale = Size - Padding * 2;
 
@@ -114,7 +115,7 @@ export default class BuiltUpLand {
 		const pixels = context.getImageData(0, 0, Size, Size).data;
 		const out: Uint8Array = this.texture.image.data;
 
-		const first = slot * Size * Size;
+		const first = slot * Size * Size * 2;
 
 		for (let y = 0; y < Size; y++) {
 			for (let x = 0; x < Size; x++) {
@@ -130,7 +131,8 @@ export default class BuiltUpLand {
 					}
 				}
 
-				out[first + y * Size + x] = value;
+				out[first + (y * Size + x) * 2] = value;
+				out[first + (y * Size + x) * 2 + 1] = room ? room[y * Size + x] : 0;
 			}
 		}
 	}

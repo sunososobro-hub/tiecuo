@@ -97,6 +97,38 @@ export default class GroundHeights {
 		return -1;
 	}
 
+	/** Whether the height at this place is the real one, not zero or that of the coarse map. Mercator meters */
+	public isKnown(x: number, z: number): boolean {
+		const column = Math.floor(z / this.cellSizes[0]) + HalfWorld;
+		const row = HalfWorld - Math.floor(x / this.cellSizes[0]) - 1;
+
+		return !this.isEnabled || !!this.terrainSystem.terrainHeightProvider.heightLoader.getBitmap(column >> 8, row >> 8, FineZoom, 1);
+	}
+
+	/** On the triangles of the finest ring, as `GroundShape.getAt`. Mercator meters */
+	public getHeightAt(x: number, z: number): number {
+		if (!this.isEnabled) {
+			return 0;
+		}
+
+		const cell = this.cellSizes[0];
+		const [cx, cz] = [Math.floor(x / cell), Math.floor(z / cell)];
+		const [u, v] = [x / cell - cx, z / cell - cz];
+		const corner = (i: number, j: number): number => this.getHeight(cx + i, cz + j);
+		const plane = (h: number, alongX: number, alongZ: number, s: number, t: number): number => h + (alongX - h) * s + (alongZ - h) * t;
+
+		// The diagonals turn from square to square, see `createRingGeometry`
+		if ((cx + cz & 1) === 0) {
+			return u > v ?
+				plane(corner(1, 0), corner(0, 0), corner(1, 1), 1 - u, v) :
+				plane(corner(0, 1), corner(1, 1), corner(0, 0), u, 1 - v);
+		}
+
+		return u + v > 1 ?
+			plane(corner(1, 1), corner(0, 1), corner(1, 0), 1 - u, 1 - v) :
+			plane(corner(0, 0), corner(1, 0), corner(0, 1), u, v);
+	}
+
 	private getHeight(cornerX: number, cornerZ: number): number {
 		const column = cornerZ + HalfWorld;
 		const row = HalfWorld - cornerX - 1;

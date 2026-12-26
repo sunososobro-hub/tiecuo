@@ -3,6 +3,8 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createHands from "~/app/three/hands";
 import Tile from "~/app/objects/Tile";
+import GroundHeights from "~/app/three/GroundHeights";
+import createForest from "~/app/three/forest";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
 /** What a part of the picture gets to work with */
@@ -21,6 +23,10 @@ export interface ThreeContext {
 	sun: any;
 	skyLight: any;
 	materials: MapMaterials;
+	/** The height of the ground, also for the processor */
+	heights: GroundHeights;
+	/** The CSMShadowNode, null without shadows */
+	shadows: any;
 	systemManager: SystemManager;
 }
 
@@ -38,6 +44,7 @@ export interface ThreePart {
 
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
+	createForest,
 	createFlatMap,
 	createHands
 ];

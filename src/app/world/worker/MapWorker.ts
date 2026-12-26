@@ -5,6 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
+	isForestDense: boolean;
 }
 
 export default class MapWorker {

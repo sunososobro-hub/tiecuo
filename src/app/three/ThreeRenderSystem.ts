@@ -96,10 +96,10 @@ export default class ThreeRenderSystem extends System {
 	};
 	public readonly sun: any = new THREE.DirectionalLight();
 	public readonly skyLight: any = new THREE.HemisphereLight();
-	private shadows: any = null;
+	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
-	private heights: GroundHeights;
+	public heights: GroundHeights;
 	private builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
@@ -392,6 +392,7 @@ export default class ThreeRenderSystem extends System {
 		const {horizon, zenith, sun, glow} = this.sky;
 
 		sun.value.set(-x, -y, -z);
+		this.view.sun.value.copy(sun.value);
 		horizon.value.setRGB(0.012, 0.018, 0.035).lerp(new THREE.Color(0.95, 0.55, 0.32), day * (1 - noon)).lerp(new THREE.Color(0.52, 0.68, 0.86), noon);
 		zenith.value.setRGB(0.004, 0.007, 0.018).lerp(new THREE.Color(0.12, 0.27, 0.56), day);
 		glow.value.setRGB(1, 0.5, 0.25).lerp(new THREE.Color(1, 0.95, 0.85), noon).multiplyScalar(day);

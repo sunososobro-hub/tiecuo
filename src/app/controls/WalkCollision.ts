@@ -185,6 +185,9 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 
+	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
+	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
 	}
 
@@ -623,6 +626,17 @@ export default class WalkCollision {
 			point.x = tile.position.x + px;
 			point.z = tile.position.z + pz;
 		});
+
+		for (const trunk of this.getTrunks(point.x, point.z, 1)) {
+			const [dx, dz] = [point.x - trunk.x, point.z - trunk.z];
+			const distance = Math.hypot(dx, dz);
+			const apart = trunk.radius + radius;
+
+			if (distance > 1e-6 && distance < apart) {
+				point.x += dx / distance * (apart - distance);
+				point.z += dz / distance * (apart - distance);
+			}
+		}
 
 		return point;
 	}

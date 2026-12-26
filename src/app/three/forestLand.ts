@@ -1,0 +1,88 @@
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import {cameraPosition, float, If, mix, smoothstep, vec3} from 'three/tsl';
+import '../../../partmoor/forest.js';
+import {groundNoise, groundTexture, GroundPlace, toLinear} from "~/app/three/groundNodes";
+import {RoomLowest, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
+
+/** From here to there the trees give way to crowns drawn on the ground. Meters */
+export const CrownsFrom = [270, 340];
+
+const smooth = (a: number, b: number, x: number): number => {
+	const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+
+	return t * t * (3 - 2 * t);
+};
+
+/** What grows where, by the meters to the nearest road, river, house or field: 0 to 1 each */
+export function getForestShares(room: number): {trees: number; plants: number; edge: number} {
+	return {
+		trees: smooth(2.2, 4, room),
+		plants: smooth(0.2, 0.8, room),
+		// Silvergrass, shrubs and flowers in the sun
+		edge: room > 0 ? 1 - smooth(4, 9, room) : 0
+	};
+}
+
+/** Meters of room out of the green channel of `BuiltUpLand` */
+export const toRoom = (green: any): any => green.mul(RoomReach - RoomLowest).add(RoomLowest);
+
+/** Room where no tile is loaded: the hills of Taiwan are wooded, the plains and the highest ridges are not */
+export function guessWood(slope: any, height: any, xz: any): any {
+	const steep = smoothstep(0.12, 0.3, slope.length().add(groundNoise(xz.div(310)).sub(0.5).mul(0.16)));
+
+	return toRoom(steep.max(smoothstep(700, 1000, height)).mul(smoothstep(60, 160, height)).mul(smoothstep(3500, 3900, height).oneMinus()));
+}
+
+export interface ForestLand {
+	/** Linear */
+	color: any;
+	amount: any;
+	normal: any;
+}
+
+/**
+ * The ground of the wood: dead leaves near by, crowns far away.
+ * @param room meters to the nearest open place
+ * @param ground the place with the origin of the patterns
+ * @param position from the pivot, with the height
+ * @param up normal of the land, in the world
+ */
+export function getForestLand(
+	{land, room, ground, position, up, sun}: {land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any}
+): ForestLand {
+	const {at, pixel} = ground;
+	const amount = smoothstep(-0.2, 2.5, room).toVar();
+	const color = vec3(0).toVar();
+	const normal = up.toVar();
+	const canopy = Partmoor.forestCanopy(THREE, TSL, {sun});
+
+	If(amount.greaterThan(0), () => {
+		const distance = cameraPosition.distance(position).toVar();
+		const crowned = smoothstep(CrownsFrom[0], CrownsFrom[1], distance).toVar();
+		const under = smoothstep(2, 7, room).toVar();
+
+		If(crowned.lessThan(1), () => {
+			const leaves = toLinear(groundTexture(land, 5, ground, 2.6).rgb).toVar();
+			const patches = groundNoise(at.div(7)).mul(0.6).add(groundNoise(at.div(1.7).add(19)).mul(0.4));
+			const mossy = smoothstep(0.5, 0.75, patches);
+			const humus = mix(leaves.mul(vec3(0.62, 0.52, 0.42)), leaves.g.mul(vec3(0.42, 0.6, 0.22)), mossy)
+				.mul(mix(float(1), float(0.6), under));
+			// Too far off for ferns and shrubs: the ground takes their color
+			const away = smoothstep(26, 62, distance).mul(0.88);
+			const green = vec3(0.052, 0.078, 0.022).mul(groundNoise(at.div(1.1)).mul(0.7).add(groundNoise(at.div(4.3)).mul(0.6)).add(0.25))
+				.mul(mix(float(1), float(0.55), under));
+
+			color.assign(mix(humus, green, away));
+		});
+
+		If(crowned.greaterThan(0), () => {
+			const crowns = canopy.crowns(at, up, pixel);
+
+			color.assign(mix(color, crowns.colour.mul(mix(float(0.4), float(1), crowns.lit)), crowned));
+			normal.assign(mix(up, crowns.normal, crowned).normalize());
+		});
+	});
+
+	return {color, amount, normal};
+}

@@ -6,7 +6,7 @@ import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import {buildBagModel, buildCarModel, buildRiderModel} from "../world/street/vehicleModels";
+import {buildCarModel, buildRiderModel} from "../world/street/vehicleModels";
 import MathUtils from "~/lib/math/MathUtils";
 import {CarColors, createLane, drive, isOnRoad, Lane, place, RoadLine, ScooterKinds, unpackRoads} from "../../lib/game/traffic";
 import {DAY} from "../../street/story";
@@ -18,6 +18,8 @@ const MaxViewHeight = 400;
 const ViewRadius = 180;
 const LookEvery = 1;
 const MaxDeltaTime = 0.1;
+/** From the ground to the bottom of a bag that hangs from a hand, metres */
+const BagLift = 0.34;
 
 export default class StreetSystem extends System {
 	private objects: Map<string, GenericInstancedObject> = null;
@@ -50,7 +52,8 @@ export default class StreetSystem extends System {
 		}
 
 		add('rider', buildRiderModel());
-		add('bag', buildBagModel());
+		const bag = add('bag', ModelManager.getEmptyModel('shoppingBag'));
+		ModelManager.loadExactColors('shoppingBag').then(model => bag.setModel(model)).catch(e => console.error(e));
 		const scooters = Array.from({length: ScooterKinds}, (_, i) => add(`scooter${i}`, ModelManager.getEmptyModel('scooter')));
 		ModelManager.loadScooters()
 			.then(models => scooters.forEach((object, i) => object.setModel(models[i])))
@@ -135,11 +138,11 @@ export default class StreetSystem extends System {
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
-		const put = (name: string, px: number, pz: number, heading: number): void => {
+		const put = (name: string, px: number, pz: number, heading: number, lift: number = 0): void => {
 			const height = heights.getHeightGlobalInterpolated(px, pz, true);
 
 			if (height !== null && Math.hypot(px - x, pz - z) < ViewRadius * scale) {
-				lists.get(name).push(px - originX, height, pz - originZ, scale, heading);
+				lists.get(name).push(px - originX, height + lift * scale, pz - originZ, scale, heading);
 			}
 		};
 
@@ -163,7 +166,7 @@ export default class StreetSystem extends System {
 		}
 
 		for (const {x: px, z: pz, heading} of visible ? people.bags : []) {
-			put('bag', px, pz, heading);
+			put('bag', px, pz, heading, BagLift);
 		}
 
 		for (const [name, object] of this.objects) {

@@ -1,6 +1,7 @@
 import modelList from '~/resources/models.json';
 import houseParts from '~/resources/houseParts.json';
 import libraryTextures from '~/resources/libraryTextures.json';
+import libraryFiles from '~/resources/libraryFiles.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
@@ -28,20 +29,25 @@ const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 const Textures = libraryTextures.files as Record<string, string>;
+/** Files asked for by their path in the library, and their bundled copies */
+const Files = libraryFiles as Record<string, string>;
 
 /**
- * Models come from meshmoor through R2, so they can be changed without deploying this app.
- * If R2 can't be reached, the copies bundled with the app are used.
+ * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
+ * If R2 can't be reached, the copies bundled with the app are used. That is never quiet: a file the library
+ * does not have is an error on the console, or nobody would notice that the live site shows old copies (#270).
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
+	private isListLoaded: boolean = false;
+	private readonly missing: Set<string> = new Set();
 	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
 	public ready: Promise<void> = Promise.resolve();
 	private textureList: Promise<Record<string, string>> = null;
 
 	public connect(): void {
 		this.ready = this.fetchFileList().catch(e => {
-			console.warn('Model library is not available, using bundled models', e);
+			console.error('Model library is not available, using bundled copies of everything', e);
 		});
 	}
 
@@ -79,6 +85,10 @@ export default new class ModelLibrary {
 
 		const remote = this.files[path] ?? (await this.textureList)[path];
 
+		if (!remote) {
+			this.reportMissing(path);
+		}
+
 		return remote ? [`${LibraryURL}o/${remote}`, local] : [local];
 	}
 
@@ -95,7 +105,12 @@ export default new class ModelLibrary {
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
 		await this.ready;
 
-		for (const url of this.getURLs(file)) {
+		return ModelLibrary.loadFirst(this.getURLs(file), name, parseGLB);
+	}
+
+	/** The first of the addresses that works. An unreadable file counts as one that is not there */
+	private static async loadFirst<T>(urls: string[], name: string, read: (data: ArrayBuffer) => T): Promise<T> {
+		for (const url of urls) {
 			try {
 				const response = await fetch(url);
 
@@ -103,13 +118,13 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return parseGLB(await response.arrayBuffer());
+				return read(await response.arrayBuffer());
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}
 		}
 
-		throw new Error(`Failed to load model ${name}`);
+		throw new Error(`Failed to load ${name}`);
 	}
 
 	/** A part of the townhouses: no size is known for these, they are only used to build whole houses */
@@ -118,43 +133,47 @@ export default new class ModelLibrary {
 	}
 
 	/**
-	 * A file that is only in the library, by its path there
+	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
 	 * @param ref take it from this commit of the library instead of the one all models are pinned to
 	 */
 	public async loadRemote(path: string, ref?: string): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const files = ref ? await this.fetchPinnedList(ref) : this.files;
-		const file = files[path];
+		const files = ref ? await this.fetchPinnedList(ref).catch((): Record<string, string> => null) : this.files;
 
-		if (!file) {
-			throw new Error(`Not in the model library: ${path}`);
-		}
-
-		const response = await fetch(`${LibraryURL}o/${file}`);
-
-		if (!response.ok) {
-			throw new Error(`${path}: ${response.status}`);
-		}
-
-		return response.arrayBuffer();
+		return this.loadFromList(path, files, ref ? files !== null : this.isListLoaded);
 	}
 
 	/** Like `loadRemote`, but from the newest list of the library: for files younger than the commit the models are pinned to */
 	public async loadNewest(path: string): Promise<ArrayBuffer> {
-		const file = (await this.fetchJSON('v/main.json', PatientTimeout)).files[path];
+		const list = await this.fetchJSON('v/main.json', PatientTimeout).catch((): {files: Record<string, string>} => null);
 
-		if (!file) {
-			throw new Error(`Not in the model library: ${path}`);
+		return this.loadFromList(path, list?.files, list !== null);
+	}
+
+	private loadFromList(path: string, files: Record<string, string>, isListLoaded: boolean): Promise<ArrayBuffer> {
+		const remote = files?.[path];
+		const local = Files[path];
+
+		if (!remote && isListLoaded) {
+			this.reportMissing(path);
 		}
 
-		const response = await fetch(`${LibraryURL}o/${file}`);
-
-		if (!response.ok) {
-			throw new Error(`${path}: ${response.status}`);
+		if (!local) {
+			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 
-		return response.arrayBuffer();
+		return ModelLibrary.loadFirst(
+			[remote && `${LibraryURL}o/${remote}`, local].filter(Boolean), path, data => data
+		);
+	}
+
+	/** Once for each file. When the whole list is missing, `connect` has said so already */
+	private reportMissing(path: string): void {
+		if (this.isListLoaded && !this.missing.has(path)) {
+			this.missing.add(path);
+			console.error(`Not in the model library, using the bundled copy: ${path}`);
+		}
 	}
 
 	/** The list of one commit never changes: asked for once, however many files are taken from it */
@@ -173,6 +192,10 @@ export default new class ModelLibrary {
 	private getURLs(file: LibraryFile): string[] {
 		const remote = this.files[file.path];
 
+		if (!remote) {
+			this.reportMissing(file.path);
+		}
+
 		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}
 
@@ -184,6 +207,7 @@ export default new class ModelLibrary {
 		}
 
 		this.files = (await this.fetchJSON(`r/${ref}.json`)).files;
+		this.isListLoaded = true;
 	}
 
 	private async fetchJSON(path: string, timeout: number = LibraryTimeout): Promise<any> {

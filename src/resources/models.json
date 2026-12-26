@@ -616,6 +616,20 @@
 				5.760000228881836,
 				1
 			]
+		},
+		"shoppingBag": {
+			"path": "styles/taiwan/lowpoly/handheld/shopping_bag.glb",
+			"local": "/models/shopping_bag.glb",
+			"min": [
+				-0.09927999973297119,
+				0.0,
+				-0.17204000055789948
+			],
+			"max": [
+				0.0945499986410141,
+				0.4569999873638153,
+				0.179749995470047
+			]
 		}
 	},
 	"images": {

@@ -4,10 +4,10 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 
 const Folder = 'styles/modern/realistic/vehicles/cars/';
 /** Commit of the library that has every file named in `lib/game/cars.ts` */
-const CarsRef = 'd559c0f75c4246260eefc98084c3118b2f9b95a8';
+const CarsRef = '34e4ae55b09c5e3fa470fb94c3d125c81145a151';
 
 /** What has the second paint of `Paint` in `lib/game/cars.ts`: names of materials in the library */
-export const AccentNames = ['Accent', 'Canvas', 'Box', 'Body'];
+export const AccentNames = ['Accent', 'Canvas', 'Box', 'Body', 'Drum'];
 
 /** The same car for close by, for the street, and for far away */
 export enum CarLevel {

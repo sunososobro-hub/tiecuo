@@ -107,6 +107,16 @@ export const CarKinds: CarKind[] = [
 		body: 'truck_garbage', share: 0.8, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
 		axles: [axle('truck_wheel', 0.9, 0.46, 2.62, 1.15), axle('truck_wheel', 0.965, 0.46, -1.3, 1.15, 0.65)]
 	}, {
+		body: 'truck_mixer', share: 0.8, from: RoadRank.Street, length: 7.99, width: 2.5,
+		paints: [[0x3F8681, 0xDCDDDA], [0xDCDDDA, 0xDCDDDA], [0xC9762B, 0xDCDDDA]],
+		axles: [
+			axle('truck_wheel', 1, 0.52, 3.15, 1.3), axle('truck_wheel', 1.065, 0.52, -1.12, 1.3, 0.715),
+			axle('truck_wheel', 1.065, 0.52, -2.48, 1.3, 0.715)
+		]
+	}, {
+		body: 'ambulance', share: 0.5, from: RoadRank.Lane, length: 5.59, width: 2, paints: [[0xDCDDDA, 0xCB1D1D]],
+		axles: [axle('service_wheel_small', 0.865, 0.335, 1.75), axle('service_wheel_small', 0.865, 0.335, -1.55)]
+	}, {
 		body: 'police_car', share: 0.8, from: RoadRank.Lane, length: 4.9, width: 1.86, paints: [[0xDCDDDA, 0x1D45AE]],
 		axles: [axle('service_wheel_small', 0.775, 0.335, 1.4), axle('service_wheel_small', 0.775, 0.335, -1.4)]
 	}, {

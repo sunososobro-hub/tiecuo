@@ -54,7 +54,10 @@ export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: an
 	for (const {start, count: size, image, material} of model.parts) {
 		const own = model.indices.subarray(start, start + size);
 		const {color, roughness, metalness, isBlended, name} = material;
-		const numbers = [AccentNames.includes(name) ? Stuff.Accent : Stuff[name as keyof typeof Stuff] ?? Stuff.Plain, roughness * 255, metalness * 255, image ? 255 : 0];
+		// The lamps for driving backwards are of the same material
+		const isReverse = name === 'Headlight' && model.position[own[0] * 3 + 2] < 0;
+		const stuff = isReverse ? Stuff.Plain : AccentNames.includes(name) ? Stuff.Accent : Stuff[name as keyof typeof Stuff];
+		const numbers = [stuff ?? Stuff.Plain, roughness * 255, metalness * 255, image ? 255 : 0];
 		const rgba = [...color.slice(0, 3).map(linearToSRGB), color[3]].map(value => Math.round(value * 255));
 
 		for (const i of own) {

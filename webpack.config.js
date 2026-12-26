@@ -55,6 +55,7 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library')},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},

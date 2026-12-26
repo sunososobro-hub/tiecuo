@@ -1,5 +1,6 @@
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import RoadSpace, {Point} from "~/lib/game/roadSpace";
+import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 
 // The one gate every standing thing of a tile goes through (#267), whether it is a point of OpenStreetMap or was made
 // up here: what reaches onto a carriageway is pushed beside it, or left out when there is no room
@@ -16,6 +17,9 @@ const Clearances: Partial<Record<Tile3DInstanceType, number>> = {
 	sculpture: 2, windTurbine: 4, towerCrane: 4, trackedCrane: 4, transmissionTower: 5
 };
 const DefaultClearance = 0.5;
+/** Plants of a wood or an orchard: one that is moved needs this much room to the others, or it is left out */
+const Plants = new Set<Tile3DInstanceType>(['tree', 'shrubbery', 'betelPalm', 'banana']);
+const PlantGap = 2;
 /** Turned to look at the road again once moved */
 const FacingRoad = new Set<Tile3DInstanceType>([
 	'bench', 'picnicTable', 'busStop', 'memorial', 'statueSmall', 'statueBig', 'sculpture'
@@ -36,6 +40,18 @@ export default async function keepOffRoads(
 	heights: (positions: Float64Array) => Promise<Float64Array>
 ): Promise<Tile3DInstance[]> {
 	const moved: {instance: Tile3DInstance; to: Point}[] = [];
+	// Where the plants stand that need no moving, so that the moved ones do not crowd the roadside
+	const planted = new Grid<Point>();
+	const plant = (p: Point): void => planted.add(p, p[0], p[1], p[0], p[1]);
+	const isCrowded = ([x, z]: Point): boolean => Array.from(planted.find(x - PlantGap, z - PlantGap, x + PlantGap, z + PlantGap))
+		.some(other => Math.hypot(other[0] - x, other[1] - z) < PlantGap);
+
+	for (const {instanceType, x, z} of instances) {
+		if (Plants.has(instanceType) && space.gap(x / scale, z / scale) >= getClearance(instanceType)) {
+			plant([x / scale, z / scale]);
+		}
+	}
+
 	const kept = instances.filter(instance => {
 		const radius = getClearance(instance.instanceType);
 
@@ -46,11 +62,23 @@ export default async function keepOffRoads(
 		const [x, z] = [instance.x / scale, instance.z / scale];
 		const to = space.place(x, z, radius);
 
-		if (to && (to[0] !== x || to[1] !== z)) {
+		if (!to) {
+			return false;
+		}
+
+		if (to[0] !== x || to[1] !== z) {
+			if (Plants.has(instance.instanceType)) {
+				if (isCrowded(to)) {
+					return false;
+				}
+
+				plant(to);
+			}
+
 			moved.push({instance, to});
 		}
 
-		return to !== null;
+		return true;
 	});
 
 	if (moved.length === 0) {

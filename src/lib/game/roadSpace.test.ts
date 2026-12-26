@@ -44,3 +44,14 @@ it('moves instances with their height, turns a bus stop to the road and leaves w
 	expect(stop.rotation).toBeCloseTo(-Math.PI / 2);
 	expect([wire.x, scooter.x]).toEqual([2, 2]);
 });
+
+it('leaves out a moved plant that would stand in another', async () => {
+	const tree = (x: number, z: number): Tile3DInstance => ({type: 'instance', instanceType: 'betelPalm', x, y: 0, z});
+	// two on the road that would land on the same spot, and one already standing by another spot
+	const kept = await keepOffRoads(
+		[tree(1, 0), tree(2, 0), tree(3, 20), tree(4.6, 20)], new RoadSpace([road]), 1,
+		async p => new Float64Array(p.length / 2)
+	);
+
+	expect(kept.map(t => t.z)).toEqual([0, 20]);
+});

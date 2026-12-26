@@ -626,4 +626,45 @@ export default class WalkCollision {
 
 		return point;
 	}
+
+	/** Whether a straight line between two points, `y` in map height, meets no wall. Doors count the way they stand */
+	public isClear(from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}): boolean {
+		let isClear = true;
+
+		this.forEachNear(from.x, from.z, this.tileSize / 2, (grid, ax, az) => {
+			const dx = to.x - from.x;
+			const dz = to.z - from.z;
+			const steps = Math.ceil(Math.hypot(dx, dz) / (CellSize / 4)) || 1;
+			const walls = new Set<Wall>();
+
+			for (let i = 0; i <= steps; i++) {
+				const key = getKey(Math.floor((ax + dx * i / steps) / CellSize), Math.floor((az + dz * i / steps) / CellSize));
+
+				grid.walls.get(key)?.forEach(wall => walls.add(wall));
+			}
+
+			for (const {ax: wx, az: wz, bx, bz, bottom, top, door} of walls) {
+				if (!isClear || door && door.state.isOpen !== door.whenOpen) {
+					continue;
+				}
+
+				const ex = bx - wx;
+				const ez = bz - wz;
+				const cross = dx * ez - dz * ex;
+
+				if (Math.abs(cross) < 1e-9) {
+					continue;
+				}
+
+				// how far along the line, and how far along the wall
+				const along = ((wx - ax) * ez - (wz - az) * ex) / cross;
+				const across = ((wx - ax) * dz - (wz - az) * dx) / cross;
+				const y = from.y + (to.y - from.y) * along;
+
+				isClear = !(along > 0 && along < 1 && across >= 0 && across <= 1 && y > bottom && y < top);
+			}
+		});
+
+		return isClear;
+	}
 }

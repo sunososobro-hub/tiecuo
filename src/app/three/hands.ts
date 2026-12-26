@@ -1,13 +1,39 @@
 import * as THREE from 'three/webgpu';
-import {attribute, texture, uv, vec4} from 'three/tsl';
+import {atan, attribute, cos, float, length, max, pow, smoothstep, texture, uniform, uv, vec3, vec4} from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
-import {HandPart} from "~/app/systems/HandsSystem";
+import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import {toLinear} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /** The view of the hands is their own, as in the old engine (handProjection.ts). Degrees */
 const Fov = 52;
 const UprightFov = 62;
+
+/** The fire at the muzzle, across, metres; and how much light it throws on the hands */
+const FlashSize = 0.3;
+const FlashLight = 1.6;
+
+/** A star of fire that faces the eyes: white in the middle, yellow, then nothing. Another star for every shot */
+function createFlash(strength: any, turn: any): any {
+	const place = uv().sub(0.5).mul(2);
+	const away = length(place);
+	const angle = atan(place.y, place.x).add(turn);
+	const points = pow(cos(angle.mul(2.5)).abs(), float(3)).mul(0.55).add(pow(cos(angle.mul(3.5).add(1.3)).abs(), float(6)).mul(0.35)).add(0.22);
+	const fire = max(float(0), float(1).sub(away.div(points.mul(strength.mul(0.4).add(0.6)))));
+	const core = float(1).sub(smoothstep(0, 0.28, away));
+	const material = new THREE.MeshBasicNodeMaterial({
+		transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+	});
+
+	material.colorNode = vec4(vec3(1, 0.62, 0.22).mul(fire.mul(2.2)).add(vec3(1, 0.93, 0.75).mul(core.mul(1.6))).mul(strength), 1);
+
+	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FlashSize, FlashSize), material);
+
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 1;
+
+	return mesh;
+}
 
 /** The player's own hands: drawn last, in the space of the eyes, so that no wall is ever in front of them */
 export default function createHands(context: ThreeContext): ThreePart {
@@ -18,9 +44,16 @@ export default function createHands(context: ThreeContext): ThreePart {
 	const meshes: Map<HandPart['object'], any> = new Map();
 	const toEyes = new THREE.Quaternion();
 
-	scene.add(sun, sun.target, skyLight);
+	const strength = uniform(0);
+	const turn = uniform(0);
+	const flash = createFlash(strength, turn);
+	const flashLight = new THREE.PointLight(0xffb060, 0, 3);
+	let wasFlashing = false;
 
-	const createMesh = (object: HandPart['object']): any => {
+	flash.visible = false;
+	scene.add(sun, sun.target, skyLight, flash, flashLight);
+
+	const createMesh = ({object, roughness}: HandPart): any => {
 		const {position, normal, uv: place, color, indices} = object.model;
 		const geometry = new THREE.BufferGeometry();
 
@@ -35,7 +68,7 @@ export default function createHands(context: ThreeContext): ThreePart {
 		picture.flipY = false;
 		picture.needsUpdate = true;
 
-		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.8});
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
 
 		material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
 
@@ -61,12 +94,14 @@ export default function createHands(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			for (const {object, matrix} of hands) {
+			for (const part of hands) {
+				const {object, matrix} = part;
+
 				if (!object.model) {
 					continue;
 				}
 
-				const mesh = meshes.get(object) ?? createMesh(object);
+				const mesh = meshes.get(object) ?? createMesh(part);
 
 				mesh.visible = true;
 				mesh.matrix.fromArray(matrix.values);
@@ -90,6 +125,23 @@ export default function createHands(context: ThreeContext): ThreePart {
 			skyLight.groundColor.copy(context.skyLight.groundColor);
 			skyLight.intensity = context.skyLight.intensity;
 			skyLight.position.set(0, 1, 0).applyQuaternion(toEyes);
+
+			const fire = context.systemManager.getSystem(HandsSystem).flash;
+
+			if (fire && !wasFlashing) {
+				turn.value = Math.random() * Math.PI * 2;
+			}
+
+			wasFlashing = !!fire;
+			flash.visible = wasFlashing;
+			strength.value = fire?.strength ?? 0;
+			flashLight.intensity = strength.value * FlashLight;
+
+			if (fire) {
+				const [x, y, z] = Array.from(fire.matrix.values).slice(12, 15);
+				flash.position.set(x, y, z);
+				flashLight.position.set(x, y + 0.05, z + 0.05);
+			}
 
 			context.renderer.clearDepth();
 			context.renderer.render(scene, camera);

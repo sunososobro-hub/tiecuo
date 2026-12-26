@@ -6,6 +6,7 @@ import {measure} from "~/app/three/timing";
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
+	isForestDense: boolean;
 }
 
 export default class MapWorker {

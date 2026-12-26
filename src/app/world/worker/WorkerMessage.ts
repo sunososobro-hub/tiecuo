@@ -9,6 +9,7 @@ export namespace WorkerMessage {
 		tile: [number, number];
 		overpassEndpoint?: string;
 		isTerrainHeightEnabled?: boolean;
+		isForestDense?: boolean;
 		height?: Float64Array;
 	}
 

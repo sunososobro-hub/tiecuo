@@ -119,7 +119,11 @@ module.exports = (env, argv) => ([{
 	resolve: {
 		extensions: ['.ts', '.js', '.tsx'],
 		alias: {
-			'~': path.resolve(__dirname, 'src')
+			'~': path.resolve(__dirname, 'src'),
+			// the map's new engine; /street/ keeps the older three.js it was made with
+			'three/webgpu$': 'three-webgpu/webgpu',
+			'three/tsl$': 'three-webgpu/tsl',
+			'three/addons': 'three-webgpu/addons'
 		},
 		fallback: {
 			url: require.resolve('url'),

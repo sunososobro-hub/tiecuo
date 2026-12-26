@@ -17,7 +17,7 @@ export interface Marking {
 }
 
 const CrossingClasses = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential']);
-const BarLength = 3;
+export const BarLength = 3;
 const BarWidth = 0.4;
 const BarStep = 0.9;
 const EdgeGap = 0.3;

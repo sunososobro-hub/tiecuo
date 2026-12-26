@@ -1,7 +1,7 @@
 import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseOutline, getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -23,7 +23,11 @@ const FlowerPotBox = [0.36, 0.36, 0.72] as const;
 const BetelPalmBox = [0.15, 0.15, 9.8] as const;
 const BananaBox = [0.2, 0.2, 1.8] as const;
 const TrunkBox = [0.2, 0.2, 4] as const;
-const Boxes: Record<string, readonly [number, number, number]> = {utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox};
+/** The cones can be walked over */
+const Boxes: Record<string, readonly [number, number, number]> = {
+	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox,
+	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
+};
 /** Farther than this from a building nothing stands in the way of its door, in meters */
 const ObstacleReach = 4;
 const SearchStep = 0.5;
@@ -239,6 +243,9 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 
+	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
+	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
 	}
 
@@ -441,7 +448,8 @@ export default class WalkCollision {
 				const interior = openBuilding(
 					tile.extrudedMesh.data, start, size, worldGround,
 					getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
-					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2))
+					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
+					building.id
 				);
 
 				building.done = true;
@@ -496,6 +504,7 @@ export default class WalkCollision {
 				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
 				addFurniture(grid, room);
 
+				room.shell = getPartHouseShell(x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
 				room.floor = getStandingFloor(x, z, scale, rotation);
 				tile.interiors.push(room);
 			}
@@ -691,6 +700,17 @@ export default class WalkCollision {
 			point.x = tile.position.x + px;
 			point.z = tile.position.z + pz;
 		});
+
+		for (const trunk of this.getTrunks(point.x, point.z, 1)) {
+			const [dx, dz] = [point.x - trunk.x, point.z - trunk.z];
+			const distance = Math.hypot(dx, dz);
+			const apart = trunk.radius + radius;
+
+			if (distance > 1e-6 && distance < apart) {
+				point.x += dx / distance * (apart - distance);
+				point.z += dz / distance * (apart - distance);
+			}
+		}
 
 		return point;
 	}

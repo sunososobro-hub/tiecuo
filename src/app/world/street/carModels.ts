@@ -6,8 +6,6 @@ const Folder = 'styles/modern/realistic/vehicles/cars/';
 /** These are older than that folder: one up */
 const OlderFolder = 'styles/modern/realistic/vehicles/';
 const OlderNames = ['pickup_body', 'offroad_wheel'];
-/** Commit of the library that has every file named in `lib/game/cars.ts` */
-const CarsRef = '34e4ae55b09c5e3fa470fb94c3d125c81145a151';
 
 /** What has the second paint of `Paint` in `lib/game/cars.ts`: names of materials in the library */
 export const AccentNames = ['Accent', 'Canvas', 'Box', 'Body', 'Drum'];
@@ -29,9 +27,12 @@ export function getWheels({at: [x, y, z], inner}: Axle): {at: [number, number, n
 	]);
 }
 
-/** @param name body or wheel in `lib/game/cars.ts` */
+/**
+ * Only the far version has a copy in the game, for when the library cannot be reached: all of them would be 100 MB
+ * @param name body or wheel in `lib/game/cars.ts`
+ */
 export default async function loadCarModel(name: string, level: CarLevel): Promise<GLBGeometry> {
 	const folder = OlderNames.includes(name) ? OlderFolder : Folder;
 
-	return parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, CarsRef));
+	return parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, level !== CarLevel.Far));
 }

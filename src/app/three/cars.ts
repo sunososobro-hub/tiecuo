@@ -212,19 +212,21 @@ class Cars implements ThreePart {
 		const [paint, accent] = this.paints[car.kind][car.paint];
 
 		const shown = this.getPiece(body, level);
+		const wheels = axles.map(({wheel}) => this.getPiece(wheel, level));
 
-		if (!shown) {
+		// not before it has its wheels
+		if (!shown || wheels.includes(undefined)) {
 			return;
 		}
 
 		shown.add(place, scale, turned, paint, isDriven, accent);
 		this.undersides.add(place.clone().setY(y + 0.03), scale, turned, paint, isDriven, this.sizes[car.kind]);
 
-		for (const axle of axles) {
+		for (const [i, axle] of axles.entries()) {
 			const {size = 1} = axle;
-			const piece = this.getPiece(axle.wheel, level);
+			const piece = wheels[i];
 
-			for (const {at, isTurned} of piece ? getWheels(axle) : []) {
+			for (const {at, isTurned} of getWheels(axle)) {
 				const spot = new THREE.Vector3(...at).multiplyScalar(scale).applyQuaternion(turned).add(place);
 				// It rolls over the road without slipping
 				const spin = car.s / at[1] % (2 * Math.PI);

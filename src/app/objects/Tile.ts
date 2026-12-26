@@ -53,6 +53,8 @@ export default class Tile extends Object3D {
 	public readonly nonHomes: Set<number> = new Set();
 	/** Where cars drive, see `unpackRoads` */
 	public roads: Float32Array = null;
+	/** Where the wood stands, see `forestRoom.ts`; null without one */
+	public forestRoom: Uint8Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -99,6 +101,7 @@ export default class Tile extends Object3D {
 	public load(buffers: Tile3DBuffers, instancedObjects: Map<string, InstancedObject>): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
 		this.roads = buffers.roads;
+		this.forestRoom = buffers.forestRoom;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

@@ -291,6 +291,90 @@
   "url": "/textures/buildings/facades/window0_glow.webp",
   "type": "image"
  },
+ "facadeStoneWallDiffuse": {
+  "url": "/textures/buildings/facades/stone_wall_diffuse.webp",
+  "type": "image"
+ },
+ "facadeStoneWallNormal": {
+  "url": "/textures/buildings/facades/stone_wall_normal.webp",
+  "type": "image"
+ },
+ "facadeStoneWallMask": {
+  "url": "/textures/buildings/facades/stone_wall_mask.webp",
+  "type": "image"
+ },
+ "facadeStoneWindowDiffuse": {
+  "url": "/textures/buildings/facades/stone_window_diffuse.webp",
+  "type": "image"
+ },
+ "facadeStoneWindowNormal": {
+  "url": "/textures/buildings/facades/stone_window_normal.webp",
+  "type": "image"
+ },
+ "facadeStoneWindowMask": {
+  "url": "/textures/buildings/facades/stone_window_mask.webp",
+  "type": "image"
+ },
+ "nearGlassDiffuse": {
+  "url": "/textures/buildings/facades/glass_near_diffuse.webp",
+  "type": "image"
+ },
+ "nearGlassNormal": {
+  "url": "/textures/buildings/facades/glass_near_normal.webp",
+  "type": "image"
+ },
+ "nearGlassMask": {
+  "url": "/textures/buildings/facades/glass_near_mask.webp",
+  "type": "image"
+ },
+ "nearStoneWallDiffuse": {
+  "url": "/textures/buildings/facades/stone_wall_near_diffuse.webp",
+  "type": "image"
+ },
+ "nearStoneWallNormal": {
+  "url": "/textures/buildings/facades/stone_wall_near_normal.webp",
+  "type": "image"
+ },
+ "nearStoneWallMask": {
+  "url": "/textures/buildings/facades/stone_wall_near_mask.webp",
+  "type": "image"
+ },
+ "nearStoneWindowDiffuse": {
+  "url": "/textures/buildings/facades/stone_window_near_diffuse.webp",
+  "type": "image"
+ },
+ "nearStoneWindowNormal": {
+  "url": "/textures/buildings/facades/stone_window_near_normal.webp",
+  "type": "image"
+ },
+ "nearStoneWindowMask": {
+  "url": "/textures/buildings/facades/stone_window_near_mask.webp",
+  "type": "image"
+ },
+ "nearTileWallDiffuse": {
+  "url": "/textures/buildings/facades/tile_wall_near_diffuse.webp",
+  "type": "image"
+ },
+ "nearTileWallNormal": {
+  "url": "/textures/buildings/facades/tile_wall_near_normal.webp",
+  "type": "image"
+ },
+ "nearTileWallMask": {
+  "url": "/textures/buildings/facades/tile_wall_near_mask.webp",
+  "type": "image"
+ },
+ "nearTileWindowDiffuse": {
+  "url": "/textures/buildings/facades/tile_window_near_diffuse.webp",
+  "type": "image"
+ },
+ "nearTileWindowNormal": {
+  "url": "/textures/buildings/facades/tile_window_near_normal.webp",
+  "type": "image"
+ },
+ "nearTileWindowMask": {
+  "url": "/textures/buildings/facades/tile_window_near_mask.webp",
+  "type": "image"
+ },
  "window1Glow": {
   "url": "/textures/buildings/facades/window1_glow.webp",
   "type": "image"

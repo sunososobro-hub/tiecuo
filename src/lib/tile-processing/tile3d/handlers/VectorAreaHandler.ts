@@ -10,7 +10,6 @@ import Vec2 from "~/lib/math/Vec2";
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
-import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import Tile3DMultipolygon, {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Config from "~/app/Config";
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -595,19 +594,7 @@ export default class VectorAreaHandler implements Handler {
 			builder.getTerrainMaskGeometry()
 		];
 
-		if (this.descriptor.label) {
-			const pole = this.getMultipolygon().getPoleOfInaccessibility();
-			const ironRoofHeight = this.ironRoof ? this.ironRoof.wallHeight + this.ironRoof.gableHeight : 0;
-			const height = facadeMinHeight + this.descriptor.buildingHeight + ironRoofHeight + 5;
-			const labelFeature: Tile3DLabel = {
-				type: 'label',
-				position: [pole.x, height, pole.y],
-				priority: pole.z,
-				text: this.descriptor.label
-			};
-
-			features.push(labelFeature);
-		}
+		// No names over buildings (#187): OpenStreetMap names show brands. The label still keeps named buildings from being replaced
 
 		return features;
 	}

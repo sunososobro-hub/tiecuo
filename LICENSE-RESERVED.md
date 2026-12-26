@@ -38,7 +38,7 @@
 | 劇情文字 | `src/app/systems/PeopleSystem.ts` | 遊戲中跳出的事件訊息 |
 | 劇情文字 | `src/street/street.js` | 樣品街的敘事句子（不含按鈕和操作說明） |
 | 名稱 | README、網頁標題、載入畫面等處的《鐵皮末日》 | 名稱本身 |
-| logo | `src/resources/images/favicon.png` | 網站小圖（目前沒有正式 logo，先算它） |
+| logo | `src/resources/images/favicon.png` | 網站小圖（Gemini 生成，so 哥選定） |
 
 招牌角色、音樂、主視覺：倉庫裡目前沒有這類檔案。主角模型在 meshmoor，是 CC0；`src/app/world/people/characters.ts` 只寫路徑。音效是程式合成的，不是音樂。`shots/`、`docs/shots/` 是開發截圖，不是主視覺。
 

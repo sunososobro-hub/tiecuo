@@ -1,0 +1,77 @@
+import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import RoadSpace, {Point} from "~/lib/game/roadSpace";
+
+// The one gate every standing thing of a tile goes through (#267), whether it is a point of OpenStreetMap or was made
+// up here: what reaches onto a carriageway is pushed beside it, or left out when there is no room
+
+/**
+ * Things that are on a road by right, or do not stand on the ground: wires overhead, boards and houses (the outline of
+ * a house is the map's own), scooters parked at the roadside
+ */
+const Exempt = /^(wire|house|shopSign|scooter)/;
+/** How far from a road's edge the middle of a thing stays, metres. A type not listed gets `DefaultClearance` */
+const Clearances: Partial<Record<Tile3DInstanceType, number>> = {
+	hydrant: 0.35, utilityPole: 0.3, flowerPot: 0.35, tree: 0.5, shrubbery: 0.6, betelPalm: 0.5, banana: 1,
+	adColumn: 0.7, bench: 1, picnicTable: 1.2, busStop: 1.2, memorial: 1, statueSmall: 1, statueBig: 2,
+	sculpture: 2, windTurbine: 4, towerCrane: 4, trackedCrane: 4, transmissionTower: 5
+};
+const DefaultClearance = 0.5;
+/** Turned to look at the road again once moved */
+const FacingRoad = new Set<Tile3DInstanceType>([
+	'bench', 'picnicTable', 'busStop', 'memorial', 'statueSmall', 'statueBig', 'sculpture'
+]);
+
+export function getClearance(type: Tile3DInstanceType): number | null {
+	return Exempt.test(type) ? null : Clearances[type] ?? DefaultClearance;
+}
+
+/**
+ * `space` is in metres; instances are in map units, `scale` of them to a metre. Moved ones take the height of their
+ * new spot. `heights` wants x, z pairs in map units and answers in metres
+ */
+export default async function keepOffRoads(
+	instances: Tile3DInstance[],
+	space: RoadSpace,
+	scale: number,
+	heights: (positions: Float64Array) => Promise<Float64Array>
+): Promise<Tile3DInstance[]> {
+	const moved: {instance: Tile3DInstance; to: Point}[] = [];
+	const kept = instances.filter(instance => {
+		const radius = getClearance(instance.instanceType);
+
+		if (radius === null) {
+			return true;
+		}
+
+		const [x, z] = [instance.x / scale, instance.z / scale];
+		const to = space.place(x, z, radius);
+
+		if (to && (to[0] !== x || to[1] !== z)) {
+			moved.push({instance, to});
+		}
+
+		return to !== null;
+	});
+
+	if (moved.length === 0) {
+		return kept;
+	}
+
+	const found = await heights(new Float64Array(moved.flatMap(({instance, to}) =>
+		[instance.x, instance.z, to[0] * scale, to[1] * scale])));
+
+	moved.forEach(({instance, to}, i) => {
+		// What stood above the ground stays as far above it
+		instance.y += (found[i * 2 + 1] - found[i * 2]) * scale;
+		instance.x = to[0] * scale;
+		instance.z = to[1] * scale;
+
+		const road = FacingRoad.has(instance.instanceType) && space.nearest(...to);
+
+		if (road) {
+			instance.rotation = -Math.atan2(road[1] - to[1], road[0] - to[0]) + Math.PI / 2;
+		}
+	});
+
+	return kept;
+}

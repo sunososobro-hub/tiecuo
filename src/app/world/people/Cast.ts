@@ -301,7 +301,7 @@ export default class Cast {
 
 			costume = {
 				mesh: worn.mesh,
-				color: isCareful ? (worn as PersonBody).gloved : tint ? tinted(worn.mesh.color, tint) : undefined,
+				color: isCareful ? (worn as PersonBody).gloved : tint && worn.mesh.color ? tinted(worn.mesh.color, tint) : undefined,
 				picture: 'picture' in body ? body.picture :
 					isCareful ? this.masked : clothes.startsWith('dead') ? this.deadPicture : this.people.picture,
 				...('relief' in body ? {farther: body.farther, relief: body.relief, surface: body.surface} : {})

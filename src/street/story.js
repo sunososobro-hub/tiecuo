@@ -33,7 +33,19 @@ export const LINES = {
 };
 
 export const stage = time => time < 55 ? 0 : time < DAY ? 1 : 2;
-export const clock = time => { const day = Math.floor(time / DAY), m = Math.floor(OPEN + (time % DAY) / DAY * (CLOSE - OPEN)); return `第 ${day + 1} 天 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+// Day one is an ordinary 08:00-18:00. From day two each day starts at night (the first
+// NightShare of it, src/lib/game/night.ts), so the clock runs 19:00-05:00 through the
+// dark and 05:00-19:00 through the light, continuous across the day boundary (#404).
+export const NIGHT_SHARE = 0.3, DUSK = 19 * 60, DAWN = 5 * 60;
+export const clock = time => {
+	const day = Math.floor(time / DAY), f = (time % DAY) / DAY;
+	let m;
+	if (day === 0) m = OPEN + f * (CLOSE - OPEN);
+	else if (f < NIGHT_SHARE) m = DUSK + f / NIGHT_SHARE * (24 * 60 - DUSK + DAWN);
+	else m = DAWN + (f - NIGHT_SHARE) / (1 - NIGHT_SHARE) * (DUSK - DAWN);
+	m = Math.floor(m) % (24 * 60);
+	return `第 ${day + 1} 天 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
 
 /** @param on {news(kind, text, clock), event(name)}  @param start seconds already played: what happened before is in `read` but not told again */
 export function createStory(on, start = 0) {

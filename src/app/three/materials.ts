@@ -240,8 +240,9 @@ export default class MapMaterials {
 			const cover = smoothstep(0.25, 0.75, patchy).mul(trodden.mul(-0.6).add(1)).mul(0.85).toVar();
 
 			const color = mix(earth, green, cover).mul(groundNoise(bent.div(43).add(5)).mul(0.2).add(0.9)).toVar();
-			const soilBump = groundTexture(land.texture, 3, ground, 2.7).xyz;
-			const bump = mix(soilBump, groundTexture(grass.texture, 1, ground, 4).xyz, cover).toVar();
+			// Once each: nobody sees bumps repeat
+			const soilBump = texture(land.texture, at.div(2.7)).depth(3).xyz;
+			const bump = mix(soilBump, texture(grass.texture, at.div(4)).depth(1).xyz, cover).toVar();
 
 			// Around houses and beside roads: concrete, then a wide way through bare earth and gravel to the land
 			If(usage.greaterThan(0), () => {

@@ -46,7 +46,7 @@ export interface ThreePart {
 	update?(deltaTime: number): void;
 	/** After the picture of the town, for what lies on top of it: render with `renderer`, which keeps what is there */
 	draw?(): void;
-	/** A tile has arrived. What is added to `group` is in tile coordinates (x north, z east) and goes away with it */
+	/** A tile has arrived; what lies on its ground (`projectedMesh`) is only there now. What is added to `group` is in tile coordinates (x north, z east) and goes away with it */
 	addTile?(tile: Tile, group: any): void;
 	/** Free geometries here; the group is already out of the scene */
 	removeTile?(tile: Tile, group: any): void;

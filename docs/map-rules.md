@@ -214,6 +214,24 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 抓漏：`tile3d/roadScan/roadScan.test.ts` 拿幾格真圖磚跑一遍，路面上有東西就不過。改前改後（左右；消防栓、公車站、檳榔園、試作區）：`docs/shots/267-off-road.jpg`（舊引擎）、`267-off-road-three.jpg`（新引擎，消防栓和試作區）。
 
+## 店家和公共建築
+
+圖上標了店家、銀行、車站等的點，擺 meshmoor 的整棟建築（#243），全台都有。改前改後：`docs/shots/243-before-after.jpg`、`docs/shots/243-kinds.jpg`。
+
+| 規則 | 現在的值 |
+|---|---|
+| 哪種點用哪款 | `lib/game/shopKinds.ts` 的表：要加一種，模型名加進 `tools/models.mjs`，尺寸和標籤寫進這張表。同一種有兩款的，照圖上的編號固定挑一款；兩大超商連鎖各固定一個顏色 |
+| 站在哪 | `lib/game/shopPlacing.ts`：點所在（或 12 公尺內最近）的房子，挑最靠路的那面牆，正面貼齊牆面。離路太近就往裡退，留成騎樓；同一棟好幾家就並排，排不下的不擺 |
+| 大樓 | 樓上留著，只把一樓挖出店的大小（`world/stores/cutTown.ts`、`lib/game/cutAway.ts`）。透天厝排也一樣，盡量跨兩戶 |
+| 小房子 | 不超過店基地 2.5 倍、又不比店高多少，整棟換掉。車站、消防隊、派出所、大賣場是 3 倍、24 公尺以下 |
+| 加油站、捷運出入口 | 只站在空地，面向路、不壓路；點在大房子裡就不擺 |
+| 什麼時候載 | 圖磚離鏡頭 200 公尺內才排，用到的模型才下載；一格最多 60 家 |
+
+- 模型抓 meshmoor 最新的一版，同檔名換新不用改這裡；尺寸有變要重跑 `node tools/library.mjs ../meshmoor`，並改 `shopKinds.ts` 的尺寸
+- 店可以走進騎樓、上得了地坪，牆會擋人；門還打不開
+- **圖磚現在只有**超商、超市（大賣場）、早餐店、派出所、藥局、五金雜貨這幾種點。其他的要在 `tools/map/profile.py` 多切一層 `shops`，切好就會自己出現（`lib/game/ownPlaces.ts` 已經會讀）
+- 抓漏：`tile3d/roadScan/roadScan.test.ts` 拿真圖磚擺一遍，壓到路或疊在一起就不過
+
 ## 盆栽
 
 面向道路（8 公尺內）的房子牆，約三面有一面擺一盆，離牆 0.45 公尺，不擺在路上或別的房子裡。數字在 `taiwan/pots.ts`。只在試作區（`app/world/story/trialArea.ts`）裡生效，owner 說可以再擴到全圖。
@@ -225,3 +243,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 ## 地圖上畫的小房子
 
 只在[試作區](test-area.md)：沒有任何標籤、輪廓約一到三戶透天大小（每戶寬 3.5～5.5 公尺、整排最多比零件窄 0.7 公尺、深 9～15 公尺、接近長方形、40 公尺內有路）的房子，換成零件蓋的透天，正面朝路。其他照舊。數字在 `taiwan/mappedHouses.ts`。
+
+## 工地（#199）
+
+全台。`construction`、`brownfield` 範圍和 `building=construction` 的建物，放一棟蓋到一半的鋼骨高樓：18×12 m、每層 3.2 m、14～16 層（資料樓層更高照資料，最多 40），下面防塵網、中間樓板、上面鋼架，外面圍籬、旁邊塔吊。整組不壓房子和馬路；放不下先拿掉塔吊，建物輪廓上的再拿掉圍籬，還放不下維持原樣。數字在 `taiwan/constructionSite.ts`，模型在 meshmoor `styles/taiwan/lowpoly/construction/`。

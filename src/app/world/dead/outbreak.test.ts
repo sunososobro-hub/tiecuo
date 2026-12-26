@@ -40,3 +40,28 @@ describe('a shot in the street', () => {
 		expect(fill()).toBe(4);
 	});
 });
+
+test('those who are brought stand in front and come closer; after a clearing nobody else comes until the next day', () => {
+	const outbreak = new Outbreak(1);
+	const around = {x: 0, z: 0, scale: 1, allows: (): boolean => true};
+
+	outbreak.gather(around as unknown as Around, 6);
+	outbreak.herd = [];
+	outbreak.isQuiet = true;
+	outbreak.gather(around as unknown as Around, 6);
+	expect(outbreak.herd).toHaveLength(0);
+
+	// looking towards +z
+	outbreak.bring(around, 5, Math.PI / 2);
+	expect(outbreak.herd).toHaveLength(5);
+
+	for (const {x, z, goal} of outbreak.herd) {
+		expect(z).toBeGreaterThan(5);
+		expect(Math.hypot(x, z)).toBeLessThan(15);
+		expect(goal).toMatchObject({x: 0, z: 0});
+	}
+
+	outbreak.reset();
+	outbreak.gather(around as unknown as Around, 6);
+	expect(outbreak.herd).toHaveLength(6);
+});

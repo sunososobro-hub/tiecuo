@@ -81,40 +81,62 @@ export function fillTriangle(
 	}
 }
 
-/** The land of one tile as cells, row by row from the south, west to east. What comes later in the buffers covers what came before */
-export function *drawLand(
-	mask: Float32Array, positions: Float32Array, textureIds: Uint8Array
-): Generator<void, Uint8Array> {
+/** The triangles on the ground of a tile, small enough to keep: the graphics card has the only other copy */
+export interface PackedLand {
+	/** Three times x and z for each triangle: hundredths of a cell, starting `PackedMargin` cells outside the tile */
+	corners: Uint16Array;
+	lands: Uint8Array;
+}
+
+const PackedMargin = 256;
+const PackedSteps = 65535 / (Cells + PackedMargin * 2);
+
+export function packLand(positions: Float32Array, textureIds: Uint8Array): PackedLand {
+	const all = Array.from({length: textureIds.length / 3}, (_, i) => getLand(textureIds[i * 3]));
+	const count = all.filter(land => land !== null).length;
+	const corners = new Uint16Array(count * 6);
+	const lands = new Uint8Array(count);
+	const pack = (meters: number): number =>
+		Math.max(0, Math.min(65535, Math.round((meters / CellSize + PackedMargin) * PackedSteps)));
+	let next = 0;
+
+	all.forEach((land, i) => {
+		if (land !== null) {
+			for (let corner = 0; corner < 3; corner++) {
+				corners[next * 6 + corner * 2] = pack(positions[(i * 3 + corner) * 3]);
+				corners[next * 6 + corner * 2 + 1] = pack(positions[(i * 3 + corner) * 3 + 2]);
+			}
+
+			lands[next++] = land;
+		}
+	});
+
+	return {corners, lands};
+}
+
+/** The land of one tile as cells, row by row from the south, west to east. What comes later covers what came before; `mask`: houses and roads, 0 to 1 */
+export function *drawLand(mask: Float32Array, {corners, lands}: PackedLand): Generator<void, Uint8Array> {
 	const cells = new Uint8Array(Cells * Cells);
+	const draw = (source: ArrayLike<number>, i: number, scale: number, offset: number, land: Land): void => fillTriangle(
+		cells, Cells, land,
+		source[i] * scale - offset, source[i + 1] * scale - offset, source[i + 2] * scale - offset,
+		source[i + 3] * scale - offset, source[i + 4] * scale - offset, source[i + 5] * scale - offset
+	);
 
-	for (let i = 0; i < mask.length; i += 6) {
-		const [ax, az, bx, bz, cx, cz] = mask.subarray(i, i + 6);
+	for (let i = 0; i < mask.length / 6; i++) {
+		draw(mask, i * 6, Cells, 0, Land.Built);
 
-		fillTriangle(
-			cells, Cells, Land.Built,
-			ax * Cells, az * Cells, bx * Cells, bz * Cells, cx * Cells, cz * Cells
-		);
-
-		if (i / 6 % TrianglesAtOnce === TrianglesAtOnce - 1) {
+		if (i % TrianglesAtOnce === TrianglesAtOnce - 1) {
 			yield;
 		}
 	}
 
 	yield;
 
-	for (let i = 0; i < textureIds.length; i += 3) {
-		const land = getLand(textureIds[i]);
+	for (let i = 0; i < lands.length; i++) {
+		draw(corners, i * 6, 1 / PackedSteps, PackedMargin, lands[i]);
 
-		if (land !== null) {
-			const [ax, , az, bx, , bz, cx, , cz] = positions.subarray(i * 3, i * 3 + 9);
-
-			fillTriangle(
-				cells, Cells, land,
-				ax / CellSize, az / CellSize, bx / CellSize, bz / CellSize, cx / CellSize, cz / CellSize
-			);
-		}
-
-		if (i / 3 % TrianglesAtOnce === TrianglesAtOnce - 1) {
+		if (i % TrianglesAtOnce === TrianglesAtOnce - 1) {
 			yield;
 		}
 	}

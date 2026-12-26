@@ -6,7 +6,7 @@ import plants from "~/app/objects/models/plantList";
 import BankGrowth from "~/app/three/bankGrowth";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
-import LandCover, {drawLand} from "~/app/three/landCover";
+import LandCover, {drawLand, PackedLand, packLand} from "~/app/three/landCover";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
@@ -22,7 +22,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const {scene, pivot, sun, quality, warmup, work, heights} = context;
 	const {TileSize} = Config;
 	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
-	const tiles: Map<Tile, boolean> = new Map();
+	const tiles: Map<Tile, {ground: PackedLand; isDrawn: boolean}> = new Map();
 	const middle = ({position}: Tile): [number, number] => [position.x + TileSize / 2, position.z + TileSize / 2];
 	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null);
 	const growth = new BankGrowth(land, height, (x, z) => {
@@ -102,22 +102,21 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const updateLand = (): void => {
 		const {x, z} = context.camera.position;
 
-		for (const [tile, isKnown] of tiles) {
+		for (const [tile, entry] of tiles) {
 			const [north, east] = middle(tile);
 			const distance = Math.max(Math.abs(north - pivot.x - x), Math.abs(east - pivot.y - z)) - TileSize / 2;
 
-			if (!isKnown && distance < LandReach) {
-				tiles.set(tile, true);
+			if (!entry.isDrawn && distance < LandReach) {
+				entry.isDrawn = true;
 				work.add(function *() {
-					const {positionBuffer, textureIdBuffer} = tile.projectedMesh.data;
-					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, positionBuffer, textureIdBuffer);
+					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
 
-					if (tiles.has(tile)) {
+					if (tiles.get(tile) === entry) {
 						land.setTile(north, east, tile.localId, cells);
 					}
 				}, {order: distance, key: `land${tile.localId}`});
-			} else if (isKnown && distance > LandReach + TileSize) {
-				tiles.set(tile, false);
+			} else if (entry.isDrawn && distance > LandReach + TileSize) {
+				entry.isDrawn = false;
 				work.drop(`land${tile.localId}`);
 				land.removeTile(north, east);
 			}
@@ -126,7 +125,9 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 	return {
 		addTile: (tile): void => {
-			tiles.set(tile, false);
+			const {positionBuffer, textureIdBuffer} = tile.projectedMesh.data;
+
+			tiles.set(tile, {ground: packLand(positionBuffer, textureIdBuffer), isDrawn: false});
 		},
 		removeTile: (tile): void => {
 			tiles.delete(tile);

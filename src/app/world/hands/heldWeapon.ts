@@ -1,6 +1,7 @@
 import Mat4 from "~/lib/math/Mat4";
 import {ArmKind} from "~/lib/game/arms";
 import {isGun} from "~/lib/game/fight";
+import {GunKind} from "~/lib/game/guns";
 
 // How the hands close around what they hold, and move with it: strokes of a blade or a bat, the kick of a gun (#37).
 // The hands are four models of the same hand (meshmoor, tools/cruise/hand_grips.py): open, closed, a finger on a trigger, under a barrel.
@@ -39,7 +40,9 @@ export const HeldFiles: Record<ArmKind, HeldWeapon> = {
 	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, 0.09, 0], roughness: 0.6},
 	tool: {file: `${Weapons}stick.glb`, grip: [0, 0.11, 0], roughness: 0.8},
 	pistol: {file: `${Guns}service_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.15]},
-	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]}
+	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]},
+	worn_pistol: {file: `${Guns}worn_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.158]},
+	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]}
 };
 
 /** The middle of a closed fist, from the wrist */
@@ -87,10 +90,10 @@ const DrawShare = 0.16;
 const BlowShare = 0.24;
 
 /** A gun: where its grip is held, how hard it kicks */
-const Holds: Record<'pistol' | 'rifle', {rest: Pose; kick: number; rise: number; seconds: number}> = {
-	pistol: {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32},
-	rifle: {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45}
-};
+type Hold = {rest: Pose; kick: number; rise: number; seconds: number};
+const PistolHold: Hold = {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32};
+const RifleHold: Hold = {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45};
+const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold};
 const FlashSeconds = 0.07;
 
 export interface HeldPose {
@@ -162,14 +165,18 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 			Mat4.translate(Mat4.multiply(Mat4.translate(weapon, ...on), turned), -Fist[0], -Fist[1], -Fist[2])
 		);
 		const right = hold([0, -0.008, 0], Mat4.multiply(Mat4.xRotation(-0.1), Mat4.inverse(InFist)));
-		const left = kind === 'pistol' ?
+		const isShort = kind === 'pistol' || kind === 'worn_pistol';
+		const left = isShort ?
 			// around the fingers of the other hand
 			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
-			// under the front, thumb along it
-			hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
+			kind === 'worn_carbine' ?
+				// around the upright grip under the front
+				hold([0, 0.005, 0.261], basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
+				// under the front, thumb along it
+				hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
 
 		return {
-			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'pistol' ? 'grip' : 'support'},
+			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' ? 'support' : 'grip'},
 			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
 			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle)
 		};

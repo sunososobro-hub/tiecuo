@@ -152,7 +152,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 }
 
 /** 估：打幾下才倒 */
-export const BlowsToFell = {hand: 6, billhook: 3, knife: 3, tool: 2, bat: 2, pistol: 1, rifle: 1};
+export const BlowsToFell = {hand: 6, billhook: 3, knife: 3, tool: 2, bat: 2, pistol: 1, rifle: 1, worn_pistol: 1, worn_carbine: 1};
 export type Weapon = keyof typeof BlowsToFell;
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;

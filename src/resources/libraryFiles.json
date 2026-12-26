@@ -82,6 +82,8 @@
 	"styles/modern/realistic/characters/hands_human_support.glb": "/library/hands_human_support.glb",
 	"styles/modern/realistic/weapons/service_pistol.glb": "/library/service_pistol.glb",
 	"styles/modern/realistic/weapons/service_rifle.glb": "/library/service_rifle.glb",
+	"styles/modern/realistic/weapons/worn_pistol.glb": "/library/worn_pistol.glb",
+	"styles/modern/realistic/weapons/worn_carbine.glb": "/library/worn_carbine.glb",
 	"base/sfx/fight/fight_rifle.wav": "/library/fight_rifle.wav",
 	"base/sfx/fight/fight_load.wav": "/library/fight_load.wav",
 	"styles/modern/realistic/nature/forest/bamboo_clump.glb": "/library/forest/bamboo_clump.glb",

@@ -603,6 +603,14 @@
   "url": "/textures/surfaces/farmland2_normal.webp",
   "type": "image"
  },
+ "cliffRockDiffuse": {
+  "url": "/textures/surfaces/cliff_rock_diffuse.webp",
+  "type": "image"
+ },
+ "rockLayeredDiffuse": {
+  "url": "/textures/surfaces/rock_layered_diffuse.webp",
+  "type": "image"
+ },
  "gravelDiffuse": {
   "url": "/textures/surfaces/gravel_diffuse.webp",
   "type": "image"

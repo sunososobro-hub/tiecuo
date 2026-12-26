@@ -94,6 +94,10 @@ bool isPointMasked(vec2 maskUV, sampler2D mask) {
     return texelFetch(mask, ivec2(maskUV * size), 0).r > 0.5;
 }
 
+float luminance(vec3 color) {
+    return dot(color, vec3(0.3, 0.6, 0.1));
+}
+
 void main() {
     if (edgeFactor() > 0.9) {
         //discard;
@@ -134,11 +138,7 @@ void main() {
     vec2 groundPosition = normalizedTileUV * TILE_SIZE * DETAIL_UV_SCALE;
     float pixelSize = length(fwidth(vDetailUV));
 
-    // Fields are patchy: some places drier, some darker
-    float dryness = groundNoise(groundPosition / 60.) * 0.45 + groundNoise(groundPosition / 13.) * 0.3 + groundNoise(groundPosition / 2.1) * 0.25;
-    vec3 detailNormal = groundTexture(tDetailMaps, 1., groundPosition, GRASS_SIZE).rgb;
-    vec3 detailColor = groundTexture(tDetailMaps, 0., groundPosition, GRASS_SIZE).rgb * mix(vBiomeColor, vec3(0.42, 0.47, 0.23), 0.65);
-    detailColor *= mix(vec3(0.95, 1.05, 0.95), vec3(1.42, 1.3, 1.35), smoothstep(0.25, 0.75, dryness));
+    vec3 detailMapNormal = groundTexture(tDetailMaps, 1., groundPosition, GRASS_SIZE).rgb;
 
     vec3 waterUV = vec3(0);
     waterUV.xy = transformWater0.xy + vWaterUV * transformWater0.zw;
@@ -151,49 +151,55 @@ void main() {
     float waterSample = texture(tWater, waterUV).r;
     float waterFactor = waterSample * waterMask;
 
-    outColor = vec4(detailColor, 1);
-    outGlow = vec3(0);
-    outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
+    // The ground of Army at the Walls (兵臨城下): one earth everywhere. Grass and trodden patches only tint it, every
+    // change is wide, and the large patches of light and dark are slight. The maps give light and dark, not colour
+    // Sampled through noise, so the texture does not lie in a grid
+    vec2 bent = groundPosition + vec2(groundNoise(groundPosition / 27. + 3.), groundNoise(groundPosition / 48. + 9.)) * 5.;
+    float near = 1. - smoothstep(0.08, 0.6, pixelSize);
 
-    // As on the sample street (/street/): soil, moss and gravel lie in uneven patches, in town and in the fields
-    float big = groundNoise(groundPosition / 17.) * 0.55 + groundNoise(groundPosition / 5.3 + 40.) * 0.3 + groundNoise(groundPosition / 1.4 + 80.) * 0.15;
-    float fine = groundNoise(groundPosition / 1.9 + 9.) * 0.6 + groundNoise(groundPosition / 0.45 + 70.) * 0.4;
     vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
     vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
-    vec3 moss = groundTexture(tUsageMaps, 5., groundPosition, 3.4).rgb * vec3(0.8, 1.08, 1.02);
-    float mossPatch = smoothstep(0.5, 0.68, 1. - big + (fine - 0.5) * 0.3);
+    float grain = mix(1., luminance(soil) / 0.35, 0.7 * near + 0.15);
+    float coarse = luminance(groundTexture(tUsageMaps, 2., bent.yx, 14.).rgb) / 0.35;
+    float light = grain * mix(1., coarse, 0.35);
 
-    float bare = smoothstep(0.54, 0.68, big + (fine - 0.5) * 0.45);
-    outColor.rgb = mix(outColor.rgb, moss, mossPatch * 0.7);
-    outColor.rgb = mix(outColor.rgb, soil, bare);
-    detailNormal = mix(detailNormal, soilNormal, bare);
+    float patchy = groundNoise(bent / 11.) * 0.55 + groundNoise(bent / 3.7 + 40.) * 0.3 + groundNoise(groundPosition / 1.1 + 80.) * 0.15;
+    float grass = smoothstep(0.25, 0.75, patchy);
+    float straw = smoothstep(0.25, 0.75, groundNoise(bent / 29. + 17.));
+    float trodden = smoothstep(0.35, 0.8, groundNoise(bent / 16. + 61.) * 0.7 + groundNoise(groundPosition / 2.3 + 12.) * 0.3);
+    vec3 blades = groundTexture(tUsageMaps, 4., groundPosition, 2.).rgb;
+    float blade = mix(1., luminance(blades) / 0.3, 0.55 * near);
 
-    // Built-up land: patches of concrete, soil, weeds, moss and gravel
+    vec3 earth = mix(vec3(0.47, 0.39, 0.28), vec3(0.54, 0.46, 0.33), trodden);
+    vec3 green = mix(vec3(0.38, 0.41, 0.23), vec3(0.53, 0.48, 0.28), straw);
+    float cover = grass * (1. - 0.6 * trodden) * 0.85;
+
+    outColor = vec4(mix(earth * light, green * blade * mix(1., coarse, 0.3), cover), 1);
+    outColor.rgb *= 0.9 + 0.2 * groundNoise(bent / 43. + 5.);
+    outGlow = vec3(0);
+    outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
+    vec3 detailNormal = mix(soilNormal, detailMapNormal, cover);
+
+    // Around houses and beside roads (the mask): concrete, then a wide way through bare earth and gravel to the land.
+    // usageFactor falls from 1 at the mask to 0 about 5 m from it
     if (usageFactor > 0.) {
-        vec3 yard = groundYard(groundPosition, 0.5 * smoothstep(0., 0.8, usageFactor), pixelSize);
-        vec3 concrete = groundTexture(tUsageMaps, 0., groundPosition, 3.).rgb * yard.z;
-        vec3 weeds = groundTexture(tUsageMaps, 4., groundPosition, 2.).rgb;
-        // Uneven growth, or it looks like a lawn
-        weeds *= mix(vec3(0.62, 0.72, 0.7), vec3(1.38, 1.18, 1.2), groundNoise(groundPosition / 0.45) * 0.5 + groundNoise(groundPosition / 2.6 + 7.) * 0.5);
-        float weedHeight = clamp(weeds.g * 2.2 - 0.35, 0., 1.);
-        float weedFactor = groundBlend(yard.y, soil.r, weedHeight, 0.2);
-        // Weeds hang over the edge of the concrete
-        float concreteFactor = smoothstep(0.25, 0.75, yard.x - weedHeight * 0.3 * (1. - yard.x));
+        float ragged = (groundNoise(groundPosition / 2.9 + 23.) - 0.5) * 0.3 + (groundNoise(groundPosition / 0.8 + 70.) - 0.5) * 0.14;
+        float reach = usageFactor + ragged * (1. - smoothstep(0.85, 1., usageFactor));
 
-        // Gravel in heaps here and there, and in a band where the built-up land gives way to grass
-        float border = smoothstep(0.1, 0.45, usageFactor) * (1. - smoothstep(0.55, 0.95, usageFactor));
-        float heap = smoothstep(0.6, 0.7, groundNoise(groundPosition / 3.7 + 23.) * 0.65 + fine * 0.35);
-        float gravelFactor = max(heap, border * smoothstep(0.25, 0.6, fine));
+        float stony = smoothstep(0.02, 0.55, reach) * smoothstep(0.3, 0.75, groundNoise(groundPosition / 1.7 + 33.) * 0.6 + reach * 0.4);
         vec3 gravel = groundTexture(tUsageMaps, 6., groundPosition, 2.2).rgb;
-        vec3 bareGround = mix(mix(soil, moss, mossPatch), gravel, gravelFactor);
+        outColor.rgb = mix(outColor.rgb, earth * light, smoothstep(0., 0.6, reach) * 0.7);
+        outColor.rgb = mix(outColor.rgb, vec3(0.53, 0.48, 0.39) * mix(1., luminance(gravel) / 0.38, near), stony * 0.75);
 
-        vec3 usedColor = mix(mix(bareGround, weeds, weedFactor), concrete, concreteFactor);
+        // tone: stains and joints between the slabs, weeds in them
+        vec3 yard = groundYard(groundPosition, 0.5, pixelSize);
+        vec3 concrete = mix(vec3(0.53, 0.5, 0.43), vec3(luminance(groundTexture(tUsageMaps, 0., groundPosition, 3.).rgb)), 0.25);
+        concrete *= mix(1., yard.z, 0.6) * (0.93 + 0.14 * groundNoise(bent / 6.));
+        float laid = smoothstep(0.45, 0.8, reach);
+        outColor.rgb = mix(outColor.rgb, concrete, laid);
+
         vec3 concreteNormal = groundTexture(tUsageMaps, 1., groundPosition, 3.).rgb;
-        vec3 usedNormal = mix(mix(soilNormal, detailNormal, weedFactor), concreteNormal, concreteFactor);
-        float edge = groundBlend(usageFactor, groundNoise(groundPosition / 0.6), 0.5, 0.3);
-
-        outColor.rgb = mix(outColor.rgb, usedColor, edge);
-        detailNormal = mix(detailNormal, usedNormal, edge);
+        detailNormal = mix(mix(detailNormal, soilNormal, smoothstep(0., 0.6, reach)), concreteNormal, laid);
     }
 
     outNormal = packNormal(getNormal(detailNormal));

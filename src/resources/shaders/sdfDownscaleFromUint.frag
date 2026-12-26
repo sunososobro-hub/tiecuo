@@ -25,5 +25,5 @@ void main() {
     float c = getDistance(pos + ivec2(0, 1));
     float d = getDistance(pos + ivec2(1, 1));
 
-    FragColor = (a + b + c + d) * 0.25 / 8.;
+    FragColor = (a + b + c + d) * 0.25 / 16.;
 }

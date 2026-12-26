@@ -113,7 +113,9 @@ export default class SceneSystem extends System {
 		});
 
 		for (let i = 0; i < ScooterColors.length; i++) {
-			this.objects.instancedObjects.set(`scooter${i}`, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			for (const name of [`scooter${i}`, `scooter${i}Far`]) {
+				this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			}
 		}
 
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
@@ -140,11 +142,15 @@ export default class SceneSystem extends System {
 		// The rest is downloaded when the first one of its kind is there to be seen (#7)
 		let scooters: Promise<void> = null;
 		const loadScooters = (): Promise<void> => scooters ??= ModelManager.loadScooters()
-			.then(models => models.forEach((model, i) => this.objects.instancedObjects.get(`scooter${i}`).setModel(model)))
+			.then(models => models.forEach(({parked, far}, i) => {
+				this.objects.instancedObjects.get(`scooter${i}`).setModel(parked);
+				this.objects.instancedObjects.get(`scooter${i}Far`).setModel(far);
+			}))
 			.catch(e => console.error(e));
 
 		for (let i = 0; i < ScooterColors.length; i++) {
 			this.waitingModels.set(`scooter${i}`, loadScooters);
+			this.waitingModels.set(`scooter${i}Far`, loadScooters);
 		}
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {

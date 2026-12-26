@@ -9,6 +9,7 @@ import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import {buildBagModel, buildCarModel} from "../world/street/vehicleModels";
 import loadRiders, {Riders} from "../world/street/riders";
 import MathUtils from "~/lib/math/MathUtils";
+import RoadSpace from "../../lib/game/roadSpace";
 import {CarColors, createLane, drive, isOnRoad, Lane, place, RoadLine, ScooterKinds, unpackRoads} from "../../lib/game/traffic";
 import {DAY} from "../../street/story";
 
@@ -37,6 +38,18 @@ export default class StreetSystem extends System {
 	/** Is this the carriageway, of the roads around the camera */
 	public isOnRoad(x: number, z: number): boolean {
 		return isOnRoad(this.roads, x, z);
+	}
+
+	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null (roadSpace.ts) */
+	public keepOffRoads(x: number, z: number, radius: number, scale: number): [number, number] | null {
+		// metres from the point itself: world coordinates are too big to divide and multiply back
+		const roads = this.roads.map(({points, half}) => ({
+			points: points.map(([px, pz]): [number, number] => [(px - x) / scale, (pz - z) / scale]),
+			halfWidth: half / scale
+		}));
+		const to = new RoadSpace(roads).place(0, 0, radius);
+
+		return to && [x + to[0] * scale, z + to[1] * scale];
 	}
 
 	private load(): void {

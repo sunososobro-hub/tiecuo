@@ -34,6 +34,20 @@ function walk(x: number, z: number, dx: number, dz: number, steps: number): {x: 
 }
 
 describe('WalkCollision', () => {
+	it('does not leave the person inside a wall when pushed into a corner', () => {
+		// Into the corner where the mapped wall x=1200 meets the house back wall z=2088
+		const end = walk(1195, 2082, 0.2, 0.2, 60);
+
+		expect(end.x).toBeLessThanOrEqual(1199.6 + 0.01);
+		expect(end.z).toBeLessThanOrEqual(2087.6 + 0.01);
+	});
+
+	it('pushes out a person standing dead centre on a wall line', () => {
+		const end = collision.push(1200, 2110, 0, 0.4);
+
+		expect(Math.abs(end.x - 1200)).toBeCloseTo(0.4, 3);
+	});
+
 	it('stops at the back wall of a house', () => {
 		expect(walk(1100, 2080, 0, 0.25, 100).z).toBeCloseTo(2087.6, 3);
 	});

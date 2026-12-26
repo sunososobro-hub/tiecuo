@@ -23,7 +23,7 @@ import {
 	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
-import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
@@ -33,7 +33,7 @@ import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/S
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
-import getShopFront, {hasShopFront, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getShopFront, {getWallSigns, hasShopFront, hasTallShopFront, Point, WallSign} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 
 const TileSize = 611.4962158203125;
@@ -460,7 +460,7 @@ export default class VectorAreaHandler implements Handler {
 					textureId: ProjectedTextures.Pavement,
 					isOriented: false,
 					zIndex: ZIndexMap.FootwayArea,
-					uvScale: 10,
+					uvScale: PavementSize * this.mercatorScale,
 				});
 			}
 			case 'helipad': {
@@ -556,9 +556,11 @@ export default class VectorAreaHandler implements Handler {
 		const facadeParams = this.getFacadeParams();
 
 		const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
-		const isShopFront = this.shopFrontRoads && !this.templeRidge && hasShopFront(this.descriptor);
+		const isTown = this.shopFrontRoads && !this.templeRidge;
+		const isTall = isTown && hasTallShopFront(this.descriptor);
+		const isLow = isTown && hasShopFront(this.descriptor);
 		// Not under a roof which has walls of its own along the outline
-		const arcade = isShopFront && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
+		const arcade = (isLow || isTall) && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
 		const room = arcade && [arcade.room.concat([arcade.room[0]]).map(([x, z]) => new Vec2(x, z))];
 		const walls = {
 			terrainHeight: facadeMinHeight,
@@ -587,8 +589,11 @@ export default class VectorAreaHandler implements Handler {
 			});
 		}
 
-		if (isShopFront) {
-			this.addShutters(builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
+		// A tall block without an arcade keeps its plain ground floor
+		const signs: WallSign[] = [...arcade?.signs ?? []];
+
+		if (isLow || arcade) {
+			this.addShutters(signs, builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
 		}
 
 		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
@@ -659,7 +664,7 @@ export default class VectorAreaHandler implements Handler {
 			builder.getTerrainMaskGeometry()
 		];
 
-		for (const {x, y, z, rotation, scale, sign} of arcade?.signs ?? []) {
+		for (const {x, y, z, rotation, scale, sign} of signs) {
 			features.push(<Tile3DInstance>{
 				type: 'instance',
 				instanceType: `shopSign${sign}`,
@@ -743,8 +748,9 @@ export default class VectorAreaHandler implements Handler {
 		}
 	}
 
+	/** Without an arcade the shops have their signs on the wall: they are added to `signs` */
 	private addShutters(
-		builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
+		signs: WallSign[], builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
 	): void {
 		for (const {type, nodes} of this.getMultipolygon().rings) {
 			if (type !== Tile3DRingType.Outer) {
@@ -764,6 +770,12 @@ export default class VectorAreaHandler implements Handler {
 				wallTop,
 				id: this.osmReference.id || 0
 			});
+
+			if (!arcade) {
+				signs.push(...getWallSigns({
+					panels, roads: this.arcadeRoads, scale: this.mercatorScale, wallTop, id: this.osmReference.id || 0
+				}));
+			}
 
 			for (const {a, b, bottomA, bottomB, top, normal, color} of panels) {
 				const width = Math.hypot(b[0] - a[0], b[1] - a[1]) / this.mercatorScale / ShutterTextureSize;

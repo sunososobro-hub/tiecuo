@@ -3,6 +3,8 @@ interface PartmoorPerson {
 	sex: 'male' | 'female';
 	/** Scale to the person's own height */
 	tall: number;
+	/** -1 thin to 1 heavy */
+	weight?: number;
 	mesh: {
 		position: Float32Array;
 		normal: Float32Array;
@@ -68,7 +70,15 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+interface PartmoorRandom {
+	(): number;
+	int(a: number, b: number): number;
+	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;
+	fork(name: string): PartmoorRandom;
+}
+
 declare const Partmoor: {
+	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */
 	OUTDOOR_KEYS: {el: number; fill: number[]}[];
@@ -82,7 +92,12 @@ declare const Partmoor: {
 		near?: number;
 	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
-		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
+		make(seed: number, options?: {
+			level?: number;
+			sex?: 'male' | 'female';
+			age?: 'young' | 'middle' | 'old';
+			outfit?: 'jacket';
+		}): PartmoorPerson;
 	};
 	createDash(options: {
 		parent?: HTMLElement;

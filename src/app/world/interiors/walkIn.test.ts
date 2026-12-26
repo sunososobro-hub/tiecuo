@@ -8,7 +8,7 @@ import stepFloorLift from "~/app/controls/floorLift";
 import MathUtils from "~/lib/math/MathUtils";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {isOnFloor, OpenedBuilding} from "./openBuilding";
-import {Door} from "./doors";
+import {Door, getShutterPose} from "./doors";
 import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buffers/Tile3DFeaturesToBuffersConverter";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -117,8 +117,13 @@ async function buildTown(angle: number, slope: number, seed: number): Promise<To
 		}
 	}
 
-	for (const {state} of collision.getDoors(tile)) {
-		state.isOpen = true;
+	for (const {state, shutter} of collision.getDoors(tile)) {
+		// A shutter without a small door in it is the only way in
+		if (shutter && !shutter.hasDoor) {
+			shutter.lift = 1;
+		} else {
+			state.isOpen = true;
+		}
 	}
 
 	return {collision, tile, getGround};
@@ -151,11 +156,12 @@ function isFree({collision, getGround}: Town, x: number, z: number, dx: number, 
 }
 
 /** The ways through the door which fail, out of straight on and 30 degrees from either side, in and out again */
-function getFailures(town: Town, door: Door): string[] {
+function getFailures(town: Town, door: Door, isMiddle: boolean = false): string[] {
 	const {tile, getGround} = town;
 	const length = Math.hypot(door.inX, door.inZ);
 	const [nx, nz] = [door.inX / length, door.inZ / length];
-	const [doorX, doorZ] = [door.x + tile.position.x, door.z + tile.position.z];
+	const middle = isMiddle ? getShutterPose(door) : door;
+	const [doorX, doorZ] = [middle.x + tile.position.x, middle.z + tile.position.z];
 	const interior = tile.interiors.find(o => o.door.x === door.x && o.door.z === door.z);
 	const depth = (x: number, z: number): number => (x - doorX) * nx + (z - doorZ) * nz;
 
@@ -193,6 +199,16 @@ describe('every open door', () => {
 				expect(doors.filter(({kind}) => kind === 'part').length).toBeGreaterThan(20);
 				expect(doors.filter(({kind}) => kind === 'map').length).toBeGreaterThan(10);
 				expect(failures).toEqual([]);
+
+				const parts = doors.filter(({shutter}) => shutter);
+
+				parts.forEach(door => {
+					Object.assign(door.state, {isOpen: false, isLocked: false});
+					Object.assign(door.shutter, {isOpen: true, lift: 1});
+				});
+
+				// With the shutter up one comes in where the small door was, and through the middle
+				expect(parts.flatMap(door => [...getFailures(town, door), ...getFailures(town, door, true)])).toEqual([]);
 			});
 		}
 	}

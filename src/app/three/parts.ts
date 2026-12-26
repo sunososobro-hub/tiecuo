@@ -2,11 +2,13 @@ import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
+import createGrass from "~/app/three/grass";
 import createHands from "~/app/three/hands";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
+import BuiltUpLand from "~/app/three/BuiltUpLand";
 import createForest from "~/app/three/forest";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
@@ -29,6 +31,8 @@ export interface ThreeContext {
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
+	/** Which land is built up, and which is wood */
+	builtUp: BuiltUpLand;
 	/** The CSMShadowNode, null without shadows */
 	shadows: any;
 	/** How much a slow graphics card is spared: `quality.onChange` */
@@ -55,6 +59,7 @@ export interface ThreePart {
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createForest,
+	createGrass,
 	createFlatMap,
 	createPeople,
 	createHands,

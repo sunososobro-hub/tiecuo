@@ -62,6 +62,21 @@ export default class BuiltUpLand {
 		}
 	}
 
+	/** How built up a place is, 0 to 1, as the ground is drawn. From its tile's south-west corner, in tiles */
+	public getUsage(tile: Tile, north: number, east: number): number {
+		if (!this.slotOf.has(tile)) {
+			return 0;
+		}
+
+		const data: Uint8Array = this.texture.image.data;
+		const [row, column] = [north, east].map(v => Math.max(0, v * (Size - Padding * 2) + Padding - 0.5));
+		const [r, c] = [row, column].map(v => Math.min(Size - 2, Math.floor(v)));
+		const [u, v] = [row - r, column - c];
+		const at = (i: number, j: number): number => data[(this.slotOf.get(tile) * Size * Size + i * Size + j) * 2];
+
+		return ((at(r, c) * (1 - v) + at(r, c + 1) * v) * (1 - u) + (at(r + 1, c) * (1 - v) + at(r + 1, c + 1) * v) * u) / 255;
+	}
+
 	/** @param originX first tile of the map, from `TerrainSystem.maskOrigin` */
 	public updateMap(originX: number, originY: number): void {
 		const side = Config.TerrainMaskResolution;

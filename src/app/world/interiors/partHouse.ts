@@ -87,7 +87,7 @@ export function getPartHouseRoom(x: number, y: number, z: number, scale: number,
 	return {
 		walls,
 		// Nothing behind the shutter either: that is where one walks in
-		taken: [...Fixed, [-ShutterHalf, RoomFront - 0.8, ShutterHalf, RoomFront]]
+		taken: [...Fixed, [-ShutterHalf, RoomFront - 1.1, ShutterHalf, RoomFront]]
 			.map(box => rectangleOf(box).map(([cx, cz]) => place(cx, cz))),
 		vertices: [],
 		floor: [[corners[0], corners[1], corners[2]], [corners[0], corners[2], corners[3]]],

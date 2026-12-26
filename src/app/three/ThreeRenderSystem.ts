@@ -112,7 +112,7 @@ export default class ThreeRenderSystem extends System {
 	private lensKey: string = '';
 	private frame: number = 0;
 	public heights: GroundHeights;
-	private builtUp: BuiltUpLand;
+	public builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;

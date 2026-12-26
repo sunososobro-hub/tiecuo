@@ -1,0 +1,237 @@
+import '../../../partmoor/grass.js';
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import Config from "~/app/Config";
+import Tile from "~/app/objects/Tile";
+import ControlsSystem from "~/app/systems/ControlsSystem";
+import ModelLibrary from "~/app/world/ModelLibrary";
+import parseGLB from "~/app/objects/models/parseGLB";
+import MathUtils from "~/lib/math/MathUtils";
+import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
+import {Bare, getGrowth, getStraw, GroundIndex, Growth, smooth} from "~/app/three/grassLand";
+import {isPhone} from "~/app/three/engineChoice";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
+
+const Model = 'styles/taiwan/lowpoly/nature/grass_tuft.glb';
+/** Of the model, meters */
+const Tall = 0.3;
+const {TileSize} = Config;
+/** From higher up than this the blades are thinner than a pixel. Meters over the ground */
+const HighestEye = 30;
+/** What stands within this many meters, a wall or a pole, has weeds at its foot, and so has the edge of the road */
+const [WallReach, RoadReach] = [0.24, 0.3];
+/** Rise per meter from which it gets less, and where it ends: banks have plants of their own (#297) */
+const [SlopeFrom, SlopeTo] = [0.3, 0.6];
+/** Reach of the feet, meters */
+const StepReach = 0.55;
+const RetryAfter = 20000;
+
+interface Grass {
+	object: any;
+	count: number;
+	update(deltaTime: number, camera: any): void;
+	setAmount(share: number): void;
+	setWalker(x: number, y: number, z: number, reach?: number): void;
+	setOrigin(x: number, z: number): void;
+}
+
+const Parts = Partmoor as unknown as {createGrass(three: any, options: Record<string, any>): Grass};
+
+async function loadTuft(): Promise<any> {
+	const {position, normal, color, indices} = parseGLB(await ModelLibrary.loadRemote(Model));
+	const geometry = new THREE.BufferGeometry();
+
+	geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+	geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+	geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+
+	return geometry;
+}
+
+/** Blades of grass around the camera (#223), in one draw call: meadows, lawns and the weeds in the joints of the concrete. Where: grassLand.ts */
+export default function createGrass(context: ThreeContext): ThreePart {
+	const {heights, builtUp, systemManager} = context;
+	const tiles: Map<string, Tile> = new Map();
+	/** Null while it is being worked out */
+	const grounds: Map<Tile, GroundIndex | null> = new Map();
+	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
+	const getTile = (x: number, z: number): Tile => tiles.get(toKey(x, z));
+	const controls = systemManager.getSystem(ControlsSystem);
+	let grass: Grass = null;
+
+	/** Only the tiles right around the camera are asked for */
+	const getGround = (tile: Tile): GroundIndex | null => {
+		if (!grounds.has(tile)) {
+			grounds.set(tile, null);
+			context.work.add(function* () {
+				const index = yield* GroundIndex.build(tile.projectedMesh.data);
+
+				if (grounds.has(tile)) {
+					grounds.set(tile, index);
+				}
+			}, {order: 0, key: `grass${tile.localId}`});
+		}
+
+		return grounds.get(tile);
+	};
+
+	/** Mercator meters to those of the pattern on the ground, which starts again at every pivot */
+	const toPattern = (x: number, z: number): [number, number] => {
+		const {pivot, view: {patternOffset: {value: offset}}} = context;
+
+		return [x - pivot.x + offset.x, z - pivot.y + offset.y];
+	};
+
+	const readTexture = (x: number, z: number): number => {
+		const tile = getTile(x, z);
+
+		return grounds.get(tile)?.getTexture(x - tile.position.x, z - tile.position.z, ...toPattern(x, z)) ?? -1;
+	};
+
+	const isRoad = (x: number, z: number): boolean => getGroundKind(readTexture(x, z)) === GroundKind.Road;
+
+	const isAtEdge = (x: number, z: number): boolean => {
+		const pushed = controls.collision.push(x, z, heights.getHeightAt(x, z) + 0.2, WallReach);
+
+		return Math.hypot(pushed.x - x, pushed.z - z) > 0.001 ||
+			isRoad(x + RoadReach, z) || isRoad(x - RoadReach, z) || isRoad(x, z + RoadReach) || isRoad(x, z - RoadReach);
+	};
+
+	const getSlope = (x: number, z: number): number => {
+		const here = heights.getHeightAt(x, z);
+
+		return Math.hypot(heights.getHeightAt(x + 1, z) - here, heights.getHeightAt(x, z + 1) - here);
+	};
+
+	const last = {x: NaN, z: NaN, growth: Bare};
+
+	/** Asked twice in a row for each place: how much, then how tall */
+	const getAt = (x: number, z: number): Growth => {
+		if (last.x !== x || last.z !== z) {
+			Object.assign(last, {x, z, growth: findGrowth(x, z)});
+		}
+
+		return last.growth;
+	};
+
+	const findGrowth = (x: number, z: number): Growth => {
+		const tile = getTile(x, z);
+
+		if (!tile) {
+			return Bare;
+		}
+
+		const [north, east] = [(x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize];
+		const room = tile.forestRoom ? readForestRoom(tile.forestRoom, north, east) : RoomLowest;
+		// Dead leaves lie in the wood, and beside a road through it the shrubs come up to the asphalt: as the ground is drawn
+		const open = 1 - smooth(-0.2, 2.5, room);
+		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));
+		const {density, scale} = open > 0 ? getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z)) : Bare;
+
+		if (density <= 0 || controls.collision.getRoofHeight(x, z) !== null) {
+			return Bare;
+		}
+
+		return {density: density * open * (1 - smooth(SlopeFrom, SlopeTo, getSlope(x, z))), scale};
+	};
+
+	const start = async (): Promise<void> => {
+		const geometry = await loadTuft();
+		const phone = isPhone();
+		const {pivot} = context;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(pivot.x, pivot.y).lat);
+
+		const made = Parts.createGrass(THREE, {
+			TSL,
+			geometry,
+			tall: Tall,
+			vertexColors: true,
+			cull: true,
+			origin: [pivot.x, pivot.y],
+			radius: phone ? 20 : 34,
+			perM2: phone ? 6 : 9,
+			max: phone ? 5000 : 16000,
+			chunk: 4,
+			buildMs: phone ? 1 : 1.5,
+			sway: 0.07,
+			root: '#3a4021',
+			tip: '#7f8648',
+			dry: '#a2925c',
+			dryShare: 0.12,
+			height: (x: number, z: number) => heights.getHeightAt(x, z),
+			density: (x: number, z: number) => getAt(x, z).density,
+			scale: (x: number, z: number) => getAt(x, z).scale * scale,
+			dryness: (x: number, z: number) => getStraw(...toPattern(x, z)) * 0.75,
+			ready: (x0: number, z0: number, x1: number, z1: number) => {
+				if (!controls.collision || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+					return false;
+				}
+
+				const corners = [getTile(x0, z0), getTile(x1, z0), getTile(x0, z1), getTile(x1, z1)];
+
+				// Asked for all of them at once
+				if (corners.filter(tile => tile && !getGround(tile)).length > 0 || !corners.some(tile => tile)) {
+					return false;
+				}
+
+				// A square on the seam is sown again when the other tile arrives
+				return corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0);
+			}
+		});
+
+		// The shader is made on the side
+		made.object.geometry.instanceCount = 1;
+		await context.warmup.prepare(made.object);
+		grass = made;
+		context.quality.onChange(({grass: share}) => grass.setAmount(share));
+		context.scene.add(grass.object);
+	};
+
+	const tryToStart = (): void => {
+		start().catch(error => {
+			console.error('No grass, trying again', error);
+			setTimeout(tryToStart, RetryAfter);
+		});
+	};
+
+	tryToStart();
+
+	return {
+		update(deltaTime: number): void {
+			if (!grass) {
+				return;
+			}
+
+			const {pivot, camera} = context;
+			const {x, y, z} = camera.position;
+			const isNear = context.mapShare < 1 && y - heights.getHeightAt(x + pivot.x, z + pivot.y) < HighestEye;
+
+			grass.object.visible = isNear;
+
+			if (!isNear) {
+				return;
+			}
+
+			const {walkState, personPosition: person} = controls;
+
+			if (walkState === 'walking') {
+				grass.setWalker(person.x - pivot.x, heights.getHeightAt(person.x, person.z), person.z - pivot.y, StepReach);
+			} else {
+				grass.setWalker(0, -1e6, 0);
+			}
+
+			grass.setOrigin(pivot.x, pivot.y);
+			grass.update(deltaTime, camera);
+			grass.object.visible = grass.count > 0;
+		},
+		addTile(tile: Tile): void {
+			tiles.set(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2), tile);
+		},
+		removeTile(tile: Tile): void {
+			tiles.delete(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2));
+			grounds.delete(tile);
+		}
+	};
+}

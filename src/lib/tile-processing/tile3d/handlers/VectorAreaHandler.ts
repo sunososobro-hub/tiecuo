@@ -25,6 +25,7 @@ import {
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
+import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import MathUtils from "~/lib/math/MathUtils";
@@ -60,6 +61,7 @@ export default class VectorAreaHandler implements Handler {
 	private ironRoof: IronRoof | null = null;
 	private shopFrontRoads: Point[][] | null = null;
 	private arcadeRoads: ArcadeRoad[] = [];
+	private isHouse: (x: number, y: number) => boolean;
 	private readonly groundHeights: Map<string, number> = new Map();
 	private templeRidge: boolean = false;
 	private schoolCorridors: boolean = false;
@@ -125,6 +127,11 @@ export default class VectorAreaHandler implements Handler {
 		this.schoolCorridors = schoolCorridors === true;
 	}
 
+	/** Orchards on farmland leave out the plants which would stand in a house */
+	public keepClearOfHouses(isHouse: (x: number, y: number) => boolean): void {
+		this.isHouse = isHouse;
+	}
+
 	public isFor(area: VectorArea): boolean {
 		return this.rings === area.rings;
 	}
@@ -163,7 +170,7 @@ export default class VectorAreaHandler implements Handler {
 			const rings = this.rings.slice()
 				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
 				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
-			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize);
+			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize, this.isHouse);
 
 			if (!orchard) {
 				return null;
@@ -637,8 +644,11 @@ export default class VectorAreaHandler implements Handler {
 			});
 		}
 
+		const geometry = builder.getGeometry();
+		geometry.noHome = NonHomeKinds.includes(this.descriptor.buildingKind);
+
 		const features: Tile3DFeature[] = [
-			builder.getGeometry(),
+			geometry,
 			builder.getTerrainMaskGeometry()
 		];
 

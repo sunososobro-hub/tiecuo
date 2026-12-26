@@ -44,7 +44,8 @@ export class Tile3DFeaturesToBuffersConverter {
 			hugging: this.getHuggingBuffers(collection.hugging),
 			terrainMask: this.getTerrainMaskBuffers(collection.terrainMask, collection.zoom),
 			labels: this.getLabelsBuffers(collection.labels),
-			instances: this.getInstanceBuffers(collection.instances)
+			instances: this.getInstanceBuffers(collection.instances),
+			roads: collection.roads ?? new Float32Array(0)
 		};
 	}
 
@@ -130,6 +131,7 @@ export class Tile3DFeaturesToBuffersConverter {
 
 		const offsetBuffer = new Uint32Array(features.length);
 		const idBuffer = new Uint32Array(features.length * 2);
+		const noHomeBuffer = new Uint8Array(features.length);
 		const localIdBuffers: Uint32Array[] = [];
 		let totalVertexCount: number = 0;
 
@@ -140,6 +142,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			idBuffer[i * 2] = feature.idBuffer[0];
 			idBuffer[i * 2 + 1] = feature.idBuffer[1];
 			offsetBuffer[i] = totalVertexCount;
+			noHomeBuffer[i] = feature.noHome ? 1 : 0;
 
 			totalVertexCount += vertexCount;
 
@@ -157,6 +160,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			idBuffer: idBuffer,
 			offsetBuffer: offsetBuffer,
 			localIdBuffer: localIdBuffer,
+			noHomeBuffer: noHomeBuffer,
 			boundingBox: this.boundingBoxToFlatObject(this.joinBoundingBoxes(features))
 		};
 	}

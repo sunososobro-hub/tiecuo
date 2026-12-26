@@ -6,12 +6,12 @@ import {AverageHouseholdSize, getHouseholds, LedgerBuilding} from "./households"
 // days people have been sheltering are kept. 估: everybody eats 1 人天 a day out of their own home, shops are not eaten.
 // Food is counted in 人天 (what one person needs for one day). Every amount and count here is 估, a guess.
 
-export const SupplyKinds = ['meal', 'snack', 'drink', 'knife', 'tool', 'gun', 'ammo'] as const;
+export const SupplyKinds = ['meal', 'snack', 'drink', 'knife', 'tool', 'gun', 'ammo', 'medicine'] as const;
 export type SupplyKind = typeof SupplyKinds[number];
 export const FoodKinds: SupplyKind[] = ['meal', 'snack', 'drink'];
 export type Supplies = Record<SupplyKind, number>;
 
-export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military';
+export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military' | 'pharmacy' | 'grocery';
 
 /** 估：最少和最多，每個數字出現的機會一樣 */
 type Range = [number, number];
@@ -22,12 +22,19 @@ const HomeFoodPerPerson: Ranges = {meal: [2, 8], snack: [0, 3], drink: [0, 3]};
 /** 估：每戶的菜刀、工具 */
 const HomeWeapons: Ranges = {knife: [1, 3], tool: [0, 2]};
 
+/** 估：每戶的藥（份，一份處理一次傷口） */
+const HomeMedicine: Ranges = {medicine: [0, 2]};
+/** 估：幾成的房子沒有人回來（人在外地），屋裡的東西沒人吃 */
+const EmptyShare = 0.3;
+
 /** 估：一家店的庫存 */
 export const ShopStock: Record<ShopType, Ranges> = {
 	convenience: {meal: [200, 600], snack: [200, 600], drink: [300, 900], knife: [0, 4]},
 	supermarket: {meal: [3000, 9000], snack: [1000, 3000], drink: [1500, 4500], knife: [10, 50]},
 	hardware: {knife: [10, 50], tool: [100, 400]},
 	police: {tool: [10, 30], gun: [5, 25], ammo: [100, 900]},
+	pharmacy: {medicine: [50, 300]},
+	grocery: {meal: [100, 400], snack: [50, 300], drink: [100, 500], knife: [0, 4]},
 	military: {meal: [2000, 10000], drink: [1000, 5000], knife: [50, 150], gun: [200, 1000], ammo: [10000, 90000]}
 };
 
@@ -39,7 +46,9 @@ export const TaiwanShopCounts: Record<ShopType, number> = {
 	supermarket: 3000,
 	hardware: 6000,
 	police: 1500,
-	military: 300
+	military: 300,
+	pharmacy: 8000,
+	grocery: 10000
 };
 
 /** A home (all households of one building together) or a shop */
@@ -79,7 +88,7 @@ export function shopSite({shop, id, osmType}: {shop?: ShopType; id: number; osmT
 }
 
 function emptySupplies(): Supplies {
-	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0};
+	return {meal: 0, snack: 0, drink: 0, knife: 0, tool: 0, gun: 0, ammo: 0, medicine: 0};
 }
 
 /** Shops are kept apart from the homes: the same OSM object can be both a building and a shop */
@@ -111,6 +120,11 @@ function add(supplies: Supplies, ranges: Ranges, rnd: SeededRandom, times: numbe
 	}
 }
 
+/** A home nobody came back to */
+export function isEmptyHome(building: LedgerBuilding, worldSeed: number = 0): boolean {
+	return createRandom(`empty/${siteKey({building})}`, worldSeed).generate() < EmptyShare;
+}
+
 export function getInitialSupplies(site: Site, worldSeed: number = 0): Supplies {
 	const supplies = emptySupplies();
 	const rnd = createRandom(siteKey(site), worldSeed);
@@ -123,6 +137,13 @@ export function getInitialSupplies(site: Site, worldSeed: number = 0): Supplies 
 	for (const household of getHouseholds(site.building, worldSeed)) {
 		add(supplies, HomeFoodPerPerson, rnd, household.residents.length);
 		add(supplies, HomeWeapons, rnd);
+	}
+
+	// its own dice, so what was in the homes before medicine stays the same
+	const medicine = createRandom(`medicine/${siteKey(site)}`, worldSeed);
+
+	for (const _household of getHouseholds(site.building, worldSeed)) {
+		add(supplies, HomeMedicine, medicine);
 	}
 
 	return supplies;
@@ -150,7 +171,7 @@ export function getSupplies(ledger: SupplyLedger, site: Site): Supplies {
 		supplies[kind] = Math.max(0, supplies[kind] - (taken[kind] ?? 0));
 	}
 
-	if ('building' in site && ledger.days) {
+	if ('building' in site && ledger.days && !isEmptyHome(site.building, ledger.worldSeed)) {
 		const residents = getHouseholds(site.building, ledger.worldSeed)
 			.reduce((sum, household) => sum + household.residents.length, 0);
 
@@ -186,7 +207,7 @@ function getTaiwanStock(where: 'homes' | 'shops'): Supplies {
 
 		if (where === 'homes') {
 			total = TaiwanHouseholds *
-				(average(HomeFoodPerPerson[kind]) * AverageHouseholdSize + average(HomeWeapons[kind]));
+				(average(HomeFoodPerPerson[kind]) * AverageHouseholdSize + average(HomeWeapons[kind]) + average(HomeMedicine[kind]));
 		} else {
 			for (const shop of Object.keys(ShopStock) as ShopType[]) {
 				total += TaiwanShopCounts[shop] * average(ShopStock[shop][kind]);

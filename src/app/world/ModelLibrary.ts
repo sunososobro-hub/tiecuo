@@ -30,6 +30,7 @@ const Images = modelList.images as Record<string, LibraryFile>;
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
+	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
 	public ready: Promise<void> = Promise.resolve();
 
 	public connect(): void {
@@ -88,7 +89,7 @@ export default new class ModelLibrary {
 	public async loadRemote(path: string, ref?: string): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const files = ref ? (await this.fetchJSON(`r/${ref}.json`)).files : this.files;
+		const files = ref ? await this.fetchPinnedList(ref) : this.files;
 		const file = files[path];
 
 		if (!file) {
@@ -119,6 +120,19 @@ export default new class ModelLibrary {
 		}
 
 		return response.arrayBuffer();
+	}
+
+	/** The list of one commit never changes: asked for once, however many files are taken from it */
+	private fetchPinnedList(ref: string): Promise<Record<string, string>> {
+		let list = this.pinnedLists.get(ref);
+
+		if (!list) {
+			list = this.fetchJSON(`r/${ref}.json`).then(json => json.files);
+			list.catch(() => this.pinnedLists.delete(ref));
+			this.pinnedLists.set(ref, list);
+		}
+
+		return list;
 	}
 
 	private getURLs(file: LibraryFile): string[] {

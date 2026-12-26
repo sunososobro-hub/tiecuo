@@ -8,7 +8,7 @@ type ImageListener = (image: HTMLImageElement) => void;
 
 // Small data textures which look broken when blurred, so they are loaded before the first frame
 const EssentialImages: string[] = ['fontSDF', 'noise', 'blue_noise_rgba', 'biomeMap'];
-// Only visible at night and the largest files, so they are loaded after everything else
+// Only visible at night, so if they are asked for at the start they come after everything else
 const LastImagesPrefix = 'starmap';
 const ParallelRequests = 8;
 
@@ -17,6 +17,10 @@ export default new class ResourceLoader {
 	private readonly placeholders: Map<string, ImageBitmap> = new Map();
 	private readonly urls: Map<string, string> = new Map();
 	private readonly listeners: Map<string, ImageListener[]> = new Map();
+	// Images which only one kind of thing on the map uses wait until it is there (#7)
+	private readonly waiting: Set<string> = new Set();
+	private readonly wanted: Set<string> = new Set();
+	private queue: string[] = null;
 
 	public addFromJSON(resources: ResourceJSON): void {
 		for (const [name, {url}] of Object.entries(resources)) {
@@ -35,13 +39,36 @@ export default new class ResourceLoader {
 		return image;
 	}
 
-	/** Calls back once the full size image is there. Does nothing if get() already returns it */
-	public onImageLoad(name: string, listener: ImageListener): void {
+	/**
+	 * Calls back once the full size image is there. Does nothing if get() already returns it
+	 * @param onDemand the image is only loaded after request(), unless someone else listens for it without this
+	 */
+	public onImageLoad(name: string, listener: ImageListener, onDemand: boolean = false): void {
 		if (this.images.has(name)) {
 			return;
 		}
 
+		if (onDemand) {
+			this.waiting.add(name);
+		} else {
+			this.wanted.add(name);
+		}
+
 		this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+	}
+
+	/** Something that uses this image is there now */
+	public request(name: string): void {
+		if (this.wanted.has(name)) {
+			return;
+		}
+
+		this.wanted.add(name);
+
+		// before loadRemaining it is taken along with the rest, after it on its own
+		if (this.queue && this.waiting.has(name) && !this.images.has(name)) {
+			this.loadByName(name);
+		}
 	}
 
 	/** Loads the minimum needed to show the map */
@@ -64,8 +91,10 @@ export default new class ResourceLoader {
 		}
 
 		const isLast = (name: string): boolean => name.startsWith(LastImagesPrefix);
-		const names = Array.from(this.urls.keys()).filter(name => !this.images.has(name));
-		const queue = [...names.filter(name => !isLast(name)), ...names.filter(isLast)];
+		const names = Array.from(this.urls.keys()).filter(name => (
+			!this.images.has(name) && (!this.waiting.has(name) || this.wanted.has(name))
+		));
+		const queue = this.queue = [...names.filter(name => !isLast(name)), ...names.filter(isLast)];
 
 		const work = async (): Promise<void> => {
 			while (queue.length > 0) {

@@ -99,7 +99,7 @@ export default class Tile extends Object3D {
 		this.updateMatrix();
 	}
 
-	public load(buffers: Tile3DBuffers): void {
+	public load(buffers: Tile3DBuffers, instancedObjects: Map<string, InstancedObject>): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
 		this.roads = buffers.roads;
 		this.earthworks = buffers.earthworks;
@@ -116,19 +116,6 @@ export default class Tile extends Object3D {
 			const LOD0 = instanceBuffers.interleavedBufferLOD0;
 			const LOD1 = instanceBuffers.interleavedBufferLOD1;
 
-			const config = Tile3DInstanceLODConfig[key as Tile3DInstanceType];
-			const schema = InstanceStructureSchemas[config.structure];
-
-			const boundingBoxLOD0 = new AABB3D();
-			for (let i = 0; i < LOD0.length; i += schema.componentsPerInstance) {
-				boundingBoxLOD0.includePoint(new Vec3(LOD0[i], LOD0[i + 1], LOD0[i + 2]));
-			}
-
-			const boundingBoxLOD1 = new AABB3D();
-			for (let i = 0; i < LOD1.length; i += schema.componentsPerInstance) {
-				boundingBoxLOD1.includePoint(new Vec3(LOD1[i], LOD1[i + 1], LOD1[i + 2]));
-			}
-
 			this.instanceBuffers.set(key as Tile3DInstanceType, {
 				rawLOD0: LOD0,
 				rawLOD1: LOD1,
@@ -136,16 +123,9 @@ export default class Tile extends Object3D {
 				transformedLOD1: new Float32Array(LOD1),
 				transformOriginLOD0: new Vec2(NaN, NaN),
 				transformOriginLOD1: new Vec2(NaN, NaN),
-				boundingBoxLOD0: boundingBoxLOD0,
-				boundingBoxLOD1: boundingBoxLOD1
+				boundingBoxLOD0: instancedObjects.get(key).getInstancesAABB(LOD0),
+				boundingBoxLOD1: instancedObjects.get(key).getInstancesAABB(LOD1)
 			});
-		}
-	}
-
-	public updateInstancesBoundingBoxes(instancedObjects: Map<string, InstancedObject>): void {
-		for (const [key, buffers] of this.instanceBuffers) {
-			buffers.boundingBoxLOD0 = instancedObjects.get(key).getInstancesAABB(buffers.rawLOD0);
-			buffers.boundingBoxLOD1 = instancedObjects.get(key).getInstancesAABB(buffers.rawLOD1);
 		}
 	}
 

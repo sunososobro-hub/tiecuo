@@ -65,7 +65,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			isOriented = false,
 			stretch = false,
 			orientation = SurfaceBuilderOrientation.Along,
-			addUsageMask
+			addUsageMask,
+			isPlanted = false
 		}: {
 			height: number;
 			textureId: number;
@@ -74,6 +75,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			stretch?: boolean;
 			orientation?: SurfaceBuilderOrientation;
 			addUsageMask?: boolean;
+			/** Grass that somebody put on the road itself: it does not end where the ground is made */
+			isPlanted?: boolean;
 		}
 	): void {
 		const surface = SurfaceBuilder.build({
@@ -88,7 +91,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			position: surface.position,
 			uv: surface.uv,
 			textureId: textureId,
-			height: height
+			height: height,
+			isSoft: !isPlanted && isSoftGround(textureId)
 		});
 
 		if (addUsageMask) {
@@ -262,15 +266,17 @@ export default class Tile3DProjectedGeometryBuilder {
 			position,
 			uv,
 			textureId,
-			height = 0
+			height = 0,
+			isSoft = isSoftGround(textureId)
 		}: {
 			position: number[];
 			uv: number[];
 			textureId: number;
 			height?: number;
+			isSoft?: boolean;
 		}
 	): void {
-		const projected = projectGeometryOnTerrain({position, uv, height, isSoft: isSoftGround(textureId)});
+		const projected = projectGeometryOnTerrain({position, uv, height, isSoft});
 
 		appendArrayInPlace(this.arrays.position, projected.position);
 		appendArrayInPlace(this.arrays.uv, projected.uv);

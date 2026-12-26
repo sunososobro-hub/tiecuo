@@ -14,23 +14,37 @@ export interface DividerRoad {
 	oneway?: number;
 }
 
-export interface Strip {
-	line: Point[];
-	width: number;
+interface Sample {
+	middle: Point;
+	gap: number;
+	/** The way the traffic runs */
+	u: Point;
+	/** A road crosses here, or nearly: paved, but no divider */
+	isCrossed: boolean;
 }
 
 const DividedClasses = new Set(['primary', 'secondary', 'tertiary']);
-/** Gap between the edges of the two carriageways for which they are taken to be one road */
-const MinGap = 0.4;
-const MaxGap = 8;
-/** A wider gap is road that the number of lanes did not tell of: the divider stays this wide */
-const MaxIsland = 3;
+/** Gap between the edges of the two carriageways for which they are taken to be one road. Below the first of these it is only paved */
+const MinIslandGap = 0.6;
+const MinGap = -0.5;
+const MaxGap = 10;
+/** Of a wider gap some is road that the number of lanes did not tell of: this much on both sides together */
+const FullIsland = 3;
+const HiddenRoad = 2;
 const Step = 1;
-/** Kept clear beyond the edge of a road that crosses or joins: crosswalk and turning room */
-const JunctionGap = 6;
+/** Kept clear beyond the edge of a road that crosses: crosswalk and turning room */
+const JunctionGap = 7;
 const MinLength = 12;
-/** Taiwan 101 and the streets around it: the first area (issue #197) */
-export const DividerArea = {minLat: 25.0285, maxLat: 25.0405, minLon: 121.5575, maxLon: 121.5700};
+/** At a bend the two halves lose sight of each other: over this much the divider goes on */
+const MaxBlind = 16;
+/** Samples to each side over which the width of a divider is evened out */
+const Smoothing = 5;
+/** The asphalt between the halves comes in pieces of this many samples, which are quicker to look at one by one */
+const FillPiece = 12;
+/** On to the road on both sides, so no ground shows along the edges */
+const FillOverlap = 0.3;
+/** So far out of the tile the tile next door draws the same divider */
+const Overhang = 45;
 
 interface Segment {
 	a: Point;
@@ -57,14 +71,33 @@ function getDistance([x, z]: Point, {a, u, length}: Segment): number {
 	return Math.hypot(a[0] + u[0] * t - x, a[1] + u[1] * t - z);
 }
 
-/** The middle and the gap beside `point` of a carriageway running `u`, or null */
-function getMiddle(point: Point, {u, road}: Segment, others: Segment[], all: Segment[]): {middle: Point; gap: number} {
+/** Does the other road come into the gap, near here? One that ends at the carriageway beside it leaves the divider whole */
+function isCrossing([x, z]: Point, u: Point, halfGap: number, {a, u: v, length, road}: Segment): boolean {
+	const along = (a[0] - x) * u[0] + (a[1] - z) * u[1];
+	const aside = (a[0] - x) * -u[1] + (a[1] - z) * u[0];
+	const slope = v[0] * -u[1] + v[1] * u[0];
+	const [enter, leave] = [(-halfGap - aside) / slope, (halfGap - aside) / slope].sort((p, q) => p - q);
+	const [from, to] = [Math.max(0, enter), Math.min(length, leave)];
+
+	if (!(from < to)) {
+		return false;
+	}
+
+	const run = v[0] * u[0] + v[1] * u[1];
+	const places = [along + run * from, along + run * to];
+	const reach = road.halfWidth / Math.abs(slope) + JunctionGap;
+
+	return Math.min(...places) < reach && Math.max(...places) > -reach;
+}
+
+/** The middle and the gap beside `point` of a carriageway running `u`. Null without another half, 'taken' where a road runs between them */
+function getMiddle(point: Point, {u, road}: Segment, others: Segment[], all: Segment[]): Sample | 'taken' | null {
 	// The other carriageway is on the driver's left
 	const left: Point = [u[1], -u[0]];
 	let best: {distance: number; gap: number; road: DividerRoad} = null;
 
 	for (const other of others) {
-		if (other.road === road || u[0] * other.u[0] + u[1] * other.u[1] > -0.97) {
+		if (other.road === road || u[0] * other.u[0] + u[1] * other.u[1] > -0.9) {
 			continue;
 		}
 
@@ -88,74 +121,118 @@ function getMiddle(point: Point, {u, road}: Segment, others: Segment[], all: Seg
 	const offset = road.halfWidth + best.gap / 2;
 	const middle: Point = [point[0] + left[0] * offset, point[1] + left[1] * offset];
 
+	let isCrossed = false;
+
 	for (const other of all) {
 		if (other.road === road || other.road === best.road) {
 			continue;
 		}
 
 		const isAlong = Math.abs(u[0] * other.u[0] + u[1] * other.u[1]) > 0.9;
-		const reach = other.road.halfWidth + (isAlong ? best.gap / 2 : JunctionGap);
 
-		if (getDistance(middle, other) < reach) {
-			return null;
+		if (isAlong && getDistance(middle, other) < other.road.halfWidth + best.gap / 2) {
+			return 'taken';
 		}
+
+		isCrossed ||= !isAlong && isCrossing(middle, u, best.gap / 2, other);
 	}
 
-	return {middle, gap: best.gap};
+	return {middle, gap: best.gap, u, isCrossed};
 }
 
-/** Strips between paired carriageways inside a tile of side `size`, and the dividers on them */
-export default function getDividers(roads: DividerRoad[], size: number, isWanted: (x: number, z: number) => boolean): {
-	fills: Strip[];
-	islands: Strip[];
+/** An outline around samples, as wide as `getWidth` says; `cap` rounds off the ends */
+function getOutline(samples: Sample[], widths: number[], cap: boolean): Point[] {
+	const at = ({middle, u}: Sample, along: number, left: number): Point =>
+		[middle[0] + u[0] * along + u[1] * left, middle[1] + u[1] * along - u[0] * left];
+	const getCap = (sample: Sample, width: number, direction: number): Point[] => cap ? [-2, -1, 0, 1, 2].map(i => {
+		const angle = i * Math.PI / 6;
+
+		return at(sample, Math.cos(angle) * width / 2 * direction, -Math.sin(angle) * width / 2 * direction);
+	}) : [];
+	const last = samples.length - 1;
+
+	return [
+		...samples.map((sample, i) => at(sample, 0, widths[i] / 2)),
+		...getCap(samples[last], widths[last], 1),
+		...samples.map((sample, i) => at(sample, 0, -widths[i] / 2)).reverse(),
+		...getCap(samples[0], widths[0], -1)
+	];
+}
+
+/** Outlines of what lies between paired carriageways in and around a tile of side `size`, and of the dividers on it */
+export default function getDividers(roads: DividerRoad[], size: number): {
+	fills: Point[][];
+	islands: Point[][];
 } {
 	const all = roads.filter(road => road.roadClass !== null).flatMap(getSegments);
 	const divided = all.filter(({road}) => DividedClasses.has(road.roadClass) && !!road.oneway);
-	const fills: Strip[] = [];
-	const islands: Strip[] = [];
+	const fills: Point[][] = [];
+	const islands: Point[][] = [];
+	const addIsland = (samples: Sample[], gaps: number[]): void => {
+		if ((samples.length - 1) * Step >= MinLength) {
+			const widths = gaps.map(gap => Math.min(gap, Math.max(FullIsland, gap - HiddenRoad)));
+			const wanted = samples.map((_, i) => i).filter(i => i % 3 === 0 || i === samples.length - 1);
+
+			islands.push(getOutline(wanted.map(i => samples[i]), wanted.map(i => widths[i]), true));
+		}
+	};
 
 	for (const road of new Set(divided.map(segment => segment.road))) {
-		let line: Point[] = [];
-		let gaps: number[] = [];
+		let samples: Sample[] = [];
+		let blind = 0;
 
 		const finish = (): void => {
-			if ((line.length - 1) * Step >= MinLength) {
-				const gap = gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
-				const thinned = line.filter((_, i) => i % 4 === 0 || i === line.length - 1);
+			if ((samples.length - 1) * Step >= MinLength) {
+				const gaps = samples.map((_, i) => {
+					const around = samples.slice(Math.max(0, i - Smoothing), i + Smoothing + 1);
 
-				// Both sides overlap a little, so no ground shows along the edges
-				fills.push({line: thinned, width: gap + 0.6});
-				islands.push({line: thinned, width: Math.min(gap, MaxIsland)});
+					return around.reduce((sum, {gap}) => sum + gap, 0) / around.length;
+				});
+
+				for (let i = 0; i < samples.length - 1; i += FillPiece) {
+					const piece = samples.slice(i, i + FillPiece + 1);
+
+					fills.push(getOutline(piece, piece.map(({gap}) => gap + FillOverlap * 2), false));
+				}
+
+				let from = 0;
+
+				for (let i = 0; i <= samples.length; i++) {
+					if (i === samples.length || samples[i].isCrossed || gaps[i] < MinIslandGap) {
+						addIsland(samples.slice(from, i), gaps.slice(from, i));
+						from = i + 1;
+					}
+				}
 			}
 
-			line = [];
-			gaps = [];
+			samples = [];
+			blind = 0;
 		};
 
 		for (const segment of divided.filter(segment => segment.road === road)) {
 			const {a, u, length} = segment;
 
+			// Each pair is drawn once, from the carriageway heading north (or due east)
+			if (!(u[0] > 1e-6 || (Math.abs(u[0]) <= 1e-6 && u[1] > 0))) {
+				finish();
+				continue;
+			}
+
 			for (let s = 0; s < length; s += Step) {
 				const found = getMiddle([a[0] + u[0] * s, a[1] + u[1] * s], segment, divided, all);
 
-				// Each pair is drawn once, from the carriageway heading north (or due east), and only in its own tile
-				const isMine = u[0] > 1e-6 || (Math.abs(u[0]) <= 1e-6 && u[1] > 0);
+				if (found === null && samples.length > 0 && blind < MaxBlind) {
+					blind += Step;
+					continue;
+				}
 
-				if (!isMine || !found || found.middle.some(v => v < 0 || v > size) || !isWanted(...found.middle)) {
+				if (found === null || found === 'taken' || found.middle.some(v => v < -Overhang || v > size + Overhang)) {
 					finish();
 					continue;
 				}
 
-				const last = line[line.length - 1];
-
-				// The gap changed suddenly (a turning lane starts): a new strip
-				if (last && (Math.hypot(found.middle[0] - last[0], found.middle[1] - last[1]) > Step * 2.5 ||
-					Math.abs(found.gap - gaps[0]) > 1.5)) {
-					finish();
-				}
-
-				line.push(found.middle);
-				gaps.push(found.gap);
+				blind = 0;
+				samples.push(found);
 			}
 		}
 

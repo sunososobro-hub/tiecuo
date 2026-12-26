@@ -21,13 +21,16 @@ import {
 	takeStored, useHomeWithArms
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
-import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
+import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
+import {findNearest} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
-import {fill, FirstDebugDay, giveArm, heal, keepAlive, readImmortal, storyAt, whenIs, writeImmortal} from "../../lib/game/debug";
+import {
+	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
+} from "../../lib/game/debug";
 import {Who} from "../../lib/game/who";
 import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
@@ -134,6 +137,8 @@ export interface DebugTools {
 	setImmortal(on: boolean): void;
 	bringDead(count: number): void;
 	clearDead(): void;
+	/** On foot at the nearest place of this kind, or back at home */
+	goTo(where: ShopType | 'home'): void;
 	/** Throws the test game away and starts it again */
 	restart(): void;
 }
@@ -231,6 +236,8 @@ export default class PeopleSystem extends System {
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;
+	/** ?debug: what the address asks for, until one stands there */
+	private debugStart: DebugStart = null;
 	/** ?debug: the test game was thrown away, nothing is written any more */
 	private isOver: boolean = false;
 
@@ -371,7 +378,8 @@ export default class PeopleSystem extends System {
 			this.story = this.createStory(this.saved?.story);
 
 			if (isDebugMode) {
-				this.setTime(FirstDebugDay, false);
+				this.debugStart = readDebugStart(location.search);
+				this.setTime(this.debugStart.day, this.debugStart.night);
 			}
 
 			const tiles = this.systemManager.getSystem(TileSystem);
@@ -597,6 +605,7 @@ export default class PeopleSystem extends System {
 				this.outbreak.herd = [];
 				this.outbreak.isQuiet = true;
 			},
+			goTo: (where): void => void this.goTo(where),
 			restart: (): void => {
 				this.isOver = true;
 				getGameStorage().removeItem(SaveKey);
@@ -604,6 +613,46 @@ export default class PeopleSystem extends System {
 				location.reload();
 			}
 		};
+	}
+
+	private async goTo(where: ShopType | 'home'): Promise<void> {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (where === 'home') {
+			controls.teleport(this.home.x, this.home.z);
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+
+		try {
+			const place = await findNearest(lat, lon, where);
+
+			if (place) {
+				const to = MathUtils.degrees2meters(place.lat, place.lon);
+				controls.teleport(to.x, to.y);
+			} else {
+				this.view.showNews('去不了', '15 公里內沒有。', '');
+			}
+		} catch (e) {
+			this.view.showNews('去不了', '地圖沒有回答，再按一次。', '');
+		}
+	}
+
+	/** What the address of ?debug asks to have in the hands and in the street, as soon as one stands there */
+	private startDebug(): void {
+		const {arm, dead} = this.debugStart;
+		const tools = this.debugTools;
+		this.debugStart = null;
+
+		if (arm) {
+			tools.give(arm);
+		}
+
+		if (dead > 0) {
+			tools.bringDead(dead);
+		}
 	}
 
 	private updateFight(x: number, z: number, scale: number): void {
@@ -1134,6 +1183,11 @@ export default class PeopleSystem extends System {
 
 				passTime(this.survivor, step, DAY);
 				this.fighter.update(step);
+
+				if (this.debugStart) {
+					this.startDebug();
+				}
+
 				this.held = getHeld(this.arms, this.choice);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);

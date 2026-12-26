@@ -32,7 +32,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 | 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上有一扇小門）；門關著，走到門口按 E 試門把，約六成鎖著（估的；`doors.ts`）；屋內牆漆、磁磚或木地板、踢腳板、窗、日光燈、門框每戶固定（新引擎 `three/interiors.ts`，#194）；隔間、樓梯、二樓還沒有（`app/world/interiors`，#14） |
 | 鐵捲門按 E 開關 | `street.js` | 沒有 |
 | 第一人稱雙手 | `people.js` 的 `createHands` | 試作區走路時有空手的雙手，會擺、低頭抬起、不穿牆（`app/world/hands`、`HandsSystem.ts`，#18）；手上拿得到菜刀、球棒、棍子、手槍、步槍（`zombie-town.md`「打鬥和槍」），按 R（或「揮」鈕）揮、耗體力、打得到殭屍、打鬥聲引牠們過來（`lib/game/fight.ts`，#37）；手上的傷還沒有 |
-| 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 全台有（#286，新引擎）：前臂上看得到咬痕、割傷、抓傷、繃帶；藏傷的穿長袖，按 I 才會捲起袖子舉手給你看，文字和畫面讀同一份資料（`lib/game/inspect.ts` 的 `hurtOf`、`app/world/people/armWear.ts`）；查看和說話時顯示名字，同一人每次一樣（`lib/game/names.ts`）。舊引擎只有文字。臉的精細度是 #234 |
+| 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 全台有（#286，新引擎）：前臂上看得到咬痕、割傷、抓傷、繃帶；藏傷的穿長袖，按 I 才會捲起袖子舉手給你看，文字和畫面讀同一份資料（`lib/game/inspect.ts` 的 `hurtOf`、`app/world/people/armWear.ts`）；查看和說話時顯示名字，同一人每次一樣（`lib/game/names.ts`）。舊引擎只有文字。臉的精細度是 #234。圖 `docs/shots/286-wounds.jpg` |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 全台有（#4）：慢、成群、看得到聽得到、咬了 2 天後變身、拿傢伙能打、晚上家裡開燈會引來（`lib/game/dead.ts`、`app/world/dead`） |
 | 機場新聞、第一天、鄰居兩種態度 | `story.js`（時間表、台詞，不靠 three.js，可直接用）、`people.js` 的口罩手套 | 全台有新聞、第一天、兩種態度和台詞（`app/world/story`）；謹慎的戴口罩手套、兩手提袋、盯著你、提早回家；路上有車和機車、爆發後停在路邊（`app/systems/StreetSystem.ts`、`lib/game/traffic.ts`）；第 2 天過完店裡賣完；菜市場、早餐店也能買；在家拿著工具能釘門窗（#24；花錢、水、藥是 #64）。車是程式拼的方塊，meshmoor 有車款再換 |
 | 走路手感、手機按鈕 | `street.js`、partmoor `input` | 有走路和撞牆（`WalkCollision.ts`），上下樓沒有 |

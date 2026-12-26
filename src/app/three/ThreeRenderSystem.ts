@@ -41,7 +41,7 @@ import timing, {measure} from "~/app/three/timing";
 import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import TilePages, {Lot} from "~/app/three/TilePages";
 import {
-	GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses, WaterLayout
+	GroundLayout, GroundOwner, Nobody, packGround, WaterLayout
 } from "~/app/three/vertexPacking";
 import {
 	createHouseGeometry, createInstanceGeometry, createPackedGeometry, createTerrainGeometry, setInstances
@@ -87,12 +87,12 @@ const LandPictures = [
 	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
 
-/** A tile in the picture. Its houses and its ground lie in the pages all tiles share, see `TilePages` */
+/** A tile in the picture. Its houses are a mesh of their own, its ground lies in the pages all tiles share, see `TilePages` */
 interface TileMeshes {
 	/** What the parts have added */
 	group: any;
 	slot: number;
-	houses: Lot;
+	houses: any;
 	ground: {pages: TilePages; lot: Lot}[];
 	interior: any;
 	interiorSource: object;
@@ -146,7 +146,6 @@ export default class ThreeRenderSystem extends System {
 	/** Tiles that are being made into meshes */
 	private readonly building: Map<Tile, TileMeshes> = new Map();
 	/** Houses and ground of all tiles. For the ground there is one for each kind and layer */
-	private housePages: TilePages;
 	private readonly groundPages: Map<string, TilePages> = new Map();
 	/** Numbers of tiles in `ViewUniforms.tiles` that are not used */
 	private readonly freeSlots: number[] = Array.from({length: Nobody}, (_, i) => Nobody - 1 - i);
@@ -228,9 +227,6 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
 		this.view.viewBit.onRenderUpdate(({camera}: any) => this.getViewBit(camera));
-		this.housePages = new TilePages(this.scene, {
-			material: this.materials.house, layout: HouseLayout, owner: HouseOwner, getShadowView: camera => this.getViewBit(camera)
-		});
 		this.light = new MapLight(this.renderer, this.scene, this.camera);
 		this.light.listenToSettings(this.systemManager);
 		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
@@ -633,7 +629,14 @@ export default class ThreeRenderSystem extends System {
 			}
 
 			for (const {start, size, value} of tile.extrudedMesh.takeDisplayBufferPatches()) {
-				this.housePages.setOwner(meshes.houses, start, size, value === Nobody ? Nobody : meshes.slot);
+				const paint = meshes.houses.geometry.attributes.paint;
+
+				for (let i = start; i < start + size; i++) {
+					paint.array[i * 4 + 3] = value === Nobody ? Nobody : meshes.slot;
+				}
+
+				paint.addUpdateRange(start * 4, size * 4);
+				paint.needsUpdate = true;
 			}
 
 			if (meshes.interiorSource !== (tile.interiorMesh ?? null)) {
@@ -681,8 +684,6 @@ export default class ThreeRenderSystem extends System {
 			table[slot].set(left, top, ring, views);
 			this.isGrounded[slot] = ring === -1 ? 0 : 255;
 		}
-
-		this.housePages.update(this.seen);
 
 		for (let slot = 0; slot < Nobody; slot++) {
 			this.seen[slot] &= this.isGrounded[slot];
@@ -751,10 +752,8 @@ export default class ThreeRenderSystem extends System {
 		const count = houses.positionBuffer.length / 3;
 
 		if (count > 0) {
-			meshes.houses = this.housePages.add(count, slot, packHouses(houses, slot));
-			// One copy is enough
-			houses.positionBuffer = this.housePages.getArray(meshes.houses, 'position');
-			houses.uvBuffer = this.housePages.getArray(meshes.houses, 'uv');
+			meshes.houses = this.createHouseMesh(createHouseGeometry(houses, slot));
+			group.add(meshes.houses);
 			yield;
 		}
 
@@ -798,7 +797,7 @@ export default class ThreeRenderSystem extends System {
 	/** The hollow houses around the walking person change as one mesh */
 	private updateInterior(tile: Tile, meshes: TileMeshes): void {
 		if (meshes.interior) {
-			this.scene.remove(meshes.interior);
+			meshes.group.remove(meshes.interior);
 			meshes.interior.geometry.dispose();
 		}
 
@@ -806,13 +805,20 @@ export default class ThreeRenderSystem extends System {
 		meshes.interior = null;
 
 		if (tile.interiorMesh?.data.positionBuffer.length > 0) {
-			meshes.interior = new THREE.Mesh(createHouseGeometry(tile.interiorMesh.data, meshes.slot), this.materials.house);
-			meshes.interior.castShadow = meshes.interior.receiveShadow = true;
-			meshes.interior.matrixAutoUpdate = false;
-			// the table says where it stands
-			meshes.interior.frustumCulled = false;
-			this.scene.add(meshes.interior);
+			meshes.interior = this.createHouseMesh(createHouseGeometry(tile.interiorMesh.data, meshes.slot));
+			meshes.group.add(meshes.interior);
+			meshes.group.updateMatrixWorld(true);
 		}
+	}
+
+	/** Lies in the group of its tile, which says where it stands */
+	private createHouseMesh(geometry: any): any {
+		const mesh = new THREE.Mesh(geometry, this.materials.house);
+
+		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.matrixAutoUpdate = false;
+
+		return mesh;
 	}
 
 	private removeTile(tile: Tile, meshes: TileMeshes): void {
@@ -820,10 +826,7 @@ export default class ThreeRenderSystem extends System {
 		this.tiles.delete(tile);
 		this.freeTile(tile, meshes);
 
-		if (meshes.interior) {
-			this.scene.remove(meshes.interior);
-			meshes.interior.geometry.dispose();
-		}
+		meshes.interior?.geometry.dispose();
 
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
@@ -834,7 +837,7 @@ export default class ThreeRenderSystem extends System {
 		this.builtUp.remove(tile);
 
 		if (houses) {
-			this.housePages.remove(houses);
+			houses.geometry.dispose();
 		}
 
 		for (const {pages, lot} of ground) {

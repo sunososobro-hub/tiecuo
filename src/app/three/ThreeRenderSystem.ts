@@ -131,6 +131,8 @@ export default class ThreeRenderSystem extends System {
 	private palette: any;
 	private paletteVersion: number = -1;
 	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
+	/** Leaves cut out of a picture, near and far */
+	private readonly foliageMaterials: Map<ImageBitmap, any>[] = [new Map(), new Map()];
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders are there */
@@ -796,7 +798,9 @@ export default class ThreeRenderSystem extends System {
 
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
-			mesh.castShadow = !WithoutShadow.includes(name);
+			mesh.castShadow = !WithoutShadow.includes(name) &&
+				!(object instanceof GenericInstancedObject && !object.castsShadow);
+
 			const isNewMaterial = !this.readyMaterials.has(mesh.material);
 
 			entry = {mesh, model: object.model, instances: null, structure, shadowCounts: [], previous};
@@ -882,6 +886,20 @@ export default class ThreeRenderSystem extends System {
 		);
 	}
 
+	private getFoliageMaterial(picture: ImageBitmap, isFar: boolean): any {
+		const materials = this.foliageMaterials[isFar ? 1 : 0];
+
+		if (!materials.has(picture)) {
+			const texture = new THREE.Texture(picture);
+
+			texture.flipY = false;
+			texture.needsUpdate = true;
+			materials.set(picture, this.materials.createFoliage(texture, isFar));
+		}
+
+		return materials.get(picture);
+	}
+
 	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure): any {
 		if (structure === InstanceStructure.Tree) {
 			return this.materials.tree;
@@ -892,6 +910,10 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		const picture = object instanceof GenericInstancedObject ? object.picture : null;
+
+		if (object instanceof GenericInstancedObject && object.foliage > 0) {
+			return this.getFoliageMaterial(object.picture, object.foliage === 2);
+		}
 
 		if (!this.pictureMaterials.has(picture)) {
 			const texture = picture && new THREE.Texture(picture);

@@ -150,6 +150,7 @@
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `cleaver` | 菜刀 | `styles/modern/lowpoly/weapons/cleaver.glb` |
+| `billhook` | 柴刀 | `styles/taiwan/realistic/weapons/billhook.glb` |
 | `stick` | 棍子 | `styles/modern/lowpoly/weapons/stick.glb` |
 | `bat` | 球棒 | `styles/modern/lowpoly/sports_gear/bat.glb` |
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |

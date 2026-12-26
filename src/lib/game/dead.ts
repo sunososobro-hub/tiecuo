@@ -1,0 +1,199 @@
+// The dead (#4): one slow one is not much, a group of them is. They find people by sight and by sound.
+// Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
+
+export interface Dead {
+	x: number;
+	z: number;
+	/** atan2(dx, dz), as the instance shader wants it */
+	heading: number;
+	look: number;
+	/** Fraction of the walking motion */
+	phase: number;
+	walking: boolean;
+	/** Blows taken */
+	hits: number;
+	/** Where it is going, and for how many more seconds it keeps at it */
+	goal: {x: number; z: number; left: number} | null;
+	/** Seconds until it can bite again */
+	wait: number;
+}
+
+export interface Prey {
+	x: number;
+	z: number;
+	/** How far off the steps or blows are heard, metres */
+	noise: number;
+	/** Behind walls: not to be seen, only heard */
+	hidden?: boolean;
+}
+
+export interface DeadWorld {
+	scale: number;
+	prey: Prey[];
+	/** A lit window at night, or null */
+	light: {x: number; z: number} | null;
+	night: boolean;
+	allows(x: number, z: number): boolean;
+}
+
+export const ShambleSpeed = 0.75;
+export const SightDay = 14;
+export const SightNight = 7;
+/** Half of what they see, radians */
+export const SightHalfAngle = 1.2;
+export const LightReach = 60;
+export const BiteReach = 0.9;
+/** One that sees prey is heard by the others this close */
+export const CallReach = 8;
+const Interest = 6;
+const BitePause = 3;
+const Stride = 1;
+
+export const createDead = (x: number, z: number, look: number, heading: number = 0): Dead => ({
+	x, z, look, heading, phase: 0, walking: true, hits: 0, goal: null, wait: 0
+});
+
+/** Whether this one notices the prey */
+export function notices(dead: Dead, prey: Prey, world: DeadWorld): boolean {
+	const dx = prey.x - dead.x;
+	const dz = prey.z - dead.z;
+	const distance = Math.hypot(dx, dz) / world.scale;
+
+	if (distance <= prey.noise) {
+		return true;
+	}
+
+	if (prey.hidden) {
+		return false;
+	}
+
+	const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - dead.heading), Math.cos(Math.atan2(dx, dz) - dead.heading));
+
+	return distance <= (world.night ? SightNight : SightDay) && Math.abs(off) <= SightHalfAngle;
+}
+
+/**
+ * One step of all of them
+ * @returns which of the prey were bitten, by their place in `world.prey`
+ */
+export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, random: () => number = Math.random): number[] {
+	const {scale} = world;
+	const bitten: Set<number> = new Set();
+	const calls: Dead[] = [];
+
+	for (const dead of herd) {
+		let best: Prey = null;
+		let bestDistance = Infinity;
+
+		for (const prey of world.prey) {
+			const distance = Math.hypot(prey.x - dead.x, prey.z - dead.z);
+
+			if (distance < bestDistance && notices(dead, prey, world)) {
+				best = prey;
+				bestDistance = distance;
+			}
+		}
+
+		if (best) {
+			dead.goal = {x: best.x, z: best.z, left: Interest};
+			calls.push(dead);
+		} else if (!dead.goal && world.light && world.night &&
+			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= LightReach * scale) {
+			dead.goal = {...world.light, left: Interest};
+		}
+	}
+
+	for (const dead of herd) {
+		dead.wait = Math.max(0, dead.wait - seconds);
+
+		// those that heard the others go along
+		if (!dead.goal) {
+			const call = calls.find(c => Math.hypot(c.x - dead.x, c.z - dead.z) <= CallReach * scale);
+			dead.goal = call ? {...call.goal} : null;
+		}
+
+		if (dead.goal) {
+			dead.heading = Math.atan2(dead.goal.x - dead.x, dead.goal.z - dead.z);
+			dead.goal.left -= seconds;
+		} else {
+			dead.heading += (random() - 0.5) * seconds;
+		}
+
+		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.7 * scale;
+		const step = near ? 0 : ShambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const x = dead.x + Math.sin(dead.heading) * step;
+		const z = dead.z + Math.cos(dead.heading) * step;
+
+		dead.walking = step > 0;
+
+		if (world.allows(x, z)) {
+			dead.x = x;
+			dead.z = z;
+		} else {
+			dead.heading += Math.PI;
+		}
+
+		dead.phase = (dead.phase + seconds * (dead.walking ? ShambleSpeed / Stride : 0.2)) % 1;
+
+		if (dead.goal && dead.goal.left <= 0) {
+			dead.goal = null;
+		}
+
+		if (dead.wait === 0) {
+			// no biting through walls: one indoors is only reached by one that is just as close
+			const at = world.prey.findIndex(prey => (
+				Math.hypot(prey.x - dead.x, prey.z - dead.z) <= (prey.hidden ? BiteReach / 2 : BiteReach) * scale
+			));
+
+			if (at !== -1) {
+				bitten.add(at);
+				dead.wait = BitePause;
+			}
+		}
+	}
+
+	return Array.from(bitten);
+}
+
+/** 估：打幾下才倒 */
+export const BlowsToFell = {knife: 3, tool: 2};
+export const StrikeReach = 1.6;
+export const StrikePause = 0.8;
+/** How far off a fight is heard, metres */
+export const FightNoise = 20;
+export const WalkNoise = 6;
+
+/** The nearest one within reach of an arm, or null */
+export function findTarget(herd: Dead[], x: number, z: number, scale: number): Dead | null {
+	let best: Dead = null;
+	let bestDistance = StrikeReach * scale;
+
+	for (const dead of herd) {
+		const distance = Math.hypot(dead.x - x, dead.z - z);
+
+		if (distance <= bestDistance) {
+			best = dead;
+			bestDistance = distance;
+		}
+	}
+
+	return best;
+}
+
+/** One blow, which also drives it back. True when it is down, and gone from the herd */
+export function strikeDead(herd: Dead[], target: Dead, weapon: 'knife' | 'tool', x: number, z: number, scale: number): boolean {
+	const away = Math.atan2(target.x - x, target.z - z);
+
+	target.x += Math.sin(away) * 0.6 * scale;
+	target.z += Math.cos(away) * 0.6 * scale;
+	target.wait = StrikePause * 2;
+	target.hits++;
+
+	if (target.hits < BlowsToFell[weapon]) {
+		return false;
+	}
+
+	herd.splice(herd.indexOf(target), 1);
+
+	return true;
+}

@@ -53,6 +53,7 @@
 		"style-loader": "^3.3.1",
 		"terser-webpack-plugin": "^5.6.1",
 		"three": "0.170.0",
+		"three-webgpu": "npm:three@^0.188.0",
 		"ts-jest": "^29.0.5",
 		"ts-loader": "^9.4.1",
 		"ts-node": "^10.9.1",

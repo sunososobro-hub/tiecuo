@@ -27,7 +27,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
-import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
+import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import {ThreePart, ThreeParts} from "~/app/three/parts";
 import {GroundKind} from "~/app/three/projectedRuns";
 import {
@@ -108,10 +108,7 @@ export default class ThreeRenderSystem extends System {
 	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), time: 0, tiles: ''};
 
 	public postInit(): void {
-		this.start().catch(e => {
-			console.error(e);
-			document.body.append('這台裝置開不了新引擎');
-		});
+		this.start().catch(fallBackToOldEngine);
 	}
 
 	private async start(): Promise<void> {

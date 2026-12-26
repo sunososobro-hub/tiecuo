@@ -1,13 +1,14 @@
 import getLayerTable from "./layerTable";
 import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
-import {isThreeEngine, isWebGLForced} from "./engineChoice";
+import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-test('the new engine is only for those who ask for it', () => {
-	expect(isThreeEngine('')).toBe(false);
-	expect(isThreeEngine('?fly')).toBe(false);
+test('the new engine draws unless the address asks for the old one', () => {
+	expect(isThreeEngine('')).toBe(true);
+	expect(isThreeEngine('?fly')).toBe(true);
+	expect(isThreeEngine('?fly&engine=old')).toBe(false);
 	expect(isThreeEngine('?fly&engine=three')).toBe(true);
 	expect(isWebGLForced('?engine=three&gpu=webgl')).toBe(true);
 	expect(isWebGLForced('?engine=three')).toBe(false);
@@ -84,4 +85,12 @@ test('what is too small to see is left out, the rest comes in bands from near to
 	expect(Array.from(instances)).toEqual([...near, ...farAndBig]);
 	expect(counts).toEqual([0, 1]);
 	expect(thinOut(all, 5, 0.5, eye, 0, []).instances).toEqual(all);
+});
+
+it('falls back to the old engine at the same place', () => {
+	const url = getOldEngineUrl('https://tiecuo.pages.dev/?fly&engine=three#24.9,121.1,25,0,250');
+
+	expect(isThreeEngine(new URL(url).search)).toBe(false);
+	expect(new URL(url).searchParams.has('fly')).toBe(true);
+	expect(new URL(url).hash).toBe('#24.9,121.1,25,0,250');
 });

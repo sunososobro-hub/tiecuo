@@ -1,5 +1,5 @@
 // Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
-import {CarKinds, pickCarKind, RoadRank} from './cars';
+import {CarKinds, getAxleReach, pickCarKind, RoadRank} from './cars';
 
 /** Cars keep off footways, service lanes and tracks */
 export const CarRoads = [
@@ -169,12 +169,12 @@ export function placeCar(lane: Lane, car: Vehicle, scale: number, parked: boolea
 		return place(lane, car, scale, true);
 	}
 
-	const {front, rear} = CarKinds[car.kind];
+	const [front, rear] = getAxleReach(CarKinds[car.kind]);
 	const at = (s: number): Placed => place(lane, {...car, s: Math.max(0, Math.min(lane.length, s))}, scale, false);
-	const a = at(car.s + front.at[2]);
-	const b = at(car.s + rear.at[2]);
+	const a = at(car.s + front);
+	const b = at(car.s + rear);
 	const [dx, dz] = [a.x - b.x, a.z - b.z];
-	const t = -rear.at[2] / (front.at[2] - rear.at[2]);
+	const t = -rear / (front - rear);
 
 	return {
 		x: b.x + dx * t,

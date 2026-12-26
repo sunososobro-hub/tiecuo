@@ -6,7 +6,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import {CarKinds} from "~/lib/game/cars";
 import {CarView} from "~/app/systems/StreetSystem";
-import loadCarModel, {CarLevel} from "~/app/world/street/carModels";
+import loadCarModel, {AccentNames, CarLevel, getWheels} from "~/app/world/street/carModels";
 
 /** One color for every vertex: the paint, or what the picture of the material shows there. sRGB */
 async function getColors(model: GLBGeometry, paint: number[]): Promise<Float32Array> {
@@ -22,7 +22,7 @@ async function getColors(model: GLBGeometry, paint: number[]): Promise<Float32Ar
 			pixels = context.getImageData(0, 0, bitmap.width, bitmap.height);
 		}
 
-		const painted = material.name === 'Paint' ? paint[0] : material.name === 'Accent' ? paint[1] : undefined;
+		const painted = material.name === 'Paint' ? paint[0] : AccentNames.includes(material.name) ? paint[1] : undefined;
 
 		for (const i of model.indices.subarray(start, start + count)) {
 			const [x, y] = image ? [0, 1].map(k => {
@@ -54,13 +54,13 @@ function getModel(name: string): Promise<GLBGeometry> {
 
 /** The far version of a car with its wheels on, in one paint and one piece */
 async function loadStillCar(kind: number, paint: number): Promise<ModelSourceBuffers> {
-	const {body, front, rear, length, paints} = CarKinds[kind];
-	const [bodyModel, ...wheels] = await Promise.all([body, front.wheel, rear.wheel].map(getModel));
+	const {body, axles, length, paints} = CarKinds[kind];
+	const [bodyModel, ...wheels] = await Promise.all([body, ...axles.map(({wheel}) => wheel)].map(getModel));
 	const pieces = [{model: bodyModel, at: [0, 0, 0], size: 1, side: 1}];
 
-	[front, rear].forEach(({at: [x, y, z], size = 1}, i) => {
-		for (const side of [1, -1]) {
-			pieces.push({model: wheels[i], at: [x * side, y, z], size, side});
+	axles.forEach((axle, i) => {
+		for (const {at, isTurned} of getWheels(axle)) {
+			pieces.push({model: wheels[i], at, size: axle.size ?? 1, side: isTurned ? -1 : 1});
 		}
 	});
 
@@ -74,7 +74,6 @@ async function loadStillCar(kind: number, paint: number): Promise<ModelSourceBuf
 		const colors = await getColors(model, paints[paint]);
 
 		for (let i = 0; i < model.position.length; i++) {
-			// the wheels on the right are turned half round
 			const turn = i % 3 === 1 ? 1 : side;
 
 			position.push(model.position[i] * size * turn + at[i % 3]);

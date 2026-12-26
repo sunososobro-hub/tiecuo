@@ -18,13 +18,15 @@ export function getRoadRank(roadClass: string): RoadRank {
 export interface Axle {
 	/** One wheel, file name in the library */
 	wheel: string;
-	/** From the middle of the car: to the side, up, to the front. Meters */
+	/** The outer wheel, from the middle of the car: to the side, up, to the front. Meters */
 	at: [number, number, number];
 	/** Of the wheel */
 	size?: number;
+	/** Trucks have a second wheel inside of it: how far to the side that one is. The outer one then shows its hollow side */
+	inner?: number;
 }
 
-/** sRGB; the second one is for the band or the lower half of a bus */
+/** sRGB; the second one is for the band or the lower half of a bus, the canvas or the box of a truck */
 export type Paint = [body: number, accent?: number];
 
 export interface CarKind {
@@ -36,8 +38,8 @@ export interface CarKind {
 	from: RoadRank;
 	length: number;
 	width: number;
-	front: Axle;
-	rear: Axle;
+	/** From front to rear */
+	axles: Axle[];
 	/** Any of these, all as likely */
 	paints: Paint[];
 }
@@ -52,44 +54,66 @@ const Everyday: Paint[] = [
 	[0x7A1518], [0x1E3558], [0x6E6250]
 ];
 
-const axle = (wheel: string, x: number, y: number, z: number, size?: number): Axle => ({wheel, at: [x, y, z], size});
+const axle = (wheel: string, x: number, y: number, z: number, size?: number, inner?: number): Axle =>
+	({wheel, at: [x, y, z], size, inner});
 
 /** One line for each body in `vehicles/cars` of the library. Sizes and wheels: `index.json` there */
 export const CarKinds: CarKind[] = [
 	{
 		body: 'sedan_body', share: 24, from: RoadRank.Lane, length: 4.66, width: 1.8, paints: Everyday,
-		front: axle('car_wheel_alloy', 0.785, 0.32, 1.4), rear: axle('car_wheel_alloy', 0.785, 0.32, -1.3)
+		axles: [axle('car_wheel_alloy', 0.785, 0.32, 1.4), axle('car_wheel_alloy', 0.785, 0.32, -1.3)]
 	}, {
 		body: 'hatchback_body', share: 14, from: RoadRank.Lane, length: 4.15, width: 1.8, paints: Everyday,
-		front: axle('car_wheel_cap', 0.775, 0.32, 1.28), rear: axle('car_wheel_cap', 0.775, 0.32, -1.3)
+		axles: [axle('car_wheel_cap', 0.775, 0.32, 1.28), axle('car_wheel_cap', 0.775, 0.32, -1.3)]
+	}, {
+		body: 'citycar_body', share: 7, from: RoadRank.Lane, length: 3.43, width: 1.55,
+		paints: [...Everyday, [0x7FB0C4], [0xC9A93B], [0x9FB59A]],
+		axles: [axle('car_wheel_cap', 0.655, 0.28, 1.22, 0.875), axle('car_wheel_cap', 0.655, 0.28, -1.2, 0.875)]
+	}, {
+		body: 'coupe_body', share: 1.5, from: RoadRank.Lane, length: 4.38, width: 1.8,
+		paints: [White, Grey, Black, [0x9C1B1E], [0x1C3F7A]],
+		axles: [axle('car_wheel_alloy', 0.795, 0.335, 1.36, 1.047), axle('car_wheel_alloy', 0.795, 0.335, -1.26, 1.047)]
 	}, {
 		body: 'suv_small', share: 16, from: RoadRank.Lane, length: 4.18, width: 1.8, paints: Everyday,
-		front: axle('suv_wheel', 0.775, 0.335, 1.29), rear: axle('suv_wheel', 0.775, 0.335, -1.29)
+		axles: [axle('suv_wheel', 0.775, 0.335, 1.29), axle('suv_wheel', 0.775, 0.335, -1.29)]
 	}, {
 		body: 'suv_family', share: 14, from: RoadRank.Lane, length: 4.73, width: 1.86, paints: Everyday,
-		front: axle('suv_wheel', 0.8, 0.365, 1.38, 1.09), rear: axle('suv_wheel', 0.8, 0.365, -1.38, 1.09)
+		axles: [axle('suv_wheel', 0.8, 0.365, 1.38, 1.09), axle('suv_wheel', 0.8, 0.365, -1.38, 1.09)]
 	}, {
 		body: 'mpv', share: 6, from: RoadRank.Lane, length: 4.8, width: 1.86, paints: [White, White, Silver, Grey, Black, Black],
-		front: axle('suv_wheel', 0.79, 0.335, 1.46), rear: axle('suv_wheel', 0.79, 0.335, -1.46)
+		axles: [axle('suv_wheel', 0.79, 0.335, 1.46), axle('suv_wheel', 0.79, 0.335, -1.46)]
 	}, {
 		body: 'van_box', share: 6, from: RoadRank.Lane, length: 4.84, width: 1.7, paints: [White, White, White, Silver],
-		front: axle('van_wheel', 0.735, 0.32, 1.42), rear: axle('van_wheel', 0.735, 0.32, -1.2)
+		axles: [axle('van_wheel', 0.735, 0.32, 1.42), axle('van_wheel', 0.735, 0.32, -1.2)]
 	}, {
 		body: 'taxi_estate', share: 6, from: RoadRank.Lane, length: 4.69, width: 1.8, paints: [[0xF2B200]],
-		front: axle('suv_wheel', 0.75, 0.32, 1.36, 0.955), rear: axle('suv_wheel', 0.75, 0.32, -1.36, 0.955)
+		axles: [axle('suv_wheel', 0.75, 0.32, 1.36, 0.955), axle('suv_wheel', 0.75, 0.32, -1.36, 0.955)]
 	}, {
 		body: 'truck_flatbed', share: 9, from: RoadRank.Lane, length: 4.16, width: 1.6, paints: [[0x2A5FA5], [0x2A5FA5], White],
-		front: axle('truck_wheel_small', 0.635, 0.29, 1.27), rear: axle('truck_wheel_small', 0.64, 0.29, -1.16)
+		axles: [axle('truck_wheel_small', 0.635, 0.29, 1.27), axle('truck_wheel_small', 0.64, 0.29, -1.16)]
+	}, {
+		body: 'truck_canvas', share: 4, from: RoadRank.Lane, length: 5.33, width: 1.9,
+		paints: [[0x2A5FA5, 0x2F4A3A], [0xDCDDDA, 0x2C5A8C], [0xDCDDDA, 0x2F4A3A]],
+		axles: [axle('truck_wheel_small', 0.7, 0.325, 1.86, 1.12), axle('truck_wheel_small', 0.775, 0.325, -1.28, 1.12, 0.565)]
+	}, {
+		body: 'truck_box', share: 3, from: RoadRank.Lane, length: 6.17, width: 2.1,
+		paints: [[0xDCDDDA, 0xDCDDDA], [0xDCDDDA, 0xB4B8BB], [0x2A5FA5, 0xDCDDDA]],
+		axles: [axle('truck_wheel', 0.775, 0.38, 2.1, 0.95), axle('truck_wheel', 0.865, 0.38, -1.62, 0.95, 0.605)]
 	}, {
 		body: 'bus_city', share: 2.5, from: RoadRank.Street, length: 11.92, width: 2.5,
 		paints: [[0xDCDDDA, 0x1F8A7D], [0xDCDDDA, 0x2B62A8], [0xDCDDDA, 0xD9742B]],
-		front: axle('service_wheel_large', 1.085, 0.478, 3.25), rear: axle('service_wheel_dual', 1.085, 0.478, -2.7)
+		axles: [axle('service_wheel_large', 1.085, 0.478, 3.25), axle('service_wheel_dual', 1.085, 0.478, -2.7)]
 	}, {
 		body: 'coach', share: 1.5, from: RoadRank.Main, length: 12.22, width: 2.5,
 		paints: [[0xDCDDDA, 0xB3242B], [0xDCDDDA, 0x24508F], [0xD9C38C, 0x7A4A1E]],
-		front: axle('service_wheel_large', 1.085, 0.478, 3.3), rear: axle('service_wheel_dual', 1.085, 0.478, -3.05)
+		axles: [axle('service_wheel_large', 1.085, 0.478, 3.3), axle('service_wheel_dual', 1.085, 0.478, -3.05)]
 	}
 ];
+
+/** The first and the last axle, meters before the middle */
+export function getAxleReach({axles}: CarKind): [front: number, rear: number] {
+	return [axles[0].at[2], axles[axles.length - 1].at[2]];
+}
 
 /** @param random 0..1 @returns index in `CarKinds` */
 export function pickCarKind(rank: RoadRank, random: number): number {

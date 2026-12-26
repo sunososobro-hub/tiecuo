@@ -13,7 +13,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {
 	createLane, drive, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
 } from "../../lib/game/traffic";
-import {CarKinds} from "../../lib/game/cars";
+import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
@@ -222,21 +222,22 @@ export default class StreetSystem extends System {
 	/** On its four wheels */
 	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-		const {front, rear, width} = CarKinds[car.kind];
+		const {width} = CarKinds[car.kind];
+		const [front, rear] = getAxleReach(CarKinds[car.kind]);
 		const [sin, cos] = [Math.sin(heading) * scale, Math.cos(heading) * scale];
 		const at = (ahead: number, left: number): number =>
 			heights.getHeightGlobalInterpolated(x + sin * ahead + cos * left, z + cos * ahead - sin * left, true);
-		const [a, b, left, right] = [at(front.at[2], 0), at(rear.at[2], 0), at(0, width / 2), at(0, -width / 2)];
+		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
 
 		if (a === null || b === null || left === null || right === null) {
 			return;
 		}
 
-		const slope = (a - b) / (front.at[2] - rear.at[2]);
+		const slope = (a - b) / (front - rear);
 
 		this.cars.push({
 			car, x, z, heading, scale,
-			y: b - slope * rear.at[2],
+			y: b - slope * rear,
 			pitch: Math.atan(slope / scale),
 			roll: Math.atan((left - right) / (width * scale))
 		});

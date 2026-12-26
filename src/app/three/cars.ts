@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem, {CarView} from "~/app/systems/StreetSystem";
-import {Axle, CarKinds} from "~/lib/game/cars";
+import {CarKinds} from "~/lib/game/cars";
 import {Vehicle} from "~/lib/game/traffic";
-import loadCarModel, {CarLevel} from "~/app/world/street/carModels";
+import loadCarModel, {CarLevel, getWheels} from "~/app/world/street/carModels";
 import {
 	CarPictures, CarStride, createCarGeometries, createCarPictures, createGlassMaterial, createSolidMaterial
 } from "~/app/three/carMaterials";
@@ -160,7 +160,7 @@ class Cars implements ThreePart {
 
 	private addCar({car, x, y, z, heading, pitch, roll, scale}: CarView, isDriven: boolean): void {
 		const {camera, world} = this.context;
-		const {body, front, rear, length} = CarKinds[car.kind];
+		const {body, axles, length} = CarKinds[car.kind];
 		const reach = length / 2 * scale;
 		const inView = new THREE.Vector3(x + world.position.x, y, z + world.position.z).applyMatrix4(camera.matrixWorldInverse);
 		const [across, along] = [1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]];
@@ -181,16 +181,17 @@ class Cars implements ThreePart {
 
 		this.getPiece(body, level)?.add(place, scale, turned, paint, isDriven, accent);
 
-		for (const {wheel, at, size = 1} of [front, rear] as Axle[]) {
-			const piece = this.getPiece(wheel, level);
+		for (const axle of axles) {
+			const {size = 1} = axle;
+			const piece = this.getPiece(axle.wheel, level);
 
-			for (const side of piece ? [1, -1] : []) {
-				const spot = new THREE.Vector3(at[0] * side, at[1], at[2]).multiplyScalar(scale).applyQuaternion(turned).add(place);
-				// It rolls over the road without slipping; the ones on the right are turned half round
+			for (const {at, isTurned} of piece ? getWheels(axle) : []) {
+				const spot = new THREE.Vector3(...at).multiplyScalar(scale).applyQuaternion(turned).add(place);
+				// It rolls over the road without slipping
 				const spin = car.s / at[1] % (2 * Math.PI);
 				const wheelTurn = turned.clone()
 					.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), spin))
-					.multiply(new THREE.Quaternion().setFromAxisAngle(Up, side > 0 ? 0 : Math.PI));
+					.multiply(new THREE.Quaternion().setFromAxisAngle(Up, isTurned ? Math.PI : 0));
 
 				piece.add(spot, scale * size, wheelTurn, paint, isDriven, accent);
 			}

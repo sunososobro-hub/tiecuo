@@ -4,6 +4,7 @@ import {
 	positionViewDirection, pow, property, reflect, select, smoothstep, texture, uv, varying, vec3, vec4
 } from 'three/tsl';
 import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
+import {AccentNames} from "~/app/world/street/carModels";
 import {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import {SkyUniforms, ThreeContext} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
@@ -35,7 +36,7 @@ export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: an
 	for (const {start, count: size, image, material} of model.parts) {
 		const own = model.indices.subarray(start, start + size);
 		const {color, roughness, metalness, isBlended, name} = material;
-		const numbers = [Stuff[name as keyof typeof Stuff] ?? Stuff.Plain, roughness * 255, metalness * 255, image ? 255 : 0];
+		const numbers = [AccentNames.includes(name) ? Stuff.Accent : Stuff[name as keyof typeof Stuff] ?? Stuff.Plain, roughness * 255, metalness * 255, image ? 255 : 0];
 		const rgba = [...color.slice(0, 3).map(linearToSRGB), color[3]].map(value => Math.round(value * 255));
 
 		for (const i of own) {

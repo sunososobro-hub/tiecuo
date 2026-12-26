@@ -17,7 +17,7 @@ const sky = {horizon: uniform(night ? new THREE.Color(0.012, 0.018, 0.035) : new
 const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.91, 0.78), night ? 0 : 7), ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({color: 0x6A6A68, roughness: 0.9}));
 const cars = [], street = {cars, isTraffic: true};
 scene.background = sky.horizon.value; world.position.set(-13000000, 0, -2800000); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-sun.position.set(-20, 40, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, far: 200}); sun.shadow.normalBias = 0.02;
+sun.position.set(-20, 40, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, far: 200}); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0005;
 scene.add(world, sun, sun.target, ground, new THREE.HemisphereLight(night ? new THREE.Color(0.05, 0.07, 0.13) : new THREE.Color(0.82, 0.88, 1), night ? new THREE.Color(0.02, 0.02, 0.03) : new THREE.Color(0.42, 0.4, 0.34), 3));
 let x = 0;
 for (const kind of kinds) { x += kind.width / 2 + 0.6; cars.push({car: {type: 'car', kind: kind.i, paint: kind.i * 5 % kind.paints.length, s: 0.2, length: kind.length}, x: 13000000 + x, y: 0, z: 2800000, heading: 0, pitch: 0, roll: 0, scale: 1}); x += kind.width / 2 + 0.6; }

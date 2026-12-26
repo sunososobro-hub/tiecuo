@@ -26,6 +26,11 @@ export default class GenericInstanceDepthMaterialContainer extends MaterialConta
 					type: RendererTypes.UniformType.Float1,
 					value: new Float32Array(1)
 				}, {
+					name: 'foliage',
+					block: 'PerInstanceType',
+					type: RendererTypes.UniformType.Float1,
+					value: new Float32Array(1)
+				}, {
 					name: 'tMap',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,

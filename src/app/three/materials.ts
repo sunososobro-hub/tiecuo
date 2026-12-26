@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, max, mix, mod,
-	modelWorldMatrix, normalMap, positionGeometry, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
+	modelWorldMatrix, normalMap, positionGeometry, positionView, property, screenCoordinate, select, sin, smoothstep, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
 } from 'three/tsl';
 import Config from "~/app/Config";
@@ -269,7 +269,7 @@ export default class MapMaterials {
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).oneMinus());
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 
 			color.assign(mix(color, steep.color, steep.amount));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
@@ -504,7 +504,7 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, 0.45, 0)))};
 	}
 
-	/** White paint, whole and clean: a little darker where wheels go over it */
+	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
 	private getPaint(at: any, up: any): Surface {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
 
@@ -575,6 +575,38 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/**
+	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
+	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other
+	 */
+	public createFoliage(picture: any, isFar: boolean): any {
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
+		const color = texture(picture, uv());
+		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
+		const texel = fwidth(uv().mul(vec2(picture.image.width, picture.image.height)));
+		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
+
+		this.placeInstance(material);
+		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
+		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
+		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+
+		if (isFar) {
+			// The picture seen from its edge would show as a line
+			const face = dFdx(positionView).cross(dFdy(positionView)).normalize();
+			const seen = smoothstep(0.12, 0.5, face.dot(positionView.normalize()).abs());
+
+			material.maskNode = alpha.mul(seen).greaterThan(0.4);
+			// Only the picture seen from above casts a shadow: the upright ones would shade each other in hard
+			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
+			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(uv().x.mul(8)), 4).equal(3));
+		} else {
+			material.maskNode = alpha.greaterThan(0.4);
+		}
+
+		return material;
+	}
+
 	/** Ceramic tiles 24 x 6 cm in running bond. Far away the joints fade to their average */
 	private getTileShade(wall: any): any {
 		const scaled = wall.div(vec2(0.24, 0.06)).toVar();
@@ -600,7 +632,8 @@ export default class MapMaterials {
 		this.placeInstance(material);
 		// A mask and not Discard: the shadow has to know the shape of the leaves
 		material.maskNode = color.a.greaterThan(0.5);
-		material.colorNode = vec4(toLinear(color.rgb), 1);
+		// Toward the green of the models that stand nearer (plantList.ts), as in tree.frag of the old engine
+		material.colorNode = vec4(toLinear(color.rgb.mul(vec3(1.3, 1.42, 1.15)).min(1)), 1);
 
 		return material;
 	}

@@ -1,91 +1,128 @@
-import {isDead, Survivor} from "./hunger";
-import {FoodKinds, getSupplies, isEmptyHome, ShopType, shopSite, Site, SupplyLedger, takeSupplies, totalFood} from "./supplies";
+import {bagLoad, isDead, Survivor} from "./hunger";
+import {FoodKinds, getSupplies, isEmptyHome, ShopType, shopSite, Site, SupplyKind, SupplyLedger, takeSupplies, totalFood} from "./supplies";
 import {Health, MaxMedicine} from "./health";
 import {LedgerBuilding} from "./households";
 import {distanceAndBearing, Place} from "./survival";
 
-// Taking food out of a shop (#4): it leaves the supply book (#36) and goes into the player's bag.
+// Getting food, water and medicine out of shops (#4, #64): it leaves the supply book (#36) and goes into the player's bag.
+// One press is one portion. On the first day the shops are still open and it costs money; after that nobody is there.
 // One 人天 of the book is one 乾糧: a meal fills 0.6 and a full stomach lasts 1.5 days, so a meal lasts about a day.
 
 /** 估：離店家多近才拿得到，公尺。地圖上店家常常只有一個點，在房子中間 */
 export const ShopReach = 25;
-/** 估：身上最多帶幾份 */
+/** 估：背包裝得下幾份，乾糧、水、藥合起來算 */
 export const BagSize = 6;
-/** 估：出門時身上的錢、一份多少錢（元）。限制靠錢、手提得動多少、店裡剩多少（#24） */
-export const StartMoney = 1500;
-export const MealPrice = 150;
-/** 估：第幾天（遊戲天）過完，店裡就賣完了 */
-export const SoldOutAfterDays = 2;
 
-export const getMoney = ({money = StartMoney}: Survivor): number => money;
+export type Goods = 'food' | 'water' | 'medicine';
 
-const ShopNames: Partial<Record<ShopType, string>> = {convenience: '便利商店', supermarket: '超市'};
+export const GoodsList: {goods: Goods; label: string; price: number; kinds: SupplyKind[]}[] = [
+	// prices are 估
+	{goods: 'food', label: '乾糧', price: 80, kinds: ['meal', 'snack']},
+	{goods: 'water', label: '水', price: 20, kinds: ['drink']},
+	{goods: 'medicine', label: '藥', price: 150, kinds: ['medicine']}
+];
+
+const ShopNames: Partial<Record<ShopType, string>> = {
+	convenience: '便利商店', supermarket: '超市', grocery: '雜貨店', pharmacy: '藥局'
+};
 
 export interface Offer {
-	place: Place;
-	/** The kind of shop, never the name of a real one */
+	/** The kinds of shop, never the names of real ones */
 	name: string;
-	/** Is there anything left to eat */
-	stocked: boolean;
+	/** Where each thing comes from; what no shop in reach has left is not listed */
+	from: Partial<Record<Goods, Place>>;
 }
 
-/** The nearest food shop within reach; an empty one only when no other has food. Null when there is none */
+function left(ledger: SupplyLedger, place: Place, kinds: SupplyKind[]): number {
+	const supplies = getSupplies(ledger, shopSite(place));
+
+	return kinds.reduce((sum, kind) => sum + supplies[kind], 0);
+}
+
+/** What the shops within reach have, each thing from the nearest one that has it. Null when there is no shop */
 export function findShop(places: Place[], ledger: SupplyLedger, lat: number, lon: number): Offer | null {
-	let best: Offer & {distance: number} = null;
+	const near = places
+		.filter(place => ShopNames[place.shop])
+		.map(place => ({place, distance: distanceAndBearing(lat, lon, place.lat, place.lon).distance}))
+		.filter(({distance}) => distance <= ShopReach)
+		.sort((a, b) => a.distance - b.distance);
 
-	for (const place of places) {
-		const name = ShopNames[place.shop];
+	if (near.length === 0) {
+		return null;
+	}
 
-		if (!name) {
-			continue;
-		}
+	const from: Offer['from'] = {};
 
-		const {distance} = distanceAndBearing(lat, lon, place.lat, place.lon);
+	for (const {goods, kinds} of GoodsList) {
+		const found = near.find(({place}) => left(ledger, place, kinds) > 0);
 
-		if (distance > ShopReach) {
-			continue;
-		}
-
-		const stocked = totalFood(getSupplies(ledger, shopSite(place))) > 0;
-
-		if (!best || (stocked && !best.stocked) || (stocked === best.stocked && distance < best.distance)) {
-			best = {place, name, stocked, distance};
+		if (found) {
+			from[goods] = found.place;
 		}
 	}
 
-	return best && {place: best.place, name: best.name, stocked: best.stocked};
+	const used = Object.values(from);
+	const names = (used.length ? used : [near[0].place]).map(place => ShopNames[place.shop]);
+
+	return {name: Array.from(new Set(names)).join('、'), from};
 }
 
-/** Fills the bag from the shop, meals first. Returns how many portions were really there */
-export function takeFood(ledger: SupplyLedger, {place}: Offer, survivor: Survivor): number {
-	if (isDead(survivor)) {
-		return 0;
-	}
-
-	const room = Math.min(BagSize - survivor.meals, Math.floor(getMoney(survivor) / MealPrice));
-	let got = 0;
-
-	for (const kind of FoodKinds) {
-		got += takeSupplies(ledger, shopSite(place), kind, room - got);
-	}
-
-	survivor.meals += got;
-	survivor.money = getMoney(survivor) - got * MealPrice;
-
-	return got;
+/** Is there a place in the bag for one more of this */
+function hasRoom(survivor: Survivor, health: Health, goods: Goods): boolean {
+	return bagLoad(survivor, health.medicine) < BagSize && (goods !== 'medicine' || health.medicine < MaxMedicine);
 }
 
-/** The nearest place with medicine within reach that has some left, or null */
-export function findPharmacy(places: Place[], ledger: SupplyLedger, lat: number, lon: number): Place | null {
-	return places.find(place => (
-		place.shop === 'pharmacy' && distanceAndBearing(lat, lon, place.lat, place.lon).distance <= ShopReach &&
-		getSupplies(ledger, shopSite(place)).medicine > 0
-	)) ?? null;
+/** Puts one portion into the bag, paying for it while the shops are open. False when nothing was got */
+export function takeGoods(ledger: SupplyLedger, offer: Offer, survivor: Survivor, health: Health,
+	goods: Goods, paying: boolean): boolean {
+	const {price, kinds} = GoodsList.find(item => item.goods === goods);
+	const place = offer.from[goods];
+
+	if (!place || isDead(survivor) || !hasRoom(survivor, health, goods) || (paying && survivor.money < price)) {
+		return false;
+	}
+
+	if (!kinds.some(kind => takeSupplies(ledger, shopSite(place), kind, 1) > 0)) {
+		return false;
+	}
+
+	if (goods === 'medicine') {
+		health.medicine++;
+	} else {
+		survivor[goods === 'food' ? 'meals' : 'water']++;
+	}
+
+	if (paying) {
+		survivor.money -= price;
+	}
+
+	return true;
+}
+
+export interface ShopView {
+	text: string;
+	buttons: {goods: Goods; label: string}[];
+}
+
+/** What the screen says about the shops; how much they have left is not told */
+export function describeOffer({name, from}: Offer, survivor: Survivor, health: Health, paying: boolean): ShopView {
+	const stocked = GoodsList.filter(({goods}) => from[goods]);
+
+	if (stocked.length === 0) {
+		return {text: `${name}　架上空了`, buttons: []};
+	}
+
+	const text = `${name}　背包 ${bagLoad(survivor, health.medicine)}/${BagSize}${paying ? `　錢 $${survivor.money}` : '　沒人顧店'}`;
+	const buttons = stocked
+		.filter(({goods, price}) => hasRoom(survivor, health, goods) && (!paying || survivor.money >= price))
+		.map(({goods, label, price}) => ({goods, label: paying ? `${label} $${price}` : `拿${label}`}));
+
+	return {text, buttons};
 }
 
 /** Takes what there is room for; returns how many */
-export function takeMedicine(ledger: SupplyLedger, site: Site, health: Health): number {
-	const got = takeSupplies(ledger, site, 'medicine', MaxMedicine - health.medicine);
+export function takeMedicine(ledger: SupplyLedger, site: Site, health: Health, room: number = MaxMedicine): number {
+	const got = takeSupplies(ledger, site, 'medicine', Math.min(room, MaxMedicine - health.medicine));
 	health.medicine += got;
 
 	return got;
@@ -102,8 +139,8 @@ export function findLeft(ledger: SupplyLedger, building: LedgerBuilding, survivo
 
 	const left = getSupplies(ledger, {building});
 	const kinds = [
-		survivor.meals < BagSize && totalFood(left) > 0 && '吃的',
-		health.medicine < MaxMedicine && left.medicine > 0 && '藥'
+		hasRoom(survivor, health, 'food') && totalFood(left) > 0 && '吃的',
+		hasRoom(survivor, health, 'medicine') && left.medicine > 0 && '藥'
 	].filter(Boolean);
 
 	return kinds.length ? kinds.join('和') : null;
@@ -114,26 +151,13 @@ export function takeLeft(ledger: SupplyLedger, building: LedgerBuilding, survivo
 		return;
 	}
 
+	// one place is kept for medicine, the rest is food first
+	const left = getSupplies(ledger, {building});
+	const forMedicine = Math.min(1, left.medicine, MaxMedicine - health.medicine);
+
 	for (const kind of FoodKinds) {
-		survivor.meals += takeSupplies(ledger, {building}, kind, BagSize - survivor.meals);
+		survivor.meals += takeSupplies(ledger, {building}, kind, BagSize - bagLoad(survivor, health.medicine) - forMedicine);
 	}
 
-	takeMedicine(ledger, {building}, health);
-}
-
-/** What the screen says about the shop; how much is left is not told */
-export function describeOffer({name, stocked}: Offer, survivor: Survivor): {text: string; canTake: boolean} {
-	if (!stocked) {
-		return {text: `${name}　架上空了`, canTake: false};
-	}
-
-	const money = getMoney(survivor);
-
-	if (survivor.meals >= BagSize) {
-		return {text: `${name}　背包滿了`, canTake: false};
-	}
-
-	return money < MealPrice ?
-		{text: `${name}　錢不夠（剩 ${money} 元）`, canTake: false} :
-		{text: `${name}　一份 ${MealPrice} 元（剩 ${money} 元）`, canTake: true};
+	takeMedicine(ledger, {building}, health, BagSize - bagLoad(survivor, health.medicine));
 }

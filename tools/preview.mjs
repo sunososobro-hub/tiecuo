@@ -11,7 +11,7 @@
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
 // MENU=1 goes through the home page and the page where one chooses (no address is used): pictures of both, then of the chosen town.
-//   COUNTY=台南市 picks the county, ROLLS=3 takes so many pictures of new people; use MESHMOOR=<checkout> for the people
+//   COUNTY=台南市 picks the county, PICK=老年,女 the age and the sex, ROLLS=3 takes so many pictures of new people; use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
 // PACE=1 reads what frames spend their time on (?fps) while it stands still for PACEMS=20000 ms, then goes on with W held down for as long (over new tiles from the air, on foot with WALK; PACE=stand does not). QUERY=a&b=c adds to the address
@@ -136,7 +136,7 @@ const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:120000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:120000});
  await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home');
- await button('開始生存');if(process.env.COUNTY)await p.selectOption('select',process.env.COUNTY);
+ await button('開始生存');if(process.env.COUNTY)await p.selectOption('select',process.env.COUNTY);for(const pick of(process.env.PICK||'').split(',').filter(Boolean))await button(pick);
  for(let i=0;i<+(process.env.ROLLS||1);i++){if(i)await button('重骰');await p.getByText('左右拖曳可以轉著看').waitFor({timeout:180000});await p.waitForTimeout(+(process.env.ROLLWAIT||6000));await shot('choose'+i)}
  console.log(await p.locator('h2 ~ div').nth(1).innerText());await button('就是他了');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
  // and once more: the game is kept when the page goes, and 繼續 takes it up again

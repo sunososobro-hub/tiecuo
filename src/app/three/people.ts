@@ -4,6 +4,7 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
+import dressPerson from "~/app/three/personMaterial";
 
 /** Most people in the picture at once */
 const MaxPeople = 96;
@@ -15,6 +16,9 @@ const Margin = 12;
 const Tall = 2.2;
 /** Farther off a wound is smaller than a pixel or two, metres */
 const WoundsFrom = 40;
+
+/** From here on the middle body is drawn, then the far one, metres. The far one is about as many triangles as a passer-by of before */
+const LevelFrom = [8, 24];
 
 interface Group {
 	mesh: any;
@@ -29,7 +33,8 @@ interface Group {
 export default function createPeople(context: ThreeContext): ThreePart {
 	const data = new Float32Array(Texels * MaxPeople * 4);
 	const poses = new THREE.DataTexture(data, Texels, MaxPeople, THREE.RGBAFormat, THREE.FloatType);
-	const groups: Map<Costume, Group> = new Map();
+	/** One for each level that somebody was seen in; the others are holes, which `flat` leaves out */
+	const groups: Map<Costume, Group[]> = new Map();
 	const materials: Map<ImageBitmap, any> = new Map();
 	/** For what lies on the skin: see-through at its edges */
 	const onSkin: Map<ImageBitmap, any> = new Map();
@@ -42,14 +47,10 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	poses.needsUpdate = true;
 	context.world.add(holder);
 
-	const createMaterial = (picture: ImageBitmap, isOnSkin: boolean): any => {
+	const createMaterial = (costume: Costume): any => {
+		const {picture, isOnSkin, relief} = costume;
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.8});
-		const image = new THREE.Texture(picture);
 		const vNormal = varyingProperty('vec3', 'vPersonNormal');
-
-		image.flipY = false;
-		image.anisotropy = 4;
-		image.needsUpdate = true;
 
 		material.positionNode = Fn(() => {
 			const row = int(attribute('row', 'float'));
@@ -73,6 +74,18 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		})();
 		material.normalNode = cameraViewMatrix.mul(vec4(vNormal, 0)).xyz.normalize();
 
+		if (relief) {
+			dressPerson(material, costume, material.normalNode);
+
+			return material;
+		}
+
+		const image = new THREE.Texture(picture);
+
+		image.flipY = false;
+		image.anisotropy = 4;
+		image.needsUpdate = true;
+
 		const color = texture(image, uv());
 
 		if (isOnSkin) {
@@ -91,7 +104,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		return material;
 	};
 
-	const createGroup = ({mesh: source, color, picture, isOnSkin}: Costume): Group => {
+	const createGroup = (costume: Costume, source: PartmoorPerson['mesh']): Group => {
+		const {color, picture, isOnSkin} = costume;
 		const geometry = new THREE.InstancedBufferGeometry();
 		const rows = new THREE.InstancedBufferAttribute(new Float32Array(MaxPeople), 1);
 
@@ -99,7 +113,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		const isNew = !made.has(picture);
 
 		if (isNew) {
-			made.set(picture, createMaterial(picture, isOnSkin));
+			made.set(picture, createMaterial(costume));
 		}
 
 		rows.setUsage(THREE.DynamicDrawUsage);
@@ -129,10 +143,12 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		return {mesh, rows, count: 0};
 	};
 
-	const putRow = (costume: Costume, row: number): void => {
-		const group = groups.get(costume) ?? createGroup(costume);
+	const putRow = (costume: Costume, row: number, away: number = 0): void => {
+		const level = costume.farther ? LevelFrom.filter(from => away > from).length : 0;
+		const levels = groups.get(costume) ?? [];
+		const group = levels[level] ??= createGroup(costume, level > 0 ? costume.farther[level - 1] : costume.mesh);
 
-		groups.set(costume, group);
+		groups.set(costume, levels);
 		group.rows.array[group.count++] = row;
 	};
 
@@ -145,7 +161,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 			const cast = context.systemManager.getSystem(PeopleSystem).cast;
 			const {camera} = context;
 
-			for (const group of groups.values()) {
+			for (const group of Array.from(groups.values()).flat()) {
 				group.count = 0;
 			}
 
@@ -167,7 +183,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 						continue;
 					}
 
-					putRow(costume, row);
+					putRow(costume, row, man.away);
 
 					if (worn && man.away < WoundsFrom) {
 						putRow(worn, row);
@@ -181,7 +197,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 				poses.needsUpdate = row > 0;
 			}
 
-			for (const {mesh, rows, count} of groups.values()) {
+			for (const {mesh, rows, count} of Array.from(groups.values()).flat()) {
 				mesh.visible = count > 0;
 				mesh.geometry.instanceCount = count;
 

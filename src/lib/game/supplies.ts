@@ -11,7 +11,7 @@ export type SupplyKind = typeof SupplyKinds[number];
 export const FoodKinds: SupplyKind[] = ['meal', 'snack', 'drink'];
 export type Supplies = Record<SupplyKind, number>;
 
-export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military' | 'pharmacy' | 'grocery';
+export type ShopType = 'convenience' | 'supermarket' | 'hardware' | 'police' | 'military' | 'pharmacy' | 'grocery' | 'market' | 'breakfast';
 
 /** 估：最少和最多，每個數字出現的機會一樣 */
 type Range = [number, number];
@@ -35,6 +35,8 @@ export const ShopStock: Record<ShopType, Ranges> = {
 	police: {tool: [10, 30], gun: [5, 25], ammo: [100, 900]},
 	pharmacy: {medicine: [50, 300]},
 	grocery: {meal: [100, 400], snack: [50, 300], drink: [100, 500], knife: [0, 4]},
+	market: {meal: [500, 2000], snack: [200, 800], drink: [100, 400], knife: [5, 30]},
+	breakfast: {meal: [30, 120], drink: [50, 200], knife: [1, 4]},
 	military: {meal: [2000, 10000], drink: [1000, 5000], knife: [50, 150], gun: [200, 1000], ammo: [10000, 90000]}
 };
 
@@ -48,7 +50,9 @@ export const TaiwanShopCounts: Record<ShopType, number> = {
 	police: 1500,
 	military: 300,
 	pharmacy: 8000,
-	grocery: 10000
+	grocery: 10000,
+	market: 2000,
+	breakfast: 20000
 };
 
 /** A home (all households of one building together) or a shop */

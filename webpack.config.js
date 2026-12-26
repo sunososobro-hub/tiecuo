@@ -54,6 +54,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/models', to: path.resolve(__dirname, 'build/models')},
 				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library')},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
+				// all rights reserved, not MIT (LICENSE-RESERVED.md)
+				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},

@@ -94,7 +94,7 @@ export default class ControlsSystem extends System {
 		const tileSize = MathUtils.getTileSizeInMeters(16);
 		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision);
-		this.walkSounds = new WalkSounds(this.camera, this.collision, terrainHeightProvider);
+		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 
 		this.activeNavigator = this.slippyNavigator;
@@ -124,7 +124,15 @@ export default class ControlsSystem extends System {
 			}
 
 			this.updatePositionFromState(this.state);
+			this.wake(startPosition.x, startPosition.y);
 		}
+	}
+
+	/** Without an address to go to, the game starts inside a house */
+	private wake(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.wakeAt(x, z);
 	}
 
 	public getLatLon(): {lat: number; lon: number} {
@@ -200,6 +208,26 @@ export default class ControlsSystem extends System {
 
 	public get walkState(): WalkState {
 		return this.freeNavigator?.walkState ?? 'off';
+	}
+
+	/** Where the walking person is: the camera's place otherwise */
+	public get personPosition(): Vec3 {
+		return this.walkState === 'walking' ? this.freeNavigator.eye : this.camera.position;
+	}
+
+	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
+	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
+		if (this.walkState !== 'walking' || !this.freeNavigator.isThirdPerson) {
+			return null;
+		}
+
+		const {x, z} = this.freeNavigator.eye;
+
+		return {x, y: this.freeNavigator.feetHeight, z, yaw: this.freeNavigator.yaw, cameraDistance: this.freeNavigator.cameraDistance};
+	}
+
+	public get isFirstPerson(): boolean {
+		return this.walkState === 'walking' && !this.freeNavigator.isThirdPerson;
 	}
 
 	/** Where the walking person looks, in radians: positive is down */
@@ -334,7 +362,12 @@ export default class ControlsSystem extends System {
 			this.updateStateFromPosition();
 		}
 
-		if (this.tick % 30 === 0) {
+		// Not while on foot: a reload then wakes up at home again
+		if (this.walkState !== 'off') {
+			if (window.location.hash) {
+				window.history.replaceState(null, '', window.location.pathname + window.location.search);
+			}
+		} else if (this.tick % 30 === 0) {
 			this.urlHandler.setHashFromState(this.state);
 		}
 	}

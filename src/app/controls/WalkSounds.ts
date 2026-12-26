@@ -1,6 +1,5 @@
 import '~/street/partmoor/sound.js';
 import {createStreetSounds} from '~/street/sounds.js';
-import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
@@ -16,7 +15,8 @@ export default class WalkSounds {
 	private last: {x: number; z: number} = null;
 
 	public constructor(
-		private readonly camera: PerspectiveCamera,
+		/** Where the person is: the camera may be behind them */
+		private readonly getPosition: () => {x: number; z: number},
 		private readonly collision: WalkCollision,
 		private readonly terrainHeightProvider: TerrainHeightProvider
 	) {
@@ -51,7 +51,7 @@ export default class WalkSounds {
 	}
 
 	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
-		const {x, z} = this.camera.position;
+		const {x, z} = this.getPosition();
 
 		if (!isWalking) {
 			if (this.last) {

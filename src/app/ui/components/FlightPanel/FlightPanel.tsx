@@ -60,14 +60,17 @@ const FlightPanel: React.FC = () => {
 
 	return <>
 		<div className={styles.flightPanel}>
-			{/* shown to players too: the map is where a click stands you on the spot (#63) */}
-			<button className={styles.button} onClick={(): void => actions.toggleFlight()}>
-				{isFlying ? '切到地圖模式' : '切到飛行模式'}
-			</button>
 			{devTools && isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
-			{isFlying && <button className={styles.button} onClick={(): void => actions.toggleWalk()}>
-				{walkState === 'off' ? '🧍 小黃人' : walkState === 'walking' ? '回飛行' : '收起小黃人'}
-			</button>}
+			{/* one button for the map mode and the little person (#180): in the air it opens the map, where a click stands you on the spot (#63) */}
+			<button className={styles.button} onClick={(): void => {
+				if (isFlying && walkState !== 'off') {
+					actions.toggleWalk();
+				} else {
+					actions.toggleFlight();
+				}
+			}}>
+				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : '回飛行'}
+			</button>
 			{walkState === 'walking' && <CrouchButton/>}
 			<div className={styles.hint}>
 				{

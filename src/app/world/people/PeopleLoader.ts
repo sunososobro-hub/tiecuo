@@ -12,6 +12,8 @@ const Data = 'styles/taiwan/realistic/characters/people/';
 const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 /** Walking and standing with both hands free */
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
+/** Bite, cut, scratch and bandage on one picture (`armWear.ts`) */
+const Wounds = 'base/textures/skin/wounds.webp';
 // Named by its commit: these files came into the library after some of the versions the game was pinned to
 const DataRef = '07ba0bdea99a834b12b1ba5215f471ae7b04aafa';
 /** How many different people there are on the street */
@@ -30,6 +32,9 @@ export interface PersonModels {
 	gloved: Float32Array;
 	/** Height compared with the data's 1.70 m */
 	tall: number;
+	sex: PartmoorPerson['sex'];
+	/** 0 young, 1 old */
+	age: number;
 }
 
 /** A character with a model and a picture of its own, at its own height */
@@ -51,6 +56,11 @@ export interface PersonBody {
 	bones: PartmoorPerson['bones'];
 	gloved: Float32Array;
 	tall: number;
+	sex: PartmoorPerson['sex'];
+	/** 0 young, 1 old */
+	age: number;
+	/** The same person in long sleeves (#286) */
+	sleeved?: Pick<PersonBody, 'mesh' | 'gloved'>;
 }
 
 export interface HeroBody {
@@ -62,6 +72,8 @@ export interface HeroBody {
 export interface PeopleBodies {
 	models: PersonBody[];
 	picture: ImageBitmap;
+	/** Wounds and bandages; null when the library does not have them */
+	wounds?: ImageBitmap;
 	motions: Record<string, PartmoorMotionClip>;
 }
 
@@ -123,10 +135,23 @@ async function fetchPeopleFiles(): Promise<PeopleFiles> {
 	};
 }
 
+async function loadWounds(): Promise<ImageBitmap | null> {
+	try {
+		const file = await ModelLibrary.loadNewest(Wounds);
+
+		return await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
+	} catch (e) {
+		console.warn('Wounds can only be read about, not seen', e);
+
+		return null;
+	}
+}
+
 /** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
 export async function loadBodies(): Promise<PeopleBodies> {
-	const [{maker, picture}, clips, moves] = await Promise.all([
+	const [{maker, picture}, wounds, clips, moves] = await Promise.all([
 		loadPeopleFiles(),
+		loadWounds(),
 		ModelLibrary.loadRemote(Clips),
 		// younger than the pinned commit; without it people walk as in the old clips
 		ModelLibrary.loadNewest(Moves).catch((e): ArrayBuffer => {
@@ -138,13 +163,18 @@ export async function loadBodies(): Promise<PeopleBodies> {
 	const models: PersonBody[] = [];
 
 	for (let seed = 0; seed < Looks; seed++) {
-		const {mesh, bones, tall} = maker.make(seed, {level: Level});
+		const {mesh, bones, tall, sex, age} = maker.make(seed, {level: Level});
 
-		models.push({mesh, bones, tall, gloved: glove(mesh)});
+		models.push({mesh, bones, tall, sex, age, gloved: glove(mesh)});
+		await new Promise(resolve => setTimeout(resolve));
+
+		const {mesh: sleeved} = maker.make(seed, {level: Level, sleeves: true});
+
+		models[seed].sleeved = {mesh: sleeved, gloved: glove(sleeved)};
 		await new Promise(resolve => setTimeout(resolve));
 	}
 
-	return {models, picture, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};
+	return {models, picture, wounds, motions: {...Partmoor.readMotions(clips), ...(moves ? Partmoor.readMotions(moves) : {})}};
 }
 
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
@@ -162,7 +192,7 @@ export default async function loadPeople(): Promise<People> {
 		));
 		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
 
-		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall});
+		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall, sex: person.sex, age: person.age});
 		// one person per turn, so the picture keeps moving
 		await new Promise(resolve => setTimeout(resolve));
 	}

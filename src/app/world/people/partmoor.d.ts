@@ -1,6 +1,8 @@
 /** Types for the copies of partmoor's parts in /partmoor (a plain script that sets `globalThis.Partmoor`) */
 interface PartmoorPerson {
 	sex: 'male' | 'female';
+	/** 0 young, 1 old */
+	age?: number;
 	/** Scale to the person's own height */
 	tall: number;
 	mesh: {
@@ -36,6 +38,8 @@ interface PartmoorMan {
 	readonly body: object;
 	/** 1 for the nearest few */
 	readonly detail: number;
+	/** How far from the eye, metres */
+	readonly away: number;
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -58,8 +62,19 @@ declare const Partmoor: {
 		near?: number;
 	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
-		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
+		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'; sleeves?: boolean}): PartmoorPerson;
 	};
+	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
+	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {
+		from: string;
+		to: string;
+		at?: number;
+		long?: number;
+		around?: number;
+		facing?: number[];
+		lift?: number;
+		picture?: number[];
+	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;
 		x?: number;

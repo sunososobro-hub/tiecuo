@@ -213,8 +213,8 @@ export default class StoryView {
 		this.show(this.news, 9);
 	}
 
-	public say(line: string): void {
-		this.speech.textContent = `「${line}」`;
+	public say(line: string, name: string = ''): void {
+		this.speech.textContent = `${name && `${name}：`}「${line}」`;
 		this.show(this.speech, 4);
 	}
 

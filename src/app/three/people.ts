@@ -13,6 +13,8 @@ const Texels = Bones * 3 + 1;
 /** Metres around the view in which somebody can still throw a shadow into it */
 const Margin = 12;
 const Tall = 2.2;
+/** Farther off a wound is smaller than a pixel or two, metres */
+const WoundsFrom = 40;
 
 interface Group {
 	mesh: any;
@@ -29,13 +31,15 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const poses = new THREE.DataTexture(data, Texels, MaxPeople, THREE.RGBAFormat, THREE.FloatType);
 	const groups: Map<Costume, Group> = new Map();
 	const materials: Map<ImageBitmap, any> = new Map();
+	/** For what lies on the skin: see-through at its edges */
+	const onSkin: Map<ImageBitmap, any> = new Map();
 	const holder = new THREE.Group();
 
 	poses.minFilter = poses.magFilter = THREE.NearestFilter;
 	poses.needsUpdate = true;
 	context.world.add(holder);
 
-	const createMaterial = (picture: ImageBitmap): any => {
+	const createMaterial = (picture: ImageBitmap, isOnSkin: boolean): any => {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.8});
 		const image = new THREE.Texture(picture);
 		const vNormal = varyingProperty('vec3', 'vPersonNormal');
@@ -68,19 +72,30 @@ export default function createPeople(context: ThreeContext): ThreePart {
 
 		const color = texture(image, uv());
 
-		// a mask and not Discard: the shadow of the hair has its holes too
-		material.maskNode = color.a.greaterThan(0.45);
+		if (isOnSkin) {
+			material.transparent = true;
+			material.depthWrite = false;
+			material.opacityNode = color.a;
+			// blood is wet
+			material.roughness = 0.45;
+		} else {
+			// a mask and not Discard: the shadow of the hair has its holes too
+			material.maskNode = color.a.greaterThan(0.45);
+		}
+
 		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
 
 		return material;
 	};
 
-	const createGroup = ({mesh: source, color, picture}: Costume): Group => {
+	const createGroup = ({mesh: source, color, picture, isOnSkin}: Costume): Group => {
 		const geometry = new THREE.InstancedBufferGeometry();
 		const rows = new THREE.InstancedBufferAttribute(new Float32Array(MaxPeople), 1);
 
-		if (!materials.has(picture)) {
-			materials.set(picture, createMaterial(picture));
+		const made = isOnSkin ? onSkin : materials;
+
+		if (!made.has(picture)) {
+			made.set(picture, createMaterial(picture, isOnSkin));
 		}
 
 		rows.setUsage(THREE.DynamicDrawUsage);
@@ -94,13 +109,21 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		geometry.setAttribute('row', rows);
 		geometry.instanceCount = 0;
 
-		const mesh = new THREE.Mesh(geometry, materials.get(picture));
+		const mesh = new THREE.Mesh(geometry, made.get(picture));
 
 		mesh.frustumCulled = false;
-		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.castShadow = !isOnSkin;
+		mesh.receiveShadow = true;
 		holder.add(mesh);
 
 		return {mesh, rows, count: 0};
+	};
+
+	const putRow = (costume: Costume, row: number): void => {
+		const group = groups.get(costume) ?? createGroup(costume);
+
+		groups.set(costume, group);
+		group.rows.array[group.count++] = row;
 	};
 
 	const frustum = new THREE.Frustum();
@@ -126,7 +149,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 				matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 				frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth);
 
-				for (const {man, costume} of cast.shown) {
+				for (const {man, costume, worn} of cast.shown) {
 					ball.center.set(man.x + worldX, man.y + 1, man.z + worldZ);
 					ball.radius = Tall * man.scale + Margin;
 
@@ -134,12 +157,15 @@ export default function createPeople(context: ThreeContext): ThreePart {
 						continue;
 					}
 
-					const group = groups.get(costume) ?? createGroup(costume);
+					putRow(costume, row);
 
-					groups.set(costume, group);
+					if (worn && man.away < WoundsFrom) {
+						putRow(worn, row);
+					}
+
 					data.set(man.bones, row * Texels * 4);
 					data.set([man.x - origin.x, man.y, man.z - origin.z, 1], (row * Texels + Bones * 3) * 4);
-					group.rows.array[group.count++] = row++;
+					row++;
 				}
 
 				poses.needsUpdate = row > 0;

@@ -71,6 +71,12 @@ const DebugPanel: React.FC = () => {
 				{button('不會死', tools => tools.setImmortal(!immortal), immortal)}
 			</div>
 			<div>
+				{button('去派出所', tools => tools.goTo('police'))}
+				{button('營區', tools => tools.goTo('military'))}
+				{button('超商', tools => tools.goTo('convenience'))}
+				{button('回家', tools => tools.goTo('home'))}
+			</div>
+			<div>
 				{button('叫 5 隻殭屍', tools => tools.bringDead(5))}
 				{button('清掉附近的', tools => tools.clearDead())}
 				{button('重來', tools => tools.restart())}

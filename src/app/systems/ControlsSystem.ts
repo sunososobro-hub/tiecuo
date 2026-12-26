@@ -338,6 +338,13 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.walkTo(position.x, position.y);
 	}
 
+	/** On foot somewhere else, map units: like opening a link there (?debug) */
+	public teleport(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(x, z, this.walkYaw);
+	}
+
 	/** In the map mode, a click on the ground stands the person there */
 	private walkFromMap(clientX: number, clientY: number): void {
 		if (this.mode !== NavigationMode.Ground) {

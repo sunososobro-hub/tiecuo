@@ -277,7 +277,7 @@ function openPerson(path: string, size: number): Promise<{person: Person; bitmap
 }
 
 /** One of the models that fits, always the same for the same person, in clothes of their own colours */
-async function loadModelHero({seed, sex, age}: Who): Promise<HeroBody | null> {
+async function loadModelHero({seed, sex, age}: Pick<Who, 'seed' | 'sex' | 'age'>): Promise<HeroBody | null> {
 	const fitting = Heroes.filter(hero => hero.sex === sex && hero.age === age);
 
 	if (fitting.length === 0) {
@@ -293,6 +293,29 @@ async function loadModelHero({seed, sex, age}: Who): Promise<HeroBody | null> {
 
 /** Whoever has set out before one could choose */
 const FirstWho: Who = {seed: 0, sex: 'male', age: 'young', county: ''};
+
+/** Those who live with the player (#292), for the new engine */
+export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age: 'young' | 'middle' | 'old'}[]): Promise<HeroBody[]> {
+	const {maker, picture} = await loadPeopleFiles();
+	const pace = createPacer();
+	const bodies: HeroBody[] = [];
+
+	for (const {seed, sex, age} of family) {
+		const model = await loadModelHero({seed, sex, age}).catch((): HeroBody => null);
+
+		if (model) {
+			bodies.push(model);
+			continue;
+		}
+
+		const {mesh, bones, tall} = maker.make(seed, {level: Level, sex, age});
+
+		bodies.push({mesh, bones, tall, picture});
+		await pace();
+	}
+
+	return bodies;
+}
 
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {

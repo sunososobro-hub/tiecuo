@@ -34,12 +34,35 @@ export function writeImmortal(storage: Storage, on: boolean): void {
 export const DebugDays = [1, 2, 3];
 /** The game opens here: the dead are out, it is light and the doors of the police stations are open */
 export const FirstDebugDay = 2;
+const MaxDead = 20;
 
 /** Seconds into the story. Each day starts in the dark, the first one has no night */
 export function storyAt(dayNumber: number, night: boolean, day: number): number {
 	const start = (dayNumber - 1) * day;
 
 	return start === 0 ? 0 : start + day * (night ? NightShare / 3 : NightShare + 0.02);
+}
+
+export interface DebugStart {
+	day: number;
+	night: boolean;
+	arm: ArmKind | null;
+	/** How many of the dead stand there at once */
+	dead: number;
+}
+
+/** What the address asks for: ?debug&day=3&night&arm=pistol&dead=5. Whatever makes no sense is left out */
+export function readDebugStart(search: string): DebugStart {
+	const query = new URLSearchParams(search);
+	const day = Number(query.get('day'));
+	const dead = Math.floor(Number(query.get('dead')));
+
+	return {
+		day: DebugDays.includes(day) ? day : FirstDebugDay,
+		night: query.has('night') && query.get('night') !== '0',
+		arm: ArmKinds.find(kind => kind === query.get('arm')) ?? null,
+		dead: dead > 0 ? Math.min(MaxDead, dead) : 0
+	};
 }
 
 export const whenIs = (story: number, day: number): {day: number; night: boolean} => (

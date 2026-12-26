@@ -26,6 +26,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
@@ -80,7 +81,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {isForestDense} = this.params;
-		const forestRoom = isForestDense ? getForestRoom(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)) : null;
+		// As the map has it, with the viaducts: no tree stands where one goes over
+		const woods = {...vectorTile};
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
@@ -88,6 +90,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			// Before anything reads the outlines: no two houses share ground
+			vectorTile.areas = separateBuildings(vectorTile.areas, scale);
 			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
 			vectorTile.areas = street.areas;
 			vectorTile.polylines = street.polylines;
@@ -146,7 +150,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
-		collection.forestRoom = forestRoom;
+		collection.forestRoom = isForestDense ?
+			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 
 		return collection;

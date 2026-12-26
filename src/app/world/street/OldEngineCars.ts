@@ -8,20 +8,33 @@ import {CarKinds} from "~/lib/game/cars";
 import {CarView} from "~/app/systems/StreetSystem";
 import loadCarModel, {AccentNames, CarLevel, getWheels} from "~/app/world/street/carModels";
 
+/** A color for every vertex needs no more of the picture than this, pixels along each side */
+const PictureSize = 512;
+
+async function readPicture(model: GLBGeometry): Promise<ImageData> {
+	const image = model.parts.find(part => part.image)?.image;
+
+	if (!image) {
+		return null;
+	}
+
+	const bitmap = await createImageBitmap(new Blob([image.bytes], {type: image.type}), {
+		resizeWidth: PictureSize, resizeHeight: PictureSize, resizeQuality: 'medium'
+	});
+	const context = new OffscreenCanvas(PictureSize, PictureSize)
+		.getContext('2d', {willReadFrequently: true}) as OffscreenCanvasRenderingContext2D;
+
+	context.drawImage(bitmap, 0, 0);
+	bitmap.close();
+
+	return context.getImageData(0, 0, PictureSize, PictureSize);
+}
+
 /** One color for every vertex: the paint, or what the picture of the material shows there. sRGB */
-async function getColors(model: GLBGeometry, paint: number[]): Promise<Float32Array> {
+function getColors({model, pixels}: StillPiece, paint: number[]): Float32Array {
 	const colors = new Float32Array(model.position.length);
-	let pixels: ImageData = null;
 
 	for (const {start, count, image, material} of model.parts) {
-		if (image && !pixels) {
-			const bitmap = await createImageBitmap(new Blob([image.bytes], {type: image.type}));
-			const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
-
-			context.drawImage(bitmap, 0, 0);
-			pixels = context.getImageData(0, 0, bitmap.width, bitmap.height);
-		}
-
 		const painted = material.name === 'Paint' ? paint[0] : AccentNames.includes(material.name) ? paint[1] : undefined;
 
 		for (const i of model.indices.subarray(start, start + count)) {
@@ -42,11 +55,17 @@ async function getColors(model: GLBGeometry, paint: number[]): Promise<Float32Ar
 	return colors;
 }
 
-const models: Map<string, Promise<GLBGeometry>> = new Map();
+interface StillPiece {
+	model: GLBGeometry;
+	pixels: ImageData;
+}
 
-function getModel(name: string): Promise<GLBGeometry> {
+/** Bodies and wheels are shared by many cars: their pictures are read once */
+const models: Map<string, Promise<StillPiece>> = new Map();
+
+function getModel(name: string): Promise<StillPiece> {
 	if (!models.has(name)) {
-		models.set(name, loadCarModel(name, CarLevel.Far));
+		models.set(name, loadCarModel(name, CarLevel.Far).then(async model => ({model, pixels: await readPicture(model)})));
 	}
 
 	return models.get(name);
@@ -56,11 +75,11 @@ function getModel(name: string): Promise<GLBGeometry> {
 async function loadStillCar(kind: number, paint: number): Promise<ModelSourceBuffers> {
 	const {body, axles, length, paints} = CarKinds[kind];
 	const [bodyModel, ...wheels] = await Promise.all([body, ...axles.map(({wheel}) => wheel)].map(getModel));
-	const pieces = [{model: bodyModel, at: [0, 0, 0], size: 1, side: 1}];
+	const pieces = [{piece: bodyModel, at: [0, 0, 0], size: 1, side: 1}];
 
 	axles.forEach((axle, i) => {
 		for (const {at, isTurned} of getWheels(axle)) {
-			pieces.push({model: wheels[i], at, size: axle.size ?? 1, side: isTurned ? -1 : 1});
+			pieces.push({piece: wheels[i], at, size: axle.size ?? 1, side: isTurned ? -1 : 1});
 		}
 	});
 
@@ -69,9 +88,10 @@ async function loadStillCar(kind: number, paint: number): Promise<ModelSourceBuf
 	const color: number[] = [];
 	const indices: number[] = [];
 
-	for (const {model, at, size, side} of pieces) {
+	for (const {piece, at, size, side} of pieces) {
+		const {model} = piece;
 		const first = position.length / 3;
-		const colors = await getColors(model, paints[paint]);
+		const colors = getColors(piece, paints[paint]);
 
 		for (let i = 0; i < model.position.length; i++) {
 			const turn = i % 3 === 1 ? 1 : side;
@@ -101,6 +121,8 @@ async function loadStillCar(kind: number, paint: number): Promise<ModelSourceBuf
 export default class OldEngineCars {
 	private readonly objects: Map<string, GenericInstancedObject> = new Map();
 	private readonly asked: Set<string> = new Set();
+	/** One after the other: all at once would stop the game for a while */
+	private last: Promise<void> = Promise.resolve();
 
 	public constructor(private readonly show: (name: string, object: GenericInstancedObject) => void) {
 	}
@@ -109,11 +131,11 @@ export default class OldEngineCars {
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
 
 		for (const {car, x, y, z, scale, heading} of cars) {
-			const name = `street_car${car.kind}_${car.paint}`;
+			const name = `street_car${car.kind}_${CarKinds[car.kind].paints[car.paint].join('_')}`;
 
 			if (!this.asked.has(name)) {
 				this.asked.add(name);
-				loadStillCar(car.kind, car.paint).then(model => {
+				this.last = this.last.then(() => loadStillCar(car.kind, car.paint)).then(model => {
 					const object = new GenericInstancedObject(model);
 
 					this.objects.set(name, object);

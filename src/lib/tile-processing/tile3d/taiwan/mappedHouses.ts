@@ -12,6 +12,8 @@ const MaxHouses = 3;
 /** How far the width of one house, and the depth, may be from those of the parts */
 const WidthSlack = 1;
 const DepthSlack = 3;
+/** How far the parts may stick out sideways over the outline. The door of the house next door is half a meter from its side */
+const MaxOverhang = 0.35;
 const MinRectangularity = 0.8;
 const MaxRoadDistance = 40;
 
@@ -103,6 +105,7 @@ function fitLots(
 
 	if (count < 1 || count > MaxHouses ||
 		Math.abs((end - start) / count - HouseWidth) > WidthSlack ||
+		(count * HouseWidth - (end - start)) / 2 > MaxOverhang ||
 		Math.abs(front - back - HouseDepth) > DepthSlack ||
 		getArea(points) / ((end - start) * (front - back)) < MinRectangularity) {
 		return null;

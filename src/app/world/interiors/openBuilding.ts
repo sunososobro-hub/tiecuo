@@ -13,6 +13,10 @@ export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
 const GroundSamples = 6;
+/** Free room wanted before a door, and the least that lets a person squeeze in behind something small */
+const DoorRooms = [1.6, 0.9];
+/** Along the wall, from one place tried for the door to the next */
+const DoorShift = 0.45;
 const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, color & 0xff];
 const TempleRidge = rgb(TempleRidgeColor);
 const Pillar = rgb(PillarColor);
@@ -53,6 +57,13 @@ export interface OpenedBuilding {
 	floorReach?: number;
 	/** The middle of the doorway and the way into the house */
 	door: {x: number; z: number; inX: number; inZ: number};
+}
+
+/** Something that stands on the ground outside: a flower pot, a pole, a scooter */
+export interface Obstacle {
+	x: number;
+	z: number;
+	radius: number;
 }
 
 function readVertex(b: Tile3DBuffersExtruded, i: number): Vertex {
@@ -119,12 +130,18 @@ export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean =>
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
  * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
+ * which can be walked up to
+ *
+ * @param obstacles things standing in the street around it
+ * @param neighbors outlines of houses around it which are not in the buffers
  */
 export default function openBuilding(
 	buffers: Tile3DBuffersExtruded,
 	start: number,
 	size: number,
-	getGround: (x: number, z: number) => number | null
+	getGround: (x: number, z: number) => number | null,
+	obstacles: Obstacle[] = [],
+	neighbors: number[][][] = []
 ): OpenedBuilding | null {
 	const source: Vertex[] = [];
 
@@ -192,26 +209,59 @@ export default function openBuilding(
 
 		return [x, z];
 	};
-	/** Is there another building right outside this wall? Houses in a row share their side walls */
-	const isShared = (e: number[]): boolean => {
-		const [x, z] = inward(e);
-		const px = (e[0] + e[2]) / 2 - x * 0.3;
-		const pz = (e[1] + e[3]) / 2 - z * 0.3;
+	/** Roofs of the buildings close to this one, seen from above. Read once, when the first wall is tried */
+	let roofs: number[][][] = null;
+	const getRoofs = (): number[][][] => {
+		if (roofs) {
+			return roofs;
+		}
+
+		const xs = source.map(v => v.position[0]);
+		const zs = source.map(v => v.position[2]);
+		const reach = DoorRooms[0];
+		const [minX, maxX] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
+		const [minZ, maxZ] = [Math.min(...zs) - reach, Math.max(...zs) + reach];
+		const p = buffers.positionBuffer;
+
+		roofs = neighbors.flatMap(outline => outline.slice(2).map((c, i) => [outline[0], outline[i + 1], c]));
 
 		for (let i = 0; i + 3 <= buffers.localIdBuffer.length; i += 3) {
-			if (i >= start && i < start + size) {
+			const k = i * 3;
+
+			if ((i >= start && i < start + size) ||
+				Math.max(p[k], p[k + 3], p[k + 6]) < minX || Math.min(p[k], p[k + 3], p[k + 6]) > maxX ||
+				Math.max(p[k + 2], p[k + 5], p[k + 8]) < minZ || Math.min(p[k + 2], p[k + 5], p[k + 8]) > maxZ) {
 				continue;
 			}
 
-			const triangle = [readVertex(buffers, i), readVertex(buffers, i + 1), readVertex(buffers, i + 2)];
-			const n = cross(triangle[0].position, triangle[1].position, triangle[2].position);
+			const triangle = [0, 3, 6].map(o => [p[k + o], p[k + o + 1], p[k + o + 2]]);
 
-			if (!isUpright(n) && isOnTriangle(px, pz, triangle.map(v => [v.position[0], v.position[2]]))) {
-				return true;
+			if (!isUpright(cross(triangle[0], triangle[1], triangle[2]))) {
+				roofs.push(triangle.map(([x, , z]) => [x, z]));
 			}
 		}
 
-		return false;
+		return roofs;
+	};
+	/** Can a person walk up to a door with its middle here? Houses in a row share their side walls, others leave a gap too narrow */
+	const isOpenTo = (x: number, z: number, [inX, inZ]: [number, number], depth: number): boolean => {
+		for (const across of [-0.5, 0, 0.5]) {
+			for (const out of [0.3, 0.6, 0.9, 1.2, 1.6].filter(d => d <= depth)) {
+				const px = x - inX * out + inZ * across * DoorWidth;
+				const pz = z - inZ * out - inX * across * DoorWidth;
+
+				if (getRoofs().some(t => isOnTriangle(px, pz, t))) {
+					return false;
+				}
+			}
+		}
+
+		return !obstacles.some(o => {
+			const out = -((o.x - x) * inX + (o.z - z) * inZ);
+
+			return out > -o.radius && out < depth + o.radius &&
+				Math.abs((o.x - x) * inZ - (o.z - z) * inX) < DoorWidth / 2 + o.radius;
+		});
 	};
 
 	if (room.length) {
@@ -244,10 +294,26 @@ export default function openBuilding(
 	const height = Math.min(RoomHeight, top - level - 0.05, ceiling - level);
 	const doorHeight = Math.min(DoorHeight, height - 0.1);
 
-	// The longest wall which is wide enough and not against a neighbor
-	const doorEdge = edges.filter(e => length(e) >= DoorWidth + 0.2)
-		.sort((a, b) => length(b) - length(a))
-		.find(e => !isShared(e));
+	// The longest wall which is wide enough and has room in front of it, and the place nearest to its middle
+	let doorEdge: number[] = null;
+	let from = 0;
+
+	for (const depth of DoorRooms) {
+		for (const edge of edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a))) {
+			const space = (length(edge) - DoorWidth) / 2;
+			const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
+
+			for (let i = 0; !doorEdge && Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
+				const place = space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1);
+				const middle = place + DoorWidth / 2;
+
+				if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
+					doorEdge = edge;
+					from = place;
+				}
+			}
+		}
+	}
 
 	if (!doorEdge) {
 		return null;
@@ -256,7 +322,6 @@ export default function openBuilding(
 	const [ax, az] = doorEdge;
 	const dx = (doorEdge[2] - ax) / length(doorEdge);
 	const dz = (doorEdge[3] - az) / length(doorEdge);
-	const from = (length(doorEdge) - DoorWidth) / 2;
 	const to = from + DoorWidth;
 	const [inX, inZ] = inward(doorEdge);
 	const door = {x: ax + dx * (from + DoorWidth / 2), z: az + dz * (from + DoorWidth / 2), inX, inZ};

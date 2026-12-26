@@ -107,7 +107,7 @@ async function draw(card) {
 	const size = box.getSize(new THREE.Vector3());
 	const bytes = data.byteLength;
 	const fileSize = bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
-	card.info.textContent = `${card.tris.toLocaleString()} 面・${fileSize}・${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
+	card.info.innerHTML = `${card.tris.toLocaleString()} 面<br>${fileSize}<br>${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
 }
 
 arrange();

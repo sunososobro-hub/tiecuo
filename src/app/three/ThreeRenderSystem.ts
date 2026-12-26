@@ -2,6 +2,7 @@ import '../../../partmoor/budget.js';
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
+import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -461,7 +462,9 @@ export default class ThreeRenderSystem extends System {
 
 	private drawPicture(): void {
 		// With the flat map over everything there is nothing to see of the town
-		if (this.mapShare < 1) {
+		if (Menu.open) {
+			// the home page covers the town: no need to draw it yet
+		} else if (this.mapShare < 1) {
 			this.light.draw();
 		} else {
 			this.renderer.clear();

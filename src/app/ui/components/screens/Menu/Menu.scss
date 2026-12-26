@@ -1,0 +1,328 @@
+// The pages before the game (#292): dusk grey-blue and rust, as the backdrop
+$rust: #9a4a2c;
+$paper: #e6ded0;
+$steel: rgba(30, 32, 36, 0.86);
+
+.menu {
+	position: fixed;
+	inset: 0;
+	z-index: 900;
+	overflow: hidden;
+	color: $paper;
+	background: #14161a;
+	user-select: none;
+	-webkit-user-select: none;
+
+	button, select {
+		min-height: 44px;
+		padding: 8px 16px;
+		font-size: 16px;
+		color: $paper;
+		background: $steel;
+		border: 1px solid #6d5a4c;
+		border-radius: 4px;
+		cursor: pointer;
+		touch-action: manipulation;
+
+		&:hover:not(:disabled) {
+			border-color: $paper;
+		}
+
+		&:focus-visible {
+			outline: 2px solid $paper !important;
+		}
+
+		&:disabled {
+			color: #8b857c;
+			cursor: default;
+		}
+	}
+
+	button.main {
+		background: $rust;
+		border-color: #c9764f;
+		font-weight: bold;
+	}
+
+	small {
+		display: block;
+		font-size: 12px;
+		font-weight: normal;
+		opacity: 0.8;
+	}
+}
+
+// dusk over corrugated iron
+.backdrop {
+	position: absolute;
+	inset: 0;
+	background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 14px, rgba(0, 0, 0, 0.18) 14px 28px),
+		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
+}
+
+.home {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+	padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+
+	h1 {
+		margin: 0 0 auto;
+		padding-top: 6vh;
+		font-size: 48px;
+		letter-spacing: 6px;
+		text-align: center;
+		text-shadow: 0 2px 12px #000;
+
+	}
+
+	h2 {
+		margin: auto 0 0;
+	}
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+
+	button {
+		min-width: 148px;
+	}
+}
+
+.games {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(420px, 100%);
+	max-height: 70vh;
+	margin-bottom: auto;
+	overflow-y: auto;
+	touch-action: pan-y;
+}
+
+.progress {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+	text-shadow: 0 1px 4px #000;
+}
+
+.bar {
+	width: 200px;
+	height: 5px;
+	background: rgba(0, 0, 0, 0.55);
+	border-radius: 3px;
+	overflow: hidden;
+
+	div {
+		height: 100%;
+		background: #c9764f;
+		transition: width 300ms linear;
+	}
+}
+
+.credit {
+	font-size: 11px;
+	color: #b9b2a6;
+}
+
+.choose {
+	position: absolute;
+	inset: 0;
+	display: flex;
+}
+
+.stage {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	cursor: grab;
+	touch-action: none;
+
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+// the round stand under the feet, which sit this far up in the picture
+.pedestal {
+	position: absolute;
+	left: 50%;
+	bottom: 4.5%;
+	width: min(46vh, 80%);
+	height: 8%;
+	transform: translateX(-50%);
+	border-radius: 50%;
+	background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.2) 55%, rgba(160, 120, 90, 0.35) 80%, transparent);
+}
+
+.hint {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 6px;
+	text-align: center;
+	font-size: 12px;
+	color: #b9b2a6;
+	pointer-events: none;
+}
+
+// a plate of rusty iron
+.panel {
+	width: min(360px, 48%);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px 18px calc(16px + env(safe-area-inset-bottom));
+	overflow-y: auto;
+	touch-action: pan-y;
+	background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 9px, rgba(0, 0, 0, 0.12) 9px 18px),
+		linear-gradient(160deg, rgba(70, 52, 42, 0.95), rgba(34, 33, 35, 0.95));
+	border-left: 3px solid #6d4532;
+
+	h2 {
+		margin: 0;
+		font-size: 26px;
+		letter-spacing: 4px;
+	}
+}
+
+.picks {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+
+	> span {
+		width: 34px;
+		flex: none;
+		font-size: 14px;
+	}
+
+	select {
+		flex: 1;
+		min-width: 0;
+	}
+}
+
+.options {
+	display: flex;
+	flex: 1;
+	gap: 6px;
+
+	button {
+		flex: 1;
+		padding: 6px 4px;
+	}
+
+	button.on {
+		background: $rust;
+		border-color: $paper;
+	}
+}
+
+.card {
+	line-height: 1.7;
+	font-size: 14px;
+
+	strong {
+		font-size: 22px;
+	}
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: auto;
+
+	button {
+		flex: 1;
+	}
+
+	button.back {
+		flex-basis: 100%;
+	}
+}
+
+// a phone held sideways: all of the panel has to fit in little height
+@media (max-height: 460px) {
+	.home h1 {
+		padding-top: 0;
+		font-size: 32px;
+	}
+
+	.panel {
+		gap: 6px;
+		padding: 8px 12px;
+
+		h2 {
+			display: none;
+		}
+	}
+
+	.picks {
+		gap: 4px;
+	}
+
+	.menu button, .menu select {
+		min-height: 36px;
+	}
+
+	.card {
+		line-height: 1.4;
+
+		strong {
+			font-size: 18px;
+		}
+	}
+
+	.actions button.back {
+		flex-basis: 0;
+	}
+}
+
+@media (orientation: portrait) {
+	.choose {
+		flex-direction: column;
+	}
+
+	.panel {
+		width: 100%;
+		max-height: 58%;
+		gap: 8px;
+		padding-top: 10px;
+		border-left: 0;
+		border-top: 3px solid #6d4532;
+
+		h2 {
+			font-size: 20px;
+		}
+	}
+
+	.actions button.back {
+		flex-basis: 0;
+	}
+
+	.home .buttons {
+		flex-direction: column;
+		width: min(260px, 100%);
+	}
+}

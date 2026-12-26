@@ -50,7 +50,8 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
 	const around = `(around:${radius},${lat.toFixed(5)},${lon.toFixed(5)})`;
 
 	return '[out:json][timeout:25];(' +
-		`nwr["amenity"~"^(hospital|clinic|police|school)$"]${around};` +
+		`nwr["amenity"~"^(hospital|clinic|police|school|marketplace)$"]${around};` +
+		`nwr["amenity"="fast_food"]["cuisine"~"breakfast"]${around};` +
 		`nwr["shop"~"^(convenience|supermarket|hardware|doityourself|grocery|general)$"]${around};` +
 		`nwr["landuse"="military"]${around};` +
 		`nwr["amenity"~"^(pharmacy|drinking_water)$"]${around};` +
@@ -128,7 +129,8 @@ const ShopTags: Record<string, ShopType> = {
 const OsmTypes = ['node', 'way', 'relation'];
 
 function placeKind(tags: Record<string, string>): {kind: Place['kind']; shop?: ShopType} {
-	const shop = ShopTags[tags.shop];
+	const shop = ShopTags[tags.shop] ??
+		(tags.amenity === 'marketplace' ? 'market' : /breakfast/.test(tags.cuisine ?? '') ? 'breakfast' : undefined);
 
 	if (shop) {
 		return {kind: shop === 'hardware' ? 'hardware' : 'food', shop};

@@ -110,3 +110,13 @@ test('no more medicine than one can carry', () => {
 
 	expect(health.medicine).toBe(MaxMedicine);
 });
+
+test('a market and a breakfast shop sell too', () => {
+	const places = parsePlaces({elements: [
+		{lat, lon, tags: {amenity: 'marketplace'}},
+		{lat, lon, tags: {amenity: 'fast_food', cuisine: 'breakfast'}}
+	]});
+
+	expect(places.map(place => [place.kind, place.shop])).toEqual([['food', 'market'], ['food', 'breakfast']]);
+	expect(findShop(places, createSupplyLedger(), lat, lon).name).toContain('菜市場');
+});

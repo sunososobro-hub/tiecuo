@@ -1,10 +1,10 @@
 import '../../../../partmoor/motion.js';
-import {PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
+import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import {Hurt} from "~/lib/game/inspect";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
-export interface Costume {
+export interface Costume extends Fine {
 	mesh: PartmoorPerson['mesh'];
 	/** Instead of the colors of the mesh */
 	color?: Float32Array;
@@ -280,7 +280,8 @@ export default class Cast {
 				mesh: worn.mesh,
 				color: isCareful ? (worn as PersonBody).gloved : undefined,
 				picture: 'picture' in body ? body.picture :
-					isCareful ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture
+					isCareful ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture,
+				...('relief' in body ? {farther: body.farther, relief: body.relief, surface: body.surface} : {})
 			};
 			this.costumes.set(key, costume);
 		}

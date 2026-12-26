@@ -111,6 +111,13 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
 - **身上的傷和繃帶**（#286）：`Cast.ts` 給每個人多一件 `worn`，是貼著前臂的一小片網格（partmoor 的 `wear`），跟身體用同一列骨架畫；貼圖是 meshmoor 的 `base/textures/skin/wounds.webp`。要加別的東西（臂章、手錶）照 `armWear.ts` 加一種。骨頭名字的 `.L` 是這個人自己的右手，寫文字時用 `Hurt.arm`，不要看骨頭名字。
 
+### 寫實的人（#322）
+
+- 模型在 meshmoor `styles/taiwan/realistic/characters/people/<名>.glb`，由那邊的 `tools/people` 做（加人、改衣服改 `people.py` 再跑）。清單在 `src/app/world/people/characters.ts`。
+- 一個檔有近、中、遠三級同一個人和三張貼圖（底色、法線、遮蔽＋粗糙）。`readPerson.ts` 讀檔，`three/personMaterial.ts` 上材質，`three/people.ts` 的 `LevelFrom` 是換級的距離（公尺）。
+- 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
+- 舊引擎不用這些，照舊畫以前的人。
+
 ## 跟舊引擎不一樣的地方
 
 - 座標：以「支點」為原點（鏡頭離開 2 公里就搬），不是以鏡頭為原點，所以圖磚不用每格重算

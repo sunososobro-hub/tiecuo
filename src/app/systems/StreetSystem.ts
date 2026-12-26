@@ -6,7 +6,6 @@ import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import {buildBagModel} from "../world/street/vehicleModels";
 import OldEngineCars from "../world/street/OldEngineCars";
 import loadRiders, {Riders} from "../world/street/riders";
 import {isThreeEngine} from "../three/engineChoice";
@@ -91,7 +90,8 @@ export default class StreetSystem extends System {
 			this.oldEngineCars = new OldEngineCars((name, object) => scene.addInstancedObject(name, object));
 		}
 
-		add('bag', buildBagModel());
+		const bag = add('bag', ModelManager.getEmptyModel('shoppingBag'));
+		ModelManager.loadExactColors('shoppingBag').then(model => bag.setModel(model)).catch(e => console.error(e));
 		const levels = Array.from({length: ScooterKinds}, (_, i) => (
 			['parked', 'ridden', 'far'].map(level => add(`${level}${i}`, ModelManager.getEmptyModel('scooter')))
 		));

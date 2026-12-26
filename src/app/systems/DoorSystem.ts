@@ -4,7 +4,7 @@ import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager from "../objects/models/ModelManager";
-import DoorButton from "../world/interiors/DoorButton";
+import getActionDock, {ActionDock} from "../world/story/ActionDock";
 import {describeDoor, DoorKind, getDoorRotation, moveDoor, useDoor} from "../world/interiors/doors";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -17,7 +17,7 @@ const DrawDistance = HouseNearDistance + 15;
 /** Draws the front doors, and lets the walking person use the one in front of them */
 export default class DoorSystem extends System {
 	private readonly objects: Map<DoorKind, GenericInstancedObject> = new Map();
-	private button: DoorButton = null;
+	private dock: ActionDock = null;
 
 	public postInit(): void {
 		const scene = this.systemManager.getSystem(SceneSystem);
@@ -33,13 +33,15 @@ export default class DoorSystem extends System {
 			this.objects.set(kind, object);
 		}
 
-		this.button = new DoorButton(() => {
-			const door = this.findDoor();
+		this.dock = getActionDock();
+	}
 
-			if (door) {
-				useDoor(door.state);
-			}
-		});
+	private pressHandle(): void {
+		const door = this.findDoor();
+
+		if (door) {
+			useDoor(door.state);
+		}
 	}
 
 	private findDoor(): ReturnType<ControlsSystem['collision']['findDoor']> {
@@ -90,6 +92,6 @@ export default class DoorSystem extends System {
 		}
 
 		const door = this.findDoor();
-		this.button.show(door && describeDoor(door.state));
+		this.dock.show('E', door && describeDoor(door.state), () => this.pressHandle());
 	}
 }

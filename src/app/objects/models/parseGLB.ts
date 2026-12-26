@@ -17,6 +17,8 @@ export interface GLBMaterial {
 }
 
 export interface GLBPart {
+	/** Of its material */
+	name?: string;
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
@@ -29,6 +31,8 @@ export interface GLBPart {
 
 export interface GLBGeometry {
 	uv: Float32Array;
+	/** The second pair, for models which keep something else in it */
+	uv1?: Float32Array;
 	parts: GLBPart[];
 	position: Float32Array;
 	normal: Float32Array;
@@ -125,6 +129,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const indices: number[] = [];
 	const tint: number[] = [];
 	const uv: number[] = [];
+	const uv1: number[] = [];
 	const parts: GLBPart[] = [];
 
 	const readPicture = (material: any): any => {
@@ -169,6 +174,12 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const uvs = primitive.attributes.TEXCOORD_0 !== undefined ?
 			readAccessor(primitive.attributes.TEXCOORD_0).values : null;
 
+		if (primitive.attributes.TEXCOORD_1 !== undefined) {
+			for (const value of readAccessor(primitive.attributes.TEXCOORD_1).values) {
+				uv1.push(value);
+			}
+		}
+
 		for (let i = 0; i < vertexCount; i++) {
 			uv.push(uvs ? uvs[i * 2] : 0, uvs ? uvs[i * 2 + 1] : 0);
 
@@ -191,8 +202,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({start: indices.length, count: primitiveIndices.length, material: materials[(primitive.material ?? -1) + 1],
-			image: readImage(readPicture(gltf.materials?.[primitive.material])),
+		parts.push({name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
+			start: indices.length, count: primitiveIndices.length, image: readImage(readPicture(gltf.materials?.[primitive.material])),
 			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 
 		for (const index of primitiveIndices) {
@@ -227,6 +238,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		color: new Float32Array(color),
 		indices: new Uint32Array(indices),
 		uv: new Float32Array(uv),
+		uv1: uv1.length === uv.length ? new Float32Array(uv1) : undefined,
 		parts,
 		tint: new Uint8Array(tint)
 	};

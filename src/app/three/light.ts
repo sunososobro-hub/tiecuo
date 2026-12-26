@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
+import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import '../../../partmoor/outdoor.js';
 import SystemManager from "~/app/SystemManager";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
@@ -24,8 +25,11 @@ export default class MapLight {
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
+	/** Of the sun, nearest first */
+	public getShadows: () => any[] = () => [];
 	private quality: number = 0;
 	private hasCorners: boolean = true;
+	private hasGlare: boolean = true;
 
 	private readonly finish: any;
 
@@ -36,7 +40,7 @@ export default class MapLight {
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;
-		this.finish = this.outdoor.finish({renderer, scene, camera, ao});
+		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
 		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
 	}
 
@@ -45,7 +49,7 @@ export default class MapLight {
 		return this.outdoor.uniforms;
 	}
 
-	/** Dark corners: what stands on the ground looks as if it does. A phone leaves them out */
+	/** Dark corners and light thrown back by sunlit ground; glare and beams while the sun is low. A phone leaves them all out */
 	public listenToSettings(systemManager: SystemManager): void {
 		const {settings} = systemManager.getSystem(SettingsSystem);
 
@@ -53,12 +57,19 @@ export default class MapLight {
 			this.hasCorners = statusValue === 'on';
 			this.setQuality(this.quality);
 		}, true);
+		settings.onChange('bloom', ({statusValue}) => {
+			this.hasGlare = statusValue === 'on';
+			this.setQuality(this.quality);
+		}, true);
 	}
 
 	/** @param index 0 is the best picture, 3 the lightest (PictureQuality.ts), which draws straight to the screen */
 	public setQuality(index: number): void {
+		const corners = this.hasCorners && !isPhone();
+		const glare = this.hasGlare && !isPhone();
+
 		this.quality = index;
-		this.finish.set({contact: this.hasCorners && !isPhone() && index < 3});
+		this.finish.set({contact: corners && index < 3, bounce: corners && index < 2, glare: glare && index < 2, beams: glare && index < 2});
 	}
 
 	/** Instead of `renderer.render(scene, camera)` */

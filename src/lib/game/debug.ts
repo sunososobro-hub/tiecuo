@@ -6,8 +6,9 @@ import {MaxRounds, Rounds} from "./guns";
 import {isGun} from "./fight";
 import {createHealth, Health} from "./health";
 import {Survivor} from "./hunger";
-import {isNight, NightShare} from "./night";
+import {isNight} from "./night";
 import type {Storage} from "./slots";
+import {Tuning} from "./tuning";
 
 export const isDebugAddress = (search: string): boolean => new URLSearchParams(search).has('debug');
 
@@ -40,7 +41,7 @@ const MaxDead = 20;
 export function storyAt(dayNumber: number, night: boolean, day: number): number {
 	const start = (dayNumber - 1) * day;
 
-	return start === 0 ? 0 : start + day * (night ? NightShare / 3 : NightShare + 0.02);
+	return start === 0 ? 0 : start + day * (night ? Tuning.game.nightShare / 3 : Tuning.game.nightShare + 0.02);
 }
 
 export interface DebugStart {

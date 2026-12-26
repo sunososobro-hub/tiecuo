@@ -1,4 +1,5 @@
-import {AwayMsPerDay, cellKey, daysAway, fateOf, fell, herdSize, Ledger, readLedger, touch, unhurt} from "./ledger";
+import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, readLedger, touch, unhurt} from "./ledger";
+import {Tuning} from "./tuning";
 
 const key = cellKey(24.9137, 121.1457);
 
@@ -42,7 +43,7 @@ it('a clock turned back changes nothing', () => {
 
 	expect(touch(ledger, key, 2)).toEqual(page);
 	expect(daysAway(5000, 1000)).toBe(0);
-	expect(daysAway(0, AwayMsPerDay * 3)).toBe(3);
+	expect(daysAway(0, (Tuning.game.awaySecondsPerDay * 1000) * 3)).toBe(3);
 });
 
 it('neighbours share their fate with the page', () => {

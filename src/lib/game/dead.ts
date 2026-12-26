@@ -1,5 +1,6 @@
 // The dead (#4): one slow one is not much, a group of them is. They find people by sight and by sound.
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
+import {Tuning} from "./tuning";
 
 export interface Dead {
 	x: number;
@@ -36,15 +37,9 @@ export interface DeadWorld {
 	allows(x: number, z: number): boolean;
 }
 
-export const ShambleSpeed = 0.75;
-export const SightDay = 14;
-export const SightNight = 7;
 /** Half of what they see, radians */
 export const SightHalfAngle = 1.2;
-export const LightReach = 60;
 export const BiteReach = 0.9;
-/** One that sees prey is heard by the others this close */
-export const CallReach = 8;
 const Interest = 6;
 const BitePause = 3;
 const Stride = 1;
@@ -69,7 +64,7 @@ export function notices(dead: Dead, prey: Prey, world: DeadWorld): boolean {
 
 	const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - dead.heading), Math.cos(Math.atan2(dx, dz) - dead.heading));
 
-	return distance <= (world.night ? SightNight : SightDay) && Math.abs(off) <= SightHalfAngle;
+	return distance <= (world.night ? Tuning.game.sightNight : Tuning.game.sightDay) && Math.abs(off) <= SightHalfAngle;
 }
 
 /**
@@ -96,10 +91,10 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		if (best) {
 			// what was heard from far off is walked to all the way
-			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / ShambleSpeed)};
+			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / Tuning.game.shambleSpeed)};
 			calls.push(dead);
 		} else if (!dead.goal && world.light && world.night &&
-			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= LightReach * scale) {
+			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= Tuning.game.lightReach * scale) {
 			dead.goal = {...world.light, left: Interest};
 		}
 	}
@@ -109,7 +104,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		// those that heard the others go along
 		if (!dead.goal) {
-			const call = calls.find(c => Math.hypot(c.x - dead.x, c.z - dead.z) <= CallReach * scale);
+			const call = calls.find(c => Math.hypot(c.x - dead.x, c.z - dead.z) <= Tuning.game.callReach * scale);
 			dead.goal = call ? {...call.goal} : null;
 		}
 
@@ -121,7 +116,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		}
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
-		const step = near ? 0 : ShambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const step = near ? 0 : Tuning.game.shambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 
@@ -134,7 +129,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.heading += Math.PI;
 		}
 
-		dead.phase = (dead.phase + seconds * (dead.walking ? ShambleSpeed / Stride : 0.2)) % 1;
+		dead.phase = (dead.phase + seconds * (dead.walking ? Tuning.game.shambleSpeed / Stride : 0.2)) % 1;
 
 		if (dead.goal && dead.goal.left <= 0) {
 			dead.goal = null;
@@ -161,9 +156,6 @@ export const BlowsToFell = {hand: 6, knife: 3, tool: 2, bat: 2, pistol: 1, rifle
 export type Weapon = keyof typeof BlowsToFell;
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;
-/** How far off a fight is heard, metres */
-export const FightNoise = 20;
-export const WalkNoise = 6;
 
 /** The nearest one within reach of an arm, or null */
 export function findTarget(herd: Dead[], x: number, z: number, scale: number): Dead | null {

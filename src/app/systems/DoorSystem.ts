@@ -43,9 +43,9 @@ export default class DoorSystem extends System {
 	}
 
 	private findDoor(): ReturnType<ControlsSystem['collision']['findDoor']> {
-		const {collision, walkState, personPosition} = this.systemManager.getSystem(ControlsSystem);
+		const {collision, walkState, personPosition, feetHeight} = this.systemManager.getSystem(ControlsSystem);
 
-		return walkState === 'walking' ? collision.findDoor(personPosition.x, personPosition.z) : null;
+		return walkState === 'walking' ? collision.findDoor(personPosition.x, personPosition.z, feetHeight) : null;
 	}
 
 	public update(deltaTime: number): void {

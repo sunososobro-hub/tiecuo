@@ -1,10 +1,13 @@
 import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseOutline, getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {getPartHouseOutline, getPartHouseRoom, getPartHouseWalls, getStandingFloor, planPartHouse} from "~/app/world/interiors/partHouse";
+import {House} from "~/app/world/interiors/housePlan";
+import {furnishGround, furnishUpstairs} from "~/app/world/interiors/houseRooms";
+import {getHouseLines, getStandingHeights, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
-import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // What the walking person bumps into: the map's own buildings (their triangles), the made-up townhouses (boxes),
 // utility poles, parked scooters, tree trunks and flower pots
@@ -15,6 +18,10 @@ const StepHeight = 0.4;
 /** A roof has to be this much above the ground to count as being indoors */
 const MinRoofHeight = 2;
 const FloorReach = 1.5;
+/** Steps and floors up to this much above the feet are walked onto, in meters */
+const StepUp = 0.8;
+/** Upstairs is furnished for whoever is this near to the front door, or inside */
+const FurnishRadius = 10;
 // Footprints of the street things that are in the way, in meters: half width, half length, height. From their models
 const PoleBox = [0.2, 0.2, 9.5] as const;
 const ScooterBox = [0.32, 0.86, 1.05] as const;
@@ -35,6 +42,8 @@ const OpenRadius = 25;
 const DoorwayDepth = 0.6;
 const OpenPerCall = 4;
 
+const LintelHeight = HouseCurb + HouseDoorway.top;
+
 /** The parts of a Tile that are needed here */
 export interface CollisionTile {
 	position: {x: number; z: number};
@@ -53,6 +62,9 @@ interface Wall {
 	bz: number;
 	bottom: number;
 	top: number;
+	/** Only in the way of feet between these heights */
+	from?: number;
+	to?: number;
 	/** Only in the way while the door is this way: shut, or open into the room */
 	door?: {state: DoorState; whenOpen: boolean};
 }
@@ -141,7 +153,9 @@ function getPartHouseOutlines(tile: CollisionTile): number[][][] {
 	return outlines;
 }
 
-function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number): void {
+function addHouse(
+	grid: Grid, recipe: number, x: number, y: number, z: number, scale: number, rotation: number, hasUpstairs: boolean
+): void {
 	const fx = Math.sin(rotation);
 	const fz = Math.cos(rotation);
 	const top = y + getHouseHeight(HouseRecipes[recipe]) * scale;
@@ -151,9 +165,18 @@ function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, s
 	);
 	const back = -HouseDepth * scale;
 
-	for (const [ax, az, bx, bz] of getPartHouseWalls(x, z, scale, rotation)) {
+	// Upstairs the front wall is in another place, see houseWalls.ts
+	const wallTop = hasUpstairs ? y + (HouseGroundFloor - 0.1) * scale : top;
+
+	for (const [ax, az, bx, bz] of getPartHouseWalls(x, z, scale, rotation, hasUpstairs)) {
 		// Down to below the ground: a house on a slope stands on its highest corner
-		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top}, [ax, bx], [az, bz]);
+		insert(grid.walls, {ax, az, bx, bz, bottom: -Infinity, top: wallTop}, [ax, bx], [az, bz]);
+	}
+
+	if (hasUpstairs) {
+		const [[ax, az], [bx, bz]] = [HouseDoorway.left, HouseDoorway.right].map(at => corner(at * scale, -ArcadeDepth * scale));
+
+		insert(grid.walls, {ax, az, bx, bz, bottom: y + LintelHeight * scale, top: wallTop}, [ax, bx], [az, bz]);
 	}
 
 	const [a, b, c, d] = [corner(-half, 0), corner(half, 0), corner(half, back), corner(-half, back)];
@@ -165,7 +188,16 @@ function addHouse(grid: Grid, recipe: number, x: number, y: number, z: number, s
 	}
 }
 
-function addFurniture(grid: Grid, {furniture = [], floorHeight}: OpenedBuilding): void {
+/** Inside walls, stairs and rails, and the furniture upstairs */
+function addRooms(grid: Grid, house: House): void {
+	for (const line of getHouseLines(house)) {
+		insert(grid.walls, line, [line.ax, line.bx], [line.az, line.bz]);
+	}
+
+	house.storeys.forEach(storey => addFurniture(grid, storey));
+}
+
+function addFurniture(grid: Grid, {furniture = [], floorHeight}: Pick<OpenedBuilding, 'furniture' | 'floorHeight'>): void {
 	for (const {corners, height} of furniture) {
 		corners.forEach(([ax, az], i) => {
 			const [bx, bz] = corners[(i + 1) % corners.length];
@@ -230,7 +262,10 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 
-	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
+	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
+	public constructor(
+		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false
+	) {
 	}
 
 	private getDoorState(id: number, isUsable: boolean): DoorState {
@@ -266,8 +301,11 @@ export default class WalkCollision {
 		return doors;
 	}
 
-	/** The door whose handle can be reached from here, or null */
-	public findDoor(x: number, z: number): Door | null {
+	/**
+	 * The door whose handle can be reached from here, or null
+	 * @param feet how high one stands: not from the floor above
+	 */
+	public findDoor(x: number, z: number, feet: number | null = null): Door | null {
 		let nearest: Door = null;
 		let least = Infinity;
 
@@ -275,7 +313,7 @@ export default class WalkCollision {
 			for (const door of this.getDoors(tile)) {
 				const distance = Math.hypot(door.x + tile.position.x - x, door.z + tile.position.z - z) / door.scale;
 
-				if (door.isUsable && distance < DoorReach && distance < least) {
+				if (door.isUsable && distance < DoorReach && distance < least && (feet === null || feet < door.floorHeight + MinRoofHeight)) {
 					nearest = door;
 					least = distance;
 				}
@@ -317,6 +355,10 @@ export default class WalkCollision {
 		// Furniture is in the way like a wall is
 		for (const interior of tile.interiors ?? []) {
 			addFurniture(grid, interior);
+
+			if (interior.house) {
+				addRooms(grid, interior.house);
+			}
 		}
 
 		for (let i = 0; i + 9 <= positions.length; i += 9) {
@@ -342,7 +384,7 @@ export default class WalkCollision {
 
 			if (match) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
-					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4], this.hasUpstairs);
 				}
 			}
 		}
@@ -395,6 +437,7 @@ export default class WalkCollision {
 
 		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ, tile) => {
 			this.openPartHouses(grid, tile, localX, localZ);
+			this.furnishNear(grid, tile, localX, localZ);
 
 			if (!tile.addInterior) {
 				return;
@@ -432,7 +475,8 @@ export default class WalkCollision {
 				const interior = openBuilding(
 					tile.extrudedMesh.data, start, size, worldGround,
 					getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
-					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2))
+					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
+					this.hasUpstairs ? building.id % 2147483646 : null
 				);
 
 				building.done = true;
@@ -444,7 +488,9 @@ export default class WalkCollision {
 					this.getDoors(tile).push(createDoor('map', interior, 1, this.getDoorState(building.id, true), true));
 
 					// The building decides the furniture, so it stays the same
-					interior.furniture = furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
+					interior.furniture = interior.house ?
+						furnishGround(interior.house, building.id % 2147483646, interior.door) :
+						furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
 
 					tile.addInterior(building.id, interior);
 					this.grids.delete(tile);
@@ -452,6 +498,19 @@ export default class WalkCollision {
 				}
 			}
 		});
+	}
+
+	/** Puts furniture into the upper floors of a house that somebody is about to enter, one house at a time */
+	private furnishNear(grid: Grid, tile: CollisionTile, localX: number, localZ: number): void {
+		const near = tile.interiors?.find(({house, door, floor}) => (
+			house && house.storeys.some((storey, i) => i > 0 && !storey.furniture) &&
+			(Math.hypot(door.x - localX, door.z - localZ) < FurnishRadius || isOnFloor(localX, localZ, floor))
+		));
+
+		if (near) {
+			furnishUpstairs(near.house, Math.abs(getPlaceId(near.door.x + tile.position.x, near.door.z + tile.position.z)), near.door);
+			near.house.storeys.forEach((storey, i) => i > 0 && addFurniture(grid, storey));
+		}
 	}
 
 	/** The townhouses made of parts are hollow already: near ones get their floor to stand on and their furniture */
@@ -478,13 +537,21 @@ export default class WalkCollision {
 					continue;
 				}
 
+				const recipe = +name.slice('house'.length);
 				const room = getPartHouseRoom(x, y, z, scale, rotation);
 				const worldX = x + tile.position.x;
 				const worldZ = z + tile.position.z;
 
 				rooms.add(`${name}:${i}`);
 
-				room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
+				if (this.hasUpstairs) {
+					room.house = planPartHouse(HouseRecipes[recipe], x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
+					room.furniture = furnishGround(room.house, getPlaceId(worldX, worldZ), room.door);
+					addRooms(grid, room.house);
+				} else {
+					room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
+				}
+
 				addFurniture(grid, room);
 
 				room.floor = getStandingFloor(x, z, scale, rotation);
@@ -493,20 +560,96 @@ export default class WalkCollision {
 		}
 	}
 
-	/** The floor of an opened building under the feet, or null outside */
+	/** The floor or the steps of an opened building under the feet, or null outside */
 	public getFloorHeight(x: number, z: number, feet: number): number | null {
+		const heights: number[] = [];
+
 		for (const tile of this.getTiles()) {
 			const localX = x - tile.position.x;
 			const localZ = z - tile.position.z;
 
 			for (const interior of tile.interiors ?? []) {
 				if (Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor)) {
-					return interior.floorHeight;
+					heights.push(interior.floorHeight);
+				}
+
+				if (interior.house) {
+					heights.push(...getStandingHeights(interior.house, localX, localZ).filter(h => Math.abs(h - feet) < FloorReach));
+				}
+			}
+		}
+
+		if (!heights.length) {
+			return null;
+		}
+
+		const reached = heights.filter(h => h < feet + StepUp);
+
+		return reached.length ? Math.max(...reached) : Math.min(...heights);
+	}
+
+	/** The house with rooms that the point is in, at this height, with its tile */
+	private findHouse(x: number, z: number, y: number): {house: House; tile: CollisionTile} | null {
+		for (const tile of this.getTiles()) {
+			for (const {house} of tile.interiors ?? []) {
+				if (house && isInHouse(house, x - tile.position.x, z - tile.position.z, y)) {
+					return {house, tile};
 				}
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * For the camera behind somebody who stands in a house with rooms: tells whether a point is in a wall, a floor, a
+	 * ceiling, the steps or something that stands there. Null for a person who is not in such a house
+	 */
+	public getIndoorView(x: number, z: number, eye: number, radius: number): ((px: number, py: number, pz: number) => boolean) | null {
+		const found = this.findHouse(x, z, eye);
+
+		if (!found) {
+			return null;
+		}
+
+		const {house, tile: {position}} = found;
+
+		return (px, py, pz) => (
+			isInSlab(house, px - position.x, pz - position.z, py, radius) || this.isInWall(px, py, pz, radius)
+		);
+	}
+
+	private isInWall(x: number, y: number, z: number, radius: number): boolean {
+		let isHit = false;
+
+		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ) => {
+			for (const wall of this.getWallsNear(grid, localX, localZ, radius)) {
+				const {ax, az, bx, bz, bottom, top, door} = wall;
+
+				if (isHit || door && door.state.isOpen !== door.whenOpen || y < bottom - radius || y > top + radius) {
+					continue;
+				}
+
+				const [dx, dz] = [bx - ax, bz - az];
+				const t = Math.max(0, Math.min(1, ((localX - ax) * dx + (localZ - az) * dz) / (dx * dx + dz * dz || 1)));
+
+				isHit = Math.hypot(localX - ax - dx * t, localZ - az - dz * t) < radius - 0.01;
+			}
+		});
+
+		return isHit;
+	}
+
+	private getWallsNear(grid: Grid, x: number, z: number, radius: number): Set<Wall> {
+		const walls = new Set<Wall>();
+
+		for (let i = Math.floor((x - radius) / CellSize); i <= Math.floor((x + radius) / CellSize); i++) {
+			for (let j = Math.floor((z - radius) / CellSize); j <= Math.floor((z + radius) / CellSize); j++) {
+				grid.walls.get(getKey(i, j))?.forEach(wall => walls.add(wall));
+			}
+		}
+
+		return walls;
 	}
 
 	/**
@@ -641,19 +784,13 @@ export default class WalkCollision {
 		this.forEachNear(x, z, this.tileSize / 2, (grid, _x, _z, tile) => {
 			const localX = point.x - tile.position.x;
 			const localZ = point.z - tile.position.z;
-			const walls = new Set<Wall>();
-
-			for (let i = Math.floor((localX - radius) / CellSize); i <= Math.floor((localX + radius) / CellSize); i++) {
-				for (let j = Math.floor((localZ - radius) / CellSize); j <= Math.floor((localZ + radius) / CellSize); j++) {
-					grid.walls.get(getKey(i, j))?.forEach(wall => walls.add(wall));
-				}
-			}
+			const walls = this.getWallsNear(grid, localX, localZ, radius);
 
 			let px = localX;
 			let pz = localZ;
 
-			for (const {ax, az, bx, bz, bottom, top, door} of walls) {
-				if (door && door.state.isOpen !== door.whenOpen) {
+			for (const {ax, az, bx, bz, bottom, top, from, to, door} of walls) {
+				if (door && door.state.isOpen !== door.whenOpen || feet < from || feet > to) {
 					continue;
 				}
 

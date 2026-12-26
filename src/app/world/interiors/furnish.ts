@@ -7,6 +7,10 @@ import {createRandom, ROOMS, SIZES} from "../../../street/interior";
 
 export const GroundRooms = ['雜貨店', '服飾店', '小吃店', '倉庫', '客廳', '臥室', '廚房', '書房'];
 
+/** Behind the shop or the living room, and upstairs */
+export const BackRooms = ['廚房', '儲藏室', '浴室'];
+export const UpperRooms = ['臥室', '臥室', '客廳', '書房', '浴室', '儲藏室'];
+
 export interface Furniture {
 	model: string;
 	room: string;
@@ -71,11 +75,12 @@ function fits(corners: number[][], interior: OpenedBuilding, scale: number): boo
 
 /**
  * @param scale map units in one meter
+ * @param rooms what the room may be
  */
-export default function furnish(interior: OpenedBuilding, seed: number, scale: number): Furniture[] {
+export default function furnish(interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms): Furniture[] {
 	const random = createRandom(seed);
 	const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
-	const room = pick(GroundRooms);
+	const room = pick(rooms);
 	const [must, may] = (ROOMS as unknown as Record<string, string[][]>)[room];
 	const area = interior.floor.reduce((sum, [a, b, c]) => (
 		sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
@@ -83,7 +88,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 	const optional = area > BigRoom ? [...may, ...may] : may;
 	const wanted = [...must, ...optional.filter(() => random() < MayChance)];
 	const {door} = interior;
-	const entrance = rectangle(door.x, door.z, door.inX, door.inZ, EntranceHalfWidth * scale, EntranceDepth * scale);
+	const entrance = door && rectangle(door.x, door.z, door.inX, door.inZ, EntranceHalfWidth * scale, EntranceDepth * scale);
 	const items: Furniture[] = [];
 	const total = interior.walls.reduce((sum, wall) => sum + wallLength(wall), 0);
 	const headroom = interior.ceilingHeight - interior.floorHeight;
@@ -110,7 +115,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 			const z = wall.az + (wall.bz - wall.az) * t + wall.inZ * off;
 			const corners = rectangle(x, z, wall.inX, wall.inZ, width / 2, depth);
 
-			if (!fits(corners, interior, scale) || overlaps(corners, entrance) ||
+			if (!fits(corners, interior, scale) || entrance && overlaps(corners, entrance) ||
 				[...items.map(o => o.corners), ...interior.taken ?? []].some(o => overlaps(corners, o))) {
 				continue;
 			}

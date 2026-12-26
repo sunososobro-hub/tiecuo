@@ -1,0 +1,106 @@
+import {describe, expect, it, jest} from "@jest/globals";
+
+// Only for hipped roofs, and Jest cannot load it
+jest.mock("straight-skeleton", () => ({SkeletonBuilder: {}}));
+jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
+import MathUtils from "~/lib/math/MathUtils";
+import {BodyRadius, buildTown, Town} from "./madeUpTown";
+import {getCorners, isInRing} from "./housePlan";
+import {OpenedBuilding} from "./openBuilding";
+import {furnishUpstairs} from "./houseRooms";
+
+// Every room of every house in made-up towns has to be reached on foot from its front door, up the stairs, and the
+// street again from the top floor (#14)
+
+const Grid = 0.25;
+/** Houses of each kind in each town. All of them (UPSTAIRS_ALL=1) were walked when this was written */
+const Sample = process.env.UPSTAIRS_ALL ? Infinity : 6;
+
+/** Everywhere one can walk to from a place, as [x, z, feet] in tile coordinates, inside a circle around the start */
+function explore({collision, tile, getGround}: Town, start: number[], reach: number, turn: number): number[][] {
+	const {x: tx, z: tz} = tile.position;
+	const key = ([x, z, feet]: number[]): string => [x / Grid, z / Grid, feet / 0.4].map(Math.round).join();
+	const seen = new Set([key(start)]);
+	const places = [start];
+
+	for (const [x, z, feet] of places) {
+		for (let i = 0; i < 8; i++) {
+			const a = i / 4 * Math.PI + turn;
+			const pushed = collision.push(x + tx + Math.cos(a) * Grid, z + tz + Math.sin(a) * Grid, feet, BodyRadius);
+			const height = collision.getFloorHeight(pushed.x, pushed.z, feet) ?? getGround(pushed.x, pushed.z);
+			const place = [pushed.x - tx, pushed.z - tz, height];
+
+			// nobody jumps down a floor or climbs a wall
+			if (Math.abs(height - feet) < 0.9 && Math.hypot(place[0] - start[0], place[1] - start[1]) < reach && !seen.has(key(place))) {
+				seen.add(key(place));
+				places.push(place);
+			}
+		}
+	}
+
+	return places;
+}
+
+describe('the houses of a town', () => {
+	for (const [slope, degrees, seed] of [[0, 0, 1], [0.03, 40, 2], [0.08, 75, 3]]) {
+		it(`are walked through from the door to the top floor and back, on a slope of ${slope}`, async () => {
+			const town = await buildTown(MathUtils.toRad(degrees), slope, seed);
+			const {tile} = town;
+			const counts = {map: 0, part: 0, stairs: 0, rooms: 0, floors: 0};
+			const failures: any[] = [];
+
+			const all = tile.interiors as OpenedBuilding[];
+
+			const [parts, maps] = [all.filter(o => !o.vertices.length), all.filter(o => o.vertices.length)];
+
+			// only some, and one of them at a time: asking every house for every step takes minutes
+			for (const interior of [...parts.slice(0, Sample), ...maps.slice(0, Sample)]) {
+				const {house, door, floorHeight, vertices} = interior;
+
+				tile.interiors = [interior];
+
+				if (!house) {
+					failures.push(['no plan', door]);
+					continue;
+				}
+
+				furnishUpstairs(house, seed, door);
+
+				const name = `${vertices.length ? 'map' : 'part'} ${Math.round(door.x)},${Math.round(door.z)}`;
+				const size = Math.max(...getCorners(house.storeys[0].sides).map(([x, z]) => Math.hypot(x - door.x, z - door.z))) + 3;
+				const turn = Math.atan2(door.inZ, door.inX);
+				const start = [door.x + door.inX * 0.9, door.z + door.inZ * 0.9, floorHeight];
+				const places = explore(town, start, size, turn);
+
+				counts[vertices.length ? 'map' : 'part']++;
+				counts.stairs += house.flights.length ? 1 : 0;
+				counts.floors += house.storeys.length;
+
+				house.storeys.forEach(({rooms, floorHeight: height}, level) => rooms.forEach((sides, i) => {
+					counts.rooms++;
+
+					const ring = getCorners(sides);
+					const inside = places.filter(([x, z, feet]) => Math.abs(feet - height) < 0.05 && isInRing(x, z, ring));
+
+					if (inside.length < 5) {
+						failures.push([name, `floor ${level} room ${i}`]);
+					}
+
+					if (level === house.storeys.length - 1 && i === 0 && inside.length) {
+						const out = explore(town, inside[0], size * 1.5, turn).some(([x, z, feet]) => (
+							feet < floorHeight + 0.5 && (x - door.x) * door.inX + (z - door.z) * door.inZ < -0.5
+						));
+
+						if (!out) {
+							failures.push([name, 'cannot get out']);
+						}
+					}
+				}));
+			}
+
+			process.stdout.write(`${JSON.stringify(counts)}\n`);
+			expect(failures).toEqual([]);
+			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 1.5);
+		}, 600000);
+	}
+});

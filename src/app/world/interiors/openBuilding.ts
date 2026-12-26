@@ -3,9 +3,11 @@ import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 import type {Furniture} from "./furnish";
+import planHouse, {addGap, chainSides, coverFloor, FloorShape, getCorners, House} from "./housePlan";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
-// apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts, stairs are not here yet
+// apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts,
+// the rooms, the stairs and the floors above are planned by housePlan.ts and drawn by three/upstairs.ts
 
 export const WallThickness = 0.2;
 export const RoomHeight = 3.4;
@@ -13,6 +15,13 @@ export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
 const FloorLift = 0.06;
 const GroundSamples = 6;
+/** From a ceiling to the floor above it, and from floor to floor above the ground floor */
+const SlabThickness = 0.2;
+const UpperStorey = 3.2;
+/** Rooms lower than this are not worth climbing to */
+const LeastStorey = 2.4;
+/** A tower does not get stairs to the top */
+const MaxStoreys = 4;
 /** Free room wanted before a door, and the least that lets a person squeeze in behind something small */
 const DoorRooms = [1.6, 0.9];
 /** Along the wall, from one place tried for the door to the next */
@@ -57,8 +66,10 @@ export interface OpenedBuilding {
 	floorHeight: number;
 	/** How far below or above the feet the floor may be and still be stood on, if not the usual */
 	floorReach?: number;
-	/** The middle of the doorway and the way into the house */
-	door: {x: number; z: number; inX: number; inZ: number};
+	/** The middle of the doorway and the way into the house. An inside room has none */
+	door: {x: number; z: number; inX: number; inZ: number} | null;
+	/** The rooms and floors, for an engine that can draw them */
+	house?: House;
 }
 
 /** Something that stands on the ground outside: a flower pot, a pole, a scooter */
@@ -129,6 +140,79 @@ function isOnTriangle(x: number, z: number, [[ax, az], [bx, bz], [cx, cz]]: numb
 
 export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean => floor.some(t => isOnTriangle(x, z, t));
 
+/** The outline of the building at this height: where its upright triangles cross it, pieces of one wall put together */
+function getOutline(source: Vertex[], y: number): number[][] {
+	const lines: {dx: number; dz: number; off: number; from: number; to: number}[] = [];
+
+	for (let i = 0; i + 3 <= source.length; i += 3) {
+		const triangle = source.slice(i, i + 3).map(v => v.position);
+
+		if (hasColor(source[i], Pillar) || !isUpright(cross(triangle[0], triangle[1], triangle[2]))) {
+			continue;
+		}
+
+		const points = triangle.flatMap((a, k) => {
+			const b = triangle[(k + 1) % 3];
+
+			if (a[1] > y === b[1] > y) {
+				return [];
+			}
+
+			const t = (y - a[1]) / (b[1] - a[1]);
+
+			return [[a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]];
+		});
+
+		if (points.length !== 2 || Math.hypot(points[1][0] - points[0][0], points[1][1] - points[0][1]) < 0.01) {
+			continue;
+		}
+
+		const [[ax, az], [bx, bz]] = points;
+		const l = Math.hypot(bx - ax, bz - az);
+		const sign = bx - ax > 1e-4 || Math.abs(bx - ax) <= 1e-4 && bz > az ? 1 : -1;
+		const [dx, dz] = [(bx - ax) / l * sign, (bz - az) / l * sign];
+		const [from, to] = [ax * dx + az * dz, bx * dx + bz * dz].sort((p, q) => p - q);
+
+		lines.push({dx, dz, off: ax * dz - az * dx, from, to});
+	}
+
+	const merged: typeof lines = [];
+
+	for (const line of lines.sort((a, b) => a.from - b.from)) {
+		const same = merged.find(o => Math.abs(o.dx - line.dx) < 0.002 && Math.abs(o.dz - line.dz) < 0.002 &&
+			Math.abs(o.off - line.off) < 0.03 && line.from < o.to + 0.03);
+
+		if (same) {
+			same.to = Math.max(same.to, line.to);
+		} else {
+			merged.push({...line});
+		}
+	}
+
+	return merged.map(({dx, dz, off, from, to}) => [dx * from + dz * off, dz * from - dx * off, dx * to + dz * off, dz * to - dx * off]);
+}
+
+/** The lowest edge of the roof, or 0 if a part of the house is lower than the first floor above the ground: no stairs then */
+function getEaves(source: Vertex[], level: number, ceiling: number, isArcade: boolean): number {
+	let eaves = Infinity;
+
+	for (let i = 0; i + 3 <= source.length; i += 3) {
+		const triangle = source.slice(i, i + 3);
+		const low = Math.min(...triangle.map(v => v.position[1]));
+
+		if (hasColor(triangle[0], Pillar) || hasColor(triangle[0], RoomCeiling) || low < level + 0.5 ||
+			isUpright(cross(triangle[0].position, triangle[1].position, triangle[2].position)) ||
+			// the ceiling over the walkway
+			isArcade && low < ceiling + 0.1) {
+			continue;
+		}
+
+		eaves = Math.min(eaves, low);
+	}
+
+	return Number.isFinite(eaves) && eaves > ceiling + SlabThickness ? eaves : 0;
+}
+
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
  * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
@@ -136,6 +220,7 @@ export const isOnFloor = (x: number, z: number, floor: number[][][]): boolean =>
  *
  * @param obstacles things standing in the street around it
  * @param neighbors outlines of houses around it which are not in the buffers
+ * @param seed decides the rooms and the stairs of the house. Without it the ground floor is one room, and there is nothing above
  */
 export default function openBuilding(
 	buffers: Tile3DBuffersExtruded,
@@ -143,7 +228,8 @@ export default function openBuilding(
 	size: number,
 	getGround: (x: number, z: number) => number | null,
 	obstacles: Obstacle[] = [],
-	neighbors: number[][][] = []
+	neighbors: number[][][] = [],
+	seed: number | null = null
 ): OpenedBuilding | null {
 	const source: Vertex[] = [];
 
@@ -434,11 +520,45 @@ export default function openBuilding(
 		);
 	}
 
-	for (const t of floor) {
-		for (const [y, up, textureId, color] of [
-			[level + FloorLift, 1, ExtrudedTextures.RoofConcrete, [196, 180, 160]],
-			[level + height, -1, ExtrudedTextures.FacadePlasterWall, [235, 232, 224]]
-		] as [number, number, number, number[]][]) {
+	/** Null for a house of an odd shape: two outlines, or lines that do not meet */
+	function plan(): House | null {
+		const outline = chainSides(edges.map(e => [...e]), WallThickness);
+
+		if (!outline) {
+			return null;
+		}
+
+		addGap(
+			outline, [ax + dx * from, az + dz * from], [ax + dx * to, az + dz * to], level + FloorLift, level + doorHeight, 'door'
+		);
+
+		const floors: FloorShape[] = [{sides: outline, floorHeight: level + FloorLift, ceilingHeight: level + height}];
+		// The upper floors start over the walkway too, whose ceiling may be higher than that of the room
+		const under = Math.max(level + height, room.length ? ceiling : 0);
+		const eaves = getEaves(source, level, under, room.length > 0);
+		const base = under + SlabThickness;
+
+		for (let y = base; floors.length < MaxStoreys && eaves - y >= LeastStorey; y += UpperStorey) {
+			const sides = chainSides(getOutline(source, y + 1), WallThickness);
+
+			if (!sides) {
+				break;
+			}
+
+			floors.push({sides, floorHeight: y, ceilingHeight: Math.min(y + UpperStorey - SlabThickness, eaves - 0.05)});
+		}
+
+		return planHouse({floors, unit: 1, seed, door});
+	}
+
+	const house = seed === null ? null : plan();
+	const ceilingFloor = house ? coverFloor(getCorners(house.storeys[0].sides), house.storeys[1]?.hole) : floor;
+
+	for (const [triangles, y, up, textureId, color] of [
+		[floor, level + FloorLift, 1, ExtrudedTextures.RoofConcrete, [196, 180, 160]],
+		[ceilingFloor, level + height, -1, ExtrudedTextures.FacadePlasterWall, [235, 232, 224]]
+	] as [number[][][], number, number, number, number[]][]) {
+		for (const t of triangles) {
 			const points = t.map(([x, z]) => [x, y, z]);
 
 			// A triangle is a four-sided piece with two corners in one place
@@ -452,5 +572,7 @@ export default function openBuilding(
 		return {ax: e[0], az: e[1], bx: e[2], bz: e[3], inX, inZ};
 	});
 
-	return {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
+	const opened: OpenedBuilding = {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
+
+	return house ? {...opened, house} : opened;
 }

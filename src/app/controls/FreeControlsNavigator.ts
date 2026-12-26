@@ -319,7 +319,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const eye = this.camera.position;
 		const feet = eye.y - this.eyeHeight;
 		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
-		const boom = getBoom(eye, this.yaw, this.pitch, (x, y, z) => {
+		const isBlockedInside = this.collision.getIndoorView(eye.x, eye.z, eye.y, CameraRadius);
+		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
 			const ground = this.getGroundHeight(x, z);
 			const pushed = this.collision.push(x, z, feet, CameraRadius);
 
@@ -328,7 +329,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return (ground !== null && y < ground + CameraRadius) ||
 				(headroom !== null && y > headroom - CameraRadius) ||
 				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-		}, ceiling === null ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
+		}), ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;

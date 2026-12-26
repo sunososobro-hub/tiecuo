@@ -17,9 +17,9 @@ const SlopeSpans = [15, 30, 45];
 /** The steepest slope that is told apart */
 const MaxSlope = 0.64;
 /** Corners per side of the tile where the flow is worked out; in between it is interpolated */
-const GridCells = 128;
-/** Land this many units beside flowing water has its flow too, or water at the bank would stand still */
-const BankReach = 7;
+const GridCells = 64;
+/** Land so close to a waterway has its flow too, or water at the bank would stand still. As far as one corner of the grid from the next */
+const BankReach = 14;
 /** A waterway drawn uphill is turned round: it has to rise by so many meters, and by this share of its length */
 const WrongWayRise = 8;
 const WrongWaySlope = 0.03;
@@ -125,19 +125,59 @@ export function getFlowingAreas(areas: Point[][][], lines: FlowLine[]): boolean[
 	return isFlowing;
 }
 
+/** Which corners of the grid are inside any of the areas. One line after the other, as asking for each corner is slow */
+function drawAreas(areas: Point[][][], step: number): Uint8Array {
+	const row = GridCells + 3;
+	const cells = new Uint8Array(row ** 2);
+
+	for (const rings of areas) {
+		const [x0, , x1] = getBounds(rings);
+
+		for (let i = Math.max(-1, Math.ceil(x0 / step)); i <= Math.min(GridCells + 1, x1 / step); i++) {
+			const x = i * step;
+			const crossings: number[] = [];
+
+			for (const ring of rings) {
+				for (let k = 0, l = ring.length - 1; k < ring.length; l = k++) {
+					const [a, b] = [ring[k], ring[l]];
+
+					if ((a[0] > x) !== (b[0] > x)) {
+						crossings.push((a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])) / step);
+					}
+				}
+			}
+
+			crossings.sort((a, b) => a - b);
+
+			for (let k = 0; k + 1 < crossings.length; k += 2) {
+				for (let j = Math.max(-1, Math.ceil(crossings[k])); j <= Math.min(GridCells + 1, crossings[k + 1]); j++) {
+					cells[(i + 1) * row + j + 1] = 1;
+				}
+			}
+		}
+	}
+
+	return cells;
+}
+
 export default class WaterFlow {
 	/** x and z downstream, as long as there is a current (0 to 1), then the slope: one meter down per so many along */
-	private readonly known: Map<number, [number, number, number]> = new Map();
-	private readonly flowing: Area[];
-	private readonly still: Area[];
+	private readonly known: [number, number, number][] = [];
+	/** One byte for every corner of the grid, and one row more on every side */
+	private readonly flowing: Uint8Array;
+	private readonly still: Uint8Array;
 
-	private constructor(private readonly pieces: Piece[], areas: Point[][][], lines: FlowLine[], private readonly size: number) {
+	/** Eight numbers for each piece of a waterway: where it starts, its direction, length, weight, slope and half its width */
+	private readonly packed: Float64Array;
+
+	private constructor(pieces: Piece[], areas: Point[][][], lines: FlowLine[], private readonly size: number) {
 		const isFlowing = getFlowingAreas(areas, lines);
 
-		const all = areas.map((rings): Area => ({rings, bounds: getBounds(rings)}));
+		this.packed = Float64Array.from(pieces.flatMap(({a, direction, length, halfWidth, slope}) =>
+			[...a, ...direction, length, length * halfWidth ** 2, slope, halfWidth]));
 
-		this.flowing = all.filter((_, i) => isFlowing[i]);
-		this.still = all.filter((_, i) => !isFlowing[i]);
+		this.flowing = drawAreas(areas.filter((_, i) => isFlowing[i]), size / GridCells);
+		this.still = drawAreas(areas.filter((_, i) => !isFlowing[i]), size / GridCells);
 	}
 
 	/**
@@ -240,30 +280,49 @@ export default class WaterFlow {
 	}
 
 	/** Strongest where the nearest waterway is; a river counts more than a brook that runs into it */
-	private measure(x: number, z: number): [number, number, number] {
+	private measure(i: number, j: number): [number, number, number] {
+		const row = GridCells + 3;
+		const cell = (i + 1) * row + j + 1;
+
+		if (this.still[cell]) {
+			return [0, 0, 0];
+		}
+
+		const isBesideArea = [-1, 0, 1].some(u => [-1, 0, 1].some(v => this.flowing[cell + u * row + v]));
+		const [x, z] = [i * this.size / GridCells, j * this.size / GridCells];
 		let [sumX, sumZ, slope, total, nearest, beside] = [0, 0, 0, 0, Infinity, Infinity];
 
-		for (const {a, b, direction, halfWidth, length, slope: pieceSlope} of this.pieces) {
-			const t = Math.min(length, Math.max(0, (x - a[0]) * direction[0] + (z - a[1]) * direction[1]));
-			const distance = Math.hypot(a[0] + direction[0] * t - x, a[1] + direction[1] * t - z);
+		// A few million times for a tile: no Math.hypot here, and nothing that makes an array
+		for (let k = 0; k < this.packed.length; k += 8) {
+			const ax = this.packed[k] - x;
+			const az = this.packed[k + 1] - z;
+			const dx = this.packed[k + 2];
+			const dz = this.packed[k + 3];
+			const t = Math.min(this.packed[k + 4], Math.max(0, -ax * dx - az * dz));
+			const px = ax + dx * t;
+			const pz = az + dz * t;
+			const squared = px * px + pz * pz;
 
-			if (distance >= Reach) {
+			if (squared >= Reach * Reach) {
 				continue;
 			}
 
-			const weight = length * halfWidth ** 2 * (1 - (distance / Reach) ** 2) ** 2 / (distance ** 2 + Blend ** 2) ** 2;
+			const distance = Math.sqrt(squared);
+			const taper = 1 - squared / (Reach * Reach);
+			const nearness = 1 / (squared + Blend * Blend);
+			const weight = this.packed[k + 5] * taper * taper * nearness * nearness;
 
-			sumX += direction[0] * weight;
-			sumZ += direction[1] * weight;
-			slope += pieceSlope * weight;
+			sumX += dx * weight;
+			sumZ += dz * weight;
+			slope += this.packed[k + 6] * weight;
 			total += weight;
 			nearest = Math.min(nearest, distance);
-			beside = Math.min(beside, distance - halfWidth);
+			beside = Math.min(beside, distance - this.packed[k + 7]);
 		}
 
 		const length = Math.hypot(sumX, sumZ);
 
-		if (length === 0 || !this.isMoving(x, z, beside)) {
+		if (length === 0 || !isBesideArea && beside >= BankReach) {
 			return [0, 0, 0];
 		}
 
@@ -272,29 +331,13 @@ export default class WaterFlow {
 		return [sumX / length * current, sumZ / length * current, slope / total];
 	}
 
-	private isMoving(x: number, z: number, besideLine: number): boolean {
-		if (this.still.some(area => isInArea(x, z, area))) {
-			return false;
-		}
-
-		if (besideLine < BankReach || this.flowing.some(area => isInArea(x, z, area))) {
-			return true;
-		}
-
-		return [0, 1, 2, 3, 4, 5, 6, 7].some(k => {
-			const [u, v] = [x + Math.cos(k * Math.PI / 4) * BankReach, z + Math.sin(k * Math.PI / 4) * BankReach];
-
-			return this.flowing.some(area => isInArea(u, v, area));
-		});
-	}
-
 	private getCorner(i: number, j: number): [number, number, number] {
 		const key = i * (GridCells + 1) + j;
-		let value = this.known.get(key);
+		let value = this.known[key];
 
 		if (!value) {
-			value = this.measure(i * this.size / GridCells, j * this.size / GridCells);
-			this.known.set(key, value);
+			value = this.measure(i, j);
+			this.known[key] = value;
 		}
 
 		return value;
@@ -302,12 +345,17 @@ export default class WaterFlow {
 
 	/** At any point of the tile: x and z downstream, 0 to 1 long, and the slope */
 	public getAt(x: number, z: number): [number, number, number] {
-		const [u, v] = [x, z].map(value => Math.min(GridCells, Math.max(0, value / this.size * GridCells)));
-		const [i, j] = [u, v].map(value => Math.min(GridCells - 1, Math.floor(value)));
-		const [s, t] = [u - i, v - j];
-		const [a, b, c, d] = [this.getCorner(i, j), this.getCorner(i, j + 1), this.getCorner(i + 1, j), this.getCorner(i + 1, j + 1)];
+		const u = Math.min(GridCells, Math.max(0, x / this.size * GridCells));
+		const v = Math.min(GridCells, Math.max(0, z / this.size * GridCells));
+		const i = Math.min(GridCells - 1, Math.floor(u));
+		const j = Math.min(GridCells - 1, Math.floor(v));
+		const a = this.getCorner(i, j);
+		const b = this.getCorner(i, j + 1);
+		const c = this.getCorner(i + 1, j);
+		const d = this.getCorner(i + 1, j + 1);
+		const mix = (k: number): number => (a[k] * (j + 1 - v) + b[k] * (v - j)) * (i + 1 - u) + (c[k] * (j + 1 - v) + d[k] * (v - j)) * (u - i);
 
-		return <[number, number, number]>[0, 1, 2].map(k => (a[k] * (1 - t) + b[k] * t) * (1 - s) + (c[k] * (1 - t) + d[k] * t) * s);
+		return [mix(0), mix(1), mix(2)];
 	}
 
 	/** For the vertices at `position` (x, y, z each): see `Tile3DProjectedGeometry.flowBuffer` */

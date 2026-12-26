@@ -96,9 +96,9 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 		streaks.assign(lights.div(even).mul(Contrast).clamp(-1, 1));
 		// White where it is steep, a few flecks where it is not, and a line where it rubs along the bank
 		const white = smoothstep(0.1, 0.8, steepness).add(smoothstep(1.4, 0.1, shore).mul(0.12)).clamp(0, 1);
-		const threshold = mix(0.92, 0.1, white).toVar();
+		const threshold = mix(0.92, 0.2, white).toVar();
 
-		foam.assign(smoothstep(threshold, threshold.add(0.4), streaks).mul(0.9));
+		foam.assign(smoothstep(threshold, threshold.add(0.4), streaks).mul(0.8));
 		ripples.mulAssign(rough.mul(mix(1, 0.4, smoothstep(0.1, 1.2, pixel))));
 	});
 
@@ -123,7 +123,7 @@ export function getWaterSurface(picture: any, at: any, shore: any, time: any): {
 	const foam = running.foam.mul(running.current).toVar();
 
 	return {
-		color: mix(color, vec3(0.72, 0.76, 0.74), foam),
+		color: mix(color, vec3(0.66, 0.7, 0.68), foam),
 		roughness: mix(0.12, 0.7, foam),
 		normal: vec3(slope.x, 1.6, slope.y).normalize()
 	};

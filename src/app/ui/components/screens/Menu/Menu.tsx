@@ -124,22 +124,34 @@ const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 			<canvas ref={canvas}/>
 			<div className={failed || !body ? classes.wait : classes.hint}>{failed ? '這台裝置畫不出人物' : body ? '左右拖曳可以轉著看' : '人物載入中…'}</div>
 		</div>
-		<div className={classes.panel} style={plate ? {background: `#222123 url("${plate}") center / cover`} : undefined}>
+		<div className={classes.panel} style={{
+			'--panel-width': `${look.panelWidth}%`, '--panel-dark': look.panelDark,
+			...(plate ? {background: `#222123 url("${plate}") center / cover`} : {})
+		} as React.CSSProperties}>
 			<h2>你是誰</h2>
 			<div className={classes.card}>
 				<strong>{life.name}</strong>
-				<div>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</div>
-				<div>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</div>
-				<div>住在 {who.county}{life.town[0]}</div>
-				<div>家人：{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
-					({relation, name, years}) => `${relation} ${name}（${years}）`
-				).join('、')}</div>
-				<div>交通工具：{TransportLabels[life.transport]}</div>
+				<dl>
+					<dt>性別年齡</dt>
+					<dd>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</dd>
+					<dt>身高身材</dt>
+					<dd>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</dd>
+					<dt>住址</dt>
+					<dd>{who.county}{life.town[0]}</dd>
+					<dt>家人</dt>
+					<dd>{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
+						({relation, name, years}) => `${relation} ${name}（${years}）`
+					).join('、')}</dd>
+					<dt>交通工具</dt>
+					<dd>{TransportLabels[life.transport]}</dd>
+				</dl>
 			</div>
 			<div className={classes.actions}>
+				<button className={classes.pick} onClick={(): void => onChoose(who)}>
+					▶&#xFE0E; 就是{who.sex === 'male' ? '他' : '她'}了
+				</button>
 				<button onClick={(): void => setWho(roll())}>重骰</button>
-				<button className={classes.main} onClick={(): void => onChoose(who)}>就是他了</button>
-				<button className={classes.back} onClick={onBack}>返回</button>
+				<button onClick={onBack}>返回</button>
 			</div>
 		</div>
 	</div>;

@@ -140,7 +140,7 @@ if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('
  await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home');
  await button('開始生存');
  for(let i=0;i<+(process.env.ROLLS||1);i++){if(i)await button('重骰');await p.getByText('左右拖曳可以轉著看').waitFor({timeout:180000});await p.waitForTimeout(+(process.env.ROLLWAIT||6000));await shot('choose'+i)}
- console.log(await p.locator('h2 ~ div').first().innerText());await button('就是他了');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
+ console.log(await p.locator('h2 ~ div').first().innerText());await button(/就是[他她]了/);await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
  // and once more: the game is kept when the page goes, and 繼續 takes it up again
  await p.reload({waitUntil:'commit'});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home-again');console.log('kept',await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('survival')||'{}').who||null)));await button('繼續');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-again');
  await b.close();s.close();process.exit(0)}

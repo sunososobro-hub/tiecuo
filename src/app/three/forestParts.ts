@@ -36,6 +36,8 @@ interface ForestParts {
 		edge: Place;
 		dry?: (x: number, z: number, height: number) => number;
 		light?: number;
+		/** Meters from one tuft of grass to the next */
+		tuft?: number;
 	}): {plants: BankLayers; stones: BankLayers};
 	createForestAround(three: any, tsl: any, options: {
 		assets: any;

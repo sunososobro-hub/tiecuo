@@ -39,6 +39,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		seed: 297,
 		// the sun of `outdoor` is strong
 		light: 0.74,
+		tuft: 0.48,
 		height,
 		cover: (x, z) => growth.getCover(x, z),
 		edge: (x, z) => land.getRoadDistance(x, z),
@@ -92,7 +93,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	};
 
 	tryToAdd(plants.bank.plants, rules.plants, {
-		levels: reach(18, 48, 130), underLevels: reach(9, 19, 36), most: [16000, 14000], sway: 1.3
+		levels: reach(18, 48, 130), underLevels: reach(8, 17, 33), most: [18000, 16000], sway: 1.3
 	});
 	tryToAdd(plants.bank.stones, rules.stones, {
 		solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]

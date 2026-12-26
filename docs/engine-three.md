@@ -95,6 +95,8 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
+| `bank.ts`、`bankGrowth.ts`、`landCover.ts`、`bankGround.ts` | 路旁的坡：長草、灌木、石頭和坡面底色，見 `map-rules.md` |
+| `plantAssets.ts` | 植物和石頭的模型，林子和坡地共用，同一張貼圖只上傳一次 |
 | `parts.ts` | 掛新東西的地方 |
 | `TilePages.ts`、`Places.ts`、`vertexPacking.ts` | 很多圖磚收在幾個大 mesh |
 | `PictureQuality.ts` | 四級畫質和自動升降 |

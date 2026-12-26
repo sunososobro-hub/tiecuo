@@ -19,13 +19,14 @@ const tileY = (lat: number): number => Math.floor((1 - Math.asinh(Math.tan(lat *
 const recent: Map<string, Promise<any>> = new Map();
 const MaxRecent = 16;
 
-async function readLayers(x: number, y: number): Promise<any[]> {
+async function readLayers(x: number, y: number): Promise<any[] | null> {
 	const key = `${x}/${y}`;
 
 	if (!recent.has(key)) {
-		const asked = fetchVectorTile(x, y, Zoom).then(data => data ? proto.read(new Pbf(data)).layers : []);
+		const asked = fetchVectorTile(x, y, Zoom).then(data => data ? proto.read(new Pbf(data)).layers : null);
 
-		asked.catch(() => recent.delete(key));
+		// Nothing also comes back when the answer took too long: the next one asks again
+		asked.then(layers => layers || recent.delete(key), () => recent.delete(key));
 		recent.set(key, asked);
 
 		if (recent.size > MaxRecent) {
@@ -37,7 +38,7 @@ async function readLayers(x: number, y: number): Promise<any[]> {
 }
 
 async function readTile(x: number, y: number, name: string): Promise<any[]> {
-	const layer = (await readLayers(x, y)).find((l: any) => l.name === name);
+	const layer = (await readLayers(x, y))?.find((l: any) => l.name === name);
 	const size = 2 ** Zoom;
 
 	return (layer ? layer.features : []).map(({tags, geometry}: any) => {
@@ -99,13 +100,21 @@ export interface ShopSite {
 	tags: Record<string, string>;
 }
 
-/** All the shops, banks, stations ... of the part of the map around the point: a tile of level 14, about 2.2 km wide */
+/**
+ * All the shops, banks, stations ... of the part of the map around the point: a tile of level 14, about 2.2 km wide.
+ * Throws 連不上 when there is no answer, which is not the same as no shops
+ */
 export async function readShopSites(lat: number, lon: number): Promise<{key: string; sites: ShopSite[]}> {
 	if (!await getOwnMapInfo()) {
 		throw new Error('連不上');
 	}
 
 	const [x, y] = [tileX(lon), tileY(lat)];
+
+	if (!await readLayers(x, y)) {
+		throw new Error('連不上');
+	}
+
 	const found = (await Promise.all(['supply', 'shops'].map(name => readTile(x, y, name)))).flat();
 	const sites = new Map<string, ShopSite>();
 

@@ -30,7 +30,7 @@ const TileReach = 200;
 const ThingReach = 120;
 /** Seconds between looks at what is around */
 const LookEvery = 0.5;
-const RetryAfter = 30000;
+const RetryAfter = 10000;
 /** 估：一塊圖磚最多幾間，鬧區才不會畫不動 */
 const MaxShops = 60;
 /** No height of the ground is known up to this far from the middle of a shop on a slope: the models go 1 m into the ground */

@@ -69,6 +69,12 @@
 
 // With a mouse the lower left corner is free: the player's numbers go there, clear of the hands and what they hold (#37)
 @media (pointer: fine) {
+	// clear of the version number and the buttons at the upper right
+	:global(body.walking .story-news) {
+		top: 16px !important;
+		right: 200px !important;
+	}
+
 	:global(body.walking .story-body) {
 		left: 16px !important;
 		bottom: 56px !important;

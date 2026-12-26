@@ -49,6 +49,15 @@ describe('WalkCollision', () => {
 		expect(end.z).toBeCloseTo(2109, 3);
 	});
 
+	it('lets a shot past a wall or over it, not through it', () => {
+		const from = {x: 1190, y: 1.5, z: 2110};
+
+		expect(collision.isClear(from, {x: 1210, y: 1, z: 2110})).toBe(false);
+		expect(collision.isClear(from, {x: 1199, y: 1, z: 2110})).toBe(true);
+		expect(collision.isClear({...from, z: 2125}, {x: 1210, y: 1, z: 2125})).toBe(true);
+		expect(collision.isClear({...from, y: 12}, {x: 1210, y: 11, z: 2110})).toBe(true);
+	});
+
 	it('moves a click on a roof to the nearest open spot', () => {
 		expect(collision.isIndoors(1100, 2094, 0)).toBe(true);
 

@@ -15,7 +15,11 @@ import {HideBodyDistance} from "../controls/thirdPerson";
 import {countdownText, isCareful} from "../world/story/trialArea";
 import {bagLoad, createSurvivor, describeSurvivor, eat, isDead, passTime} from "../../lib/game/hunger";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
-import {Arms, describeArms, findArm, findHardware, homeMove, SearchRange, takeArm, useHomeWithArms} from "../../lib/game/arms";
+import {
+	ArmLabels, Arms, describeArms, findArm, findHardware, findStored, hasRoomForArm, homeMove, SearchRange, takeArm,
+	takeStored, useHomeWithArms
+} from "../../lib/game/arms";
+import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
@@ -27,7 +31,7 @@ import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
-import {createFighter, getHeld, getHeldLabel, Held, nextHeld, swing} from "../../lib/game/fight";
+import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import deadPicture from "../world/dead/deadPicture";
 import {canTreat, createHealth, describeWound, hurt, passWound, treat} from "../../lib/game/health";
@@ -88,6 +92,11 @@ const getShare = (text: string): number => {
 	return (Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B) >>> 0) / 2 ** 32;
 };
 
+/** How high above the feet a shot is aimed at, metres; how far off the middle it may be, radians beside the height of a body */
+const ChestHeight = 1.1;
+const HalfBody = 0.9;
+const AimSlack = 0.1;
+
 type Motion = keyof typeof Frames;
 
 export default class PeopleSystem extends System {
@@ -127,6 +136,11 @@ export default class PeopleSystem extends System {
 	private readonly stash = createStash();
 	private readonly arms: Arms = {};
 	private readonly homeArms: Arms = {};
+	/** Rounds in the pocket: they only get fewer */
+	private readonly rounds: Rounds = {};
+	/** The police station or army post one stands at, and what was last said about it */
+	private post: PostFound = null;
+	private postNote: string = '';
 	private readonly health = createHealth();
 	private outbreak: Outbreak = null;
 	/** The dead, one object for every still picture: `dead[look][frame]` */
@@ -190,13 +204,14 @@ export default class PeopleSystem extends System {
 		}
 
 		if (this.saved) {
-			const {survivor, stash, arms, homeArms, taken, home, story, health} = this.saved;
+			const {survivor, stash, arms, homeArms, rounds, taken, home, story, health} = this.saved;
 			Object.assign(this.health, health);
 
 			Object.assign(this.survivor, survivor);
 			Object.assign(this.stash, stash);
 			Object.assign(this.arms, arms);
 			Object.assign(this.homeArms, homeArms);
+			Object.assign(this.rounds, rounds);
 			gameSupplies.taken = taken;
 			// what was eaten stays eaten before the story clock next runs (#36)
 			this.saved.story = story + this.passAway(this.saved.savedAt);
@@ -237,6 +252,7 @@ export default class PeopleSystem extends System {
 			stash: this.stash,
 			arms: this.arms,
 			homeArms: this.homeArms,
+			rounds: this.rounds,
 			health: this.health,
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
@@ -273,7 +289,9 @@ export default class PeopleSystem extends System {
 			this.view.onEat = (): boolean => eat(this.survivor);
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
 			this.view.onSearch = (): void => {
-				if (this.beside) {
+				if (this.post) {
+					this.takeFromPost();
+				} else if (this.beside) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
@@ -430,7 +448,8 @@ export default class PeopleSystem extends System {
 			}
 		};
 
-		this.outbreak.gather(around, herdSize(this.page));
+		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
 		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
@@ -442,7 +461,26 @@ export default class PeopleSystem extends System {
 		}
 	}
 
-	/** One swing: it costs breath, is heard, and lands on whoever of the dead stands in front */
+	/** Whether that one is in the sights: looked at, high and low too, and no wall between */
+	private isInSights(target: {x: number; z: number}, x: number, z: number, scale: number): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
+			.getHeightGlobalInterpolated(target.x, target.z, true);
+
+		if (feet === null) {
+			return false;
+		}
+
+		const {y} = controls.personPosition;
+		const chest = feet + ChestHeight * scale;
+		const distance = Math.hypot(target.x - x, target.z - z);
+		const down = Math.atan2(y - chest, distance);
+
+		return Math.abs(controls.walkPitch - down) < AimSlack + Math.atan2(HalfBody * scale, distance) &&
+			controls.collision.isClear({x, y, z}, {x: target.x, y: chest, z: target.z});
+	}
+
+	/** One swing or shot: it costs breath, is heard, and lands on whoever of the dead stands in front */
 	private swingNow(): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 
@@ -453,21 +491,29 @@ export default class PeopleSystem extends System {
 		const {x, z} = controls.personPosition;
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 		this.held = getHeld(this.arms, this.choice);
-		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale);
+		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale,
+			this.rounds, target => !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {
+			return;
+		}
+
+		if (blow.isEmpty) {
+			controls.playFight(blow.sounds);
+			this.view.showNews('沒子彈了', '按 X 換別的傢伙。', '');
 			return;
 		}
 
 		this.swings++;
 		controls.lookThroughEyes();
 		controls.playFight(blow.sounds);
-		this.outbreak.noise(blow.noise);
+		this.outbreak.noise(blow.noise, x, z);
 
 		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
 			this.cast?.fell(blow.hit);
 			fell(this.page);
-			this.view.showNews('倒了一隻', '打鬥聲會把附近的引過來。', '');
+			controls.playFight(['fall']);
+			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
 		}
 	}
 
@@ -693,20 +739,69 @@ export default class PeopleSystem extends System {
 			this.boarded = true;
 			this.save();
 		});
+		const stored = atHome ? findStored(this.arms, this.homeArms, this.survivor) : null;
+
+		this.view.showAction('Z', stored && `拿出${ArmLabels[stored]}`, () => {
+			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
+		});
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
 		const where = atHome ? `在家${this.boarded ? '（門窗釘好了）' : ''}` : `離家 ${Math.round(away)} 公尺`;
 
 		const arms = describeArms(this.arms);
-		const stored = describeArms(this.homeArms);
+		const atHomeArms = describeArms(this.homeArms);
 		const wound = describeWound(this.health, DAY);
-		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　體力 ${Math.floor(this.fighter.stamina)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${stored && `、${stored}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
+		this.view.showBody(`${describeSurvivor(this.survivor, DAY)}　體力 ${Math.floor(this.fighter.stamina)}${this.health.medicine ? `　藥 ${this.health.medicine}` : ''}${wound && `　${wound}`}　家裡 ${bagLoad(this.stash, this.stash.medicine)}${atHomeArms && `、${atHomeArms}`}　${where}${arms && `　身上 ${arms}`}${this.lit ? '　家裡燈開著' : ''}`);
 		this.view.showHome(move && `${move.label}（H）`);
+	}
+
+	/** Out of a police station or an army post: the gun goes straight into the hands */
+	private takeFromPost(): void {
+		const {gun} = Posts[this.post.post];
+
+		if (takeGun(this.arms, hasRoomForArm(this.arms), this.rounds, this.survivor, gameSupplies, this.post)) {
+			this.choice = gun;
+			this.systemManager.getSystem(ControlsSystem).playFight(['load']);
+			this.save();
+		}
+	}
+
+	/** What the police station or army post has: said once on coming there, and a button when there is something to take */
+	private updatePost(): void {
+		const say = (note: string, title: string, text: string): void => {
+			if (this.postNote !== note) {
+				this.postNote = note;
+				this.view.showNews(title, text, '');
+			}
+		};
+
+		const {post} = this.post;
+		const {name} = Posts[post];
+		const find = this.shopsOpen() ? null :
+			findGun(this.arms, hasRoomForArm(this.arms), this.rounds, this.survivor, gameSupplies, this.post);
+		const site = siteKey(this.post.site);
+
+		if (this.shopsOpen()) {
+			say(`${site} open`, name, post === 'police' ? '還有人值班，槍櫃鎖著。' : '門口有衛兵，進不去。');
+		} else if (find?.isFull) {
+			say(`${site} full`, name, `有一把${ArmLabels[find.gun]}，可是你手上滿了。先把傢伙放回家。`);
+		} else if (find) {
+			say(site, name, post === 'police' ? '人都不在了。槍聲會引來附近的。' : '裡面原本很多人，現在都在附近走動。');
+		} else if (getLoose(gameSupplies, this.post.site).guns + getLoose(gameSupplies, this.post.site).rounds === 0) {
+			say(`${site} empty`, name, '撿得到的都拿光了，剩下的鎖在槍櫃裡，打不開。');
+		}
+
+		const parts = find && !find.isFull && [
+			find.takesGun && ArmLabels[find.gun], find.rounds > 0 && `子彈 ${find.rounds} 發`
+		].filter(Boolean).join('、');
+
+		this.view.showSearch(parts ? `${name}有${parts}，拿走（J）` : null);
 	}
 
 	/** A search button at a hardware shop, or beside a home, that still has something */
 	private updateSearch(x: number, z: number, scale: number): void {
 		const reach = SearchRange * scale;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
+		this.post = findPost(getPlaces(), lat, lon);
 		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
 		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
@@ -715,6 +810,13 @@ export default class PeopleSystem extends System {
 		this.beside = hardware || (home ? {building: home.building} : null);
 		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
+		if (this.post) {
+			this.updatePost();
+			this.updateLeft(home ? home.building : null);
+			return;
+		}
+
+		this.postNote = '';
 		this.view.showSearch(found ? `${hardware ? '五金行有' : '找到'}${found.label}，拿走（J）` : null);
 		this.updateLeft(home ? home.building : null);
 	}
@@ -820,7 +922,10 @@ export default class PeopleSystem extends System {
 				passTime(this.survivor, step, DAY);
 				this.fighter.update(step);
 				this.held = getHeld(this.arms, this.choice);
-				this.view.showFight(isDead(this.survivor) ? null : getHeldLabel(this.held));
+				this.view.showFight(
+					isDead(this.survivor) ? null : getHeldLabel(this.held, this.rounds), isGun(this.held),
+					this.systemManager.getSystem(ControlsSystem).isFirstPerson
+				);
 				this.updateHome(x, z, scale);
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);

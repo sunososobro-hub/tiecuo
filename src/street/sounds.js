@@ -28,13 +28,18 @@ export function blowSounds(weapon, shot, landed) {
 	return [shot ? weapon === '步槍' ? 'rifle' : 'shot' : 'swing', ...hit];
 }
 
-/** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
-async function loadFiles(sound, load) {
-	const table = Object.fromEntries([
+/** Every sound file the game plays: name -> {file: path in the library} */
+export function soundFiles() {
+	return Object.fromEntries([
 		...Object.keys(GROUND).map(name => ['steps', `step_${name}`]),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
+}
+
+/** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
+async function loadFiles(sound, load) {
+	const table = soundFiles();
 	if (load) {
 		const entries = Object.entries(table), urls = {};
 		await Promise.all(entries.map(async ([, {file}]) => {

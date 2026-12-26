@@ -4,24 +4,29 @@
 body{margin:0;padding:12px;background:#1d1f22;color:#eee;font:14px sans-serif}
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 select{font:inherit;padding:6px}
-main{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+main,#sounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 figure{margin:0;background:#2a2d31;border-radius:8px;padding:8px;overflow-wrap:anywhere}
 figure img,figure .no{width:100%;aspect-ratio:1;background:#b9b4aa;border-radius:4px;display:grid;place-items:center;color:#333;object-fit:contain}
 figure b{display:block;margin-top:6px}small{color:#aaa;display:block}
 .off{outline:2px solid #e0a030}
+audio{width:100%;margin-top:6px}h2{font-size:16px;margin-top:24px}
 </style>
 <h1>鐵皮末日 模型圖鑑</h1>
 <nav>
 <select id="show" aria-label="顯示"><option value="all">全部</option><option value="off">做好了、還沒接進遊戲</option></select>
 <select id="sort" aria-label="排序"><option value="list">照清單</option><option value="low">面數少的在前（比較粗）</option><option value="high">面數多的在前（比較吃效能）</option></select>
+<a href="#sounds-title" style="color:#8cf">看音效</a>
 <span id="msg">讀清單中…</span>
 </nav>
 <main></main>
+<h2 id="sounds-title">音效</h2>
+<section id="sounds"></section>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
 // Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {soundFiles} from './street/sounds.js';
 
 const R2 = 'https://models.jovenven.com/';
 const $ = id => document.getElementById(id);
@@ -125,6 +130,27 @@ async function draw(card) {
 		} catch { /* LOD 讀不到就不顯示 */ }
 	}
 	card.info.innerHTML = lines.join('<br>');
+}
+
+// the same list the game plays from; only the Chinese names are written here
+const soundNames = {
+	step_road: '腳步・馬路', step_tile: '腳步・磁磚', step_soil: '腳步・泥土',
+	fight_swing: '揮空', fight_thud: '鈍器打中', fight_slash: '刀砍中', fight_fall: '倒地', fight_shot: '手槍',
+	fight_rifle: '步槍', fight_load: '裝彈', fight_empty: '空槍', fight_bitten: '被咬',
+	wind_loop: '風（循環）', air_loop: '環境底噪（循環）', wind_gust: '陣風'
+};
+for (const [code, {file}] of Object.entries(soundFiles())) {
+	const card = document.createElement('figure');
+	const line = (tag, text) => card.appendChild(Object.assign(document.createElement(tag), {textContent: text}));
+	line('b', soundNames[code] || code);
+	line('small', code);
+	if (files[file]) {
+		const length = line('small', '');
+		const audio = Object.assign(document.createElement('audio'), {controls: true, preload: 'metadata', src: url(file)});
+		audio.onloadedmetadata = () => { length.textContent = `${audio.duration.toFixed(2)} 秒`; };
+		card.appendChild(audio);
+	} else line('small', '模型庫沒有這個檔');
+	$('sounds').appendChild(card);
 }
 
 arrange();

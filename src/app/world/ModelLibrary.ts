@@ -18,6 +18,7 @@ interface LibraryFile {
 interface LibraryModel extends LibraryFile {
 	min: number[];
 	max: number[];
+	sockets?: Record<string, number[][]>;
 }
 
 const Models = modelList.models as Record<string, LibraryModel>;
@@ -30,6 +31,7 @@ const Images = modelList.images as Record<string, LibraryFile>;
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
+	private newest: Promise<Record<string, string>> = null;
 	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
 	public ready: Promise<void> = Promise.resolve();
 
@@ -57,10 +59,29 @@ export default new class ModelLibrary {
 		return this.loadFile(Models[name], name);
 	}
 
-	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
+	/** The newest one in the library, not the one all models are pinned to: for models that are still being worked on */
+	public async loadNewestModel(name: string): Promise<GLBGeometry> {
+		this.newest ??= this.fetchJSON('v/main.json', PatientTimeout).then(json => json.files).catch(e => {
+			console.warn('No newest list of the model library', e);
+
+			return {};
+		});
+
+		return this.loadFile(Models[name], name, await this.newest);
+	}
+
+	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
+	public getSockets(name: string): Record<string, number[][]> {
+		return Models[name].sockets ?? {};
+	}
+
+	private async loadFile(file: LibraryFile, name: string, newest: Record<string, string> = {}): Promise<GLBGeometry> {
 		await this.ready;
 
-		for (const url of this.getURLs(file)) {
+		const first = newest[file.path];
+		const urls = this.getURLs(file);
+
+		for (const url of first ? [`${LibraryURL}o/${first}`, ...urls] : urls) {
 			try {
 				const response = await fetch(url);
 

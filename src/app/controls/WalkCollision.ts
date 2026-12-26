@@ -1,4 +1,4 @@
-import openBuilding, {DoorHeight, isOnFloor, OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import openBuilding, {DoorHeight, isOnFloor, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
 import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
 import furnish from "~/app/world/interiors/furnish";
 import {getPartHouseRoom, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
@@ -41,6 +41,10 @@ export interface CollisionTile {
 	buildingOffsetMap?: Map<number, [number, number]>;
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
+	closeInteriors?: () => void;
+	/** What is left of buildings with a shop in them, and the shops (#243) */
+	cutBuildings?: Map<number, Vertex[]>;
+	shopTriangles?: Float32Array[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 }
 
@@ -254,7 +258,7 @@ export default class WalkCollision {
 
 		// An opened building is walked into as its hollow self: its solid triangles shrink to nothing
 		for (const [id, [start, size]] of tile.buildingOffsetMap ?? []) {
-			if (tile.interiors?.length && !tile.isBuildingVisible(id)) {
+			if ((tile.interiors?.length || tile.cutBuildings?.size) && !tile.isBuildingVisible(id)) {
 				positions.fill(0, start * 3, (start + size) * 3);
 			}
 		}
@@ -262,6 +266,18 @@ export default class WalkCollision {
 		for (const interior of tile.interiors ?? []) {
 			for (let i = 0; i < interior.vertices.length; i += 3) {
 				addTriangle(grid, interior.vertices.slice(i, i + 3).flatMap(v => v.position));
+			}
+		}
+
+		for (const vertices of tile.cutBuildings?.values() ?? []) {
+			for (let i = 0; i < vertices.length; i += 3) {
+				addTriangle(grid, vertices.slice(i, i + 3).flatMap(v => v.position));
+			}
+		}
+
+		for (const triangles of tile.shopTriangles ?? []) {
+			for (let i = 0; i + 9 <= triangles.length; i += 9) {
+				addTriangle(grid, Array.from(triangles.subarray(i, i + 9)));
 			}
 		}
 
@@ -338,6 +354,27 @@ export default class WalkCollision {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Changes the buildings of a tile. The houses that were open are opened again at once, so that whoever is in one
+	 * of them stays in
+	 */
+	public rebuild(
+		tile: CollisionTile, change: () => void, x: number, z: number, getGround: (x: number, z: number) => number | null
+	): void {
+		const count = tile.interiors?.length ?? 0;
+
+		this.grids.delete(tile);
+		this.buildings.delete(tile);
+		this.rooms.delete(tile);
+		this.doors.delete(tile);
+		tile.closeInteriors?.();
+		change();
+
+		for (let i = 0; i < count && tile.interiors.length < count; i += OpenPerCall) {
+			this.openNear(x, z, getGround);
+		}
 	}
 
 	/** Gives the buildings around the point their door and ground floor */

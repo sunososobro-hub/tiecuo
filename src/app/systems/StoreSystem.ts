@@ -2,173 +2,552 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
+import ControlsSystem from "./ControlsSystem";
+import Tile from "../objects/Tile";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
-import ModelManager from "../objects/models/ModelManager";
+import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
+import ModelLibrary from "../world/ModelLibrary";
+import {CutHouse, cutHouse, cutTile, getFootprints, getShopsIn, HouseCorner, PlacedShop} from "../world/stores/cutTown";
+import Config from "~/app/Config";
+import AABB3D from "~/lib/math/AABB3D";
+import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
-import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
-import {getPlaces, Place} from "../../lib/game/survival";
-import {findFrontWall, Showcase, Spot} from "../../lib/game/storeFronts";
+import {getShopTile, readShopSites, ShopSite} from "~/lib/game/ownPlaces";
+import {getShopModel, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
+import placeShop, {Rect, toLocal} from "~/lib/game/shopPlacing";
+import {unpackRoads} from "~/lib/game/traffic";
 
-// The fronts of convenience stores (#183), where the map says there is one. Loaded only when the camera comes near
+// The buildings of shops, banks, stations ... where the map says there is one (#243): which one is in lib/game/shopKinds.ts,
+// where it stands in lib/game/shopPlacing.ts. A tile gets all of its shops at once, when the camera comes near
 
 const MaxViewHeight = 600;
-/** Metres */
-const ViewRadius = 300;
-/** Seconds between looks at what is around: tiles and places arrive while one stands there */
-const LookEvery = 1;
-const Names = ['storeFrontA', 'storeFrontB', 'storeShell', 'storeFrontAGemini', 'storeFrontBGemini'] as const;
+/** Metres from the camera to the edge of a tile */
+const TileReach = 200;
+/** Metres. Chairs and scooters around a shop are small */
+const ThingReach = 120;
+/** Seconds between looks at what is around */
+const LookEvery = 0.5;
+const RetryAfter = 30000;
+/** 估：一塊圖磚最多幾間，鬧區才不會畫不動 */
+const MaxShops = 60;
+/** No height of the ground is known up to this far from the middle of a shop on a slope: the models go 1 m into the ground */
+const MaxSlope = 0.9;
+/** Metres before the numbers get so large that things shake */
+const OriginReach = 1000;
+/** `?stores` puts one of each kind into the buildings around the start of the game, to look at them all */
+const ShowAll = new URLSearchParams(location.search).has('stores');
+const ShowGap = 14;
 
-interface Store extends Spot {
-	model: typeof Names[number];
-	/** No building there: the store stands by itself and needs a back */
-	alone: boolean;
+interface Shop extends PlacedShop {
+	model: string;
+}
+
+interface TileShops {
+	shops: Shop[];
+	houses: CutHouse[];
+	isReady: boolean;
 }
 
 export default class StoreSystem extends System {
-	private objects: Record<string, GenericInstancedObject> = null;
-	private stores: Store[] = [];
+	private readonly sites: Map<string, ShopSite[]> = new Map();
+	private readonly asked: Map<string, number> = new Map();
+	private readonly models: Map<string, ModelSourceBuffers> = new Map();
+	private readonly loading: Map<string, Promise<void>> = new Map();
+	private readonly objects: Map<string, GenericInstancedObject> = new Map();
+	private readonly tiles: Map<Tile, TileShops> = new Map();
+	private readonly origin: {x: number; z: number} = {x: Infinity, z: Infinity};
+	/** Scooters, stools ...: what has been asked for so far */
+	private readonly things: Set<string> = new Set();
+	private houseModels: string = '';
+	private isChanged: boolean = false;
 	private wait: number = 0;
+	private thingsAt: {x: number; z: number} = {x: Infinity, z: Infinity};
 
 	public postInit(): void {
 	}
 
-	private load(): void {
-		const scene = this.systemManager.getSystem(SceneSystem);
-		this.objects = {};
+	/** Null while the answer is on its way */
+	private getSites(tile: Tile): ShopSite[] | null {
+		const corner = MathUtils.tile2degrees(tile.x + 0.5, tile.y + 0.5, 16);
+		const key = getShopTile(corner.lat, corner.lon);
 
-		for (const name of Names) {
-			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
-			this.objects[name] = object;
-			scene.addInstancedObject(name, object);
-			ModelManager.loadModel(name)
-				.then(model => object.setModel(model))
-				.catch(e => console.error(e));
+		if (!this.sites.has(key)) {
+			if (Date.now() - (this.asked.get(key) ?? 0) > RetryAfter) {
+				this.asked.set(key, Date.now());
+				readShopSites(corner.lat, corner.lon)
+					.then(({sites}) => this.sites.set(key, sites))
+					.catch(e => console.warn('No shops for this part of the map', e));
+			}
+
+			return null;
 		}
+
+		return this.sites.get(key);
 	}
 
-	private look(places: Place[], x: number, z: number, scale: number): Store[] {
-		const tiles = Array.from(this.systemManager.getSystem(TileSystem).tiles.values());
-		const tileSize = MathUtils.getTileSizeInMeters(16);
-		const stores: Store[] = [];
-
-		for (const {model, lat, lon, rotation} of Showcase) {
-			const at = MathUtils.degrees2meters(lat, lon);
-
-			if (Math.hypot(at.x - x, at.y - z) <= ViewRadius * scale) {
-				// the #183 fronts need their plain back here; the others are whole houses
-				const alone = !model.endsWith('Gemini');
-				stores.push({x: at.x, z: at.y, rotation, size: 1, model, alone});
-			}
+	private load(name: string, isNewest: boolean): Promise<void> {
+		if (!this.loading.has(name)) {
+			this.loading.set(name, ModelManager.loadModel(name, isNewest)
+				.then(model => {
+					this.models.set(name, model);
+				})
+				.catch(e => console.error(e)));
 		}
 
-		for (const place of places) {
-			if (!place.front) {
-				continue;
-			}
+		return this.loading.get(name);
+	}
 
-			const at = MathUtils.degrees2meters(place.lat, place.lon);
+	/** The ground under the shop: as high as its highest point, so that no earth comes through the floor. Null while not known */
+	private getGround(rect: Rect, tile: Tile, scale: number): number | null {
+		const {terrainHeightProvider} = this.systemManager.getSystem(TerrainSystem);
+		const heights: number[] = [];
 
-			if (Math.hypot(at.x - x, at.y - z) > ViewRadius * scale) {
-				continue;
-			}
+		for (const across of [-1, 0, 1]) {
+			for (const along of [rect.back, (rect.back + rect.edge) / 2, rect.edge]) {
+				const [fx, fz] = [Math.sin(rect.rotation), Math.cos(rect.rotation)];
+				const height = terrainHeightProvider.getHeightGlobalInterpolated(
+					tile.position.x + rect.x + fz * across * rect.half + fx * along,
+					tile.position.z + rect.z - fx * across * rect.half + fz * along,
+					true
+				);
 
-			// the tile of the point; until its buildings are there nothing is put up
-			const tile = tiles.find(t => (
-				at.x >= t.position.x && at.x < t.position.x + tileSize &&
-				at.y >= t.position.z && at.y < t.position.z + tileSize
-			));
-
-			if (!tile?.extrudedMesh) {
-				continue;
-			}
-
-			// the townhouses, as boxes in the tile's own coordinates
-			const houses = Array.from(tile.instanceBuffers).filter(([name]) => /^house\d+$/.test(name)).map(([, b]) => b.rawLOD0);
-			const inHouse = (px: number, pz: number): boolean => houses.some(list => {
-				for (let i = 0; i < list.length; i += 5) {
-					const [hx, , hz, size, rotation] = list.subarray(i, i + 5);
-					const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
-					const across = (px - hx) * fz - (pz - hz) * fx;
-					const along = (px - hx) * fx + (pz - hz) * fz;
-
-					if (Math.abs(across) < HouseWidth / 2 * size && along < 0 && along > -HouseDepth * size) {
-						return true;
-					}
+				if (height === null) {
+					return null;
 				}
 
-				return false;
-			});
-
-			const spot = findFrontWall(
-				tile.extrudedMesh.positions, at.x - tile.position.x, at.y - tile.position.z, scale, inHouse
-			);
-
-			const model = place.front === 'a' ? 'storeFrontA' : 'storeFrontB';
-
-			stores.push(spot ?
-				{...spot, x: spot.x + tile.position.x, z: spot.z + tile.position.z, model, alone: false} :
-				{x: at.x, z: at.y, rotation: 0, size: 1, model, alone: true});
-		}
-
-		return stores;
-	}
-
-	public update(deltaTime: number): void {
-		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
-		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-		const {x, y, z} = camera.position;
-		const ground = heights.getHeightGlobalInterpolated(x, z, true);
-		const visible = ground !== null && y - ground < MaxViewHeight;
-		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-
-		this.wait -= deltaTime || 0;
-
-		if (this.wait <= 0) {
-			this.wait = LookEvery;
-			this.stores = visible ? this.look(getPlaces(), x, z, scale) : [];
-
-			if (this.stores.length > 0 && !this.objects) {
-				this.load();
+				heights.push(height);
 			}
 		}
 
-		if (!this.objects) {
+		return Math.min(Math.max(...heights), Math.min(...heights) + MaxSlope * scale);
+	}
+
+	/** Finds a spot for everything in the tile. Null while something is still missing for it */
+	private plan(tile: Tile): Shop[] | null {
+		const sites = this.getSites(tile);
+
+		if (!sites) {
+			return null;
+		}
+
+		const scale = MathUtils.getMercatorScaleFactorForTile(tile.x, tile.y, 16);
+		const size = MathUtils.getTileSizeInMeters(16);
+		const town = {buildings: getFootprints(tile, scale), roads: unpackRoads(tile.roads ?? new Float32Array(0)), scale};
+		const taken: Rect[] = this.getShops().map(shop => ({
+			...shop, x: shop.x + shop.tile.x - tile.position.x, z: shop.z + shop.tile.z - tile.position.z
+		}));
+		const shops: Shop[] = [];
+
+		const put = ({kind, id, tags}: Pick<ShopSite, 'kind' | 'id' | 'tags'>, x: number, z: number): boolean | null => {
+			const spot = placeShop(x, z, ShopKinds[kind], town, taken);
+			const y = spot && this.getGround(spot, tile, scale);
+
+			if (!spot) {
+				return false;
+			}
+
+			if (y === null) {
+				return null;
+			}
+
+			taken.push(spot);
+			shops.push({
+				...spot, y, scale, body: ShopKinds[kind].body, model: getShopModel(kind, tags, id),
+				tile: {x: tile.position.x, z: tile.position.z}
+			});
+
+			return true;
+		};
+
+		const here = sites
+			.map(site => {
+				const at = MathUtils.degrees2meters(site.lat, site.lon);
+
+				return {...site, x: at.x - tile.position.x, z: at.y - tile.position.z};
+			})
+			.filter(({x, z}) => x >= 0 && z >= 0 && x < size && z < size)
+			.sort((a, b) => ShopOrder.indexOf(a.kind) - ShopOrder.indexOf(b.kind) || a.id - b.id)
+			.slice(0, MaxShops);
+
+		for (const site of here) {
+			if (put(site, site.x, site.z) === null) {
+				return null;
+			}
+		}
+
+		if (ShowAll) {
+			this.showAll(tile, town.buildings.map(b => ({x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2})), put);
+		}
+
+		return shops;
+	}
+
+	private showAll(
+		tile: Tile, buildings: {x: number; z: number}[],
+		put: (site: Pick<ShopSite, 'kind' | 'id' | 'tags'>, x: number, z: number) => boolean | null
+	): void {
+		const start = MathUtils.degrees2meters(Config.StartPosition.lat, Config.StartPosition.lon);
+		const [x, z] = [start.x - tile.position.x, start.y - tile.position.z];
+		const size = MathUtils.getTileSizeInMeters(16);
+
+		if (x < 0 || z < 0 || x >= size || z >= size) {
 			return;
 		}
 
-		const [originX, originZ] = [Math.round(x), Math.round(z)];
-		const lists: Record<string, number[]> = Object.fromEntries(Names.map(name => [name, []]));
+		const near = buildings.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+		const used: {x: number; z: number}[] = [];
 
-		for (const store of this.stores) {
-			// a step out from the wall, where the ground before the door is
-			const height = heights.getHeightGlobalInterpolated(
-				store.x + Math.sin(store.rotation) * scale, store.z + Math.cos(store.rotation) * scale, true
-			);
+		for (const kind of ShopOrder) {
+			for (let id = 0; id < ShopKinds[kind].models.length; id++) {
+				const spot = near.find(at => (
+					!used.some(u => Math.hypot(u.x - at.x, u.z - at.z) < ShowGap) && put({kind, id, tags: {}}, at.x, at.z)
+				));
 
-			if (height === null) {
-				continue;
+				if (spot) {
+					used.push(spot);
+				}
 			}
-
-			const instance = [store.x - originX, height, store.z - originZ, scale * store.size, store.rotation];
-
-			lists[store.model].push(...instance);
-
-			if (store.alone) {
-				lists.storeShell.push(...instance);
-			}
-		}
-
-		for (const name of Names) {
-			const object = this.objects[name];
-
-			if (lists[name].length === 0 && object.instanceCount === 0) {
-				continue;
-			}
-
-			object.position.set(originX, 0, originZ);
-			object.updateMatrix();
-			object.updateMatrixWorld();
-			object.setInstancesInterleavedBuffer(new Float32Array(lists[name]));
 		}
 	}
+
+	private getShops(): Shop[] {
+		return Array.from(this.tiles.values()).flatMap(({shops}) => shops);
+	}
+
+	/** Cuts all shops that are there into the buildings of a tile, if one of `added` reaches into it, and tells the walking person's walls */
+	private cutInto(tile: Tile, added: Shop[]): void {
+		const isNear = ({x, z, edge, half, tile: from}: Shop): boolean => {
+			const [localX, localZ] = [x + from.x - tile.position.x, z + from.z - tile.position.z];
+			// Buildings stick out of their tile
+			const margin = edge + half + 100;
+
+			return localX > -margin && localZ > -margin &&
+				localX < Config.TileSize + margin && localZ < Config.TileSize + margin;
+		};
+
+		if (!this.systemManager.getSystem(ControlsSystem).collision || !added.some(isNear)) {
+			return;
+		}
+
+		const reach = this.getShops().filter(isNear);
+
+		const scale = MathUtils.getMercatorScaleFactorForTile(tile.x, tile.y, 16);
+		const {collision, personPosition} = this.systemManager.getSystem(ControlsSystem);
+		const {terrainHeightProvider} = this.systemManager.getSystem(TerrainSystem);
+		const camera = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+		const {x, z} = personPosition ?? camera;
+
+		const houses: CutHouse[] = [];
+
+		collision.rebuild(
+			tile, () => houses.push(...this.cutTown(tile, scale, reach)),
+			x, z, (px, pz) => terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true)
+		);
+		const entry = this.tiles.get(tile) ?? {shops: [], houses: [], isReady: false};
+
+		this.tiles.set(tile, entry);
+
+		for (const house of entry.houses) {
+			house.shops = getShopsIn(house, reach);
+		}
+
+		entry.houses.push(...houses);
+
+		// A building drawn by this tile now may have been cut in the tile that drew it before
+		for (const other of this.tiles.keys()) {
+			if (other !== tile) {
+				other.forgetCuts(Array.from(tile.cutBuildings.keys()).filter(id => !other.isBuildingVisible(id)));
+			}
+		}
+	}
+
+	/** What is walked into afterwards is there when this is done */
+	private cutTown(tile: Tile, scale: number, shops: Shop[]): CutHouse[] {
+		const houses = cutTile(tile, scale, shops);
+
+		for (const house of houses) {
+			const corners = cutHouse({...house}, this.getHouseModel(`${house.type}Mid`));
+			const [offsetX, offsetZ] = [house.x - tile.position.x, house.z - tile.position.z];
+			const triangles = new Float32Array(corners.length / HouseCorner * 3);
+
+			for (let i = 0; i < triangles.length; i += 3) {
+				const from = i / 3 * HouseCorner;
+
+				triangles.set([corners[from] + offsetX, corners[from + 1], corners[from + 2] + offsetZ], i);
+			}
+
+			tile.shopTriangles.push(triangles);
+		}
+
+		return houses;
+	}
+
+	private getHouseModel(name: string): ModelSourceBuffers {
+		return this.systemManager.getSystem(SceneSystem).objects.instancedObjects.get(name).model;
+	}
+
+	/** The triangles of a shop in the coordinates of its tile */
+	private getTriangles({x, y, z, rotation, scale, model}: Shop): Float32Array {
+		const {position, indices} = this.models.get(model);
+		const [fx, fz] = [Math.sin(rotation) * scale, Math.cos(rotation) * scale];
+		const triangles = new Float32Array(indices.length * 3);
+
+		indices.forEach((index, i) => {
+			const [px, py, pz] = position.subarray(index * 3, index * 3 + 3);
+
+			triangles[i * 3] = x + fz * px + fx * pz;
+			triangles[i * 3 + 1] = y + py * scale;
+			triangles[i * 3 + 2] = z - fx * px + fz * pz;
+		});
+
+		return triangles;
+	}
+
+	private look(): void {
+		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+		const {terrainHeightProvider} = this.systemManager.getSystem(TerrainSystem);
+		const ground = terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+		const all = Array.from(this.systemManager.getSystem(TileSystem).tiles.values()).filter(tile => tile.extrudedMesh);
+		const current = new Set(all);
+
+		for (const tile of this.tiles.keys()) {
+			if (!current.has(tile)) {
+				this.tiles.delete(tile);
+				this.isChanged = true;
+			}
+		}
+
+		const ready = this.getShops();
+
+		for (const tile of all) {
+			// A tile that came later, or one that draws a building again because the next one left
+			const isNew = !this.tiles.has(tile) && ready.length > 0;
+			const isBack = Array.from(tile.cutBuildings.keys()).some(id => tile.isBuildingVisible(id));
+
+			if (isNew || isBack) {
+				this.cutInto(tile, ready);
+				this.isChanged = true;
+			}
+		}
+
+		if (ground === null || y - ground > MaxViewHeight) {
+			return;
+		}
+
+		const half = Config.TileSize / 2;
+		const [next] = all
+			.filter(tile => !this.tiles.get(tile)?.isReady)
+			.map(tile => ({tile, away: Math.max(Math.abs(tile.position.x + half - x), Math.abs(tile.position.z + half - z)) - half}))
+			.filter(({away}) => away < TileReach)
+			.sort((a, b) => a.away - b.away);
+
+		if (next) {
+			this.fill(next.tile);
+		}
+	}
+
+	/** One tile at a time gets its shops, as soon as their models are there */
+	private fill(tile: Tile): void {
+		const shops = this.plan(tile);
+
+		if (!shops) {
+			return;
+		}
+
+		const entry = this.tiles.get(tile) ?? {shops: [], houses: [], isReady: false};
+
+		entry.isReady = true;
+		this.tiles.set(tile, entry);
+
+		const names = Array.from(new Set(shops.map(shop => shop.model)));
+
+		Promise.all(names.map(name => this.load(name, true))).then(() => {
+			if (tile.disposed || this.tiles.get(tile) !== entry) {
+				return;
+			}
+
+			entry.shops = shops.filter(shop => this.models.has(shop.model));
+
+			for (const shop of entry.shops) {
+				tile.shopTriangles.push(this.getTriangles(shop));
+			}
+
+			for (const other of this.systemManager.getSystem(TileSystem).tiles.values()) {
+				if (other.extrudedMesh) {
+					this.cutInto(other, entry.shops);
+				}
+			}
+
+			this.isChanged = true;
+		});
+	}
+
+	private getObject(name: string, model: ModelSourceBuffers): GenericInstancedObject {
+		if (!this.objects.has(name)) {
+			const object = new GenericInstancedObject(model);
+
+			this.objects.set(name, object);
+			this.systemManager.getSystem(SceneSystem).addInstancedObject(name, object);
+		}
+
+		return this.objects.get(name);
+	}
+
+	private show(name: string, model: ModelSourceBuffers, instances: number[]): void {
+		if (instances.length === 0 && !this.objects.has(name)) {
+			return;
+		}
+
+		const object = this.getObject(name, model);
+
+		object.position.set(this.origin.x, 0, this.origin.z);
+		object.updateMatrix();
+		object.updateMatrixWorld();
+		object.setInstancesInterleavedBuffer(new Float32Array(instances));
+	}
+
+	private showShops(): void {
+		const lists = new Map<string, number[]>(Array.from(this.models.keys(), name => [name, []]));
+
+		for (const {model, x, y, z, scale, rotation, tile} of this.getShops()) {
+			lists.get(model)?.push(x + tile.x - this.origin.x, y, z + tile.z - this.origin.z, scale, rotation);
+		}
+
+		for (const [name, instances] of lists) {
+			if (ShopNames.has(name)) {
+				this.show(`shop_${name}`, this.models.get(name), instances);
+			}
+		}
+	}
+
+	/** Scooters, stools, tables and benches stand where the models want them */
+	private showThings(x: number, z: number): void {
+		const lists = new Map<string, number[]>();
+
+		for (const shop of this.getShops()) {
+			const [worldX, worldZ] = [shop.x + shop.tile.x, shop.z + shop.tile.z];
+
+			if (Math.hypot(worldX - x, worldZ - z) > ThingReach * shop.scale) {
+				continue;
+			}
+
+			for (const [name, places] of Object.entries(ModelLibrary.getSockets(shop.model))) {
+				const list = lists.get(name) ?? [];
+				const [fx, fz] = [Math.sin(shop.rotation) * shop.scale, Math.cos(shop.rotation) * shop.scale];
+
+				for (const [px, py, pz, turn = 0] of places) {
+					list.push(
+						worldX + fz * px + fx * pz - this.origin.x, shop.y + py * shop.scale, worldZ - fx * px + fz * pz - this.origin.z,
+						shop.scale, shop.rotation + turn * Math.PI / 180
+					);
+				}
+
+				lists.set(name, list);
+			}
+		}
+
+		for (const name of new Set([...Array.from(lists.keys()), ...Array.from(this.things)])) {
+			this.things.add(name);
+
+			if (this.models.has(name)) {
+				this.show(`shop_thing_${name}`, this.models.get(name), lists.get(name) ?? []);
+			} else {
+				// looked at again when it is there
+				this.load(name, false).then(() => {
+					this.thingsAt.x = Infinity;
+				});
+			}
+		}
+	}
+
+	/** The townhouses with a shop in them, all in one: each is cut differently */
+	private showHouses(): void {
+		const houses = Array.from(this.tiles.values()).flatMap(entry => entry.houses);
+		const pieces = houses.map(house => cutHouse(house, this.getHouseModel(house.type)));
+		const count = pieces.reduce((sum, piece) => sum + piece.length, 0) / HouseCorner;
+
+		if (count === 0) {
+			this.objects.get('shop_houses')?.setInstancesInterleavedBuffer(new Float32Array(0));
+			return;
+		}
+
+		const model: ModelSourceBuffers = {
+			position: new Float32Array(count * 3),
+			normal: new Float32Array(count * 3),
+			color: new Float32Array(count * 3),
+			uv: new Float32Array(count * 2),
+			indices: Uint32Array.from({length: count}, (_, i) => i),
+			boundingBox: new AABB3D()
+		};
+		let at = 0;
+
+		pieces.forEach((piece, i) => {
+			const [offsetX, offsetZ] = [houses[i].x - this.origin.x, houses[i].z - this.origin.z];
+
+			model.boundingBox.includePoint(new Vec3(offsetX, houses[i].y, offsetZ));
+
+			for (let from = 0; from < piece.length; from += HouseCorner, at++) {
+				model.position.set([piece[from] + offsetX, piece[from + 1], piece[from + 2] + offsetZ], at * 3);
+				model.normal.set(piece.subarray(from + 3, from + 6), at * 3);
+				model.color.set(piece.subarray(from + 6, from + 9), at * 3);
+				model.uv.set(piece.subarray(from + 9, from + 11), at * 2);
+			}
+		});
+
+		// The houses are bigger than their places
+		model.boundingBox.min = new Vec3(model.boundingBox.min.x - 20, model.boundingBox.min.y - 20, model.boundingBox.min.z - 20);
+		model.boundingBox.max = new Vec3(model.boundingBox.max.x + 20, model.boundingBox.max.y + 30, model.boundingBox.max.z + 20);
+
+		this.getObject('shop_houses', model).setModel(model);
+		this.show('shop_houses', model, [0, 0, 0, 1, 0]);
+	}
+
+	/** Changes when the detailed townhouses have been downloaded */
+	private getHouseModelKey(): string {
+		const types = new Set(Array.from(this.tiles.values()).flatMap(entry => entry.houses.map(house => house.type)));
+
+		return Array.from(types, type => `${type}${this.getHouseModel(type).indices.length}`).join();
+	}
+
+	public update(deltaTime: number): void {
+		this.wait -= deltaTime || 0;
+
+		if (this.wait > 0) {
+			return;
+		}
+
+		this.wait = LookEvery;
+		this.look();
+
+		if (this.tiles.size === 0 && !this.isChanged) {
+			return;
+		}
+
+		const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+
+		if (Math.max(Math.abs(x - this.origin.x), Math.abs(z - this.origin.z)) > OriginReach) {
+			Object.assign(this.origin, {x: Math.round(x), z: Math.round(z)});
+			this.isChanged = true;
+		}
+
+		const key = this.getHouseModelKey();
+
+		if (this.isChanged || key !== this.houseModels) {
+			this.houseModels = key;
+			this.showHouses();
+		}
+
+		if (this.isChanged) {
+			this.showShops();
+		}
+
+		if (this.isChanged || Math.hypot(x - this.thingsAt.x, z - this.thingsAt.z) > ThingReach / 8) {
+			Object.assign(this.thingsAt, {x, z});
+			this.showThings(x, z);
+		}
+
+		this.isChanged = false;
+	}
 }
+
+const ShopNames = new Set<string>(ShopOrder.flatMap(kind => ShopKinds[kind].models));

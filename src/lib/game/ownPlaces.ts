@@ -1,8 +1,10 @@
 import Pbf from 'pbf';
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import {parsePlaces, Place} from "./survival";
+import {getShopKind, ShopKindName} from "./shopKinds";
 
-// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80)
+// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
+// building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
 
 const proto = require('../tile-processing/vector/providers/pbf/vector_tile.js').Tile;
 const Zoom = 14;
@@ -13,9 +15,29 @@ const OsmTypes = ['node', 'way', 'relation'];
 const tileX = (lon: number): number => Math.floor((lon + 180) / 360 * 2 ** Zoom);
 const tileY = (lat: number): number => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** Zoom);
 
-async function readTile(x: number, y: number): Promise<any[]> {
-	const data = await fetchVectorTile(x, y, Zoom);
-	const layer = data && proto.read(new Pbf(data)).layers.find((l: any) => l.name === 'supply');
+/** Tiles asked for lately, for the two who read them */
+const recent: Map<string, Promise<any>> = new Map();
+const MaxRecent = 16;
+
+async function readLayers(x: number, y: number): Promise<any[]> {
+	const key = `${x}/${y}`;
+
+	if (!recent.has(key)) {
+		const asked = fetchVectorTile(x, y, Zoom).then(data => data ? proto.read(new Pbf(data)).layers : []);
+
+		asked.catch(() => recent.delete(key));
+		recent.set(key, asked);
+
+		if (recent.size > MaxRecent) {
+			recent.delete(recent.keys().next().value);
+		}
+	}
+
+	return recent.get(key);
+}
+
+async function readTile(x: number, y: number, name: string): Promise<any[]> {
+	const layer = (await readLayers(x, y)).find((l: any) => l.name === name);
 	const size = 2 ** Zoom;
 
 	return (layer ? layer.features : []).map(({tags, geometry}: any) => {
@@ -53,7 +75,7 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 
 	for (let x = tileX(lon - east); x <= tileX(lon + east); x++) {
 		for (let y = tileY(lat + north); y <= tileY(lat - north); y++) {
-			tiles.push(readTile(x, y));
+			tiles.push(readTile(x, y, 'supply'));
 		}
 	}
 
@@ -66,3 +88,37 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 
 	return parsePlaces({elements});
 }
+
+/** A place with a building of its own */
+export interface ShopSite {
+	kind: ShopKindName;
+	/** Its number on the map, the same for good */
+	id: number;
+	lat: number;
+	lon: number;
+	tags: Record<string, string>;
+}
+
+/** All the shops, banks, stations ... of the part of the map around the point: a tile of level 14, about 2.2 km wide */
+export async function readShopSites(lat: number, lon: number): Promise<{key: string; sites: ShopSite[]}> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const [x, y] = [tileX(lon), tileY(lat)];
+	const found = (await Promise.all(['supply', 'shops'].map(name => readTile(x, y, name)))).flat();
+	const sites = new Map<string, ShopSite>();
+
+	for (const {type, id, tags, ...at} of found) {
+		const kind = getShopKind(tags);
+
+		if (kind) {
+			sites.set(`${type}${id}`, {kind, id, tags, lat: at.lat, lon: at.lon});
+		}
+	}
+
+	return {key: getShopTile(lat, lon), sites: Array.from(sites.values())};
+}
+
+/** Which part of the map `readShopSites` answers for */
+export const getShopTile = (lat: number, lon: number): string => `${tileX(lon)}/${tileY(lat)}`;

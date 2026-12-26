@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {atan, attribute, cos, float, length, max, pow, smoothstep, texture, uniform, uv, vec3, vec4} from 'three/tsl';
+import {atan, attribute, cos, float, length, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import {toLinear} from "~/app/three/groundNodes";
@@ -10,22 +10,23 @@ const Fov = 52;
 const UprightFov = 62;
 
 /** The fire at the muzzle, across, metres; and how much light it throws on the hands */
-const FlashSize = 0.24;
+const FlashSize = 0.34;
 const FlashLight = 1.6;
 
-/** A star of fire that faces the eyes: white in the middle, yellow, then nothing. Another star for every shot */
+/** A star of fire that faces the eyes: white in the middle, thin tongues of orange, then nothing. Another star for every shot */
 function createFlash(strength: any, turn: any): any {
 	const place = uv().sub(0.5).mul(2);
 	const away = length(place);
 	const angle = atan(place.y, place.x).add(turn);
-	const points = pow(cos(angle.mul(2.5)).abs(), float(3)).mul(0.55).add(pow(cos(angle.mul(3.5).add(1.3)).abs(), float(6)).mul(0.35)).add(0.22);
-	const fire = max(float(0), float(1).sub(away.div(points.mul(strength.mul(0.4).add(0.6)))));
-	const core = float(1).sub(smoothstep(0, 0.28, away));
+	// a few long thin tongues between many short ones
+	const tongues = pow(cos(angle.mul(2.5)).abs(), float(14)).mul(0.62).add(pow(cos(angle.mul(4.5).add(turn.mul(3))).abs(), float(9)).mul(0.34)).add(0.2);
+	const fire = pow(max(float(0), float(1).sub(away.div(tongues))), float(1.4));
+	const core = pow(max(float(0), float(1).sub(away.div(0.42))), float(2));
 	const material = new THREE.MeshBasicNodeMaterial({
 		transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
 	});
 
-	material.colorNode = vec4(vec3(1, 0.62, 0.22).mul(pow(fire, float(0.7)).mul(3)).add(vec3(1, 0.93, 0.75).mul(core.mul(1.6))).mul(strength), 1);
+	material.colorNode = vec4(vec3(1, 0.5, 0.14).mul(fire.mul(4)).add(vec3(1, 0.86, 0.6).mul(core.mul(5))).mul(strength), 1);
 
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FlashSize, FlashSize), material);
 

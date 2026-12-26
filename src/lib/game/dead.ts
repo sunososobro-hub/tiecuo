@@ -120,7 +120,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.heading += (random() - 0.5) * seconds;
 		}
 
-		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.7 * scale;
+		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		const step = near ? 0 : ShambleSpeed * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;

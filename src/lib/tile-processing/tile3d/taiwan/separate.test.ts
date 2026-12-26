@@ -27,6 +27,15 @@ describe('separateBuildings (#339)', () => {
 		expect(separateBuildings([box(2, 0, 0, 8, 8), box(1, 0, 0, 8, 8)], 1).map(a => a.osmReference.id)).toEqual([1]);
 	});
 
+	it('drops a part of a building whose house was dropped under it (#363)', () => {
+		// The smaller house loses 80 of its 100 square meters to the larger one and is dropped;
+		// its upper part stands on the strip that is left, with nothing under it
+		const areas = [box(1, 0, 0, 10, 10), box(2, 2, 0, 12, 10),
+			box(3, 10.2, 2, 11.8, 8, 'buildingPart'), box(4, 1, 1, 4, 4, 'buildingPart')];
+
+		expect(separateBuildings(areas, 1).map(a => a.osmReference.id)).toEqual([1, 4]);
+	});
+
 	it('leaves neighbours and parts of buildings as they are', () => {
 		const areas = [box(1, 0, 0, 8, 8), box(2, 8, 0, 14, 8), box(3, 1, 1, 4, 4, 'buildingPart')];
 

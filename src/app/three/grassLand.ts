@@ -56,6 +56,11 @@ export function getCover(x: number, z: number): number {
 	return smooth(0.25, 0.75, patchy) * (1 - 0.6 * trodden) * 0.85;
 }
 
+/** Grass comes in clumps a step or two across, 0 to 1 */
+export const getClump = (x: number, z: number): number => (
+	smooth(0.35, 0.7, groundNoise(x / 1.3 + 7, z / 1.3 + 90) * 0.7 + groundNoise(x / 0.5 + 31, z / 0.5 + 13) * 0.3)
+);
+
 /** Whether weeds like it on built-up land: `weeds` in `groundYard` */
 export const getWeeds = (x: number, z: number): number => (
 	groundNoise(x / 5.5 + 11, z / 5.5 + 11) * 0.65 + groundNoise(x / 1.3 + 60, z / 1.3 + 60) * 0.35
@@ -100,13 +105,22 @@ const Paved: number[] = [T.Pavement, T.Cobblestone, T.Concrete];
  */
 export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean): Growth {
 	if (texture >= 0) {
-		return Paved.includes(texture) ? getYardGrowth(x, z, isAtEdge) : Lawns[texture] ?? Bare;
+		if (Paved.includes(texture)) {
+			return getYardGrowth(x, z, isAtEdge);
+		}
+
+		const lawn = Lawns[texture] ?? Bare;
+
+		return lawn === Bare ? Bare : {density: lawn.density, scale: lawn.scale * (0.8 + 0.4 * getClump(x, z))};
 	}
 
 	const cover = getCover(x, z);
+	const clump = getClump(x, z);
+	/** In the middle of a clump it is thick and tall, between them short and sparse */
+	const wild: Growth = {density: Math.min(1, cover * (0.25 + 1.3 * clump)), scale: 0.45 + 0.35 * cover + 0.6 * clump};
 
 	if (usage <= 0) {
-		return {density: cover, scale: 0.7 + 0.5 * cover};
+		return wild;
 	}
 
 	// `reach` of the shader: concrete by the house, then earth and gravel with less and less room for grass
@@ -117,7 +131,10 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 		return getYardGrowth(x, z, isAtEdge);
 	}
 
-	return {density: Math.max(cover * (1 - 0.75 * smooth(0, 0.6, reach)), smooth(0.5, 0.7, getWeeds(x, z)) * 0.6), scale: 0.6 + 0.5 * cover};
+	return {
+		density: Math.max(wild.density * (1 - 0.75 * smooth(0, 0.6, reach)), smooth(0.5, 0.7, getWeeds(x, z)) * 0.6 * clump),
+		scale: wild.scale
+	};
 }
 
 const CellSize = 8;

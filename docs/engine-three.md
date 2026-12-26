@@ -95,6 +95,8 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureQuality.ts` | 四級畫質和自動升降 |
 | `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
+| `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
+| `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 
 ## 人怎麼動（#234）

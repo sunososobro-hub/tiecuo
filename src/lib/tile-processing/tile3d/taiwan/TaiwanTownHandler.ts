@@ -14,6 +14,7 @@ import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import getPaving, {KerbHeight, KerbWidth, Paving} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
+import getRoadside, {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
@@ -140,7 +141,7 @@ export default class TaiwanTownHandler implements Handler {
 	private mercatorScale: number = 1;
 	private houses: House[] = null;
 	private slabs: number[] = [];
-	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery'; scale?: number}[] = [];
+	private poles: {x: number; z: number; rotation: number; y: number; type?: 'flowerPot' | 'tree' | 'shrubbery' | RoadsideType; scale?: number}[] = [];
 
 	private wires: [TaiwanTownHandler['poles'][number], TaiwanTownHandler['poles'][number]][] = [];
 
@@ -843,14 +844,6 @@ export default class TaiwanTownHandler implements Handler {
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 					node.x / this.mercatorScale, node.y / this.mercatorScale
 				])));
-			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
-				// in town only, like the poles: a country road is not lined with them
-				.filter(tree => isNearBuilding(tree.x, tree.z))
-				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
-			this.scooters = this.createScooters(paths);
-			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
-				node.x / this.mercatorScale, node.y / this.mercatorScale
-			])));
 			this.paving = getPaving(
 				paths, outlines,
 				this.collection.areas.filter(({descriptor}) => OpenLand.includes(descriptor.type))
@@ -860,6 +853,17 @@ export default class TaiwanTownHandler implements Handler {
 				crossings, size,
 				(x, z) => isNearBuilding(x, z) && roadDensity(x, z) > UrbanDensity
 			);
+			// The scooters come later and keep clear of these
+			this.poles.push(...getRoadside(paths, [...this.paving.walks, ...this.paving.yards], blocked, this.poles, size)
+				.map(thing => ({...thing, y: 0})));
+			this.poles.push(...getStreetTrees(paths, blocked, this.poles, size)
+				// in town only, like the poles: a country road is not lined with them
+				.filter(tree => isNearBuilding(tree.x, tree.z))
+				.map(tree => ({...tree, y: 0, type: <const>'tree'})));
+			this.scooters = this.createScooters(paths);
+			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
+				node.x / this.mercatorScale, node.y / this.mercatorScale
+			])));
 			this.poles.push(...getWeeds(isNearBuilding, paths, [...mapped, ...this.paving.walks, ...this.paving.yards], [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
 				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
 			// After the poles and scooters: it clears its own asphalt of them

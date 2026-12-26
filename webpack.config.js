@@ -56,6 +56,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
+				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
+				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},

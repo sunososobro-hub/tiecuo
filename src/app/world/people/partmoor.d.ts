@@ -88,6 +88,9 @@ interface PartmoorRandom {
 	fork(name: string): PartmoorRandom;
 }
 
+/** partmoor/loader.js */
+declare function loadPartmoor(game: string, options: {parts: string[]; keep?: boolean; pin?: string; local?: string}): Promise<typeof Partmoor>;
+
 declare const Partmoor: {
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */

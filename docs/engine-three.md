@@ -51,6 +51,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 ## 光（#281）
 
 - 太陽、天空、星月、陰影裡的光、霧、色調全在 partmoor 的 `outdoor`；`light.ts` 只告訴它幾點、地面多高、設定開了什麼。要調顏色改那邊的 `OUTDOOR_KEYS`（太陽每個高度一列），不要在材質裡補光。
+- `outdoor` 從 CDN 照版本載入（`outdoor.ts`，#415）：partmoor `versions.json` 的 `tiecuo` 一行（沒有就 `default`）→ `OutdoorPin` → 站上的 `partmoor/outdoor.js`。換版、退版用 partmoor 的 `scripts/release.mjs tiecuo <commit>`，不用部署；換 `partmoor/outdoor.js` 複製品時 `OutdoorPin` 一起改（測試會抓）。
 - **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。

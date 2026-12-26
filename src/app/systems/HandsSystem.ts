@@ -44,14 +44,14 @@ export default class HandsSystem extends System {
 		this.isLoading = true;
 
 		try {
-			const hand = parseGLB(await ModelLibrary.loadNewest(File));
+			const hand = parseGLB(await ModelLibrary.loadRemote(File));
 			const white = await createImageBitmap(new ImageData(new Uint8ClampedArray(4 * 4 * 4).fill(255), 4, 4));
 			const parts: HandPart[] = [];
 
 			for (const {start, count, image, imageURI} of hand.parts) {
 				// the skin is a file beside the model in the library (`../tex/…`)
 				const bytes = image?.bytes ??
-					(imageURI && await ModelLibrary.loadNewest(new URL(imageURI, `file:///${File}`).pathname.slice(1)));
+					(imageURI && await ModelLibrary.loadRemote(new URL(imageURI, `file:///${File}`).pathname.slice(1)));
 				const picture = bytes ?
 					await createImageBitmap(new Blob([bytes], {type: image?.type}), {premultiplyAlpha: 'none'}) :
 					white;
@@ -77,7 +77,7 @@ export default class HandsSystem extends System {
 	}
 
 	private async loadWeapon(arm: ArmKind, white: ImageBitmap): Promise<void> {
-		const weapon = parseGLB(await ModelLibrary.loadNewest(HeldFiles[arm].file));
+		const weapon = parseGLB(await ModelLibrary.loadRemote(HeldFiles[arm].file));
 
 		for (const {start, count, image} of weapon.parts) {
 			const object = new GenericInstancedObject(getHandModel(weapon, start, count, 1));

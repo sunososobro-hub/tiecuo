@@ -1,5 +1,5 @@
 {
-	"ref": "46b8e41d7bc9b3330e5eefec696224088965521f",
+	"ref": "a928f6847e113612867cf039eab569feb4bb7be7",
 	"files": {
 		"base/README.md": "cc8a353b08804d9af044a6f7aca87e9824144840.md",
 		"base/sfx/ambience/air_loop.wav": "ac00993a3f73671a817f9f3183083df7f397f612.wav",
@@ -1186,6 +1186,9 @@
 		"styles/taiwan/lowpoly/vehicles/scooter.glb": "62b898200d553a139316f6600a34ac8e00de3383.glb",
 		"styles/taiwan/lowpoly/vehicles/surfboard.glb": "1454380852fcb9daa993eba1e054cad6acecd533.glb",
 		"styles/taiwan/realistic/README.md": "5de76efed90a4585c1de3209333431cbb58018f8.md",
+		"styles/taiwan/realistic/backdrops/README.md": "845ae35f945180159cad108207b7d5da362b45ce.md",
+		"styles/taiwan/realistic/backdrops/tin_shed_street_dusk.webp": "e86106877897e455e511d253dc4f921dd7b8b262.webp",
+		"styles/taiwan/realistic/backdrops/tin_sign_title.webp": "9f1a06ad0c86b0e6a9107e31b00bc32e62b751e5.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_1_c.webp": "1d4d4b280c21c8d1134e13395f605c921a5fbb26.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_2_c.webp": "a04a9d5e7fc8d65ff69e23d2a211ca550f1d8d1c.webp",
 		"styles/taiwan/realistic/billboards/hill_plant_3_c.webp": "641b5493af31235b2cacf75953dc55c9bd24bd52.webp",
@@ -1204,7 +1207,7 @@
 		"styles/taiwan/realistic/characters/people/README.md": "136bf2670ef5677694fb1baabe7f958f6bc9c6ef.md",
 		"styles/taiwan/realistic/characters/people/female.bin": "d1058902123fb662d4d027c93cb7c4354ce201a5.bin",
 		"styles/taiwan/realistic/characters/people/male.bin": "0fa927f0e190323a0bddb82981aa96ab441c3954.bin",
-		"styles/taiwan/realistic/characters/people/people.webp": "c18c41fde6d927f0acce6eb13e8929870be66d55.webp",
+		"styles/taiwan/realistic/characters/people/people.webp": "11db4e74a558c29f28a727f47f7a7d1615be7a9c.webp",
 		"styles/taiwan/realistic/characters/people/survivor_man.glb": "eba99278c154f258e82f2505aa2fe25c47c7eb39.glb",
 		"styles/taiwan/realistic/crowd/rifle_hand_mesh.json": "c864849e8958b569f699c97d1f92db4b9cc0fff7.json",
 		"styles/taiwan/realistic/crowd/rifle_soldiers.json": "aa60e9a06cf23b548a2502395caf823a6a192444.json",

@@ -5,15 +5,16 @@ import libraryFiles from '~/resources/libraryFiles.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
+import Config from "~/app/Config";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
 // The clock also runs while the main thread is busy drawing: 4 s was too short for a slow device, which then used only bundled files
 const LibraryTimeout = 20000;
+/** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
+const PinnedTimeout = 8000;
 /** The very first pictures hold up the start: they do not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
-/** For what is asked for in the middle of the game: nothing waits for it, and a slow phone is busy drawing */
-const PatientTimeout = 60000;
 
 interface LibraryFile {
 	path: string;
@@ -41,9 +42,7 @@ export default new class ModelLibrary {
 	private files: Record<string, string> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
-	private readonly pinnedLists: Map<string, Promise<Record<string, string>>> = new Map();
 	public ready: Promise<void> = Promise.resolve();
-	private textureList: Promise<Record<string, string>> = null;
 
 	public connect(): void {
 		this.ready = this.fetchFileList().catch(e => {
@@ -80,10 +79,7 @@ export default new class ModelLibrary {
 
 		await this.ready;
 
-		// the commit the models are pinned to may be older than the textures; asked for once, even if it fails
-		this.textureList ??= this.files[path] ? null : this.fetchPinnedList(libraryTextures.ref).catch((): Record<string, string> => ({}));
-
-		const remote = this.files[path] ?? (await this.textureList)[path];
+		const remote = this.files[path];
 
 		if (!remote) {
 			this.reportMissing(path);
@@ -132,30 +128,14 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/**
-	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
-	 * @param ref take it from this commit of the library instead of the one all models are pinned to
-	 */
-	public async loadRemote(path: string, ref?: string): Promise<ArrayBuffer> {
+	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
+	public async loadRemote(path: string): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const files = ref ? await this.fetchPinnedList(ref).catch((): Record<string, string> => null) : this.files;
-
-		return this.loadFromList(path, files, ref ? files !== null : this.isListLoaded);
-	}
-
-	/** Like `loadRemote`, but from the newest list of the library: for files younger than the commit the models are pinned to */
-	public async loadNewest(path: string): Promise<ArrayBuffer> {
-		const list = await this.fetchJSON('v/main.json', PatientTimeout).catch((): {files: Record<string, string>} => null);
-
-		return this.loadFromList(path, list?.files, list !== null);
-	}
-
-	private loadFromList(path: string, files: Record<string, string>, isListLoaded: boolean): Promise<ArrayBuffer> {
-		const remote = files?.[path];
+		const remote = this.files[path];
 		const local = Files[path];
 
-		if (!remote && isListLoaded) {
+		if (!remote) {
 			this.reportMissing(path);
 		}
 
@@ -176,19 +156,6 @@ export default new class ModelLibrary {
 		}
 	}
 
-	/** The list of one commit never changes: asked for once, however many files are taken from it */
-	private fetchPinnedList(ref: string): Promise<Record<string, string>> {
-		let list = this.pinnedLists.get(ref);
-
-		if (!list) {
-			list = this.fetchJSON(`r/${ref}.json`).then(json => json.files);
-			list.catch(() => this.pinnedLists.delete(ref));
-			this.pinnedLists.set(ref, list);
-		}
-
-		return list;
-	}
-
 	private getURLs(file: LibraryFile): string[] {
 		const remote = this.files[file.path];
 
@@ -199,14 +166,34 @@ export default new class ModelLibrary {
 		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
 	}
 
+	/** The newest list, so that whatever is in the library is in the game. The pinned version is for the release, and for when that one is broken */
 	private async fetchFileList(): Promise<void> {
-		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`);
+		if (!Config.LibraryIsPinned) {
+			try {
+				this.setFiles((await this.fetchJSON('v/main.json')).files);
+
+				return;
+			} catch (e) {
+				console.error('No newest list of the model library, trying the pinned version', e);
+			}
+		}
+
+		const timeout = Config.LibraryIsPinned ? LibraryTimeout : PinnedTimeout;
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout);
 
 		if (!/^[0-9a-f]{40}$/.test(ref)) {
 			throw new Error('Invalid model library version');
 		}
 
-		this.files = (await this.fetchJSON(`r/${ref}.json`)).files;
+		this.setFiles((await this.fetchJSON(`r/${ref}.json`, timeout)).files);
+	}
+
+	private setFiles(files: Record<string, string>): void {
+		if (!files || Object.keys(files).length === 0) {
+			throw new Error('Empty list');
+		}
+
+		this.files = files;
 		this.isListLoaded = true;
 	}
 

@@ -134,6 +134,9 @@ const Config = {
 	],
 	// Set to false to stop asking Nominatim (search and saved-place names) without touching code (#80)
 	NominatimEnabled: true,
+	// false while the game is being made: the newest models, textures and sounds of meshmoor (`v/main.json`).
+	// true for the release: only what meshmoor's games/tiecuo/version.json names (README)
+	LibraryIsPinned: false,
 	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'

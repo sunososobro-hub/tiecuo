@@ -3,6 +3,7 @@
 //   1. tools/models.mjs            models, house parts and tree pictures, with their sizes
 //   2. libraryTextures.json        flat textures: our file -> its place in the library
 //   3. libraryFiles.json           files the code asks for by path: place in the library -> our copy. To use another file, add its line here first
+//                                  the plants of src/app/objects/models/plantList.ts get their lines here by themselves
 //   4. tools/library-list.json     what the library has (as on R2), for the test that nothing is missing or old (src/app/world/library.test.ts)
 // The copies are what the game falls back to when R2 cannot be reached, so they must be the same files as there.
 import fs from 'node:fs'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
@@ -14,11 +15,18 @@ if (!process.argv.includes('--no-models')) process.stdout.write(run('node', [pat
 
 const textures = path.join(root, 'libraryTextures.json'), {files} = read(textures);
 for (const [local, file] of Object.entries(files)) fs.copyFileSync(path.join(from, file), path.join(root, local));
-write(textures, {ref, files});
+write(textures, {files});
 
-const others = read(path.join(root, 'libraryFiles.json'));
+const known = path.join(root, 'libraryFiles.json'), others = Object.fromEntries(Object.entries(read(known)).filter(([, local]) => !local.startsWith('/library/plants/')));
+const plants = (await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(root, '../app/objects/models/plantList.ts'), 'utf8')))).default;
+const plant = file => { others[plants.root + file] = '/library/plants/' + file };
+for (const name of new Set([...plants.trees.flat(), ...plants.shrubs, ...plants.weeds, ...plants.pots])) for (const level of name.startsWith('pots/') ? ['', '_mid'] : ['', '_mid', '_far']) {
+	const file = `${name}${level}.glb`, b = fs.readFileSync(path.join(from, plants.root, file)); plant(file);
+	for (const image of JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).images) if (!image.uri.endsWith('_n.webp')) plant(path.posix.join(path.posix.dirname(file), image.uri));       // the map draws no normal maps for leaves
+}
+write(known, others);
 fs.rmSync(path.join(root, 'library'), {recursive: true, force: true}); fs.mkdirSync(path.join(root, 'library'));
-for (const [file, local] of Object.entries(others)) fs.copyFileSync(path.join(from, file), path.join(root, local));
+for (const [file, local] of Object.entries(others)) { fs.mkdirSync(path.dirname(path.join(root, local)), {recursive: true}); fs.copyFileSync(path.join(from, file), path.join(root, local)); }
 
 const list = JSON.parse(run('python3', [path.join(from, 'tools/r2/upload.py'), '--list', ref]));
 write(path.join(here, 'library-list.json'), {ref, files: Object.fromEntries(Object.keys(list).filter(k => /^(base|styles\/(taiwan|modern))\//.test(k) && !k.endsWith('@phone')).sort().map(k => [k, list[k]]))});

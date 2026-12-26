@@ -64,7 +64,8 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.hugging.textureIdBuffer.buffer,
 		buffers.terrainMask.positionBuffer.buffer,
 		buffers.labels.position.buffer,
-		buffers.labels.priority.buffer
+		buffers.labels.priority.buffer,
+		buffers.roads.buffer
 	];
 
 	for (const instance of Object.values(buffers.instances)) {

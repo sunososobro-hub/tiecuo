@@ -14,7 +14,7 @@ const timing = new PerfRecord({
 
 export default timing;
 
-/** Runs the work and counts its time under this name. Inside another one it counts for the outer one */
+/** Runs the work and counts its time under this name. Inside another one it is taken off the outer one */
 export function measure<T>(name: string, work: () => T): T {
 	return timing.part(name, work);
 }

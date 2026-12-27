@@ -106,7 +106,8 @@ export default class PerfRecord {
 	private readonly now: () => number;
 	private readonly names: string[] = [];
 	private readonly eventNames: string[] = [];
-	private depth: number = 0;
+	/** Milliseconds of the parts inside the one that is running; null outside of all */
+	private inner: number = null;
 	private last: number = null;
 	private begun: number = null;
 	private second: number = -1;
@@ -231,21 +232,23 @@ export default class PerfRecord {
 		}
 	}
 
-	/** Runs the work and counts its time under this name. Inside another one it counts for the outer one */
+	/** Runs the work and counts its time under this name. A part inside another one is taken off the outer one */
 	public part<T>(name: string, work: () => T): T {
-		if (this.last === null || this.depth > 0) {
+		if (this.last === null) {
 			return work();
 		}
 
 		const index = PerfRecord.indexOf(this.names, name);
+		const outer = this.inner;
 		const started = this.now();
-		++this.depth;
+		this.inner = 0;
 
 		try {
 			return work();
 		} finally {
-			--this.depth;
-			this.parts[index] = (this.parts[index] || 0) + this.now() - started;
+			const ms = this.now() - started;
+			this.parts[index] = (this.parts[index] || 0) + ms - this.inner;
+			this.inner = outer === null ? null : outer + ms;
 		}
 	}
 

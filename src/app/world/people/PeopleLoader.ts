@@ -1,6 +1,6 @@
 import '../../../../partmoor/people.js';
 import '../../../../partmoor/motion.js';
-import {bakePose, readMotions} from "./bakePeople";
+import '../../../../partmoor/actions/stills.js';
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
 import readPerson, {dye, Person} from "./readPerson";
@@ -114,20 +114,6 @@ function glove({color, joints, weights}: {color: Float32Array; joints: Uint8Arra
 	return gloved;
 }
 
-/** Turned about the line through the shoulders; negative swings a hanging arm forward */
-const pitch = (angle: number): number[] => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)];
-
-/** A step of the living made into one of the dead */
-const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new Map([
-	...tracks,
-	['Chest.rotation', pitch(0.28)],
-	['Head.rotation', pitch(0.15)],
-	['UpperArm.L.rotation', pitch(-1.25)],
-	['UpperArm.R.rotation', pitch(-1.05)],
-	['Forearm.L.rotation', pitch(-0.2)],
-	['Forearm.R.rotation', pitch(-0.35)]
-]);
-
 export interface PeopleFiles {
 	maker: ReturnType<typeof Partmoor.createPeople>;
 	/** The one picture everybody's skin, hair and clothes are on */
@@ -234,7 +220,7 @@ export async function loadMotions(): Promise<Record<string, PartmoorMotionClip>>
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
 export default async function loadPeople(): Promise<People> {
 	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
-	const motions = readMotions(clips, Frames);
+	const motions = Partmoor.readStills(clips, Frames);
 	const models: PersonModels[] = [];
 
 	for (let seed = 0; seed < Looks; seed++) {
@@ -242,9 +228,9 @@ export default async function loadPeople(): Promise<People> {
 		const {indices, uv, color} = person.mesh;
 		const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
 		const build = (frames: Map<string, number[]>[]): ModelSourceBuffers[] => frames.map(tracks => (
-			{...bakePose(person, tracks), uv, color, indices, boundingBox}
+			{...Partmoor.bakePose(person, tracks), uv, color, indices, boundingBox}
 		));
-		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
+		const shamble = seed < DeadLooks ? build(motions.Walk.map(tracks => Partmoor.shambleTracks(tracks))) : undefined;
 
 		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall, sex: person.sex, age: person.age});
 		// one person per turn, so the picture keeps moving
@@ -401,13 +387,13 @@ export async function loadHero(who: Who | null): Promise<Hero> {
 	}
 
 	const {mesh} = person;
-	const motions = readMotions(clips, Frames);
+	const motions = Partmoor.readStills(clips, Frames);
 	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
 	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
 		const out: ModelSourceBuffers[] = [];
 
 		for (const tracks of frames) {
-			out.push({...bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
+			out.push({...Partmoor.bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
 			// many points: a turn every few still pictures, so the map keeps moving and the player does not stay a passer-by for long
 			if (out.length % 4 === 0) {
 				await new Promise(resolve => setTimeout(resolve));

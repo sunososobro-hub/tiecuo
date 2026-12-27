@@ -546,6 +546,19 @@ export default class StoreSystem extends System {
 
 	/** The townhouses with a shop in them and the linings of the holes, all in one: each is cut differently */
 	private showHouses(name: string, houses: {house: CutHouse; model: string}[], shops: Shop[]): void {
+		const model = this.joinHouses(houses, shops);
+
+		if (!model) {
+			this.objects.get(name)?.setInstancesInterleavedBuffer(new Float32Array(0));
+			return;
+		}
+
+		this.getObject(name, model).setModel(model);
+		this.show(name, model, [0, 0, 0, 1, 0]);
+	}
+
+	/** One model of them all, null when there are none */
+	private joinHouses(houses: {house: CutHouse; model: string}[], shops: Shop[]): ModelSourceBuffers {
 		const white = ModelPalette.getUVs(new Float32Array([1, 1, 1]));
 		const pieces = houses.map(({house, model}) => (
 			{x: house.x, y: house.y, z: house.z, corners: cutHouse(house, this.getHouseModel(model))}
@@ -555,8 +568,7 @@ export default class StoreSystem extends System {
 		const count = pieces.reduce((sum, piece) => sum + piece.corners.length, 0) / HouseCorner;
 
 		if (count === 0) {
-			this.objects.get(name)?.setInstancesInterleavedBuffer(new Float32Array(0));
-			return;
+			return null;
 		}
 
 		const model: ModelSourceBuffers = {
@@ -590,8 +602,7 @@ export default class StoreSystem extends System {
 		model.boundingBox.min = new Vec3(model.boundingBox.min.x - 20, model.boundingBox.min.y - 20, model.boundingBox.min.z - 20);
 		model.boundingBox.max = new Vec3(model.boundingBox.max.x + 20, model.boundingBox.max.y + 30, model.boundingBox.max.z + 20);
 
-		this.getObject(name, model).setModel(model);
-		this.show(name, model, [0, 0, 0, 1, 0]);
+		return model;
 	}
 
 	/** The detailed townhouses have many thousands of triangles each: only near ones are drawn with them, as SceneSystem does */
@@ -605,6 +616,13 @@ export default class StoreSystem extends System {
 		if (this.isChanged || key !== this.nearHouses) {
 			this.nearHouses = key;
 			this.showHouses('shop_houses_near', near, []);
+
+			// The shadow is that of the simple one, as for the townhouses without a shop
+			if (near.length > 0) {
+				this.objects.get('shop_houses_near').shadowModel =
+					this.joinHouses(near.map(({house}) => ({house, model: `${house.type}Mid`})), []);
+			}
+
 			this.showHouses(
 				'shop_houses_far',
 				all.filter(({isNear}) => !isNear).map(({house}) => ({house, model: `${house.type}Mid`})),

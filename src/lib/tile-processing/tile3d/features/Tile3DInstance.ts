@@ -145,15 +145,16 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
+	// A pole is a fifth of a pixel wide from there, a wire a twentieth
 	utilityPole: {
 		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: 3000,
+		LOD0MaxDistance: 1500,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
 	wire: {
 		structure: InstanceStructure.Advanced,
-		LOD0MaxDistance: 3000,
+		LOD0MaxDistance: 900,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

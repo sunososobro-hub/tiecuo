@@ -232,14 +232,14 @@ test('only water gets its flow, and still water where nothing is known', () => {
 });
 
 describe('the pages of the ground', () => {
-	const owner = (x: number, z: number): Ground => ({x: x * Config.TileSize, z: z * Config.TileSize, ring: -1, views: 1});
+	const owner = (x: number, z: number): Ground => ({x: x * Config.TileSize, z: z * Config.TileSize, ring: -1, views: 1, distance: 0, isFlat: false, leastHeight: 0});
 	const arrays = (x: number): any => ({
 		position: new Float32Array([x, 1, 2, x + 9, 1, 2, x, 1, 9]), uv: new Float32Array(6), normalId: new Uint8Array(12)
 	});
 	const make = (): {pages: TilePages; scene: any} => {
 		const scene = new THREE.Scene();
 
-		return {scene, pages: new TilePages(scene, {material: new THREE.MeshBasicMaterial(), layout: GroundLayout, ring: GroundRing})};
+		return {scene, pages: new TilePages(scene, {name: 'ground', getView: () => 1, material: new THREE.MeshBasicMaterial(), layout: GroundLayout, ring: GroundRing})};
 	};
 	/** Where the first corner of a lot is drawn, from the pivot */
 	const getPlace = ({page: {mesh}, start}: Lot): number[] => {

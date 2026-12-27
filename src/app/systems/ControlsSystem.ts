@@ -358,9 +358,25 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.dragView(dx, dy);
 	}
 
-	/** The gun climbs, and comes down again: radians, positive is up */
-	public liftView(angle: number): void {
-		this.freeNavigator?.liftView(angle);
+	/** The gun climbs, and comes down again: radians, positive is up and to the right */
+	public liftView(up: number, right: number = 0): void {
+		this.freeNavigator?.liftView(up, right);
+	}
+
+	/** Along the sights or not, and how far one has got with it, 0 to 1 (#567) */
+	public setAim(isAiming: boolean, share: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.setAiming(isAiming);
+			this.freeNavigator.aim = share;
+		}
+	}
+
+	public get isRunKeyDown(): boolean {
+		return this.freeNavigator?.isRunKeyDown ?? false;
+	}
+
+	public get isCrouching(): boolean {
+		return this.freeNavigator?.isCrouching() ?? false;
 	}
 
 	public playReload(seconds: number): void {

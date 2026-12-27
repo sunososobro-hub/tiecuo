@@ -1,5 +1,5 @@
 // A gun that goes on firing while the trigger is held (#571): when each round leaves, and how it climbs and scatters
-// meanwhile. Pure numbers: no drawing, no engine. 自己寫 autofire: partmoor has nothing for guns yet; #567 moves it there.
+// meanwhile. Pure numbers: no drawing, no engine. 自己寫 autofire: partmoor has nothing for guns yet. This and aim.ts are to move there.
 
 import {Tuning} from "./tuning";
 
@@ -64,11 +64,8 @@ export function stepTrigger(trigger: Trigger, seconds: number, rounds: number): 
 	return shots;
 }
 
-/** How far the muzzle has climbed, radians */
+/** How far the muzzle has climbed, radians; how far a round is off is aim.ts */
 export const getClimb = ({heat}: Trigger): number => heat * Tuning.game.smgClimb;
-
-/** Radians a round may be off the middle */
-export const getSpread = ({heat}: Trigger): number => Tuning.game.smgSpread + heat * Tuning.game.smgBloom;
 
 /** Where in that circle this one goes: more of them near the middle */
 export function scatter(spread: number, random: () => number = Math.random): {yaw: number; pitch: number} {

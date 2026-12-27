@@ -46,6 +46,10 @@ export interface Viewer {
  */
 export default function sortViews(instances: Float32Array, {stride, radius, reach, isStretched}: InstanceShape, viewer: Viewer): SortedInstances {
 	const {eye, planes, smallest, step, turn, texels, getMaps} = viewer;
+	const {x: eyeX, y: eyeY, z: eyeZ} = eye;
+	// A small instance cannot cast into any map, so do not project it into light space at all.
+	const shadowLimits = texels.map(texel => texel * LeastShadow);
+	const smallestShadow = shadowLimits.reduce((min, limit) => limit < min ? limit : min, Infinity);
 	const total = instances.length / stride;
 	const views = new Uint8Array(total);
 	const bands = new Uint8Array(total);
@@ -54,19 +58,31 @@ export default function sortViews(instances: Float32Array, {stride, radius, reac
 
 	for (let i = 0; i < total; i++) {
 		const at = i * stride;
-		const [x, y, z] = [instances[at], instances[at + 1], instances[at + 2]];
+		const x = instances[at], y = instances[at + 1], z = instances[at + 2];
 		const scale = isStretched ?
 			Math.max(Math.abs(instances[at + 3]), Math.abs(instances[at + 4]), Math.abs(instances[at + 5])) : instances[at + 3];
-		const distance = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+		// Coordinates are local map metres, well within the range of a squared double.
+		const dx = x - eyeX, dy = y - eyeY, dz = z - eyeZ;
+		const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		const size = radius * scale;
 
-		if (radius * scale < distance * smallest) {
+		if (size < distance * smallest) {
 			continue;
 		}
 
-		const far = reach * scale + step + distance * turn;
+		const extent = reach * scale + step;
+		const far = extent + distance * turn;
 		let seen = 0;
+		let inPicture = true;
 
-		if (planes.every(plane => plane[0] * x + plane[1] * y + plane[2] * z + plane[3] > -far)) {
+		for (const plane of planes) {
+			if (!(plane[0] * x + plane[1] * y + plane[2] * z + plane[3] > -far)) {
+				inPicture = false;
+				break;
+			}
+		}
+
+		if (inPicture) {
 			seen = 1;
 
 			while (bands[i] < Bands.length && distance > Bands[bands[i]]) {
@@ -77,11 +93,11 @@ export default function sortViews(instances: Float32Array, {stride, radius, reac
 			++bandCounts[bands[i]];
 		}
 
-		if (texels.length > 0) {
-			const maps = getMaps(x, y, z, reach * scale + step);
+		if (size > smallestShadow) {
+			const maps = getMaps(x, y, z, extent);
 
 			for (let map = 0; map < texels.length; map++) {
-				if (maps & 2 << map && radius * scale > texels[map] * LeastShadow) {
+				if (maps & 2 << map && size > shadowLimits[map]) {
 					seen |= 2 << map;
 					++counts[map + 1];
 				}
@@ -99,11 +115,12 @@ export default function sortViews(instances: Float32Array, {stride, radius, reac
 	for (let i = 0; i < total; i++) {
 		for (let view = 0, left = views[i]; left > 0; view++, left >>= 1) {
 			if (left & 1) {
-				const to = view === 0 ? nextInBand[bands[i]]++ : next[view]++;
+				const to = (view === 0 ? nextInBand[bands[i]]++ : next[view]++) * stride;
+				const from = i * stride;
 
 				// a handful of numbers: quicker than `set` with a view on them
 				for (let k = 0; k < stride; k++) {
-					sorted[to * stride + k] = instances[i * stride + k];
+					sorted[to + k] = instances[from + k];
 				}
 			}
 		}

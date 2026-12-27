@@ -5,7 +5,7 @@ import ControlsSystem from "./ControlsSystem";
 import Menu from "../menu/menuState";
 import {isHudHidden} from "../firstVersion";
 import getActionDock from "../world/story/ActionDock";
-import {NearWidth, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
+import {NearWidth, Pedal, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
 import styles from '../world/story/PhoneHud.scss';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
@@ -35,7 +35,7 @@ export default class PhoneHudSystem extends System {
 	private speed: number = 0;
 	private isMoreOpen: boolean = false;
 	private isOn: boolean = false;
-	private gas: HTMLButtonElement = null;
+	private readonly pedalButtons: Record<Pedal, HTMLButtonElement> = {gas: null, brake: null};
 
 	public postInit(): void {
 		if (!isHudHidden) {
@@ -56,10 +56,18 @@ export default class PhoneHudSystem extends System {
 			}, side);
 		}
 
-		this.gas = this.create('gas', '油門', {down: () => this.pedals.pressGas()}, 'gas');
-		this.create('brake', '煞車', {
-			down: () => this.pedals.pressBrake(true, this.speed), up: () => this.pedals.pressBrake(false, this.speed)
-		}, 'brake');
+		for (const pedal of ['gas', 'brake'] as const) {
+			this.pedalButtons[pedal] = this.create(pedal, pedal === 'gas' ? '油門' : '煞車', {
+				down: () => this.pedals.press(pedal, this.speed),
+				move: x => this.slide(pedal, x),
+				up: () => this.pedals.lift(pedal)
+			}, pedal);
+		}
+
+		// nobody hears a finger lifted from a page that is not in front: the car would go on by itself
+		const release = (): void => this.pedals.release();
+		window.addEventListener('blur', release);
+		document.addEventListener('visibilitychange', release);
 
 		const stick = document.createElement('div');
 		stick.className = `${styles.spot} ${styles.stick}`;
@@ -86,7 +94,14 @@ export default class PhoneHudSystem extends System {
 		}
 	}
 
-	private create(name: keyof typeof Icons, label: string, on: {down?: () => void; up?: () => void}, spot?: PhoneButton): HTMLButtonElement {
+	/** The thumb goes from one pedal to the other without being lifted (#613) */
+	private slide(finger: Pedal, x: number): void {
+		const {gas, brake} = this.pedalButtons;
+
+		this.pedals.slide(finger, x, gas.getBoundingClientRect(), brake.getBoundingClientRect(), this.speed);
+	}
+
+	private create(name: keyof typeof Icons, label: string, on: {down?: () => void; move?: (x: number) => void; up?: () => void}, spot?: PhoneButton): HTMLButtonElement {
 		const button = document.createElement('button');
 		button.innerHTML = Icons[name];
 		button.dataset.phone = name;
@@ -98,7 +113,7 @@ export default class PhoneHudSystem extends System {
 		}
 
 		// not `click`: phones send none for a second finger
-		Partmoor.press(button, {down: () => on.down?.(), up: () => on.up?.()});
+		Partmoor.press(button, {down: () => on.down?.(), move: (dx, dy, {x}) => on.move?.(x), up: () => on.up?.()});
 		this.root.append(button);
 
 		return button;
@@ -124,6 +139,10 @@ export default class PhoneHudSystem extends System {
 			this.root.dataset.mode = mode;
 		}
 
+		if (!isWalking) {
+			this.pedals.release();
+		}
+
 		if (ride) {
 			this.speed = ride.state.speed;
 			controls.setPads(this.pedals.step(deltaTime || 0, this.speed));
@@ -132,7 +151,9 @@ export default class PhoneHudSystem extends System {
 			controls.setPads(null);
 		}
 
-		this.gas?.classList.toggle(styles.on, this.pedals.isCruising);
+		for (const pedal of ['gas', 'brake'] as const) {
+			this.pedalButtons[pedal]?.classList.toggle(styles.on, this.pedals.isHeld(pedal));
+		}
 
 		if (!isWalking) {
 			return;

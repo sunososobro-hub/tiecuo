@@ -70,31 +70,61 @@ export interface DriveInput {
 	handbrake: boolean;
 }
 
-/** One tap on the gas and the car goes on; one on the brake and it stops. Held after that it goes backwards */
+export type Pedal = 'gas' | 'brake';
+
+/**
+ * Which pedal a thumb is on that came down on `from` and slid to `x` (#613): it goes left to the brake and back without
+ * being lifted. Only sideways counts, a thumb moves in a bow; between the two it stays on the one it had
+ */
+export const slidePedal = (from: Pedal, x: number, gas: {left: number}, brake: {right: number}): Pedal => (
+	x <= brake.right ? 'brake' : x >= gas.left ? 'gas' : from
+);
+
+/** The car goes while the gas is held (#613); one tap on the brake and it stops. Pressed after that it goes backwards */
 export class Pedals {
-	private isGoing: boolean = false;
+	/** By the button a finger came down on: the pedal it is on now */
+	private readonly fingers = new Map<Pedal, Pedal>();
 	private brake: 'off' | 'stopping' | 'reverse' = 'off';
-	private isBrakeHeld: boolean = false;
 	private readonly held = {left: false, right: false};
 	private turning: number = 0;
 	private turnedFor: number = 0;
 
-	public get isCruising(): boolean {
-		return this.isGoing;
+	public isHeld(pedal: Pedal): boolean {
+		return [...this.fingers.values()].includes(pedal);
 	}
 
-	public pressGas(): void {
-		this.isGoing = !this.isGoing;
-		this.brake = 'off';
+	/** @param finger the button it came down on, @param speed metres per second */
+	public press(finger: Pedal, speed: number): void {
+		this.put(finger, finger, speed);
 	}
 
-	public pressBrake(isDown: boolean, speed: number): void {
-		this.isBrakeHeld = isDown;
+	/** The finger slid. One that was let go of meanwhile (`release`) has to come down again */
+	public slide(finger: Pedal, x: number, gas: {left: number}, brake: {right: number}, speed: number): void {
+		const on = this.fingers.get(finger);
 
-		if (isDown) {
-			this.isGoing = false;
+		if (on) {
+			this.put(finger, slidePedal(on, x, gas, brake), speed);
+		}
+	}
+
+	public lift(finger: Pedal): void {
+		this.put(finger, null, 0);
+	}
+
+	private put(finger: Pedal, pedal: Pedal | null, speed: number): void {
+		const wasBraking = this.isHeld('brake');
+
+		if (pedal) {
+			this.fingers.set(finger, pedal);
+		} else {
+			this.fingers.delete(finger);
+		}
+
+		const isBraking = this.isHeld('brake');
+
+		if (isBraking && !wasBraking) {
 			this.brake = speed > Standing ? 'stopping' : 'reverse';
-		} else if (this.brake === 'reverse') {
+		} else if (!isBraking && (this.brake === 'reverse' || this.isHeld('gas'))) {
 			this.brake = 'off';
 		}
 	}
@@ -104,7 +134,8 @@ export class Pedals {
 	}
 
 	public release(): void {
-		this.isGoing = this.isBrakeHeld = this.held.left = this.held.right = false;
+		this.fingers.clear();
+		this.held.left = this.held.right = false;
 		this.brake = 'off';
 	}
 
@@ -118,11 +149,14 @@ export class Pedals {
 			this.brake = 'off';
 		}
 
+		const isBraking = this.isHeld('brake');
+
 		return {
-			throttle: this.brake !== 'off' ? -1 : this.isGoing ? 1 : 0,
+			// both held: the brake, and standing still after it
+			throttle: this.brake !== 'off' ? -1 : this.isHeld('gas') && !isBraking ? 1 : 0,
 			steer: turning * Math.min(1, FirstSteer + (1 - FirstSteer) * this.turnedFor / FullSteerAfter),
 			// braking in a bend slides the car round
-			handbrake: this.isBrakeHeld && this.brake === 'stopping' && turning !== 0
+			handbrake: isBraking && this.brake === 'stopping' && turning !== 0
 		};
 	}
 }

@@ -121,7 +121,7 @@ export default class RideSystem extends System {
 
 		for (const lane of street.nearLanes) {
 			for (const vehicle of lane.vehicles) {
-				if (isBroken && !vehicle.left) {
+				if (vehicle.hidden || isBroken && !vehicle.left) {
 					continue;
 				}
 

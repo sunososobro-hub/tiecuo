@@ -99,7 +99,11 @@ export default class RideSystem extends System {
 	private isMarking: boolean = false;
 	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
-	private readonly radio: CarRadio = new CarRadio(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
+	private readonly radio: CarRadio = new CarRadio(() => {
+		const graph = this.systemManager.getSystem(ControlsSystem).soundGraph;
+		// the radio is inside the car with the player: not dulled
+		return graph && {context: graph.context, out: graph.direct};
+	});
 
 	public postInit(): void {
 	}

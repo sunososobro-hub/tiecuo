@@ -9,7 +9,7 @@ import {NearWidth, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/g
 import styles from '../world/story/PhoneHud.scss';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
-const NearKeys = ['E', 'Q', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
+const NearKeys = ['E', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
 /** One gets out of a car slower than this, metres per second */
 const LeaveSpeed = 3;
 
@@ -143,11 +143,11 @@ export default class PhoneHudSystem extends System {
 		// a car has no crouching
 		dock.show('C', ride ? null : controls.isCrouchToggled ? '站起來' : '蹲下', () => controls.setCrouchToggled(!controls.isCrouchToggled));
 
-		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'Q' : null) : pickNear(dock.shown, NearKeys);
+		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, NearKeys);
 
 		for (const key of dock.shown) {
-			dock.place(key, key === 'R' ? 'fire' : key === near ? (ride ? 'leave' : 'near') : ride && key === 'Q' ? 'none' : 'more',
-				button => PhoneHudSystem.place(button, key === 'R' ? 'fire' : ride ? 'leave' : 'near'));
+			dock.place(key, key === 'fire' ? 'fire' : key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more',
+				button => PhoneHudSystem.place(button, key === 'fire' ? 'fire' : ride ? 'leave' : 'near'));
 		}
 	}
 }

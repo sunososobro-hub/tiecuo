@@ -52,24 +52,22 @@ export default class StoryView {
 	/** The button or J was pressed beside a home */
 	public onSearch: () => void = () => {};
 
-	/** The button, R or the locked mouse, pressed and let go: hit what is in front, or fire for as long */
+	/** The button or the locked mouse, pressed and let go: hit what is in front, or fire for as long */
 	public onTrigger: (isDown: boolean) => void = () => {};
 	/** The thumb slid on while it held the button, pixels */
 	public onDrag: (dx: number, dy: number) => void = () => {};
 	private readonly trigger = {
 		press: (isDown: boolean): void => this.onTrigger(isDown),
-		// with a gun R looks along it, otherwise it strikes
-		key: (isDown: boolean): void => this.pressKey(isDown),
 		drag: (dx: number, dy: number): void => this.onDrag(dx, dy)
 	};
-	/** R or the right button of the mouse: look along the gun for as long (#567) */
+	/** The right button of the mouse: look along the gun for as long (#567) */
 	public onAim: (isDown: boolean) => void = () => {};
 	private canAim: boolean = false;
 	/** Until then a hit does not write over a head shot or a kill, ms */
 	private hitUntil: number = 0;
 	/** The button or X: something else in the hands */
 	public onSwitch: () => void = () => {};
-	/** The button or K: a full magazine (#550) */
+	/** The button or R: a full magazine (#550) */
 	public onReload: () => void = () => {};
 	/** One push against those that have hold: the big button or the space bar (#543) */
 	public onStruggle: () => void = () => {};
@@ -86,7 +84,7 @@ export default class StoryView {
 	private readonly hitMark = StoryView.box('left:50%;top:50%;transform:translate(-50%,-22px);padding:0;font:700 26px/44px sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 2px #000');
 
 	/** What is in the hands and how many rounds are left (#532) */
-	private readonly ammo = StoryView.box('left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);padding:4px 12px;background:rgba(20,17,13,.72);color:#e8e0d0;white-space:nowrap');
+	private readonly ammo = StoryView.box('left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);padding:4px 12px;background:rgba(20,17,13,.72);color:#e8e0d0;width:max-content;max-width:calc(100vw - 440px);min-width:120px;text-align:center');
 
 	public constructor() {
 		this.ammo.className = 'story-ammo';
@@ -141,16 +139,6 @@ export default class StoryView {
 				this.onAim(false);
 			}
 		});
-	}
-
-	private pressKey(isDown: boolean): void {
-		if (!isDown || this.canAim) {
-			this.onAim(isDown);
-		}
-
-		if (!this.canAim) {
-			this.onTrigger(isDown);
-		}
 	}
 
 	private static span(className: string): HTMLSpanElement {
@@ -247,11 +235,11 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　${canAim ? '左鍵 射　R／右鍵 瞄準' : '左鍵／R 打'}${isGun ? '　K 換彈' : ''}${isOnlyGun ? '' : '　X 換'}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　E 互動　C 蹲　V 視角${isOnlyGun ? '' : '　X 換'}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
-		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, isAlive, this.trigger);
-		this.showAction('K', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
+		this.showAction('fire', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, false, this.trigger);
+		this.showAction('R', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
 		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive && !isOnlyGun);
 	}
 

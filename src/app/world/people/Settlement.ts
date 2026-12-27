@@ -44,15 +44,16 @@ interface Houses {
 	homes: Home[];
 	/** Middle of every building, in tile coordinates */
 	middles: [number, number][];
-	/** Cells near enough to a building for somebody to be there */
-	cells: Set<number>;
+	/** 1 for the cells near enough to a building for somebody to be there, in rows along x: the tile and half of one around it */
+	cells: Uint8Array;
 }
-
-const getKey = (i: number, j: number): number => i * 100000 + j;
 
 export default class Settlement {
 	/** Kept per tile, built the first time it is asked about */
 	private readonly tiles: WeakMap<SettlementTile, Houses> = new WeakMap();
+	/** Cells of a tile and what is around it, on one side, and which one is the first */
+	private readonly cellCount: number;
+	private readonly firstCell: number;
 
 	/**
 	 * @param reach how far from a building one can still be, map units
@@ -64,15 +65,23 @@ export default class Settlement {
 		private readonly reach: number,
 		private readonly scale: number = 1
 	) {
+		this.firstCell = Math.floor(-tileSize / 2 / CellSize);
+		this.cellCount = Math.floor(tileSize * 1.5 / CellSize) - this.firstCell + 1;
+	}
+
+	/** The cell at this place of the tile, within `cellCount` */
+	private toCell(at: number): number {
+		return Math.max(0, Math.min(this.cellCount - 1, Math.floor(at / CellSize) - this.firstCell));
 	}
 
 	private add(houses: Houses, minX: number, maxX: number, minZ: number, maxZ: number): void {
 		houses.middles.push([(minX + maxX) / 2, (minZ + maxZ) / 2]);
 
-		for (let i = Math.floor((minX - this.reach) / CellSize); i <= Math.floor((maxX + this.reach) / CellSize); i++) {
-			for (let j = Math.floor((minZ - this.reach) / CellSize); j <= Math.floor((maxZ + this.reach) / CellSize); j++) {
-				houses.cells.add(getKey(i, j));
-			}
+		const [firstI, lastI] = [this.toCell(minX - this.reach), this.toCell(maxX + this.reach)];
+		const [firstJ, lastJ] = [this.toCell(minZ - this.reach), this.toCell(maxZ + this.reach)];
+
+		for (let i = firstI; i <= lastI; i++) {
+			houses.cells.fill(1, i * this.cellCount + firstJ, i * this.cellCount + lastJ + 1);
 		}
 	}
 
@@ -101,7 +110,7 @@ export default class Settlement {
 			return houses;
 		}
 
-		houses = {homes: [], middles: [], cells: new Set()};
+		houses = {homes: [], middles: [], cells: new Uint8Array(this.cellCount ** 2)};
 
 		const positions = tile.extrudedMesh.positions;
 
@@ -150,7 +159,7 @@ export default class Settlement {
 				continue;
 			}
 
-			if (this.getHouses(tile)?.cells.has(getKey(Math.floor(localX / CellSize), Math.floor(localZ / CellSize)))) {
+			if (this.getHouses(tile)?.cells[this.toCell(localX) * this.cellCount + this.toCell(localZ)]) {
 				return true;
 			}
 		}

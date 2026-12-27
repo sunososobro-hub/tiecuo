@@ -1,4 +1,13 @@
+import '../../../partmoor/engine/engine.js';
+
 // Which engine sound a truck or car is heard with, frame by frame (#539). Numbers only; playing them is controls/DriveSounds.ts
+
+interface PartmoorEngine {
+	stepCvtEngine(rpm: number, frame: EngineFrame, maxSpeed: number, seconds: number, spec: object): ScooterMix;
+	stepGearedEngine(state: GearedState, frame: EngineFrame, maxSpeed: number, seconds: number, spec: object): GearedMix;
+}
+
+const partmoor = (): PartmoorEngine => (globalThis as unknown as {Partmoor: PartmoorEngine}).Partmoor;
 
 export type EngineVoice = 'truck_start' | 'truck_idle_loop' | 'truck_rev' | 'truck_drive_loop' | 'truck_slowdown';
 
@@ -80,22 +89,7 @@ export interface ScooterMix {
 }
 
 export function stepScooterMix(rpm: number, frame: EngineFrame, maxSpeed: number, seconds: number): ScooterMix {
-	const clamp = (value: number): number => Math.max(0, Math.min(1, value));
-	const speed = maxSpeed > 0 ? clamp(Math.abs(frame.speed) / maxSpeed) : 0;
-	const braking = frame.handbrake || frame.throttle * frame.speed < 0;
-	const gas = braking ? 0 : clamp(Math.abs(frame.throttle));
-	const target = clamp(Math.max(speed * 0.78, gas * 0.68 + speed * 0.32));
-	const next = clamp(rpm + (target - rpm) * (1 - Math.exp(-Math.max(0, seconds) / (target > rpm ? 0.16 : 0.42))));
-	const mix = clamp((next - 0.12) / 0.76);
-	const level = 0.72 + next * 0.28;
-
-	return {
-		rpm: next,
-		idleGain: level * Math.cos(mix * Math.PI / 2),
-		driveGain: level * Math.sin(mix * Math.PI / 2),
-		idleRate: 0.9 + next * 0.55,
-		driveRate: 0.72 + next * 0.53
-	};
+	return partmoor().stepCvtEngine(rpm, frame, maxSpeed, seconds, ScooterSpec);
 }
 
 /** How dull the world outside is heard from the seat, 0..1. A rider sits in the open */
@@ -129,58 +123,15 @@ export interface GearedMix extends ScooterMix {
 	shift: number;
 }
 
-const GearEdges = {
-	car: [0.21, 0.4, 0.6, 0.8, 1],
-	truck: [0.16, 0.34, 0.53, 0.75, 1]
+/** How each engine is heard (#570); the working of it is partmoor's `engine` */
+const ScooterSpec = {rise: 0.16, fall: 0.42, idleRate: [0.9, 0.55], driveRate: [0.72, 0.53]};
+const GearedSpecs = {
+	car: {edges: [0.21, 0.4, 0.6, 0.8, 1], shift: 0.15, drop: 0.7, rise: 0.15, fall: 0.34, idleRate: [0.9, 0.7], driveRate: [0.58, 0.76]},
+	truck: {edges: [0.16, 0.34, 0.53, 0.75, 1], shift: 0.15, drop: 0.7, rise: 0.26, fall: 0.48, idleRate: [0.85, 0.45], driveRate: [0.72, 0.44]}
 };
 
 /** Drive and idle layers stay alive, with a brief drop in RPM and level on a gear change. */
 export function stepGearedMix(state: GearedState, frame: EngineFrame, maxSpeed: number, seconds: number,
 	kind: 'car' | 'truck'): GearedMix {
-	const clamp = (value: number): number => Math.max(0, Math.min(1, value));
-	const edges = GearEdges[kind];
-	const dt = Math.max(0, seconds);
-	const speed = maxSpeed > 0 ? clamp(Math.abs(frame.speed) / maxSpeed) : 0;
-	const braking = frame.handbrake || frame.throttle * frame.speed < 0;
-	const gas = braking ? 0 : clamp(Math.abs(frame.throttle));
-	let gear = Math.max(0, Math.min(edges.length - 1, state.gear));
-	let shift = Math.max(0, state.shift - dt);
-	let rpm = state.rpm;
-
-	if (frame.speed < 0 || speed < 0.02) {
-		gear = 0;
-		shift = 0;
-	} else if (shift === 0) {
-		const lower = gear === 0 ? 0 : edges[gear - 1];
-		const up = gear < edges.length - 1 && speed > edges[gear];
-		const down = gear > 0 && speed < lower - 0.045;
-
-		if (up || down) {
-			gear += up ? 1 : -1;
-			shift = 0.15;
-
-			if (up) {
-				rpm *= 0.7;
-			}
-		}
-	}
-
-	const lower = gear === 0 ? 0 : edges[gear - 1];
-	const progress = clamp((speed - lower) / (edges[gear] - lower));
-	const rollingRpm = (gear === 0 ? 0 : 0.21) + progress * (gear === 0 ? 0.72 : 0.51);
-	const target = clamp(rollingRpm + gas * 0.19);
-	const cut = shift > 0;
-	const tau = kind === 'truck' ? (target > rpm ? 0.26 : 0.48) : (target > rpm ? 0.15 : 0.34);
-
-	rpm = clamp(rpm + ((cut ? target * 0.72 : target) - rpm) * (1 - Math.exp(-dt / tau)));
-	const cross = clamp((rpm - 0.1) / 0.75);
-	const level = (0.72 + rpm * 0.23 + gas * 0.05) * (cut ? 0.65 : 1);
-
-	return {
-		rpm, gear, shift,
-		idleGain: level * Math.cos(cross * Math.PI / 2),
-		driveGain: level * Math.sin(cross * Math.PI / 2),
-		idleRate: (kind === 'truck' ? 0.85 : 0.9) + rpm * (kind === 'truck' ? 0.45 : 0.7),
-		driveRate: (kind === 'truck' ? 0.72 : 0.58) + rpm * (kind === 'truck' ? 0.44 : 0.76)
-	};
+	return partmoor().stepGearedEngine(state, frame, maxSpeed, seconds, GearedSpecs[kind]);
 }

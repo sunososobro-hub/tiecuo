@@ -46,6 +46,9 @@ export interface CarView {
 	roll: number;
 	/** Map units in a meter */
 	scale: number;
+	/** The body on its springs, over the wheels: nose down, leaning right (#529) */
+	dive: number;
+	sway: number;
 	/** Nobody sits in it: no lights */
 	isParked: boolean;
 }
@@ -320,7 +323,7 @@ export default class StreetSystem extends System {
 			if (vehicle.type === 'car') {
 				// from the driver's seat the body is left out: the models are not made to be seen from inside
 				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-					this.addCar(vehicle, pose, scale, ride.driven !== owned);
+					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll);
 				}
 			} else {
 				this.putOwnScooter(put, owned, ride.driven === owned);
@@ -358,10 +361,25 @@ export default class StreetSystem extends System {
 		this.oldEngineCars?.update(this.cars, originX, originZ);
 	}
 
+	/** Set by the new engine once it draws the scooters somebody has ridden: those lean (#529) */
+	public tilts: boolean = false;
+
+	/** One of the models that were loaded for the street, or null until then */
+	public getModel(name: string): GenericInstancedObject | null {
+		const object = this.objects?.get(name);
+
+		return object && object.model.indices.length > 3 ? object : null;
+	}
+
 	/** Ridden by the player it has its stand up, and seen from behind somebody sits on it */
 	private putOwnScooter(
 		put: (name: string, x: number, z: number, heading: number) => void, {pose, vehicle}: Owned, isRidden: boolean
 	): void {
+		// leaning into a bend or lying on its side: three/tiltedScooters.ts draws it
+		if (this.tilts) {
+			return;
+		}
+
 		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading);
 
 		if (isRidden && this.ridersReady && this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
@@ -370,7 +388,7 @@ export default class StreetSystem extends System {
 	}
 
 	/** On its four wheels */
-	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false): void {
+	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {width} = CarKinds[car.kind];
 		const [front, rear] = getAxleReach(CarKinds[car.kind]);
@@ -386,7 +404,7 @@ export default class StreetSystem extends System {
 		const slope = (a - b) / (front - rear);
 
 		this.cars.push({
-			car, x, z, heading, scale, isParked,
+			car, x, z, heading, scale, isParked, dive, sway,
 			y: b - slope * rear,
 			pitch: Math.atan(slope / scale),
 			roll: Math.atan((left - right) / (width * scale))

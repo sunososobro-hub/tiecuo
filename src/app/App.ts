@@ -173,7 +173,9 @@ class App {
 		requestAnimationFrame(this.loop);
 
 		const frameStart = performance.now();
-		const deltaTime = (rafTime - this.time) / 1e3;
+		// a crash slows the time for a moment (#529)
+		const seconds = (rafTime - this.time) / 1e3;
+		const deltaTime = seconds * (this.systemManager.getSystem(RideSystem)?.pace.step(seconds) ?? 1);
 		this.time = rafTime;
 
 		timing?.frame(rafTime);

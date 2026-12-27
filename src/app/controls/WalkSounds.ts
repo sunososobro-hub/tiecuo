@@ -85,6 +85,10 @@ export default class WalkSounds {
 		}
 	}
 
+	public cue(name: string): void {
+		this.sounds.cue(name);
+	}
+
 	/** One round of a burst; every third case is heard on the ground, all of them would be a rattle */
 	public burst(hit: 'head' | 'body' | null): void {
 		this.sounds.burst(hit);

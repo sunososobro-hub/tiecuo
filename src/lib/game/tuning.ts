@@ -1,12 +1,19 @@
 // The numbers one tunes often (#416). meshmoor's games/tiecuo/config.json, "tuning", changes them without a deploy;
 // docs/tuning.md says what each one does. Read them when they are used, not when a module loads.
-import {setDay} from '../../street/story';
+import {setDay, setNight} from '../../street/story';
 
 /** [usual, least, most] */
 const Ranges = {
 	game: {
 		daySeconds: [240, 200, 7200],
-		nightShare: [0.3, 0, 0.9],
+		// the clock (#534): of one day, the share of the evening from 17:00 to the dark at 18:30, then of the dark until
+		// 05:30; what is left is the light hours. How many more of the dead are out in the dark, times the usual
+		duskShare: [0.23, 0.02, 0.3],
+		darkShare: [0.6, 0, 0.65],
+		nightHerd: [1.5, 1, 3],
+		// running them over (#546): from this speed on it kills, m/s; how much of its speed the vehicle loses each time
+		runKillSpeed: [6, 2, 30],
+		runDrag: [0.05, 0, 0.5],
 		awaySecondsPerDay: [3600, 60, 604800],
 		shambleSpeed: [0.75, 0.1, 4],
 		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
@@ -210,6 +217,7 @@ export function applyTuning(raw?: unknown): void {
 	take(Tuning, Ranges, raw);
 	LightKeys = takeKeys(raw);
 	setDay(Tuning.game.daySeconds);
+	setNight(Tuning.game.duskShare, Tuning.game.darkShare);
 }
 
 export function applyMaterials(raw?: unknown): void {

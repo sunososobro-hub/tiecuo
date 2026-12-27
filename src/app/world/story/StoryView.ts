@@ -169,12 +169,9 @@ export default class StoryView {
 	private readonly dusk = StoryView.box('inset:0;z-index:5;padding:0;border-radius:0');
 
 	public showNight(night: boolean, lit: boolean): void {
-		this.dusk.style.display = night ? 'block' : 'none';
-		const colour = lit ? 'rgba(60, 36, 8, 0.3)' : 'rgba(6, 10, 28, 0.55)';
-
-		if (this.dusk.style.backgroundColor !== colour) {
-			this.dusk.style.backgroundColor = colour;
-		}
+		// the sky itself gets dark, bit by bit (#534): only the warm light of one's own lamp is laid over it
+		this.dusk.style.display = night && lit ? 'block' : 'none';
+		this.dusk.style.backgroundColor = 'rgba(60, 36, 8, 0.3)';
 	}
 
 	/** A button at the lower right, with its key; a null label takes it away */

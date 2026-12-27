@@ -134,9 +134,36 @@ export default class Outbreak {
 		}
 	}
 
+	/** Knocked over by a vehicle and getting up again (#546): not in the herd meanwhile */
+	private readonly floored: Set<Dead> = new Set();
+
+	/** Run into: it leaves the herd, for good or until `standUp`. A dead one counts as struck down */
+	public runInto(target: Dead, isDead: boolean): void {
+		const at = this.herd.indexOf(target);
+
+		if (at === -1) {
+			return;
+		}
+
+		this.herd.splice(at, 1);
+
+		if (!isDead) {
+			this.floored.add(target);
+		}
+	}
+
+	/** On its feet again where it came to lie, still reeling */
+	public standUp(target: Dead, x: number, z: number, heading: number): void {
+		if (this.floored.delete(target)) {
+			Object.assign(target, {x, z, heading, stagger: 1, lunge: 0, wait: 1});
+			this.herd.push(target);
+		}
+	}
+
 	/** Nobody bitten, nobody about: another day begins (?debug) */
 	public reset(): void {
 		this.herd = [];
+		this.floored.clear();
 		this.isQuiet = false;
 		this.called = 0;
 		this.time = 0;

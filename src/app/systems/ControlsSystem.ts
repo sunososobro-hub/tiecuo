@@ -402,6 +402,10 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	public jolt(share: number): void {
+		this.freeNavigator?.jolt(share);
+	}
+
 	public playFight(names: string[]): void {
 		this.walkSounds.fight(names);
 	}

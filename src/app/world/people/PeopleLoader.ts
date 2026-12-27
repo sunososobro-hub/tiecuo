@@ -3,9 +3,11 @@ import '../../../../partmoor/motion.js';
 import '../../../../partmoor/actions/stills.js';
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
-import readPerson, {dye, Person} from "./readPerson";
-import {coverBody, fitOutfit} from "./outfit";
-import {Who} from "../../../lib/game/who";
+import loadNeighbours, {openPerson, PhoneLike} from "./modelPeople";
+import {paint, pickDyes} from "./readPerson";
+import {colorOutfit, coverBody, fitOutfit} from "./outfit";
+import {Costume} from "./Cast";
+import {Gear, Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -67,6 +69,8 @@ export interface PersonBody {
 	age: number;
 	/** The same person in long sleeves (#286) */
 	sleeved?: Pick<PersonBody, 'mesh' | 'gloved'>;
+	/** The people of #322 know their own clothes: 'plain', 'careful', 'dead', each also with ' sleeved' */
+	dress?: (clothes: string) => Pick<Costume, 'mesh' | 'picture'> & Fine;
 }
 
 /** What the models of #322 have more than one body and one picture */
@@ -183,7 +187,14 @@ async function loadWounds(): Promise<ImageBitmap | null> {
 
 /** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
 export async function loadBodies(): Promise<PeopleBodies> {
-	const [{maker, picture}, wounds, motions] = await Promise.all([loadPeopleFiles(), loadWounds(), loadMotions()]);
+	const [{picture}, wounds, motions, neighbours] = await Promise.all([loadPeopleFiles(), loadWounds(), loadMotions(), loadNeighbours(Looks, DeadLooks)]);
+
+	return {models: neighbours ?? await makeNeighbours(), picture, wounds, motions};
+}
+
+/** The simpler people of before, when the models cannot be had */
+async function makeNeighbours(): Promise<PersonBody[]> {
+	const {maker} = await loadPeopleFiles();
 	const models: PersonBody[] = [];
 	const pace = createPacer();
 
@@ -199,7 +210,7 @@ export async function loadBodies(): Promise<PeopleBodies> {
 		await pace();
 	}
 
-	return {models, picture, wounds, motions};
+	return models;
 }
 
 /** How people stand and walk, for those with bones */
@@ -248,44 +259,7 @@ async function makeHero(who: Who): Promise<{person: PartmoorPerson; picture: Ima
 }
 
 /** Phones have less room for pictures */
-const PictureSize = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1024 : 2048;
-
-/** Opens the pictures of a person of #322, no larger than `size` */
-function openPictures({pictures}: Person, size: number): Promise<ImageBitmap[]> {
-	return Promise.all(pictures.map(async (blob, i) => {
-		const options: ImageBitmapOptions = {premultiplyAlpha: 'none', colorSpaceConversion: 'none'};
-		const bitmap = await createImageBitmap(blob, options);
-		// the third is half as large as it is
-		const most = i === 2 ? size / 2 : size;
-
-		if (bitmap.width <= most) {
-			return bitmap;
-		}
-
-		const smaller = await createImageBitmap(bitmap, {...options, resizeWidth: most, resizeHeight: most, resizeQuality: 'high'});
-		bitmap.close();
-
-		return smaller;
-	}));
-}
-
-const opened: Map<string, Promise<{person: Person; bitmaps: ImageBitmap[]}>> = new Map();
-
-/** Each file once, however often somebody chooses anew */
-function openPerson(path: string, size: number): Promise<{person: Person; bitmaps: ImageBitmap[]}> {
-	if (!opened.has(path)) {
-		const coming = ModelLibrary.loadRemote(path).then(async file => {
-			const person = readPerson(file);
-
-			return {person, bitmaps: await openPictures(person, size)};
-		});
-
-		coming.catch(() => opened.delete(path));
-		opened.set(path, coming);
-	}
-
-	return opened.get(path);
-}
+const PictureSize = PhoneLike ? 1024 : 2048;
 
 /** One of the models that fits, always the same for the same person, in clothes of their own colours */
 async function loadModelHero({seed, sex, age}: Pick<Who, 'seed' | 'sex' | 'age'>): Promise<HeroBody | null> {
@@ -296,8 +270,8 @@ async function loadModelHero({seed, sex, age}: Pick<Who, 'seed' | 'sex' | 'age'>
 	}
 
 	const {person, bitmaps: [picture, relief, surface]} = await openPerson(fitting[seed % fitting.length].path, PictureSize);
-	const colors = dye(person, seed);
-	const [mesh, ...farther] = person.levels.map((level, i) => ({...level, color: colors[i]}));
+	const dyes = pickDyes(person, seed);
+	const [mesh, ...farther] = person.levels.map((level, i) => paint(level, person.parts[i], dyes));
 
 	return {mesh, farther, bones: person.bones, picture, relief, surface, tall: 1, height: person.height};
 }
@@ -329,10 +303,12 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 }
 
 /** In the outfit of `characters.ts`; as they are when the library cannot give it */
-async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promise<T> {
+async function dressHero<T extends HeroBody & {weight?: number}>(body: T, gear?: Gear): Promise<T> {
 	try {
 		const {person, bitmaps: [picture, relief, surface]} = await openPerson(characters.outfit, PictureSize);
-		const [mesh, ...farther] = person.levels.map(level => fitOutfit(level, person.bones, body.bones, body.weight ?? 0));
+		const [mesh, ...farther] = person.levels.map(level => fitOutfit(
+			gear ? colorOutfit(level, gear) : level, person.bones, body.bones, body.weight ?? 0
+		));
 		const cover = (source: PartmoorPerson['mesh']): PartmoorPerson['mesh'] => coverBody(source, body.bones);
 
 		return {...body, mesh: cover(body.mesh), farther: body.farther?.map(cover), outfit: {mesh, farther, picture, relief, surface}};
@@ -345,7 +321,7 @@ async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promi
 
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
-	return dressHero(await loadBareHero(who));
+	return dressHero(await loadBareHero(who), who?.gear);
 }
 
 async function loadBareHero(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {

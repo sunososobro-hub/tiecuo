@@ -1,6 +1,7 @@
 import * as fs from 'fs';
-import readPerson, {dye} from "./readPerson";
-import {Heroes} from "./characters";
+import readPerson, {join, paint, pickDyes} from "./readPerson";
+import {Heroes, Neighbours} from "./characters";
+import createNeighbour from "./neighbour";
 
 const files: Record<string, string> = JSON.parse(fs.readFileSync('src/resources/libraryFiles.json', 'utf8'));
 const open = (path: string): ArrayBuffer => {
@@ -11,7 +12,7 @@ const open = (path: string): ArrayBuffer => {
 
 const Names = ['Root', 'Chest', 'Head', 'Thigh.L', 'Shin.L', 'Foot.L', 'UpperArm.L', 'Forearm.L', 'Grip.L', 'Thigh.R', 'Shin.R', 'Foot.R', 'UpperArm.R', 'Forearm.R', 'Grip.R'];
 
-test.each(Heroes.map(({path}) => path))('%s fits the motions and is lighter from afar', path => {
+test.each([...Heroes, ...Neighbours].map(({path}) => path))('%s fits the motions and is lighter from afar', path => {
 	const {levels, bones, pictures, parts, height, dyes} = readPerson(open(path));
 
 	expect(bones.map(({name}) => name)).toEqual(Names);
@@ -39,9 +40,33 @@ test.each(Heroes.map(({path}) => path))('%s fits the motions and is lighter from
 
 test('the same number always gives the same clothes, and only clothes are dyed', () => {
 	const person = readPerson(open(Heroes[0].path));
-	const [from, to] = person.parts[0].hand;
+	const [mesh] = person.levels;
+	const [parts] = person.parts;
+	const wear = (seed: number): Float32Array => paint(mesh, parts, pickDyes(person, seed)).color;
+	const [from, to] = parts.hand;
 
-	expect(dye(person, 5)[0]).toEqual(dye(person, 5)[0]);
-	expect(dye(person, 5)[0].slice(from * 3, to * 3)).toEqual(person.levels[0].color.slice(from * 3, to * 3));
-	expect([1, 2, 3, 4].some(seed => dye(person, seed)[0].some((c, i) => c !== person.levels[0].color[i]))).toBe(true);
+	expect(wear(5)).toEqual(wear(5));
+	expect(wear(5).slice(from * 3, to * 3)).toEqual(mesh.color.slice(from * 3, to * 3));
+	expect([1, 2, 3, 4].some(seed => wear(seed).some((c, i) => c !== mesh.color[i]))).toBe(true);
+});
+
+test('neighbours put a mask and long sleeves over the same body', () => {
+	const person = readPerson(open(Neighbours[0].path));
+	const neighbour = createNeighbour({person, bitmaps: []}, null, Neighbours[0], 3);
+	const [plain, masked, sleeved] = ['plain', 'careful', 'careful sleeved'].map(clothes => neighbour.dress(clothes).mesh);
+	const points = (mesh: PartmoorPerson['mesh']): number => mesh.position.length / 3;
+
+	expect(points(masked)).toBe(points(plain) + points(person.extras.mask));
+	expect(points(sleeved)).toBe(points(masked) + points(person.extras.sleeves));
+	expect(sleeved.indices.reduce((most, i) => Math.max(most, i), 0)).toBe(points(sleeved) - 1);
+	expect(neighbour.dress('plain').farther.length).toBe(2);
+});
+
+test('joining keeps the triangles of each on their own points', () => {
+	const one = {
+		position: new Float32Array(9), normal: new Float32Array(9), uv: new Float32Array(6), color: new Float32Array(9),
+		joints: new Uint8Array(12), weights: new Uint8Array(12), indices: new Uint32Array([0, 1, 2])
+	};
+
+	expect(Array.from(join([one, one]).indices)).toEqual([0, 1, 2, 3, 4, 5]);
 });

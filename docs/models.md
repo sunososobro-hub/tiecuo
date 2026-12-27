@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 173 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 186 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 圖鑑的中文名、大類、小類和音效清單也只寫在 `config.json`（`info`、`sounds`、`groups`，#453）：改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
@@ -146,6 +146,19 @@
 | `female` | 路人・女 | `styles/taiwan/realistic/characters/people/female.bin` |
 | `survivor_man` | 主角・年輕男子（工作外套、牛仔褲、背包） | `styles/taiwan/realistic/characters/people/survivor_man.glb` |
 | `survivor_young_man` | 寫實主角・青年男（#322，選角選到青年男時） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
+| `survivor_young_woman` | 寫實主角・青年女（#322） | `styles/taiwan/realistic/characters/people/survivor_young_woman.glb` |
+| `survivor_middle_man` | 寫實主角・中年男（#322） | `styles/taiwan/realistic/characters/people/survivor_middle_man.glb` |
+| `survivor_middle_woman` | 寫實主角・中年女（#322） | `styles/taiwan/realistic/characters/people/survivor_middle_woman.glb` |
+| `survivor_old_man` | 寫實主角・老年男（#322） | `styles/taiwan/realistic/characters/people/survivor_old_man.glb` |
+| `survivor_old_woman` | 寫實主角・老年女（#322） | `styles/taiwan/realistic/characters/people/survivor_old_woman.glb` |
+| `student_man` | 路人・年輕男（T 恤）（#322） | `styles/taiwan/realistic/characters/people/student_man.glb` |
+| `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
+| `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
+| `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |
+| `grandpa` | 路人・阿公（#322） | `styles/taiwan/realistic/characters/people/grandpa.glb` |
+| `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |
+| `worker` | 路人・工人（條紋 T 恤）（#322） | `styles/taiwan/realistic/characters/people/worker.glb` |
+| `shopkeeper` | 路人・老闆娘（#322） | `styles/taiwan/realistic/characters/people/shopkeeper.glb` |
 | `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |

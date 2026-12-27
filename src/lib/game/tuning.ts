@@ -25,9 +25,10 @@ const Ranges = {
 	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
 	start: {
 		day: [30, 0, 365],
-		hotDead: [0.55, 0, 0.9],
-		homeDead: [0.15, 0, 0.9],
-		ruralDead: [0.05, 0, 0.9],
+		// all three at 1: nobody but the player is alive (#499)
+		hotDead: [1, 0, 1],
+		homeDead: [1, 0, 1],
+		ruralDead: [1, 0, 1],
 		weeklyRise: [0.09, 0, 0.5],
 		billhook: [1, 0, 1],
 		pistol: [1, 0, 1],
@@ -71,15 +72,16 @@ const Scale = [1, 0, 3];
 const Rough = {roughness: Scale};
 const Bumpy = {roughness: Scale, normal: Scale};
 const Metal = {roughness: Scale, metalness: Scale, normal: Scale};
+/** `grime`: strength of the dirt worked out in the shader (#503), 0 is clean */
 
 /** Only what the material really has: nothing here is without effect */
 const MaterialRanges = {
-	terrain: Bumpy,
-	ground: Bumpy,
+	terrain: {...Bumpy, grime: Scale},
+	ground: {...Bumpy, grime: Scale},
 	road: Bumpy,
 	paint: Rough,
 	water: Bumpy,
-	house: Metal,
+	house: {...Metal, grime: Scale},
 	model: Rough,
 	foliage: Rough,
 	tree: Rough,
@@ -129,6 +131,9 @@ function takeKeys(raw: unknown): LightKey[] {
 		.map(k => ({el: k.el, fill: color(k.fill), sun: color(k.sun), sky: color(k.sky), horizon: color(k.horizon), ground: color(k.ground)}))
 		.filter(k => k.fill || k.sun || k.sky || k.horizon || k.ground).slice(0, 16);
 }
+
+/** Every share at 1: the player is the only one alive, indoors and out (#499) */
+export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
 
 export function applyTuning(raw?: unknown): void {
 	take(Tuning, Ranges, raw);

@@ -1,4 +1,4 @@
-import {Breath, createBreathing, Strain} from "./breathing";
+import {Breath, createBreathing, getBreathLoudness, Strain} from "./breathing";
 
 const calm: Strain = {chased: false, hurt: false, tired: false};
 
@@ -31,4 +31,9 @@ it('breathes faster and louder when running, chased or hurt, and calms down agai
 	run(breathing, 20);
 
 	expect(run(breathing, 10).pop().volume).toBeCloseTo(rest[0].volume);
+});
+
+it('is clearly quieter with the camera behind the shoulder than through the eyes', () => {
+	expect(getBreathLoudness(0)).toBe(1);
+	expect(getBreathLoudness(1)).toBeLessThan(.5);
 });

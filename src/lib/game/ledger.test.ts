@@ -1,7 +1,24 @@
 import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, readLedger, touch, unhurt} from "./ledger";
-import {Tuning} from "./tuning";
+import {applyTuning, Tuning} from "./tuning";
 
 const key = cellKey(24.9137, 121.1457);
+
+// the rules of the outbreak are tried with living people about (the shares of #431)
+beforeEach(() => applyTuning({start: {hotDead: 0.55, homeDead: 0.15, ruralDead: 0.05}}));
+
+it('as it comes nobody is alive, also on a page saved with living people (#499)', () => {
+	const ledger: Ledger = {[key]: {day: 0, bitten: 0.01, dead: 0.15, gone: 0.1}};
+	applyTuning();
+
+	for (const day of [0, 5]) {
+		for (const at of [key, 'fresh']) {
+			const page = touch(ledger, at, day);
+			expect(page.bitten).toBe(0);
+			expect(unhurt(page)).toBeCloseTo(0, 6);
+			expect(Array.from({length: 100}, (_, i) => fateOf(page, `n${i}`)).every(fate => fate === 'dead')).toBe(true);
+		}
+	}
+});
 
 it('the same day gives the same page, however one got there', () => {
 	const often: Ledger = {};

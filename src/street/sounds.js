@@ -45,7 +45,11 @@ const RECORDED = {
 	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
 	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor'],
 	doors: ['door_creak'],
-	ambience: ['mask_breath']   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
+	ambience: ['mask_breath'],   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
+	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
+		'truck_start', 'truck_idle_loop', 'truck_rev', 'truck_drive_loop', 'truck_slowdown', 'truck_stop_clunk',
+		'door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy'
+	]
 };
 
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
@@ -109,6 +113,7 @@ export function soundFiles() {
 export function soundBanks(files = soundFiles()) {
 	const banks = {};
 	for (const [name, {file}] of Object.entries(files)) {
+		if (file.startsWith('base/sfx/vehicle/')) continue;
 		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
 		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1, group: groupOf(bank)}).files.push(file);
 	}
@@ -182,6 +187,8 @@ export function createStreetSounds(load) {
 	document.addEventListener('visibilitychange', () => { if (document.hidden) sound.context?.suspend(); else if (sound.context) sound.start(); });
 	return {
 		get quiet() { return quiet; },
+		/** for a game's own nodes: what leads into the one volume, or null before the first tap */
+		get graph() { return sound.out ? {context: sound.context, out: sound.out} : null; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },

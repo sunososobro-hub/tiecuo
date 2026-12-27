@@ -2,6 +2,7 @@ import React, {useContext, useEffect, useState} from "react";
 import {useRecoilValue} from "recoil";
 import {AtomsContext} from "~/app/ui/UI";
 import {isHudHidden} from "~/app/firstVersion";
+import Menu from "~/app/menu/menuState";
 import Panel from "~/app/ui/components/Panel";
 import styles from './LegalAttributionPanel.scss';
 
@@ -28,15 +29,26 @@ const LegalAttribution: React.FC = () => {
 	const isLoaded = useRecoilValue(atoms.resourcesLoadingProgress) >= 1;
 	const [isGone, setGone] = useState(false);
 
+	// the pages before the game cover the corner: the seconds count only once they are gone (#553)
+	const [isCovered, setCovered] = useState(Menu.open);
+
 	useEffect(() => {
-		if (!isHudHidden || !isLoaded) {
+		const stop = Menu.listen(() => setCovered(Menu.open));
+
+		return () => {
+			stop();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!isHudHidden || !isLoaded || isCovered) {
 			return undefined;
 		}
 
 		const timer = window.setTimeout(() => setGone(true), CreditSeconds * 1000);
 
 		return () => window.clearTimeout(timer);
-	}, [isLoaded]);
+	}, [isLoaded, isCovered]);
 
 	return isGone ? null : <Panel className={styles.attributionPanel}>
 		<Credits/>

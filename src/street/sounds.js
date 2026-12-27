@@ -114,6 +114,11 @@ export function reloadSounds(seconds) {
 	return [[0, 'load'], [seconds * .5, 'load'], [Math.max(0, seconds - .35), 'rifle_cock']];
 }
 
+/** One of the dead taking hold (#556): the hands landing and its snarl up close. Not `bitten`, which is the teeth. fight: one of FIGHT, cue: a recorded one */
+export function grabSounds() {
+	return {fight: 'thud', cue: 'zombie_snarl'};
+}
+
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
 	const hit = landed ? [shot ? 'hit_body' : weapon === '菜刀' || weapon === '柴刀' ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];

@@ -1,6 +1,6 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {soundFiles} from "~/street/sounds.js";
-import {EngineState, EngineVoice, stepEngine} from "~/lib/game/engineSound";
+import {EngineState, EngineVoice, stepEngine, stepScooterMix} from "~/lib/game/engineSound";
 
 // The truck and car sounds (#539). partmoor's `sound` cannot fade one of its own sounds into another,
 // so the nodes are made here and lead into its master: the total volume and the mute button count for them too
@@ -8,10 +8,12 @@ import {EngineState, EngineVoice, stepEngine} from "~/lib/game/engineSound";
 /** How loud each is made, dB: the files were each brought to their own peak, so they are levelled here by what is in them */
 const Levels = {
 	truck_start: -21, truck_idle_loop: -25, truck_rev: -20, truck_drive_loop: -21, truck_slowdown: -22, truck_stop_clunk: -20,
+	scooter_start: -23, scooter_idle_loop: -26, scooter_drive_loop: -25, scooter_stop: -24,
 	door_clunk_1: -20, door_clunk_2: -20, tire_screech: -18, crash_guardrail: -16, crash_heavy: -14
 };
 
 type Name = keyof typeof Levels;
+const ScooterFiles: Name[] = ['scooter_start', 'scooter_idle_loop', 'scooter_drive_loop', 'scooter_stop'];
 
 /** Seconds one engine sound fades into the next */
 const Fade = 0.3;
@@ -79,6 +81,12 @@ function prepare(context: AudioContext, raw: AudioBuffer, name: Name): Clip {
 export default class DriveSounds {
 	private readonly clips: Map<Name, Clip> = new Map();
 	private loading: boolean = false;
+	private scooterLoading: boolean = false;
+	private scooter: boolean = false;
+	private scooterStarted: boolean = false;
+	private scooterRpm: number = 0;
+	private scooterIdle: Playing = null;
+	private scooterDrive: Playing = null;
 	private state: EngineState = null;
 	private playing: Playing = null;
 	private driving: boolean = false;
@@ -88,11 +96,10 @@ export default class DriveSounds {
 	public constructor(private readonly getGraph: () => {context: AudioContext; out: AudioNode}) {
 	}
 
-	private async load(context: AudioContext): Promise<void> {
-		this.loading = true;
+	private async load(context: AudioContext, names: Name[]): Promise<void> {
 		const files = soundFiles() as Record<string, {file: string}>;
 
-		await Promise.all((Object.keys(Levels) as Name[]).map(async name => {
+		await Promise.all(names.map(async name => {
 			try {
 				const bytes = await ModelLibrary.loadRemote(files[name].file);
 				this.clips.set(name, prepare(context, await context.decodeAudioData(bytes.slice(0)), name));
@@ -102,12 +109,13 @@ export default class DriveSounds {
 		}));
 	}
 
-	/** The files are asked for: knocks are heard on two wheels too, which have no engine sound yet */
+	/** Load shared vehicle sounds. Scooter loops are loaded only on first ride to save memory. */
 	public prepare(): void {
 		const graph = this.getGraph();
 
 		if (graph && !this.loading) {
-			void this.load(graph.context);
+			this.loading = true;
+			void this.load(graph.context, (Object.keys(Levels) as Name[]).filter(name => !ScooterFiles.includes(name)));
 		}
 	}
 
@@ -197,9 +205,85 @@ export default class DriveSounds {
 		this.playing = {source, gain, level: clip.gain};
 	}
 
-	/** Into a truck or car: the door, then the engine */
-	public start(): void {
+	private startScooterLoop(name: Name): Playing {
+		const graph = this.getGraph();
+		const clip = this.clips.get(name);
+
+		if (!graph || !clip) {
+			return null;
+		}
+
+		const source = graph.context.createBufferSource();
+		const gain = graph.context.createGain();
+
+		source.buffer = clip.buffer;
+		source.loop = true;
+		gain.gain.value = 0;
+		source.connect(gain).connect(graph.out);
+		source.start();
+		return {source, gain, level: clip.gain};
+	}
+
+	private stopScooterLoop(playing: Playing): void {
+		if (!playing) {
+			return;
+		}
+
+		const {source, gain} = playing;
+		const now = source.context.currentTime;
+
+		gain.gain.cancelScheduledValues(now);
+		gain.gain.setTargetAtTime(0, now, 0.05);
+		source.onended = (): void => gain.disconnect();
+		source.stop(now + Fade);
+	}
+
+	private updateScooter(seconds: number, speed: number, throttle: number, handbrake: boolean, maxSpeed: number): void {
+		const graph = this.getGraph();
+
+		if (!graph) {
+			return;
+		}
+
+		if (!this.scooterLoading) {
+			this.scooterLoading = true;
+			void this.load(graph.context, ScooterFiles);
+		}
+
+		const mix = stepScooterMix(this.scooterRpm, {speed, throttle, handbrake}, maxSpeed, seconds);
+
+		this.scooterRpm = mix.rpm;
+
+		if (!this.scooterStarted && (this.clips.has('scooter_idle_loop') || this.clips.has('scooter_drive_loop'))) {
+			this.scooterStarted = true;
+			this.shot('scooter_start');
+		}
+
+		this.scooterIdle = this.scooterIdle ?? this.startScooterLoop('scooter_idle_loop');
+		this.scooterDrive = this.scooterDrive ?? this.startScooterLoop('scooter_drive_loop');
+
+		const set = (playing: Playing, gain: number, rate: number): void => {
+			if (!playing) {
+				return;
+			}
+
+			const now = playing.source.context.currentTime;
+
+			playing.gain.gain.setTargetAtTime(playing.level * gain, now, 0.08);
+			playing.source.playbackRate.setTargetAtTime(rate, now, 0.08);
+		};
+
+		// If just one recording arrived it still follows the throttle, instead of fading to silence.
+		set(this.scooterIdle, this.scooterDrive ? mix.idleGain : 0.8, mix.idleRate);
+		set(this.scooterDrive, this.scooterIdle ? mix.driveGain : 0.8, mix.driveRate);
+	}
+
+	/** Into a truck/car or onto a scooter. The scooter has no door clunk or gear shifts. */
+	public start(scooter: boolean = false): void {
 		this.driving = true;
+		this.scooter = scooter;
+		this.scooterStarted = false;
+		this.scooterRpm = 0;
 		this.state = {voice: 'truck_start', age: 0};
 		this.prepare();
 	}
@@ -212,6 +296,19 @@ export default class DriveSounds {
 		this.driving = false;
 		this.fadeOut();
 
+		if (this.scooter) {
+			this.stopScooterLoop(this.scooterIdle);
+			this.stopScooterLoop(this.scooterDrive);
+			this.scooterIdle = null;
+			this.scooterDrive = null;
+
+			if (isGettingOut && this.scooterStarted) {
+				this.shot('scooter_stop');
+			}
+
+			return;
+		}
+
 		if (isGettingOut) {
 			this.shot('truck_stop_clunk');
 			this.shot('door_clunk_2', 0.35);
@@ -219,12 +316,31 @@ export default class DriveSounds {
 	}
 
 	public update(seconds: number, speed: number, throttle: number, handbrake: boolean, maxSpeed: number): void {
-		// the first files are still on their way
-		if (!this.driving || !this.clips.has('truck_start') || !this.clips.has('truck_idle_loop')) {
+		if (!this.driving) {
 			return;
 		}
 
 		this.screechWait -= seconds;
+
+		if (this.scooter) {
+			this.updateScooter(seconds, speed, throttle, handbrake, maxSpeed);
+		} else {
+			this.updateTruck(seconds, speed, throttle, handbrake, maxSpeed);
+		}
+
+		const isHardBraking = (handbrake || throttle * speed < -0.5 * Math.abs(speed)) && Math.abs(speed) > 8 && !this.skid;
+
+		if (isHardBraking && this.screechWait <= 0) {
+			this.screechWait = 2;
+			this.shot('tire_screech');
+		}
+	}
+
+	private updateTruck(seconds: number, speed: number, throttle: number, handbrake: boolean, maxSpeed: number): void {
+		// The first files are still on their way.
+		if (!this.clips.has('truck_start') || !this.clips.has('truck_idle_loop')) {
+			return;
+		}
 
 		if (!this.playing) {
 			this.shot('door_clunk_1');
@@ -241,16 +357,9 @@ export default class DriveSounds {
 		this.state = next;
 
 		if (this.playing) {
-			const rate = next.voice === 'truck_drive_loop' ? 0.85 + 0.35 * Math.min(1, Math.abs(speed) / maxSpeed) : 1;
+			const rate = next.voice === 'truck_drive_loop' ? 0.85 + 0.35 * Math.min(1, Math.abs(speed) / (maxSpeed || 1)) : 1;
 
 			this.playing.source.playbackRate.setTargetAtTime(rate, this.playing.source.context.currentTime, 0.1);
-		}
-
-		const isHardBraking = (handbrake || throttle * speed < -0.5 * Math.abs(speed)) && Math.abs(speed) > 8 && !this.skid;
-
-		if (isHardBraking && this.screechWait <= 0) {
-			this.screechWait = 2;
-			this.shot('tire_screech');
 		}
 	}
 }

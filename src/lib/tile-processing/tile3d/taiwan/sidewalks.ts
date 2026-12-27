@@ -51,8 +51,23 @@ export interface Paving {
 	walks: Point[][];
 	/** Closed outlines of concrete */
 	yards: Point[][];
+	/** Closed outlines of paving stones where concrete would be: before shops, offices, public buildings (forecourts.ts) */
+	tiled: Point[][];
 	/** Places along the edge of the road which face its other half */
 	medians: Point[];
+}
+
+/** A place where concrete or paving stones go: at the edge of the road, looking away from it */
+export interface Forecourt {
+	x: number;
+	z: number;
+	nx: number;
+	nz: number;
+	/** From the edge of the road to where the paving ends */
+	depth: number;
+	roadClass: string;
+	/** Its number among `buildings`, -1 without a house */
+	building: number;
 }
 
 interface Segment {
@@ -66,6 +81,7 @@ interface Wall {
 	b: Point;
 	/** The edge of a park, a field or water: there is no forecourt beyond it */
 	isLand: boolean;
+	building: number;
 }
 
 interface Sample {
@@ -77,6 +93,8 @@ interface Sample {
 	nz: number;
 	/** From the edge to the first wall, Infinity without one */
 	wall: number;
+	/** Whose wall that is, -1 without one */
+	building: number;
 	shoulder: number;
 	/** A park, a field or water begins within reach */
 	isLand: boolean;
@@ -190,16 +208,17 @@ function takeSamples(
 			];
 			let wall = Infinity;
 			let land = Infinity;
+			let building = -1;
 			let isMedian = false;
 			let isBlocked = x < 0 || z < 0 || x > size || z > size;
 
-			for (const {a, b, isLand} of walls.find(...box)) {
+			for (const {a, b, isLand, building: owner} of walls.find(...box)) {
 				const hit = getHit(x, z, nx, nz, a, b);
 
 				if (isLand) {
 					land = Math.min(land, hit);
-				} else {
-					wall = Math.min(wall, hit);
+				} else if (hit < wall) {
+					[wall, building] = [hit, owner];
 				}
 			}
 
@@ -222,6 +241,7 @@ function takeSamples(
 			samples.push({
 				x, z, nx, nz, isBlocked, isTown: isUrban(x, z), shoulder: 0, isLand: land <= reach,
 				wall: wall <= reach && wall <= land ? wall : Infinity,
+				building: wall <= reach && wall <= land ? building : -1,
 				isMedian
 			});
 		}
@@ -249,6 +269,7 @@ function fillIn(samples: Sample[]): void {
 		if (last >= 0 && i - last > 1 && (i - last) * Step <= MaxGap + Step) {
 			for (let k = last + 1; k < i; k++) {
 				samples[k].wall = samples[last].wall + (samples[i].wall - samples[last].wall) * (k - last) / (i - last);
+				samples[k].building = samples[k - last < i - k ? last : i].building;
 			}
 		}
 
@@ -266,7 +287,10 @@ function fillIn(samples: Sample[]): void {
 				const corner = samplesToCorner.slice(last + 1, i);
 
 				if (corner.every(({isLand, isMedian}) => !isLand && !isMedian)) {
-					corner.forEach(s => s.wall = samplesToCorner[last].wall);
+					corner.forEach(s => {
+						s.wall = samplesToCorner[last].wall;
+						s.building = samplesToCorner[last].building;
+					});
 				}
 			}
 		});
@@ -275,18 +299,20 @@ function fillIn(samples: Sample[]): void {
 
 /**
  * `roads` has every road and path, `buildings` and `land` (parks, fields, water) closed outlines.
- * `isUrban` says where a main road gets a sidewalk even without houses right beside it
+ * `isUrban` says where a main road gets a sidewalk even without houses right beside it,
+ * `isTiled` where paving stones take the place of concrete
  */
 export default function getPaving(
 	roads: TownRoad[],
 	buildings: Point[][],
 	land: Point[][],
 	size: number,
-	isUrban: (x: number, z: number) => boolean
+	isUrban: (x: number, z: number) => boolean,
+	isTiled: (place: Forecourt) => boolean = (): boolean => false
 ): Paving {
 	const segments = new Grid<Segment>();
 	const walls = new Grid<Wall>();
-	const paving: Paving = {walks: [], yards: [], medians: []};
+	const paving: Paving = {walks: [], yards: [], tiled: [], medians: []};
 
 	for (const road of roads) {
 		road.points.slice(1).forEach((b, i) => {
@@ -296,9 +322,9 @@ export default function getPaving(
 	}
 
 	for (const [outlines, isLand] of <const>[[buildings, false], [land, true]]) {
-		for (const outline of outlines) {
-			outline.slice(1).forEach((b, i) => walls.addAround({a: outline[i], b, isLand}, [outline[i], b], 0));
-		}
+		outlines.forEach((outline, building) => {
+			outline.slice(1).forEach((b, i) => walls.addAround({a: outline[i], b, isLand, building}, [outline[i], b], 0));
+		});
 	}
 
 	const getKey = ({points}: TownRoad): string => [points[0], points[points.length - 1]].flat().map(Math.round).join();
@@ -334,7 +360,22 @@ export default function getPaving(
 			const getYardEnd = ({wall, shoulder}: Sample): number => wall < Infinity ? wall + UnderWall : shoulder;
 
 			for (const run of getRuns(samples, sample => !sample.isBlocked && !sample.isMedian && getYardEnd(sample) > 0)) {
-				paving.yards.push(...pave(samples, run, i => Math.max(0, getWalkEnd(i) - 0.1), i => getYardEnd(samples[i])));
+				const tiled = run.map(i => {
+					const {x, z, nx, nz, building} = samples[i];
+
+					return isTiled({x, z, nx, nz, building, depth: getYardEnd(samples[i]), roadClass: road.roadClass});
+				});
+
+				// Cut where the material changes; the two pieces share the place of the cut
+				for (let from = 0, to = 1; to < run.length; to++) {
+					if (to === run.length - 1 || tiled[to] !== tiled[from]) {
+						(tiled[from] ? paving.tiled : paving.yards).push(...pave(
+							samples, run.slice(from, to + 1),
+							i => Math.max(0, getWalkEnd(i) - 0.1), i => getYardEnd(samples[i])
+						));
+						from = to;
+					}
+				}
 			}
 
 			if (walkWidth === 0) {

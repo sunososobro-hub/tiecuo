@@ -42,6 +42,20 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 水泥 | 只在房子四周和路邊約 1 公尺內，外面用土和碎石帶過去，約 5 公尺內回到一般地面 |
 | 圖上的公園、農田、空地 | 邊緣前後各 2.5 公尺是破碎的（停車場、柏油地各 1 公尺），不是直線。球場、水、人行地面照舊 |
 
+### 房子前和路邊：路磚還是水泥
+
+全台（#465）。人行道後面到房子牆腳那一片，依序判定，前面有答案就停：
+
+| 順序 | 看什麼 | 結果 |
+|---|---|---|
+| 1 | 房子自己的指定（config `ground` 或 `surface`，只認 `paving_stones`、`concrete`） | 照指定 |
+| 2 | 貼著圖上**單獨畫的**人行道（順著路的步道線）或廣場，2 公尺內 | 路磚。遊戲自己推的人行道帶、道路上的 `sidewalk` 標籤不算 |
+| 3 | 街區用途：房子周圍 60 公尺內的建物面積，商業＋公共過半且滿 1000 平方公尺＝商業區；住家過半＝住宅區 | 商業區路磚，住宅區水泥 |
+| 4 | 建物本身：商業、辦公、零售、旅館或公共建築，且佔地 400 平方公尺以上（`residential`、`living_street` 巷子跳過這步） | 路磚 |
+| 5 | 都不明 | 水泥 |
+
+圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
+
 混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
 
 碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`（舊引擎是 `projected.frag` 的 `wearRoad`，沒有下面的舊化）。路口見「標線」。

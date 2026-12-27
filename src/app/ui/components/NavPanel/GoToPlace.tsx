@@ -141,12 +141,12 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 			</div>
 			<div role='status' className={styles.goto__error}>{isGoing && isSlow ? '地圖還在載，請再等一下…' : error}</div>
 			{places.length > 0 && <div className={styles.goto__places}>
+				<small>地名資料 © OpenStreetMap</small>
 				{places.map(({id, lat, lon, name}) => (
 					<button key={id} type='button' onClick={(): void => {
 						travel(lat, lon);
 					}}>{name}</button>
 				))}
-				<small>地名資料 © OpenStreetMap</small>
 			</div>}
 		</form>
 	);

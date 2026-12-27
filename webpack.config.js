@@ -13,6 +13,8 @@ const COMMIT_BRANCH = process.env.COOLIFY_BRANCH || process.env.GITHUB_REF_NAME 
 const VERSION = require('./package.json').version;
 // shown on screen: day of the commit in Taiwan and its short hash, for example "12-25 · a1b2c3d"
 const COMMIT_DAY = new Date(childProcess.execSync('git log -1 --format=%ct').toString() * 1000 + 8 * 3600e3).toISOString().slice(5, 10);
+// when this build was made, Taiwan time: 關於 shows it
+const BUILD_DATE = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -62,6 +64,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
+				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)
+				{from: './package.json', to: path.resolve(__dirname, 'build/version.json'), transform: () => JSON.stringify({commit: COMMIT_SHA, date: BUILD_DATE})},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({
 					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`)
@@ -75,7 +79,8 @@ module.exports = (env, argv) => ([{
 		new DefinePlugin({
 			COMMIT_SHA: JSON.stringify(COMMIT_SHA),
 			COMMIT_BRANCH: JSON.stringify(COMMIT_BRANCH),
-			VERSION: JSON.stringify(VERSION)
+			VERSION: JSON.stringify(VERSION),
+			BUILD_DATE: JSON.stringify(BUILD_DATE)
 		})
 	],
 	module: {

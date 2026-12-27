@@ -153,6 +153,10 @@
 | `hands_human_grip` | 第一人稱的手（握拳拿東西） | `styles/modern/realistic/characters/hands_human_grip.glb` |
 | `hands_human_trigger` | 第一人稱的手（食指扣扳機） | `styles/modern/realistic/characters/hands_human_trigger.glb` |
 | `hands_human_support` | 第一人稱的手（托著槍管前段） | `styles/modern/realistic/characters/hands_human_support.glb` |
+| `hands_glove_work` | 第一人稱的手套（工地粗工手套） | `styles/modern/realistic/characters/hands_glove_work.glb` |
+| `hands_glove_work_grip` | 第一人稱的手套（握拳） | `styles/modern/realistic/characters/hands_glove_work_grip.glb` |
+| `hands_glove_work_trigger` | 第一人稱的手套（扣扳機） | `styles/modern/realistic/characters/hands_glove_work_trigger.glb` |
+| `hands_glove_work_support` | 第一人稱的手套（托槍管） | `styles/modern/realistic/characters/hands_glove_work_support.glb` |
 
 ## 武器（5）
 

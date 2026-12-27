@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
-import {RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
+import {RoomLowest, RoomReach, RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
 const Size = RoomSize;
@@ -81,6 +81,18 @@ export default class BuiltUpLand {
 		const at = (i: number, j: number): number => data[(this.slotOf.get(tile) * Size * Size + i * Size + j) * 2];
 
 		return ((at(r, c) * (1 - v) + at(r, c + 1) * v) * (1 - u) + (at(r + 1, c) * (1 - v) + at(r + 1, c + 1) * v) * u) / 255;
+	}
+
+	/** The room of the wood at a place, see forestRoom.ts; null where the tile is not there. For ?debug */
+	public getRoom(tile: Tile, north: number, east: number): number | null {
+		if (!this.slotOf.has(tile)) {
+			return null;
+		}
+
+		const [row, column] = [north, east].map(v => Math.max(0, Math.min(Size - 1, Math.round(v * (Size - Padding * 2) + Padding - 0.5))));
+		const green = this.texture.image.data[(this.slotOf.get(tile) * Size * Size + row * Size + column) * 2 + 1];
+
+		return green / 255 * (RoomReach - RoomLowest) + RoomLowest;
 	}
 
 	/** @param originX first tile of the map, from `TerrainSystem.maskOrigin` */

@@ -1,3 +1,4 @@
+import {pickMode} from "~/app/three/pickMode";
 import ControlsNavigator from "./ControlsNavigator";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "../Config";
@@ -543,7 +544,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	private clickEvent(e: MouseEvent): void {
 		if (this.walkState !== 'placing') {
-			this.lockPointer();
+			// ?debug: a click shows the material of the ground (#458), and the mouse stays free for the next one
+			if (!pickMode.isOn) {
+				this.lockPointer();
+			}
 		} else if (Math.hypot(e.clientX - this.pressPoint.x, e.clientY - this.pressPoint.y) <= ClickSlop) {
 			this.drop(e.clientX, e.clientY);
 		}
@@ -551,10 +555,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Stands on the ground seen at this point of the screen */
 	public drop(clientX: number, clientY: number): void {
-		if (!this.isEnabled) {
-			return;
-		}
+		const point = this.isEnabled ? this.pickGround(clientX, clientY) : null;
 
+		// A click on a roof or a wall puts the person next to the house, not inside it
+		if (point) {
+			this.standAt(point.x, point.z);
+		}
+	}
+
+	/** Where the ground, or a house, is seen at this point of the screen */
+	public pickGround(clientX: number, clientY: number): Vec3 | null {
 		const rect = this.element.getBoundingClientRect();
 		const tan = Math.tan(MathUtils.toRad(this.camera.effectiveFov) / 2);
 		const sx = ((clientX - rect.left) / rect.width * 2 - 1) * tan * this.camera.aspect;
@@ -578,11 +588,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 				continue;
 			}
 
-			// A click on a roof or a wall puts the person next to the house, not inside it
-			this.standAt(point.x, point.z);
-
-			return;
+			return point;
 		}
+
+		return null;
 	}
 
 	private lockPointer(): void {

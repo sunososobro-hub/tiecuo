@@ -16,6 +16,7 @@ import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSyst
 import UISystemState from "~/app/ui/UISystemState";
 import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 import UIActions from "~/app/ui/UIActions";
+import {pickMode} from "~/app/three/pickMode";
 
 const FPSUpdateInterval = 0.4;
 // Not 'mapTimeMode': under that name every visit so far has stored the fixed morning, asked for or not
@@ -136,6 +137,11 @@ export default class UISystem extends System {
 				return this.systemManager.getSystem(ControlsSystem).getCurrentStateHash();
 			},
 			getDebugTools: () => this.systemManager.getSystem(PeopleSystem)?.debugTools ?? null,
+			pickGround: (clientX: number, clientY: number) =>
+				pickMode.renderer?.pickGround(clientX, clientY) ?? null,
+			clearGroundPick: () => pickMode.renderer?.clearGroundPick(),
+			setGroundPicking: (isOn: boolean) => pickMode.isOn = isOn && pickMode.renderer !== null,
+			isGroundPicking: () => pickMode.isOn,
 			getViewpoint: () => {
 				const controls = this.systemManager.getSystem(ControlsSystem);
 

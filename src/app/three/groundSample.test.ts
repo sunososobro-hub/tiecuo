@@ -1,0 +1,24 @@
+import {findTriangle, groundKindAt, noise} from './groundSample';
+
+const triangle = (height: number, id: number): {position: number[]; normalId: number[]} => ({
+	position: [0, height, 0, 10, height, 0, 0, height, 10],
+	normalId: [0, 0, 0, id, 0, 0, 0, id, 0, 0, 0, id]
+});
+
+describe('what lies at a place', () => {
+	it('takes the last of flat things and the raised one over them', () => {
+		expect(findTriangle([triangle(0, 3), triangle(0, 1)], 2, 2).id).toBe(1);
+		expect(findTriangle([triangle(0.15, 39), triangle(0, 16)], 2, 2).id).toBe(39);
+		expect(findTriangle([triangle(0, 3)], 9, 9)).toBeNull();
+		expect(findTriangle([triangle(0, 3), triangle(0, 1)], 2, 2, id => id !== 1).id).toBe(3);
+	});
+
+	it('tells the ground underneath apart', () => {
+		expect(groundKindAt(5, 5, 0, 0, 0)).toBe('natural');
+		expect(groundKindAt(5, 5, 1, 0, 0)).toBe('apron');
+		expect(groundKindAt(5, 5, 0, 2, 0)).toBe('steep');
+		expect(groundKindAt(5, 5, 0, 0, 10)).toBe('forest');
+		expect(noise(-3.5, 7.25)).toBeGreaterThanOrEqual(0);
+		expect(noise(-3.5, 7.25)).toBeLessThanOrEqual(1);
+	});
+});

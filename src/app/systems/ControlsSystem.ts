@@ -390,6 +390,12 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.drop(clientX, clientY);
 	}
 
+	/** Null from the whole map, where no ground is seen near enough */
+	public pickGround(clientX: number, clientY: number): Vec3 | null {
+		return this.activeNavigator === this.freeNavigator && this.freeNavigator.walkState !== 'placing' ?
+			this.freeNavigator.pickGround(clientX, clientY) : null;
+	}
+
 	private clickEvent(e: MouseEvent): void {
 		if (
 			this.mode === NavigationMode.Ground &&

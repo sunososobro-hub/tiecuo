@@ -39,10 +39,19 @@ import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineCho
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
-import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {FringeFlag, getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import resources from '~/resources/resources.json';
+import type {ResourceJSON} from "~/app/world/ResourceLoader";
+import libraryTextures from '~/resources/libraryTextures.json';
 import TilePages, {Lot} from "~/app/three/TilePages";
 import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
+import {isDebugMode} from "~/app/debug";
+import {setHighlight} from "~/app/three/materialPick";
+import {pickMode} from "~/app/three/pickMode";
+import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
+import {findTriangle, GroundArrays, groundKindAt} from "~/app/three/groundSample";
 import {
 	GroundLayout, GroundOwner, Nobody, packGround, WaterLayout
 } from "~/app/three/vertexPacking";
@@ -89,6 +98,20 @@ const LandPictures = [
 	'concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse',
 	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
+
+/** What ?debug tells of a spot of the ground (#458) */
+export interface GroundInfo {
+	name: string;
+	places: string[];
+	textures: (TextureUse & {file: string})[];
+}
+
+/** The file of the parts library that is drawn for a name of resources.json */
+function getLibraryFile(name: string): string {
+	const {url} = (resources as ResourceJSON)[name];
+
+	return (libraryTextures.files as Record<string, string>)[url] ?? url;
+}
 
 /** A tile in the picture. Its houses are a mesh of their own, its ground lies in the pages all tiles share, see `TilePages` */
 interface TileMeshes {
@@ -272,7 +295,74 @@ export default class ThreeRenderSystem extends System {
 		return `three ${this.backendName} · 畫質${this.quality.level.name} · ${render.drawCalls} 次 · ${(render.triangles / 1e6).toFixed(1)} 百萬面`;
 	}
 
+	/** ?debug (#458): the material of the ground seen at a point of the screen, and all ground of it lights up */
+	public pickGround(clientX: number, clientY: number): GroundInfo | null {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const point = controls.pickGround(clientX, clientY);
+
+		if (!point) {
+			return null;
+		}
+
+		const material = this.getGroundMaterial(point.x, point.z);
+
+		if (!material) {
+			return null;
+		}
+
+		setHighlight(material);
+
+		return {
+			name: material.name,
+			places: material.places,
+			textures: getTextureUses(material).map(use => ({...use, file: getLibraryFile(use.texture)}))
+		};
+	}
+
+	public clearGroundPick(): void {
+		setHighlight(null);
+	}
+
+	private getGroundMaterial(x: number, z: number): ReturnType<typeof findByTextureId> {
+		for (const [tile, {ground}] of this.tiles) {
+			const north = (x - tile.position.x) / Config.TileSize;
+			const east = (z - tile.position.z) / Config.TileSize;
+
+			if (north < 0 || north >= 1 || east < 0 || east >= 1) {
+				continue;
+			}
+
+			const arrays: GroundArrays[] = ground.map(({pages, lot}) => ({
+				position: pages.getArray(lot, 'position'), uv: pages.getArray(lot, 'uv'), normalId: pages.getArray<Uint8Array>(lot, 'normalId')
+			}));
+			// The ragged edge of an area is there only in its middle, see `isOutsideFringe`
+			const hit = findTriangle(arrays, x - tile.position.x, z - tile.position.z,
+				(id, u) => id < FringeFlag || id === ProjectedTextures.Shore || Math.abs(u * 2 - 1) < 0.5);
+
+			if (hit) {
+				return findByTextureId(hit.id);
+			}
+
+			const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+			const height = (dx: number, dz: number): number => heights.getHeightGlobalInterpolated(x + dx, z + dz, true) ?? 0;
+			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
+			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
+
+			return findByTerrain(groundKindAt(
+				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
+				this.builtUp.getUsage(tile, north, east), slope, this.builtUp.getRoom(tile, north, east) ?? 0
+			));
+		}
+
+		return null;
+	}
+
 	private createPictures(): void {
+		if (isDebugMode) {
+			pickMode.isOn = true;
+			pickMode.renderer = this;
+		}
+
 		const phone = isPhone();
 		const size = phone ? 256 : 512;
 		const anisotropy = phone ? 4 : 8;

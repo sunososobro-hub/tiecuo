@@ -9,6 +9,7 @@ import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
@@ -65,6 +66,7 @@ const SettingsModalPanel: React.FC<{
 				</ModalCategory>
 				<ModalCategory label={'聲音'}>
 					<SoundVolumes key={volumeResets}/>
+					<RadioSetting key={`radio${volumeResets}`}/>
 				</ModalCategory>
 				<ModalCategory label={'畫面'}>
 					{
@@ -84,6 +86,7 @@ const SettingsModalPanel: React.FC<{
 						(): void => {
 							actions.resetSettings();
 							resetVolumes();
+							resetRadioVolume();
 							setVolumeResets(volumeResets + 1);
 						}
 					]}

@@ -3,7 +3,7 @@ import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedR
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
-import Places from "./Places";
+import Places, {getPageSize} from "./Places";
 import {packGround} from "./vertexPacking";
 import PictureQuality, {PictureLevels} from "./PictureQuality";
 import SettingsContainer from "~/app/settings/SettingsContainer";
@@ -225,4 +225,12 @@ test('only water gets its flow, and still water where nothing is known', () => {
 		.toEqual([255, 1, 128, 128, 129, 130, 131, 128, 128, 128, 128, 128]);
 	expect(Array.from(packGround(data, {...run, kind: GroundKind.Water}, 1).flow)).toEqual(Array(12).fill(128));
 	expect(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Road}, 1).flow).toBeUndefined();
+});
+
+test('a phone leaves less room in the pages of the ground', () => {
+	// a computer: as it always was
+	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 262144, 300000]);
+	expect([getPageSize(0, 300, true), getPageSize(4096, 300, true), getPageSize(12288, 300, true)]).toEqual([4096, 4096, 12288]);
+	expect(getPageSize(1e6, 300, true)).toBe(65536);
+	expect(getPageSize(0, 90000, true)).toBe(90000);
 });

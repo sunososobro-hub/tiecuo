@@ -1,10 +1,7 @@
 import * as THREE from 'three/webgpu';
-import Places from "~/app/three/Places";
+import {savesMemory} from "~/app/three/engineChoice";
+import Places, {getPageSize} from "~/app/three/Places";
 import {Nobody, VertexArrays} from "~/app/three/vertexPacking";
-
-/** Vertices of one page: 7 MB. A tile has up to a few hundred thousand on the ground */
-const PageSize = 2 ** 18;
-const FirstPageSize = 2 ** 16;
 
 export interface PageOptions {
 	material: any;
@@ -55,7 +52,7 @@ export default class TilePages {
 		}
 
 		if (start < 0) {
-			page = this.createPage(Math.max(count, this.pages.length === 0 ? FirstPageSize : PageSize));
+			page = this.createPage(getPageSize(this.pages.reduce((sum, {places}) => sum + places.size, 0), count, savesMemory));
 			start = page.places.take(count);
 		}
 

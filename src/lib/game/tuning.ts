@@ -95,7 +95,7 @@ const Ranges = {
 		glassGlow: [0.7, 0, 2],
 		streetLampPower: [90, 0, 400],
 		streetPoolStrength: [0.28, 0, 1],
-		flashlightPower: [60, 0, 400],
+		flashlightPower: [25, 0, 400],
 		sun: [1, 0, 3],
 		moon: [1, 0, 3],
 		fill: [1, 0, 3],

@@ -289,6 +289,11 @@ export default class PeopleSystem extends System {
 	private postNote: string = '';
 	private readonly health = createHealth();
 	private outbreak: Outbreak = null;
+	/** For the performance record: the simulated herd, including those outside the camera's view. */
+	public get activeZombieCount(): number | null {
+		return hasDead(Menu.mode) ? this.outbreak?.herd.length ?? null : 0;
+	}
+
 	private readonly streak = new RunStreak();
 	/** ?debug&clock= */
 	private askedClock: number = null;

@@ -7,7 +7,7 @@ let describeMore: () => string[] = () => [];
 /** Always on (#603). What a frame spends its time on, by name: docs/engine-three.md */
 const timing = new PerfRecord({
 	title: '鐵皮末日',
-	stateNames: ['動作', '日夜', '地圖', '畫質'],
+	stateNames: ['動作', '日夜', '地圖', '活動殭屍數', '畫質'],
 	states: (): string[] => [...describe(), quality || '還沒定'],
 	extra: (): string[] => describeMore()
 });

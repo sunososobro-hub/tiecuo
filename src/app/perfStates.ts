@@ -7,6 +7,7 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import FrameMeter from "~/app/FrameMeter";
 import {describeTiming} from "~/app/three/timing";
 import {isGun} from "~/lib/game/fight";
+import {zombieLoad} from "~/lib/game/zombieLoad";
 
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
@@ -44,7 +45,8 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 		getAction(),
 		// it points down from the sun
 		systems.getSystem(MapTimeSystem)?.sunDirection?.y > 0 ? '晚上' : '白天',
-		(getEngine() as Engine)?.isBuilding ? '補地圖中' : '地圖補完'
+		(getEngine() as Engine)?.isBuilding ? '補地圖中' : '地圖補完',
+		zombieLoad(systems.getSystem(PeopleSystem)?.activeZombieCount ?? null)
 	], () => {
 		const engine = getEngine() as Engine;
 

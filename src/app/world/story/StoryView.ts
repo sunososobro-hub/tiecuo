@@ -57,6 +57,13 @@ export default class StoryView {
 	public onSwitch: () => void = () => {};
 	/** The button or K: a full magazine (#550) */
 	public onReload: () => void = () => {};
+	/** One push against those that have hold: the big button or the space bar (#543) */
+	public onStruggle: () => void = () => {};
+	/** The button after one has died */
+	public onAgain: () => void = () => {};
+	private grip: {box: HTMLDivElement; done: HTMLDivElement} = null;
+	private again: HTMLButtonElement = null;
+	private health: {box: HTMLDivElement; fill: HTMLDivElement; text: HTMLSpanElement} = null;
 
 	/** Where a gun points: the middle of the picture */
 	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
@@ -168,6 +175,9 @@ export default class StoryView {
 		this.status.hidden = this.details.hidden = true;
 		this.desk.hide();
 		this.aim.style.display = this.ammo.style.display = this.hitMark.style.display = 'none';
+		this.showBody(null);
+		this.showHeld(null);
+		this.showAgain(false);
 
 		for (const key of this.keys) {
 			this.dock.hide(key);
@@ -190,6 +200,87 @@ export default class StoryView {
 		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => this.onSwing(), isAlive);
 		this.showAction('K', isAlive && canReload ? '換彈' : null, () => this.onReload());
 		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive);
+	}
+
+	/** Health and what is left of the raincoat, in the lower left corner; null when there is none to show */
+	public showBody(body: {hp: number; coat: number} | null): void {
+		if (!this.health) {
+			const phone = window.matchMedia('(pointer: coarse)').matches;
+			const box = StoryView.box(`left:12px;bottom:${phone ? 52 : 160}px;width:112px;padding:4px 8px 6px;background:#000a;color:#fff;font-size:12px`);
+			const text = document.createElement('span');
+			const bar = document.createElement('div');
+			const fill = document.createElement('div');
+			box.className = 'story-health';
+			bar.style.cssText = 'height:6px;border-radius:3px;background:#fff3;overflow:hidden';
+			fill.style.cssText = 'height:100%;background:#e0453a';
+			bar.append(fill);
+			box.append(text, bar);
+			this.health = {box, fill, text};
+		}
+
+		this.health.box.style.display = body ? 'block' : 'none';
+
+		if (body) {
+			this.health.fill.style.width = `${Math.ceil(body.hp * 100)}%`;
+			StoryView.write(this.health.text, `血量　${body.coat > 0 ? `雨衣 ${body.coat}` : '雨衣破了'}`);
+		}
+	}
+
+	/** @param done how far one has got at shaking them off, 0 to 1; null when nobody has hold */
+	public showHeld(done: number | null): void {
+		if (done === null) {
+			if (this.grip) {
+				this.grip.box.style.display = 'none';
+			}
+
+			return;
+		}
+
+		if (!this.grip) {
+			const box = StoryView.box('left:min(50%, calc(100% - 270px));bottom:22%;transform:translateX(-50%);z-index:40;text-align:center;padding:0;color:#fff;text-shadow:0 1px 3px #000;font-weight:700');
+			const button = document.createElement('button');
+			const bar = document.createElement('div');
+			const fill = document.createElement('div');
+			box.className = 'story-held';
+			button.textContent = window.matchMedia('(pointer: coarse)').matches ? '掙脫' : '掙脫（空白鍵）';
+			button.style.cssText = 'pointer-events:auto;touch-action:none;width:132px;height:132px;border-radius:50%;border:3px solid #fff;background:#a3301fdd;color:#fff;font:700 18px sans-serif;cursor:pointer';
+			bar.style.cssText = 'height:8px;margin-top:8px;border-radius:4px;background:#0008;overflow:hidden';
+			fill.style.cssText = 'height:100%;background:#ffd23a';
+			bar.append(fill);
+			box.append('被抓住了！連按掙脫', document.createElement('br'), button, bar);
+			Partmoor.guardTouch([button], {during: 'walking'});
+			Partmoor.press(button, {down: () => this.onStruggle()});
+			window.addEventListener('keydown', e => {
+				if (e.code === 'Space' && box.style.display !== 'none') {
+					e.preventDefault();
+
+					if (!e.repeat) {
+						this.onStruggle();
+					}
+				}
+			});
+			this.grip = {box, done: fill};
+		}
+
+		this.grip.box.style.display = 'block';
+		this.grip.done.style.width = `${Math.round(done * 100)}%`;
+	}
+
+	public showAgain(isShown: boolean): void {
+		if (!this.again) {
+			if (!isShown) {
+				return;
+			}
+
+			this.again = document.createElement('button');
+			this.again.className = 'story-again';
+			this.again.textContent = '重來一局';
+			this.again.style.cssText = 'position:fixed;z-index:40;left:50%;top:60%;transform:translateX(-50%);padding:16px 34px;border-radius:14px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 20px sans-serif;cursor:pointer';
+			this.again.addEventListener('click', () => this.onAgain());
+			document.body.appendChild(this.again);
+		}
+
+		this.again.style.display = isShown ? 'block' : 'none';
 	}
 
 	/** Hit, head shot and felled each look their own way */

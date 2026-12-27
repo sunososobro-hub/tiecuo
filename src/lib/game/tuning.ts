@@ -26,7 +26,17 @@ const Ranges = {
 		rifleBody: [2, 1, 12],
 		pistolMag: [6, 1, 30],
 		rifleMag: [10, 1, 60],
-		reloadSeconds: [1.5, 0.2, 10]
+		reloadSeconds: [1.5, 0.2, 10],
+		// being taken hold of and bitten (#543)
+		lungeSeconds: [0.6, 0.1, 3],
+		struggleSeconds: [3, 0.5, 15],
+		escapePresses: [6, 1, 40],
+		coatBlocks: [2, 0, 10],
+		biteDamage: [0.25, 0.01, 1],
+		shoveStagger: [2, 0.2, 10],
+		grabSafe: [1, 0, 10],
+		regenDelay: [20, 0, 600],
+		regenSeconds: [100, 5, 3600]
 	},
 	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
 	start: {
@@ -104,7 +114,7 @@ const MaterialRanges = {
 	hands: Rough
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'escapePresses', 'coatBlocks'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

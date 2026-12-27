@@ -9,6 +9,7 @@ import {readWho, Who} from "./who";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 import {Tuning} from "./tuning";
+import type {Body} from "./grapple";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -27,6 +28,8 @@ export interface Game {
 	taken: SupplyLedger['taken'];
 	/** The wound (#4); games saved before it have none */
 	health?: Health;
+	/** Health and raincoat (#543); games saved before them have both whole */
+	body?: Body;
 	/** Doors and windows at home are nailed shut (#24) */
 	boarded?: boolean;
 	/** The book of the outbreak (#5); games saved before it have none */
@@ -123,6 +126,8 @@ export function readGame(text: string | null): Game | null {
 			{wound: raw.health.wound, left: raw.health.left, medicine} :
 			{...createHealth(), medicine},
 		ledger: readLedger(raw.ledger),
+		...(isAmount(raw.body?.hp) && raw.body.hp > 0 && isAmount(raw.body.coat) ?
+			{body: {hp: Math.min(1, raw.body.hp), coat: Math.min(Tuning.game.coatBlocks, Math.floor(raw.body.coat))}} : {}),
 		home: {x: home.x, z: home.z},
 		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),

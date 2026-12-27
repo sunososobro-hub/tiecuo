@@ -2,7 +2,8 @@
 
 import {Who} from "../../lib/game/who";
 import {isDebugAddress} from "../../lib/game/debug";
-import type {GameMode} from "../../lib/game/mode";
+import {GameMode, StartPlaces} from "../../lib/game/mode";
+import {rollPlayer} from "../../lib/game/who";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -23,6 +24,28 @@ const wantsMenu = (): boolean => {
 	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
 };
 
+const AgainKey = 'tiecuo-again';
+
+/** The next load goes straight into a new zombie game (#543) */
+export function playZombieNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, '1');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
+const takeAgain = (): boolean => {
+	try {
+		const again = sessionStorage.getItem(AgainKey) === '1';
+		sessionStorage.removeItem(AgainKey);
+
+		return again;
+	} catch (e) {
+		return false;
+	}
+};
+
 class Menu {
 	/** True while the pages are over the game, which then waits */
 	public open: boolean = wantsMenu();
@@ -39,6 +62,12 @@ class Menu {
 		const {textures, engine, people} = this.loaded;
 
 		return textures * 0.3 + engine * 0.3 + people * 0.4;
+	}
+
+	public constructor() {
+		if (takeAgain()) {
+			this.close({who: rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+		}
 	}
 
 	public report(part: 'textures' | 'engine' | 'people', share: number): void {

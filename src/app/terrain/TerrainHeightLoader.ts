@@ -2,6 +2,7 @@ import TerrainHeightLoaderBitmap from "~/app/terrain/TerrainHeightLoaderBitmap";
 import Utils from "~/app/Utils";
 import Config from "~/app/Config";
 import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
+import {savesMemory} from "~/app/three/engineChoice";
 
 type AnyObject = any;
 
@@ -160,7 +161,10 @@ export default class TerrainHeightLoader {
 		const data = await OwnElevationFetcher.fetch(x, y, zoom);
 		const decoded = new TerrainHeightLoaderBitmap(data, 512, 512);
 
-		this.addBitmap(decoded, x, y, zoom, 0);
+		// only the ground of the old engine is drawn from the full size: a megabyte a tile
+		if (!savesMemory) {
+			this.addBitmap(decoded, x, y, zoom, 0);
+		}
 
 		for (let i = 0; i < downscaleTimes; i++) {
 			const tx = Math.floor(x / (2 ** i));

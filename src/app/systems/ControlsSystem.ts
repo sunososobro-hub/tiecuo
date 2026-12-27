@@ -388,6 +388,10 @@ export default class ControlsSystem extends System {
 		this.walkSounds.burst(hit);
 	}
 
+	public playGrab(): void {
+		this.walkSounds.grabbed();
+	}
+
 	/** Turns the walking person's eyes by so many pixels of a finger */
 	public dragView(dx: number, dy: number): void {
 		this.freeNavigator?.dragView(dx, dy);

@@ -1,4 +1,5 @@
 import '../../../partmoor/quality.js';
+import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {setTimingLabel} from "~/app/three/timing";
 
@@ -55,6 +56,13 @@ export default class PictureQuality {
 			...(storage && {storage}),
 			apply: index => this.set(index)
 		});
+
+		// after starts that never got into the game (#593) the setting has to wait
+		if (startRecord.isLight) {
+			this.quality.force(PictureLevels.length - 1);
+
+			return;
+		}
 
 		settings.onChange('quality', ({statusValue}) => {
 			if (statusValue === 'auto') {

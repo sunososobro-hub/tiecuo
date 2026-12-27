@@ -8,14 +8,14 @@ import getActionDock from "../world/story/ActionDock";
 import getVehicleSpec from "../vehicles/specs";
 import {
 	createDriveState, DriveState, findVehicle, getExitSpot, getFootprint, Pose, VehicleSpec
-} from "../vehicles/drive/drive";
+} from "../vehicles/drive";
 import {Ride} from "../controls/FreeControlsNavigator";
 import MathUtils from "~/lib/math/MathUtils";
 import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {ScooterInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
-// Any vehicle that is seen on the map can be got into, driven and left (#309). How that goes is in `vehicles/drive/`;
+// Any vehicle that is seen on the map can be got into, driven and left (#309). How that goes is partmoor's `drive`;
 // this is where this game's vehicles come from: the traffic, the parked scooters of the tiles and the ones left behind
 
 /** 估：離車身多近可以上車，公尺 */

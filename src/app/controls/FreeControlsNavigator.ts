@@ -21,7 +21,7 @@ import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
 import getWalkSpeed, {getKeyTurnSpeed, getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 import {
 	Depth, DriveState, getChaseCamera, getDriveInput, getDriverEye, getForwardYaw, stepDrive, VehicleSpec
-} from "~/app/vehicles/drive/drive";
+} from "~/app/vehicles/drive";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;

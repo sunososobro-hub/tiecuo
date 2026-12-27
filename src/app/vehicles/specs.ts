@@ -1,4 +1,4 @@
-import {VehicleSpec} from "~/app/vehicles/drive/drive";
+import {VehicleSpec} from "~/app/vehicles/drive";
 import {CarKinds} from "~/lib/game/cars";
 
 // How this game's vehicles drive and where one sits in them (#309). Speeds, turns and seats are all 估, guesses

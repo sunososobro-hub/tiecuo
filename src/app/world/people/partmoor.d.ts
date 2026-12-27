@@ -81,6 +81,48 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+interface PartmoorRole {
+	man: PartmoorMan;
+	/** The frame in which they were last asked for */
+	seen: number;
+	/** Lying on the ground for so many seconds; not set for those who stand */
+	down?: number;
+	holding?: boolean;
+}
+
+/** partmoor's `actors`: who is in the picture and in which state */
+interface PartmoorActors<T extends PartmoorRole> {
+	shown: T[];
+	near: number;
+	begin(): void;
+	put(who: object, options: {
+		bones: PartmoorPerson['bones']; style: string; tall?: number;
+		place: {x: number; y: number; z: number; turn: number; scale: number};
+	}): T;
+	hold(role: T, on: boolean, name: string | null, options?: Parameters<PartmoorMan['play']>[1], fade?: number): void;
+	fell(who: object, name: string, options?: Parameters<PartmoorMan['play']>[1]): void;
+	update(deltaTime: number, eye: {x: number; y: number; z: number}): void;
+}
+
+/** partmoor's `sit` */
+interface PartmoorSeat {
+	seatTop: number;
+	grip: [number, number, number];
+	gripRadius: number;
+	floor: number;
+	ankle: number[];
+}
+
+interface PartmoorSitPose {
+	tracks: Map<string, number[]>;
+	/** Takes a point of the resting head (1.70 m person) to the seat, metres */
+	head: (point: [number, number, number]) => [number, number, number];
+	headTurn: (direction: [number, number, number]) => [number, number, number];
+	/** Where the wrists and ankles came to be, metres: right and left */
+	wrists: [number, number, number][];
+	ankles: [number, number, number][];
+}
+
 interface PartmoorRandom {
 	(): number;
 	int(a: number, b: number): number;
@@ -88,7 +130,19 @@ interface PartmoorRandom {
 	fork(name: string): PartmoorRandom;
 }
 
+/** partmoor/loader.js */
+declare function loadPartmoor(game: string, options: {parts: string[]; keep?: boolean; pin?: string; local?: string}): Promise<typeof Partmoor>;
+
 declare const Partmoor: {
+	createActors<T extends PartmoorRole>(motion: PartmoorMotion, options?: {
+		getHeight?: (x: number, z: number) => number | null;
+		forget?: number; slopeReach?: number; lie?: number; sink?: number; sinkDepth?: number;
+	}): PartmoorActors<T>;
+	readStills(glb: ArrayBuffer, frames: Record<string, number>): Record<string, Map<string, number[]>[]>;
+	bakePose(person: PartmoorPerson, tracks: Map<string, number[]>): {position: Float32Array; normal: Float32Array};
+	shambleTracks(tracks: Map<string, number[]>): Map<string, number[]>;
+	sitPose(person: PartmoorPerson, seat: PartmoorSeat): PartmoorSitPose;
+	closeHands(person: PartmoorPerson, seat: PartmoorSeat): Float32Array;
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */

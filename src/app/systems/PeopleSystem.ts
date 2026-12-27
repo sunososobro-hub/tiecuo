@@ -3,16 +3,16 @@ import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
-import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
+import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadSkinPictures, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
 import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
-import maskedPicture from "../world/story/mask";
 import {HideBodyDistance} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
+import ModelLibrary from "~/app/world/ModelLibrary";
 import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
 import {describeStatus, HungryAt} from "../../lib/game/status";
 import {createStash, describeFirstDay, HomeRange} from "../../lib/game/stash";
@@ -24,7 +24,7 @@ import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rou
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
-import {findNearest} from "../../lib/game/ownPlaces";
+import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
@@ -33,25 +33,26 @@ import {
 } from "../../lib/game/debug";
 import {feedFamily, isHungry, parkingSpot, standingSpots, Table} from "../../lib/game/family";
 import {describeLife, Life, Who} from "../../lib/game/who";
-import {createStory, DAY, EVENTS, lineFor, LINES} from "../../street/story";
+import {createStory, DAY, lineFor, LINES} from "../../street/story";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
+import {createDeadVoices} from "../../lib/game/deadVoices";
 import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
-import deadPicture from "../world/dead/deadPicture";
 import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
-import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
+import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
 import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
 } from "../../lib/game/inspect";
+import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {nameOf, Sex} from "../../lib/game/names";
 import {armBone} from "../world/people/armWear";
 
@@ -83,16 +84,18 @@ const TalkDistance = 4;
 const TalkPause = 6;
 /** 身上這麼多乾糧，不在意的鄰居會笑你屯貨 */
 const Hoard = 4;
-/** Seconds into the first day when the careful ones start going home */
-const CarefulHome = EVENTS.find(e => e.event === 'careful_home').at;
+/** Seconds into the game when the careful ones start going home: a month in, at once */
+const CarefulHome = 0;
 /** 估：殭屍離這麼近，揮的按鈕才出來，公尺 */
 const FightRange = 8;
 /** 估：手上是槍，遠一點就出來 */
 const ShotRange = 45;
 /** 估：體力低於這個就一直寫出來 */
 const TiredAt = 40;
-/** Seconds into the story when the dead are in the streets */
-const DeadFrom = EVENTS.find(e => e.event === 'dead').at;
+/** One of the dead that is after something, this near in metres, has the player breathing faster */
+const ChasedWithin = 15;
+/** A cell the map did not answer for is asked again after this long, ms */
+const AskAgain = 10000;
 /** A step of the player faster than this is heard as walking, metres a second */
 const HeardSpeed = 0.5;
 
@@ -235,6 +238,7 @@ export default class PeopleSystem extends System {
 	private suspected: boolean = false;
 	/** The book of the outbreak, and the page of where the player is */
 	private ledger: Ledger = {};
+	private readonly cellKinds: Map<string, CellKind> = new Map();
 	private page: Page = null;
 	/** Days that went by while the page was closed, until the player has been told */
 	private away: number = 0;
@@ -245,6 +249,9 @@ export default class PeopleSystem extends System {
 	private wasNight: boolean = false;
 
 	private readonly fighter = createFighter();
+	private readonly deadVoices = createDeadVoices();
+	/** What the hands held a frame ago, to hear a rifle come into them; undefined until the first one */
+	private lastHeld: Held;
 	/** Asked for with the switch button; undefined takes the best carried */
 	private choice: Held;
 	/** One of the dead is near, or one is out of breath */
@@ -262,6 +269,14 @@ export default class PeopleSystem extends System {
 	private isOver: boolean = false;
 
 	public postInit(): void {
+		// a new game was made before the config came: what one sets out with follows it
+		ModelLibrary.tuned.then(() => {
+			if (!this.saved && !isDebugMode && this.survivor.lived === 0) {
+				const {meals, money} = createSurvivor();
+				Object.assign(this.survivor, {meals, money});
+			}
+		});
+
 		// a phone may drop the page any time after it goes to the background
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState === 'hidden') {
@@ -330,7 +345,7 @@ export default class PeopleSystem extends System {
 		return createStory({
 			news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
 			event: () => {}
-		}, start);
+		}, start, MonthEvents);
 	}
 
 	/** Only once one has set out on foot: looking at the map from above starts no game */
@@ -399,6 +414,10 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
+			if (!this.saved) {
+				armNewcomer(this.arms, this.rounds);
+			}
+
 			if (isDebugMode) {
 				this.debugStart = readDebugStart(location.search);
 				this.setTime(this.debugStart.day, this.debugStart.night);
@@ -429,13 +448,9 @@ export default class PeopleSystem extends System {
 		const bodies = await loadBodies();
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const pace = createPacer();
-		// the people of #322 bring their own
+		// the people of #322 bring their own masked and dead pictures
 		const isSimple = bodies.models.some(({dress}) => !dress);
-		const masked = isSimple ? await maskedPicture(bodies.picture) : null;
-
-		await pace();
-
-		const dead = isSimple ? await deadPicture(bodies.picture) : null;
+		const {masked, dead} = isSimple ? await loadSkinPictures(bodies.picture) : {masked: null, dead: null};
 
 		await pace();
 		this.tall = bodies.models.map(person => person.tall);
@@ -453,8 +468,10 @@ export default class PeopleSystem extends System {
 		const people = await loadPeople();
 
 		this.addObjects(people);
-		this.addDeadObjects(people, await deadPicture(people.picture));
-		this.masked = await maskedPicture(people.picture);
+		const skins = await loadSkinPictures(people.picture);
+
+		this.addDeadObjects(people, skins.dead);
+		this.masked = skins.masked;
 		this.people = people;
 
 		return people.models.length;
@@ -527,13 +544,6 @@ export default class PeopleSystem extends System {
 		const moved = this.lastStep ? Math.hypot(x - this.lastStep.x, z - this.lastStep.z) / scale : 0;
 		this.lastStep = {x, z};
 
-		const isEarly = this.story.time < DeadFrom;
-
-		// only ?debug has any of them this early
-		if (isEarly && this.outbreak.herd.length === 0) {
-			return;
-		}
-
 		const collision: WalkCollision = controls.collision;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const indoors = ground !== null && collision.isIndoors(x, z, ground);
@@ -559,9 +569,15 @@ export default class PeopleSystem extends System {
 		};
 
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		this.outbreak.gather(around, isEarly ? 0 : herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
+		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
-		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
+		const bitten = this.outbreak.update(around);
+
+		if (bitten && walking) {
+			controls.playFight(['bitten']);
+		}
+
+		if (bitten && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
 			this.save();
 		}
@@ -573,6 +589,20 @@ export default class PeopleSystem extends System {
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	private updateVoices(x: number, z: number, scale: number, seconds: number): void {
+		const calls = this.deadVoices.update({
+			herd: this.outbreak.herd, me: {x, z}, scale, seconds, isDown: isDead(this.survivor),
+			light: this.lit ? this.home : null
+		});
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		controls.playVoices(calls, scale);
+		controls.setStrain(isDead(this.survivor) ? null : {
+			chased: this.outbreak.herd.some(dead => dead.goal && Math.hypot(dead.x - x, dead.z - z) < ChasedWithin * scale),
+			hurt: this.health.wound !== 'none',
+			tired: this.fighter.stamina < TiredAt
+		});
 	}
 
 	/** Another day or hour, with the world as it is then (?debug) */
@@ -602,7 +632,7 @@ export default class PeopleSystem extends System {
 			give: (kind): void => {
 				giveArm(this.arms, this.rounds, kind);
 				this.choice = kind;
-				controls.lookThroughEyes();
+				controls.pushFightFov();
 				controls.playFight(['load']);
 				this.save();
 			},
@@ -737,15 +767,17 @@ export default class PeopleSystem extends System {
 		}
 
 		this.swings++;
-		controls.lookThroughEyes();
+		controls.pushFightFov();
 		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 
 		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
 			this.cast?.fell(blow.hit);
 			fell(this.page);
-			controls.playFight(['fall']);
+			this.deadVoices.felled(blow.hit);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
+		} else if (blow.hit) {
+			this.deadVoices.struck(blow.hit);
 		}
 	}
 
@@ -761,8 +793,8 @@ export default class PeopleSystem extends System {
 
 			if (this.cast) {
 				this.cast.putDead(
-					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale}, dead.wait, dead.hits,
-					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}
+					dead, dead.look, {x: dead.x, y: height, z: dead.z, turn: dead.heading, scale: scale * dead.tall}, dead.wait, dead.hits,
+					dead.goal && {x: dead.goal.x, y: height + EyeHeight * scale, z: dead.goal.z}, dead.tint
 				);
 				continue;
 			}
@@ -770,7 +802,7 @@ export default class PeopleSystem extends System {
 			const frames = this.deadObjects[dead.look];
 			const object = frames[Math.floor(dead.phase * frames.length)];
 			const list = instances.get(object) ?? [];
-			list.push(dead.x - originX, height, dead.z - originZ, scale * this.tall[dead.look], dead.heading);
+			list.push(dead.x - originX, height, dead.z - originZ, scale * this.tall[dead.look] * dead.tall, dead.heading);
 			instances.set(object, list);
 		}
 	}
@@ -826,7 +858,7 @@ export default class PeopleSystem extends System {
 			speaker.said = (speaker.said ?? speaker.seed) + 1;
 			this.view.say(lines[speaker.said % lines.length], name);
 		} else {
-			this.view.say(hoards ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker, this.story.stage()), name);
+			this.view.say(hoards ? LINES.hoard[index % LINES.hoard.length] : lineFor(speaker.careful ? speaker : Object.assign(speaker, {lines: 'month'}), 2), name);
 		}
 
 		speaker.teased = speaker.teased || hoards;
@@ -917,9 +949,12 @@ export default class PeopleSystem extends System {
 	/** Brings the book up to today where the player is, and says what happened while they were away */
 	private updatePage(x: number, z: number): void {
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		this.page = touch(this.ledger, cellKey(lat, lon), this.story.time / DAY);
+		const key = cellKey(lat, lon);
+		const kind = this.ledger[key] ? undefined : this.cellKind(key, lat, lon);
+		// until the map has said what the cell is, its page is not written down
+		this.page = touch(this.ledger[key] || kind ? this.ledger : {}, key, this.story.time / DAY, kind);
 
-		if (this.away >= 0.5 && this.story.time >= DeadFrom) {
+		if (this.away >= 0.5) {
 			const share = (part: number): number => Math.round(part * 100);
 			this.view.showNews(
 				`你離開了 ${Math.round(this.away)} 天`,
@@ -929,9 +964,24 @@ export default class PeopleSystem extends System {
 		}
 	}
 
+	/** Undefined while the map is being asked */
+	private cellKind(key: string, lat: number, lon: number): CellKind | undefined {
+		if (!this.cellKinds.has(key)) {
+			this.cellKinds.set(key, undefined);
+			const {lat: midLat, lon: midLon} = cellCentre(lat, lon);
+
+			readCellKind(midLat, midLon).then(
+				kind => this.cellKinds.set(key, kind),
+				() => setTimeout(() => this.cellKinds.delete(key), AskAgain)
+			);
+		}
+
+		return this.cellKinds.get(key);
+	}
+
 	/** Gone to the dead, by the book */
 	private isFallen(walker: Walker): boolean {
-		return this.story.time >= DeadFrom && this.page && walker.resident &&
+		return this.page && walker.resident &&
 			fateOf(this.page, walker.resident.id) === 'dead';
 	}
 
@@ -1040,7 +1090,8 @@ export default class PeopleSystem extends System {
 				held: getHeldLabel(this.held, this.rounds),
 				isGun: isGun(this.held),
 				away,
-				atHome
+				atHome,
+				heading: MathUtils.toDeg(this.systemManager.getSystem(ControlsSystem).northDirection)
 			});
 		}
 
@@ -1333,6 +1384,13 @@ export default class PeopleSystem extends System {
 				}
 
 				this.held = getHeld(this.arms, this.choice);
+
+				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine')) {
+					this.systemManager.getSystem(ControlsSystem).playRifleCock();
+				}
+
+				this.lastHeld = this.held;
+				this.updateVoices(x, z, scale, step);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
 				this.settle(scale, step);

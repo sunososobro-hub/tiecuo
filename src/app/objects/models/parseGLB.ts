@@ -9,6 +9,8 @@ export interface GLBMaterial {
 	color: number[];
 	/** Not all of it can be seen as solid: glass */
 	isBlended: boolean;
+	/** Cut out where the picture is less solid than this */
+	cutoff?: number;
 	roughness: number;
 	metalness: number;
 	normal?: GLBImage;
@@ -155,6 +157,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 			name: material?.name ?? '',
 			color: look.baseColorFactor ?? [1, 1, 1, 1],
 			isBlended: material?.alphaMode === 'BLEND',
+			cutoff: material?.alphaMode === 'MASK' ? material.alphaCutoff ?? 0.5 : undefined,
 			roughness: look.roughnessFactor ?? 1,
 			metalness: look.metallicFactor ?? 1,
 			normal: readMap(material?.normalTexture),

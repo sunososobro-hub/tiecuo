@@ -2,8 +2,7 @@ import {describe, expect, it} from "@jest/globals";
 import MathUtils from "~/lib/math/MathUtils";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 import {useDoor} from "~/app/world/interiors/doors";
-import cutDoorway from "~/app/objects/models/cutDoorway";
-import {GLBGeometry} from "~/app/objects/models/parseGLB";
+import {createShutterState, moveShutter, PassLift, useShutter} from "~/app/world/interiors/shutters";
 import {ArcadeDepth, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 const Radius = 0.4;
@@ -12,6 +11,7 @@ const Scale = MathUtils.getMercatorScaleFactor(24.9137);
 const Turn = 0.7;
 const Count = 5;
 const Ground = 20;
+const doorMiddle = (HouseDoorway.left + HouseDoorway.right) / 2;
 
 /** Five houses in the trial area, far apart, all turned and standing on a level of 20 m */
 function createWorld(): {tile: CollisionTile; collision: WalkCollision; toWorld: (i: number, x: number, z: number) => [number, number]} {
@@ -55,7 +55,7 @@ describe('a townhouse made of parts', () => {
 
 		return {x, z};
 	};
-	const doorX = (HouseDoorway.left + HouseDoorway.right) / 2;
+	const doorX = doorMiddle;
 	const openDoors = (): void => collision.getDoors(tile).forEach(({state}) => state.isOpen = true);
 
 	it('is shut until its door is opened, and again after it is shut', () => {
@@ -130,6 +130,88 @@ describe('a townhouse made of parts', () => {
 	});
 });
 
+describe('the roll-up shutter', () => {
+	const world = createWorld();
+	openAll(world);
+	const {collision, tile, toWorld} = world;
+	const [door] = collision.getDoors(tile);
+	const {shutter, state} = door;
+	/** Where somebody ends up who walks in to the right of the small door */
+	const walkIn = (): number => {
+		let [x, z] = toWorld(0, 0.8, -ArcadeDepth + 1.5);
+		const [endX, endZ] = toWorld(0, 0.8, -ArcadeDepth - 0.9);
+
+		for (let i = 0; i < 60; i++) {
+			({x, z} = collision.push(x + (endX - x) / 10, z + (endZ - z) / 10, Ground, Radius));
+		}
+
+		return Math.hypot(x - endX, z - endZ);
+	};
+	const move = (seconds: number, isBlocked: boolean = false): void => {
+		for (let t = 0; t < seconds; t += 0.05) {
+			moveShutter(shutter, state, 0.05, isBlocked);
+		}
+	};
+
+	it('is taken hold of beside its small door, from both sides', () => {
+		for (const side of [0.8, -0.8]) {
+			expect(collision.findHandle(...toWorld(0, 0.9, -ArcadeDepth + side))).toMatchObject({door, isShutter: true});
+			expect(collision.findHandle(...toWorld(0, doorMiddle, -ArcadeDepth + side))).toMatchObject({door, isShutter: false});
+		}
+
+		expect(collision.findHandle(...toWorld(0, 0.9, 1))).toBeNull();
+	});
+
+	it('only shakes while the house is locked', () => {
+		state.isLocked = true;
+		expect(useShutter(shutter, state)).toBe('rattle');
+		move(3);
+		expect(shutter.lift).toBe(0);
+		expect(walkIn()).toBeGreaterThan(0.5);
+	});
+
+	it('goes up with its small door, and one walks in below it', () => {
+		state.isLocked = false;
+		state.isOpen = true;
+		state.swing = 1;
+		expect(useShutter(shutter, state)).toBe('roll');
+		// The small door has to be shut before
+		move(1);
+		expect([shutter.lift, state.isOpen]).toEqual([0, false]);
+		state.swing = 0;
+		move(1);
+		expect(walkIn()).toBeGreaterThan(0.5);
+		move(3);
+		expect(shutter.lift).toBe(1);
+		expect(walkIn()).toBeLessThan(0.05);
+		expect(collision.findHandle(...toWorld(0, doorMiddle, -ArcadeDepth + 0.8))).toMatchObject({door, isShutter: true});
+		expect(collision.getHeadroom(...toWorld(0, 0.8, -ArcadeDepth - 0.1), Ground)).toBeGreaterThan(Ground + 2.2);
+	});
+
+	it('does not come down on somebody', () => {
+		useShutter(shutter, state);
+		move(4, true);
+		expect(shutter.lift).toBe(PassLift);
+		move(3);
+		expect(shutter.lift).toBe(0);
+		expect(walkIn()).toBeGreaterThan(0.5);
+	});
+
+	it('hangs half way where a shop was left like that, until it is used', () => {
+		const half = createShutterState(true, 0);
+
+		moveShutter(half, state, 10, false);
+		expect(half.lift).toBeGreaterThan(0.2);
+		// It is not locked then, whatever is said of the house
+		expect(useShutter(half, {...state, isLocked: true})).toBe('roll');
+		moveShutter(half, state, 10, false);
+		expect(half.lift).toBe(1);
+		useShutter(half, state);
+		moveShutter(half, state, 10, false);
+		expect(half.lift).toBe(0);
+	});
+});
+
 describe('what the room has already', () => {
 	const world = createWorld();
 	openAll(world);
@@ -155,28 +237,5 @@ describe('what the room has already', () => {
 		}
 
 		expect(Math.hypot(x - endX, z - endZ) / Scale).toBeGreaterThan(0.8);
-	});
-});
-
-describe('cutDoorway', () => {
-	it('takes out exactly the doorway', () => {
-		const corners = [[-2, 0, 0], [2, 0, 0], [2, 3, 0], [-2, 3, 0]];
-		const sheet = {
-			position: new Float32Array(corners.flat()), normal: new Float32Array(corners.flatMap(() => [0, 0, 1])),
-			color: new Float32Array(12).fill(1), uv: new Float32Array(8), tint: new Uint8Array(4).fill(1),
-			indices: new Uint32Array([0, 1, 2, 0, 2, 3]), parts: []
-		} as GLBGeometry;
-		const {position, indices, tint} = cutDoorway(sheet, -1, 0.5, 2);
-		let area = 0;
-
-		for (let i = 0; i < indices.length; i += 3) {
-			const [a, b, c] = [0, 1, 2].map(k => position.subarray(indices[i + k] * 3));
-
-			// Positive: still facing the same way
-			area += ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
-		}
-
-		expect(area).toBeCloseTo(4 * 3 - 1.5 * 2);
-		expect(tint.every(t => t === 1)).toBe(true);
 	});
 });

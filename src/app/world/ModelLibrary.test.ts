@@ -5,7 +5,8 @@ import {join} from 'path';
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
 jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
-jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin'}}}));
+jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin', trafficLight: 'x.glb'}}}));
+jest.mock('~/resources/assetSlots.json', () => ({default: {assets: {wall: 'base/a.webp'}}}));
 jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
 
 const URL = 'https://models.jovenven.com/';
@@ -47,6 +48,17 @@ describe('ModelLibrary', () => {
 	afterEach(() => {
 		delete global.fetch;
 		errors.mockRestore();
+	});
+
+	it('swaps a texture by its code (#467)', async () => {
+		serve({
+			'v/main.json': {files: {'base/a.webp': '3.webp', 'base/new.webp': '4.webp'}},
+			'v/tiecuo/config.json': {models: {}, assets: {wall: {file: 'base/new.webp', zh: '牆'}}}
+		});
+
+		library.connect();
+
+		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/4.webp`, `${URL}o/3.webp`, '/textures/a.webp']);
 	});
 
 	it('takes everything from the newest list', async () => {
@@ -106,5 +118,36 @@ describe('ModelLibrary', () => {
 		await library.loadRemote('styles/b.bin');
 
 		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.bin`);
+	});
+
+	it('takes size and sockets from the swapped model entry', async () => {
+		serve({
+			'v/main.json': {files: {'y.glb': 'y.glb'}},
+			'v/tiecuo/config.json': {models: {trafficLight: {path: 'y.glb', min: [-1, 0, -1], max: [1, 5, 1], sockets: {top: [[0, 5, 0, 0]]}}}}
+		});
+
+		library.connect();
+		await library.ready;
+
+		const box = library.getBoundingBox('trafficLight');
+		expect([box.min.x, box.max.y]).toEqual([-1, 5]);
+		expect(library.getSockets('trafficLight')).toEqual({top: [[0, 5, 0, 0]]});
+	});
+
+	it('swaps a sound by its code, and ignores the names and groups beside it', async () => {
+		const swapped = serve({
+			'v/main.json': {files: {'base/sfx/fight/fight_shot.wav': 'old.wav', 'base/sfx/new.wav': 'new.wav'}},
+			'v/tiecuo/config.json': {
+				models: {thing: 'styles/b.bin'},
+				groups: ['音效'],
+				info: {thing: {zh: '東西', group: '其他', sub: '其他'}},
+				sounds: {fight_shot: {file: 'base/sfx/new.wav', zh: '手槍', group: '音效', sub: '槍'}}
+			}
+		});
+
+		library.connect();
+		await library.loadRemote('base/sfx/fight/fight_shot.wav', true);
+
+		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.wav`);
 	});
 });

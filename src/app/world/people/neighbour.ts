@@ -30,7 +30,7 @@ export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBi
 		age: Ages[age],
 		gloved: null,
 		dress: (clothes): ReturnType<PersonBody['dress']> => {
-			if (clothes === 'dead') {
+			if (clothes.startsWith('dead')) {
 				return {mesh: near, farther, picture: dead ?? picture, relief, surface};
 			}
 

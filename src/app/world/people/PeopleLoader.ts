@@ -1,12 +1,13 @@
 import '../../../../partmoor/people.js';
 import '../../../../partmoor/motion.js';
-import {bakePose, readMotions} from "./bakePeople";
+import '../../../../partmoor/actions/stills.js';
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
 import loadNeighbours, {openPerson, PhoneLike} from "./modelPeople";
 import {paint, pickDyes} from "./readPerson";
+import {colorOutfit, coverBody, fitOutfit} from "./outfit";
 import {Costume} from "./Cast";
-import {Who} from "../../../lib/game/who";
+import {Gear, Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -19,6 +20,9 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 /** Bite, cut, scratch and bandage on one picture (`armWear.ts`) */
 const Wounds = 'base/textures/skin/wounds.webp';
+/** The same picture with masks / dead skin, made by meshmoor tools/people/skins.py (#330) */
+const Masked = Data + 'people_masked.webp';
+const Dead = Data + 'people_dead.webp';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -87,6 +91,8 @@ export interface HeroBody extends Fine {
 	tall?: number;
 	/** Metres, when it is known */
 	height?: number;
+	/** Clothes over the body, moved by the same bones (#429); drawn however far off */
+	outfit?: Fine & {mesh: PartmoorPerson['mesh']; picture: ImageBitmap};
 }
 
 export interface PeopleBodies {
@@ -111,20 +117,6 @@ function glove({color, joints, weights}: {color: Float32Array; joints: Uint8Arra
 
 	return gloved;
 }
-
-/** Turned about the line through the shoulders; negative swings a hanging arm forward */
-const pitch = (angle: number): number[] => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)];
-
-/** A step of the living made into one of the dead */
-const shambling = (tracks: Map<string, number[]>): Map<string, number[]> => new Map([
-	...tracks,
-	['Chest.rotation', pitch(0.28)],
-	['Head.rotation', pitch(0.15)],
-	['UpperArm.L.rotation', pitch(-1.25)],
-	['UpperArm.R.rotation', pitch(-1.05)],
-	['Forearm.L.rotation', pitch(-0.2)],
-	['Forearm.R.rotation', pitch(-0.35)]
-]);
 
 export interface PeopleFiles {
 	maker: ReturnType<typeof Partmoor.createPeople>;
@@ -160,6 +152,25 @@ async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<P
 		maker: Partmoor.createPeople({male, female}),
 		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
 	};
+}
+
+/** Masked and dead pictures from the library; the plain picture stands in until they are there */
+export async function loadSkinPictures(picture: ImageBitmap): Promise<{masked: ImageBitmap; dead: ImageBitmap}> {
+	const load = async (path: string): Promise<ImageBitmap> => {
+		try {
+			const file = await ModelLibrary.loadRemote(path, true);
+
+			return await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
+		} catch (e) {
+			console.warn(`No ${path} in the model library yet, using the plain picture`, e);
+
+			return picture;
+		}
+	};
+
+	const [masked, dead] = await Promise.all([load(Masked), load(Dead)]);
+
+	return {masked, dead};
 }
 
 async function loadWounds(): Promise<ImageBitmap | null> {
@@ -220,7 +231,7 @@ export async function loadMotions(): Promise<Record<string, PartmoorMotionClip>>
 /** People come only from the model library (R2 behind a CDN). Without it the streets stay empty. For the old engine, which draws only still meshes */
 export default async function loadPeople(): Promise<People> {
 	const [{maker, picture}, clips] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadRemote(Clips)]);
-	const motions = readMotions(clips, Frames);
+	const motions = Partmoor.readStills(clips, Frames);
 	const models: PersonModels[] = [];
 
 	for (let seed = 0; seed < Looks; seed++) {
@@ -228,9 +239,9 @@ export default async function loadPeople(): Promise<People> {
 		const {indices, uv, color} = person.mesh;
 		const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
 		const build = (frames: Map<string, number[]>[]): ModelSourceBuffers[] => frames.map(tracks => (
-			{...bakePose(person, tracks), uv, color, indices, boundingBox}
+			{...Partmoor.bakePose(person, tracks), uv, color, indices, boundingBox}
 		));
-		const shamble = seed < DeadLooks ? build(motions.Walk.map(shambling)) : undefined;
+		const shamble = seed < DeadLooks ? build(motions.Walk.map(tracks => Partmoor.shambleTracks(tracks))) : undefined;
 
 		models.push({Walk: build(motions.Walk), Idle: build(motions.Idle), Shamble: shamble, gloved: glove(person.mesh), tall: person.tall, sex: person.sex, age: person.age});
 		// one person per turn, so the picture keeps moving
@@ -291,8 +302,29 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 	return bodies;
 }
 
+/** In the outfit of `characters.ts`; as they are when the library cannot give it */
+async function dressHero<T extends HeroBody & {weight?: number}>(body: T, gear?: Gear): Promise<T> {
+	try {
+		const {person, bitmaps: [picture, relief, surface]} = await openPerson(characters.outfit, PictureSize);
+		const [mesh, ...farther] = person.levels.map(level => fitOutfit(
+			gear ? colorOutfit(level, gear) : level, person.bones, body.bones, body.weight ?? 0
+		));
+		const cover = (source: PartmoorPerson['mesh']): PartmoorPerson['mesh'] => coverBody(source, body.bones);
+
+		return {...body, mesh: cover(body.mesh), farther: body.farther?.map(cover), outfit: {mesh, farther, picture, relief, surface}};
+	} catch (e) {
+		console.warn('The player keeps their own clothes', e);
+
+		return body;
+	}
+}
+
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
+	return dressHero(await loadBareHero(who), who?.gear);
+}
+
+async function loadBareHero(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
 	try {
 		const model = await loadModelHero(who ?? FirstWho);
 
@@ -331,13 +363,13 @@ export async function loadHero(who: Who | null): Promise<Hero> {
 	}
 
 	const {mesh} = person;
-	const motions = readMotions(clips, Frames);
+	const motions = Partmoor.readStills(clips, Frames);
 	const boundingBox = new AABB3D(new Vec3(-1, 0, -1), new Vec3(1, 2, 1));
 	const build = async (frames: Map<string, number[]>[]): Promise<ModelSourceBuffers[]> => {
 		const out: ModelSourceBuffers[] = [];
 
 		for (const tracks of frames) {
-			out.push({...bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
+			out.push({...Partmoor.bakePose(person, tracks), uv: mesh.uv, color: mesh.color, indices: mesh.indices, boundingBox});
 			// many points: a turn every few still pictures, so the map keeps moving and the player does not stay a passer-by for long
 			if (out.length % 4 === 0) {
 				await new Promise(resolve => setTimeout(resolve));

@@ -1,5 +1,6 @@
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import AABB3D from "~/lib/math/AABB3D";
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export const ZIndexMap = {
 	Water: 0,
@@ -53,4 +54,6 @@ export default interface Tile3DProjectedGeometry extends Tile3DFeature {
 	textureIdBuffer: Uint8Array;
 	/** Water only: four bytes a vertex, -127 to 127 for -1 to 1. x and z downstream, root of the slope, nothing (flow.ts) */
 	flowBuffer?: Int8Array;
+	/** Ground laid for a map object */
+	ground?: GroundSource;
 }

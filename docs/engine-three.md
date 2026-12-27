@@ -22,11 +22,12 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 
 ## 怎麼不拖慢（#285）
 
-- **先省繪製次數**：瓶頸在 CPU，每個 mesh 每格都要花一樣的錢，跟裡面有幾面無關。所有圖磚的房子、路、草地都收在幾個大 mesh 裡（`TilePages.ts`，一頁 26 萬個頂點），圖磚站在哪、誰看得到放在一張表（`view.tiles`），著色器自己查。楊梅俯看從 1,772 次降到 275 次。加新東西時：同材質的併成一個 mesh 或用實例，不要一塊圖磚一個；跟著圖磚走又很多的，開一個自己的 `TilePages`。
+- **先省繪製次數**：瓶頸在 CPU，每個 mesh 每格都要花一樣的錢，跟裡面有幾面無關。所有圖磚的路、草地都收在幾個大 mesh 裡（`TilePages.ts`，一頁 26 萬個頂點；房子原本也是，遠處房子畫到玩家身邊，退回一塊圖磚一個 mesh，#363），圖磚站在哪、誰看得到放在一張表（`view.tiles`），著色器自己查。楊梅俯看從 1,772 次降到 275 次。加新東西時：同材質的併成一個 mesh 或用實例，不要一塊圖磚一個；跟著圖磚走又很多的，開一個自己的 `TilePages`。
 - 每格都變的 uniform 放 `ViewUniforms`，並 `.setGroup(renderGroup)`：一格寫一次。用預設的會每個 mesh 各寫一次。
 - **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
 - **量**：`?fps`。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
 
@@ -50,6 +51,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 ## 光（#281）
 
 - 太陽、天空、星月、陰影裡的光、霧、色調全在 partmoor 的 `outdoor`；`light.ts` 只告訴它幾點、地面多高、設定開了什麼。要調顏色改那邊的 `OUTDOOR_KEYS`（太陽每個高度一列），不要在材質裡補光。
+- `outdoor` 從 CDN 照版本載入（`outdoor.ts`，#415）：partmoor `versions.json` 的 `tiecuo` 一行（沒有就 `default`）→ `OutdoorPin` → 站上的 `partmoor/outdoor.js`。換版、退版用 partmoor 的 `scripts/release.mjs tiecuo <commit>`，不用部署；換 `partmoor/outdoor.js` 複製品時 `OutdoorPin` 一起改（測試會抓）。
 - **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。
@@ -111,7 +113,10 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureQuality.ts` | 四級畫質和自動升降 |
 | `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
+| `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
+| `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |
 | `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
+| `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
@@ -153,3 +158,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - 座標：以「支點」為原點（鏡頭離開 2 公里就搬），不是以鏡頭為原點，所以圖磚不用每格重算
 - 遠的影子兩格、四格才重畫一次；草叢、盆栽、電線沒有影子
 - three.js 用 0.188（套件名 `three-webgpu`）；`/street/` 還是 0.170，兩個不相干
+
+## 走近的外牆（#407）
+
+`nearFacades.ts`：玻璃帷幕、花崗石、磁磚牆在 60 公尺內換上 1024 px（手機 512）的色、法線、粗糙度，35 公尺內完全換好。圖在 meshmoor `base/textures/facade/*_1024_*`。10 層以上、圖上沒標外牆的高樓用玻璃帷幕、石材或磁磚（`buildingStyle.ts`）。對照圖 `shots/facades-407.jpg`：改前、改後、把高樓規則套到矮房上看玻璃（假地圖，只為看樣子）。

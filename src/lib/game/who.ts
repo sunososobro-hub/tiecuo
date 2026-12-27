@@ -17,6 +17,29 @@ export interface Who {
 	age: AgeBand;
 	/** A key of `Counties` */
 	county: string;
+	/** Only on the one person of the first version (#499): the colours that were rolled. They live alone, with no vehicle */
+	gear?: Gear;
+}
+
+export type GearPart = 'helmet' | 'coat' | 'boots';
+/** Which colour of `GearColors` each thing has */
+export type Gear = Record<GearPart, number>;
+
+export const GearParts: GearPart[] = ['helmet', 'coat', 'boots'];
+export const GearLabels: Record<GearPart, string> = {helmet: '安全帽', coat: '雨衣', boots: '雨鞋'};
+
+/** Colours as they are sold: name and sRGB */
+export const GearColors: Record<GearPart, [string, string][]> = {
+	helmet: [['白', '#d9d5c8'], ['黑', '#26262a'], ['紅', '#a3281f'], ['藍', '#22488f'], ['黃', '#e8b30c'], ['粉紅', '#d9808f']],
+	coat: [['深藍', '#1c2748'], ['黃', '#d9a50c'], ['紅', '#8f241d'], ['軍綠', '#46512f'], ['黑', '#222226'], ['紫', '#4f356b']],
+	boots: [['黃', '#e8b30c'], ['黑', '#242426'], ['白', '#d9d5c8'], ['藍', '#22488f'], ['紅', '#a3281f'], ['軍綠', '#46512f']]
+};
+
+/** The one who can be played for now (#499): always the same face, body and name; only the colours are rolled */
+export function rollPlayer(random: () => number = Math.random): Who {
+	const pick = (part: GearPart): number => Math.floor(random() * GearColors[part].length);
+
+	return {seed: 499, sex: 'male', age: 'young', county: '台北市', gear: {helmet: pick('helmet'), coat: pick('coat'), boots: pick('boots')}};
 }
 
 export interface Life {
@@ -147,13 +170,18 @@ export function describeLife(who: Who): Life {
 	// its own stream: another county keeps the name and the age
 	const town = random.fork(county).pick(Counties[county]);
 
-	return {name, years, town, family: makeFamily(who, surname, years), transport: pickTransport(seed)};
+	// the one with rolled colours has nobody at home and no vehicle: background is hidden for now (#499)
+	const alone = Boolean(who.gear);
+
+	return {name, years, town, family: alone ? [] : makeFamily(who, surname, years), transport: alone ? 'none' : pickTransport(seed)};
 }
 
 /** null when the data is not a person, so that a damaged game keeps the old look */
 export function readWho(value: any): Who | null {
-	const {seed, sex, age, county} = value ?? {};
+	const {seed, sex, age, county, gear} = value ?? {};
+	const dressed = GearParts.every(part => GearColors[part][gear?.[part]] !== undefined);
 
 	return Number.isInteger(seed) && seed >= 0 && (sex === 'male' || sex === 'female') &&
-		AgeBands.includes(age) && Object.prototype.hasOwnProperty.call(Counties, county) ? {seed, sex, age, county} : null;
+		AgeBands.includes(age) && Object.prototype.hasOwnProperty.call(Counties, county) ?
+			{seed, sex, age, county, ...(dressed ? {gear: {helmet: gear.helmet, coat: gear.coat, boots: gear.boots}} : {})} : null;
 }

@@ -2,6 +2,7 @@ import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
+import {soundFiles} from "../../street/sounds";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -128,7 +129,8 @@ it('has the furniture of every room and every sound of the street', () => {
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
 		.matchAll(/^\t(\w+):/gm)].map(match => match[1]);
 	const wantedSounds = [
-		...names('GROUND').map(name => `steps/step_${name}`), ...names('FIGHT').map(name => `fight/fight_${name}`),
+		...Object.values(soundFiles() as Record<string, {file: string}>).map(({file}) => file.replace(/^base\/sfx\/|\.wav$/g, '')),
+		...names('FIGHT').map(name => `fight/fight_${name}`),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => `ambience/${name}`)
 	];
 
@@ -168,8 +170,6 @@ it('builds no new shapes in code', () => {
 
 it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
-		'app/world/dead/deadPicture.ts': '#330',
-		'app/world/story/mask.ts': '#330',
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
 		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
 	};
@@ -190,3 +190,14 @@ it('every model has a line in the route list, so it can be swapped on R2 (#348)'
 
 		expect(used.filter(file => !listed.has(file))).toEqual([]);
 	});
+
+it('has a line in the asset list for every texture, picture and data file, so it can be swapped on R2 (#467)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'assetSlots.json')).assets));
+	const used = [
+		...Object.values(textures),
+		...Object.values<any>(models.images).map(image => image.path),
+		...Object.keys(files).filter(file => !/\.(glb|bin|wav)$/.test(file))
+	];
+
+	expect(used.filter(file => !listed.has(file))).toEqual([]);
+});

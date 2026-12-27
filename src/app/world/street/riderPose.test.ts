@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {closeHands, getRidingPose, Scooter} from "./riderPose";
-import {bakePose} from "../people/bakePeople";
+import '../../../../partmoor/actions/stills.js';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import simplify from "~/app/objects/models/simplify";
 import {foldStand, paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
@@ -55,7 +55,7 @@ describe('riding', () => {
 		test(`${metres} m tall: hands on the grips, feet on the floorboard, hips on the seat`, () => {
 			const person = createPerson(metres / 1.7);
 			const pose = getRidingPose(person);
-			const {position} = bakePose({...person, mesh: {...person.mesh, position: closeHands(person)}}, pose.tracks);
+			const {position} = Partmoor.bakePose({...person, mesh: {...person.mesh, position: closeHands(person)}}, pose.tracks);
 			const point = (i: number): number[] => Array.from(position.subarray(i * 3, i * 3 + 3), v => v * person.tall);
 
 			// the points added after the joints: palm and finger tips, left then right

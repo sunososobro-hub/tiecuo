@@ -27,9 +27,12 @@ import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
+import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
 import MapLight from "~/app/three/light";
+import loadOutdoor from "~/app/three/outdoor";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
+import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
@@ -37,10 +40,22 @@ import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineCho
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
-import {getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {FringeFlag, getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
+import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import resources from '~/resources/resources.json';
+import type {ResourceJSON} from "~/app/world/ResourceLoader";
+import libraryTextures from '~/resources/libraryTextures.json';
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 import TilePages, {Lot} from "~/app/three/TilePages";
+import {Tuning} from "~/lib/game/tuning";
+import {updateMaterialScale} from "~/app/three/materialScale";
+import {isDebugMode} from "~/app/debug";
+import {setHighlight} from "~/app/three/materialPick";
+import {pickMode} from "~/app/three/pickMode";
+import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
+import {findTriangle, findVertex, GroundArrays, groundKindAt} from "~/app/three/groundSample";
 import {
-	GroundLayout, GroundOwner, HouseLayout, HouseOwner, Nobody, packGround, packHouses, WaterLayout
+	GroundLayout, GroundOwner, Nobody, packGround, WaterLayout
 } from "~/app/three/vertexPacking";
 import {
 	createHouseGeometry, createInstanceGeometry, createPackedGeometry, createTerrainGeometry, setInstances
@@ -56,6 +71,8 @@ const ChooseTurn = 0.03;
 const ChooseEvery = 500;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
+/** Seconds to change to the lens of a person on foot, and back */
+const LongLensSeconds = 0.5;
 
 /** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
 const StartTime = 30000;
@@ -86,16 +103,34 @@ const LandPictures = [
 	'cliffRockDiffuse', 'rockLayeredDiffuse'
 ];
 
-/** A tile in the picture. Its houses and its ground lie in the pages all tiles share, see `TilePages` */
+/** What ?debug tells of a spot of the ground (#458) */
+export interface GroundInfo {
+	name: string;
+	places: string[];
+	textures: (TextureUse & {file: string})[];
+	/** The map object there, and which of the three picked the material (#460) */
+	source: GroundSource;
+}
+
+/** The file of the parts library that is drawn for a name of resources.json */
+function getLibraryFile(name: string): string {
+	const {url} = (resources as ResourceJSON)[name];
+
+	return (libraryTextures.files as Record<string, string>)[url] ?? url;
+}
+
+/** A tile in the picture. Its houses are a mesh of their own, its ground lies in the pages all tiles share, see `TilePages` */
 interface TileMeshes {
 	/** What the parts have added */
 	group: any;
 	slot: number;
-	houses: Lot;
+	houses: any;
 	ground: {pages: TilePages; lot: Lot}[];
 	interior: any;
 	interiorSource: object;
 	box: any;
+	/** ?debug only: the ground as the tile gave it, to tell which map object a spot is from (#460) */
+	origins?: Pick<Tile3DBuffersProjected, 'positionBuffer' | 'textureIdBuffer' | 'sources'>;
 }
 
 interface InstanceMesh {
@@ -125,11 +160,14 @@ export default class ThreeRenderSystem extends System {
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(FineRings + Config.TerrainRingCount);
 	private light: MapLight;
+	private readonly isZombie: boolean = isZombieView(location.search);
+	/** 0 the usual lens, 1 the long one */
+	private longLens: number = 0;
 	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
 	public heights: GroundHeights;
-	private builtUp: BuiltUpLand;
+	public builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;
@@ -145,7 +183,6 @@ export default class ThreeRenderSystem extends System {
 	/** Tiles that are being made into meshes */
 	private readonly building: Map<Tile, TileMeshes> = new Map();
 	/** Houses and ground of all tiles. For the ground there is one for each kind and layer */
-	private housePages: TilePages;
 	private readonly groundPages: Map<string, TilePages> = new Map();
 	/** Numbers of tiles in `ViewUniforms.tiles` that are not used */
 	private readonly freeSlots: number[] = Array.from({length: Nobody}, (_, i) => Nobody - 1 - i);
@@ -206,6 +243,9 @@ export default class ThreeRenderSystem extends System {
 		// Before anything is waited for: what nobody has asked for by then is not downloaded with the rest
 		this.createPictures();
 
+		// Fetched while the graphics card gets ready
+		const outdoor = loadOutdoor();
+
 		this.renderer = new THREE.WebGPURenderer({
 			canvas,
 			antialias: true,
@@ -221,14 +261,13 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.info.autoReset = false;
 		// Model and view are multiplied before they get to the graphics card, which would lose the centimeters
 		this.renderer.highPrecision = true;
+		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+		this.renderer.toneMappingExposure = 0.92;
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
 		this.view.viewBit.onRenderUpdate(({camera}: any) => this.getViewBit(camera));
-		this.housePages = new TilePages(this.scene, {
-			material: this.materials.house, layout: HouseLayout, owner: HouseOwner, getShadowView: camera => this.getViewBit(camera)
-		});
-		this.light = new MapLight(this.renderer, this.scene, this.camera);
+		this.light = new MapLight(this.renderer, this.scene, this.camera, await outdoor);
 		this.light.listenToSettings(this.systemManager);
 		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
 		this.createTerrain();
@@ -267,11 +306,96 @@ export default class ThreeRenderSystem extends System {
 		return `three ${this.backendName} · 畫質${this.quality.level.name} · ${render.drawCalls} 次 · ${(render.triangles / 1e6).toFixed(1)} 百萬面`;
 	}
 
+	/** ?debug (#458): the material of the ground seen at a point of the screen, and all ground of it lights up */
+	public pickGround(clientX: number, clientY: number): GroundInfo | null {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		// the picture is taken with a longer lens than the controls know of
+		const {camera: eyes} = this.systemManager.getSystem(SceneSystem).objects;
+		const scale = Math.tan(this.camera.fov * Math.PI / 360) / Math.tan(eyes.effectiveFov * Math.PI / 360);
+		const middle = [window.innerWidth / 2, window.innerHeight / 2];
+		const point = controls.pickGround(
+			middle[0] + (clientX - middle[0]) * scale,
+			middle[1] + (clientY - middle[1]) * scale
+		);
+
+		if (!point) {
+			return null;
+		}
+
+		const spot = this.getGroundSpot(point.x, point.z);
+
+		if (!spot?.material) {
+			return null;
+		}
+
+		const {material, source} = spot;
+
+		setHighlight(material);
+
+		return {
+			name: material.name,
+			places: material.places,
+			source,
+			textures: getTextureUses(material).map(use => ({...use, file: getLibraryFile(use.texture)}))
+		};
+	}
+
+	public clearGroundPick(): void {
+		setHighlight(null);
+	}
+
+	private getGroundSpot(x: number, z: number): {material: ReturnType<typeof findByTextureId>; source: GroundSource} | null {
+		const nobody: GroundSource = {object: null, choice: 'default'};
+		for (const [tile, {ground, origins}] of this.tiles) {
+			const north = (x - tile.position.x) / Config.TileSize;
+			const east = (z - tile.position.z) / Config.TileSize;
+
+			if (north < 0 || north >= 1 || east < 0 || east >= 1) {
+				continue;
+			}
+
+			const arrays: GroundArrays[] = ground.map(({pages, lot}) => ({
+				position: pages.getArray(lot, 'position'), uv: pages.getArray(lot, 'uv'), normalId: pages.getArray<Uint8Array>(lot, 'normalId')
+			}));
+			// The ragged edge of an area is there only in its middle, see `isOutsideFringe`
+			const hit = findTriangle(arrays, x - tile.position.x, z - tile.position.z,
+				(id, u) => id < FringeFlag || id === ProjectedTextures.Shore || Math.abs(u * 2 - 1) < 0.5);
+
+			if (hit) {
+				// What stands above the ground (kerbs, dividers) is laid by the game
+				const vertex = !origins || hit.height > 0.05 ? -1 : findVertex(
+					origins.positionBuffer, origins.textureIdBuffer, hit.id, x - tile.position.x, z - tile.position.z
+				);
+				const source = origins?.sources?.find(({start, count}) => vertex >= start && vertex < start + count);
+
+				return {material: findByTextureId(hit.id), source: source ?? nobody};
+			}
+
+			const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+			const height = (dx: number, dz: number): number => heights.getHeightGlobalInterpolated(x + dx, z + dz, true) ?? 0;
+			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
+			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
+
+			return {material: findByTerrain(groundKindAt(
+				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
+				this.builtUp.getUsage(tile, north, east), slope, this.builtUp.getRoom(tile, north, east) ?? 0
+			)), source: nobody};
+		}
+
+		return null;
+	}
+
 	private createPictures(): void {
+		if (isDebugMode) {
+			pickMode.isOn = true;
+			pickMode.renderer = this;
+		}
+
 		const phone = isPhone();
 		const size = phone ? 256 : 512;
 		const anisotropy = phone ? 4 : 8;
 		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, this.work, true);
+		const nearHouses = new PictureArray(NearPictures, 3, phone ? 512 : 1024, anisotropy, true, this.work);
 		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, this.work, true);
 		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
@@ -291,11 +415,11 @@ export default class ThreeRenderSystem extends System {
 		this.palette = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
 		this.palette.minFilter = this.palette.magFilter = THREE.NearestFilter;
 
-		this.pictures = [houses, ground, land, grass, trees];
+		this.pictures = [houses, nearHouses, ground, land, grass, trees];
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
-			this.view, {houses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette, () => this.sky
 		);
 	}
 
@@ -405,15 +529,15 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		const phone = isPhone();
-		const size = quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048);
+		const size = Math.round((quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048)) * Tuning.light.shadowSize);
 
 		this.shadowSize = size;
-		this.shadowFar = phone ? 400 : 1200;
+		this.shadowFar = (phone ? 400 : 1200) * Tuning.light.shadowFar;
 		this.sun.shadow.mapSize.set(size, size);
 		this.sun.shadow.camera.near = 1;
 		this.sun.shadow.camera.far = 6000;
-		this.sun.shadow.bias = -0.0002;
-		this.sun.shadow.normalBias = 0.05;
+		this.sun.shadow.bias = Tuning.light.shadowBias;
+		this.sun.shadow.normalBias = Tuning.light.shadowNormalBias;
 		this.shadows = new CSMShadowNode(this.sun, {cascades: phone ? 2 : 3, maxFar: this.shadowFar, mode: 'practical', lightMargin: 1000});
 		this.shadows.fade = true;
 		this.sun.shadow.shadowNode = this.shadows;
@@ -454,10 +578,15 @@ export default class ThreeRenderSystem extends System {
 
 		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
 		this.updatePivot();
-		this.updateCamera();
+		this.updateCamera(deltaTime);
 		this.light.update(this.systemManager, this.camera.position);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
+		this.view.windowGlow.value = Tuning.light.windowGlow;
+		this.view.windowLit.value = Tuning.light.windowLit;
+		this.view.wallNight.value = Tuning.light.wallNight;
+		this.view.glassGlow.value = Tuning.light.glassGlow;
+		updateMaterialScale();
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
 		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
@@ -527,7 +656,7 @@ export default class ThreeRenderSystem extends System {
 		}
 	}
 
-	private updateCamera(): void {
+	private updateCamera(deltaTime: number): void {
 		const {camera: source} = this.systemManager.getSystem(SceneSystem).objects;
 		const {camera} = this;
 		const {x, y, z} = source.position;
@@ -536,11 +665,18 @@ export default class ThreeRenderSystem extends System {
 		camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
 		camera.position.set(x - this.pivot.x, y, z - this.pivot.y);
 
-		const key = [source.effectiveFov, source.aspect, source.near].join();
+		// A living person on foot; a phone held upright shows little of the street as it is
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const isLong = controls.walkState === 'walking' && !controls.ride && source.aspect > 1 && !this.isZombie;
+
+		this.longLens = THREE.MathUtils.clamp(this.longLens + (isLong ? 1 : -1) * deltaTime / LongLensSeconds, 0, 1);
+
+		const fov = getLongLensFov(source.effectiveFov, THREE.MathUtils.smoothstep(this.longLens, 0, 1));
+		const key = [fov, source.aspect, source.near].join();
 
 		if (key !== this.lensKey) {
 			this.lensKey = key;
-			camera.fov = source.effectiveFov;
+			camera.fov = fov;
 			camera.aspect = source.aspect;
 			camera.near = source.near;
 			camera.far = source.far;
@@ -629,7 +765,14 @@ export default class ThreeRenderSystem extends System {
 			}
 
 			for (const {start, size, value} of tile.extrudedMesh.takeDisplayBufferPatches()) {
-				this.housePages.setOwner(meshes.houses, start, size, value === Nobody ? Nobody : meshes.slot);
+				const paint = meshes.houses.geometry.attributes.paint;
+
+				for (let i = start; i < start + size; i++) {
+					paint.array[i * 4 + 3] = value === Nobody ? Nobody : meshes.slot;
+				}
+
+				paint.addUpdateRange(start * 4, size * 4);
+				paint.needsUpdate = true;
 			}
 
 			if (meshes.interiorSource !== (tile.interiorMesh ?? null)) {
@@ -677,8 +820,6 @@ export default class ThreeRenderSystem extends System {
 			table[slot].set(left, top, ring, views);
 			this.isGrounded[slot] = ring === -1 ? 0 : 255;
 		}
-
-		this.housePages.update(this.seen);
 
 		for (let slot = 0; slot < Nobody; slot++) {
 			this.seen[slot] &= this.isGrounded[slot];
@@ -747,10 +888,8 @@ export default class ThreeRenderSystem extends System {
 		const count = houses.positionBuffer.length / 3;
 
 		if (count > 0) {
-			meshes.houses = this.housePages.add(count, slot, packHouses(houses, slot));
-			// One copy is enough
-			houses.positionBuffer = this.housePages.getArray(meshes.houses, 'position');
-			houses.uvBuffer = this.housePages.getArray(meshes.houses, 'uv');
+			meshes.houses = this.createHouseMesh(createHouseGeometry(houses, slot));
+			group.add(meshes.houses);
 			yield;
 		}
 
@@ -763,6 +902,10 @@ export default class ThreeRenderSystem extends System {
 			yield;
 		}
 
+		// Views of the pages, no copies
+		const ground = meshes.ground.map(({pages, lot}) => ({
+			position: pages.getArray(lot, 'position'), uv: pages.getArray(lot, 'uv'), normalId: pages.getArray<Uint8Array>(lot, 'normalId')
+		}));
 		const fences = tile.huggingMesh.data.textureIdBuffer.length;
 
 		if (fences > 0) {
@@ -770,12 +913,17 @@ export default class ThreeRenderSystem extends System {
 			yield;
 		}
 
+		if (isDebugMode) {
+			const {positionBuffer, textureIdBuffer, sources} = tile.projectedMesh.data;
+			meshes.origins = {positionBuffer, textureIdBuffer, sources};
+		}
+
 		tile.projectedMesh.release();
 		tile.huggingMesh.release();
-		this.builtUp.add(tile);
+		yield* this.builtUp.add(tile);
 		yield;
 
-		this.parts.forEach(part => part.addTile?.(tile, group));
+		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
@@ -794,7 +942,7 @@ export default class ThreeRenderSystem extends System {
 	/** The hollow houses around the walking person change as one mesh */
 	private updateInterior(tile: Tile, meshes: TileMeshes): void {
 		if (meshes.interior) {
-			this.scene.remove(meshes.interior);
+			meshes.group.remove(meshes.interior);
 			meshes.interior.geometry.dispose();
 		}
 
@@ -802,13 +950,20 @@ export default class ThreeRenderSystem extends System {
 		meshes.interior = null;
 
 		if (tile.interiorMesh?.data.positionBuffer.length > 0) {
-			meshes.interior = new THREE.Mesh(createHouseGeometry(tile.interiorMesh.data, meshes.slot), this.materials.house);
-			meshes.interior.castShadow = meshes.interior.receiveShadow = true;
-			meshes.interior.matrixAutoUpdate = false;
-			// the table says where it stands
-			meshes.interior.frustumCulled = false;
-			this.scene.add(meshes.interior);
+			meshes.interior = this.createHouseMesh(createHouseGeometry(tile.interiorMesh.data, meshes.slot));
+			meshes.group.add(meshes.interior);
+			meshes.group.updateMatrixWorld(true);
 		}
+	}
+
+	/** Lies in the group of its tile, which says where it stands */
+	private createHouseMesh(geometry: any): any {
+		const mesh = new THREE.Mesh(geometry, this.materials.house);
+
+		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.matrixAutoUpdate = false;
+
+		return mesh;
 	}
 
 	private removeTile(tile: Tile, meshes: TileMeshes): void {
@@ -816,10 +971,7 @@ export default class ThreeRenderSystem extends System {
 		this.tiles.delete(tile);
 		this.freeTile(tile, meshes);
 
-		if (meshes.interior) {
-			this.scene.remove(meshes.interior);
-			meshes.interior.geometry.dispose();
-		}
+		meshes.interior?.geometry.dispose();
 
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
@@ -830,7 +982,7 @@ export default class ThreeRenderSystem extends System {
 		this.builtUp.remove(tile);
 
 		if (houses) {
-			this.housePages.remove(houses);
+			houses.geometry.dispose();
 		}
 
 		for (const {pages, lot} of ground) {

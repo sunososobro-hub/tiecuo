@@ -1,5 +1,6 @@
 import {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
 import type {DebugTools} from "~/app/systems/PeopleSystem";
+import type {GroundInfo} from "~/app/three/ThreeRenderSystem";
 
 export default interface UIActions {
 	updateRenderGraph: () => void;
@@ -20,6 +21,12 @@ export default interface UIActions {
 	getControlsStateHash: () => string;
 	/** What the test panel of ?debug can do; null until the game runs */
 	getDebugTools: () => DebugTools | null;
+	/** ?debug (#458). null: no ground there, or the old engine */
+	pickGround: (clientX: number, clientY: number) => GroundInfo | null;
+	clearGroundPick: () => void;
+	/** Whether a click on the ground shows its material; false for the old engine */
+	setGroundPicking: (isOn: boolean) => void;
+	isGroundPicking: () => boolean;
 	/** Where the player is and which way they face, degrees; null when looking at the whole map */
 	getViewpoint: () => {lat: number; lon: number; heading: number} | null;
 }

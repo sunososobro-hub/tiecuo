@@ -29,6 +29,8 @@ const MaxStreetLinkDistance = 100;
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
+import {VoiceCall} from "~/lib/game/deadVoices";
+import {Strain} from "~/lib/game/breathing";
 
 export interface ControlsState {
 	x: number;
@@ -277,7 +279,7 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
-		if (this.walkState !== 'walking' || this.ride || !this.freeNavigator.isThirdPerson) {
+		if (this.walkState !== 'walking' || this.ride || this.freeNavigator.cameraDistance === 0) {
 			return null;
 		}
 
@@ -323,15 +325,33 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.yaw ?? 0;
 	}
 
-	/** One fights seeing one's own hands */
-	public lookThroughEyes(): void {
-		if (this.walkState === 'walking' && this.freeNavigator.isThirdPerson) {
-			this.freeNavigator.toggleThirdPerson();
+	/** A blow was swung: the view stays where the player put it, only pushed in a little (#377) */
+	public pushFightFov(): void {
+		if (this.walkState === 'walking') {
+			this.freeNavigator.pushFightFov();
 		}
 	}
 
 	public playFight(names: string[]): void {
 		this.walkSounds.fight(names);
+	}
+
+	public playRifleCock(): void {
+		this.walkSounds.cock();
+	}
+
+	public playVoices(calls: VoiceCall[], scale: number): void {
+		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
+	}
+
+	/** How hard the player breathes, besides from running */
+	public setStrain(strain: Strain): void {
+		this.walkSounds.setStrain(strain);
+	}
+
+	/** One of DOORS in sounds.js, or a recorded door */
+	public playDoorSound(name: string): void {
+		this.walkSounds.door(name);
 	}
 
 	public toggleWalk(): void {
@@ -383,6 +403,12 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.yaw = yaw;
 		this.freeNavigator.toggleWalk();
 		this.freeNavigator.drop(clientX, clientY);
+	}
+
+	/** Null from the whole map, where no ground is seen near enough */
+	public pickGround(clientX: number, clientY: number): Vec3 | null {
+		return this.activeNavigator === this.freeNavigator && this.freeNavigator.walkState !== 'placing' ?
+			this.freeNavigator.pickGround(clientX, clientY) : null;
 	}
 
 	private clickEvent(e: MouseEvent): void {
@@ -584,7 +610,7 @@ export default class ControlsSystem extends System {
 		}
 
 		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
-			this.freeNavigator.isCrouching());
+			this.freeNavigator.isCrouching(), Boolean(this.ride), this.freeNavigator.view);
 		this.updateHash();
 
 		++this.tick;

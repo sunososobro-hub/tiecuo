@@ -2,12 +2,20 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 185 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 186 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
-- 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
+- 圖鑑的中文名、大類、小類和音效清單也只寫在 `config.json`（`info`、`sounds`、`groups`，#453）：改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
+- 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
+- 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
+- 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
+- 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
-- 貼圖、音效、樣品街不在這張表。
+- 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
+
+## 地標（台北101 #462、中正紀念堂 #466、國父紀念館 #468、圓山大飯店 #469，不在 meshmoor）
+
+模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。清單（位置、基地範圍）在 `src/app/world/landmarks/list.ts`，101 的在 `taipei101.ts`。101 以外的檔案照地圖方向畫：原點在地面正中、+X 東、+Z 南；貼圖用相對路徑 `tex/<名字>.webp`（加密存 `landmarks-enc/tex/`）。明文檔絕不放進任何倉庫、單子或附件。
 
 ## 地圖上的東西、店面、公共建築（78）
 
@@ -130,7 +138,7 @@
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
 | `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
-## 人、動作、手（9）
+## 人、動作、手（10）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -151,22 +159,30 @@
 | `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |
 | `worker` | 路人・工人（條紋 T 恤）（#322） | `styles/taiwan/realistic/characters/people/worker.glb` |
 | `shopkeeper` | 路人・老闆娘（#322） | `styles/taiwan/realistic/characters/people/shopkeeper.glb` |
+| `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
 | `hands_human_grip` | 第一人稱的手（握拳拿東西） | `styles/modern/realistic/characters/hands_human_grip.glb` |
 | `hands_human_trigger` | 第一人稱的手（食指扣扳機） | `styles/modern/realistic/characters/hands_human_trigger.glb` |
 | `hands_human_support` | 第一人稱的手（托著槍管前段） | `styles/modern/realistic/characters/hands_human_support.glb` |
+| `hands_glove_work` | 第一人稱的手套（工地粗工手套） | `styles/modern/realistic/characters/hands_glove_work.glb` |
+| `hands_glove_work_grip` | 第一人稱的手套（握拳） | `styles/modern/realistic/characters/hands_glove_work_grip.glb` |
+| `hands_glove_work_trigger` | 第一人稱的手套（扣扳機） | `styles/modern/realistic/characters/hands_glove_work_trigger.glb` |
+| `hands_glove_work_support` | 第一人稱的手套（托槍管） | `styles/modern/realistic/characters/hands_glove_work_support.glb` |
 
 ## 武器（5）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `cleaver` | 菜刀 | `styles/modern/lowpoly/weapons/cleaver.glb` |
+| `billhook` | 柴刀 | `styles/taiwan/realistic/weapons/billhook.glb` |
 | `stick` | 棍子 | `styles/modern/lowpoly/weapons/stick.glb` |
 | `bat` | 球棒 | `styles/modern/lowpoly/sports_gear/bat.glb` |
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
+| `worn_pistol` | 舊手槍 | `styles/modern/realistic/weapons/worn_pistol.glb` |
+| `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 
 ## 家具（附備份的）（24）
 
@@ -197,7 +213,7 @@
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
-## 植物（另有中、遠兩級）（17）
+## 植物（另有中、遠兩級）（18）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -206,6 +222,7 @@
 | `sapling_b` | 小樹（細葉、歪） | `styles/modern/realistic/nature/forest/sapling_b.glb` |
 | `giant_taro` | 姑婆芋 | `styles/modern/realistic/nature/forest/giant_taro.glb` |
 | `silvergrass` | 芒草 | `styles/modern/realistic/nature/silvergrass.glb` |
+| `grass_tuft` | 草葉（一叢，鋪草地和牆腳雜草，沒有中、遠級） | `styles/taiwan/lowpoly/nature/grass_tuft.glb` |
 | `tree_slim_a` | 高瘦闊葉樹（細葉） | `styles/modern/realistic/nature/forest/tree_slim_a.glb` |
 | `tree_slim_b` | 高瘦闊葉樹（斜） | `styles/modern/realistic/nature/forest/tree_slim_b.glb` |
 | `tree_round_a` | 圓冠闊葉樹 | `styles/modern/realistic/nature/forest/tree_round_a.glb` |
@@ -257,3 +274,12 @@
 | `sealed_shopfront` | 封死店面 | `styles/modern/realistic/street/sealed_shopfront.glb` |
 | `military_backpack` | 軍用後背包 | `styles/modern/realistic/props/military_backpack.glb` |
 | `arm_bandage` | 手臂包紮帶 | `styles/modern/realistic/props/arm_bandage.glb` |
+
+## 貼圖、介面圖、字型（#467）
+
+代號、檔案、中文名、分類在 meshmoor `games/tiecuo/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
+
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），不用改程式、不用部署。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
+- `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
+

@@ -1,7 +1,8 @@
 import {BagSize} from './foraging';
-import {createSurvivor, StartMeals} from './hunger';
+import {createSurvivor} from './hunger';
 import {createHealth} from './health';
 import {createStash, describeFirstDay, moveAtHome, useHome} from './stash';
+import {Tuning} from "./tuning";
 
 test('puts everything down at home, takes it back with empty hands', () => {
 	const stash = createStash();
@@ -9,10 +10,10 @@ test('puts everything down at home, takes it back with empty hands', () => {
 	const health = createHealth();
 
 	useHome(stash, survivor, health);
-	expect([stash.meals, survivor.meals]).toEqual([StartMeals, 0]);
+	expect([stash.meals, survivor.meals]).toEqual([Tuning.game.startMeals, 0]);
 	expect(moveAtHome(stash, survivor, health)).toBe('take');
 	useHome(stash, survivor, health);
-	expect([stash.meals, survivor.meals]).toEqual([0, StartMeals]);
+	expect([stash.meals, survivor.meals]).toEqual([0, Tuning.game.startMeals]);
 });
 
 test('nothing to move, or starved: nothing happens', () => {

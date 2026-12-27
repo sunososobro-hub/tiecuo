@@ -60,8 +60,8 @@
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
-| `storeFrontAGemini` | 超商店面二版（暖色） | `styles/taiwan/lowpoly/street/store_front_a-gemini.glb` |
-| `storeFrontBGemini` | 超商店面二版（冷色） | `styles/taiwan/lowpoly/street/store_front_b-gemini.glb` |
+| `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |
+| `storeFrontBrick` | 便利商店（磚紅） | `styles/taiwan/lowpoly/street/store_front_brick.glb` |
 | `drinkShop` | 飲料店 | `styles/taiwan/lowpoly/shops/drink_shop.glb` |
 | `breakfastShop` | 早餐店 | `styles/taiwan/lowpoly/shops/breakfast_shop.glb` |
 | `coffeeShop` | 咖啡店 | `styles/taiwan/lowpoly/shops/coffee_shop.glb` |

@@ -12,7 +12,7 @@ const models = {
 	stoolRed: 'outdoor/stool_red', tableWood: 'outdoor/table_wood',
 	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',
 	// the buildings of shops, banks, stations ...: which place on the map gets which is in src/lib/game/shopKinds.ts
-	storeFrontAGemini: 'street/store_front_a-gemini', storeFrontBGemini: 'street/store_front_b-gemini',
+	storeFrontPlum: 'street/store_front_plum', storeFrontBrick: 'street/store_front_brick',
 	drinkShop: 'shops/drink_shop', breakfastShop: 'shops/breakfast_shop', coffeeShop: 'shops/coffee_shop', fastFoodShop: 'shops/fast_food_shop',
 	hotPotEatery: 'shops/hot_pot_eatery', retailShop: 'shops/retail_shop', supermarket: 'shops/supermarket', hypermarket: 'shops/hypermarket',
 	gasStation: 'shops/gas_station', postOffice: 'civic/post_office', bank: 'civic/bank', trainStation: 'civic/train_station',

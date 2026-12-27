@@ -55,6 +55,8 @@ export interface GroundArrays {
 	position: ArrayLike<number>;
 	normalId: ArrayLike<number>;
 	uv?: ArrayLike<number>;
+	/** What the positions were moved by, see `GroundPiece` */
+	offset?: [x: number, z: number];
 }
 
 /**
@@ -65,9 +67,11 @@ export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn
 	{id: number; height: number} | null {
 	let found: {id: number; height: number} = null;
 
-	for (const {position: p, normalId, uv} of list) {
+	for (const {position: p, normalId, uv, offset: [dx, dz] = [0, 0]} of list) {
+		const [fromX, fromZ] = [x + dx, z + dz];
+
 		for (let i = 0; i + 8 < p.length; i += 9) {
-			const [ax, az, bx, bz, cx, cz] = [p[i] - x, p[i + 2] - z, p[i + 3] - x, p[i + 5] - z, p[i + 6] - x, p[i + 8] - z];
+			const [ax, az, bx, bz, cx, cz] = [p[i] - fromX, p[i + 2] - fromZ, p[i + 3] - fromX, p[i + 5] - fromZ, p[i + 6] - fromX, p[i + 8] - fromZ];
 			const u = bx * cz - bz * cx;
 			const v = cx * az - cz * ax;
 			const w = ax * bz - az * bx;

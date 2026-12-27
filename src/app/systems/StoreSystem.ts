@@ -7,6 +7,7 @@ import Tile from "../objects/Tile";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import ModelPalette from "../objects/models/ModelPalette";
+import {EntranceHalf, EntranceSteps, isStepTriangle} from "../../lib/game/entranceSteps";
 import ModelLibrary from "../world/ModelLibrary";
 import createPacer from "../world/pacer";
 import {CutHouse, cutHouse, cutTile, getFootprints, getLining, getShopsIn, HouseCorner, PlacedShop} from "../world/stores/cutTown";
@@ -300,11 +301,12 @@ export default class StoreSystem extends System {
 		const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
 		const place = (px: number, pz: number): [number, number] => [x + fz * px + fx * pz, z - fx * px + fz * pz];
 		const triangles: number[] = [];
+		const isEntrance = model === 'metroEntrance';
 
 		for (let i = 0; i < indices.length; i += 3) {
 			const corners = [indices[i], indices[i + 1], indices[i + 2]].map(index => position.subarray(index * 3, index * 3 + 3));
 
-			if (corners.some(corner => corner[1] > PavementHeight * 2)) {
+			if (corners.some(corner => corner[1] > PavementHeight * 2) && !(isEntrance && isStepTriangle(corners))) {
 				for (const [px, py, pz] of corners) {
 					const [tileX, tileZ] = place(px * scale, pz * scale);
 
@@ -316,6 +318,17 @@ export default class StoreSystem extends System {
 		const [a, b, c, d] = [place(-half, back), place(half, back), place(half, edge), place(-half, edge)];
 
 		tile.shopTriangles.push(new Float32Array(triangles));
+
+		// ahead of the pavement: the first floor under the feet counts
+		for (const step of isEntrance ? EntranceSteps : []) {
+			const [e, f, g, h] = [
+				place(-EntranceHalf * scale, step.back * scale), place(EntranceHalf * scale, step.back * scale),
+				place(EntranceHalf * scale, step.front * scale), place(-EntranceHalf * scale, step.front * scale)
+			];
+
+			tile.shopFloors.push({floor: [[e, f, g], [e, g, h]], floorHeight: y + step.height * scale});
+		}
+
 		tile.shopFloors.push({floor: [[a, b, c], [a, c, d]], floorHeight: y + PavementHeight * scale});
 	}
 
@@ -415,6 +428,13 @@ export default class StoreSystem extends System {
 				}
 			}
 
+			// an entrance that appeared around the walking person must not keep them (#537)
+			for (const shop of shops) {
+				if (shop.model === 'metroEntrance' && !isGone()) {
+					this.stepOutOf(shop);
+				}
+			}
+
 			for (const house of Array.from(this.tiles.values()).flatMap(({houses}) => houses)) {
 				cutHouse(house, this.getHouseModel(`${house.type}Mid`));
 				await pace();
@@ -423,6 +443,26 @@ export default class StoreSystem extends System {
 			this.isBuilding = null;
 			this.isChanged = true;
 			done();
+		}
+	}
+
+	/** Puts whoever stands where a shop is now onto the street before it */
+	private stepOutOf({x, z, rotation, half, back, edge, tile}: Shop): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const person = controls.walkState === 'walking' ? controls.personPosition : null;
+
+		if (!person) {
+			return;
+		}
+
+		const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
+		const [dx, dz] = [person.x - tile.x - x, person.z - tile.z - z];
+		const [across, along] = [dx * fz - dz * fx, dx * fx + dz * fz];
+
+		if (Math.abs(across) < half && along > back && along < edge) {
+			const out = edge + 1;
+
+			controls.stepTo(tile.x + x + fx * out, tile.z + z + fz * out);
 		}
 	}
 

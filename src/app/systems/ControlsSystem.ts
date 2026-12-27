@@ -160,7 +160,7 @@ export default class ControlsSystem extends System {
 		}
 	}
 
-	/** Somebody was chosen on the home page: a new one wakes in their town, an old one at their home */
+	/** Somebody was chosen on the home page: a new one starts in the street of their town, an old one at their home */
 	private startFromMenu(): void {
 		const start = Menu.takeStart();
 
@@ -172,6 +172,15 @@ export default class ControlsSystem extends System {
 		const {lat, lon} = start.place ?? Config.StartPosition;
 		const town = MathUtils.degrees2meters(lat, lon);
 		const home = !start.who && savedHome();
+
+		// somebody new starts in the open near Taipei 101, not in whatever house is nearest (#537)
+		if (start.who) {
+			this.preferFlight = true;
+			this.activateNavigator(NavigationMode.Free);
+			// waits as long for the map as a link does
+			this.freeNavigator.walkToLink(town.x, town.y, 0);
+			return;
+		}
 
 		this.wake(home ? home.x : town.x, home ? home.z : town.y);
 	}
@@ -402,6 +411,11 @@ export default class ControlsSystem extends System {
 		this.preferFlight = true;
 		this.activateNavigator(NavigationMode.Free);
 		this.freeNavigator.walkToLink(x, z, this.walkYaw);
+	}
+
+	/** A few steps away, with the map already there (#537) */
+	public stepTo(x: number, z: number): void {
+		this.freeNavigator.stepTo(x, z);
 	}
 
 	/** In the map mode, a click on the ground stands the person there */

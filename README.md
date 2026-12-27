@@ -10,6 +10,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
 - 網址不帶 `#` 打開時先到首頁，背景同時載入；「開始生存」挑縣市、年紀、性別並重骰人（`src/app/menu`、`lib/game/who.ts`：只記種子和挑的東西，同一顆種子同一個人），在那個鄉鎮的屋裡起床。舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
 - 手機只玩橫的（#574，`src/app/sideways`、`lib/game/sideways.ts`）：首頁直橫都能按，按開始就全螢幕並鎖橫向；做不到就蓋一張「請把手機轉橫」，這時遊戲和聲音停住。一律用偵測，不寫死機型。平板、電腦、`?fly`、`?debug` 不管
+- 手機的按鈕（#573）：位置和大小只在 `src/lib/game/phoneControls.ts` 那張表，樣子在 `world/story/PhoneHud.scss`，接線在 `systems/PhoneHudSystem.ts`。新的動作照舊用 `getActionDock().show()`：要出現在「射」旁邊就把鍵名加進 `NearKeys`，沒加的自動收進「⋯」。`?fly`、`?debug` 用舊的排法
 - 起床的屋子門沒鎖，第三人稱走路，V 切第一人稱；帶 `#` 的網址，距離 100 公尺內的直接站在那一點第三人稱走路（重新整理回到同一點），更遠的照舊是飛行模式；`?fly#…` 一律飛行。飛行操作跟城下之戰一樣；按 F 切到地圖模式
 - 開場只載必要的，貼圖先用模糊小圖頂著，背景慢慢換成清楚的
 

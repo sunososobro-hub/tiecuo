@@ -12,6 +12,7 @@ import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
 import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
+import {DriveInput, locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
@@ -106,6 +107,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private isDragging: boolean = false;
 	private stickTouch: TouchPoint = null;
 	private lookTouch: TouchPoint = null;
+	/** Where the thumb let go far ahead: the run goes on until the next touch there */
+	private lockedStick: TouchPoint = null;
+	/** A phone's pedals and arrows while driving: the whole picture then only turns the view */
+	public pads: DriveInput = null;
 	private readonly stickRing: StickRing = new StickRing(StickRadius, StickRunDistance);
 	private needsGroundHeight: boolean = false;
 	private readonly headBob: HeadBob = new HeadBob();
@@ -349,7 +354,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateRide(deltaTime: number): void {
 		const {state, spec, scale} = this.ride;
 		const [stickX, stickY] = this.getStick();
-		const input = getDriveInput(this.pressedKeys, stickX, stickY);
+		const keys = getDriveInput(this.pressedKeys, stickX, stickY);
+		const input = this.pads ? {
+			throttle: MathUtils.clamp(keys.throttle + this.pads.throttle, -1, 1),
+			steer: MathUtils.clamp(keys.steer + this.pads.steer, -1, 1),
+			handbrake: keys.handbrake || this.pads.handbrake
+		} : keys;
 
 		this.removeBoom();
 		const hit = stepDrive(state, input, spec, deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius));
@@ -735,8 +745,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
 			const touch: TouchPoint = {id, startX: x, startY: y, x, y};
 
-			if (x < window.innerWidth / 2 && !this.stickTouch) {
+			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads) {
 				this.stickTouch = touch;
+				this.lockedStick = null;
 			} else if (!this.lookTouch) {
 				this.lookTouch = touch;
 			}
@@ -776,6 +787,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			}
 
 			if (this.stickTouch?.id === id) {
+				const {x, y, startX, startY} = this.stickTouch;
+
+				if (e.type === 'touchend' && this.walkState === 'walking' && !this.ride && locksRun(x - startX, y - startY, StickRadius)) {
+					this.lockedStick = this.stickTouch;
+				}
+
 				this.stickTouch = null;
 			}
 
@@ -789,6 +806,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.pressedKeys.clear();
 		this.isDragging = false;
 		this.stickTouch = null;
+		this.lockedStick = null;
 		this.lookTouch = null;
 		this.verticalInput = 0;
 		this.stickRing.update(null, false);
@@ -882,12 +900,22 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return isPressed(positive) - isPressed(negative);
 	}
 
+	private get walkingTouch(): TouchPoint | null {
+		return this.stickTouch ?? (this.walkState === 'walking' && !this.ride ? this.lockedStick : null);
+	}
+
+	public get isStickUsed(): boolean {
+		return this.walkingTouch !== null;
+	}
+
 	private getStick(): [number, number] {
-		if (!this.stickTouch) {
+		const touch = this.walkingTouch;
+
+		if (!touch) {
 			return [0, 0];
 		}
 
-		const {x, y, startX, startY} = this.stickTouch;
+		const {x, y, startX, startY} = touch;
 
 		// On the street a thumb that only rests or trembles must not make the person creep
 		if (this.walkState === 'walking') {
@@ -901,14 +929,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private isStickRunning(): boolean {
-		const touch = this.stickTouch;
+		const touch = this.walkingTouch;
 
 		return !!touch && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >= StickRunDistance;
 	}
 
 	/** Only on the street: in flight the thumb has no run */
 	private updateStickRing(): void {
-		const touch = this.walkState === 'walking' ? this.stickTouch : null;
+		const touch = this.walkState === 'walking' ? this.walkingTouch : null;
 		const [x, y] = this.getStick();
 		const isRunning = this.isStickRunning() && getWalkSpeed(y, x, true, this.isCrouching()) === RunSpeed;
 

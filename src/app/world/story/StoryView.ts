@@ -90,6 +90,9 @@ export default class StoryView {
 
 	public constructor() {
 		this.ammo.className = 'story-ammo';
+		// on a phone a tap on the rounds changes the magazine (#573); elsewhere the box lets everything through
+		Partmoor.guardTouch([this.ammo], {during: 'walking'});
+		Partmoor.press(this.ammo, {up: () => this.onReload()});
 		this.aim.className = 'story-aim';
 		this.hitMark.className = 'story-hit';
 		this.news.className = 'story-news';
@@ -272,12 +275,15 @@ export default class StoryView {
 
 		if (body) {
 			this.health.fill.style.width = `${Math.ceil(body.hp * 100)}%`;
+			this.health.box.dataset.full = String(body.hp >= 1);
 			StoryView.write(this.health.text, `血量　${body.coat > 0 ? `雨衣 ${body.coat}` : '雨衣破了'}`);
 		}
 	}
 
 	/** @param done how far one has got at shaking them off, 0 to 1; null when nobody has hold */
 	public showHeld(done: number | null): void {
+		document.documentElement.classList.toggle('is-held', done !== null);
+
 		if (done === null) {
 			if (this.grip) {
 				this.grip.box.style.display = 'none';

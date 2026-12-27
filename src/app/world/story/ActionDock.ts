@@ -136,6 +136,25 @@ export class ActionDock {
 		}
 	}
 
+	/** The keys of the buttons that are there now */
+	public get shown(): string[] {
+		return [...this.actions].filter(([, action]) => action.isShown).map(([key]) => key);
+	}
+
+	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
+	public place(key: string, place: 'fire' | 'near' | 'leave' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+		const {button} = this.actions.get(key);
+
+		if (button.dataset.place !== place) {
+			button.dataset.place = place;
+			set(button);
+		}
+	}
+
+	public setMoreOpen(isOpen: boolean): void {
+		this.element.dataset.open = String(isOpen);
+	}
+
 	public hide(key: string): void {
 		this.show(key, null, () => {});
 	}

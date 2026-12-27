@@ -39,5 +39,6 @@ fs.rmSync(path.join(root, 'library'), {recursive: true, force: true}); fs.mkdirS
 for (const [file, local] of Object.entries(others)) { fs.mkdirSync(path.dirname(path.join(root, local)), {recursive: true}); fs.copyFileSync(path.join(from, file), path.join(root, local)); }
 
 const list = JSON.parse(run('python3', [path.join(from, 'tools/r2/upload.py'), '--list', ref]));
-write(path.join(here, 'library-list.json'), {ref, files: Object.fromEntries(Object.keys(list).filter(k => /^(base|styles\/(taiwan|modern))\//.test(k) && !k.endsWith('@phone')).sort().map(k => [k, list[k]]))});
+const {models: routes, notWired} = read(path.join(from, 'games/tiecuo/config.json'));       // the code names there, to compare with modelSlots.json
+write(path.join(here, 'library-list.json'), {ref, codes: {models: Object.keys(routes), notWired}, files: Object.fromEntries(Object.keys(list).filter(k => /^(base|styles\/(taiwan|modern))\//.test(k) && !k.endsWith('@phone')).sort().map(k => [k, list[k]]))});
 console.log(Object.keys(files).length, 'textures,', Object.keys(others).length, 'other files, library of', ref.slice(0, 8));

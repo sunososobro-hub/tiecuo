@@ -10,6 +10,7 @@ import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import OldEngineCars from "../world/street/OldEngineCars";
 import loadRiders, {Riders} from "../world/street/riders";
 import {isThreeEngine} from "../three/engineChoice";
+import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
 import RoadSpace from "../../lib/game/roadSpace";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../../lib/game/traffic";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
+import {nobodyAlive} from "../../lib/game/tuning";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
 
@@ -52,6 +54,8 @@ export default class StreetSystem extends System {
 	private wait: number = 0;
 	/** Nobody rides before the people are here: a scooter does not go by itself */
 	private ridersReady: boolean = false;
+	/** How many vehicles a road gets is in the config on R2: no traffic before that has come or been given up on (#526) */
+	private isTuned: boolean = false;
 	/** The cars around the player in this frame. The new engine draws them in `three/cars.ts` */
 	public cars: CarView[] = [];
 	/** Somebody sits in them: until the outbreak */
@@ -61,6 +65,7 @@ export default class StreetSystem extends System {
 	private ownCar: Vehicle = null;
 
 	public postInit(): void {
+		ModelLibrary.tuned.then(() => this.isTuned = true);
 	}
 
 	/** The traffic around: RideSystem takes vehicles out of it (#309) */
@@ -161,6 +166,10 @@ export default class StreetSystem extends System {
 				let lane = this.lanes.get(key);
 
 				if (!lane) {
+					if (!this.isTuned) {
+						continue;
+					}
+
 					const isMountain = isMountainRoad(road, scale, (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true));
 
 					// the ground is not here yet: next time
@@ -210,7 +219,8 @@ export default class StreetSystem extends System {
 			this.load();
 		}
 
-		const broken = people.storyTime >= DAY;
+		// with nobody alive nobody drives: the vehicles stand where they were left (#499)
+		const broken = people.storyTime >= DAY || nobodyAlive();
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));

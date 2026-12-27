@@ -92,6 +92,8 @@ const FightRange = 8;
 const ShotRange = 45;
 /** 估：體力低於這個就一直寫出來 */
 const TiredAt = 40;
+/** One of the dead that is after something, this near in metres, has the player breathing faster */
+const ChasedWithin = 15;
 /** A cell the map did not answer for is asked again after this long, ms */
 const AskAgain = 10000;
 /** A step of the player faster than this is heard as walking, metres a second */
@@ -592,7 +594,13 @@ export default class PeopleSystem extends System {
 			herd: this.outbreak.herd, me: {x, z}, scale, seconds, isDown: isDead(this.survivor),
 			light: this.lit ? this.home : null
 		});
-		this.systemManager.getSystem(ControlsSystem).playVoices(calls, scale);
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		controls.playVoices(calls, scale);
+		controls.setStrain(isDead(this.survivor) ? null : {
+			chased: this.outbreak.herd.some(dead => dead.goal && Math.hypot(dead.x - x, dead.z - z) < ChasedWithin * scale),
+			hurt: this.health.wound !== 'none',
+			tired: this.fighter.stamina < TiredAt
+		});
 	}
 
 	/** Another day or hour, with the world as it is then (?debug) */

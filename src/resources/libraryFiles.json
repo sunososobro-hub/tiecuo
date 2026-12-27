@@ -67,6 +67,7 @@
 	"styles/modern/realistic/furniture/cabin/wardrobe_clothes.glb": "/library/wardrobe_clothes.glb",
 	"base/sfx/ambience/air_loop.wav": "/library/air_loop.wav",
 	"base/sfx/ambience/wind_gust.wav": "/library/wind_gust.wav",
+	"base/sfx/ambience/mask_breath.wav": "/library/mask_breath.wav",
 	"base/sfx/ambience/wind_loop.wav": "/library/wind_loop.wav",
 	"base/sfx/fight/fight_bitten.wav": "/library/fight_bitten.wav",
 	"base/sfx/fight/fight_empty.wav": "/library/fight_empty.wav",

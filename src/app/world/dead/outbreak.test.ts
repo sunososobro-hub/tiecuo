@@ -131,3 +131,27 @@ it('a burst that hits nothing brings more than one that hits', () => {
 
 	expect(miss).toBeGreaterThan(hit);
 });
+
+it('about half of them run, only after the first five seconds, and not all as fast (#614)', () => {
+	let seed = 7;
+	const outbreak = new Outbreak(4, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+	outbreak.bring(around(), 400, 0);
+	const share = outbreak.herd.filter(dead => dead.runner).length / 400;
+	expect(share).toBeGreaterThan(0.4);
+	expect(share).toBeLessThan(0.6);
+
+	// one at a time, looking at the player from 13 m
+	const speedAt = (seconds: number, pace: number): number => {
+		const fresh = new Outbreak(1, () => 0.5);
+		fresh.update(around({seconds}));
+		fresh.herd = [createDead(0, 13, 0, Math.PI, {runner: true, pace})];
+		fresh.update(around());
+
+		return (13 - fresh.herd[0].z) / 0.1;
+	};
+
+	expect(speedAt(4, 1)).toBeCloseTo(0.75);
+	expect(speedAt(5, 1)).toBeCloseTo(5);
+	expect(speedAt(5, 0.72)).toBeCloseTo(4.3);
+	expect(speedAt(5, 1.28)).toBeCloseTo(5.7);
+});

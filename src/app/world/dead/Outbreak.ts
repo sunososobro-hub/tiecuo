@@ -19,8 +19,8 @@ const BehindWide = 1.3;
 const FirstFew = 3;
 const OneMoreEvery = 12;
 const GroupPause = 3;
-/** 估（#614）：上街這麼多秒之後才會出現會跑的 */
-const RunnerAfter = 15;
+/** #614：上街這麼多秒之後，會跑的才開始跑 */
+const RunnerAfter = 5;
 /** Those from behind come this way for so long, seconds */
 const StalkFor = 25;
 const Lost = 70;
@@ -187,7 +187,7 @@ export default class Outbreak {
 			tall: 0.92 + this.random() * 0.16,
 			tint: this.draw(this.tintBag, DeadTints),
 			drift: (this.random() - 0.5) * 0.24,
-			runner: this.time >= RunnerAfter && this.random() < Tuning.game.runnerShare
+			runner: this.random() < Tuning.game.runnerShare
 		}));
 	}
 
@@ -213,7 +213,7 @@ export default class Outbreak {
 			prey.push({x, z, noise, hidden: player.indoors, grabbable: true});
 		}
 
-		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: []};
+		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: [], isEarly: this.time < RunnerAfter};
 		this.grabbed = world.grabbed;
 		const bitten = updateDead(this.herd, world, seconds, this.random);
 		for (const at of bitten) {

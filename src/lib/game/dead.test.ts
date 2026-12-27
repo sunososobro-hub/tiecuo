@@ -40,7 +40,7 @@ describe('the dead', () => {
 			return herd[0].z;
 		};
 
-		expect(run(true, true)).toBeCloseTo(3);
+		expect(run(true, true)).toBeCloseTo(5);
 		expect(run(true, false)).toBeCloseTo(0.75);
 		expect(run(false, true)).toBeCloseTo(0.75);
 
@@ -49,6 +49,27 @@ describe('the dead', () => {
 		const {z} = herd[0];
 		updateDead(herd, world({prey: [{x: 0, z: 0, noise: 10, grabbable: true}]}), 0.1, () => 0.5);
 		expect(herd[0].z).toBe(z);
+	});
+
+	it('run from as far as they see, and a pistol still stops the fastest in time (#614)', () => {
+		// it sees the player at once; the thumb needs a second, then a shot every 0.6 s into the body
+		for (const [sight, night] of [[14, false], [7, true]] as [number, boolean][]) {
+			const herd = [createDead(0, sight - 0.1, 0, Math.PI, {runner: true, pace: 1.28})];
+			const here = world({prey: [{x: 0, z: 0, noise: 0, grabbable: true}], night, grabbed: []});
+			let nextShot = 1;
+
+			for (let time = 0; time < 5 && herd.length; time += 0.05) {
+				updateDead(herd, here, 0.05, () => 0.5);
+
+				if (time >= nextShot) {
+					strikeDead(herd, herd[0], 'pistol', 0, 0, 1);
+					nextShot += 0.6;
+				}
+			}
+
+			expect(here.grabbed).toHaveLength(0);
+			expect(herd).toHaveLength(0);
+		}
 	});
 
 	it('bring the ones beside them along', () => {

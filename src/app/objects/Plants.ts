@@ -52,11 +52,18 @@ export default class Plants {
 				pictures.set(path, ModelLibrary.loadRemote(path).then(async bytes => {
 					const blob = new Blob([bytes], {type: 'image/webp'});
 					const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
+					// a closed picture has no size any more
+					const size = {width: image.width / 2, height: image.height / 2};
 
-					return isPhone() ? createImageBitmap(blob, {
-						premultiplyAlpha: 'none', resizeWidth: image.width / 2, resizeHeight: image.height / 2,
-						resizeQuality: 'high'
-					}) : image;
+					if (!isPhone()) {
+						return image;
+					}
+
+					image.close();
+
+					return createImageBitmap(blob, {
+						premultiplyAlpha: 'none', resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high'
+					});
 				}));
 			}
 

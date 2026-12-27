@@ -37,7 +37,7 @@ import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut, {ThinnedOut} from "~/app/three/thinOut";
-import {fallBackToOldEngine, isPhone, isWebGLForced} from "~/app/three/engineChoice";
+import {giveUp, isPhone, isWebGLForced, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {measure} from "~/app/three/timing";
@@ -51,6 +51,7 @@ import TilePages, {Lot} from "~/app/three/TilePages";
 import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
+import startRecord from "~/app/startRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
@@ -77,6 +78,8 @@ const LongLensSeconds = 0.5;
 
 /** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
 const StartTime = 30000;
+/** A phone builds shaders more slowly, and slow is not broken */
+const PhoneStartTime = 90000;
 /** Only the shadow maps see what is on this layer */
 const ShadowLayer = 1;
 /** Around the box of the houses, for the ground of the tile: how far below and above, meters */
@@ -210,9 +213,20 @@ export default class ThreeRenderSystem extends System {
 	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), time: 0, tiles: ''};
 
 	public postInit(): void {
-		const patience = setTimeout(() => fallBackToOldEngine('it does not start'), StartTime);
+		let patience = 0;
+		const wait = (): void => {
+			patience = window.setTimeout(() => {
+				// behind another page nothing is drawn and no shader gets ready
+				if (document.visibilityState === 'visible') {
+					giveUp('it does not start');
+				} else {
+					wait();
+				}
+			}, isPhone() ? PhoneStartTime : StartTime);
+		};
 
-		this.start().then(() => clearTimeout(patience)).catch(fallBackToOldEngine);
+		wait();
+		this.start().then(() => clearTimeout(patience)).catch(giveUp);
 	}
 
 	/** Errors that do not throw and would leave the screen black */
@@ -221,23 +235,20 @@ export default class ThreeRenderSystem extends System {
 		const isStarting = (): boolean => performance.now() - startedAt < StartTime;
 		const {onError} = this.renderer;
 
-		this.renderer.onError = (info: unknown): void => {
+		this.renderer.onError = (info: any): void => {
 			onError.call(this.renderer, info);
+			startRecord.noteError(info);
 
 			if (isStarting()) {
-				fallBackToOldEngine(info);
+				giveUp(info);
 			}
 		};
 		this.renderer.debug.onShaderError = (gl: any, program: any): void => {
-			fallBackToOldEngine(gl.getProgramInfoLog(program));
+			giveUp(gl.getProgramInfoLog(program));
 		};
-		// A phone takes the graphics card away from a page in the background: later, only start again
 		this.renderer.onDeviceLost = (info: unknown): void => {
-			if (isStarting()) {
-				fallBackToOldEngine(info);
-			} else {
-				location.reload();
-			}
+			this.isReady = false;
+			stopDrawing(info);
 		};
 	}
 
@@ -287,6 +298,7 @@ export default class ThreeRenderSystem extends System {
 		await this.warmup.prepare(this.scene);
 		this.createSamples();
 		this.isReady = true;
+		startRecord.reach('引擎好了', this.backendName);
 
 		if (timing) {
 			timing.renderer = this.renderer;
@@ -579,7 +591,7 @@ export default class ThreeRenderSystem extends System {
 			this.draw(deltaTime);
 		} catch (e) {
 			this.isReady = false;
-			fallBackToOldEngine(e);
+			giveUp(e);
 		}
 	}
 

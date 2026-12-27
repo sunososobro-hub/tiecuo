@@ -12,9 +12,9 @@
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
-## 台北101（#462，不在 meshmoor）
+## 地標（台北101 #462、中正紀念堂 #466、國父紀念館 #468、圓山大飯店 #469，不在 meshmoor）
 
-模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。位置和基地範圍在 `src/app/world/landmarks/taipei101.ts`。明文檔絕不放進任何倉庫、單子或附件。
+模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。清單（位置、基地範圍）在 `src/app/world/landmarks/list.ts`，101 的在 `taipei101.ts`。101 以外的檔案照地圖方向畫：原點在地面正中、+X 東、+Z 南；貼圖用相對路徑 `tex/<名字>.webp`（加密存 `landmarks-enc/tex/`）。明文檔絕不放進任何倉庫、單子或附件。
 
 ## 地圖上的東西、店面、公共建築（78）
 

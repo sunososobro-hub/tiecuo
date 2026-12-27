@@ -111,7 +111,8 @@ export default class Cast {
 					moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']
 				},
 				hero: {still: [has('Stand', 'Idle')], moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']},
-				dead: {still: ['ZIdle'], moves: ['ZWalk']}
+				// the fast ones run (#614)
+				dead: {still: ['ZIdle'], moves: ['ZWalk', 'Run']}
 			}
 		});
 		this.actors = Partmoor.createActors<Role>(motion, {

@@ -51,6 +51,8 @@ export interface DeadWorld {
 	/** A lit window at night, or null */
 	light: {x: number; z: number} | null;
 	night: boolean;
+	/** The first moments in the street: nobody runs yet (#614) */
+	isEarly?: boolean;
 	allows(x: number, z: number): boolean;
 	/** Filled in by the step: who has just started a lunge, and whose lunge has reached */
 	lunged?: Dead[];
@@ -64,7 +66,9 @@ const Interest = 6;
 export const BitePause = 3;
 const Stride = 1;
 /** A running step covers more ground, or the legs would blur */
-const RunStride = 2;
+const RunStride = 3;
+/** 估：跑的時候各隻快慢只差走路的一半，最快的才不會快到來不及開槍 */
+const RunSpread = 0.5;
 
 /** How many clothes tints the dead are handed out in (#406) */
 export const DeadTints = 8;
@@ -163,8 +167,8 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		dead.stagger = Math.max(0, dead.stagger - seconds);
-		const running = dead.runner && dead.goal?.run;
-		const speed = (running ? Tuning.game.runSpeed : Tuning.game.shambleSpeed) * dead.pace;
+		const running = dead.runner && dead.goal?.run && !world.isEarly;
+		const speed = running ? Tuning.game.runSpeed * (1 + (dead.pace - 1) * RunSpread) : Tuning.game.shambleSpeed * dead.pace;
 		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : speed * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;

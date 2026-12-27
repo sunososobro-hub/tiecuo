@@ -23,6 +23,7 @@ const FirstFrameTimeout = 4000;
 
 /** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
 const Slots = modelSlots.models as Record<string, string>;
+const SlotPaths = new Set(Object.values(Slots));
 /** The same for textures, pictures and data files (#467) */
 const AssetSlots = assetSlots.assets as Record<string, string>;
 
@@ -150,10 +151,10 @@ export default new class ModelLibrary {
 		if (level !== 'near') {
 			await this.ready;
 			const path = file.path.replace(/\.glb$/, `_${level}.glb`);
+			const paths = this.swappedLevel(path) ?? [path];
+			const urls = paths.filter(p => this.files[p]).map(p => `${LibraryURL}o/${this.files[p]}`);
 
-			if (this.files[path]) {
-				return ModelLibrary.loadFirst([`${LibraryURL}o/${this.files[path]}`, ...this.getURLs(file)], name, parseGLB);
-			}
+			return ModelLibrary.loadFirst([...new Set([...urls, ...this.getURLs(file)])], name, parseGLB);
 		}
 
 		return this.loadFile(file, name);
@@ -230,7 +231,8 @@ export default new class ModelLibrary {
 
 	/** Where the library has a file, best first: the one swapped in, then the usual one */
 	private remoteURLs(path: string): string[] {
-		const paths = this.swaps[path] ? [this.swaps[path], path] : [path];
+		const swapped = this.swaps[path] ? [this.swaps[path]] : this.swappedLevel(path) ?? [];
+		const paths = [...swapped, path];
 
 		return paths.filter(p => {
 			if (!this.files[p]) {
@@ -239,6 +241,21 @@ export default new class ModelLibrary {
 
 			return this.files[p];
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
+	}
+
+	/**
+	 * The _mid/_far copy follows its model (#348): when the model is swapped, this is the same copy of the new one if the
+	 * library has it, and then the new one itself. Null when nothing is swapped, or when the copy has a code name of its own
+	 */
+	private swappedLevel(path: string): string[] {
+		const [, model, level] = path.match(/^(.+)(_mid|_far)\.glb$/) ?? [];
+		const swapped = model && !SlotPaths.has(path) && this.swaps[`${model}.glb`];
+
+		if (!swapped) {
+			return null;
+		}
+
+		return [swapped.replace(/\.glb$/, `${level}.glb`), swapped].filter((p, i) => i === 1 || this.files[p]);
 	}
 
 	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */

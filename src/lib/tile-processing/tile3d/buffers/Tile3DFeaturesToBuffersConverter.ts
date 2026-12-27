@@ -46,6 +46,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			labels: this.getLabelsBuffers(collection.labels),
 			instances: this.getInstanceBuffers(collection.instances),
 			roads: collection.roads ?? new Float32Array(0),
+			earthworks: collection.earthworks ?? null,
 			forestRoom: collection.forestRoom ?? null
 		};
 	}
@@ -178,6 +179,19 @@ export class Tile3DFeaturesToBuffersConverter {
 		const normalBuffers: Float32Array[] = [];
 		const textureIdBuffers: Uint8Array[] = [];
 
+		const sources: Tile3DBuffersProjected['sources'] = [];
+		let start = 0;
+
+		for (const feature of sortedFeatures) {
+			const count = feature.textureIdBuffer.length;
+
+			if (feature.ground) {
+				sources.push({...feature.ground, start, count});
+			}
+
+			start += count;
+		}
+
 		for (const feature of sortedFeatures) {
 			positionBuffers.push(feature.positionBuffer);
 			uvBuffers.push(feature.uvBuffer);
@@ -190,11 +204,17 @@ export class Tile3DFeaturesToBuffersConverter {
 		const normalBufferMerged = Utils.mergeTypedArrays(Float32Array, normalBuffers);
 		const textureIdBufferMerged = Utils.mergeTypedArrays(Uint8Array, textureIdBuffers);
 
+		const flowBuffer = sortedFeatures.some(feature => feature.flowBuffer) ? Utils.mergeTypedArrays(
+			Int8Array, sortedFeatures.map(feature => feature.flowBuffer ?? new Int8Array(feature.textureIdBuffer.length * 4))
+		) : null;
+
 		return {
 			positionBuffer: positionBufferMerged,
 			normalBuffer: normalBufferMerged,
 			uvBuffer: uvBufferMerged,
 			textureIdBuffer: textureIdBufferMerged,
+			flowBuffer,
+			sources,
 			boundingBox: this.boundingBoxToFlatObject(boundingBox)
 		};
 	}

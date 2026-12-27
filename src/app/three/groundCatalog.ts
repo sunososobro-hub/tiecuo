@@ -1,0 +1,125 @@
+/**
+ * The names and the sharing follow the table of #457.
+ * Every material the ground of the new engine is drawn with, for ?debug (#458): its name, the pictures the shaders
+ * read for it, and the rules that lay it. No three.js here, so that it can be tested.
+ * Change `materials.ts` or a handler that lays ground, and change the line here.
+ */
+import {ProjectedTextures as T} from "../../lib/tile-processing/tile3d/textures";
+import {ProjectedLayers} from "../render/textures/createProjectedMeshTexture";
+
+/** The ground that is drawn under everything, as `createTerrain` tells it apart. The index is that of its highlight */
+export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as const;
+export type TerrainKind = typeof TerrainKinds[number];
+
+export interface GroundMaterial {
+	name: string;
+	/** Ids of `ProjectedTextures` drawn with it */
+	ids: number[];
+	terrain: TerrainKind[];
+	/** Names in resources.json */
+	textures: string[];
+	/** Where it is laid */
+	places: string[];
+}
+
+/** The three pictures of a texture id in the list of the engine */
+const pictures = (id: number): string[] => ProjectedLayers.slice((id - 1) * 3, id * 3);
+
+const own = (name: string, id: number, places: string[]): GroundMaterial =>
+	({name, ids: [id], terrain: [], textures: pictures(id), places});
+
+/** Asphalt has no picture of its own colour: `getRoad` mixes it, with the stones of the gravel */
+const Stones = ['gravelDiffuse', 'gravelNormal'];
+
+export const GroundMaterials: GroundMaterial[] = [
+	{
+		name: '柏油', ids: [T.Asphalt, T.AsphaltRoad, T.AsphaltUnmarkedRoad], terrain: [], textures: Stones,
+		places: ['highway=* 的柏油馬路和路口', 'parking 停車場', '柏油步道、跑道', '顏色寫在程式裡，顆粒和凹凸用碎石貼圖']
+	},
+	{
+		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
+		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
+		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
+	},
+	{
+		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],
+		textures: ['concreteUnmarkedRoadDiffuse', ...Stones], places: ['surface=concrete 的馬路']
+	},
+	own('路磚', T.Pavement, ['大路旁照規則鋪的人行道', 'OSM 步道和行人區（沒寫材質的）', '碼頭、橋面、停機坪底', 'surface=paving_stones 的鋪面、步道和車道']),
+	own('石塊路', T.Cobblestone, ['surface=sett／cobblestone 的車道，和石塊材質的路口']),
+	own('水泥路口', T.ConcreteIntersection, ['水泥材質的路口']),
+	{
+		name: '水', ids: [T.Water, T.Shore], terrain: [], textures: ['waterNormal'], places: ['河、湖、海、池塘和岸邊']
+	},
+	{name: '路面白漆', ids: [T.RoadPaint], terrain: [], textures: [], places: ['斑馬線、停止線、停車格；沒有貼圖，程式畫']},
+	{name: '路面紅漆', ids: [T.RedPaint], terrain: [], textures: [], places: ['路緣紅線；沒有貼圖，程式畫']},
+	own('修剪草皮', T.ManicuredGrass, ['公園、草坪類用地', '分隔島的草']),
+	own('花園', T.Garden, ['leisure=garden']),
+	own('工地土', T.Soil, ['construction、brownfield、蓋到一半的房子']),
+	own('草地', T.Grass, ['landuse=grass 等草地']),
+	own('岩石地', T.Rock, ['natural=bare_rock 等']),
+	own('沙地', T.Sand, ['沙灘、沙地']),
+	own('灌木叢地面', T.ForestFloor, ['scrub 灌木叢']),
+	own('農田（甲）', T.Farmland0, ['農地，三種隨機挑一']),
+	own('農田（乙）', T.Farmland1, ['農地，三種隨機挑一']),
+	own('農田（丙）', T.Farmland2, ['農地，三種隨機挑一']),
+	own('足球場', T.FootballPitch, ['足球場']),
+	own('籃球場', T.BasketballPitch, ['籃球場']),
+	own('網球場', T.TennisCourt, ['網球場']),
+	own('一般球場', T.GenericPitch, ['其他運動場']),
+	own('直升機坪', T.Helipad, ['直升機坪']),
+	own('自行車道', T.Cycleway, ['highway=cycleway']),
+	own('鐵道道碴', T.Railway, ['鐵路路基']),
+	own('鐵軌枕木', T.RailwayTop, ['鐵路上層']),
+	own('鋼軌', T.Rail, ['鐵路、輕軌的軌']),
+	own('木棧道', T.WoodRoad, ['木頭材質的步道和路']),
+	own('泥土路', T.DirtRoad, ['dirt 材質的路']),
+	own('沙土路', T.SandRoad, ['sand 材質的路']),
+	own('碎石', T.Gravel, ['鋪碎石的地方']),
+	own('水溝蓋', T.DrainGrate, ['馬路邊的水溝蓋']),
+	own('人孔蓋', T.Manhole, ['馬路上的人孔蓋']),
+	own('樹籬', T.Hedge, ['分隔島和圍籬的樹籬']),
+	own('木圍籬', T.WoodFence, ['木圍籬']),
+	own('水泥圍籬', T.ConcreteFence, ['水泥圍籬']),
+	own('鐵絲網', T.ChainLinkFence, ['鐵絲網圍籬']),
+	own('金屬欄杆', T.MetalFence, ['金屬欄杆']),
+	own('石牆', T.StoneWall, ['石牆']),
+	own('水泥牆', T.ConcreteWall, ['水泥牆']),
+	{
+		name: '底層地面（土和草）', ids: [], terrain: ['natural'],
+		textures: ['weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'genericTerrainNormal'],
+		places: ['沒有別的東西蓋住的地面（底層地面）']
+	},
+	{
+		name: '底層地面（土和碎石帶）', ids: [], terrain: ['band'], textures: ['weedySoilDiffuse', 'weedySoilNormal', 'gravelDiffuse'],
+		places: ['水泥地和野地之間的過渡（底層地面）']
+	},
+	{
+		name: '陡坡岩壁', ids: [], terrain: ['steep'],
+		textures: ['cliffRockDiffuse', 'rockLayeredDiffuse', 'concreteDiffuse', 'weedsDiffuse'],
+		places: ['很陡的坡（底層地面）；路邊的切坡會加水泥格框']
+	},
+	{
+		name: '樹林地面', ids: [], terrain: ['forest'], textures: ['forestFloorDiffuse'],
+		places: ['有樹林的山坡（底層地面）']
+	}
+];
+
+export function findByTextureId(id: number): GroundMaterial | null {
+	// A fringe is its area with 128 added, see `FringeFlag`
+	const base = id >= 128 && id !== T.Shore ? id - 128 : id;
+
+	return GroundMaterials.find(material => material.ids.includes(base)) ?? null;
+}
+
+export const findByTerrain = (kind: TerrainKind): GroundMaterial => GroundMaterials.find(m => m.terrain.includes(kind));
+
+export interface TextureUse {
+	texture: string;
+	/** The other materials that read the same file */
+	others: string[];
+}
+
+export const getTextureUses = (material: GroundMaterial): TextureUse[] => material.textures.map(texture => ({
+	texture, others: GroundMaterials.filter(m => m !== material && m.textures.includes(texture)).map(m => m.name)
+}));

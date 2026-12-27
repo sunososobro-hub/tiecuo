@@ -5,6 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {SkeletonBuilder} from 'straight-skeleton';
+import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const ctx: Worker = self as any;
 
@@ -29,11 +30,13 @@ class WorkerInstance {
 
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
+				setGroundChoices(data.groundChoices);
 
 				this.fetchTile(
 					x,
 					y,
 					data.overpassEndpoint,
+					data.hasEarthworks,
 					data.isForestDense
 				);
 			}
@@ -44,10 +47,12 @@ class WorkerInstance {
 		x: number,
 		y: number,
 		overpassEndpoint: string,
+		hasEarthworks: boolean,
 		isForestDense: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			overpassEndpoint,
+			hasEarthworks,
 			isForestDense,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions)
 		});

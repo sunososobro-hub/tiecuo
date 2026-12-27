@@ -1,4 +1,4 @@
-import {BoomOutdoors, getBoom, getSwitchedPitch, StandPitch} from "~/app/controls/thirdPerson";
+import {BoomOutdoors, easeViewBlend, getBoom, getSwitchedPitch, StandPitch, stepViewBlend, ViewSwitchSeconds} from "~/app/controls/thirdPerson";
 
 const eye = {x: 0, y: 1.6, z: 0};
 
@@ -29,5 +29,34 @@ describe('switching between the two views', () => {
 
 	it('comes back to the same look', () => {
 		expect(getSwitchedPitch(getSwitchedPitch(0.4, false), true)).toBeCloseTo(0.4);
+	});
+});
+
+describe('gliding between the two views', () => {
+	it('takes a while, not one frame', () => {
+		const afterFrame = stepViewBlend(1, false, 1 / 60);
+
+		expect(afterFrame).toBeLessThan(1);
+		expect(afterFrame).toBeGreaterThan(0.9);
+		expect(stepViewBlend(1, false, 0.25)).toBeGreaterThan(0);
+		expect(stepViewBlend(1, false, ViewSwitchSeconds)).toBe(0);
+		expect(stepViewBlend(0, true, ViewSwitchSeconds)).toBe(1);
+	});
+
+	it('eases at both ends and stays in range', () => {
+		expect(easeViewBlend(0)).toBe(0);
+		expect(easeViewBlend(1)).toBe(1);
+		expect(easeViewBlend(0.5)).toBeCloseTo(0.5);
+		expect(stepViewBlend(0.1, false, 1)).toBe(0);
+	});
+});
+
+describe('the shoulder offset at the end of the glide', () => {
+	it('fades out instead of snapping sideways', () => {
+		const near = getBoom(eye, 0, 0, () => false, 0.05, 0.05, 0.1);
+		const nearer = getBoom(eye, 0, 0, () => false, 0.01, 0.01, 0.1);
+
+		expect(Math.abs(near.z)).toBeLessThan(0.05);
+		expect(Math.abs(nearer.z)).toBeLessThan(Math.abs(near.z));
 	});
 });

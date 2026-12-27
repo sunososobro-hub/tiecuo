@@ -76,11 +76,11 @@ describe('Taiwan town', () => {
 	it('should add nothing but instances and paint unless made-up houses are asked for', () => {
 		const features = buildAll(grid, town, flat, false);
 
-		// drain covers and manholes are projected onto the road
-		expect(features.filter(feature => !['instance', 'projected'].includes(feature.type)).map(feature => feature.type))
+		// drain covers and manholes are projected onto the road, the paving beside it tints the ground
+		expect(features.filter(feature => !['instance', 'projected', 'mask'].includes(feature.type)).map(feature => feature.type))
 			.toEqual([]);
 		expect((<Tile3DInstance[]>features.filter(feature => feature.type === 'instance'))
-.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree', 'shrubbery'].includes(instance.instanceType) ||
+			.every(instance => ['utilityPole', 'flowerPot', 'wire', 'tree', 'shrubbery', 'trafficCone'].includes(instance.instanceType) ||
 				instance.instanceType.startsWith('scooter'))).toBe(true);
 	});
 
@@ -120,6 +120,25 @@ describe('Taiwan town', () => {
 		}
 
 		expect(build(grid, town).some(f => f.instanceType === 'wire')).toBe(false);
+	});
+
+	it('should leave no wire behind when its pole is left out for being at the road', () => {
+		// Paving wider than the road as drawn, over part of the town: the poles there are left out
+		const shape: any = {getDepth: (x: number): number => x < 300 ? 1 : -10};
+		const handler = new TaiwanTownHandler(
+			{nodes: [], polylines: grid, areas: town} as VectorFeatureCollection, 54821, 28082, false, [], shape
+		);
+		handler.setMercatorScale(1);
+		const request = handler.getRequestedHeightPositions();
+		// Ground well above sea level
+		request.callback(new Float64Array(request.positions.length / 2).fill(10));
+		const wires = (<Tile3DInstance[]>handler.getFeatures()).filter(f => f.instanceType === 'wire');
+
+		expect(wires.length).toBeGreaterThan(0);
+
+		for (const {y} of wires) {
+			expect(y).toBeCloseTo(19.01, 1);
+		}
 	});
 
 	it('should park scooters by houses, off roads, out of walls and in mixed colors', () => {

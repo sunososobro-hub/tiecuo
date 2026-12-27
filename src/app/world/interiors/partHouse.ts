@@ -1,5 +1,6 @@
 import {OpenedBuilding, RoomWall} from "./openBuilding";
 import type {RoomShell} from "./roomShell";
+import {ShutterHalf} from "./shutters";
 import {ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 // The ground floor of a townhouse made of parts. Its walls, floor and ceiling are in the model already (HouseModels.ts),
@@ -27,11 +28,11 @@ const placeIn = (x: number, z: number, scale: number, rotation: number): Place =
 	return (localX, localZ) => [x + fz * localX + fx * localZ, z - fx * localX + fz * localZ];
 };
 
-/** Lines that stop a person on the ground floor: outside walls, inside walls, and the doorway between them. The door is in doors.ts */
+/** Lines that stop a person on the ground floor: outside walls, inside walls, and the wide opening between them. The door is in doors.ts */
 export function getPartHouseWalls(x: number, z: number, scale: number, rotation: number): number[][] {
 	const place = placeIn(x, z, scale, rotation);
 	const half = HouseWidth / 2;
-	const {left, right} = HouseDoorway;
+	const [left, right] = [-ShutterHalf, ShutterHalf];
 	const lines = [
 		[-half, -ArcadeDepth, left, -ArcadeDepth], [right, -ArcadeDepth, half, -ArcadeDepth],
 		[half, -ArcadeDepth, half, -HouseDepth], [half, -HouseDepth, -half, -HouseDepth], [-half, -HouseDepth, -half, -ArcadeDepth],
@@ -40,6 +41,22 @@ export function getPartHouseWalls(x: number, z: number, scale: number, rotation:
 		[left, -ArcadeDepth, left, RoomFront], [right, -ArcadeDepth, right, RoomFront],
 		...Fixed.flatMap(box => rectangleOf(box).map((corner, i, all) => [...corner, ...all[(i + 1) % 4]]))
 	];
+
+	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);
+}
+
+/** Lines that stop a person while the shutter is down: the shutter from both sides, around its small door if it has one */
+export function getShutterWalls(x: number, z: number, scale: number, rotation: number, hasDoor: boolean): number[][] {
+	const place = placeIn(x, z, scale, rotation);
+	const {left, right} = HouseDoorway;
+	const lines = [-ArcadeDepth, RoomFront].flatMap(depth => (hasDoor ?
+		[[-ShutterHalf, depth, left, depth], [right, depth, ShutterHalf, depth]] :
+		[[-ShutterHalf, depth, ShutterHalf, depth]]
+	));
+
+	if (hasDoor) {
+		lines.push([left, -ArcadeDepth, left, RoomFront], [right, -ArcadeDepth, right, RoomFront]);
+	}
 
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);
 }
@@ -70,6 +87,8 @@ export function getPartHouseRoom(x: number, y: number, z: number, scale: number,
 	return {
 		walls,
 		taken: Fixed.map(box => rectangleOf(box).map(([cx, cz]) => place(cx, cz))),
+		// Behind the shutter one walks in
+		avoided: [rectangleOf([-ShutterHalf, RoomFront - 0.8, ShutterHalf, RoomFront]).map(([cx, cz]) => place(cx, cz))],
 		vertices: [],
 		floor: [[corners[0], corners[1], corners[2]], [corners[0], corners[2], corners[3]]],
 		// On a slope the floor is high above the lower ground, and there is nothing below it to walk in

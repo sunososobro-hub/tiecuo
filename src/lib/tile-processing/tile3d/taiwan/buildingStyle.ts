@@ -1,6 +1,6 @@
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import SeededRandom from "~/lib/math/SeededRandom";
-import getFactoryStyle, {FactoryKinds} from "~/lib/tile-processing/tile3d/taiwan/factory";
+import getFactoryStyle, {FactoryKinds, getHallStyle} from "~/lib/tile-processing/tile3d/taiwan/factory";
 import getSanheyuanStyle from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import getSchoolStyle from "~/lib/tile-processing/tile3d/taiwan/school";
 import {isPlain} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
@@ -9,6 +9,7 @@ import getTempleStyle from "~/lib/tile-processing/tile3d/taiwan/temple";
 // All sizes are in meters or square meters
 const HouseMinArea = 25;
 const HouseMaxArea = 250;
+const TowerMinLevels = 10;
 const HouseLevelHeight = 3.3;
 const HouseMinLevels = 2;
 const HouseMaxLevels = 4;
@@ -113,10 +114,22 @@ export default function getTaiwanBuildingStyle(
 	// The order of these calls defines how every building looks, append new ones to the end
 	const rnd = new SeededRandom(id);
 	const levelsRandom = rnd.generate();
-	const facadeRandom = rnd.generate();
+	let facadeRandom = rnd.generate();
 	const ironRandom = rnd.generate();
 	const ironColorRandom = rnd.generate();
-	const facadeMaterialRandom = rnd.generate();
+	let facadeMaterialRandom = rnd.generate();
+
+	// Houses cut from one outline are one continuous wall: same facade material and color for all of
+	// them, drawn from the original outline's seed in the same positions as an uncut building (#339)
+	if (descriptor.buildingFacadeSeed !== undefined && descriptor.buildingFacadeSeed !== id) {
+		const facadeRnd = new SeededRandom(descriptor.buildingFacadeSeed);
+
+		facadeRnd.generate();
+		facadeRandom = facadeRnd.generate();
+		facadeRnd.generate();
+		facadeRnd.generate();
+		facadeMaterialRandom = facadeRnd.generate();
+	}
 
 	const isHouseSized = area >= HouseMinArea && area <= HouseMaxArea;
 	const isRoofUntagged = descriptor.buildingRoofType === 'flat' && descriptor.buildingRoofMaterial === 'default';
@@ -145,6 +158,14 @@ export default function getTaiwanBuildingStyle(
 		}
 
 		result.buildingFacadeColor = pick(palette, facadeRandom);
+
+		// Towers are offices and new housing: glass curtain walls and stone, some still tiled (#407)
+		if (result.buildingLevels >= TowerMinLevels) {
+			const share = facadeMaterialRandom / (TileFacadeShare + PebbleFacadeShare + BrickFacadeShare) % 1;
+
+			result.buildingFacadeMaterial = share < 0.4 ? 'glass' : share < 0.75 ? 'stone' : 'tile';
+			result.buildingFacadeColor = pick(TileColors, facadeRandom);
+		}
 	}
 
 	const hasIronRoof = isHouseSized &&
@@ -156,7 +177,9 @@ export default function getTaiwanBuildingStyle(
 		ironRandom < IronRoofProbability;
 
 	return {
-		descriptor: result,
+		descriptor: isPlain(descriptor) ? getHallStyle(result, {
+			area, rectangularity, minArea: HouseMaxArea, random: ironRandom, roofColor: pick(IronColors, ironColorRandom)
+		}) : result,
 		ironRoof: hasIronRoof ? {
 			color: pick(IronColors, ironColorRandom),
 			wallHeight: IronWallHeight,

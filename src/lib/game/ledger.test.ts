@@ -1,6 +1,24 @@
-import {AwayMsPerDay, cellKey, daysAway, fateOf, fell, herdSize, Ledger, readLedger, touch, unhurt} from "./ledger";
+import {cellKey, daysAway, fateOf, fell, herdSize, Ledger, readLedger, touch, unhurt} from "./ledger";
+import {applyTuning, Tuning} from "./tuning";
 
 const key = cellKey(24.9137, 121.1457);
+
+// the rules of the outbreak are tried with living people about (the shares of #431)
+beforeEach(() => applyTuning({start: {hotDead: 0.55, homeDead: 0.15, ruralDead: 0.05}}));
+
+it('as it comes nobody is alive, also on a page saved with living people (#499)', () => {
+	const ledger: Ledger = {[key]: {day: 0, bitten: 0.01, dead: 0.15, gone: 0.1}};
+	applyTuning();
+
+	for (const day of [0, 5]) {
+		for (const at of [key, 'fresh']) {
+			const page = touch(ledger, at, day);
+			expect(page.bitten).toBe(0);
+			expect(unhurt(page)).toBeCloseTo(0, 6);
+			expect(Array.from({length: 100}, (_, i) => fateOf(page, `n${i}`)).every(fate => fate === 'dead')).toBe(true);
+		}
+	}
+});
 
 it('the same day gives the same page, however one got there', () => {
 	const often: Ledger = {};
@@ -26,6 +44,16 @@ it('the world gets worse while one is away, with no limit, and some are left', (
 	expect(end.dead).toBeLessThan(0.001);
 });
 
+it('a month in: thick at stations, thin in the country, past two in five in the second month (#431)', () => {
+	const dead = (kind: 'hot' | 'home' | 'rural', day: number): number => touch({}, key, day, kind).dead;
+
+	expect(dead('hot', 0)).toBeGreaterThanOrEqual(0.5);
+	expect(dead('home', 0)).toBeCloseTo(0.15, 1);
+	expect(dead('rural', 0)).toBeLessThan(0.06);
+	expect(0.15 * dead('hot', 0) + 0.7 * dead('home', 0) + 0.15 * dead('rural', 0)).toBeCloseTo(0.2, 1);
+	expect(dead('home', 30)).toBeGreaterThan(0.38);
+});
+
 it('shares stay a whole', () => {
 	const ledger: Ledger = {};
 
@@ -42,7 +70,7 @@ it('a clock turned back changes nothing', () => {
 
 	expect(touch(ledger, key, 2)).toEqual(page);
 	expect(daysAway(5000, 1000)).toBe(0);
-	expect(daysAway(0, AwayMsPerDay * 3)).toBe(3);
+	expect(daysAway(0, (Tuning.game.awaySecondsPerDay * 1000) * 3)).toBe(3);
 });
 
 it('neighbours share their fate with the page', () => {

@@ -1,8 +1,12 @@
 /** Types for the copies of partmoor's parts in /partmoor (a plain script that sets `globalThis.Partmoor`) */
 interface PartmoorPerson {
 	sex: 'male' | 'female';
+	/** 0 young, 1 old */
+	age?: number;
 	/** Scale to the person's own height */
 	tall: number;
+	/** -1 thin to 1 heavy */
+	weight?: number;
 	mesh: {
 		position: Float32Array;
 		normal: Float32Array;
@@ -16,6 +20,13 @@ interface PartmoorPerson {
 }
 
 /** Work that is spread over frames */
+interface PartmoorDash {
+	set(values: Record<string, string | number>): void;
+	show(key: string, on: boolean): void;
+	destroy(): void;
+	hidden: boolean;
+}
+
 interface PartmoorBudget {
 	/** Steps or jobs that are left */
 	readonly size: number;
@@ -54,6 +65,8 @@ interface PartmoorMan {
 	readonly body: object;
 	/** 1 for the nearest few */
 	readonly detail: number;
+	/** How far from the eye, metres */
+	readonly away: number;
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -68,11 +81,151 @@ interface PartmoorMotion {
 	update(people: PartmoorMan[], deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+interface PartmoorRole {
+	man: PartmoorMan;
+	/** The frame in which they were last asked for */
+	seen: number;
+	/** Lying on the ground for so many seconds; not set for those who stand */
+	down?: number;
+	holding?: boolean;
+}
+
+/** partmoor's `actors`: who is in the picture and in which state */
+interface PartmoorActors<T extends PartmoorRole> {
+	shown: T[];
+	near: number;
+	begin(): void;
+	put(who: object, options: {
+		bones: PartmoorPerson['bones']; style: string; tall?: number;
+		place: {x: number; y: number; z: number; turn: number; scale: number};
+	}): T;
+	hold(role: T, on: boolean, name: string | null, options?: Parameters<PartmoorMan['play']>[1], fade?: number): void;
+	fell(who: object, name: string, options?: Parameters<PartmoorMan['play']>[1]): void;
+	update(deltaTime: number, eye: {x: number; y: number; z: number}): void;
+}
+
+/** partmoor's `sit` */
+interface PartmoorSeat {
+	seatTop: number;
+	grip: [number, number, number];
+	gripRadius: number;
+	floor: number;
+	ankle: number[];
+}
+
+interface PartmoorSitPose {
+	tracks: Map<string, number[]>;
+	/** Takes a point of the resting head (1.70 m person) to the seat, metres */
+	head: (point: [number, number, number]) => [number, number, number];
+	headTurn: (direction: [number, number, number]) => [number, number, number];
+	/** Where the wrists and ankles came to be, metres: right and left */
+	wrists: [number, number, number][];
+	ankles: [number, number, number][];
+}
+
+/** partmoor's `drive`: how big and how fast a vehicle is and where one sits in it. Metres and seconds */
+interface PartmoorVehicleSpec {
+	length: number;
+	width: number;
+	maxSpeed: number;
+	reverseSpeed: number;
+	acceleration: number;
+	braking: number;
+	/** How fast it loses speed with nothing held */
+	drag: number;
+	/** The tightest circle */
+	turnRadius: number;
+	/** Metres per second per second to the side that the tyres hold: fast means wide turns */
+	grip: number;
+	/** Two wheels lean into a turn, at most this many radians. 0 for the rest */
+	lean: number;
+	/** The driver's eyes from the middle of the vehicle on the ground */
+	eye: {left: number; up: number; forward: number};
+	/** The camera behind: how far from the middle, and the height of the point it looks over */
+	chase: {back: number; up: number};
+	/** How fast the wheel follows, 6 when left out */
+	steerRate?: number;
+	/** How fast it leans, 5 when left out */
+	leanRate?: number;
+}
+
+/** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */
+interface PartmoorPose {
+	x: number;
+	z: number;
+	heading: number;
+}
+
+interface PartmoorDriveState extends PartmoorPose {
+	/** Metres per second, negative backwards */
+	speed: number;
+	/** -1 full left to 1 full right, as the wheel is now */
+	steer: number;
+	/** Radians, positive to the right */
+	lean: number;
+	/** Metres run, backwards takes away: for wheels that turn */
+	run: number;
+}
+
+interface PartmoorDriveInput {
+	/** 1 is the pedal down, -1 brakes and then backs up */
+	throttle: number;
+	/** 1 is right */
+	steer: number;
+	handbrake: boolean;
+}
+
+/** How deep a circle at (x, z) of `radius`, both in world units, is in something solid. 0 when free */
+type PartmoorDepth = (x: number, z: number, radius: number) => number;
+
+interface PartmoorRandom {
+	(): number;
+	int(a: number, b: number): number;
+	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;
+	fork(name: string): PartmoorRandom;
+}
+
+/** partmoor/loader.js */
+declare function loadPartmoor(game: string, options: {parts: string[]; keep?: boolean; pin?: string; local?: string}): Promise<typeof Partmoor>;
+
 declare const Partmoor: {
+	createActors<T extends PartmoorRole>(motion: PartmoorMotion, options?: {
+		getHeight?: (x: number, z: number) => number | null;
+		forget?: number; slopeReach?: number; lie?: number; sink?: number; sinkDepth?: number;
+	}): PartmoorActors<T>;
+	readStills(glb: ArrayBuffer, frames: Record<string, number>): Record<string, Map<string, number[]>[]>;
+	bakePose(person: PartmoorPerson, tracks: Map<string, number[]>): {position: Float32Array; normal: Float32Array};
+	shambleTracks(tracks: Map<string, number[]>): Map<string, number[]>;
+	sitPose(person: PartmoorPerson, seat: PartmoorSeat): PartmoorSitPose;
+	closeHands(person: PartmoorPerson, seat: PartmoorSeat): Float32Array;
+	createDriveState(pose: PartmoorPose): PartmoorDriveState;
+	getVehiclePoint(pose: PartmoorPose, left: number, forward: number, scale: number): [number, number];
+	getFootprint(pose: PartmoorPose, spec: PartmoorVehicleSpec, scale: number): {x: number; z: number; radius: number}[];
+	/** One frame. The speed it hit something with, metres per second, or 0 */
+	stepDrive(
+		state: PartmoorDriveState, input: PartmoorDriveInput, spec: PartmoorVehicleSpec, seconds: number, scale: number, depth: PartmoorDepth
+	): number;
+	getDistanceToVehicle(pose: PartmoorPose, spec: PartmoorVehicleSpec, x: number, z: number, scale: number): number;
+	findVehicle<T extends {pose: PartmoorPose; spec: PartmoorVehicleSpec}>(
+		vehicles: Iterable<T>, x: number, z: number, reach: number, scale: number
+	): T | null;
+	getExitSpot(
+		pose: PartmoorPose, spec: PartmoorVehicleSpec, radius: number, scale: number, isFree: (x: number, z: number) => boolean
+	): [number, number] | null;
+	getDriveInput(keys: ReadonlySet<string>, stickX?: number, stickY?: number): PartmoorDriveInput;
+	getDriverEye(pose: PartmoorPose, spec: PartmoorVehicleSpec, ground: number, scale: number): {x: number; y: number; z: number};
+	getChaseCamera(
+		pose: PartmoorPose, spec: PartmoorVehicleSpec, ground: number, yaw: number, pitch: number, scale: number,
+		isBlocked: (x: number, y: number, z: number) => boolean
+	): {x: number; y: number; z: number; distance: number};
+	getForwardYaw(heading: number): number;
+	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
+	/** The sky, fill and haze per height of the sun */
+	OUTDOOR_KEYS: {el: number; fill: number[]}[];
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
-	createWarmup(three: any, options: {renderer: any; scene: any; camera: any}): PartmoorWarmup;
+	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
 	createMotion(options: {
 		motions: Record<string, PartmoorMotionClip>;
@@ -80,19 +233,45 @@ declare const Partmoor: {
 		near?: number;
 	}): PartmoorMotion;
 	createPeople(files: {male: ArrayBuffer; female: ArrayBuffer}): {
-		make(seed: number, options?: {level?: number; sex?: 'male' | 'female'}): PartmoorPerson;
+		make(seed: number, options?: {
+			level?: number;
+			sex?: 'male' | 'female';
+			age?: 'young' | 'middle' | 'old';
+			outfit?: 'jacket';
+			sleeves?: boolean;
+		}): PartmoorPerson;
 	};
+	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
+	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {
+		from: string;
+		to: string;
+		at?: number;
+		long?: number;
+		around?: number;
+		facing?: number[];
+		lift?: number;
+		picture?: number[];
+	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;
+		side?: 'left' | 'right';
 		x?: number;
 		y?: number;
+		edge?: 'top' | 'bottom';
+		layout?: 'auto' | 'row' | 'column';
 		className?: string;
-		items: {key: string; label?: string; value: string | number; hidden?: boolean}[];
-	}): {
-		set(values: Record<string, string | number>): void;
-		show(key: string, on: boolean): void;
-		destroy(): void;
-	};
+		items: {
+			key: string;
+			label?: string;
+			value: string | number;
+			hidden?: boolean;
+			unit?: string;
+			max?: number;
+			hint?: string;
+			press?: () => void;
+			draw?: (box: HTMLElement, value: number) => void;
+		}[];
+	}): PartmoorDash;
 	placeAction(element: HTMLElement, options?: {side?: 'right' | 'center'; right?: number; bottom?: number; avoid?: HTMLElement[]; gap?: number}): {
 		update(): void;
 		destroy(): void;

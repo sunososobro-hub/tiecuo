@@ -9,6 +9,7 @@ import PeopleSystem from "./systems/PeopleSystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
+import RideSystem from "./systems/RideSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
 import HandsSystem from "./systems/HandsSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
@@ -24,6 +25,8 @@ import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
+import Menu from "~/app/menu/menuState";
+import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import FrameMeter from "~/app/three/FrameMeter";
 import timing, {measure} from "~/app/three/timing";
 import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
@@ -47,11 +50,20 @@ class App {
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
 		ModelLibrary.connect();
+		// behind the home page everything is fetched, the people too
+		if (Menu.open) {
+			loadPeopleFiles((share: number) => Menu.report('people', share))
+				.catch(e => {
+					console.warn('No people: the model library is not available', e);
+					Menu.report('people', 1);
+				});
+		}
 		Promise.all([
 			ResourceLoader.loadEssentials((progress: number) => {
 				this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(progress);
+				Menu.report('textures', progress);
 			}),
-			this.loadEngine()
+			this.loadEngine().then(() => Menu.report('engine', 1))
 		]).then(() => {
 			this.systemManager.addSystems(
 				ControlsSystem,
@@ -67,6 +79,7 @@ class App {
 				StreetSystem,
 				FurnitureSystem,
 				DoorSystem,
+				RideSystem,
 				HandsSystem,
 				SlippyMapSystem,
 				VehicleSystem,

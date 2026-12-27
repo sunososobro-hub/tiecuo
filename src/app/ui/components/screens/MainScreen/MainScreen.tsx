@@ -16,6 +16,9 @@ import DataTimestamp from "~/app/ui/components/DataTimestamp";
 import SurvivalDash from "~/app/ui/components/SurvivalDash";
 import Minimap from "~/app/ui/components/Minimap";
 import devTools from "~/app/ui/devTools";
+import DebugPanel from "~/app/ui/components/DebugPanel";
+import {isDebugMode} from "~/app/debug";
+import {isHudHidden} from "~/app/firstVersion";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -57,7 +60,7 @@ const MainScreen: React.FC = () => {
 
 	return (
 		<div className={containerClassNames}>
-			<SearchPanel/>
+			{!isHudHidden && <SearchPanel/>}
 			<NavPanel
 				setActiveModalWindow={setActiveModalWindow}
 				activeModalWindow={activeModalWindow}
@@ -76,8 +79,9 @@ const MainScreen: React.FC = () => {
 			{devTools && <TimePanel/>}
 			<LegalAttributionPanel/>
 			<FlightPanel/>
-			<SurvivalDash/>
-			<Minimap/>
+			{!isHudHidden && <SurvivalDash/>}
+			{isDebugMode && <DebugPanel/>}
+			{!isHudHidden && <Minimap/>}
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

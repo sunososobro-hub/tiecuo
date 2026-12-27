@@ -1,0 +1,155 @@
+// The numbers one tunes often (#416). meshmoor's games/tiecuo/config.json, "tuning", changes them without a deploy;
+// docs/tuning.md says what each one does. Read them when they are used, not when a module loads.
+import {setDay} from '../../street/story';
+
+/** [usual, least, most] */
+const Ranges = {
+	game: {
+		daySeconds: [240, 200, 7200],
+		nightShare: [0.3, 0, 0.9],
+		awaySecondsPerDay: [3600, 60, 604800],
+		shambleSpeed: [0.75, 0.1, 4],
+		sightDay: [14, 1, 60],
+		sightNight: [7, 1, 60],
+		lightReach: [60, 0, 300],
+		callReach: [8, 0, 50],
+		walkNoise: [6, 0, 30],
+		fightNoise: [20, 0, 100],
+		daysWithoutFood: [1.5, 0.2, 10],
+		mealValue: [0.6, 0.05, 1],
+		startMeals: [2, 0, 6],
+		startMoney: [600, 0, 100000],
+		daysToTurn: [2, 0.1, 14],
+		daysToFester: [4, 0.1, 30]
+	},
+	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
+	start: {
+		day: [30, 0, 365],
+		// all three at 1: nobody but the player is alive (#499)
+		hotDead: [1, 0, 1],
+		homeDead: [1, 0, 1],
+		ruralDead: [1, 0, 1],
+		weeklyRise: [0.09, 0, 0.5],
+		billhook: [1, 0, 1],
+		pistol: [1, 0, 1],
+		rounds: [6, 0, 24]
+	},
+	// what drives on the roads (#526): metres of lane for each vehicle, and how many of them are scooters. The longest bus fits in the least
+	traffic: {
+		townSpacing: [32, 15, 5000],
+		mountainSpacing: [300, 15, 5000],
+		scooterShare: [0.55, 0, 1]
+	},
+	light: {
+		exposure: [1, 0.5, 1.8],
+		haze: [1, 0, 5],
+		mist: [1, 0, 5],
+		windowGlow: [1.5, 0, 6],
+		windowLit: [0.35, 0, 1],
+		wallNight: [0.03, 0, 0.3],
+		glassGlow: [0.7, 0, 2],
+		streetLampPower: [90, 0, 400],
+		streetPoolStrength: [0.28, 0, 1],
+		sun: [1, 0, 3],
+		moon: [1, 0, 3],
+		fill: [1, 0, 3],
+		shadowBias: [-0.0002, -0.01, 0.01],
+		shadowNormalBias: [0.05, 0, 1],
+		shadowFar: [1, 0.25, 3],
+		shadowSize: [1, 0.25, 2]
+	},
+	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
+	choose: {
+		shade: [0, 0, 0.9],
+		standX: [0, -40, 40],
+		standBottom: [4.5, 0, 60],
+		standSize: [1, 0.3, 2],
+		personX: [0, -40, 40],
+		personY: [0, -30, 30],
+		personSize: [1, 0.5, 1.5],
+		// the data panel on the right: its width, percent of the page, and how dark it is (#434)
+		panelWidth: [42, 28, 60],
+		panelDark: [0.92, 0, 1]
+	}
+};
+
+/** Multipliers on what a material has by itself (roughness, metalness, strength of its normals), "materials" of config.json */
+const Scale = [1, 0, 3];
+const Rough = {roughness: Scale};
+const Bumpy = {roughness: Scale, normal: Scale};
+const Metal = {roughness: Scale, metalness: Scale, normal: Scale};
+/** `grime`: strength of the dirt worked out in the shader (#503), 0 is clean */
+
+/** Only what the material really has: nothing here is without effect */
+const MaterialRanges = {
+	terrain: {...Bumpy, grime: Scale},
+	ground: {...Bumpy, grime: Scale},
+	road: Bumpy,
+	paint: Rough,
+	water: Bumpy,
+	house: {...Metal, grime: Scale},
+	model: Rough,
+	foliage: Rough,
+	tree: Rough,
+	wire: Rough,
+	car: Metal,
+	glass: Rough,
+	person: Bumpy,
+	hands: Rough
+};
+
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds'];
+
+type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
+
+export const Tuning = {} as Groups;
+
+type MaterialGroups = {[G in keyof typeof MaterialRanges]: Record<keyof typeof MaterialRanges[G], number>};
+
+export const Materials = {} as MaterialGroups;
+
+/** Every number of `into` goes back to the usual one unless `raw` has a sensible one for it */
+function take(into: object, allRanges: Record<string, Record<string, number[]>>, raw: unknown): void {
+	for (const [group, ranges] of Object.entries(allRanges)) {
+		const given = (raw as any)?.[group];
+		const values: Record<string, number> = {};
+
+		for (const [name, [usual, least, most]] of Object.entries(ranges)) {
+			const value = given?.[name];
+			const fits = Number.isFinite(value) && value >= least && value <= most && (!Whole.includes(name) || Number.isInteger(value));
+
+			values[name] = fits ? value : usual;
+		}
+
+		(into as any)[group] = values;
+	}
+}
+
+export type LightKey = {el: number; fill?: number[]; sun?: number[]; sky?: number[]; horizon?: number[]; ground?: number[]};
+/** Sun/sky table from config tuning.light.keys (#448); empty means partmoor's own table */
+export let LightKeys: LightKey[] = [];
+
+function takeKeys(raw: unknown): LightKey[] {
+	const given = (raw as any)?.light?.keys;
+	if (!Array.isArray(given)) return [];
+	const color = (v: unknown): number[] | undefined => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10) ? v as number[] : undefined;
+	return given.filter(k => Number.isFinite(k?.el) && k.el >= -30 && k.el <= 90)
+		.map(k => ({el: k.el, fill: color(k.fill), sun: color(k.sun), sky: color(k.sky), horizon: color(k.horizon), ground: color(k.ground)}))
+		.filter(k => k.fill || k.sun || k.sky || k.horizon || k.ground).slice(0, 16);
+}
+
+/** Every share at 1: the player is the only one alive, indoors and out (#499) */
+export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
+
+export function applyTuning(raw?: unknown): void {
+	take(Tuning, Ranges, raw);
+	LightKeys = takeKeys(raw);
+	setDay(Tuning.game.daySeconds);
+}
+
+export function applyMaterials(raw?: unknown): void {
+	take(Materials, MaterialRanges, raw);
+}
+
+applyTuning();
+applyMaterials();

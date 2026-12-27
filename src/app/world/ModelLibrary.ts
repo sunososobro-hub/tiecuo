@@ -2,10 +2,15 @@ import modelList from '~/resources/models.json';
 import houseParts from '~/resources/houseParts.json';
 import libraryTextures from '~/resources/libraryTextures.json';
 import libraryFiles from '~/resources/libraryFiles.json';
+import modelSlots from '~/resources/modelSlots.json';
+import assetSlots from '~/resources/assetSlots.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+import {applyMaterials, applyTuning} from "~/lib/game/tuning";
+import {soundFiles} from "../../street/sounds";
+import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -16,6 +21,12 @@ const PinnedTimeout = 8000;
 /** The very first pictures hold up the start: they do not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
 
+/** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
+const Slots = modelSlots.models as Record<string, string>;
+const SlotPaths = new Set(Object.values(Slots));
+/** The same for textures, pictures and data files (#467) */
+const AssetSlots = assetSlots.assets as Record<string, string>;
+
 interface LibraryFile {
 	path: string;
 	local: string;
@@ -24,14 +35,25 @@ interface LibraryFile {
 interface LibraryModel extends LibraryFile {
 	min: number[];
 	max: number[];
+	sockets?: Record<string, number[][]>;
 }
 
 const Models = modelList.models as Record<string, LibraryModel>;
 const HouseParts = houseParts as unknown as Record<string, LibraryFile>;
 const Images = modelList.images as Record<string, LibraryFile>;
 const Textures = libraryTextures.files as Record<string, string>;
-/** Files asked for by their path in the library, and their bundled copies */
-const Files = libraryFiles as Record<string, string>;
+/** The bundled copy of every file, by its path in the library: models and house parts can be asked for that way too */
+const Files: Record<string, string> = {
+	...libraryFiles,
+	...Object.fromEntries([...Object.values(Models), ...Object.values(HouseParts)].map(({path, local}) => [path, local]))
+};
+
+export interface AssetVersion {
+	/** meshmoor commit of the list */
+	ref: string;
+	/** When that commit was made; lists from before 2026-12-27 do not say */
+	date?: string;
+}
 
 /**
  * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
@@ -40,14 +62,46 @@ const Files = libraryFiles as Record<string, string>;
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
+	/** Files swapped by the list on R2: the usual path in the library to the one to use instead */
+	private swaps: Record<string, string> = {};
+	/** Size and sockets that come with a swapped model, by code name: they follow the model, not the slot (#348) */
+	private swappedShape: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
+	/** The list this game is running with. Null while it has not come, or when only the bundled copies are used */
+	public loaded: AssetVersion = null;
 	public ready: Promise<void> = Promise.resolve();
+	/** The config on R2 has come or been given up on: `Tuning` holds what it says */
+	public tuned: Promise<void> = Promise.resolve();
 
 	public connect(): void {
-		this.ready = this.fetchFileList().catch(e => {
+		// the list is asked for first, as before
+		const list = this.fetchFileList().catch(e => {
 			console.error('Model library is not available, using bundled copies of everything', e);
 		});
+
+		this.tuned = this.fetchSwaps().catch(e => {
+			console.warn('No config on R2, using the usual models and numbers', e);
+		});
+		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
+	}
+
+	/** How many files the library's list did not have, so the bundled copy stands in */
+	public getMissingCount(): number {
+		return this.missing.size;
+	}
+
+	/** What a game started now would get, to compare with `loaded` */
+	public async fetchNewest(): Promise<AssetVersion> {
+		if (!Config.LibraryIsPinned) {
+			const {ref, date} = await this.fetchJSON('v/main.json', PinnedTimeout, 'no-store');
+
+			return {ref, date};
+		}
+
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, PinnedTimeout, 'no-store');
+
+		return {ref};
 	}
 
 	public getImageNames(): string[] {
@@ -79,23 +133,36 @@ export default new class ModelLibrary {
 
 		await this.ready;
 
-		const remote = this.files[path];
-
-		if (!remote) {
-			this.reportMissing(path);
-		}
-
-		return remote ? [`${LibraryURL}o/${remote}`, local] : [local];
+		return [...this.remoteURLs(path), local];
 	}
 
 	public getBoundingBox(name: string): AABB3D {
-		const {min, max} = Models[name];
+		const shape = this.swappedShape[name];
+		const min = shape?.min ?? Models[name].min;
+		const max = shape?.max ?? Models[name].max;
 
 		return new AABB3D(new Vec3(min[0], min[1], min[2]), new Vec3(max[0], max[1], max[2]));
 	}
 
-	public async loadModel(name: string): Promise<GLBGeometry> {
-		return this.loadFile(Models[name], name);
+	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
+	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		const file = Models[name];
+
+		if (level !== 'near') {
+			await this.ready;
+			const path = file.path.replace(/\.glb$/, `_${level}.glb`);
+			const paths = this.swappedLevel(path) ?? [path];
+			const urls = paths.filter(p => this.files[p]).map(p => `${LibraryURL}o/${this.files[p]}`);
+
+			return ModelLibrary.loadFirst([...new Set([...urls, ...this.getURLs(file)])], name, parseGLB);
+		}
+
+		return this.loadFile(file, name);
+	}
+
+	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
+	public getSockets(name: string): Record<string, number[][]> {
+		return this.swappedShape[name]?.sockets ?? Models[name].sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
@@ -128,24 +195,21 @@ export default new class ModelLibrary {
 		return this.loadFile(HouseParts[name], name);
 	}
 
-	/** Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy */
-	public async loadRemote(path: string): Promise<ArrayBuffer> {
+	/**
+	 * Any file by its path in the library. It has to be in `libraryFiles.json`, which gives it a bundled copy
+	 * @param isDetail there is a simpler one with a copy, shown in its place when the library cannot be reached
+	 */
+	public async loadRemote(path: string, isDetail: boolean = false): Promise<ArrayBuffer> {
 		await this.ready;
 
-		const remote = this.files[path];
+		const remotes = this.remoteURLs(path);
 		const local = Files[path];
 
-		if (!remote) {
-			this.reportMissing(path);
-		}
-
-		if (!local) {
+		if (!local && !isDetail) {
 			console.error(`No bundled copy, add it to libraryFiles.json: ${path}`);
 		}
 
-		return ModelLibrary.loadFirst(
-			[remote && `${LibraryURL}o/${remote}`, local].filter(Boolean), path, data => data
-		);
+		return ModelLibrary.loadFirst([...remotes, local].filter(Boolean), path, data => data);
 	}
 
 	/** The same: for branches begun before there was only one list (#270) */
@@ -162,20 +226,84 @@ export default new class ModelLibrary {
 	}
 
 	private getURLs(file: LibraryFile): string[] {
-		const remote = this.files[file.path];
+		return [...this.remoteURLs(file.path), file.local];
+	}
 
-		if (!remote) {
-			this.reportMissing(file.path);
+	/** Where the library has a file, best first: the one swapped in, then the usual one */
+	private remoteURLs(path: string): string[] {
+		const swapped = this.swaps[path] ? [this.swaps[path]] : this.swappedLevel(path) ?? [];
+		const paths = [...swapped, path];
+
+		return paths.filter(p => {
+			if (!this.files[p]) {
+				this.reportMissing(p);
+			}
+
+			return this.files[p];
+		}).map(p => `${LibraryURL}o/${this.files[p]}`);
+	}
+
+	/**
+	 * The _mid/_far copy follows its model (#348): when the model is swapped, this is the same copy of the new one if the
+	 * library has it, and then the new one itself. Null when nothing is swapped, or when the copy has a code name of its own
+	 */
+	private swappedLevel(path: string): string[] {
+		const [, model, level] = path.match(/^(.+)(_mid|_far)\.glb$/) ?? [];
+		const swapped = model && !SlotPaths.has(path) && this.swaps[`${model}.glb`];
+
+		if (!swapped) {
+			return null;
 		}
 
-		return remote ? [`${LibraryURL}o/${remote}`, file.local] : [file.local];
+		return [swapped.replace(/\.glb$/, `${level}.glb`), swapped].filter((p, i) => i === 1 || this.files[p]);
+	}
+
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
+	private async fetchSwaps(): Promise<void> {
+		const {models, sounds, assets, tuning, materials, ground} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+
+		applyTuning(tuning);
+		applyMaterials(materials);
+		setGroundChoices(ground);
+
+		// An entry is a path, or {path, min, max, sockets} when the swapped model's size or mounts differ
+		for (const [name, entry] of Object.entries(models as Record<string, any>)) {
+			const path = typeof entry === 'string' ? entry : entry?.path;
+
+			if (Slots[name] && path && Slots[name] !== path) {
+				this.swaps[Slots[name]] = path;
+
+				if (typeof entry === 'object') {
+					this.swappedShape[name] = entry;
+				}
+			}
+		}
+
+		for (const [code, entry] of Object.entries((assets ?? {}) as Record<string, {file?: string}>)) {
+			const from = AssetSlots[code];
+
+			if (from && entry?.file && entry.file !== from) {
+				this.swaps[from] = entry.file;
+			}
+		}
+
+		// The usual file of a sound is the one written in street/sounds.js, which has the bundled copy
+		const usual: Record<string, {file: string}> = soundFiles();
+
+		for (const [code, entry] of Object.entries((sounds ?? {}) as Record<string, {file?: string}>)) {
+			const from = usual[code]?.file;
+
+			if (from && entry?.file && entry.file !== from) {
+				this.swaps[from] = entry.file;
+			}
+		}
 	}
 
 	/** The newest list, so that whatever is in the library is in the game. The pinned version is for the release, and for when that one is broken */
 	private async fetchFileList(): Promise<void> {
 		if (!Config.LibraryIsPinned) {
 			try {
-				this.setFiles((await this.fetchJSON('v/main.json')).files);
+				this.setList(await this.fetchJSON('v/main.json', LibraryTimeout, 'no-cache'));
 
 				return;
 			} catch (e) {
@@ -184,30 +312,31 @@ export default new class ModelLibrary {
 		}
 
 		const timeout = Config.LibraryIsPinned ? LibraryTimeout : PinnedTimeout;
-		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout);
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout, 'no-cache');
 
 		if (!/^[0-9a-f]{40}$/.test(ref)) {
 			throw new Error('Invalid model library version');
 		}
 
-		this.setFiles((await this.fetchJSON(`r/${ref}.json`, timeout)).files);
+		this.setList({ref, ...await this.fetchJSON(`r/${ref}.json`, timeout)});
 	}
 
-	private setFiles(files: Record<string, string>): void {
+	private setList({ref, date, files}: AssetVersion & {files: Record<string, string>}): void {
 		if (!files || Object.keys(files).length === 0) {
 			throw new Error('Empty list');
 		}
 
 		this.files = files;
 		this.isListLoaded = true;
+		this.loaded = {ref, date};
 	}
 
-	private async fetchJSON(path: string, timeout: number = LibraryTimeout): Promise<any> {
+	private async fetchJSON(path: string, timeout: number = LibraryTimeout, cache: RequestCache = 'default'): Promise<any> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeout);
 
 		try {
-			const response = await fetch(LibraryURL + path, {signal: controller.signal});
+			const response = await fetch(LibraryURL + path, {signal: controller.signal, cache});
 
 			if (!response.ok) {
 				throw new Error(`${path}: ${response.status}`);

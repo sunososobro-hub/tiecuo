@@ -1,3 +1,8 @@
+/** One repeat of the pavement: eight bricks of 20 cm. Meters */
+export const PavementSize = 1.6;
+/** One repeat of the slabs of concrete. Meters */
+export const SlabSize = 3;
+
 export const ProjectedTextures = {
 	Water: 0,
 	Pavement: 1,
@@ -43,6 +48,8 @@ export const ProjectedTextures = {
 	Manhole: 41,
 	/** No picture: projected.frag draws it */
 	RoadPaint: 42,
+	/** The same in red, along kerbs (redLines.ts) */
+	RedPaint: 43,
 	/** Not a picture: water whose U is the distance to the bank in meters, see shores.ts and projected.frag */
 	Shore: 255
 } as const satisfies Record<string, number>;
@@ -73,4 +80,6 @@ export const ExtrudedTextures = {
 	FacadeTileWindow: 22,
 	FacadePebbleWall: 23,
 	FacadePebbleWindow: 24,
+	FacadeStoneWall: 25,
+	FacadeStoneWindow: 26,
 } as const satisfies Record<string, number>;

@@ -2,8 +2,9 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadWorld, FightNoise, Prey, strikeDead, updateDead, WalkNoise, Weapon} from "../../../lib/game/dead";
+import {createDead, Dead, DeadTints, DeadWorld, Prey, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
+import {Tuning} from "../../../lib/game/tuning";
 
 /** 估：一群幾隻 */
 const GroupSize = 4;
@@ -25,6 +26,9 @@ const CallFades = 30;
 const CalledNear = 42;
 const CalledFar = 60;
 const CalledFor = 90;
+/** Those of `bring`: within a pistol's reach, not within an arm's */
+const BroughtNear = 8;
+const BroughtFar = 13;
 /** Walls stop them this far off, metres */
 const Body = 0.3;
 
@@ -49,6 +53,8 @@ export interface Around {
 export default class Outbreak {
 	/** How many more than usual have heard the shots */
 	private called: number = 0;
+	/** Only those who were called come (?debug) */
+	public isQuiet: boolean = false;
 	/** Where the last shot was heard */
 	private callFrom: {x: number; z: number} = null;
 	public herd: Dead[] = [];
@@ -58,13 +64,14 @@ export default class Outbreak {
 	public readonly gone: Set<string> = new Set();
 	private struckAgo: number = Infinity;
 	/** How far off the last blow is heard, metres */
-	private struckNoise: number = FightNoise;
+	private struckNoise: number = Tuning.game.fightNoise;
 
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
 
 	/** Fills the streets around the point up to `size`, a group at a time, out of arm's reach */
-	public gather(around: Around, size: number): void {
+	public gather(around: Around, usual: number): void {
+		const size = this.isQuiet ? 0 : usual;
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
 
@@ -83,7 +90,7 @@ export default class Outbreak {
 			}
 
 			for (let i = 0; i < GroupSize && this.herd.length < (isCalled ? total : size); i++) {
-				this.add(px + (this.random() - 0.5) * 3 * scale, pz + (this.random() - 0.5) * 3 * scale);
+				this.add(px + (this.random() - 0.5) * 5 * scale, pz + (this.random() - 0.5) * 5 * scale);
 
 				if (isCalled) {
 					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
@@ -92,8 +99,58 @@ export default class Outbreak {
 		}
 	}
 
+	/** Nobody bitten, nobody about: another day begins (?debug) */
+	public reset(): void {
+		this.herd = [];
+		this.isQuiet = false;
+		this.called = 0;
+		this.sick.clear();
+		this.gone.clear();
+	}
+
+	/** So many more at once, a few steps in front of somebody who looks along `yaw` (0 is +x), and coming their way */
+	public bring({x, z, scale, allows}: Pick<Around, 'x' | 'z' | 'scale' | 'allows'>, count: number, yaw: number): void {
+		for (let i = 0, tries = 0; i < count; tries++) {
+			// in front if there is room, else anywhere around, at last on top of whatever stands there
+			const angle = yaw + (this.random() - 0.5) * (tries < 40 ? 0.9 : Math.PI * 2);
+			const distance = (BroughtNear + this.random() * (BroughtFar - BroughtNear)) * scale;
+			const px = x + Math.cos(angle) * distance;
+			const pz = z + Math.sin(angle) * distance;
+
+			if (allows(px, pz) || tries > 120) {
+				this.add(px, pz);
+				this.herd[this.herd.length - 1].goal = {x, z, left: CalledFor};
+				i++;
+			}
+		}
+	}
+
+	/** Looks and tints still to hand out: shuffled bags, so one group never wears the same twice (#406) */
+	private lookBag: number[] = [];
+	private tintBag: number[] = [];
+
+	private draw(bag: number[], count: number): number {
+		if (!bag.length) {
+			bag.push(...Array.from({length: count}, (_, i) => i));
+
+			for (let i = bag.length - 1; i > 0; i--) {
+				const j = Math.floor(this.random() * (i + 1));
+
+				[bag[i], bag[j]] = [bag[j], bag[i]];
+			}
+		}
+
+		return bag.pop();
+	}
+
 	private add(x: number, z: number): void {
-		this.herd.push(createDead(x, z, Math.floor(this.random() * this.looks), this.random() * Math.PI * 2));
+		this.herd.push(createDead(x, z, this.draw(this.lookBag, this.looks), this.random() * Math.PI * 2, {
+			phase: this.random(),
+			pace: 0.72 + this.random() * 0.56,
+			tall: 0.92 + this.random() * 0.16,
+			tint: this.draw(this.tintBag, DeadTints),
+			drift: (this.random() - 0.5) * 0.24
+		}));
 	}
 
 	/** @returns true when the player has just been bitten */
@@ -105,10 +162,10 @@ export default class Outbreak {
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
 			Math.hypot(walker.x - x, walker.z - z) < PreyRange * scale;
 		const neighbours = crowd.walkers.filter(walker => walker.resident && near(walker) && !this.sick.has(walker.resident.id));
-		const prey: Prey[] = neighbours.map(walker => ({x: walker.x, z: walker.z, noise: walker.walking ? WalkNoise / 2 : StillNoise}));
+		const prey: Prey[] = neighbours.map(walker => ({x: walker.x, z: walker.z, noise: walker.walking ? Tuning.game.walkNoise / 2 : StillNoise}));
 
 		if (player) {
-			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? WalkNoise : StillNoise;
+			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? Tuning.game.walkNoise : StillNoise;
 			// walls hide from the eyes, not from the ears
 			prey.push({x, z, noise, hidden: player.indoors});
 		}
@@ -142,6 +199,7 @@ export default class Outbreak {
 			if (dead) {
 				walker.heading = Math.atan2(walker.x - dead.x, walker.z - dead.z);
 				walker.turning = undefined;
+				walker.showing = undefined;
 				walker.walking = true;
 			}
 		}

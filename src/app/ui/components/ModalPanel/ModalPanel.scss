@@ -8,10 +8,19 @@
 	padding: 20px 24px;
 	border: 1px solid #eee;
 	width: 600px;
+	overflow-y: auto;
+	z-index: 76;
 	font-size: 14px;
 	@extend %panel-bg;
 	@extend %panel-border;
 	@extend %panel-border-radius;
+
+	// narrower than the window of a phone (#452)
+	@media (max-width: 700px) {
+		left: 16px;
+		width: auto;
+		box-sizing: border-box;
+	}
 
 	&__header {
 		font-size: 24px;

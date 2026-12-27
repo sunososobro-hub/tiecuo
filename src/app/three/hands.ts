@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import {atan, attribute, cos, float, length, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
+import {atan, attribute, cos, float, length, materialRoughness, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import {toLinear} from "~/app/three/groundNodes";
+import {MaterialScale} from "~/app/three/materialScale";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /** The view of the hands is their own, as in the old engine (handProjection.ts). Degrees */
@@ -83,6 +84,7 @@ export default function createHands(context: ThreeContext): ThreePart {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
 
 		material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.hands.roughness).min(1);
 
 		const mesh = new THREE.Mesh(geometry, material);
 

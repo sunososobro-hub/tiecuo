@@ -7,7 +7,7 @@ import {isDead, Survivor} from "./hunger";
 import {getSupplies, shopSite, Site, siteKey, SupplyLedger, takeSupplies} from "./supplies";
 import {distanceAndBearing, Place} from "./survival";
 
-export const GunKinds = ['pistol', 'rifle'] as const;
+export const GunKinds = ['pistol', 'rifle', 'worn_pistol', 'worn_carbine'] as const;
 export type GunKind = typeof GunKinds[number];
 /** What is in the pocket: each gun takes only its own */
 export type Rounds = Partial<Record<GunKind, number>>;
@@ -19,7 +19,7 @@ export const Posts: Record<Post, {gun: GunKind; name: string; guns: number; roun
 	police: {gun: 'pistol', name: '派出所', guns: 1, rounds: 12, reach: 25},
 	military: {gun: 'rifle', name: '營區', guns: 2, rounds: 10, reach: 60}
 };
-export const MaxRounds: Record<GunKind, number> = {pistol: 24, rifle: 20};
+export const MaxRounds: Record<GunKind, number> = {pistol: 24, rifle: 20, worn_pistol: 24, worn_carbine: 20};
 /** 估：營區周圍多遠算危險，公尺；多幾隻殭屍 */
 export const PostDanger = 150;
 export const PostHerd = 6;

@@ -1,8 +1,8 @@
 import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import {GroundRooms} from "~/app/world/interiors/furnish";
-import {ROOMS} from "~/street/interior";
+import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
+import {soundFiles} from "../../street/sounds";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -15,9 +15,14 @@ const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|
 const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
-	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library',
-	'app/world/street/vehicleModels.ts': 'cars #261'
+	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
 };
+
+/** Code names in the route list of meshmoor's games/tiecuo/config.json */
+interface RouteCodes {
+	models: string[];
+	notWired: string[];
+}
 
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
 const walk = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {
@@ -42,18 +47,18 @@ const all = [
 	...Object.entries(textures).map(([local, file]) => ({path: file, local})),
 	...Object.entries(files).map(([file, local]) => ({path: file, local}))
 ];
-const stored: Record<string, string> = read(path.join(Source, '../tools/library-list.json')).files;
+const {files: stored, codes: storedCodes}: {files: Record<string, string>; codes: RouteCodes} = read(path.join(Source, '../tools/library-list.json'));
 const code = walk(Source).filter(file => /\.(ts|tsx|js)$/.test(file) && !/\.test\.ts$/.test(file) && !file.includes('partmoor'));
 
 /** What the live site reads. Without a network the copy in tools/ has to do */
-async function fetchLiveList(): Promise<Record<string, string>> {
+async function fetchLive(name: string): Promise<any> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 3000);
 
 	try {
-		const response = await (globalThis as any).fetch('https://models.jovenven.com/v/main.json', {signal: controller.signal});
+		const response = await (globalThis as any).fetch(`https://models.jovenven.com/v/${name}`, {signal: controller.signal});
 
-		return response.ok ? (await response.json()).files : null;
+		return response.ok ? await response.json() : null;
 	} catch {
 		return null;
 	} finally {
@@ -62,7 +67,7 @@ async function fetchLiveList(): Promise<Record<string, string>> {
 }
 
 it('finds every file in the library', async () => {
-	const live = await fetchLiveList();
+	const live = (await fetchLive('main.json'))?.files;
 
 	for (const list of live ? [stored, live] : [stored]) {
 		expect(all.map(file => file.path).filter(file => !list[file])).toEqual([]);
@@ -80,11 +85,14 @@ it('has a place in the library for every flat texture', () => {
 	expect(urls.filter(url => !textures[url] && !Exempt.includes(url))).toEqual([]);
 });
 
+// all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
+const Reserved = ['/reserved/home-bg.jpg', '/reserved/tin_sign_title.webp'];
+
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);
 
 	expect(walk(Source).filter(file => Media.test(file)).map(file => `/${path.relative(Resources, file)}`)
-		.filter(file => !known.has(file))).toEqual([]);
+		.filter(file => !known.has(file) && !Reserved.includes(file))).toEqual([]);
 });
 
 it('knows every place in the library that is written in the code', () => {
@@ -117,21 +125,43 @@ it('has the furniture of every room and every sound of the street', () => {
 	const shelf = 'styles/modern/realistic/';
 	const items = Object.assign({}, ...Object.values(read(path.join(Resources, files[`${shelf}index.json`])).categories)
 		.map((category: any) => category.items));
-	const rooms = ROOMS as unknown as Record<string, string[][]>;
-	const wanted = new Set(GroundRooms.flatMap(room => rooms[room].flat()));
+	const wanted = new Set(GroundRooms.flatMap(room => Rooms[room].flat()));
+	// the altar table stands on another shelf of the library (loadFurniture.ts)
+	const elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
 
-	expect([...wanted].filter(model => !files[shelf + items[model]?.file])).toEqual([]);
+	expect([...wanted].filter(model => !files[elsewhere[model] ?? shelf + items[model]?.file])).toEqual([]);
 
 	const sounds = fs.readFileSync(path.join(Source, 'street/sounds.js'), 'utf8');
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
 		.matchAll(/^\t(\w+):/gm)].map(match => match[1]);
 	const wantedSounds = [
-		...names('GROUND').map(name => `steps/step_${name}`), ...names('FIGHT').map(name => `fight/fight_${name}`),
+		...Object.values(soundFiles() as Record<string, {file: string}>).map(({file}) => file.replace(/^base\/sfx\/|\.wav$/g, '')),
+		...names('FIGHT').map(name => `fight/fight_${name}`),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => `ambience/${name}`)
 	];
 
 	expect(wantedSounds.length).toBeGreaterThan(10);
 	expect(wantedSounds.filter(name => !files[`base/sfx/${name}.wav`])).toEqual([]);
+});
+
+it('has the pictures that lie beside the furniture models', () => {
+	const missing: string[] = [];
+
+	for (const [file, local] of Object.entries(files).filter(([name]) => name.includes('/furniture/') && name.endsWith('.glb'))) {
+		const data = fs.readFileSync(path.join(Resources, local));
+		const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
+
+		for (const material of gltf.materials ?? []) {
+			const texture = gltf.textures?.[material.pbrMetallicRoughness?.baseColorTexture?.index];
+			const uri = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source]?.uri;
+
+			if (uri && !files[path.posix.join(path.posix.dirname(file), uri)]) {
+				missing.push(`${file}: ${uri}`);
+			}
+		}
+	}
+
+	expect(missing).toEqual([]);
 });
 
 it('builds no new shapes in code', () => {
@@ -142,4 +172,65 @@ it('builds no new shapes in code', () => {
 	expect(builders.filter(file => !BuiltInCode[file])).toEqual([]);
 	// an exception that is no longer needed goes away
 	expect(Object.keys(BuiltInCode).filter(file => !builders.includes(file))).toEqual([]);
+});
+
+it('paints no new pictures in code', () => {
+	const exceptions: Record<string, string> = {
+		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
+		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
+	};
+	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))
+		.map(file => path.relative(Source, file)).filter(file => file.startsWith('app') && !file.startsWith('app/ui'));
+
+	expect(painters.filter(file => !exceptions[file])).toEqual([]);
+	expect(Object.keys(exceptions).filter(file => !painters.includes(file))).toEqual([]);
+});
+
+it('every model has a line in the route list, so it can be swapped on R2 (#348)', () => {
+		const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+		const used: string[] = [
+			...Object.values<any>(read(path.join(Resources, 'models.json')).models).map(model => model.path),
+			...Object.values<any>(read(path.join(Resources, 'houseParts.json'))).map(part => part.path),
+			...Object.keys(read(path.join(Resources, 'libraryFiles.json')))
+		].filter(file => /\.(glb|bin)$/.test(file) && !/_(mid|far)\.glb$/.test(file));
+
+		expect(used.filter(file => !listed.has(file))).toEqual([]);
+	});
+
+it('knows the same code names as the route list on R2 (#348)', async () => {
+	const slots = read(path.join(Resources, 'modelSlots.json'));
+	const names = Object.keys(slots.models);
+	const live = await fetchLive('tiecuo/config.json');
+	const lists: RouteCodes[] = [storedCodes, ...(live ? [{models: Object.keys(live.models), notWired: live.notWired}] : [])];
+
+	for (const {models: codes, notWired} of lists) {
+		// a code only the game knows cannot be swapped on R2
+		expect(names.filter(name => !codes.includes(name))).toEqual([]);
+		// one only R2 knows does nothing: fine while it is marked as not wired yet
+		expect(codes.filter(code => !names.includes(code) && !notWired.includes(code))).toEqual([]);
+		expect(notWired.filter(code => !codes.includes(code))).toEqual([]);
+	}
+
+	expect(slots.notWired).toEqual(storedCodes.notWired);
+	// house parts are all loaded, also one no house has yet, so they do not count
+	expect(storedCodes.notWired.filter(code => files[slots.models[code]])).toEqual([]);
+}, 10000);
+
+it('can swap every mid and far copy along with its model (#348)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+	const copies = Object.keys(files).filter(file => /_(mid|far)\.glb$/.test(file));
+
+	expect(copies.length).toBeGreaterThan(50);
+	expect(copies.filter(file => !listed.has(file) && !listed.has(file.replace(/_(mid|far)\.glb$/, '.glb')))).toEqual([]);
+});
+
+it('has a line in the asset list for every texture, picture and data file, so it can be swapped on R2 (#467)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'assetSlots.json')).assets));
+	const used = [
+		...Object.values(textures),
+		...Object.values<any>(models.images).map(image => image.path),
+		...Object.keys(files).filter(file => !/\.(glb|bin|wav)$/.test(file))
+	];
+
+	expect(used.filter(file => !listed.has(file))).toEqual([]);
 });

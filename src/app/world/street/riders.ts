@@ -1,5 +1,5 @@
 // The people who ride the moving scooters: neighbours from the same factory as the ones on foot, sat down and with a helmet on (#260)
-import {bakePose} from "../people/bakePeople";
+import '../../../../partmoor/actions/stills.js';
 import {closeHands, getRidingPose} from "./riderPose";
 import {loadPeopleFiles} from "../people/PeopleLoader";
 import {GLBGeometry} from "~/app/objects/models/parseGLB";
@@ -106,7 +106,7 @@ export function buildRider(person: PartmoorPerson, helmet: GLBGeometry, paint: V
 	const place = getHelmetPlace(person);
 	const rest = closeHands(person);
 	const kept = pressHead(person, rest, place.from, place.to);
-	const body = bakePose({...person, mesh: {...person.mesh, position: rest}}, pose.tracks);
+	const body = Partmoor.bakePose({...person, mesh: {...person.mesh, position: rest}}, pose.tracks);
 	const position = Array.from(body.position, x => x * person.tall);
 	const normal = Array.from(body.normal);
 	const uv = Array.from(person.mesh.uv);

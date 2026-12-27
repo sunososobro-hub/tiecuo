@@ -1,10 +1,11 @@
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 
-// The map only says "farmland": some of the plots are planted with betel palms or bananas. All sizes are in meters
+// The map only says "farmland": some of the plots are planted with betel palms or bananas, some are rice
+// paddies, and on the low hills some have gone back to acacia (相思樹). All sizes are in meters
 
 interface Crop {
-	type: 'betelPalm' | 'banana';
+	type: 'betelPalm' | 'banana' | 'rice' | 'acacia';
 	spacing: number;
 	jitter: number;
 	/** Plants differ in size between these two */
@@ -18,8 +19,10 @@ export interface Orchard {
 
 const BetelPalms: Crop = {type: 'betelPalm', spacing: 4.5, jitter: 0.6, scale: [1, 1]};
 const Bananas: Crop = {type: 'banana', spacing: 3, jitter: 0.9, scale: [0.75, 1.15]};
-/** One farmland plot in four has betel palms, one in twelve has bananas */
-const PlotKinds: (Crop | null)[] = [BetelPalms, Bananas, null, null, BetelPalms, null, null, null, BetelPalms, null, null, null];
+const Rice: Crop = {type: 'rice', spacing: 2.1, jitter: 0, scale: [1, 1]};
+const Acacias: Crop = {type: 'acacia', spacing: 7, jitter: 3.5, scale: [0.7, 1.1]};
+/** One farmland plot in four has betel palms, one in twelve has bananas, one in six rice, one in six acacia */
+const PlotKinds: (Crop | null)[] = [BetelPalms, Bananas, Rice, null, BetelPalms, Acacias, Rice, null, BetelPalms, Acacias, null, null];
 const Margin = 1.5;
 /** Plants keep this far from the walls of houses, so that no leaves go through them */
 const HouseClearance = 2;
@@ -69,6 +72,27 @@ export function getHouseTest(outlines: Vec2[][], mercatorScale: number): (x: num
 
 		return inside;
 	});
+}
+
+/**
+ * The ground decides too, by the heights of the plants in metres: paddies are flat and low, acacia is of the low hills
+ */
+export function suitsGround(type: Orchard['type'], heights: ArrayLike<number>): boolean {
+	let [low, high, sum] = [Infinity, -Infinity, 0];
+
+	for (let i = 0; i < heights.length; i++) {
+		low = Math.min(low, heights[i]);
+		high = Math.max(high, heights[i]);
+		sum += heights[i];
+	}
+
+	const mean = sum / heights.length;
+
+	if (type === 'rice') {
+		return high - low < 4 && mean < 600;
+	}
+
+	return type !== 'acacia' || (mean > 40 && mean < 900);
 }
 
 /** What grows on a plot and where, in the units of the rings. Null for most plots. The first ring is the outline, the rest are holes */

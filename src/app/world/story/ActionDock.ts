@@ -3,7 +3,7 @@ import '../../../../partmoor/screen.js';
 import styles from './Hud.scss';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['R', 'E', 'J', 'G', 'U', 'T', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N'];
+const Order = ['R', 'E', 'Q', 'J', 'G', 'U', 'T', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N'];
 
 interface Action {
 	button: HTMLButtonElement;
@@ -29,6 +29,7 @@ export class ActionDock {
 		// the names of keys mean nothing to a finger
 		const showKeys = (kind: string): void => {
 			this.element.classList.toggle(styles['dock--keys'], kind === 'computer');
+			this.element.dataset.dock = kind;
 		};
 		showKeys(Partmoor.createScreen({onChange: ({kind}) => showKeys(kind)}).kind);
 

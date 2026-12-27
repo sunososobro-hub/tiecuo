@@ -5,12 +5,15 @@ import Vec2 from "~/lib/math/Vec2";
 import {readGame, SaveKey} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
+import Menu from "../menu/menuState";
+import {canFly} from "../firstVersion";
+import {getGameStorage} from "../debug";
 import System from "../System";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import ControlsNavigator from "../controls/ControlsNavigator";
-import FreeControlsNavigator, {WalkState} from "../controls/FreeControlsNavigator";
+import FreeControlsNavigator, {Ride, WalkState} from "../controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -27,6 +30,8 @@ const MaxStreetLinkDistance = 100;
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
+import {VoiceCall} from "~/lib/game/deadVoices";
+import {Strain} from "~/lib/game/breathing";
 
 export interface ControlsState {
 	x: number;
@@ -45,7 +50,7 @@ export enum NavigationMode {
 /** Null for a new game, or where the browser keeps none */
 function savedHome(): Place | null {
 	try {
-		const game = readGame(localStorage.getItem(SaveKey));
+		const game = readGame(getGameStorage().getItem(SaveKey));
 
 		return game && asHome(game.home, Config.StartPosition);
 	} catch (e) {
@@ -64,6 +69,8 @@ export default class ControlsSystem extends System {
 	private wheelZoomScale: number = 0;
 	private wheelZoomScaleTarget: number = 0;
 	private preferFlight: boolean = true;
+	/** The home page is up: nobody has woken yet */
+	private awaiting: boolean = false;
 	/** The walk began at a link: the address stays, so that a reload comes back there */
 	private walkingFromLink: boolean = false;
 	private readonly pressPoint: {x: number; y: number} = {x: 0, y: 0};
@@ -144,15 +151,46 @@ export default class ControlsSystem extends System {
 			}
 
 			this.updatePositionFromState(this.state);
-			this.wake(startPosition.x, startPosition.y);
+
+			if (Menu.open) {
+				this.awaiting = true;
+			} else {
+				this.wake(startPosition.x, startPosition.y);
+			}
 		}
+	}
+
+	/** Somebody was chosen on the home page: a new one starts in the street of their town, an old one at their home */
+	private startFromMenu(): void {
+		const start = Menu.takeStart();
+
+		if (!start) {
+			return;
+		}
+
+		this.awaiting = false;
+		const {lat, lon} = start.place ?? Config.StartPosition;
+		const town = MathUtils.degrees2meters(lat, lon);
+		const home = !start.who && savedHome();
+
+		// somebody new starts in the open near Taipei 101, not in whatever house is nearest (#537)
+		if (start.who) {
+			this.preferFlight = true;
+			this.activateNavigator(NavigationMode.Free);
+			// waits as long for the map as a link does
+			this.freeNavigator.walkToLink(town.x, town.y, 0);
+			return;
+		}
+
+		this.wake(home ? home.x : town.x, home ? home.z : town.y);
 	}
 
 	/** Close to the ground means walking there; from higher up it is a view to fly over. ?fly keeps every link a view */
 	private openLink(state: ControlsState): void {
 		this.state = state;
 
-		if (state.distance > MaxStreetLinkDistance || new URLSearchParams(window.location.search).has('fly')) {
+		// without flying, a link from high up stands one at the place it looks at
+		if (canFly && (state.distance > MaxStreetLinkDistance || new URLSearchParams(window.location.search).has('fly'))) {
 			this.updatePositionFromState(state);
 			return;
 		}
@@ -175,6 +213,11 @@ export default class ControlsSystem extends System {
 	}
 
 	public setLatLon(lat: number, lon: number): void {
+		if (!canFly) {
+			this.walkToLatLon(lat, lon);
+			return;
+		}
+
 		const position = MathUtils.degrees2meters(lat, lon);
 
 		this.state.x = position.x;
@@ -187,6 +230,11 @@ export default class ControlsSystem extends System {
 	}
 
 	public setState(lat: number, lon: number, pitch: number, yaw: number, distance: number): void {
+		if (!canFly) {
+			this.walkToLatLon(lat, lon);
+			return;
+		}
+
 		const position = MathUtils.degrees2meters(lat, lon);
 
 		this.state.x = position.x;
@@ -252,7 +300,7 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
-		if (this.walkState !== 'walking' || !this.freeNavigator.isThirdPerson) {
+		if (this.walkState !== 'walking' || this.ride || this.freeNavigator.cameraDistance === 0) {
 			return null;
 		}
 
@@ -262,7 +310,30 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isFirstPerson(): boolean {
-		return this.walkState === 'walking' && !this.freeNavigator.isThirdPerson;
+		return this.walkState === 'walking' && !this.ride && !this.freeNavigator.isThirdPerson;
+	}
+
+	/** The vehicle being driven, or null */
+	public get ride(): Ride | null {
+		return this.freeNavigator?.ride ?? null;
+	}
+
+	/** Shut in a car, not out on two wheels */
+	public get isInCar(): boolean {
+		return this.ride?.spec.lean === 0;
+	}
+
+	/** Seen from behind, whether on foot or driving */
+	public get isThirdPerson(): boolean {
+		return this.freeNavigator?.isThirdPerson ?? true;
+	}
+
+	public getIn(ride: Ride): void {
+		this.freeNavigator.getIn(ride);
+	}
+
+	public getOut(x: number, z: number): void {
+		this.freeNavigator.getOut(x, z);
 	}
 
 	/** Where the walking person looks, in radians: positive is down */
@@ -275,10 +346,10 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.yaw ?? 0;
 	}
 
-	/** One fights seeing one's own hands */
-	public lookThroughEyes(): void {
-		if (this.walkState === 'walking' && this.freeNavigator.isThirdPerson) {
-			this.freeNavigator.toggleThirdPerson();
+	/** A blow was swung: the view stays where the player put it, only pushed in a little (#377) */
+	public pushFightFov(): void {
+		if (this.walkState === 'walking') {
+			this.freeNavigator.pushFightFov();
 		}
 	}
 
@@ -286,7 +357,29 @@ export default class ControlsSystem extends System {
 		this.walkSounds.fight(names);
 	}
 
+	public playRifleCock(): void {
+		this.walkSounds.cock();
+	}
+
+	public playVoices(calls: VoiceCall[], scale: number): void {
+		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
+	}
+
+	/** How hard the player breathes, besides from running */
+	public setStrain(strain: Strain): void {
+		this.walkSounds.setStrain(strain);
+	}
+
+	/** One of DOORS in sounds.js, or a recorded door */
+	public playDoorSound(name: string): void {
+		this.walkSounds.door(name);
+	}
+
 	public toggleWalk(): void {
+		if (!canFly) {
+			return;
+		}
+
 		if (!this.isFlying) {
 			this.toggleFlight();
 		}
@@ -313,6 +406,18 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.walkTo(position.x, position.y);
 	}
 
+	/** On foot somewhere else, map units: like opening a link there (?debug) */
+	public teleport(x: number, z: number): void {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.walkToLink(x, z, this.walkYaw);
+	}
+
+	/** A few steps away, with the map already there (#537) */
+	public stepTo(x: number, z: number): void {
+		this.freeNavigator.stepTo(x, z);
+	}
+
 	/** In the map mode, a click on the ground stands the person there */
 	private walkFromMap(clientX: number, clientY: number): void {
 		if (this.mode !== NavigationMode.Ground) {
@@ -328,6 +433,12 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.yaw = yaw;
 		this.freeNavigator.toggleWalk();
 		this.freeNavigator.drop(clientX, clientY);
+	}
+
+	/** Null from the whole map, where no ground is seen near enough */
+	public pickGround(clientX: number, clientY: number): Vec3 | null {
+		return this.activeNavigator === this.freeNavigator && this.freeNavigator.walkState !== 'placing' ?
+			this.freeNavigator.pickGround(clientX, clientY) : null;
 	}
 
 	private clickEvent(e: MouseEvent): void {
@@ -361,7 +472,7 @@ export default class ControlsSystem extends System {
 
 	/** Switches between flying and the map mode, where the ground is dragged with the mouse */
 	public toggleFlight(): void {
-		if (!this.activeNavigator) {
+		if (!canFly || !this.activeNavigator) {
 			return;
 		}
 
@@ -387,7 +498,13 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
-			this.toggleFlight();
+
+			// On foot F does what the button says: back up into the air (#300)
+			if (e.code === 'KeyF' && this.walkState === 'walking') {
+				this.toggleWalk();
+			} else {
+				this.toggleFlight();
+			}
 		}
 	}
 
@@ -408,6 +525,11 @@ export default class ControlsSystem extends System {
 	}
 
 	private updateHash(): void {
+		// an address written now would skip the home page on the next visit
+		if (this.awaiting) {
+			return;
+		}
+
 		const [newState, changedByUser] = this.urlHandler.getStateFromHash();
 
 		if (newState && changedByUser) {
@@ -474,6 +596,10 @@ export default class ControlsSystem extends System {
 			this.clickedPoint = null;
 		}
 
+		if (this.awaiting) {
+			this.startFromMenu();
+		}
+
 		this.activeNavigator.update(deltaTime);
 
 		if (this.groundNavigator.switchToSlippy) {
@@ -514,7 +640,7 @@ export default class ControlsSystem extends System {
 		}
 
 		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
-			this.freeNavigator.isCrouching());
+			this.freeNavigator.isCrouching(), Boolean(this.ride), this.freeNavigator.view);
 		this.updateHash();
 
 		++this.tick;

@@ -1,4 +1,4 @@
-import getWalkFov, {getRunFov} from "./walkFov";
+import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "./walkFov";
 
 describe('Field of view on the street', () => {
 	test('a wide screen keeps the setting', () => {
@@ -20,4 +20,12 @@ test('the view widens only when really running', () => {
 	expect(getRunFov(3.2, 3.2, 6.5)).toBe(0);
 	expect(getRunFov(6.5, 3.2, 6.5)).toBe(6);
 	expect(getRunFov(20, 3.2, 6.5)).toBe(6);
+});
+
+test('a swing pushes the view in a little, then lets go', () => {
+	expect(FightPushFov).toBeLessThan(0);
+	expect(stepFightFov(FightPushFov, 0)).toBe(FightPushFov);
+	expect(stepFightFov(FightPushFov, 0.1)).toBeGreaterThan(FightPushFov);
+	expect(stepFightFov(FightPushFov, 1)).toBe(0);
+	expect(stepFightFov(0, 1)).toBe(0);
 });

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
-import {RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
+import {RoomLowest, RoomReach, RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
 const Size = RoomSize;
@@ -11,6 +11,9 @@ const Slots = 192;
 const Nowhere = 255;
 /** How much is left one pixel away, straight and diagonally */
 const [FadeStraight, FadeDiagonal] = [128, 180];
+/** Triangles filled in one go. The time for one path grows with the square of what is in it: the 13,000 of a tile in
+ * Taipei took half a second at once and 10 ms like this (#365) */
+const TrianglesPerFill = 32;
 
 /** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer */
 export default class BuiltUpLand {
@@ -41,7 +44,12 @@ export default class BuiltUpLand {
 		this.map.needsUpdate = true;
 	}
 
-	public add(tile: Tile): void {
+	/** In two steps of some milliseconds each. The canvas is shared, so it is filled and read within the first */
+	public *add(tile: Tile): Generator<void> {
+		const pixels = this.fill(tile.terrainMaskMesh.vertices);
+
+		yield;
+
 		const slot = this.slots.indexOf(null);
 
 		if (slot === -1) {
@@ -50,9 +58,7 @@ export default class BuiltUpLand {
 
 		this.slots[slot] = tile;
 		this.slotOf.set(tile, slot);
-		this.draw(tile.terrainMaskMesh.vertices, slot, tile.forestRoom);
-		this.texture.addLayerUpdate(slot);
-		this.texture.needsUpdate = true;
+		this.write(pixels, slot, tile.forestRoom);
 	}
 
 	public remove(tile: Tile): void {
@@ -60,6 +66,33 @@ export default class BuiltUpLand {
 			this.slots[this.slotOf.get(tile)] = null;
 			this.slotOf.delete(tile);
 		}
+	}
+
+	/** How built up a place is, 0 to 1, as the ground is drawn. From its tile's south-west corner, in tiles */
+	public getUsage(tile: Tile, north: number, east: number): number {
+		if (!this.slotOf.has(tile)) {
+			return 0;
+		}
+
+		const data: Uint8Array = this.texture.image.data;
+		const [row, column] = [north, east].map(v => Math.max(0, v * (Size - Padding * 2) + Padding - 0.5));
+		const [r, c] = [row, column].map(v => Math.min(Size - 2, Math.floor(v)));
+		const [u, v] = [row - r, column - c];
+		const at = (i: number, j: number): number => data[(this.slotOf.get(tile) * Size * Size + i * Size + j) * 2];
+
+		return ((at(r, c) * (1 - v) + at(r, c + 1) * v) * (1 - u) + (at(r + 1, c) * (1 - v) + at(r + 1, c + 1) * v) * u) / 255;
+	}
+
+	/** The room of the wood at a place, see forestRoom.ts; null where the tile is not there. For ?debug */
+	public getRoom(tile: Tile, north: number, east: number): number | null {
+		if (!this.slotOf.has(tile)) {
+			return null;
+		}
+
+		const [row, column] = [north, east].map(v => Math.max(0, Math.min(Size - 1, Math.round(v * (Size - Padding * 2) + Padding - 0.5))));
+		const green = this.texture.image.data[(this.slotOf.get(tile) * Size * Size + row * Size + column) * 2 + 1];
+
+		return green / 255 * (RoomReach - RoomLowest) + RoomLowest;
 	}
 
 	/** @param originX first tile of the map, from `TerrainSystem.maskOrigin` */
@@ -84,8 +117,8 @@ export default class BuiltUpLand {
 		}
 	}
 
-	/** Triangles of x (north) and z (east), 0 to 1 */
-	private draw(vertices: Float32Array, slot: number, room: Uint8Array | null): void {
+	/** @param vertices triangles of x (north) and z (east), 0 to 1 */
+	private fill(vertices: Float32Array): Uint8ClampedArray {
 		const {context} = this;
 		const scale = Size - Padding * 2;
 
@@ -108,11 +141,20 @@ export default class BuiltUpLand {
 			context.lineTo(bz, bx);
 			context.lineTo(cz, cx);
 			context.closePath();
+
+			if ((i / 6 + 1) % TrianglesPerFill === 0) {
+				context.fill();
+				context.beginPath();
+			}
 		}
 
 		context.fill();
 
-		const pixels = context.getImageData(0, 0, Size, Size).data;
+		return context.getImageData(0, 0, Size, Size).data;
+	}
+
+	/** Lets the edges fade out and sends the layer */
+	private write(pixels: Uint8ClampedArray, slot: number, room: Uint8Array | null): void {
 		const out: Uint8Array = this.texture.image.data;
 
 		const first = slot * Size * Size * 2;
@@ -148,5 +190,8 @@ export default class BuiltUpLand {
 				out[first + (row + x) * 2 + 1] = room ? room[row + x] : 0;
 			}
 		}
+
+		this.texture.addLayerUpdate(slot);
+		this.texture.needsUpdate = true;
 	}
 }

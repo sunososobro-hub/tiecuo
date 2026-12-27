@@ -3,6 +3,9 @@ import GeometryGroundProjector from "~/lib/tile-processing/tile3d/builders/Geome
 import Config from "~/app/Config";
 import {OMBBResult, StraightSkeletonResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import MathUtils from "~/lib/math/MathUtils";
+import {Corner, CutGeometry, cutInCell, isCellChanged} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
+import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
+import {appendArrayInPlace} from "~/lib/tile-processing/utils";
 
 export function colorToComponents(color: number): [number, number, number] {
 	return [
@@ -25,21 +28,27 @@ export function projectGeometryOnTerrain(
 	{
 		position,
 		uv,
-		height = 0
+		height = 0,
+		isSoft = false
 	}: {
 		position: number[];
 		uv: number[];
 		height?: number;
+		/** Plants or water: ends where the ground is made, see earthworksCutter */
+		isSoft?: boolean;
 	}
 ): {
 	position: number[];
 	uv: number[];
+	/** How much of the ground is made, for each vertex; only for what is soft */
+	share: number[];
 } {
 	const projectorSegmentCount = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 	const tileSize = Config.TileSize;
 
 	const projectedPositions: number[] = [];
 	const projectedUVs: number[] = [];
+	const projectedShares: number[] = [];
 
 	for (let i = 0, j = 0; i < position.length; i += 9, j += 6) {
 		const trianglePositions: [number, number][] = [
@@ -52,13 +61,15 @@ export function projectGeometryOnTerrain(
 			[uv[j + 2], uv[j + 3]],
 			[uv[j + 4], uv[j + 5]]
 		];
+		const changed: [number, number][] = [];
 		const projected = GeometryGroundProjector.project({
 			triangle: trianglePositions,
 			attributes: {
 				uv: triangleUVs
 			},
 			tileSize: tileSize,
-			segmentCount: projectorSegmentCount
+			segmentCount: projectorSegmentCount,
+			onCell: (x, z) => isCellChanged(x, z) && changed.push([x, z]) > 0
 		});
 
 		if (projected.position.length > 0) {
@@ -71,12 +82,28 @@ export function projectGeometryOnTerrain(
 
 			projectedPositions.push(...newPositions);
 			projectedUVs.push(...newUVs);
+			projectedShares.push(...new Array(newUVs.length / 2).fill(0));
+		}
+
+		for (const [x, z] of changed) {
+			const cut: CutGeometry = {position: [], uv: [], share: []};
+
+			cutInCell(trianglePositions.map((p, k) => <Corner>[...p, ...triangleUVs[k]]), x, z, isSoft, cut);
+
+			for (let k = 1; k < cut.position.length; k += 3) {
+				cut.position[k] = height;
+			}
+
+			appendArrayInPlace(projectedPositions, cut.position);
+			appendArrayInPlace(projectedUVs, cut.uv);
+			appendArrayInPlace(projectedShares, cut.share);
 		}
 	}
 
 	return {
 		position: projectedPositions,
-		uv: projectedUVs
+		uv: projectedUVs,
+		share: projectedShares
 	};
 }
 
@@ -92,11 +119,14 @@ export function projectLineOnTerrain(vertices: Vec2[]): ProjectedPolyline[] {
 		const end = vertices[i + 1];
 		const segmentLength = Vec2.distance(start, end);
 
+		const isOnChangedLand = MathUtils.getTilesIntersectingLine(
+			Vec2.multiplyScalar(start, 1 / CellSize), Vec2.multiplyScalar(end, 1 / CellSize)
+		).some(({x, y}) => isCellChanged(x, y));
 		const projected = GeometryGroundProjector.projectLineSegment({
 			lineStart: start,
 			lineEnd: end,
 			tileSize: Config.TileSize,
-			segmentCount: projectorSegmentCount
+			segmentCount: projectorSegmentCount * (isOnChangedLand ? LevelSquares[0] : 1)
 		});
 
 		if (projected.vertices.length === 0) {

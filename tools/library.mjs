@@ -24,10 +24,21 @@ for (const name of new Set([...plants.trees.flat(), ...plants.shrubs, ...plants.
 	const file = `${name}${level}.glb`, b = fs.readFileSync(path.join(from, plants.root, file)); plant(file);
 	for (const image of JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).images) if (!image.uri.endsWith('_n.webp')) plant(path.posix.join(path.posix.dirname(file), image.uri));       // the map draws no normal maps for leaves
 }
+// furniture keeps its pictures beside the models (loadFurniture.ts): they get their lines by themselves too
+for (const file of Object.keys(others).filter(f => f.includes('/furniture/') && f.endsWith('.glb'))) {
+	const b = fs.readFileSync(path.join(from, file)), gltf = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+	for (const material of gltf.materials ?? []) {
+		const texture = gltf.textures?.[material.pbrMetallicRoughness?.baseColorTexture?.index];
+		const uri = gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source]?.uri;
+		if (uri) { const picture = path.posix.join(path.posix.dirname(file), uri); others[picture] ??= '/library/' + path.posix.basename(picture); }
+	}
+}
+if (new Set(Object.values(others)).size !== Object.keys(others).length) throw new Error('Two files of the library would have the same bundled copy');
 write(known, others);
 fs.rmSync(path.join(root, 'library'), {recursive: true, force: true}); fs.mkdirSync(path.join(root, 'library'));
 for (const [file, local] of Object.entries(others)) { fs.mkdirSync(path.dirname(path.join(root, local)), {recursive: true}); fs.copyFileSync(path.join(from, file), path.join(root, local)); }
 
 const list = JSON.parse(run('python3', [path.join(from, 'tools/r2/upload.py'), '--list', ref]));
-write(path.join(here, 'library-list.json'), {ref, files: Object.fromEntries(Object.keys(list).filter(k => /^(base|styles\/(taiwan|modern))\//.test(k) && !k.endsWith('@phone')).sort().map(k => [k, list[k]]))});
+const {models: routes, notWired} = read(path.join(from, 'games/tiecuo/config.json'));       // the code names there, to compare with modelSlots.json
+write(path.join(here, 'library-list.json'), {ref, codes: {models: Object.keys(routes), notWired}, files: Object.fromEntries(Object.keys(list).filter(k => /^(base|styles\/(taiwan|modern))\//.test(k) && !k.endsWith('@phone')).sort().map(k => [k, list[k]]))});
 console.log(Object.keys(files).length, 'textures,', Object.keys(others).length, 'other files, library of', ref.slice(0, 8));

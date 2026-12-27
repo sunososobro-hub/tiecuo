@@ -4,9 +4,11 @@ import {ArmKinds, Arms} from "./arms";
 import {GunKinds, MaxRounds, Rounds} from "./guns";
 import {Ledger, readLedger} from "./ledger";
 import {createHealth, Health, MaxMedicine} from "./health";
-import {isDead, StartMoney, Survivor} from "./hunger";
+import {isDead, Survivor} from "./hunger";
+import {readWho, Who} from "./who";
 import {Stash} from "./stash";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
+import {Tuning} from "./tuning";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -31,6 +33,10 @@ export interface Game {
 	ledger?: Ledger;
 	/** Map units */
 	home: {x: number; z: number};
+	/** Who the player is (#292); games saved before it have none and keep the old look */
+	who?: Who;
+	/** Meals the family would have eaten and has not (#292) */
+	familyOwed?: number;
 	/** Seconds into the story */
 	story: number;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -105,7 +111,7 @@ export function readGame(text: string | null): Game | null {
 			food: Math.min(1, survivor.food),
 			meals: survivor.meals,
 			water: or(survivor.water, 0),
-			money: or(survivor.money, StartMoney),
+			money: or(survivor.money, Tuning.game.startMoney),
 			lived: survivor.lived
 		},
 		stash: {meals: stash.meals, water: or(stash.water, 0), medicine: or(stash.medicine, 0)},
@@ -118,6 +124,8 @@ export function readGame(text: string | null): Game | null {
 			{...createHealth(), medicine},
 		ledger: readLedger(raw.ledger),
 		home: {x: home.x, z: home.z},
+		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
+		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
 		story,
 		savedAt

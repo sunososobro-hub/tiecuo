@@ -24,3 +24,11 @@ test('eating fills up, until nothing is left to eat', () => {
 	expect(survivor.food).toBe(1);
 	expect(eat(survivor)).toBe(false);
 });
+
+test('with hunger off the days go by and one stays full (#380)', () => {
+	const survivor = createSurvivor();
+	survivor.food = 0.1;
+	passTime(survivor, 1000, 100, false);
+	expect(survivor.food).toBe(1);
+	expect(survivor.lived).toBe(1000);
+});

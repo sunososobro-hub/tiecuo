@@ -1,4 +1,5 @@
 import '../../../../partmoor/dash.js';
+import {isHudHidden} from "../../firstVersion";
 import {compassMarks} from "../../../lib/game/compass";
 import styles from './DeskHud.scss';
 
@@ -109,9 +110,9 @@ export default class DeskHud {
 
 	/** Asked every frame: the part only touches the page when a value changed. Null takes the panels away */
 	public show(status: DeskStatus | null): void {
-		document.body.classList.toggle('desk-hud', status !== null);
+		document.body.classList.toggle('desk-hud', status !== null && !isHudHidden);
 
-		if (!status) {
+		if (!status || isHudHidden) {
 			this.hide();
 			return;
 		}

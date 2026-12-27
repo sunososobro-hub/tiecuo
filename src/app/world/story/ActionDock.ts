@@ -29,6 +29,7 @@ export class ActionDock {
 		// the names of keys mean nothing to a finger
 		const showKeys = (kind: string): void => {
 			this.element.classList.toggle(styles['dock--keys'], kind === 'computer');
+			this.element.dataset.dock = kind;
 		};
 		showKeys(Partmoor.createScreen({onChange: ({kind}) => showKeys(kind)}).kind);
 

@@ -185,3 +185,9 @@
 		display: none !important;
 	}
 }
+
+// The first version (app/firstVersion.ts): the panels and the compass stay away
+:global(html.minimal-hud) .panel,
+:global(html.minimal-hud) .compass {
+	display: none !important;
+}

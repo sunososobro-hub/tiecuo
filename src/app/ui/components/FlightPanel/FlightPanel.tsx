@@ -3,6 +3,7 @@ import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import devTools from "~/app/ui/devTools";
+import {isHudHidden} from "~/app/firstVersion";
 import FoldingHint from "./FoldingHint";
 import {IoAirplane, IoCamera} from "react-icons/io5";
 
@@ -60,6 +61,11 @@ const FlightPanel: React.FC = () => {
 	const nextSpeed = (): void => {
 		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
 	};
+
+	// the first version: crouching is all that is left, for phones, which have no key for it
+	if (isHudHidden) {
+		return <div className={styles.flightPanel}>{walkState === 'walking' && <CrouchButton/>}</div>;
+	}
 
 	return <>
 		<div className={styles.flightPanel}>

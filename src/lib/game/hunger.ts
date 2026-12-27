@@ -26,9 +26,18 @@ export function createSurvivor(): Survivor {
 
 export const isDead = (survivor: Survivor): boolean => survivor.food <= 0;
 
-/** @param day seconds of play in one day */
-export function passTime(survivor: Survivor, seconds: number, day: number): void {
+/**
+ * @param day seconds of play in one day
+ * @param starves false: only the days go by and one stays full (#380)
+ */
+export function passTime(survivor: Survivor, seconds: number, day: number, starves: boolean = true): void {
 	if (isDead(survivor)) {
+		return;
+	}
+
+	if (!starves) {
+		survivor.lived += seconds;
+		survivor.food = 1;
 		return;
 	}
 

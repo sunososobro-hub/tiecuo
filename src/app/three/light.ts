@@ -19,14 +19,23 @@ const SunDistance = 1000;
 const AllAround: Record<number, number> = {[-3]: 0.7, [-8]: 0.42, [-14]: 0.36};
 /** Moonlight, dimmer than partmoor's: it still shows where one walks and who stands there */
 const Moon = [0.25, 0.34, 0.54];
+/**
+ * The usual day (issue #473): a white overcast sky over darker ground, as a body camera shows it. Only by day, the night stays as it was.
+ * clouds 0 to 1; the rest is times what partmoor gives: sky how bright it is, grey how much of its colour goes, fill the light in the
+ * shadows that does not come from the sky, exposure of the picture
+ */
+const Overcast = {clouds: 0.85, sky: 2.3, grey: 0.7, fill: 0.15, exposure: 0.78};
+/** Height of the sun in degrees where the grey day starts to come and where it is all there */
+const DayFrom = -6;
+const DayFull = 4;
 
 /** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
 export default class MapLight {
 	public readonly sun: any = new THREE.DirectionalLight();
 	/** Not in the scene, `fill` lights that. Sky and ground in two colors, for what is drawn apart from the town (hands) */
 	public readonly skyLight: any = new THREE.HemisphereLight();
-	/** 0 clear sky, 1 overcast. There is no weather yet: `?cloud=1` in the address */
-	public clouds: number = 0;
+	/** 0 clear sky, 1 overcast, null the usual day. There is no weather yet: `?cloud=1` in the address, `?cloud=0` is the blue sky */
+	public clouds: number = null;
 	private readonly renderer: any;
 	private readonly outdoor: any;
 	private readonly toSun: any = new THREE.Vector3();
@@ -58,7 +67,10 @@ export default class MapLight {
 		renderer.dithering = true;
 		this.renderer = renderer;
 		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
-		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
+
+		const asked = new URLSearchParams(location.search).get('cloud');
+
+		this.clouds = asked === null ? null : THREE.MathUtils.clamp(Number(asked) || 0, 0, 1);
 	}
 
 	/** For what mirrors the sky: `fill` has only the light that comes from everywhere */
@@ -108,13 +120,20 @@ export default class MapLight {
 		// The mist lies on the land around: a step over a ledge does not move it
 		this.groundHeight = Number.isNaN(this.groundHeight) ? height : THREE.MathUtils.lerp(this.groundHeight, height, 0.02);
 
+		this.toSun.set(-sunDirection.x, -sunDirection.y, -sunDirection.z).normalize();
+
+		const sunHeight = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(this.toSun.y, -1, 1)));
+		const day = THREE.MathUtils.smoothstep(sunHeight, DayFrom, DayFull);
+		const clouds = this.clouds ?? Overcast.clouds * day;
 		const moment = this.outdoor.apply({
-			toSun: this.toSun.set(-sunDirection.x, -sunDirection.y, -sunDirection.z),
+			toSun: this.toSun,
 			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
 			ground: this.groundHeight,
-			clouds: this.clouds,
+			clouds,
 			mist: Tuning.light.mist
 		});
+
+		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
 
 		// the usual values of the moment, times what the config asks for
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
@@ -132,6 +151,26 @@ export default class MapLight {
 		this.skyLight.color.setRGB(r, g, b).multiplyScalar(1 / strongest).add(this.spread(moment.fill, strongest));
 		this.skyLight.groundColor.setRGB(moment.ground[0], moment.ground[1], moment.ground[2]).multiplyScalar(1 / strongest)
 			.add(this.spread(moment.fill, strongest));
+	}
+
+	/** @param share 0 leaves the moment as partmoor made it, 1 is all of `Overcast` */
+	private whiten(moment: any, share: number): void {
+		const {lerp} = THREE.MathUtils;
+		const {uniforms} = this.outdoor;
+		const sky = lerp(1, Overcast.sky, share);
+		const grey = Overcast.grey * share;
+
+		for (const part of ['zenith', 'horizon']) {
+			const [r, g, b] = moment[part];
+			const light = r * 0.2126 + g * 0.7152 + b * 0.0722;
+
+			moment[part] = [r, g, b].map(v => lerp(v, light, grey) * sky);
+			uniforms[part].value.setRGB(...moment[part]);
+		}
+
+		moment.fill = moment.fill.map((v: number) => v * lerp(1, Overcast.fill, share));
+		uniforms.fill.value.setRGB(...moment.fill);
+		this.renderer.toneMappingExposure *= lerp(1, Overcast.exposure, share);
 	}
 
 	private spread(fill: number[], strongest: number): any {

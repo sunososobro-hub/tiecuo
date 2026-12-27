@@ -17,6 +17,7 @@ import {
 } from "../../lib/game/traffic";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
+import {nobodyAlive} from "../../lib/game/tuning";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
 
@@ -210,7 +211,8 @@ export default class StreetSystem extends System {
 			this.load();
 		}
 
-		const broken = people.storyTime >= DAY;
+		// with nobody alive nobody drives: the vehicles stand where they were left (#499)
+		const broken = people.storyTime >= DAY || nobodyAlive();
 		const onFoot = y - ground < 3 ? {x, z} : null;
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));

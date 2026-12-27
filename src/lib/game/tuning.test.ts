@@ -1,5 +1,5 @@
 import {readFileSync} from 'fs';
-import {applyMaterials, applyTuning, Materials, Tuning} from './tuning';
+import {applyMaterials, applyTuning, LightKeys, Materials, Tuning} from './tuning';
 import {DAY, EVENTS} from '../../street/story';
 
 afterEach(() => {
@@ -35,6 +35,18 @@ test('docs/tuning.md tells every number with its usual value', () => {
 			expect(docs.split('\n').find(line => line.startsWith(`| \`${name}\` |`)).split('|')[3].trim()).toBe(String(value));
 		}
 	}
+});
+
+test('a row of the light table has only the colours that were given', () => {
+	applyTuning({light: {keys: [{el: 45, sun: [1, 2, 3], horizon: 'red', fill: [1, 2]}]}});
+	// `toStrictEqual`: a colour that is `undefined` would wipe out partmoor's (#448)
+	expect(LightKeys).toStrictEqual([{el: 45, sun: [1, 2, 3]}]);
+
+	applyTuning({light: {keys: [{el: 8, sky: [1, 1, 1]}, {el: 2, sky: [1, 1, 1], zenith: [2, 2, 2]}, {el: 20}, {el: 200, sun: [1, 1, 1]}, null]}});
+	expect(LightKeys).toStrictEqual([{el: 8, zenith: [1, 1, 1]}, {el: 2, zenith: [2, 2, 2]}]);
+
+	applyTuning();
+	expect(LightKeys).toEqual([]);
 });
 
 test('a material stays as it is unless its multiplier is a sensible number', () => {

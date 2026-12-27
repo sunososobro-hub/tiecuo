@@ -34,6 +34,12 @@ const Ranges = {
 		pistol: [1, 0, 1],
 		rounds: [6, 0, 24]
 	},
+	// what drives on the roads (#526): metres of lane for each vehicle, and how many of them are scooters. The longest bus fits in the least
+	traffic: {
+		townSpacing: [32, 15, 5000],
+		mountainSpacing: [300, 15, 5000],
+		scooterShare: [0.55, 0, 1]
+	},
 	light: {
 		exposure: [1, 0.5, 1.8],
 		haze: [1, 0, 5],

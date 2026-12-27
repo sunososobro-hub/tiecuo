@@ -1,10 +1,14 @@
+jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
+import * as THREE from 'three/webgpu';
 import getLayerTable from "./layerTable";
 import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
 import Places from "./Places";
-import {packGround} from "./vertexPacking";
+import {GroundLayout, GroundRing, Nobody, packGround} from "./vertexPacking";
+import TilePages, {Ground, Lot} from "./TilePages";
+import {findTriangle} from "./groundSample";
 import PictureQuality, {PictureLevels} from "./PictureQuality";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import Config from "~/app/Config";
@@ -199,7 +203,7 @@ describe('places in a page', () => {
 	});
 });
 
-test('a tile gets its number into every vertex on the ground, its normals can still be read', () => {
+test('what lies on the ground is not drawn before it has its ring, its normals can still be read', () => {
 	const run = {kind: GroundKind.Surface, start: 3, count: 3};
 	const {position, normalId} = packGround({
 		positionBuffer: new Float32Array(18).map((_, i) => i),
@@ -207,10 +211,10 @@ test('a tile gets its number into every vertex on the ground, its normals can st
 		normalBuffer: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0]),
 		textureIdBuffer: new Uint8Array([1, 1, 1, 7, 7, 7]),
 		boundingBox: null
-	}, run, 42);
+	}, run);
 
 	expect(Array.from(position)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
-	expect(Array.from(normalId)).toEqual([255, 42, 128, 7, 128, 42, 1, 7, 128, 42, 128, 7]);
+	expect(Array.from(normalId)).toEqual([255, 255, 128, 7, 128, 255, 1, 7, 128, 255, 128, 7]);
 });
 
 test('only water gets its flow, and still water where nothing is known', () => {
@@ -221,8 +225,70 @@ test('only water gets its flow, and still water where nothing is known', () => {
 	const flowBuffer = new Int8Array([127, -127, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0]);
 	const run = {start: 0, count: 3};
 
-	expect(Array.from(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Water}, 1).flow))
+	expect(Array.from(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Water}).flow))
 		.toEqual([255, 1, 128, 128, 129, 130, 131, 128, 128, 128, 128, 128]);
-	expect(Array.from(packGround(data, {...run, kind: GroundKind.Water}, 1).flow)).toEqual(Array(12).fill(128));
-	expect(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Road}, 1).flow).toBeUndefined();
+	expect(Array.from(packGround(data, {...run, kind: GroundKind.Water}).flow)).toEqual(Array(12).fill(128));
+	expect(packGround({...data, flowBuffer}, {...run, kind: GroundKind.Road}).flow).toBeUndefined();
+});
+
+describe('the pages of the ground', () => {
+	const owner = (x: number, z: number): Ground => ({x: x * Config.TileSize, z: z * Config.TileSize, ring: -1, views: 1});
+	const arrays = (x: number): any => ({
+		position: new Float32Array([x, 1, 2, x + 9, 1, 2, x, 1, 9]), uv: new Float32Array(6), normalId: new Uint8Array(12)
+	});
+	const make = (): {pages: TilePages; scene: any} => {
+		const scene = new THREE.Scene();
+
+		return {scene, pages: new TilePages(scene, {material: new THREE.MeshBasicMaterial(), layout: GroundLayout, ring: GroundRing})};
+	};
+	/** Where the first corner of a lot is drawn, from the pivot */
+	const getPlace = ({page: {mesh}, start}: Lot): number[] => {
+		const {array} = mesh.geometry.attributes.position;
+
+		return [array[start * 3] + mesh.matrixWorld.elements[12], array[start * 3 + 2] + mesh.matrixWorld.elements[14]];
+	};
+
+	test('every tile is drawn where it stands, also after the pivot has moved', () => {
+		const {pages} = make();
+		const tiles = [owner(0, 0), owner(1, 5), owner(-1, -7), owner(40, 300)];
+		const lots = tiles.map((tile, i) => pages.add(3, tile, arrays(i)));
+
+		for (const [px, pz] of [[0, 0], [3 * Config.TileSize, -2 * Config.TileSize]]) {
+			pages.setPivot(px, pz);
+			lots.forEach((lot, i) => {
+				const [x, z] = getPlace(lot);
+
+				expect(x).toBeCloseTo(tiles[i].x + i - px, 1);
+				expect(z).toBeCloseTo(tiles[i].z + 2 - pz, 1);
+			});
+		}
+	});
+
+	test('those that ask for the ground of a tile can take off where the page put it', () => {
+		const {pages} = make();
+		const {position, normalId, uv, offset} = pages.getPiece(pages.add(3, owner(2, 3), arrays(0)));
+
+		expect(offset[0]).toBeCloseTo(2 * Config.TileSize, 3);
+		expect(findTriangle([{position, normalId, uv, offset}], 1, 3)).toEqual({id: 0, height: 1});
+		expect(findTriangle([{position, normalId, uv}], 1, 3)).toBeNull();
+	});
+
+	test('a tile that is gone leaves nothing behind, and an empty page goes too', () => {
+		const {pages, scene} = make();
+		const [first, second] = [owner(0, 0), owner(1, 0)].map(tile => pages.add(3, tile, arrays(5)));
+		const {position, normalId} = pages.getPiece(first);
+
+		first.owner.ring = 4;
+		pages.updateRing(first);
+		expect([normalId[1], normalId[5], normalId[9]]).toEqual([4, 4, 4]);
+		expect(pages.getPiece(second).normalId[1]).toBe(Nobody);
+		pages.update();
+		expect(first.page.mesh.visible).toBe(true);
+		pages.remove(first);
+		expect(Array.from(position)).toEqual(Array(9).fill(0));
+		pages.update();
+		expect(second.page.mesh.visible).toBe(false);
+		pages.remove(second);
+		expect(scene.children.length).toBe(0);
+	});
 });

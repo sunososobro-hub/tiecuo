@@ -110,11 +110,7 @@ export default class TileSystem extends System {
 		const heightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 
 		for (const pos of tile.usedHeightTiles) {
-			const tile = heightProvider.heightLoader.getTile(pos.x, pos.y, 12);
-
-			if (tile) {
-				tile.tracker.release(tile);
-			}
+			heightProvider.heightLoader.getTile(pos.x, pos.y, 12)?.tracker.release(tile);
 		}
 
 		if (tile.earthworks) {

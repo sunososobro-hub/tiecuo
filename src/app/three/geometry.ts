@@ -19,8 +19,8 @@ export function createTerrainGeometry(ringCount: number): any {
 }
 
 /** For the hollow houses around the walking person, which change as one mesh */
-export function createHouseGeometry(data: Tile3DBuffersExtruded, slot: number): any {
-	return createPackedGeometry(packHouses(data, slot), HouseLayout);
+export function createHouseGeometry(data: Tile3DBuffersExtruded, isHidden: boolean = false): any {
+	return createPackedGeometry(packHouses(data, isHidden), HouseLayout);
 }
 
 export function createPackedGeometry(arrays: VertexArrays, layout: Record<string, number>): any {

@@ -1,4 +1,5 @@
 import System from "../System";
+import startRecord from "~/app/startRecord";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
@@ -671,7 +672,9 @@ export default class PeopleSystem extends System {
 		};
 
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
+		const herd = herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0);
+
+		this.outbreak.gather(around, startRecord.isLight ? Math.ceil(herd / 2) : herd);
 
 		this.outbreak.update(around);
 		this.updateGrapple(x, z, scale, player ? step : 0);

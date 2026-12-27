@@ -302,6 +302,24 @@ $steel: rgba(30, 32, 36, 0.86);
 	font-size: 13px;
 }
 
+// who made it (#606): the last line of the column, at the bottom left. Part of the column, so it never lies over an entry
+.credit {
+	flex-shrink: 0;
+	margin-top: auto;
+	font-size: 13px;
+	white-space: nowrap;
+	// the end of the line may lie on the bright street
+	text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000;
+
+	a {
+		display: inline-block;
+		padding: 8px 0;
+		color: #fff;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+}
+
 .choose {
 	position: absolute;
 	inset: 0;
@@ -583,6 +601,10 @@ $steel: rgba(30, 32, 36, 0.86);
 	.menu button.item {
 		min-height: 44px;
 		font-size: 22px;
+	}
+
+	.credit {
+		margin-top: 0;
 	}
 
 	.shade {

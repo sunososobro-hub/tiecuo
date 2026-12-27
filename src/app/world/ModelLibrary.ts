@@ -8,6 +8,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+import {applyCredit} from "~/lib/game/credit";
 import {applyMaterials, applyTuning} from "~/lib/game/tuning";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -260,9 +261,10 @@ export default new class ModelLibrary {
 
 	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, sounds, assets, tuning, materials, ground} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, sounds, assets, tuning, materials, ground, credit} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
 		applyTuning(tuning);
+		applyCredit(credit);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

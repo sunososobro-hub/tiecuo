@@ -9,6 +9,7 @@ import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
+import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
 import {Thrown} from "../controls/FreeControlsNavigator";
 import {getCrashDamage} from "../vehicles/driveFeel";
@@ -26,7 +27,7 @@ import {
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
-import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
+import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
@@ -286,6 +287,9 @@ export default class PeopleSystem extends System {
 	/** Who the player is; nobody for a game from before one could choose */
 	private who: Who = null;
 	private saveWait: number = SaveEvery;
+	/** The last place one stood or drove at (#612), and the vehicle left there by the page before */
+	private at: Spot = null;
+	private leftCar: LeftCar = null;
 	private speakers: Map<string, Speaker> = new Map();
 	/** Neighbours whose sleeve has been looked under, and what was there */
 	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
@@ -397,6 +401,9 @@ export default class PeopleSystem extends System {
 			setDaysSheltered(gameSupplies, this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
 			this.home = asHome(home, Config.StartPosition);
+			this.at = this.saved.at ?? null;
+			this.leftCar = this.saved.car ?? null;
+			this.parked = this.leftCar;
 			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
@@ -441,6 +448,7 @@ export default class PeopleSystem extends System {
 		}
 
 		this.writeRecords();
+		const car = this.keepPlace();
 		const text = writeGame({
 			survivor: this.survivor,
 			stash: this.stash,
@@ -452,6 +460,8 @@ export default class PeopleSystem extends System {
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
 			home: this.home,
+			...(this.at ? {at: this.at} : {}),
+			...(car ? {car} : {}),
 			...(this.who ? {who: this.who} : {}),
 			...(this.life?.family.length ? {familyOwed: this.table.owed} : {}),
 			boarded: this.boarded,
@@ -468,6 +478,41 @@ export default class PeopleSystem extends System {
 		} catch (e) {
 			// storage is full or not allowed: play goes on without it
 		}
+	}
+
+	/**
+	 * Notes where one is, for 「繼續」 (#612); while landing or looking from above the last place stands.
+	 * Driving, one comes back beside the vehicle, which is given back to be kept too
+	 */
+	private keepPlace(): LeftCar | null {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const driven = this.systemManager.getSystem(RideSystem).driven;
+
+		if (controls.walkState === 'walking') {
+			let {x, z}: {x: number; z: number} = controls.thrown ?? controls.personPosition;
+
+			if (driven) {
+				const {pose, spec} = driven;
+				[x, z] = getVehiclePoint(pose, spec.width / 2 + 0.8, 0, controls.ride?.scale ?? 1);
+			}
+
+			const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+			const isIndoors = !driven && ground !== null && controls.collision.isIndoors(x, z, ground);
+			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
+		}
+
+		if (driven) {
+			const {vehicle, pose, spec} = driven;
+			const isScooter = spec.lean > 0;
+
+			return {
+				kind: isScooter ? 'scooter' : 'car', color: isScooter ? vehicle.kind : this.leftCar?.color ?? 0,
+				x: pose.x, z: pose.z, heading: pose.heading
+			};
+		}
+
+		// still where the page before left it, and nobody has got in since
+		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;
 	}
 
 	/** Loaded the first time the camera comes down, so a visit from above costs nothing */
@@ -1663,7 +1708,7 @@ export default class PeopleSystem extends System {
 				ground(px, pz) !== null && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 
-			this.parked = spot && {kind: transport, color: this.who.seed % 97, ...spot};
+			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});
 		}
 	}
 

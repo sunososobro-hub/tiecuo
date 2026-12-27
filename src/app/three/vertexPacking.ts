@@ -43,6 +43,25 @@ export function packHouses(data: Tile3DBuffersExtruded, isHidden: boolean = fals
 	};
 }
 
+/** Where each building of a tile is in its buffer, and how high it stands */
+export function getHousePieces({localIdBuffer, positionBuffer}: Tile3DBuffersExtruded): {start: number; count: number; height: number}[] {
+	const pieces: {start: number; count: number; height: number}[] = [];
+	const total = localIdBuffer.length;
+
+	for (let start = 0, end = 0; start < total; start = end) {
+		let [low, high] = [Infinity, -Infinity];
+
+		for (; end < total && localIdBuffer[end] === localIdBuffer[start]; end++) {
+			low = Math.min(low, positionBuffer[end * 3 + 1]);
+			high = Math.max(high, positionBuffer[end * 3 + 1]);
+		}
+
+		pieces.push({start, count: end - start, height: high - low});
+	}
+
+	return pieces;
+}
+
 /** The same for what lies on the ground. Its normal points up or lies flat, so y can be worked out: in its place is the ring of the ground (`TilePages`) */
 export const GroundLayout = {position: 3, uv: 2, normalId: 4};
 export const GroundRing: [string, number] = ['normalId', 1];

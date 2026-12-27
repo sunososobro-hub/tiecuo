@@ -700,6 +700,8 @@ export default class StoreSystem extends System {
 		}
 
 		const nearModel = yield* this.joinHouses(near, []);
+		// The shadow is that of the simple one, as for the townhouses without a shop
+		const shadowModel = yield* this.joinHouses(near.map(({house}) => ({house, model: `${house.type}Mid`})), []);
 		const farModel = yield* this.joinHouses(
 			all.filter(({isNear}) => !isNear).map(({house}) => ({house, model: `${house.type}Mid`})), this.getShops()
 		);
@@ -707,6 +709,11 @@ export default class StoreSystem extends System {
 		return () => {
 			this.nearHouses = key;
 			this.showHouses('shop_houses_near', nearModel);
+
+			if (nearModel) {
+				this.objects.get('shop_houses_near').shadowModel = shadowModel;
+			}
+
 			this.showHouses('shop_houses_far', farModel);
 		};
 	}

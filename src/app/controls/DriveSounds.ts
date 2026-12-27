@@ -1,6 +1,6 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {soundFiles} from "~/street/sounds.js";
-import {cabinMuffle, EngineKind, GearedState, stepGearedMix, stepScooterMix} from "~/lib/game/engineSound";
+import {cabinMuffle, EngineKind, GearedState, rideBuzz, stepGearedMix, stepScooterMix} from "~/lib/game/engineSound";
 
 // Vehicle engine sounds (#539, #570). partmoor's `sound` cannot fade one of its own sounds into another,
 // so the nodes are made here and lead into its master: the total volume and the mute button count for them too
@@ -27,6 +27,8 @@ export interface SoundGraph {
 	out: AudioNode;
 	direct: AudioNode;
 	muffle(amount: number): void;
+	/** The mute button is on */
+	quiet: boolean;
 }
 
 /** Seconds one engine sound fades into the next */
@@ -181,6 +183,15 @@ export default class DriveSounds {
 		source.start(graph.context.currentTime + after);
 	}
 
+	/** Shakes the phone, where it can (iPhones cannot) */
+	public buzz(event: 'start' | 'crash'): void {
+		const pattern = rideBuzz(this.engine, event, this.getGraph()?.quiet ?? true);
+
+		if (pattern && typeof navigator.vibrate === 'function') {
+			navigator.vibrate(pattern);
+		}
+	}
+
 	private startEngineLoop(name: Name): Playing {
 		const graph = this.getGraph();
 		const clip = this.clips.get(name);
@@ -250,6 +261,7 @@ export default class DriveSounds {
 			}
 
 			this.shot(files.start);
+			this.buzz('start');
 		}
 
 		this.idleLoop = this.idleLoop ?? this.startEngineLoop(files.idle);

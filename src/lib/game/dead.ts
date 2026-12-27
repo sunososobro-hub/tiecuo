@@ -25,6 +25,8 @@ export interface Dead {
 	goal: {x: number; z: number; left: number} | null;
 	/** Seconds until it can bite again */
 	wait: number;
+	/** Seconds it still reels from a blow: it does not walk (#532) */
+	stagger: number;
 }
 
 export interface Prey {
@@ -65,7 +67,7 @@ export interface DeadVariety {
 
 export const createDead = (x: number, z: number, look: number, heading: number = 0, variety: DeadVariety = {}): Dead => ({
 	x, z, look, heading, phase: variety.phase ?? 0, pace: variety.pace ?? 1, tall: variety.tall ?? 1,
-	tint: variety.tint ?? 0, drift: variety.drift ?? 0, walking: true, hits: 0, goal: null, wait: 0
+	tint: variety.tint ?? 0, drift: variety.drift ?? 0, walking: true, hits: 0, goal: null, wait: 0, stagger: 0
 });
 
 /** Whether this one notices the prey */
@@ -136,7 +138,8 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		}
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
-		const step = near ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
+		dead.stagger = Math.max(0, dead.stagger - seconds);
+		const step = near || dead.stagger > 0 ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 
@@ -176,6 +179,44 @@ export const BlowsToFell = {hand: 6, billhook: 3, knife: 3, tool: 2, bat: 2, pis
 export type Weapon = keyof typeof BlowsToFell;
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;
+export const Stagger = 0.6;
+/** 估：兩隻之間、殭屍和人之間最少隔多遠，公尺 */
+export const DeadApart = 0.6;
+export const PlayerApart = 0.75;
+
+/** Bodies are solid (#532): the dead make way for each other, and for whoever walks into them */
+export function separate(herd: Dead[], me: {x: number; z: number} | null, scale: number): void {
+	const apart = (one: Dead, x: number, z: number, least: number, share: number, other?: Dead): void => {
+		const dx = one.x - x;
+		const dz = one.z - z;
+		const distance = Math.hypot(dx, dz);
+		const short = least * scale - distance;
+
+		if (short <= 0) {
+			return;
+		}
+
+		// exactly on top of each other: any way will do
+		const [ux, uz] = distance > 0 ? [dx / distance, dz / distance] : [1, 0];
+		one.x += ux * short * share;
+		one.z += uz * short * share;
+
+		if (other) {
+			other.x -= ux * short * share;
+			other.z -= uz * short * share;
+		}
+	};
+
+	for (let i = 0; i < herd.length; i++) {
+		for (let j = i + 1; j < herd.length; j++) {
+			apart(herd[i], herd[j].x, herd[j].z, DeadApart, 0.5, herd[j]);
+		}
+
+		if (me) {
+			apart(herd[i], me.x, me.z, PlayerApart, 1);
+		}
+	}
+}
 
 /** The nearest one within reach of an arm, or null */
 export function findTarget(herd: Dead[], x: number, z: number, scale: number): Dead | null {
@@ -201,6 +242,7 @@ export function strikeDead(herd: Dead[], target: Dead, weapon: Weapon, x: number
 	target.x += Math.sin(away) * 0.6 * scale;
 	target.z += Math.cos(away) * 0.6 * scale;
 	target.wait = StrikePause * 2;
+	target.stagger = Stagger;
 	target.hits++;
 
 	if (target.hits < BlowsToFell[weapon]) {

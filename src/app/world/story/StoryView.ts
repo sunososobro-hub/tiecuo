@@ -59,7 +59,11 @@ export default class StoryView {
 	/** Where a gun points: the middle of the picture */
 	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
 
+	/** What is in the hands and how many rounds are left (#532) */
+	private readonly ammo = StoryView.box('left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);padding:4px 12px;background:rgba(20,17,13,.72);color:#e8e0d0;white-space:nowrap');
+
 	public constructor() {
+		this.ammo.className = 'story-ammo';
 		this.aim.className = 'story-aim';
 		this.news.className = 'story-news';
 		this.speech.className = 'story-speech';
@@ -157,7 +161,7 @@ export default class StoryView {
 	public hideStatus(): void {
 		this.status.hidden = this.details.hidden = true;
 		this.desk.hide();
-		this.aim.style.display = 'none';
+		this.aim.style.display = this.ammo.style.display = 'none';
 
 		for (const key of this.keys) {
 			this.dock.hide(key);
@@ -174,8 +178,11 @@ export default class StoryView {
 		const isAlive = held !== null;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : '　左鍵／R 打　X 換';
+		this.ammo.style.display = isAlive ? 'block' : 'none';
+		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => this.onSwing(), isAlive);
-		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? `換掉${held}` : null, () => this.onSwitch(), isAlive);
+		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive);
 	}
 
 	/** The button is there when one is hungry enough or has the details open; the key always works */

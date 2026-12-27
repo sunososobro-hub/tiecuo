@@ -2,6 +2,7 @@ import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
+import createBlood from "~/app/three/blood";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
@@ -80,6 +81,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createGrass,
 	createFlatMap,
 	createPeople,
+	createBlood,
 	createHands,
 	createCars,
 	createInteriors,

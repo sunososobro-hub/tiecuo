@@ -55,6 +55,7 @@ import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
 } from "../../lib/game/inspect";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
+import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import {armBone} from "../world/people/armWear";
 
@@ -154,6 +155,16 @@ export interface DebugTools {
 	goTo(where: ShopType | 'home'): void;
 	/** Throws the test game away and starts it again */
 	restart(): void;
+}
+
+/** A blow that landed: the chest of the one hit and the way the force went, map units */
+export interface Bleed {
+	x: number;
+	y: number;
+	z: number;
+	dx: number;
+	dz: number;
+	scale: number;
 }
 
 export default class PeopleSystem extends System {
@@ -262,6 +273,8 @@ export default class PeopleSystem extends System {
 	public held: Held = null;
 	/** Blows thrown so far: a new one moves the hand */
 	public swings: number = 0;
+	/** Where blood has just flown (three/blood.ts takes them) */
+	public readonly bleeding: Bleed[] = [];
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;
@@ -294,6 +307,11 @@ export default class PeopleSystem extends System {
 	}
 
 	private restore(): void {
+		// driving and strolling have nothing to do with the kept game (#532)
+		if (!hasDead(Menu.mode)) {
+			return;
+		}
+
 		try {
 			this.saved = readGame(getGameStorage().getItem(SaveKey));
 		} catch (e) {
@@ -345,14 +363,18 @@ export default class PeopleSystem extends System {
 		this.wasNight = isNight(start ?? 0, DAY);
 
 		return createStory({
-			news: (kind: string, text: string, clock: string) => this.view.showNews(kind, text, clock),
+			news: (kind: string, text: string, clock: string) => {
+				if (!FirstVersion.noNews) {
+					this.view.showNews(kind, text, clock);
+				}
+			},
 			event: () => {}
 		}, start, MonthEvents);
 	}
 
 	/** Only once one has set out on foot: looking at the map from above starts no game */
 	private save(): void {
-		if (!this.story || !this.home || this.isOver) {
+		if (!this.story || !this.home || this.isOver || !hasDead(Menu.mode)) {
 			return;
 		}
 
@@ -416,8 +438,10 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
-			if (!this.saved) {
+			if (!this.saved && hasDead(Menu.mode)) {
 				armNewcomer(this.arms, this.rounds);
+				// the zombie game opens with the gun in the hand (#532)
+				this.choice = this.arms.worn_pistol && this.rounds.worn_pistol ? 'worn_pistol' : this.choice;
 			}
 
 			if (isDebugMode) {
@@ -716,12 +740,14 @@ export default class PeopleSystem extends System {
 	private updateFight(x: number, z: number, scale: number): void {
 		const gun = isGun(this.held);
 		const isNear = this.outbreak.herd.some(dead => Math.hypot(dead.x - x, dead.z - z) < (gun ? ShotRange : FightRange) * scale);
+		// the crosshair is there whenever a gun is, seen through one's own eyes
 		const isAiming = gun && this.systemManager.getSystem(ControlsSystem).isFirstPerson;
 		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
 		// no hand is free at the wheel (#309)
 		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null : getHeldLabel(this.held, this.rounds), {
-			isNear: isNear || isAiming, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
+			// the zombie game is for shooting: its buttons are always there (#532)
+			isNear: true, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
 		});
 	}
 
@@ -773,13 +799,32 @@ export default class PeopleSystem extends System {
 		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 
+		if (blow.hit) {
+			this.bleed(blow.hit, x, z, scale);
+		}
+
 		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
-			this.cast?.fell(blow.hit);
+			this.cast?.fell(blow.hit, Math.atan2(x - blow.hit.x, z - blow.hit.z));
 			fell(this.page);
 			this.deadVoices.felled(blow.hit);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
 		} else if (blow.hit) {
 			this.deadVoices.struck(blow.hit);
+		}
+	}
+
+	/** Before the blow drives it back */
+	private bleed(target: {x: number; z: number}, x: number, z: number, scale: number): void {
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
+			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const distance = Math.hypot(target.x - x, target.z - z);
+
+		// nobody takes them in the old engine: a few are kept
+		if (ground !== null && distance > 0 && this.bleeding.length < 8) {
+			this.bleeding.push({
+				x: target.x, y: ground + ChestHeight * scale, z: target.z,
+				dx: (target.x - x) / distance, dz: (target.z - z) / distance, scale
+			});
 		}
 	}
 
@@ -1330,7 +1375,8 @@ export default class PeopleSystem extends System {
 			this.restored = true;
 			this.restore();
 			this.who = this.who ?? (this.saved ? null : Menu.who);
-			this.life = this.who ? describeLife(this.who) : null;
+			// no family to feed and no vehicle at the door outside the zombie game (#532)
+			this.life = this.who && hasDead(Menu.mode) ? describeLife(this.who) : null;
 
 			// the family of an older game is not at home either; they stay in the save through `who`
 			if (this.life && nobodyAlive()) {
@@ -1372,17 +1418,24 @@ export default class PeopleSystem extends System {
 					this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 				));
 			}
-			this.story.update(step);
-			this.updatePage(x, z);
+			const isGame = hasDead(Menu.mode);
+
+			if (isGame) {
+				this.story.update(step);
+				this.updatePage(x, z);
+			}
+
 			// everybody shelters at home and eats what is there (#36)
 			setDaysSheltered(gameSupplies, this.story.time / DAY);
-			this.talk(x, z, scale, step);
-			this.countAlive(x, z, scale, step);
-			this.updateDead(x, z, scale, step);
-			this.view.countdown(DAY - this.story.time, DAY);
+			if (isGame) {
+				this.talk(x, z, scale, step);
+				this.countAlive(x, z, scale, step);
+				this.updateDead(x, z, scale, step);
+				this.view.countdown(DAY - this.story.time, DAY);
+			}
 
 			// hunger only runs while one is on foot
-			if (this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
+			if (isGame && this.systemManager.getSystem(ControlsSystem).walkState === 'walking') {
 				if (this.immortal) {
 					keepAlive(this.survivor, this.health, step);
 				}

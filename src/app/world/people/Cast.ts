@@ -81,6 +81,7 @@ const tinted = (color: Float32Array, tint: [number, number, number]): Float32Arr
 export default class Cast {
 	private readonly actors: PartmoorActors<Role>;
 	private readonly costumes: Map<string, Costume> = new Map();
+	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
 
 	public constructor(
 		private readonly people: PeopleBodies,
@@ -148,6 +149,7 @@ export default class Cast {
 			role.man.play('ZBite', {legs: false, fade: 0.1});
 		}
 
+		this.deadRoles.set(who, role);
 		role.wait = wait;
 		role.hits = hits;
 		role.man.look = goal;
@@ -165,8 +167,18 @@ export default class Cast {
 		role.worn = hero?.outfit;
 	}
 
-	/** One of the dead is struck down: it falls over and stays there for a while */
-	public fell(who: object): void {
+	/**
+	 * One of the dead is struck down: it falls over and stays there for a while.
+	 * @param facing towards where the blow came from, as atan2(dx, dz): the fall is backwards, with the force
+	 */
+	public fell(who: object, facing?: number): void {
+		const man = this.deadRoles.get(who)?.man;
+
+		if (man && facing !== undefined) {
+			man.turn = facing;
+			(man as PartmoorMan & {yaw: number}).yaw = facing;
+		}
+
 		this.actors.fell(who, 'Turn', Fall);
 	}
 

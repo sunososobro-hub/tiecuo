@@ -2,7 +2,7 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadTints, DeadWorld, Prey, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
+import {createDead, Dead, DeadTints, DeadWorld, Prey, separate, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 import {Tuning} from "../../../lib/game/tuning";
 
@@ -181,6 +181,9 @@ export default class Outbreak {
 				playerBitten = true;
 			}
 		}
+
+		// before the walls, which have the last word
+		separate(this.herd, player && {x, z}, scale);
 
 		for (const dead of this.herd) {
 			Object.assign(dead, around.push(dead.x, dead.z, Body * scale));

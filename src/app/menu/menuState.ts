@@ -4,6 +4,8 @@ import {Who} from "../../lib/game/who";
 import {isDebugAddress} from "../../lib/game/debug";
 import {GameMode, StartPlaces} from "../../lib/game/mode";
 import {rollPlayer} from "../../lib/game/who";
+import {setAside} from "../../lib/game/slots";
+import {getGameStorage} from "../debug";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -26,23 +28,24 @@ const wantsMenu = (): boolean => {
 
 const AgainKey = 'tiecuo-again';
 
-/** The next load goes straight into a new zombie game (#543) */
-export function playZombieNext(): void {
+/** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
+export function playZombieNext(who?: Who): void {
 	try {
-		sessionStorage.setItem(AgainKey, '1');
+		sessionStorage.setItem(AgainKey, who ? JSON.stringify(who) : '1');
 	} catch (e) {
 		// not allowed: the home page comes instead
 	}
 }
 
-const takeAgain = (): boolean => {
+// null: not asked for; {}: somebody new; {who}: the one chosen before the reload
+const takeAgain = (): {who?: Who} | null => {
 	try {
-		const again = sessionStorage.getItem(AgainKey) === '1';
+		const again = sessionStorage.getItem(AgainKey);
 		sessionStorage.removeItem(AgainKey);
 
-		return again;
+		return again === null ? null : again === '1' ? {} : {who: JSON.parse(again)};
 	} catch (e) {
-		return false;
+		return null;
 	}
 };
 
@@ -50,6 +53,8 @@ class Menu {
 	/** True while the pages are over the game, which then waits */
 	public open: boolean = wantsMenu();
 	private start: Start = null;
+	/** A game is going on behind, or has been */
+	public started: boolean = false;
 	/** Who was just chosen, for a game that has nothing saved yet */
 	public who: Who = null;
 	/** What is being played; a link straight to the map is the zombie game */
@@ -65,9 +70,38 @@ class Menu {
 	}
 
 	public constructor() {
-		if (takeAgain()) {
-			this.close({who: rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+		const again = takeAgain();
+
+		if (again?.who) {
+			// only now: the page that was left has saved its game once more on the way out
+			try {
+				setAside(getGameStorage());
+			} catch (e) {
+				console.warn('The earlier game cannot be put aside', e);
+			}
 		}
+
+		if (again) {
+			this.close({who: again.who ?? rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+		}
+
+		this.started = !this.open;
+	}
+
+	/** Back to the home page in the middle of a game (#560): the game stands still until `back` */
+	public reopen(): void {
+		this.open = true;
+		this.tell();
+	}
+
+	public back(): void {
+		this.open = false;
+		this.tell();
+	}
+
+	/** True while the home page is over a game already going */
+	public get paused(): boolean {
+		return this.open && this.started;
 	}
 
 	public report(part: 'textures' | 'engine' | 'people', share: number): void {
@@ -93,6 +127,7 @@ class Menu {
 
 	public close(start: Start): void {
 		this.open = false;
+		this.started = true;
 		this.who = start.who ?? null;
 		this.mode = start.mode ?? 'zombie';
 		this.start = start;

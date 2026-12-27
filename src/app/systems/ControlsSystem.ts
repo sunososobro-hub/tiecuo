@@ -104,6 +104,11 @@ export default class ControlsSystem extends System {
 		window.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 	}
 
+	/** Everything the game sounds goes through this one; null before the first tap */
+	public get soundContext(): AudioContext | null {
+		return this.walkSounds?.graph?.context ?? null;
+	}
+
 	public postInit(): void {
 
 	}

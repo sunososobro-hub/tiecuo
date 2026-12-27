@@ -169,8 +169,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
 	private landing: {
-		x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number; isChecking?: boolean;
+		x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number; isChecking?: boolean; giveUpAfter?: number;
 	} = null;
+	/** Whether the last landing somebody waited for was given up, as the ground never came */
+	public isGroundMissing: boolean = false;
 	/** Told once when the landing is over: whether the person stands there */
 	private onLanded: (isStanding: boolean) => void = null;
 	/** Water around the landing, where nobody is put down */
@@ -291,8 +293,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	/** After walkTo or walkToLink: comes back when the person stands there, or false when there was no room */
-	public waitForLanding(isWater: (x: number, z: number) => boolean = null): Promise<boolean> {
+	public waitForLanding(isWater: (x: number, z: number) => boolean = null, giveUpAfter: number = null): Promise<boolean> {
 		this.isLandingWater = isWater;
+		this.landing.giveUpAfter = giveUpAfter;
+		this.isGroundMissing = false;
 
 		return new Promise(resolve => this.onLanded = resolve);
 	}
@@ -723,6 +727,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// waking up waits longer for the map: the screen is covered meanwhile
 		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > this.landing.maxWait;
+
+		// somebody is waiting for an answer and the ground has not come (#631)
+		if (this.landing.giveUpAfter && this.landing.waited > this.landing.giveUpAfter && this.getGroundHeight(x, z) === null) {
+			this.isGroundMissing = true;
+			this.walkState = 'placing';
+			this.endLanding(false);
+			return;
+		}
 
 		if (!isReady || this.getGroundHeight(x, z) === null || this.landing.isChecking && this.landing.waited <= this.landing.maxWait) {
 			return;

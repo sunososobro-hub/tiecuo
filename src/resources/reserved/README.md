@@ -13,3 +13,14 @@ All rights reserved. Not covered by the MIT License and not CC0.
 - **換圖**：Cloudflare 後台 R2 → `tiecuo-art` 上傳同名檔，約 5 分鐘生效，不用改程式、不用部署。
 - 之後的保留素材（音樂等）也放那裡；一律不准進 meshmoor、partmoor。
 - 選角頁的 `choose-bg.jpg`、`choose-panel.webp` 也從那裡讀，但網站不附備援檔（#427，見 [`../../../docs/choose-page.md`](../../../docs/choose-page.md)）。
+
+## 車上電台的歌（#565）
+
+23 首歌在 `tiecuo-art` 的 `radio/`（https://art.jovenven.com/radio/<檔名>），歌名和長度在 [`src/lib/game/radioSongs.ts`](../../lib/game/radioSongs.ts)。檔案約 95 MB，**不隨網站附備援檔**，讀不到就沒有電台；mp3 不准 commit 進任何倉庫。
+
+- 著作權屬於 so 哥，保留一切權利，不是 CC，也不在 MIT、CC0 範圍。
+- 可以下載，可以在這個專案和它的分支裡播。
+- 不能說成自己的作品，也不能拿去別處登記或認領。
+- 歌曲已登記 YouTube Content ID：錄影或直播上傳可能會被認領，不想要就先關電台。
+
+The songs of the car radio are the owner's own work, all rights reserved: not Creative Commons, not MIT, not CC0. You may download them and play them in this project and its forks. You may not claim them as your own or register them anywhere. They are registered with YouTube Content ID.

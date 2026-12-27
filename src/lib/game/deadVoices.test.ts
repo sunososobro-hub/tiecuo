@@ -65,7 +65,7 @@ it('gives a fall its three sounds', () => {
 	const voices = createDeadVoices();
 	voices.felled({x: 3, z: 0});
 
-	expect(run(voices, [], 1).map(call => call.name)).toEqual(['zombie_fall', 'death_rattle', 'body_drop']);
+	expect(run(voices, [], 1).map(call => call.name)).toEqual(['zombie_fall', 'death_rattle', 'body_drop_concrete']);
 });
 
 it('puts the takes of one sound under one name', () => {

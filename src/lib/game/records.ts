@@ -20,18 +20,31 @@ export interface Records {
 	/** Blows and shots that landed */
 	hits: number;
 	bites: number;
+	/** Shots in the head */
+	heads: number;
 }
 
-export const createRecords = (): Records => ({kills: {}, shots: 0, shotHits: 0, hits: 0, bites: 0});
+export const createRecords = (): Records => ({kills: {}, shots: 0, shotHits: 0, hits: 0, bites: 0, heads: 0});
 
 /** One swing or shot that was really made: a trigger pulled on an empty gun is none, and is not to be passed on */
-export function countStrike(records: Records, weapon: Weapon, isHit: boolean, isDown: boolean): void {
+export function countStrike(records: Records, weapon: Weapon, isHit: boolean, isDown: boolean, isHead: boolean = false): void {
 	if (isGun(weapon === 'hand' ? null : weapon)) {
 		records.shots++;
 		records.shotHits += isHit ? 1 : 0;
 	}
 
 	records.hits += isHit ? 1 : 0;
+	records.heads += isHit && isHead ? 1 : 0;
+
+	if (isDown) {
+		records.kills[weapon] = (records.kills[weapon] ?? 0) + 1;
+	}
+}
+
+/** The same round going on into the next one: another hit, not another shot (#571) */
+export function countThrough(records: Records, weapon: Weapon, isDown: boolean, isHead: boolean): void {
+	records.hits++;
+	records.heads += isHead ? 1 : 0;
 
 	if (isDown) {
 		records.kills[weapon] = (records.kills[weapon] ?? 0) + 1;
@@ -70,6 +83,7 @@ export function readRecords(text: string | null): Records {
 	records.shotHits = Math.min(records.shots, readCount(raw?.shotHits));
 	records.hits = readCount(raw?.hits);
 	records.bites = readCount(raw?.bites);
+	records.heads = readCount(raw?.heads);
 
 	return records;
 }

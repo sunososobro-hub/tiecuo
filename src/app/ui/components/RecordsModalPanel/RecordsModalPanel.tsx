@@ -4,6 +4,7 @@ import ModalCategory from "~/app/ui/components/ModalPanel/ModalCategory";
 import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategoryContainer";
 import {getRecords} from "~/app/records";
 import {countKills, describeAccuracy, getWeaponLabel, RecordWeapons} from "~/lib/game/records";
+import {OnlyGun} from "~/lib/game/onlyGun";
 import styles from './RecordsModalPanel.scss';
 
 /** The game goes on behind the page */
@@ -24,6 +25,20 @@ const RecordsModalPanel: React.FC<{onClose: () => void}> = ({onClose}) => {
 
 		return () => clearInterval(timer);
 	}, []);
+
+	if (OnlyGun) {
+		return <ModalPanel title={'戰績'} onClose={onClose}>
+			<ModalCategoryContainer>
+				<ModalCategory label={'打殭屍'}>
+					<dl className={styles.list}>
+						<Row label={`${getWeaponLabel(OnlyGun)}擊殺`} value={times(records.kills[OnlyGun] ?? 0, '隻')}/>
+						<Row label={'爆頭'} value={times(records.heads, '次')}/>
+						<Row label={'被咬'} value={times(records.bites, '次')}/>
+					</dl>
+				</ModalCategory>
+			</ModalCategoryContainer>
+		</ModalPanel>;
+	}
 
 	return <ModalPanel title={'戰績'} onClose={onClose}>
 		<ModalCategoryContainer>

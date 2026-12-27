@@ -228,6 +228,8 @@ interface PartmoorDriveInput {
 type PartmoorDepth = (x: number, z: number, radius: number) => number;
 
 interface PartmoorRandom {
+	/** A new list in another order */
+	shuffle<T>(list: T[]): T[];
 	(): number;
 	int(a: number, b: number): number;
 	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;
@@ -334,7 +336,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
-	press(element: HTMLElement, on: {down?(): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
+	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
 		readonly kind: 'computer' | 'upright' | 'sideways';
 		destroy(): void;

@@ -8,7 +8,7 @@ import {getSupplies, shopSite, Site, siteKey, SupplyLedger, takeSupplies} from "
 import {distanceAndBearing, Place} from "./survival";
 import {Tuning} from "./tuning";
 
-export const GunKinds = ['pistol', 'rifle', 'worn_pistol', 'worn_carbine'] as const;
+export const GunKinds = ['pistol', 'rifle', 'worn_pistol', 'worn_carbine', 'smg'] as const;
 export type GunKind = typeof GunKinds[number];
 /** What is in the pocket: each gun takes only its own */
 export type Rounds = Partial<Record<GunKind, number>>;
@@ -33,6 +33,9 @@ export const MaxRounds: Readonly<Record<GunKind, number>> = {
 	},
 	get worn_carbine(): number {
 		return Tuning.game.rifleMag;
+	},
+	get smg(): number {
+		return Tuning.game.smgMag;
 	}
 };
 /** 估：營區周圍多遠算危險，公尺；多幾隻殭屍 */

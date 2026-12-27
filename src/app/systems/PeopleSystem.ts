@@ -32,7 +32,7 @@ import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
 import {updateRecords} from "../records";
-import {countBite, countStrike} from "../../lib/game/records";
+import {countBite, countStrike, countThrough, Records} from "../../lib/game/records";
 import {FirstVersion} from "../firstVersion";
 import {
 	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
@@ -47,8 +47,8 @@ import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
-import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
-import {aimsAtHead} from "../../lib/game/dead";
+import {createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
+import {aimsAtBody, aimsAtHead, Dead} from "../../lib/game/dead";
 import {
 	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
 } from "../../lib/game/grapple";
@@ -64,6 +64,8 @@ import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger,
 import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
 } from "../../lib/game/inspect";
+import {createTrigger, getClimb, getSpread, letGo, pull, scatter, stepTrigger} from "../../lib/game/autofire";
+import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
@@ -145,6 +147,18 @@ interface Speaker {
 const ChestHeight = 1.1;
 const HalfBody = 0.9;
 const AimSlack = 0.1;
+/** 估：手指沒有滑鼠準，準星離身體多幾弧度也算 */
+const TouchSlack = 0.03;
+/** 估：衝鋒槍一發最多穿過幾隻、打多遠（公尺）；打中和沒打中各多引來幾隻 */
+const BurstThrough = 2;
+const BurstReach = 40;
+const CalledByHit = 0.05;
+const CalledByMiss = 0.3;
+/** Nobody appears within this many radians of where one looks, metres near, unless a wall hides it */
+const SightWide = 0.9;
+const SightFar = 34;
+/** The counts of a burst are written together, seconds: a phone writes slowly */
+const RecordEvery = 1;
 
 /** 家人離這麼近會開口，公尺 */
 const KinTalk = 1.3;
@@ -294,6 +308,11 @@ export default class PeopleSystem extends System {
 	public held: Held = null;
 	/** Blows thrown so far: a new one moves the hand */
 	public swings: number = 0;
+	private readonly trigger = createTrigger();
+	/** How far the gun has lifted the view, radians */
+	private climb: number = 0;
+	private readonly unwritten: ((records: Records) => void)[] = [];
+	private recordWait: number = 0;
 	/** Where blood has just flown (three/blood.ts takes them) */
 	public readonly bleeding: Bleed[] = [];
 
@@ -406,6 +425,7 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
+		this.writeRecords();
 		const text = writeGame({
 			survivor: this.survivor,
 			stash: this.stash,
@@ -444,19 +464,22 @@ export default class PeopleSystem extends System {
 
 			this.outbreak = new Outbreak(DeadLooks);
 			this.view = new StoryView();
-			this.view.onSwing = (): void => this.swingNow();
+			this.view.onTrigger = (isDown): void => this.press(isDown);
+			this.view.onDrag = (dx, dy): void => this.systemManager.getSystem(ControlsSystem).dragView(dx, dy);
 			this.view.onSwitch = (): void => {
-				this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
+				if (!OnlyGun) {
+					this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
+				}
 			};
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
 			this.view.onStruggle = (): void => this.struggleNow();
 			this.view.onAgain = (): void => this.playAgain();
 			this.view.onSearch = (): void => {
 				if (this.post) {
 					this.takeFromPost();
-				} else if (this.beside) {
+				} else if (this.beside && !OnlyGun) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
@@ -470,10 +493,14 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
-			if (!this.saved && hasDead(Menu.mode)) {
+			if (!this.saved && hasDead(Menu.mode) && !OnlyGun) {
 				armNewcomer(this.arms, this.rounds);
 				// the zombie game opens with the gun in the hand (#532)
 				this.choice = this.arms.worn_pistol && this.rounds.worn_pistol ? 'worn_pistol' : this.choice;
+			}
+
+			if (hasDead(Menu.mode)) {
+				this.choice = holdOnlyGun(this.arms, this.homeArms, this.rounds) ?? this.choice;
 			}
 
 			if (isDebugMode) {
@@ -630,6 +657,15 @@ export default class PeopleSystem extends System {
 			night: isNight(this.story.time, DAY),
 			light: this.lit ? this.home : null,
 			day: DAY,
+			yaw: controls.walkYaw,
+			isSeen: (px, pz) => {
+				const feet = heights.getHeightGlobalInterpolated(px, pz, true);
+				const turn = Math.atan2(pz - z, px - x) - controls.walkYaw;
+
+				return feet !== null && Math.hypot(px - x, pz - z) < SightFar * scale &&
+					Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < SightWide &&
+					collision.isClear(controls.personPosition, {x: px, y: feet + ChestHeight * scale, z: pz});
+			},
 			crowd: this.crowd,
 			isOut: walker => !(isCareful(walker.look) && this.story.time >= DAY),
 			allows: (px, pz) => this.settlement.allows(px, pz),
@@ -855,9 +891,131 @@ export default class PeopleSystem extends System {
 		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).isBusy ? null :
 			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
-			isNear: true, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
+			isNear: true, isOnlyGun: Boolean(OnlyGun), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
+	}
+
+	public get isReloading(): boolean {
+		return this.reload !== null;
+	}
+
+	/** The trigger or the button, pressed or let go */
+	private press(isDown: boolean): void {
+		if (!isDown) {
+			letGo(this.trigger);
+		} else if (isAutomatic(getHeld(this.arms, this.choice))) {
+			pull(this.trigger);
+		} else {
+			this.swingNow();
+		}
+	}
+
+	/** A gun that goes on firing while the trigger is held (#571), once a frame while one is on foot */
+	private updateBurst(x: number, z: number, scale: number, seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const canShoot = isAutomatic(this.held) && !controls.isBusy && !isDead(this.survivor);
+
+		if (!canShoot) {
+			letGo(this.trigger);
+		}
+
+		const rounds = canShoot && isGun(this.held) && !this.reload ? this.rounds[this.held] ?? 0 : 0;
+
+		for (let shots = stepTrigger(this.trigger, seconds, rounds); shots > 0; shots--) {
+			this.shootNow(x, z, scale);
+		}
+
+		// the view goes up with the gun and comes down again by just as much
+		const climb = getClimb(this.trigger);
+		controls.liftView(climb - this.climb);
+		this.climb = climb;
+
+		this.recordWait -= seconds;
+
+		if (this.recordWait <= 0) {
+			this.writeRecords();
+		}
+	}
+
+	private writeRecords(): void {
+		this.recordWait = RecordEvery;
+
+		if (this.unwritten.length > 0) {
+			const changes = this.unwritten.splice(0);
+			updateRecords(records => changes.forEach(change => change(records)));
+		}
+	}
+
+	/** One round of a burst */
+	private shootNow(x: number, z: number, scale: number): void {
+		if (!isGun(this.held)) {
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const weapon = this.held;
+		const holder = this.grapple.holders[0];
+		const off = scatter(getSpread(this.trigger));
+		const yaw = controls.walkYaw + off.yaw;
+		const pitch = controls.walkPitch + off.pitch;
+		const hits = holder ? [holder] : shootThrough({x, z}, this.outbreak.herd, BurstReach * scale, BurstThrough,
+			target => this.isInLine(target, yaw, pitch, scale));
+
+		this.rounds[weapon]--;
+		this.swings++;
+		this.outbreak.noise(getBlow(weapon).noise, x, z, hits.length ? CalledByHit : CalledByMiss);
+
+		if (hits.length === 0) {
+			controls.playBurst(null);
+			this.unwritten.push(records => countStrike(records, weapon, false, false));
+			return;
+		}
+
+		hits.forEach((target, i) => {
+			const isHeadShot = !holder && controls.isFirstPerson && this.isAtHead(target, scale, yaw, pitch);
+
+			if (i === 0) {
+				controls.playBurst(isHeadShot ? 'head' : 'body');
+			}
+
+			this.bleed(target, x, z, scale);
+			const isDown = this.outbreak.strike(target, weapon, x, z, scale, isHeadShot);
+			this.unwritten.push(records => (
+				// one round, however many it goes through
+				i === 0 ? countStrike(records, weapon, true, isDown, isHeadShot) : countThrough(records, weapon, isDown, isHeadShot)
+			));
+			this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
+
+			if (isDown) {
+				this.putDown(target, x, z);
+			} else {
+				this.deadVoices.struck(target);
+			}
+		});
+	}
+
+	/** Whether a round that way goes through that one, with no wall between */
+	private isInLine(target: {x: number; z: number; tall?: number}, yaw: number, pitch: number, scale: number): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const eye = controls.personPosition;
+		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
+			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const slack = this.isTouch ? TouchSlack : undefined;
+
+		// from behind the shoulder the view looks down on them: only the side counts
+		return feet !== null && (controls.isFirstPerson ?
+			aimsAtBody(eye, yaw, pitch, target, feet, scale, slack) :
+			aimsAtBody(eye, yaw, Math.atan2(eye.y - feet - ChestHeight * scale, Math.hypot(target.x - eye.x, target.z - eye.z)), target, feet, scale, slack)) &&
+			controls.collision.isClear(eye, {x: target.x, y: feet + ChestHeight * scale, z: target.z});
+	}
+
+	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
+
+	private putDown(target: Dead, x: number, z: number): void {
+		this.cast?.fell(target, Math.atan2(x - target.x, z - target.z));
+		fell(this.page);
+		this.deadVoices.felled(target);
 	}
 
 	private reloadNow(): void {
@@ -960,7 +1118,7 @@ export default class PeopleSystem extends System {
 		// a skull sounds sharper than a body
 		controls.playFight(isHeadShot ? blow.sounds.map(name => name === 'hit_body' ? 'hit_head' : name) : blow.sounds);
 		const isDown = this.outbreak.strike(blow.hit, weapon, x, z, scale, isHeadShot);
-		updateRecords(records => countStrike(records, weapon, true, isDown));
+		updateRecords(records => countStrike(records, weapon, true, isDown, isHeadShot));
 		this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
 
 		if (holder) {
@@ -968,22 +1126,23 @@ export default class PeopleSystem extends System {
 		}
 
 		if (isDown) {
-			this.cast?.fell(blow.hit, Math.atan2(x - blow.hit.x, z - blow.hit.z));
-			fell(this.page);
-			this.deadVoices.felled(blow.hit);
+			this.putDown(blow.hit, x, z);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
 		} else {
 			this.deadVoices.struck(blow.hit);
 		}
 	}
 
-	private isAtHead(target: {x: number; z: number; tall?: number}, scale: number): boolean {
+	private isAtHead(
+		target: {x: number; z: number; tall?: number}, scale: number,
+		yaw: number = this.systemManager.getSystem(ControlsSystem).walkYaw, pitch: number = this.systemManager.getSystem(ControlsSystem).walkPitch
+	): boolean {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
 			.getHeightGlobalInterpolated(target.x, target.z, true);
 
 		return feet !== null &&
-			aimsAtHead(controls.personPosition, controls.walkYaw, controls.walkPitch, target, feet, scale);
+			aimsAtHead(controls.personPosition, yaw, pitch, target, feet, scale);
 	}
 
 	/** Before the blow drives it back */
@@ -1284,12 +1443,12 @@ export default class PeopleSystem extends System {
 			this.boarded = true;
 			this.save();
 		});
-		const stored = atHome ? findStored(this.arms, this.homeArms, this.survivor) : null;
+		const stored = atHome && !OnlyGun ? findStored(this.arms, this.homeArms, this.survivor) : null;
 
 		this.view.showAction('Z', stored && `拿出${ArmLabels[stored]}`, () => {
 			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
 		});
-		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
 		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
 			held: getHeldLabel(this.held, this.rounds, this.reload !== null), stamina: this.fighter.stamina, isFighting: this.isFighting,
@@ -1366,14 +1525,15 @@ export default class PeopleSystem extends System {
 	private updateSearch(x: number, z: number, scale: number): void {
 		const reach = SearchRange * scale;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		this.post = findPost(getPlaces(), lat, lon);
+		// nothing to be had there but weapons
+		this.post = OnlyGun ? null : findPost(getPlaces(), lat, lon);
 		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
 		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
 			Math.hypot(Math.max(0, Math.abs(x - home.x) - home.halfX), Math.max(0, Math.abs(z - home.z) - home.halfZ)) <= reach
 		));
 		this.beside = hardware || (home ? {building: home.building} : null);
-		const found = this.beside && findArm(this.arms, this.survivor, gameSupplies, this.beside);
+		const found = this.beside && !OnlyGun && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
 		if (this.post) {
 			this.updatePost();
@@ -1703,12 +1863,13 @@ export default class PeopleSystem extends System {
 
 				this.held = getHeld(this.arms, this.choice);
 
-				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine')) {
+				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine' || this.held === 'smg')) {
 					this.systemManager.getSystem(ControlsSystem).playRifleCock();
 				}
 
 				this.lastHeld = this.held;
 				this.updateVoices(x, z, scale, step);
+				this.updateBurst(x, z, scale, step);
 				this.updateReload(step);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);

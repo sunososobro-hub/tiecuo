@@ -5,6 +5,7 @@ import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
+import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
@@ -40,6 +41,8 @@ interface Role extends PartmoorRole {
 	worn?: Costume;
 	wait?: number;
 	hits?: number;
+	/** When one of the dead jerks again, ms */
+	jerk?: number;
 }
 
 /** One of the dead under or behind a vehicle */
@@ -126,7 +129,7 @@ export default class Cast {
 		getHeight: (x: number, z: number) => number | null,
 		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
-		const {motions} = people;
+		const motions = deadPose(people.motions);
 		// asphalt; nobody lies on a roof, so the ground is the ground
 		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});
 
@@ -195,6 +198,16 @@ export default class Cast {
 
 		if (wait > (role.wait ?? wait) + 0.5 && hits === role.hits) {
 			role.man.play('ZBite', {legs: false, fade: 0.1});
+		} else if (!(role.man as PartmoorMan & {playing: string | null}).playing) {
+			const now = performance.now();
+
+			if (role.jerk !== undefined && now > role.jerk) {
+				role.man.play('ZTwitch', {legs: false, fade: 0.08});
+			}
+
+			if (role.jerk === undefined || now > role.jerk) {
+				role.jerk = now + 2500 + Math.random() * 4000;
+			}
 		}
 
 		this.deadRoles.set(who, role);

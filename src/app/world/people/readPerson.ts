@@ -98,7 +98,7 @@ export default function readPerson(buffer: ArrayBuffer): Person {
 }
 
 /** What the clothes of somebody are multiplied by, piece by piece: the same number always gives the same clothes */
-export function pickDyes({dyes}: Pick<Person, 'dyes'>, seed: number): Record<string, number[]> {
+export function pickDyes({dyes}: Pick<Person, 'dyes'>, seed: number | string): Record<string, number[]> {
 	const random = Partmoor.createRandom(`dye ${seed}`);
 
 	return Object.fromEntries(Object.entries(dyes).map(([name, colors]) => [name, random.pick(colors)]));

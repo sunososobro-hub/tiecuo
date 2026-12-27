@@ -18,7 +18,26 @@ export interface ModelPerson {
 
 const person = (name: string, sex: ModelPerson['sex'], age: ModelPerson['age']): ModelPerson => ({path: `${Folder}${name}.glb`, sex, age});
 
-/** Everybody made by meshmoor's `tools/people` (#322). Dyes and heights give each of them many faces in a crowd */
+/** Whom one can be: made by meshmoor's `tools/people` (#322). More of the same sex and age just get a line more */
 export const Heroes: ModelPerson[] = [
-	person('survivor_young_man', 'male', 'young')
+	person('survivor_young_man', 'male', 'young'),
+	person('survivor_young_woman', 'female', 'young'),
+	person('survivor_middle_man', 'male', 'middle'),
+	person('survivor_middle_woman', 'female', 'middle'),
+	person('survivor_old_man', 'male', 'old'),
+	person('survivor_old_woman', 'female', 'old')
 ];
+
+/** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
+export const Neighbours: ModelPerson[] = [
+	person('uncle', 'male', 'middle'),
+	person('office_woman', 'female', 'young'),
+	person('worker', 'male', 'middle'),
+	person('auntie', 'female', 'middle'),
+	person('student_man', 'male', 'young'),
+	person('grandpa', 'male', 'old'),
+	person('shopkeeper', 'female', 'middle'),
+	person('grandma', 'female', 'old')
+];
+
+export const deadPictureOf = ({path}: ModelPerson): string => path.replace('.glb', '_dead.webp');

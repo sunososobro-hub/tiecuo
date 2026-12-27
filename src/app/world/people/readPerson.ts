@@ -8,6 +8,8 @@ import '../../../../partmoor/random.js';
 export interface Person {
 	/** Near, middle, far */
 	levels: PartmoorPerson['mesh'][];
+	/** Worn by some, some of the time: a mask over the mouth, long sleeves under the short ones */
+	extras: {mask?: PartmoorPerson['mesh']; sleeves?: PartmoorPerson['mesh']};
 	bones: PartmoorPerson['bones'];
 	/** Colour, normals, occlusion/roughness: files as they are, not yet opened */
 	pictures: Blob[];
@@ -19,6 +21,7 @@ export interface Person {
 	dyes: Record<string, number[][]>;
 }
 
+const Levels = ['near', 'middle', 'far'];
 const Sizes: Record<string, number> = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
 const Kinds: Record<number, [number, number, (view: DataView, offset: number) => number]> = {
 	5120: [1, 127, (v, o): number => v.getInt8(o)],
@@ -55,7 +58,7 @@ export default function readPerson(buffer: ArrayBuffer): Person {
 		return out;
 	};
 
-	const levels = gltf.meshes.map(({primitives: [{attributes, indices}]}: any) => ({
+	const meshes: Record<string, PartmoorPerson['mesh']> = Object.fromEntries(gltf.meshes.map(({name, primitives: [{attributes, indices}]}: any) => [name, {
 		position: read(attributes.POSITION, Float32Array),
 		normal: read(attributes.NORMAL, Float32Array),
 		uv: read(attributes.TEXCOORD_0, Float32Array),
@@ -63,7 +66,7 @@ export default function readPerson(buffer: ArrayBuffer): Person {
 		joints: read(attributes.JOINTS_0, Uint8Array),
 		weights: read(attributes.WEIGHTS_0, Uint8Array),
 		indices: read(indices, Uint32Array)
-	}));
+	}]));
 	const joints: number[] = gltf.skins[0].joints;
 	const bones: PartmoorPerson['bones'] = [];
 
@@ -80,35 +83,60 @@ export default function readPerson(buffer: ArrayBuffer): Person {
 	});
 
 	return {
-		levels,
+		levels: Levels.map(name => meshes[name]),
+		extras: {mask: meshes.mask, sleeves: meshes.sleeves},
 		bones,
 		pictures: gltf.images.map(({bufferView, mimeType}: any) => {
 			const {byteOffset = 0, byteLength} = gltf.bufferViews[bufferView];
 
 			return new Blob([new Uint8Array(buffer, binary + byteOffset, byteLength)], {type: mimeType});
 		}),
-		parts: gltf.meshes.map((mesh: any) => mesh.extras?.parts ?? {}),
+		parts: Levels.map(name => gltf.meshes.find((mesh: any) => mesh.name === name).extras?.parts ?? {}),
 		height: gltf.extras?.height ?? 1.7,
 		dyes: gltf.extras?.dyes ?? {}
 	};
 }
 
-/** The colours of every level with the clothes dyed: the same number always gives the same clothes */
-export function dye({levels, parts, dyes}: Person, seed: number): Float32Array[] {
+/** What the clothes of somebody are multiplied by, piece by piece: the same number always gives the same clothes */
+export function pickDyes({dyes}: Pick<Person, 'dyes'>, seed: number | string): Record<string, number[]> {
 	const random = Partmoor.createRandom(`dye ${seed}`);
-	const picks = Object.entries(dyes).map(([name, colors]) => [name, random.pick(colors)] as const);
 
-	return levels.map(({color}, level) => {
-		const out = color.slice();
+	return Object.fromEntries(Object.entries(dyes).map(([name, colors]) => [name, random.pick(colors)]));
+}
 
-		for (const [name, factor] of picks) {
-			const [from, to] = parts[level][name] ?? [0, 0];
+/** The same body with some of its pieces in other colours */
+export function paint(mesh: PartmoorPerson['mesh'], parts: Record<string, [number, number]>, factors: Record<string, number[]>): PartmoorPerson['mesh'] {
+	const color = mesh.color.slice();
 
-			for (let i = from * 3; i < to * 3; i++) {
-				out[i] *= factor[i % 3];
-			}
+	for (const [name, factor] of Object.entries(factors)) {
+		const [from, to] = parts[name] ?? [0, 0];
+
+		for (let i = from * 3; i < to * 3; i++) {
+			color[i] *= factor[i % 3];
+		}
+	}
+
+	return {...mesh, color};
+}
+
+/** Several bodies drawn as one */
+export function join(meshes: PartmoorPerson['mesh'][]): PartmoorPerson['mesh'] {
+	const out = {} as Record<string, Float32Array | Uint8Array | Uint32Array>;
+
+	for (const key of Object.keys(meshes[0]) as (keyof PartmoorPerson['mesh'])[]) {
+		const [{constructor}] = meshes.map(mesh => mesh[key]);
+		const all = new (constructor as any)(meshes.reduce((sum, mesh) => sum + mesh[key].length, 0));
+		let at = 0;
+		let points = 0;
+
+		for (const mesh of meshes) {
+			all.set(key === 'indices' && points > 0 ? mesh.indices.map(i => i + points) : mesh[key], at);
+			at += mesh[key].length;
+			points += mesh.position.length / 3;
 		}
 
-		return out;
-	});
+		out[key] = all;
+	}
+
+	return out as unknown as PartmoorPerson['mesh'];
 }

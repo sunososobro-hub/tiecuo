@@ -210,7 +210,10 @@ export default class Cast {
 		const key = clothes === 'hero' ? clothes : `${clothes} ${look}`;
 		let costume = this.costumes.get(key);
 
-		if (!costume) {
+		if (!costume && 'dress' in body && body.dress) {
+			costume = body.dress(clothes);
+			this.costumes.set(key, costume);
+		} else if (!costume) {
 			const isCareful = clothes.startsWith('careful');
 			const worn = clothes.endsWith(' sleeved') && 'sleeved' in body ? body.sleeved : body;
 

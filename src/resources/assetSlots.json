@@ -250,6 +250,12 @@
 		"forestLeavesFar": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp",
 		"potsPicture": "styles/modern/realistic/nature/pots/tex/pots_c.webp",
 		"peopleMasked": "styles/taiwan/realistic/characters/people/people_masked.webp",
-		"peopleDead": "styles/taiwan/realistic/characters/people/people_dead.webp"
+		"peopleDead": "styles/taiwan/realistic/characters/people/people_dead.webp",
+		"uncleDead": "styles/taiwan/realistic/characters/people/uncle_dead.webp",
+		"officeWomanDead": "styles/taiwan/realistic/characters/people/office_woman_dead.webp",
+		"workerDead": "styles/taiwan/realistic/characters/people/worker_dead.webp",
+		"auntieDead": "styles/taiwan/realistic/characters/people/auntie_dead.webp",
+		"studentManDead": "styles/taiwan/realistic/characters/people/student_man_dead.webp",
+		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_dead.webp"
 	}
 }

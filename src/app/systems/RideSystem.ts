@@ -267,10 +267,7 @@ export default class RideSystem extends System {
 		};
 		this.sounds.prepare();
 
-		// only the truck has its sounds so far: two wheels stay quiet
-		if (owned.spec.lean === 0) {
-			this.sounds.start();
-		}
+		this.sounds.start(owned.spec.lean > 0);
 
 		this.findObstacles();
 		controls.getIn(this.ride);

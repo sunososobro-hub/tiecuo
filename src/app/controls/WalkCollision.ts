@@ -668,10 +668,20 @@ export default class WalkCollision {
 
 	/** Like `getCeilingHeight`, and the wall over a doorway too: the camera must not pass through it */
 	public getHeadroom(x: number, z: number, feet: number): number | null {
+		const margin = this.tileSize / 2;
+
 		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			// Asked for many points in every frame, and there are hundreds of doors in a tile (#617)
+			if (localX < -margin || localZ < -margin || localX > this.tileSize + margin || localZ > this.tileSize + margin) {
+				continue;
+			}
+
 			for (const door of this.getDoors(tile)) {
-				if (door.shutter && isRaised(door.shutter) && Math.abs(door.floorHeight - feet) < FloorReach) {
-					const {along, depth} = getShutterPlace(door, x - tile.position.x, z - tile.position.z);
+				if (door.shutter && Math.abs(door.x - localX) + Math.abs(door.z - localZ) < HandleSearch && isRaised(door.shutter) && Math.abs(door.floorHeight - feet) < FloorReach) {
+					const {along, depth} = getShutterPlace(door, localX, localZ);
 
 					if (Math.abs(along) < ShutterHalf && Math.abs(depth - 0.1) < DoorwayDepth) {
 						return door.floorHeight + ShutterHeadroom * door.scale;
@@ -681,7 +691,7 @@ export default class WalkCollision {
 
 			for (const {door, floorHeight} of tile.interiors ?? []) {
 				if (Math.abs(floorHeight - feet) < FloorReach &&
-					Math.hypot(door.x + tile.position.x - x, door.z + tile.position.z - z) < DoorwayDepth) {
+					Math.hypot(door.x - localX, door.z - localZ) < DoorwayDepth) {
 					return floorHeight + DoorHeight;
 				}
 			}

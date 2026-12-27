@@ -25,8 +25,10 @@ jq -rn --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson 
   | ([$max-($run|length),2]|min) as $room
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready
-  | if ($bad+$stuck+$pr|length)==0 and ($room<=0 or ($ready|length)==0)
+  # 有空位、排隊少於 2 張：叫醒去補單
+  | ($room>0 and ($next|length)<2) as $low
+  | if ($bad+$stuck+$pr|length)==0 and ($low|not) and ($room<=0 or ($ready|length)==0)
     then "STOP 正常：在跑 \($run|length)、排隊 \($next|length)"
     else "GO level \($level)，這輪最多再派 \([$room,0]|max) 個",
-      $bad[], ($stuck[]|"卡住 "+line), ($pr[]|"PR 沒動 "+line), ($run[]|"在跑 "+line), ($next[]|"排隊 "+line)
+      (if $low then "排隊快空了，要補單" else empty end), $bad[], ($stuck[]|"卡住 "+line), ($pr[]|"PR 沒動 "+line), ($run[]|"在跑 "+line), ($next[]|"排隊 "+line)
     end'

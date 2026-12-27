@@ -133,7 +133,7 @@ export default class ThreeRenderSystem extends System {
 	private lensKey: string = '';
 	private frame: number = 0;
 	public heights: GroundHeights;
-	private builtUp: BuiltUpLand;
+	public builtUp: BuiltUpLand;
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;
@@ -777,6 +777,10 @@ export default class ThreeRenderSystem extends System {
 			yield;
 		}
 
+		// Views of the pages, no copies
+		const ground = meshes.ground.map(({pages, lot}) => ({
+			position: pages.getArray(lot, 'position'), uv: pages.getArray(lot, 'uv'), normalId: pages.getArray<Uint8Array>(lot, 'normalId')
+		}));
 		const fences = tile.huggingMesh.data.textureIdBuffer.length;
 
 		if (fences > 0) {
@@ -789,7 +793,7 @@ export default class ThreeRenderSystem extends System {
 		yield* this.builtUp.add(tile);
 		yield;
 
-		this.parts.forEach(part => part.addTile?.(tile, group));
+		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);

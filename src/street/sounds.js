@@ -22,6 +22,18 @@ export const FIGHT = {
 	bitten: [['noise', {type: 'bandpass', from: 900, to: 300, q: 2, attack: .02, seconds: .3, volume: .6}], ['tone', {type: 'sawtooth', from: 130, to: 70, seconds: .35, volume: .25}]]
 };
 
+/** Doors that make a noise: a roll-up shutter going up or down, slat after slat over the edge of its box, and one that is locked and only shakes */
+export const DOORS = {
+	shutter_roll: [
+		['noise', {type: 'bandpass', from: 260, to: 420, q: .9, attack: .15, seconds: 2.1, volume: 1}],
+		...Array.from({length: 27}, (_, i) => ['noise', {type: 'bandpass', from: 1500 + i % 3 * 420, to: 700, q: 1.6, seconds: .05, volume: 1.2 + i % 4 * .3, after: .05 + i * .083 + i % 2 * .012}]),
+		['tone', {from: 130, to: 55, seconds: .16, volume: .5, after: 2.3}], ['noise', {from: 2200, to: 260, seconds: .16, volume: .7, after: 2.3}]
+	],
+	shutter_rattle: [0, .11, .2, .33].flatMap((after, i) => [
+		['noise', {type: 'bandpass', from: 1900 - i * 160, to: 600, q: 1.4, seconds: .07, volume: 1.1 - i * .16, after}], ['tone', {from: 170, to: 80, seconds: .06, volume: .3 - i * .05, after}]
+	])
+};
+
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
 	const hit = landed ? [weapon === '菜刀' || weapon === '柴刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
@@ -33,6 +45,7 @@ export function soundFiles() {
 	return Object.fromEntries([
 		...Object.keys(GROUND).map(name => ['steps', `step_${name}`]),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
+		...Object.keys(DOORS).map(name => ['doors', name]),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
 }
@@ -100,6 +113,8 @@ export function createStreetSounds(load) {
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
+		/** one of DOORS */
+		door(name) { if (sound.has(name)) sound.play(name); else if (!load) for (const [make, numbers] of DOORS[name]) sound[make](numbers); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */

@@ -103,7 +103,7 @@ export default class TilePages {
 	}
 
 	/** The numbers of a tile as they lie in the page */
-	public getArray({page, start, count}: Lot, name: string): Float32Array {
+	public getArray<T extends Float32Array | Uint8Array = Float32Array>({page, start, count}: Lot, name: string): T {
 		const {array, itemSize} = page.mesh.geometry.attributes[name];
 
 		return array.subarray(start * itemSize, (start + count) * itemSize);

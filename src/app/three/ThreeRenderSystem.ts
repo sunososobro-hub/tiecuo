@@ -77,6 +77,8 @@ const PivotReach = 2000;
 /** Instances are chosen again after this many meters, this much turning (of the view direction) or this many milliseconds */
 const ChooseMeters = 3;
 const ChooseTurn = 0.03;
+/** They are gathered from the tiles again only after so much turning, which takes ten times as long as asking who sees them */
+const GatherTurn = 0.2;
 const ChooseEvery = 500;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
@@ -234,7 +236,7 @@ export default class ThreeRenderSystem extends System {
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders are there */
 	private readonly readyMaterials: Set<any> = new Set();
-	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), time: 0, tiles: '', lens: ''};
+	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), gathered: new THREE.Vector3(), time: 0, tiles: '', lens: ''};
 
 	public postInit(): void {
 		let patience = 0;
@@ -1131,6 +1133,7 @@ export default class ThreeRenderSystem extends System {
 		}
 	}
 
+	/** Which instances there are, and who sees which of them. Turning the head only asks the second, unless it goes far */
 	private chooseInstances(now: number): void {
 		const sceneSystem = this.systemManager.getSystem(SceneSystem);
 		const {camera, tiles} = sceneSystem.objects;
@@ -1138,22 +1141,34 @@ export default class ThreeRenderSystem extends System {
 		const {x, y, z} = camera.position;
 		const direction = this.camera.getWorldDirection(new THREE.Vector3());
 		const loaded = `${this.tiles.size},${tiles[tiles.length - 1]?.localId}`;
+		const spareTurn = this.hasParts ? GatherTurn : 0;
+		const isGathered = Math.hypot(x - chosen.x, y - chosen.y, z - chosen.z) < ChooseMeters &&
+			direction.distanceTo(chosen.gathered) < Math.max(spareTurn, ChooseTurn) &&
+			chosen.tiles === loaded && now - chosen.time < ChooseEvery;
 
-		if (
-			Math.hypot(x - chosen.x, y - chosen.y, z - chosen.z) < ChooseMeters &&
-			direction.distanceTo(chosen.direction) < ChooseTurn &&
-			chosen.tiles === loaded && chosen.lens === this.lensKey && now - chosen.time < ChooseEvery
-		) {
+		if (isGathered && direction.distanceTo(chosen.direction) < ChooseTurn && chosen.lens === this.lensKey) {
 			return;
 		}
 
-		Object.assign(chosen, {x, y, z, direction, time: now, tiles: loaded, lens: this.lensKey});
+		Object.assign(chosen, {direction, lens: this.lensKey});
 		this.choice++;
-		sceneSystem.updateInstancedObjectsBuffers(tiles, camera, this.pivot, (box: AABB3D) => camera.frustumPlanes.every(plane =>
-			plane.x * (plane.x > 0 ? box.max.x : box.min.x) +
-			plane.y * (plane.y > 0 ? box.max.y : box.min.y) +
-			plane.z * (plane.z > 0 ? box.max.z : box.min.z) + plane.w > -ViewMargin
-		));
+
+		if (isGathered && this.hasParts) {
+			return;
+		}
+
+		Object.assign(chosen, {x, y, z, gathered: direction, time: now, tiles: loaded});
+		sceneSystem.updateInstancedObjectsBuffers(tiles, camera, this.pivot, (box: AABB3D) => {
+			const {min, max} = box;
+			// what may come into the picture before they are gathered again
+			const margin = ViewMargin + spareTurn * Math.hypot((min.x + max.x) / 2 - x, (min.z + max.z) / 2 - z);
+
+			return camera.frustumPlanes.every(plane =>
+				plane.x * (plane.x > 0 ? max.x : min.x) +
+				plane.y * (plane.y > 0 ? max.y : min.y) +
+				plane.z * (plane.z > 0 ? max.z : min.z) + plane.w > -margin
+			);
+		});
 	}
 
 	private updateInstanceMesh(name: string, object: InstancedObject): void {
@@ -1215,7 +1230,7 @@ export default class ThreeRenderSystem extends System {
 
 		// The camera has moved: others are in the picture
 		if (entry.instances !== object.instances || this.hasParts && entry.choice !== this.choice) {
-			const sorted = this.sortInstances(object, entry.structure);
+			const sorted = measure('排實例', () => this.sortInstances(object, entry.structure));
 
 			entry.sorted = sorted;
 			this.fillInstances(entry.mesh, object.model, entry.structure, sorted.instances);

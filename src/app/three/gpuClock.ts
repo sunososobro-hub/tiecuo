@@ -4,15 +4,56 @@ import timing from "~/app/three/timing";
 /** Milliseconds between two measured frames: often enough for a mean, too seldom to be felt */
 const Every = 500;
 
+const PassNames: [RegExp, string][] = [[/Outdoor/, '街景'], [/Shadow/, '影子'], [/GTAO/, '暗角'], [/Bloom/, '光暈']];
+
+function getPassName({renderTarget}: any): string {
+	if (!renderTarget) {
+		return '合成到螢幕';
+	}
+
+	const name = renderTarget.texture?.name || renderTarget.depthTexture?.name || '';
+
+	return PassNames.find(([pattern]) => pattern.test(name))?.[1] ?? '其他';
+}
+
 /** Now and then, how long the graphics card takes for a frame. Many browsers do not tell: then it stops asking */
 export default class GpuClock {
 	private readonly timer: {begin(): void; end(): Promise<{delta: number} | null>};
 	private askedAt: number = 0;
 	private isWaiting: boolean = false;
 	private isOff: boolean = false;
+	/** During a measured frame */
+	private isTiming: boolean = false;
 
 	public constructor(renderer: any) {
 		this.timer = new THREE.GPUTimer(renderer);
+		this.splitPasses(renderer.backend);
+	}
+
+	/**
+	 * Each pass of a measured frame also gets a clock of its own: is it the shadows, the town or an effect?
+	 * three.js asks for the time stamps of a pass in this one place; when that changes there is only the whole frame, as before
+	 */
+	private splitPasses(backend: any): void {
+		if (!backend.isWebGPUBackend || typeof backend.initTimestampQuery !== 'function') {
+			return;
+		}
+
+		const init = backend.initTimestampQuery;
+
+		backend.initTimestampQuery = (context: any, descriptor: any): void => {
+			const pass = this.isTiming ? backend.beginTimer() : null;
+
+			init.call(backend, context, descriptor);
+
+			if (pass) {
+				backend.endTimer(pass).then((result: {delta: number} | null) => {
+					if (result?.delta > 0) {
+						timing.gpuPart(getPassName(context), result.delta);
+					}
+				}).catch(() => { /* the whole frame is still measured */ });
+			}
+		};
 	}
 
 	public around(now: number, draw: () => void): void {
@@ -26,6 +67,7 @@ export default class GpuClock {
 
 		try {
 			this.timer.begin();
+			this.isTiming = true;
 		} catch (e) {
 			this.isOff = true;
 			draw();
@@ -36,6 +78,7 @@ export default class GpuClock {
 		try {
 			draw();
 		} finally {
+			this.isTiming = false;
 			this.isWaiting = true;
 			this.end();
 		}

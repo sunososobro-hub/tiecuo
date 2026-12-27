@@ -26,8 +26,10 @@ const Overcast = {clouds: 0.85, sky: 2.3, grey: 0.7, fill: 0.15, exposure: 0.78}
 const DayFrom = -6;
 const DayFull = 4;
 /** The overcast leaves the low sun alone (#534): the evening is orange and its shadows long */
-const GreyFrom = 3;
-const GreyFull = 24;
+const GreyFrom = 8;
+const GreyFull = 36;
+/** 估（#534）：at night the picture is this much brighter than the sky alone makes it: a phone outdoors must still show the road */
+const NightLift = 1.4;
 
 /** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
 export default class MapLight {
@@ -145,7 +147,7 @@ export default class MapLight {
 
 		// the usual values of the moment, times what the config asks for
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
-		this.renderer.toneMappingExposure *= Tuning.light.exposure;
+		this.renderer.toneMappingExposure *= Tuning.light.exposure * THREE.MathUtils.lerp(NightLift, 1, day);
 		this.sun.intensity *= Tuning.light.sun;
 
 		this.sun.target.position.copy(position);

@@ -170,7 +170,8 @@
 // A computer: the upper left has the search box and the numbers of the area, this goes under them
 @media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
 	.hud {
-		top: 76px;
+		// under the rows of the search box and of flying or walking
+		top: 132px;
 	}
 }
 

@@ -458,6 +458,21 @@ export default class RideSystem extends System {
 		this.current = null;
 	}
 
+	/** ?debug: into a car on the nearest road, or where one stands */
+	public driveNow(): void {
+		if (this.current) {
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {x, z} = controls.personPosition;
+		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, getScale(x, z));
+		const vehicle = createOwnCar(0);
+		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+
+		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+	}
+
 	private startDrive(seconds: number): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 

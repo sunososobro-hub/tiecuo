@@ -184,6 +184,10 @@ type Motion = keyof typeof Frames;
 export interface DebugTools {
 	state(): {day: number; night: boolean; immortal: boolean; held: Held};
 	setTime(day: number, night: boolean): void;
+	/** The time of the same day, minutes of the clock (#534); nothing else starts anew */
+	setClock(minutes: number): void;
+	/** Into a car on the nearest road */
+	drive(): void;
 	give(kind: ArmKind): void;
 	fill(): void;
 	rest(): void;
@@ -918,6 +922,11 @@ export default class PeopleSystem extends System {
 		return {
 			state: () => ({...whenIs(this.story.time, DAY), immortal: this.immortal, held: this.held}),
 			setTime: (day, night): void => this.setTime(day, night),
+			setClock: (at): void => {
+				this.askedClock = at;
+				this.story.time = Math.floor(this.story.time / DAY) * DAY + secondsAt(at);
+			},
+			drive: (): void => this.systemManager.getSystem(RideSystem).driveNow(),
 			give: (kind): void => {
 				giveArm(this.arms, this.rounds, kind);
 				this.choice = kind;

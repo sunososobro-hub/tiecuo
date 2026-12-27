@@ -9,6 +9,8 @@ import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
+import {setFireOnly} from "~/app/phoneChoice";
 import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
@@ -63,6 +65,7 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<FireSetting key={`fire${volumeResets}`}/>
 				</ModalCategory>
 				<ModalCategory label={'聲音'}>
 					<SoundVolumes key={volumeResets}/>
@@ -87,6 +90,7 @@ const SettingsModalPanel: React.FC<{
 							actions.resetSettings();
 							resetVolumes();
 							resetRadioVolume();
+							setFireOnly(false);
 							setVolumeResets(volumeResets + 1);
 						}
 					]}

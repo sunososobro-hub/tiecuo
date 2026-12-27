@@ -65,6 +65,7 @@ import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
 import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
+import {getFireOnly} from "../phoneChoice";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import {armBone} from "../world/people/armWear";
@@ -944,7 +945,7 @@ export default class PeopleSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		this.triggerHeld = this.trigger.isHeld ? this.triggerHeld + seconds : 0;
 
-		const isAsked = this.isAimHeld || this.isTouch && this.triggerHeld > TouchAimAfter;
+		const isAsked = this.isAimHeld || this.isTouch && !getFireOnly() && this.triggerHeld > TouchAimAfter;
 		const isAiming = isAsked && canAimWith(this.held) && !this.reload && controls.walkState === 'walking' && !controls.ride &&
 			!controls.isInCar && !isDead(this.survivor) && !isHeld(this.grapple) && !controls.isRunKeyDown;
 

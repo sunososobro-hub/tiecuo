@@ -1,0 +1,62 @@
+import SystemManager from "~/app/SystemManager";
+import System from "~/app/System";
+import ControlsSystem from "~/app/systems/ControlsSystem";
+import HandsSystem from "~/app/systems/HandsSystem";
+import MapTimeSystem from "~/app/systems/MapTimeSystem";
+import PeopleSystem from "~/app/systems/PeopleSystem";
+import FrameMeter from "~/app/FrameMeter";
+import {describeTiming} from "~/app/three/timing";
+import {isGun} from "~/lib/game/fight";
+
+/** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
+const ShootingTime = 2;
+
+/** What the new engine tells; the old one has none of it */
+interface Engine extends System {
+	note?: string;
+	isBuilding?: boolean;
+	quality?: {label: string; level: {name: string}};
+}
+
+/** What the record (lib/perf) is told of this game (#603): no places, nothing about who plays */
+export function describeGame(systems: SystemManager, getEngine: () => System): void {
+	let shots = 0;
+	let shotAt = -Infinity;
+
+	const getAction = (): string => {
+		const controls = systems.getSystem(ControlsSystem);
+		const hands = systems.getSystem(HandsSystem);
+		const now = performance.now();
+
+		if (hands && hands.shots !== shots) {
+			shots = hands.shots;
+			shotAt = isGun(systems.getSystem(PeopleSystem).held) ? now : shotAt;
+		}
+
+		if (controls?.walkState !== 'walking') {
+			return '看地圖';
+		}
+
+		return controls.ride ? '開車' : now - shotAt < ShootingTime * 1000 ? '開槍' : '走路';
+	};
+
+	describeTiming(() => [
+		getAction(),
+		// it points down from the sun
+		systems.getSystem(MapTimeSystem)?.sunDirection?.y > 0 ? '晚上' : '白天',
+		(getEngine() as Engine)?.isBuilding ? '補地圖中' : '地圖補完'
+	], () => {
+		const engine = getEngine() as Engine;
+
+		return [
+			`引擎：${engine?.note ?? '舊引擎'}${engine?.quality ? `｜畫質：${engine.quality.label}` : ''}`,
+			`版本：${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`
+		];
+	});
+
+	FrameMeter.describe(() => {
+		const name = (getEngine() as Engine)?.quality?.level.name;
+
+		return name ? `畫質${name}` : '';
+	});
+}

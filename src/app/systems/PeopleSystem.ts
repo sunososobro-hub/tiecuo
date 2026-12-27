@@ -42,7 +42,8 @@ import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
-import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
+import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
+import {aimsAtHead} from "../../lib/game/dead";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
@@ -223,6 +224,8 @@ export default class PeopleSystem extends System {
 	private readonly homeArms: Arms = {};
 	/** Rounds in the pocket: they only get fewer */
 	private readonly rounds: Rounds = {};
+	/** The magazine being changed, or null (#550) */
+	private reload: Reload = null;
 	/** The police station or army post one stands at, and what was last said about it */
 	private post: PostFound = null;
 	private postNote: string = '';
@@ -421,6 +424,7 @@ export default class PeopleSystem extends System {
 			};
 			this.view.onEat = (): boolean => eat(this.survivor);
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
+			this.view.onReload = (): void => this.reloadNow();
 			this.view.onSearch = (): void => {
 				if (this.post) {
 					this.takeFromPost();
@@ -745,10 +749,37 @@ export default class PeopleSystem extends System {
 		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
 		// no hand is free at the wheel (#309)
-		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null : getHeldLabel(this.held, this.rounds), {
+		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null :
+			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
-			isNear: true, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming
+			isNear: true, hasChoice: nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
+			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
+	}
+
+	private reloadNow(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (this.reload || controls.walkState !== 'walking' || controls.ride || isDead(this.survivor)) {
+			return;
+		}
+
+		this.reload = startReload(getHeld(this.arms, this.choice), this.rounds);
+
+		if (this.reload) {
+			controls.playFight(['load']);
+		}
+	}
+
+	/** An empty gun is changed by itself (#550) */
+	private updateReload(seconds: number): void {
+		if (this.reload) {
+			this.reload = stepReload(this.reload, this.held, this.rounds, seconds);
+		}
+
+		if (!this.reload && isGun(this.held) && !this.rounds[this.held]) {
+			this.reloadNow();
+		}
 	}
 
 	/** Whether that one is in the sights: looked at, high and low too, and no wall between */
@@ -781,16 +812,21 @@ export default class PeopleSystem extends System {
 		const {x, z} = controls.personPosition;
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 		this.held = getHeld(this.arms, this.choice);
+
+		if (this.reload?.gun === this.held) {
+			return;
+		}
+
+		if (isGun(this.held) && !this.rounds[this.held]) {
+			controls.playFight(['empty']);
+			this.reloadNow();
+			return;
+		}
+
 		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale,
 			this.rounds, target => !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {
-			return;
-		}
-
-		if (blow.isEmpty) {
-			controls.playFight(blow.sounds);
-			this.view.showNews('沒子彈了', '按 X 換別的傢伙。', '');
 			return;
 		}
 
@@ -799,18 +835,33 @@ export default class PeopleSystem extends System {
 		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 
-		if (blow.hit) {
-			this.bleed(blow.hit, x, z, scale);
+		if (!blow.hit) {
+			return;
 		}
 
-		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
+		this.bleed(blow.hit, x, z, scale);
+		// the head only counts for a gun looked along
+		const isHeadShot = isGun(this.held) && controls.isFirstPerson && this.isAtHead(blow.hit, scale);
+		const isDown = this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale, isHeadShot);
+		this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
+
+		if (isDown) {
 			this.cast?.fell(blow.hit, Math.atan2(x - blow.hit.x, z - blow.hit.z));
 			fell(this.page);
 			this.deadVoices.felled(blow.hit);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
-		} else if (blow.hit) {
+		} else {
 			this.deadVoices.struck(blow.hit);
 		}
+	}
+
+	private isAtHead(target: {x: number; z: number; tall?: number}, scale: number): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
+			.getHeightGlobalInterpolated(target.x, target.z, true);
+
+		return feet !== null &&
+			aimsAtHead(controls.personPosition, controls.walkYaw, controls.walkPitch, target, feet, scale);
 	}
 
 	/** Before the blow drives it back */
@@ -1119,7 +1170,7 @@ export default class PeopleSystem extends System {
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
 		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
-			held: getHeldLabel(this.held, this.rounds), stamina: this.fighter.stamina, isFighting: this.isFighting,
+			held: getHeldLabel(this.held, this.rounds, this.reload !== null), stamina: this.fighter.stamina, isFighting: this.isFighting,
 			family: this.life?.family.length ? `${this.life.family.length} 人${isHungry(this.table, this.stash) ? '，在挨餓' : ''}` : undefined
 		}));
 		if (isDead(survivor)) {
@@ -1134,7 +1185,7 @@ export default class PeopleSystem extends System {
 				wound: health.wound,
 				woundDays: Math.max(0, health.left / DAY),
 				isHungry: survivor.food <= HungryAt,
-				held: getHeldLabel(this.held, this.rounds),
+				held: getHeldLabel(this.held, this.rounds, this.reload !== null),
 				isGun: isGun(this.held),
 				away,
 				atHome,
@@ -1456,6 +1507,7 @@ export default class PeopleSystem extends System {
 
 				this.lastHeld = this.held;
 				this.updateVoices(x, z, scale, step);
+				this.updateReload(step);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
 				this.settle(scale, step);

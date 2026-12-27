@@ -124,7 +124,7 @@ export let LightKeys: LightKey[] = [];
 function takeKeys(raw: unknown): LightKey[] {
 	const given = (raw as any)?.light?.keys;
 	if (!Array.isArray(given)) return [];
-	const color = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10) ? v as number[] : undefined;
+	const color = (v: unknown): number[] | undefined => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10) ? v as number[] : undefined;
 	return given.filter(k => Number.isFinite(k?.el) && k.el >= -30 && k.el <= 90)
 		.map(k => ({el: k.el, fill: color(k.fill), sun: color(k.sun), sky: color(k.sky), horizon: color(k.horizon), ground: color(k.ground)}))
 		.filter(k => k.fill || k.sun || k.sky || k.horizon || k.ground).slice(0, 16);

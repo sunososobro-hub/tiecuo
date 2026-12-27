@@ -318,7 +318,7 @@ export default class WalkCollision {
 				const handle = getHandle(door, px, pz);
 
 				if (handle.distance < (nearest?.distance ?? DoorReach)) {
-					nearest = handle;
+					nearest = {...handle, x: door.x + tile.position.x, z: door.z + tile.position.z};
 				}
 			}
 		}

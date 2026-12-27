@@ -4,7 +4,7 @@ import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager from "../objects/models/ModelManager";
-import getActionDock, {ActionDock} from "../world/story/ActionDock";
+import offerInteraction from "../world/story/Interact";
 import {
 	describeDoor, Door, DoorHandle, DoorKind, getDoorRotation, getShutterPose, isDoorThere, isUnderShutter, moveDoor, useDoor
 } from "../world/interiors/doors";
@@ -39,7 +39,6 @@ export interface CurtainSet {
 /** Draws the front doors, and lets the walking person use the one in front of them */
 export default class DoorSystem extends System {
 	private readonly objects: Map<DoorKind, GenericInstancedObject> = new Map();
-	private dock: ActionDock = null;
 	/** Drawn by `three/shutters.ts` or, with the old engine, `oldShutters.ts`. Those with a small door in them, then the others; places from the origin, map meters */
 	public readonly curtains: {origin: {x: number; z: number}; sets: CurtainSet[]} = {
 		origin: {x: 0, z: 0}, sets: [{model: null, rows: []}, {model: null, rows: []}]
@@ -65,7 +64,6 @@ export default class DoorSystem extends System {
 			this.objects.set(kind, object);
 		}
 
-		this.dock = getActionDock();
 		this.curtains.sets.forEach((set, i) => this.loadCurtain(set, i === 0));
 	}
 
@@ -173,6 +171,9 @@ export default class DoorSystem extends System {
 		const handle = this.findHandle();
 		const label = handle && (handle.isShutter ? describeShutter(handle.door.shutter, handle.door.state) : describeDoor(handle.door.state));
 
-		this.dock.show('E', label, () => this.pressHandle());
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const me = controls.personPosition;
+		offerInteraction('door', handle && {label, x: handle.x, z: handle.z, run: (): void => this.pressHandle()},
+			{x: me.x, z: me.z, yaw: controls.walkYaw});
 	}
 }

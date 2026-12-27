@@ -54,8 +54,11 @@ const WalkKeys: typeof FlightKeys = [
 		keys: <><Key text='C'/> / <Key text='V'/></>,
 		desc: '蹲下 / 換視角'
 	}, {
-		keys: <><Key text='E'/> / <Key text='Q'/></>,
+		keys: <Key text='E'/>,
 		desc: '開門 / 上下車'
+	}, {
+		keys: <>左鍵 / 右鍵 / <Key text='R'/></>,
+		desc: '射 / 瞄準 / 換彈'
 	}
 ];
 

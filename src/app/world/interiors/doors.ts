@@ -60,6 +60,9 @@ export interface DoorHandle {
 	door: Door;
 	isShutter: boolean;
 	distance: number;
+	/** Where the door is, map units; told by whoever looked for it */
+	x?: number;
+	z?: number;
 }
 
 /** The same house is locked every time */

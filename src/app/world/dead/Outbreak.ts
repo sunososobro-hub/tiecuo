@@ -19,6 +19,8 @@ const BehindWide = 1.3;
 const FirstFew = 3;
 const OneMoreEvery = 12;
 const GroupPause = 3;
+/** 估（#614）：上街這麼多秒之後才會出現會跑的 */
+const RunnerAfter = 15;
 /** Those from behind come this way for so long, seconds */
 const StalkFor = 25;
 const Lost = 70;
@@ -184,7 +186,8 @@ export default class Outbreak {
 			pace: 0.72 + this.random() * 0.56,
 			tall: 0.92 + this.random() * 0.16,
 			tint: this.draw(this.tintBag, DeadTints),
-			drift: (this.random() - 0.5) * 0.24
+			drift: (this.random() - 0.5) * 0.24,
+			runner: this.time >= RunnerAfter && this.random() < Tuning.game.runnerShare
 		}));
 	}
 

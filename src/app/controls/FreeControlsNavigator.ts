@@ -470,7 +470,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	private updateRide(deltaTime: number): void {
 		const {state, spec, scale} = this.ride;
-		const [stickX, stickY] = this.getStick();
+		// with pedals on the screen the thumb that walked up to the car does not drive it off (#613)
+		const [stickX, stickY] = this.pads ? [0, 0] : this.getStick();
 		const keys = getDriveInput(this.pressedKeys, stickX, stickY);
 		const driven = this.pads ? {
 			throttle: MathUtils.clamp(keys.throttle + this.pads.throttle, -1, 1),

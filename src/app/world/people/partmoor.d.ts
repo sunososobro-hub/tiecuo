@@ -336,7 +336,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
-	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
+	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
 		readonly kind: 'computer' | 'upright' | 'sideways';
 		destroy(): void;
@@ -344,6 +344,7 @@ declare const Partmoor: {
 	copyText(text: string): Promise<boolean>;
 	createQuality(options: {
 		maxLevel: number;
+		start?: number;
 		storageKey?: string;
 		storage?: Storage;
 		apply: (level: number) => void;

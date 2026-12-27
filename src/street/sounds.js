@@ -59,6 +59,7 @@ const RECORDED = {
 	ambience: ['mask_breath'],   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
 	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
 		'truck_start', 'truck_idle_loop', 'truck_rev', 'truck_drive_loop', 'truck_slowdown', 'truck_stop_clunk',
+		'scooter_start', 'scooter_idle_loop', 'scooter_drive_loop', 'scooter_stop',
 		'door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy'
 	]
 };

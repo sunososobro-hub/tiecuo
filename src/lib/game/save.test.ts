@@ -58,3 +58,19 @@ test('a game saved before water and money still comes back', () => {
 	expect(read.survivor).toMatchObject({water: 0, money: Tuning.game.startMoney});
 	expect(read.stash).toEqual({meals: 3, water: 0, medicine: 0});
 });
+
+test('where one was comes back, and what one drove', () => {
+	const left: Game = {...game(), at: {x: 13500000, z: 2800000, yaw: -1.2, in: true}, car: {kind: 'car', color: 3, x: 1, z: 2, heading: 0.5}};
+
+	expect(readGame(writeGame(left))).toEqual(left);
+});
+
+test('a place that is none is left out and the game still read', () => {
+	const change = (part: object): Game => readGame(JSON.stringify({...JSON.parse(writeGame(game())), ...part}));
+
+	for (const at of [null, {}, {x: 1, z: 'a', yaw: 0}, {x: 1e12, z: 0, yaw: 0}, {x: 1, z: 1}]) {
+		expect(change({at})).toEqual(game());
+	}
+
+	expect(change({car: {kind: 'boat', color: 1, x: 1, z: 1, heading: 0}})).toEqual(game());
+});

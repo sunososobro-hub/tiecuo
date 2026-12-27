@@ -1,3 +1,5 @@
+// first: everything after it asks how big the screen is
+import "./sideways/turn";
 import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
 import ControlsSystem from "./systems/ControlsSystem";
@@ -28,20 +30,14 @@ import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
-import sideways from "~/app/sideways/sideways";
+import "~/app/sideways/sideways";
 import FrameMeter from "~/app/three/FrameMeter";
 import timing, {measure} from "~/app/three/timing";
 import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
 
-/** What the player and the others do; the rest only loads */
-const StandingStill: Set<unknown> = new Set([
-	ControlsSystem, PeopleSystem, StreetSystem, DoorSystem, RideSystem, HandsSystem, VehicleSystem
-]);
-
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
-	private wasPaused = false;
 	private systemManager: SystemManager;
 	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
 	private renderSystem: {new(): System} = RenderSystem;
@@ -116,32 +112,6 @@ class App {
 		}
 	}
 
-	/**
-	 * The phone has to be turned (#574): nobody moves and nothing is drawn or heard, what is on its way goes on loading.
-	 * Before one stands on the ground there is nothing to stop
-	 */
-	private get isPaused(): boolean {
-		const controls = this.systemManager.getSystem(ControlsSystem);
-
-		return sideways.isPaused && controls?.walkState === 'walking';
-	}
-
-	private quieten(isPaused: boolean): void {
-		if (!isPaused && !this.wasPaused) {
-			return;
-		}
-
-		this.wasPaused = isPaused;
-		const context = this.systemManager.getSystem(ControlsSystem).soundGraph?.context;
-
-		// asked every frame: a tap on the page wakes the sounds
-		if (isPaused && context?.state === 'running') {
-			context.suspend();
-		} else if (!isPaused && context?.state === 'suspended') {
-			context.resume();
-		}
-	}
-
 	private get engineNote(): string {
 		const system = this.systemManager.getSystem(this.renderSystem);
 
@@ -157,15 +127,8 @@ class App {
 
 		timing?.frame(rafTime);
 
-		const isPaused = this.isPaused;
-		this.quieten(isPaused);
-
 		// The new engine counts its own parts
 		this.systemManager.updateSystems(deltaTime, (type, update) => {
-			if (isPaused && (type === this.renderSystem || StandingStill.has(type))) {
-				return;
-			}
-
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {

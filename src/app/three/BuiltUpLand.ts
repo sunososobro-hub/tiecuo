@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
+import {savesMemory} from "~/app/three/engineChoice";
 import {RoomLowest, RoomReach, RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
 const Size = RoomSize;
 /** Pixels beyond the tile, so that the seams between tiles do not show */
 const Padding = 1;
-const Slots = 192;
+/** More than there are tiles (TileSystem.ts): new ones come before the old ones are gone */
+const Slots = savesMemory ? 64 : 192;
 const Nowhere = 255;
 /** How much is left one pixel away, straight and diagonally */
 const [FadeStraight, FadeDiagonal] = [128, 180];

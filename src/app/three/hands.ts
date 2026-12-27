@@ -3,6 +3,7 @@ import {atan, attribute, cos, float, length, materialRoughness, max, pow, textur
 import SceneSystem from "~/app/systems/SceneSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
+import createCasings from "~/app/three/casings";
 import {toLinear} from "~/app/three/groundNodes";
 import {MaterialScale} from "~/app/three/materialScale";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -57,14 +58,14 @@ export default function createHands(context: ThreeContext): ThreePart {
 	const turn = uniform(0);
 	const flash = createFlash(strength, turn);
 	const flashLight = new THREE.PointLight(0xffb060, 0, 3);
-	let wasFlashing = false;
+	const casings = createCasings();
+	let shots = 0;
 	/** How much of the sun is on the hands: they have a scene of their own, where no house throws a shadow */
 	let sunShare = 1;
 	let isLit = true;
 	let sinceLook = Infinity;
 
-	flash.visible = false;
-	scene.add(sun, sun.target, skyLight, flash, flashLight);
+	scene.add(sun, sun.target, skyLight, flash, flashLight, casings.mesh);
 
 	const createMesh = ({object, roughness}: HandPart): any => {
 		const {position, normal, uv: place, color, indices} = object.model;
@@ -108,6 +109,7 @@ export default function createHands(context: ThreeContext): ThreePart {
 			const isFirstLook = sinceLook === Infinity;
 
 			sinceLook += deltaTime;
+			casings.update(Math.min(deltaTime, 0.05));
 
 			if (sinceLook > ShadeInterval) {
 				const {collision} = context.systemManager.getSystem(ControlsSystem);
@@ -162,14 +164,21 @@ export default function createHands(context: ThreeContext): ThreePart {
 			skyLight.intensity = context.skyLight.intensity;
 			skyLight.position.set(0, 1, 0).applyQuaternion(toEyes);
 
-			const fire = context.systemManager.getSystem(HandsSystem).flash;
+			const gun = context.systemManager.getSystem(HandsSystem);
+			const fire = gun.flash;
 
-			if (fire && !wasFlashing) {
+			if (gun.shots !== shots) {
+				shots = gun.shots;
 				turn.value = Math.random() * Math.PI * 2;
+
+				if (gun.port) {
+					const [x, y, z] = Array.from(gun.port.values).slice(12, 15);
+					casings.throwOne([x, y, z]);
+				}
 			}
 
-			wasFlashing = !!fire;
-			flash.visible = wasFlashing;
+			// too small to see instead of hidden: the first shot must not wait for its shader
+			flash.scale.setScalar(fire ? 1 : 1e-4);
 			strength.value = fire?.strength ?? 0;
 			flashLight.intensity = strength.value * FlashLight;
 

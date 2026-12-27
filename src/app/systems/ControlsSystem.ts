@@ -349,6 +349,20 @@ export default class ControlsSystem extends System {
 		this.walkSounds.fight(names);
 	}
 
+	public playBurst(hit: 'head' | 'body' | null): void {
+		this.walkSounds.burst(hit);
+	}
+
+	/** Turns the walking person's eyes by so many pixels of a finger */
+	public dragView(dx: number, dy: number): void {
+		this.freeNavigator?.dragView(dx, dy);
+	}
+
+	/** The gun climbs, and comes down again: radians, positive is up */
+	public liftView(angle: number): void {
+		this.freeNavigator?.liftView(angle);
+	}
+
 	public playReload(seconds: number): void {
 		this.walkSounds.reload(seconds);
 	}

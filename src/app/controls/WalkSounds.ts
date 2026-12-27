@@ -19,6 +19,7 @@ export default class WalkSounds {
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
 	private indoors: boolean = false;
+	private rounds: number = 0;
 	private readonly breathing = createBreathing();
 	/** What weighs on the player besides running; null for one who breathes no more */
 	private strain: Strain = {chased: false, hurt: false, tired: false};
@@ -81,6 +82,15 @@ export default class WalkSounds {
 			if (gun) {
 				setTimeout(() => this.sounds.cue('casing_ring'), gun.casing * 1000);
 			}
+		}
+	}
+
+	/** One round of a burst; every third case is heard on the ground, all of them would be a rattle */
+	public burst(hit: 'head' | 'body' | null): void {
+		this.sounds.burst(hit);
+
+		if (this.rounds++ % 3 === 0) {
+			setTimeout(() => this.sounds.cue('casing_ring'), 550);
 		}
 	}
 

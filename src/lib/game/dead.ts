@@ -223,6 +223,9 @@ export const BlowsToFell = {
 	},
 	get worn_carbine(): number {
 		return Tuning.game.rifleBody;
+	},
+	get smg(): number {
+		return Tuning.game.smgBody;
 	}
 };
 export type Weapon = keyof typeof BlowsToFell;
@@ -253,6 +256,29 @@ export function aimsAtHead(
 	const height = (eye.y - distance * Math.tan(pitch) - feet) / scale / (target.tall ?? 1);
 
 	return off <= Math.atan2(HeadHalf * scale, distance) + HeadSlack && height >= HeadBottom && height <= HeadTop;
+}
+
+/** 估：身體左右半寬，公尺；瞄準線離身體多少弧度還算打中 */
+const BodyHalf = 0.28;
+const BodySlack = 0.012;
+
+/** The same for the whole body, for a gun whose rounds each go their own way (#571). `slack` in radians helps a thumb */
+export function aimsAtBody(
+	eye: {x: number; y: number; z: number}, yaw: number, pitch: number,
+	target: {x: number; z: number; tall?: number}, feet: number, scale: number, slack: number = BodySlack
+): boolean {
+	const distance = Math.hypot(target.x - eye.x, target.z - eye.z);
+
+	if (distance === 0) {
+		return true;
+	}
+
+	const turn = Math.atan2(target.z - eye.z, target.x - eye.x) - yaw;
+	const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+	const height = (eye.y - distance * Math.tan(pitch) - feet) / scale / (target.tall ?? 1);
+	const above = slack * distance / scale;
+
+	return off <= Math.atan2(BodyHalf * scale, distance) + slack && height >= -above && height <= HeadTop + above;
 }
 
 export const StrikeReach = 1.6;
@@ -313,14 +339,21 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 	return best;
 }
 
+/** How far a blow drives one back, and one round of a burst, metres. 估 */
+const BlowPush = 0.6;
+const BurstPush = 0.1;
+
 /** One blow, which also drives it back. True when it is down, and gone from the herd. A shot in the head fells at once */
 export function strikeDead(
 	herd: Dead[], target: Dead, weapon: Weapon, x: number, z: number, scale: number, isHeadShot: boolean = false
 ): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
-	target.x += Math.sin(away) * 0.6 * scale;
-	target.z += Math.cos(away) * 0.6 * scale;
+	// eleven a second: each one only shakes it
+	const push = weapon === 'smg' ? BurstPush : BlowPush;
+
+	target.x += Math.sin(away) * push * scale;
+	target.z += Math.cos(away) * push * scale;
 	target.wait = StrikePause * 2;
 	target.stagger = Stagger;
 	target.hits++;

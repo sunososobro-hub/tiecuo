@@ -16,6 +16,8 @@ const PunchRate = 3.2;
 /** Something new comes up from below in this many seconds, from this far down, metres */
 const DrawSeconds = 0.3;
 const DrawDepth = 0.3;
+/** While the magazine is changed the gun is this much lower, metres */
+const ReloadDepth = 0.09;
 
 export interface Arm {
 	/** Left is -1, right is 1 */
@@ -43,6 +45,10 @@ export default class HandPose {
 		this.isNewBlow = true;
 	}
 
+	/** The magazine is being changed */
+	public isReloading: boolean = false;
+	private lowered: number = 0;
+
 	/** What the hands close around, null when they are empty */
 	public hold(held: ArmKind | null): void {
 		if (held !== this.held) {
@@ -59,7 +65,7 @@ export default class HandPose {
 		}
 
 		const size = this.swingSize;
-		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth;
+		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * ReloadDepth;
 
 		return getHeldPose(this.held, this.sinceBlow, [
 			Math.sin(this.swing / 2) * size * 0.012,
@@ -82,6 +88,7 @@ export default class HandPose {
 		this.sinceBlow = this.isNewBlow ? 0 : this.sinceBlow + deltaTime;
 		this.isNewBlow = false;
 		this.sinceDrawn += deltaTime;
+		this.lowered += ((this.isReloading ? 1 : 0) - this.lowered) * Math.min(1, deltaTime * 9);
 		this.punch = Math.max(0, this.punch - deltaTime * PunchRate);
 		this.jab = Math.sin(this.punch * Math.PI);
 

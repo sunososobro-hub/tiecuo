@@ -49,7 +49,7 @@ export interface DeadWorld {
 export const SightHalfAngle = 1.2;
 export const BiteReach = 0.9;
 const Interest = 6;
-const BitePause = 3;
+export const BitePause = 3;
 const Stride = 1;
 
 /** How many clothes tints the dead are handed out in (#406) */

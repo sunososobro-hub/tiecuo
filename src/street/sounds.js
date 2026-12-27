@@ -1,7 +1,7 @@
 // What the street sounds like: the player's steps and the air around them, through partmoor's `sound`.
 // The files come from meshmoor's base/sfx (made from the numbers here by tools/export_sounds.mjs: change one, make them again).
 // In /street/ a file that has not arrived, or cannot, is made on the spot instead. The map gives `load`, which has a copy of each file for that.
-const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '46b8e41d7bc9b3330e5eefec696224088965521f';
+const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '2400e4092c5a19b365051a7b2c9d5daeb156a4c0';
 const STRIDE = .75;      // metres per step when walking
 const GROUND = {          // each kind of floor: how a step on it sounds
 	road: {from: 2400, to: 320, seconds: .09, volume: .34},
@@ -34,6 +34,31 @@ export const DOORS = {
 	])
 };
 
+/** Recorded sounds with several takes: one is picked at random, never the same twice in a row. bank -> the files, all in that folder */
+export const TAKES = {
+	...Object.fromEntries(Object.keys(GROUND).map(name => [`step_${name}`, {folder: 'steps', files: [1, 2, 3, 4].map(i => `step_${name}_${i}`)}])),
+	...Object.fromEntries(['groan', 'moan', 'horde'].map(name => [name, {folder: 'zombie', files: [`${name}_1`, `${name}_1_low`, `${name}_1_high`]}]))
+};
+
+/** Sounds that are only files, never made on the spot. folder -> names */
+const RECORDED = {
+	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
+	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor'],
+	doors: ['door_creak']
+};
+
+/** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
+export const LEVELS = {
+	step_road: .14, step_tile: .12, step_soil: .1, groan: .5, moan: .5, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
+	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1
+};
+
+/** What else a gun is heard doing: under a roof the rifle has its own sound, and the empty case rings on the floor */
+export function gunSounds(name, indoors) {
+	if (name !== 'shot' && name !== 'rifle') return null;
+	return {indoor: name === 'rifle' && indoors ? 'rifle_indoor' : null, casing: name === 'rifle' ? .55 : .4};
+}
+
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
 	const hit = landed ? [weapon === '菜刀' || weapon === '柴刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
@@ -43,23 +68,40 @@ export function blowSounds(weapon, shot, landed) {
 /** Every sound file the game plays: name -> {file: path in the library} */
 export function soundFiles() {
 	return Object.fromEntries([
-		...Object.keys(GROUND).map(name => ['steps', `step_${name}`]),
+		...Object.values(TAKES).flatMap(({folder, files}) => files.map(name => [folder, name])),
+		...Object.entries(RECORDED).flatMap(([folder, names]) => names.map(name => [folder, name])),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
 		...Object.keys(DOORS).map(name => ['doors', name]),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
 }
 
+/** The table partmoor loads: the takes of one sound under one name, each sound at its level */
+export function soundBanks(files = soundFiles()) {
+	const banks = {};
+	for (const [name, {file}] of Object.entries(files)) {
+		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
+		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1}).files.push(file);
+	}
+	return banks;
+}
+
 /** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
 async function loadFiles(sound, load) {
-	const table = soundFiles();
+	const table = soundBanks();
 	if (load) {
-		const entries = Object.entries(table), urls = {};
-		await Promise.all(entries.map(async ([, {file}]) => {
-			try { urls[file] = URL.createObjectURL(new Blob([await load(file)], {type: 'audio/wav'})); } catch (e) { console.error(`No sound ${file}`, e); }
-		}));
-		await sound.load(Object.fromEntries(entries.filter(([, {file}]) => urls[file])), file => urls[file]);
-		return Object.values(urls).forEach(url => URL.revokeObjectURL(url));
+		// steps, blows and wind first: the dead's voices are bigger and can come a moment later
+		const later = ([, {files}]) => files[0].includes('/zombie/');
+		for (const part of [Object.entries(table).filter(one => !later(one)), Object.entries(table).filter(later)]) {
+			const urls = {};
+			await Promise.all(part.flatMap(([, {files}]) => files).map(async file => {
+				try { urls[file] = URL.createObjectURL(new Blob([await load(file)], {type: 'audio/wav'})); } catch (e) { console.error(`No sound ${file}`, e); }
+			}));
+			const got = part.map(([name, e]) => [name, {...e, files: e.files.filter(file => urls[file])}]).filter(([, e]) => e.files.length);
+			await sound.load(Object.fromEntries(got), file => urls[file]);
+			Object.values(urls).forEach(url => URL.revokeObjectURL(url));
+		}
+		return;
 	}
 	try {
 		const response = await fetch(`${LIBRARY}r/${SFX_COMMIT}.json`);
@@ -113,8 +155,14 @@ export function createStreetSounds(load) {
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
-		/** one of DOORS */
-		door(name) { if (sound.has(name)) sound.play(name); else if (!load) for (const [make, numbers] of DOORS[name]) sound[make](numbers); },
+		/** one of DOORS, or a recorded door */
+		door(name) { if (sound.has(name)) sound.play(name); else if (!load) for (const [make, numbers] of DOORS[name] ?? []) sound[make](numbers); },
+		/** a recorded sound at the player's own place */
+		cue(name) { sound.play(name, {pitch: .05}); },
+		/** where the player stands and looks, metres */
+		ear(x, z, fx, fz) { sound.setEar({x, z, fx, fz}); },
+		/** a recorded sound somewhere around: quieter and duller far off, to the left or right */
+		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: 5, range: 45}); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */

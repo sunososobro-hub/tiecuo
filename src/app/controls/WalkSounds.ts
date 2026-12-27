@@ -1,9 +1,10 @@
 import '~/street/partmoor/sound.js';
-import {createStreetSounds} from '~/street/sounds.js';
+import {createStreetSounds, gunSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
+import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
@@ -14,6 +15,7 @@ export default class WalkSounds {
 	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path));
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
+	private indoors: boolean = false;
 
 	public constructor(
 		/** Where the person is: the camera may be behind them */
@@ -57,7 +59,37 @@ export default class WalkSounds {
 	/** The sounds of a blow, at the player's own hands */
 	public fight(names: string[]): void {
 		for (const name of names) {
-			this.sounds.fight(name);
+			const gun = gunSounds(name, this.indoors);
+
+			if (gun?.indoor) {
+				this.sounds.cue(gun.indoor);
+			} else {
+				this.sounds.fight(name);
+			}
+
+			if (gun) {
+				setTimeout(() => this.sounds.cue('casing_ring'), gun.casing * 1000);
+			}
+		}
+	}
+
+	/** The rifle is loaded and cocked as it comes into the hands */
+	public cock(): void {
+		setTimeout(() => this.sounds.cue('rifle_cock'), 350);
+	}
+
+	/**
+	 * What the dead are heard doing this frame
+	 * @param me place in map units, `yaw` as the walking camera has it
+	 * @param scale map units per metre
+	 */
+	public voices(calls: VoiceCall[], me: {x: number; z: number; yaw: number}, scale: number): void {
+		this.sounds.ear(me.x / scale, me.z / scale, Math.cos(me.yaw), Math.sin(me.yaw));
+
+		for (const {name, x, z, volume} of calls) {
+			if (Math.hypot(x - me.x, z - me.z) <= HearRange * scale) {
+				this.sounds.voice(name, {x: x / scale, z: z / scale}, volume);
+			}
 		}
 	}
 
@@ -85,6 +117,7 @@ export default class WalkSounds {
 
 		this.button.hidden = false;
 		this.last = {x, z};
+		this.indoors = isIndoors;
 		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
 			isCrouching ? CrouchStepLoudness : 1);
 	}

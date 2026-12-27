@@ -40,6 +40,7 @@ import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
+import {createDeadVoices} from "../../lib/game/deadVoices";
 import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing} from "../../lib/game/fight";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
@@ -246,6 +247,9 @@ export default class PeopleSystem extends System {
 	private wasNight: boolean = false;
 
 	private readonly fighter = createFighter();
+	private readonly deadVoices = createDeadVoices();
+	/** What the hands held a frame ago, to hear a rifle come into them; undefined until the first one */
+	private lastHeld: Held;
 	/** Asked for with the switch button; undefined takes the best carried */
 	private choice: Held;
 	/** One of the dead is near, or one is out of breath */
@@ -563,7 +567,13 @@ export default class PeopleSystem extends System {
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
-		if (this.outbreak.update(around) && hurt(this.health, 'bite', DAY)) {
+		const bitten = this.outbreak.update(around);
+
+		if (bitten && walking) {
+			controls.playFight(['bitten']);
+		}
+
+		if (bitten && hurt(this.health, 'bite', DAY)) {
 			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
 			this.save();
 		}
@@ -575,6 +585,14 @@ export default class PeopleSystem extends System {
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	private updateVoices(x: number, z: number, scale: number, seconds: number): void {
+		const calls = this.deadVoices.update({
+			herd: this.outbreak.herd, me: {x, z}, scale, seconds, isDown: isDead(this.survivor),
+			light: this.lit ? this.home : null
+		});
+		this.systemManager.getSystem(ControlsSystem).playVoices(calls, scale);
 	}
 
 	/** Another day or hour, with the world as it is then (?debug) */
@@ -746,8 +764,10 @@ export default class PeopleSystem extends System {
 		if (blow.hit && this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale)) {
 			this.cast?.fell(blow.hit);
 			fell(this.page);
-			controls.playFight(['fall']);
+			this.deadVoices.felled(blow.hit);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
+		} else if (blow.hit) {
+			this.deadVoices.struck(blow.hit);
 		}
 	}
 
@@ -1354,6 +1374,13 @@ export default class PeopleSystem extends System {
 				}
 
 				this.held = getHeld(this.arms, this.choice);
+
+				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine')) {
+					this.systemManager.getSystem(ControlsSystem).playRifleCock();
+				}
+
+				this.lastHeld = this.held;
+				this.updateVoices(x, z, scale, step);
 				this.updateFight(x, z, scale);
 				this.updateHome(x, z, scale);
 				this.settle(scale, step);

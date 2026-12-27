@@ -25,9 +25,9 @@ fi
 [ "$used" -lt $DAY_CAP ] || brake="24 小時已開工 $used 個，到上限 $DAY_CAP"
 fails=$(jq '[.workflow_runs[]|select(.status=="completed" and .conclusion!="cancelled")][:3]|map(select(.conclusion!="success"))|length' <<<"$runs")
 [ "$fails" -lt 3 ] || brake="部署連三次失敗，先修再派"
-# 行銷、法律每週固定一張：七天內沒開過就提醒
+# 技術、行銷、法律每週固定一張：七天內沒開過就提醒
 weekly=""
-for d in 行銷 法律; do
+for d in 技術 行銷 法律; do
   last=$(gh api -X GET "$R/issues" -f labels=$d -f state=all -f sort=created -f per_page=1 --jq '.[0].created_at // "2000-01-01T00:00:00Z"')
   [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 604800 ] || weekly="$weekly$d "
 done

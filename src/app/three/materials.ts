@@ -12,8 +12,8 @@ import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
-import {Nobody} from "~/app/three/vertexPacking";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
+import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundHash, groundGrime, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
@@ -51,10 +51,6 @@ export interface ViewUniforms {
 	/** Points to the sun */
 	sun: any;
 	ringOrigins: any;
-	/** For each tile, by its number: where it stands (x, z), its ring of the ground, and the views that see it, a bit for each */
-	tiles: any;
-	/** The bit of what is being drawn right now: 1 is the picture, 2, 4 and 8 are the shadow maps */
-	viewBit: any;
 }
 
 export function createViewUniforms(ringCount: number): ViewUniforms {
@@ -71,12 +67,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
-		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
-		// Not in the render group: a shared group buffer is only re-sent when its version moves, and in the
-		// user's Chrome some pages kept an old copy of this table, drawing far tiles at home (#363).
-		// In the object group every page is sent the table as it stands when that page is drawn.
-		tiles: uniformArray(Array.from({length: Nobody + 1}, () => new THREE.Vector4()), 'vec4'),
-		viewBit: uniform(1)
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup)
 	};
 }
 
@@ -250,7 +241,7 @@ export default class MapMaterials {
 		private readonly pictures: MapPictures,
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
-		private readonly palette: any,
+		public readonly palette: any,
 		/** Asked for when the shaders are built: the light is made after the materials */
 		private readonly getSky: () => SkyUniforms
 	) {
@@ -403,7 +394,7 @@ export default class MapMaterials {
 		const glass = getGlassShare(mask).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
-		// The mesh of the tile says where it stands, not the table of `getTile`: in merged pages houses of far tiles
+		// The mesh of the tile says where it stands, not a table: in merged pages houses of far tiles
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
 		material.colorNode = Fn(() => {
@@ -469,14 +460,6 @@ export default class MapMaterials {
 		return material;
 	}
 
-	/** Where a tile stands, from its number (0 to 1, as a byte arrives), and whether this view sees it. See `TilePages` */
-	private getTile(slot: any): {place: any; ring: any; isSeen: any} {
-		const entry = this.view.tiles.element(int(slot.mul(255).round())).toVar();
-
-		return {place: entry.xy, ring: int(entry.z.round()), isSeen: entry.w.greaterThan(0).and(this.view.viewBit.greaterThan(0))
-				.and(mod(floor(entry.w.div(this.view.viewBit)), 2).greaterThan(0.5))};
-	}
-
 	/** Flat things that take their height from the ground, and the fences that stand on it */
 	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence'): any {
 		const {view} = this;
@@ -493,17 +476,19 @@ export default class MapMaterials {
 		const vPlace = varyingProperty('vec2', 'vPlace');
 
 		material.positionNode = Fn(() => {
-			const tile = this.getTile(packed.y);
+			const ring = int(packed.y.mul(255).round()).toVar();
 			const position = vec3(0).toVar();
 
-			// Nothing is worked out for tiles that this view does not see
-			If(tile.isSeen.and(tile.ring.greaterThanEqual(0)), () => {
-				const xz = positionGeometry.xz.add(tile.place).toVar();
-				const shape = this.shape.getAt(xz, tile.ring);
+			// Too far away, or still being built (`Nobody`)
+			If(ring.lessThan(Nobody), () => {
+				// No table with the places of the tiles here, see `TilePages`
+				const corner = modelWorldMatrix.element(3).xz;
+				const xz = positionGeometry.xz.add(corner).toVar();
+				const shape = this.shape.getAt(xz, ring);
 
 				vSlope.assign(shape.yz);
 				vPlace.assign(xz);
-				position.assign(vec3(xz.x, positionGeometry.y.add(shape.x), xz.y));
+				position.assign(vec3(positionGeometry.x, positionGeometry.y.add(shape.x), positionGeometry.z));
 			});
 
 			return position;

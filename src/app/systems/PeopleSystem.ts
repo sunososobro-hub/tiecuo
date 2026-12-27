@@ -9,6 +9,9 @@ import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
+import RideSystem from "./RideSystem";
+import {Thrown} from "../controls/FreeControlsNavigator";
+import {getCrashDamage} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
 import {HideBodyDistance} from "../controls/thirdPerson";
@@ -66,6 +69,7 @@ import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
 import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
+import {getFireOnly} from "../phoneChoice";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import {armBone} from "../world/people/armWear";
@@ -88,6 +92,11 @@ const GlanceFrom = 4;
 const SoldOutAfterDays = 2;
 const PlayerStride = 1.4;
 const IdleSeconds = 3;
+// Thrown off a scooter (#529). 估：where on the body it hits, metres above the feet; the thump that is heard, m/s; seconds until one gets up
+const RiderHeight = 1.15;
+const HeardKnock = 2;
+const LieFor = 0.7;
+const CarHeight = 1.2;
 const PlayerStill = 0.3;
 const MaxDeltaTime = 0.1;
 /** How far from a building people still go, metres */
@@ -106,6 +115,8 @@ const FightRange = 8;
 const ShotRange = 45;
 /** 估：體力低於這個就一直寫出來 */
 const TiredAt = 40;
+/** Health under this share is little: a limp in the aim, and hard breathing (#556) */
+const LowHealth = .5;
 /** One of the dead that is after something, this near in metres, has the player breathing faster */
 const ChasedWithin = 15;
 /** A cell the map did not answer for is asked again after this long, ms */
@@ -252,6 +263,8 @@ export default class PeopleSystem extends System {
 	private reload: Reload = null;
 	/** Health, raincoat and those that have hold (#543) */
 	private readonly grapple = createGrapple();
+	/** The player's body on its way down from a scooter, and seconds until the next thump is heard */
+	private fall: {thrown: Thrown; doll: PartmoorDoll; wait: number} = null;
 	/** The police station or army post one stands at, and what was last said about it */
 	private post: PostFound = null;
 	private postNote: string = '';
@@ -547,7 +560,21 @@ export default class PeopleSystem extends System {
 		this.faces.push(...bodies.models);
 		this.cast = new Cast(
 			bodies, masked, dead,
-			(x, z) => heights.getHeightGlobalInterpolated(x, z, true)
+			(x, z) => heights.getHeightGlobalInterpolated(x, z, true),
+			(x, z, radius, y) => {
+				const ground = heights.getHeightGlobalInterpolated(x, z, true);
+
+				if (ground === null) {
+					return 0;
+				}
+
+				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+				// one flies over a car, but does not come to lie in it
+				const cars = y < ground + CarHeight * scale ? this.systemManager.getSystem(RideSystem).getObstacleDepth(x, z, radius) : 0;
+				const pushed = this.systemManager.getSystem(ControlsSystem).collision.push(x, z, ground, radius);
+
+				return Math.hypot(pushed.x - x, pushed.z - z) + cars;
+			}
 		);
 
 		return bodies.models.length;
@@ -694,7 +721,7 @@ export default class PeopleSystem extends System {
 		this.grapple.holders = this.grapple.holders.filter(dead => this.outbreak.herd.includes(dead));
 
 		// off the ground, in a car or dead: nothing to hold on to
-		if (controls.walkState !== 'walking' || controls.ride || controls.isInCar || isDead(this.survivor)) {
+		if (controls.walkState !== 'walking' || controls.isBusy || isDead(this.survivor)) {
 			release(this.grapple, me, scale);
 		} else {
 			for (const dead of this.outbreak.grabbed) {
@@ -703,7 +730,7 @@ export default class PeopleSystem extends System {
 		}
 
 		if (!wasHeld && isHeld(this.grapple)) {
-			controls.playFight(['bitten']);
+			controls.playGrab();
 		}
 
 		const bite = passGrapple(this.grapple, me, scale, step);
@@ -763,7 +790,8 @@ export default class PeopleSystem extends System {
 		controls.playVoices(calls, scale);
 		controls.setStrain(isDead(this.survivor) ? null : {
 			chased: this.outbreak.herd.some(dead => dead.goal && Math.hypot(dead.x - x, dead.z - z) < ChasedWithin * scale),
-			hurt: this.health.wound !== 'none',
+			hurt: this.health.wound !== 'none' || this.grapple.body.hp < 1,
+			low: this.grapple.body.hp < LowHealth,
 			tired: this.fighter.stamina < TiredAt
 		});
 	}
@@ -882,7 +910,7 @@ export default class PeopleSystem extends System {
 		this.isFighting = isNear || this.fighter.stamina < TiredAt;
 
 		// no hand is free at the wheel (#309)
-		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).ride ? null :
+		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).isBusy ? null :
 			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
 			isNear: true, isOnlyGun: Boolean(OnlyGun), canAim: canAimWith(this.held), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
@@ -908,7 +936,7 @@ export default class PeopleSystem extends System {
 	/** A gun that goes on firing while the trigger is held (#571), once a frame while one is on foot */
 	private updateBurst(x: number, z: number, scale: number, seconds: number): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const canShoot = isAutomatic(this.held) && !controls.ride && !controls.isInCar && !isDead(this.survivor);
+		const canShoot = isAutomatic(this.held) && !controls.isBusy && !isDead(this.survivor);
 
 		if (!canShoot) {
 			letGo(this.trigger);
@@ -934,7 +962,7 @@ export default class PeopleSystem extends System {
 
 	private get stance(): Stance {
 		return {
-			isMoving: this.isMoving, isHurt: this.grapple.body.hp < 0.5,
+			isMoving: this.isMoving, isHurt: this.grapple.body.hp < LowHealth,
 			isCrouching: this.systemManager.getSystem(ControlsSystem).isCrouching
 		};
 	}
@@ -947,9 +975,9 @@ export default class PeopleSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		this.triggerHeld = this.trigger.isHeld ? this.triggerHeld + seconds : 0;
 
-		const isAsked = this.isAimHeld || this.isTouch && this.triggerHeld > TouchAimAfter;
-		const isAiming = isAsked && canAimWith(this.held) && !this.reload && controls.walkState === 'walking' && !controls.ride &&
-			!controls.isInCar && !isDead(this.survivor) && !isHeld(this.grapple) && !controls.isRunKeyDown;
+		const isAsked = this.isAimHeld || this.isTouch && !getFireOnly() && this.triggerHeld > TouchAimAfter;
+		const isAiming = isAsked && canAimWith(this.held) && !this.reload && controls.walkState === 'walking' && !controls.isBusy &&
+			!isDead(this.survivor) && !isHeld(this.grapple) && !controls.isRunKeyDown;
 
 		this.aim = stepAim(this.aim, isAiming, seconds);
 		// changing the magazine takes a moment: whoever goes on holding stays in their own eyes for it
@@ -1044,7 +1072,7 @@ export default class PeopleSystem extends System {
 	private reloadNow(): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 
-		if (this.reload || controls.walkState !== 'walking' || controls.ride || isDead(this.survivor)) {
+		if (this.reload || controls.walkState !== 'walking' || controls.isBusy || isDead(this.survivor)) {
 			return;
 		}
 
@@ -1089,7 +1117,7 @@ export default class PeopleSystem extends System {
 	private swingNow(): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 
-		if (controls.walkState !== 'walking' || controls.ride || isDead(this.survivor)) {
+		if (controls.walkState !== 'walking' || controls.isBusy || isDead(this.survivor)) {
 			return;
 		}
 
@@ -1686,6 +1714,85 @@ export default class PeopleSystem extends System {
 		return true;
 	}
 
+	/** Thrown off the scooter (#529): it hurts, the body tumbles and lies, and gets up unless that was the end */
+	private updateThrown(seconds: number, isGame: boolean): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {thrown} = controls;
+
+		if (this.fall && this.fall.thrown !== thrown) {
+			this.cast?.endThrow();
+			this.fall = null;
+		}
+
+		if (!thrown) {
+			return;
+		}
+
+		if (!this.fall) {
+			this.fall = {thrown, doll: null, wait: 0};
+
+			if (isGame && !this.immortal) {
+				this.crash(getCrashDamage(thrown.hit));
+			}
+		}
+
+		const {fall} = this;
+		fall.wait -= seconds;
+
+		if (!fall.doll) {
+			fall.doll = this.cast?.throwPlayer(thrown.push, RiderHeight) ?? null;
+			// from here on it is the body that says when one stands again
+			thrown.isHandled = Boolean(fall.doll) || isDead(this.survivor);
+
+			return;
+		}
+
+		const {doll} = fall;
+		const {man} = doll;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const isUp = doll.state === 'rising' || doll.state === 'up';
+
+		thrown.x = isUp ? man.x : doll.x;
+		thrown.z = isUp ? man.z : doll.z;
+		thrown.y = heights.getHeightGlobalInterpolated(thrown.x, thrown.z, true) ?? thrown.y;
+		thrown.hips = doll.y;
+		thrown.turn = man.turn;
+
+		if (doll.knock > HeardKnock && fall.wait <= 0) {
+			fall.wait = 0.35;
+			controls.playCue('body_drop_concrete');
+		}
+
+		if (doll.state === 'lying' && doll.time > LieFor && !isDead(this.survivor)) {
+			doll.rise();
+		} else if (doll.state === 'up') {
+			this.cast.endThrow();
+			this.fall = null;
+			controls.standUp();
+		}
+	}
+
+	private crash(damage: number): void {
+		const {body} = this.grapple;
+
+		if (isDead(this.survivor)) {
+			return;
+		}
+
+		body.hp = Math.max(0, body.hp - damage);
+		// it takes as long as after a bite until it gets better
+		this.grapple.calm = 0;
+
+		if (body.hp <= 0) {
+			this.survivor.cause = 'crashed';
+			this.survivor.food = 0;
+		}
+
+		this.view.showNews(body.hp > 0 ? '你摔車了' : '你摔車死了', body.hp > 0 ? '撞太大力，人飛出去了。' : '', '');
+		this.showGrapple();
+		this.save();
+	}
+
 	/** The player's own body, seen from behind the shoulder */
 	private drawPlayer(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number, deltaTime: number): void {
 		const body = this.systemManager.getSystem(ControlsSystem).body;
@@ -1698,9 +1805,10 @@ export default class PeopleSystem extends System {
 		const moved = this.player ? Math.hypot(body.x - this.player.x, body.z - this.player.z) / scale : 0;
 		const dx = this.player ? body.x - this.player.x : 0;
 		const dz = this.player ? body.z - this.player.z : 0;
-		const isWalking = deltaTime > 0 && moved / deltaTime > PlayerStill && moved < 2;
+		const {thrown} = this.systemManager.getSystem(ControlsSystem);
+		const isWalking = !thrown && deltaTime > 0 && moved / deltaTime > PlayerStill && moved < 2;
 		// Facing the way of the steps, at first away from the camera
-		const heading = isWalking ? Math.atan2(dx, dz) : this.player?.heading ?? Math.atan2(Math.cos(body.yaw), Math.sin(body.yaw));
+		const heading = thrown ? thrown.turn : isWalking ? Math.atan2(dx, dz) : this.player?.heading ?? Math.atan2(Math.cos(body.yaw), Math.sin(body.yaw));
 		const phase = ((this.player?.phase ?? 0) + (isWalking ? moved / PlayerStride : deltaTime / IdleSeconds)) % 1;
 
 		this.player = {x: body.x, z: body.z, heading, phase};
@@ -1893,6 +2001,8 @@ export default class PeopleSystem extends System {
 				this.cast.update(step, camera.position);
 				this.hangBags();
 			}
+
+			this.updateThrown(step, isGame);
 		} else {
 			this.cast?.begin();
 			this.offer = null;

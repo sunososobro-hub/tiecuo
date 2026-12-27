@@ -1,24 +1,38 @@
 import * as THREE from 'three/webgpu';
+import Config from "~/app/Config";
 import {savesMemory} from "~/app/three/engineChoice";
 import Places, {getPageSize} from "~/app/three/Places";
 import {Nobody, VertexArrays} from "~/app/three/vertexPacking";
+import {GroundPiece} from "~/app/three/grassLand";
+
+/** A page has tiles of one square of so many meters: what is behind the camera is not drawn, and floats stay exact */
+const BlockSize = 6 * Config.TileSize;
 
 export interface PageOptions {
 	material: any;
 	/** Attribute name to numbers for each vertex. `position` and `uv` are floats, all others bytes */
 	layout: Record<string, number>;
-	/** The attribute with the number of the tile, and which of its bytes it is */
-	owner: [name: string, offset: number];
+	/** The attribute with the number of the ring of the ground, and which of its bytes it is. `Nobody`: not drawn */
+	ring: [name: string, offset: number];
 	renderOrder?: number;
-	/** For things that throw shadows: the view (as in `update`) that belongs to the camera of a shadow map */
+	/** For things that throw shadows: the view (as in `views` of a tile) that belongs to the camera of a shadow map */
 	getShadowView?: (camera: any) => number;
+}
+
+/** A tile, for its lots. x, z are Mercator meters; the ring of the ground it lies on, -1 for none; the views that see it, a bit for each */
+export interface Ground {
+	x: number;
+	z: number;
+	ring: number;
+	views: number;
 }
 
 interface Page {
 	mesh: any;
 	places: Places;
-	/** Which tiles have vertices here */
-	owners: Map<number, number>;
+	/** The vertices count from here, Mercator meters */
+	origin: {x: number; z: number};
+	lots: Set<Lot>;
 }
 
 /** Vertices of one tile in a page */
@@ -26,98 +40,130 @@ export interface Lot {
 	page: Page;
 	start: number;
 	count: number;
-	slot: number;
+	owner: Ground;
 }
 
 /**
  * The same kind of thing of many tiles in a few big meshes, so that a map of two hundred tiles is drawn with a handful of calls:
  * for the processor every mesh costs the same, however little is in it.
- * Where a tile stands and whether it is seen is in a table on the graphics card (`ViewUniforms.tiles`), so its vertices never change.
+ * Where a tile stands is in its vertices, and the mesh carries the origin of its page. Read from a table on the graphics
+ * card instead, far tiles were drawn around the player on some cards: walls and kerbs across the streets (#363, #509, #561)
  */
 export default class TilePages {
 	private readonly pages: Page[] = [];
+	private readonly pivot = {x: 0, z: 0};
 
 	public constructor(private readonly scene: any, private readonly options: PageOptions) {
 	}
 
-	/** @param slot number of the tile in the table */
-	public add(count: number, slot: number, arrays: VertexArrays): Lot {
-		let page = this.pages.find(({places}) => places.size >= count && (places.end + count <= places.size));
+	/** Positions are in the coordinates of the tile, and the byte of the ring is filled in here */
+	public add(count: number, owner: Ground, arrays: VertexArrays): Lot {
+		const [x, z] = [owner.x, owner.z].map(v => Math.floor(v / BlockSize + 1e-6) * BlockSize);
+		const near = this.pages.filter(({origin}) => origin.x === x && origin.z === z);
+		let page = near.find(({places}) => places.size >= count && (places.end + count <= places.size));
 		let start = page ? page.places.take(count) : -1;
 
 		// Into a gap, if the ends are full
-		for (let i = 0; start < 0 && i < this.pages.length; i++) {
-			page = this.pages[i];
+		for (let i = 0; start < 0 && i < near.length; i++) {
+			page = near[i];
 			start = page.places.take(count);
 		}
 
 		if (start < 0) {
-			page = this.createPage(getPageSize(this.pages.reduce((sum, {places}) => sum + places.size, 0), count, savesMemory));
+			page = this.createPage(getPageSize(near.reduce((sum, {places}) => sum + places.size, 0), count, savesMemory), {x, z});
 			start = page.places.take(count);
 		}
 
-		const lot = {page, start, count, slot};
+		const lot = {page, start, count, owner};
 
 		for (const [name, size] of Object.entries(this.options.layout)) {
 			page.mesh.geometry.attributes[name].array.set(arrays[name], start * size);
 			this.send(page, name, start, count);
 		}
 
-		page.owners.set(slot, (page.owners.get(slot) ?? 0) + 1);
+		const {array} = page.mesh.geometry.attributes.position;
+		const [dx, dz] = this.getOffset(lot);
+
+		for (let i = start * 3; i < (start + count) * 3; i += 3) {
+			array[i] += dx;
+			array[i + 2] += dz;
+		}
+
+		this.updateRing(lot);
+		page.lots.add(lot);
 		page.mesh.geometry.setDrawRange(0, page.places.end);
 
 		return lot;
 	}
 
-	public remove({page, start, count, slot}: Lot): void {
-		this.setOwner({page, start, count, slot}, 0, count, Nobody);
+	public remove(lot: Lot): void {
+		const {page, start, count} = lot;
+
+		// All in one point: nothing is left to see, whatever the shader makes of it
+		page.mesh.geometry.attributes.position.array.fill(0, start * 3, (start + count) * 3);
+		this.send(page, 'position', start, count);
 		page.places.giveBack(start, count);
 		page.mesh.geometry.setDrawRange(0, page.places.end);
+		page.lots.delete(lot);
 
-		if (page.owners.get(slot) === 1) {
-			page.owners.delete(slot);
-		} else {
-			page.owners.set(slot, page.owners.get(slot) - 1);
-		}
-
-		if (page.owners.size === 0) {
+		if (page.lots.size === 0) {
 			this.scene.remove(page.mesh);
 			page.mesh.geometry.dispose();
 			this.pages.splice(this.pages.indexOf(page), 1);
 		}
 	}
 
-	/** Hides some vertices of a tile (`Nobody`), or gives them back to it */
-	public setOwner({page, start}: Lot, first: number, count: number, slot: number): void {
-		const [name, offset] = this.options.owner;
+	/** After the ring of its tile has changed */
+	public updateRing({page, start, count, owner}: Lot): void {
+		const [name, offset] = this.options.ring;
 		const {array, itemSize} = page.mesh.geometry.attributes[name];
+		const ring = owner.ring < 0 ? Nobody : owner.ring;
 
-		for (let i = start + first; i < start + first + count; i++) {
-			array[i * itemSize + offset] = slot;
+		for (let i = start * itemSize + offset; i < (start + count) * itemSize; i += itemSize) {
+			array[i] = ring;
 		}
 
-		this.send(page, name, start + first, count);
+		this.send(page, name, start, count);
 	}
 
-	/** The numbers of a tile as they lie in the page */
-	public getArray<T extends Float32Array | Uint8Array = Float32Array>({page, start, count}: Lot, name: string): T {
-		const {array, itemSize} = page.mesh.geometry.attributes[name];
+	/** What a tile has here, as it lies in the page: no copy */
+	public getPiece(lot: Lot): GroundPiece {
+		const {page: {mesh: {geometry: {attributes}}}, start, count} = lot;
+		const get = <T extends Float32Array | Uint8Array>({array, itemSize}: {array: T; itemSize: number}): T =>
+			array.subarray(start * itemSize, (start + count) * itemSize) as T;
 
-		return array.subarray(start * itemSize, (start + count) * itemSize);
+		return {position: get(attributes.position), uv: get(attributes.uv), normalId: get(attributes.normalId), offset: this.getOffset(lot)};
 	}
 
-	/** @param seen for each tile the views it is in, a bit for each: the picture is 1, the shadow maps 2, 4, 8 */
-	public update(seen: Uint8Array): void {
-		for (const {mesh, owners} of this.pages) {
+	/** Everything is drawn in meters from there */
+	public setPivot(x: number, z: number): void {
+		Object.assign(this.pivot, {x, z});
+		this.pages.forEach(page => this.placePage(page));
+	}
+
+	/** By the `views` of the tiles: the picture is 1, the shadow maps 2, 4, 8 */
+	public update(): void {
+		for (const {mesh, lots} of this.pages) {
 			let views = 0;
 
-			for (const slot of owners.keys()) {
-				views |= seen[slot];
+			for (const {owner} of lots) {
+				views |= owner.ring < 0 ? 0 : owner.views;
 			}
 
 			mesh.userData.views = views;
 			mesh.visible = views > 0;
 		}
+	}
+
+	/** From the origin of the page to the corner of the tile */
+	private getOffset({page: {origin}, owner}: Lot): [x: number, z: number] {
+		return [owner.x - origin.x, owner.z - origin.z];
+	}
+
+	private placePage({mesh, origin}: Page): void {
+		mesh.position.set(origin.x - this.pivot.x, 0, origin.z - this.pivot.z);
+		mesh.updateMatrix();
+		mesh.updateMatrixWorld(true);
 	}
 
 	private send({mesh}: Page, name: string, start: number, count: number): void {
@@ -127,7 +173,7 @@ export default class TilePages {
 		attribute.needsUpdate = true;
 	}
 
-	private createPage(size: number): Page {
+	private createPage(size: number, origin: Page['origin']): Page {
 		const {material, layout, renderOrder = 0, getShadowView} = this.options;
 		const geometry = new THREE.BufferGeometry();
 
@@ -160,9 +206,10 @@ export default class TilePages {
 
 		this.scene.add(mesh);
 
-		const page = {mesh, places: new Places(size), owners: new Map()};
+		const page: Page = {mesh, places: new Places(size), origin, lots: new Set()};
 
 		this.pages.push(page);
+		this.placePage(page);
 
 		return page;
 	}

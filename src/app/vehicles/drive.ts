@@ -6,8 +6,9 @@ export type Pose = PartmoorPose;
 export type DriveState = PartmoorDriveState;
 export type DriveInput = PartmoorDriveInput;
 export type Depth = PartmoorDepth;
+export type DriveCamera = PartmoorDriveCamera;
 
 export const {
 	createDriveState, getVehiclePoint, getFootprint, stepDrive, getDistanceToVehicle, findVehicle, getExitSpot, getDriveInput,
-	getDriverEye, getChaseCamera, getForwardYaw
+	getDriverEye, getChaseCamera, getForwardYaw, createDriveCamera, stepDriveCamera
 } = Partmoor;

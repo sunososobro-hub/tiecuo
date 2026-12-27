@@ -11,6 +11,15 @@ level=$(jq -r --argjson n $SWITCH '.[]|select(.number==$n and .user.login=="suno
 queue=$(jq -r --argjson n $NOTE '.[]|select(.number==$n).body' <<<"$issues" | tr -d '\r' | sed -nE 's/^排隊：//p' | head -1 | grep -oE '#[0-9]+' | tr -d '#' | jq -Rsc 'split("\n")|map(select(.!="")|tonumber)' || true)
 [ -n "$queue" ] || queue='[]'
 none=$(jq -r --argjson n $NOTE '.[]|select(.number==$n).body' <<<"$issues" | tr -d '\r' | grep -c '^排隊：無' || true)   # 寫「無」就不再叫醒去補單
+# 已合併卻還佔著名額的單：分支 item/<單號> 合併超過 10 分鐘，之後單上沒有新留言
+done_list=""
+merged=$(gh api "$R/pulls?state=closed&sort=updated&direction=desc&per_page=40" --jq '.[]|select(.merged_at)|select(.head.ref|test("^item/[0-9]+"))|"\(.head.ref|capture("^item/(?<n>[0-9]+)").n) \(.merged_at)"')
+for n in $(jq -r '.[]|select((.pull_request|not) and any(.labels[];.name=="claimed")).number' <<<"$issues"); do
+  m=$(awk -v n="$n" '$1==n{print $2}' <<<"$merged" | sort | tail -1)
+  [ -n "$m" ] && [ $(( $(date +%s) - $(date -d "$m" +%s) )) -gt 600 ] || continue
+  c=$(gh api "$R/issues/$n/comments?since=$m&per_page=100" --jq "[.[]|select(.created_at>\"$m\")]|length")
+  [ "$c" != 0 ] || done_list="$done_list#$n "
+done
 # 自動煞車（so 哥睡著也有效）：算最近開工幾個工人，超過就不再派；部署連三次失敗也不派
 DAY_CAP=80 NIGHT_CAP=12   # 滾動 24 小時／夜裡 0～8 點合計
 claims() { local since=$1 p n sum=0; for p in 1 2 3 4 5 6 7 8 9 10; do
@@ -33,7 +42,7 @@ if [ "$hour" -ge 9 ]; then
     [ "${last%% *}" = open ] || [ "$(TZ=Asia/Taipei date -d "${last#* }" +%F)" = "$(TZ=Asia/Taipei date +%F)" ] || daily="$daily$d "
   done
 fi
-out=$(jq -rn --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
+out=$(jq -rn --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
   def has($l): any(.labels[]; .name==$l);
   def age: now-(.updated_at|fromdate);
   def line: "#\(.number) [\([.labels[].name]|join(","))] \(.title)（\((age/60)|floor) 分前有動靜）";
@@ -53,10 +62,10 @@ out=$(jq -rn --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CA
   | def lamp($ok): if $ok then "🟢" else "🟡" end;
   "1 煞車 \(if $brake=="" then "🟢" else "🛑" end) 24 小時開工 \($used) \($brake)",
   "2 上線 \(lamp(($bad|length)==0)) \(if ($bad|length)==0 then "最近一次成功" else $bad[0] end)",
-  "3 卡住 \(lamp(($stuck+$pr|length)==0)) \($stuck+$pr|length) 張", ($stuck[]|"   單 "+line), ($pr[]|"   PR "+line),
+  "3 卡住 \(lamp(($stuck+$pr|length)==0 and $done=="")) \($stuck+$pr|length) 張\(if $done=="" then "" else "；已合併沒收尾：\($done)" end)", ($stuck[]|"   單 "+line), ($pr[]|"   PR "+line),
   "4 派工 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)、排隊 \($next|length)、這輪可再派 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
   "5 補單 \(lamp(($low|not) and $daily=="")) \(if $low then "排隊快空了，要補" else "不用補" end)\(if $daily=="" then "" else "；今天還沒開：\($daily)" end)",
-  (if ($bad+$stuck+$pr|length)==0 and ($low|not) and $daily=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP" else "結論 GO：處理上面 🟡 的步驟" end)')
+  (if ($bad+$stuck+$pr|length)==0 and $done=="" and ($low|not) and $daily=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP（\(if $brake!="" then $brake elif $room<=0 then "名額滿，\($run|length) 個在做、\($next|length) 張排隊，有人做完就派" elif ($next|length)>0 then "排隊的都被別張擋著" else "沒有單" end)）" else "結論 GO：處理上面 🟡 的步驟" end)')
 echo "$out"
 # 6 記錄：改寫 #551 底下同一則留言，只留最近 12 次
 LOG=8114098048

@@ -174,9 +174,52 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 	return Array.from(bitten);
 }
 
-/** 估：打幾下才倒 */
-export const BlowsToFell = {hand: 6, billhook: 3, knife: 3, tool: 2, bat: 2, pistol: 1, rifle: 1, worn_pistol: 1, worn_carbine: 1};
+/** 估：打幾下才倒。槍打身體的下數在 tuning.game（#550） */
+export const BlowsToFell = {
+	hand: 6, billhook: 3, knife: 3, tool: 2, bat: 2,
+	get pistol(): number {
+		return Tuning.game.pistolBody;
+	},
+	get rifle(): number {
+		return Tuning.game.rifleBody;
+	},
+	get worn_pistol(): number {
+		return Tuning.game.pistolBody;
+	},
+	get worn_carbine(): number {
+		return Tuning.game.rifleBody;
+	}
+};
 export type Weapon = keyof typeof BlowsToFell;
+
+/** 估：頭從腳底算起多高到多高、左右半寬，公尺 */
+const HeadBottom = 1.45;
+const HeadTop = 1.85;
+const HeadHalf = 0.18;
+const HeadSlack = 0.01;
+
+/**
+ * Whether the middle of the picture lies on that one's head (#550)
+ * @param eye map units, `y` up. `yaw` 0 looks towards +x, a quarter turn towards +z; `pitch` positive looks down
+ * @param feet height of the ground that one stands on
+ */
+export function aimsAtHead(
+	eye: {x: number; y: number; z: number}, yaw: number, pitch: number,
+	target: {x: number; z: number; tall?: number}, feet: number, scale: number
+): boolean {
+	const distance = Math.hypot(target.x - eye.x, target.z - eye.z);
+
+	if (distance === 0) {
+		return false;
+	}
+
+	const turn = Math.atan2(target.z - eye.z, target.x - eye.x) - yaw;
+	const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+	const height = (eye.y - distance * Math.tan(pitch) - feet) / scale / (target.tall ?? 1);
+
+	return off <= Math.atan2(HeadHalf * scale, distance) + HeadSlack && height >= HeadBottom && height <= HeadTop;
+}
+
 export const StrikeReach = 1.6;
 export const StrikePause = 0.8;
 export const Stagger = 0.6;
@@ -235,8 +278,10 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 	return best;
 }
 
-/** One blow, which also drives it back. True when it is down, and gone from the herd */
-export function strikeDead(herd: Dead[], target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
+/** One blow, which also drives it back. True when it is down, and gone from the herd. A shot in the head fells at once */
+export function strikeDead(
+	herd: Dead[], target: Dead, weapon: Weapon, x: number, z: number, scale: number, isHeadShot: boolean = false
+): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
 	target.x += Math.sin(away) * 0.6 * scale;
@@ -245,7 +290,7 @@ export function strikeDead(herd: Dead[], target: Dead, weapon: Weapon, x: number
 	target.stagger = Stagger;
 	target.hits++;
 
-	if (target.hits < BlowsToFell[weapon]) {
+	if (!isHeadShot && target.hits < BlowsToFell[weapon]) {
 		return false;
 	}
 

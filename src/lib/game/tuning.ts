@@ -20,7 +20,13 @@ const Ranges = {
 		startMeals: [2, 0, 6],
 		startMoney: [600, 0, 100000],
 		daysToTurn: [2, 0.1, 14],
-		daysToFester: [4, 0.1, 30]
+		daysToFester: [4, 0.1, 30],
+		// shooting (#550): body hits that fell one, rounds in a magazine, seconds to change it. A head hit always fells
+		pistolBody: [3, 1, 12],
+		rifleBody: [2, 1, 12],
+		pistolMag: [6, 1, 30],
+		rifleMag: [10, 1, 60],
+		reloadSeconds: [1.5, 0.2, 10]
 	},
 	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
 	start: {
@@ -98,7 +104,7 @@ const MaterialRanges = {
 	hands: Rough
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

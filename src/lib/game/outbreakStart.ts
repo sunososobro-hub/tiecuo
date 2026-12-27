@@ -1,7 +1,7 @@
 // How a new game on the map opens (#431): a month into the outbreak. The numbers are Tuning.start.
 
 import type {Arms} from "./arms";
-import type {Rounds} from "./guns";
+import {MaxRounds, Rounds} from "./guns";
 import {Tuning} from "./tuning";
 
 /** What the phone says, in place of the ordinary day of /street/ */
@@ -20,6 +20,6 @@ export function armNewcomer(arms: Arms, rounds: Rounds): void {
 
 	if (pistol) {
 		arms.worn_pistol = 1;
-		rounds.worn_pistol = count;
+		rounds.worn_pistol = Math.min(count, MaxRounds.worn_pistol);
 	}
 }

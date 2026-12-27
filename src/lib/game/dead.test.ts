@@ -1,4 +1,4 @@
-import {createDead, DeadApart, PlayerApart, separate, DeadWorld, findTarget, notices, strikeDead, updateDead} from "./dead";
+import {aimsAtHead, createDead, DeadApart, PlayerApart, separate, DeadWorld, findTarget, notices, strikeDead, updateDead} from "./dead";
 import {createHealth, describeWound, hurt, passWound} from "./health";
 import {createSurvivor, describeSurvivor, isDead} from "./hunger";
 
@@ -82,4 +82,34 @@ test('the dead make way for each other and for the player', () => {
 
 	separate(one, {x: 5, z: 0}, 1);
 	expect(one[0].x).toBeCloseTo(5 + PlayerApart);
+});
+
+describe('shooting (#550)', () => {
+	const shoot = (weapon: 'pistol' | 'rifle' | 'worn_pistol' | 'worn_carbine', head: boolean = false): number => {
+		const herd = [createDead(10, 0, 0)];
+		let shots = 1;
+
+		while (!strikeDead(herd, herd[0], weapon, 0, 0, 1, head)) {
+			shots++;
+		}
+
+		return shots;
+	};
+
+	it('takes three pistol or two rifle shots in the body, one in the head', () => {
+		expect([shoot('pistol'), shoot('worn_pistol'), shoot('rifle'), shoot('worn_carbine')]).toEqual([3, 3, 2, 2]);
+		expect([shoot('pistol', true), shoot('rifle', true)]).toEqual([1, 1]);
+	});
+
+	it('sees a head only when the middle of the picture lies on it', () => {
+		const eye = {x: 0, y: 1.7, z: 0};
+		const target = {x: 10, z: 0};
+
+		expect(aimsAtHead(eye, 0, 0, target, 0, 1)).toBe(true);
+		// looking down at the chest
+		expect(aimsAtHead(eye, 0, Math.atan2(0.6, 10), target, 0, 1)).toBe(false);
+		// beside the head, though still on the body
+		expect(aimsAtHead(eye, 0.06, 0, target, 0, 1)).toBe(false);
+		expect(aimsAtHead(eye, 0, -0.05, target, 0, 1)).toBe(false);
+	});
 });

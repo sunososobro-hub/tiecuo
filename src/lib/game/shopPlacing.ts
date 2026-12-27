@@ -265,13 +265,14 @@ export interface Town {
 }
 
 /**
+ * One try at each step, for work over many frames (#635)
  * @param x the point of the shop on the map
  * @param taken the ground of the shops that are there already
  * @returns null when there is no good place: better no shop than one in the road
  */
-export default function placeShop(
+export function *findShopSpot(
 	x: number, z: number, {body, stands}: Pick<ShopKind, 'body' | 'stands'>, {buildings, roads, scale}: Town, taken: Rect[]
-): ShopSpot | null {
+): Generator<void, ShopSpot | null> {
 	const size = (value: number): number => value * scale;
 	const ground = {half: size(body.platform), back: size(body.back), edge: size(body.edge)};
 	const groundArea = ground.half * 2 * (ground.edge - ground.back);
@@ -332,7 +333,9 @@ export default function placeShop(
 		const others = near.filter(b => b !== own);
 		// Houses of a row in one line are one long wall
 		const walls = own.walls.map(wall => own.walls.length > 1 ? wall : joinRow(wall, others, size(0.5)));
-		const choices = walls.map(wall => {
+		const costs: {wall: Wall; long: number; cost: number}[] = [];
+
+		for (const wall of walls) {
 			const {ax, az, bx, bz, nx, nz} = wall;
 			const long = Math.hypot(bx - ax, bz - az);
 			const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
@@ -340,8 +343,11 @@ export default function placeShop(
 				.filter(p => (p.x - mx) * nx + (p.z - mz) * nz > p.distance / 2)[0];
 			const cost = (road ? road.distance - road.half : size(RoadReach)) + wallDistance(wall) / 2 + Math.max(0, width - long) * 2;
 
-			return {wall, long, cost};
-		}).filter(({long}) => canSwap || long > width * 0.55).sort((a, b) => a.cost - b.cost);
+			costs.push({wall, long, cost});
+			yield;
+		}
+
+		const choices = costs.filter(({long}) => canSwap || long > width * 0.55).sort((a, b) => a.cost - b.cost);
 
 		for (const {wall: {ax, az, bx, bz, nx, nz}, long} of choices) {
 			const [dx, dz] = [(bx - ax) / long, (bz - az) / long];
@@ -358,12 +364,16 @@ export default function placeShop(
 					return !others.some(b => b.walls.length > 0 && isUnder(b.roofs, px, pz));
 				});
 
+				yield;
+
 				if (!isOpen) {
 					continue;
 				}
 
 				// Where the road is close, the shop moves back into the house: an arcade is left before it
 				for (let push = 0; push <= body.edge - body.front + 0.3; push += 0.4) {
+					yield;
+
 					const out = size(Proud - body.front - push);
 					const rect: Rect = {x: wx + nx * out, z: wz + nz * out, rotation: Math.atan2(nx, nz), ...ground};
 
@@ -398,6 +408,8 @@ export default function placeShop(
 		const length = Math.hypot(ux, uz);
 
 		for (const turn of [1, -1]) {
+			yield;
+
 			const [nx, nz] = [-ux / length * turn, -uz / length * turn];
 			const rect: Rect = {x: road.x - nx * away, z: road.z - nz * away, rotation: Math.atan2(nx, nz), ...ground};
 
@@ -414,6 +426,18 @@ export default function placeShop(
 	}
 
 	return null;
+}
+
+/** `findShopSpot` in one go */
+export default function placeShop(...args: Parameters<typeof findShopSpot>): ShopSpot | null {
+	const steps = findShopSpot(...args);
+	let step = steps.next();
+
+	while (!step.done) {
+		step = steps.next();
+	}
+
+	return step.value as ShopSpot | null;
 }
 
 /** The front of a townhouse, longer by the fronts of the next houses in line with it: at most one to each side */

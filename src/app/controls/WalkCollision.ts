@@ -64,6 +64,7 @@ export interface CollisionTile {
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
 	closeInteriors?: () => void;
+	changeInteriors?: (change: () => void) => void;
 	/** What is left of buildings with a shop in them, and the shops (#243) */
 	cutBuildings?: Map<number, Vertex[]>;
 	shopTriangles?: Float32Array[];
@@ -442,16 +443,28 @@ export default class WalkCollision {
 		tile: CollisionTile, change: () => void, x: number, z: number, getGround: (x: number, z: number) => number | null
 	): void {
 		const count = tile.interiors?.length ?? 0;
+		const rebuildAll = (): void => {
+			tile.closeInteriors?.();
+			change();
+
+			for (let i = 0; i < count && tile.interiors.length < count; i += OpenPerCall) {
+				this.openNear(x, z, getGround);
+			}
+		};
 
 		this.grids.delete(tile);
-		this.buildings.delete(tile);
 		this.rooms.delete(tile);
 		this.doors.delete(tile);
-		tile.closeInteriors?.();
-		change();
 
-		for (let i = 0; i < count && tile.interiors.length < count; i += OpenPerCall) {
-			this.openNear(x, z, getGround);
+		// they stand where they stood
+		for (const building of this.buildings.get(tile) ?? []) {
+			building.done = false;
+		}
+
+		if (tile.changeInteriors) {
+			tile.changeInteriors(rebuildAll);
+		} else {
+			rebuildAll();
 		}
 	}
 

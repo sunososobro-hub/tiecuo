@@ -2,11 +2,13 @@ import React, {useContext, useEffect, useRef, useState} from "react";
 import styles from './NavPanel.scss';
 import {ActionsContext} from "~/app/ui/UI";
 import findLatLon from "~/app/ui/components/SearchPanel/findLatLon";
+import searchPlaces, {Place} from "~/app/ui/components/SearchPanel/searchPlaces";
+import Config from "~/app/Config";
 
 // milliseconds before it says that the map is still on its way
 const SlowAfter = 5000;
 
-/** Paste coordinates, stand there (#542). First in the menu, at the top of the screen, so that no phone keyboard covers it */
+/** Coordinates or the name of a place, stand there (#542, #560). First in the menu, at the top of the screen, so that no phone keyboard covers it */
 const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 	const actions = useContext(ActionsContext);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -14,6 +16,8 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 	const [isGoing, setGoing] = useState(false);
 	const [error, setError] = useState('');
 	const [isSlow, setSlow] = useState(false);
+	const [isSearching, setSearching] = useState(false);
+	const [places, setPlaces] = useState<Place[]>([]);
 
 	useEffect(() => {
 		setSlow(false);
@@ -35,19 +39,11 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 		};
 	}, []);
 
-	const go = async (): Promise<void> => {
-		const place = findLatLon(inputRef.current.value);
-
-		if (!place) {
-			setError('看不懂這個座標，要像 25.0330, 121.5654');
-			return;
-		}
-
-		// the keyboard of a phone goes away, and the keys walk again
-		inputRef.current.blur();
+	const travel = async (lat: number, lon: number): Promise<void> => {
+		setPlaces([]);
 		setError('');
 		setGoing(true);
-		const problem = await actions.goToLatLon(...place);
+		const problem = await actions.goToLatLon(lat, lon);
 
 		// the menu may have been closed on the way
 		if (!isShown.current) {
@@ -62,6 +58,58 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 			onArrive();
 		}
 	};
+
+	const go = async (): Promise<void> => {
+		const text = inputRef.current.value.trim();
+		const place = findLatLon(text);
+
+		if (!text) {
+			setError('打地名，或貼上座標');
+			return;
+		}
+
+		// the keyboard of a phone goes away, and the keys walk again
+		inputRef.current.blur();
+
+		if (place) {
+			await travel(...place);
+			return;
+		}
+
+		if (!Config.NominatimEnabled) {
+			setError('地名查詢暫停中，請貼座標，像 25.0330, 121.5654');
+			return;
+		}
+
+		setPlaces([]);
+		setError('');
+		setSearching(true);
+		let found: Place[] = null;
+
+		try {
+			found = await searchPlaces(text);
+		} catch (e) {
+			console.warn('The place cannot be looked up', e);
+		}
+
+		if (!isShown.current) {
+			return;
+		}
+
+		setSearching(false);
+
+		if (!found) {
+			setError('現在查不到地名，等一下再試，或改貼座標');
+		} else if (found.length === 0) {
+			setError('找不到這個地方，換個名稱試試');
+		} else if (found.length === 1) {
+			await travel(found[0].lat, found[0].lon);
+		} else {
+			setPlaces(found);
+		}
+	};
+
+	const isBusy = isGoing || isSearching;
 
 	return (
 		<form
@@ -79,8 +127,8 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 					type='text'
 					autoComplete='off'
 					enterKeyHint='go'
-					placeholder='貼上座標'
-					disabled={isGoing}
+					placeholder='地名或座標'
+					disabled={isBusy}
 					// typing is not walking
 					onKeyDown={(e): void => {
 						e.stopPropagation();
@@ -89,9 +137,17 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 						}
 					}}
 				/>
-				<button type='submit' disabled={isGoing}>{isGoing ? '過去中…' : '過去'}</button>
+				<button type='submit' disabled={isBusy}>{isGoing ? '過去中…' : isSearching ? '查詢中…' : '過去'}</button>
 			</div>
 			<div role='status' className={styles.goto__error}>{isGoing && isSlow ? '地圖還在載，請再等一下…' : error}</div>
+			{places.length > 0 && <div className={styles.goto__places}>
+				<small>地名資料 © OpenStreetMap</small>
+				{places.map(({id, lat, lon, name}) => (
+					<button key={id} type='button' onClick={(): void => {
+						travel(lat, lon);
+					}}>{name}</button>
+				))}
+			</div>}
 		</form>
 	);
 };

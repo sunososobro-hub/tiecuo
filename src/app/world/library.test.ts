@@ -188,3 +188,14 @@ it('every model has a line in the route list, so it can be swapped on R2 (#348)'
 
 		expect(used.filter(file => !listed.has(file))).toEqual([]);
 	});
+
+it('has a line in the asset list for every texture, picture and data file, so it can be swapped on R2 (#467)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'assetSlots.json')).assets));
+	const used = [
+		...Object.values(textures),
+		...Object.values<any>(models.images).map(image => image.path),
+		...Object.keys(files).filter(file => !/\.(glb|bin|wav)$/.test(file))
+	];
+
+	expect(used.filter(file => !listed.has(file))).toEqual([]);
+});

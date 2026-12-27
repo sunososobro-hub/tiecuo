@@ -26,7 +26,7 @@ h2{margin:6px 0 10px;font-size:16px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;cursor:pointer}
 .card:hover{border-color:var(--rust)}.card.off{border-color:#e0a030;border-style:dashed}
-.card img,.no{width:100%;aspect-ratio:1;object-fit:contain;display:grid;place-items:center;text-align:center;border-radius:6px;background:radial-gradient(#cfc9bd,#8d877c);color:#222;font-size:12px}
+.card img,.tile img,.no{width:100%;aspect-ratio:1;object-fit:contain;display:grid;place-items:center;text-align:center;border-radius:6px;background:radial-gradient(#cfc9bd,#8d877c);color:#222;font-size:12px}
 .card b{font-size:14px}small{color:var(--dim)}.faces{color:var(--rust);font-size:12px}.more{display:none;color:var(--dim);font-size:12px;white-space:pre-line}.card.open .more{display:block}
 #sounds h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 .sound{display:grid;grid-template-columns:minmax(110px,1fr) auto minmax(80px,3fr) 4.5em;gap:10px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}
@@ -54,9 +54,10 @@ nav{display:none;position:fixed;left:0;bottom:0;z-index:3;background:#111317;bor
 <p id="empty" hidden>沒有符合的素材</p>
 </main>
 </div>
+<p>地標：台北101（李祖原聯合建築師事務所設計）。模型只在遊戲裡看得到，不提供下載。</p>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
-// Files, Chinese names and groups all come from games/tiecuo/config.json in meshmoor: change it there and reload
+// Files, Chinese names and groups (models, sounds, textures, pictures, fonts) all come from games/tiecuo/config.json in meshmoor: change it there and reload
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {soundFiles} from './street/sounds.js';
@@ -69,7 +70,7 @@ const json = async path => {
 	return response.json();
 };
 const {files} = await json('v/main.json');
-const {models, notWired = [], groups = [], info = {}, sounds: listed = {}} = await json('v/tiecuo/config.json');
+const {models, notWired = [], groups = [], info = {}, sounds: listed = {}, assets = {}} = await json('v/tiecuo/config.json');
 const url = path => R2 + 'o/' + files[path];
 // a code the config says nothing about still shows, under its code name
 const about = code => ({zh: code, group: '其他', sub: '其他', ...info[code]});
@@ -94,6 +95,42 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	$('cards').appendChild(card);
 	return {card, picture, faces, more, path, off, order, tris: null, group, folder: sub, text: (name + ' ' + code).toLowerCase()};
 });
+
+// textures, pictures and fonts: `at` says where a file outside the library is (the art bucket, the game site, the web)
+const ART = 'https://art.jovenven.com/';
+const places = {
+	art: {note: '保留圖・在 tiecuo-art 上傳同名檔就換', urls: file => [ART + file, 'reserved/' + file]},
+	site: {note: '隨網站出貨・換檔要改程式', urls: file => [file]},
+	web: {note: '外部服務・換檔要改程式', urls: () => []}
+};
+for (const [code, {file, at, ...rest}] of Object.entries(assets)) {
+	const card = document.createElement('article');
+	card.className = 'card';
+	card.tabIndex = 0;
+	const add = (tag, text, className = '') => card.appendChild(Object.assign(document.createElement(tag), {textContent: text, className}));
+	const {zh: name = code, group = '其他', sub = '其他'} = rest;
+	const addresses = at ? places[at]?.urls(file) ?? [] : files[file] ? [url(file)] : [];
+	const still = /\.(png|jpe?g|webp)$/i.test(file);
+	const without = () => Object.assign(document.createElement('div'), {className: 'no', textContent:
+		at === 'web' ? 'Aa' : !at && !files[file] ? '模型庫沒有這個檔' : still ? '還沒有圖' : '資料檔'});
+	const thumbnail = () => {
+		if (!still || !addresses.length) return without();
+		const image = Object.assign(new Image(), {alt: name, loading: 'lazy'});
+		const rest = [...addresses];
+		image.onerror = () => rest.length ? image.src = rest.shift() : image.replaceWith(without());
+		image.src = rest.shift();
+		return image;
+	};
+	card.appendChild(thumbnail());
+	add('b', name);
+	add('small', code);
+	add('span', [file.split('/').pop().split('?')[0], places[at]?.note].filter(Boolean).join('\n'), 'more');
+	const toggle = () => card.classList.toggle('open');
+	card.onclick = toggle;
+	card.onkeydown = e => { if (e.key === 'Enter') toggle(); };
+	$('cards').appendChild(card);
+	cards.push({card, thumbnail, path: null, off: false, order: cards.length, tris: null, group, folder: sub, text: (name + ' ' + code).toLowerCase()});
+}
 
 // three levels: big group → sub-category → cards, as the config says
 
@@ -171,8 +208,11 @@ function tile(group, sub, count) {
 	if (tileMade.has(id)) return tileMade.get(id);
 	const element = Object.assign(document.createElement('button'), {className: 'tile', onclick: () => go(group, sub)});
 	const inside = cards.filter(c => c.group === group && (!sub || c.folder === sub) && files[c.path] && c.path.endsWith('.glb'));
-	const hasModels = cards.some(c => c.group === group && (!sub || c.folder === sub));
+	const members = cards.filter(c => c.group === group && (!sub || c.folder === sub));
+	const hasModels = members.some(c => c.path);
+	const flat = !hasModels && members[0];
 	const picture = element.appendChild(Object.assign(document.createElement('span'), {className: 'no', textContent: hasModels ? '…' : '🔊'}));
+	if (flat) picture.replaceWith(flat.thumbnail());
 	element.appendChild(Object.assign(document.createElement('b'), {textContent: sub || group}));
 	element.appendChild(Object.assign(document.createElement('small'), {textContent: `${count} 個`}));
 	if (hasModels) {
@@ -398,12 +438,13 @@ const observer = new IntersectionObserver(entries => {
 			// filtered away while it waited: draw it when it is shown again
 			if (card.card.hidden) { observer.observe(card.card); return; }
 			try { await draw(card); } catch (e) { card.picture.textContent = e.message; }
-			$('msg').textContent = `已載 ${++done} / ${cards.length}`;
+			$('msg').textContent = `已載 ${++done} / ${solid.length}`;
 			// a face count just became known, so the order by faces may change
 			if ($('sort').value !== 'list') arrange();
 		});
 	}
 }, {rootMargin: '600px'});
-for (const card of cards) observer.observe(card.card);
+const solid = cards.filter(card => card.path);
+for (const card of solid) observer.observe(card.card);
 $('msg').textContent = '點大類展開；點卡片看大小、尺寸';
 </script>

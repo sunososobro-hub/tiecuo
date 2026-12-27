@@ -24,6 +24,8 @@ jobs:
       - name: Check
         run: npm run typecheck && npm test
       - name: Build
+        env:
+          LANDMARK_KEY: ${{ secrets.LANDMARK_KEY }}
         run: npm run build
       - name: Deploy
         env:

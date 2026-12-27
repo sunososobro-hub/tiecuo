@@ -6,6 +6,7 @@ jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/reso
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
 jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
 jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin', trafficLight: 'x.glb'}}}));
+jest.mock('~/resources/assetSlots.json', () => ({default: {assets: {wall: 'base/a.webp'}}}));
 jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
 
 const URL = 'https://models.jovenven.com/';
@@ -47,6 +48,17 @@ describe('ModelLibrary', () => {
 	afterEach(() => {
 		delete global.fetch;
 		errors.mockRestore();
+	});
+
+	it('swaps a texture by its code (#467)', async () => {
+		serve({
+			'v/main.json': {files: {'base/a.webp': '3.webp', 'base/new.webp': '4.webp'}},
+			'v/tiecuo/config.json': {models: {}, assets: {wall: {file: 'base/new.webp', zh: '牆'}}}
+		});
+
+		library.connect();
+
+		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/4.webp`, `${URL}o/3.webp`, '/textures/a.webp']);
 	});
 
 	it('takes everything from the newest list', async () => {

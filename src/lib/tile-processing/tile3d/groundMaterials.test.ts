@@ -1,4 +1,4 @@
-import {getOwnGround, getTaggedGround, setGroundChoices} from "./groundMaterials";
+import {getGroundSource, getOwnGround, getTaggedGround, setGroundChoices} from "./groundMaterials";
 import {PavementSize, ProjectedTextures} from "./textures";
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
 
@@ -27,4 +27,14 @@ it('gives one object its own material and no other', () => {
 	expect(getOwnGround({type: OSMReferenceType.Relation, id: 12}, 1)).toBeNull();
 	expect(getOwnGround({type: OSMReferenceType.Relation, id: 13}, 1)).toBeNull();
 	expect(getOwnGround(null, 1)).toBeNull();
+});
+
+it('tells which object and which of the three', () => {
+	setGroundChoices({'way/12': 'grass'});
+
+	expect(getGroundSource(way(12), 'concrete', true)).toEqual({object: 'way/12', choice: 'object'});
+	expect(getGroundSource(way(13), 'concrete', true)).toEqual({object: 'way/13', choice: 'surface'});
+	expect(getGroundSource(way(13), 'concrete', false).choice).toBe('default');
+	expect(getGroundSource(way(13), 'dirt', true).choice).toBe('default');
+	expect(getGroundSource(null, undefined, true)).toEqual({object: null, choice: 'default'});
 });

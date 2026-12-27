@@ -11,6 +11,10 @@
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
+## 台北101（#462，不在 meshmoor）
+
+模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。位置和基地範圍在 `src/app/world/landmarks/taipei101.ts`。明文檔絕不放進任何倉庫、單子或附件。
+
 ## 地圖上的東西、店面、公共建築（78）
 
 | 代號 | 是什麼 | 接哪個檔 |
@@ -251,3 +255,12 @@
 | `sealed_shopfront` | 封死店面 | `styles/modern/realistic/street/sealed_shopfront.glb` |
 | `military_backpack` | 軍用後背包 | `styles/modern/realistic/props/military_backpack.glb` |
 | `arm_bandage` | 手臂包紮帶 | `styles/modern/realistic/props/arm_bandage.glb` |
+
+## 貼圖、介面圖、字型（#467）
+
+代號、檔案、中文名、分類在 meshmoor `games/tiecuo/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
+
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），不用改程式、不用部署。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
+- `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
+

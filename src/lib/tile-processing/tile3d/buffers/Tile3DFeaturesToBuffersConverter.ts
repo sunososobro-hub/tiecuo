@@ -179,6 +179,19 @@ export class Tile3DFeaturesToBuffersConverter {
 		const normalBuffers: Float32Array[] = [];
 		const textureIdBuffers: Uint8Array[] = [];
 
+		const sources: Tile3DBuffersProjected['sources'] = [];
+		let start = 0;
+
+		for (const feature of sortedFeatures) {
+			const count = feature.textureIdBuffer.length;
+
+			if (feature.ground) {
+				sources.push({...feature.ground, start, count});
+			}
+
+			start += count;
+		}
+
 		for (const feature of sortedFeatures) {
 			positionBuffers.push(feature.positionBuffer);
 			uvBuffers.push(feature.uvBuffer);
@@ -201,6 +214,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			uvBuffer: uvBufferMerged,
 			textureIdBuffer: textureIdBufferMerged,
 			flowBuffer,
+			sources,
 			boundingBox: this.boundingBoxToFlatObject(boundingBox)
 		};
 	}

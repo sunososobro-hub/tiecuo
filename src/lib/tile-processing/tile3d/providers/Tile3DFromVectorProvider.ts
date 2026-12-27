@@ -56,6 +56,7 @@ import Earthworks from "~/lib/earthworks/Earthworks";
 import LandHeights from "~/lib/earthworks/landHeights";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
+import {getLandmarkKey, isOnSite} from "~/app/world/landmarks/taipei101";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 import {getRoadRank} from "~/lib/game/cars";
 
@@ -135,6 +136,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const earthworks = this.params.hasEarthworks ? await this.getEarthworks(vectorTile, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
+
+		// Where a landmark stands (#462), only the new engine draws it. They still count as buildings for the town around
+		if (isForestDense && getLandmarkKey()) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+			const isThere = (px: number, pz: number): boolean => isOnSite(px + offset.x, pz + offset.y);
+
+			extruded = extruded.filter(({descriptor, rings}) => !(
+				(descriptor.type === 'building' || descriptor.type === 'buildingPart') && isThere(
+					rings[0].nodes.reduce((sum, node) => sum + node.x, 0) / rings[0].nodes.length,
+					rings[0].nodes.reduce((sum, node) => sum + node.y, 0) / rings[0].nodes.length
+				)
+			));
+			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
+		}
 
 		if (isForestDense) {
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');

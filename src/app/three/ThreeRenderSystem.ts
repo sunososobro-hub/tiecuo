@@ -44,6 +44,7 @@ import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import resources from '~/resources/resources.json';
 import type {ResourceJSON} from "~/app/world/ResourceLoader";
 import libraryTextures from '~/resources/libraryTextures.json';
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 import TilePages, {Lot} from "~/app/three/TilePages";
 import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
@@ -51,7 +52,7 @@ import {isDebugMode} from "~/app/debug";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
-import {findTriangle, GroundArrays, groundKindAt} from "~/app/three/groundSample";
+import {findTriangle, findVertex, GroundArrays, groundKindAt} from "~/app/three/groundSample";
 import {
 	GroundLayout, GroundOwner, Nobody, packGround, WaterLayout
 } from "~/app/three/vertexPacking";
@@ -104,6 +105,8 @@ export interface GroundInfo {
 	name: string;
 	places: string[];
 	textures: (TextureUse & {file: string})[];
+	/** The map object there, and which of the three picked the material (#460) */
+	source: GroundSource;
 }
 
 /** The file of the parts library that is drawn for a name of resources.json */
@@ -123,6 +126,8 @@ interface TileMeshes {
 	interior: any;
 	interiorSource: object;
 	box: any;
+	/** ?debug only: the ground as the tile gave it, to tell which map object a spot is from (#460) */
+	origins?: Pick<Tile3DBuffersProjected, 'positionBuffer' | 'textureIdBuffer' | 'sources'>;
 }
 
 interface InstanceMesh {
@@ -304,17 +309,20 @@ export default class ThreeRenderSystem extends System {
 			return null;
 		}
 
-		const material = this.getGroundMaterial(point.x, point.z);
+		const spot = this.getGroundSpot(point.x, point.z);
 
-		if (!material) {
+		if (!spot?.material) {
 			return null;
 		}
+
+		const {material, source} = spot;
 
 		setHighlight(material);
 
 		return {
 			name: material.name,
 			places: material.places,
+			source,
 			textures: getTextureUses(material).map(use => ({...use, file: getLibraryFile(use.texture)}))
 		};
 	}
@@ -323,8 +331,9 @@ export default class ThreeRenderSystem extends System {
 		setHighlight(null);
 	}
 
-	private getGroundMaterial(x: number, z: number): ReturnType<typeof findByTextureId> {
-		for (const [tile, {ground}] of this.tiles) {
+	private getGroundSpot(x: number, z: number): {material: ReturnType<typeof findByTextureId>; source: GroundSource} | null {
+		const nobody: GroundSource = {object: null, choice: 'default'};
+		for (const [tile, {ground, origins}] of this.tiles) {
 			const north = (x - tile.position.x) / Config.TileSize;
 			const east = (z - tile.position.z) / Config.TileSize;
 
@@ -340,7 +349,13 @@ export default class ThreeRenderSystem extends System {
 				(id, u) => id < FringeFlag || id === ProjectedTextures.Shore || Math.abs(u * 2 - 1) < 0.5);
 
 			if (hit) {
-				return findByTextureId(hit.id);
+				// What stands above the ground (kerbs, dividers) is laid by the game
+				const vertex = !origins || hit.height > 0.05 ? -1 : findVertex(
+					origins.positionBuffer, origins.textureIdBuffer, hit.id, x - tile.position.x, z - tile.position.z
+				);
+				const source = origins?.sources?.find(({start, count}) => vertex >= start && vertex < start + count);
+
+				return {material: findByTextureId(hit.id), source: source ?? nobody};
 			}
 
 			const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -348,10 +363,10 @@ export default class ThreeRenderSystem extends System {
 			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
 			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
 
-			return findByTerrain(groundKindAt(
+			return {material: findByTerrain(groundKindAt(
 				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
 				this.builtUp.getUsage(tile, north, east), slope, this.builtUp.getRoom(tile, north, east) ?? 0
-			));
+			)), source: nobody};
 		}
 
 		return null;
@@ -876,6 +891,11 @@ export default class ThreeRenderSystem extends System {
 		if (fences > 0) {
 			add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences});
 			yield;
+		}
+
+		if (isDebugMode) {
+			const {positionBuffer, textureIdBuffer, sources} = tile.projectedMesh.data;
+			meshes.origins = {positionBuffer, textureIdBuffer, sources};
 		}
 
 		tile.projectedMesh.release();

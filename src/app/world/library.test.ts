@@ -18,6 +18,12 @@ const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
 };
 
+/** Code names in the route list of meshmoor's games/tiecuo/config.json */
+interface RouteCodes {
+	models: string[];
+	notWired: string[];
+}
+
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
 const walk = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {
 	const full = path.join(folder, entry.name);
@@ -41,18 +47,18 @@ const all = [
 	...Object.entries(textures).map(([local, file]) => ({path: file, local})),
 	...Object.entries(files).map(([file, local]) => ({path: file, local}))
 ];
-const stored: Record<string, string> = read(path.join(Source, '../tools/library-list.json')).files;
+const {files: stored, codes: storedCodes}: {files: Record<string, string>; codes: RouteCodes} = read(path.join(Source, '../tools/library-list.json'));
 const code = walk(Source).filter(file => /\.(ts|tsx|js)$/.test(file) && !/\.test\.ts$/.test(file) && !file.includes('partmoor'));
 
 /** What the live site reads. Without a network the copy in tools/ has to do */
-async function fetchLiveList(): Promise<Record<string, string>> {
+async function fetchLive(name: string): Promise<any> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 3000);
 
 	try {
-		const response = await (globalThis as any).fetch('https://models.jovenven.com/v/main.json', {signal: controller.signal});
+		const response = await (globalThis as any).fetch(`https://models.jovenven.com/v/${name}`, {signal: controller.signal});
 
-		return response.ok ? (await response.json()).files : null;
+		return response.ok ? await response.json() : null;
 	} catch {
 		return null;
 	} finally {
@@ -61,7 +67,7 @@ async function fetchLiveList(): Promise<Record<string, string>> {
 }
 
 it('finds every file in the library', async () => {
-	const live = await fetchLiveList();
+	const live = (await fetchLive('main.json'))?.files;
 
 	for (const list of live ? [stored, live] : [stored]) {
 		expect(all.map(file => file.path).filter(file => !list[file])).toEqual([]);
@@ -190,6 +196,31 @@ it('every model has a line in the route list, so it can be swapped on R2 (#348)'
 
 		expect(used.filter(file => !listed.has(file))).toEqual([]);
 	});
+
+it('knows the same code names as the route list on R2 (#348)', async () => {
+	const slots = read(path.join(Resources, 'modelSlots.json'));
+	const names = Object.keys(slots.models);
+	const live = await fetchLive('tiecuo/config.json');
+	const lists: RouteCodes[] = [storedCodes, ...(live ? [{models: Object.keys(live.models), notWired: live.notWired}] : [])];
+
+	for (const {models: codes, notWired} of lists) {
+		// a code only the game knows cannot be swapped on R2
+		expect(names.filter(name => !codes.includes(name))).toEqual([]);
+		// one only R2 knows does nothing: fine while it is marked as not wired yet
+		expect(codes.filter(code => !names.includes(code) && !notWired.includes(code))).toEqual([]);
+		expect(notWired.filter(code => !codes.includes(code))).toEqual([]);
+	}
+
+	expect(slots.notWired).toEqual(storedCodes.notWired);
+}, 10000);
+
+it('can swap every mid and far copy along with its model (#348)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+	const copies = Object.keys(files).filter(file => /_(mid|far)\.glb$/.test(file));
+
+	expect(copies.length).toBeGreaterThan(50);
+	expect(copies.filter(file => !listed.has(file) && !listed.has(file.replace(/_(mid|far)\.glb$/, '.glb')))).toEqual([]);
+});
 
 it('has a line in the asset list for every texture, picture and data file, so it can be swapped on R2 (#467)', () => {
 	const listed = new Set(Object.values(read(path.join(Resources, 'assetSlots.json')).assets));

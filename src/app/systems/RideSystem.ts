@@ -8,6 +8,7 @@ import Menu from "../menu/menuState";
 import {startOnRoad} from "../../lib/game/startOnRoad";
 import getActionDock from "../world/story/ActionDock";
 import DriveSounds from "../controls/DriveSounds";
+import CarRadio from "../radio/CarRadio";
 import getVehicleSpec from "../vehicles/specs";
 import {
 	createDriveState, DriveState, findVehicle, getExitSpot, getFootprint, Pose, VehicleSpec
@@ -64,6 +65,7 @@ export default class RideSystem extends System {
 	private roadWait: number = RoadWait;
 	private readout: HTMLElement = null;
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
+	private readonly radio: CarRadio = new CarRadio(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 
 	public postInit(): void {
 	}
@@ -340,6 +342,7 @@ export default class RideSystem extends System {
 		}
 
 		this.updateReadout();
+		this.radio.update(this.current !== null && !Menu.open && controls.strain !== null, controls.strain?.chased ?? false);
 
 		// Made with the camera, in the first update of the controls
 		if (!controls.collision) {

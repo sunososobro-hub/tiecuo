@@ -40,13 +40,21 @@ export const DOORS = {
 /** Recorded sounds with several takes: one is picked at random, never the same twice in a row. bank -> the files, all in that folder */
 export const TAKES = {
 	...Object.fromEntries(Object.keys(GROUND).map(name => [`step_${name}`, {folder: 'steps', files: [1, 2, 3, 4].map(i => `step_${name}_${i}`)}])),
-	...Object.fromEntries(['groan', 'moan', 'horde'].map(name => [name, {folder: 'zombie', files: [`${name}_1`, `${name}_1_low`, `${name}_1_high`]}]))
+	...Object.fromEntries(['groan', 'moan', 'horde'].map(name => [name, {folder: 'zombie', files: [`${name}_1`, `${name}_1_low`, `${name}_1_high`]}])),
+	bullet_body: {folder: 'fight', files: ['bullet_body_1', 'bullet_body_2']}
 };
+
+/** Takes that are pieces of longer recordings: bank -> [file, from, seconds]. One shot each, all of the same gun (#571) */
+export const CUTS = {
+	smg: [['rifle_indoor', 0, .2], ['rifle_indoor_burst', .003, .08], ['rifle_indoor_burst', .083, .088], ['rifle_indoor_burst', .172, .24]]
+};
+/** Only there to be cut up */
+const Sources = ['rifle_indoor_burst'];
 
 /** Sounds that are only files, never made on the spot. folder -> names */
 const RECORDED = {
 	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
-	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor'],
+	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor', 'rifle_indoor_burst', 'bullet_head', 'body_drop_concrete'],
 	doors: ['door_creak'],
 	ambience: ['mask_breath'],   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
 	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
@@ -58,13 +66,14 @@ const RECORDED = {
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
 	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
-	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1
+	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1,
+	smg: .6, bullet_body: .7, bullet_head: .9, body_drop_concrete: 1
 };
 
 /** Whose knob each sound is under, beside the one for everything (#500) */
 const GROUPS = {
 	breath: ['mask_breath'],
-	zombie: [...['groan', 'moan', 'horde'], ...RECORDED.zombie, 'zombie_snarl', 'zombie_fall']
+	zombie: [...['groan', 'moan', 'horde'], ...RECORDED.zombie, 'zombie_snarl', 'zombie_fall', 'body_drop_concrete']
 };
 const groupOf = bank => Object.keys(GROUPS).find(group => GROUPS[group].includes(bank));
 
@@ -122,11 +131,35 @@ export function soundFiles() {
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
 }
 
+/** A piece of a WAV file (16 bits) as a file of its own, as loud as the loudest and without clicks at its ends */
+export function cutWav(bytes, from, seconds) {
+	const view = new DataView(bytes);
+	let at = 12, channels = 1, rate = 44100;
+	while (view.getUint32(at) !== 0x64617461) {      // up to 'data'
+		if (view.getUint32(at) === 0x666d7420) { channels = view.getUint16(at + 10, true); rate = view.getUint32(at + 12, true); }
+		at += 8 + view.getUint32(at + 4, true) + view.getUint32(at + 4, true) % 2;
+	}
+	const all = Math.floor(view.getUint32(at + 4, true) / 2 / channels), first = Math.min(all, Math.round(from * rate));
+	const frames = Math.min(all - first, Math.round(seconds * rate)), count = frames * channels, start = at + 8 + first * channels * 2;
+	const out = new DataView(new ArrayBuffer(44 + count * 2)), size = count * 2;
+	[[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(([p, v]) => out.setUint32(p, v));
+	[[4, 36 + size], [16, 16], [24, rate], [28, rate * channels * 2], [40, size]].forEach(([p, v]) => out.setUint32(p, v, true));
+	[[20, 1], [22, channels], [32, channels * 2], [34, 16]].forEach(([p, v]) => out.setUint16(p, v, true));
+	let peak = 1;
+	for (let i = 0; i < count; i++) peak = Math.max(peak, Math.abs(view.getInt16(start + i * 2, true)));
+	const rise = rate * .001, fall = Math.min(frames * .5, rate * .04);
+	for (let i = 0; i < count; i++) {
+		const frame = Math.floor(i / channels), ends = Math.min(1, frame / rise, (frames - 1 - frame) / fall);
+		out.setInt16(44 + i * 2, view.getInt16(start + i * 2, true) / peak * 28000 * ends, true);
+	}
+	return out.buffer;
+}
+
 /** The table partmoor loads: the takes of one sound under one name, each sound at its level */
 export function soundBanks(files = soundFiles()) {
 	const banks = {};
 	for (const [name, {file}] of Object.entries(files)) {
-		if (file.startsWith('base/sfx/vehicle/')) continue;
+		if (file.startsWith('base/sfx/vehicle/') || Sources.includes(name)) continue;
 		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
 		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1, group: groupOf(bank)}).files.push(file);
 	}
@@ -137,6 +170,7 @@ export function soundBanks(files = soundFiles()) {
 async function loadFiles(sound, load) {
 	const table = soundBanks();
 	if (load) {
+		loadCuts(sound, load);
 		// steps, blows and wind first: the dead's voices are bigger and can come a moment later
 		const later = ([, {files}]) => files[0].includes('/zombie/');
 		for (const part of [Object.entries(table).filter(one => !later(one)), Object.entries(table).filter(later)]) {
@@ -156,6 +190,18 @@ async function loadFiles(sound, load) {
 		const {files} = await response.json();
 		await sound.load(table, path => `${LIBRARY}o/${files[path]}`);
 	} catch (e) { console.warn('Sound files are not available, making the sounds instead', e); }
+}
+
+/** The shots of CUTS, each piece a sound of its own */
+async function loadCuts(sound, load) {
+	for (const [bank, cuts] of Object.entries(CUTS)) {
+		const files = {};
+		await Promise.all(cuts.map(async ([name, from, seconds]) => {
+			try { files[`${name} ${from}`] = URL.createObjectURL(new Blob([cutWav(await load(`base/sfx/fight/${name}.wav`), from, seconds)], {type: 'audio/wav'})); } catch (e) { console.error(`No sound ${name}`, e); }
+		}));
+		await sound.load({[bank]: {files: Object.keys(files), volume: LEVELS[bank]}}, name => files[name]);
+		Object.values(files).forEach(url => URL.revokeObjectURL(url));
+	}
 }
 
 let micWanted = false;
@@ -181,7 +227,8 @@ function createMic(sound) {
 
 /** load: gives the bytes of a file of the library; with it nothing is made on the spot */
 export function createStreetSounds(load) {
-	const sound = Partmoor.createSound();
+	// a burst alone is eleven shots a second, and each may hit something
+	const sound = Partmoor.createSound({maxPerSecond: 40});
 	const mic = createMic(sound);
 	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
@@ -207,6 +254,11 @@ export function createStreetSounds(load) {
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`, takeOf(name)); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
+		/** one round of a burst, and what it went into: 'head', 'body' or null */
+		burst(hit) {
+			if (sound.has('smg')) sound.play('smg', {pitch: .04, volume: .9 + Math.random() * .1}); else this.fight('rifle');
+			if (hit) sound.play(hit === 'head' ? 'bullet_head' : 'bullet_body', {pitch: .08});
+		},
 		/** one of DOORS, or a recorded door */
 		door(name) { if (sound.has(name)) sound.play(name); else if (!load) for (const [make, numbers] of DOORS[name] ?? []) sound[make](numbers); },
 		/** a recorded sound at the player's own place */

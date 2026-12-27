@@ -29,6 +29,8 @@ interface HeldWeapon {
 	roughness: number;
 	/** The muzzle, for the flash */
 	muzzle?: Vector;
+	/** Where the empty cases come out */
+	port?: Vector;
 }
 
 const Weapons = 'styles/modern/lowpoly/weapons/';
@@ -42,7 +44,9 @@ export const HeldFiles: Record<ArmKind, HeldWeapon> = {
 	pistol: {file: `${Guns}service_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.15]},
 	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]},
 	worn_pistol: {file: `${Guns}worn_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.158]},
-	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]}
+	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]},
+	// stands in until the submachine gun has a model of its own (#571): then only this file and these numbers change
+	smg: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568], port: [-0.02, 0.085, 0.06]}
 };
 
 /** The middle of a closed fist, from the wrist */
@@ -93,7 +97,9 @@ const BlowShare = 0.24;
 type Hold = {rest: Pose; kick: number; rise: number; seconds: number};
 const PistolHold: Hold = {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 0]}, kick: 0.045, rise: 0.2, seconds: 0.32};
 const RifleHold: Hold = {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45};
-const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold};
+/** Small kicks, one after the other: each is over when the next round leaves (1 / smgRate) */
+const BurstHold: Hold = {rest: RifleHold.rest, kick: 0.022, rise: 0.022, seconds: 0.13};
+const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold, smg: BurstHold};
 const FlashSeconds = 0.07;
 
 export interface HeldPose {
@@ -103,6 +109,8 @@ export interface HeldPose {
 	/** 0 to 1 */
 	flash: number;
 	muzzle: Mat4 | null;
+	/** Where the empty cases come out, for a gun that shows them */
+	port?: Mat4;
 }
 
 const place = ({at, turn}: Pose): Mat4 => (
@@ -169,7 +177,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const left = isShort ?
 			// around the fingers of the other hand
 			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
-			kind === 'worn_carbine' ?
+			kind === 'worn_carbine' || kind === 'smg' ?
 				// around the upright grip under the front
 				hold([0, 0.005, 0.261], basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
 				// under the front, thumb along it
@@ -178,7 +186,8 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		return {
 			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' ? 'support' : 'grip'},
 			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
-			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle)
+			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle),
+			...(HeldFiles[kind].port ? {port: Mat4.translate(weapon, ...HeldFiles[kind].port)} : {})
 		};
 	}
 

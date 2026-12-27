@@ -654,6 +654,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.pitch += dy * sensitivity;
 	}
 
+	/** The thumb on the trigger turns the eyes too: the other one walks (#571) */
+	public dragView(dx: number, dy: number): void {
+		if (this.isEnabled) {
+			this.look(dx, dy, TouchSensitivity);
+		}
+	}
+
+	/** Radians, positive is up; nothing with reduced motion */
+	public liftView(angle: number): void {
+		if (!this.isMotionReduced) {
+			this.pitch -= angle;
+		}
+	}
+
 	private mouseMoveEvent(e: MouseEvent): void {
 		if (this.isEnabled && (this.isDragging || document.pointerLockElement === this.element)) {
 			this.look(e.movementX, e.movementY, MouseSensitivity);

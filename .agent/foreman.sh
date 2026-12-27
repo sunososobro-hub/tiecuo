@@ -23,7 +23,9 @@ jq -rn --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson 
   | ($d.workflow_runs|map(select(.status=="completed" and .conclusion!="cancelled"))|first) as $last
   | (if $last and $last.conclusion!="success" then ["部署失敗：\($last.html_url)"] else [] end) as $bad
   | ([$max-($run|length),2]|min) as $room
-  | if ($bad+$stuck+$pr|length)==0 and ($room<=0 or ($next|length)==0)
+  # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
+  | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready
+  | if ($bad+$stuck+$pr|length)==0 and ($room<=0 or ($ready|length)==0)
     then "STOP 正常：在跑 \($run|length)、排隊 \($next|length)"
     else "GO level \($level)，這輪最多再派 \([$room,0]|max) 個",
       $bad[], ($stuck[]|"卡住 "+line), ($pr[]|"PR 沒動 "+line), ($run[]|"在跑 "+line), ($next[]|"排隊 "+line)

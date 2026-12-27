@@ -558,8 +558,10 @@ $steel: rgba(30, 32, 36, 0.86);
 		padding-bottom: calc(10px + env(safe-area-inset-bottom));
 	}
 
-	// pushed to the bottom
+	// pushed to the bottom; a few entries spread over the room under the picture, more of them grow upwards (#562)
 	.entries {
+		justify-content: space-evenly;
+		min-height: 23vh;
 		margin-top: auto;
 		gap: 2px;
 	}

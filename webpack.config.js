@@ -84,6 +84,7 @@ module.exports = (env, argv) => ([{
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},

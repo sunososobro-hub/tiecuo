@@ -1,5 +1,6 @@
 import Mat4 from "~/lib/math/Mat4";
 import {ArmKind} from "~/lib/game/arms";
+import {getAimSway} from "~/lib/game/aim";
 import getHeldPose, {HeldPose} from "./heldWeapon";
 
 // How the two hands hang in front of the eyes and swing with the steps: the numbers of `createHands` in src/street/people.js
@@ -47,6 +48,8 @@ export default class HandPose {
 
 	/** The magazine is being changed */
 	public isReloading: boolean = false;
+	/** 0 at the hip, 1 along the sights */
+	public aim: number = 0;
 	private lowered: number = 0;
 
 	/** What the hands close around, null when they are empty */
@@ -64,14 +67,14 @@ export default class HandPose {
 			return null;
 		}
 
-		const size = this.swingSize;
+		const size = this.swingSize * getAimSway(this.aim);
 		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * ReloadDepth;
 
 		return getHeldPose(this.held, this.sinceBlow, [
 			Math.sin(this.swing / 2) * size * 0.012,
-			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05,
+			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05 * (1 - this.aim),
 			Math.sin(this.swing) * size * 0.012
-		], aspect);
+		], aspect, this.aim);
 	}
 
 	/**

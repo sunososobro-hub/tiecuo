@@ -193,10 +193,12 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 			}
 
 			const {x, y, z} = controls.personPosition;
-			const flash = context.systemManager.getSystem(HandsSystem).flash;
+			const {flash, isLiftingView} = context.systemManager.getSystem(HandsSystem);
+			// a burst lifts the eyes themselves (#571); pushed here too, eleven times a second, the picture would stay off the aim
+			const isShot = flash !== null && !isLiftingView;
 
 			camera.getWorldDirection(forward);
-			motion.update(deltaTime, x, z, Math.atan2(forward.z, forward.x), flash !== null, Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)));
+			motion.update(deltaTime, x, z, Math.atan2(forward.z, forward.x), isShot, Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)));
 
 			const isIndoors = controls.collision.isIndoors(x, z, y - EyeHeight);
 			// the sun's height: by night there is little to get used to

@@ -8,10 +8,10 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
-import getWalkFov, {getRunFov} from "~/app/controls/walkFov";
+import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {getSwitchedPitch, StandPitch, getBoom, BoomIndoors, BoomOutdoors} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -115,6 +115,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private bobOffset: number = 0;
 	/** Extra width of the view while running, in degrees */
 	private runFov: number = 0;
+	/** A swing pushes the view in a little, then lets go: fighting never switches the view (#377) */
+	private fightFov: number = 0;
 	/** A foot of the walking person came down in this frame: the footstep is heard then */
 	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -128,6 +130,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** 1 behind the shoulder, 0 through the eyes; glides over ViewSwitchSeconds when the view switches */
+	private viewBlend: number = 1;
 	/** Hides the loading world until the person stands at home */
 	private cover: HTMLElement = null;
 	private coverTime: number = 0;
@@ -180,10 +184,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** From behind the shoulder to the person's own eyes and back */
 	public toggleThirdPerson(): void {
+		// Only the target flips here; addBoom glides the camera and pitch over, so fighting
+		// does not jump-cut from behind the shoulder into the person's eyes
 		this.isThirdPerson = !this.isThirdPerson;
+	}
 
-		if (this.walkState === 'walking') {
-			this.pitch = getSwitchedPitch(this.pitch, this.isThirdPerson);
+	/** A blow was swung: push the view in a little, stay in the view the player chose */
+	public pushFightFov(): void {
+		if (!this.isMotionReduced) {
+			this.fightFov = FightPushFov;
 		}
 	}
 
@@ -423,7 +432,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** How far the camera is behind the person, 0 when looking through their eyes */
 	public get cameraDistance(): number {
-		return this.walkState === 'walking' && this.isThirdPerson ? this.boomDistance : 0;
+		return this.walkState === 'walking' ? this.boomDistance : 0;
 	}
 
 	private removeBoom(): void {
@@ -434,7 +443,21 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private addBoom(deltaTime: number): void {
-		if (this.walkState !== 'walking' || !this.isThirdPerson) {
+		if (this.walkState !== 'walking') {
+			this.boomDistance = 0;
+			this.viewBlend = this.isThirdPerson ? 1 : 0;
+			return;
+		}
+
+		const previousBlend = this.viewBlend;
+
+		// Even with reduced motion the camera glides: a jump-cut into the eyes
+		// is the jarring part, and the owner still saw one with the instant path
+		this.viewBlend = stepViewBlend(this.viewBlend, this.isThirdPerson, deltaTime);
+		// The look levels out as the camera comes in, by the same total the old instant switch used
+		this.pitch += (this.viewBlend - previousBlend) * StandPitch;
+
+		if (this.viewBlend === 0) {
 			this.boomDistance = 0;
 			return;
 		}
@@ -451,7 +474,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return (ground !== null && y < ground + CameraRadius) ||
 				(headroom !== null && y > headroom - CameraRadius) ||
 				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-		}, ceiling === null ? BoomOutdoors : BoomIndoors, this.boomDistance, deltaTime);
+		}, (ceiling === null ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;
@@ -877,14 +900,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
 	private updateFieldOfView(): void {
-		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov : 0;
+		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov : 0;
 
 		const isChanged = this.camera.minFov !== minFov;
 		this.camera.minFov = minFov;
 
 		// The window or the settings may change while standing by a wall
 		const near = this.walkState === 'walking' ?
-			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, this.isThirdPerson ? CameraRadius : BodyRadius) :
+			getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius + (CameraRadius - BodyRadius) * this.viewBlend) :
 			this.camera.near;
 
 		if (isChanged || this.camera.near !== near) {
@@ -898,6 +921,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;
 		this.runFov = 0;
+		this.fightFov = 0;
 		this.headBob.reset();
 		this.breath.reset();
 	}
@@ -948,11 +972,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			// Counted with reduced motion too, only the eyes stay level then
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			const breath = this.breath.update(moved, deltaTime, WalkSpeed, RunSpeed);
-			this.bobOffset = this.isMotionReduced || this.isThirdPerson ? 0 : bob + breath;
+			this.bobOffset = this.isMotionReduced ? 0 : (bob + breath) * (1 - this.viewBlend);
 			this.isFootfall = this.headBob.isFootfall;
 			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
 				0 :
 				getRunFov(moved / deltaTime, WalkSpeed, RunSpeed);
+			this.fightFov = stepFightFov(this.fightFov, deltaTime);
 		} else {
 			this.camera.position.x += this.velocity.x * deltaTime;
 			this.camera.position.y += this.velocity.y * deltaTime;

@@ -5,7 +5,7 @@ import {join} from 'path';
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
 jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
-jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin'}}}));
+jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin', trafficLight: 'x.glb'}}}));
 jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
 
 const URL = 'https://models.jovenven.com/';
@@ -106,5 +106,19 @@ describe('ModelLibrary', () => {
 		await library.loadRemote('styles/b.bin');
 
 		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.bin`);
+	});
+
+	it('takes size and sockets from the swapped model entry', async () => {
+		serve({
+			'v/main.json': {files: {'y.glb': 'y.glb'}},
+			'v/tiecuo/config.json': {models: {trafficLight: {path: 'y.glb', min: [-1, 0, -1], max: [1, 5, 1], sockets: {top: [[0, 5, 0, 0]]}}}}
+		});
+
+		library.connect();
+		await library.ready;
+
+		const box = library.getBoundingBox('trafficLight');
+		expect([box.min.x, box.max.y]).toEqual([-1, 5]);
+		expect(library.getSockets('trafficLight')).toEqual({top: [[0, 5, 0, 0]]});
 	});
 });

@@ -110,3 +110,78 @@
 		max-height: calc(100vh - 260px) !important;
 	}
 }
+
+// Hotbar slots: held item and swing as two glass squares
+.hands {
+	flex-direction: row !important;
+	gap: 8px !important;
+	min-width: 0;
+
+	> :global(.pm-dash-line) {
+		display: flex;
+		flex-direction: column;
+		min-width: 76px;
+		height: 64px;
+		padding: 0 10px;
+		gap: 4px;
+		white-space: nowrap;
+		border-radius: 12px;
+		background: rgba(20, 22, 26, 0.45);
+		backdrop-filter: blur(8px);
+		border: 1px solid rgba(255, 184, 77, 0.55);
+		justify-content: center;
+		text-align: center;
+	}
+
+	// The key sits under the words, not beside them: there is no room for both (#405)
+	> :global(.pm-dash-line) > :global(kbd) {
+		margin: 0;
+	}
+}
+
+// The compass strip at the top edge (#380): glass, amber notch, marks slide as one turns
+.compass {
+	position: fixed;
+	top: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(420px, 60vw);
+	height: 26px;
+	border-radius: 13px;
+	background: rgba(20, 22, 26, 0.45);
+	backdrop-filter: blur(8px);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	color: rgba(255, 255, 255, 0.85);
+	font-size: 13px;
+	line-height: 26px;
+	pointer-events: none;
+	z-index: 30;
+	overflow: hidden;
+
+	> span {
+		position: absolute;
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+}
+
+.compassNorth {
+	color: #ffb84d;
+	font-weight: 700;
+}
+
+.compassNotch {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 2px;
+	height: 8px;
+	margin-left: -1px;
+	background: #ffb84d;
+}
+
+@media (pointer: coarse), (max-width: 699px), (max-height: 520px) {
+	.compass {
+		display: none !important;
+	}
+}

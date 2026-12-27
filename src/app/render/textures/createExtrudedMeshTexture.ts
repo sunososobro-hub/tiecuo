@@ -28,14 +28,16 @@ export const ExtrudedLayers: string[] = [
 	'facadeTileWallDiffuse', 'facadeTileWallNormal', 'facadeTileWallMask', 'noGlow',
 	'facadeTileWindowDiffuse', 'facadeTileWindowNormal', 'facadeTileWindowMask', 'window1Glow',
 	'facadePebbleWallDiffuse', 'facadePebbleWallNormal', 'facadePebbleWallMask', 'noGlow',
-	'facadePebbleWindowDiffuse', 'facadePebbleWindowNormal', 'facadePebbleWindowMask', 'window1Glow'
+	'facadePebbleWindowDiffuse', 'facadePebbleWindowNormal', 'facadePebbleWindowMask', 'window1Glow',
+	'facadeStoneWallDiffuse', 'facadeStoneWallNormal', 'facadeStoneWallMask', 'noGlow',
+	'facadeStoneWindowDiffuse', 'facadeStoneWindowNormal', 'facadeStoneWindowMask', 'window1Glow'
 ];
 
 export default function createExtrudedMeshTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
 	return createLazyTexture2DArray(renderer, {
 		width: 512,
 		height: 512,
-		depth: 25 * 4,
+		depth: 27 * 4,
 		anisotropy: 16,
 		minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 		magFilter: RendererTypes.MagFilter.Linear,

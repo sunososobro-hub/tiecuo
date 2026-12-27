@@ -1165,6 +1165,11 @@ export default class VectorAreaHandler implements Handler {
 				wall: ExtrudedTextures.FacadePebbleWall,
 				window: ExtrudedTextures.FacadePebbleWindow,
 				width: 4
+			},
+			stone: {
+				wall: ExtrudedTextures.FacadeStoneWall,
+				window: ExtrudedTextures.FacadeStoneWindow,
+				width: 4
 			}
 		};
 

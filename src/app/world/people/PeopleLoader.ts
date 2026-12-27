@@ -4,6 +4,7 @@ import {bakePose, readMotions} from "./bakePeople";
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
 import readPerson, {dye, Person} from "./readPerson";
+import {coverBody, fitOutfit} from "./outfit";
 import {Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
@@ -17,6 +18,9 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 /** Bite, cut, scratch and bandage on one picture (`armWear.ts`) */
 const Wounds = 'base/textures/skin/wounds.webp';
+/** The same picture with masks / dead skin, made by meshmoor tools/people/skins.py (#330) */
+const Masked = Data + 'people_masked.webp';
+const Dead = Data + 'people_dead.webp';
 /** How many different people there are on the street */
 const Looks = 16;
 const Level = 1;
@@ -83,6 +87,8 @@ export interface HeroBody extends Fine {
 	tall?: number;
 	/** Metres, when it is known */
 	height?: number;
+	/** Clothes over the body, moved by the same bones (#429); drawn however far off */
+	outfit?: Fine & {mesh: PartmoorPerson['mesh']; picture: ImageBitmap};
 }
 
 export interface PeopleBodies {
@@ -156,6 +162,25 @@ async function fetchPeopleFiles(onProgress?: (share: number) => void): Promise<P
 		maker: Partmoor.createPeople({male, female}),
 		picture: await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {premultiplyAlpha: 'none'})
 	};
+}
+
+/** Masked and dead pictures from the library; the plain picture stands in until they are there */
+export async function loadSkinPictures(picture: ImageBitmap): Promise<{masked: ImageBitmap; dead: ImageBitmap}> {
+	const load = async (path: string): Promise<ImageBitmap> => {
+		try {
+			const file = await ModelLibrary.loadRemote(path, true);
+
+			return await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
+		} catch (e) {
+			console.warn(`No ${path} in the model library yet, using the plain picture`, e);
+
+			return picture;
+		}
+	};
+
+	const [masked, dead] = await Promise.all([load(Masked), load(Dead)]);
+
+	return {masked, dead};
 }
 
 async function loadWounds(): Promise<ImageBitmap | null> {
@@ -317,8 +342,27 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 	return bodies;
 }
 
+/** In the outfit of `characters.ts`; as they are when the library cannot give it */
+async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promise<T> {
+	try {
+		const {person, bitmaps: [picture, relief, surface]} = await openPerson(characters.outfit, PictureSize);
+		const [mesh, ...farther] = person.levels.map(level => fitOutfit(level, person.bones, body.bones, body.weight ?? 0));
+		const cover = (source: PartmoorPerson['mesh']): PartmoorPerson['mesh'] => coverBody(source, body.bones);
+
+		return {...body, mesh: cover(body.mesh), farther: body.farther?.map(cover), outfit: {mesh, farther, picture, relief, surface}};
+	} catch (e) {
+		console.warn('The player keeps their own clothes', e);
+
+		return body;
+	}
+}
+
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
+	return dressHero(await loadBareHero(who));
+}
+
+async function loadBareHero(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
 	try {
 		const model = await loadModelHero(who ?? FirstWho);
 

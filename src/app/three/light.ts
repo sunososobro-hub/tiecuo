@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
-import '../../../partmoor/outdoor.js';
 import SystemManager from "~/app/SystemManager";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
@@ -10,6 +9,8 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
+import type {Outdoor} from "~/app/three/outdoor";
+import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
@@ -26,13 +27,8 @@ export default class MapLight {
 	public readonly skyLight: any = new THREE.HemisphereLight();
 	/** 0 clear sky, 1 overcast. There is no weather yet: `?cloud=1` in the address */
 	public clouds: number = 0;
-	private readonly outdoor: any = Partmoor.createOutdoorLight(THREE, TSL, {
-		sun: this.sun,
-		moon: Moon,
-		keys: Partmoor.OUTDOOR_KEYS.map((key: {el: number; fill: number[]}) => {
-			return {...key, fill: key.fill.map(v => v * (AllAround[key.el] ?? 1))};
-		})
-	});
+	private readonly renderer: any;
+	private readonly outdoor: any;
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
@@ -44,13 +40,23 @@ export default class MapLight {
 
 	private readonly finish: any;
 
-	public constructor(renderer: any, scene: any, camera: any) {
+	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
+		this.outdoor = createOutdoorLight(THREE, TSL, {
+			sun: this.sun,
+			moon: Moon.map(v => v * Tuning.light.moon),
+			keys: OUTDOOR_KEYS.map((key: {el: number; fill: number[]}) => {
+				const over = LightKeys.find(k => k.el === key.el);
+				const merged = {...key, ...(over ?? {})};
+				return {...merged, fill: (merged.fill ?? key.fill).map((v: number) => v * (AllAround[key.el] ?? 1))};
+			})
+		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;
 		scene.fogNode = this.outdoor.airNode;
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;
+		this.renderer = renderer;
 		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
 		this.clouds = THREE.MathUtils.clamp(Number(new URLSearchParams(location.search).get('cloud')) || 0, 0, 1);
 	}
@@ -106,8 +112,15 @@ export default class MapLight {
 			toSun: this.toSun.set(-sunDirection.x, -sunDirection.y, -sunDirection.z),
 			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
 			ground: this.groundHeight,
-			clouds: this.clouds
+			clouds: this.clouds,
+			mist: Tuning.light.mist
 		});
+
+		// the usual values of the moment, times what the config asks for
+		this.outdoor.uniforms.air.value *= Tuning.light.haze;
+		this.renderer.toneMappingExposure *= Tuning.light.exposure;
+		this.sun.intensity *= Tuning.light.sun;
+		if (this.outdoor.fill) this.outdoor.fill.intensity = (this.outdoor.fill.intensity ?? 1) * Tuning.light.fill;
 
 		this.sun.target.position.copy(position);
 		this.sun.position.copy(position).addScaledVector(this.outdoor.toLight, SunDistance);

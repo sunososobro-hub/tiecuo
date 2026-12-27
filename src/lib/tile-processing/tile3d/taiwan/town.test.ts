@@ -122,6 +122,25 @@ describe('Taiwan town', () => {
 		expect(build(grid, town).some(f => f.instanceType === 'wire')).toBe(false);
 	});
 
+	it('should leave no wire behind when its pole is left out for being at the road', () => {
+		// Paving wider than the road as drawn, over part of the town: the poles there are left out
+		const shape: any = {getDepth: (x: number): number => x < 300 ? 1 : -10};
+		const handler = new TaiwanTownHandler(
+			{nodes: [], polylines: grid, areas: town} as VectorFeatureCollection, 54821, 28082, false, [], shape
+		);
+		handler.setMercatorScale(1);
+		const request = handler.getRequestedHeightPositions();
+		// Ground well above sea level
+		request.callback(new Float64Array(request.positions.length / 2).fill(10));
+		const wires = (<Tile3DInstance[]>handler.getFeatures()).filter(f => f.instanceType === 'wire');
+
+		expect(wires.length).toBeGreaterThan(0);
+
+		for (const {y} of wires) {
+			expect(y).toBeCloseTo(19.01, 1);
+		}
+	});
+
 	it('should park scooters by houses, off roads, out of walls and in mixed colors', () => {
 		const shops = Array.from({length: 64}, (_, i) => building(40 + (i % 8) * 75 + 4.5, 40 + Math.floor(i / 8) * 75 + 6, 60));
 		const all = <Tile3DInstance[]>buildAll(grid, shops, x => x, false, [54821, 28082]).filter(f => f.type === 'instance');

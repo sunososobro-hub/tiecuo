@@ -4,7 +4,8 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import buildRoom, {RoomModels, Surface, SurfaceName} from "~/app/three/roomMesh";
+import buildRoom, {joinSurfaces, RoomModels, RoomSurfaces, Surface, SurfaceName} from "~/app/three/roomMesh";
+import type {RoomShell} from "~/app/world/interiors/roomShell";
 
 // What one sees inside the opened ground floors (#194): walls, floor and ceiling with pictures from the model
 // library, and its windows, door frames, skirting boards and lamps. The rooms light themselves: the sun and the sky do
@@ -24,6 +25,14 @@ const ModelFiles: Record<keyof RoomModels, string> = {
 };
 /** A library that did not answer is asked again after this long */
 const RetrySeconds = 30;
+
+interface Rooms {
+	group: any;
+	meshes: any[];
+	/** What the meshes show */
+	shells: RoomShell[];
+	isBuilding: boolean;
+}
 
 interface Library {
 	models: RoomModels;
@@ -59,7 +68,9 @@ async function loadLibrary(): Promise<Library> {
 
 export default function createInteriors(context: ThreeContext): ThreePart {
 	const {systemManager, view} = context;
-	const groups: Map<Tile, {group: any; meshes: any[]; count: number}> = new Map();
+	const groups: Map<Tile, Rooms> = new Map();
+	/** A room never changes: its light is worked out once, however many doors open beside it (#365) */
+	const built: WeakMap<RoomShell, RoomSurfaces> = new WeakMap();
 	let library: Library = null;
 	let materials: Record<SurfaceName, any> = null;
 	let isLoading = false;
@@ -83,12 +94,12 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		}).finally(() => isLoading = false);
 	}
 
-	function createMesh({position, uv, color}: Surface, material: any): any {
+	function createMesh({position, uv, color}: Record<keyof Surface, Float32Array>, material: any): any {
 		const geometry = new THREE.BufferGeometry();
 
-		geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-		geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+		geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
 
 		const mesh = new THREE.Mesh(geometry, material);
 
@@ -97,7 +108,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		return mesh;
 	}
 
-	function clear(entry: {group: any; meshes: any[]}): void {
+	function clear(entry: Rooms): void {
 		for (const mesh of entry.meshes) {
 			entry.group.remove(mesh);
 			mesh.geometry.dispose();
@@ -106,13 +117,28 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		entry.meshes = [];
 	}
 
-	function rebuild(tile: Tile, entry: {group: any; meshes: any[]; count: number}): void {
+	const getShells = (tile: Tile): RoomShell[] => tile.interiors.map(i => i.shell).filter(Boolean);
+	const isShown = (shells: RoomShell[], entry: Rooms): boolean => (
+		shells.length === entry.shells.length && shells.every((shell, i) => shell === entry.shells[i])
+	);
+
+	/** Of the rooms that are not worked out yet the one nearest to the camera */
+	function getNext(tile: Tile): RoomShell {
+		const {x, z} = systemManager.getSystem(SceneSystem).objects.camera.position;
+		const getDistance = ({floor: [[[fx, fz]]]}: RoomShell): number => Math.hypot(tile.position.x + fx - x, tile.position.z + fz - z);
+
+		return getShells(tile).filter(shell => !built.has(shell)).sort((a, b) => getDistance(a) - getDistance(b))[0];
+	}
+
+	function show(entry: Rooms, shells: RoomShell[]): void {
+		const rooms = shells.map(shell => built.get(shell));
+
 		clear(entry);
-		entry.count = tile.interiors.length;
+		entry.shells = shells;
 
-		const surfaces = buildRoom(tile.interiors.map(i => i.shell).filter(Boolean), library.models);
+		for (const name of Object.keys(materials) as SurfaceName[]) {
+			const surface = joinSurfaces(rooms, name);
 
-		for (const [name, surface] of Object.entries(surfaces) as [SurfaceName, Surface][]) {
 			if (surface.position.length) {
 				const mesh = createMesh(surface, materials[name]);
 
@@ -123,14 +149,27 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		}
 	}
 
+	/** Among the work of the frames, one room after the other. More doors may open meanwhile */
+	function *rebuild(tile: Tile, entry: Rooms): Generator<void> {
+		for (let shell = getNext(tile); shell; shell = getNext(tile)) {
+			built.set(shell, yield* buildRoom(shell, library.models));
+			show(entry, getShells(tile).filter(s => built.has(s)));
+			yield;
+		}
+
+		show(entry, getShells(tile));
+		entry.isBuilding = false;
+	}
+
 	return {
 		addTile(tile: Tile, group: any): void {
-			groups.set(tile, {group, meshes: [], count: 0});
+			groups.set(tile, {group, meshes: [], shells: [], isBuilding: false});
 		},
 		removeTile(tile: Tile): void {
 			const entry = groups.get(tile);
 
 			if (entry) {
+				context.work.drop(entry);
 				clear(entry);
 				groups.delete(tile);
 			}
@@ -152,12 +191,13 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			for (const tile of systemManager.getSystem(SceneSystem).objects.tiles) {
 				const entry = groups.get(tile);
 
-				if (!entry || tile.interiors.length === entry.count) {
+				if (!entry || entry.isBuilding || isShown(getShells(tile), entry)) {
 					continue;
 				}
 
 				if (library) {
-					rebuild(tile, entry);
+					entry.isBuilding = true;
+					context.work.add(() => rebuild(tile, entry), {key: entry});
 				} else if (!isLoading && wait <= 0) {
 					load();
 				}

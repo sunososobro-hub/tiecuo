@@ -62,11 +62,27 @@ const SinkDepth = 0.6;
 /** The part of the fall in the motion `Turn`, which goes on with getting up again */
 const Fall = {from: 0.05, to: 0.3, hold: true, fade: 0.12};
 const SlopeReach = 0.4;
+/** Clothes tints of the dead (#406), multiplied into the vertex colours: muted, dirty, none the same twice in a group */
+const DeadTintColors: [number, number, number][] = [
+	[1, 1, 1], [0.55, 0.62, 0.85], [0.85, 0.55, 0.5], [0.55, 0.75, 0.55],
+	[0.9, 0.8, 0.5], [0.65, 0.55, 0.8], [0.5, 0.7, 0.75], [0.8, 0.65, 0.55]
+];
 
 /**
  * Who is on the street and how they move, for the new engine: every person has bones, posed anew all the time (partmoor's `motion`),
  * instead of a round of still pictures. The rules of the game say who is where; `src/app/three/people.ts` draws `shown`.
  */
+/** The vertex colours under one tint */
+const tinted = (color: Float32Array, tint: [number, number, number]): Float32Array => {
+	const out = color.slice();
+
+	for (let i = 0; i < out.length; i++) {
+		out[i] *= tint[i % 3];
+	}
+
+	return out;
+};
+
 export default class Cast {
 	/** Everybody of this frame */
 	public shown: Role[] = [];
@@ -144,8 +160,8 @@ export default class Cast {
 	}
 
 	/** @param wait seconds until it can bite again: when that starts anew without a blow, it has just bitten */
-	public putDead(who: object, look: number, place: Place, wait: number, hits: number, goal: Eye | null): void {
-		const role = this.put(who, 'dead', this.people.models[look], 'dead', look, place);
+	public putDead(who: object, look: number, place: Place, wait: number, hits: number, goal: Eye | null, tint: number = 0): void {
+		const role = this.put(who, 'dead', this.people.models[look], `dead ${tint}`, look, place);
 
 		if (wait > (role.wait ?? wait) + 0.5 && hits === role.hits) {
 			role.man.play('ZBite', {legs: false, fade: 0.1});
@@ -163,7 +179,9 @@ export default class Cast {
 
 	/** The player's own body */
 	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
-		this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+
+		role.worn = hero?.outfit;
 	}
 
 	/** One of the dead is struck down: it falls over and stays there for a while */
@@ -281,11 +299,13 @@ export default class Cast {
 			const isCareful = clothes.startsWith('careful');
 			const worn = clothes.endsWith(' sleeved') && 'sleeved' in body ? body.sleeved : body;
 
+			const tint = clothes.startsWith('dead ') ? DeadTintColors[Number(clothes.slice(5)) % DeadTintColors.length] : null;
+
 			costume = {
 				mesh: worn.mesh,
-				color: isCareful ? (worn as PersonBody).gloved : undefined,
+				color: isCareful ? (worn as PersonBody).gloved : tint && worn.mesh.color ? tinted(worn.mesh.color, tint) : undefined,
 				picture: 'picture' in body ? body.picture :
-					isCareful ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture,
+					isCareful ? this.masked : clothes.startsWith('dead') ? this.deadPicture : this.people.picture,
 				...('relief' in body ? {farther: body.farther, relief: body.relief, surface: body.surface} : {})
 			};
 			this.costumes.set(key, costume);

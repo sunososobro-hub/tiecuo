@@ -13,6 +13,9 @@ export interface Surface {
 	color: number[];
 }
 
+/** What a room is drawn with, one surface for each material */
+export type RoomSurfaces = Record<SurfaceName, Surface>;
+
 export interface RoomModels {
 	skirting: GLBGeometry;
 	doorFrame: GLBGeometry;
@@ -24,17 +27,19 @@ export interface RoomModels {
 const [DoorModelWidth, DoorModelHeight] = [1.4, 2.4];
 const [WindowModelWidth, WindowModelHeight, WindowModelBack] = [1.2, 1.4, 0.19];
 
-const WallColors = [0xF6EBD2, 0xFBF8F0, 0xF5DFA8, 0xD3E6CC, 0xF5DCC8, 0xD2E2EC];
+const WallColors = [0xD8C6A4, 0xDCD4C2, 0xD6BC8A, 0xB4C4AC, 0xD6BCA4, 0xAEC2D2];
 const WoodColors = [0xFFFFFF, 0xD8C0A8, 0xFFF2DC];
 const TileColors = [0xFFFFFF, 0xE8E4DC, 0xF2D9C4, 0xD5DDD8];
 const TrimColors = [0x8A6A4C, 0x6E5540, 0x9A9488, 0xC9B79C];
-const CeilingColor = 0xFFFFFF;
+const CeilingColor = 0xCFC8BA;
 const WoodShare = 0.4;
-const SkyColor = 0xC4DDF0;
+const SkyColor = 0x9DB8CC;
 
 /** How fine the surfaces are cut, so that the light can change across them. Meters */
 const Cell = 0.8;
 const LampSpacing = 4;
+/** Triangles of a floor between two pauses */
+const TrianglesPerStep = 32;
 /** Meters one picture covers */
 const PictureMeters = {wall: 2, wood: 1.5, tile: 2.4};
 
@@ -131,7 +136,7 @@ export function cutWall(length: number, bottom: number, top: number, holes: {fro
 	return pieces;
 }
 
-function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, models: RoomModels): void {
+function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels): Generator<void> {
 	const {walls, floor, ceiling, floorHeight, ceilingHeight, openings, unit} = shell;
 	const colors = getRoomColors(shell.seed);
 	const lamps = getLamps(floor, unit);
@@ -199,7 +204,7 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 					if (target === 'glass') {
 						colors.push(rgb(SkyColor));
 					} else if (target === 'bright') {
-						colors.push([1.6, 1.55, 1.4]);
+						colors.push([1.15, 1.1, 1.0]);
 					} else {
 						const base = model.tint[index] ? tint : [0, 1, 2].map(k => model.color[index * 3 + k]);
 
@@ -212,11 +217,11 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 		}
 	}
 
-	walls.forEach((wall, index) => {
+	for (const [index, wall] of walls.entries()) {
 		const {length, at} = alongOf(wall);
 
 		if (length < 0.05) {
-			return;
+			continue;
 		}
 
 		const holes = openings.filter(o => o.wall === index);
@@ -239,7 +244,8 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 						const [x, , z] = points[k];
 						const meets = Math.min(s, length - s, Math.min(y - floorHeight, ceilingHeight - y) + 0.25 * unit);
 
-						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit));
+						const grime = 0.72 + 0.28 * Math.min(1, (y - floorHeight) / (0.9 * unit)) + 0.05 * Math.sin(s * 12.9898 + y * 78.233);
+						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit) * grime);
 					});
 
 					for (const corner of [[0, 1, 2], [0, 2, 3]]) {
@@ -285,13 +291,17 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 				place(models.window, at(s, bottom, (WindowModelBack + 0.012) * unit), right, inward, scale, colors.trim, 1);
 			}
 		}
-	});
+
+		yield;
+	}
 
 	// The floor and the ceiling, cut small
-	function cover(triangles: number[][][], y: number, up: number, name: SurfaceName, color: number, meters: number): void {
+	function *cover(triangles: number[][][], y: number, up: number, name: SurfaceName, color: number, meters: number): Generator<void> {
 		const tint = rgb(color);
+		const waiting = [...triangles];
 
-		const cut = (a: number[], b: number[], c: number[]): void => {
+		for (let done = 0; waiting.length > 0;) {
+			const [a, b, c] = waiting.pop();
 			const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]].reduce((long, side) => (
 				Math.hypot(side[1][0] - side[0][0], side[1][1] - side[0][1]) >
 				Math.hypot(long[1][0] - long[0][0], long[1][1] - long[0][1]) ? side : long
@@ -300,9 +310,8 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 			if (Math.hypot(q[0] - p[0], q[1] - p[1]) > Cell * 1.5 * unit) {
 				const middle = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
 
-				cut(p, middle, r);
-				cut(middle, q, r);
-				return;
+				waiting.push([p, middle, r], [middle, q, r]);
+				continue;
 			}
 
 			const corners = [a, b, c];
@@ -317,17 +326,17 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 				name, corners.map(([x, z]) => [x, y, z]), corners.map(([x, z]) => [x / (meters * unit), z / (meters * unit)]),
 				shaded, [0, up, 0]
 			);
-		};
 
-		for (const [a, b, c] of triangles) {
-			cut(a, b, c);
+			if (++done % TrianglesPerStep === 0) {
+				yield;
+			}
 		}
 	}
 
 	const floorName = colors.isWood ? 'wood' : 'tile';
 
-	cover(floor, floorHeight + 0.006 * unit, 1, floorName, colors.floor, PictureMeters[floorName]);
-	cover(ceiling, ceilingHeight - 0.006 * unit, -1, 'wall', CeilingColor, PictureMeters.wall);
+	yield* cover(floor, floorHeight + 0.006 * unit, 1, floorName, colors.floor, PictureMeters[floorName]);
+	yield* cover(ceiling, ceilingHeight - 0.006 * unit, -1, 'wall', CeilingColor, PictureMeters.wall);
 
 	if (shell.hasLamps) {
 		for (const [x, z] of lamps) {
@@ -336,13 +345,29 @@ function addRoom(surfaces: Record<SurfaceName, Surface>, shell: RoomShell, model
 	}
 }
 
-export default function buildRoom(shells: RoomShell[], models: RoomModels): Record<SurfaceName, Surface> {
+/** One room, in steps of a millisecond or so: that of a big shop takes a few hundred of them (#365) */
+export default function *buildRoom(shell: RoomShell, models: RoomModels): Generator<void, RoomSurfaces> {
 	const names: SurfaceName[] = ['wall', 'wood', 'tile', 'plain', 'glass', 'bright'];
-	const surfaces = Object.fromEntries(names.map(name => [name, {position: [], uv: [], color: []}])) as Record<SurfaceName, Surface>;
+	const surfaces = Object.fromEntries(names.map(name => [name, {position: [], uv: [], color: []}])) as unknown as RoomSurfaces;
 
-	for (const shell of shells) {
-		addRoom(surfaces, shell, models);
-	}
+	yield* addRoom(surfaces, shell, models);
 
 	return surfaces;
+}
+
+/** The surfaces of many rooms as one */
+export function joinSurfaces(rooms: RoomSurfaces[], name: SurfaceName): Record<keyof Surface, Float32Array> {
+	const join = (key: keyof Surface): Float32Array => {
+		const joined = new Float32Array(rooms.reduce((sum, room) => sum + room[name][key].length, 0));
+		let at = 0;
+
+		for (const room of rooms) {
+			joined.set(room[name][key], at);
+			at += room[name][key].length;
+		}
+
+		return joined;
+	};
+
+	return {position: join('position'), uv: join('uv'), color: join('color')};
 }

@@ -7,6 +7,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+import {applyMaterials, applyTuning} from "~/lib/game/tuning";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -50,19 +51,24 @@ export default new class ModelLibrary {
 	private files: Record<string, string> = {};
 	/** Files swapped by the list on R2: the usual path in the library to the one to use instead */
 	private swaps: Record<string, string> = {};
+	/** Size and sockets that come with a swapped model, by code name: they follow the model, not the slot (#348) */
+	private swappedShape: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
 	public ready: Promise<void> = Promise.resolve();
+	/** The config on R2 has come or been given up on: `Tuning` holds what it says */
+	public tuned: Promise<void> = Promise.resolve();
 
 	public connect(): void {
-		this.ready = Promise.all([
-			this.fetchFileList().catch(e => {
-				console.error('Model library is not available, using bundled copies of everything', e);
-			}),
-			this.fetchSwaps().catch(e => {
-				console.warn('No list of swapped models, using the usual ones', e);
-			})
-		]).then(() => undefined);
+		// the list is asked for first, as before
+		const list = this.fetchFileList().catch(e => {
+			console.error('Model library is not available, using bundled copies of everything', e);
+		});
+
+		this.tuned = this.fetchSwaps().catch(e => {
+			console.warn('No config on R2, using the usual models and numbers', e);
+		});
+		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
 
 	public getImageNames(): string[] {
@@ -104,18 +110,32 @@ export default new class ModelLibrary {
 	}
 
 	public getBoundingBox(name: string): AABB3D {
-		const {min, max} = Models[name];
+		const shape = this.swappedShape[name];
+		const min = shape?.min ?? Models[name].min;
+		const max = shape?.max ?? Models[name].max;
 
 		return new AABB3D(new Vec3(min[0], min[1], min[2]), new Vec3(max[0], max[1], max[2]));
 	}
 
-	public async loadModel(name: string): Promise<GLBGeometry> {
-		return this.loadFile(Models[name], name);
+	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
+	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		const file = Models[name];
+
+		if (level !== 'near') {
+			await this.ready;
+			const path = file.path.replace(/\.glb$/, `_${level}.glb`);
+
+			if (this.files[path]) {
+				return ModelLibrary.loadFirst([`${LibraryURL}o/${this.files[path]}`, ...this.getURLs(file)], name, parseGLB);
+			}
+		}
+
+		return this.loadFile(file, name);
 	}
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
 	public getSockets(name: string): Record<string, number[][]> {
-		return Models[name].sockets ?? {};
+		return this.swappedShape[name]?.sockets ?? Models[name].sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {
@@ -195,13 +215,23 @@ export default new class ModelLibrary {
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model */
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, or a number under `tuning` or `materials` */
 	private async fetchSwaps(): Promise<void> {
-		const {models} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, tuning, materials} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
-		for (const [name, path] of Object.entries(models as Record<string, string>)) {
-			if (Slots[name] && Slots[name] !== path) {
+		applyTuning(tuning);
+		applyMaterials(materials);
+
+		// An entry is a path, or {path, min, max, sockets} when the swapped model's size or mounts differ
+		for (const [name, entry] of Object.entries(models as Record<string, any>)) {
+			const path = typeof entry === 'string' ? entry : entry?.path;
+
+			if (Slots[name] && path && Slots[name] !== path) {
 				this.swaps[Slots[name]] = path;
+
+				if (typeof entry === 'object') {
+					this.swappedShape[name] = entry;
+				}
 			}
 		}
 	}

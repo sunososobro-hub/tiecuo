@@ -341,16 +341,6 @@ declare const Partmoor: {
 		readonly kind: 'computer' | 'upright' | 'sideways';
 		destroy(): void;
 	};
-	createTiming(options: {title: string; label?: () => string; extra?: () => string}): {
-		/** Browser time in milliseconds, null while paused */
-		frame(now: number | null): void;
-		part<T>(name: string, work: () => T): T;
-		stats(): {fps: number; longest: number; hitches: number; parts: Record<string, number>};
-		text(): string;
-		reset(): void;
-		/** The three.js renderer, for the number of draw calls and new shaders */
-		renderer: any;
-	};
 	copyText(text: string): Promise<boolean>;
 	createQuality(options: {
 		maxLevel: number;

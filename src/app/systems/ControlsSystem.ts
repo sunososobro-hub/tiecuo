@@ -10,6 +10,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
+import type {DriveInput} from "~/lib/game/phoneControls";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
@@ -392,9 +393,25 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.dragView(dx, dy);
 	}
 
-	/** The gun climbs, and comes down again: radians, positive is up */
-	public liftView(angle: number): void {
-		this.freeNavigator?.liftView(angle);
+	/** The gun climbs, and comes down again: radians, positive is up and to the right */
+	public liftView(up: number, right: number = 0): void {
+		this.freeNavigator?.liftView(up, right);
+	}
+
+	/** Along the sights or not, and how far one has got with it, 0 to 1 (#567) */
+	public setAim(isAiming: boolean, share: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.setAiming(isAiming);
+			this.freeNavigator.aim = share;
+		}
+	}
+
+	public get isRunKeyDown(): boolean {
+		return this.freeNavigator?.isRunKeyDown ?? false;
+	}
+
+	public get isCrouching(): boolean {
+		return this.freeNavigator?.isCrouching() ?? false;
 	}
 
 	public playReload(seconds: number): void {
@@ -535,6 +552,22 @@ export default class ControlsSystem extends System {
 
 	public toggleThirdPerson(): void {
 		this.freeNavigator?.toggleThirdPerson();
+	}
+
+	/** The pedals and arrows of a phone (#573); null when there are none */
+	public setPads(pads: DriveInput | null): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.pads = pads;
+		}
+	}
+
+	/** The left thumb is on the picture, or its run goes on by itself */
+	public get isStickUsed(): boolean {
+		return this.freeNavigator?.isStickUsed ?? false;
+	}
+
+	public get isCrouchToggled(): boolean {
+		return this.freeNavigator?.isCrouchToggled ?? false;
 	}
 
 	public setCrouchToggled(value: boolean): void {

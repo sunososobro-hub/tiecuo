@@ -288,6 +288,20 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 }
 
+.computerHint {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 10px;
+	font-size: 13px;
+	text-shadow: 0 1px 4px #000;
+}
+
+.menu .computerHint button {
+	padding: 4px 12px;
+	font-size: 13px;
+}
+
 .choose {
 	position: absolute;
 	inset: 0;

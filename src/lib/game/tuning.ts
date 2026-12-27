@@ -36,6 +36,13 @@ const Ranges = {
 		smgBloom: [0.035, 0, 0.3],
 		smgClimb: [0.05, 0, 0.5],
 		smgSettle: [0.4, 0.05, 5],
+		// looking along the sights (#567): how fast it is reached (1/s); of the usual, the view's height, turning and
+		// walking; radians a round is still off
+		aimRate: [10, 1, 60],
+		aimFov: [0.53, 0.2, 1],
+		aimTurn: [0.45, 0.1, 1],
+		aimWalk: [0.55, 0.1, 1],
+		aimSpread: [0.0006, 0, 0.1],
 		// being taken hold of and bitten (#543)
 		lungeSeconds: [0.6, 0.1, 3],
 		struggleSeconds: [3, 0.5, 15],

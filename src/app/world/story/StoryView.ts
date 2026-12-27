@@ -84,7 +84,7 @@ export default class StoryView {
 	private readonly hitMark = StoryView.box('left:50%;top:50%;transform:translate(-50%,-22px);padding:0;font:700 26px/44px sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 2px #000');
 
 	/** What is in the hands and how many rounds are left (#532) */
-	private readonly ammo = StoryView.box('left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);padding:4px 12px;background:rgba(20,17,13,.72);color:#e8e0d0;width:max-content;max-width:calc(100vw - 440px);min-width:120px;text-align:center');
+	private readonly ammo = StoryView.box('left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);padding:4px 12px;background:rgba(20,17,13,.72);color:#e8e0d0;width:max-content;max-width:calc(100vw - 300px);min-width:120px;text-align:center');
 
 	public constructor() {
 		this.ammo.className = 'story-ammo';

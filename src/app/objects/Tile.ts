@@ -75,6 +75,7 @@ export default class Tile extends Object3D {
 	public interiorMesh: TileExtrudedMesh;
 	public readonly interiors: OpenedBuilding[] = [];
 	private readonly openedBuildings: Set<number> = new Set();
+	private isChangingInteriors: boolean = false;
 	/** What is left of the buildings that have a shop in them (#243), three vertices per triangle. Drawn with the interiors */
 	public readonly cutBuildings: Map<number, Vertex[]> = new Map();
 	/** The shops, for walking into them: nine numbers per triangle, in tile coordinates */
@@ -321,7 +322,23 @@ export default class Tile extends Object3D {
 		}
 	}
 
+	/** Several changes to the interiors and cuts, with one new mesh at the end instead of one for each */
+	public changeInteriors(change: () => void): void {
+		this.isChangingInteriors = true;
+
+		try {
+			change();
+		} finally {
+			this.isChangingInteriors = false;
+			this.updateInteriorMesh();
+		}
+	}
+
 	private updateInteriorMesh(): void {
+		if (this.isChangingInteriors) {
+			return;
+		}
+
 		const parts = [...this.interiors.map(i => i.vertices), ...this.cutBuildings.values()];
 		const count = parts.reduce((sum, vertices) => sum + vertices.length, 0);
 		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
@@ -398,6 +415,11 @@ export default class Tile extends Object3D {
 
 	public isBuildingVisible(id: number): boolean {
 		return this.buildingVisibilityMap.get(id);
+	}
+
+	/** Not left to another tile: solid, opened or cut */
+	public isDrawnHere(id: number): boolean {
+		return this.isBuildingVisible(id) || this.openedBuildings.has(id) || this.cutBuildings.has(id);
 	}
 
 	public dispose(): void  {

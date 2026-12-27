@@ -239,6 +239,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.walkState = 'landing';
 	}
 
+	/** Moves the walking person to the street at this point, at once. Stays put where there is no room */
+	public stepTo(x: number, z: number): void {
+		this.removeBoom();
+		this.standAt(x, z);
+	}
+
 	/** Opened from an address: nothing is loaded yet, so it waits longer for the map than a walk from the sky */
 	public walkToLink(x: number, z: number, yaw: number): void {
 		this.walkTo(x, z, yaw);

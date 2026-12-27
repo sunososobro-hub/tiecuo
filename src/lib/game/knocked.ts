@@ -75,6 +75,12 @@ export function stepKnocked(thing: Knocked, seconds: number, getGround: (x: numb
 	}
 
 	thing.y = least;
+
+	// still on its way up: only its edge touches
+	if (thing.vy > 0) {
+		return;
+	}
+
 	thing.vx *= Rub;
 	thing.vz *= Rub;
 	thing.spin *= Rub;

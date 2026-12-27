@@ -19,9 +19,9 @@ const Feels: Record<'low' | 'tall' | 'truck' | 'bus' | 'scooter', Feel> = {
 	scooter: {...Common, response: 36, slip: 0.2, handbrakeGrip: 0.45, dive: 0.06, bank: 0.55, stiffness: 8, damping: 0.6, bounce: 0.3, twist: 0.3, jolt: 0.12}
 };
 
-/** The picture gets this much wider at full speed, degrees, and trails the turn */
-const Camera: VehicleSpec['camera'] = {wide: 20, lag: 0.24, maxLag: 0.5, shake: 0.28, shakeSpeed: 11, shakeSeconds: 0.45};
-const HeavyCamera: VehicleSpec['camera'] = {...Camera, wide: 14, lag: 0.32};
+/** The picture gets this much wider at full speed, degrees from top to bottom: from about 66 to 84 from side to side. It trails the turn too */
+const Camera: VehicleSpec['camera'] = {wide: 14, lag: 0.24, maxLag: 0.5, shake: 0.28, shakeSpeed: 11, shakeSeconds: 0.45};
+const HeavyCamera: VehicleSpec['camera'] = {...Camera, wide: 10, lag: 0.32};
 
 const Scooter: VehicleSpec = {
 	length: 1.9, width: 0.7, maxSpeed: 14, reverseSpeed: 1.5, acceleration: 5, braking: 9, drag: 1.6, turnRadius: 2, grip: 7.5,

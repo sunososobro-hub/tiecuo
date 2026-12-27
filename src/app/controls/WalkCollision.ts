@@ -278,6 +278,9 @@ export default class WalkCollision {
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
 
+	/** Things that stand by themselves and block the way (the landmarks, three/landmarks.ts), each as a tile of its own */
+	public readonly solids: CollisionTile[] = [];
+
 	public constructor(private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number) {
 	}
 
@@ -458,7 +461,7 @@ export default class WalkCollision {
 
 	/** Calls back with every loaded tile around the point, and the point in its coordinates */
 	private forEachNear(x: number, z: number, margin: number, callback: (grid: Grid, localX: number, localZ: number, tile: CollisionTile) => void): void {
-		for (const tile of this.getTiles()) {
+		for (const tile of [...Array.from(this.getTiles()), ...this.solids]) {
 			const localX = x - tile.position.x;
 			const localZ = z - tile.position.z;
 

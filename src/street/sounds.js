@@ -36,18 +36,23 @@ export const DOORS = {
 
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
-	const hit = landed ? [weapon === '菜刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
-	return [shot ? weapon === '步槍' ? 'rifle' : 'shot' : 'swing', ...hit];
+	const hit = landed ? [weapon === '菜刀' || weapon === '柴刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
+	return [shot ? weapon === '步槍' || weapon === '舊卡賓槍' ? 'rifle' : 'shot' : 'swing', ...hit];
 }
 
-/** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
-async function loadFiles(sound, load) {
-	const table = Object.fromEntries([
+/** Every sound file the game plays: name -> {file: path in the library} */
+export function soundFiles() {
+	return Object.fromEntries([
 		...Object.keys(GROUND).map(name => ['steps', `step_${name}`]),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
 		...Object.keys(DOORS).map(name => ['doors', name]),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
+}
+
+/** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
+async function loadFiles(sound, load) {
+	const table = soundFiles();
 	if (load) {
 		const entries = Object.entries(table), urls = {};
 		await Promise.all(entries.map(async ([, {file}]) => {
@@ -64,9 +69,31 @@ async function loadFiles(sound, load) {
 	} catch (e) { console.warn('Sound files are not available, making the sounds instead', e); }
 }
 
+let micWanted = false;
+/** The body camera's microphone on the chest (#403): everything squeezed together and the highs gone */
+export function setBodycamMic(on) { micWanted = !!on; }
+
+/** Puts a filter and a squeeze of its own behind everything partmoor plays, once, and turns them as wanted */
+function createMic(sound) {
+	let low = null, squeeze = null, on = false;
+	return () => {
+		if (!sound.out || !low && !micWanted || low && on === micWanted) return;
+		if (!low) {
+			const context = sound.context;
+			low = context.createBiquadFilter(); low.type = 'lowpass';
+			squeeze = context.createDynamicsCompressor();
+			sound.out.disconnect(); sound.out.connect(low); low.connect(squeeze); squeeze.connect(context.destination);
+		}
+		on = micWanted;
+		low.frequency.value = on ? 3800 : 20000;
+		squeeze.threshold.value = on ? -32 : -16; squeeze.ratio.value = on ? 12 : 6;
+	};
+}
+
 /** load: gives the bytes of a file of the library; with it nothing is made on the spot */
 export function createStreetSounds(load) {
 	const sound = Partmoor.createSound();
+	const mic = createMic(sound);
 	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
@@ -93,6 +120,7 @@ export function createStreetSounds(load) {
 		    loudness scales the step only, under 1 for someone sneaking */
 		update(dt, metres, floor, indoors, footfall, loudness = 1) {
 			if (!sound.on) return;
+			mic();
 			if (!wind && (!load || sound.has('wind_loop') && sound.has('air_loop'))) {      // or the files are still on their way
 				wind = background('wind_loop', {frequency: 260, volume: .09}, .025);
 				air = background('air_loop', {type: 'bandpass', frequency: 900, q: .5, volume: .015}, .003);

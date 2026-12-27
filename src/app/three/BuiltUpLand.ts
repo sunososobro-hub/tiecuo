@@ -11,6 +11,9 @@ const Slots = 192;
 const Nowhere = 255;
 /** How much is left one pixel away, straight and diagonally */
 const [FadeStraight, FadeDiagonal] = [128, 180];
+/** Triangles filled in one go. The time for one path grows with the square of what is in it: the 13,000 of a tile in
+ * Taipei took half a second at once and 10 ms like this (#365) */
+const TrianglesPerFill = 32;
 
 /** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer */
 export default class BuiltUpLand {
@@ -41,7 +44,12 @@ export default class BuiltUpLand {
 		this.map.needsUpdate = true;
 	}
 
-	public add(tile: Tile): void {
+	/** In two steps of some milliseconds each. The canvas is shared, so it is filled and read within the first */
+	public *add(tile: Tile): Generator<void> {
+		const pixels = this.fill(tile.terrainMaskMesh.vertices);
+
+		yield;
+
 		const slot = this.slots.indexOf(null);
 
 		if (slot === -1) {
@@ -50,9 +58,7 @@ export default class BuiltUpLand {
 
 		this.slots[slot] = tile;
 		this.slotOf.set(tile, slot);
-		this.draw(tile.terrainMaskMesh.vertices, slot, tile.forestRoom);
-		this.texture.addLayerUpdate(slot);
-		this.texture.needsUpdate = true;
+		this.write(pixels, slot, tile.forestRoom);
 	}
 
 	public remove(tile: Tile): void {
@@ -99,8 +105,8 @@ export default class BuiltUpLand {
 		}
 	}
 
-	/** Triangles of x (north) and z (east), 0 to 1 */
-	private draw(vertices: Float32Array, slot: number, room: Uint8Array | null): void {
+	/** @param vertices triangles of x (north) and z (east), 0 to 1 */
+	private fill(vertices: Float32Array): Uint8ClampedArray {
 		const {context} = this;
 		const scale = Size - Padding * 2;
 
@@ -123,11 +129,20 @@ export default class BuiltUpLand {
 			context.lineTo(bz, bx);
 			context.lineTo(cz, cx);
 			context.closePath();
+
+			if ((i / 6 + 1) % TrianglesPerFill === 0) {
+				context.fill();
+				context.beginPath();
+			}
 		}
 
 		context.fill();
 
-		const pixels = context.getImageData(0, 0, Size, Size).data;
+		return context.getImageData(0, 0, Size, Size).data;
+	}
+
+	/** Lets the edges fade out and sends the layer */
+	private write(pixels: Uint8ClampedArray, slot: number, room: Uint8Array | null): void {
 		const out: Uint8Array = this.texture.image.data;
 
 		const first = slot * Size * Size * 2;
@@ -163,5 +178,8 @@ export default class BuiltUpLand {
 				out[first + (row + x) * 2 + 1] = room ? room[row + x] : 0;
 			}
 		}
+
+		this.texture.addLayerUpdate(slot);
+		this.texture.needsUpdate = true;
 	}
 }

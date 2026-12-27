@@ -138,7 +138,7 @@ type WindowPlace = Omit<Opening, 'wall' | 'kind'>;
 const WindowTextures: number[] = [
 	ExtrudedTextures.FacadeGlass, ExtrudedTextures.FacadeBrickWindow, ExtrudedTextures.FacadePlasterWindow,
 	ExtrudedTextures.FacadeWoodWindow, ExtrudedTextures.FacadeBlockWindow, ExtrudedTextures.FacadeTileWindow,
-	ExtrudedTextures.FacadePebbleWindow
+	ExtrudedTextures.FacadePebbleWindow, ExtrudedTextures.FacadeStoneWindow
 ];
 /** The window in its picture, as a part of one repetition of it, the same both ways */
 const PaneFrom = 0.26;

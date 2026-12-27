@@ -4,7 +4,7 @@
 
 - 目前遊戲用到 173 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
-- 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
+- 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
 - 貼圖、音效、樣品街不在這張表。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
@@ -138,6 +138,7 @@
 | `female` | 路人・女 | `styles/taiwan/realistic/characters/people/female.bin` |
 | `survivor_man` | 主角・年輕男子（工作外套、牛仔褲、背包） | `styles/taiwan/realistic/characters/people/survivor_man.glb` |
 | `survivor_young_man` | 寫實主角・青年男（#322，選角選到青年男時） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
+| `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
@@ -150,10 +151,13 @@
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `cleaver` | 菜刀 | `styles/modern/lowpoly/weapons/cleaver.glb` |
+| `billhook` | 柴刀 | `styles/taiwan/realistic/weapons/billhook.glb` |
 | `stick` | 棍子 | `styles/modern/lowpoly/weapons/stick.glb` |
 | `bat` | 球棒 | `styles/modern/lowpoly/sports_gear/bat.glb` |
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
+| `worn_pistol` | 舊手槍 | `styles/modern/realistic/weapons/worn_pistol.glb` |
+| `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 
 ## 家具（附備份的）（24）
 

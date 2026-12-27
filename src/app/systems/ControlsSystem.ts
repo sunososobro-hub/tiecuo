@@ -277,7 +277,7 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
-		if (this.walkState !== 'walking' || this.ride || !this.freeNavigator.isThirdPerson) {
+		if (this.walkState !== 'walking' || this.ride || this.freeNavigator.cameraDistance === 0) {
 			return null;
 		}
 
@@ -323,10 +323,10 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.yaw ?? 0;
 	}
 
-	/** One fights seeing one's own hands */
-	public lookThroughEyes(): void {
-		if (this.walkState === 'walking' && this.freeNavigator.isThirdPerson) {
-			this.freeNavigator.toggleThirdPerson();
+	/** A blow was swung: the view stays where the player put it, only pushed in a little (#377) */
+	public pushFightFov(): void {
+		if (this.walkState === 'walking') {
+			this.freeNavigator.pushFightFov();
 		}
 	}
 

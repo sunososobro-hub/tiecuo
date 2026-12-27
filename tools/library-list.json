@@ -1798,6 +1798,10 @@
 		"styles/taiwan/realistic/weapons/billhook.glb": "0aa14687c583b9f8b8fbc2228eb78c8a4fc92a3f.glb",
 		"styles/taiwan/realistic/weapons/fort_gun_12cm.glb": "523afcd1fa4f8bf7209adfafee09b845b3fa2c49.glb",
 		"styles/taiwan/realistic/weapons/mountain_gun.glb": "f3cd1ebb488f007b4f3aef241a8fbd46ad28a07a.glb",
-		"styles/taiwan/realistic/weapons/rifle_single_shot.glb": "a969d105c5c4fd7c63d2edf39cb42358d147d5a9.glb"
+		"styles/taiwan/realistic/weapons/rifle_single_shot.glb": "a969d105c5c4fd7c63d2edf39cb42358d147d5a9.glb",
+		"base/sfx/engine/car_start.wav": "66e7773501a1b50b732e6337e04d4a3ccd3dfe47.wav",
+		"base/sfx/engine/car_idle_loop.wav": "3f7a271ac444b3f144443d6337fd87c491881ffb.wav",
+		"base/sfx/engine/car_drive_loop.wav": "6f201b289ef6f5b49cd73e503294a6bfd1ba0226.wav",
+		"base/sfx/engine/car_stop.wav": "117be810acde553807fe7ce0595f9d33d7915382.wav"
 	}
 }

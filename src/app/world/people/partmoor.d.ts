@@ -346,6 +346,7 @@ declare const Partmoor: {
 	copyText(text: string): Promise<boolean>;
 	createQuality(options: {
 		maxLevel: number;
+		start?: number;
 		storageKey?: string;
 		storage?: Storage;
 		apply: (level: number) => void;

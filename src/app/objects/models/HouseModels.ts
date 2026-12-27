@@ -1,4 +1,5 @@
 import houseParts from '~/resources/houseParts.json';
+import {isThreeEngine} from "~/app/three/engineChoice";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -192,6 +193,9 @@ export default class HouseModels {
 		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
 
+		// Only the new renderer paints the bare shell. Keep the baked marks on the fallback renderer.
+		const shell = isThreeEngine(location.search) ? 'shell_plain' : 'shell';
+
 		put('arcade', [0, 0, 0], house.wall);
 		put('room', [0, 0, 0]);
 		put('window_half', sockets('room', 'window_half')[0]);
@@ -206,7 +210,7 @@ export default class HouseModels {
 			const front = `front_${type}`;
 			const isCaged = rnd.generate() < 0.5 && type !== 'balcony';
 
-			put('shell', floor);
+			put(shell, floor);
 			put(front, floor, house.wall);
 
 			for (const kind of ['window_wide', 'window_half', 'door_balcony']) {
@@ -226,7 +230,7 @@ export default class HouseModels {
 			}
 
 			for (const kind of ['window_half', 'window_bath', 'ac']) {
-				for (const socket of sockets('shell', kind)) {
+				for (const socket of sockets(shell, kind)) {
 					if (kind !== 'ac' || rnd.generate() < 0.6) {
 						put(kind === 'ac' ? 'ac_split' : kind, add(floor, socket));
 					}

@@ -20,6 +20,7 @@ import {
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
+import {paintSideWall} from './wallWear';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
@@ -27,6 +28,9 @@ import {MaterialScale} from "~/app/three/materialScale";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
+
+/** The patterns on the ground start again every so many meters */
+export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -225,6 +229,7 @@ function getWallGrime(place: any, glass: any): any {
 export default class MapMaterials {
 	public readonly terrain: any;
 	public readonly house: any;
+	public readonly townhouse: any;
 	public readonly surface: any;
 	public readonly road: any;
 	public readonly water: any;
@@ -249,6 +254,7 @@ export default class MapMaterials {
 		this.groundTable = tableNode(pictures.ground.table);
 		this.terrain = this.createTerrain();
 		this.house = this.createHouse();
+		this.townhouse = this.createInstance(undefined, false, true);
 		this.surface = this.createOnGround('surface');
 		this.road = this.createOnGround('road');
 		this.water = this.createOnGround('water');
@@ -725,8 +731,9 @@ export default class MapMaterials {
 	/**
 	 * @param picture a picture of its own; without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
+	 * @param isTownhouse the palette models of HouseModels, at all three distances
 	 */
-	public createInstance(picture?: any, isOnWheels: boolean = false): any {
+	public createInstance(picture?: any, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
 		this.placeInstance(material, isOnWheels);
@@ -738,6 +745,14 @@ export default class MapMaterials {
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
 			const color = texture(picture ?? this.palette, place).toVar();
 			const shade = this.getTileShade(wall);
+
+			if (isTownhouse) {
+				// Include the instance group's translation and wrap at the same period as the moving map pivot.
+				const origin = modelWorldMatrix.element(3).xz.add(attribute('place', 'vec4').xz).add(this.view.patternOffset);
+				const seed = varying(groundHash(floor(mod(origin, PatternSize)))).setInterpolation('flat');
+
+				paintSideWall(color, wall, seed, MaterialScale.house.grime);
+			}
 
 			Discard(color.a.lessThan(0.5));
 

@@ -9,7 +9,7 @@ import {startOnRoad} from "../../lib/game/startOnRoad";
 import offerInteraction from "../world/story/Interact";
 import DriveSounds from "../controls/DriveSounds";
 import CarRadio from "../radio/CarRadio";
-import getVehicleSpec from "../vehicles/specs";
+import getVehicleSpec, {getVehicleEngineKind} from "../vehicles/specs";
 import {
 	createDriveState, DriveInput, DriveState, findVehicle, getDistanceToVehicle, getExitSpot, getFootprint, getVehiclePoint, Pose, VehicleSpec
 } from "../vehicles/drive";
@@ -267,10 +267,7 @@ export default class RideSystem extends System {
 		};
 		this.sounds.prepare();
 
-		// only the truck has its sounds so far: two wheels stay quiet
-		if (owned.spec.lean === 0) {
-			this.sounds.start();
-		}
+		this.sounds.start(getVehicleEngineKind(owned.vehicle.type, owned.vehicle.kind));
 
 		this.findObstacles();
 		controls.getIn(this.ride);

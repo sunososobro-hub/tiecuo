@@ -250,5 +250,13 @@
 	"styles/modern/realistic/nature/pots/pot_plastic.glb": "/library/plants/pots/pot_plastic.glb",
 	"styles/modern/realistic/nature/pots/pot_plastic_mid.glb": "/library/plants/pots/pot_plastic_mid.glb",
 	"styles/modern/realistic/nature/pots/foam_box.glb": "/library/plants/pots/foam_box.glb",
-	"styles/modern/realistic/nature/pots/foam_box_mid.glb": "/library/plants/pots/foam_box_mid.glb"
+	"styles/modern/realistic/nature/pots/foam_box_mid.glb": "/library/plants/pots/foam_box_mid.glb",
+	"base/sfx/vehicle/scooter_start.wav": "/library/scooter_start.wav",
+	"base/sfx/vehicle/scooter_idle_loop.wav": "/library/scooter_idle_loop.wav",
+	"base/sfx/vehicle/scooter_drive_loop.wav": "/library/scooter_drive_loop.wav",
+	"base/sfx/vehicle/scooter_stop.wav": "/library/scooter_stop.wav",
+	"base/sfx/engine/car_start.wav": "/library/car_start.wav",
+	"base/sfx/engine/car_idle_loop.wav": "/library/car_idle_loop.wav",
+	"base/sfx/engine/car_drive_loop.wav": "/library/car_drive_loop.wav",
+	"base/sfx/engine/car_stop.wav": "/library/car_stop.wav"
 }

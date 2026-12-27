@@ -1,7 +1,6 @@
-import {getStoreFront} from "./storeFronts";
-
 // Which building of the library stands where the map says there is a shop, a bank, a police station (#243).
-// A kind with several models always gives one place the same one, by its number on the map
+// A kind with several models always gives one place the same one, by its number on the map alone. Never by its brand (#578):
+// no real chain has a look of its own here, and the colors of the models are made up
 
 /** Sizes of a model in meters, seen from its front: x to the side, z towards the street */
 export interface ShopBody {
@@ -45,7 +44,7 @@ export const ShopKinds = {
 	postOffice: {models: ['postOffice'], stands: 'wall', body: small(2.1, 5.3, 0.85, 0, 3.35)},
 	bank: {models: ['bank'], stands: 'wall', body: {half: 4.25, platform: 4.6, back: -3.2, front: 2.4, edge: 3.8, top: 6.2, wall: 1.2, solid: 0}},
 	convenience: {
-		models: ['storeFrontAGemini', 'storeFrontBGemini'], stands: 'wall',
+		models: ['storeFrontPlum', 'storeFrontBrick'], stands: 'wall',
 		body: {half: 3.95, platform: 4.3, back: -4, front: 1.2, edge: 2.95, top: 4.5, wall: -0.1, solid: 0}
 	},
 	fastFood: {models: ['fastFoodShop'], stands: 'wall', body: small(1.1, 7.1, 0.9, 0, 3.35)},
@@ -122,8 +121,8 @@ export function getShopKind(tags: Record<string, string>): ShopKindName | null {
 }
 
 /** @param id its number on the map */
-export function getShopModel(kind: ShopKindName, tags: Record<string, string>, id: number): string {
+export function getShopModel(kind: ShopKindName, id: number): string {
 	const {models} = ShopKinds[kind];
 
-	return kind === 'convenience' ? models[getStoreFront(tags, id) === 'a' ? 0 : 1] : models[id % models.length];
+	return models[id % models.length];
 }

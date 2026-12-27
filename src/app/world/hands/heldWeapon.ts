@@ -105,7 +105,9 @@ const RifleHold: Hold = {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}
 const BurstHold: Hold = {rest: RifleHold.rest, kick: 0.022, rise: 0.022, seconds: 0.13};
 const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold, smg: BurstHold};
 /** From the eyes to the rear sight of an aimed gun, metres. 估 */
-const SightDistance = 0.3;
+const SightDistance = 0.32;
+/** An upright phone sees more up and down: closer, the stock would fill its lower half */
+const UprightSightDistance = 0.42;
 const FlashSeconds = 0.07;
 
 export interface HeldPose {
@@ -177,7 +179,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const back = t < 0.12 ? t / 0.12 : 1 - ease((t - 0.12) / 0.88);
 		const {sights} = HeldFiles[kind];
 		const hip = shift(gun.rest);
-		const {y, z, tip} = sights ? alignSights(sights, SightDistance) : {y: 0, z: 0, tip: 0};
+		const {y, z, tip} = sights ? alignSights(sights, aspect < 1 ? UprightSightDistance : SightDistance) : {y: 0, z: 0, tip: 0};
 		const {at, turn} = sights && aim > 0 ? mix(hip, {at: [sway[0], y + sway[1], z + sway[2]], turn: [tip, 0, 0]}, aim) : hip;
 		const weapon = Mat4.multiply(place({at: [at[0], at[1] + back * rise * 0.06, at[2] + back * kick], turn: [turn[0] + back * rise, turn[1], turn[2]]}), Away);
 		const hold = (on: Vector, turned: Mat4): Mat4 => (

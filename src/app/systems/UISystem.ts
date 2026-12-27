@@ -149,6 +149,11 @@ export default class UISystem extends System {
 				}
 
 				return {...controls.getLatLon(), heading: MathUtils.toDeg(controls.northDirection)};
+			},
+			getStreetViewpoint: () => {
+				const controls = this.systemManager.getSystem(ControlsSystem);
+
+				return controls?.isTilesVisible ? controls.getStreetViewpoint() : null;
 			}
 		}
 

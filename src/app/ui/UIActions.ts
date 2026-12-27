@@ -1,3 +1,4 @@
+import {Viewpoint} from "~/lib/game/streetView";
 import {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
 import type {DebugTools} from "~/app/systems/PeopleSystem";
 import type {GroundInfo} from "~/app/three/ThreeRenderSystem";
@@ -30,4 +31,6 @@ export default interface UIActions {
 	isGroundPicking: () => boolean;
 	/** Where the player is and which way they face, degrees; null when looking at the whole map */
 	getViewpoint: () => {lat: number; lon: number; heading: number} | null;
+	/** The same with where the eyes look and how wide, for Street View (#577) */
+	getStreetViewpoint: () => Viewpoint | null;
 }

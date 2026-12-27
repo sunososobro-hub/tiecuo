@@ -28,6 +28,7 @@ import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
+import gameHud from "~/app/gameHud";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import "~/app/sideways/sideways";
@@ -192,9 +193,11 @@ class App {
 
 		// The new engine counts its own parts
 		// the home page opened in the middle of a game: the game stands still, and is silent (#560)
-		this.hush(Menu.paused);
+		// the same while one is off looking at the real street (#577)
+		const isPaused = Menu.paused || gameHud.isPaused;
+		this.hush(isPaused);
 
-		if (!Menu.paused) this.systemManager.updateSystems(deltaTime, (type, update) => {
+		if (!isPaused) this.systemManager.updateSystems(deltaTime, (type, update) => {
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {

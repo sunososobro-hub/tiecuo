@@ -1,5 +1,6 @@
 import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
+import {Viewpoint} from "~/lib/game/streetView";
 import URLControlsStateHandler from "../controls/URLControlsStateHandler";
 import Vec2 from "~/lib/math/Vec2";
 import {readGame, SaveKey, Spot} from "../../lib/game/save";
@@ -250,6 +251,20 @@ export default class ControlsSystem extends System {
 
 	public getLatLon(): {lat: number; lon: number} {
 		return MathUtils.meters2degrees(this.camera.position.x, this.camera.position.z);
+	}
+
+	/** Where the eyes are and how they look (#577). On foot the person, not the camera behind them */
+	public getStreetViewpoint(): Viewpoint {
+		const isWalking = this.walkState === 'walking';
+		const {x, z} = isWalking ? this.personPosition : this.camera.position;
+		const half = Math.tan(MathUtils.toRad(this.camera.effectiveFov) / 2) * this.camera.aspect;
+
+		return {
+			...MathUtils.meters2degrees(x, z),
+			heading: MathUtils.toDeg(this.northDirection),
+			pitch: this.isFlying ? -MathUtils.toDeg(this.walkPitch) : -MathUtils.toDeg(this.groundNavigator.getCurrentState().pitch),
+			fov: MathUtils.toDeg(2 * Math.atan(half))
+		};
 	}
 
 	public setState(lat: number, lon: number, pitch: number, yaw: number, distance: number): void {

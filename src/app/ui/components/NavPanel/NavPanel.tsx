@@ -4,6 +4,7 @@ import {IoMoonOutline, IoSettingsOutline, IoSkullOutline, IoSunnyOutline} from '
 import gameHud from "~/app/gameHud";
 import GoToPlace from "./GoToPlace";
 import FullscreenItem from "./FullscreenItem";
+import HereItem from "./HereItem";
 import FrameMeter from "~/app/FrameMeter";
 import devTools from "~/app/ui/devTools";
 import Menu from "~/app/menu/menuState";
@@ -29,6 +30,7 @@ const NavPanel: React.FC<{
 	const [isOpen, setIsOpen] = useState(false);
 	const [hud, setHud] = useState(readHud);
 	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
+	const [isPaused, setPaused] = useState(false);
 
 	// what is played is chosen on the home page, after this has been drawn
 	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
@@ -50,6 +52,10 @@ const NavPanel: React.FC<{
 
 	return (
 		<div className={styles.nav}>
+			{isPaused && <button className={styles.paused} onClick={(): void => {
+				gameHud.isPaused = false;
+				setPaused(false);
+			}}>暫停中，點一下繼續</button>}
 			{hasRecords && <div className={styles.hud}>
 				<button
 					className={styles.hud__kills}
@@ -88,6 +94,11 @@ const NavPanel: React.FC<{
 						Menu.reopen();
 					}}>回主選單</button>
 					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
+					<HereItem onStreetView={(): void => {
+						gameHud.isPaused = true;
+						setPaused(true);
+						setIsOpen(false);
+					}}/>
 					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
 					<FullscreenItem onDone={(): void => setIsOpen(false)}/>
 					<button onClick={(): void => open('settings')}>設定</button>

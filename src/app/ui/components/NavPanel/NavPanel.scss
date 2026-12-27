@@ -45,7 +45,8 @@
 		@extend %panel-border;
 		@extend %panel-border-radius;
 
-		button {
+		button, a {
+			flex: none;
 			min-height: 44px;
 			padding: 0 20px;
 			border: 0;
@@ -55,7 +56,42 @@
 			text-align: left;
 			cursor: pointer;
 		}
+
+		a {
+			display: flex;
+			align-items: center;
+			color: inherit;
+			text-decoration: none;
+		}
 	}
+}
+
+.here {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-left: 20px;
+	font-size: 13px;
+
+	&__note {
+		width: 260px;
+		padding: 0 20px 8px;
+		font-size: 13px;
+		word-break: break-all;
+		user-select: text;
+	}
+}
+
+.paused {
+	position: fixed;
+	inset: 0;
+	z-index: 200;
+	border: 0;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font: inherit;
+	font-size: 20px;
+	cursor: pointer;
 }
 
 .goto {
@@ -113,7 +149,7 @@
 }
 
 @include themify($themes) {
-	.nav__icon, .nav__menu button, .nav__note, .goto {
+	.nav__icon, .nav__menu button, .nav__menu a, .nav__note, .goto, .here {
 		color: themed('text-color');
 	}
 

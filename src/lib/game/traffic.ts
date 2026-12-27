@@ -1,5 +1,6 @@
 // Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
 import {CarKinds, getAxleReach, pickCarKind, RoadRank} from './cars';
+import {Tuning} from './tuning';
 
 /** Cars keep off footways, service lanes and tracks */
 export const CarRoads = [
@@ -54,9 +55,6 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 }
 
 export const ScooterKinds = 6;
-/** 估：一條車道每隔多遠一輛，公尺；每輛車是機車的機率 */
-const Spacing = 32;
-const ScooterShare = 0.55;
 /** 估：公尺每秒 */
 const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */
@@ -129,7 +127,7 @@ export function isMountainRoad(
 	return reliefs.length === 0 ? null : reliefs.reduce((sum, relief) => sum + relief, 0) / reliefs.length > MountainRelief;
 }
 
-/** The same road always gets the same vehicles */
+/** The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526) */
 export function createLane(road: RoadLine, scale: number, isMountain: boolean = false): Lane {
 	let seed = Math.abs(Math.floor(road.points[0][0] * 7 + road.points[0][1] * 13 + road.points.length)) % 2147483646 + 1;
 	const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -139,12 +137,14 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 
 	const roadLength = getLength(road.points, scale);
 	const vehicles: Vehicle[] = [];
+	const {townSpacing, mountainSpacing, scooterShare} = Tuning.traffic;
+	const spacing = isMountain ? mountainSpacing : townSpacing;
 
 	for (const forward of road.oneway ? [true] : [true, false]) {
-		const phase = random() * Spacing;
+		const phase = random() * spacing;
 
-		for (let s = phase; s < roadLength; s += Spacing) {
-			const scooter = random() < ScooterShare;
+		for (let s = phase; s < roadLength; s += spacing) {
+			const scooter = random() < scooterShare;
 			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random(), isMountain);
 			const length = scooter ? ScooterLength : CarKinds[kind].length;
 

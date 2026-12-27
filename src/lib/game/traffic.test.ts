@@ -1,5 +1,6 @@
 import {CarKinds, pickCarKind, RoadRank} from './cars';
-import {createLane, createOwnCar, drive, isMountainRoad, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads} from './traffic';
+import {createLane, createOwnCar, drive, isMountainRoad, isOnRoad, packRoads, place, placeCar, RoadLine, unpackRoads, Vehicle} from './traffic';
+import {applyTuning} from './tuning';
 
 const road: RoadLine = {points: [[0, 0], [100, 0], [100, 100]], half: 4, oneway: false, rank: RoadRank.Main};
 
@@ -86,6 +87,28 @@ test('a road is in the mountains where the land around it is steep, whatever the
 	expect(isMountainRoad(road, scale, x => x * 0.3)).toBe(true);
 	expect(isMountainRoad(road, scale, x => x * 0.05)).toBe(false);
 	expect(isMountainRoad(road, scale, () => null)).toBeNull();
+});
+
+test('a mountain road has about a tenth of the traffic, and config.json changes how much (#526)', () => {
+	const roads = Array.from({length: 200}, (_, i): RoadLine => ({...road, points: [[i * 37, i * 11], [i * 37, i * 11 + 500]]}));
+	const all = (isMountain: boolean): Vehicle[] => roads.flatMap(r => createLane(r, 1, isMountain).vehicles);
+	const town = all(false);
+	const share = all(true).length / town.length;
+
+	expect(share).toBeGreaterThan(0.08);
+	expect(share).toBeLessThan(0.14);
+
+	applyTuning({traffic: {mountainSpacing: 32, scooterShare: 0}});
+	expect(all(true).length).toBe(town.length);
+	expect(all(true).every(({type}) => type === 'car')).toBe(true);
+
+	for (const wrong of [0, -5, '300', null, NaN]) {
+		applyTuning({traffic: {townSpacing: wrong, mountainSpacing: wrong, scooterShare: wrong === 0 ? 2 : wrong}});
+		expect(all(false)).toEqual(town);
+		expect(all(true).length / town.length).toBe(share);
+	}
+
+	applyTuning();
 });
 
 test('the player has a car of a household, the same one every time', () => {

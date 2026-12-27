@@ -44,6 +44,10 @@ import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
 import {createFighter, getHeld, getHeldLabel, Held, isGun, nextHeld, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
 import {aimsAtHead} from "../../lib/game/dead";
+import {
+	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
+} from "../../lib/game/grapple";
+import {playZombieNext} from "../menu/menuState";
 import Outbreak, {Around} from "../world/dead/Outbreak";
 import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/health";
 import {DeadLooks} from "../world/people/PeopleLoader";
@@ -226,6 +230,8 @@ export default class PeopleSystem extends System {
 	private readonly rounds: Rounds = {};
 	/** The magazine being changed, or null (#550) */
 	private reload: Reload = null;
+	/** Health, raincoat and those that have hold (#543) */
+	private readonly grapple = createGrapple();
 	/** The police station or army post one stands at, and what was last said about it */
 	private post: PostFound = null;
 	private postNote: string = '';
@@ -324,6 +330,13 @@ export default class PeopleSystem extends System {
 		if (this.saved) {
 			const {survivor, stash, arms, homeArms, rounds, taken, home, story, health} = this.saved;
 			Object.assign(this.health, health);
+			Object.assign(this.grapple.body, this.saved.body);
+
+			// a bite from before there was health no longer turns one (#543): that is for the story to come
+			if (this.health.wound === 'bite') {
+				this.health.wound = 'none';
+				this.health.left = 0;
+			}
 			this.table.owed = this.saved.familyOwed ?? 0;
 			this.who = this.saved.who ?? null;
 
@@ -388,6 +401,7 @@ export default class PeopleSystem extends System {
 			homeArms: this.homeArms,
 			rounds: this.rounds,
 			health: this.health,
+			body: this.grapple.body,
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
 			home: this.home,
@@ -425,6 +439,8 @@ export default class PeopleSystem extends System {
 			this.view.onEat = (): boolean => eat(this.survivor);
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
+			this.view.onStruggle = (): void => this.struggleNow();
+			this.view.onAgain = (): void => this.playAgain();
 			this.view.onSearch = (): void => {
 				if (this.post) {
 					this.takeFromPost();
@@ -601,24 +617,84 @@ export default class PeopleSystem extends System {
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		this.outbreak.gather(around, herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0));
 
-		const bitten = this.outbreak.update(around);
-
-		if (bitten && walking) {
-			controls.playFight(['bitten']);
-		}
-
-		if (bitten && hurt(this.health, 'bite', DAY)) {
-			this.view.showNews('你被咬了', '還能撐一陣子。別讓人看到傷口。', '');
-			this.save();
-		}
+		this.outbreak.update(around);
+		this.updateGrapple(x, z, scale, player ? step : 0);
 
 		if (this.immortal) {
 			keepAlive(this.survivor, this.health, step);
+			this.grapple.body.hp = 1;
 		}
 
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	/** They take hold, and bite when one does not get free in time (#543) */
+	private updateGrapple(x: number, z: number, scale: number, step: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const me = {x, z};
+		const wasHeld = isHeld(this.grapple);
+		this.grapple.holders = this.grapple.holders.filter(dead => this.outbreak.herd.includes(dead));
+
+		// off the ground, in a car or dead: nothing to hold on to
+		if (controls.walkState !== 'walking' || controls.ride || controls.isInCar || isDead(this.survivor)) {
+			release(this.grapple, me, scale);
+		} else {
+			for (const dead of this.outbreak.grabbed) {
+				grab(this.grapple, dead);
+			}
+		}
+
+		if (!wasHeld && isHeld(this.grapple)) {
+			controls.playFight(['bitten']);
+		}
+
+		const bite = passGrapple(this.grapple, me, scale, step);
+
+		if (bite) {
+			controls.playFight(['bitten']);
+			const [title, text] = {
+				coat: ['咬在雨衣上', '雨衣擋住了。快拉開距離。'],
+				torn: ['雨衣被咬破了', '下一口就咬到肉了。'],
+				hurt: ['你被咬了', '血一直流。躲一陣子會好一些。'],
+				dead: ['你被咬死了', '']
+			}[bite];
+			this.view.showNews(title, text, '');
+
+			if (bite === 'dead') {
+				this.survivor.cause = 'bitten';
+				this.survivor.food = 0;
+			}
+
+			this.save();
+		}
+
+		this.showGrapple();
+	}
+
+	private showGrapple(): void {
+		const {body, presses} = this.grapple;
+		const held = isHeld(this.grapple);
+		this.systemManager.getSystem(ControlsSystem).setHeld(held);
+		this.view.showBody(isDead(this.survivor) ? null : body);
+		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
+		this.view.showAgain(isDead(this.survivor));
+	}
+
+	private struggleNow(): void {
+		const {x, z} = this.systemManager.getSystem(ControlsSystem).personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		struggle(this.grapple, {x, z}, scale);
+		this.showGrapple();
+	}
+
+	/** A new game at once, as the home page's button begins one */
+	private playAgain(): void {
+		this.isOver = true;
+		getGameStorage().removeItem(SaveKey);
+		playZombieNext();
+		location.reload();
 	}
 
 	private updateVoices(x: number, z: number, scale: number, seconds: number): void {
@@ -823,8 +899,17 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
-		const blow = swing(this.fighter, this.held, {x, z, yaw: controls.walkYaw}, this.outbreak.herd, scale,
-			this.rounds, target => !isGun(this.held) || this.isInSights(target, x, z, scale));
+		// held: a weapon strikes whoever has hold, wherever one looks; bare hands only push
+		const holder = this.grapple.holders[0];
+
+		if (holder && !this.held) {
+			this.struggleNow();
+			return;
+		}
+
+		const yaw = holder ? Math.atan2(holder.z - z, holder.x - x) : controls.walkYaw;
+		const blow = swing(this.fighter, this.held, {x, z, yaw}, holder ? [holder] : this.outbreak.herd, scale,
+			this.rounds, target => Boolean(holder) || !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {
 			return;
@@ -841,9 +926,13 @@ export default class PeopleSystem extends System {
 
 		this.bleed(blow.hit, x, z, scale);
 		// the head only counts for a gun looked along
-		const isHeadShot = isGun(this.held) && controls.isFirstPerson && this.isAtHead(blow.hit, scale);
+		const isHeadShot = !holder && isGun(this.held) && controls.isFirstPerson && this.isAtHead(blow.hit, scale);
 		const isDown = this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale, isHeadShot);
 		this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
+
+		if (holder) {
+			shakeOff(this.grapple, holder, {x, z}, scale);
+		}
 
 		if (isDown) {
 			this.cast?.fell(blow.hit, Math.atan2(x - blow.hit.x, z - blow.hit.z));

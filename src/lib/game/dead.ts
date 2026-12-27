@@ -27,6 +27,9 @@ export interface Dead {
 	wait: number;
 	/** Seconds it still reels from a blow: it does not walk (#532) */
 	stagger: number;
+	/** Seconds until its lunge lands, and whether it has hold of the player (#543) */
+	lunge?: number;
+	holding?: boolean;
 }
 
 export interface Prey {
@@ -36,6 +39,8 @@ export interface Prey {
 	noise: number;
 	/** Behind walls: not to be seen, only heard */
 	hidden?: boolean;
+	/** The player: lunged at and taken hold of, not bitten outright (#543) */
+	grabbable?: boolean;
 }
 
 export interface DeadWorld {
@@ -45,6 +50,9 @@ export interface DeadWorld {
 	light: {x: number; z: number} | null;
 	night: boolean;
 	allows(x: number, z: number): boolean;
+	/** Filled in by the step: who has just started a lunge, and whose lunge has reached */
+	lunged?: Dead[];
+	grabbed?: Dead[];
 }
 
 /** Half of what they see, radians */
@@ -124,6 +132,13 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 	for (const dead of herd) {
 		dead.wait = Math.max(0, dead.wait - seconds);
 
+		if (dead.holding) {
+			// it stays at it: the bite is played over and over
+			dead.wait = dead.wait || 1;
+			dead.walking = false;
+			continue;
+		}
+
 		// those that heard the others go along
 		if (!dead.goal) {
 			const call = calls.find(c => Math.hypot(c.x - dead.x, c.z - dead.z) <= Tuning.game.callReach * scale);
@@ -139,7 +154,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		dead.stagger = Math.max(0, dead.stagger - seconds);
-		const step = near || dead.stagger > 0 ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 
@@ -158,13 +173,33 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.goal = null;
 		}
 
-		if (dead.wait === 0) {
+		if (dead.lunge > 0) {
+			dead.lunge = dead.stagger > 0 ? 0 : Math.max(0, dead.lunge - seconds);
+
+			if (dead.lunge === 0 && dead.stagger === 0) {
+				const reached = world.prey.some(prey => prey.grabbable &&
+					Math.hypot(prey.x - dead.x, prey.z - dead.z) <= (prey.hidden ? BiteReach / 2 : BiteReach) * scale);
+
+				if (reached) {
+					world.grabbed?.push(dead);
+				} else {
+					dead.wait = 1;
+				}
+			}
+		} else if (dead.wait === 0) {
 			// no biting through walls: one indoors is only reached by one that is just as close
 			const at = world.prey.findIndex(prey => (
 				Math.hypot(prey.x - dead.x, prey.z - dead.z) <= (prey.hidden ? BiteReach / 2 : BiteReach) * scale
 			));
 
-			if (at !== -1) {
+			if (at !== -1 && world.prey[at].grabbable) {
+				if (dead.stagger === 0) {
+					dead.lunge = Tuning.game.lungeSeconds;
+					// the bite's snarl and motion are the warning
+					dead.wait = BitePause;
+					world.lunged?.push(dead);
+				}
+			} else if (at !== -1) {
 				bitten.add(at);
 				dead.wait = BitePause;
 			}

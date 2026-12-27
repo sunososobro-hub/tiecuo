@@ -125,6 +125,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isFootfall: boolean = false;
 	private readonly isMotionReduced: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	public pitch: number = MathUtils.toRad(45);
+	/** The dead have hold (#543): one looks about, but goes nowhere */
+	public isHeld: boolean = false;
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
@@ -861,8 +863,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
 		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
 		const [stickX, stickY] = this.getStick();
-		const forwardInput = this.getAxis(['KeyW'], ['KeyS']) + stickY;
-		const rightInput = this.getAxis(['KeyD'], ['KeyA']) + stickX;
+		const forwardInput = this.isHeld ? 0 : this.getAxis(['KeyW'], ['KeyS']) + stickY;
+		const rightInput = this.isHeld ? 0 : this.getAxis(['KeyD'], ['KeyA']) + stickX;
 		const upInput = this.getAxis(['Space', 'KeyE'], ['KeyQ', 'KeyC']) + this.verticalInput;
 		const isFast = this.pressedKeys.has('ShiftLeft') || this.pressedKeys.has('ShiftRight');
 

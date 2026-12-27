@@ -153,8 +153,11 @@ export default class Outbreak {
 		}));
 	}
 
-	/** @returns true when the player has just been bitten */
-	public update(around: Around): boolean {
+	/** Those whose lunge at the player has just reached (#543) */
+	public grabbed: Dead[] = [];
+
+	/** One step; who takes hold of the player is left in `grabbed` */
+	public update(around: Around): void {
 		const {x, z, scale, seconds, crowd, player} = around;
 		this.struckAgo += seconds;
 		this.called = Math.max(0, this.called - seconds / CallFades);
@@ -167,19 +170,15 @@ export default class Outbreak {
 		if (player) {
 			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? Tuning.game.walkNoise : StillNoise;
 			// walls hide from the eyes, not from the ears
-			prey.push({x, z, noise, hidden: player.indoors});
+			prey.push({x, z, noise, hidden: player.indoors, grabbable: true});
 		}
 
-		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true};
+		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: []};
+		this.grabbed = world.grabbed;
 		const bitten = updateDead(this.herd, world, seconds, this.random);
-		let playerBitten = false;
-
 		for (const at of bitten) {
-			if (at < neighbours.length) {
-				this.sick.set(neighbours[at].resident.id, around.day);
-			} else {
-				playerBitten = true;
-			}
+			// the player is never among them: taken hold of instead
+			this.sick.set(neighbours[at].resident.id, around.day);
 		}
 
 		// before the walls, which have the last word
@@ -191,8 +190,6 @@ export default class Outbreak {
 
 		this.flee(neighbours, scale);
 		this.turn(around);
-
-		return playerBitten;
 	}
 
 	private flee(neighbours: Walker[], scale: number): void {

@@ -30,6 +30,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
+import {Strain} from "~/lib/game/breathing";
 
 export interface ControlsState {
 	x: number;
@@ -343,6 +344,11 @@ export default class ControlsSystem extends System {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
 	}
 
+	/** How hard the player breathes, besides from running */
+	public setStrain(strain: Strain): void {
+		this.walkSounds.setStrain(strain);
+	}
+
 	/** One of DOORS in sounds.js, or a recorded door */
 	public playDoorSound(name: string): void {
 		this.walkSounds.door(name);
@@ -604,7 +610,7 @@ export default class ControlsSystem extends System {
 		}
 
 		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
-			this.freeNavigator.isCrouching());
+			this.freeNavigator.isCrouching(), Boolean(this.ride));
 		this.updateHash();
 
 		++this.tick;

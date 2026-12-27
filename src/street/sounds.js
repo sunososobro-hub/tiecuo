@@ -44,14 +44,18 @@ export const TAKES = {
 const RECORDED = {
 	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
 	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor'],
-	doors: ['door_creak']
+	doors: ['door_creak'],
+	ambience: ['mask_breath']   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
 };
 
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
-	step_road: .14, step_tile: .12, step_soil: .1, groan: .5, moan: .5, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
+	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .9, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
 	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1
 };
+
+/** Metres at which a sound somewhere around is half as loud (5 for the rest): the dead are to be heard from down the street (#491) */
+const NEAR = {groan: 9, moan: 9};
 
 /** What else a gun is heard doing: under a roof the rifle has its own sound, and the empty case rings on the floor */
 export function gunSounds(name, indoors) {
@@ -161,8 +165,10 @@ export function createStreetSounds(load) {
 		cue(name) { sound.play(name, {pitch: .05}); },
 		/** where the player stands and looks, metres */
 		ear(x, z, fx, fz) { sound.setEar({x, z, fx, fz}); },
+		/** one breath of the player's own, muffled by the helmet */
+		breathe(volume, rate) { sound.play('mask_breath', {volume, rate, pitch: .04}); },
 		/** a recorded sound somewhere around: quieter and duller far off, to the left or right */
-		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: 5, range: 45}); },
+		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: NEAR[name] ?? 5, range: 45}); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */

@@ -4,7 +4,10 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
+import {RunSpeed, WalkSpeed} from "./walkSpeed";
+import {createBreathing, Strain} from "~/lib/game/breathing";
 import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
+import MathUtils from "~/lib/math/MathUtils";
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
@@ -16,6 +19,9 @@ export default class WalkSounds {
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
 	private indoors: boolean = false;
+	private readonly breathing = createBreathing();
+	/** What weighs on the player besides running; null for one who breathes no more */
+	private strain: Strain = {chased: false, hurt: false, tired: false};
 
 	public constructor(
 		/** Where the person is: the camera may be behind them */
@@ -93,12 +99,16 @@ export default class WalkSounds {
 		}
 	}
 
+	public setStrain(strain: Strain): void {
+		this.strain = strain;
+	}
+
 	/** A door that makes a noise, right in front of the player: one of DOORS in sounds.js */
 	public door(name: string): void {
 		this.sounds.door(name);
 	}
 
-	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
+	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean, isRiding: boolean): void {
 		const {x, z} = this.getPosition();
 
 		if (!isWalking) {
@@ -120,5 +130,13 @@ export default class WalkSounds {
 		this.indoors = isIndoors;
 		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
 			isCrouching ? CrouchStepLoudness : 1);
+
+		const speed = deltaTime > 0 && moved < MaxStep && !isRiding ? moved / deltaTime : 0;
+		const breath = this.strain && this.breathing.update(deltaTime,
+			MathUtils.clamp((speed - WalkSpeed) / (RunSpeed - WalkSpeed), 0, 1), this.strain);
+
+		if (breath) {
+			this.sounds.breathe(breath.volume, breath.rate);
+		}
 	}
 }

@@ -1,4 +1,5 @@
 import '../../../partmoor/budget.js';
+import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
@@ -642,8 +643,9 @@ export default class ThreeRenderSystem extends System {
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		this.view.windowGlow.value = Tuning.light.windowGlow;
-		this.view.windowLit.value = Tuning.light.windowLit;
-		this.view.wallNight.value = Tuning.light.wallNight;
+		// The power is cut: no window is lit and no town glows on the walls (#584)
+		this.view.windowLit.value = StreetPower.isOn ? Tuning.light.windowLit : 0;
+		this.view.wallNight.value = StreetPower.isOn ? Tuning.light.wallNight : 0;
 		this.view.glassGlow.value = Tuning.light.glassGlow;
 		updateMaterialScale();
 		measure('地面', () => this.updateGround(now));

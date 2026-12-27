@@ -9,7 +9,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {Tuning} from "~/lib/game/tuning";
 
 /** For the story: the power is cut, no street lamp burns */
-export const StreetPower = {isOn: true};
+export const StreetPower = {isOn: false};
 
 /** Where the light leaves the model (street_lamp.glb): meters up, and out along the arm */
 const HeadHeight = 7.85;

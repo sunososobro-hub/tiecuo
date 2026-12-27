@@ -86,6 +86,11 @@ export default class ControlsSystem extends System {
 
 	private groundNavigator: GroundControlsNavigator;
 	private freeNavigator: FreeControlsNavigator;
+
+	/** How far the camera is behind the person on foot, 0 through their own eyes */
+	public get cameraDistance(): number {
+		return this.freeNavigator?.cameraDistance ?? 0;
+	}
 	private slippyNavigator: SlippyControlsNavigator;
 	private activeNavigator: ControlsNavigator = null;
 	private walkSounds: WalkSounds;

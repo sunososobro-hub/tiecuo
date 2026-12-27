@@ -10,6 +10,7 @@ import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/Settings
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
+import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
 const SettingsModalPanel: React.FC<{
 	onClose: () => void;
@@ -71,6 +72,10 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+				</ModalCategory>
+				<ModalCategory label={'關於'}>
+					{/* the home page has no credit line of its own (#532): it is here */}
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
 				</ModalCategory>
 				<ModalButtonRow
 					labels={['恢復預設值']}

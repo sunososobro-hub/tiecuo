@@ -23,6 +23,8 @@ const Masked = Data + 'people_masked.webp';
 const Dead = Data + 'people_dead.webp';
 /** How many different people there are on the street */
 const Looks = 16;
+/** The one frightening sample of the dead (#497): a person of the library with its own dead picture (meshmoor tools/people/zombie.py) */
+const Sample = {path: Data + 'worker.glb', picture: Data + 'worker_zombie.webp'};
 const Level = 1;
 /** How many of the looks can be seen as the dead: each takes its own still pictures */
 export const DeadLooks = 6;
@@ -97,6 +99,8 @@ export interface PeopleBodies {
 	/** Wounds and bandages; null when the library does not have them */
 	wounds?: ImageBitmap;
 	motions: Record<string, PartmoorMotionClip>;
+	/** The sample of the dead; undefined while the library does not have its picture */
+	zombie?: HeroBody;
 }
 
 /** Blue rubber over the hands: the points that move with the grip bones (8 and 14 of partmoor) */
@@ -199,7 +203,33 @@ export async function loadBodies(): Promise<PeopleBodies> {
 		await pace();
 	}
 
-	return {models, picture, wounds, motions};
+	return {models, picture, wounds, motions, zombie: await loadZombie()};
+}
+
+async function loadZombie(): Promise<HeroBody | undefined> {
+	try {
+		const [{person, bitmaps: [, relief, surface]}, file] = await Promise.all([
+			openPerson(Sample.path, PictureSize), ModelLibrary.loadRemote(Sample.picture, true)
+		]);
+		const picture = await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
+		// the pale one of its shirts, so that the blood on it can be seen from afar
+		const [mesh, ...farther] = person.levels.slice(0, 3).map((level, i) => {
+			const color = level.color.slice();
+			const [from, to] = person.parts[i].tee ?? [0, 0];
+
+			for (let v = from; v < to; v++) {
+				person.dyes.tee[1].forEach((share, k) => color[v * 3 + k] *= share);
+			}
+
+			return {...level, color};
+		});
+
+		return {mesh, farther, bones: person.bones, picture, relief, surface, tall: 1};
+	} catch (e) {
+		console.warn(`No ${Sample.picture} in the model library yet, the dead look as before`, e);
+
+		return undefined;
+	}
 }
 
 /** How people stand and walk, for those with bones */

@@ -3,6 +3,7 @@ import '../../../../partmoor/actions/actors.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import {Hurt} from "~/lib/game/inspect";
+import deadPose from "./deadPose";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -37,6 +38,8 @@ interface Role extends PartmoorRole {
 	worn?: Costume;
 	wait?: number;
 	hits?: number;
+	/** When the sample of the dead jerks again, ms */
+	jerk?: number;
 }
 
 export interface Eye {
@@ -88,7 +91,7 @@ export default class Cast {
 		private readonly deadPicture: ImageBitmap,
 		getHeight: (x: number, z: number) => number | null
 	) {
-		const {motions} = people;
+		const motions = people.zombie ? {...people.motions, ...deadPose(people.motions)} : people.motions;
 		const has = (name: string, other: string): string => motions[name] ? name : other;
 
 		const motion = Partmoor.createMotion({
@@ -99,7 +102,8 @@ export default class Cast {
 					moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']
 				},
 				hero: {still: [has('Stand', 'Idle')], moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']},
-				dead: {still: ['ZIdle'], moves: ['ZWalk']}
+				dead: {still: ['ZIdle'], moves: ['ZWalk']},
+				...(people.zombie ? {bent: {still: ['ZIdleBent'], moves: ['ZWalkBent']}} : {})
 			}
 		});
 		this.actors = Partmoor.createActors<Role>(motion, {
@@ -142,10 +146,23 @@ export default class Cast {
 
 	/** @param wait seconds until it can bite again: when that starts anew without a blow, it has just bitten */
 	public putDead(who: object, look: number, place: Place, wait: number, hits: number, goal: Eye | null, tint: number = 0): void {
-		const role = this.put(who, 'dead', this.people.models[look], `dead ${tint}`, look, place);
+		const sample = look === 0 ? this.people.zombie : undefined;
+		const role = sample ?
+			this.put(who, 'bent', sample, 'zombie', look, place) :
+			this.put(who, 'dead', this.people.models[look], `dead ${tint}`, look, place);
 
 		if (wait > (role.wait ?? wait) + 0.5 && hits === role.hits) {
 			role.man.play('ZBite', {legs: false, fade: 0.1});
+		} else if (sample && !(role.man as PartmoorMan & {playing: string | null}).playing) {
+			const now = performance.now();
+
+			if (role.jerk !== undefined && now > role.jerk) {
+				role.man.play('ZTwitch', {legs: false, fade: 0.08});
+			}
+
+			if (role.jerk === undefined || now > role.jerk) {
+				role.jerk = now + 2500 + Math.random() * 4000;
+			}
 		}
 
 		role.wait = wait;

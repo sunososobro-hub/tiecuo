@@ -2,6 +2,7 @@ import React, {useEffect, useState} from "react";
 import styles from './NavPanel.scss';
 import {IoSettingsOutline, IoTrophyOutline} from 'react-icons/io5';
 import GoToPlace from "./GoToPlace";
+import FullscreenItem from "./FullscreenItem";
 import devTools from "~/app/ui/devTools";
 import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
@@ -56,6 +57,7 @@ const NavPanel: React.FC<{
 				isOpen && <div className={styles.nav__menu}>
 					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
 					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
+					<FullscreenItem onDone={(): void => setIsOpen(false)}/>
 					<button onClick={(): void => open('settings')}>設定</button>
 					<button onClick={(): void => open('info')}>關於</button>
 				</div>

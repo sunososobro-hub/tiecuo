@@ -9,6 +9,8 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
+import sideways from "~/app/sideways/sideways";
+import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import {findArt, Probe} from "./reservedArt";
 import {Tuning} from "../../../../../lib/game/tuning";
 import {GameMode, StartPlaces} from "../../../../../lib/game/mode";
@@ -229,7 +231,10 @@ const MenuScreen: React.FC = () => {
 		return null;
 	}
 
-	const close = (): void => setOpen(false);
+	const close = (): void => {
+		dropComputerHint();
+		setOpen(false);
+	};
 
 	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
 		className: (selected ?? (games.length > 0 ? 'continue' : 'zombie')) === name
@@ -284,11 +289,23 @@ const MenuScreen: React.FC = () => {
 				{games.length > 0 && <button
 					{...entry('continue')}
 					// the one in play comes first; without one the latest put aside
-					onClick={(): void => !FullPeople || games.length === 1 ? goOn(games[0].index) : setPage('continue')}
+					onClick={(): void => {
+						sideways.start();
+
+						if (!FullPeople || games.length === 1) {
+							goOn(games[0].index);
+						} else {
+							setPage('continue');
+						}
+					}}
 				>
 					繼續
 				</button>}
-				<button {...entry('zombie')} onClick={(): void => setPage('choose')}>打殭屍</button>
+				<button {...entry('zombie')} onClick={(): void => {
+					// the browser allows it only during a tap: here, so that the next page is sideways already
+					sideways.start();
+					setPage('choose');
+				}}>打殭屍</button>
 				{MoreModes && <>
 					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
 					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
@@ -296,6 +313,7 @@ const MenuScreen: React.FC = () => {
 				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>
+			<ComputerHint/>
 		</div>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>

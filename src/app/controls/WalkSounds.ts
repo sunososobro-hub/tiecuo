@@ -8,6 +8,7 @@ import {RunSpeed, WalkSpeed} from "./walkSpeed";
 import {createBreathing, getBreathLoudness, Strain} from "~/lib/game/breathing";
 import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 import MathUtils from "~/lib/math/MathUtils";
+import type {SoundGraph} from "./DriveSounds";
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
@@ -52,7 +53,7 @@ export default class WalkSounds {
 	}
 
 	/** Where other sounds of the game plug in, under the same volume and mute */
-	public get graph(): {context: AudioContext; out: AudioNode} {
+	public get graph(): SoundGraph {
 		return this.sounds.graph;
 	}
 

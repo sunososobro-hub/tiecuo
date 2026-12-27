@@ -1,6 +1,6 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {soundFiles} from "~/street/sounds.js";
-import {EngineKind, GearedState, stepGearedMix, stepScooterMix} from "~/lib/game/engineSound";
+import {cabinMuffle, EngineKind, GearedState, stepGearedMix, stepScooterMix} from "~/lib/game/engineSound";
 
 // Vehicle engine sounds (#539, #570). partmoor's `sound` cannot fade one of its own sounds into another,
 // so the nodes are made here and lead into its master: the total volume and the mute button count for them too
@@ -20,6 +20,14 @@ const EngineFiles: Record<EngineKind, {start: Name; idle: Name; drive: Name; sto
 	truck: {start: 'truck_start', idle: 'truck_idle_loop', drive: 'truck_drive_loop', stop: 'truck_stop_clunk'}
 };
 const SharedFiles: Name[] = ['door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy'];
+
+/** The sound of the walking game. What leads into `direct` stays clear while `muffle` dulls everything else (#570) */
+export interface SoundGraph {
+	context: AudioContext;
+	out: AudioNode;
+	direct: AudioNode;
+	muffle(amount: number): void;
+}
 
 /** Seconds one engine sound fades into the next */
 const Fade = 0.3;
@@ -98,7 +106,7 @@ export default class DriveSounds {
 	private screechWait: number = 0;
 	private skid: Playing = null;
 
-	public constructor(private readonly getGraph: () => {context: AudioContext; out: AudioNode}) {
+	public constructor(private readonly getGraph: () => SoundGraph) {
 	}
 
 	private async load(context: AudioContext, names: Name[]): Promise<void> {
@@ -138,7 +146,7 @@ export default class DriveSounds {
 			source.loop = true;
 			gain.gain.setValueAtTime(0, graph.context.currentTime);
 			gain.gain.linearRampToValueAtTime(level, graph.context.currentTime + 0.1);
-			source.connect(gain).connect(graph.out);
+			source.connect(gain).connect(graph.direct);
 			source.start();
 			this.skid = {source, gain, level};
 		} else if (!isOn && this.skid) {
@@ -168,7 +176,7 @@ export default class DriveSounds {
 		source.buffer = clip.buffer;
 		source.playbackRate.value = rate;
 		gain.gain.value = clip.gain * level;
-		source.connect(gain).connect(graph.out);
+		source.connect(gain).connect(graph.direct);
 		source.onended = (): void => gain.disconnect();
 		source.start(graph.context.currentTime + after);
 	}
@@ -187,7 +195,7 @@ export default class DriveSounds {
 		source.buffer = clip.buffer;
 		source.loop = true;
 		gain.gain.value = 0;
-		source.connect(gain).connect(graph.out);
+		source.connect(gain).connect(graph.direct);
 		source.start();
 		return {source, gain, level: clip.gain};
 	}
@@ -215,6 +223,7 @@ export default class DriveSounds {
 
 		this.prepare();
 		const kind = this.engine;
+		graph.muffle(cabinMuffle(kind));
 		const files = EngineFiles[kind];
 
 		if (!this.engineLoading.has(kind)) {
@@ -278,6 +287,7 @@ export default class DriveSounds {
 		}
 
 		this.driving = false;
+		this.getGraph()?.muffle(0);
 		this.stopEngineLoop(this.idleLoop);
 		this.stopEngineLoop(this.driveLoop);
 		this.idleLoop = null;

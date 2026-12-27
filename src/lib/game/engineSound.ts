@@ -98,6 +98,11 @@ export function stepScooterMix(rpm: number, frame: EngineFrame, maxSpeed: number
 	};
 }
 
+/** How dull the world outside is heard from the seat, 0..1. A rider sits in the open */
+export function cabinMuffle(kind: EngineKind): number {
+	return kind === 'scooter' ? 0 : 0.4;
+}
+
 /** Aural gearbox only: it follows vehicle motion and never changes the physics. */
 export type EngineKind = 'scooter' | 'car' | 'truck';
 export interface GearedState {

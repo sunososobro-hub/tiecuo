@@ -34,6 +34,7 @@ import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
 import {Strain} from "~/lib/game/breathing";
+import type {SoundGraph} from "../controls/DriveSounds";
 
 export interface ControlsState {
 	x: number;
@@ -473,7 +474,7 @@ export default class ControlsSystem extends System {
 		this.walkSounds.setStrain(strain);
 	}
 
-	public get soundGraph(): {context: AudioContext; out: AudioNode} {
+	public get soundGraph(): SoundGraph {
 		return this.walkSounds?.graph ?? null;
 	}
 

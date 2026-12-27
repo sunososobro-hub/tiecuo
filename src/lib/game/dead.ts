@@ -19,10 +19,12 @@ export interface Dead {
 	/** Radians off the straight line to its goal, so a herd fans out instead of forming a row */
 	drift: number;
 	walking: boolean;
+	/** Runs at the player once it has noticed them (#614) */
+	runner?: boolean;
 	/** Blows taken */
 	hits: number;
 	/** Where it is going, and for how many more seconds it keeps at it */
-	goal: {x: number; z: number; left: number} | null;
+	goal: {x: number; z: number; left: number; run?: boolean} | null;
 	/** Seconds until it can bite again */
 	wait: number;
 	/** Seconds it still reels from a blow: it does not walk (#532) */
@@ -61,6 +63,8 @@ export const BiteReach = 0.9;
 const Interest = 6;
 export const BitePause = 3;
 const Stride = 1;
+/** A running step covers more ground, or the legs would blur */
+const RunStride = 2;
 
 /** How many clothes tints the dead are handed out in (#406) */
 export const DeadTints = 8;
@@ -71,11 +75,12 @@ export interface DeadVariety {
 	tall?: number;
 	tint?: number;
 	drift?: number;
+	runner?: boolean;
 }
 
 export const createDead = (x: number, z: number, look: number, heading: number = 0, variety: DeadVariety = {}): Dead => ({
 	x, z, look, heading, phase: variety.phase ?? 0, pace: variety.pace ?? 1, tall: variety.tall ?? 1,
-	tint: variety.tint ?? 0, drift: variety.drift ?? 0, walking: true, hits: 0, goal: null, wait: 0, stagger: 0
+	tint: variety.tint ?? 0, drift: variety.drift ?? 0, runner: variety.runner ?? false, walking: true, hits: 0, goal: null, wait: 0, stagger: 0
 });
 
 /** Whether this one notices the prey */
@@ -122,6 +127,10 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		if (best) {
 			// what was heard from far off is walked to all the way
 			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / Tuning.game.shambleSpeed)};
+
+			if (best.grabbable) {
+				dead.goal.run = true;
+			}
 			calls.push(dead);
 		} else if (!dead.goal && world.light && world.night &&
 			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= Tuning.game.lightReach * scale) {
@@ -154,7 +163,9 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		dead.stagger = Math.max(0, dead.stagger - seconds);
-		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : Tuning.game.shambleSpeed * dead.pace * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const running = dead.runner && dead.goal?.run;
+		const speed = (running ? Tuning.game.runSpeed : Tuning.game.shambleSpeed) * dead.pace;
+		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : speed * (dead.goal ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 
@@ -167,7 +178,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			dead.heading += Math.PI;
 		}
 
-		dead.phase = (dead.phase + seconds * (dead.walking ? Tuning.game.shambleSpeed * dead.pace / Stride : 0.2)) % 1;
+		dead.phase = (dead.phase + seconds * (dead.walking ? speed / (running ? RunStride : Stride) : 0.2)) % 1;
 
 		if (dead.goal && dead.goal.left <= 0) {
 			dead.goal = null;

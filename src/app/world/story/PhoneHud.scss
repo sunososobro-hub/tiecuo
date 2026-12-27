@@ -71,7 +71,8 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		height: 52%;
 	}
 
-	&:active, &.on {
+	// a thumb slides from one pedal to the other: `on` says where it is
+	&:active:not([data-phone='gas'], [data-phone='brake']), &.on {
 		background: rgba(179, 38, 30, 0.72);
 	}
 }

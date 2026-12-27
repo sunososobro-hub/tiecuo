@@ -115,6 +115,13 @@ module.exports = (env, argv) => ([{
 				loader: path.resolve(__dirname, 'tools/wasm-loader.js'),
 				enforce: 'pre' // on the package as published, before esbuild rewrites it
 			}, {
+				// styles written in the code: the same change as in the style sheets
+				test: /\.[jt]sx?$/,
+				include: [path.resolve(__dirname, 'src/app'), path.resolve(__dirname, 'partmoor')],
+				exclude: path.resolve(__dirname, 'src/app/sideways/turn.ts'),
+				loader: path.resolve(__dirname, 'tools/turn-loader.js'),
+				enforce: 'pre'
+			}, {
 				test: /\.vert|.frag|.glsl$/i,
 				use: [
 					{
@@ -134,11 +141,12 @@ module.exports = (env, argv) => ([{
 					{
 						loader: 'css-loader',
 						options: {
-							importLoaders: 1,
+							importLoaders: 2,
 							modules: true,
 							url: false
 						},
 					},
+					path.resolve(__dirname, 'tools/turn-loader.js'),
 					'sass-loader'
 				],
 				sideEffects: true

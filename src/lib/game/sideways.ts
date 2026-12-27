@@ -1,6 +1,6 @@
 // A game that is played with the phone held sideways (#574): into the full screen and locked that way where the browser
-// allows it, and asked to turn the phone where it does not. Nothing here knows the game, everything is found out by
-// trying: no list of phones or browsers.
+// allows it; where it does not the picture is turned inside the page (turn.ts). Nothing here knows the game, everything
+// is found out by trying: no list of phones or browsers.
 // 自己寫 sideways：這次排程拿不到 partmoor 倉庫，之後搬成 partmoor 零件（疊在 `screen` 上）
 
 type Ask = (options?: {navigationUI?: 'hide'}) => Promise<void> | void;
@@ -80,34 +80,3 @@ export async function goSideways(page: FullPage, screen: TurnableScreen): Promis
 export const isPhone = (isTouch: boolean, screen: {width: number; height: number}): boolean => (
 	isTouch && Math.min(screen.width, screen.height) < PhoneSide
 );
-
-/**
- * Says when the player has to be asked to turn the phone. A moment after it is upright, as the browser may be about to
- * turn it by itself; gone at once when it is sideways
- */
-export function createTurnGate(wait: number, onChange: (isAsking: boolean) => void): {update(isUpright: boolean): void} {
-	let timer: ReturnType<typeof setTimeout> = null;
-	let isAsking = false;
-
-	const set = (value: boolean): void => {
-		if (value !== isAsking) {
-			isAsking = value;
-			onChange(value);
-		}
-	};
-
-	return {
-		update(isUpright): void {
-			if (!isUpright) {
-				clearTimeout(timer);
-				timer = null;
-				set(false);
-			} else if (!isAsking && timer === null) {
-				timer = setTimeout(() => {
-					timer = null;
-					set(true);
-				}, wait);
-			}
-		}
-	};
-}

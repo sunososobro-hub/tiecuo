@@ -32,6 +32,25 @@ describe('the dead', () => {
 		expect(bitten).toEqual([0]);
 	});
 
+	it('some run at the player, and at nobody else; a blow stops them (#614)', () => {
+		const run = (grabbable: boolean, runner: boolean): number => {
+			const herd = [createDead(0, 0, 0, 0, {runner})];
+			updateDead(herd, world({prey: [{x: 0, z: 10, noise: 0, grabbable}]}), 1, () => 0.5);
+
+			return herd[0].z;
+		};
+
+		expect(run(true, true)).toBeCloseTo(3);
+		expect(run(true, false)).toBeCloseTo(0.75);
+		expect(run(false, true)).toBeCloseTo(0.75);
+
+		const herd = [createDead(0, 5, 0, Math.PI, {runner: true})];
+		strikeDead(herd, herd[0], 'pistol', 0, 0, 1);
+		const {z} = herd[0];
+		updateDead(herd, world({prey: [{x: 0, z: 0, noise: 10, grabbable: true}]}), 0.1, () => 0.5);
+		expect(herd[0].z).toBe(z);
+	});
+
 	it('bring the ones beside them along', () => {
 		const herd = [createDead(0, 0, 0, 0), createDead(3, 0, 0, Math.PI)];
 		updateDead(herd, world({prey: [{x: 0, z: 10, noise: 0}]}), 0.1, () => 0.5);

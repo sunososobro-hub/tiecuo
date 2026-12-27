@@ -44,7 +44,7 @@
 	}
 }
 
-// A computer's screen (#300): the area's numbers are a drop-down beside the search box, the sound button a round one beside the gear
+// A computer's screen (#300): the area's numbers are a drop-down beside the search box, the sound button a round one beside the gear and the trophy (#545)
 @media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
 	.dash {
 		top: 16px !important;
@@ -56,7 +56,7 @@
 
 	:global(.walk-mute) {
 		top: calc(16px + env(safe-area-inset-top));
-		right: 72px;
+		right: 128px;
 		width: 48px;
 		height: 48px;
 		padding: 0 !important;

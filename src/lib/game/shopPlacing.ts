@@ -101,7 +101,10 @@ export function readFootprint(id: string, positions: ArrayLike<number>, start: n
 	};
 
 	for (let i = start * 3; i + 9 <= (start + count) * 3; i += 9) {
-		const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => positions[i + k]);
+		// every triangle of a tile in one frame: no arrays on the way (#617)
+		const ax = positions[i], ay = positions[i + 1], az = positions[i + 2];
+		const bx = positions[i + 3], by = positions[i + 4], bz = positions[i + 5];
+		const cx = positions[i + 6], cy = positions[i + 7], cz = positions[i + 8];
 		const ux = bx - ax, uy = by - ay, uz = bz - az;
 		const vx = cx - ax, vy = cy - ay, vz = cz - az;
 		const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -128,15 +131,17 @@ export function readFootprint(id: string, positions: ArrayLike<number>, start: n
 			continue;
 		}
 
-		const [p, q] = [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]]
-			.map(([px, pz, qx, qz]) => [[px, pz], [qx, qz]])
-			.reduce((a, b) => (
-				Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]) > Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) ? b : a
-			));
-		const flat = Math.hypot(nx, nz);
+		// The longest edge, seen from above
+		const ab = Math.hypot(ux, uz), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(vx, vz);
 
-		if (Math.hypot(q[0] - p[0], q[1] - p[1]) > scale) {
-			footprint.walls.push({ax: p[0], az: p[1], bx: q[0], bz: q[1], nx: nx / flat, nz: nz / flat});
+		if (Math.max(ab, bc, ca) > scale) {
+			const flat = Math.hypot(nx, nz);
+			const normal = {nx: nx / flat, nz: nz / flat};
+
+			footprint.walls.push(
+				ab >= bc && ab >= ca ? {ax, az, bx, bz, ...normal} :
+					bc >= ca ? {ax: bx, az: bz, bx: cx, bz: cz, ...normal} : {ax: cx, az: cz, bx: ax, bz: az, ...normal}
+			);
 		}
 	}
 

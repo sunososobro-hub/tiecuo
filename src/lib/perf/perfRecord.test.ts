@@ -42,13 +42,17 @@ test('a pause and a hidden tab are not hitches', () => {
 	expect(record.stats().frames).toBe(2);
 });
 
-test('time counts for the outer part, and for the frame it was in', () => {
+test('a part inside another one counts by itself, and for the frame it was in', () => {
 	const {now, work} = createClock();
 	const record = new PerfRecord({title: 'x', now});
-	play(record, [100, 10], i => i === 0 && record.part('a', () => record.part('b', () => work(80))));
+	play(record, [100, 10], i => i === 0 && record.part('a', () => {
+		work(20);
+		record.part('b', () => work(60));
+	}));
 
-	expect(record.stats().parts).toEqual({a: 40});
-	expect(record.text()).toMatch(/0\.0｜100｜-｜a 80\.0｜0｜0｜-/);
+	expect(record.stats().parts).toEqual({a: 10, b: 30});
+	expect(record.stats().code).toBe(40);
+	expect(record.text()).toMatch(/0\.0｜100｜-｜b 60\.0、a 20\.0｜0｜0｜-/);
 });
 
 test('every state has its own sum, and a hitch knows what went on', () => {

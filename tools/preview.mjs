@@ -10,8 +10,8 @@
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page and the page where one chooses (no address is used): pictures of both, then of the chosen town.
-//   ROLLS=3 takes so many pictures of new people; use MESHMOOR=<checkout> for the people
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|飆車|療育, NAME=<file name>.
+//   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that; use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
 // PACE=1 reads what frames spend their time on (?fps) while it stands still for PACEMS=20000 ms, then goes on with W held down for as long (over new tiles from the air, on foot with WALK; PACE=stand does not). QUERY=a&b=c adds to the address
@@ -30,7 +30,8 @@ import {execFileSync} from 'node:child_process';import http from 'node:http';imp
 const R=createRequire(new URL('../package.json',import.meta.url)),{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'/opt/npm-tools/node_modules/playwright');const Pbf=R('pbf');
 const m={exports:{}};new Function('exports','module',fs.readFileSync(new URL('../src/lib/tile-processing/vector/providers/pbf/vector_tile.js',import.meta.url),'utf8'))(m.exports,m);const Tile=m.exports.Tile;
 const B=process.env.BUILD||new URL("../build",import.meta.url).pathname,T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm','.png':'image/png'};
-const n=2**16,lat=24.9137*Math.PI/180;const cx=Math.floor((121.1457+180)/360*n),cy=Math.floor((1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n);
+// AT=lat,lon puts the made-up town there instead: for the pages' own starting places (#532)
+const AT=(process.env.AT||'24.9137,121.1457').split(',').map(Number);const n=2**16,lat=AT[0]*Math.PI/180;const cx=Math.floor((AT[1]+180)/360*n),cy=Math.floor((1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n);
 // Luzhou: one main street through the MRT station, side streets, and outlines as footprint data has them: uneven, set back 3 to 8 m, with gaps. In tiles, m = meters
 const LZ={x:54882.759,y:28049.025},LZm=40075016.7*Math.cos(25.0805*Math.PI/180)/2**16,LZd=(()=>{const h=Math.hypot(2.49,1.81);return[2.49/h,1.81/h]})();
 const lz=(s,d)=>[LZ.x+(LZd[0]*s-LZd[1]*d)/LZm,LZ.y+(LZd[1]*s+LZd[0]*d)/LZm];
@@ -138,14 +139,14 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  if(u.endsWith('/t/made-up.pmtiles')){const[,from,to]=(r.request().headers().range||'').match(/(\d+)-(\d+)/)||[0,0,archive.length-1];tiles++;const part=archive.subarray(+from,+to+1);return r.fulfill({status:206,body:part,headers:{...h,'access-control-allow-headers':'*','content-range':`bytes ${from}-${+from+part.length-1}/${archive.length}`}})}const g=u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/);if(g&&!process.env.FLAT)return r.fulfill({body:elevation(+g[1],+g[2],+g[3]),headers:h});if(/interpreter/.test(u)){const at=(a,b)=>({lat:Math.atan(Math.sinh(Math.PI*(1-2*(cy+b)/n)))*180/Math.PI,lon:(cx+a)/n*360-180});return r.fulfill({json:{elements:[{type:'node',id:1,...at(.43,.47),tags:{shop:'convenience',brand:'7-Eleven'}},{type:'node',id:2,...at(.43,.55),tags:{shop:'convenience',brand:'全家便利商店'}}]},headers:h})}return r.abort()});
 const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=${process.env.ENGINE}`,process.env.GPU&&`gpu=${process.env.GPU}`,process.env.PACE&&'fps',process.env.STORES&&'stores',process.env.QUERY].filter(Boolean).join('&');
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
- const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:120000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:120000});
- await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home');
- await button('開始生存');
- for(let i=0;i<+(process.env.ROLLS||1);i++){if(i)await button('重骰');await p.getByText('左右拖曳可以轉著看').waitFor({timeout:180000});await p.waitForTimeout(+(process.env.ROLLWAIT||6000));await shot('choose'+i)}
- console.log(await p.locator('h2 ~ div').first().innerText());await button(/就是[他她]了|就穿這樣/);if(await p.getByRole('dialog').count()){await shot('confirm');await button(/換掉/)}await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game');console.log('address',await p.evaluate(()=>location.hash),'map requests',tiles);
- // and once more: the game is kept when the page goes, and 繼續 takes it up again
- await p.reload({waitUntil:'commit'});await p.getByText('準備好了').waitFor({timeout:180000});await p.waitForTimeout(3000);await shot('home-again');console.log('kept',await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('survival')||'{}').who||null)));await button('繼續');await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-again');
- await b.close();s.close();process.exit(0)}
+ const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
+ await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
+ await button(mode);
+ if(mode==='打殭屍'){await p.getByText('左右拖曳可以轉著看').waitFor({timeout:300000});await button('就穿這樣');if(await p.getByRole('dialog').count())await button(/換掉/)}
+ await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));
+ // PLAY='code of a file': what is done in the game, with p, shot and out
+ if(process.env.PLAY)await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','shot','out',fs.readFileSync(process.env.PLAY,'utf8')))(p,shot,out);
+ console.log('map requests',tiles,'kept',await p.evaluate(()=>localStorage.getItem('survival')?.slice(0,120)));await b.close();s.close();process.exit(0)}
 // HOME_VIEWS=1: views are name=lat,lon,turn[,turn]: no address in the URL, so one wakes up in a house near there; turn drags the view by that many pixels. FIRST=1 looks through one's own eyes
 if(process.env.HOME_VIEWS){const main=()=>fs.readdirSync(B+'/js');for(const v of views){const[name,spec]=v.split('=');const[la,lo,...turns]=spec.split(',');const p=await c.newPage();if(!process.env.TIME)await p.addInitScript(()=>localStorage.clear());p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load|ERR_|Fetch|fetch/i.test(m.text()))console.log(name,m.text().slice(0,300))});
  await p.route(/127\.0\.0\.1.*\.js(\?.*)?$/,async r=>{const f=B+new URL(r.request().url()).pathname;const src=fs.readFileSync(f,'utf8').replace(/lat:\s*24\.9137\s*,\s*lon:\s*121\.1457/,`lat:${la},lon:${lo}`);await r.fulfill({body:src,contentType:'text/javascript'})});

@@ -1,4 +1,4 @@
-import {createDead, DeadWorld, findTarget, notices, strikeDead, updateDead} from "./dead";
+import {createDead, DeadApart, PlayerApart, separate, DeadWorld, findTarget, notices, strikeDead, updateDead} from "./dead";
 import {createHealth, describeWound, hurt, passWound} from "./health";
 import {createSurvivor, describeSurvivor, isDead} from "./hunger";
 
@@ -70,4 +70,16 @@ describe('wounds', () => {
 		expect(isDead(survivor)).toBe(true);
 		expect(describeSurvivor(survivor, 100)).toContain('殭屍');
 	});
+});
+
+test('the dead make way for each other and for the player', () => {
+	const herd = [createDead(0, 0, 0), createDead(0.1, 0, 0)];
+
+	separate(herd, null, 1);
+	expect(Math.hypot(herd[1].x - herd[0].x, herd[1].z - herd[0].z)).toBeCloseTo(DeadApart);
+
+	const one = [createDead(5.1, 0, 0)];
+
+	separate(one, {x: 5, z: 0}, 1);
+	expect(one[0].x).toBeCloseTo(5 + PlayerApart);
 });

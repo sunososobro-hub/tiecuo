@@ -7,8 +7,10 @@ const gameHud: {
 	/** Minutes of the game's clock for the sky to follow, null: the sky goes its own way */
 	minutes: number | null;
 	isNight: boolean;
+	/** The game stands still until the screen is touched (#577) */
+	isPaused: boolean;
 	/** Of this game */
 	tally: Tally;
-} = {clock: null, minutes: null, isNight: false, tally: createTally()};
+} = {clock: null, minutes: null, isNight: false, isPaused: false, tally: createTally()};
 
 export default gameHud;

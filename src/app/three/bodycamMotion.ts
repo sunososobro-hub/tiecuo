@@ -1,5 +1,51 @@
-// How a camera strapped to the chest moves (#403): sways with the steps, leans into turns, jolts at a shot and at a sudden stop.
+// How the picture moves and what is done to it, through a living person's eyes and through a zombie's (#403, #409, #566).
 // 自己寫 shake：partmoor 沒有鏡頭晃動。Only the picture moves; where one aims does not.
+
+/** How the picture moves on foot, of half the picture's diagonal at walking pace; angles in radians */
+export interface ViewMotion {
+	/** Left and right with every two steps */
+	sway: number;
+	/** Up and down with every step */
+	bob: number;
+	/** Tilting from one foot to the other */
+	roll: number;
+	/** Tilting into a turn, at most */
+	lean: number;
+	/** The kick of a shot, and of losing 1 m/s at once */
+	shot: number;
+	stop: number;
+}
+
+/** What a full-screen pass does to the finished picture */
+export interface ViewPicture {
+	/** How strongly the lens bends, how far red and blue part (of the picture), how dark the rim gets */
+	bend: number;
+	fringe: number;
+	shade: number;
+	/** Grain in the dark, and how much the camera's own sharpening adds */
+	grain: number;
+	sharpen: number;
+	/** Of the motion blur the shutter gives */
+	blur: number;
+}
+
+export interface ViewStyle {
+	motion: ViewMotion;
+	/** null leaves the picture as it was drawn: no pass at all */
+	picture: ViewPicture | null;
+}
+
+/** A camera strapped to the chest is the zombie's; a living person sees plainly, which is easier on the eyes and on a phone */
+export const ViewStyles: Record<'living' | 'zombie', ViewStyle> = {
+	living: {
+		motion: {sway: 0, bob: 0.0015, roll: 0, lean: 0, shot: 0.35, stop: 0.015},
+		picture: null
+	},
+	zombie: {
+		motion: {sway: 0.006, bob: 0.004, roll: 0.009, lean: 0.03, shot: 0.35, stop: 0.05},
+		picture: {bend: 0.32, fringe: 0.014, shade: 0.93, grain: 0.09, sharpen: 0.3, blur: 1}
+	}
+};
 
 /** A longer move in one frame is a jump to another place, in meters */
 const MaxStep = 5;
@@ -32,6 +78,9 @@ export class BodycamMotion {
 	private velocity = 0;
 	private wasShot = false;
 
+	public constructor(private readonly style: ViewMotion) {
+	}
+
 	public reset(): void {
 		this.x = this.y = this.roll = this.smear = this.smearUp = 0;
 		this.phase = this.speed = this.lean = this.spring = this.velocity = 0;
@@ -40,7 +89,7 @@ export class BodycamMotion {
 	}
 
 	public update(deltaTime: number, x: number, z: number, yaw: number, isShot: boolean, pitch: number = 0): void {
-		const last = this.last;
+		const {last, style} = this;
 		this.last = {x, z, yaw, pitch};
 		const dt = Math.min(deltaTime, 0.05);
 
@@ -56,24 +105,24 @@ export class BodycamMotion {
 		const speed = this.speed + (moved / deltaTime - this.speed) * ease;
 
 		// losing speed fast throws the camera forward
-		this.velocity += Math.max(0, this.speed - speed) * 0.05;
+		this.velocity += Math.max(0, this.speed - speed) * style.stop;
 		this.speed = speed;
 
 		if (isShot && !this.wasShot) {
-			this.velocity -= 0.35;
+			this.velocity -= style.shot;
 		}
 
 		this.wasShot = isShot;
 		this.velocity += (-Stiffness * this.spring - Damping * this.velocity) * dt;
 		this.spring += this.velocity * dt;
 		this.phase = (this.phase + moved / Stride * Math.PI) % (Math.PI * 2);
-		this.lean += (clamp(turned / dt * 0.008, 0.03) - this.lean) * ease;
+		this.lean += (clamp(turned / dt * 0.008, style.lean) - this.lean) * ease;
 
 		const amount = Math.min(this.speed / 2.5, 1.5);
 
-		this.x = Math.sin(this.phase) * 0.006 * amount;
-		this.y = Math.sin(this.phase * 2) * 0.004 * amount + clamp(this.spring, 0.03);
-		this.roll = Math.sin(this.phase) * 0.009 * amount + this.lean;
+		this.x = Math.sin(this.phase) * style.sway * amount;
+		this.y = Math.sin(this.phase * 2) * style.bob * amount + clamp(this.spring, 0.03);
+		this.roll = Math.sin(this.phase) * style.roll * amount + this.lean;
 
 		// the mouse comes in jumps: a little of the last frame evens them out
 		const open = Math.min(Shutter, deltaTime) / deltaTime;
@@ -115,7 +164,10 @@ export function getLongLensFov(fov: number, share: number): number {
 	return Math.atan(half) * 360 / Math.PI;
 }
 
-/** How much of the lens is on: 1 through a zombie's eyes, 0 through a living person's */
-export function lensAmount(isZombie: boolean): number {
-	return isZombie ? 1 : 0;
+/**
+ * Radians the eyes turn up to move the picture as `y` says (half diagonals, more is a picture that moves up), for a picture
+ * that is not drawn a second time. `fov` is the vertical one, in degrees
+ */
+export function getEyePitch(y: number, fov: number, aspect: number): number {
+	return -Math.atan(y * Math.hypot(1, aspect) * Math.tan(fov * Math.PI / 360));
 }

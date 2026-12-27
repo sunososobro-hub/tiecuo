@@ -10,7 +10,7 @@ const UrgentVoices = 4;
 
 /** How long each lasts, seconds */
 const Seconds: Record<string, number> = {
-	groan: 1.4, moan: 1.6, growl_raspy: 1.4, gurgle: 1.5, screech: 2, chew: 1.5, death_rattle: 1.2, body_drop: .6,
+	groan: 1.4, moan: 1.6, growl_raspy: 1.4, gurgle: 1.5, screech: 2, chew: 1.5, death_rattle: 1.2, body_drop: .6, body_drop_concrete: 1,
 	shuffle: 1.7, horde: 1.3, zombie_snarl: .8, zombie_fall: .9
 };
 
@@ -73,7 +73,7 @@ export function createDeadVoices(random: () => number = Math.random) {
 		felled(dead: {x: number; z: number}): void {
 			add('zombie_fall', dead, true);
 			add('death_rattle', dead, true);
-			add('body_drop', dead, true, .55);
+			add('body_drop_concrete', dead, true, .45);
 		},
 		/** One was hit and still stands */
 		struck(dead: {x: number; z: number}): void {

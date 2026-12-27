@@ -24,6 +24,12 @@ export const getBlow = (held: Held): typeof BLOW => held ? WEAPONS[ArmLabels[hel
 
 export const isGun = (held: Held): held is GunKind => (GunKinds as readonly string[]).includes(held);
 
+/** Has sights to look along (#567): their place is in world/hands/heldWeapon.ts */
+export const canAimWith = (held: Held): boolean => held === 'smg';
+
+/** Goes on firing while the trigger is held */
+export const isAutomatic = (held: Held): boolean => held === 'smg';
+
 export const getHeldLabel = (held: Held, rounds: Rounds = {}, isReloading: boolean = false): string => (
 	held ? `${ArmLabels[held]}${isGun(held) ? isReloading ? ' 換彈中' : ` ${rounds[held] ?? 0} 發` : ''}` : '空手'
 );
@@ -81,6 +87,22 @@ export interface Blow<T> {
 	noise: number;
 	/** The trigger was pulled and nothing came */
 	isEmpty?: boolean;
+}
+
+/** What one round goes through on its way, the nearest first: a row of them falls together (#571) */
+export function shootThrough<T extends Target>(
+	me: {x: number; z: number}, targets: T[], reach: number, most: number, isHit: (target: T) => boolean
+): T[] {
+	const away = (target: T): number => Math.hypot(target.x - me.x, target.z - me.z);
+	const hits: T[] = [];
+
+	for (const target of targets.filter(one => away(one) <= reach).sort((a, b) => away(a) - away(b))) {
+		if (hits.length < most && isHit(target)) {
+			hits.push(target);
+		}
+	}
+
+	return hits;
 }
 
 const nothingBetween = (): boolean => true;

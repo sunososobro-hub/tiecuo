@@ -27,6 +27,22 @@ const Ranges = {
 		pistolMag: [6, 1, 30],
 		rifleMag: [10, 1, 60],
 		reloadSeconds: [1.5, 0.2, 10],
+		// the submachine gun (#571): rounds a second, in a magazine, into a body that fell one; radians a round is off at
+		// first, how much more after a long burst, how far the muzzle climbs; seconds until it is steady again
+		smgRate: [11, 1, 20],
+		smgMag: [30, 1, 200],
+		smgBody: [5, 1, 40],
+		smgSpread: [0.022, 0, 0.3],
+		smgBloom: [0.035, 0, 0.3],
+		smgClimb: [0.05, 0, 0.5],
+		smgSettle: [0.4, 0.05, 5],
+		// looking along the sights (#567): how fast it is reached (1/s); of the usual, the view's height, turning and
+		// walking; radians a round is still off
+		aimRate: [10, 1, 60],
+		aimFov: [0.53, 0.2, 1],
+		aimTurn: [0.45, 0.1, 1],
+		aimWalk: [0.55, 0.1, 1],
+		aimSpread: [0.0006, 0, 0.1],
 		// being taken hold of and bitten (#543)
 		lungeSeconds: [0.6, 0.1, 3],
 		struggleSeconds: [3, 0.5, 15],
@@ -114,7 +130,7 @@ const MaterialRanges = {
 	hands: Rough
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'escapePresses', 'coatBlocks'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

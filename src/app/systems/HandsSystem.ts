@@ -9,6 +9,7 @@ import parseGLB from "../objects/models/parseGLB";
 import PeopleSystem from "./PeopleSystem";
 import {HandFiles, HandShape, HeldFiles} from "../world/hands/heldWeapon";
 import {ArmKind} from "../../lib/game/arms";
+import {isAutomatic} from "../../lib/game/fight";
 import {RunSpeed} from "../controls/walkSpeed";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import Mat4 from "~/lib/math/Mat4";
@@ -44,6 +45,13 @@ export default class HandsSystem extends System {
 	private readonly skins: Map<string, ImageBitmap> = new Map();
 	/** The fire at the muzzle: where, seen from the eyes, and how bright, 0 to 1 */
 	public flash: {matrix: Mat4; strength: number} = null;
+	/** Where the empty cases come out, and how many shots there have been: three/hands.ts throws one for each new one */
+	public port: Mat4 = null;
+	/** The gun moves the eyes, not only the picture */
+	public isLiftingView: boolean = false;
+	public get shots(): number {
+		return this.swings;
+	}
 
 	public postInit(): void {
 	}
@@ -138,6 +146,7 @@ export default class HandsSystem extends System {
 		if (!isShown) {
 			objects.hands = [];
 			this.flash = null;
+			this.port = null;
 			this.lastPosition = null;
 			this.pose.reset();
 			return;
@@ -153,6 +162,9 @@ export default class HandsSystem extends System {
 		const people = this.systemManager.getSystem(PeopleSystem);
 
 		this.pose.hold(people.held);
+		this.pose.isReloading = people.isReloading;
+		this.pose.aim = people.aim;
+		this.isLiftingView = isAutomatic(people.held);
 
 		if (people.held) {
 			this.require(people.held);
@@ -189,6 +201,7 @@ export default class HandsSystem extends System {
 		}
 
 		this.flash = held?.flash ? {matrix: held.muzzle, strength: held.flash} : null;
+		this.port = held?.port ?? null;
 		const shown = Array.from(matrices.keys());
 
 		for (const part of shown) {

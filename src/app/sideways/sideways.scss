@@ -1,0 +1,71 @@
+// Over everything but the home page, which is gone by then
+.notice {
+	position: fixed;
+	inset: 0;
+	z-index: 890;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18px;
+	padding: 24px;
+	background: #14161a;
+	color: #e6ded0;
+	text-align: center;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	strong {
+		font-size: 28px;
+		letter-spacing: 3px;
+	}
+
+	p {
+		max-width: 300px;
+		margin: 0;
+		font-size: 16px;
+		line-height: 1.7;
+		color: #b9b2a6;
+	}
+
+	button {
+		min-height: 48px;
+		padding: 0 28px;
+		border: 1px solid #e0564c;
+		border-radius: 4px;
+		background: #b3261e;
+		color: #fff;
+		font-size: 18px;
+		font-weight: 700;
+	}
+}
+
+.phone {
+	width: 58px;
+	height: 104px;
+	border: 4px solid #e6ded0;
+	border-radius: 12px;
+	animation: turn 2.4s ease-in-out infinite;
+}
+
+@keyframes turn {
+	0%, 25% {
+		transform: none;
+	}
+
+	60%, 100% {
+		transform: rotate(-90deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.phone {
+		animation: none;
+		transform: rotate(-90deg);
+	}
+}

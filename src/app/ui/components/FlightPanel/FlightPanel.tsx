@@ -62,9 +62,9 @@ const FlightPanel: React.FC = () => {
 		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
 	};
 
-	// the first version: crouching is all that is left, for phones, which have no key for it
+	// the first version: a phone has its own buttons (PhoneHudSystem.ts), crouching among them
 	if (isHudHidden) {
-		return <div className={styles.flightPanel}>{walkState === 'walking' && <CrouchButton/>}</div>;
+		return null;
 	}
 
 	return <>

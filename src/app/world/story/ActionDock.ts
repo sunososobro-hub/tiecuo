@@ -12,6 +12,16 @@ interface Action {
 	isShown: boolean;
 	/** The key works without the button */
 	isKeyFree: boolean;
+	/** For a button that is held: told when it goes down and up, instead of `run` */
+	hold: Hold | null;
+}
+
+export interface Hold {
+	press(isDown: boolean): void;
+	/** The key does something else than the button */
+	key?(isDown: boolean): void;
+	/** The finger slid on while it was held, pixels */
+	drag?(dx: number, dy: number): void;
 }
 
 /** Everything the walking person can do right now, as one column of buttons at the lower right, each with its key (#271) */
@@ -41,15 +51,23 @@ export class ActionDock {
 			const action = this.actions.get(e.code.replace(/^Key/, ''));
 
 			if (action && (action.isShown || action.isKeyFree)) {
-				action.run();
+				if (action.hold) {
+					(action.hold.key ?? action.hold.press)(true);
+				} else {
+					action.run();
+				}
 			}
+		});
+		window.addEventListener('keyup', e => {
+			const hold = this.actions.get(e.code.replace(/^Key/, ''))?.hold;
+			(hold?.key ?? hold?.press)?.(false);
 		});
 	}
 
 	private create(key: string): Action {
 		const button = document.createElement('button');
 		const hint = document.createElement('kbd');
-		const action: Action = {button, label: document.createTextNode(''), run: null, isShown: false, isKeyFree: false};
+		const action: Action = {button, label: document.createTextNode(''), run: null, isShown: false, isKeyFree: false, hold: null};
 
 		button.className = styles.action;
 		button.dataset.action = key;
@@ -60,7 +78,14 @@ export class ActionDock {
 
 		// not `click`: phones send none for a second finger while the first one holds the stick
 		Partmoor.press(button, {
+			down: () => action.hold?.press(true),
+			move: (dx, dy) => action.hold?.drag?.(dx, dy),
 			up: ({x, y, cancelled}) => {
+				if (action.hold) {
+					action.hold.press(false);
+					return;
+				}
+
 				const box = button.getBoundingClientRect();
 
 				if (!cancelled && !button.hidden && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
@@ -71,6 +96,8 @@ export class ActionDock {
 		// Enter on a button, or a screen reader
 		button.addEventListener('click', e => {
 			if (e.detail === 0) {
+				action.hold?.press(true);
+				action.hold?.press(false);
 				action.run();
 			}
 		});
@@ -82,7 +109,7 @@ export class ActionDock {
 	}
 
 	/** Null takes the button away. Asked every frame, so only a change touches the page */
-	public show(key: string, label: string | null, run: () => void, isKeyFree: boolean = false): void {
+	public show(key: string, label: string | null, run: () => void, isKeyFree: boolean = false, hold: Hold = null): void {
 		if (label === null && !isKeyFree && !this.actions.has(key)) {
 			return;
 		}
@@ -91,15 +118,41 @@ export class ActionDock {
 
 		action.run = run;
 		action.isKeyFree = isKeyFree;
+		action.hold = hold ?? action.hold;
 
 		if (action.isShown !== (label !== null)) {
 			action.isShown = label !== null;
 			action.button.hidden = !action.isShown;
+
+			// a button that goes away lets go
+			if (!action.isShown) {
+				action.hold?.press(false);
+				action.hold?.key?.(false);
+			}
 		}
 
 		if (label !== null && action.label.data !== label) {
 			action.label.data = label;
 		}
+	}
+
+	/** The keys of the buttons that are there now */
+	public get shown(): string[] {
+		return [...this.actions].filter(([, action]) => action.isShown).map(([key]) => key);
+	}
+
+	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
+	public place(key: string, place: 'fire' | 'near' | 'leave' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+		const {button} = this.actions.get(key);
+
+		if (button.dataset.place !== place) {
+			button.dataset.place = place;
+			set(button);
+		}
+	}
+
+	public setMoreOpen(isOpen: boolean): void {
+		this.element.dataset.open = String(isOpen);
 	}
 
 	public hide(key: string): void {

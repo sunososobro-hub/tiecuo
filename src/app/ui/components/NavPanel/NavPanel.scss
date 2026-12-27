@@ -2,8 +2,8 @@
 
 .nav {
 	position: absolute;
-	top: 16px;
-	right: 16px;
+	top: calc(16px + env(safe-area-inset-top));
+	right: calc(16px + env(safe-area-inset-right));
 	display: flex;
 	flex-direction: row;
 	justify-content: end;
@@ -21,6 +21,13 @@
 
 	}
 
+	&__note {
+		margin: 0;
+		padding: 10px 20px;
+		font-size: 13px;
+		line-height: 1.6;
+	}
+
 	&__menu {
 		position: absolute;
 		top: 56px;
@@ -30,7 +37,10 @@
 		display: flex;
 		flex-direction: column;
 		width: max-content;
-		overflow: hidden;
+		// a phone held sideways has little height
+		max-height: calc(100vh - 80px);
+		overflow: hidden auto;
+		touch-action: pan-y;
 		@extend %panel-bg;
 		@extend %panel-border;
 		@extend %panel-border-radius;
@@ -84,7 +94,7 @@
 }
 
 @include themify($themes) {
-	.nav__icon, .nav__menu button, .goto {
+	.nav__icon, .nav__menu button, .nav__note, .goto {
 		color: themed('text-color');
 	}
 
@@ -100,5 +110,42 @@
 		background: rgba(0, 0, 0, 0.62) !important;
 		border: 1px solid rgba(255, 255, 255, 0.14) !important;
 		color: #fff !important;
+	}
+}
+
+.nav__kills {
+	display: none;
+}
+
+// A phone (#573): the gear ends the row of PhoneHud.scss, the kills are alone at the upper left
+:global(html.phone-hud) {
+	.nav {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(12px + env(safe-area-inset-right));
+	}
+
+	.nav__icon {
+		border: 1.5px solid rgba(255, 255, 255, 0.45);
+		background: rgba(12, 12, 14, 0.42);
+		color: rgba(255, 255, 255, 0.92);
+	}
+
+	.nav__records {
+		position: fixed;
+		top: calc(8px + env(safe-area-inset-top));
+		left: calc(12px + env(safe-area-inset-left));
+		width: auto;
+		margin: 0;
+		padding: 0 14px;
+		font-size: 15px;
+		font-weight: 700;
+
+		svg {
+			display: none;
+		}
+	}
+
+	.nav__kills {
+		display: inline;
 	}
 }

@@ -78,3 +78,56 @@ test('a group brought at once wears no look or tint twice, and none move as one 
 	expect(new Set(outbreak.herd.map(dead => dead.pace)).size).toBeGreaterThan(1);
 	expect(new Set(outbreak.herd.map(dead => dead.tall)).size).toBeGreaterThan(1);
 });
+
+/** The same, looking towards +x with the way ahead open */
+const street = (): Around => around({yaw: 0, isSeen: (x, z) => x > 0 && Math.abs(z) < x});
+
+it('few at first, more with time, never in plain sight, and most of them from behind (#571)', () => {
+	const outbreak = new Outbreak(4);
+	const counts: number[] = [];
+	let behind = 0, all = 0;
+
+	for (let second = 0; second < 180; second++) {
+		const before = new Set(outbreak.herd);
+		outbreak.gather(street(), 14);
+		const fresh = outbreak.herd.filter(dead => !before.has(dead));
+
+		if (fresh.length) {
+			// a group stands within a few steps of a spot that was out of sight
+			const x = fresh.reduce((sum, dead) => sum + dead.x, 0) / fresh.length;
+			const z = fresh.reduce((sum, dead) => sum + dead.z, 0) / fresh.length;
+			expect(x > 8 && Math.abs(z) < x - 8).toBe(false);
+			all++;
+			behind += x < 0 ? 1 : 0;
+		}
+
+		counts.push(outbreak.herd.length);
+		// only the pace of coming is looked at here
+		(outbreak as any).time++;
+		(outbreak as any).sinceGroup++;
+	}
+
+	expect(counts[2]).toBeLessThanOrEqual(3);
+	expect(counts[60]).toBeLessThan(counts[179]);
+	expect(counts[179]).toBe(14);
+	expect(behind / all).toBeGreaterThan(0.5);
+});
+
+it('a burst that hits nothing brings more than one that hits', () => {
+	const [hit, miss] = [0.05, 0.3].map(calls => {
+		const outbreak = new Outbreak(4);
+
+		for (let i = 0; i < 15; i++) {
+			outbreak.noise(50, 0, 0, calls);
+		}
+
+		for (let i = 0; i < 20; i++) {
+			(outbreak as any).sinceGroup = Infinity;
+			outbreak.gather(street(), 0);
+		}
+
+		return outbreak.herd.length;
+	});
+
+	expect(miss).toBeGreaterThan(hit);
+});

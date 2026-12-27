@@ -419,7 +419,7 @@ export default class ThreeRenderSystem extends System {
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
-			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette, () => this.sky
 		);
 	}
 

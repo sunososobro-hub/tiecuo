@@ -22,6 +22,10 @@ import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 export interface SkyUniforms {
 	horizon: any;
 	zenith: any;
+	/** What the ground throws back up */
+	ground: any;
+	/** Height of the land around the camera */
+	base: any;
 }
 
 /** What a part of the picture gets to work with */

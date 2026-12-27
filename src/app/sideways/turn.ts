@@ -17,6 +17,9 @@ const Settle = [120, 400, 1000];
 /** Left free between the keyboard and what is typed into, pixels */
 const KeyboardGap = 12;
 
+/** How wide the knob of a slider is: its middle never reaches the ends */
+const SliderThumb = 16;
+
 type Listener = () => void;
 
 const root = document.documentElement;
@@ -253,6 +256,65 @@ function followHand(): void {
 	});
 }
 
+/** Along a slider is up or down the page, which browsers take for scrolling: here the finger moves it instead */
+function moveSliders(): void {
+	const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+	let slide: {slider: HTMLInputElement; id: number; x: number; y: number; isSliding: boolean} = null;
+
+	document.addEventListener('touchstart', ({changedTouches, target}) => {
+		const touch = changedTouches[0];
+
+		if (turn && !slide && (target as HTMLInputElement).type === 'range') {
+			slide = {slider: target as HTMLInputElement, id: touch.identifier, x: touch.clientX, y: touch.clientY, isSliding: false};
+		}
+	}, {capture: true, passive: true});
+
+	document.addEventListener('touchmove', e => {
+		const touch = slide && Array.from(e.changedTouches).find(({identifier}) => identifier === slide.id);
+
+		if (!touch) {
+			return;
+		}
+
+		const {slider, x, y} = slide;
+
+		// across it the panel scrolls, as ever
+		slide.isSliding ||= Math.abs(touch.clientX - x) >= Math.abs(touch.clientY - y);
+
+		if (!slide.isSliding) {
+			slide = null;
+			return;
+		}
+
+		if (e.cancelable) {
+			e.preventDefault();
+		}
+
+		const {left, width} = slider.getBoundingClientRect();
+		const share = Math.min(1, Math.max(0, (touch.clientX - left - SliderThumb / 2) / (width - SliderThumb)));
+		const [min, max] = [Number(slider.min || 0), Number(slider.max || 100)];
+		const before = slider.value;
+
+		setValue.call(slider, String(min + share * (max - min)));
+
+		if (slider.value !== before) {
+			slider.dispatchEvent(new Event('input', {bubbles: true}));
+		}
+	}, {capture: true, passive: false});
+
+	for (const name of ['touchend', 'touchcancel'] as const) {
+		document.addEventListener(name, ({changedTouches}) => {
+			if (slide && Array.from(changedTouches).some(({identifier}) => identifier === slide.id)) {
+				if (slide.isSliding) {
+					slide.slider.dispatchEvent(new Event('change', {bubbles: true}));
+				}
+
+				slide = null;
+			}
+		}, true);
+	}
+}
+
 function start(): void {
 	try {
 		const kept = localStorage.getItem(SideKey);
@@ -289,6 +351,7 @@ function start(): void {
 	// styles that come later
 	new MutationObserver(turnAllStyles).observe(document.head, {childList: true});
 	document.head.addEventListener('load', turnAllStyles, true);
+	moveSliders();
 	followHand();
 }
 

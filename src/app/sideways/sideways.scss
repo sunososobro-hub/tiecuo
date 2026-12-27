@@ -65,3 +65,9 @@
 		transform: rotate(-90deg);
 	}
 }
+
+// a slider lets the panel scroll across it (turn.ts moves it along)
+:global(html[data-turned=left] input[type=range]),
+:global(html[data-turned=right] input[type=range]) {
+	touch-action: pan-x pan-y;
+}

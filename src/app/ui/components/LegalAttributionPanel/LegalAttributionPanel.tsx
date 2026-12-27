@@ -15,7 +15,7 @@ const LegalAttribution: React.FC = () => {
 
 	useEffect(() => {
 		if (!isHudHidden || !isLoaded) {
-			return;
+			return undefined;
 		}
 
 		const timer = window.setTimeout(() => setGone(true), CreditSeconds * 1000);

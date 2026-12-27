@@ -1,5 +1,6 @@
 import {VehicleSpec} from "~/app/vehicles/drive";
 import {CarKinds} from "~/lib/game/cars";
+import {EngineKind} from "~/lib/game/engineSound";
 
 // How this game's vehicles drive, how heavy they feel (#529) and where one sits in them (#309). Every number is 估, a guess
 
@@ -30,6 +31,17 @@ const Scooter: VehicleSpec = {
 
 const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambulance'];
 
+/** Same vehicle classes as the driving specs; large trucks and buses use the heavy engine. */
+export function getVehicleEngineKind(type: 'car' | 'scooter', kind: number): EngineKind {
+	if (type === 'scooter') {
+		return 'scooter';
+	}
+
+	const {body} = CarKinds[kind];
+
+	return body === 'bus_city' || body === 'coach' || body.startsWith('truck_') || body === 'fire_engine' ? 'truck' : 'car';
+}
+
 /** @param kind of a car: index in `CarKinds` */
 export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): VehicleSpec {
 	if (type === 'scooter') {
@@ -40,7 +52,7 @@ export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): V
 	const isBus = body === 'bus_city' || body === 'coach';
 	// high cabs at the very front
 	const isTruck = body.startsWith('truck_') || body === 'fire_engine';
-	const isBig = isBus || isTruck;
+	const isBig = getVehicleEngineKind(type, kind) === 'truck';
 
 	return {
 		length, width,

@@ -74,7 +74,7 @@ const InfoModalPanel: React.FC<{
 	return <ModalPanel title={'說明'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
-				<ModalPar isSmall={true}>鐵皮末日 v{VERSION}</ModalPar>
+				<ModalPar isSmall={true}>鐵皮末日　更新日期 {BUILD_DATE.slice(0, 10)}</ModalPar>
 				<VersionTree repositoryURL={RepositoryURL}/>
 				<ModalPar>
 					<div className={styles.links}>

@@ -168,6 +168,8 @@
 		"/textures/surfaces/metal_fence_mask.webp": "base/textures/fence/metal_fence_mask.webp",
 		"/textures/surfaces/metal_fence_normal.webp": "base/textures/fence/metal_fence_n.webp",
 		"/textures/surfaces/pavement_diffuse.webp": "base/textures/road/pavement_c.webp",
+		"/textures/surfaces/pavement_mask.webp": "base/textures/road/pavement_mask.webp",
+		"/textures/surfaces/pavement_normal.webp": "base/textures/road/pavement_n.webp",
 		"/textures/surfaces/pitch_generic_diffuse.webp": "base/textures/terrain/pitch_generic_c.webp",
 		"/textures/surfaces/pitch_generic_normal.webp": "base/textures/terrain/pitch_generic_n.webp",
 		"/textures/surfaces/rail_diffuse.webp": "base/textures/road/rail_c.webp",

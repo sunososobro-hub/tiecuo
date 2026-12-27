@@ -1,5 +1,5 @@
 import '~/street/partmoor/sound.js';
-import {createStreetSounds, gunSounds} from '~/street/sounds.js';
+import {createStreetSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
@@ -81,6 +81,13 @@ export default class WalkSounds {
 			if (gun) {
 				setTimeout(() => this.sounds.cue('casing_ring'), gun.casing * 1000);
 			}
+		}
+	}
+
+	/** A magazine being changed, over as long as it takes */
+	public reload(seconds: number): void {
+		for (const [after, name] of reloadSounds(seconds) as [number, string][]) {
+			setTimeout(() => name === 'load' ? this.sounds.fight(name) : this.sounds.cue(name), after * 1000);
 		}
 	}
 

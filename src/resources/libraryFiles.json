@@ -107,6 +107,8 @@
 	"styles/modern/realistic/weapons/worn_pistol.glb": "/library/worn_pistol.glb",
 	"styles/modern/realistic/weapons/worn_carbine.glb": "/library/worn_carbine.glb",
 	"base/sfx/fight/fight_rifle.wav": "/library/fight_rifle.wav",
+	"base/sfx/fight/fight_hit_body.wav": "/library/fight_hit_body.wav",
+	"base/sfx/fight/fight_hit_head.wav": "/library/fight_hit_head.wav",
 	"base/sfx/fight/fight_load.wav": "/library/fight_load.wav",
 	"styles/modern/realistic/nature/forest/bamboo_clump.glb": "/library/forest/bamboo_clump.glb",
 	"styles/modern/realistic/nature/forest/bamboo_clump_mid.glb": "/library/forest/bamboo_clump_mid.glb",

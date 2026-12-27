@@ -7,6 +7,7 @@ import ModalCategory from "~/app/ui/components/ModalPanel/ModalCategory";
 import ModalPar from "~/app/ui/components/ModalPanel/ModalPar";
 import ModalParAnchor from "~/app/ui/components/ModalPanel/ModalParAnchor";
 import ModalButton from "~/app/ui/components/ModalButton";
+import VersionTree from "./VersionTree";
 
 const RepositoryURL = 'https://github.com/sunososobro-hub/tiecuo';
 const OriginalURL = 'https://github.com/StrandedKitty/streets-gl';
@@ -50,17 +51,8 @@ const InfoModalPanel: React.FC<{
 	return <ModalPanel title={'說明'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
-				<ModalPar isSmall={true}>
-					鐵皮末日 v{VERSION}
-					{' '}
-					<ModalParAnchor
-						href={`${RepositoryURL}/commit/${COMMIT_SHA}`}
-					>
-						{COMMIT_SHA.slice(0, 7)}
-					</ModalParAnchor>
-					{' '}
-					{COMMIT_BRANCH}
-				</ModalPar>
+				<ModalPar isSmall={true}>鐵皮末日 v{VERSION}</ModalPar>
+				<VersionTree repositoryURL={RepositoryURL}/>
 				<ModalPar>
 					<div className={styles.links}>
 						<a

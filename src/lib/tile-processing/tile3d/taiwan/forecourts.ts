@@ -1,10 +1,11 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
-import type {Forecourt, Point} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
+import type {Forecourt, Ground, Point} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
 
 // Concrete or paving stones before a house and beside the road (#465), see docs/map-rules.md. The first that says
 // something counts: the object's own setting or surface, what lies beside, the use of the block, the building itself,
-// and concrete where nothing is known. All sizes are in meters
+// and concrete where nothing is known. A concrete which is only guessed follows the
+// stones beside it (#506, sidewalks.ts). All sizes are in meters
 
 const Commerce = ['commercial', 'office', 'retail', 'mall', 'supermarket', 'department_store', 'hotel'];
 const Public = [
@@ -49,13 +50,13 @@ function getDistance(x: number, z: number, [ax, az]: Point, [bx, bz]: Point): nu
 
 /**
  * `footways` are paths mapped on their own (not the sidewalk a road is tagged with), `plazas` outlines of paved areas.
- * Returns whether the ground at a place gets paving stones
+ * Returns what the ground at a place gets, see `Ground`
  */
 export default function getForecourtRule(
 	buildings: ForecourtBuilding[],
 	footways: Point[][],
 	plazas: Point[][]
-): (place: Forecourt) => boolean {
+): (place: Forecourt) => Ground {
 	const sized: Sized[] = buildings.map(building => {
 		const points = building.outline.slice(1);
 
@@ -113,7 +114,7 @@ export default function getForecourtRule(
 		return false;
 	};
 
-	return (place: Forecourt): boolean => {
+	return (place: Forecourt): Ground => {
 		const building = sized[place.building];
 
 		if (building?.own) {
@@ -135,10 +136,14 @@ export default function getForecourtRule(
 		}
 
 		if (block !== null) {
-			return block === 'commerce';
+			return block === 'commerce' || 'homes';
 		}
 
-		return !Lanes.includes(place.roadClass) && !!building && building.area >= LargeArea &&
-			(Commerce.includes(building.kind) || Public.includes(building.kind));
+		if (!Lanes.includes(place.roadClass) && !!building && building.area >= LargeArea &&
+			(Commerce.includes(building.kind) || Public.includes(building.kind))) {
+			return true;
+		}
+
+		return Homes.includes(building?.kind) ? 'homes' : 'guess';
 	};
 }

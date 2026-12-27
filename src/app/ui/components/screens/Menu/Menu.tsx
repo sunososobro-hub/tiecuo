@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu from "~/app/menu/menuState";
+import Menu, {playZombieNext} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
@@ -219,6 +219,18 @@ const MenuScreen: React.FC = () => {
 	/** Chosen while somebody is already there: waits for a yes */
 	const [replacing, setReplacing] = useState<Who>(null);
 
+	// opened again from the menu of the game (#560): the home page first
+	useEffect(() => Menu.listen(() => {
+		if (Menu.paused) {
+			setPage('home');
+			setSettings(false);
+			setReplacing(null);
+			setSelected(null);
+		}
+
+		setOpen(Menu.open);
+	}), []);
+
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
 		if (!open) {
@@ -248,13 +260,20 @@ const MenuScreen: React.FC = () => {
 	};
 
 	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
-		className: (selected ?? (games.length > 0 ? 'continue' : 'zombie')) === name
+		className: (selected ?? (Menu.started || games.length > 0 ? 'continue' : 'zombie')) === name
 			? `${classes.item} ${classes.selected}` : classes.item,
 		onPointerEnter: (): void => setSelected(name),
 		onFocus: (): void => setSelected(name)
 	});
 
 	const begin = (who: Who): void => {
+		// a game is going on in this page: the new one starts from a fresh load
+		if (Menu.started) {
+			playZombieNext(who);
+			location.reload();
+			return;
+		}
+
 		const [, lat, lon] = describeLife(who).town;
 		const place = FullPeople ? {lat, lon} : StartPlaces.zombie;
 
@@ -297,13 +316,15 @@ const MenuScreen: React.FC = () => {
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
-				{games.length > 0 && <button
+				{(Menu.started || games.length > 0) && <button
 					{...entry('continue')}
 					// the one in play comes first; without one the latest put aside
 					onClick={(): void => {
 						sideways.start();
 
-						if (!FullPeople || games.length === 1) {
+						if (Menu.started) {
+							Menu.back();
+						} else if (!FullPeople || games.length === 1) {
 							goOn(games[0].index);
 						} else {
 							setPage('continue');
@@ -344,7 +365,7 @@ const MenuScreen: React.FC = () => {
 		</div>}
 		{page === 'choose' && <Choose
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
-			onChoose={(who): void => !FullPeople && games.length > 0 ? setReplacing(who) : begin(who)}
+			onChoose={(who): void => !FullPeople && (Menu.started || games.length > 0) ? setReplacing(who) : begin(who)}
 		/>}
 		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>

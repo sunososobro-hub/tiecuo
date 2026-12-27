@@ -390,6 +390,12 @@ export default class PeopleSystem extends System {
 			}
 		});
 		window.addEventListener('pagehide', () => this.save());
+		// kept before the home page comes back over the game (#560)
+		Menu.listen(() => {
+			if (Menu.paused) {
+				this.save();
+			}
+		});
 	}
 
 	private restore(): void {

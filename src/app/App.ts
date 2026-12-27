@@ -159,6 +159,25 @@ class App {
 		}
 	}
 
+	private hushed: boolean = false;
+
+	private hush(paused: boolean): void {
+		if (!paused && !this.hushed) {
+			return;
+		}
+
+		// asked every frame: a tap on the home page may wake the sound again
+		const context = this.systemManager.getSystem(ControlsSystem)?.soundContext;
+
+		if (context && paused && context.state === 'running') {
+			context.suspend();
+		} else if (context && !paused) {
+			context.resume();
+		}
+
+		this.hushed = paused;
+	}
+
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
@@ -172,7 +191,10 @@ class App {
 		timing.frame(Menu.open ? null : rafTime);
 
 		// The new engine counts its own parts
-		this.systemManager.updateSystems(deltaTime, (type, update) => {
+		// the home page opened in the middle of a game: the game stands still, and is silent (#560)
+		this.hush(Menu.paused);
+
+		if (!Menu.paused) this.systemManager.updateSystems(deltaTime, (type, update) => {
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {

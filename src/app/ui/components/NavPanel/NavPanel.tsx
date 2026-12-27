@@ -83,6 +83,10 @@ const NavPanel: React.FC<{
 			</button>
 			{
 				isOpen && <div className={styles.nav__menu}>
+					<button onClick={(): void => {
+						setIsOpen(false);
+						Menu.reopen();
+					}}>回主選單</button>
 					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
 					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
 					<FullscreenItem onDone={(): void => setIsOpen(false)}/>

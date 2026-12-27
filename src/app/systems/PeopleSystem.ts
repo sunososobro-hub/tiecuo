@@ -440,6 +440,8 @@ export default class PeopleSystem extends System {
 
 			if (!this.saved && hasDead(Menu.mode)) {
 				armNewcomer(this.arms, this.rounds);
+				// the zombie game opens with the gun in the hand (#532)
+				this.choice = this.arms.worn_pistol && this.rounds.worn_pistol ? 'worn_pistol' : this.choice;
 			}
 
 			if (isDebugMode) {

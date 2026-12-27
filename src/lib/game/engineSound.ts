@@ -68,3 +68,32 @@ export function stepEngine(state: EngineState, frame: EngineFrame, maxSpeed: num
 export function crashSound(hit: number): 'crash_guardrail' | 'crash_heavy' | null {
 	return hit > 8 ? 'crash_heavy' : hit > 2.5 ? 'crash_guardrail' : null;
 }
+
+// A scooter uses a continuously variable transmission: engine speed reacts to the
+// throttle before the wheel speed catches up, without stepped gear shifts.
+export interface ScooterMix {
+	rpm: number;
+	idleGain: number;
+	driveGain: number;
+	idleRate: number;
+	driveRate: number;
+}
+
+export function stepScooterMix(rpm: number, frame: EngineFrame, maxSpeed: number, seconds: number): ScooterMix {
+	const clamp = (value: number): number => Math.max(0, Math.min(1, value));
+	const speed = maxSpeed > 0 ? clamp(Math.abs(frame.speed) / maxSpeed) : 0;
+	const braking = frame.handbrake || frame.throttle * frame.speed < 0;
+	const gas = braking ? 0 : clamp(Math.abs(frame.throttle));
+	const target = clamp(Math.max(speed * 0.78, gas * 0.68 + speed * 0.32));
+	const next = clamp(rpm + (target - rpm) * (1 - Math.exp(-Math.max(0, seconds) / (target > rpm ? 0.16 : 0.42))));
+	const mix = clamp((next - 0.12) / 0.76);
+	const level = 0.72 + next * 0.28;
+
+	return {
+		rpm: next,
+		idleGain: level * Math.cos(mix * Math.PI / 2),
+		driveGain: level * Math.sin(mix * Math.PI / 2),
+		idleRate: 0.9 + next * 0.55,
+		driveRate: 0.72 + next * 0.53
+	};
+}

@@ -16,6 +16,7 @@ import RoadSpace from "~/lib/game/roadSpace";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import getPaving, {Paving} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
 import getForecourtRule from "~/lib/tile-processing/tile3d/taiwan/forecourts";
+import getRedLines, {RedLineWidth} from "~/lib/tile-processing/tile3d/taiwan/redLines";
 import {getOwnGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import getRoadside, {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
@@ -157,7 +158,8 @@ export default class TaiwanTownHandler implements Handler {
 		private readonly makeUpHouses: boolean = false,
 		private readonly mappedLots: MappedLot[] = [],
 		/** Nothing stands on it */
-		private readonly roadShape: RoadShape = null
+		private readonly roadShape: RoadShape = null,
+		private readonly getKerbLines: () => [number, number][][] = (): [number, number][][] => []
 	) {
 	}
 
@@ -225,6 +227,53 @@ export default class TaiwanTownHandler implements Handler {
 		}
 
 		return features;
+	}
+
+	/** Where the kerb has paving behind it: generated, or a footway or paved area of the map (redLines.ts) */
+	private createRedLines(): Tile3DFeature[] {
+		const {mercatorScale: scale} = this;
+		const toPoints = (nodes: {x: number; y: number}[]): [number, number][] => nodes.map(n => [n.x / scale, n.y / scale]);
+		const paved = new Grid<[number, number][]>();
+		const footways = new Grid<{a: [number, number]; b: [number, number]; half: number}>();
+
+		for (const polygon of [
+			...this.paving.walks, ...this.paving.yards, ...this.paving.tiled,
+			...this.collection.areas.filter(({descriptor}) => descriptor.type === 'pavement')
+				.flatMap(({rings}) => rings.map(({nodes}) => toPoints(nodes)))
+		]) {
+			const xs = polygon.map(p => p[0]);
+			const zs = polygon.map(p => p[1]);
+
+			paved.add(polygon, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+		}
+
+		for (const {descriptor, nodes} of this.collection.polylines) {
+			if (descriptor.type === 'path' && descriptor.pathType === 'footway') {
+				const half = (descriptor.width || 2) / 2;
+				const points = toPoints(nodes);
+
+				points.slice(1).forEach((b, i) => footways.addAround({a: points[i], b, half}, [points[i], b], half));
+			}
+		}
+
+		const isPaved = (x: number, z: number): boolean =>
+			Array.from(paved.find(x, z, x, z)).some(polygon => isInsidePolygon(x, z, polygon)) ||
+			Array.from(footways.find(x, z, x, z)).some(({a, b, half}) => {
+				const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+				const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+
+				return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < half;
+			});
+
+		return getRedLines(this.getKerbLines(), isPaved).map(line => {
+			const builder = new Tile3DProjectedGeometryBuilder();
+
+			builder.setZIndex(ZIndexMap.RoadPaint);
+			builder.addRing(Tile3DRingType.Outer, line.map(([x, z]) => new Vec2(x * scale, z * scale)));
+			builder.addPath({width: RedLineWidth * scale, uvFollowRoad: true, textureId: ProjectedTextures.RedPaint});
+
+			return builder.getGeometry();
+		}).filter(({positionBuffer}) => positionBuffer.length > 0);
 	}
 
 	/** Which forecourts get paving stones instead of concrete (#465), see forecourts.ts */
@@ -299,7 +348,7 @@ export default class TaiwanTownHandler implements Handler {
 	public getFeatures(): Tile3DFeature[] {
 		const features: Tile3DFeature[] = this.houses.map(house => this.createSlab(house));
 
-		features.push(...this.createPaving());
+		features.push(...this.createPaving(), ...this.createRedLines());
 		features.push(...this.drains.map(drain => this.createDrain(drain)));
 
 		// The ground turns to concrete, soil and gravel around these, as around the drawn buildings (terrain.frag)

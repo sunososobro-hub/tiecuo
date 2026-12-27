@@ -165,7 +165,7 @@ export class GroundIndex {
 
 		for (const [n, {normalId}] of pieces.entries()) {
 			for (let i = 0; i < normalId.length / 4; i += 3) {
-				if (normalId[i * 4 + 3] !== T.RoadPaint) {
+				if (normalId[i * 4 + 3] !== T.RoadPaint && normalId[i * 4 + 3] !== T.RedPaint) {
 					index.insert(n, i);
 				}
 

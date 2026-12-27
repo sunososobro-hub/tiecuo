@@ -5,6 +5,7 @@ import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
+import holdGun, {GunInHands, GunPose} from "./holdGun";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -90,6 +91,11 @@ export default class Cast {
 	/** The player's body while it falls, lies and gets up (#529) */
 	private doll: PartmoorDoll = null;
 
+	/** What the player is to hold, set anew in every frame; null for empty hands (#592) */
+	public playerGunPose: GunPose | null = null;
+	/** Where that gun is after `update`, for whoever draws it */
+	public playerGun: GunInHands | null = null;
+
 	public constructor(
 		private readonly people: PeopleBodies,
 		private readonly masked: ImageBitmap,
@@ -127,6 +133,8 @@ export default class Cast {
 	/** Starts a new frame: who is not asked for again is not there */
 	public begin(): void {
 		this.actors.begin();
+		this.playerGunPose = null;
+		this.playerGun = null;
 	}
 
 	/** A neighbour. `who` stays the same object for as long as it is the same one */
@@ -203,6 +211,13 @@ export default class Cast {
 		this.actors.update(deltaTime, eye);
 		// writes over the motion of whoever is down
 		this.dolls.update(deltaTime);
+
+		const man = this.player?.man;
+
+		// thrown, one holds nothing
+		if (this.playerGunPose && !this.doll && man?.ready) {
+			this.playerGun = holdGun(man, this.playerGunPose);
+		}
 	}
 
 	/**

@@ -4,12 +4,12 @@ import ControlsSystem from "./ControlsSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelLibrary from "../world/ModelLibrary";
 import HandPose from "../world/hands/handPose";
-import getHandModel from "../world/hands/handModel";
+import getHandModel, {splitModel} from "../world/hands/handModel";
 import parseGLB from "../objects/models/parseGLB";
 import PeopleSystem from "./PeopleSystem";
-import {HandFiles, HandShape, HeldFiles} from "../world/hands/heldWeapon";
+import getHeldPose, {HandFiles, HandShape, HeldFiles} from "../world/hands/heldWeapon";
 import {ArmKind} from "../../lib/game/arms";
-import {isAutomatic} from "../../lib/game/fight";
+import {isAutomatic, isGun} from "../../lib/game/fight";
 import {RunSpeed} from "../controls/walkSpeed";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import Mat4 from "~/lib/math/Mat4";
@@ -23,6 +23,8 @@ export interface HandPart {
 	side: number;
 	/** A piece of this weapon, held by the hand of that side */
 	arm?: ArmKind;
+	/** It is the magazine of that weapon */
+	isMagazine?: boolean;
 	/** Or a piece of the hand in this shape */
 	shape?: HandShape;
 	/** 0 a mirror, 1 chalk */
@@ -49,6 +51,11 @@ export default class HandsSystem extends System {
 	public port: Mat4 = null;
 	/** The gun moves the eyes, not only the picture */
 	public isLiftingView: boolean = false;
+	/** The pieces of a weapon, once they have come */
+	public weaponParts(arm: ArmKind): HandPart[] {
+		return this.parts.filter(part => part.arm === arm);
+	}
+
 	public get shots(): number {
 		return this.swings;
 	}
@@ -69,7 +76,7 @@ export default class HandsSystem extends System {
 
 	/** What is held, and the hands that close around it: only once it is held for the first time */
 	private require(held: ArmKind): void {
-		const {right, left} = this.pose.getHeld(1);
+		const {right, left} = getHeldPose(held, Infinity, [0, 0, 0], 1);
 
 		for (const shape of [right.shape, left?.shape]) {
 			if (shape && !this.asked.has(shape)) {
@@ -133,7 +140,18 @@ export default class HandsSystem extends System {
 				await createImageBitmap(new Blob([image.bytes], {type: image.type}), {premultiplyAlpha: 'none'}) :
 				await HandsSystem.createWhite();
 
-			this.addPart(getHandModel(weapon, start, count, 1), picture, {side: 1, arm, roughness});
+			const model = getHandModel(weapon, start, count, 1);
+			const {magazine} = HeldFiles[arm];
+
+			if (!magazine) {
+				this.addPart(model, picture, {side: 1, arm, roughness});
+				continue;
+			}
+
+			const [rest, loose] = splitModel(model, magazine);
+
+			this.addPart(rest, picture, {side: 1, arm, roughness});
+			this.addPart(loose, picture, {side: 1, arm, roughness, isMagazine: true});
 		}
 	}
 
@@ -143,7 +161,14 @@ export default class HandsSystem extends System {
 		const {x, z} = objects.camera.position;
 		const isShown = controls.isFirstPerson;
 
+		const people = this.systemManager.getSystem(PeopleSystem);
+
 		if (!isShown) {
+			// the body seen from behind holds the same gun (#592)
+			if (isGun(people.held) && controls.walkState === 'walking') {
+				this.require(people.held);
+			}
+
 			objects.hands = [];
 			this.flash = null;
 			this.port = null;
@@ -159,10 +184,10 @@ export default class HandsSystem extends System {
 		const step = Math.min(MaxDeltaTime, deltaTime || 0);
 		const moved = this.lastPosition ? Math.hypot(x - this.lastPosition.x, z - this.lastPosition.z) : 0;
 		const speed = step > 0 && !this.isMotionReduced ? Math.min(RunSpeed, moved / step) : 0;
-		const people = this.systemManager.getSystem(PeopleSystem);
 
 		this.pose.hold(people.held);
 		this.pose.isReloading = people.isReloading;
+		this.pose.reload = people.reloadShare;
 		this.pose.aim = people.aim;
 		this.isLiftingView = isAutomatic(people.held);
 
@@ -184,8 +209,10 @@ export default class HandsSystem extends System {
 			const {side, shape, arm} = part;
 
 			if (arm) {
-				if (held && arm === people.held) {
-					matrices.set(part, held.weapon);
+				const matrix = part.isMagazine ? held?.magazine : held?.weapon;
+
+				if (matrix && arm === people.held) {
+					matrices.set(part, matrix);
 				}
 
 				continue;

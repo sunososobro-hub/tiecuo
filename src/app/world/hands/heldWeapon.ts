@@ -3,6 +3,7 @@ import {ArmKind} from "~/lib/game/arms";
 import {isGun} from "~/lib/game/fight";
 import {alignSights, getAimKick, Sights} from "~/lib/game/aim";
 import {GunKind} from "~/lib/game/guns";
+import getReloadMove from "./reloadMoves";
 
 // How the hands close around what they hold, and move with it: strokes of a blade or a bat, the kick of a gun (#37).
 // The hands are four models of the same hand (meshmoor, tools/cruise/hand_grips.py): open, closed, a finger on a trigger, under a barrel.
@@ -34,6 +35,8 @@ interface HeldWeapon {
 	port?: Vector;
 	/** For a gun that is aimed: the dot in its window and the tip of the front post, height and distance along it */
 	sights?: Sights;
+	/** The magazine is the part of the model wholly inside this box: it comes out while being changed (#588) */
+	magazine?: {min: Vector; max: Vector};
 }
 
 const Weapons = 'styles/modern/lowpoly/weapons/';
@@ -50,6 +53,7 @@ export const HeldFiles: Record<ArmKind, HeldWeapon> = {
 	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]},
 	// stands in until the submachine gun has a model of its own (#571): then only this file and these numbers change
 	smg: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568], port: [-0.02, 0.085, 0.06],
+		magazine: {min: [-0.0135, -0.14, 0.045], max: [0.0135, 0.012, 0.145]},
 		sights: {rear: [0.1285, 0.03], front: [0.1405, 0.41]}}
 };
 
@@ -117,6 +121,8 @@ export interface HeldPose {
 	muzzle: Mat4 | null;
 	/** Where the empty cases come out, for a gun that shows them */
 	port?: Mat4;
+	/** The magazine, for a gun that shows it; null while there is none to be seen */
+	magazine?: Mat4 | null;
 }
 
 const place = ({at, turn}: Pose): Mat4 => (
@@ -164,8 +170,9 @@ export const getStrokeSeconds = (kind: ArmKind): number => isGun(kind) ? Holds[k
  * @param sway what the steps add
  * @param aspect width of the screen by its height: an upright phone is a narrow slit
  * @param aim 0 at the hip, 1 along the sights
+ * @param reload how far a change of magazine has got, 0 to 1; null when there is none
  */
-export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, aspect: number, aim: number = 0): HeldPose {
+export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, aspect: number, aim: number = 0, reload: number | null = null): HeldPose {
 	const t = Math.min(1, since / getStrokeSeconds(kind));
 	const narrow = Math.min(1, 0.35 + 0.5 * aspect);
 	const shift = ({at: [x, y, z], turn}: Pose): Pose => ({at: [x * narrow + sway[0], y + sway[1], z + sway[2]], turn});
@@ -179,13 +186,22 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const hip = shift(gun.rest);
 		const {y, z, tip} = sights ? alignSights(sights, SightDistance) : {y: 0, z: 0, tip: 0};
 		const {at, turn} = sights && aim > 0 ? mix(hip, {at: [sway[0], y + sway[1], z + sway[2]], turn: [tip, 0, 0]}, aim) : hip;
-		const weapon = Mat4.multiply(place({at: [at[0], at[1] + back * rise * 0.06, at[2] + back * kick], turn: [turn[0] + back * rise, turn[1], turn[2]]}), Away);
+		// turned over and brought in, so that the hand at the magazine is seen
+		const move = reload === null || !HeldFiles[kind].magazine ? null : getReloadMove(reload);
+		const over = move?.tilt ?? 0;
+		const jolt = (move?.rack ?? 0) * 0.02;
+		const weapon = Mat4.multiply(place({
+			at: [at[0] - over * 0.05 * narrow, at[1] + back * rise * 0.06 + over * 0.035, at[2] + back * kick - over * 0.13 + jolt],
+			turn: [turn[0] + back * rise + over * 0.22, turn[1] + over * 0.25, turn[2] + over * 0.55]
+		}), Away);
 		const hold = (on: Vector, turned: Mat4): Mat4 => (
 			Mat4.translate(Mat4.multiply(Mat4.translate(weapon, ...on), turned), -Fist[0], -Fist[1], -Fist[2])
 		);
 		const right = hold([0, -0.008, 0], Mat4.multiply(Mat4.xRotation(-0.1), Mat4.inverse(InFist)));
 		const isShort = kind === 'pistol' || kind === 'worn_pistol';
-		const left = isShort ?
+		const left = move ?
+			hold(move.hand, basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
+			isShort ?
 			// around the fingers of the other hand
 			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
 			kind === 'worn_carbine' || kind === 'smg' ?
@@ -198,6 +214,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' ? 'support' : 'grip'},
 			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
 			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle),
+			...(HeldFiles[kind].magazine ? {magazine: move && !move.magazine ? null : Mat4.translate(weapon, ...(move?.magazine ?? [0, 0, 0]))} : {}),
 			...(HeldFiles[kind].port ? {port: Mat4.translate(weapon, ...HeldFiles[kind].port)} : {})
 		};
 	}

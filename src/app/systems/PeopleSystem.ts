@@ -14,7 +14,7 @@ import {Thrown} from "../controls/FreeControlsNavigator";
 import {getCrashDamage} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
-import {HideBodyDistance} from "../controls/thirdPerson";
+import {HideBodyDistance, StandPitch} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {createSurvivor, eat, isDead, passTime, wantsFood} from "../../lib/game/hunger";
@@ -60,7 +60,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
-import {nobodyAlive} from "../../lib/game/tuning";
+import {nobodyAlive, Tuning} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
 import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
@@ -99,6 +99,10 @@ const LieFor = 0.7;
 const CarHeight = 1.2;
 const PlayerStill = 0.3;
 const MaxDeltaTime = 0.1;
+/** Seen from behind: the gun stays up this long after a round, and jolts this long, seconds */
+const GunUpSeconds = 1;
+const GunKickSeconds = 0.09;
+const GunStance = 0.5;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
 
@@ -315,6 +319,10 @@ export default class PeopleSystem extends System {
 	public held: Held = null;
 	/** Blows thrown so far: a new one moves the hand */
 	public swings: number = 0;
+	/** For the body seen from behind (#592): seconds since the last round, and how far the gun is up */
+	private sinceShot: number = Infinity;
+	private shotsSeen: number = 0;
+	private gunRaise: number = 0;
 	private readonly trigger = createTrigger();
 	/** How far the gun has lifted the view, radians */
 	private climb: number = 0;
@@ -916,6 +924,11 @@ export default class PeopleSystem extends System {
 			isNear: true, isOnlyGun: Boolean(OnlyGun), canAim: canAimWith(this.held), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
+	}
+
+	/** How far the magazine being changed has got, 0 to 1; null when there is none */
+	public get reloadShare(): number | null {
+		return this.reload ? Math.min(1, Math.max(0, 1 - this.reload.left / Tuning.game.reloadSeconds)) : null;
 	}
 
 	public get isReloading(): boolean {
@@ -1808,7 +1821,15 @@ export default class PeopleSystem extends System {
 		const {thrown} = this.systemManager.getSystem(ControlsSystem);
 		const isWalking = !thrown && deltaTime > 0 && moved / deltaTime > PlayerStill && moved < 2;
 		// Facing the way of the steps, at first away from the camera
-		const heading = thrown ? thrown.turn : isWalking ? Math.atan2(dx, dz) : this.player?.heading ?? Math.atan2(Math.cos(body.yaw), Math.sin(body.yaw));
+		const isArmed = !thrown && isGun(this.held) && !isDead(this.survivor);
+		this.sinceShot = this.swings === this.shotsSeen ? this.sinceShot + deltaTime : 0;
+		this.shotsSeen = this.swings;
+		// whoever fires or changes the magazine faces where they look, however they step
+		const isReady = isArmed && (this.sinceShot < GunUpSeconds || this.reload !== null);
+		this.gunRaise += ((isReady && !this.reload ? 1 : 0) - this.gunRaise) * Math.min(1, deltaTime * 14);
+		const look = Math.atan2(Math.cos(body.yaw), Math.sin(body.yaw));
+		// bladed, the left shoulder forward: the gun then shows past the back
+		const heading = thrown ? thrown.turn : isReady ? look - GunStance : isWalking ? Math.atan2(dx, dz) : this.player?.heading ?? look;
 		const phase = ((this.player?.phase ?? 0) + (isWalking ? moved / PlayerStride : deltaTime / IdleSeconds)) % 1;
 
 		this.player = {x: body.x, z: body.z, heading, phase};
@@ -1819,6 +1840,11 @@ export default class PeopleSystem extends System {
 
 		if (this.cast) {
 			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: body.y, z: body.z, turn: heading, scale});
+			this.cast.playerGunPose = isArmed ? {
+				turn: heading, yaw: look, pitch: this.systemManager.getSystem(ControlsSystem).walkPitch - StandPitch,
+				raise: this.gunRaise, kick: Math.max(0, 1 - this.sinceShot / GunKickSeconds),
+				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol'
+			} : null;
 			return;
 		}
 

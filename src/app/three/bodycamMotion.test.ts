@@ -1,4 +1,4 @@
-import {BodycamMotion, isZombieView, lensAmount, stepExposure} from "./bodycamMotion";
+import {BodycamMotion, getLongLensFov, isZombieView, lensAmount, stepExposure} from "./bodycamMotion";
 
 describe('bodycam', () => {
 	it('is still while one stands, and settles after a shot', () => {
@@ -38,5 +38,27 @@ describe('bodycam', () => {
 		expect(isZombieView('?as=human')).toBe(false);
 		expect(lensAmount(false)).toBe(0);
 		expect(lensAmount(true)).toBe(1);
+	});
+
+	it('smears with a turn, sideways and up', () => {
+		const turn = (fps: number): BodycamMotion => {
+			const motion = new BodycamMotion();
+
+			for (let i = 0; i <= fps; i++) {
+				motion.update(1 / fps, 0, 0, i / fps, false, -i / fps / 2);
+			}
+
+			return motion;
+		};
+
+		expect(turn(30).smear).toBeCloseTo(0.014, 3);
+		expect(turn(30).smearUp).toBeCloseTo(-0.007, 3);
+		// at 120 the shutter cannot stay open longer than the picture lasts
+		expect(turn(120).smear).toBeCloseTo(1 / 120, 3);
+	});
+
+	it('narrows the view for the long lens', () => {
+		expect(getLongLensFov(40, 0)).toBeCloseTo(40, 6);
+		expect(getLongLensFov(40, 1)).toBeCloseTo(34.4, 0);
 	});
 });

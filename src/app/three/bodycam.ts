@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {Fn, float, screenCoordinate, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, viewportSharedTexture} from 'three/tsl';
+import {Fn, float, interleavedGradientNoise, mix, screenCoordinate, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, viewportSharedTexture} from 'three/tsl';
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem from "~/app/systems/HandsSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
@@ -15,6 +15,8 @@ const Shade = 0.93;
 /** Grain in the dark, and how much the camera's own sharpening adds (#403) */
 const Grain = 0.09;
 const Sharpen = 0.3;
+/** Looks along the way of a turn, for the motion blur */
+const BlurSteps = 8;
 /** Eyes above the feet, to tell from the eyes whether there is a roof overhead */
 const EyeHeight = 1.6;
 
@@ -23,7 +25,7 @@ interface LensUniforms {
 	offset: any;
 	/** Radians */
 	roll: any;
-	/** How far the picture trails behind a turn */
+	/** How far the picture moves while the shutter is open, of the picture: right and down */
 	smear: any;
 	/** How bright the camera takes it: 1 once it has got used to the light */
 	gain: any;
@@ -59,10 +61,19 @@ function createLens({offset, roll, smear, gain, seed, lens}: LensUniforms): any 
 		const pixel = vec2(1, 1).div(screenSize);
 		const around = viewportSharedTexture(at.add(pixel)).rgb.add(viewportSharedTexture(at.sub(pixel)).rgb).mul(0.5);
 		sharp.addAssign(sharp.sub(around).mul(Sharpen));
-		// two more looks along the way the head has just come
-		const trail = viewportSharedTexture(at.add(vec2(smear, 0))).rgb.add(viewportSharedTexture(at.add(vec2(smear.mul(2), 0))).rgb);
-		const blur = smear.abs().mul(200).min(0.6);
-		const rgb = sharp.mul(blur.oneMinus()).add(trail.mul(0.5).mul(blur)).max(0).mul(gain).toVar();
+		// what the shutter sees during a turn, as many looks along the way; the noise hides that they are few
+		const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seed)).toVar();
+		const trail = vec3(0).toVar();
+
+		for (let i = 0; i < BlurSteps; i++) {
+			const along = jitter.add(i).div(BlurSteps).sub(0.5);
+
+			trail.addAssign(viewportSharedTexture(at.add(smear.mul(along)).clamp(0.001, 0.999)).rgb);
+		}
+
+		// less than a pixel or two is no blur: the sharp picture stays
+		const blur = smoothstep(float(0.7), float(3), smear.mul(screenSize).length());
+		const rgb = mix(sharp, trail.div(BlurSteps), blur).max(0).mul(gain).toVar();
 		const dark = rgb.dot(vec3(0.3, 0.6, 0.1)).min(1).oneMinus();
 		const noise = screenCoordinate.xy.add(seed).dot(vec2(12.9898, 78.233)).sin().mul(43758.5453).fract().sub(0.5);
 		rgb.addAssign(noise.mul(dark.mul(dark).mul(dark).mul(Grain)));
@@ -101,7 +112,7 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 	const uniforms: LensUniforms = {
 		offset: uniform(new THREE.Vector2()),
 		roll: uniform(0),
-		smear: uniform(0),
+		smear: uniform(new THREE.Vector2()),
 		gain: uniform(1),
 		seed: uniform(0),
 		lens: uniform(0)
@@ -150,10 +161,13 @@ export default function createBodycam(context: ThreeContext): ThreePart {
 			const flash = context.systemManager.getSystem(HandsSystem).flash;
 
 			context.camera.getWorldDirection(forward);
-			motion.update(deltaTime, x, z, Math.atan2(forward.z, forward.x), flash !== null);
+			motion.update(deltaTime, x, z, Math.atan2(forward.z, forward.x), flash !== null, Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)));
 			uniforms.offset.value.set(motion.x, motion.y);
 			uniforms.roll.value = motion.roll;
-			uniforms.smear.value = motion.smear;
+
+			const high = 2 * Math.tan(THREE.MathUtils.degToRad(context.camera.fov) / 2);
+
+			uniforms.smear.value.set(motion.smear / (high * context.camera.aspect), -motion.smearUp / high);
 			uniforms.seed.value = (uniforms.seed.value + 17) % 997;
 
 			const isIndoors = controls.collision.isIndoors(x, z, y - EyeHeight);

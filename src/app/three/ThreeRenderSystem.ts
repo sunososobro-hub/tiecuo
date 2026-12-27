@@ -103,9 +103,9 @@ const FenceReach = 2000;
 /** A patch of the ground of so many meters that is less than that many pixels high in the picture need not be there: roads, fields and ponds look like the land */
 const GroundPatch = 60;
 const LeastPixels = 0.75;
-/** A house that is no higher than this is lost in the haze, unless one looks down on its roof */
+/** A house that looks smaller than this is lost in the distance. From above one also sees its roof, so many meters deep */
 const LeastHousePixels = 2;
-const RoofTilt = 0.15;
+const RoofDepth = 12;
 
 /** Cars and scooters, and who rides them: they lean with the road */
 const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
@@ -920,9 +920,9 @@ export default class ThreeRenderSystem extends System {
 		return GroundPatch * this.getTilt(land, distance) / distance * this.pixelsPerRadian < LeastPixels;
 	}
 
-	/** Of the houses that can be seen from here. From above one also sees their roofs, then all of them count. Whole meters: it changes seldom */
+	/** Of the houses that can be seen from here. Whole meters: it changes seldom */
 	private getLeastHeight(land: [number, number] | null, distance: number): number {
-		return this.getTilt(land, distance) > RoofTilt ? 0 : Math.floor(LeastHousePixels * distance / this.pixelsPerRadian);
+		return Math.max(0, Math.floor(LeastHousePixels * distance / this.pixelsPerRadian - RoofDepth * this.getTilt(land, distance)));
 	}
 
 	private get pixelsPerRadian(): number {

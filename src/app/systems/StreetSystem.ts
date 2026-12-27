@@ -14,8 +14,10 @@ import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
 import RoadSpace from "../../lib/game/roadSpace";
 import {
-	createLane, createOwnCar, drive, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, unpackRoads, Vehicle
+	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
+	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
+import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
 import {nobodyAlive} from "../../lib/game/tuning";
@@ -29,6 +31,8 @@ const LookEvery = 1;
 const MaxDeltaTime = 0.1;
 /** Riders and their scooters are drawn in full this near the camera, metres. Farther they have a tenth of the triangles */
 const RiderNearDistance = 35;
+/** 估：藏起來的車要離別台這麼遠才再出現，公尺 */
+const ShowAgain = 0.5;
 
 /** A car as it stands on the road */
 export interface CarView {
@@ -63,6 +67,8 @@ export default class StreetSystem extends System {
 	private oldEngineCars: OldEngineCars = null;
 	/** The player's, at the door */
 	private ownCar: Vehicle = null;
+	/** The vehicles of the last frame: no other one is drawn into them */
+	private shown: Shown[] = [];
 
 	public postInit(): void {
 		ModelLibrary.tuned.then(() => this.isTuned = true);
@@ -235,9 +241,39 @@ export default class StreetSystem extends System {
 		this.cars = [];
 		this.isTraffic = !broken;
 
+		const before = this.shown;
+		const ride = this.systemManager.getSystem(RideSystem);
+		// the ones somebody has been in and the player's own stand where they are: the traffic makes room
+		this.shown = ride.owned.map(({vehicle, pose}) => ({vehicle, ...getFootprint(vehicle, pose)}));
+
+		if (people.parked) {
+			const {kind, color} = people.parked;
+
+			if (kind === 'car' && this.ownCar?.rider !== color) {
+				this.ownCar = createOwnCar(color);
+			}
+
+			if (kind === 'car') {
+				this.shown.push({vehicle: this.ownCar, ...getFootprint(this.ownCar, people.parked)});
+			}
+		}
+
+		/** False where it would stand in one that is already there */
+		const takeRoom = (vehicle: Vehicle, at: Placed): boolean => {
+			const own = getFootprint(vehicle, at);
+			const margin = vehicle.hidden ? ShowAgain : 0;
+			vehicle.hidden = this.shown.some(other => (broken || isSameWay(own, other)) && isOverlapping(own, other, scale, margin));
+
+			if (!vehicle.hidden) {
+				this.shown.push({vehicle, ...own});
+			}
+
+			return !vehicle.hidden;
+		};
+
 		for (const lane of visible ? this.near : []) {
 			if (!broken) {
-				drive(lane, step, scale, onFoot, !this.systemManager.getSystem(ControlsSystem).ride);
+				drive(lane, step, scale, onFoot, !this.systemManager.getSystem(ControlsSystem).ride, before);
 			}
 
 			for (const vehicle of lane.vehicles) {
@@ -248,7 +284,7 @@ export default class StreetSystem extends System {
 				if (vehicle.type === 'car') {
 					const at = placeCar(lane, vehicle, scale, broken);
 
-					if (Math.hypot(at.x - x, at.z - z) < ViewRadius * scale) {
+					if (Math.hypot(at.x - x, at.z - z) < ViewRadius * scale && takeRoom(vehicle, at)) {
 						this.addCar(vehicle, at, scale);
 					}
 
@@ -256,6 +292,11 @@ export default class StreetSystem extends System {
 				}
 
 				const at = place(lane, vehicle, scale, broken);
+
+				if (!takeRoom(vehicle, at)) {
+					continue;
+				}
+
 				const isNear = Math.hypot(at.x - camera.position.x, ground - camera.position.y, at.z - camera.position.z) <
 					RiderNearDistance * scale;
 
@@ -269,8 +310,6 @@ export default class StreetSystem extends System {
 		}
 
 		// the ones somebody has been in (#309)
-		const ride = this.systemManager.getSystem(RideSystem);
-
 		for (const owned of visible ? ride.owned : []) {
 			const {pose, vehicle} = owned;
 
@@ -293,10 +332,6 @@ export default class StreetSystem extends System {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
 
 			if (kind === 'car') {
-				if (this.ownCar?.rider !== color) {
-					this.ownCar = createOwnCar(color);
-				}
-
 				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true);
 			} else {
 				put(`parked${color % ScooterKinds}`, px, pz, heading);

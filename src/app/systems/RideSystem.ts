@@ -7,6 +7,7 @@ import TileSystem from "./TileSystem";
 import Menu from "../menu/menuState";
 import {startOnRoad} from "../../lib/game/startOnRoad";
 import getActionDock from "../world/story/ActionDock";
+import DriveSounds from "../controls/DriveSounds";
 import getVehicleSpec from "../vehicles/specs";
 import {
 	createDriveState, DriveState, findVehicle, getExitSpot, getFootprint, Pose, VehicleSpec
@@ -62,6 +63,7 @@ export default class RideSystem extends System {
 	private hasStarted: boolean = false;
 	private roadWait: number = RoadWait;
 	private readout: HTMLElement = null;
+	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 
 	public postInit(): void {
 	}
@@ -126,7 +128,7 @@ export default class RideSystem extends System {
 
 		for (const lane of street.nearLanes) {
 			for (const vehicle of lane.vehicles) {
-				if (isBroken && !vehicle.left) {
+				if (vehicle.hidden || isBroken && !vehicle.left) {
 					continue;
 				}
 
@@ -219,8 +221,16 @@ export default class RideSystem extends System {
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.obstacles.reduce(
 				(sum, other) => sum + Math.max(0, radius + other.radius - Math.hypot(other.x - x, other.z - z)), 0
-			)
+			),
+			onDrive: (input, hit, seconds): void =>
+				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, hit, owned.spec.maxSpeed)
 		};
+
+		// only the truck has its sounds so far: two wheels stay quiet
+		if (owned.spec.lean === 0) {
+			this.sounds.start();
+		}
+
 		this.findObstacles();
 		controls.getIn(this.ride);
 	}
@@ -243,6 +253,7 @@ export default class RideSystem extends System {
 
 		// boxed in all round: out where one sits, and the walls push from there
 		controls.getOut(...(spot ?? [state.x, state.z] as [number, number]));
+		this.sounds.stop(true);
 		this.current = null;
 	}
 
@@ -318,6 +329,7 @@ export default class RideSystem extends System {
 		// Flying off or jumping elsewhere leaves the vehicle where it is
 		if (this.current && controls.ride !== this.ride) {
 			this.current = null;
+			this.sounds.stop(false);
 		}
 
 		this.restoreWait -= deltaTime || 0;

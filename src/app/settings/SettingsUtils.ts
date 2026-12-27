@@ -29,7 +29,8 @@ export function makeSettingsMatchSchema(stored: Record<string, any>, schema: Set
 		if (config.status) {
 			const prev = stored[key]?.statusValue;
 
-			if (config.status.includes(prev)) {
+			// the ground always has its heights (#539): a kept "off" is not listened to
+			if (config.status.includes(prev) && key !== 'terrainHeight') {
 				value.statusValue = prev;
 			} else {
 				value.statusValue = config.statusDefault;

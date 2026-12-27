@@ -28,8 +28,8 @@ const SettingsModalPanel: React.FC<{
 		const categories: Record<string, SettingsGroupStructure[]> = {};
 
 		for (const [key, schemaEntry] of Object.entries(schema)) {
-			// The map draws no text (#187), so its switch is not offered
-			if (schemaEntry.parent || key === 'labels') {
+			// The map draws no text (#187), so its switch is not offered; the ground always has its heights (#539)
+			if (schemaEntry.parent || key === 'labels' || key === 'terrainHeight') {
 				continue;
 			}
 

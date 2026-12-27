@@ -372,6 +372,10 @@ export default class ControlsSystem extends System {
 		this.walkSounds.setStrain(strain);
 	}
 
+	public get soundGraph(): {context: AudioContext; out: AudioNode} {
+		return this.walkSounds?.graph ?? null;
+	}
+
 	/** One of DOORS in sounds.js, or a recorded door */
 	public playDoorSound(name: string): void {
 		this.walkSounds.door(name);

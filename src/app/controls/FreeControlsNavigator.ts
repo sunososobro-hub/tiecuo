@@ -69,6 +69,8 @@ export type WalkState = 'off' | 'placing' | 'landing' | 'walking';
 
 /** A vehicle being driven */
 export interface Ride {
+	/** Told after every frame of driving; `hit` is the speed something was run into with, m/s, or 0 */
+	onDrive?: (input: {throttle: number; handbrake: boolean}, hit: number, seconds: number) => void;
 	state: DriveState;
 	spec: VehicleSpec;
 	/** Units of the world in a meter */
@@ -322,7 +324,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const input = getDriveInput(this.pressedKeys, stickX, stickY);
 
 		this.removeBoom();
-		stepDrive(state, input, spec, deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius));
+		const hit = stepDrive(state, input, spec, deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius));
+		this.ride.onDrive?.(input, hit, deltaTime);
 
 		const ground = this.getGroundHeight(state.x, state.z) ?? this.camera.position.y - this.eyeHeight;
 		// what the mouse or the thumb turned since the last frame

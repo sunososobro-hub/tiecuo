@@ -1,4 +1,4 @@
-import React, {useContext, useMemo, useRef} from "react";
+import React, {useContext, useMemo, useRef, useState} from "react";
 import ModalPanel from "~/app/ui/components/ModalPanel";
 import styles from './SettingsModalPanel.scss';
 import {useRecoilValue} from "recoil";
@@ -8,6 +8,7 @@ import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategory
 import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
+import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 
 const SettingsModalPanel: React.FC<{
@@ -19,6 +20,8 @@ const SettingsModalPanel: React.FC<{
 	const endpoints = useRecoilValue(atoms.overpassEndpoints);
 	const setEndpoints = actions.setOverpassEndpoints;
 	const endpointsRef = useRef(null);
+	// the sliders read their kept values again after a reset
+	const [volumeResets, setVolumeResets] = useState(0);
 
 	const categorizedGroups = useMemo(() => {
 		const categories: Record<string, SettingsGroupStructure[]> = {};
@@ -59,6 +62,9 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 				</ModalCategory>
+				<ModalCategory label={'聲音'}>
+					<SoundVolumes key={volumeResets}/>
+				</ModalCategory>
 				<ModalCategory label={'畫面'}>
 					{
 						categorizedGroups.graphics.map(group => {
@@ -70,7 +76,11 @@ const SettingsModalPanel: React.FC<{
 					labels={['恢復預設值']}
 					icons={[<AiOutlineUndo size={16} />]}
 					onClicks={[
-						(): void => actions.resetSettings()
+						(): void => {
+							actions.resetSettings();
+							resetVolumes();
+							setVolumeResets(volumeResets + 1);
+						}
 					]}
 				/>
 			</ModalCategoryContainer>

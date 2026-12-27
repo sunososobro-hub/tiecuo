@@ -22,6 +22,13 @@
 		box-sizing: border-box;
 	}
 
+	// a phone held sideways: all the height under the row of buttons
+	@media (max-height: 480px) {
+		top: calc(64px + env(safe-area-inset-top));
+		right: calc(12px + env(safe-area-inset-right));
+		max-height: calc(100% - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+	}
+
 	&__header {
 		font-size: 24px;
 		font-weight: 600;

@@ -1,7 +1,8 @@
 {
-	"ref": "ff1acafb81f2069ae8eee170bedf4c81c4007354",
+	"ref": "dd085e6cd034c7b5b06566c180fa5788956c8466",
 	"codes": {
 		"models": [
+			"cockpitCar",
 			"adColumn",
 			"transmissionTower",
 			"utilityPole",
@@ -1718,7 +1719,7 @@
 		"styles/taiwan/lowpoly/vehicles/hang_glider.glb": "a5b81650807f708ca7fddcea7e8bfdf474de4280.glb",
 		"styles/taiwan/lowpoly/vehicles/helicopter_on_pad.glb": "76d699b17f788fb38ed3b332053439e82994fae8.glb",
 		"styles/taiwan/lowpoly/vehicles/paraglider_canopy.glb": "ca4de5eaec696398ac0e1c48ed17361a3ff198b8.glb",
-		"styles/taiwan/lowpoly/vehicles/scooter.glb": "682256c53fb1d92be50aaf7b68efda03e58a4381.glb",
+		"styles/taiwan/lowpoly/vehicles/scooter.glb": "08aa197ce043ff92bd76e6aea34be9d5ecce30f7.glb",
 		"styles/taiwan/lowpoly/vehicles/surfboard.glb": "1454380852fcb9daa993eba1e054cad6acecd533.glb",
 		"styles/taiwan/realistic/README.md": "799f36a8ae9c8ec3e36f122444b40c273310fb78.md",
 		"styles/taiwan/realistic/billboards/hill_plant_1_c.webp": "1d4d4b280c21c8d1134e13395f605c921a5fbb26.webp",

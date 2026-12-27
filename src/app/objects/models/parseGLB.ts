@@ -21,6 +21,8 @@ export interface GLBMaterial {
 export interface GLBPart {
 	/** Of its material */
 	name?: string;
+	/** Of the node it hangs on: for what moves by itself */
+	node?: string;
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
@@ -165,7 +167,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		};
 	});
 
-	const addPrimitive = (primitive: any, m: number[], isTinted: boolean): void => {
+	const addPrimitive = (primitive: any, m: number[], isTinted: boolean, node: string): void => {
 		const positions = readAccessor(primitive.attributes.POSITION).values;
 		const normals = readAccessor(primitive.attributes.NORMAL).values;
 		const colors = primitive.attributes.COLOR_0 !== undefined ? readAccessor(primitive.attributes.COLOR_0) : null;
@@ -205,7 +207,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
+		parts.push({node, name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
 			start: indices.length, count: primitiveIndices.length, image: readImage(readPicture(gltf.materials?.[primitive.material])),
 			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 
@@ -220,7 +222,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		if (node.mesh !== undefined) {
 			for (const primitive of gltf.meshes[node.mesh].primitives) {
-				addPrimitive(primitive, matrix, (node.name ?? '').startsWith('tint'));
+				addPrimitive(primitive, matrix, (node.name ?? '').startsWith('tint'), node.name);
 			}
 		}
 

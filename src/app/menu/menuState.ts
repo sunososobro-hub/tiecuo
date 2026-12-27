@@ -8,7 +8,7 @@ import {rollPlayer} from "../../lib/game/who";
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
 	who?: Who;
-	place?: {lat: number; lon: number};
+	place?: {lat: number; lon: number; yaw?: number};
 	/** Without one, the zombie game */
 	mode?: GameMode;
 }

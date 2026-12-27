@@ -3,9 +3,10 @@
 
 export type GameMode = 'zombie' | 'race' | 'relax';
 
-export const StartPlaces: Record<GameMode, {lat: number; lon: number}> = {
-	// in the open on 市府路, west of Taipei 101, mid-block and away from the station's exits (owner 2026-12-27)
-	zombie: {lat: 25.03400, lon: 121.56325},
+// yaw: which way a new one looks, in degrees as in the address (0 without one)
+export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: number}> = {
+	// 蘆洲's busy street: shop signs, tin roofs and scooters are in sight at once, which by Taipei 101 they were not (#615)
+	zombie: {lat: 25.08046, lon: 121.48010, yaw: 306},
 	// 台7乙 at 三民, 復興 (owner 2026-12-27); the car is put on the nearest road
 	race: {lat: 24.83440, lon: 121.33000},
 	// 大安森林公園

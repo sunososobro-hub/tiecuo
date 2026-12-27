@@ -131,17 +131,44 @@ function take(into: object, allRanges: Record<string, Record<string, number[]>>,
 	}
 }
 
-export type LightKey = {el: number; fill?: number[]; sun?: number[]; sky?: number[]; horizon?: number[]; ground?: number[]};
+/** Colours of partmoor's `outdoor`, by its names */
+const KeyColors = ['fill', 'sun', 'zenith', 'horizon'] as const;
+
+/** One row for a height of the sun. A colour that is not there keeps partmoor's: it must not be `undefined` either */
+export type LightKey = {el: number} & {[C in typeof KeyColors[number]]?: number[]};
 /** Sun/sky table from config tuning.light.keys (#448); empty means partmoor's own table */
 export let LightKeys: LightKey[] = [];
 
 function takeKeys(raw: unknown): LightKey[] {
 	const given = (raw as any)?.light?.keys;
-	if (!Array.isArray(given)) return [];
-	const color = (v: unknown): number[] | undefined => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10) ? v as number[] : undefined;
-	return given.filter(k => Number.isFinite(k?.el) && k.el >= -30 && k.el <= 90)
-		.map(k => ({el: k.el, fill: color(k.fill), sun: color(k.sun), sky: color(k.sky), horizon: color(k.horizon), ground: color(k.ground)}))
-		.filter(k => k.fill || k.sun || k.sky || k.horizon || k.ground).slice(0, 16);
+
+	if (!Array.isArray(given)) {
+		return [];
+	}
+
+	const isColor = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10);
+	const keys: LightKey[] = [];
+
+	for (const row of given) {
+		if (!Number.isFinite(row?.el) || row.el < -30 || row.el > 90) {
+			continue;
+		}
+
+		const key: LightKey = {el: row.el};
+
+		// `sky` is the older name of `zenith`
+		for (const [name, color] of [['zenith', row.sky], ...KeyColors.map(c => [c, row[c]])] as [typeof KeyColors[number], unknown][]) {
+			if (isColor(color)) {
+				key[name] = color;
+			}
+		}
+
+		if (Object.keys(key).length > 1) {
+			keys.push(key);
+		}
+	}
+
+	return keys.slice(0, 16);
 }
 
 /** Every share at 1: the player is the only one alive, indoors and out (#499) */

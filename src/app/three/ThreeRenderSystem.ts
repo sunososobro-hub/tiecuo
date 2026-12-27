@@ -30,6 +30,7 @@ import {FineRings} from "~/app/three/ringGrid";
 import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
 import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
+import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuning";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
@@ -173,6 +174,9 @@ export default class ThreeRenderSystem extends System {
 	public quality: PictureQuality;
 	private shadowSize: number = 0;
 	private shadowFar: number = 0;
+	private shadowSetting: string = 'off';
+	/** The numbers the shadows were set up with: new ones are a new object */
+	private shadowTuning: object = null;
 	/** What need not be there at once, a few milliseconds in each frame: tiles, pictures, heights. Lowest order first, meters from the camera */
 	public readonly work: PartmoorBudget = Partmoor.createBudget();
 	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
@@ -522,25 +526,31 @@ export default class ThreeRenderSystem extends System {
 		this.shadows?.dispose();
 		this.shadows = null;
 		this.lensKey = '';
+		this.shadowSetting = quality;
 		this.sun.castShadow = quality !== 'off';
 
 		if (quality === 'off') {
 			return;
 		}
 
-		const phone = isPhone();
-		const size = Math.round((quality === 'high' ? 4096 : (quality === 'low' || phone ? 1024 : 2048)) * Tuning.light.shadowSize);
-
-		this.shadowSize = size;
-		this.shadowFar = (phone ? 400 : 1200) * Tuning.light.shadowFar;
-		this.sun.shadow.mapSize.set(size, size);
+		this.tuneShadows();
+		this.sun.shadow.mapSize.set(this.shadowSize, this.shadowSize);
 		this.sun.shadow.camera.near = 1;
 		this.sun.shadow.camera.far = 6000;
-		this.sun.shadow.bias = Tuning.light.shadowBias;
-		this.sun.shadow.normalBias = Tuning.light.shadowNormalBias;
-		this.shadows = new CSMShadowNode(this.sun, {cascades: phone ? 2 : 3, maxFar: this.shadowFar, mode: 'practical', lightMargin: 1000});
+		this.shadows = new CSMShadowNode(this.sun, {cascades: isPhone() ? 2 : 3, maxFar: this.shadowFar, mode: 'practical', lightMargin: 1000});
 		this.shadows.fade = true;
 		this.sun.shadow.shadowNode = this.shadows;
+	}
+
+	/** Without new shaders, so the config may come after the start (#448): `updateCamera` and `updateShadows` pass on distance and size */
+	private tuneShadows(): void {
+		this.shadowTuning = Tuning.light;
+		this.shadowSize = getShadowSize(this.shadowSetting, isPhone());
+		this.shadowFar = getShadowFar(isPhone());
+		setShadowBias(this.sun.shadow, this.shadows?.lights.map(({shadow}: any) => shadow) ?? []);
+		this.lensKey = '';
+		// what throws a shadow is chosen again
+		this.chosen.x = Infinity;
 	}
 
 	/** All of it without new shaders: the maps change their size, not their number */
@@ -578,6 +588,11 @@ export default class ThreeRenderSystem extends System {
 
 		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
 		this.updatePivot();
+
+		if (this.shadowTuning !== Tuning.light) {
+			this.tuneShadows();
+		}
+
 		this.updateCamera(deltaTime);
 		this.light.update(this.systemManager, this.camera.position);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
@@ -695,7 +710,7 @@ export default class ThreeRenderSystem extends System {
 	/** At the best, the nearest shadows are drawn anew in every frame, the next ones in every second, the farthest in every fourth */
 	private updateShadows(): void {
 		const {shadowDivider, shadowEvery} = this.quality.level;
-		const size = this.shadowSize / shadowDivider;
+		const size = Math.round(this.shadowSize / shadowDivider);
 
 		++this.frame;
 

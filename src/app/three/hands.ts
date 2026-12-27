@@ -23,7 +23,7 @@ const ShadeInterval = 0.1;
 const ShadeFade = 0.15;
 
 /** A star of fire that faces the eyes: white in the middle, thin tongues of orange, then nothing. Another star for every shot */
-function createFlash(strength: any, turn: any): any {
+export function createFlash(strength: any, turn: any): any {
 	const place = uv().sub(0.5).mul(2);
 	const away = length(place);
 	const angle = atan(place.y, place.x).add(turn);
@@ -41,6 +41,35 @@ function createFlash(strength: any, turn: any): any {
 
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 1;
+
+	return mesh;
+}
+
+/** A piece of a hand or of what it holds, placed by its matrix */
+export function createHandMesh({object, roughness}: HandPart): any {
+	const {position, normal, uv: place, color, indices} = object.model;
+	const geometry = new THREE.BufferGeometry();
+
+	geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+	geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+	geometry.setAttribute('uv', new THREE.BufferAttribute(place, 2));
+	geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+
+	const picture = new THREE.Texture(object.picture);
+
+	picture.flipY = false;
+	picture.needsUpdate = true;
+
+	const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
+
+	material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
+	material.roughnessNode = materialRoughness.mul(MaterialScale.hands.roughness).min(1);
+
+	const mesh = new THREE.Mesh(geometry, material);
+
+	mesh.matrixAutoUpdate = false;
+	mesh.frustumCulled = false;
 
 	return mesh;
 }
@@ -67,31 +96,10 @@ export default function createHands(context: ThreeContext): ThreePart {
 
 	scene.add(sun, sun.target, skyLight, flash, flashLight, casings.mesh);
 
-	const createMesh = ({object, roughness}: HandPart): any => {
-		const {position, normal, uv: place, color, indices} = object.model;
-		const geometry = new THREE.BufferGeometry();
+	const createMesh = (part: HandPart): any => {
+		const mesh = createHandMesh(part);
 
-		geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-		geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-		geometry.setAttribute('uv', new THREE.BufferAttribute(place, 2));
-		geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-
-		const picture = new THREE.Texture(object.picture);
-
-		picture.flipY = false;
-		picture.needsUpdate = true;
-
-		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
-
-		material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
-		material.roughnessNode = materialRoughness.mul(MaterialScale.hands.roughness).min(1);
-
-		const mesh = new THREE.Mesh(geometry, material);
-
-		mesh.matrixAutoUpdate = false;
-		mesh.frustumCulled = false;
-		meshes.set(object, mesh);
+		meshes.set(part.object, mesh);
 		scene.add(mesh);
 
 		return mesh;

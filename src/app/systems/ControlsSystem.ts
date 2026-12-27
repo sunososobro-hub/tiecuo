@@ -610,7 +610,7 @@ export default class ControlsSystem extends System {
 		}
 
 		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
-			this.freeNavigator.isCrouching(), Boolean(this.ride));
+			this.freeNavigator.isCrouching(), Boolean(this.ride), this.freeNavigator.view);
 		this.updateHash();
 
 		++this.tick;

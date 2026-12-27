@@ -1,6 +1,6 @@
 import {createDebugStorage} from "./debug";
 import {
-	changeRecords, countBite, countKills, countStrike, createRecords, describeAccuracy, getWeaponLabel, readRecords, RecordsKey,
+	changeRecords, countBite, countKills, countStrike, countThrough, createRecords, describeAccuracy, getWeaponLabel, readRecords, RecordsKey,
 	RecordWeapons
 } from "./records";
 import {Game, SaveKey, writeGame} from "./save";
@@ -23,7 +23,7 @@ const strike = (storage: Storage, ...what: [Parameters<typeof countStrike>[1], b
 describe('records (#545)', () => {
 	it('counts each weapon by itself, bare hands too', () => {
 		expect(RecordWeapons.map(getWeaponLabel)).toEqual(
-			['柴刀', '菜刀', '球棒', '棍子', '手槍', '步槍', '舊手槍', '舊卡賓槍', '空手']
+			['柴刀', '菜刀', '球棒', '棍子', '手槍', '步槍', '舊手槍', '舊卡賓槍', '衝鋒槍', '空手']
 		);
 
 		const records = createRecords();
@@ -47,8 +47,16 @@ describe('records (#545)', () => {
 		countStrike(records, 'rifle', true, true);
 		countStrike(records, 'worn_carbine', false, false);
 
-		expect(records).toEqual({kills: {rifle: 1}, shots: 3, shotHits: 2, hits: 3, bites: 0});
+		expect(records).toEqual({kills: {rifle: 1}, shots: 3, shotHits: 2, hits: 3, bites: 0, heads: 0});
 		expect(describeAccuracy(records)).toBe('67%');
+	});
+
+	it('one round through two of them is one shot and two hits (#571)', () => {
+		const records = createRecords();
+		countStrike(records, 'smg', true, true, true);
+		countThrough(records, 'smg', true, false);
+
+		expect(records).toEqual({kills: {smg: 2}, shots: 1, shotHits: 1, hits: 2, bites: 0, heads: 1});
 	});
 
 	it('goes on when somebody new starts', () => {
@@ -62,7 +70,7 @@ describe('records (#545)', () => {
 		setAside(storage);
 		strike(storage, 'billhook', true, true);
 
-		expect(readRecords(storage.getItem(RecordsKey))).toEqual({kills: {billhook: 2}, shots: 0, shotHits: 0, hits: 2, bites: 1});
+		expect(readRecords(storage.getItem(RecordsKey))).toEqual({kills: {billhook: 2}, shots: 0, shotHits: 0, hits: 2, bites: 1, heads: 0});
 	});
 
 	it('keeps those of ?debug apart', () => {
@@ -79,7 +87,7 @@ describe('records (#545)', () => {
 		}
 
 		expect(readRecords('{"kills":{"bat":2.7,"axe":5,"knife":-1},"shots":2,"shotHits":9}')).toEqual(
-			{kills: {bat: 2}, shots: 2, shotHits: 2, hits: 0, bites: 0}
+			{kills: {bat: 2}, shots: 2, shotHits: 2, hits: 0, bites: 0, heads: 0}
 		);
 	});
 });

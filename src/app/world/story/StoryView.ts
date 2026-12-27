@@ -1,6 +1,6 @@
 import type {Goods, ShopView} from "../../../lib/game/foraging";
 import type {Status} from "../../../lib/game/status";
-import getActionDock from "./ActionDock";
+import getActionDock, {Hold} from "./ActionDock";
 import DeskHud, {DeskStatus} from "./DeskHud";
 import {countdownText, formatTime} from "./trialArea";
 import styles from "./Hud.scss";
@@ -36,7 +36,8 @@ export default class StoryView {
 			this.onSwitch();
 		},
 		onSwing: (): void => {
-			this.onSwing();
+			this.onTrigger(true);
+			this.onTrigger(false);
 		},
 		onDetails: (): void => this.status.click()
 	});
@@ -51,8 +52,16 @@ export default class StoryView {
 	/** The button or J was pressed beside a home */
 	public onSearch: () => void = () => {};
 
-	/** The button, R or the locked mouse: hit what is in front */
-	public onSwing: () => void = () => {};
+	/** The button, R or the locked mouse, pressed and let go: hit what is in front, or fire for as long */
+	public onTrigger: (isDown: boolean) => void = () => {};
+	/** The thumb slid on while it held the button, pixels */
+	public onDrag: (dx: number, dy: number) => void = () => {};
+	private readonly trigger = {
+		press: (isDown: boolean): void => this.onTrigger(isDown),
+		drag: (dx: number, dy: number): void => this.onDrag(dx, dy)
+	};
+	/** Until then a hit does not write over a head shot or a kill, ms */
+	private hitUntil: number = 0;
 	/** The button or X: something else in the hands */
 	public onSwitch: () => void = () => {};
 	/** The button or K: a full magazine (#550) */
@@ -96,7 +105,18 @@ export default class StoryView {
 		// the click that locks the pointer comes before it is locked, so it does not swing
 		window.addEventListener('mousedown', e => {
 			if (e.button === 0 && document.pointerLockElement && !this.status.hidden) {
-				this.onSwing();
+				this.onTrigger(true);
+			}
+		});
+		window.addEventListener('mouseup', e => {
+			if (e.button === 0) {
+				this.onTrigger(false);
+			}
+		});
+		window.addEventListener('blur', () => this.onTrigger(false));
+		document.addEventListener('pointerlockchange', () => {
+			if (!document.pointerLockElement) {
+				this.onTrigger(false);
 			}
 		});
 	}
@@ -138,9 +158,9 @@ export default class StoryView {
 	}
 
 	/** A button at the lower right, with its key; a null label takes it away */
-	public showAction(key: string, label: string | null, run: () => void, isKeyFree: boolean = false): void {
+	public showAction(key: string, label: string | null, run: () => void, isKeyFree: boolean = false, hold: Hold = null): void {
 		this.keys.add(key);
-		this.dock.show(key, label, run, isKeyFree);
+		this.dock.show(key, label, run, isKeyFree, hold);
 	}
 
 	/** One short line at the top edge, with what cannot wait under it; the rest opens with a tap */
@@ -188,18 +208,18 @@ export default class StoryView {
 	 * The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player.
 	 * A gun is aimed: `isAiming` shows where
 	 */
-	public showFight(held: string | null, {isNear, hasChoice, isGun, isAiming, canReload}: {
-		isNear: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean; canReload: boolean;
+	public showFight(held: string | null, {isNear, isOnlyGun, hasChoice, isGun, isAiming, canReload}: {
+		isNear: boolean; isOnlyGun: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean; canReload: boolean;
 	}): void {
 		const isAlive = held !== null;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　左鍵／R 打　${isGun ? 'K 換彈　' : ''}X 換`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　左鍵／R 打${isGun ? '　K 換彈' : ''}${isOnlyGun ? '' : '　X 換'}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
-		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => this.onSwing(), isAlive);
-		this.showAction('K', isAlive && canReload ? '換彈' : null, () => this.onReload());
-		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive);
+		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, isAlive, this.trigger);
+		this.showAction('K', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
+		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive && !isOnlyGun);
 	}
 
 	/** Health and what is left of the raincoat, in the lower left corner; null when there is none to show */
@@ -285,6 +305,11 @@ export default class StoryView {
 
 	/** Hit, head shot and felled each look their own way */
 	public showHit(kind: 'hit' | 'head' | 'down'): void {
+		if (kind === 'hit' && performance.now() < this.hitUntil) {
+			return;
+		}
+
+		this.hitUntil = kind === 'hit' ? 0 : performance.now() + 400;
 		const [text, color] = {hit: ['✕', '#fff'], head: ['✕ 爆頭', '#ffd23a'], down: ['✕ 打倒', '#ff5a45']}[kind];
 		StoryView.write(this.hitMark, text);
 		this.hitMark.style.color = color;

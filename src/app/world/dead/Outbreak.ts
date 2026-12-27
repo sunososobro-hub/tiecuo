@@ -10,6 +10,17 @@ import {Tuning} from "../../../lib/game/tuning";
 const GroupSize = 4;
 const SpawnNear = 25;
 const SpawnFar = 45;
+/** 估（#571）：多少從背後來、背後那些從多近來；眼睛看得到的地方多近不能憑空冒出來 */
+const BehindShare = 0.6;
+const BehindNear = 14;
+const BehindFar = 24;
+const BehindWide = 1.3;
+/** 估：開場幾隻，多久多一隻，秒；兩群之間最少隔多久 */
+const FirstFew = 3;
+const OneMoreEvery = 12;
+const GroupPause = 3;
+/** Those from behind come this way for so long, seconds */
+const StalkFor = 25;
 const Lost = 70;
 /** A neighbour sees one coming this far and gets away, metres */
 const FleeFrom = 6;
@@ -47,12 +58,19 @@ export interface Around {
 	/** Who of the crowd can be seen out in the street */
 	isOut(walker: Walker): boolean;
 	allows(x: number, z: number): boolean;
+	/** Where the player looks, 0 is towards +x */
+	yaw?: number;
+	/** In plain sight of the player: nobody appears there */
+	isSeen?(x: number, z: number): boolean;
 	push(x: number, z: number, radius: number): {x: number; z: number};
 }
 
 export default class Outbreak {
 	/** How many more than usual have heard the shots */
 	private called: number = 0;
+	/** Seconds this street has been walked, and since the last group came */
+	private time: number = 0;
+	private sinceGroup: number = Infinity;
 	/** Only those who were called come (?debug) */
 	public isQuiet: boolean = false;
 	/** Where the last shot was heard */
@@ -69,23 +87,30 @@ export default class Outbreak {
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
 
-	/** Fills the streets around the point up to `size`, a group at a time, out of arm's reach */
+	/** Fills the streets around the point, a group at a time and few at first, out of sight and more of them from behind */
 	public gather(around: Around, usual: number): void {
-		const size = this.isQuiet ? 0 : usual;
+		// without a view (tests) all of them come at once
+		const isPaced = around.yaw !== undefined;
+		const size = this.isQuiet ? 0 : isPaced ? Math.min(usual, FirstFew + Math.floor(this.time / OneMoreEvery)) : usual;
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
 
 		const total = size + Math.ceil(this.called);
 
+		if (isPaced && this.sinceGroup < GroupPause) {
+			return;
+		}
+
 		for (let tries = 0; tries < SpawnTries && this.herd.length < total; tries++) {
-			const angle = this.random() * Math.PI * 2;
 			const isCalled = this.herd.length >= size;
-			const [near, far] = isCalled ? [CalledNear, CalledFar] : [SpawnNear, SpawnFar];
+			const isBehind = !isCalled && isPaced && this.random() < BehindShare;
+			const angle = isBehind ? around.yaw + Math.PI + (this.random() - 0.5) * 2 * BehindWide : this.random() * Math.PI * 2;
+			const [near, far] = isCalled ? [CalledNear, CalledFar] : isBehind ? [BehindNear, BehindFar] : [SpawnNear, SpawnFar];
 			const distance = (near + this.random() * (far - near)) * scale;
 			const px = x + Math.cos(angle) * distance;
 			const pz = z + Math.sin(angle) * distance;
 
-			if (!around.allows(px, pz)) {
+			if (!around.allows(px, pz) || !isCalled && around.isSeen?.(px, pz)) {
 				continue;
 			}
 
@@ -94,7 +119,15 @@ export default class Outbreak {
 
 				if (isCalled) {
 					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
+				} else if (isBehind) {
+					this.herd[this.herd.length - 1].goal = {x, z, left: StalkFor};
 				}
+			}
+
+			this.sinceGroup = 0;
+
+			if (isPaced) {
+				break;
 			}
 		}
 	}
@@ -104,6 +137,8 @@ export default class Outbreak {
 		this.herd = [];
 		this.isQuiet = false;
 		this.called = 0;
+		this.time = 0;
+		this.sinceGroup = Infinity;
 		this.sick.clear();
 		this.gone.clear();
 	}
@@ -160,6 +195,8 @@ export default class Outbreak {
 	public update(around: Around): void {
 		const {x, z, scale, seconds, crowd, player} = around;
 		this.struckAgo += seconds;
+		this.time += player ? seconds : 0;
+		this.sinceGroup += seconds;
 		this.called = Math.max(0, this.called - seconds / CallFades);
 
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
@@ -228,13 +265,13 @@ export default class Outbreak {
 		}
 	}
 
-	/** A blow was swung or a shot fired, hit or miss: for a while the player is heard this far off, metres */
-	public noise(reach: number, x: number, z: number): void {
+	/** A blow was swung or a shot fired, hit or miss: for a while the player is heard this far off, metres. `calls`: how many more it brings */
+	public noise(reach: number, x: number, z: number, calls: number = CalledByShot): void {
 		this.struckAgo = 0;
 		this.struckNoise = reach;
 
 		if (reach >= LoudNoise) {
-			this.called = Math.min(MaxCalled, this.called + CalledByShot);
+			this.called = Math.min(MaxCalled, this.called + calls);
 			this.callFrom = {x, z};
 		}
 	}

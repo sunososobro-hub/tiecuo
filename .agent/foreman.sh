@@ -10,7 +10,8 @@ level=$(jq -r --argjson n $SWITCH '.[]|select(.number==$n and .user.login=="suno
 [ "$level" != 0 ] || { echo "STOP level 0"; exit 0; }
 queue=$(jq -r --argjson n $NOTE '.[]|select(.number==$n).body' <<<"$issues" | tr -d '\r' | sed -nE 's/^排隊：//p' | head -1 | grep -oE '#[0-9]+' | tr -d '#' | jq -Rsc 'split("\n")|map(select(.!="")|tonumber)' || true)
 [ -n "$queue" ] || queue='[]'
-jq -rn --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
+none=$(jq -r --argjson n $NOTE '.[]|select(.number==$n).body' <<<"$issues" | tr -d '\r' | grep -c '^排隊：無' || true)   # 寫「無」就不再叫醒去補單
+jq -rn --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
   def has($l): any(.labels[]; .name==$l);
   def age: now-(.updated_at|fromdate);
   def line: "#\(.number) [\([.labels[].name]|join(","))] \(.title)（\((age/60)|floor) 分前有動靜）";
@@ -26,7 +27,7 @@ jq -rn --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson 
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready
   # 有空位、排隊少於 2 張：叫醒去補單
-  | ($room>0 and ($next|length)<2) as $low
+  | ($room>0 and $none==0 and ($next|length)<2) as $low
   | if ($bad+$stuck+$pr|length)==0 and ($low|not) and ($room<=0 or ($ready|length)==0)
     then "STOP 正常：在跑 \($run|length)、排隊 \($next|length)"
     else "GO level \($level)，這輪最多再派 \([$room,0]|max) 個",

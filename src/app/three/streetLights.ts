@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import * as TSL from 'three/tsl';
 import Tile from "~/app/objects/Tile";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
@@ -222,7 +223,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 			tiles.set(tile, {tile, heads, meshes});
 		},
 		removeTile(tile: Tile, group: any): void {
-			group.getObjectByName('streetLights')?.children.forEach((mesh: any) => mesh.geometry.dispose());
+			group.getObjectByName('streetLights')?.children.forEach(letGo);
 			tiles.delete(tile);
 		}
 	};

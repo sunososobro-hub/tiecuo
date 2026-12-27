@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem, {CarView} from "~/app/systems/StreetSystem";
 import {CarKinds} from "~/lib/game/cars";
@@ -118,7 +119,7 @@ class Piece extends Copies {
 	public dispose(): void {
 		for (const mesh of this.meshes) {
 			mesh.removeFromParent();
-			mesh.geometry.dispose();
+			letGo(mesh);
 		}
 
 		// the glass is everybody's

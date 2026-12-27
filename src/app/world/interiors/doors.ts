@@ -2,6 +2,7 @@ import {DoorWidth, WallThickness} from "./openBuilding";
 import type {OpenedBuilding} from "./openBuilding";
 import {HouseDoorway} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {createRandom} from "../../../street/interior";
+import {isMoving, isRaised, ShutterHalf, ShutterHandle, ShutterState} from "./shutters";
 
 // The front doors of the houses one can walk into: shut at first, some of them locked. Only door handles, no breaking
 // in and no electronic locks (issue #14). Nothing here tells whether somebody is at home
@@ -50,6 +51,15 @@ export interface Door {
 	inZ: number;
 	floorHeight: number;
 	scale: number;
+	/** The roll-up shutter it sits in */
+	shutter?: ShutterState;
+}
+
+/** What a hand can be put to: the small door or the shutter around it. How far it is, in meters */
+export interface DoorHandle {
+	door: Door;
+	isShutter: boolean;
+	distance: number;
 }
 
 /** The same house is locked every time */
@@ -65,7 +75,8 @@ export function createDoorState(id: number, isUsable: boolean): DoorState {
 }
 
 export function createDoor(
-	kind: DoorKind, {door, floorHeight}: Pick<OpenedBuilding, 'door' | 'floorHeight'>, scale: number, state: DoorState, isUsable: boolean
+	kind: DoorKind, {door, floorHeight}: Pick<OpenedBuilding, 'door' | 'floorHeight'>, scale: number, state: DoorState,
+	isUsable: boolean, shutter?: ShutterState
 ): Door {
 	const width = (kind === 'part' ? HouseDoorway.right - HouseDoorway.left : DoorWidth) * scale;
 	const inset = (kind === 'part' ? PartInset : WallThickness) * scale;
@@ -74,11 +85,61 @@ export function createDoor(
 	const [alongX, alongZ] = [-inZ, inX];
 
 	return {
-		kind, state, isUsable, x, z, inX, inZ, alongX, alongZ, floorHeight, scale,
+		kind, state, isUsable, shutter, x, z, inX, inZ, alongX, alongZ, floorHeight, scale,
 		hingeX: x - alongX / 2 + door.inX * inset,
 		hingeZ: z - alongZ / 2 + door.inZ * inset
 	};
 }
+
+/** The small door is in its place: no shutter around it, or that one is down */
+export const isDoorThere = ({shutter}: Door): boolean => !shutter || shutter.hasDoor && !isMoving(shutter);
+
+/** Of a point in the coordinates of the tile, in meters: along the front from the middle of the shutter, to the right as seen from the street, and into the house */
+export function getShutterPlace({x, z, alongX, alongZ, inX, inZ, scale}: Door, px: number, pz: number): {along: number; depth: number} {
+	const width = Math.hypot(alongX, alongZ) * scale;
+	const [dx, dz] = [px - x, pz - z];
+
+	return {
+		along: (dx * alongX + dz * alongZ) / width + (HouseDoorway.left + HouseDoorway.right) / 2,
+		depth: (dx * inX + dz * inZ) / width
+	};
+}
+
+/** Where the middle of the shutter is, on the floor at the front of it, and its turn around the vertical: its model runs along +x, the street before it at +z */
+export function getShutterPose({x, z, alongX, alongZ}: Door): {x: number; z: number; turn: number} {
+	const {left, right} = HouseDoorway;
+	const share = -(left + right) / 2 / (right - left);
+
+	return {x: x + alongX * share, z: z + alongZ * share, turn: Math.atan2(-alongZ, alongX)};
+}
+
+/** The nearer of the small door and the shutter, from a point in the coordinates of the tile */
+export function getHandle(door: Door, x: number, z: number): DoorHandle {
+	const toDoor = Math.hypot(door.x - x, door.z - z) / door.scale;
+
+	if (!door.shutter) {
+		return {door, isShutter: false, distance: toDoor};
+	}
+
+	const {along, depth} = getShutterPlace(door, x, z);
+	const isThere = isDoorThere(door);
+	// Beside the small door there is one place to take hold of it, otherwise the whole width
+	const reach = isThere ? 0 : ShutterHalf - 0.3;
+	const middle = isThere ? ShutterHandle : 0;
+	const toShutter = Math.hypot(Math.max(0, Math.abs(along - middle) - reach), depth);
+
+	return isThere && toDoor <= toShutter ? {door, isShutter: false, distance: toDoor} : {door, isShutter: true, distance: toShutter};
+}
+
+/** A person at this point would have the shutter on the head */
+export function isUnderShutter(door: Door, x: number, z: number): boolean {
+	const {along, depth} = getShutterPlace(door, x, z);
+
+	return Math.abs(along) < ShutterHalf + 0.3 && Math.abs(depth - 0.1) < 0.6;
+}
+
+/** One can go in or out without touching a handle */
+export const isWayOpen = ({state, shutter}: Door): boolean => (shutter ? isRaised(shutter) : false) || state.isOpen;
 
 /** Presses the handle: opens a door, shuts an open one, or finds it locked */
 export function useDoor(state: DoorState): void {

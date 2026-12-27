@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 172 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 173 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
@@ -130,7 +130,7 @@
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
 | `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
-## 人、動作、手（9）
+## 人、動作、手（10）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -188,7 +188,7 @@
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
-## 植物（另有中、遠兩級）（17）
+## 植物（另有中、遠兩級）（18）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -197,6 +197,7 @@
 | `sapling_b` | 小樹（細葉、歪） | `styles/modern/realistic/nature/forest/sapling_b.glb` |
 | `giant_taro` | 姑婆芋 | `styles/modern/realistic/nature/forest/giant_taro.glb` |
 | `silvergrass` | 芒草 | `styles/modern/realistic/nature/silvergrass.glb` |
+| `grass_tuft` | 草葉（一叢，鋪草地和牆腳雜草，沒有中、遠級） | `styles/taiwan/lowpoly/nature/grass_tuft.glb` |
 | `tree_slim_a` | 高瘦闊葉樹（細葉） | `styles/modern/realistic/nature/forest/tree_slim_a.glb` |
 | `tree_slim_b` | 高瘦闊葉樹（斜） | `styles/modern/realistic/nature/forest/tree_slim_b.glb` |
 | `tree_round_a` | 圓冠闊葉樹 | `styles/modern/realistic/nature/forest/tree_round_a.glb` |

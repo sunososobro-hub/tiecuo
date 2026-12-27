@@ -113,6 +113,8 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `PictureQuality.ts` | 四級畫質和自動升降 |
 | `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
+| `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
+| `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |
 | `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
 | `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |

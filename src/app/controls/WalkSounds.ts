@@ -61,6 +61,11 @@ export default class WalkSounds {
 		}
 	}
 
+	/** A door that makes a noise, right in front of the player: one of DOORS in sounds.js */
+	public door(name: string): void {
+		this.sounds.door(name);
+	}
+
 	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
 		const {x, z} = this.getPosition();
 

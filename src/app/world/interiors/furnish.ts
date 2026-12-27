@@ -115,11 +115,11 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 		}
 
 		/** Puts it with the middle of its back at x, z, facing (inX, inZ), if there is room */
-		const tryAt = (x: number, z: number, inX: number, inZ: number): boolean => {
+		const tryAt = (x: number, z: number, inX: number, inZ: number, isLastResort: boolean = false): boolean => {
 			const corners = rectangle(x, z, inX, inZ, width / 2, depth);
 
 			if (!fits(corners, interior, scale) || overlaps(corners, entrance) ||
-				[...items.map(o => o.corners), ...interior.taken ?? []].some(o => overlaps(corners, o))) {
+				[...items.map(o => o.corners), ...interior.taken ?? [], ...(isLastResort ? [] : interior.avoided ?? [])].some(o => overlaps(corners, o))) {
 				return false;
 			}
 
@@ -173,9 +173,10 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 			isPlaced = tryAt(x, z, wall.inX, wall.inZ);
 		}
 
-		// What a room must have is looked for along every wall when chance did not find the place
-		for (let i = 0; i < interior.walls.length && !isPlaced && must.includes(model); i++) {
-			const wall = interior.walls[i];
+		// What a room must have is looked for along every wall when chance did not find the place, in the end also where it is in the way
+		for (let i = 0; i < interior.walls.length * 2 && !isPlaced && must.includes(model); i++) {
+			const isLastResort = i >= interior.walls.length;
+			const wall = interior.walls[i % interior.walls.length];
 			const length = wallLength(wall);
 			const off = (WallThickness + Gap) * scale;
 
@@ -184,7 +185,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 
 				isPlaced = tryAt(
 					wall.ax + (wall.bx - wall.ax) * t + wall.inX * off, wall.az + (wall.bz - wall.az) * t + wall.inZ * off,
-					wall.inX, wall.inZ
+					wall.inX, wall.inZ, isLastResort
 				);
 			}
 		}

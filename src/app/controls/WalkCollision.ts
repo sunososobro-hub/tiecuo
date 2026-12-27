@@ -1,7 +1,12 @@
 import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
-import {createDoor, createDoorState, Door, DoorReach, DoorState} from "~/app/world/interiors/doors";
+import {
+	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
+} from "~/app/world/interiors/doors";
+import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
 import furnish from "~/app/world/interiors/furnish";
-import {getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getStandingFloor} from "~/app/world/interiors/partHouse";
+import {
+	getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getShutterWalls, getStandingFloor
+} from "~/app/world/interiors/partHouse";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseDepth, HouseRecipes, HouseWidth, getHouseHeight} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -38,6 +43,10 @@ const OpenRadius = 25;
 /** At most this many in one call, so that a town block does not stall one frame */
 /** How near the middle of a doorway is under its lintel */
 const DoorwayDepth = 0.6;
+/** Under the box of a roll-up shutter */
+const ShutterHeadroom = 2.3;
+/** From the small door to the far end of its shutter and an arm's length on, with room to spare */
+const HandleSearch = 8;
 const OpenPerCall = 4;
 
 /** The parts of a Tile that are needed here */
@@ -63,8 +72,8 @@ interface Wall {
 	bz: number;
 	bottom: number;
 	top: number;
-	/** Only in the way while the door is this way: shut, or open into the room */
-	door?: {state: DoorState; whenOpen: boolean};
+	/** For doors and shutters, which are not always in the way */
+	isThere?: () => boolean;
 	/** A thing that can be taken away: its place in the instance buffer of its tile */
 	thing?: {buffer: Float32Array; at: number};
 }
@@ -200,13 +209,29 @@ function isSill(corners: number[][], {door, floorHeight}: OpenedBuilding): boole
 }
 
 /** The leaf in its doorway, and where it stands when it is open */
-function addDoor(grid: Grid, {state, hingeX: ax, hingeZ: az, alongX, alongZ, inX, inZ, floorHeight, scale}: Door): void {
+function addDoor(grid: Grid, door: Door): void {
+	const {state, shutter, hingeX: ax, hingeZ: az, alongX, alongZ, inX, inZ, floorHeight, scale} = door;
+
+	if (shutter && !shutter.hasDoor) {
+		return;
+	}
+
 	for (const [dx, dz, whenOpen] of [[alongX, alongZ, false], [inX, inZ, true]] as [number, number, boolean][]) {
 		const [bx, bz] = [ax + dx, az + dz];
 
 		// From the feet of somebody who still stands on the lower ground outside
 		insert(grid.walls, {
-			ax, az, bx, bz, bottom: -Infinity, top: floorHeight + 2 * scale, door: {state, whenOpen}
+			ax, az, bx, bz, bottom: -Infinity, top: floorHeight + 2 * scale,
+			isThere: () => state.isOpen === whenOpen && isDoorThere(door)
+		}, [ax, bx], [az, bz]);
+	}
+}
+
+/** Whatever goes up with it has to be walked around until there is room below it */
+function addShutter(grid: Grid, shutter: ShutterState, [x, y, z, scale, rotation]: number[]): void {
+	for (const [ax, az, bx, bz] of getShutterWalls(x, z, scale, rotation, shutter.hasDoor)) {
+		insert(grid.walls, {
+			ax, az, bx, bz, bottom: -Infinity, top: y + ShutterBox * scale, isThere: () => !isRaised(shutter)
 		}, [ax, bx], [az, bz]);
 	}
 }
@@ -248,6 +273,7 @@ export default class WalkCollision {
 
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
+	private readonly shutterStates: Map<number, ShutterState> = new Map();
 
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
@@ -263,6 +289,16 @@ export default class WalkCollision {
 		return this.doorStates.get(id);
 	}
 
+	private getShutterState(id: number, recipe: number): ShutterState {
+		if (!this.shutterStates.has(id)) {
+			const {shutter, shutterColor} = HouseRecipes[recipe];
+
+			this.shutterStates.set(id, createShutterState(shutter === 'shutter_half', shutterColor));
+		}
+
+		return this.shutterStates.get(id);
+	}
+
 	/** Townhouses made of parts have theirs from the start, buildings of the map once they are opened */
 	public getDoors(tile: CollisionTile): Door[] {
 		let doors = this.doors.get(tile);
@@ -274,12 +310,15 @@ export default class WalkCollision {
 		doors = [];
 
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
-			for (let i = 0; /^house\d+$/.test(name) && i < rawLOD0.length; i += 5) {
-				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
-				const [worldX, worldZ] = [x + tile.position.x, z + tile.position.z];
-				const state = this.getDoorState(getPlaceId(worldX, worldZ), true);
+			const recipe = name.match(/^house(\d+)$/)?.[1];
 
-				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, true));
+			for (let i = 0; recipe && i < rawLOD0.length; i += 5) {
+				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
+				const id = getPlaceId(x + tile.position.x, z + tile.position.z);
+				const state = this.getDoorState(id, true);
+				const shutter = this.getShutterState(id, +recipe);
+
+				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, true, shutter));
 			}
 		}
 
@@ -300,6 +339,30 @@ export default class WalkCollision {
 				if (door.isUsable && distance < DoorReach && distance < least) {
 					nearest = door;
 					least = distance;
+				}
+			}
+		}
+
+		return nearest;
+	}
+
+	/** The door or shutter that can be reached from here, or null */
+	public findHandle(x: number, z: number): DoorHandle | null {
+		let nearest: DoorHandle = null;
+
+		for (const tile of this.getTiles()) {
+			for (const door of this.getDoors(tile)) {
+				const [px, pz] = [x - tile.position.x, z - tile.position.z];
+
+				// Nearly all of them are far away
+				if (!door.isUsable || Math.abs(door.x - px) + Math.abs(door.z - pz) > HandleSearch) {
+					continue;
+				}
+
+				const handle = getHandle(door, px, pz);
+
+				if (handle.distance < (nearest?.distance ?? DoorReach)) {
+					nearest = handle;
 				}
 			}
 		}
@@ -376,7 +439,10 @@ export default class WalkCollision {
 
 			if (match) {
 				for (let i = 0; i < rawLOD0.length; i += 5) {
-					addHouse(grid, +match[1], rawLOD0[i], rawLOD0[i + 1], rawLOD0[i + 2], rawLOD0[i + 3], rawLOD0[i + 4]);
+					const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
+
+					addHouse(grid, +match[1], x, y, z, scale, rotation);
+					addShutter(grid, this.getShutterState(getPlaceId(x + tile.position.x, z + tile.position.z), +match[1]), [x, y, z, scale, rotation]);
 				}
 			}
 		}
@@ -655,6 +721,16 @@ export default class WalkCollision {
 	/** Like `getCeilingHeight`, and the wall over a doorway too: the camera must not pass through it */
 	public getHeadroom(x: number, z: number, feet: number): number | null {
 		for (const tile of this.getTiles()) {
+			for (const door of this.getDoors(tile)) {
+				if (door.shutter && isRaised(door.shutter) && Math.abs(door.floorHeight - feet) < FloorReach) {
+					const {along, depth} = getShutterPlace(door, x - tile.position.x, z - tile.position.z);
+
+					if (Math.abs(along) < ShutterHalf && Math.abs(depth - 0.1) < DoorwayDepth) {
+						return door.floorHeight + ShutterHeadroom * door.scale;
+					}
+				}
+			}
+
 			for (const {door, floorHeight} of tile.interiors ?? []) {
 				if (Math.abs(floorHeight - feet) < FloorReach &&
 					Math.hypot(door.x + tile.position.x - x, door.z + tile.position.z - z) < DoorwayDepth) {
@@ -740,12 +816,12 @@ export default class WalkCollision {
 
 			// More than one pass: pushed out of one wall in a corner, the person can land inside the next
 			for (let pass = 0; pass < 3; pass++) {
-			for (const {ax, az, bx, bz, bottom, top, door, thing} of walls) {
+			for (const {ax, az, bx, bz, bottom, top, isThere, thing} of walls) {
 				if (thing && thing.buffer[thing.at + 3] === 0) {
 					continue;
 				}
 
-				if (door && door.state.isOpen !== door.whenOpen) {
+				if (isThere && !isThere()) {
 					continue;
 				}
 
@@ -808,12 +884,12 @@ export default class WalkCollision {
 				grid.walls.get(key)?.forEach(wall => walls.add(wall));
 			}
 
-			for (const {ax: wx, az: wz, bx, bz, bottom, top, door, thing} of walls) {
+			for (const {ax: wx, az: wz, bx, bz, bottom, top, isThere, thing} of walls) {
 				if (thing && thing.buffer[thing.at + 3] === 0) {
 					continue;
 				}
 
-				if (!isClear || door && door.state.isOpen !== door.whenOpen) {
+				if (!isClear || isThere && !isThere()) {
 					continue;
 				}
 

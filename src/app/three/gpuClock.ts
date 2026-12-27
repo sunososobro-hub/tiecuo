@@ -13,7 +13,7 @@ function getPassName({renderTarget}: any): string {
 
 	const name = renderTarget.texture?.name || renderTarget.depthTexture?.name || '';
 
-	return PassNames.find(([pattern]) => pattern.test(name))?.[1] ?? '其他';
+	return PassNames.find(([pattern]) => pattern.test(name))?.[1] ?? '光束、反彈光和其他';
 }
 
 /** Now and then, how long the graphics card takes for a frame. Many browsers do not tell: then it stops asking */

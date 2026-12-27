@@ -77,9 +77,11 @@ const PivotReach = 2000;
 /** Instances are chosen again after this many meters, this much turning (of the view direction) or this many milliseconds */
 const ChooseMeters = 3;
 const ChooseTurn = 0.03;
-/** They are gathered from the tiles again only after so much turning, which takes ten times as long as asking who sees them */
+/** They are gathered from the tiles again only after so much turning, which takes four times as long as asking who sees them */
 const GatherTurn = 0.2;
 const ChooseEvery = 500;
+/** When a tile has come: several come right after each other, and each time takes long */
+const ChooseTileEvery = 250;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
 /** Seconds to change to the lens of a person on foot, and back */
@@ -1144,7 +1146,7 @@ export default class ThreeRenderSystem extends System {
 		const spareTurn = this.hasParts ? GatherTurn : 0;
 		const isGathered = Math.hypot(x - chosen.x, y - chosen.y, z - chosen.z) < ChooseMeters &&
 			direction.distanceTo(chosen.gathered) < Math.max(spareTurn, ChooseTurn) &&
-			chosen.tiles === loaded && now - chosen.time < ChooseEvery;
+			now - chosen.time < (chosen.tiles === loaded ? ChooseEvery : ChooseTileEvery);
 
 		if (isGathered && direction.distanceTo(chosen.direction) < ChooseTurn && chosen.lens === this.lensKey) {
 			return;

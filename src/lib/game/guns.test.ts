@@ -1,5 +1,5 @@
 import {Arms, findStored, MaxCarried, takeStored} from "./arms";
-import {createFighter, swing} from "./fight";
+import {createFighter, startReload, stepReload, swing} from "./fight";
 import {findGun, findPost, getLoose, isNearPost, MaxRounds, Posts, Rounds, takeGun} from "./guns";
 import {createSurvivor} from "./hunger";
 import {readGame, writeGame} from "./save";
@@ -29,14 +29,14 @@ describe('police stations and army posts', () => {
 
 		expect(takeGun(arms, true, rounds, createSurvivor(), ledger, found)).toBe(true);
 		expect(arms.pistol).toBe(1);
-		expect(rounds.pistol).toBe(Posts.police.rounds);
+		expect(rounds.pistol).toBe(MaxRounds.pistol);
 
 		const after = getSupplies(ledger, found.site);
 		expect(before.gun - after.gun).toBe(1);
-		expect(before.ammo - after.ammo).toBe(Posts.police.rounds);
-		expect(getLoose(ledger, found.site)).toEqual({guns: 0, rounds: 0});
+		expect(before.ammo - after.ammo).toBe(MaxRounds.pistol);
+		expect(getLoose(ledger, found.site)).toEqual({guns: 0, rounds: Posts.police.rounds - MaxRounds.pistol});
 
-		rounds.pistol = 0;
+		rounds.pistol = MaxRounds.pistol;
 		expect(takeGun(arms, true, rounds, createSurvivor(), ledger, found)).toBe(false);
 	});
 
@@ -96,6 +96,32 @@ it('what was put away at home comes out again, the guns first', () => {
 	expect(findStored(arms, stored, createSurvivor())).toBeNull();
 });
 
+describe('a magazine (#550)', () => {
+	it('takes 1.5 s to change, fills up, and nothing is lost by putting the gun away', () => {
+		const rounds: Rounds = {pistol: 2};
+		let reload = startReload('pistol', rounds);
+
+		reload = stepReload(reload, 'pistol', rounds, 1);
+		expect(rounds.pistol).toBe(2);
+		expect(stepReload({...reload}, 'knife', rounds, 1)).toBeNull();
+		expect(stepReload(reload, 'pistol', rounds, 0.6)).toBeNull();
+		expect(rounds.pistol).toBe(6);
+		expect(startReload('pistol', rounds)).toBeNull();
+		expect(startReload('knife', rounds)).toBeNull();
+		expect(startReload('worn_carbine', {}).left).toBe(1.5);
+		expect(MaxRounds.worn_carbine).toBe(10);
+	});
+
+	it('an old save with more rounds than a magazine keeps a full one', () => {
+		const old = writeGame({
+			survivor: createSurvivor(), stash: createStash(), arms: {pistol: 1}, homeArms: {}, rounds: {pistol: 24},
+			taken: {}, home: {x: 1, z: 2}, story: 1, savedAt: 1
+		});
+
+		expect(readGame(old).rounds).toEqual({pistol: 6});
+	});
+});
+
 it('guns and rounds are there again after closing the page', () => {
 	const game = {
 		survivor: createSurvivor(), stash: createStash(), arms: {pistol: 1}, homeArms: {rifle: 1}, rounds: {pistol: 7, rifle: 999},
@@ -105,5 +131,5 @@ it('guns and rounds are there again after closing the page', () => {
 
 	expect(read.arms).toEqual({pistol: 1});
 	expect(read.homeArms).toEqual({rifle: 1});
-	expect(read.rounds).toEqual({pistol: 7, rifle: MaxRounds.rifle});
+	expect(read.rounds).toEqual({pistol: MaxRounds.pistol, rifle: MaxRounds.rifle});
 });

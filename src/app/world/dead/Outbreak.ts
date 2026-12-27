@@ -243,7 +243,7 @@ export default class Outbreak {
 	}
 
 	/** A blow landing on one of the herd. True when it is down */
-	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number): boolean {
-		return strikeDead(this.herd, target, weapon, x, z, scale);
+	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number, isHeadShot: boolean = false): boolean {
+		return strikeDead(this.herd, target, weapon, x, z, scale, isHeadShot);
 	}
 }

@@ -10,15 +10,12 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
 import type {Outdoor} from "~/app/three/outdoor";
+import createLightTable, {LightTable} from "~/app/three/lightTable";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
-/** How much of partmoor's light from all around is left, per height of the sun (issue #296: after sunset it has to get dark, not only blue) */
-const AllAround: Record<number, number> = {[-3]: 0.7, [-8]: 0.42, [-14]: 0.36};
-/** Moonlight, dimmer than partmoor's: it still shows where one walks and who stands there */
-const Moon = [0.25, 0.34, 0.54];
 /**
  * The usual day (issue #473): a white overcast sky over darker ground, as a body camera shows it. Only by day, the night stays as it was.
  * clouds 0 to 1; the rest is times what partmoor gives: sky how bright it is, grey how much of its colour goes, fill the light in the
@@ -38,6 +35,9 @@ export default class MapLight {
 	public clouds: number = null;
 	private readonly renderer: any;
 	private readonly outdoor: any;
+	private readonly table: LightTable;
+	/** The numbers `table` was made with: new ones are a new object */
+	private tuned: object = null;
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
@@ -50,15 +50,9 @@ export default class MapLight {
 	private readonly finish: any;
 
 	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
-		this.outdoor = createOutdoorLight(THREE, TSL, {
-			sun: this.sun,
-			moon: Moon.map(v => v * Tuning.light.moon),
-			keys: OUTDOOR_KEYS.map((key: {el: number; fill: number[]}) => {
-				const over = LightKeys.find(k => k.el === key.el);
-				const merged = {...key, ...(over ?? {})};
-				return {...merged, fill: (merged.fill ?? key.fill).map((v: number) => v * (AllAround[key.el] ?? 1))};
-			})
-		});
+		this.table = createLightTable(OUTDOOR_KEYS);
+		this.takeTuning();
+		this.outdoor = createOutdoorLight(THREE, TSL, {sun: this.sun, moon: this.table.moon, keys: this.table.keys});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;
 		scene.fogNode = this.outdoor.airNode;
@@ -71,6 +65,14 @@ export default class MapLight {
 		const asked = new URLSearchParams(location.search).get('cloud');
 
 		this.clouds = asked === null ? null : THREE.MathUtils.clamp(Number(asked) || 0, 0, 1);
+	}
+
+	/** The config may come after the start */
+	private takeTuning(): void {
+		if (this.tuned !== Tuning.light) {
+			this.tuned = Tuning.light;
+			this.table.set(LightKeys, Tuning.light.moon);
+		}
 	}
 
 	/** For what mirrors the sky: `fill` has only the light that comes from everywhere */
@@ -113,6 +115,8 @@ export default class MapLight {
 
 	/** @param position of the camera in the scene */
 	public update(systemManager: SystemManager, position: any): void {
+		this.takeTuning();
+
 		const {sunDirection, moonDirection} = systemManager.getSystem(MapTimeSystem);
 		const {x, z} = systemManager.getSystem(SceneSystem).objects.camera.position;
 		const height = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) ?? 0;
@@ -130,7 +134,8 @@ export default class MapLight {
 			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
 			ground: this.groundHeight,
 			clouds,
-			mist: Tuning.light.mist
+			mist: Tuning.light.mist,
+			fillPower: Tuning.light.fill
 		});
 
 		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
@@ -139,7 +144,6 @@ export default class MapLight {
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
 		this.renderer.toneMappingExposure *= Tuning.light.exposure;
 		this.sun.intensity *= Tuning.light.sun;
-		if (this.outdoor.fill) this.outdoor.fill.intensity = (this.outdoor.fill.intensity ?? 1) * Tuning.light.fill;
 
 		this.sun.target.position.copy(position);
 		this.sun.position.copy(position).addScaledVector(this.outdoor.toLight, SunDistance);
@@ -147,7 +151,7 @@ export default class MapLight {
 		const strongest = Math.max(...moment.horizon, ...moment.ground, 1e-4);
 		const [r, g, b] = [0, 1, 2].map(i => (moment.horizon[i] + moment.zenith[i]) / 2);
 
-		this.skyLight.intensity = strongest * Math.PI;
+		this.skyLight.intensity = strongest * Math.PI * Tuning.light.fill;
 		this.skyLight.color.setRGB(r, g, b).multiplyScalar(1 / strongest).add(this.spread(moment.fill, strongest));
 		this.skyLight.groundColor.setRGB(moment.ground[0], moment.ground[1], moment.ground[2]).multiplyScalar(1 / strongest)
 			.add(this.spread(moment.fill, strongest));

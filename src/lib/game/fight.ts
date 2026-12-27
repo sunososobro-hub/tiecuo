@@ -4,7 +4,8 @@
 import {createFighter, reached, BLOW, WEAPONS} from "../../street/melee";
 import {blowSounds} from "../../street/sounds";
 import {ArmKind, ArmKinds, ArmLabels, Arms} from "./arms";
-import {GunKind, GunKinds, Rounds} from "./guns";
+import {GunKind, GunKinds, MaxRounds, Rounds} from "./guns";
+import {Tuning} from "./tuning";
 
 /** Whatever can be hit: the dead on the map. Places in map units */
 export interface Target {
@@ -23,9 +24,38 @@ export const getBlow = (held: Held): typeof BLOW => held ? WEAPONS[ArmLabels[hel
 
 export const isGun = (held: Held): held is GunKind => (GunKinds as readonly string[]).includes(held);
 
-export const getHeldLabel = (held: Held, rounds: Rounds = {}): string => (
-	held ? `${ArmLabels[held]}${isGun(held) ? ` ${rounds[held] ?? 0} 發` : ''}` : '空手'
+export const getHeldLabel = (held: Held, rounds: Rounds = {}, isReloading: boolean = false): string => (
+	held ? `${ArmLabels[held]}${isGun(held) ? isReloading ? ' 換彈中' : ` ${rounds[held] ?? 0} 發` : ''}` : '空手'
 );
+
+/** A magazine being changed (#550): nothing can be shot meanwhile */
+export interface Reload {
+	gun: GunKind;
+	/** Seconds left */
+	left: number;
+}
+
+/** null when there is nothing to change: no gun in the hands, or a full one */
+export function startReload(held: Held, rounds: Rounds): Reload | null {
+	return isGun(held) && (rounds[held] ?? 0) < MaxRounds[held] ? {gun: held, left: Tuning.game.reloadSeconds} : null;
+}
+
+/** What is left of it: null once the magazine is in, or when the gun was put away, which gives nothing */
+export function stepReload(reload: Reload, held: Held, rounds: Rounds, seconds: number): Reload | null {
+	if (reload.gun !== held) {
+		return null;
+	}
+
+	reload.left -= seconds;
+
+	if (reload.left > 0) {
+		return reload;
+	}
+
+	rounds[reload.gun] = MaxRounds[reload.gun];
+
+	return null;
+}
 
 /** What is in the hands: the choice as long as it is still carried, the best carried one otherwise */
 export function getHeld(arms: Arms, choice?: Held): Held {

@@ -1,7 +1,7 @@
 import '../../../partmoor/loader.js';
 
 /** The version of `outdoor` when nobody says another one: the one partmoor/outdoor.js is a copy of (partmoor/VERSION) */
-export const OutdoorPin = '43c889447f9414410fc4d5ff2265a2de1d555753';
+export const OutdoorPin = '058fcf0cdbc6ef45ecf55c66c56ebf9da9ae0e9c';
 
 export type Outdoor = Pick<typeof Partmoor, 'OUTDOOR_KEYS' | 'createOutdoorLight'>;
 

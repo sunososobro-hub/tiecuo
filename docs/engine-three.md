@@ -55,7 +55,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 - **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。
-- 夜晚比 partmoor 預設暗（#296）：`light.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
+- 夜晚比 partmoor 預設暗（#296）：`lightTable.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
 - 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
 - 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
 - 反彈光（同一個開關）：陰影裡的點往四周問影子圖有沒有曬到，靠近曬到的地面就亮一點、暖一點。光暈、光束（設定「光暈、光束」）只在太陽低或晚上畫。這幾樣在畫質「最高、高」才有，手機都沒有。
@@ -108,6 +108,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
 | `forest.ts`、`forestLand.ts`、`forestPlants.ts` | 樹林：接 partmoor 的 `forest`，整片兩次繪製；規則看 `map-rules.md`「樹林」 |
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
+| `lightTable.ts`、`shadowTuning.ts` | 設定檔的天色表、月光、影子數字；設定晚到也會套上，不重編著色器（#448） |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
 | `parts.ts` | 掛新東西的地方 |
 | `TilePages.ts`、`Places.ts`、`vertexPacking.ts` | 很多圖磚收在幾個大 mesh |
@@ -119,7 +120,7 @@ so 哥 2026-12-26 拍板；10:36 看過預覽後「新版先上線吧」。新�
 | `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
 | `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
-| `mist.ts` | 霧和飄動的霧粒子（#489），預設關：網址 `?mist=1`、`2`、`3`（淡、中、濃），`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
+| `mist.ts` | 霧和飄動的霧粒子（#489），預設濃：網址 `?mist=0` 關，`1`、`2` 是淡、中，`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
 ## 路挖進地裡（#290，`src/lib/earthworks`）

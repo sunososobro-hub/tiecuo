@@ -123,6 +123,61 @@ interface PartmoorSitPose {
 	ankles: [number, number, number][];
 }
 
+/** partmoor's `drive`: how big and how fast a vehicle is and where one sits in it. Metres and seconds */
+interface PartmoorVehicleSpec {
+	length: number;
+	width: number;
+	maxSpeed: number;
+	reverseSpeed: number;
+	acceleration: number;
+	braking: number;
+	/** How fast it loses speed with nothing held */
+	drag: number;
+	/** The tightest circle */
+	turnRadius: number;
+	/** Metres per second per second to the side that the tyres hold: fast means wide turns */
+	grip: number;
+	/** Two wheels lean into a turn, at most this many radians. 0 for the rest */
+	lean: number;
+	/** The driver's eyes from the middle of the vehicle on the ground */
+	eye: {left: number; up: number; forward: number};
+	/** The camera behind: how far from the middle, and the height of the point it looks over */
+	chase: {back: number; up: number};
+	/** How fast the wheel follows, 6 when left out */
+	steerRate?: number;
+	/** How fast it leans, 5 when left out */
+	leanRate?: number;
+}
+
+/** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */
+interface PartmoorPose {
+	x: number;
+	z: number;
+	heading: number;
+}
+
+interface PartmoorDriveState extends PartmoorPose {
+	/** Metres per second, negative backwards */
+	speed: number;
+	/** -1 full left to 1 full right, as the wheel is now */
+	steer: number;
+	/** Radians, positive to the right */
+	lean: number;
+	/** Metres run, backwards takes away: for wheels that turn */
+	run: number;
+}
+
+interface PartmoorDriveInput {
+	/** 1 is the pedal down, -1 brakes and then backs up */
+	throttle: number;
+	/** 1 is right */
+	steer: number;
+	handbrake: boolean;
+}
+
+/** How deep a circle at (x, z) of `radius`, both in world units, is in something solid. 0 when free */
+type PartmoorDepth = (x: number, z: number, radius: number) => number;
+
 interface PartmoorRandom {
 	(): number;
 	int(a: number, b: number): number;
@@ -143,6 +198,27 @@ declare const Partmoor: {
 	shambleTracks(tracks: Map<string, number[]>): Map<string, number[]>;
 	sitPose(person: PartmoorPerson, seat: PartmoorSeat): PartmoorSitPose;
 	closeHands(person: PartmoorPerson, seat: PartmoorSeat): Float32Array;
+	createDriveState(pose: PartmoorPose): PartmoorDriveState;
+	getVehiclePoint(pose: PartmoorPose, left: number, forward: number, scale: number): [number, number];
+	getFootprint(pose: PartmoorPose, spec: PartmoorVehicleSpec, scale: number): {x: number; z: number; radius: number}[];
+	/** One frame. The speed it hit something with, metres per second, or 0 */
+	stepDrive(
+		state: PartmoorDriveState, input: PartmoorDriveInput, spec: PartmoorVehicleSpec, seconds: number, scale: number, depth: PartmoorDepth
+	): number;
+	getDistanceToVehicle(pose: PartmoorPose, spec: PartmoorVehicleSpec, x: number, z: number, scale: number): number;
+	findVehicle<T extends {pose: PartmoorPose; spec: PartmoorVehicleSpec}>(
+		vehicles: Iterable<T>, x: number, z: number, reach: number, scale: number
+	): T | null;
+	getExitSpot(
+		pose: PartmoorPose, spec: PartmoorVehicleSpec, radius: number, scale: number, isFree: (x: number, z: number) => boolean
+	): [number, number] | null;
+	getDriveInput(keys: ReadonlySet<string>, stickX?: number, stickY?: number): PartmoorDriveInput;
+	getDriverEye(pose: PartmoorPose, spec: PartmoorVehicleSpec, ground: number, scale: number): {x: number; y: number; z: number};
+	getChaseCamera(
+		pose: PartmoorPose, spec: PartmoorVehicleSpec, ground: number, yaw: number, pitch: number, scale: number,
+		isBlocked: (x: number, y: number, z: number) => boolean
+	): {x: number; y: number; z: number; distance: number};
+	getForwardYaw(heading: number): number;
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */

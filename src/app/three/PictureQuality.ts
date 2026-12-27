@@ -1,6 +1,6 @@
 import '../../../partmoor/quality.js';
 import SettingsContainer from "~/app/settings/SettingsContainer";
-import {setTimingLabel} from "~/app/three/timing";
+import {setTimingQuality} from "~/app/three/timing";
 
 /** How much of the picture is drawn. Every number here can change in the middle of the game without new shaders */
 export interface PictureLevel {
@@ -72,6 +72,12 @@ export default class PictureQuality {
 		return PictureLevels[this.index];
 	}
 
+	/** Its name and who chose it, for the frame meter */
+	public get label(): string {
+		// while it is being made it already sets the first level
+		return `${this.level.name}（${this.quality?.auto === false ? '手動' : '自動'}）`;
+	}
+
 	/** Calls at once, and again with every change. `index` 0 is the best, 3 the lightest */
 	public onChange(listener: Listener): void {
 		this.listeners.push(listener);
@@ -95,7 +101,7 @@ export default class PictureQuality {
 
 	private set(index: number): void {
 		this.index = index;
-		setTimingLabel(`畫質${this.level.name}`);
+		setTimingQuality(this.label);
 
 		for (const listener of this.listeners) {
 			listener(this.level, index);

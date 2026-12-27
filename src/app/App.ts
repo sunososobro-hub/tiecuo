@@ -29,7 +29,8 @@ import System from "~/app/System";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import sideways from "~/app/sideways/sideways";
-import FrameMeter from "~/app/three/FrameMeter";
+import FrameMeter from "~/app/FrameMeter";
+import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
 import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
 
@@ -43,7 +44,6 @@ class App {
 	private time = 0;
 	private wasPaused = false;
 	private systemManager: SystemManager;
-	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
@@ -52,6 +52,7 @@ class App {
 
 	private init(): void {
 		this.systemManager = new SystemManager();
+		describeGame(this.systemManager, () => this.systemManager.getSystem(this.renderSystem));
 
 		this.systemManager.addSystems(SettingsSystem);
 		this.systemManager.addSystems(UISystem);
@@ -142,12 +143,6 @@ class App {
 		}
 	}
 
-	private get engineNote(): string {
-		const system = this.systemManager.getSystem(this.renderSystem);
-
-		return system && 'note' in system ? String(system.note) : '舊引擎';
-	}
-
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
@@ -155,9 +150,9 @@ class App {
 		const deltaTime = (rafTime - this.time) / 1e3;
 		this.time = rafTime;
 
-		timing?.frame(rafTime);
-
 		const isPaused = this.isPaused;
+		// neither the home page nor a phone to be turned is the game
+		timing.frame(isPaused || Menu.open ? null : rafTime);
 		this.quieten(isPaused);
 
 		// The new engine counts its own parts
@@ -173,7 +168,7 @@ class App {
 			}
 		});
 
-		this.frameMeter?.update(frameStart);
+		FrameMeter.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

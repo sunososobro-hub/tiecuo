@@ -18,6 +18,8 @@ export interface VectorPolylineDescriptor {
 	wallType?: 'stone' | 'concrete' | 'hedge';
 	/** OSM highway value of a roadway */
 	roadClass?: string;
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
 	/** False: lines along the edges only */
@@ -37,6 +39,8 @@ export interface VectorAreaDescriptor {
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
 		'buildingConstruction' | 'shrubbery' | 'roadwayArea';
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
 	treeType?: TreeType;
 	buildingLevels?: number;

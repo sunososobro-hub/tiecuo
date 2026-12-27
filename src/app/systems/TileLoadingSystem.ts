@@ -6,6 +6,8 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {isThreeEngine} from "~/app/three/engineChoice";
+import ModelLibrary from "~/app/world/ModelLibrary";
+import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 export interface OverpassEndpoint {
@@ -133,7 +135,8 @@ export default class TileLoadingSystem extends System {
 		worker.queueLength++;
 
 		try {
-			await onBeforeLoad();
+			// The config says which objects have a ground material of their own
+			await Promise.all([onBeforeLoad(), ModelLibrary.tuned]);
 		} catch (error) {
 			console.error(`Failed to prepare tile ${tile.x},${tile.y}`, error);
 			worker.queueLength--;
@@ -145,7 +148,8 @@ export default class TileLoadingSystem extends System {
 			overpassEndpoint: overpassEndpoint,
 			isTerrainHeightEnabled: isTerrainHeightEnabled,
 			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
-			isForestDense: isThreeEngine(location.search)
+			isForestDense: isThreeEngine(location.search),
+			groundChoices: getGroundChoices()
 		}).then(result => {
 			onLoad(result);
 		}, error => {

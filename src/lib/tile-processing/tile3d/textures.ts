@@ -1,5 +1,7 @@
 /** One repeat of the pavement: eight bricks of 20 cm. Meters */
 export const PavementSize = 1.6;
+/** One repeat of the slabs of concrete. Meters */
+export const SlabSize = 3;
 
 export const ProjectedTextures = {
 	Water: 0,

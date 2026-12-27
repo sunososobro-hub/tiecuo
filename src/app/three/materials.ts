@@ -23,6 +23,8 @@ import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
+import {isDebugMode} from "~/app/debug";
+import {lightById, lightTerrain} from "~/app/three/materialPick";
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
@@ -302,6 +304,9 @@ export default class MapMaterials {
 			const soilBump = texture(land.texture, at.div(2.7)).depth(3).xyz;
 			const bump = mix(soilBump, texture(grass.texture, at.div(4)).depth(1).xyz, cover).toVar();
 
+			// For the highlight of ?debug
+			const reached = float(0).toVar();
+
 			// Around houses and beside roads: concrete, then a wide way through bare earth and gravel to the land
 			If(usage.greaterThan(0), () => {
 				const ragged = groundNoise(at.div(2.9).add(23)).sub(0.5).mul(0.3).add(groundNoise(at.div(0.8).add(70)).sub(0.5).mul(0.14));
@@ -310,6 +315,7 @@ export default class MapMaterials {
 					.mul(smoothstep(0.3, 0.75, groundNoise(at.div(1.7).add(33)).mul(0.6).add(reach.mul(0.4))));
 				const gravel = vec3(0.53, 0.48, 0.39).mul(mix(1, luminance(groundTexture(land.texture, 6, ground, 2.2)).div(0.38), near));
 
+				reached.assign(reach);
 				color.assign(mix(color, earth, smoothstep(0, 0.6, reach).mul(0.7)));
 				color.assign(mix(color, gravel, stony.mul(0.75)));
 
@@ -335,6 +341,15 @@ export default class MapMaterials {
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			if (isDebugMode) {
+				const flags = {
+					forest: forest.amount, steep: step(0.5, steep.amount), apron: step(0.625, reached), band: step(0.3, reached)
+				};
+
+				color.assign(lightTerrain(color, flags));
+				forest.color = lightTerrain(forest.color, flags);
+			}
 
 			return {
 				color,
@@ -470,14 +485,20 @@ export default class MapMaterials {
 			const up = slopeToNormal(vSlope).toVar();
 			const at = vPlace.add(view.patternOffset).toVar();
 
+			// ?debug lights up one material (#458)
+			const light = (surface: Surface): Surface => isDebugMode ? {
+				...surface,
+				color: lightById(surface.color, select(id.greaterThan(FringeFlag - 0.5).and(id.lessThan(254.5)), id.sub(FringeFlag), id))
+			} : surface;
+
 			switch (kind) {
 				case 'road':
-					return this.getRoad(at, id, up);
+					return light(this.getRoad(at, id, up));
 				case 'water':
 					Discard(this.isMadeGround(at, vNormal.x));
-					return this.getWater(at, id);
+					return light(this.getWater(at, id));
 				case 'paint':
-					return this.getPaint(at, up);
+					return light(this.getPaint(at, up));
 			}
 
 			const place = getGroundPlace(at);
@@ -487,11 +508,11 @@ export default class MapMaterials {
 			);
 
 			if (isFence) {
-				return {
+				return light({
 					color: picture.color.rgb,
 					roughness: picture.mask.x,
 					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
-				};
+				});
 			}
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
@@ -509,11 +530,11 @@ export default class MapMaterials {
 				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
 			});
 
-			return {
+			return light({
 				color,
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
-			};
+			});
 		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind]);
 
 		return material;

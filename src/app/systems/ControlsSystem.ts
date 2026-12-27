@@ -2,7 +2,7 @@ import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
 import URLControlsStateHandler from "../controls/URLControlsStateHandler";
 import Vec2 from "~/lib/math/Vec2";
-import {readGame, SaveKey} from "../../lib/game/save";
+import {readGame, SaveKey, Spot} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu from "../menu/menuState";
@@ -50,11 +50,11 @@ export enum NavigationMode {
 }
 
 /** Null for a new game, or where the browser keeps none */
-function savedHome(): Place | null {
+function savedPlaces(): {home: Place; at?: Spot} | null {
 	try {
 		const game = readGame(getGameStorage().getItem(SaveKey));
 
-		return game && asHome(game.home, Config.StartPosition);
+		return game && {home: asHome(game.home, Config.StartPosition), at: game.at};
 	} catch (e) {
 		return null;
 	}
@@ -140,8 +140,9 @@ export default class ControlsSystem extends System {
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
 			const start = MathUtils.degrees2meters(lat, lon);
-			// a game kept from before wakes up at its own home (#259)
-			const home = savedHome();
+			// a game kept from before goes on where it was left (#612), or wakes up at its own home (#259)
+			const saved = savedPlaces();
+			const home = saved && (saved.at ?? saved.home);
 			const startPosition = home ? new Vec2(home.x, home.z) : start;
 
 			this.state = {
@@ -157,7 +158,7 @@ export default class ControlsSystem extends System {
 			if (Menu.open) {
 				this.awaiting = true;
 			} else {
-				this.wake(startPosition.x, startPosition.y);
+				this.goOnFrom(saved, startPosition.x, startPosition.y);
 			}
 		}
 	}
@@ -173,7 +174,7 @@ export default class ControlsSystem extends System {
 		this.awaiting = false;
 		const {lat, lon} = start.place ?? Config.StartPosition;
 		const town = MathUtils.degrees2meters(lat, lon);
-		const home = !start.who && savedHome();
+		const saved = !start.who && savedPlaces();
 
 		// somebody new starts in the open near Taipei 101, not in whatever house is nearest (#537)
 		if (start.who) {
@@ -186,7 +187,33 @@ export default class ControlsSystem extends System {
 			return;
 		}
 
-		this.wake(home ? home.x : town.x, home ? home.z : town.y);
+		this.goOnFrom(saved, town.x, town.y);
+	}
+
+	/** Where the kept game was left; its home when that place is no good, and (x, z) without a kept game */
+	private goOnFrom(saved: {home: Place; at?: Spot} | null, x: number, z: number): void {
+		const home = saved ? saved.home : {x, z};
+		const at = saved?.at;
+
+		// under a roof: waking there opens the house and stands in it
+		if (!at || at.in) {
+			this.wake((at ?? home).x, (at ?? home).z);
+			return;
+		}
+
+		const {lat, lon} = MathUtils.meters2degrees(at.x, at.z);
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		// the water is asked of the map; where that does not answer the place is taken as it is
+		const water = findLanding(lat, lon).then(
+			landing => typeof landing === 'string' ? null : landing.isWater,
+			(): null => null
+		);
+		this.freeNavigator.resumeAt(at.x, at.z, at.yaw, water).then(isStanding => {
+			if (!isStanding) {
+				this.wake(home.x, home.z);
+			}
+		});
 	}
 
 	/** Close to the ground means walking there; from higher up it is a view to fly over. ?fly keeps every link a view */

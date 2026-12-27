@@ -6,7 +6,7 @@ import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
 import Menu from "../menu/menuState";
 import {startOnRoad} from "../../lib/game/startOnRoad";
-import getActionDock from "../world/story/ActionDock";
+import offerInteraction from "../world/story/Interact";
 import DriveSounds from "../controls/DriveSounds";
 import CarRadio from "../radio/CarRadio";
 import getVehicleSpec from "../vehicles/specs";
@@ -567,13 +567,13 @@ export default class RideSystem extends System {
 
 		this.startDrive(deltaTime || 0);
 
-		const dock = getActionDock();
-
 		if (this.current) {
 			this.current.vehicle.s = this.current.pose.run;
 			this.findObstacles();
 			this.knockLightThings(deltaTime || 0);
-			dock.show('Q', '下車', () => this.getOut());
+			const {x, z} = this.current.pose;
+			// there is nothing else to do from a seat
+			offerInteraction('ride', {label: '下車', x, z, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
 
 			return;
 		}
@@ -587,10 +587,9 @@ export default class RideSystem extends System {
 			found = findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
 		}
 
-		if (found) {
-			dock.show('Q', found.spec.lean > 0 ? '騎車' : '上車', () => this.getIn(found.take()));
-		} else {
-			dock.hide('Q');
-		}
+		const me = controls.personPosition;
+		offerInteraction('ride', found && {
+			label: found.spec.lean > 0 ? '騎車' : '上車', x: found.pose.x, z: found.pose.z, run: (): void => this.getIn(found.take())
+		}, {x: me.x, z: me.z, yaw: controls.walkYaw});
 	}
 }

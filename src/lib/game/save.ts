@@ -18,6 +18,23 @@ const Version = 1;
 /** The name the game is kept under in the browser */
 export const SaveKey = 'survival';
 
+/** Where one stands, map units; `yaw` as the walking person's, `in` under a roof */
+export interface Spot {
+	x: number;
+	z: number;
+	yaw: number;
+	in?: boolean;
+}
+
+/** The vehicle one was driving when the page was left (#612): it stands there again */
+export interface LeftCar {
+	kind: 'scooter' | 'car';
+	color: number;
+	x: number;
+	z: number;
+	heading: number;
+}
+
 export interface Game {
 	survivor: Survivor;
 	stash: Stash;
@@ -37,6 +54,9 @@ export interface Game {
 	ledger?: Ledger;
 	/** Map units */
 	home: {x: number; z: number};
+	/** Where one was last (#612); games saved before it have none and wake at home */
+	at?: Spot;
+	car?: LeftCar;
 	/** Who the player is (#292); games saved before it have none and keep the old look */
 	who?: Who;
 	/** Meals the family would have eaten and has not (#292) */
@@ -86,6 +106,21 @@ function readRounds(value: any): Rounds {
 		.map(kind => [kind, Math.min(MaxRounds[kind], Math.floor(value[kind]))]));
 }
 
+/** Half the width of the map, map units */
+const WorldReach = 20037509;
+const isOnMap = (value: unknown): value is number => typeof value === 'number' && Math.abs(value) <= WorldReach;
+
+function readSpot(value: any): Spot | null {
+	return isOnMap(value?.x) && isOnMap(value.z) && Number.isFinite(value.yaw) ?
+		{x: value.x, z: value.z, yaw: value.yaw, ...(value.in === true ? {in: true} : {})} : null;
+}
+
+function readCar(value: any): LeftCar | null {
+	return ['scooter', 'car'].includes(value?.kind) && isAmount(value.color) &&
+		isOnMap(value.x) && isOnMap(value.z) && Number.isFinite(value.heading) ?
+		{kind: value.kind, color: value.color, x: value.x, z: value.z, heading: value.heading} : null;
+}
+
 /** null when the text is missing, damaged or from an older version */
 export function readGame(text: string | null): Game | null {
 	let raw: any = null;
@@ -132,6 +167,8 @@ export function readGame(text: string | null): Game | null {
 		...(isAmount(raw.body?.hp) && raw.body.hp > 0 && isAmount(raw.body.coat) ?
 			{body: {hp: Math.min(1, raw.body.hp), coat: Math.min(Tuning.game.coatBlocks, Math.floor(raw.body.coat))}} : {}),
 		home: {x: home.x, z: home.z},
+		...(readSpot(raw.at) ? {at: readSpot(raw.at)} : {}),
+		...(readCar(raw.car) ? {car: readCar(raw.car)} : {}),
 		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),

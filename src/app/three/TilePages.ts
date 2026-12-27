@@ -1,12 +1,10 @@
 import * as THREE from 'three/webgpu';
 import Config from "~/app/Config";
-import Places from "~/app/three/Places";
+import {savesMemory} from "~/app/three/engineChoice";
+import Places, {getPageSize} from "~/app/three/Places";
 import {Nobody, VertexArrays} from "~/app/three/vertexPacking";
 import {GroundPiece} from "~/app/three/grassLand";
 
-/** Vertices of one page: 7 MB. A tile has up to a few hundred thousand on the ground */
-const PageSize = 2 ** 18;
-const FirstPageSize = 2 ** 16;
 /** A page has tiles of one square of so many meters: what is behind the camera is not drawn, and floats stay exact */
 const BlockSize = 6 * Config.TileSize;
 
@@ -72,7 +70,7 @@ export default class TilePages {
 		}
 
 		if (start < 0) {
-			page = this.createPage(Math.max(count, near.length === 0 ? FirstPageSize : PageSize), {x, z});
+			page = this.createPage(getPageSize(near.reduce((sum, {places}) => sum + places.size, 0), count, savesMemory), {x, z});
 			start = page.places.take(count);
 		}
 

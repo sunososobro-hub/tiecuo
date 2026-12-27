@@ -168,7 +168,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
-	private landing: {x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number} = null;
+	private landing: {
+		x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number; isChecking?: boolean;
+	} = null;
 	/** Told once when the landing is over: whether the person stands there */
 	private onLanded: (isStanding: boolean) => void = null;
 	/** Water around the landing, where nobody is put down */
@@ -475,7 +477,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	private updateRide(deltaTime: number): void {
 		const {state, spec, scale} = this.ride;
-		const [stickX, stickY] = this.getStick();
+		// with pedals on the screen the thumb that walked up to the car does not drive it off (#613)
+		const [stickX, stickY] = this.pads ? [0, 0] : this.getStick();
 		const keys = getDriveInput(this.pressedKeys, stickX, stickY);
 		const driven = this.pads ? {
 			throttle: MathUtils.clamp(keys.throttle + this.pads.throttle, -1, 1),
@@ -555,6 +558,33 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.landing.atHome = true;
 		this.landing.maxWait = MaxHomeMapWait;
 
+		this.showCover();
+	}
+
+	/**
+	 * Back to where the game was left (#612), covered like waking up. `water` says where nobody stands.
+	 * False when there is no room there
+	 */
+	public resumeAt(x: number, z: number, yaw: number, water: Promise<(x: number, z: number) => boolean>): Promise<boolean> {
+		this.walkTo(x, z, yaw);
+		const landing = this.landing;
+		landing.maxWait = MaxHomeMapWait;
+		landing.isChecking = true;
+		this.showCover();
+		const isStanding = this.waitForLanding();
+
+		water.then(isWater => {
+			if (this.landing === landing) {
+				this.isLandingWater = isWater;
+				landing.isChecking = false;
+			}
+		});
+
+		return isStanding;
+	}
+
+	private showCover(): void {
+		this.cover?.remove();
 		this.cover = document.createElement('div');
 		this.cover.textContent = '起床中…';
 		this.cover.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;' +
@@ -694,7 +724,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// waking up waits longer for the map: the screen is covered meanwhile
 		const isReady = this.collision.isLoaded(x, z) || this.landing.waited > this.landing.maxWait;
 
-		if (!isReady || this.getGroundHeight(x, z) === null) {
+		if (!isReady || this.getGroundHeight(x, z) === null || this.landing.isChecking && this.landing.waited <= this.landing.maxWait) {
 			return;
 		}
 

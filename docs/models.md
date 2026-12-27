@@ -58,6 +58,7 @@
 | `siteFence` | 工地圍籬 | `styles/taiwan/lowpoly/construction/site_fence.glb` |
 | `scooter` | 機車 | `styles/taiwan/lowpoly/vehicles/scooter.glb` |
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
+| `cockpitCar` | 汽車駕駛座內裝 | `styles/modern/realistic/vehicles/offroad_cockpit.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
 | `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |

@@ -10,6 +10,7 @@ import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
 import createHeldGun from "~/app/three/heldGun";
 import createCars from "~/app/three/cars";
+import createCockpit from "~/app/three/cockpit";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
 import createStreetLights from "~/app/three/streetLights";
@@ -89,6 +90,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createHands,
 	createHeldGun,
 	createCars,
+	createCockpit,
 	createTiltedScooters,
 	createInteriors,
 	createShutters,

@@ -33,7 +33,10 @@ import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import "~/app/sideways/sideways";
 import FrameMeter from "~/app/three/FrameMeter";
 import timing, {measure} from "~/app/three/timing";
-import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
+import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
+import startRecord, {AskAfter} from "~/app/startRecord";
+import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
+import {isDebugMode} from "~/app/debug";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
@@ -43,10 +46,23 @@ class App {
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
-		this.init();
+		if (isDebugMode) {
+			showLastStart();
+		}
+
+		// The light picture did not help either: no more trying without being asked
+		if (startRecord.fails >= AskAfter) {
+			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init());
+		} else {
+			this.init();
+		}
 	}
 
 	private init(): void {
+		if (startRecord.isLight) {
+			showLightNotice();
+		}
+
 		this.systemManager = new SystemManager();
 
 		this.systemManager.addSystems(SettingsSystem);
@@ -93,8 +109,13 @@ class App {
 				TileLoadingSystem,
 			);
 
+			startRecord.reach('準備地圖', isThreeEngine(location.search) ? '' : '舊引擎');
 			ResourceLoader.loadRemaining();
-		});
+
+			if (!isThreeEngine(location.search)) {
+				document.getElementById('canvas').addEventListener('webglcontextlost', () => stopDrawing('WebGL'));
+			}
+		}).catch(giveUp);
 
 		this.update();
 	}
@@ -108,7 +129,7 @@ class App {
 		try {
 			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
 		} catch (error) {
-			fallBackToOldEngine(error);
+			giveUp(error);
 		}
 	}
 
@@ -122,7 +143,9 @@ class App {
 		requestAnimationFrame(this.loop);
 
 		const frameStart = performance.now();
-		const deltaTime = (rafTime - this.time) / 1e3;
+		// a crash slows the time for a moment (#529)
+		const seconds = (rafTime - this.time) / 1e3;
+		const deltaTime = seconds * (this.systemManager.getSystem(RideSystem)?.pace.step(seconds) ?? 1);
 		this.time = rafTime;
 
 		timing?.frame(rafTime);
@@ -135,6 +158,11 @@ class App {
 				measure(type === RenderSystem ? '畫圖' : '模擬', update);
 			}
 		});
+
+		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
+			startRecord.reach('遊戲中');
+			startRecord.play(deltaTime);
+		}
 
 		this.frameMeter?.update(frameStart);
 

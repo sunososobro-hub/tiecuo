@@ -3,6 +3,8 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createBlood from "~/app/three/blood";
+import createDriveEffects from "~/app/three/driveEffects";
+import createTiltedScooters from "~/app/three/tiltedScooters";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
@@ -84,11 +86,13 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createBlood,
 	createHands,
 	createCars,
+	createTiltedScooters,
 	createInteriors,
 	createShutters,
 	createStreetLights,
 	createLandmarks,
 	createMist,
+	createDriveEffects,
 	// last: it bends all that was drawn before
 	createBodycam
 ];

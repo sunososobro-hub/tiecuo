@@ -1,6 +1,6 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {soundFiles} from "~/street/sounds.js";
-import {crashSound, EngineState, EngineVoice, stepEngine} from "~/lib/game/engineSound";
+import {EngineState, EngineVoice, stepEngine} from "~/lib/game/engineSound";
 
 // The truck and car sounds (#539). partmoor's `sound` cannot fade one of its own sounds into another,
 // so the nodes are made here and lead into its master: the total volume and the mute button count for them too
@@ -83,7 +83,7 @@ export default class DriveSounds {
 	private playing: Playing = null;
 	private driving: boolean = false;
 	private screechWait: number = 0;
-	private crashWait: number = 0;
+	private skid: Playing = null;
 
 	public constructor(private readonly getGraph: () => {context: AudioContext; out: AudioNode}) {
 	}
@@ -102,8 +102,46 @@ export default class DriveSounds {
 		}));
 	}
 
-	/** Once, over whatever else is heard */
-	private shot(name: Name, after: number = 0): void {
+	/** The files are asked for: knocks are heard on two wheels too, which have no engine sound yet */
+	public prepare(): void {
+		const graph = this.getGraph();
+
+		if (graph && !this.loading) {
+			void this.load(graph.context);
+		}
+	}
+
+	/** Tyres that slide, for as long as they do (#529) */
+	public slide(isOn: boolean): void {
+		const graph = this.getGraph();
+		const clip = this.clips.get('tire_screech');
+
+		if (isOn && !this.skid && graph && clip) {
+			const source = graph.context.createBufferSource();
+			const gain = graph.context.createGain();
+			const level = clip.gain * 0.8;
+
+			source.buffer = clip.buffer;
+			source.loop = true;
+			gain.gain.setValueAtTime(0, graph.context.currentTime);
+			gain.gain.linearRampToValueAtTime(level, graph.context.currentTime + 0.1);
+			source.connect(gain).connect(graph.out);
+			source.start();
+			this.skid = {source, gain, level};
+		} else if (!isOn && this.skid) {
+			const {source, gain} = this.skid;
+			const now = source.context.currentTime;
+
+			gain.gain.cancelScheduledValues(now);
+			gain.gain.setTargetAtTime(0, now, 0.07);
+			source.onended = (): void => gain.disconnect();
+			source.stop(now + 0.4);
+			this.skid = null;
+		}
+	}
+
+	/** Once, over whatever else is heard. `level` and `rate` are times the usual */
+	public shot(name: Name, after: number = 0, level: number = 1, rate: number = 1): void {
 		const graph = this.getGraph();
 		const clip = this.clips.get(name);
 
@@ -115,7 +153,8 @@ export default class DriveSounds {
 		const gain = graph.context.createGain();
 
 		source.buffer = clip.buffer;
-		gain.gain.value = clip.gain;
+		source.playbackRate.value = rate;
+		gain.gain.value = clip.gain * level;
 		source.connect(gain).connect(graph.out);
 		source.onended = (): void => gain.disconnect();
 		source.start(graph.context.currentTime + after);
@@ -160,14 +199,9 @@ export default class DriveSounds {
 
 	/** Into a truck or car: the door, then the engine */
 	public start(): void {
-		const graph = this.getGraph();
-
 		this.driving = true;
 		this.state = {voice: 'truck_start', age: 0};
-
-		if (graph && !this.loading) {
-			void this.load(graph.context);
-		}
+		this.prepare();
 	}
 
 	public stop(isGettingOut: boolean): void {
@@ -184,15 +218,13 @@ export default class DriveSounds {
 		}
 	}
 
-	/** @param hit meters per second something was run into with, or 0 */
-	public update(seconds: number, speed: number, throttle: number, handbrake: boolean, hit: number, maxSpeed: number): void {
+	public update(seconds: number, speed: number, throttle: number, handbrake: boolean, maxSpeed: number): void {
 		// the first files are still on their way
 		if (!this.driving || !this.clips.has('truck_start') || !this.clips.has('truck_idle_loop')) {
 			return;
 		}
 
 		this.screechWait -= seconds;
-		this.crashWait -= seconds;
 
 		if (!this.playing) {
 			this.shot('door_clunk_1');
@@ -214,18 +246,11 @@ export default class DriveSounds {
 			this.playing.source.playbackRate.setTargetAtTime(rate, this.playing.source.context.currentTime, 0.1);
 		}
 
-		const isHardBraking = (handbrake || throttle * speed < -0.5 * Math.abs(speed)) && Math.abs(speed) > 8;
+		const isHardBraking = (handbrake || throttle * speed < -0.5 * Math.abs(speed)) && Math.abs(speed) > 8 && !this.skid;
 
 		if (isHardBraking && this.screechWait <= 0) {
 			this.screechWait = 2;
 			this.shot('tire_screech');
-		}
-
-		const crash = crashSound(hit);
-
-		if (crash && this.crashWait <= 0) {
-			this.crashWait = 0.6;
-			this.shot(crash);
 		}
 	}
 }

@@ -1,10 +1,11 @@
 import React, {useState} from "react";
+import {DefaultRadioChoice} from "~/lib/game/radio";
 import {getRadioChoice, setRadioChoice} from "~/app/radio/radioChoice";
 import Setting from "./Setting";
 import styles from "./Setting.scss";
 import radioStyles from "./RadioSetting.scss";
 
-export const resetRadioVolume = (): void => setRadioChoice({volume: 1});
+export const resetRadioVolume = (): void => setRadioChoice({knob: DefaultRadioChoice.knob});
 
 /** The car radio (#565): on or off, how loud, and what whoever records the game has to know */
 const RadioSetting: React.FC = () => {
@@ -13,7 +14,7 @@ const RadioSetting: React.FC = () => {
 		setRadioChoice(part);
 		setChoice(getRadioChoice());
 	};
-	const percent = Math.round(choice.volume * 100);
+	const percent = Math.round(choice.knob * 100);
 
 	return <>
 		<Setting name={'車上電台'}>
@@ -36,7 +37,7 @@ const RadioSetting: React.FC = () => {
 					step={5}
 					value={percent}
 					aria-label={'車上電台音量'}
-					onChange={(e): void => change({volume: Number(e.target.value) / 100})}
+					onChange={(e): void => change({knob: Number(e.target.value) / 100})}
 				/>
 			</div>
 		</Setting>

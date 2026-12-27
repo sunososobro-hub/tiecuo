@@ -15,7 +15,7 @@ import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import ControlsNavigator from "../controls/ControlsNavigator";
-import FreeControlsNavigator, {Ride, WalkState} from "../controls/FreeControlsNavigator";
+import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -287,6 +287,13 @@ export default class ControlsSystem extends System {
 
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
+		if (this.thrown) {
+			const {x, y, z, turn} = this.thrown;
+
+			// seen however near the camera has come
+			return {x, y, z, yaw: Math.PI / 2 - turn, cameraDistance: Infinity};
+		}
+
 		if (this.walkState !== 'walking' || this.ride || this.freeNavigator.cameraDistance === 0) {
 			return null;
 		}
@@ -297,12 +304,34 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isFirstPerson(): boolean {
-		return this.walkState === 'walking' && !this.ride && !this.freeNavigator.isThirdPerson;
+		return this.walkState === 'walking' && !this.ride && !this.thrown && !this.freeNavigator.isThirdPerson;
 	}
 
 	/** The vehicle being driven, or null */
 	public get ride(): Ride | null {
 		return this.freeNavigator?.ride ?? null;
+	}
+
+	/** Tumbling or lying after a crash, or null (#529) */
+	public get thrown(): Thrown | null {
+		return this.freeNavigator?.thrown ?? null;
+	}
+
+	/** Neither hands nor feet are free: driving, or thrown off */
+	public get isBusy(): boolean {
+		return Boolean(this.ride || this.thrown);
+	}
+
+	public get rush(): number {
+		return this.freeNavigator?.rush ?? 0;
+	}
+
+	public throwOff(push: Thrown['push'], hit: number): void {
+		this.freeNavigator.throwOff(push, hit);
+	}
+
+	public standUp(): void {
+		this.freeNavigator.standUp();
 	}
 
 	/** Shut in a car, not out on two wheels */
@@ -348,6 +377,11 @@ export default class ControlsSystem extends System {
 
 	public playFight(names: string[]): void {
 		this.walkSounds.fight(names);
+	}
+
+	/** A recorded sound, once */
+	public playCue(name: string): void {
+		this.walkSounds.cue(name);
 	}
 
 	public playBurst(hit: 'head' | 'body' | null): void {

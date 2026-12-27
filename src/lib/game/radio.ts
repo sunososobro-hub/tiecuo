@@ -73,22 +73,38 @@ export function createRadio<T extends Track>(songs: T[], seed: number | string):
 /** What the player chose, kept on this machine */
 export interface RadioChoice {
 	isOn: boolean;
-	/** 0 to 1 */
-	volume: number;
+	/** Where the volume knob stands, 0 to 1 */
+	knob: number;
 }
 
-export const DefaultRadioChoice: RadioChoice = {isOn: true, volume: 1};
+/** Below the top, so that it can also be turned up (#597) */
+export const DefaultRadioChoice: RadioChoice = {isOn: true, knob: 0.75};
+
+/** What a song is multiplied with: squared, so that every step of the knob sounds like the same step */
+export const getRadioGain = (knob: number): number => knob * knob;
+
+/** Until #597 the top of the knob was this, and it was kept as `volume` */
+const OldTop = 0.22;
 
 /** Whatever was kept, made whole: an unreadable one is as if nothing was kept */
 export function readRadioChoice(kept: string | null): RadioChoice {
 	try {
-		const {isOn, volume} = JSON.parse(kept) ?? {};
+		const {isOn, knob, volume} = JSON.parse(kept) ?? {};
+		const isIn = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 1;
 
 		return {
 			isOn: typeof isOn === 'boolean' ? isOn : DefaultRadioChoice.isOn,
-			volume: volume >= 0 && volume <= 1 ? Number(volume) : DefaultRadioChoice.volume
+			knob: isIn(knob) ? knob :
+				// whoever had turned it down hears it as loud as before; at the old top nobody had touched it
+				isIn(volume) && volume < 1 ? Math.sqrt(volume * OldTop) : DefaultRadioChoice.knob
 		};
 	} catch (e) {
 		return {...DefaultRadioChoice};
 	}
 }
+
+/** The stops of the one button in the car: quiet, as it comes, loud */
+const Stops = [0.45, DefaultRadioChoice.knob, 1];
+
+/** One press louder, and from the top back to quiet */
+export const nextStop = (knob: number): number => Stops.find(stop => stop > knob + 0.01) ?? Stops[0];

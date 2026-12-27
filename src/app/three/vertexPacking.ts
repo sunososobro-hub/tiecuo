@@ -1,7 +1,7 @@
 import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {GroundKind, GroundRun} from "~/app/three/projectedRuns";
 
-/** In the place of the number of a tile: not drawn */
+/** In the byte for that: not drawn */
 export const Nobody = 255;
 
 /** The numbers for each vertex, by name of the attribute */
@@ -21,11 +21,10 @@ export function packNormalId(normals: Float32Array, ids: Uint8Array): Uint8Array
 	return packed;
 }
 
-/** What a house has for each vertex, for `TilePages`. The fourth byte of `paint` is the number of its tile */
+/** What a house has for each vertex. The fourth byte of `paint` is 0, or `Nobody` */
 export const HouseLayout = {position: 3, uv: 2, normalId: 4, paint: 4};
-export const HouseOwner: [string, number] = ['paint', 3];
 
-export function packHouses(data: Tile3DBuffersExtruded, slot: number): VertexArrays {
+export function packHouses(data: Tile3DBuffersExtruded, isHidden: boolean = false): VertexArrays {
 	const count = data.positionBuffer.length / 3;
 	const paint = new Uint8Array(count * 4);
 
@@ -33,7 +32,7 @@ export function packHouses(data: Tile3DBuffersExtruded, slot: number): VertexArr
 		paint[i * 4] = data.colorBuffer[i * 3];
 		paint[i * 4 + 1] = data.colorBuffer[i * 3 + 1];
 		paint[i * 4 + 2] = data.colorBuffer[i * 3 + 2];
-		paint[i * 4 + 3] = slot;
+		paint[i * 4 + 3] = isHidden ? Nobody : 0;
 	}
 
 	return {
@@ -44,21 +43,21 @@ export function packHouses(data: Tile3DBuffersExtruded, slot: number): VertexArr
 	};
 }
 
-/** The same for what lies on the ground. Its normal points up or lies flat, so y can be worked out: in its place is the number of the tile */
+/** The same for what lies on the ground. Its normal points up or lies flat, so y can be worked out: in its place is the ring of the ground (`TilePages`) */
 export const GroundLayout = {position: 3, uv: 2, normalId: 4};
-export const GroundOwner: [string, number] = ['normalId', 1];
+export const GroundRing: [string, number] = ['normalId', 1];
 
 /** Water also has where it runs to, see `Tile3DProjectedGeometry.flowBuffer`; 128 stands for 0 */
 export const WaterLayout = {...GroundLayout, flow: 4};
 
 type GroundData = Omit<Tile3DBuffersProjected, 'flowBuffer'> & {flowBuffer?: Int8Array};
 
-export function packGround(data: GroundData, {kind, start, count}: GroundRun, slot: number): VertexArrays {
+export function packGround(data: GroundData, {kind, start, count}: GroundRun): VertexArrays {
 	const end = start + count;
 	const normalId = packNormalId(data.normalBuffer.subarray(start * 3, end * 3), data.textureIdBuffer.subarray(start, end));
 
 	for (let i = 0; i < count; i++) {
-		normalId[i * 4 + 1] = slot;
+		normalId[i * 4 + 1] = Nobody;
 	}
 
 	return {

@@ -1,7 +1,9 @@
 import '../../../../partmoor/motion.js';
 import '../../../../partmoor/actions/actors.js';
+import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
+import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
@@ -82,14 +84,23 @@ export default class Cast {
 	private readonly actors: PartmoorActors<Role>;
 	private readonly costumes: Map<string, Costume> = new Map();
 	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
+	private readonly dolls: PartmoorRagdolls;
+	private player: Role = null;
+	private playerBones: PartmoorPerson['bones'] = null;
+	/** The player's body while it falls, lies and gets up (#529) */
+	private doll: PartmoorDoll = null;
 
 	public constructor(
 		private readonly people: PeopleBodies,
 		private readonly masked: ImageBitmap,
 		private readonly deadPicture: ImageBitmap,
-		getHeight: (x: number, z: number) => number | null
+		getHeight: (x: number, z: number) => number | null,
+		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
 		const {motions} = people;
+		// asphalt; nobody lies on a roof, so the ground is the ground
+		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});
+
 		const has = (name: string, other: string): string => motions[name] ? name : other;
 
 		const motion = Partmoor.createMotion({
@@ -162,7 +173,12 @@ export default class Cast {
 
 	/** The player's own body */
 	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
-		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+		// the fall says where the body is, until it stands again
+		const at = this.doll ? {...place, x: this.doll.man.x, y: this.doll.man.y, z: this.doll.man.z, turn: this.doll.man.turn} : place;
+		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, at);
+
+		this.player = role;
+		this.playerBones = (hero ?? this.people.models[look]).bones;
 
 		role.worn = hero?.outfit;
 	}
@@ -185,6 +201,32 @@ export default class Cast {
 	public update(deltaTime: number, eye: Eye): void {
 		this.actors.near = PeopleDetail.near;
 		this.actors.update(deltaTime, eye);
+		// writes over the motion of whoever is down
+		this.dolls.update(deltaTime);
+	}
+
+	/**
+	 * The player is thrown, after `putPlayer` and `update` of the same frame
+	 * @param push metres per second. `height`: metres above the feet where it hits
+	 */
+	public throwPlayer(push: {x: number; y: number; z: number}, height: number): PartmoorDoll | null {
+		if (!this.player?.man.ready) {
+			return null;
+		}
+
+		sitOnScooter(this.player.man, this.playerBones);
+		this.doll = this.dolls.fall(this.player.man, {push, height, velocity: {x: 0, y: 0, z: 0}});
+
+		return this.doll;
+	}
+
+	/** On its feet: the body goes with the steps again */
+	public endThrow(): void {
+		if (this.doll) {
+			this.dolls.release(this.doll.man);
+			this.doll.man.ready = false;
+			this.doll = null;
+		}
 	}
 
 	private put(who: object, style: string, body: PersonBody | HeroBody, clothes: string, look: number, place: Place): Role {

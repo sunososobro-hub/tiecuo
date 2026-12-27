@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import {readFileSync} from 'node:fs';
 
-const {FIGHT, CUTS, cutWav, blowSounds, takeOf, reloadSounds} = await import('data:text/javascript;base64,' + readFileSync(new URL('../src/street/sounds.js', import.meta.url)).toString('base64'));
+const {FIGHT, CUTS, cutWav, blowSounds, takeOf, reloadSounds, roundOff} = await import('data:text/javascript;base64,' + readFileSync(new URL('../src/street/sounds.js', import.meta.url)).toString('base64'));
 assert.deepStrictEqual(blowSounds(null, false, null), ['swing']);
 assert.deepStrictEqual(blowSounds('球棒', false, {felled: true}), ['swing', 'thud', 'fall']);
 assert.deepStrictEqual(blowSounds('菜刀', false, {felled: false}), ['swing', 'slash']);
@@ -23,4 +23,6 @@ for (const [name, from, seconds] of CUTS.smg) {
 	assert.ok(peak > 20000 && at(n - 1) < 50, `${name} ${from}`);
 	assert.ok(Array.from({length: Math.round(n * .3)}, (_, i) => at(i)).some(v => v > 20000), `${name} ${from} starts late`);
 }
+// nothing leaves the game above 1, and what is not loud stays as it is (#597)
+for (let x = 0; x <= 4; x += .01) assert.ok(roundOff(x) < 1 && roundOff(-x) === -roundOff(x) && (x > .7 || roundOff(x) === x));
 console.log('fight sounds ok');

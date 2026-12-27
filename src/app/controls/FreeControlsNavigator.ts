@@ -304,6 +304,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return Math.hypot(pushed.x - x, pushed.z - z) + this.ride.depth(x, z, radius);
 	}
 
+	/** Where the camera is in its glide: 0 in the eyes, 1 behind the shoulder */
+	public get view(): number {
+		return this.viewBlend;
+	}
+
 	private updateRide(deltaTime: number): void {
 		const {state, spec, scale} = this.ride;
 		const [stickX, stickY] = this.getStick();

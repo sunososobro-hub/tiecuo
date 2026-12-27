@@ -27,6 +27,12 @@ const FallTime = 12;
 
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share;
 
+/** Share of the loudness left with the camera behind the shoulder (#507). 估 */
+const ThirdPersonLoudness = .35;
+
+/** @param view 0 through the player's own eyes, 1 behind the shoulder */
+export const getBreathLoudness = (view: number): number => mix(1, ThirdPersonLoudness, view);
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function createBreathing() {
 	let effort = 0;

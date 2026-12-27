@@ -3,11 +3,13 @@ import houseParts from '~/resources/houseParts.json';
 import libraryTextures from '~/resources/libraryTextures.json';
 import libraryFiles from '~/resources/libraryFiles.json';
 import modelSlots from '~/resources/modelSlots.json';
+import assetSlots from '~/resources/assetSlots.json';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
 import {applyMaterials, applyTuning} from "~/lib/game/tuning";
+import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const LibraryURL = 'https://models.jovenven.com/';
@@ -21,6 +23,8 @@ const FirstFrameTimeout = 4000;
 
 /** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
 const Slots = modelSlots.models as Record<string, string>;
+/** The same for textures, pictures and data files (#467) */
+const AssetSlots = assetSlots.assets as Record<string, string>;
 
 interface LibraryFile {
 	path: string;
@@ -128,13 +132,7 @@ export default new class ModelLibrary {
 
 		await this.ready;
 
-		const remote = this.files[path];
-
-		if (!remote) {
-			this.reportMissing(path);
-		}
-
-		return remote ? [`${LibraryURL}o/${remote}`, local] : [local];
+		return [...this.remoteURLs(path), local];
 	}
 
 	public getBoundingBox(name: string): AABB3D {
@@ -243,9 +241,9 @@ export default new class ModelLibrary {
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a number under `tuning` or `materials`, or one object's ground under `ground` */
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, tuning, materials, ground} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, sounds, assets, tuning, materials, ground} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
 		applyTuning(tuning);
 		applyMaterials(materials);
@@ -261,6 +259,25 @@ export default new class ModelLibrary {
 				if (typeof entry === 'object') {
 					this.swappedShape[name] = entry;
 				}
+			}
+		}
+
+		for (const [code, entry] of Object.entries((assets ?? {}) as Record<string, {file?: string}>)) {
+			const from = AssetSlots[code];
+
+			if (from && entry?.file && entry.file !== from) {
+				this.swaps[from] = entry.file;
+			}
+		}
+
+		// The usual file of a sound is the one written in street/sounds.js, which has the bundled copy
+		const usual: Record<string, {file: string}> = soundFiles();
+
+		for (const [code, entry] of Object.entries((sounds ?? {}) as Record<string, {file?: string}>)) {
+			const from = usual[code]?.file;
+
+			if (from && entry?.file && entry.file !== from) {
+				this.swaps[from] = entry.file;
 			}
 		}
 	}

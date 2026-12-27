@@ -26,7 +26,7 @@ h2{margin:6px 0 10px;font-size:16px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;cursor:pointer}
 .card:hover{border-color:var(--rust)}.card.off{border-color:#e0a030;border-style:dashed}
-.card img,.no{width:100%;aspect-ratio:1;object-fit:contain;display:grid;place-items:center;text-align:center;border-radius:6px;background:radial-gradient(#cfc9bd,#8d877c);color:#222;font-size:12px}
+.card img,.tile img,.no{width:100%;aspect-ratio:1;object-fit:contain;display:grid;place-items:center;text-align:center;border-radius:6px;background:radial-gradient(#cfc9bd,#8d877c);color:#222;font-size:12px}
 .card b{font-size:14px}small{color:var(--dim)}.faces{color:var(--rust);font-size:12px}.more{display:none;color:var(--dim);font-size:12px;white-space:pre-line}.card.open .more{display:block}
 #sounds h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 .sound{display:grid;grid-template-columns:minmax(110px,1fr) auto minmax(80px,3fr) 4.5em;gap:10px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}
@@ -56,7 +56,7 @@ nav{display:none;position:fixed;left:0;bottom:0;z-index:3;background:#111317;bor
 </div>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
-// Shows what the live list on R2 names right now: change games/tiecuo/config.json in meshmoor and reload
+// Files, Chinese names and groups (models, sounds, textures, pictures, fonts) all come from games/tiecuo/config.json in meshmoor: change it there and reload
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {soundFiles} from './street/sounds.js';
@@ -69,22 +69,10 @@ const json = async path => {
 	return response.json();
 };
 const {files} = await json('v/main.json');
-const {models, notWired = []} = await json('v/tiecuo/config.json');
+const {models, notWired = [], groups = [], info = {}, sounds: listed = {}, assets = {}} = await json('v/tiecuo/config.json');
 const url = path => R2 + 'o/' + files[path];
-
-// Chinese names and folders come from the library's own index of each style
-const names = {}, folders = {};
-for (const index of Object.keys(files).filter(p => /^styles\/[^/]+\/[^/]+\/index\.json$/.test(p))) {
-	// a list that cannot be read is skipped: its models go to 其他
-	const {categories = {}} = await fetch(url(index)).then(r => r.json()).catch(() => ({}));
-	const style = index.slice(0, -'index.json'.length);
-	for (const category of Object.values(categories)) {
-		for (const item of Object.values(category.items || {})) {
-			if (item.file && item.zh) names[style + item.file] = item.zh;
-			if (item.file && category.zh) folders[style + item.file] = category.zh;
-		}
-	}
-}
+// a code the config says nothing about still shows, under its code name
+const about = code => ({zh: code, group: '其他', sub: '其他', ...info[code]});
 
 // a card is drawn only once it comes near the screen
 const cards = Object.entries(models).map(([code, path], order) => {
@@ -94,8 +82,7 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	card.tabIndex = 0;
 	const add = (tag, text, className = '') => card.appendChild(Object.assign(document.createElement(tag), {textContent: text, className}));
 	const picture = add('div', '…', 'no');
-	const base = path.replace(/_(mid|far)(?=\.glb)/, '');
-	const name = names[path] || names[base] || code;
+	const {zh: name, group, sub} = about(code);
 	add('b', name);
 	add('small', code + (off ? '・還沒接' : ''));
 	const faces = add('span', '— 面', 'faces');
@@ -105,22 +92,46 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	card.onclick = toggle;
 	card.onkeydown = e => { if (e.key === 'Enter') toggle(); };
 	$('cards').appendChild(card);
-	return {card, picture, faces, more, path, off, order, tris: null, folder: folders[path] || folders[base] || '其他', text: (name + ' ' + code).toLowerCase()};
+	return {card, picture, faces, more, path, off, order, tris: null, group, folder: sub, text: (name + ' ' + code).toLowerCase()};
 });
 
-// three levels: big groups → the library's own folders → cards. A folder not listed here goes to 其他
-const bigGroups = {
-	'人物': ['人物'],
-	'武器與手持': ['兵器', '槍', '隨身武器', '球具', '手持物', '手持小物'],
-	'建物': ['住宅', '店面建築', '公共建築', '廟宇', '房屋零件', '房門', '門窗設備', '店招牌', '建築攤位', '蓋房子'],
-	'街道與車輛': ['路邊設施', '燈籠路燈', '街道殘骸', '機具', '交通工具', '汽車', '毀損車輛'],
-	'自然': ['植物石頭', '動物'],
-	'家具': ['家具', '戶外家具', '家具・住家', '家具・客房', '家具・餐廳吧台', '家具・娛樂', '家具・員工', '燈'],
-	'音效': [],
-	'其他': []
+// textures, pictures and fonts: `at` says where a file outside the library is (the art bucket, the game site, the web)
+const ART = 'https://art.jovenven.com/';
+const places = {
+	art: {note: '保留圖・在 tiecuo-art 上傳同名檔就換', urls: file => [ART + file, 'reserved/' + file]},
+	site: {note: '隨網站出貨・換檔要改程式', urls: file => [file]},
+	web: {note: '外部服務・換檔要改程式', urls: () => []}
 };
-const SOUND = '音效';
-const groupOf = folder => Object.keys(bigGroups).find(g => bigGroups[g].includes(folder)) || '其他';
+for (const [code, {file, at, ...rest}] of Object.entries(assets)) {
+	const card = document.createElement('article');
+	card.className = 'card';
+	card.tabIndex = 0;
+	const add = (tag, text, className = '') => card.appendChild(Object.assign(document.createElement(tag), {textContent: text, className}));
+	const {zh: name = code, group = '其他', sub = '其他'} = rest;
+	const addresses = at ? places[at]?.urls(file) ?? [] : files[file] ? [url(file)] : [];
+	const still = /\.(png|jpe?g|webp)$/i.test(file);
+	const without = () => Object.assign(document.createElement('div'), {className: 'no', textContent:
+		at === 'web' ? 'Aa' : !at && !files[file] ? '模型庫沒有這個檔' : still ? '還沒有圖' : '資料檔'});
+	const thumbnail = () => {
+		if (!still || !addresses.length) return without();
+		const image = Object.assign(new Image(), {alt: name, loading: 'lazy'});
+		const rest = [...addresses];
+		image.onerror = () => rest.length ? image.src = rest.shift() : image.replaceWith(without());
+		image.src = rest.shift();
+		return image;
+	};
+	card.appendChild(thumbnail());
+	add('b', name);
+	add('small', code);
+	add('span', [file.split('/').pop().split('?')[0], places[at]?.note].filter(Boolean).join('\n'), 'more');
+	const toggle = () => card.classList.toggle('open');
+	card.onclick = toggle;
+	card.onkeydown = e => { if (e.key === 'Enter') toggle(); };
+	$('cards').appendChild(card);
+	cards.push({card, thumbnail, path: null, off: false, order: cards.length, tris: null, group, folder: sub, text: (name + ' ' + code).toLowerCase()});
+}
+
+// three levels: big group → sub-category → cards, as the config says
 
 // where one is, kept in the address so that the back button goes up a level
 let at = {group: null, sub: null};
@@ -143,7 +154,8 @@ function arrange() {
 	const sort = $('sort').value, words = $('search').value.trim().toLowerCase();
 	const off = $('off').querySelector('input').checked;
 	// searching, sorting by faces or asking for the ones not wired shows cards at any level
-	const tiles = !words && !off && sort === 'list' && !at.sub && at.group !== SOUND;
+	const soundsOnly = at.group && !cards.some(c => c.group === at.group);
+	const tiles = !words && !off && sort === 'list' && !at.sub && !soundsOnly;
 	const inScope = (group, sub) => words || ((!at.group || at.group === group) && (!at.sub || at.sub === sub));
 	const key = c => sort === 'list' || c.tris === null ? c.order : sort === 'low' ? c.tris : -c.tris;
 	let shown = 0;
@@ -156,7 +168,7 @@ function arrange() {
 	for (const group of $('sounds').querySelectorAll('.group')) {
 		let inGroup = 0;
 		for (const row of group.querySelectorAll('.sound')) {
-			row.hidden = tiles || off || !(inScope(SOUND, group.dataset.folder) && row.dataset.text.includes(words));
+			row.hidden = tiles || off || !(inScope(group.dataset.group, group.dataset.folder) && row.dataset.text.includes(words));
 			inGroup += !row.hidden;
 		}
 		group.hidden = !inGroup;
@@ -167,7 +179,7 @@ function arrange() {
 	crumbs(words ? `搜尋結果（${shown + heard}）` : null, tiles ? total : shown + heard);
 	$('cards').hidden = !shown;
 	$('sounds').hidden = !heard;
-	$('sounds').querySelector('h2').hidden = !words && at.group === SOUND;
+	$('sounds').querySelector('h2').hidden = !words && soundsOnly;
 	$('empty').hidden = tiles || shown + heard > 0;
 	for (const button of document.querySelectorAll('nav button')) {
 		const {group, sub = null} = button.dataset;
@@ -194,11 +206,15 @@ function tile(group, sub, count) {
 	const id = group + '/' + (sub || '');
 	if (tileMade.has(id)) return tileMade.get(id);
 	const element = Object.assign(document.createElement('button'), {className: 'tile', onclick: () => go(group, sub)});
-	const picture = element.appendChild(Object.assign(document.createElement('span'), {className: 'no', textContent: group === SOUND ? '🔊' : '…'}));
+	const inside = cards.filter(c => c.group === group && (!sub || c.folder === sub) && files[c.path] && c.path.endsWith('.glb'));
+	const members = cards.filter(c => c.group === group && (!sub || c.folder === sub));
+	const hasModels = members.some(c => c.path);
+	const flat = !hasModels && members[0];
+	const picture = element.appendChild(Object.assign(document.createElement('span'), {className: 'no', textContent: hasModels ? '…' : '🔊'}));
+	if (flat) picture.replaceWith(flat.thumbnail());
 	element.appendChild(Object.assign(document.createElement('b'), {textContent: sub || group}));
 	element.appendChild(Object.assign(document.createElement('small'), {textContent: `${count} 個`}));
-	if (group !== SOUND) {
-		const inside = cards.filter(c => c.group === group && (!sub || c.folder === sub) && files[c.path] && c.path.endsWith('.glb'));
+	if (hasModels) {
 		(async () => {
 			for (const c of inside) {
 				try { picture.replaceWith(pictureOf(await model(c.path))); return; } catch { /* try the next one */ }
@@ -304,23 +320,10 @@ async function draw(card) {
 	card.more.textContent = lines.join('\n');
 }
 
-// the same list the game plays from; only the Chinese names are written here
-const soundNames = {
-	step_road: '腳步・馬路', step_tile: '腳步・磁磚', step_soil: '腳步・泥土',
-	fight_swing: '揮空', fight_thud: '鈍器打中', fight_slash: '刀砍中', fight_fall: '倒地', fight_shot: '手槍',
-	fight_rifle: '步槍', fight_load: '裝彈', fight_empty: '空槍', fight_bitten: '被咬',
-	wind_loop: '風（循環）', air_loop: '環境底噪（循環）', wind_gust: '陣風'
-};
-// folders like the models' ones; a code in none of them lands in 其他
-const soundGroups = {
-	'腳步': ['step_road', 'step_tile', 'step_soil'],
-	'近戰': ['fight_swing', 'fight_thud', 'fight_slash', 'fight_fall', 'fight_bitten'],
-	'槍': ['fight_shot', 'fight_rifle', 'fight_load', 'fight_empty'],
-	'環境': ['wind_loop', 'air_loop', 'wind_gust']
-};
+// the config says each sound's file, name and group; one the game plays but the config lacks still shows
 const sounds = soundFiles();
-const grouped = Object.values(soundGroups).flat();
-soundGroups['其他'] = Object.keys(sounds).filter(code => !grouped.includes(code));
+for (const [code, entry] of Object.entries(listed)) sounds[code] = {...sounds[code], ...entry};
+for (const [code, sound] of Object.entries(sounds)) sounds[code] = {zh: code, group: '音效', sub: '其他', ...sound};
 // one player for the whole page: a row's button plays or stops it
 const player = new Audio();
 let playing = null;
@@ -374,16 +377,20 @@ const waves = new IntersectionObserver(entries => {
 		load(entry.target.sound);
 	}
 });
-function soundFolder(title, codes) {
-	if (!codes.length) return;
-	const group = $('sounds').appendChild(Object.assign(document.createElement('div'), {className: 'group'}));
-	group.dataset.folder = title;
-	group.appendChild(Object.assign(document.createElement('h3'), {textContent: title}));
-	for (const code of codes) group.appendChild(soundRow(code, sounds[code].file));
+const soundFolders = new Map();
+for (const [code, {group: big, sub, file}] of Object.entries(sounds)) {
+	const id = big + '/' + sub;
+	if (!soundFolders.has(id)) {
+		const folder = $('sounds').appendChild(Object.assign(document.createElement('div'), {className: 'group'}));
+		Object.assign(folder.dataset, {group: big, folder: sub});
+		folder.appendChild(Object.assign(document.createElement('h3'), {textContent: sub}));
+		soundFolders.set(id, folder);
+	}
+	soundFolders.get(id).appendChild(soundRow(code, file));
 }
 function soundRow(code, file) {
 	const element = Object.assign(document.createElement('div'), {className: 'sound'});
-	const name = soundNames[code] || code;
+	const name = sounds[code].zh;
 	element.dataset.text = (name + ' ' + code).toLowerCase();
 	const label = element.appendChild(document.createElement('div'));
 	label.appendChild(Object.assign(document.createElement('b'), {textContent: name}));
@@ -399,18 +406,11 @@ function soundRow(code, file) {
 	} else element.appendChild(Object.assign(document.createElement('span'), {textContent: '模型庫沒有這個檔'}));
 	return element;
 }
-for (const [title, codes] of Object.entries(soundGroups)) soundFolder(title, codes.filter(code => sounds[code]));
 
 // group -> folder -> how many; every card and sound is counted in exactly one place
-const tree = new Map(Object.keys(bigGroups).map(group => [group, new Map()]));
-for (const c of cards) {
-	c.group = groupOf(c.folder);
-	tree.get(c.group).set(c.folder, (tree.get(c.group).get(c.folder) || 0) + 1);
-}
-for (const [title, codes] of Object.entries(soundGroups)) {
-	const count = codes.filter(code => sounds[code]).length;
-	if (count) tree.get(SOUND).set(title, count);
-}
+const used = [...cards.map(c => [c.group, c.folder]), ...Object.values(sounds).map(s => [s.group, s.sub])];
+const tree = new Map([...groups, ...used.map(([group]) => group)].map(group => [group, new Map()]));
+for (const [group, sub] of used) tree.get(group).set(sub, (tree.get(group).get(sub) || 0) + 1);
 for (const [group, subs] of tree) if (!subs.size) tree.delete(group);
 const sum = subs => [...subs.values()].reduce((a, b) => a + b, 0);
 const all = cards.length + Object.keys(sounds).length;
@@ -437,12 +437,13 @@ const observer = new IntersectionObserver(entries => {
 			// filtered away while it waited: draw it when it is shown again
 			if (card.card.hidden) { observer.observe(card.card); return; }
 			try { await draw(card); } catch (e) { card.picture.textContent = e.message; }
-			$('msg').textContent = `已載 ${++done} / ${cards.length}`;
+			$('msg').textContent = `已載 ${++done} / ${solid.length}`;
 			// a face count just became known, so the order by faces may change
 			if ($('sort').value !== 'list') arrange();
 		});
 	}
 }, {rootMargin: '600px'});
-for (const card of cards) observer.observe(card.card);
+const solid = cards.filter(card => card.path);
+for (const card of solid) observer.observe(card.card);
 $('msg').textContent = '點大類展開；點卡片看大小、尺寸';
 </script>

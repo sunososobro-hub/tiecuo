@@ -4,9 +4,11 @@
 
 - 目前遊戲用到 173 項；另有 18 款做好了還沒接。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
+- 圖鑑的中文名、大類、小類和音效清單也只寫在 `config.json`（`info`、`sounds`、`groups`，#453）：改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
+- 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
-- 貼圖、音效、樣品街不在這張表。
+- 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
 ## 地圖上的東西、店面、公共建築（78）
@@ -249,3 +251,12 @@
 | `sealed_shopfront` | 封死店面 | `styles/modern/realistic/street/sealed_shopfront.glb` |
 | `military_backpack` | 軍用後背包 | `styles/modern/realistic/props/military_backpack.glb` |
 | `arm_bandage` | 手臂包紮帶 | `styles/modern/realistic/props/arm_bandage.glb` |
+
+## 貼圖、介面圖、字型（#467）
+
+代號、檔案、中文名、分類在 meshmoor `games/tiecuo/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
+
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），不用改程式、不用部署。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
+- `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
+

@@ -20,6 +20,27 @@ const versionScript = content => content.toString().replace('__BUILD__', () => J
 	changes: require('./src/changes.json').slice(0, 5)
 }));
 
+// Taipei 101 (#462): its files are encrypted. A key that does not open them counts as no key, so the map keeps its own
+// buildings there
+const LANDMARK_KEY = (() => {
+	const key = process.env.LANDMARK_KEY || '';
+
+	try {
+		const data = require('fs').readFileSync(path.join(__dirname, 'src/resources/landmarks-enc/taipei_101_far.glb.enc'));
+		const decipher = require('crypto').createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), data.subarray(0, 12));
+		decipher.setAuthTag(data.subarray(-16));
+		decipher.update(data.subarray(12, -16));
+		decipher.final();
+		console.log('LANDMARK_KEY opens the landmarks');
+
+		return key;
+	} catch {
+		console.warn(key ? 'LANDMARK_KEY does not open the landmarks: left out' : 'No LANDMARK_KEY: no landmarks');
+
+		return '';
+	}
+})();
+
 module.exports = (env, argv) => ([{
 	entry: './src/app/App.ts',
 	output: {
@@ -60,6 +81,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
+				// encrypted (#462); nothing asks for them without the key
+				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
@@ -80,7 +103,8 @@ module.exports = (env, argv) => ([{
 			COMMIT_SHA: JSON.stringify(COMMIT_SHA),
 			COMMIT_BRANCH: JSON.stringify(COMMIT_BRANCH),
 			VERSION: JSON.stringify(VERSION),
-			BUILD_DATE: JSON.stringify(BUILD_DATE)
+			BUILD_DATE: JSON.stringify(BUILD_DATE),
+			LANDMARK_KEY: JSON.stringify(LANDMARK_KEY)
 		})
 	],
 	module: {

@@ -93,9 +93,8 @@ export default class UISystem extends System {
 
 		const actions: UIActions = {
 			updateRenderGraph: () => this.updateRenderGraph(),
-			goToLatLon: (lat: number, lon: number): void => {
-				this.systemManager.getSystem(ControlsSystem).setLatLon(lat, lon);
-			},
+			goToLatLon: (lat: number, lon: number): Promise<string | null> =>
+				this.systemManager.getSystem(ControlsSystem).goToLatLon(lat, lon),
 			goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number): void => {
 				this.systemManager.getSystem(ControlsSystem).setState(lat, lon, pitch, yaw, distance);
 			},

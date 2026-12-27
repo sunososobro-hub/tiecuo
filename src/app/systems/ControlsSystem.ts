@@ -8,6 +8,7 @@ import Config from "../Config";
 import Menu from "../menu/menuState";
 import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
+import findLanding from "../../lib/game/landing";
 import System from "../System";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
@@ -214,23 +215,6 @@ export default class ControlsSystem extends System {
 		return MathUtils.meters2degrees(this.camera.position.x, this.camera.position.z);
 	}
 
-	public setLatLon(lat: number, lon: number): void {
-		if (!canFly) {
-			this.walkToLatLon(lat, lon);
-			return;
-		}
-
-		const position = MathUtils.degrees2meters(lat, lon);
-
-		this.state.x = position.x;
-		this.state.z = position.y;
-		this.state.distance = this.preferFlight ? 400 : 1500;
-		this.state.pitch = MathUtils.toRad(this.preferFlight ? 25 : 45);
-		this.state.yaw = MathUtils.toRad(0);
-
-		this.updatePositionFromState(this.state);
-	}
-
 	public setState(lat: number, lon: number, pitch: number, yaw: number, distance: number): void {
 		if (!canFly) {
 			this.walkToLatLon(lat, lon);
@@ -410,6 +394,33 @@ export default class ControlsSystem extends System {
 		this.preferFlight = true;
 		this.activateNavigator(NavigationMode.Free);
 		this.freeNavigator.walkTo(position.x, position.y);
+	}
+
+	/** To coordinates somebody typed (#542). Null once they stand there, or a sentence why not: then they are where they were */
+	public async goToLatLon(lat: number, lon: number): Promise<string | null> {
+		const landing = await findLanding(lat, lon);
+
+		if (typeof landing === 'string') {
+			return landing;
+		}
+
+		const {x, z} = this.personPosition;
+		const isBackPossible = this.walkState === 'walking';
+
+		this.teleport(landing.x, landing.z);
+		// a link opened before is not where one is any more
+		this.walkingFromLink = false;
+
+		if (await this.freeNavigator.waitForLanding(landing.isWater)) {
+			return null;
+		}
+
+		if (isBackPossible) {
+			this.teleport(x, z);
+			await this.freeNavigator.waitForLanding();
+		}
+
+		return '那裡沒有空地可以站，換近一點的地方試試';
 	}
 
 	/** On foot somewhere else, map units: like opening a link there (?debug) */

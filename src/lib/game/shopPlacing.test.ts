@@ -42,9 +42,8 @@ describe('shop kinds', () => {
 		expect(new Set(kinds.map(k => k[1]).filter(Boolean))).toEqual(new Set(ShopOrder));
 	});
 
-	test('a place always gets the same of two models, the chains by their name', () => {
-		expect([4, 5, 4].map(id => getShopModel('convenience', {}, id))).toEqual(['storeFrontAGemini', 'storeFrontBGemini', 'storeFrontAGemini']);
-		expect(getShopModel('convenience', {brand: '全家'}, 4)).toBe('storeFrontBGemini');
+	test('a place always gets the same of two models', () => {
+		expect([4, 5, 4].map(id => getShopModel('convenience', id))).toEqual(['storeFrontPlum', 'storeFrontBrick', 'storeFrontPlum']);
 	});
 });
 

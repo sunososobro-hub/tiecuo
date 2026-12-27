@@ -293,11 +293,11 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 店家和公共建築
 
-圖上標了店家、銀行、車站等的點，擺 meshmoor 的整棟建築（#243），全台都有。改前改後：`docs/shots/243-before-after.jpg`、`docs/shots/243-kinds.jpg`。
+圖上標了店家、銀行、車站等的點，擺 meshmoor 的整棟建築（#243），全台都有。改前改後：`docs/shots/243-before-after.jpg`、`docs/shots/243-kinds.jpg`。便利商店、加油站、速食店換色（#578，左前右後）：`docs/shots/578-stores.jpg`。
 
 | 規則 | 現在的值 |
 |---|---|
-| 哪種點用哪款 | `lib/game/shopKinds.ts` 的表：要加一種，模型名加進 `tools/models.mjs`，尺寸和標籤寫進這張表。同一種有兩款的，照圖上的編號固定挑一款；兩大超商連鎖各固定一個顏色 |
+| 哪種點用哪款 | `lib/game/shopKinds.ts` 的表：要加一種，模型名加進 `tools/models.mjs`，尺寸和標籤寫進這張表。同一種有兩款的，照圖上的編號固定挑一款，不看是哪一家（#578）。配色、招牌都是自創的，不要做成像真的品牌 |
 | 站在哪 | `lib/game/shopPlacing.ts`：點所在（或 12 公尺內最近）的房子，挑最靠路的那面牆，正面貼齊牆面。離路太近就往裡退，留成騎樓；同一棟好幾家就並排，排不下的不擺 |
 | 大樓 | 樓上留著，只把一樓挖出店的大小（`world/stores/cutTown.ts`、`lib/game/cutAway.ts`）。透天厝排也一樣，盡量跨兩戶 |
 | 小房子 | 不超過店基地 2.5 倍、又不比店高多少，整棟換掉。車站、消防隊、派出所、大賣場是 3 倍、24 公尺以下 |

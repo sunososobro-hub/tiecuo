@@ -20,6 +20,8 @@ const TownShare = 0.35;
 const TownWindow = 50;
 /** Under the wall, so that no earth shows at its foot */
 const UnderWall = 0.3;
+/** A guessed stretch of concrete up to this long follows the paving stones beside it (#506) */
+const MaxFollow = 40;
 /** A road which runs this close along the other side leaves a verge, not a sidewalk */
 const VergeReach = 5;
 /** The same for the other half of a divided road */
@@ -58,6 +60,12 @@ export interface Paving {
 }
 
 /** A place where concrete or paving stones go: at the edge of the road, looking away from it */
+/**
+ * Before a house: true paving stones, false concrete the object asks for, 'homes' concrete because people live there,
+ * 'guess' concrete because nothing is known
+ */
+export type Ground = boolean | 'homes' | 'guess';
+
 export interface Forecourt {
 	x: number;
 	z: number;
@@ -298,9 +306,35 @@ function fillIn(samples: Sample[]): void {
 }
 
 /**
+ * Which places along a run get stones. Concrete which nobody asked for follows its neighbours (#506): between stones on
+ * both sides it takes them, and where nothing is known about a house, stones on one side are enough. Only stones the
+ * rule itself gave count, so they do not creep on down the street
+ */
+function followNeighbours(ground: Ground[], buildings: number[]): boolean[] {
+	const tiled = ground.map(g => g === true);
+	const isShort = (from: number, to: number): boolean => (to - from) * Step <= MaxFollow;
+	const fill = (isSoft: (i: number) => boolean, isSame: (i: number, k: number) => boolean, sides: number): void => {
+		for (let from = 0, to = 0; from < ground.length; from = to) {
+			for (to = from + 1; isSoft(from) && to < ground.length && isSoft(to) && isSame(from, to); to++) {
+				// To the end of the stretch
+			}
+
+			if (isSoft(from) && isShort(from, to) && Number(ground[from - 1] === true) + Number(ground[to] === true) >= sides) {
+				tiled.fill(true, from, to);
+			}
+		}
+	};
+
+	fill(i => ground[i] === 'homes' || ground[i] === 'guess', () => true, 2);
+	fill(i => ground[i] === 'guess', (i, k) => buildings[i] === buildings[k], 1);
+
+	return tiled;
+}
+
+/**
  * `roads` has every road and path, `buildings` and `land` (parks, fields, water) closed outlines.
  * `isUrban` says where a main road gets a sidewalk even without houses right beside it,
- * `isTiled` where paving stones take the place of concrete
+ * `getGround` where paving stones take the place of concrete
  */
 export default function getPaving(
 	roads: TownRoad[],
@@ -308,7 +342,7 @@ export default function getPaving(
 	land: Point[][],
 	size: number,
 	isUrban: (x: number, z: number) => boolean,
-	isTiled: (place: Forecourt) => boolean = (): boolean => false
+	getGround: (place: Forecourt) => Ground = (): Ground => false
 ): Paving {
 	const segments = new Grid<Segment>();
 	const walls = new Grid<Wall>();
@@ -360,11 +394,11 @@ export default function getPaving(
 			const getYardEnd = ({wall, shoulder}: Sample): number => wall < Infinity ? wall + UnderWall : shoulder;
 
 			for (const run of getRuns(samples, sample => !sample.isBlocked && !sample.isMedian && getYardEnd(sample) > 0)) {
-				const tiled = run.map(i => {
+				const tiled = followNeighbours(run.map(i => {
 					const {x, z, nx, nz, building} = samples[i];
 
-					return isTiled({x, z, nx, nz, building, depth: getYardEnd(samples[i]), roadClass: road.roadClass});
-				});
+					return getGround({x, z, nx, nz, building, depth: getYardEnd(samples[i]), roadClass: road.roadClass});
+				}), run.map(i => samples[i].building));
 
 				// Cut where the material changes; the two pieces share the place of the cut
 				for (let from = 0, to = 1; to < run.length; to++) {

@@ -54,6 +54,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 4 | 建物本身：商業、辦公、零售、旅館或公共建築，且佔地 400 平方公尺以上（`residential`、`living_street` 巷子跳過這步） | 路磚 |
 | 5 | 都不明 | 水泥 |
 
+猜的水泥跟著鄰居（#506）：沿路相鄰、長度 40 公尺內的一段，兩邊都是路磚就改路磚（住宅區、都不明都算）；都不明的房子只要一邊是路磚就改。物件自己指定的水泥不改；只認前面規則判出的路磚，不會一路傳下去。
+
 圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
 
 混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。

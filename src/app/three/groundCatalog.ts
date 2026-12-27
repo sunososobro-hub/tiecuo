@@ -39,14 +39,14 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
 		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
-		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', '房子周圍的底層地面（只取明暗）']
+		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
 	},
 	{
 		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],
 		textures: ['concreteUnmarkedRoadDiffuse', ...Stones], places: ['surface=concrete 的馬路']
 	},
-	own('路磚', T.Pavement, ['大路旁照規則鋪的人行道', 'OSM 步道和行人區（沒寫材質的）', '碼頭、橋面、停機坪底']),
-	own('石塊路', T.Cobblestone, ['surface=paving_stones／sett／cobblestone 的車道和路口']),
+	own('路磚', T.Pavement, ['大路旁照規則鋪的人行道', 'OSM 步道和行人區（沒寫材質的）', '碼頭、橋面、停機坪底', 'surface=paving_stones 的鋪面、步道和車道']),
+	own('石塊路', T.Cobblestone, ['surface=sett／cobblestone 的車道，和石塊材質的路口']),
 	own('水泥路口', T.ConcreteIntersection, ['水泥材質的路口']),
 	{
 		name: '水', ids: [T.Water, T.Shore], terrain: [], textures: ['waterNormal'], places: ['河、湖、海、池塘和岸邊']

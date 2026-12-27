@@ -3,6 +3,8 @@ import {ActionsContext} from "~/app/ui/UI";
 import type {GroundInfo} from "~/app/three/ThreeRenderSystem";
 import styles from './DebugPanel.scss';
 
+const Choices = {object: '這個物件自己指定的（config）', surface: 'surface 標籤', default: '共用的預設'};
+
 /** How far a finger or the mouse may move and still be a click. Pixels */
 const Slop = 8;
 
@@ -72,6 +74,8 @@ const GroundPick: React.FC = () => {
 		{info && <div className={styles.pick} role="status">
 			<button onClick={close} aria-label="關閉">✕</button>
 			<strong>{info.name}</strong>
+			<p>OSM 物件：{info.source.object ?? '沒有（遊戲自己鋪的）'}</p>
+			<p>怎麼選的：{Choices[info.source.choice]}</p>
 			<p>用在：{info.places.join('、')}</p>
 			{info.textures.length === 0 && <p>沒有貼圖檔</p>}
 			<ul>

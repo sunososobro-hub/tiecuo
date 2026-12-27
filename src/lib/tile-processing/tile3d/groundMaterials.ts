@@ -63,3 +63,18 @@ export function getOwnGround(reference: OSMReference | null, mercatorScale: numb
 export function getTaggedGround(surface: string | undefined, mercatorScale: number): GroundMaterial | null {
 	return TaggedSurfaces.includes(surface) ? toMaterial(surface as GroundName, mercatorScale) : null;
 }
+
+/** Which object a piece of ground comes from and which of the three picked its material, for ?debug (#458) */
+export interface GroundSource {
+	/** "way/123"; null for none that can be named */
+	object: string | null;
+	choice: 'object' | 'surface' | 'default';
+}
+
+/** isTagHonored: this kind of ground takes its material from the surface tag */
+export function getGroundSource(reference: OSMReference | null, surface: string | undefined, isTagHonored: boolean): GroundSource {
+	const object = reference && Types[reference.type] ? `${Types[reference.type]}/${reference.id}` : null;
+	const choice = choices[object] ? 'object' : isTagHonored && TaggedSurfaces.includes(surface) ? 'surface' : 'default';
+
+	return {object, choice};
+}

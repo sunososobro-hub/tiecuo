@@ -321,3 +321,13 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 ## 工地（#199）
 
 全台。`construction`、`brownfield` 範圍和 `building=construction` 的建物，放一棟蓋到一半的鋼骨高樓：18×12 m、每層 3.2 m、14～16 層（資料樓層更高照資料，最多 40），下面防塵網、中間樓板、上面鋼架，外面圍籬、旁邊塔吊。整組不壓房子和馬路；放不下先拿掉塔吊，建物輪廓上的再拿掉圍籬，還放不下維持原樣。數字在 `taiwan/constructionSite.ts`，模型在 meshmoor `styles/taiwan/lowpoly/construction/`。
+
+## 地面用哪個材質（#460）
+
+每一塊地面照這個順序決定（`tile3d/groundMaterials.ts`），全台一樣：
+
+1. **這個物件有自己指定的**：meshmoor `games/tiecuo/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，推上 meshmoor 幾分鐘後生效，不用部署。
+2. **物件有 `surface=paving_stones`／`concrete`／`asphalt`**：鋪面、停車場、行人廣場、步道用對應的材質。車道的柏油、水泥本來就照標籤（有標線的版本）；`paving_stones` 的車道改成路磚。自行車道保留自己的顏色。
+3. **沒有標籤**：同一種地面共用的預設材質。
+
+能指定的名字：`paving_stones`、`concrete`、`asphalt`、`cobblestone`、`grass`、`soil`、`sand`、`rock`，都是本來就有的貼圖。物件編號寫 `way/編號` 或 `relation/編號`（openstreetmap.org 上點那個物件看得到）。房子、水面，和沿路自動鋪的人行道、空地（不是 OSM 物件）不能指定。

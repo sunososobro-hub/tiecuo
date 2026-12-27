@@ -6,7 +6,7 @@ import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Til
 import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
-import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {PavementSize, ProjectedTextures, SlabSize} from "~/lib/tile-processing/tile3d/textures";
 import {getGutters, getManholes, GutterWidth, ManholeSize} from "~/lib/tile-processing/tile3d/taiwan/gutters";
 import {RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
 import getTrafficLights, {hidesTrafficLight} from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
@@ -61,7 +61,6 @@ const RetryStep = 1.5;
 /** Concrete around a house: up to the road, and a yard behind it */
 const FrontSlab = 0.6;
 const YardDepth: [number, number] = [1.2, 4.5];
-const SlabTextureSize = 3;
 /** Roads with a sidewalk or concrete along them, sidewalks.ts */
 const PavedClasses = [...Object.keys(RoadClasses), 'trunk', 'service'];
 /** Between a road and a house these stay what they are */
@@ -207,7 +206,7 @@ export default class TaiwanTownHandler implements Handler {
 		const toNodes = (points: [number, number][]): Vec2[] => points.map(([x, z]) => new Vec2(x * scale, z * scale));
 
 		for (const [outlines, textureId, zIndex, uvScale] of <const>[
-			[this.paving.yards, ProjectedTextures.Concrete, ZIndexMap.Construction, SlabTextureSize * scale],
+			[this.paving.yards, ProjectedTextures.Concrete, ZIndexMap.Construction, SlabSize * scale],
 			[this.paving.walks, ProjectedTextures.Pavement, ZIndexMap.FootwayArea, PavementSize * scale]
 		]) {
 			for (const outline of outlines) {
@@ -703,7 +702,7 @@ export default class TaiwanTownHandler implements Handler {
 		builder.addPolygon({
 			height: 0,
 			textureId: ProjectedTextures.Concrete,
-			uvScale: SlabTextureSize * this.mercatorScale
+			uvScale: SlabSize * this.mercatorScale
 		});
 
 		return builder.getGeometry();

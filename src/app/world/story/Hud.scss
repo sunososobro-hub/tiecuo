@@ -54,7 +54,7 @@
 }
 
 // the blow is found without looking
-.action[data-action='R'] {
+.action[data-action='fire'] {
 	width: 72px;
 	height: 72px;
 	padding: 0;
@@ -160,7 +160,7 @@
 		max-height: 100px;
 	}
 
-	.action[data-action='R'] {
+	.action[data-action='fire'] {
 		height: 44px;
 		border-radius: 22px;
 	}

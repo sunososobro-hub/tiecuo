@@ -88,7 +88,7 @@
 // What these panels say is not said twice
 @media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
 	:global(body.desk-hud .game-status > span:nth-child(-n+2)),
-	:global(body.desk-hud [data-action='R']),
+	:global(body.desk-hud [data-action='fire']),
 	:global(body.desk-hud [data-action='X']),
 	:global(body.desk-hud [data-action='G']) {
 		display: none !important;

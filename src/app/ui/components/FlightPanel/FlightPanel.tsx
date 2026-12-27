@@ -97,7 +97,7 @@ const FlightPanel: React.FC = () => {
 			<FoldingHint key={`${walkState}-${isFlying}`} text={
 				walkState === 'placing' ? '點地面，就站到那裡' :
 				walkState === 'landing' ? '載入中，馬上落地…' :
-				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲，V 換視角' :
+				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，左鍵射，右鍵瞄準，R 換彈，E 開門上下車，按住 C 蹲，V 換視角' :
 				isFlying ?
 					'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
 					'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'

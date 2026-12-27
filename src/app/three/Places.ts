@@ -1,3 +1,18 @@
+/** Vertices of one page: 7 MB. A tile has up to a few hundred thousand on the ground */
+const PageSize = 2 ** 18;
+const FirstPageSize = 2 ** 16;
+/** On a phone. Of the pages above more than half was never used next to Taipei 101: 370 of 630 MB, and the graphics card holds them again (#593) */
+const SmallPageSize = 2 ** 16;
+const SmallFirstPageSize = 2 ** 12;
+
+/** How many vertices the next page has room for. @param has room of the pages so far @param count what has to fit in */
+export function getPageSize(has: number, count: number, isSmall: boolean): number {
+	return Math.max(count, isSmall ?
+		// twice the room each time, up to a point: most kinds of ground have little of it
+		Math.min(SmallPageSize, Math.max(SmallFirstPageSize, has)) :
+		has === 0 ? FirstPageSize : PageSize);
+}
+
 interface Gap {
 	start: number;
 	count: number;

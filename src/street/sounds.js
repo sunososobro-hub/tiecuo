@@ -265,7 +265,7 @@ export function createStreetSounds(load) {
 	return {
 		get quiet() { return quiet; },
 		/** for a game's own nodes: what leads into the one volume, or null before the first tap */
-		get graph() { return sound.out ? {context: sound.context, out: sound.out} : null; },
+		get graph() { return sound.out ? {context: sound.context, out: sound.out, direct: sound.direct, muffle: k => sound.muffle(k), quiet} : null; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },

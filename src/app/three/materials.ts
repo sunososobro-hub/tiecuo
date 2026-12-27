@@ -512,7 +512,7 @@ export default class MapMaterials {
 					Discard(this.isMadeGround(at, vNormal.x));
 					return light(this.getWater(at, id));
 				case 'paint':
-					return light(this.getPaint(at, up));
+					return light(this.getPaint(at, id, up));
 			}
 
 			const place = getGroundPlace(at);
@@ -673,11 +673,11 @@ export default class MapMaterials {
 	}
 
 	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
-	private getPaint(at: any, up: any): Surface {
+	private getPaint(at: any, id: any, up: any): Surface {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
 
 		return {
-			color: vec3(0.82, 0.815, 0.79).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
+			color: select(id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03), vec3(0.82, 0.815, 0.79)).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
 			roughness: float(0.85),
 			normal: up
 		};

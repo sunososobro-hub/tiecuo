@@ -190,7 +190,7 @@ export default class RoadSurfaceHandler implements Handler {
 	}
 
 	/** Edges of the big roads and the corners beside them, in town. Not along a side street or a driveway */
-	private getKerbLines(): Point[][] {
+	public getKerbLines(): Point[][] {
 		const segments = new Grid<{a: Point; b: Point; half: number; isBig: boolean}>();
 		const houses = new Grid<true>();
 

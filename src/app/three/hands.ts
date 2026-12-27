@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {atan, attribute, cos, float, length, materialRoughness, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
+import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import {toLinear} from "~/app/three/groundNodes";
 import {MaterialScale} from "~/app/three/materialScale";
@@ -13,6 +14,12 @@ const UprightFov = 62;
 /** The fire at the muzzle, across, metres; and how much light it throws on the hands */
 const FlashSize = 0.34;
 const FlashLight = 1.6;
+
+/** The hands are this far below the eyes, metres */
+const HandsBelow = 0.4;
+/** Seconds between two looks at whether a house stands in the sun, and how long the light takes to follow */
+const ShadeInterval = 0.1;
+const ShadeFade = 0.15;
 
 /** A star of fire that faces the eyes: white in the middle, thin tongues of orange, then nothing. Another star for every shot */
 function createFlash(strength: any, turn: any): any {
@@ -51,6 +58,10 @@ export default function createHands(context: ThreeContext): ThreePart {
 	const flash = createFlash(strength, turn);
 	const flashLight = new THREE.PointLight(0xffb060, 0, 3);
 	let wasFlashing = false;
+	/** How much of the sun is on the hands: they have a scene of their own, where no house throws a shadow */
+	let sunShare = 1;
+	let isLit = true;
+	let sinceLook = Infinity;
 
 	flash.visible = false;
 	scene.add(sun, sun.target, skyLight, flash, flashLight);
@@ -86,6 +97,28 @@ export default function createHands(context: ThreeContext): ThreePart {
 	};
 
 	return {
+		update(deltaTime: number): void {
+			const {hands, camera: {position}} = context.systemManager.getSystem(SceneSystem).objects;
+
+			if (hands.length === 0) {
+				sinceLook = Infinity;
+				return;
+			}
+
+			const isFirstLook = sinceLook === Infinity;
+
+			sinceLook += deltaTime;
+
+			if (sinceLook > ShadeInterval) {
+				const {collision} = context.systemManager.getSystem(ControlsSystem);
+				const toLight = context.sun.position.clone().sub(context.sun.target.position).normalize();
+
+				sinceLook = 0;
+				isLit = !context.sun.castShadow || collision.isLit({x: position.x, y: position.y - HandsBelow, z: position.z}, toLight);
+			}
+
+			sunShare = isFirstLook ? +isLit : THREE.MathUtils.lerp(+isLit, sunShare, Math.exp(-deltaTime / ShadeFade));
+		},
 		draw(): void {
 			const {hands, camera: source} = context.systemManager.getSystem(SceneSystem).objects;
 
@@ -122,7 +155,7 @@ export default function createHands(context: ThreeContext): ThreePart {
 			// The same sun and sky as outside, turned into what the eyes see
 			toEyes.copy(context.camera.quaternion).invert();
 			sun.color.copy(context.sun.color);
-			sun.intensity = context.sun.intensity;
+			sun.intensity = context.sun.intensity * sunShare;
 			sun.position.copy(context.sun.position).sub(context.sun.target.position).applyQuaternion(toEyes);
 			skyLight.color.copy(context.skyLight.color);
 			skyLight.groundColor.copy(context.skyLight.groundColor);

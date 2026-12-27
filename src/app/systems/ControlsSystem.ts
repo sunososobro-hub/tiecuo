@@ -323,6 +323,12 @@ export default class ControlsSystem extends System {
 	}
 
 	/** Where the walking person looks, in radians: positive is down */
+	public setHeld(isHeld: boolean): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.isHeld = isHeld;
+		}
+	}
+
 	public get walkPitch(): number {
 		return this.freeNavigator?.pitch ?? 0;
 	}

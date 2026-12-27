@@ -4,19 +4,28 @@ import {savesMemory} from "~/app/three/engineChoice";
 import Places, {getPageSize} from "~/app/three/Places";
 import {Nobody, VertexArrays} from "~/app/three/vertexPacking";
 import {GroundPiece} from "~/app/three/grassLand";
+import {DrawParts, joinRanges} from "~/app/three/drawParts";
+import {setViews, Views} from "~/app/three/views";
 
 /** A page has tiles of one square of so many meters: what is behind the camera is not drawn, and floats stay exact */
 const BlockSize = 6 * Config.TileSize;
 
 export interface PageOptions {
+	/** For whoever counts what is drawn */
+	name: string;
 	material: any;
 	/** Attribute name to numbers for each vertex. `position` and `uv` are floats, all others bytes */
 	layout: Record<string, number>;
-	/** The attribute with the number of the ring of the ground, and which of its bytes it is. `Nobody`: not drawn */
-	ring: [name: string, offset: number];
+	/** The attribute with the number of the ring of the ground, and which of its bytes it is. `Nobody`: not drawn. Houses stand by themselves */
+	ring?: [name: string, offset: number];
 	renderOrder?: number;
-	/** For things that throw shadows: the view (as in `views` of a tile) that belongs to the camera of a shadow map */
-	getShadowView?: (camera: any) => number;
+	castShadow?: boolean;
+	/** Meters from the camera to where it is too small to be seen, whatever way it lies. Without it everything is drawn */
+	reach?: number;
+	/** It lies on the ground: from the street nothing is left of it in the distance, see `Ground.isFlat` */
+	liesOnGround?: boolean;
+	/** Which bit of the `views` of a tile belongs to this camera: the picture or a shadow map */
+	getView: (camera: any) => Views;
 }
 
 /** A tile, for its lots. x, z are Mercator meters; the ring of the ground it lies on, -1 for none; the views that see it, a bit for each */
@@ -24,11 +33,28 @@ export interface Ground {
 	x: number;
 	z: number;
 	ring: number;
-	views: number;
+	views: Views;
+	/** Meters from the camera to its nearest side */
+	distance: number;
+	/** Seen so much from the side that what lies on it is no more than a line */
+	isFlat: boolean;
+	/** Meters. Lower houses are lost in the distance */
+	leastHeight: number;
+}
+
+/** A house in a lot, `start` counts from that of the lot */
+export interface Piece {
+	start: number;
+	count: number;
+	height: number;
 }
 
 interface Page {
 	mesh: any;
+	/** What each view sees of it. Empty after a change */
+	ranges: Map<Views, number[]>;
+	/** By where they start */
+	sorted: Lot[];
 	places: Places;
 	/** The vertices count from here, Mercator meters */
 	origin: {x: number; z: number};
@@ -41,6 +67,10 @@ export interface Lot {
 	start: number;
 	count: number;
 	owner: Ground;
+	/** Who saw it when the ranges of its page were made, and how high a house had to be */
+	views: Views;
+	leastHeight: number;
+	pieces?: Piece[];
 }
 
 /**
@@ -57,7 +87,7 @@ export default class TilePages {
 	}
 
 	/** Positions are in the coordinates of the tile, and the byte of the ring is filled in here */
-	public add(count: number, owner: Ground, arrays: VertexArrays): Lot {
+	public add(count: number, owner: Ground, arrays: VertexArrays, pieces?: Piece[]): Lot {
 		const [x, z] = [owner.x, owner.z].map(v => Math.floor(v / BlockSize + 1e-6) * BlockSize);
 		const near = this.pages.filter(({origin}) => origin.x === x && origin.z === z);
 		let page = near.find(({places}) => places.size >= count && (places.end + count <= places.size));
@@ -74,7 +104,7 @@ export default class TilePages {
 			start = page.places.take(count);
 		}
 
-		const lot = {page, start, count, owner};
+		const lot: Lot = {page, start, count, owner, views: 0, leastHeight: 0, pieces};
 
 		for (const [name, size] of Object.entries(this.options.layout)) {
 			page.mesh.geometry.attributes[name].array.set(arrays[name], start * size);
@@ -91,7 +121,7 @@ export default class TilePages {
 
 		this.updateRing(lot);
 		page.lots.add(lot);
-		page.mesh.geometry.setDrawRange(0, page.places.end);
+		this.sortLots(page);
 
 		return lot;
 	}
@@ -103,8 +133,8 @@ export default class TilePages {
 		page.mesh.geometry.attributes.position.array.fill(0, start * 3, (start + count) * 3);
 		this.send(page, 'position', start, count);
 		page.places.giveBack(start, count);
-		page.mesh.geometry.setDrawRange(0, page.places.end);
 		page.lots.delete(lot);
+		this.sortLots(page);
 
 		if (page.lots.size === 0) {
 			this.scene.remove(page.mesh);
@@ -115,6 +145,10 @@ export default class TilePages {
 
 	/** After the ring of its tile has changed */
 	public updateRing({page, start, count, owner}: Lot): void {
+		if (!this.options.ring) {
+			return;
+		}
+
 		const [name, offset] = this.options.ring;
 		const {array, itemSize} = page.mesh.geometry.attributes[name];
 		const ring = owner.ring < 0 ? Nobody : owner.ring;
@@ -124,6 +158,17 @@ export default class TilePages {
 		}
 
 		this.send(page, name, start, count);
+	}
+
+	/** Changes some bytes of a lot. `first` counts from its start */
+	public patch({page, start}: Lot, name: string, offset: number, first: number, count: number, value: number): void {
+		const {array, itemSize} = page.mesh.geometry.attributes[name];
+
+		for (let i = start + first; i < start + first + count; i++) {
+			array[i * itemSize + offset] = value;
+		}
+
+		this.send(page, name, start + first, count);
 	}
 
 	/** What a tile has here, as it lies in the page: no copy */
@@ -143,16 +188,55 @@ export default class TilePages {
 
 	/** By the `views` of the tiles: the picture is 1, the shadow maps 2, 4, 8 */
 	public update(): void {
-		for (const {mesh, lots} of this.pages) {
+		const {reach = Infinity, liesOnGround = false} = this.options;
+
+		for (const page of this.pages) {
 			let views = 0;
 
-			for (const {owner} of lots) {
-				views |= owner.ring < 0 ? 0 : owner.views;
+			for (const lot of page.sorted) {
+				const {ring, distance, isFlat, leastHeight} = lot.owner;
+				const seen = this.options.ring && ring < 0 || distance > reach || liesOnGround && isFlat ? 0 : lot.owner.views;
+
+				if (lot.views !== seen || lot.pieces && lot.leastHeight !== leastHeight) {
+					lot.views = seen;
+					lot.leastHeight = leastHeight;
+					page.ranges.clear();
+				}
+
+				views |= seen;
 			}
 
-			mesh.userData.views = views;
-			mesh.visible = views > 0;
+			setViews(page.mesh, this.options.castShadow ? views : views & 1);
 		}
+	}
+
+	private sortLots(page: Page): void {
+		page.sorted = [...page.lots].sort((a, b) => a.start - b.start);
+		page.ranges.clear();
+	}
+
+	/** Only the tiles this camera sees: a page is three and a half kilometers long, most of it lies behind the player */
+	private chooseRanges(page: Page, camera: any): void {
+		const {geometry} = page.mesh;
+		const view = this.options.getView(camera);
+		let ranges = page.ranges.get(view);
+
+		if (!ranges) {
+			ranges = joinRanges(page.sorted
+				.filter(({views}) => (views & view) > 0)
+				.flatMap(lot => lot.pieces && lot.leastHeight > 0 ?
+					lot.pieces.filter(({height}) => height >= lot.leastHeight).map(({start, count}) => ({start: lot.start + start, count})) :
+					[lot])
+			);
+			page.ranges.set(view, ranges);
+		}
+
+		const parts: DrawParts = geometry.userData.parts ??= {};
+		const start = ranges[0] ?? 0;
+
+		parts.ranges = ranges;
+		geometry.drawRange.start = start;
+		geometry.drawRange.count = ranges.length > 0 ? ranges[ranges.length - 2] + ranges[ranges.length - 1] - start : 0;
 	}
 
 	/** From the origin of the page to the corner of the tile */
@@ -174,7 +258,7 @@ export default class TilePages {
 	}
 
 	private createPage(size: number, origin: Page['origin']): Page {
-		const {material, layout, renderOrder = 0, getShadowView} = this.options;
+		const {name: meshName, material, layout, renderOrder = 0, castShadow = false} = this.options;
 		const geometry = new THREE.BufferGeometry();
 
 		for (const [name, numbers] of Object.entries(layout)) {
@@ -186,27 +270,18 @@ export default class TilePages {
 
 		const mesh = new THREE.Mesh(geometry, material);
 
+		mesh.name = meshName;
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
 		mesh.receiveShadow = true;
-		mesh.castShadow = Boolean(getShadowView);
+		mesh.castShadow = castShadow;
 		mesh.renderOrder = renderOrder;
-
-		if (getShadowView) {
-			let all = 0;
-
-			mesh.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
-				all = geometry.drawRange.count;
-				geometry.drawRange.count = mesh.userData.views & getShadowView(shadowCamera) ? all : 0;
-			};
-			mesh.onAfterShadow = (): void => {
-				geometry.drawRange.count = all;
-			};
-		}
 
 		this.scene.add(mesh);
 
-		const page: Page = {mesh, places: new Places(size), origin, lots: new Set()};
+		const page: Page = {mesh, places: new Places(size), origin, lots: new Set(), sorted: [], ranges: new Map()};
+
+		mesh.onBeforeRender = (_renderer: any, _scene: any, camera: any): void => this.chooseRanges(page, camera);
 
 		this.pages.push(page);
 		this.placePage(page);

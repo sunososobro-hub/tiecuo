@@ -24,6 +24,9 @@ export const getBlow = (held: Held): typeof BLOW => held ? WEAPONS[ArmLabels[hel
 
 export const isGun = (held: Held): held is GunKind => (GunKinds as readonly string[]).includes(held);
 
+/** Has sights to look along (#567): their place is in world/hands/heldWeapon.ts */
+export const canAimWith = (held: Held): boolean => held === 'smg';
+
 /** Goes on firing while the trigger is held */
 export const isAutomatic = (held: Held): boolean => held === 'smg';
 

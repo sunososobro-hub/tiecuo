@@ -18,6 +18,8 @@ interface Action {
 
 export interface Hold {
 	press(isDown: boolean): void;
+	/** The key does something else than the button */
+	key?(isDown: boolean): void;
 	/** The finger slid on while it was held, pixels */
 	drag?(dx: number, dy: number): void;
 }
@@ -50,13 +52,16 @@ export class ActionDock {
 
 			if (action && (action.isShown || action.isKeyFree)) {
 				if (action.hold) {
-					action.hold.press(true);
+					(action.hold.key ?? action.hold.press)(true);
 				} else {
 					action.run();
 				}
 			}
 		});
-		window.addEventListener('keyup', e => this.actions.get(e.code.replace(/^Key/, ''))?.hold?.press(false));
+		window.addEventListener('keyup', e => {
+			const hold = this.actions.get(e.code.replace(/^Key/, ''))?.hold;
+			(hold?.key ?? hold?.press)?.(false);
+		});
 	}
 
 	private create(key: string): Action {
@@ -122,6 +127,7 @@ export class ActionDock {
 			// a button that goes away lets go
 			if (!action.isShown) {
 				action.hold?.press(false);
+				action.hold?.key?.(false);
 			}
 		}
 

@@ -10,6 +10,7 @@ import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/Settings
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
+import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
 import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
@@ -65,6 +66,7 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<TurnSetting/>
 					<FireSetting key={`fire${volumeResets}`}/>
 				</ModalCategory>
 				<ModalCategory label={'聲音'}>

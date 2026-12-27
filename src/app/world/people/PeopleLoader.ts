@@ -4,8 +4,8 @@ import '../../../../partmoor/actions/stills.js';
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
 import readPerson, {dye, Person} from "./readPerson";
-import {coverBody, fitOutfit} from "./outfit";
-import {Who} from "../../../lib/game/who";
+import {colorOutfit, coverBody, fitOutfit} from "./outfit";
+import {Gear, Who} from "../../../lib/game/who";
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -329,10 +329,12 @@ export async function loadKin(family: {seed: number; sex: 'male' | 'female'; age
 }
 
 /** In the outfit of `characters.ts`; as they are when the library cannot give it */
-async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promise<T> {
+async function dressHero<T extends HeroBody & {weight?: number}>(body: T, gear?: Gear): Promise<T> {
 	try {
 		const {person, bitmaps: [picture, relief, surface]} = await openPerson(characters.outfit, PictureSize);
-		const [mesh, ...farther] = person.levels.map(level => fitOutfit(level, person.bones, body.bones, body.weight ?? 0));
+		const [mesh, ...farther] = person.levels.map(level => fitOutfit(
+			gear ? colorOutfit(level, gear) : level, person.bones, body.bones, body.weight ?? 0
+		));
 		const cover = (source: PartmoorPerson['mesh']): PartmoorPerson['mesh'] => coverBody(source, body.bones);
 
 		return {...body, mesh: cover(body.mesh), farther: body.farther?.map(cover), outfit: {mesh, farther, picture, relief, surface}};
@@ -345,7 +347,7 @@ async function dressHero<T extends HeroBody & {weight?: number}>(body: T): Promi
 
 /** The player with their bones, for the new engine. A game from before one could choose keeps the model of `characters.ts` */
 export async function loadHeroBody(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {
-	return dressHero(await loadBareHero(who));
+	return dressHero(await loadBareHero(who), who?.gear);
 }
 
 async function loadBareHero(who: Who | null): Promise<HeroBody & {age?: number; weight?: number}> {

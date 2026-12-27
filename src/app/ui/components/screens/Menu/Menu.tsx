@@ -4,7 +4,7 @@ import Menu from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
-import {AgeBands, TransportLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
+import {AgeBands, TransportLabels, describeLife, GearColors, GearLabels, GearParts, rollPlayer, Sex, Who} from "../../../../../lib/game/who";
 import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
@@ -15,10 +15,18 @@ import {Tuning} from "../../../../../lib/game/tuning";
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
+/**
+ * The first version has one person (#499): the choice of county, age and sex, their background and the list of
+ * earlier games are hidden, not gone. True brings them back
+ */
+const FullPeople: boolean = false;
+/** Where everybody new wakes, near Taipei 101 (the spot of docs/test-area.md) */
+const Spawn = {lat: 25.03306, lon: 121.5633};
+
 // everything is rolled, nothing is picked (#292)
-const roll = (): Who => ({
+const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
-});
+} : rollPlayer();
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
 
@@ -128,27 +136,43 @@ const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 			'--panel-width': `${look.panelWidth}%`, '--panel-dark': look.panelDark,
 			...(plate ? {background: `#222123 url("${plate}") center / cover`} : {})
 		} as React.CSSProperties}>
-			<h2>你是誰</h2>
-			<div className={classes.card}>
-				<strong>{life.name}</strong>
-				<dl>
-					<dt>性別年齡</dt>
-					<dd>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</dd>
-					<dt>身高身材</dt>
-					<dd>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</dd>
-					<dt>住址</dt>
-					<dd>{who.county}{life.town[0]}</dd>
-					<dt>家人</dt>
-					<dd>{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
-						({relation, name, years}) => `${relation} ${name}（${years}）`
-					).join('、')}</dd>
-					<dt>交通工具</dt>
-					<dd>{TransportLabels[life.transport]}</dd>
-				</dl>
-			</div>
+			{FullPeople ? <>
+				<h2>你是誰</h2>
+				<div className={classes.card}>
+					<strong>{life.name}</strong>
+					<dl>
+						<dt>性別年齡</dt>
+						<dd>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</dd>
+						<dt>身高身材</dt>
+						<dd>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</dd>
+						<dt>住址</dt>
+						<dd>{who.county}{life.town[0]}</dd>
+						<dt>家人</dt>
+						<dd>{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
+							({relation, name, years}) => `${relation} ${name}（${years}）`
+						).join('、')}</dd>
+						<dt>交通工具</dt>
+						<dd>{TransportLabels[life.transport]}</dd>
+					</dl>
+				</div>
+			</> : <>
+				<h2>這身裝備</h2>
+				<div className={classes.card}>
+					<dl>
+						{who.gear && GearParts.map(part => {
+							const [name, color] = GearColors[part][who.gear[part]];
+
+							return <React.Fragment key={part}>
+								<dt>{GearLabels[part]}</dt>
+								<dd><i className={classes.swatch} style={{background: color}}/>{name}色</dd>
+							</React.Fragment>;
+						})}
+					</dl>
+				</div>
+			</>}
 			<div className={classes.actions}>
 				<button className={classes.pick} onClick={(): void => onChoose(who)}>
-					▶&#xFE0E; 就是{who.sex === 'male' ? '他' : '她'}了
+					▶&#xFE0E; {FullPeople ? `就是${who.sex === 'male' ? '他' : '她'}了` : '就穿這樣'}
 				</button>
 				<button onClick={(): void => setWho(roll())}>重骰</button>
 				<button onClick={onBack}>返回</button>
@@ -183,6 +207,9 @@ const MenuScreen: React.FC = () => {
 		}
 	});
 
+	/** Chosen while somebody is already there: waits for a yes */
+	const [replacing, setReplacing] = useState<Who>(null);
+
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
 		if (!open) {
@@ -192,6 +219,7 @@ const MenuScreen: React.FC = () => {
 		const hold = (e: KeyboardEvent): void => {
 			if (e.code === 'Escape') {
 				setSettings(false);
+				setReplacing(null);
 			}
 
 			e.stopImmediatePropagation();
@@ -216,6 +244,7 @@ const MenuScreen: React.FC = () => {
 
 	const begin = (who: Who): void => {
 		const [, lat, lon] = describeLife(who).town;
+		const place = FullPeople ? {lat, lon} : Spawn;
 
 		try {
 			setAside(getGameStorage());
@@ -223,7 +252,7 @@ const MenuScreen: React.FC = () => {
 			console.warn('The earlier game cannot be put aside', e);
 		}
 
-		Menu.close({who, place: {lat, lon}});
+		Menu.close({who, place});
 		close();
 	};
 
@@ -252,7 +281,8 @@ const MenuScreen: React.FC = () => {
 			<div className={classes.entries}>
 				{games.length > 0 && <button
 					{...entry('continue')}
-					onClick={(): void => games.length === 1 ? goOn(games[0].index) : setPage('continue')}
+					// the one in play comes first; without one the latest put aside
+					onClick={(): void => !FullPeople || games.length === 1 ? goOn(games[0].index) : setPage('continue')}
 				>
 					繼續
 				</button>}
@@ -261,6 +291,8 @@ const MenuScreen: React.FC = () => {
 					扮演喪屍
 					<small><Lock/>尚未開放</small>
 				</button>
+				<button className={classes.item} disabled>劇情模式<small><Lock/>開發中</small></button>
+				<button className={classes.item} disabled>射殭屍<small><Lock/>開發中</small></button>
 				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>
@@ -268,6 +300,7 @@ const MenuScreen: React.FC = () => {
 				地圖 © OpenStreetMap 貢獻者
 			</a>
 		</div>}
+		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>jovenven 夜市</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>
@@ -283,8 +316,16 @@ const MenuScreen: React.FC = () => {
 			</div>
 		</div>}
 		{page === 'choose' && <Choose
-			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')} onChoose={begin}
+			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
+			onChoose={(who): void => !FullPeople && games.length > 0 ? setReplacing(who) : begin(who)}
 		/>}
+		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
+			<div>
+				<p>已經有一個人在過日子了。<br/>換成新的？</p>
+				<button className={classes.pick} onClick={(): void => begin(replacing)}>換掉，重新開始</button>
+				<button onClick={(): void => setReplacing(null)}>取消</button>
+			</div>
+		</div>}
 		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
 	</div>;
 };

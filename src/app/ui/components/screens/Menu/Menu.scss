@@ -199,6 +199,70 @@ $steel: rgba(30, 32, 36, 0.86);
 	touch-action: pan-y;
 }
 
+.market {
+	position: absolute;
+	top: calc(10px + env(safe-area-inset-top));
+	right: calc(10px + env(safe-area-inset-right));
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 16px;
+	font-size: 15px;
+	font-weight: bold;
+	color: #fff;
+	text-decoration: none;
+	background: $steel;
+	border: 1px solid #c9764f;
+	border-radius: 4px;
+
+	&:hover {
+		border-color: $paper;
+	}
+}
+
+.swatch {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-right: 8px;
+	vertical-align: -2px;
+	border: 1px solid rgba(255, 255, 255, 0.6);
+	border-radius: 3px;
+}
+
+// asked before the person there is replaced (#499)
+.confirm {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.7);
+
+	> div {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		width: min(320px, 86vw);
+		padding: 20px;
+		text-align: center;
+		background: #1f2024;
+		border: 1px solid #6d5a4c;
+		border-radius: 6px;
+	}
+
+	p {
+		margin: 0 0 6px;
+		line-height: 1.6;
+	}
+}
+
+.menu .confirm button.pick {
+	color: #fff;
+	background: #b3261e;
+	border-color: #e0564c;
+}
+
 .progress {
 	display: flex;
 	align-items: center;
@@ -405,8 +469,22 @@ $steel: rgba(30, 32, 36, 0.86);
 		min-height: 36px;
 	}
 
+	.menu {
+		--sign: min(26vw, 40vh);
+		--sign-top: calc(4px + env(safe-area-inset-top));
+	}
+
 	.menu button.item {
-		min-height: 38px;
+		min-height: 36px;
+		font-size: 17px;
+	}
+
+	.column {
+		gap: 2px;
+	}
+
+	.entries {
+		gap: 0;
 	}
 
 	.card {

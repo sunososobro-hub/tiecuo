@@ -1,5 +1,5 @@
 import '~/street/partmoor/sound.js';
-import {createStreetSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
+import {createStreetSounds, grabSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
@@ -22,7 +22,7 @@ export default class WalkSounds {
 	private rounds: number = 0;
 	private readonly breathing = createBreathing();
 	/** What weighs on the player besides running; null for one who breathes no more */
-	private strain: Strain = {chased: false, hurt: false, tired: false};
+	private strain: Strain = {chased: false, hurt: false, tired: false, low: false};
 
 	public constructor(
 		/** Where the person is: the camera may be behind them */
@@ -99,6 +99,13 @@ export default class WalkSounds {
 		for (const [after, name] of reloadSounds(seconds) as [number, string][]) {
 			setTimeout(() => name === 'load' ? this.sounds.fight(name) : this.sounds.cue(name), after * 1000);
 		}
+	}
+
+	/** One of the dead takes hold */
+	public grabbed(): void {
+		const {fight, cue} = grabSounds();
+		this.sounds.fight(fight);
+		this.sounds.cue(cue);
 	}
 
 	/** The rifle is loaded and cocked as it comes into the hands */

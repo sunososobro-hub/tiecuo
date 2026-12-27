@@ -106,6 +106,8 @@ const FightRange = 8;
 const ShotRange = 45;
 /** 估：體力低於這個就一直寫出來 */
 const TiredAt = 40;
+/** Health under this share is little: a limp in the aim, and hard breathing (#556) */
+const LowHealth = .5;
 /** One of the dead that is after something, this near in metres, has the player breathing faster */
 const ChasedWithin = 15;
 /** A cell the map did not answer for is asked again after this long, ms */
@@ -701,7 +703,7 @@ export default class PeopleSystem extends System {
 		}
 
 		if (!wasHeld && isHeld(this.grapple)) {
-			controls.playFight(['bitten']);
+			controls.playGrab();
 		}
 
 		const bite = passGrapple(this.grapple, me, scale, step);
@@ -761,7 +763,8 @@ export default class PeopleSystem extends System {
 		controls.playVoices(calls, scale);
 		controls.setStrain(isDead(this.survivor) ? null : {
 			chased: this.outbreak.herd.some(dead => dead.goal && Math.hypot(dead.x - x, dead.z - z) < ChasedWithin * scale),
-			hurt: this.health.wound !== 'none',
+			hurt: this.health.wound !== 'none' || this.grapple.body.hp < 1,
+			low: this.grapple.body.hp < LowHealth,
 			tired: this.fighter.stamina < TiredAt
 		});
 	}
@@ -932,7 +935,7 @@ export default class PeopleSystem extends System {
 
 	private get stance(): Stance {
 		return {
-			isMoving: this.isMoving, isHurt: this.grapple.body.hp < 0.5,
+			isMoving: this.isMoving, isHurt: this.grapple.body.hp < LowHealth,
 			isCrouching: this.systemManager.getSystem(ControlsSystem).isCrouching
 		};
 	}

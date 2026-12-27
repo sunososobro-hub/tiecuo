@@ -17,12 +17,14 @@ import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
+import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 
@@ -230,7 +232,9 @@ export default class MapMaterials {
 		private readonly pictures: MapPictures,
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
-		private readonly palette: any
+		private readonly palette: any,
+		/** Asked for when the shaders are built: the light is made after the materials */
+		private readonly getSky: () => SkyUniforms
 	) {
 		this.shape = new GroundShape(heights, view);
 		this.groundTable = tableNode(pictures.ground.table);
@@ -376,19 +380,29 @@ export default class MapMaterials {
 		const seen = (far: any, near: any): any =>
 			mix(picture(far), texture(nearHouses.texture, place).depth(int(near.round())), nearness);
 		const mask = seen(layers.z, close.z).toVar();
+		// Glass is dark, and mirrors what `getGlassLight` says instead of one even sky
+		const glass = getGlassShare(mask).toVar();
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
 		// The mesh of the tile says where it stands, not the table of `getTile`: in merged pages houses of far tiles
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
-		material.colorNode = Fn(() => vec4(toLinear(seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))), 1))();
-		material.roughnessNode = mask.x.mul(MaterialScale.house.roughness).min(1);
-		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1);
+		material.colorNode = Fn(() => vec4(toLinear(seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))).mul(mix(1, 0.4, glass)), 1))();
+		material.roughnessNode = mix(mask.x.mul(MaterialScale.house.roughness).min(1), 0.7, glass);
+		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1).mul(glass.oneMinus());
 		material.normalNode = normalMap(seen(layers.y, close.y).xyz, MaterialScale.house.normal);
 		material.emissiveNode = Fn(() => {
 			const glow = vec3(0).toVar();
 			const dx = dFdx(place).toVar();
 			const dy = dFdy(place).toVar();
+			const mirrored = vec3(0).toVar();
+			const isCurtain = layers.w.sub(houses.table[ExtrudedTextures.FacadeGlass][3]).abs().lessThan(0.5);
+
+			If(glass.greaterThan(0.01), () => {
+				mirrored.assign(getGlassLight({
+					sky: this.getSky(), place, offset: view.patternOffset, isCurtain, pixel: max(dx.length(), dy.length())
+				}).mul(glass));
+			});
 
 			If(view.windowLight.greaterThan(0), () => {
 				// The glow of a curtain wall fills its whole picture: lit by four modules like the other walls it
@@ -426,7 +440,7 @@ export default class MapMaterials {
 					.mul(view.windowLight).div(view.windowGlow.max(0.001)));
 			});
 
-			return glow.mul(view.windowGlow);
+			return glow.mul(view.windowGlow).add(mirrored);
 		})();
 
 		return material;

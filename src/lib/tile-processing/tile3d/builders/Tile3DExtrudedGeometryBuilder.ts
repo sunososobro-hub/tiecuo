@@ -141,7 +141,9 @@ export default class Tile3DExtrudedGeometryBuilder {
 					levels: skirtLevels,
 					windowWidth,
 					textureIdWall,
-					textureIdWindow: hasWindows ? textureIdWindow : textureIdWall
+					textureIdWindow: hasWindows ? textureIdWindow : textureIdWall,
+					// starts on the roof: no grime of a wall's foot there (#503)
+					uvOffset: new Vec2(0, 64)
 				});
 
 				this.addAndPaintGeometry({
@@ -159,10 +161,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			const rng = new SeededRandom(windowSeed);
 
 			for (const nodes of rings ?? this.multipolygon.rings.map(ring => ring.nodes)) {
-				const uvOffset = new Vec2(
-					Math.floor(rng.generate() * 256),
-					Math.floor(rng.generate() * 256)
-				);
+				// Windows differ along the wall only: up it, uv counts floors from the foot, which the grime needs (#503)
+				const uvOffset = new Vec2(Math.floor(rng.generate() * 256), 0);
 				const walls = WallsBuilder.build({
 					vertices: nodes.slice(),
 					minHeight,

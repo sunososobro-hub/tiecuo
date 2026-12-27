@@ -3,7 +3,7 @@ import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
-	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4
+	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
 } from 'three/tsl';
 import Config from "~/app/Config";
 import GroundHeights from "~/app/three/GroundHeights";
@@ -15,7 +15,7 @@ import {FringeFlag} from "~/app/three/projectedRuns";
 import {Nobody} from "~/app/three/vertexPacking";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {
-	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundHash, groundGrime, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {getSteepGround} from './steepGround';
@@ -213,6 +213,24 @@ export interface MapPictures {
 	water: any;
 }
 
+/**
+ * Dirt on the walls (#503), multiplies their color: splashed mud along the foot, streaks the rain has drawn downwards,
+ * stains. place: uv of a wall, x in window widths, y in floors from the foot. Glass stays cleaner, roofs are left alone
+ */
+function getWallGrime(place: any, glass: any): any {
+	const upright = smoothstep(0.7, 0.4, normalWorld.y.abs());
+	const ragged = groundNoise(place.mul(vec2(5, 4))).sub(0.5).mul(0.3);
+	const foot = smoothstep(0.02, 0.32, place.y.add(ragged)).oneMinus().mul(0.9);
+	// narrow across, long downwards, and only under some floors
+	const streak = smoothstep(0.55, 0.85, groundNoise(place.mul(vec2(11, 0.9)).add(31)))
+		.mul(smoothstep(0.3, 0.7, groundNoise(place.mul(vec2(1.3, 0.5)).add(57)))).mul(0.5);
+	const stain = smoothstep(0.55, 0.9, groundNoise(place.mul(vec2(0.9, 1.4)).add(113))).mul(0.3);
+	const amount = foot.add(streak).add(stain).mul(upright).mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime);
+
+	// the color is still in sRGB here: a little goes a long way
+	return mix(vec3(1), vec3(0.68, 0.64, 0.57), amount.min(1));
+}
+
 export default class MapMaterials {
 	public readonly terrain: any;
 	public readonly house: any;
@@ -331,6 +349,7 @@ export default class MapMaterials {
 				const laid = smoothstep(0.45, 0.8, reach).toVar();
 
 				color.assign(mix(color, concrete, laid));
+				color.mulAssign(groundGrime(at, laid.mul(MaterialScale.terrain.grime)));
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
@@ -387,7 +406,11 @@ export default class MapMaterials {
 		// The mesh of the tile says where it stands, not the table of `getTile`: in merged pages houses of far tiles
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
-		material.colorNode = Fn(() => vec4(toLinear(seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z))).mul(mix(1, 0.4, glass)), 1))();
+		material.colorNode = Fn(() => {
+			const color = seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z));
+
+			return vec4(toLinear(color.mul(getWallGrime(place, glass))).mul(mix(1, 0.4, glass)), 1);
+		})();
 		material.roughnessNode = mix(mask.x.mul(MaterialScale.house.roughness).min(1), 0.7, glass);
 		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1).mul(glass.oneMinus());
 		material.normalNode = normalMap(seen(layers.y, close.y).xyz, MaterialScale.house.normal);
@@ -536,6 +559,8 @@ export default class MapMaterials {
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
 			const color = picture.color.rgb.toVar();
+
+			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
 
 			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
 			If(id.equal(ProjectedTextures.Concrete), () => {

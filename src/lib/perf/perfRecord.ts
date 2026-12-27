@@ -97,6 +97,8 @@ function addSum(to: Sum, from: Sum): void {
 
 const total = (numbers: number[]): number => numbers.reduce((sum, value) => sum + (value || 0), 0);
 const one = (value: number): string => value.toFixed(1);
+/** Under ten a whole frame is a lot */
+const sayRate = (fps: number): string => fps < 10 ? one(fps) : String(Math.round(fps));
 
 export default class PerfRecord {
 	/** A three.js renderer, for draw calls, triangles, and shaders and pictures made in the middle of the game */
@@ -302,7 +304,7 @@ export default class PerfRecord {
 		const {fps, longest, longHitches, hitches, code, gpu, calls, triangles} = this.describe(sum);
 
 		return [
-			`${Math.round(fps)} 幀`,
+			`${sayRate(fps)} 幀`,
 			`最慢 ${Math.round(longest)} ms`,
 			`停頓 >0.25 秒 ${longHitches} 次、>50 ms ${hitches} 次`,
 			`程式 ${one(code)} ms`,
@@ -344,7 +346,8 @@ export default class PerfRecord {
 			said.push('平均是順的');
 		}
 
-		if (longPerMinute >= FewLongHitches || hitches / minutes > 6) {
+		// when every other frame is one, it is slow, not sudden
+		if (hitches < frames / 2 && (longPerMinute >= FewLongHitches || hitches / minutes > 6)) {
 			said.push(`會突然頓：${this.explainHitches()}`);
 		}
 
@@ -422,7 +425,7 @@ export default class PerfRecord {
 		return Array.from(rows, ([at, {sum, states}]) => {
 			const {fps, longest, hitches, code, gpu, calls, triangles} = this.describe(sum);
 
-			return [at, Math.round(fps), Math.round(longest), hitches, one(code), gpu === null ? '-' : one(gpu),
+			return [at, sayRate(fps), Math.round(longest), hitches, one(code), gpu === null ? '-' : one(gpu),
 				Math.round(calls), Math.round(triangles / 1000), states || '-'].join('｜');
 		});
 	}

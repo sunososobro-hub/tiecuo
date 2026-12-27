@@ -64,7 +64,7 @@ test('every state has its own sum, and a hitch knows what went on', () => {
 
 	const text = record.text();
 	expect(text).toContain('【依動作】\n走路　0 秒：100 幀');
-	expect(text).toMatch(/開車　0 秒：6 幀/);
+	expect(text).toMatch(/開車　0 秒：6\.5 幀/);
 	expect(text).toMatch(/300｜開車・白天｜-｜0｜0｜圖磚 1/);
 });
 
@@ -115,6 +115,7 @@ describe('the verdict', () => {
 	test('not known without a measure', () => expect(judge(40, 8, null)).toContain('量不到'));
 	test('neither', () => expect(judge(33.3, 8, 9)).toContain('都不滿'));
 	test('nothing yet', () => expect(new PerfRecord({title: 'x'}).verdict).toBe('還沒有資料'));
+	test('slow all the time is not sudden', () => expect(judge(300, 290, null)).not.toContain('會突然頓'));
 	test('hitches', () => {
 		const record = new PerfRecord({title: 'x'});
 		play(record, [...Array(100).fill(10), 400], () => record.event('建圖磚'));

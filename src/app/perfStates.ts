@@ -10,8 +10,6 @@ import {isGun} from "~/lib/game/fight";
 
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
-/** `windowLightThreshold` with the sun at the horizon */
-const Sunset = 0.2;
 
 /** What the new engine tells; the old one has none of it */
 interface Engine extends System {
@@ -44,7 +42,8 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 
 	describeTiming(() => [
 		getAction(),
-		systems.getSystem(MapTimeSystem)?.windowLightThreshold < Sunset ? '晚上' : '白天',
+		// it points down from the sun
+		systems.getSystem(MapTimeSystem)?.sunDirection?.y > 0 ? '晚上' : '白天',
 		(getEngine() as Engine)?.isBuilding ? '補地圖中' : '地圖補完'
 	], () => {
 		const engine = getEngine() as Engine;

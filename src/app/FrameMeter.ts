@@ -19,6 +19,7 @@ class FrameMeter {
 	private isOn: boolean = readShown();
 	private frames: number = 0;
 	private shownAt: number = 0;
+	private box: HTMLElement = null;
 	private getQuality: () => string = () => '';
 
 	public constructor() {
@@ -95,9 +96,9 @@ class FrameMeter {
 	/** The clipboard was refused: the text to copy by hand */
 	private showText(text: string): void {
 		document.exitPointerLock?.();
-		document.querySelector(`.${styles.box}`)?.remove();
+		this.box?.remove();
 
-		const box = document.createElement('div');
+		const box = this.box = document.createElement('div');
 		const hint = document.createElement('p');
 		const area = document.createElement('textarea');
 		const close = document.createElement('button');

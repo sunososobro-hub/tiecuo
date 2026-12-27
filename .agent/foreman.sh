@@ -21,7 +21,7 @@ for n in $(jq -r '.[]|select((.pull_request|not) and any(.labels[];.name=="claim
   [ "$c" != 0 ] || done_list="$done_list#$n "
 done
 # 自動煞車（so 哥睡著也有效）：算最近開工幾個工人，超過就不再接新單；部署連三次失敗也不接
-DAY_CAP=80 NIGHT_CAP=12   # 滾動 24 小時／夜裡 0～8 點合計
+DAY_CAP=150 NIGHT_CAP=12   # so 哥 2026-12-27 16:35 從 80 調到 150；滾動 24 小時／夜裡 0～8 點合計
 claims() { local since=$1 p n sum=0; for p in 1 2 3 4 5 6 7 8 9 10; do
   n=$(gh api "$R/issues/comments?since=$since&per_page=100&page=$p" --jq "[length, (map(select(.user.login==\"sunososobro-hub\" and .created_at>=\"$since\" and (.body[0:40]|test(\"認領\"))))|length)]|join(\" \")")
   sum=$((sum + ${n#* })); [ "${n% *}" -ge 100 ] || break; done; echo $sum; }

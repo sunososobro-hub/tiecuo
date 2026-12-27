@@ -3,6 +3,9 @@ import styles from './NavPanel.scss';
 import {ActionsContext} from "~/app/ui/UI";
 import findLatLon from "~/app/ui/components/SearchPanel/findLatLon";
 
+// milliseconds before it says that the map is still on its way
+const SlowAfter = 5000;
+
 /** Paste coordinates, stand there (#542). First in the menu, at the top of the screen, so that no phone keyboard covers it */
 const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 	const actions = useContext(ActionsContext);
@@ -10,6 +13,19 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 	const isShown = useRef(true);
 	const [isGoing, setGoing] = useState(false);
 	const [error, setError] = useState('');
+	const [isSlow, setSlow] = useState(false);
+
+	useEffect(() => {
+		setSlow(false);
+
+		if (!isGoing) {
+			return undefined;
+		}
+
+		const timer = setTimeout(() => setSlow(true), SlowAfter);
+
+		return () => clearTimeout(timer);
+	}, [isGoing]);
 
 	useEffect(() => {
 		isShown.current = true;
@@ -75,7 +91,7 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 				/>
 				<button type='submit' disabled={isGoing}>{isGoing ? '過去中…' : '過去'}</button>
 			</div>
-			<div role='status' className={styles.goto__error}>{error}</div>
+			<div role='status' className={styles.goto__error}>{isGoing && isSlow ? '地圖還在載，請再等一下…' : error}</div>
 		</form>
 	);
 };

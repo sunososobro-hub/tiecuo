@@ -60,6 +60,9 @@ function savedPlaces(): {home: Place; at?: Spot} | null {
 	}
 }
 
+/** Seconds somebody who typed coordinates waits for the ground before being told it does not come (#631) */
+const GoTimeout = 60;
+
 export default class ControlsSystem extends System {
 	private readonly element: HTMLElement;
 	public mode: NavigationMode = NavigationMode.Ground;
@@ -521,16 +524,19 @@ export default class ControlsSystem extends System {
 		// a link opened before is not where one is any more
 		this.walkingFromLink = false;
 
-		if (await this.freeNavigator.waitForLanding(landing.isWater)) {
+		if (await this.freeNavigator.waitForLanding(landing.isWater, GoTimeout)) {
 			return null;
 		}
 
+		const problem = this.freeNavigator.isGroundMissing ?
+			'那裡的地形一直載不下來，等一下再試' : '那裡沒有空地可以站，換近一點的地方試試';
+
 		if (isBackPossible) {
 			this.teleport(x, z);
-			await this.freeNavigator.waitForLanding();
+			await this.freeNavigator.waitForLanding(null, GoTimeout);
 		}
 
-		return '那裡沒有空地可以站，換近一點的地方試試';
+		return problem;
 	}
 
 	/** On foot somewhere else, map units: like opening a link there (?debug) */

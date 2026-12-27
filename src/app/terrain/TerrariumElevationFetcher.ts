@@ -6,6 +6,8 @@ const Endpoint = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 
 // Waits before trying a height tile again
 const RetryDelays = [500, 2000];
+// A request that never answers would hold one of the loader's places for good, and no ground comes after it (#631)
+const Timeout = 15000;
 
 // Metres from the RGBA pixels of a Terrarium tile. The sea floor is in the data too; the sea is drawn at 0.
 export function decodeTerrarium(pixels: Uint8ClampedArray): Float32Array {
@@ -68,13 +70,23 @@ export default class TerrariumElevationFetcher {
 
 	private static async loadAndDecodeHeight(x: number, y: number, zoom: number): Promise<Float32Array> {
 		const url = `${Endpoint}/${zoom}/${x}/${y}.png`;
-		const response = await fetch(url);
+		const abort = new AbortController();
+		const timer = setTimeout(() => abort.abort(), Timeout);
+		let blob: Blob;
 
-		if (response.status !== 200) {
-			throw new Error(`HTTP ${response.status}: ${url}`);
+		try {
+			const response = await fetch(url, {signal: abort.signal});
+
+			if (response.status !== 200) {
+				throw new Error(`HTTP ${response.status}: ${url}`);
+			}
+
+			blob = await response.blob();
+		} finally {
+			clearTimeout(timer);
 		}
 
-		const image = await createImageBitmap(await response.blob(), {colorSpaceConversion: 'none'});
+		const image = await createImageBitmap(blob, {colorSpaceConversion: 'none'});
 		const canvas = document.createElement('canvas');
 		canvas.width = canvas.height = 256;
 

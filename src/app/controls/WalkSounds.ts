@@ -50,6 +50,11 @@ export default class WalkSounds {
 		});
 	}
 
+	/** Where other sounds of the game plug in, under the same volume and mute */
+	public get graph(): {context: AudioContext; out: AudioNode} {
+		return this.sounds.graph;
+	}
+
 	private toggle(): void {
 		this.sounds.toggle();
 		this.updateLabel();

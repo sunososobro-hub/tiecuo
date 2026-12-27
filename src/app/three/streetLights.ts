@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import * as TSL from 'three/tsl';
 import Tile from "~/app/objects/Tile";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";

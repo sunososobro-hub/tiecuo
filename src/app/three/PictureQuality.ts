@@ -1,4 +1,5 @@
 import '../../../partmoor/quality.js';
+import {device, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {setTimingQuality} from "~/app/three/timing";
@@ -52,6 +53,7 @@ export default class PictureQuality {
 	public constructor(settings: SettingsContainer, storage?: Storage) {
 		this.quality = Partmoor.createQuality({
 			maxLevel: PictureLevels.length - 1,
+			start: Limits[device].firstQuality,
 			storageKey: 'tiecuo-quality',
 			...(storage && {storage}),
 			apply: index => this.set(index)

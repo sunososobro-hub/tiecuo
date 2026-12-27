@@ -22,9 +22,47 @@ export interface Records {
 	bites: number;
 	/** Shots in the head */
 	heads: number;
+	/** Run over (#546) */
+	ran: number;
+	/** The most that went down in one game */
+	best: number;
 }
 
-export const createRecords = (): Records => ({kills: {}, shots: 0, shotHits: 0, hits: 0, bites: 0, heads: 0});
+/** Those that went down in one game (#546): shot (or struck), of those in the head, and run over */
+export interface Tally {
+	shot: number;
+	heads: number;
+	ran: number;
+}
+
+export const createTally = (): Tally => ({shot: 0, heads: 0, ran: 0});
+
+export const countTally = ({shot, ran}: Tally): number => shot + ran;
+
+/** One that went down, by how the last blow came: wounded by a gun and then run over is run over */
+export function addDown(tally: Tally, how: 'shot' | 'head' | 'ran'): void {
+	if (how === 'ran') {
+		tally.ran++;
+		return;
+	}
+
+	tally.shot++;
+	tally.heads += how === 'head' ? 1 : 0;
+}
+
+/** One run over, for the records over all games */
+export function countRunOver(records: Records): void {
+	records.ran++;
+}
+
+/** What cannot be read counts as nothing */
+export function readTally(raw: any): Tally {
+	const shot = readCount(raw?.shot);
+
+	return {shot, heads: Math.min(shot, readCount(raw?.heads)), ran: readCount(raw?.ran)};
+}
+
+export const createRecords = (): Records => ({kills: {}, shots: 0, shotHits: 0, hits: 0, bites: 0, heads: 0, ran: 0, best: 0});
 
 /** One swing or shot that was really made: a trigger pulled on an empty gun is none, and is not to be passed on */
 export function countStrike(records: Records, weapon: Weapon, isHit: boolean, isDown: boolean, isHead: boolean = false): void {
@@ -84,6 +122,8 @@ export function readRecords(text: string | null): Records {
 	records.hits = readCount(raw?.hits);
 	records.bites = readCount(raw?.bites);
 	records.heads = readCount(raw?.heads);
+	records.ran = readCount(raw?.ran);
+	records.best = readCount(raw?.best);
 
 	return records;
 }
@@ -97,7 +137,7 @@ export function changeRecords(storage: Storage, change: (records: Records) => vo
 
 export const getWeaponLabel = (weapon: Weapon): string => weapon === 'hand' ? '空手' : ArmLabels[weapon];
 
-export const countKills = ({kills}: Records): number => RecordWeapons.reduce((sum, weapon) => sum + (kills[weapon] ?? 0), 0);
+export const countKills = ({kills, ran}: Records): number => RecordWeapons.reduce((sum, weapon) => sum + (kills[weapon] ?? 0), ran);
 
 /** 「67%」, or a dash before the first shot */
 export const describeAccuracy = ({shots, shotHits}: Records): string => (

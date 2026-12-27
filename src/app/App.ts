@@ -39,6 +39,31 @@ import startRecord, {AskAfter} from "~/app/startRecord";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {isDebugMode} from "~/app/debug";
 
+/** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
+const SystemNames: [new () => System, string][] = [
+	[RenderSystem, '畫圖'],
+	[ControlsSystem, '走路和鏡頭'],
+	[PeopleSystem, '人和殭屍'],
+	[TileSystem, '圖磚清單'],
+	[TileObjectsSystem, '圖磚物件'],
+	[SceneSystem, '場景'],
+	[StreetSystem, '街上物件'],
+	[StoreSystem, '店'],
+	[FurnitureSystem, '家具'],
+	[DoorSystem, '門'],
+	[RideSystem, '車'],
+	[TerrainSystem, '地形'],
+	[TileLoadingSystem, '載圖磚'],
+	[MapWorkerSystem, '圖磚工人'],
+	[MapTimeSystem, '時間'],
+	[HandsSystem, '手'],
+	[UISystem, '介面'],
+	[PhoneHudSystem, '手機按鈕'],
+	[SlippyMapSystem, '平面地圖'],
+	[PickingSystem, '點選']
+];
+const systemNames = new Map(SystemNames);
+
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
@@ -151,7 +176,7 @@ class App {
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {
-				measure(type === RenderSystem ? '畫圖' : '模擬', update);
+				measure(systemNames.get(type) ?? '其他系統', update);
 			}
 		});
 

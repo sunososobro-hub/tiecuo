@@ -3,7 +3,8 @@ import ModalPanel from "~/app/ui/components/ModalPanel";
 import ModalCategory from "~/app/ui/components/ModalPanel/ModalCategory";
 import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategoryContainer";
 import {getRecords} from "~/app/records";
-import {countKills, describeAccuracy, getWeaponLabel, RecordWeapons} from "~/lib/game/records";
+import gameHud from "~/app/gameHud";
+import {countKills, countTally, describeAccuracy, getWeaponLabel, RecordWeapons} from "~/lib/game/records";
 import {OnlyGun} from "~/lib/game/onlyGun";
 import styles from './RecordsModalPanel.scss';
 
@@ -26,13 +27,23 @@ const RecordsModalPanel: React.FC<{onClose: () => void}> = ({onClose}) => {
 		return () => clearInterval(timer);
 	}, []);
 
+	const {tally} = gameHud;
+	const current = <ModalCategory label={'這一局'}>
+		<dl className={styles.list}>
+			<Row label={'射死'} value={`${times(tally.shot, '隻')}（爆頭 ${tally.heads}）`}/>
+			<Row label={'撞死'} value={times(tally.ran, '隻')}/>
+			<Row label={'總共'} value={times(countTally(tally), '隻')}/>
+		</dl>
+	</ModalCategory>;
+	const best = Math.max(records.best, countTally(tally));
+
 	if (OnlyGun) {
 		return <ModalPanel title={'戰績'} onClose={onClose}>
 			<ModalCategoryContainer>
-				<ModalCategory label={'打殭屍'}>
+				{current}
+				<ModalCategory label={'累計'}>
 					<dl className={styles.list}>
-						<Row label={`${getWeaponLabel(OnlyGun)}擊殺`} value={times(records.kills[OnlyGun] ?? 0, '隻')}/>
-						<Row label={'爆頭'} value={times(records.heads, '次')}/>
+						<Row label={'一局最高'} value={times(best, '隻')}/>
 						<Row label={'被咬'} value={times(records.bites, '次')}/>
 					</dl>
 				</ModalCategory>
@@ -42,11 +53,13 @@ const RecordsModalPanel: React.FC<{onClose: () => void}> = ({onClose}) => {
 
 	return <ModalPanel title={'戰績'} onClose={onClose}>
 		<ModalCategoryContainer>
+			{current}
 			<ModalCategory label={`擊殺　共 ${times(countKills(records), '隻')}`}>
 				<dl className={`${styles.list} ${styles['list--two']}`}>
 					{RecordWeapons.map(weapon => (
 						<Row key={weapon} label={getWeaponLabel(weapon)} value={times(records.kills[weapon] ?? 0, '隻')}/>
 					))}
+					<Row label={'開車撞倒'} value={times(records.ran, '隻')}/>
 				</dl>
 			</ModalCategory>
 			<ModalCategory label={'射擊'}>

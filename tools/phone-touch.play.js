@@ -22,13 +22,13 @@ if(s0.mode==='drive'){
  await send('touchStart',[at(gas,1)]);await p.waitForTimeout(3000);await send('touchStart',[at(gas,1),at(left,2)]);await p.waitForTimeout(2500);await shot('drive-left');await send('touchEnd',[]);
  await p.waitForTimeout(2000);const s=await state();say('gas and left drive to the left',Math.hypot(s.lat-s0.lat,s.lon-s0.lon)>3e-5&&turnBetween(s0.yaw,s.yaw)<-1,s0,s);
  const brake=await where('[data-phone=brake]');await send('touchStart',[at(brake)]);await p.waitForTimeout(4000);await send('touchEnd',[]);await p.waitForTimeout(1500);
- const out=await where('[data-action=Q]').catch(()=>null);if(out){await tap(out);await p.waitForTimeout(2000)}say('out of the car',(await state()).mode==='walk',await state());return}
+ const out=await where('[data-action=E]').catch(()=>null);if(out){await tap(out);await p.waitForTimeout(2000)}say('out of the car',(await state()).mode==='walk',await state());return}
 const mode=await drag([W*.12,H*.7],[W*.12,H*.7-70],{hold:5000,during:async()=>{await shot('walking');return(await state()).mode}});const s1=await state();
 say('left thumb up walks',mode==='moving'&&Math.hypot(s1.lat-s0.lat,s1.lon-s0.lon)>5e-6,mode,s1);
 await drag([W*.55,H*.4],[W*.55+100,H*.4]);const s2=await state();say('to the right looks right only',turnBetween(s1.yaw,s2.yaw)>10&&Math.abs(s2.pitch-s1.pitch)<4,s1,s2);
 await drag([W*.55,H*.3],[W*.55,H*.3+60]);const s3=await state();say('down looks down only',s3.pitch-s2.pitch>5&&Math.abs(turnBetween(s2.yaw,s3.yaw))<4,s2,s3);
 const ammo=()=>p.evaluate(()=>document.body.innerText.match(/(\d+)\s*發/)?.[1]);
-const before=await ammo();await send('touchStart',[at(await where('[data-action=R]'))]);await p.waitForTimeout(1500);await shot('fire');await send('touchEnd',[]);await p.waitForTimeout(1500);say('the trigger fires',+(await ammo()??0)<+before,before,await ammo());
+const before=await ammo();await send('touchStart',[at(await where('[data-action=fire]'))]);await p.waitForTimeout(1500);await shot('fire');await send('touchEnd',[]);await p.waitForTimeout(1500);say('the trigger fires',+(await ammo()??0)<+before,before,await ammo());
 await tap(await where('[data-phone=view]'));await p.waitForTimeout(2500);await shot('view');
 await tap(await where('[aria-label=選單]'));await shot('menu');
 const box=await where('#go-to-place');await tap(box);say('typing: the field has the focus',await p.evaluate(()=>document.activeElement.id==='go-to-place'));await shot('typing');

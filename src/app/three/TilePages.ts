@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import Config from "~/app/Config";
 import {savesMemory} from "~/app/three/engineChoice";
 import Places, {getPageSize} from "~/app/three/Places";
@@ -138,7 +139,7 @@ export default class TilePages {
 
 		if (page.lots.size === 0) {
 			this.scene.remove(page.mesh);
-			page.mesh.geometry.dispose();
+			letGo(page.mesh);
 			this.pages.splice(this.pages.indexOf(page), 1);
 		}
 	}

@@ -25,6 +25,11 @@ const Overcast = {clouds: 0.85, sky: 2.3, grey: 0.7, fill: 0.15, exposure: 0.78}
 /** Height of the sun in degrees where the grey day starts to come and where it is all there */
 const DayFrom = -6;
 const DayFull = 4;
+/** The overcast leaves the low sun alone (#534): the evening is orange and its shadows long */
+const GreyFrom = 8;
+const GreyFull = 36;
+/** 估（#534）：at night the picture is this much brighter than the sky alone makes it: a phone outdoors must still show the road */
+const NightLift = 1.4;
 
 /** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
 export default class MapLight {
@@ -128,7 +133,7 @@ export default class MapLight {
 
 		const sunHeight = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(this.toSun.y, -1, 1)));
 		const day = THREE.MathUtils.smoothstep(sunHeight, DayFrom, DayFull);
-		const clouds = this.clouds ?? Overcast.clouds * day;
+		const clouds = this.clouds ?? Overcast.clouds * THREE.MathUtils.smoothstep(sunHeight, GreyFrom, GreyFull);
 		const moment = this.outdoor.apply({
 			toSun: this.toSun,
 			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
@@ -142,7 +147,7 @@ export default class MapLight {
 
 		// the usual values of the moment, times what the config asks for
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
-		this.renderer.toneMappingExposure *= Tuning.light.exposure;
+		this.renderer.toneMappingExposure *= Tuning.light.exposure * THREE.MathUtils.lerp(NightLift, 1, day);
 		this.sun.intensity *= Tuning.light.sun;
 
 		this.sun.target.position.copy(position);

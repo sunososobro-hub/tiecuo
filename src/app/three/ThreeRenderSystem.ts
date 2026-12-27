@@ -1,6 +1,7 @@
 import '../../../partmoor/budget.js';
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -35,7 +36,7 @@ import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuni
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
-import MapMaterials, {createViewUniforms, ViewUniforms} from "~/app/three/materials";
+import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
@@ -56,6 +57,7 @@ import TilePages, {Ground, Lot} from "~/app/three/TilePages";
 import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
+import {device, DeviceNames} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
@@ -72,8 +74,6 @@ import {
 const MostTiles = 255;
 /** Graphics cards count in floats: far from the origin everything would shake. Meters from the pivot before it moves along */
 const PivotReach = 2000;
-/** The patterns on the ground start again every so many meters */
-const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 /** Instances are chosen again after this many meters, this much turning (of the view direction) or this many milliseconds */
 const ChooseMeters = 3;
 const ChooseTurn = 0.03;
@@ -323,7 +323,7 @@ export default class ThreeRenderSystem extends System {
 		await this.warmup.prepare(this.scene);
 		this.createSamples();
 		this.isReady = true;
-		startRecord.reach('引擎好了', this.backendName);
+		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
 		timing.renderer = this.renderer;
 		this.gpuClock = new GpuClock(this.renderer);
@@ -507,6 +507,7 @@ export default class ThreeRenderSystem extends System {
 		[false, true].forEach(isOnWheels => add(
 			instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
 		));
+		add(instance(InstanceStructure.Generic), this.materials.townhouse, true);
 		add(instance(InstanceStructure.Advanced), wire);
 
 		this.warmup.prepare(samples).then(() => {
@@ -1065,7 +1066,7 @@ export default class ThreeRenderSystem extends System {
 	private updateInterior(tile: Tile, meshes: TileMeshes): void {
 		if (meshes.interior) {
 			meshes.group.remove(meshes.interior);
-			meshes.interior.geometry.dispose();
+			letGo(meshes.interior);
 		}
 
 		meshes.interiorSource = tile.interiorMesh ?? null;
@@ -1096,7 +1097,9 @@ export default class ThreeRenderSystem extends System {
 		this.tiles.delete(tile);
 		this.freeTile(tile, meshes);
 
-		meshes.interior?.geometry.dispose();
+		if (meshes.interior) {
+			letGo(meshes.interior);
+		}
 
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
@@ -1182,7 +1185,7 @@ export default class ThreeRenderSystem extends System {
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
-				this.getInstanceMaterial(object, structure, OnWheels.test(name))
+				/^house\d+(Mid|Far)?$/.test(name) ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name))
 			);
 
 			mesh.name = name;
@@ -1257,7 +1260,7 @@ export default class ThreeRenderSystem extends System {
 		if (!entry.stand || entry.standModel !== model) {
 			if (entry.stand) {
 				this.scene.remove(entry.stand);
-				entry.stand.geometry.dispose();
+				letGo(entry.stand);
 			}
 
 			entry.stand = new THREE.Mesh(createInstanceGeometry(model, entry.structure, 1), entry.mesh.material);
@@ -1286,7 +1289,7 @@ export default class ThreeRenderSystem extends System {
 		await this.warmup.prepare(entry.mesh);
 
 		if (this.instances.get(object) !== entry) {
-			entry.mesh.geometry.dispose();
+			letGo(entry.mesh);
 			return;
 		}
 
@@ -1297,7 +1300,7 @@ export default class ThreeRenderSystem extends System {
 	private show(entry: InstanceMesh): void {
 		if (entry.previous) {
 			this.scene.remove(entry.previous);
-			entry.previous.geometry.dispose();
+			letGo(entry.previous);
 			entry.previous = null;
 		}
 

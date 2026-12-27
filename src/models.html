@@ -14,6 +14,13 @@ nav{position:sticky;top:var(--top,60px);width:220px;flex:none;max-height:calc(10
 nav button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--panel)}
 nav button[aria-current=true]{border-color:var(--rust);background:#3a2015}
 nav b{font-weight:normal;font-size:12px;background:var(--rust);border-radius:9px;padding:1px 7px;align-self:center}
+nav .subs{display:flex;flex-direction:column;gap:4px;margin:0 0 4px 14px;padding-left:8px;border-left:2px solid var(--rust)}
+nav .subs b{background:#3a3f47}nav button{flex:none}
+#heading button{background:none;border:0;padding:4px 0;color:var(--rust);font-weight:bold}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel);text-align:center}
+.tile:hover{border-color:var(--rust)}.tile b{font-size:16px}.tile small{font-size:13px}.tile .no{font-size:40px}
+#off{color:var(--dim);font-size:13px;white-space:nowrap}
 main{flex:1;min-width:0;padding:10px 14px 30px}
 h2{margin:6px 0 10px;font-size:16px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -27,19 +34,21 @@ h2{margin:6px 0 10px;font-size:16px}
 .sound canvas{width:100%;height:32px;cursor:pointer}.sound .len{text-align:right;color:var(--dim)}
 @media (max-width:700px){#menu{display:block}h1{flex:1}#search{order:1;flex-basis:100%}#sort{order:2;flex:1}#msg{order:3}
 nav{display:none;position:fixed;left:0;bottom:0;z-index:3;background:#111317;border-right:1px solid var(--rust)}nav.show{display:flex}
-#cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cards,#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header>
 <button id="menu" aria-label="分類" aria-expanded="false">☰</button>
 <h1>鐵皮末日 <span>模型圖鑑</span></h1>
 <input id="search" type="search" placeholder="搜尋名稱、代號" aria-label="搜尋名稱、代號">
 <select id="sort" aria-label="排序"><option value="list">照清單</option><option value="low">面數少的在前（比較粗）</option><option value="high">面數多的在前（比較吃效能）</option></select>
+<label id="off" hidden><input type="checkbox"> 只看還沒接的</label>
 <span id="msg">讀清單中…</span>
 </header>
 <div class="wrap">
 <nav aria-label="分類"></nav>
 <main>
 <h2 id="heading"></h2>
+<div id="tiles"></div>
 <div id="cards"></div>
 <section id="sounds"><h2>音效</h2></section>
 <p id="empty" hidden>沒有符合的素材</p>
@@ -99,14 +108,47 @@ const cards = Object.entries(models).map(([code, path], order) => {
 	return {card, picture, faces, more, path, off, order, tris: null, folder: folders[path] || folders[base] || '其他', text: (name + ' ' + code).toLowerCase()};
 });
 
-let picked = 'all';
+// three levels: big groups → the library's own folders → cards. A folder not listed here goes to 其他
+const bigGroups = {
+	'人物': ['人物'],
+	'武器與手持': ['兵器', '槍', '隨身武器', '球具', '手持物', '手持小物'],
+	'建物': ['住宅', '店面建築', '公共建築', '廟宇', '房屋零件', '房門', '門窗設備', '店招牌', '建築攤位', '蓋房子'],
+	'街道與車輛': ['路邊設施', '燈籠路燈', '街道殘骸', '機具', '交通工具', '汽車', '毀損車輛'],
+	'自然': ['植物石頭', '動物'],
+	'家具': ['家具', '戶外家具', '家具・住家', '家具・客房', '家具・餐廳吧台', '家具・娛樂', '家具・員工', '燈'],
+	'音效': [],
+	'其他': []
+};
+const SOUND = '音效';
+const groupOf = folder => Object.keys(bigGroups).find(g => bigGroups[g].includes(folder)) || '其他';
+
+// where one is, kept in the address so that the back button goes up a level
+let at = {group: null, sub: null};
+function readAddress() {
+	const [group, sub] = location.hash.slice(1).split('/').map(part => decodeURIComponent(part || ''));
+	const known = tree.has(group);
+	at = {group: known ? group : null, sub: known && tree.get(group).has(sub) ? sub : null};
+}
+function go(group = null, sub = null) {
+	$('search').value = '';
+	const hash = [group, sub].filter(Boolean).map(encodeURIComponent).join('/');
+	history.pushState(null, '', hash ? '#' + hash : location.pathname + location.search);
+	at = {group, sub};
+	arrange();
+	scrollTo(0, 0);
+}
+onpopstate = () => { readAddress(); arrange(); };
+
 function arrange() {
 	const sort = $('sort').value, words = $('search').value.trim().toLowerCase();
+	const off = $('off').querySelector('input').checked;
+	// searching, sorting by faces or asking for the ones not wired shows cards at any level
+	const tiles = !words && !off && sort === 'list' && !at.sub && at.group !== SOUND;
+	const inScope = (group, sub) => words || ((!at.group || at.group === group) && (!at.sub || at.sub === sub));
 	const key = c => sort === 'list' || c.tris === null ? c.order : sort === 'low' ? c.tris : -c.tris;
 	let shown = 0;
 	for (const c of [...cards].sort((a, b) => (sort !== 'list') * ((a.tris === null) - (b.tris === null)) || key(a) - key(b))) {
-		const here = picked === 'all' || (picked === 'off' ? c.off : picked === 'folder:' + c.folder);
-		c.card.hidden = !(here && c.text.includes(words));
+		c.card.hidden = tiles || !(inScope(c.group, c.folder) && (!off || c.off) && c.text.includes(words));
 		shown += !c.card.hidden;
 		$('cards').appendChild(c.card);
 	}
@@ -114,31 +156,79 @@ function arrange() {
 	for (const group of $('sounds').querySelectorAll('.group')) {
 		let inGroup = 0;
 		for (const row of group.querySelectorAll('.sound')) {
-			row.hidden = !((picked === 'all' || picked === 'sounds') && row.dataset.text.includes(words));
+			row.hidden = tiles || off || !(inScope(SOUND, group.dataset.folder) && row.dataset.text.includes(words));
 			inGroup += !row.hidden;
 		}
 		group.hidden = !inGroup;
 		heard += inGroup;
 	}
-	$('heading').textContent = `${document.querySelector('nav [aria-current=true] span').textContent}（${shown + heard}）`;
-	$('heading').hidden = picked === 'sounds';
+	showTiles(tiles);
+	const total = at.sub ? tree.get(at.group).get(at.sub) : at.group ? sum(tree.get(at.group)) : all;
+	crumbs(words ? `搜尋結果（${shown + heard}）` : null, tiles ? total : shown + heard);
 	$('cards').hidden = !shown;
 	$('sounds').hidden = !heard;
-	$('empty').hidden = shown + heard > 0;
+	$('sounds').querySelector('h2').hidden = !words && at.group === SOUND;
+	$('empty').hidden = tiles || shown + heard > 0;
+	for (const button of document.querySelectorAll('nav button')) {
+		const {group, sub = null} = button.dataset;
+		button.setAttribute('aria-current', !words && (group || null) === at.group && sub === at.sub);
+		if (!sub && group) button.setAttribute('aria-expanded', group === at.group);
+	}
+	for (const subs of document.querySelectorAll('nav .subs')) subs.hidden = subs.dataset.group !== at.group;
 }
-$('sort').onchange = $('search').oninput = arrange;
+$('sort').onchange = $('search').oninput = $('off').querySelector('input').onchange = arrange;
 
-function side(value, title, count) {
-	const button = document.querySelector('nav').appendChild(document.createElement('button'));
+function crumbs(searching, count) {
+	const steps = searching ? [['全部素材', () => go()]] : [['全部素材', () => go()], ...(at.group ? [[at.group, () => go(at.group)]] : []), ...(at.sub ? [[at.sub]] : [])];
+	$('heading').replaceChildren(...steps.flatMap(([title, open], i) => {
+		const last = !searching && i === steps.length - 1;
+		const step = last ? document.createElement('span') : Object.assign(document.createElement('button'), {onclick: open});
+		step.textContent = title;
+		return i ? [' › ', step] : [step];
+	}), searching ? ' › ' + searching : `（${count}）`);
+}
+
+// one tile for each group, or for each folder of the open group, with one picture from it
+const tileMade = new Map();
+function tile(group, sub, count) {
+	const id = group + '/' + (sub || '');
+	if (tileMade.has(id)) return tileMade.get(id);
+	const element = Object.assign(document.createElement('button'), {className: 'tile', onclick: () => go(group, sub)});
+	const picture = element.appendChild(Object.assign(document.createElement('span'), {className: 'no', textContent: group === SOUND ? '🔊' : '…'}));
+	element.appendChild(Object.assign(document.createElement('b'), {textContent: sub || group}));
+	element.appendChild(Object.assign(document.createElement('small'), {textContent: `${count} 個`}));
+	if (group !== SOUND) {
+		const inside = cards.filter(c => c.group === group && (!sub || c.folder === sub) && files[c.path] && c.path.endsWith('.glb'));
+		(async () => {
+			for (const c of inside) {
+				try { picture.replaceWith(pictureOf(await model(c.path))); return; } catch { /* try the next one */ }
+			}
+			picture.textContent = '沒有預覽';
+		})();
+	}
+	tileMade.set(id, element);
+	return element;
+}
+function showTiles(show) {
+	$('tiles').hidden = !show;
+	if (!show) return;
+	const list = at.group ? [...tree.get(at.group)].map(([sub, count]) => tile(at.group, sub, count))
+		: [...tree].map(([group, subs]) => tile(group, null, sum(subs)));
+	$('tiles').replaceChildren(...list);
+}
+
+function side(parent, title, count, group, sub) {
+	const button = parent.appendChild(document.createElement('button'));
 	button.appendChild(Object.assign(document.createElement('span'), {textContent: title}));
 	button.appendChild(Object.assign(document.createElement('b'), {textContent: count}));
-	button.setAttribute('aria-current', value === picked);
+	if (group) button.dataset.group = group;
+	if (sub) button.dataset.sub = sub;
 	button.onclick = () => {
-		picked = value;
-		for (const other of document.querySelectorAll('nav button')) other.setAttribute('aria-current', other === button);
-		showMenu(false);
-		arrange();
-		scrollTo(0, 0);
+		// a second click on the open group folds it away again
+		const fold = group && !sub && at.group === group && !at.sub;
+		go(fold ? null : group, sub);
+		// with a group just opened the drawer stays, to pick a folder in it
+		if (sub || !group || fold) showMenu(false);
 	};
 }
 function showMenu(open) {
@@ -161,11 +251,17 @@ const manager = new THREE.LoadingManager();
 manager.setURLModifier(address => address.startsWith('lib:/') ? url(new URL(address).pathname.slice(1)) : address);
 const loader = new GLTFLoader(manager);
 
-async function draw(card) {
-	if (!files[card.path]) throw new Error('模型庫沒有這個檔');
-	if (!card.path.endsWith('.glb')) throw new Error('不是 GLB，沒有預覽');
-	const data = await (await fetch(url(card.path))).arrayBuffer();
-	const {scene: model} = await loader.parseAsync(data, 'lib:/' + card.path.replace(/[^/]+$/, ''));
+const rendered = new Map();
+function model(path) {
+	if (!rendered.has(path)) rendered.set(path, render(path));
+	return rendered.get(path);
+}
+const pictureOf = ({picture}) => Object.assign(new Image(), {src: picture, alt: ''});
+async function render(path) {
+	if (!files[path]) throw new Error('模型庫沒有這個檔');
+	if (!path.endsWith('.glb')) throw new Error('不是 GLB，沒有預覽');
+	const data = await (await fetch(url(path))).arrayBuffer();
+	const {scene: model} = await loader.parseAsync(data, 'lib:/' + path.replace(/[^/]+$/, ''));
 	let tris = 0, parts = 0;
 	model.traverse(o => {
 		if (o.isMesh) { parts++; tris += (o.geometry.index || o.geometry.attributes.position).count / 3; }
@@ -178,15 +274,17 @@ async function draw(card) {
 	scene.add(model);
 	renderer.render(scene, camera);
 	scene.remove(model);
-	const image = new Image();
-	image.src = renderer.domElement.toDataURL();
-	image.alt = '';
-	card.picture.replaceWith(image);
-	card.tris = Math.round(tris);
+	const picture = renderer.domElement.toDataURL();
 	const size = box.getSize(new THREE.Vector3());
+	return {picture, tris: Math.round(tris), parts, box, bytes: data.byteLength};
+}
+async function draw(card) {
+	const {picture, tris, parts, box, bytes} = await model(card.path);
+	card.picture.replaceWith(pictureOf({picture}));
+	card.tris = tris;
 	const fmtSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
 	card.faces.textContent = `▲ ${card.tris.toLocaleString()} 面`;
-	const lines = [fmtSize(data.byteLength), `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`, `${parts} 件`];
+	const lines = [fmtSize(bytes), `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`, `${parts} 件`];
 	// 中／遠版（LOD）不在清單裡，照檔名找同層的 _mid／_far，只讀檔頭算面數
 	for (const [suffix, label] of [['_mid', '中'], ['_far', '遠']]) {
 		const lodPath = card.path.replace(/\.glb$/, suffix + '.glb');
@@ -279,6 +377,7 @@ const waves = new IntersectionObserver(entries => {
 function soundFolder(title, codes) {
 	if (!codes.length) return;
 	const group = $('sounds').appendChild(Object.assign(document.createElement('div'), {className: 'group'}));
+	group.dataset.folder = title;
 	group.appendChild(Object.assign(document.createElement('h3'), {textContent: title}));
 	for (const code of codes) group.appendChild(soundRow(code, sounds[code].file));
 }
@@ -302,11 +401,31 @@ function soundRow(code, file) {
 }
 for (const [title, codes] of Object.entries(soundGroups)) soundFolder(title, codes.filter(code => sounds[code]));
 
-side('all', '全部素材', cards.length + Object.keys(sounds).length);
-for (const folder of new Set(cards.map(c => c.folder))) side('folder:' + folder, folder, cards.filter(c => c.folder === folder).length);
-if (cards.some(c => c.off)) side('off', '做好了、還沒接進遊戲', cards.filter(c => c.off).length);
-side('sounds', '音效', Object.keys(sounds).length);
+// group -> folder -> how many; every card and sound is counted in exactly one place
+const tree = new Map(Object.keys(bigGroups).map(group => [group, new Map()]));
+for (const c of cards) {
+	c.group = groupOf(c.folder);
+	tree.get(c.group).set(c.folder, (tree.get(c.group).get(c.folder) || 0) + 1);
+}
+for (const [title, codes] of Object.entries(soundGroups)) {
+	const count = codes.filter(code => sounds[code]).length;
+	if (count) tree.get(SOUND).set(title, count);
+}
+for (const [group, subs] of tree) if (!subs.size) tree.delete(group);
+const sum = subs => [...subs.values()].reduce((a, b) => a + b, 0);
+const all = cards.length + Object.keys(sounds).length;
 
+const menu = document.querySelector('nav');
+side(menu, '全部素材', all);
+for (const [group, subs] of tree) {
+	side(menu, group, sum(subs), group);
+	const inner = menu.appendChild(Object.assign(document.createElement('div'), {className: 'subs'}));
+	inner.dataset.group = group;
+	for (const [sub, count] of subs) side(inner, sub, count, group, sub);
+}
+$('off').hidden = !cards.some(c => c.off);
+
+readAddress();
 arrange();
 let done = 0, queue = Promise.resolve();
 const observer = new IntersectionObserver(entries => {
@@ -325,5 +444,5 @@ const observer = new IntersectionObserver(entries => {
 	}
 }, {rootMargin: '600px'});
 for (const card of cards) observer.observe(card.card);
-$('msg').textContent = '點卡片看大小、尺寸';
+$('msg').textContent = '點大類展開；點卡片看大小、尺寸';
 </script>

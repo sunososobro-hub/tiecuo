@@ -7,25 +7,17 @@ import SearchBar from "~/app/ui/components/SearchPanel/SearchBar";
 import SearchResults from "~/app/ui/components/SearchPanel/SearchResults";
 import styles from './SearchPanel.scss';
 import parseLatLon from "~/app/ui/components/SearchPanel/parseLatLon";
+import searchPlaces, {Place} from "~/app/ui/components/SearchPanel/searchPlaces";
 
-interface SearchResult {
-	id: string;
-	lat: number;
-	lon: number;
-	name: string;
-	type: string;
-}
-
-async function searchByText(text: string): Promise<SearchResult[]> {
+async function searchByText(text: string): Promise<Place[]> {
 	text = text.trim();
 
-	const results: SearchResult[] = [];
+	const results: Place[] = [];
 
 	if (text.length === 0) {
 		return results;
 	}
 
-	const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=jsonv2`;
 	const latLonMatch = parseLatLon(text);
 
 	if (latLonMatch) {
@@ -41,38 +33,21 @@ async function searchByText(text: string): Promise<SearchResult[]> {
 		});
 	}
 
-	let jsonResponse: any[] = [];
-
 	if (!Config.NominatimEnabled) {
 		return results;
 	}
 
 	try {
-		const response = await fetch(nominatimURL, {
-			method: 'GET'
-		});
-		jsonResponse = await response.json();
+		results.push(...await searchPlaces(text));
 	} catch (e) {
 		console.error(e);
-	}
-
-	for (let i = 0; i < Math.min(6, jsonResponse.length); i++) {
-		const entry = jsonResponse[i];
-
-		results.push({
-			id: entry.place_id.toString(),
-			lat: parseFloat(entry.lat),
-			lon: parseFloat(entry.lon),
-			name: entry.display_name,
-			type: `${entry.type}, ${entry.category}`,
-		});
 	}
 
 	return results;
 }
 
 const SearchPanel: React.FC = () => {
-	const [currentResults, setCurrentResults] = useState<SearchResult[]>([]);
+	const [currentResults, setCurrentResults] = useState<Place[]>([]);
 	// Walking on a phone the bar is only a button until asked for (SearchPanel.scss)
 	const [isOpen, setIsOpen] = useState<boolean>(false);
 	const walkState = useRecoilValue(useContext(AtomsContext).walkState);

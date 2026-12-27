@@ -145,8 +145,9 @@ export default function holdGun(man: Man, pose: GunPose): GunInHands {
 	const move = reload === null ? null : getReloadMove(reload);
 	const over = move?.tilt ?? 0;
 
-	const down = mix(mix(0.5, pitch, raise), -0.25, over) - kick * 0.1;
-	const aim = mix(turn - 0.1, yaw, Math.max(raise, over));
+	const down = mix(mix(0.3, pitch, raise), -0.25, over) - kick * 0.1;
+	// carried low, the muzzle points out to the side, where it is seen from behind
+	const aim = mix(turn - 0.55, yaw, Math.max(raise, over));
 	const forward: Point = [Math.sin(aim) * Math.cos(down), -Math.sin(down), Math.cos(aim) * Math.cos(down)];
 	const level = unit(cross(up, forward));
 	const high = cross(forward, level);
@@ -155,7 +156,7 @@ export default function holdGun(man: Man, pose: GunPose): GunInHands {
 	const x = add(add([0, 0, 0], level, Math.cos(roll)), high, -Math.sin(roll));
 	const y = add(add([0, 0, 0], high, Math.cos(roll)), level, Math.sin(roll));
 	const grip = add(add(add(chest,
-		right, mix(0.25, 0.19, raise) * scale),
+		right, mix(0.33, 0.19, raise) * scale),
 		up, mix(mix(-0.27, -0.07, raise), -0.14, over) * scale),
 		ahead, (mix(0.2, 0.22, raise) - kick * 0.025 - over * 0.02) * scale);
 

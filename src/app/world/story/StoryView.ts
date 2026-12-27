@@ -76,6 +76,7 @@ export default class StoryView {
 	private grip: {box: HTMLDivElement; done: HTMLDivElement} = null;
 	private again: HTMLButtonElement = null;
 	private health: {box: HTMLDivElement; fill: HTMLDivElement; text: HTMLSpanElement} = null;
+	private lastHp: number = 1;
 
 	/** Where a gun points: the middle of the picture */
 	private readonly aim = StoryView.box('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;padding:0;border-radius:50%;background:#fffc;box-shadow:0 0 0 1.5px #0009');
@@ -256,9 +257,15 @@ export default class StoryView {
 			this.health = {box, fill, text};
 		}
 
-		this.health.box.style.display = body ? 'block' : 'none';
+		this.health.box.style.display = body ? '' : 'none';
 
 		if (body) {
+			// hurt: it flashes once (#619)
+			if (body.hp < this.lastHp && this.health.box.getAnimations().length === 0) {
+				this.health.box.animate([{filter: 'brightness(2.6)', boxShadow: '0 0 12px 4px #ff3b30'}, {}], 350);
+			}
+
+			this.lastHp = body.hp;
 			this.health.fill.style.width = `${Math.ceil(body.hp * 100)}%`;
 			this.health.box.dataset.full = String(body.hp >= 1);
 			StoryView.write(this.health.text, `血量　${body.coat > 0 ? `雨衣 ${body.coat}` : '雨衣破了'}`);

@@ -29,7 +29,7 @@ test('a lane has concrete but no sidewalk, open country has neither', () => {
 	// In town the lane has a shoulder where no house stands
 	expect(covers(lane.yards, 40, 96)).toBe(true);
 	expect(covers(getPaving([road('residential', main.points)], row, [], 600, never).yards, 40, 96)).toBe(false);
-	expect(getPaving([main], [], [], 600, never)).toEqual({walks: [], yards: [], medians: []});
+	expect(getPaving([main], [], [], 600, never)).toEqual({walks: [], yards: [], tiled: [], medians: []});
 	expect(covers(getPaving([main], [], [], 600, always).walks, 40, 104)).toBe(true);
 });
 

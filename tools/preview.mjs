@@ -110,6 +110,8 @@ function flatTile(){const N=256,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)
 const varint=v=>{const o=[];while(v>127){o.push(v%128+128);v=Math.floor(v/128)}o.push(v);return o};
 const archive=(()=>{const {zxyToTileId}=R('pmtiles'),seen=new Map();for(const[a,b]of[[cx,cy],[54882,28049],[RV.x,RV.y]])for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)seen.set(zxyToTileId(16,a+i,b+j),[a+i,b+j]);
  for(const[a,b]of SITES)seen.set(zxyToTileId(14,a>>2,b>>2),[a>>2,b>>2,1]);
+ // and every real tile of TILES, wherever it lies
+ for(const f of process.env.TILES?fs.readdirSync(process.env.TILES):[]){const t=f.match(/^(\d+)_(\d+)\.pbf$/);if(t)seen.set(zxyToTileId(16,+t[1],+t[2]),[+t[1],+t[2]])}
  const list=[...seen].sort((a,b)=>a[0]-b[0]).map(([id,[x,y,isShops]])=>({id,data:isShops?shopTile(x,y):tile(x,y)}));let at=0;const offsets=list.map(e=>{const o=at;at+=e.data.length;return o});
  const dir=Buffer.from([...varint(list.length),...list.flatMap((e,i)=>varint(e.id-(i?list[i-1].id:0))),...list.flatMap(()=>[1]),...list.flatMap(e=>varint(e.data.length)),...offsets.flatMap(o=>varint(o+1))]);
  const head=Buffer.alloc(127),meta=Buffer.from('{}'),start=127+dir.length+2;head.write('PMTiles');head[7]=3;[127,dir.length,127+dir.length,2,start,0,start,at,list.length,list.length,list.length].forEach((v,i)=>head.writeBigUInt64LE(BigInt(v),8+i*8));

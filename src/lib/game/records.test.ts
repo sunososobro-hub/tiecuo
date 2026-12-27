@@ -47,7 +47,7 @@ describe('records (#545)', () => {
 		countStrike(records, 'rifle', true, true);
 		countStrike(records, 'worn_carbine', false, false);
 
-		expect(records).toEqual({kills: {rifle: 1}, shots: 3, shotHits: 2, hits: 3, bites: 0, heads: 0});
+		expect(records).toEqual({kills: {rifle: 1}, shots: 3, shotHits: 2, hits: 3, bites: 0, heads: 0, ran: 0, best: 0});
 		expect(describeAccuracy(records)).toBe('67%');
 	});
 
@@ -56,7 +56,7 @@ describe('records (#545)', () => {
 		countStrike(records, 'smg', true, true, true);
 		countThrough(records, 'smg', true, false);
 
-		expect(records).toEqual({kills: {smg: 2}, shots: 1, shotHits: 1, hits: 2, bites: 0, heads: 1});
+		expect(records).toEqual({kills: {smg: 2}, shots: 1, shotHits: 1, hits: 2, bites: 0, heads: 1, ran: 0, best: 0});
 	});
 
 	it('goes on when somebody new starts', () => {
@@ -70,7 +70,7 @@ describe('records (#545)', () => {
 		setAside(storage);
 		strike(storage, 'billhook', true, true);
 
-		expect(readRecords(storage.getItem(RecordsKey))).toEqual({kills: {billhook: 2}, shots: 0, shotHits: 0, hits: 2, bites: 1, heads: 0});
+		expect(readRecords(storage.getItem(RecordsKey))).toEqual({kills: {billhook: 2}, shots: 0, shotHits: 0, hits: 2, bites: 1, heads: 0, ran: 0, best: 0});
 	});
 
 	it('keeps those of ?debug apart', () => {
@@ -87,7 +87,7 @@ describe('records (#545)', () => {
 		}
 
 		expect(readRecords('{"kills":{"bat":2.7,"axe":5,"knife":-1},"shots":2,"shotHits":9}')).toEqual(
-			{kills: {bat: 2}, shots: 2, shotHits: 2, hits: 0, bites: 0, heads: 0}
+			{kills: {bat: 2}, shots: 2, shotHits: 2, hits: 0, bites: 0, heads: 0, ran: 0, best: 0}
 		);
 	});
 });

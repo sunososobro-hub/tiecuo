@@ -37,17 +37,20 @@ export const DebugDays = [1, 2, 3];
 export const FirstDebugDay = 2;
 const MaxDead = 20;
 
-/** Seconds into the story. Each day starts in the dark, the first one has no night */
+/** Seconds into the story: in the middle of the dark, or of the light hours. The first day is the start of the game */
 export function storyAt(dayNumber: number, night: boolean, day: number): number {
 	const start = (dayNumber - 1) * day;
+	const {duskShare, darkShare} = Tuning.game;
 
-	return start === 0 ? 0 : start + day * (night ? Tuning.game.nightShare / 3 : Tuning.game.nightShare + 0.02);
+	return start === 0 ? 0 : start + day * (night ? duskShare + darkShare / 2 : (1 + duskShare + darkShare) / 2);
 }
 
 export interface DebugStart {
 	day: number;
 	night: boolean;
 	arm: ArmKind | null;
+	/** Minutes of the clock asked for with &clock=18:00 (#534), or null */
+	clock: number | null;
 	/** How many of the dead stand there at once */
 	dead: number;
 }
@@ -57,11 +60,13 @@ export function readDebugStart(search: string): DebugStart {
 	const query = new URLSearchParams(search);
 	const day = Number(query.get('day'));
 	const dead = Math.floor(Number(query.get('dead')));
+	const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(query.get('clock') ?? '');
 
 	return {
 		day: DebugDays.includes(day) ? day : FirstDebugDay,
 		night: query.has('night') && query.get('night') !== '0',
 		arm: ArmKinds.find(kind => kind === query.get('arm')) ?? null,
+		clock: time ? Number(time[1]) * 60 + Number(time[2]) : null,
 		dead: dead > 0 ? Math.min(MaxDead, dead) : 0
 	};
 }

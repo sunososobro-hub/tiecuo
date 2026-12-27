@@ -7,6 +7,7 @@ import {createHealth, Health, MaxMedicine} from "./health";
 import {isDead, Survivor} from "./hunger";
 import {readWho, Who} from "./who";
 import {Stash} from "./stash";
+import {readTally, Tally} from "./records";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 import {Tuning} from "./tuning";
 import type {Body} from "./grapple";
@@ -42,6 +43,8 @@ export interface Game {
 	familyOwed?: number;
 	/** Seconds into the story */
 	story: number;
+	/** Who went down in this game (#546); games saved before it start from nothing */
+	tally?: Tally;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
 	savedAt: number;
 }
@@ -132,6 +135,7 @@ export function readGame(text: string | null): Game | null {
 		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
+		...(raw.tally ? {tally: readTally(raw.tally)} : {}),
 		story,
 		savedAt
 	};

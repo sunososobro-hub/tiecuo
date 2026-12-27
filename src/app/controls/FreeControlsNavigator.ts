@@ -346,6 +346,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.boomDistance = 0;
 	}
 
+	/** Something was run into that does not stop the vehicle (#546): 0 to 1 of the hardest shake */
+	public jolt(share: number): void {
+		if (this.rideCamera) {
+			this.rideCamera.shock = Math.max(this.rideCamera.shock, share);
+		}
+	}
+
 	/** Stands at (x, z) beside the vehicle, which stops where it is */
 	public getOut(x: number, z: number): void {
 		const {state} = this.ride;

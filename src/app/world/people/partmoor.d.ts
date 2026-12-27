@@ -185,6 +185,8 @@ interface PartmoorDriveState extends PartmoorPose {
 
 /** Trails the vehicle and shakes: `wide` in degrees, `x` to the side and `y` up in metres, `roll` in radians */
 interface PartmoorDriveCamera {
+	/** 0 to 1, how much of a hit is still shaking it */
+	shock: number;
 	heading: number;
 	wide: number;
 	x: number;

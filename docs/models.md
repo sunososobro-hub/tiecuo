@@ -2,14 +2,15 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 186 項；另有 18 款做好了還沒接。
+- 目前遊戲用到 226 項；另有 26 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
+- 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
+- 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
 - 圖鑑的中文名、大類、小類和音效清單也只寫在 `config.json`（`info`、`sounds`、`groups`，#453）：改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
-- 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
 
@@ -138,7 +139,7 @@
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
 | `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
-## 人、動作、手（10）
+## 人、動作、手（23）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -236,6 +237,44 @@
 | `pot_plastic` | 塑膠盆蕨 | `styles/modern/realistic/nature/pots/pot_plastic.glb` |
 | `foam_box` | 保麗龍箱盆栽 | `styles/modern/realistic/nature/pots/foam_box.glb` |
 
+## 汽車（中、遠兩級跟著換）（31）
+
+車身、輪子各一個代號。長寬和輪子位置還寫在 `src/lib/game/cars.ts`（#525），換尺寸不同的車要等那張。
+
+| 代號 | 是什麼 | 接哪個檔 |
+|---|---|---|
+| `ambulance` | 救護車車身 | `styles/modern/realistic/vehicles/cars/ambulance.glb` |
+| `bus_city` | 市區公車車身 | `styles/modern/realistic/vehicles/cars/bus_city.glb` |
+| `car_wheel_alloy` | 小客車輪子（鋁圈） | `styles/modern/realistic/vehicles/cars/car_wheel_alloy.glb` |
+| `car_wheel_cap` | 小客車輪子（鐵圈加蓋） | `styles/modern/realistic/vehicles/cars/car_wheel_cap.glb` |
+| `citycar_body` | 小型都會車車身 | `styles/modern/realistic/vehicles/cars/citycar_body.glb` |
+| `coach` | 遊覽車車身 | `styles/modern/realistic/vehicles/cars/coach.glb` |
+| `coupe_body` | 雙門跑車車身 | `styles/modern/realistic/vehicles/cars/coupe_body.glb` |
+| `fire_engine` | 消防車車身 | `styles/modern/realistic/vehicles/cars/fire_engine.glb` |
+| `hatchback_body` | 五門掀背車車身 | `styles/modern/realistic/vehicles/cars/hatchback_body.glb` |
+| `mpv` | 七人座車身 | `styles/modern/realistic/vehicles/cars/mpv.glb` |
+| `offroad_wheel` | 越野車輪子 | `styles/modern/realistic/vehicles/offroad_wheel.glb` |
+| `pickup_body` | 雙排座皮卡車身 | `styles/modern/realistic/vehicles/pickup_body.glb` |
+| `police_car` | 警車車身 | `styles/modern/realistic/vehicles/cars/police_car.glb` |
+| `sedan_90s_body` | 九〇年代老轎車車身 | `styles/modern/realistic/vehicles/cars/sedan_90s_body.glb` |
+| `sedan_body` | 四門轎車車身 | `styles/modern/realistic/vehicles/cars/sedan_body.glb` |
+| `service_wheel_dual` | 大車輪子（後，雙胎） | `styles/modern/realistic/vehicles/cars/service_wheel_dual.glb` |
+| `service_wheel_large` | 大車輪子（前，單胎） | `styles/modern/realistic/vehicles/cars/service_wheel_large.glb` |
+| `service_wheel_small` | 公務車輪子 | `styles/modern/realistic/vehicles/cars/service_wheel_small.glb` |
+| `suv_family` | 中型休旅車身 | `styles/modern/realistic/vehicles/cars/suv_family.glb` |
+| `suv_small` | 小型休旅車身 | `styles/modern/realistic/vehicles/cars/suv_small.glb` |
+| `suv_wheel` | 休旅車輪子 | `styles/modern/realistic/vehicles/cars/suv_wheel.glb` |
+| `taxi_estate` | 計程車車身（旅行車） | `styles/modern/realistic/vehicles/cars/taxi_estate.glb` |
+| `truck_box` | 3.5 噸箱型貨車 | `styles/modern/realistic/vehicles/cars/truck_box.glb` |
+| `truck_canvas` | 帆布篷小貨車 | `styles/modern/realistic/vehicles/cars/truck_canvas.glb` |
+| `truck_flatbed` | 平斗小貨車 | `styles/modern/realistic/vehicles/cars/truck_flatbed.glb` |
+| `truck_garbage` | 垃圾車 | `styles/modern/realistic/vehicles/cars/truck_garbage.glb` |
+| `truck_mixer` | 水泥預拌車 | `styles/modern/realistic/vehicles/cars/truck_mixer.glb` |
+| `truck_wheel` | 貨車輪子 | `styles/modern/realistic/vehicles/cars/truck_wheel.glb` |
+| `truck_wheel_small` | 小貨車輪子 | `styles/modern/realistic/vehicles/cars/truck_wheel_small.glb` |
+| `van_box` | 方頭廂型車車身 | `styles/modern/realistic/vehicles/cars/van_box.glb` |
+| `van_wheel` | 廂型車輪子 | `styles/modern/realistic/vehicles/cars/van_wheel.glb` |
+
 ## 燈（1）
 
 | 代號 | 是什麼 | 接哪個檔 |
@@ -274,6 +313,19 @@
 | `sealed_shopfront` | 封死店面 | `styles/modern/realistic/street/sealed_shopfront.glb` |
 | `military_backpack` | 軍用後背包 | `styles/modern/realistic/props/military_backpack.glb` |
 | `arm_bandage` | 手臂包紮帶 | `styles/modern/realistic/props/arm_bandage.glb` |
+
+## 做好了、還沒接進遊戲的河岸、側牆（#348）（8）
+
+| 代號 | 是什麼 | 接哪個檔 |
+|---|---|---|
+| `shell_plain` | 樓層側牆和後牆（側牆乾淨，髒污給遊戲畫） | `styles/taiwan/lowpoly/house_parts/walls/shell_plain.glb` |
+| `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
+| `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
+| `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |
+| `bank_sweep` | 一片長草（遠看用） | `styles/modern/realistic/nature/bank/bank_sweep.glb` |
+| `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
+| `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
+| `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
 
 ## 貼圖、介面圖、字型（#467）
 

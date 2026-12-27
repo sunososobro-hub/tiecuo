@@ -5,9 +5,14 @@ import {join} from 'path';
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
 jest.mock('~/resources/libraryTextures.json', () => ({default: {files: {'/textures/a.webp': 'base/a.webp'}}}));
-jest.mock('~/resources/modelSlots.json', () => ({default: {models: {thing: 'styles/b.bin', trafficLight: 'x.glb'}}}));
+jest.mock('~/resources/modelSlots.json', () => ({default: {models: {
+	thing: 'styles/b.bin', trafficLight: 'x.glb', car: 'styles/car.glb', lamp: jest.requireActual('~/resources/models.json').models.streetLamp.path,
+	palm: 'styles/palm.glb', palmFar: 'styles/palm_far.glb'
+}}}));
 jest.mock('~/resources/assetSlots.json', () => ({default: {assets: {wall: 'base/a.webp'}}}));
-jest.mock('~/resources/libraryFiles.json', () => ({default: {'styles/b.bin': '/library/b.bin'}}));
+jest.mock('~/resources/libraryFiles.json', () => ({default: {
+	'styles/b.bin': '/library/b.bin', 'styles/car.glb': '/library/car.glb', 'styles/car_far.glb': '/library/car_far.glb', 'styles/palm_far.glb': '/library/palm_far.glb'
+}}));
 
 const URL = 'https://models.jovenven.com/';
 const Ref = 'a'.repeat(40);
@@ -118,6 +123,67 @@ describe('ModelLibrary', () => {
 		await library.loadRemote('styles/b.bin');
 
 		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.bin`);
+	});
+
+	it('swaps the mid and far copies along with their model (#348)', async () => {
+		const lamp = jest.requireActual('~/resources/models.json').models.streetLamp.path;
+		const lampMid = lamp.replace('.glb', '_mid.glb');
+		const old = {
+			'styles/car.glb': 'car.glb', 'styles/car_mid.glb': 'car_mid.glb', 'styles/car_far.glb': 'car_far.glb',
+			[lamp]: 'lamp.glb', [lampMid]: 'lamp_mid.glb', 'styles/palm.glb': 'palm.glb', 'styles/palm_far.glb': 'palm_far.glb'
+		};
+		const start = async (models: Record<string, string>, files: Record<string, string>): Promise<() => string> => {
+			jest.resetModules();
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			library = require('~/app/world/ModelLibrary').default;
+
+			const asked = serve({'v/main.json': {files: {...old, ...files}}, 'v/tiecuo/config.json': {models}});
+
+			library.connect();
+			await library.ready;
+
+			return () => asked[asked.length - 1].replace(`${URL}o/`, '');
+		};
+
+		// nothing swapped: as always
+		let last = await start({car: 'styles/car.glb', lamp}, {});
+
+		await library.loadRemote('styles/car_far.glb');
+		expect(last()).toBe('car_far.glb');
+		await library.loadModel('streetLamp', 'mid');
+		expect(last()).toBe('lamp_mid.glb');
+		await library.loadModel('streetLamp', 'far');
+		expect(last()).toBe('lamp.glb');
+
+		// the new models have copies of their own
+		last = await start({car: 'new/van.glb', lamp: 'new/post.glb'}, {
+			'new/van.glb': 'van.glb', 'new/van_mid.glb': 'van_mid.glb', 'new/van_far.glb': 'van_far.glb',
+			'new/post.glb': 'post.glb', 'new/post_mid.glb': 'post_mid.glb'
+		});
+
+		for (const [path, file] of [['car', 'van'], ['car_mid', 'van_mid'], ['car_far', 'van_far']]) {
+			await library.loadRemote(`styles/${path}.glb`, true);
+			expect(last()).toBe(`${file}.glb`);
+		}
+
+		await library.loadModel('streetLamp', 'mid');
+		expect(last()).toBe('post_mid.glb');
+
+		// the new models have none: the new one itself, never the old one's copy
+		last = await start({car: 'new/van.glb', lamp: 'new/post.glb', palm: 'new/van.glb'}, {'new/van.glb': 'van.glb', 'new/post.glb': 'post.glb'});
+
+		for (const path of ['styles/car_mid.glb', 'styles/car_far.glb']) {
+			await library.loadRemote(path, true);
+			expect(last()).toBe('van.glb');
+		}
+
+		await library.loadModel('streetLamp', 'mid');
+		expect(last()).toBe('post.glb');
+
+		// a copy with a code name of its own is swapped by that name only
+		await library.loadRemote('styles/palm_far.glb');
+		expect(last()).toBe('palm_far.glb');
+		expect(errors).not.toHaveBeenCalled();
 	});
 
 	it('takes size and sockets from the swapped model entry', async () => {

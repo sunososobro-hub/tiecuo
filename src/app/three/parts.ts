@@ -11,6 +11,7 @@ import createShutters from "~/app/three/shutters";
 import createStreetLights from "~/app/three/streetLights";
 import createLandmarks from "~/app/three/landmarks";
 import createBodycam from "~/app/three/bodycam";
+import createMist from "~/app/three/mist";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
@@ -85,6 +86,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createShutters,
 	createStreetLights,
 	createLandmarks,
+	createMist,
 	// last: it bends all that was drawn before
 	createBodycam
 ];

@@ -131,6 +131,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
 	private landing: {x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number} = null;
+	/** Told once when the landing is over: whether the person stands there */
+	private onLanded: (isStanding: boolean) => void = null;
+	/** Water around the landing, where nobody is put down */
+	private isLandingWater: (x: number, z: number) => boolean = null;
 	/** Seen from behind the shoulder; V looks through the person's own eyes */
 	public isThirdPerson: boolean = true;
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
@@ -214,6 +218,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return;
 		}
 
+		this.endLanding(false);
 		this.stopBobbing();
 		this.endRide();
 
@@ -235,12 +240,29 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Stands at a place that may be far away. The person lands there when the map around it is loaded */
 	public walkTo(x: number, z: number, yaw: number = 0): void {
+		// going elsewhere before having landed: that one is over
+		this.endLanding(true);
 		this.endRide();
 		this.boom.set(0, 0, 0);
 		this.velocity.set(0, 0, 0);
 		this.syncWithState({x, z, pitch: LandingPitch, yaw, distance: LandingDistance});
 		this.landing = {x, z, waited: 0, atHome: false, maxWait: MaxLandingWait, ready: 0, tries: 0};
 		this.walkState = 'landing';
+	}
+
+	/** After walkTo or walkToLink: comes back when the person stands there, or false when there was no room */
+	public waitForLanding(isWater: (x: number, z: number) => boolean = null): Promise<boolean> {
+		this.isLandingWater = isWater;
+
+		return new Promise(resolve => this.onLanded = resolve);
+	}
+
+	private endLanding(isStanding: boolean): void {
+		const onLanded = this.onLanded;
+
+		this.onLanded = null;
+		this.isLandingWater = null;
+		onLanded?.(isStanding);
 	}
 
 	/** Moves the walking person to the street at this point, at once. Stays put where there is no room */
@@ -522,14 +544,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		// Nowhere to stand: the player picks the spot
-		if (!this.standAt(x, z)) {
+		const isStanding = this.standAt(x, z);
+
+		if (!isStanding) {
 			this.walkState = 'placing';
 		}
+
+		this.endLanding(isStanding);
 	}
 
 	/** Puts the person on the ground at this point, or next to the house that is there */
 	private standAt(x: number, z: number): boolean {
-		const spot = this.collision.findOutdoors(x, z, (px, pz) => this.getGroundHeight(px, pz), BodyRadius);
+		const spot = this.collision.findOutdoors(x, z, (px, pz) => (
+			this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
+		), BodyRadius);
 
 		if (!spot) {
 			return false;

@@ -72,12 +72,16 @@ class Menu {
 
 	public report(part: 'textures' | 'engine' | 'people', share: number): void {
 		this.loaded[part] = share;
+		this.tell();
+	}
 
+	private tell(): void {
 		for (const listener of this.listeners) {
 			listener(this.progress);
 		}
 	}
 
+	/** Told of every step of the progress, and when a game was chosen */
 	public listen(listener: (progress: number) => void): () => void {
 		this.listeners.add(listener);
 		listener(this.progress);
@@ -92,6 +96,7 @@ class Menu {
 		this.who = start.who ?? null;
 		this.mode = start.mode ?? 'zombie';
 		this.start = start;
+		this.tell();
 	}
 
 	/** What was chosen, handed out once */

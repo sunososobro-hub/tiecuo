@@ -28,6 +28,8 @@ import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
+import {updateRecords} from "../records";
+import {countBite, countStrike} from "../../lib/game/records";
 import {FirstVersion} from "../firstVersion";
 import {
 	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
@@ -654,6 +656,7 @@ export default class PeopleSystem extends System {
 
 		if (bite) {
 			controls.playFight(['bitten']);
+			updateRecords(countBite);
 			const [title, text] = {
 				coat: ['咬在雨衣上', '雨衣擋住了。快拉開距離。'],
 				torn: ['雨衣被咬破了', '下一口就咬到肉了。'],
@@ -920,14 +923,18 @@ export default class PeopleSystem extends System {
 		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 
+		const weapon = this.held ?? 'hand';
+
 		if (!blow.hit) {
+			updateRecords(records => countStrike(records, weapon, false, false));
 			return;
 		}
 
 		this.bleed(blow.hit, x, z, scale);
 		// the head only counts for a gun looked along
 		const isHeadShot = !holder && isGun(this.held) && controls.isFirstPerson && this.isAtHead(blow.hit, scale);
-		const isDown = this.outbreak.strike(blow.hit, this.held ?? 'hand', x, z, scale, isHeadShot);
+		const isDown = this.outbreak.strike(blow.hit, weapon, x, z, scale, isHeadShot);
+		updateRecords(records => countStrike(records, weapon, true, isDown));
 		this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
 
 		if (holder) {

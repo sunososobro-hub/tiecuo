@@ -4,7 +4,8 @@ import type {GroundInfo} from "~/app/three/ThreeRenderSystem";
 
 export default interface UIActions {
 	updateRenderGraph: () => void;
-	goToLatLon: (lat: number, lon: number) => void;
+	/** Stands there, or says in a sentence why not */
+	goToLatLon: (lat: number, lon: number) => Promise<string | null>;
 	goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number) => void;
 	lookAtNorth: () => void;
 	walkToLatLon: (lat: number, lon: number) => void;

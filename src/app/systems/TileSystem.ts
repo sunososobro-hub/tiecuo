@@ -15,7 +15,17 @@ import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
-import {measure} from "~/app/three/timing";
+import {countEvent, measure} from "~/app/three/timing";
+import {savesMemory} from "~/app/three/engineChoice";
+import startRecord from "~/app/startRecord";
+
+/**
+ * How far the map is loaded, and how many tiles are kept, also behind the camera. One tile of Taipei takes twelve megabytes
+ * and as much again on the graphics card: with those of a computer a phone would need over two gigabytes (#593)
+ */
+const MapReach = startRecord.isLight ? {meters: 1500, tiles: 20} :
+	savesMemory ? {meters: 2500, tiles: 36} :
+		{meters: 8000, tiles: Config.MaxConcurrentTiles};
 
 interface QueueItem {
 	position: Vec2;
@@ -180,7 +190,11 @@ export default class TileSystem extends System {
 		}
 
 		this.removeCulledTiles();
-		measure('收圖磚', () => this.arrived.shift()?.());
+
+		if (this.arrived.length > 0) {
+			countEvent('收圖磚');
+			measure('收圖磚', () => this.arrived.shift()());
+		}
 	}
 
 	private updateTiles(): void {
@@ -191,11 +205,12 @@ export default class TileSystem extends System {
 			this.cameraFrustum.fov !== camera.effectiveFov ||
 			this.cameraFrustum.aspect !== camera.aspect
 		) {
-			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, 8000);
+			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, MapReach.meters);
 			this.cameraFrustum.updateViewSpaceVertices();
 		}
 
 		const worldSpaceFrustum = this.cameraFrustum.toSpace(camera.matrix);
+		// the nearest come first
 		const frustumTiles = this.getTilesInFrustum(worldSpaceFrustum, camera.position);
 
 		for (const tile of this.tiles.values()) {
@@ -204,7 +219,7 @@ export default class TileSystem extends System {
 
 		this.queue.length = 0;
 
-		for (const tilePosition of frustumTiles) {
+		for (const tilePosition of savesMemory ? frustumTiles.slice(0, MapReach.tiles) : frustumTiles) {
 			if (!this.getTile(tilePosition.x, tilePosition.y)) {
 				this.addTile(tilePosition.x, tilePosition.y);
 				continue;
@@ -366,7 +381,7 @@ export default class TileSystem extends System {
 			return b.distance - a.distance;
 		});
 
-		const tilesToRemove = Math.min(tileList.length, this.tiles.size - Config.MaxConcurrentTiles);
+		const tilesToRemove = Math.min(tileList.length, this.tiles.size - MapReach.tiles);
 
 		for (let i = 0; i < tilesToRemove; i++) {
 			this.removeTile(tileList[i].tile.x, tileList[i].tile.y);

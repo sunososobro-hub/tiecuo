@@ -5,7 +5,7 @@ import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedR
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
 import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
-import Places from "./Places";
+import Places, {getPageSize} from "./Places";
 import {GroundLayout, GroundRing, Nobody, packGround} from "./vertexPacking";
 import TilePages, {Ground, Lot} from "./TilePages";
 import {findTriangle} from "./groundSample";
@@ -291,4 +291,12 @@ describe('the pages of the ground', () => {
 		pages.remove(second);
 		expect(scene.children.length).toBe(0);
 	});
+});
+
+test('a phone leaves less room in the pages of the ground', () => {
+	// a computer: as it always was
+	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 262144, 300000]);
+	expect([getPageSize(0, 300, true), getPageSize(4096, 300, true), getPageSize(12288, 300, true)]).toEqual([4096, 4096, 12288]);
+	expect(getPageSize(1e6, 300, true)).toBe(65536);
+	expect(getPageSize(0, 90000, true)).toBe(90000);
 });

@@ -30,3 +30,8 @@
 		opacity: 0.75;
 	}
 }
+
+// between the kills and the row of round buttons (#573)
+:global(html.phone-hud) .title {
+	max-width: calc(100vw - 390px);
+}

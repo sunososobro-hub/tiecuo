@@ -6,6 +6,10 @@ import FullscreenItem from "./FullscreenItem";
 import devTools from "~/app/ui/devTools";
 import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
+import {getRecords} from "~/app/records";
+import {countKills} from "~/lib/game/records";
+
+const KillsEvery = 500;
 
 /** One round button at the upper right; settings, about and a place to go to are inside it (#180, #542) */
 const NavPanel: React.FC<{
@@ -18,10 +22,18 @@ const NavPanel: React.FC<{
 	}
 ) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const [kills, setKills] = useState(() => countKills(getRecords()));
 	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
 
 	// what is played is chosen on the home page, after this has been drawn
 	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
+
+	// a phone shows the number itself (#573)
+	useEffect(() => {
+		const timer = setInterval(() => setKills(countKills(getRecords())), KillsEvery);
+
+		return () => clearInterval(timer);
+	}, []);
 
 	const open = (name: string): void => {
 		setActiveModalWindow(name);
@@ -31,12 +43,13 @@ const NavPanel: React.FC<{
 	return (
 		<div className={styles.nav}>
 			{hasRecords && <button
-				className={styles.nav__icon}
+				className={`${styles.nav__icon} ${styles.nav__records}`}
 				aria-label='戰績'
 				aria-expanded={activeModalWindow === 'records'}
 				onClick={(): void => open(activeModalWindow === 'records' ? '' : 'records')}
 			>
 				<IoTrophyOutline size={24}/>
+				<span className={styles.nav__kills}>擊殺 {kills}</span>
 			</button>}
 			<button
 				className={styles.nav__icon}

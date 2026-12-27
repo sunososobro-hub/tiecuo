@@ -112,3 +112,40 @@
 		color: #fff !important;
 	}
 }
+
+.nav__kills {
+	display: none;
+}
+
+// A phone (#573): the gear ends the row of PhoneHud.scss, the kills are alone at the upper left
+:global(html.phone-hud) {
+	.nav {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(12px + env(safe-area-inset-right));
+	}
+
+	.nav__icon {
+		border: 1.5px solid rgba(255, 255, 255, 0.45);
+		background: rgba(12, 12, 14, 0.42);
+		color: rgba(255, 255, 255, 0.92);
+	}
+
+	.nav__records {
+		position: fixed;
+		top: calc(8px + env(safe-area-inset-top));
+		left: calc(12px + env(safe-area-inset-left));
+		width: auto;
+		margin: 0;
+		padding: 0 14px;
+		font-size: 15px;
+		font-weight: 700;
+
+		svg {
+			display: none;
+		}
+	}
+
+	.nav__kills {
+		display: inline;
+	}
+}

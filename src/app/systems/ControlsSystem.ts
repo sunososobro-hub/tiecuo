@@ -10,6 +10,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
+import type {DriveInput} from "~/lib/game/phoneControls";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
@@ -501,6 +502,22 @@ export default class ControlsSystem extends System {
 
 	public toggleThirdPerson(): void {
 		this.freeNavigator?.toggleThirdPerson();
+	}
+
+	/** The pedals and arrows of a phone (#573); null when there are none */
+	public setPads(pads: DriveInput | null): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.pads = pads;
+		}
+	}
+
+	/** The left thumb is on the picture, or its run goes on by itself */
+	public get isStickUsed(): boolean {
+		return this.freeNavigator?.isStickUsed ?? false;
+	}
+
+	public get isCrouchToggled(): boolean {
+		return this.freeNavigator?.isCrouchToggled ?? false;
 	}
 
 	public setCrouchToggled(value: boolean): void {

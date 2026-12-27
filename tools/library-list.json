@@ -314,6 +314,8 @@
 		"base/sfx/fight/fight_bitten.wav": "cb8d3c287fe33706fb5541027af67eb6c1b0b02b.wav",
 		"base/sfx/fight/fight_empty.wav": "880b810e656fe66532e14af8ccf501f715c30d28.wav",
 		"base/sfx/fight/fight_fall.wav": "816d1a27a931baac395f183eef5feceb58ee16b0.wav",
+		"base/sfx/fight/fight_hit_body.wav": "09f0b3da65eb4a4ed67bfed50b0affc4e83afccf.wav",
+		"base/sfx/fight/fight_hit_head.wav": "80e3f8ff2a1d47ad4494395aeda575d6235aafad.wav",
 		"base/sfx/fight/fight_load.wav": "1eb056a748e85afa87463fab23abde977da65920.wav",
 		"base/sfx/fight/fight_rifle.wav": "10cc7401ef01e79342739b8ca102057b0c9b30d2.wav",
 		"base/sfx/fight/fight_shot.wav": "80b4e9649d520cf4db1fbd93e63f9126fe701ad9.wav",

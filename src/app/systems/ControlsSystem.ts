@@ -349,6 +349,10 @@ export default class ControlsSystem extends System {
 		this.walkSounds.fight(names);
 	}
 
+	public playReload(seconds: number): void {
+		this.walkSounds.reload(seconds);
+	}
+
 	public playRifleCock(): void {
 		this.walkSounds.cock();
 	}

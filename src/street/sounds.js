@@ -1,7 +1,7 @@
 // What the street sounds like: the player's steps and the air around them, through partmoor's `sound`.
 // The files come from meshmoor's base/sfx (made from the numbers here by tools/export_sounds.mjs: change one, make them again).
 // In /street/ a file that has not arrived, or cannot, is made on the spot instead. The map gives `load`, which has a copy of each file for that.
-const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '2400e4092c5a19b365051a7b2c9d5daeb156a4c0';
+const LIBRARY = 'https://models.jovenven.com/', SFX_COMMIT = '8d6f139a02ad58fd53065538b046f568ee8cd4f3';
 const STRIDE = .75;      // metres per step when walking
 const GROUND = {          // each kind of floor: how a step on it sounds
 	road: {from: 2400, to: 320, seconds: .09, volume: .34},
@@ -17,6 +17,9 @@ export const FIGHT = {
 	fall: [['tone', {from: 90, to: 35, seconds: .28, volume: .6, after: .5}], ['noise', {from: 700, to: 90, seconds: .3, volume: .35, after: .5}]],
 	shot: [['noise', {from: 7000, to: 250, seconds: .35, volume: 1}], ['tone', {type: 'square', from: 180, to: 40, seconds: .12, volume: .5}], ['noise', {from: 900, to: 120, attack: .03, seconds: .9, volume: .18, after: .12}]],
 	rifle: [['noise', {from: 9000, to: 200, seconds: .45, volume: .85}], ['tone', {type: 'square', from: 140, to: 32, seconds: .16, volume: .45}], ['noise', {from: 700, to: 90, attack: .04, seconds: 1.7, volume: .26, after: .14}]],
+	// a bullet going into a body (dull) and into a skull (a sharp crack first), never the blade of `slash` (#556)
+	hit_body: [['tone', {from: 190, to: 55, seconds: .11, volume: .7}], ['noise', {from: 1100, to: 180, seconds: .09, volume: .6}], ['noise', {type: 'bandpass', from: 700, to: 250, q: 2, seconds: .12, volume: .35, after: .03}]],
+	hit_head: [['noise', {type: 'bandpass', from: 3800, to: 2200, q: 1.4, seconds: .045, volume: 1}], ['tone', {type: 'square', from: 900, to: 220, seconds: .04, volume: .25}], ['noise', {type: 'bandpass', from: 2400, to: 500, q: 1.2, seconds: .1, volume: .55, after: .035}], ['tone', {from: 160, to: 60, seconds: .09, volume: .4, after: .035}]],
 	load: [['noise', {type: 'bandpass', from: 2600, to: 1500, q: 3, seconds: .05, volume: .5}], ['noise', {type: 'bandpass', from: 1700, to: 3200, q: 3, seconds: .06, volume: .6, after: .17}], ['tone', {from: 320, to: 140, seconds: .05, volume: .3, after: .17}]],
 	empty: [['tone', {type: 'square', from: 1900, to: 1400, seconds: .025, volume: .12}]],
 	bitten: [['noise', {type: 'bandpass', from: 900, to: 300, q: 2, attack: .02, seconds: .3, volume: .6}], ['tone', {type: 'sawtooth', from: 130, to: 70, seconds: .35, volume: .25}]]
@@ -92,9 +95,19 @@ export function gunSounds(name, indoors) {
 	return {indoor: name === 'rifle' && indoors ? 'rifle_indoor' : null, casing: name === 'rifle' ? .55 : .4};
 }
 
+/** No two shots or bullets landing sound quite alike: a little higher or lower, louder or softer each time */
+export function takeOf(name) {
+	return ['shot', 'rifle', 'hit_body', 'hit_head'].includes(name) ? {pitch: .08, volume: .9 + Math.random() * .15} : {};
+}
+
+/** What is heard of a magazine being changed (#550), for `seconds`: out, in, then the slide. [seconds from now, sound] */
+export function reloadSounds(seconds) {
+	return [[0, 'load'], [seconds * .5, 'load'], [Math.max(0, seconds - .35), 'rifle_cock']];
+}
+
 /** The sounds of one blow that was really thrown. `landed` is what the crowd's `hit` gave back: null for a miss */
 export function blowSounds(weapon, shot, landed) {
-	const hit = landed ? [weapon === '菜刀' || weapon === '柴刀' || shot ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
+	const hit = landed ? [shot ? 'hit_body' : weapon === '菜刀' || weapon === '柴刀' ? 'slash' : 'thud', ...(landed.felled ? ['fall'] : [])] : [];
 	return [shot ? weapon === '步槍' || weapon === '舊卡賓槍' ? 'rifle' : 'shot' : 'swing', ...hit];
 }
 
@@ -193,7 +206,7 @@ export function createStreetSounds(load) {
 		/** silences the wind until the next update */
 		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
 		/** one of FIGHT, at the player's own hands */
-		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
+		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`, takeOf(name)); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** one of DOORS, or a recorded door */
 		door(name) { if (sound.has(name)) sound.play(name); else if (!load) for (const [make, numbers] of DOORS[name] ?? []) sound[make](numbers); },
 		/** a recorded sound at the player's own place */

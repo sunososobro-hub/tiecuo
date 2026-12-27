@@ -846,7 +846,7 @@ export default class PeopleSystem extends System {
 		this.reload = startReload(getHeld(this.arms, this.choice), this.rounds);
 
 		if (this.reload) {
-			controls.playFight(['load']);
+			controls.playReload(this.reload.left);
 		}
 	}
 
@@ -920,12 +920,12 @@ export default class PeopleSystem extends System {
 
 		this.swings++;
 		controls.pushFightFov();
-		controls.playFight(blow.sounds);
 		this.outbreak.noise(blow.noise, x, z);
 
 		const weapon = this.held ?? 'hand';
 
 		if (!blow.hit) {
+			controls.playFight(blow.sounds);
 			updateRecords(records => countStrike(records, weapon, false, false));
 			return;
 		}
@@ -933,6 +933,8 @@ export default class PeopleSystem extends System {
 		this.bleed(blow.hit, x, z, scale);
 		// the head only counts for a gun looked along
 		const isHeadShot = !holder && isGun(this.held) && controls.isFirstPerson && this.isAtHead(blow.hit, scale);
+		// a skull sounds sharper than a body
+		controls.playFight(isHeadShot ? blow.sounds.map(name => name === 'hit_body' ? 'hit_head' : name) : blow.sounds);
 		const isDown = this.outbreak.strike(blow.hit, weapon, x, z, scale, isHeadShot);
 		updateRecords(records => countStrike(records, weapon, true, isDown));
 		this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');

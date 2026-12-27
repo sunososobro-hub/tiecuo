@@ -191,16 +191,12 @@ class App {
 			}
 		});
 
-<<<<<<< HEAD
-		FrameMeter.update(frameStart);
-=======
 		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
 			startRecord.reach('遊戲中');
 			startRecord.play(deltaTime);
 		}
 
-		this.frameMeter?.update(frameStart);
->>>>>>> origin/main
+		FrameMeter.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

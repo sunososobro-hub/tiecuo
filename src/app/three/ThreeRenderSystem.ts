@@ -1,6 +1,7 @@
 import '../../../partmoor/budget.js';
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -971,7 +972,7 @@ export default class ThreeRenderSystem extends System {
 	private updateInterior(tile: Tile, meshes: TileMeshes): void {
 		if (meshes.interior) {
 			meshes.group.remove(meshes.interior);
-			meshes.interior.geometry.dispose();
+			letGo(meshes.interior);
 		}
 
 		meshes.interiorSource = tile.interiorMesh ?? null;
@@ -999,7 +1000,9 @@ export default class ThreeRenderSystem extends System {
 		this.tiles.delete(tile);
 		this.freeTile(tile, meshes);
 
-		meshes.interior?.geometry.dispose();
+		if (meshes.interior) {
+			letGo(meshes.interior);
+		}
 
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
@@ -1008,7 +1011,7 @@ export default class ThreeRenderSystem extends System {
 		this.builtUp.remove(tile);
 
 		if (houses) {
-			houses.geometry.dispose();
+			letGo(houses);
 		}
 
 		for (const {pages, lot} of ground) {
@@ -1138,7 +1141,7 @@ export default class ThreeRenderSystem extends System {
 		if (!entry.stand || entry.standModel !== model) {
 			if (entry.stand) {
 				this.scene.remove(entry.stand);
-				entry.stand.geometry.dispose();
+				letGo(entry.stand);
 			}
 
 			entry.stand = new THREE.Mesh(createInstanceGeometry(model, entry.structure, instanceCount), entry.mesh.material);
@@ -1169,7 +1172,7 @@ export default class ThreeRenderSystem extends System {
 		await this.warmup.prepare(entry.mesh);
 
 		if (this.instances.get(object) !== entry) {
-			entry.mesh.geometry.dispose();
+			letGo(entry.mesh);
 			return;
 		}
 
@@ -1180,7 +1183,7 @@ export default class ThreeRenderSystem extends System {
 	private show(entry: InstanceMesh): void {
 		if (entry.previous) {
 			this.scene.remove(entry.previous);
-			entry.previous.geometry.dispose();
+			letGo(entry.previous);
 			entry.previous = null;
 		}
 

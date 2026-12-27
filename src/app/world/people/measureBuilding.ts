@@ -27,33 +27,39 @@ export default function measureBuilding(
 	scale: number,
 	textureIds?: Uint8Array
 ): BuildingSize {
-	const box = {minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity};
+	let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 	let steelArea = 0;
 	let area = 0;
 	let bottom = Infinity;
 	let top = -Infinity;
 	let lowestTop = Infinity;
 
+	// a whole tile is measured in one frame: no array for every triangle (#617)
 	for (let v = start; v + 3 <= start + size; v += 3) {
-		const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.subarray(v * 3, v * 3 + 9);
+		const at = v * 3;
+		const ax = positions[at], ay = positions[at + 1], az = positions[at + 2];
+		const bx = positions[at + 3], by = positions[at + 4], bz = positions[at + 5];
+		const cx = positions[at + 6], cy = positions[at + 7], cz = positions[at + 8];
 
 		// walls seen from above have no area, so only the roof counts
 		const flat = Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
 		const isSteel = textureIds?.[v] === ExtrudedTextures.RoofMetal;
 
-		box.minX = Math.min(box.minX, ax, bx, cx);
-		box.maxX = Math.max(box.maxX, ax, bx, cx);
-		box.minZ = Math.min(box.minZ, az, bz, cz);
-		box.maxZ = Math.max(box.maxZ, az, bz, cz);
+		minX = Math.min(minX, ax, bx, cx);
+		maxX = Math.max(maxX, ax, bx, cx);
+		minZ = Math.min(minZ, az, bz, cz);
+		maxZ = Math.max(maxZ, az, bz, cz);
 
 		// the corrugated steel on top of a house is not a floor to live on
 		if (isSteel) {
 			steelArea += flat;
 		} else {
+			const highest = Math.max(ay, by, cy);
+
 			area += flat;
 			bottom = Math.min(bottom, ay, by, cy);
-			top = Math.max(top, ay, by, cy);
-			lowestTop = Math.min(lowestTop, Math.max(ay, by, cy));
+			top = Math.max(top, highest);
+			lowestTop = Math.min(lowestTop, highest);
 		}
 	}
 
@@ -62,5 +68,5 @@ export default function measureBuilding(
 	const height = top > base ? (top - base) / scale : 0;
 
 	// the concrete roof is still there under the steel one: the same ground must not count twice
-	return {...box, area: Math.max(area, steelArea) / scale ** 2, levels: Math.max(1, Math.round(height / LevelHeight))};
+	return {minX, maxX, minZ, maxZ, area: Math.max(area, steelArea) / scale ** 2, levels: Math.max(1, Math.round(height / LevelHeight))};
 }

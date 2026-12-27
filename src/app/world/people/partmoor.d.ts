@@ -154,7 +154,7 @@ interface PartmoorVehicleSpec {
 		bounce?: number; scrape?: number; twist?: number; settle?: number; jolt?: number;
 	};
 	/** The camera's weight */
-	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number};
+	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number; look?: number; buzz?: number};
 }
 
 /** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */
@@ -191,6 +191,9 @@ interface PartmoorDriveCamera {
 	wide: number;
 	x: number;
 	y: number;
+	/** radians to add to the heading for the driver's own eyes, and metres up for the engine's shake */
+	look: number;
+	buzz: number;
 	roll: number;
 }
 

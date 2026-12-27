@@ -8,6 +8,8 @@ import ModalPar from "~/app/ui/components/ModalPanel/ModalPar";
 import ModalParAnchor from "~/app/ui/components/ModalPanel/ModalParAnchor";
 import ModalButton from "~/app/ui/components/ModalButton";
 import VersionTree from "./VersionTree";
+import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
+import {canFly} from "~/app/firstVersion";
 
 const RepositoryURL = 'https://github.com/sunososobro-hub/tiecuo';
 const OriginalURL = 'https://github.com/StrandedKitty/streets-gl';
@@ -16,7 +18,7 @@ const Key: React.FC<{text: string}> = ({text}) => {
 	return <kbd className={styles.keyboardKey}>{text}</kbd>;
 };
 
-const KeysConfig: {keys: JSX.Element; desc: string}[] = [
+const FlightKeys: {keys: JSX.Element; desc: string}[] = [
 	{
 		keys: <><Key text='W'/> <Key text='A'/> <Key text='S'/> <Key text='D'/></>,
 		desc: '往看的方向飛'
@@ -40,6 +42,24 @@ const KeysConfig: {keys: JSX.Element; desc: string}[] = [
 		desc: '藏起所有按鈕'
 	}
 ];
+
+const WalkKeys: typeof FlightKeys = [
+	{
+		keys: <><Key text='W'/> <Key text='A'/> <Key text='S'/> <Key text='D'/>，<Key text='Shift'/></>,
+		desc: '走路 / 跑'
+	}, {
+		keys: <>點一下畫面，<Key text='Esc'/> 放開</>,
+		desc: '用滑鼠轉頭'
+	}, {
+		keys: <><Key text='C'/> / <Key text='V'/></>,
+		desc: '蹲下 / 換視角'
+	}, {
+		keys: <><Key text='E'/> / <Key text='Q'/></>,
+		desc: '開門 / 上下車'
+	}
+];
+
+const KeysConfig = canFly ? FlightKeys : WalkKeys;
 
 const InfoModalPanel: React.FC<{
 	onClose: () => void;
@@ -91,6 +111,11 @@ const InfoModalPanel: React.FC<{
 						))
 					}
 				</div>
+			</ModalCategory>
+		</ModalCategoryContainer>
+		<ModalCategoryContainer>
+			<ModalCategory label={'地圖資料'}>
+				<ModalPar><Credits/></ModalPar>
 			</ModalCategory>
 		</ModalCategoryContainer>
 	</ModalPanel>;

@@ -1,4 +1,4 @@
-import {createRadio, DefaultRadioChoice, readRadioChoice, roundOrder} from "./radio";
+import {createRadio, DefaultRadioChoice, getRadioGain, nextStop, readRadioChoice, roundOrder} from "./radio";
 import {RadioSongs} from "./radioSongs";
 
 const songs = [100, 150, 200, 120, 80].map((seconds, i) => ({seconds, name: `song${i}`}));
@@ -66,9 +66,25 @@ it('begins the next song when one is skipped, and goes on from there', () => {
 it('keeps what the player chose', () => {
 	expect(readRadioChoice(null)).toEqual(DefaultRadioChoice);
 	expect(readRadioChoice('not json')).toEqual(DefaultRadioChoice);
-	expect(readRadioChoice('{"volume":7}')).toEqual(DefaultRadioChoice);
-	expect(readRadioChoice(JSON.stringify({isOn: false, volume: 0.4}))).toEqual({isOn: false, volume: 0.4});
-	expect(readRadioChoice('{"isOn":false,"volume":0}')).toEqual({isOn: false, volume: 0});
+	expect(readRadioChoice('{"knob":7}')).toEqual(DefaultRadioChoice);
+	expect(readRadioChoice(JSON.stringify({isOn: false, knob: 0.4}))).toEqual({isOn: false, knob: 0.4});
+	expect(readRadioChoice('{"isOn":false,"knob":0}')).toEqual({isOn: false, knob: 0});
+});
+
+it('is louder than before for all but those who had set it themselves (#597)', () => {
+	const gain = (kept: string): number => getRadioGain(readRadioChoice(kept).knob);
+
+	expect(gain('{"isOn":true,"volume":1}')).toBeGreaterThan(0.22 * 2);
+	expect(gain('{"isOn":true,"volume":0.5}')).toBeCloseTo(0.11);
+	expect(gain('{"isOn":true,"volume":0}')).toBe(0);
+	expect(getRadioGain(1)).toBeGreaterThan(gain(null) * 1.5);
+});
+
+it('goes round quiet, middle and loud with the button in the car', () => {
+	expect(nextStop(0.45)).toBe(DefaultRadioChoice.knob);
+	expect(nextStop(DefaultRadioChoice.knob)).toBe(1);
+	expect(nextStop(1)).toBe(0.45);
+	expect(nextStop(0.6)).toBe(DefaultRadioChoice.knob);
 });
 
 it('has 23 songs, each file once', () => {

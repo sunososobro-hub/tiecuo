@@ -68,9 +68,9 @@ export default class PhoneHudSystem extends System {
 		document.body.append(this.root);
 		Partmoor.guardTouch([this.root], {during: 'walking'});
 
-		// a tap anywhere puts the list away, after the button under it was heard
+		// a tap anywhere puts the list away, after the button under it was heard; the volume (P) may take several
 		window.addEventListener('pointerup', e => {
-			if (this.isMoreOpen && !(e.target as Element).closest?.('[data-phone=more]')) {
+			if (this.isMoreOpen && !(e.target as Element).closest?.('[data-phone=more], [data-action=P]')) {
 				setTimeout(() => this.openMore(false));
 			}
 		}, true);

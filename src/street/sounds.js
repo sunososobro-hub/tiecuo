@@ -213,16 +213,25 @@ let micWanted = false;
 /** The body camera's microphone on the chest (#403): everything squeezed together and the highs gone */
 export function setBodycamMic(on) { micWanted = !!on; }
 
-/** Puts a filter and a squeeze of its own behind everything partmoor plays, once, and turns them as wanted */
-function createMic(sound) {
-	let low = null, squeeze = null, on = false;
+/** Loudest a sample may leave the game: a crash used to come out above 1, where a speaker crackles (#597) */
+const CEILING = .97, KNEE = .7, ROOM = 4;
+/** As it is up to KNEE, then bent towards CEILING, for samples of up to ROOM */
+export const roundOff = x => Math.sign(x) * (Math.abs(x) <= KNEE ? Math.abs(x) : KNEE + (CEILING - KNEE) * Math.tanh((Math.abs(x) - KNEE) / (CEILING - KNEE)));
+
+/** Puts a filter, a squeeze of its own and a last stop against crackling behind everything partmoor plays, once, and turns them as wanted.
+    自己寫 最後一關防破音：partmoor 的 `sound` 最後的壓縮器擋不住瞬間的尖峰 */
+export function createMic(sound) {
+	let low = null, squeeze = null, on = null;
 	return () => {
-		if (!sound.out || !low && !micWanted || low && on === micWanted) return;
+		if (!sound.out || on === micWanted) return;
 		if (!low) {
-			const context = sound.context;
+			const context = sound.context, shrink = context.createGain(), top = context.createWaveShaper();
 			low = context.createBiquadFilter(); low.type = 'lowpass';
 			squeeze = context.createDynamicsCompressor();
-			sound.out.disconnect(); sound.out.connect(low); low.connect(squeeze); squeeze.connect(context.destination);
+			// a shaper knows only -1 to 1
+			shrink.gain.value = 1 / ROOM;
+			top.curve = Float32Array.from({length: 8193}, (_, i) => roundOff((i / 4096 - 1) * ROOM));
+			sound.out.disconnect(); sound.out.connect(low); low.connect(squeeze); squeeze.connect(shrink); shrink.connect(top); top.connect(context.destination);
 		}
 		on = micWanted;
 		low.frequency.value = on ? 3800 : 20000;

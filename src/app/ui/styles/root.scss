@@ -40,3 +40,13 @@
 		color: inherit;
 	}
 }
+
+// The first version shows only the gear (app/firstVersion.ts). Keys still work; on a phone the action buttons stay, nothing works without them
+:global(html.minimal-hud .game-status),
+:global(html.minimal-hud .game-details),
+:global(html.minimal-hud .walk-mute),
+:global(html.minimal-hud .walk-stamp),
+:global(html.minimal-hud [data-ride]),
+:global(html.minimal-hud [data-dock='computer']) {
+	display: none !important;
+}

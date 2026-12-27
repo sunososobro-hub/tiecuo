@@ -28,6 +28,7 @@ import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
+import {FirstVersion} from "../firstVersion";
 import {
 	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
 } from "../../lib/game/debug";
@@ -1386,7 +1387,7 @@ export default class PeopleSystem extends System {
 					keepAlive(this.survivor, this.health, step);
 				}
 
-				passTime(this.survivor, step, DAY);
+				passTime(this.survivor, step, DAY, !FirstVersion.noHunger);
 				this.feed(step);
 				this.fighter.update(step);
 

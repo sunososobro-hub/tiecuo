@@ -94,6 +94,7 @@ function createStamp(): HTMLElement {
 
 	stamp.style.cssText = 'position:fixed;top:34%;right:12px;z-index:1;pointer-events:none;' +
 		'font:12px/1.4 monospace;color:#fff;text-align:right;white-space:pre;text-shadow:0 0 3px #000;';
+	stamp.className = 'walk-stamp';
 	stamp.hidden = true;
 	document.body.appendChild(stamp);
 

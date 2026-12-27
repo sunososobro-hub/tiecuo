@@ -1,3 +1,4 @@
+import {canFly} from "../firstVersion";
 import {pickMode} from "~/app/three/pickMode";
 import ControlsNavigator from "./ControlsNavigator";
 import Vec3 from "~/lib/math/Vec3";
@@ -841,6 +842,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	private updateVelocity(deltaTime: number): void {
 		const isWalking = this.walkState === 'walking';
+
+		// while the place to stand is being loaded or picked, the keys do not fly either
+		if (!isWalking && !canFly) {
+			this.velocity.set(0, 0, 0);
+			return;
+		}
+
 		const forward = MathUtils.polarToCartesian(this.yaw, isWalking ? 0 : -this.pitch);
 		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
 		const [stickX, stickY] = this.getStick();

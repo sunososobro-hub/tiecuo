@@ -1,9 +1,29 @@
-import React from "react";
+import React, {useContext, useEffect, useState} from "react";
+import {useRecoilValue} from "recoil";
+import {AtomsContext} from "~/app/ui/UI";
+import {isHudHidden} from "~/app/firstVersion";
 import Panel from "~/app/ui/components/Panel";
 import styles from './LegalAttributionPanel.scss';
 
+/** OpenStreetMap lets the credit fold away after five seconds; it stays in 關於 */
+const CreditSeconds = 6;
+
 const LegalAttribution: React.FC = () => {
-	return <Panel className={styles.attributionPanel}>
+	const atoms = useContext(AtomsContext);
+	const isLoaded = useRecoilValue(atoms.resourcesLoadingProgress) >= 1;
+	const [isGone, setGone] = useState(false);
+
+	useEffect(() => {
+		if (!isHudHidden || !isLoaded) {
+			return;
+		}
+
+		const timer = window.setTimeout(() => setGone(true), CreditSeconds * 1000);
+
+		return () => window.clearTimeout(timer);
+	}, [isLoaded]);
+
+	return isGone ? null : <Panel className={styles.attributionPanel}>
 		© <a href={'https://www.openstreetmap.org/copyright'} target={'_blank'}>OpenStreetMap</a>
 		{' '}
 		© <a href={'https://docs.overturemaps.org/attribution/'} target={'_blank'}>Overture Maps</a>

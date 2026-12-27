@@ -6,6 +6,7 @@ import {readGame, SaveKey} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu from "../menu/menuState";
+import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import System from "../System";
 import SceneSystem from './SceneSystem';
@@ -179,7 +180,8 @@ export default class ControlsSystem extends System {
 	private openLink(state: ControlsState): void {
 		this.state = state;
 
-		if (state.distance > MaxStreetLinkDistance || new URLSearchParams(window.location.search).has('fly')) {
+		// without flying, a link from high up stands one at the place it looks at
+		if (canFly && (state.distance > MaxStreetLinkDistance || new URLSearchParams(window.location.search).has('fly'))) {
 			this.updatePositionFromState(state);
 			return;
 		}
@@ -202,6 +204,11 @@ export default class ControlsSystem extends System {
 	}
 
 	public setLatLon(lat: number, lon: number): void {
+		if (!canFly) {
+			this.walkToLatLon(lat, lon);
+			return;
+		}
+
 		const position = MathUtils.degrees2meters(lat, lon);
 
 		this.state.x = position.x;
@@ -214,6 +221,11 @@ export default class ControlsSystem extends System {
 	}
 
 	public setState(lat: number, lon: number, pitch: number, yaw: number, distance: number): void {
+		if (!canFly) {
+			this.walkToLatLon(lat, lon);
+			return;
+		}
+
 		const position = MathUtils.degrees2meters(lat, lon);
 
 		this.state.x = position.x;
@@ -355,6 +367,10 @@ export default class ControlsSystem extends System {
 	}
 
 	public toggleWalk(): void {
+		if (!canFly) {
+			return;
+		}
+
 		if (!this.isFlying) {
 			this.toggleFlight();
 		}
@@ -442,7 +458,7 @@ export default class ControlsSystem extends System {
 
 	/** Switches between flying and the map mode, where the ground is dragged with the mouse */
 	public toggleFlight(): void {
-		if (!this.activeNavigator) {
+		if (!canFly || !this.activeNavigator) {
 			return;
 		}
 

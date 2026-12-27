@@ -7,8 +7,9 @@ import parseGLB, {GLBImage, GLBPart, GLBGeometry} from "~/app/objects/models/par
 // The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes
 
 const File = 'styles/modern/realistic/vehicles/offroad_cockpit.glb';
-/** Where the driver's eyes are in the model, metres: left, up, forward. 估 */
-const Eye = new THREE.Vector3(0.36, 1.5, -0.42);
+/** Where the driver's eyes are in the model, metres: left, up, forward. Far enough back and low enough that the dials and the wheel
+ * are in view at the usual 40° (#569) */
+const Eye = new THREE.Vector3(0.36, 1.43, -0.65);
 /** The middle of the steering wheel in the model, and how far it turns at full lock, radians */
 const Wheel = new THREE.Vector3(0.36, 1.115, 0.075);
 const WheelTurn = 2.2;

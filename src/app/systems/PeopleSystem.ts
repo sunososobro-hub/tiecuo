@@ -37,6 +37,8 @@ import {updateRecords} from "../records";
 import {addDown, countBite, countRunOver, countStrike, countTally, countThrough, createTally, Records} from "../../lib/game/records";
 import {findRunOver, getRunSpeed, RunStreak} from "../vehicles/runOver";
 import gameHud from "../gameHud";
+import {createTutorial, passTutorial, Tutorial} from "../../lib/game/tutorial";
+import TutorialHud from "../world/story/TutorialHud";
 import {isPhone} from "../three/engineChoice";
 import {FirstVersion} from "../firstVersion";
 import {
@@ -165,6 +167,8 @@ const AimSlack = 0.1;
 const TouchSlack = 0.03;
 /** 手機按住射這麼久才開始瞄準，秒：點一下不會一拉一放 */
 const TouchAimAfter = 0.12;
+/** Set once the first game's lesson has been done or skipped (#575) */
+const LessonKey = 'lesson';
 /** 估：衝鋒槍一發最多穿過幾隻、打多遠（公尺）；打中和沒打中各多引來幾隻 */
 const BurstThrough = 2;
 const BurstReach = 40;
@@ -274,6 +278,8 @@ export default class PeopleSystem extends System {
 	private readonly rounds: Rounds = {};
 	/** The magazine being changed, or null (#550) */
 	private reload: Reload = null;
+	/** The first game's lesson (#575); null when it is not being given */
+	private lesson: {state: Tutorial; hud: TutorialHud; at: {x: number; z: number}; swings: number; felled: number} = null;
 	/** Health, raincoat and those that have hold (#543) */
 	private readonly grapple = createGrapple();
 	/** The player's body on its way down from a scooter, and seconds until the next thump is heard */
@@ -578,6 +584,10 @@ export default class PeopleSystem extends System {
 				}
 			};
 			this.story = this.createStory(this.saved?.story);
+
+			if (!this.saved && hasDead(Menu.mode) && getGameStorage().getItem(LessonKey) === null) {
+				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};
+			}
 
 			if (!this.saved && hasDead(Menu.mode) && !OnlyGun) {
 				armNewcomer(this.arms, this.rounds);
@@ -1076,6 +1086,42 @@ export default class PeopleSystem extends System {
 			isNear: true, isOnlyGun: Boolean(OnlyGun), canAim: canAimWith(this.held), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
+	}
+
+	/** Walk, then hold fire (#575). It waits while one is held or at the wheel */
+	private updateLesson(x: number, z: number, scale: number, seconds: number): void {
+		const lesson = this.lesson;
+
+		if (!lesson) {
+			return;
+		}
+
+		const {tally} = gameHud;
+		const felled = tally.shot + tally.ran;
+
+		if (isDead(this.survivor) || isHeld(this.grapple) || this.systemManager.getSystem(ControlsSystem).isBusy) {
+			lesson.hud.hide();
+			lesson.at = null;
+			return;
+		}
+
+		const walked = lesson.at ? Math.hypot(x - lesson.at.x, z - lesson.at.z) / scale : 0;
+		const rounds = lesson.at ? this.swings - lesson.swings : 0;
+		const downs = lesson.at ? felled - lesson.felled : 0;
+		Object.assign(lesson, {at: {x, z}, swings: this.swings, felled});
+
+		if (passTutorial(lesson.state, seconds, walked, rounds, downs) === 'done') {
+			this.endLesson();
+		} else {
+			lesson.hud.show(lesson.state);
+		}
+	}
+
+	/** Done or skipped: not again */
+	private endLesson(): void {
+		getGameStorage().setItem(LessonKey, '1');
+		this.lesson?.hud.destroy();
+		this.lesson = null;
 	}
 
 	/** How far the magazine being changed has got, 0 to 1; null when there is none */
@@ -2111,6 +2157,7 @@ export default class PeopleSystem extends System {
 				this.updateBurst(x, z, scale, step);
 				this.updateReload(step);
 				this.updateFight(x, z, scale);
+				this.updateLesson(x, z, scale, step);
 				this.updateHome(x, z, scale);
 				this.settle(scale, step);
 				this.updateSearch(x, z, scale);
@@ -2136,6 +2183,7 @@ export default class PeopleSystem extends System {
 				letGo(this.trigger);
 				this.updateAim(step);
 				this.view.hideStatus();
+				this.lesson?.hud.hide();
 				this.view.showNight(false, false);
 				this.offer = null;
 			}
@@ -2194,6 +2242,7 @@ export default class PeopleSystem extends System {
 			this.cast?.begin();
 			this.offer = null;
 			this.view.hide();
+			this.lesson?.hud.hide();
 		}
 
 		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(),

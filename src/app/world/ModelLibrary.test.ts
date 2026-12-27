@@ -121,4 +121,21 @@ describe('ModelLibrary', () => {
 		expect([box.min.x, box.max.y]).toEqual([-1, 5]);
 		expect(library.getSockets('trafficLight')).toEqual({top: [[0, 5, 0, 0]]});
 	});
+
+	it('swaps a sound by its code, and ignores the names and groups beside it', async () => {
+		const swapped = serve({
+			'v/main.json': {files: {'base/sfx/fight/fight_shot.wav': 'old.wav', 'base/sfx/new.wav': 'new.wav'}},
+			'v/tiecuo/config.json': {
+				models: {thing: 'styles/b.bin'},
+				groups: ['音效'],
+				info: {thing: {zh: '東西', group: '其他', sub: '其他'}},
+				sounds: {fight_shot: {file: 'base/sfx/new.wav', zh: '手槍', group: '音效', sub: '槍'}}
+			}
+		});
+
+		library.connect();
+		await library.loadRemote('base/sfx/fight/fight_shot.wav', true);
+
+		expect(swapped[swapped.length - 1]).toBe(`${URL}o/new.wav`);
+	});
 });

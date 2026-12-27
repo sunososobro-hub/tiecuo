@@ -509,7 +509,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		const isStill = this.isMotionReduced;
-		const [shakeX, shakeY] = isStill ? [0, 0] : [rideCamera.x * scale, rideCamera.y * scale];
+		// from the seat one looks into the bend and feels the engine (#569)
+		const inSeat = !this.isThirdPerson && !isStill;
+		const [shakeX, shakeY] = isStill ? [0, 0] : [rideCamera.x * scale, (rideCamera.y + (inSeat ? rideCamera.buzz : 0)) * scale];
 		const share = (this.isThirdPerson ? 1 : OwnEyesWide) * (this.camera.aspect < 1 ? UprightWide : 1);
 		// in quarters of a degree: every other width means new shadow maps
 		this.rideWide = isStill ? 0 : Math.round(rideCamera.wide * share * 4) / 4;
@@ -525,7 +527,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		// from behind it trails the turn; the driver's own head does not
-		this.rideYaw = getForwardYaw(this.isThirdPerson && !isStill ? rideCamera.heading : state.heading) + this.rideLook;
+		const facing = state.heading + (inSeat ? rideCamera.look : 0);
+		this.rideYaw = getForwardYaw(this.isThirdPerson && !isStill ? rideCamera.heading : facing) + this.rideLook;
 		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
 		this.rideYaw = this.yaw;
 

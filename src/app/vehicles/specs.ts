@@ -21,7 +21,7 @@ const Feels: Record<'low' | 'tall' | 'truck' | 'bus' | 'scooter', Feel> = {
 };
 
 /** The picture gets this much wider at full speed, degrees from top to bottom: from about 66 to 84 from side to side. It trails the turn too */
-const Camera: VehicleSpec['camera'] = {wide: 14, lag: 0.24, maxLag: 0.5, shake: 0.28, shakeSpeed: 11, shakeSeconds: 0.45};
+const Camera: VehicleSpec['camera'] = {wide: 14, lag: 0.24, maxLag: 0.5, shake: 0.28, shakeSpeed: 11, shakeSeconds: 0.45, look: 0.16, buzz: 0.004};
 const HeavyCamera: VehicleSpec['camera'] = {...Camera, wide: 10, lag: 0.32};
 
 const Scooter: VehicleSpec = {

@@ -99,7 +99,11 @@ export default class RideSystem extends System {
 	private isMarking: boolean = false;
 	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
-	private readonly radio: CarRadio = new CarRadio(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
+	private readonly radio: CarRadio = new CarRadio(() => {
+		const graph = this.systemManager.getSystem(ControlsSystem).soundGraph;
+		// the radio is inside the car with the player: not dulled
+		return graph && {context: graph.context, out: graph.direct};
+	});
 
 	public postInit(): void {
 	}
@@ -318,6 +322,7 @@ export default class RideSystem extends System {
 					this.sounds.shot('crash_guardrail', 0, 0.3 + Math.min(0.3, fast * 0.02), 1.25 + Math.random() * 0.25);
 				} else {
 					this.sounds.shot(isHeavy ? 'crash_heavy' : 'crash_guardrail');
+					this.sounds.buzz('crash');
 				}
 			}
 

@@ -1,4 +1,4 @@
-import {crashSound, EngineState, stepEngine, stepScooterMix, stepGearedMix} from "./engineSound";
+import {cabinMuffle, crashSound, EngineState, stepEngine, stepScooterMix, stepGearedMix, rideBuzz} from "./engineSound";
 
 const run = (state: EngineState, speed: number, throttle: number, seconds: number): EngineState => {
 	for (let t = 0; t < seconds; t += 0.1) {
@@ -100,4 +100,17 @@ it('gives small cars and trucks different gearing and audio pitch', () => {
 	for (const mix of [car, truck]) {
 		expect(mix.idleGain ** 2 + mix.driveGain ** 2).toBeLessThanOrEqual(1);
 	}
+});
+
+test('the world is dulled from inside a car or truck, not on a scooter', () => {
+	expect(cabinMuffle('car')).toBeGreaterThan(0);
+	expect(cabinMuffle('truck')).toBeLessThan(1);
+	expect(cabinMuffle('scooter')).toBe(0);
+});
+
+it('shakes the phone for a motorcycle only, and not when muted', () => {
+	expect(rideBuzz('scooter', 'start', false)).toEqual([40, 60, 90]);
+	expect(rideBuzz('scooter', 'crash', false)).toEqual([160]);
+	expect(rideBuzz('car', 'crash', false)).toBeNull();
+	expect(rideBuzz('scooter', 'crash', true)).toBeNull();
 });

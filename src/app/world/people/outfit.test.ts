@@ -13,10 +13,10 @@ test('the outfit goes with the bones of a taller wearer', () => {
 	expect(fitted.position[1]).toBeCloseTo(1.6 * 1.1, 4);
 });
 
-test('hands and face stay, the trunk is covered', () => {
+test('the face stays, hands and trunk are covered', () => {
 	const face = [0, 1.6, 0.1, 0.01, 1.6, 0.1, 0, 1.61, 0.1];
 
-	expect(coverBody(mesh(8, face), bones(1)).indices.length).toBe(3);
+	expect(coverBody(mesh(8, face), bones(1)).indices.length).toBe(0);
 	expect(coverBody(mesh(2, face), bones(1)).indices.length).toBe(3);
 	expect(coverBody(mesh(1, face), bones(1)).indices.length).toBe(0);
 });

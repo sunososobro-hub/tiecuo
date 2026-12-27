@@ -6,7 +6,6 @@ type Mesh = PartmoorPerson['mesh'];
 type Bones = PartmoorPerson['bones'];
 
 const Head = 2;
-const Hands = [8, 14];
 
 export function fitOutfit(mesh: Mesh, from: Bones, to: Bones, weight: number): Mesh {
 	const tall = to[Head].at[1] / from[Head].at[1];
@@ -30,23 +29,21 @@ export function fitOutfit(mesh: Mesh, from: Bones, to: Bones, weight: number): M
 	return {...mesh, position};
 }
 
-/** Only hands, neck and face stay: the rest is under the coat, in the boots or in the helmet */
+/** Only neck and face stay: the rest is under the coat, in the gloves, the boots or the helmet */
 export function coverBody(mesh: Mesh, bones: Bones): Mesh {
 	const [, neck, front] = bones[Head].at;
 	const tall = neck / 1.515;
 	const shown = (v: number): boolean => {
 		let head = 0;
-		let hand = 0;
 
 		for (let k = v * 4; k < v * 4 + 4; k++) {
 			head += mesh.joints[k] === Head ? mesh.weights[k] : 0;
-			hand += Hands.includes(mesh.joints[k]) ? mesh.weights[k] : 0;
 		}
 
 		const y = mesh.position[v * 3 + 1];
 		const z = mesh.position[v * 3 + 2];
 
-		return hand > 127 || head > 127 && (y < neck + 0.04 * tall || y < neck + 0.165 * tall && z > front - 0.01);
+		return head > 127 && (y < neck + 0.04 * tall || y < neck + 0.165 * tall && z > front - 0.01);
 	};
 	const indices: number[] = [];
 

@@ -9,7 +9,7 @@ import {GunKind} from "~/lib/game/guns";
 /** Which of the hand models */
 export type HandShape = 'open' | 'grip' | 'trigger' | 'support';
 
-const Hands = 'styles/modern/realistic/characters/hands_human';
+const Hands = 'styles/modern/realistic/characters/hands_glove_work';
 export const HandFiles: Record<HandShape, string> = {
 	open: `${Hands}.glb`, grip: `${Hands}_grip.glb`, trigger: `${Hands}_trigger.glb`, support: `${Hands}_support.glb`
 };

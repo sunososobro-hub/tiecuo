@@ -3,7 +3,8 @@
 // so the same run does for a page that stays upright (SIZE=390x844) and one that lies (SIZE=844x390).
 //   PHONE=1 MENU=1 SIZE=390x844 GPU=webgl AT=25.034,121.56325 MESHMOOR=../meshmoor PLAY=tools/phone-touch.play.js node tools/preview.mjs <folder>
 const cdp=await p.context().newCDPSession(p),size=p.viewportSize(),upright=size.height>size.width,W=Math.max(size.width,size.height),H=Math.min(size.width,size.height);
-let lies=!upright;const at=([x,y],id=0)=>lies?{x,y,id}:{x:H-y,y:x,id};
+// how the picture lies in the page: not turned, or with its left edge at the top (left) or the bottom (right)
+let lies=!upright,side='left';const at=([x,y],id=0)=>lies?{x,y,id}:side==='left'?{x:H-y,y:x,id}:{x:y,y:W-x,id};
 const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
 // the app's own actions, among what its panels were given
 const state=()=>p.evaluate(()=>{if(!window.gameActions)for(const e of document.querySelectorAll('*')){const k=Object.keys(e).find(k=>k.startsWith('__reactContainer$'));const todo=k?[e[k]]:[];while(todo.length&&!window.gameActions){const f=todo.pop();if(!f)continue;const v=f.memoizedProps?.value;if(v&&typeof v.getControlsStateHash==='function')window.gameActions=v;todo.push(f.sibling,f.child)}}
@@ -11,7 +12,7 @@ const state=()=>p.evaluate(()=>{if(!window.gameActions)for(const e of document.q
 const drag=async(from,to,{hold=0,steps=6,during}={})=>{await send('touchStart',[at(from)]);for(let i=1;i<=steps;i++){await send('touchMove',[at(from.map((v,k)=>v+(to[k]-v)*i/steps))]);await p.waitForTimeout(60)}await p.waitForTimeout(hold);const seen=during&&await during();await send('touchEnd',[]);await p.waitForTimeout(1500);return seen};
 const tap=async to=>{await send('touchStart',[at(to)]);await p.waitForTimeout(80);await send('touchEnd',[]);await p.waitForTimeout(1200)};
 // where something is for the player
-const where=async s=>{const b=await p.locator(s).first().boundingBox();const c=[b.x+b.width/2,b.y+b.height/2];return lies?c:[c[1],H-c[0]]};
+const where=async s=>{const b=await p.locator(s).first().boundingBox();const c=[b.x+b.width/2,b.y+b.height/2];return lies?c:side==='left'?[c[1],H-c[0]]:[W-c[1],c[0]]};
 const say=(name,ok,...more)=>{console.log(ok?'OK ':'BAD',name,...more.map(v=>JSON.stringify(v)));if(!ok)process.exitCode=1};
 const turnBetween=(a,b)=>((b-a+540)%360)-180;
 if(process.env.MODE==='飆車')await p.waitForFunction(()=>document.querySelector('[data-mode]')?.dataset.mode==='drive',null,{timeout:120000});
@@ -40,8 +41,9 @@ const top0=await scroller(),mid=await where('div:text-is("按住射")');await dr
 await p.locator(slider).evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(500);
 const v0=await p.locator(slider).inputValue(),b=await p.locator(slider).boundingBox(),long=lies?b.width:b.height,c=await where(slider);await drag([c[0]+long/2-10,c[1]],[c[0]-long/4,c[1]],{steps:10});const v1=await p.locator(slider).inputValue();say('the slider follows the finger',Math.abs(v1-25)<=10,v0,v1);await shot('slider');
 if(upright){const mark=await p.evaluate(()=>window.mark=Math.random());
- const round=p.getByRole('button',{name:'轉過來'});await round.evaluate(e=>e.scrollIntoView({block:'center'}));await round.evaluate(e=>e.click());await p.waitForTimeout(2500);await shot('other-side');say('turned round',(await state()).turned==='right');await round.evaluate(e=>e.click());await p.waitForTimeout(1000);
- await tap(await where('[aria-label=選單]'));
+ const round=async to=>{await p.getByRole('button',{name:'轉過來'}).evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(300);await tap(await where('button:text-is("轉過來")'));side=to;await p.waitForTimeout(1500);say('turned round',(await state()).turned===to)};
+ await round('right');await shot('other-side');await tap(await where('[aria-label=選單]'));const r0=await state();await drag([W*.55,H*.4],[W*.55+100,H*.4]);const r1=await state();say('looks right on the other side too',turnBetween(r0.yaw,r1.yaw)>10,r0.yaw,r1.yaw);
+ await tap(await where('[aria-label=選單]'));await tap(await where('button:text-is("設定")'));await round('left');await tap(await where('[aria-label=選單]'));
  await p.setViewportSize({width:size.height,height:size.width});await p.waitForTimeout(6000);lies=true;await shot('really-turned');const s=await state();say('really turned: not turned twice',s.turned==='no'&&s.inner[0]===W,s);
  await drag([W*.55,H*.4],[W*.55+100,H*.4]);const t=await state();say('and still looks right',turnBetween(s.yaw,t.yaw)>10,s.yaw,t.yaw);
  await p.setViewportSize(size);await p.waitForTimeout(4000);lies=false;await shot('upright-again');const u=await state();say('upright again',u.turned==='left'&&u.inner[0]===W&&await p.evaluate(()=>window.mark)===mark,u)}

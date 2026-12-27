@@ -1,4 +1,4 @@
-import {canFullscreen, createTurnGate, goSideways, isFullscreen, isPhone, leaveFullscreen} from "./sideways";
+import {canFullscreen, goSideways, isFullscreen, isPhone, leaveFullscreen} from "./sideways";
 
 const createPage = (): any => {
 	const page: any = {fullscreenElement: null, documentElement: {}};
@@ -54,39 +54,9 @@ describe('into the full screen and sideways', () => {
 	});
 });
 
-describe('asking to turn the phone', () => {
-	beforeEach(() => jest.useFakeTimers());
-	afterEach(() => jest.useRealTimers());
-
-	it('says nothing when it is sideways already, or turned by the browser in time', () => {
-		const asked = jest.fn();
-		const gate = createTurnGate(500, asked);
-
-		gate.update(false);
-		gate.update(true);
-		jest.advanceTimersByTime(300);
-		gate.update(false);
-		jest.advanceTimersByTime(1000);
-		expect(asked).not.toHaveBeenCalled();
-	});
-
-	it('comes when turned upright in the middle of the game and goes at once', () => {
-		const asked = jest.fn();
-		const gate = createTurnGate(500, asked);
-
-		gate.update(true);
-		jest.advanceTimersByTime(400);
-		gate.update(true);
-		jest.advanceTimersByTime(100);
-		expect(asked.mock.calls).toEqual([[true]]);
-		gate.update(false);
-		expect(asked.mock.calls).toEqual([[true], [false]]);
-	});
-
-	it('is for phones only', () => {
-		expect(isPhone(true, {width: 360, height: 780})).toBe(true);
-		expect(isPhone(true, {width: 844, height: 390})).toBe(true);
-		expect(isPhone(true, {width: 820, height: 1180})).toBe(false);
-		expect(isPhone(false, {width: 500, height: 400})).toBe(false);
-	});
+it('is for phones only', () => {
+	expect(isPhone(true, {width: 360, height: 780})).toBe(true);
+	expect(isPhone(true, {width: 844, height: 390})).toBe(true);
+	expect(isPhone(true, {width: 820, height: 1180})).toBe(false);
+	expect(isPhone(false, {width: 500, height: 400})).toBe(false);
 });

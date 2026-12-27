@@ -300,7 +300,7 @@ const MenuScreen: React.FC = () => {
 				地圖 © OpenStreetMap 貢獻者
 			</a>
 		</div>}
-		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>jovenven 夜市</a>}
+		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>

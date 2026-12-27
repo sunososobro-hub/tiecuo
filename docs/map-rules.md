@@ -293,7 +293,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 店家和公共建築
 
-圖上標了店家、銀行、車站等的點，擺 meshmoor 的整棟建築（#243），全台都有。改前改後：`docs/shots/243-before-after.jpg`、`docs/shots/243-kinds.jpg`。
+圖上標了店家、銀行、車站等的點，擺 meshmoor 的整棟建築（#243），全台都有。改前改後：`docs/shots/243-before-after.jpg`、`docs/shots/243-kinds.jpg`。便利商店、加油站、速食店換色（#578，左前右後）：`docs/shots/578-stores.jpg`。
 
 | 規則 | 現在的值 |
 |---|---|

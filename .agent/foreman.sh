@@ -25,13 +25,15 @@ fi
 [ "$used" -lt $DAY_CAP ] || brake="24 小時已開工 $used 個，到上限 $DAY_CAP"
 fails=$(jq '[.workflow_runs[]|select(.status=="completed" and .conclusion!="cancelled")][:3]|map(select(.conclusion!="success"))|length' <<<"$runs")
 [ "$fails" -lt 3 ] || brake="部署連三次失敗，先修再派"
-# 技術、行銷、法律每週固定一張：七天內沒開過就提醒
-weekly=""
-for d in 技術 行銷 法律; do
-  last=$(gh api -X GET "$R/issues" -f labels=$d -f state=all -f sort=created -f per_page=1 --jq '.[0].created_at // "2000-01-01T00:00:00Z"')
-  [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 604800 ] || weekly="$weekly$d "
-done
-out=$(jq -rn --arg weekly "$weekly" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
+# 技術、行銷、法律每天各一張：早上 9 點後，今天還沒開、上一張也關了，才提醒
+daily=""
+if [ "$hour" -ge 9 ]; then
+  for d in 技術 行銷 法律; do
+    last=$(gh api -X GET "$R/issues" -f labels=$d -f state=all -f sort=created -f per_page=1 --jq '.[0]|"\(.state // "closed") \(.created_at // "2000-01-01T00:00:00Z")"')
+    [ "${last%% *}" = open ] || [ "$(TZ=Asia/Taipei date -d "${last#* }" +%F)" = "$(TZ=Asia/Taipei date +%F)" ] || daily="$daily$d "
+  done
+fi
+out=$(jq -rn --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
   def has($l): any(.labels[]; .name==$l);
   def age: now-(.updated_at|fromdate);
   def line: "#\(.number) [\([.labels[].name]|join(","))] \(.title)（\((age/60)|floor) 分前有動靜）";
@@ -53,8 +55,8 @@ out=$(jq -rn --arg weekly "$weekly" --arg brake "$brake" --arg used "$used/$DAY_
   "2 上線 \(lamp(($bad|length)==0)) \(if ($bad|length)==0 then "最近一次成功" else $bad[0] end)",
   "3 卡住 \(lamp(($stuck+$pr|length)==0)) \($stuck+$pr|length) 張", ($stuck[]|"   單 "+line), ($pr[]|"   PR "+line),
   "4 派工 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)、排隊 \($next|length)、這輪可再派 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
-  "5 補單 \(lamp(($low|not) and $weekly=="")) \(if $low then "排隊快空了，要補" else "不用補" end)\(if $weekly=="" then "" else "；這週還沒開：\($weekly)" end)",
-  (if ($bad+$stuck+$pr|length)==0 and ($low|not) and $weekly=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP" else "結論 GO：處理上面 🟡 的步驟" end)')
+  "5 補單 \(lamp(($low|not) and $daily=="")) \(if $low then "排隊快空了，要補" else "不用補" end)\(if $daily=="" then "" else "；今天還沒開：\($daily)" end)",
+  (if ($bad+$stuck+$pr|length)==0 and ($low|not) and $daily=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP" else "結論 GO：處理上面 🟡 的步驟" end)')
 echo "$out"
 # 6 記錄：改寫 #551 底下同一則留言，只留最近 12 次
 LOG=8114098048

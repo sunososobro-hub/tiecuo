@@ -123,6 +123,8 @@ export default class PerfRecord {
 	private textures: number = 0;
 	private gpuMs: number = 0;
 	private gpuCount: number = 0;
+	/** Milliseconds of the graphics card by what it draws, over the frames that were measured */
+	private gpuParts: Map<string, number> = new Map();
 	private ownMs: number = 0;
 	private ownFrames: number = 0;
 
@@ -138,6 +140,7 @@ export default class PerfRecord {
 		this.seconds = [];
 		this.byState = [];
 		this.hitches = [];
+		this.gpuParts.clear();
 		this.ownMs = this.ownFrames = 0;
 	}
 
@@ -262,6 +265,11 @@ export default class PerfRecord {
 	public gpu(ms: number): void {
 		this.gpuMs += ms;
 		++this.gpuCount;
+	}
+
+	/** How much of that went into one kind of picture: the shadows, the town, an effect. Call it for every one of them in a measured frame */
+	public gpuPart(name: string, ms: number): void {
+		this.gpuParts.set(name, (this.gpuParts.get(name) ?? 0) + ms);
 	}
 
 	private static indexOf(names: string[], name: string): number {
@@ -393,6 +401,9 @@ export default class PerfRecord {
 
 		out.push('', `【總結】${Math.round(all.ms / 1000)} 秒：${this.say(all)}`,
 			`程式每幀（ms）：${this.list(this.names, all.parts.map(ms => ms / all.frames), 1) || '-'}`,
+			...(this.gpuParts.size > 0 && all.gpuCount > 0 ? [`顯卡每幀（ms）：${this.list(
+				[...this.gpuParts.keys()], [...this.gpuParts.values()].map(ms => ms / all.gpuCount), 1
+			) || '-'}`] : []),
 			`期間新增：${[`著色器 ${all.shaders}`, ...this.eventNames.map((name, i) => `${name} ${all.events[i] || 0}`)].join('、')}`,
 			`量測本身：每幀 ${this.ownTime.toFixed(3)} ms`,
 			`判斷：${this.verdict}`);

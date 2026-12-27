@@ -98,6 +98,22 @@ test('only the ten slowest are listed and only ten minutes of rows', () => {
 	expect(record.stats().frames).toBe(1000);
 });
 
+test('what the graphics card draws, for each measured frame', () => {
+	const record = new PerfRecord({title: 'x'});
+
+	play(record, Array(10).fill(20), i => {
+		if (i % 5 === 0) {
+			record.gpu(12);
+			record.gpuPart('影子', i === 0 ? 2 : 4);
+			record.gpuPart('街景', 9);
+		}
+	});
+	expect(record.text()).toContain('顯卡每幀（ms）：街景 9.0、影子 3.0');
+	record.reset();
+	play(record, [20, 20], () => null);
+	expect(record.text()).not.toContain('顯卡每幀');
+});
+
 describe('the verdict', () => {
 	const judge = (frame: number, code: number, gpu: number | null): string => {
 		const {now, work} = createClock();

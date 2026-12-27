@@ -9,14 +9,22 @@ const Damping = 16;
 /** Exposure: seconds to get most of the way there (about 0.8 s to look right again) */
 const Adapt = 0.3;
 
+/** Motion blur: seconds the shutter stays open, and radians a frame may smear at most */
+const Shutter = 0.014;
+const MostSmear = 0.06;
+/** Of the usual view (as a tangent) that is left to a living person on foot: a longer lens, far things stand closer behind near ones */
+const LongLens = 0.85;
+
 const clamp = (value: number, most: number): number => Math.max(-most, Math.min(most, value));
 
 export class BodycamMotion {
 	public x = 0;
 	public y = 0;
 	public roll = 0;
+	/** Radians the view turns while the shutter is open: to the right, and up */
 	public smear = 0;
-	private last: {x: number; z: number; yaw: number} = null;
+	public smearUp = 0;
+	private last: {x: number; z: number; yaw: number; pitch: number} = null;
 	private phase = 0;
 	private speed = 0;
 	private lean = 0;
@@ -25,15 +33,15 @@ export class BodycamMotion {
 	private wasShot = false;
 
 	public reset(): void {
-		this.x = this.y = this.roll = this.smear = 0;
+		this.x = this.y = this.roll = this.smear = this.smearUp = 0;
 		this.phase = this.speed = this.lean = this.spring = this.velocity = 0;
 		this.last = null;
 		this.wasShot = false;
 	}
 
-	public update(deltaTime: number, x: number, z: number, yaw: number, isShot: boolean): void {
+	public update(deltaTime: number, x: number, z: number, yaw: number, isShot: boolean, pitch: number = 0): void {
 		const last = this.last;
-		this.last = {x, z, yaw};
+		this.last = {x, z, yaw, pitch};
 		const dt = Math.min(deltaTime, 0.05);
 
 		if (!last || dt <= 0) {
@@ -66,7 +74,13 @@ export class BodycamMotion {
 		this.x = Math.sin(this.phase) * 0.006 * amount;
 		this.y = Math.sin(this.phase * 2) * 0.004 * amount + clamp(this.spring, 0.03);
 		this.roll = Math.sin(this.phase) * 0.009 * amount + this.lean;
-		this.smear = clamp(turned * 0.12, 0.006);
+
+		// the mouse comes in jumps: a little of the last frame evens them out
+		const open = Math.min(Shutter, deltaTime) / deltaTime;
+		const even = 1 - Math.exp(-40 * dt);
+
+		this.smear += (clamp(turned * open, MostSmear) - this.smear) * even;
+		this.smearUp += (clamp((pitch - last.pitch) * open, MostSmear) - this.smearUp) * even;
 	}
 }
 
@@ -92,6 +106,13 @@ export function isZombieView(search: string): boolean {
 	const query = new URLSearchParams(search);
 
 	return query.has('zombie') || query.get('as') === 'zombie';
+}
+
+/** Vertical field of view in degrees for a person on foot, `share` of the way from the usual one to the long lens */
+export function getLongLensFov(fov: number, share: number): number {
+	const half = Math.tan(fov * Math.PI / 360) * (1 - (1 - LongLens) * share);
+
+	return Math.atan(half) * 360 / Math.PI;
 }
 
 /** How much of the lens is on: 1 through a zombie's eyes, 0 through a living person's */

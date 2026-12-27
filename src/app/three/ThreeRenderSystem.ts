@@ -27,6 +27,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
+import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
 import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
@@ -70,6 +71,8 @@ const ChooseTurn = 0.03;
 const ChooseEvery = 500;
 /** Things this far outside the view are still there: their shadows reach into it, and the next turn of the head */
 const ViewMargin = 120;
+/** Seconds to change to the lens of a person on foot, and back */
+const LongLensSeconds = 0.5;
 
 /** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
 const StartTime = 30000;
@@ -157,6 +160,9 @@ export default class ThreeRenderSystem extends System {
 	public readonly pivot: Vec2 = new Vec2(Infinity, Infinity);
 	public readonly view: ViewUniforms = createViewUniforms(FineRings + Config.TerrainRingCount);
 	private light: MapLight;
+	private readonly isZombie: boolean = isZombieView(location.search);
+	/** 0 the usual lens, 1 the long one */
+	private longLens: number = 0;
 	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
@@ -303,7 +309,14 @@ export default class ThreeRenderSystem extends System {
 	/** ?debug (#458): the material of the ground seen at a point of the screen, and all ground of it lights up */
 	public pickGround(clientX: number, clientY: number): GroundInfo | null {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const point = controls.pickGround(clientX, clientY);
+		// the picture is taken with a longer lens than the controls know of
+		const {camera: eyes} = this.systemManager.getSystem(SceneSystem).objects;
+		const scale = Math.tan(this.camera.fov * Math.PI / 360) / Math.tan(eyes.effectiveFov * Math.PI / 360);
+		const middle = [window.innerWidth / 2, window.innerHeight / 2];
+		const point = controls.pickGround(
+			middle[0] + (clientX - middle[0]) * scale,
+			middle[1] + (clientY - middle[1]) * scale
+		);
 
 		if (!point) {
 			return null;
@@ -565,7 +578,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
 		this.updatePivot();
-		this.updateCamera();
+		this.updateCamera(deltaTime);
 		this.light.update(this.systemManager, this.camera.position);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
@@ -643,7 +656,7 @@ export default class ThreeRenderSystem extends System {
 		}
 	}
 
-	private updateCamera(): void {
+	private updateCamera(deltaTime: number): void {
 		const {camera: source} = this.systemManager.getSystem(SceneSystem).objects;
 		const {camera} = this;
 		const {x, y, z} = source.position;
@@ -652,11 +665,18 @@ export default class ThreeRenderSystem extends System {
 		camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
 		camera.position.set(x - this.pivot.x, y, z - this.pivot.y);
 
-		const key = [source.effectiveFov, source.aspect, source.near].join();
+		// A living person on foot; a phone held upright shows little of the street as it is
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const isLong = controls.walkState === 'walking' && !controls.ride && source.aspect > 1 && !this.isZombie;
+
+		this.longLens = THREE.MathUtils.clamp(this.longLens + (isLong ? 1 : -1) * deltaTime / LongLensSeconds, 0, 1);
+
+		const fov = getLongLensFov(source.effectiveFov, THREE.MathUtils.smoothstep(this.longLens, 0, 1));
+		const key = [fov, source.aspect, source.near].join();
 
 		if (key !== this.lensKey) {
 			this.lensKey = key;
-			camera.fov = source.effectiveFov;
+			camera.fov = fov;
 			camera.aspect = source.aspect;
 			camera.near = source.near;
 			camera.far = source.far;

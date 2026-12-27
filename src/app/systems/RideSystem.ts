@@ -10,13 +10,14 @@ import getActionDock from "../world/story/ActionDock";
 import DriveSounds from "../controls/DriveSounds";
 import getVehicleSpec from "../vehicles/specs";
 import {
-	createDriveState, DriveState, findVehicle, getExitSpot, getFootprint, Pose, VehicleSpec
+	createDriveState, DriveInput, DriveState, findVehicle, getDistanceToVehicle, getExitSpot, getFootprint, getVehiclePoint, Pose, VehicleSpec
 } from "../vehicles/drive";
+import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/driveFeel";
 import {Ride} from "../controls/FreeControlsNavigator";
 import MathUtils from "~/lib/math/MathUtils";
 import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
-import {ScooterInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // Any vehicle that is seen on the map can be got into, driven and left (#309). How that goes is partmoor's `drive`;
 // this is where this game's vehicles come from: the traffic, the parked scooters of the tiles and the ones left behind
@@ -32,12 +33,37 @@ const RestoreEvery = 1;
 /** How long a drive waits for the road to load before it begins where one stands, seconds */
 const RoadWait = 8;
 
+/** 估：what a vehicle sends flying without being slowed (#529), and how near its middle has to come, metres */
+const LightThings: Tile3DInstanceType[] = ['trafficCone', 'flowerPot'];
+const LightReach = 0.5;
+/** 估：slower than this one only leans against them, m/s */
+const KnockSpeed = 2.5;
+/** What can be taken off the map for good */
+const Takeable: Tile3DInstanceType[] = [...ScooterColors.map((_, i): Tile3DInstanceType => `scooter${i}`), ...LightThings];
+/** 估：sliding sideways faster than this the tyres leave marks, smoke and are heard, m/s */
+const MarkSlide = 1.1;
+/** A scooter that lost its rider: seconds until it lies flat, and how fast it stops sliding, m/s² */
+const TipSeconds = 0.45;
+const TipDrag = 6;
+const MaxEffects = 60;
+
+/** Something to be seen for a moment: three/driveEffects.ts takes them. Map units, speeds in m/s */
+export type DriveEffect = {x: number; y: number; z: number; scale: number} & (
+	{kind: 'sparks' | 'chips'; count: number; vx: number; vz: number} |
+	{kind: 'smoke'} |
+	/** The end of a stripe of rubber: joined to the last one of the same wheel unless that is `isNew` */
+	{kind: 'mark'; wheel: number; isNew: boolean; heading: number; width: number} |
+	{kind: 'knocked'; name: string; way: number; speed: number; heading: number; size: number}
+);
+
 /** A vehicle somebody has been in: it stays where it was left */
 export interface Owned {
 	/** What is drawn. `s` follows the meters driven, for the wheels */
 	vehicle: Vehicle;
 	pose: DriveState;
 	spec: VehicleSpec;
+	/** On its side after a crash: 0 upright to 1 flat, to which side, and how it still slides, m/s */
+	tip?: {share: number; side: 1 | -1; vx: number; vz: number};
 }
 
 interface Candidate {
@@ -47,6 +73,7 @@ interface Candidate {
 	take: () => Owned;
 }
 
+const getThingKey = (name: string, x: number, z: number): string => `${name}:${Math.round(x)},${Math.round(z)}`;
 const getScale = (x: number, z: number): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 
 export default class RideSystem extends System {
@@ -63,6 +90,13 @@ export default class RideSystem extends System {
 	private hasStarted: boolean = false;
 	private roadWait: number = RoadWait;
 	private readout: HTMLElement = null;
+	/** Taken by whoever draws them */
+	public readonly effects: DriveEffect[] = [];
+	/** Time goes slower for the moment of a crash */
+	public readonly pace: CrashPace = new CrashPace();
+	private hitWait: number = 0;
+	private isMarking: boolean = false;
+	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 
 	public postInit(): void {
@@ -71,6 +105,11 @@ export default class RideSystem extends System {
 	/** The one being driven, or null */
 	public get driven(): Owned | null {
 		return this.current;
+	}
+
+	/** Map units in a metre, where the last vehicle was got into */
+	public get scale(): number {
+		return this.ride?.scale ?? 1;
 	}
 
 	private keep(vehicle: Vehicle, pose: Pose, spec: VehicleSpec): Owned {
@@ -161,7 +200,7 @@ export default class RideSystem extends System {
 			}
 
 			for (let color = 0; color < ScooterColors.length; color++) {
-				const name: ScooterInstanceType = `scooter${color}`;
+				const name: Tile3DInstanceType = `scooter${color}`;
 				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
 
 				for (let i = 0; raw && i < raw.length; i += 5) {
@@ -175,7 +214,7 @@ export default class RideSystem extends System {
 
 					yield {
 						pose, spec, take: (): Owned => {
-							this.taken.add(`${name}:${Math.round(pose.x)},${Math.round(pose.z)}`);
+							this.taken.add(getThingKey(name, pose.x, pose.z));
 							tile.setInstanceScale(name, i, 0);
 
 							return this.keep({
@@ -189,21 +228,18 @@ export default class RideSystem extends System {
 		}
 	}
 
-	/** A tile that came back has its scooters again: the taken ones go */
+	/** A tile that came back has its scooters and cones again: the taken ones go */
 	private takeAwayAgain(): void {
 		if (this.taken.size === 0) {
 			return;
 		}
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (let color = 0; color < ScooterColors.length; color++) {
-				const name: ScooterInstanceType = `scooter${color}`;
+			for (const name of Takeable) {
 				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
 
 				for (let i = 0; raw && i < raw.length; i += 5) {
-					const key = `${name}:${Math.round(raw[i] + tile.position.x)},${Math.round(raw[i + 2] + tile.position.z)}`;
-
-					if (raw[i + 3] !== 0 && this.taken.has(key)) {
+					if (raw[i + 3] !== 0 && this.taken.has(getThingKey(name, raw[i] + tile.position.x, raw[i + 2] + tile.position.z))) {
 						tile.setInstanceScale(name, i, 0);
 					}
 				}
@@ -214,17 +250,20 @@ export default class RideSystem extends System {
 	private getIn(owned: Owned): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 
+		delete owned.tip;
+		this.isMarking = false;
 		this.current = owned;
 		this.ride = {
 			state: owned.pose,
 			spec: owned.spec,
 			scale: getScale(owned.pose.x, owned.pose.z),
-			depth: (x, z, radius): number => this.obstacles.reduce(
-				(sum, other) => sum + Math.max(0, radius + other.radius - Math.hypot(other.x - x, other.z - z)), 0
-			),
-			onDrive: (input, hit, seconds): void =>
-				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, hit, owned.spec.maxSpeed)
+			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
+			onDrive: (input, hit, seconds): void => {
+				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, owned.spec.maxSpeed);
+				this.feel(owned, input, hit, seconds);
+			}
 		};
+		this.sounds.prepare();
 
 		// only the truck has its sounds so far: two wheels stay quiet
 		if (owned.spec.lean === 0) {
@@ -233,6 +272,165 @@ export default class RideSystem extends System {
 
 		this.findObstacles();
 		controls.getIn(this.ride);
+	}
+
+	/** How deep a circle is in the vehicles around the one that is driven, or was until now */
+	public getObstacleDepth(x: number, z: number, radius: number): number {
+		return this.obstacles.reduce((sum, other) => sum + Math.max(0, radius + other.radius - Math.hypot(other.x - x, other.z - z)), 0);
+	}
+
+	private show(effect: DriveEffect): void {
+		// the old engine draws none of them
+		if (this.effects.length < MaxEffects) {
+			this.effects.push(effect);
+		}
+	}
+
+	/** What a frame of driving did: knocks, scrapes, slides (#529) */
+	private feel(owned: Owned, input: DriveInput, hit: number, seconds: number): void {
+		const {pose, spec} = owned;
+		const {scale} = this.ride;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const getHeight = (x: number, z: number): number => heights.getHeightGlobalInterpolated(x, z, true) ?? 0;
+		const [sin, cos] = [Math.sin(pose.heading), Math.cos(pose.heading)];
+		const {slide = 0} = pose;
+		const [vx, vz] = [sin * pose.speed + cos * slide, cos * pose.speed - sin * slide];
+		const fast = Math.hypot(vx, vz);
+		this.hitWait -= seconds;
+
+		if (pose.hit && (hit > GrazeHit || fast > 4)) {
+			const [x, z] = getVehiclePoint(pose, pose.hit.left, pose.hit.forward, scale);
+			const at = {x, z, y: getHeight(x, z) + 0.55 * scale, scale};
+			const isGraze = hit <= GrazeHit;
+			const isHeavy = hit >= HeavyHit;
+
+			// they fly off along the wall and away from it
+			this.show({...at, kind: 'sparks', count: isGraze ? 3 : isHeavy ? 30 : 16, vx: vx * 0.6 + pose.hit.x * 2, vz: vz * 0.6 + pose.hit.z * 2});
+
+			if (isHeavy) {
+				this.show({...at, kind: 'chips', count: 22, vx: vx - pose.hit.x * hit * 0.8, vz: vz - pose.hit.z * hit * 0.8});
+				this.pace.hit(hit);
+			}
+
+			if (this.hitWait <= 0) {
+				this.hitWait = isGraze ? 0.55 : 0.6;
+
+				if (isGraze) {
+					this.sounds.shot('crash_guardrail', 0, 0.3 + Math.min(0.3, fast * 0.02), 1.25 + Math.random() * 0.25);
+				} else {
+					this.sounds.shot(isHeavy ? 'crash_heavy' : 'crash_guardrail');
+				}
+			}
+
+			if (isThrown(spec, hit)) {
+				owned.tip = {share: 0, side: slide > 0 ? -1 : 1, vx, vz};
+				this.sounds.slide(false);
+				this.systemManager.getSystem(ControlsSystem).throwOff(getThrow(pose, hit), hit);
+
+				return;
+			}
+		}
+
+		this.leaveMarks(owned, input, getHeight);
+	}
+
+	private leaveMarks({pose, spec}: Owned, input: DriveInput, getHeight: (x: number, z: number) => number): void {
+		const {scale} = this.ride;
+		const isSliding = Math.abs(pose.slide ?? 0) > MarkSlide || input.handbrake && Math.abs(pose.speed) > 4;
+
+		this.sounds.slide(isSliding);
+
+		if (!isSliding) {
+			this.isMarking = false;
+
+			return;
+		}
+
+		if (this.isMarking && Math.hypot(pose.x - this.lastMark.x, pose.z - this.lastMark.z) < 0.35 * scale) {
+			return;
+		}
+
+		Object.assign(this.lastMark, {x: pose.x, z: pose.z});
+		const sides = spec.lean > 0 ? [0] : [spec.width * 0.41, -spec.width * 0.41];
+
+		sides.forEach((left, wheel) => {
+			const [x, z] = getVehiclePoint(pose, left, -spec.length * 0.3, scale);
+			const at = {x, z, y: getHeight(x, z), scale};
+
+			this.show({
+				...at, kind: 'mark', wheel, isNew: !this.isMarking, width: spec.lean > 0 ? 0.1 : 0.19,
+				heading: pose.heading + Math.atan2(pose.slide ?? 0, Math.max(0.1, Math.abs(pose.speed)))
+			});
+			this.show({...at, kind: 'smoke'});
+		});
+		this.isMarking = true;
+	}
+
+	/** Cones and flower pots in front go flying before they can be in the way */
+	private knockLightThings(seconds: number): void {
+		const {pose, spec} = this.current;
+		const {scale} = this.ride;
+		const speed = Math.hypot(pose.speed, pose.slide ?? 0);
+
+		if (speed < KnockSpeed) {
+			return;
+		}
+
+		const size = MathUtils.getTileSizeInMeters(16);
+		// where it will be by the next frame
+		const reach = LightReach + speed * Math.min(0.1, seconds) * 1.5;
+		const rough = (spec.length / 2 + reach) * scale;
+		const way = pose.heading + Math.atan2(pose.slide ?? 0, pose.speed);
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			const [localX, localZ] = [pose.x - tile.position.x, pose.z - tile.position.z];
+
+			if (localX < -rough || localZ < -rough || localX > size + rough || localZ > size + rough) {
+				continue;
+			}
+
+			for (const name of LightThings) {
+				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
+
+				for (let i = 0; raw && i < raw.length; i += 5) {
+					if (raw[i + 3] === 0 || Math.abs(raw[i] - localX) > rough || Math.abs(raw[i + 2] - localZ) > rough) {
+						continue;
+					}
+
+					const [x, y, z] = [raw[i] + tile.position.x, raw[i + 1], raw[i + 2] + tile.position.z];
+
+					if (getDistanceToVehicle(pose, spec, x, z, scale) > reach) {
+						continue;
+					}
+
+					this.show({kind: 'knocked', name, x, y, z, scale, way: way + (Math.random() - 0.5) * 0.7, speed, heading: raw[i + 4], size: raw[i + 3]});
+					this.taken.add(getThingKey(name, x, z));
+					tile.setInstanceScale(name, i, 0);
+					this.systemManager.getSystem(ControlsSystem).playFight(['thud']);
+				}
+			}
+		}
+	}
+
+	/** A scooter without its rider slides on and falls over */
+	private tipOver(seconds: number): void {
+		for (const {tip, pose} of this.owned) {
+			if (!tip) {
+				continue;
+			}
+
+			tip.share = Math.min(1, tip.share + seconds / TipSeconds);
+			const speed = Math.hypot(tip.vx, tip.vz);
+
+			if (speed > 0) {
+				const scale = getScale(pose.x, pose.z);
+				const left = Math.max(0, speed - TipDrag * seconds) / speed;
+				tip.vx *= left;
+				tip.vz *= left;
+				pose.x += tip.vx * scale * seconds;
+				pose.z += tip.vz * scale * seconds;
+			}
+		}
 	}
 
 	private getOut(): void {
@@ -253,6 +451,7 @@ export default class RideSystem extends System {
 
 		// boxed in all round: out where one sits, and the walls push from there
 		controls.getOut(...(spot ?? [state.x, state.z] as [number, number]));
+		this.sounds.slide(false);
 		this.sounds.stop(true);
 		this.current = null;
 	}
@@ -329,6 +528,7 @@ export default class RideSystem extends System {
 		// Flying off or jumping elsewhere leaves the vehicle where it is
 		if (this.current && controls.ride !== this.ride) {
 			this.current = null;
+			this.sounds.slide(false);
 			this.sounds.stop(false);
 		}
 
@@ -340,6 +540,7 @@ export default class RideSystem extends System {
 		}
 
 		this.updateReadout();
+		this.tipOver(deltaTime || 0);
 
 		// Made with the camera, in the first update of the controls
 		if (!controls.collision) {
@@ -353,6 +554,7 @@ export default class RideSystem extends System {
 		if (this.current) {
 			this.current.vehicle.s = this.current.pose.run;
 			this.findObstacles();
+			this.knockLightThings(deltaTime || 0);
 			dock.show('Q', '下車', () => this.getOut());
 
 			return;
@@ -360,7 +562,7 @@ export default class RideSystem extends System {
 
 		let found: Candidate = null;
 
-		if (controls.walkState === 'walking') {
+		if (controls.walkState === 'walking' && !controls.thrown) {
 			const {x, z} = controls.personPosition;
 			const scale = getScale(x, z);
 

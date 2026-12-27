@@ -250,7 +250,7 @@ export default class MapMaterials {
 		private readonly pictures: MapPictures,
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
-		private readonly palette: any,
+		public readonly palette: any,
 		/** Asked for when the shaders are built: the light is made after the materials */
 		private readonly getSky: () => SkyUniforms
 	) {

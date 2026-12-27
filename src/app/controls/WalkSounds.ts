@@ -84,6 +84,10 @@ export default class WalkSounds {
 		}
 	}
 
+	public cue(name: string): void {
+		this.sounds.cue(name);
+	}
+
 	/** A magazine being changed, over as long as it takes */
 	public reload(seconds: number): void {
 		for (const [after, name] of reloadSounds(seconds) as [number, string][]) {

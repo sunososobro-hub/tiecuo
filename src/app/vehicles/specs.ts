@@ -1,12 +1,34 @@
 import {VehicleSpec} from "~/app/vehicles/drive";
 import {CarKinds} from "~/lib/game/cars";
 
-// How this game's vehicles drive and where one sits in them (#309). Speeds, turns and seats are all 估, guesses
+// How this game's vehicles drive, how heavy they feel (#529) and where one sits in them (#309). Every number is 估, a guess
+
+type Feel = VehicleSpec['feel'];
+
+/** What is the same for everything: the way back to straight after a slide, and how a bump is given back */
+const Common: Feel = {align: 2.6, slope: 0.6, handbrakeBrake: 0.5, bounce: 0.35, scrape: 0.15, settle: 3.5};
+
+const Feels: Record<'low' | 'tall' | 'truck' | 'bus' | 'scooter', Feel> = {
+	// saloons, hatchbacks, coupes: quick to answer, slide early
+	low: {...Common, response: 40, slip: 0.3, handbrakeGrip: 0.4, dive: 0.06, roll: 0.07, stiffness: 9, damping: 0.45, twist: 0.35, jolt: 0.09},
+	// off-roaders, vans, pickups: higher, so they roll more and slide less
+	tall: {...Common, response: 32, slip: 0.22, handbrakeGrip: 0.45, dive: 0.07, roll: 0.1, stiffness: 7.5, damping: 0.4, twist: 0.3, jolt: 0.08},
+	truck: {...Common, response: 14, slip: 0.12, handbrakeGrip: 0.6, dive: 0.05, roll: 0.07, stiffness: 6, damping: 0.45, bounce: 0.2, twist: 0.2, jolt: 0.05},
+	bus: {...Common, response: 10, slip: 0.08, handbrakeGrip: 0.65, dive: 0.03, roll: 0.06, stiffness: 5, damping: 0.45, bounce: 0.15, twist: 0.15, jolt: 0.03},
+	// two wheels lean into the bend instead
+	scooter: {...Common, response: 36, slip: 0.2, handbrakeGrip: 0.45, dive: 0.06, bank: 0.55, stiffness: 8, damping: 0.6, bounce: 0.3, twist: 0.3, jolt: 0.12}
+};
+
+/** The picture gets this much wider at full speed, degrees, and trails the turn */
+const Camera: VehicleSpec['camera'] = {wide: 20, lag: 0.24, maxLag: 0.5, shake: 0.28, shakeSpeed: 11, shakeSeconds: 0.45};
+const HeavyCamera: VehicleSpec['camera'] = {...Camera, wide: 14, lag: 0.32};
 
 const Scooter: VehicleSpec = {
-	length: 1.9, width: 0.7, maxSpeed: 14, reverseSpeed: 1.5, acceleration: 5, braking: 9, drag: 1.6, turnRadius: 2, grip: 7,
-	lean: 0.35, eye: {left: 0, up: 1.45, forward: -0.15}, chase: {back: 3.6, up: 1.5}
+	length: 1.9, width: 0.7, maxSpeed: 14, reverseSpeed: 1.5, acceleration: 5, braking: 9, drag: 1.6, turnRadius: 2, grip: 7.5,
+	lean: 0.35, eye: {left: 0, up: 1.45, forward: -0.15}, chase: {back: 3.6, up: 1.5}, feel: Feels.scooter, camera: Camera
 };
+
+const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambulance'];
 
 /** @param kind of a car: index in `CarKinds` */
 export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): VehicleSpec {
@@ -28,11 +50,13 @@ export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): V
 		braking: isBig ? 7 : 10,
 		drag: 1.6,
 		turnRadius: Math.max(4.5, length * 0.85),
-		grip: isBig ? 4 : 6,
+		grip: isBig ? 4 : 6.5,
 		lean: 0,
 		eye: isBus ? {left: 0.65, up: 2.3, forward: length / 2 - 0.9} :
 			isTruck ? {left: 0.45, up: 2, forward: length / 2 - 1.1} :
 				{left: 0.38, up: 1.25, forward: 0.1},
-		chase: {back: length + 3.5, up: isBig ? 3.4 : 1.9}
+		chase: {back: length + 3.5, up: isBig ? 3.4 : 1.9},
+		feel: isBus ? Feels.bus : isTruck ? Feels.truck : Tall.includes(body) ? Feels.tall : Feels.low,
+		camera: isBig ? HeavyCamera : Camera
 	};
 }

@@ -36,7 +36,10 @@ const Ranges = {
 		shoveStagger: [2, 0.2, 10],
 		grabSafe: [1, 0, 10],
 		regenDelay: [20, 0, 600],
-		regenSeconds: [100, 5, 3600]
+		regenSeconds: [100, 5, 3600],
+		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
+		crashSpeed: [7, 2, 30],
+		crashDamage: [0.15, 0, 1]
 	},
 	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
 	start: {

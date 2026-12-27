@@ -21,6 +21,8 @@ const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * li
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
+/** Driving and strolling are hidden for now, not gone (#562). True brings their two entries back */
+const MoreModes: boolean = false;
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
@@ -287,8 +289,10 @@ const MenuScreen: React.FC = () => {
 					繼續
 				</button>}
 				<button {...entry('zombie')} onClick={(): void => setPage('choose')}>打殭屍</button>
-				<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
-				<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
+				{MoreModes && <>
+					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
+					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
+				</>}
 				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>

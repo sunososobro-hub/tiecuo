@@ -143,10 +143,11 @@ const CellSize = 8;
 /** More vertices than one piece has */
 const PieceSize = 2 ** 24;
 
-/** Triangles that lie on the ground, three vertices each, in the coordinates of the tile */
+/** Triangles that lie on the ground, three vertices each */
 export interface GroundPiece {
-	/** x, y, z */
+	/** x, y, z, all moved by `offset` (x, z) from the coordinates of the tile */
 	position: Float32Array;
+	offset?: [x: number, z: number];
 	uv: Float32Array;
 	/** Four bytes for each vertex, the last one is the texture (`packGround`) */
 	normalId: Uint8Array;
@@ -179,7 +180,10 @@ export class GroundIndex {
 	}
 
 	private insert(piece: number, first: number): void {
-		const [ax, , az, bx, , bz, cx, , cz] = this.pieces[piece].position.subarray(first * 3, first * 3 + 9);
+		const {position, offset: [dx, dz] = [0, 0]} = this.pieces[piece];
+		const p = first * 3;
+		const ax = position[p] - dx, az = position[p + 2] - dz, bx = position[p + 3] - dx;
+		const bz = position[p + 5] - dz, cx = position[p + 6] - dx, cz = position[p + 8] - dz;
 
 		for (let i = Math.floor(Math.min(ax, bx, cx) / CellSize); i <= Math.floor(Math.max(ax, bx, cx) / CellSize); i++) {
 			for (let j = Math.floor(Math.min(az, bz, cz) / CellSize); j <= Math.floor(Math.max(az, bz, cz) / CellSize); j++) {
@@ -200,10 +204,12 @@ export class GroundIndex {
 
 		for (let n = triangles.length - 1; n >= 0; n--) {
 			const first = triangles[n] % PieceSize;
-			const {position, uv, normalId} = this.pieces[Math.floor(triangles[n] / PieceSize)];
+			const {position, uv, normalId, offset} = this.pieces[Math.floor(triangles[n] / PieceSize)];
+			const dx = offset ? offset[0] : 0, dz = offset ? offset[1] : 0;
 			// No lists: this is asked thousands of times
 			const p = first * 3;
-			const ax = position[p], az = position[p + 2], bx = position[p + 3], bz = position[p + 5], cx = position[p + 6], cz = position[p + 8];
+			const ax = position[p] - dx, az = position[p + 2] - dz, bx = position[p + 3] - dx;
+			const bz = position[p + 5] - dz, cx = position[p + 6] - dx, cz = position[p + 8] - dz;
 			const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
 			const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
 			const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;

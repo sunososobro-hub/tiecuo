@@ -5,6 +5,8 @@ export interface Strain {
 	/** One of the dead is after the player */
 	chased: boolean;
 	hurt: boolean;
+	/** Little health left (#556) */
+	low: boolean;
 	/** Out of stamina */
 	tired: boolean;
 }
@@ -20,7 +22,7 @@ export interface Breath {
 const Calm = {every: 4.2, volume: .3, rate: .92};
 const Hard = {every: 1.25, volume: 1.4, rate: 1.18};
 /** How hard each makes one breathe, 0 to 1; the strongest counts */
-const Weight = {chased: .7, hurt: .5, tired: .8};
+const Weight = {chased: .7, hurt: .5, tired: .8, low: 1};
 /** Seconds to work up to the hardest, and to calm down from it */
 const RiseTime = 3;
 const FallTime = 12;
@@ -41,8 +43,8 @@ export function createBreathing() {
 
 	return {
 		/** @param run 0 walking or standing, 1 at full run. Returns the breath that starts now, or null */
-		update(seconds: number, run: number, {chased, hurt, tired}: Strain): Breath {
-			const wanted = Math.max(run, chased ? Weight.chased : 0, hurt ? Weight.hurt : 0, tired ? Weight.tired : 0);
+		update(seconds: number, run: number, {chased, hurt, tired, low}: Strain): Breath {
+			const wanted = Math.max(run, chased ? Weight.chased : 0, hurt ? Weight.hurt : 0, tired ? Weight.tired : 0, low ? Weight.low : 0);
 			effort = wanted > effort ? Math.min(wanted, effort + seconds / RiseTime) : Math.max(wanted, effort - seconds / FallTime);
 			next += seconds / mix(Calm.every, Hard.every, effort);
 

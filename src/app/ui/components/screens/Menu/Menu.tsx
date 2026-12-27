@@ -13,6 +13,7 @@ import sideways from "~/app/sideways/sideways";
 import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import {findArt, Probe} from "./reservedArt";
 import {Tuning} from "../../../../../lib/game/tuning";
+import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, StartPlaces} from "../../../../../lib/game/mode";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -50,6 +51,16 @@ const Progress: React.FC = () => {
 	return <div className={classes.progress} style={progress >= 1 ? {visibility: 'hidden'} : undefined}>
 		<div className={classes.bar}><div style={{width: `${progress * 100}%`}}/></div>
 		<span>{`載入中 ${Math.floor(progress * 100)}%`}</span>
+	</div>;
+};
+
+const CreditLine: React.FC = () => {
+	const [{name, url}, setCredit] = useState(getCredit);
+
+	useEffect(() => listenCredit(setCredit), []);
+
+	return <div className={classes.credit}>
+		Created by <a href={url} target={'_blank'} rel={'noopener noreferrer'}>{name}</a> on Threads
 	</div>;
 };
 
@@ -314,6 +325,7 @@ const MenuScreen: React.FC = () => {
 			</div>
 			<Progress/>
 			<ComputerHint/>
+			<CreditLine/>
 		</div>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>

@@ -117,3 +117,43 @@ test('a hidden bite is only seen while the arm is held up', () => {
 	expect(look({hurt: bandaged, isShowing: true}).worn).toBe(shown.worn);
 	expect(look({hurt: {...hurt, kind: 'none', cover: 'open'}, isShowing: true}).worn).toBeUndefined();
 });
+
+test('a player thrown off a scooter starts on the seat, flies, lies still and gets up', () => {
+	const cast = new Cast(bodies, null, null, () => 5, () => 0);
+	const me = {};
+	const frame = (): PartmoorMan => {
+		cast.begin();
+		cast.putPlayer(me, null, 0, {...place, y: 5, turn: 0.4});
+		cast.update(1 / 30, place);
+
+		return cast.shown[0].man;
+	};
+
+	expect(cast.throwPlayer({x: 0, y: 2, z: 5}, 1.1)).toBeNull();
+	frame();
+	const doll = cast.throwPlayer({x: 0, y: 2, z: 5}, 1.1);
+	const man = frame();
+	const knee = 4 * 12;
+	// the knees are ahead of the hips, not under them
+	const kneeAt = [0, 4, 8].map(row => man.bones[knee + row] * -0.12 + man.bones[knee + row + 1] * 0.5 + man.bones[knee + row + 3]);
+	const hipAt = [0, 4, 8].map(row => man.bones[row + 1] * 0.89 + man.bones[row + 3]);
+	expect(Math.hypot(kneeAt[0] - hipAt[0], kneeAt[2] - hipAt[2])).toBeGreaterThan(0.25);
+
+	const states = new Set<string>();
+
+	for (let i = 0; i < 600 && doll.state !== 'up'; i++) {
+		expect(man.bones.every(Number.isFinite)).toBe(true);
+		states.add(doll.state);
+		frame();
+		doll.state === 'lying' && doll.rise();
+	}
+
+	expect([...states]).toEqual(['falling', 'lying', 'rising'].filter(state => states.has(state)));
+	expect(doll.state).toBe('up');
+	expect(man.z).toBeGreaterThan(1.5);
+	cast.endThrow();
+	cast.begin();
+	cast.putPlayer(me, null, 0, {...place, x: 9, y: 5});
+	cast.update(1 / 30, place);
+	expect(cast.shown[0].man.x).toBe(9);
+});

@@ -147,6 +147,14 @@ interface PartmoorVehicleSpec {
 	steerRate?: number;
 	/** How fast it leans, 5 when left out */
 	leanRate?: number;
+	/** Weight, sliding, bumps: what is left out is off. The numbers are explained at the top of partmoor/drive/drive.js */
+	feel?: {
+		response?: number; slip?: number; handbrakeGrip?: number; handbrakeBrake?: number; align?: number; slope?: number;
+		dive?: number; roll?: number; bank?: number; stiffness?: number; damping?: number;
+		bounce?: number; scrape?: number; twist?: number; settle?: number; jolt?: number;
+	};
+	/** The camera's weight */
+	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number};
 }
 
 /** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */
@@ -165,6 +173,47 @@ interface PartmoorDriveState extends PartmoorPose {
 	lean: number;
 	/** Metres run, backwards takes away: for wheels that turn */
 	run: number;
+	/** With `feel`, metres per second to the left */
+	slide?: number;
+	/** Radians, nose down is positive */
+	pitch?: number;
+	/** Radians, to the right is positive */
+	roll?: number;
+	/** The hardest hit of this frame: how fast into it, the way the vehicle is pushed, where on the vehicle in metres from its middle */
+	hit?: {speed: number; x: number; z: number; left: number; forward: number} | null;
+}
+
+/** Trails the vehicle and shakes: `wide` in degrees, `x` to the side and `y` up in metres, `roll` in radians */
+interface PartmoorDriveCamera {
+	heading: number;
+	wide: number;
+	x: number;
+	y: number;
+	roll: number;
+}
+
+/** partmoor's `ragdoll`: somebody who falls over */
+interface PartmoorDoll {
+	man: PartmoorMan;
+	state: 'falling' | 'lying' | 'rising' | 'up';
+	/** Hardest blow against the ground or a wall since the last update, metres per second */
+	knock: number;
+	/** Seconds in this state */
+	time: number;
+	rise(options?: {seconds?: number; turn?: number}): boolean;
+	/** The middle of the hips */
+	x: number;
+	y: number;
+	z: number;
+}
+
+interface PartmoorRagdolls {
+	fall(man: PartmoorMan, options: {
+		push: {x: number; y: number; z: number}; height?: number; spin?: number; velocity?: {x: number; y: number; z: number};
+	}): PartmoorDoll;
+	/** After motion.update() */
+	update(seconds: number): void;
+	release(man: PartmoorMan): boolean;
 }
 
 interface PartmoorDriveInput {
@@ -205,8 +254,16 @@ declare const Partmoor: {
 	getFootprint(pose: PartmoorPose, spec: PartmoorVehicleSpec, scale: number): {x: number; z: number; radius: number}[];
 	/** One frame. The speed it hit something with, metres per second, or 0 */
 	stepDrive(
-		state: PartmoorDriveState, input: PartmoorDriveInput, spec: PartmoorVehicleSpec, seconds: number, scale: number, depth: PartmoorDepth
+		state: PartmoorDriveState, input: PartmoorDriveInput, spec: PartmoorVehicleSpec, seconds: number, scale: number, depth: PartmoorDepth,
+		options?: {ground?: (x: number, z: number) => number}
 	): number;
+	createDriveCamera(pose: {heading: number}): PartmoorDriveCamera;
+	stepDriveCamera(camera: PartmoorDriveCamera, state: PartmoorDriveState, spec: PartmoorVehicleSpec, seconds: number): PartmoorDriveCamera;
+	createRagdolls(options: {
+		ground: (x: number, z: number, y: number) => number | null;
+		depth?: (x: number, z: number, radius: number, y: number) => number;
+		gravity?: number; friction?: number; bounce?: number; stiff?: number;
+	}): PartmoorRagdolls;
 	getDistanceToVehicle(pose: PartmoorPose, spec: PartmoorVehicleSpec, x: number, z: number, scale: number): number;
 	findVehicle<T extends {pose: PartmoorPose; spec: PartmoorVehicleSpec}>(
 		vehicles: Iterable<T>, x: number, z: number, reach: number, scale: number

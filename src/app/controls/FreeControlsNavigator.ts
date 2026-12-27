@@ -12,7 +12,7 @@ import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
 import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
-import {DriveInput, locksRun} from "~/lib/game/phoneControls";
+import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
@@ -22,8 +22,10 @@ import stepFloorLift from "~/app/controls/floorLift";
 import stepEyeHeight, {StandingEyeHeight} from "~/app/controls/crouch";
 import getWalkSpeed, {getKeyTurnSpeed, getWalkRate, RunSpeed, WalkSpeed} from "~/app/controls/walkSpeed";
 import {
-	Depth, DriveState, getChaseCamera, getDriveInput, getDriverEye, getForwardYaw, stepDrive, VehicleSpec
+	createDriveCamera, Depth, DriveCamera, DriveInput, DriveState, getChaseCamera, getDriveInput, getDriverEye, getForwardYaw, getVehiclePoint,
+	stepDrive, stepDriveCamera, VehicleSpec
 } from "~/app/vehicles/drive";
+import {Framing, getLaunchSpec, getSlideInput, stepFraming} from "~/app/vehicles/driveFeel";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -72,7 +74,7 @@ export type WalkState = 'off' | 'placing' | 'landing' | 'walking';
 /** A vehicle being driven */
 export interface Ride {
 	/** Told after every frame of driving; `hit` is the speed something was run into with, m/s, or 0 */
-	onDrive?: (input: {throttle: number; handbrake: boolean}, hit: number, seconds: number) => void;
+	onDrive?: (input: DriveInput, hit: number, seconds: number) => void;
 	state: DriveState;
 	spec: VehicleSpec;
 	/** Units of the world in a meter */
@@ -85,6 +87,33 @@ export interface Ride {
 const LookBackDelay = 1.5;
 const LookBackRate = 3;
 const RidePitch = MathUtils.toRad(12);
+/** Through one's own eyes the picture gets wider by this share of what it does from behind, and upright phones see tall already */
+const OwnEyesWide = 0.5;
+const UprightWide = 0.4;
+
+/** Somebody thrown off their scooter (#529). PeopleSystem moves the body, the camera follows */
+export interface Thrown {
+	/** Where the body is: `y` is the ground under it, `hips` the height of its middle */
+	x: number;
+	y: number;
+	z: number;
+	hips: number;
+	/** The way it faced, as atan2(dx, dz) */
+	turn: number;
+	/** Metres per second */
+	push: {x: number; y: number; z: number};
+	/** How hard it was, metres per second */
+	hit: number;
+	scale: number;
+	/** Seconds since */
+	time: number;
+	/** Somebody works out how the body falls and calls `standUp`; without that one stands after a moment */
+	isHandled: boolean;
+}
+
+const ThrownAtMost = 2;
+/** The camera while one tumbles, metres from the body */
+const ThrownCamera = {back: 4.6, up: 0.15};
 const MovementKeys: string[] = [
 	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
@@ -295,6 +324,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private rideLook: number = 0;
 	private rideYaw: number = 0;
 	private sinceLook: number = 0;
+	private rideCamera: DriveCamera = null;
+	private framing: Framing = null;
+	/** Degrees the picture is wider at speed */
+	private rideWide: number = 0;
+	/** Lying somewhere after a crash, or null */
+	public thrown: Thrown = null;
 
 	public getIn(ride: Ride): void {
 		this.stopBobbing();
@@ -302,6 +337,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.velocity.set(0, 0, 0);
 		this.isCrouchToggled = false;
 		this.ride = ride;
+		this.rideCamera = createDriveCamera(ride.state);
+		this.framing = {fast: 0, aside: 0};
 		this.rideLook = 0;
 		this.rideYaw = getForwardYaw(ride.state.heading);
 		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
@@ -327,10 +364,88 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private endRide(): void {
+		this.thrown = null;
+		this.rideWide = 0;
+
 		if (this.ride) {
 			this.ride.state.speed = 0;
+			this.ride.state.slide = 0;
 			this.ride = null;
 		}
+	}
+
+	/** How much of the rush of speed is seen: 0 standing, 1 at full speed. Nothing for those who want little motion */
+	public get rush(): number {
+		return this.ride && !this.isMotionReduced ? this.framing.fast : 0;
+	}
+
+	/** Off the scooter and through the air: nothing can be done until `standUp` */
+	public throwOff(push: Thrown['push'], hit: number): void {
+		const {state: {x, z, heading}, scale} = this.ride;
+		const y = this.getGroundHeight(x, z) ?? this.camera.position.y - this.eyeHeight;
+
+		this.endRide();
+		this.thrown = {x, y, z, hips: y + scale, turn: heading, push, hit, scale, time: 0, isHandled: false};
+		this.pitch = RidePitch;
+		this.viewBlend = 1;
+	}
+
+	/** On one's feet again, where the body came to lie */
+	public standUp(): void {
+		if (!this.thrown) {
+			return;
+		}
+
+		const {x, y, z} = this.thrown;
+
+		this.thrown = null;
+		this.removeBoom();
+		// walls push from there in the next step
+		this.camera.position.set(x, y + StandingEyeHeight, z);
+		this.eyeHeight = StandingEyeHeight;
+		this.floorLift = 0;
+		this.velocity.set(0, 0, 0);
+	}
+
+	private updateThrown(deltaTime: number): void {
+		const {thrown} = this;
+		const {x, y, z, hips, scale} = thrown;
+
+		thrown.time += deltaTime;
+
+		if (!thrown.isHandled && thrown.time > ThrownAtMost) {
+			this.standUp();
+
+			return;
+		}
+
+		this.removeBoom();
+		this.eyeHeight = StandingEyeHeight;
+		this.camera.position.set(x, y + this.eyeHeight, z);
+
+		const back = {length: 0, width: 0, eye: {left: 0, up: 0, forward: 0}, chase: ThrownCamera} as VehicleSpec;
+		const camera = getChaseCamera({x, z, heading: 0}, back, hips, this.yaw, this.pitch, scale, this.isCameraBlocked(y));
+
+		// The body jerks about, the picture does not
+		const ease = 1 - Math.exp(-6 * deltaTime);
+		const last = this.thrownCamera && thrown.time > deltaTime ? this.thrownCamera : camera;
+		this.thrownCamera = {
+			x: last.x + (camera.x - last.x) * ease, y: last.y + (camera.y - last.y) * ease, z: last.z + (camera.z - last.z) * ease
+		};
+		this.boom.set(this.thrownCamera.x - x, this.thrownCamera.y - y - this.eyeHeight, this.thrownCamera.z - z);
+		this.boomDistance = camera.distance;
+		this.camera.position.set(this.thrownCamera.x, this.thrownCamera.y, this.thrownCamera.z);
+	}
+
+	private thrownCamera: {x: number; y: number; z: number} = null;
+
+	private isCameraBlocked(ground: number): (x: number, y: number, z: number) => boolean {
+		return (x, y, z) => {
+			const floor = this.getGroundHeight(x, z);
+			const pushed = this.collision.push(x, z, ground, CameraRadius);
+
+			return (floor !== null && y < floor + CameraRadius) || Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+		};
 	}
 
 	private getDepth(x: number, z: number, radius: number): number {
@@ -355,15 +470,35 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const {state, spec, scale} = this.ride;
 		const [stickX, stickY] = this.getStick();
 		const keys = getDriveInput(this.pressedKeys, stickX, stickY);
-		const input = this.pads ? {
+		const driven = this.pads ? {
 			throttle: MathUtils.clamp(keys.throttle + this.pads.throttle, -1, 1),
 			steer: MathUtils.clamp(keys.steer + this.pads.steer, -1, 1),
 			handbrake: keys.handbrake || this.pads.handbrake
 		} : keys;
+		const input = getSlideInput(driven, state);
 
 		this.removeBoom();
-		const hit = stepDrive(state, input, spec, deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius));
+		const under = this.getGroundHeight(state.x, state.z) ?? 0;
+		const hit = stepDrive(
+			state, input, getLaunchSpec(spec, state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
+			{ground: (x, z) => this.getGroundHeight(x, z) ?? under}
+		);
+		const {rideCamera, framing} = this;
+		const chase = stepFraming(framing, state, spec, deltaTime);
+
+		stepDriveCamera(rideCamera, state, spec, deltaTime);
 		this.ride.onDrive?.(input, hit, deltaTime);
+
+		// thrown off by that hit
+		if (!this.ride) {
+			return;
+		}
+
+		const isStill = this.isMotionReduced;
+		const [shakeX, shakeY] = isStill ? [0, 0] : [rideCamera.x * scale, rideCamera.y * scale];
+		const share = (this.isThirdPerson ? 1 : OwnEyesWide) * (this.camera.aspect < 1 ? UprightWide : 1);
+		// in quarters of a degree: every other width means new shadow maps
+		this.rideWide = isStill ? 0 : Math.round(rideCamera.wide * share * 4) / 4;
 
 		const ground = this.getGroundHeight(state.x, state.z) ?? this.camera.position.y - this.eyeHeight;
 		// what the mouse or the thumb turned since the last frame
@@ -375,21 +510,24 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.rideLook *= Math.exp(-LookBackRate * deltaTime);
 		}
 
-		this.rideYaw = getForwardYaw(state.heading) + this.rideLook;
+		// from behind it trails the turn; the driver's own head does not
+		this.rideYaw = getForwardYaw(this.isThirdPerson && !isStill ? rideCamera.heading : state.heading) + this.rideLook;
 		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
 		this.rideYaw = this.yaw;
 
-		const eye = getDriverEye(state, spec, ground, scale);
+		// on two wheels the head goes to the side with them
+		const {up, left, forward} = spec.eye;
+		const lean = spec.lean > 0 ? state.lean : 0;
+		const seat = {...spec, eye: {left: left - Math.sin(lean) * up, up: up * Math.cos(lean), forward}};
+		const eye = getDriverEye(state, seat, ground, scale);
 		this.eyeHeight = eye.y - ground;
 		this.camera.position.set(eye.x, eye.y, eye.z);
 
 		if (this.isThirdPerson) {
-			const camera = getChaseCamera(state, spec, ground, this.yaw, this.pitch, scale, (x, y, z) => {
-				const floor = this.getGroundHeight(x, z);
-				const pushed = this.collision.push(x, z, ground, CameraRadius);
-
-				return (floor !== null && y < floor + CameraRadius) || Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-			});
+			const [overX, overZ] = isStill ? [state.x, state.z] : getVehiclePoint(state, framing.aside, 0, scale);
+			const camera = getChaseCamera(
+				{...state, x: overX, z: overZ}, isStill ? spec : {...spec, chase}, ground, this.yaw, this.pitch, scale, this.isCameraBlocked(ground)
+			);
 			this.boom.set(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z);
 			// coming in is at once, or it would look through
 			this.boomDistance = camera.distance;
@@ -397,6 +535,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		} else {
 			this.boomDistance = 0;
 		}
+
+		// Only in the picture: the boom takes it off again before the next step
+		const [sideX, sideZ] = [-Math.sin(this.yaw) * shakeX, Math.cos(this.yaw) * shakeX];
+		this.boom.set(this.boom.x + sideX, this.boom.y + shakeY, this.boom.z + sideZ);
+		this.camera.position.set(this.camera.position.x + sideX, this.camera.position.y + shakeY, this.camera.position.z + sideZ);
 	}
 
 	/** The start of the game: wakes up inside a house near this place, with the rest hidden until then */
@@ -1029,7 +1172,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
 	private updateFieldOfView(): void {
-		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov : 0;
+		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov + this.rideWide : 0;
 
 		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
 
@@ -1078,6 +1221,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		if (this.ride) {
 			this.stickRing.update(this.stickTouch, false);
 			this.updateRide(deltaTime);
+			this.finishUpdate(frameTime);
+
+			return;
+		}
+
+		if (this.thrown) {
+			this.stickRing.update(this.stickTouch, false);
+			this.updateThrown(deltaTime);
 			this.finishUpdate(frameTime);
 
 			return;

@@ -5,7 +5,7 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
 import {RunSpeed, WalkSpeed} from "./walkSpeed";
-import {createBreathing, Strain} from "~/lib/game/breathing";
+import {createBreathing, getBreathLoudness, Strain} from "~/lib/game/breathing";
 import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 import MathUtils from "~/lib/math/MathUtils";
 
@@ -108,7 +108,9 @@ export default class WalkSounds {
 		this.sounds.door(name);
 	}
 
-	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean, isRiding: boolean): void {
+	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean, isRiding: boolean,
+		/** 0 through the eyes, 1 behind the shoulder */
+		view: number): void {
 		const {x, z} = this.getPosition();
 
 		if (!isWalking) {
@@ -136,7 +138,7 @@ export default class WalkSounds {
 			MathUtils.clamp((speed - WalkSpeed) / (RunSpeed - WalkSpeed), 0, 1), this.strain);
 
 		if (breath) {
-			this.sounds.breathe(breath.volume, breath.rate);
+			this.sounds.breathe(breath.volume * getBreathLoudness(view), breath.rate);
 		}
 	}
 }

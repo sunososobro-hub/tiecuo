@@ -8,6 +8,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
 import {applyMaterials, applyTuning} from "~/lib/game/tuning";
+import {soundFiles} from "../../street/sounds";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -215,9 +216,9 @@ export default new class ModelLibrary {
 		}).map(p => `${LibraryURL}o/${this.files[p]}`);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, or a number under `tuning` or `materials` */
+	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` to swap a sound, or a number under `tuning` or `materials` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, tuning, materials} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, sounds, tuning, materials} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
 
 		applyTuning(tuning);
 		applyMaterials(materials);
@@ -232,6 +233,17 @@ export default new class ModelLibrary {
 				if (typeof entry === 'object') {
 					this.swappedShape[name] = entry;
 				}
+			}
+		}
+
+		// The usual file of a sound is the one written in street/sounds.js, which has the bundled copy
+		const usual: Record<string, {file: string}> = soundFiles();
+
+		for (const [code, entry] of Object.entries((sounds ?? {}) as Record<string, {file?: string}>)) {
+			const from = usual[code]?.file;
+
+			if (from && entry?.file && entry.file !== from) {
+				this.swaps[from] = entry.file;
 			}
 		}
 	}

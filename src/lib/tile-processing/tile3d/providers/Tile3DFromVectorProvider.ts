@@ -160,7 +160,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded}, flow);
 
 		if (roadSurface) {
-			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
+			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines()));
 		}
 
 		if (isInTaiwan(lat, lon)) {

@@ -9,6 +9,9 @@ const Ranges = {
 		nightShare: [0.3, 0, 0.9],
 		awaySecondsPerDay: [3600, 60, 604800],
 		shambleSpeed: [0.75, 0.1, 4],
+		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
+		runnerShare: [0.25, 0, 1],
+		runSpeed: [3, 0.5, 8],
 		sightDay: [14, 1, 60],
 		sightNight: [7, 1, 60],
 		lightReach: [60, 0, 300],

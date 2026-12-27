@@ -24,7 +24,7 @@ import {
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
@@ -959,7 +959,8 @@ export default class VectorAreaHandler implements Handler {
 			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
 		}
 
-		const features: Tile3DFeature[] = [builder.getGeometry()];
+		const ground = getGroundSource(this.osmReference, this.descriptor.surface, TaggedAreas.includes(this.descriptor.type));
+		const features: Tile3DFeature[] = [{...builder.getGeometry(), ground} as Tile3DFeature];
 
 		if (addUsageMask) {
 			features.push(builder.getTerrainMaskGeometry());

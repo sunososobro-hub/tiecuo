@@ -91,3 +91,21 @@ export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn
 
 	return found;
 }
+
+/** The last vertex of the last triangle of a texture over a place, as the buffer of a tile lists them; -1 for none */
+export function findVertex(position: ArrayLike<number>, textureId: ArrayLike<number>, id: number, x: number, z: number): number {
+	for (let i = textureId.length - 3; i >= 0; i -= 3) {
+		if (textureId[i] !== id) {
+			continue;
+		}
+
+		const corners = [0, 3, 6].map(o => [position[i * 3 + o] - x, position[i * 3 + o + 2] - z]);
+		const turns = corners.map(([ax, az], c) => ax * corners[(c + 1) % 3][1] - az * corners[(c + 1) % 3][0]);
+
+		if (turns.some(t => t !== 0) && (turns.every(t => t >= 0) || turns.every(t => t <= 0))) {
+			return i + 2;
+		}
+	}
+
+	return -1;
+}

@@ -15,7 +15,7 @@ import Intersection, {IntersectionDirection} from "~/lib/road-graph/Intersection
 import {VectorAreaDescriptor, VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {getRank} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
 import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 /** By rank: a driveway lies under a street, a street under a big road */
 const AsphaltLevels = [ZIndexMap.AsphaltRoadway, ZIndexMap.AsphaltDriveway, ZIndexMap.AsphaltLane, ZIndexMap.AsphaltRoadway];
@@ -134,7 +134,10 @@ export default class VectorPolylineHandler implements Handler {
 				vertexAdjacentToEnd
 			});
 
-			features.push(builder.getGeometry());
+			const {pathType, surface} = this.descriptor;
+			const ground = getGroundSource(this.osmReference, surface, pathType === 'footway' || pathType === 'roadway');
+
+			features.push({...builder.getGeometry(), ground} as Tile3DFeature);
 
 			if (path.needsUsageMask) {
 				features.push(builder.getTerrainMaskGeometry());

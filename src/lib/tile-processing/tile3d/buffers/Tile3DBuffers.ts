@@ -1,4 +1,5 @@
 import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface BoundingBox {
 	minX: number;
@@ -30,6 +31,8 @@ export interface Tile3DBuffersProjected {
 	textureIdBuffer: Uint8Array;
 	/** See `Tile3DProjectedGeometry`. Null where no water runs */
 	flowBuffer: Int8Array;
+	/** Which vertices come from which map object. The rest the game laid itself */
+	sources?: (GroundSource & {start: number; count: number})[];
 	boundingBox: BoundingBox;
 }
 

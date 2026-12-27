@@ -1,4 +1,4 @@
-import {findTriangle, groundKindAt, noise} from './groundSample';
+import {findTriangle, findVertex, groundKindAt, noise} from './groundSample';
 
 const triangle = (height: number, id: number): {position: number[]; normalId: number[]} => ({
 	position: [0, height, 0, 10, height, 0, 0, height, 10],
@@ -21,4 +21,12 @@ describe('what lies at a place', () => {
 		expect(noise(-3.5, 7.25)).toBeGreaterThanOrEqual(0);
 		expect(noise(-3.5, 7.25)).toBeLessThanOrEqual(1);
 	});
+});
+
+it('finds the vertex of the triangle of a texture, the last one first', () => {
+	const position = [0, 0, 0, 10, 0, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 0, 10];
+
+	expect(findVertex(position, [1, 1, 1, 1, 1, 1], 1, 2, 2)).toBe(5);
+	expect(findVertex(position, [1, 1, 1, 2, 2, 2], 1, 2, 2)).toBe(2);
+	expect(findVertex(position, [1, 1, 1, 1, 1, 1], 1, 9, 9)).toBe(-1);
 });

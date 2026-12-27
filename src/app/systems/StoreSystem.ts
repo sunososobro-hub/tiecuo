@@ -159,7 +159,7 @@ export default class StoreSystem extends System {
 
 			taken.push(spot);
 			shops.push({
-				...spot, y, scale, body: ShopKinds[kind].body, model: getShopModel(kind, tags, id),
+				...spot, y, scale, body: ShopKinds[kind].body, model: getShopModel(kind, id),
 				tile: {x: tile.position.x, z: tile.position.z}
 			});
 

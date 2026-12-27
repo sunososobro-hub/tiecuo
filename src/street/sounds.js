@@ -50,9 +50,34 @@ const RECORDED = {
 
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
-	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .9, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
+	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
 	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1
 };
+
+/** Whose knob each sound is under, beside the one for everything (#500) */
+const GROUPS = {
+	breath: ['mask_breath'],
+	zombie: [...['groan', 'moan', 'horde'], ...RECORDED.zombie, 'zombie_snarl', 'zombie_fall']
+};
+const groupOf = bank => Object.keys(GROUPS).find(group => GROUPS[group].includes(bank));
+
+// The player's own volume knobs (#500), 0 to 1, kept on this machine
+const VOLUME_KEY = 'street.volume', MASTER = .8;      // partmoor's own level: a knob at the top is as loud as before
+const volumes = {all: 1, breath: 1, zombie: 1};
+try {
+	const kept = JSON.parse(localStorage.getItem(VOLUME_KEY));
+	for (const key in volumes) if (kept?.[key] >= 0 && kept[key] <= 1) volumes[key] = kept[key];
+} catch {}
+const listeners = [];
+
+export function getVolumes() { return {...volumes}; }
+
+/** key: all, breath or zombie */
+export function setVolume(key, value) {
+	volumes[key] = Math.max(0, Math.min(1, value));
+	try { localStorage.setItem(VOLUME_KEY, JSON.stringify(volumes)); } catch {}
+	listeners.forEach(apply => apply());
+}
 
 /** Metres at which a sound somewhere around is half as loud (5 for the rest): the dead are to be heard from down the street (#491) */
 const NEAR = {groan: 9, moan: 9};
@@ -85,7 +110,7 @@ export function soundBanks(files = soundFiles()) {
 	const banks = {};
 	for (const [name, {file}] of Object.entries(files)) {
 		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
-		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1}).files.push(file);
+		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1, group: groupOf(bank)}).files.push(file);
 	}
 	return banks;
 }
@@ -143,6 +168,9 @@ export function createStreetSounds(load) {
 	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
+	const turn = () => { sound.setVolume(MASTER * volumes.all); for (const group in GROUPS) sound.setGroup(group, volumes[group]); };
+	turn();
+	listeners.push(turn);
 	// phones only allow sound from inside a tap or a key press
 	// the files are asked for then too, not before anyone is there to hear them
 	const wake = () => { if (!document.hidden && sound.start() && !asked) { asked = true; loadFiles(sound, load); } };

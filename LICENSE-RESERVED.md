@@ -43,7 +43,9 @@
 | 主視覺 | `src/resources/reserved/home-bg.jpg` | 整張圖（首頁底圖，Gemini 生成） |
 | logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《鐵皮末日》招牌） |
 
-招牌角色、音樂：倉庫裡目前沒有這類檔案。主角模型在 meshmoor，是 CC0；`src/app/world/people/characters.ts` 只寫路徑。音效是程式合成的，不是音樂。`shots/`、`docs/shots/` 是開發截圖，不是主視覺。
+音樂：車上電台的 23 首歌不在倉庫裡，在 R2；可以怎麼用見 [`src/resources/reserved/README.md`](src/resources/reserved/README.md)。
+
+招牌角色：倉庫裡目前沒有這類檔案。主角模型在 meshmoor，是 CC0；`src/app/world/people/characters.ts` 只寫路徑。音效是程式合成的，不是音樂。`shots/`、`docs/shots/` 是開發截圖，不是主視覺。
 
 ---
 

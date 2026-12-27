@@ -361,8 +361,12 @@ export default class ControlsSystem extends System {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
 	}
 
+	/** The last one told; null for one who breathes no more, undefined where there is no story */
+	public strain: Strain;
+
 	/** How hard the player breathes, besides from running */
 	public setStrain(strain: Strain): void {
+		this.strain = strain;
 		this.walkSounds.setStrain(strain);
 	}
 

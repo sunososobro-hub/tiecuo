@@ -179,6 +179,8 @@ interface PartmoorDriveInput {
 type PartmoorDepth = (x: number, z: number, radius: number) => number;
 
 interface PartmoorRandom {
+	/** A new list in another order */
+	shuffle<T>(list: T[]): T[];
 	(): number;
 	int(a: number, b: number): number;
 	pick<T>(list: T[], weights?: (item: T, index: number) => number): T;

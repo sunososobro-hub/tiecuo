@@ -12,7 +12,7 @@ const Source = path.join(__dirname, '../..');
 const Resources = path.join(Source, 'resources');
 const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|ogg|m4a|flac)$/i;
 /** Fonts and icons are not part of the rule */
-const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
+const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png', '/images/icon-192.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'

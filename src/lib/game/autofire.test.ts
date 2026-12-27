@@ -1,4 +1,5 @@
-import {createTrigger, getClimb, getSpread, letGo, pull, scatter, stepTrigger, Trigger} from "./autofire";
+import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger, Trigger} from "./autofire";
+import {getAimSpread} from "./aim";
 import {holdOnlyGun} from "./onlyGun";
 import {aimsAtBody, BlowsToFell, createDead, strikeDead} from "./dead";
 import {shootThrough} from "./fight";
@@ -59,16 +60,16 @@ describe('holding the trigger (#571)', () => {
 		const trigger = createTrigger();
 		pull(trigger);
 		hold(trigger, 0.3, 60);
-		const [climb, spread] = [getClimb(trigger), getSpread(trigger)];
+		const [climb, spread] = [getClimb(trigger), getAimSpread(0, trigger.heat)];
 		hold(trigger, 1.2, 60);
 		expect(getClimb(trigger)).toBeGreaterThan(climb);
-		expect(getSpread(trigger)).toBeGreaterThan(spread);
+		expect(getAimSpread(0, trigger.heat)).toBeGreaterThan(spread);
 		expect(getClimb(trigger)).toBeLessThanOrEqual(Tuning.game.smgClimb);
 
 		letGo(trigger);
 		hold(trigger, 0.55, 60);
 		expect(getClimb(trigger)).toBe(0);
-		expect(getSpread(trigger)).toBe(Tuning.game.smgSpread);
+		expect(getAimSpread(0, trigger.heat)).toBe(Tuning.game.smgSpread);
 	});
 
 	it('scatters inside the circle', () => {

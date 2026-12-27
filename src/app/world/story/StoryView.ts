@@ -58,8 +58,13 @@ export default class StoryView {
 	public onDrag: (dx: number, dy: number) => void = () => {};
 	private readonly trigger = {
 		press: (isDown: boolean): void => this.onTrigger(isDown),
+		// with a gun R looks along it, otherwise it strikes
+		key: (isDown: boolean): void => this.pressKey(isDown),
 		drag: (dx: number, dy: number): void => this.onDrag(dx, dy)
 	};
+	/** R or the right button of the mouse: look along the gun for as long (#567) */
+	public onAim: (isDown: boolean) => void = () => {};
+	private canAim: boolean = false;
 	/** Until then a hit does not write over a head shot or a kill, ms */
 	private hitUntil: number = 0;
 	/** The button or X: something else in the hands */
@@ -106,19 +111,43 @@ export default class StoryView {
 		window.addEventListener('mousedown', e => {
 			if (e.button === 0 && document.pointerLockElement && !this.status.hidden) {
 				this.onTrigger(true);
+			} else if (e.button === 2 && !this.status.hidden) {
+				this.onAim(true);
+			}
+		});
+		// the menu of the right button would let go of the mouse
+		window.addEventListener('contextmenu', e => {
+			if (this.canAim && document.body.classList.contains('walking')) {
+				e.preventDefault();
 			}
 		});
 		window.addEventListener('mouseup', e => {
 			if (e.button === 0) {
 				this.onTrigger(false);
+			} else if (e.button === 2) {
+				this.onAim(false);
 			}
 		});
-		window.addEventListener('blur', () => this.onTrigger(false));
+		window.addEventListener('blur', () => {
+			this.onTrigger(false);
+			this.onAim(false);
+		});
 		document.addEventListener('pointerlockchange', () => {
 			if (!document.pointerLockElement) {
 				this.onTrigger(false);
+				this.onAim(false);
 			}
 		});
+	}
+
+	private pressKey(isDown: boolean): void {
+		if (!isDown || this.canAim) {
+			this.onAim(isDown);
+		}
+
+		if (!this.canAim) {
+			this.onTrigger(isDown);
+		}
 	}
 
 	private static span(className: string): HTMLSpanElement {
@@ -208,13 +237,14 @@ export default class StoryView {
 	 * The buttons of a fight are there while one of the dead is near; the keys always work. `held` is null for the dead player.
 	 * A gun is aimed: `isAiming` shows where
 	 */
-	public showFight(held: string | null, {isNear, isOnlyGun, hasChoice, isGun, isAiming, canReload}: {
-		isNear: boolean; isOnlyGun: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean; canReload: boolean;
+	public showFight(held: string | null, {isNear, isOnlyGun, canAim, hasChoice, isGun, isAiming, canReload}: {
+		isNear: boolean; isOnlyGun: boolean; canAim: boolean; hasChoice: boolean; isGun: boolean; isAiming: boolean; canReload: boolean;
 	}): void {
 		const isAlive = held !== null;
+		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　左鍵／R 打${isGun ? '　K 換彈' : ''}${isOnlyGun ? '' : '　X 換'}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　${canAim ? '左鍵 射　R／右鍵 瞄準' : '左鍵／R 打'}${isGun ? '　K 換彈' : ''}${isOnlyGun ? '' : '　X 換'}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('R', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, isAlive, this.trigger);

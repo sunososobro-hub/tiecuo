@@ -160,6 +160,7 @@ export default class HandsSystem extends System {
 
 		this.pose.hold(people.held);
 		this.pose.isReloading = people.isReloading;
+		this.pose.aim = people.aim;
 
 		if (people.held) {
 			this.require(people.held);

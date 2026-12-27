@@ -10,6 +10,7 @@ import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
+import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
 import StickRing from "~/app/controls/stickRing";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
@@ -115,6 +116,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
+	/** 0 at the hip, 1 along the sights: the view is nearer, turning and walking are slower */
+	public aim: number = 0;
+	private isAimSwitched: boolean = false;
 	/** Added to the eyes only while drawing the steps: taken off before the next move */
 	private bobOffset: number = 0;
 	/** Extra width of the view while running, in degrees */
@@ -650,8 +654,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private look(dx: number, dy: number, sensitivity: number): void {
-		this.yaw += dx * sensitivity;
-		this.pitch += dy * sensitivity;
+		const turn = sensitivity * getAimTurn(this.aim);
+
+		this.yaw += dx * turn;
+		this.pitch += dy * turn;
 	}
 
 	/** The thumb on the trigger turns the eyes too: the other one walks (#571) */
@@ -661,11 +667,31 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 	}
 
-	/** Radians, positive is up; nothing with reduced motion */
-	public liftView(angle: number): void {
+	/** Radians, positive is up and to the right; nothing with reduced motion */
+	public liftView(up: number, right: number = 0): void {
 		if (!this.isMotionReduced) {
-			this.pitch -= angle;
+			this.pitch -= up;
+			this.yaw += right;
 		}
+	}
+
+	/** Whoever aims looks through their own eyes, and is behind the shoulder again after it (#567) */
+	public setAiming(isAiming: boolean): void {
+		if (isAiming && this.isThirdPerson) {
+			this.toggleThirdPerson();
+			this.isAimSwitched = true;
+		} else if (!isAiming && this.isAimSwitched) {
+			this.isAimSwitched = false;
+
+			if (!this.isThirdPerson) {
+				this.toggleThirdPerson();
+			}
+		}
+	}
+
+	/** Shift is down: running on purpose ends the aiming */
+	public get isRunKeyDown(): boolean {
+		return this.pressedKeys.has('ShiftLeft') || this.pressedKeys.has('ShiftRight');
 	}
 
 	private mouseMoveEvent(e: MouseEvent): void {
@@ -915,7 +941,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			getWalkSpeed(forwardInput, rightInput, isFast || this.isStickRunning(), this.isCrouching()) :
+			getWalkSpeed(forwardInput, rightInput, (isFast || this.isStickRunning()) && this.aim < 0.5, this.isCrouching()) * getAimWalk(this.aim) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);
@@ -977,8 +1003,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateFieldOfView(): void {
 		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov : 0;
 
-		const isChanged = this.camera.minFov !== minFov;
+		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
+
+		const isChanged = this.camera.minFov !== minFov || this.camera.zoomFactor !== zoom;
 		this.camera.minFov = minFov;
+		this.camera.zoomFactor = zoom;
 
 		// The window or the settings may change while standing by a wall
 		const near = this.walkState === 'walking' ?
@@ -1047,7 +1076,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			// Counted with reduced motion too, only the eyes stay level then
 			const bob = this.headBob.update(moved, deltaTime, WalkSpeed, RunSpeed);
 			const breath = this.breath.update(moved, deltaTime, WalkSpeed, RunSpeed);
-			this.bobOffset = this.isMotionReduced ? 0 : (bob + breath) * (1 - this.viewBlend);
+			this.bobOffset = this.isMotionReduced ? 0 : (bob + breath) * (1 - this.viewBlend) * getAimSway(this.aim);
 			this.isFootfall = this.headBob.isFootfall;
 			this.runFov = this.isMotionReduced || deltaTime <= 0 ?
 				0 :

@@ -6,8 +6,8 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /**
- * Fog with drifting puffs (#489). Off unless the address asks: `?mist=1|2|3` (light, medium, heavy), `&puffs=0` without the puffs,
- * `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
+ * Fog with drifting puffs (#489). Heavy unless the address says else: `?mist=0` none, `?mist=1|2` light or medium,
+ * `&puffs=0` without the puffs, `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
  * haze: per metre; count: puffs on a computer, a phone has half; alpha: of one puff at its middle
  */
 export const MistLevels = [
@@ -28,7 +28,8 @@ const FadeTo = 500;
 
 export default function createMist(context: ThreeContext): ThreePart {
 	const asked = new URLSearchParams(location.search);
-	const level = MistLevels[Number(asked.get('mist')) - 1];
+	// heavy is what the owner picked (#489)
+	const level = MistLevels[Number(asked.get('mist') ?? 3) - 1];
 
 	if (!level) {
 		return {};

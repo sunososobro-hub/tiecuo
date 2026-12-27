@@ -165,7 +165,7 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 
 // StoryView.ts makes these with their places written on them
 :global(html.phone-hud .story-ammo) {
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 14px) !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 30px) !important;
 	padding: 2px 12px !important;
 	background: rgba(12, 12, 14, 0.42) !important;
 	font-size: 14px !important;
@@ -176,26 +176,37 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	&::before {
 		content: '';
 		position: absolute;
-		inset: -16px -16px -14px;
+		inset: -16px -16px -4px;
 	}
 }
 
-// a thin line under it, faint while nothing is wrong
+// under it, always clear: a heart and a thick red bar, so that it reads as health at a glance (#619)
 :global(html.phone-hud .story-health) {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	left: 50% !important;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 5px) !important;
-	width: 132px !important;
-	padding: 0 !important;
-	background: none !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important;
+	width: 180px !important;
+	padding: 2px 8px !important;
+	border-radius: 10px;
+	background: rgba(12, 12, 14, 0.6) !important;
 	transform: translateX(-50%);
-	transition: opacity 0.4s;
+
+	&::before {
+		content: '\2665';
+		color: #ff4a3d;
+		font: 700 16px/1 sans-serif;
+	}
 
 	span {
 		display: none;
 	}
 
-	&[data-full='true'] {
-		opacity: 0.35;
+	> div {
+		flex: 1;
+		height: 12px !important;
+		border-radius: 6px !important;
 	}
 }
 

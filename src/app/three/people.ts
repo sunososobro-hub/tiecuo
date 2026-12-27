@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
+import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, texture, uniform, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -21,6 +21,14 @@ const WoundsFrom = 40;
 /** From here on the middle body is drawn, then the far one, metres. The far one is about as many triangles as a passer-by of before */
 const LevelFrom = [8, 24];
 const LeastReach = 0.4;
+/** The soft shadow under everybody's feet (#516): its width in meters, how dark it is where nothing else darkens the
+ * ground (the lightest picture has no contact shadows) and where something does, and how far above the ground it lies */
+const FootShadowWidth = 1.2;
+const FootShadowAlone = 0.75;
+const FootShadowBeside = 0.25;
+const FootShadowLift = 0.15;
+/** Index of the lightest picture, see light.ts */
+const LightestPicture = 3;
 
 interface Group {
 	mesh: any;
@@ -42,8 +50,25 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const onSkin: Map<ImageBitmap, any> = new Map();
 	const holder = new THREE.Group();
 
-	context.quality.onChange(({people}) => {
+	const darkness = uniform(FootShadowBeside);
+	const footMaterial = new THREE.MeshBasicNodeMaterial({
+		color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+	});
+
+	// darkest in the middle, gone at the rim
+	footMaterial.opacityNode = uv().sub(0.5).length().mul(2).oneMinus().mul(1.8).clamp(0, 1).mul(darkness);
+
+	const feet = new THREE.InstancedMesh(
+		new THREE.PlaneGeometry(FootShadowWidth, FootShadowWidth).rotateX(-Math.PI / 2), footMaterial, MaxPeople
+	);
+	const footPlace = new THREE.Matrix4();
+
+	feet.frustumCulled = false;
+	context.warmup.prepare(feet).then(() => holder.add(feet));
+
+	context.quality.onChange(({people}, index) => {
 		PeopleDetail.near = people;
+		darkness.value = index < LightestPicture ? FootShadowBeside : FootShadowAlone;
 	});
 	poses.minFilter = poses.magFilter = THREE.NearestFilter;
 	poses.needsUpdate = true;
@@ -171,6 +196,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 				group.count = 0;
 			}
 
+			feet.count = 0;
+
 			if (cast && cast.shown.length > 0) {
 				const {man: first} = cast.shown[0];
 				const origin = {x: Math.round(first.x), z: Math.round(first.z)};
@@ -198,8 +225,14 @@ export default function createPeople(context: ThreeContext): ThreePart {
 
 					data.set(man.bones, row * Texels * 4);
 					data.set([man.x - origin.x, man.y, man.z - origin.z, 1], (row * Texels + Bones * 3) * 4);
+					footPlace.makeScale(man.scale, 1, man.scale)
+						.setPosition(man.x - origin.x, man.y + FootShadowLift, man.z - origin.z);
+					feet.setMatrixAt(row, footPlace);
 					row++;
 				}
+
+				feet.count = row;
+				feet.instanceMatrix.needsUpdate = true;
 
 				poses.needsUpdate = row > 0;
 			}

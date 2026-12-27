@@ -391,6 +391,14 @@
   "url": "/textures/surfaces/pavement_diffuse.webp",
   "type": "image"
  },
+ "pavementNormal": {
+  "url": "/textures/surfaces/pavement_normal.webp",
+  "type": "image"
+ },
+ "pavementMask": {
+  "url": "/textures/surfaces/pavement_mask.webp",
+  "type": "image"
+ },
  "asphaltDiffuse": {
   "url": "/textures/surfaces/asphalt_diffuse.webp",
   "type": "image"

@@ -43,6 +43,13 @@ const Files: Record<string, string> = {
 	...Object.fromEntries([...Object.values(Models), ...Object.values(HouseParts)].map(({path, local}) => [path, local]))
 };
 
+export interface AssetVersion {
+	/** meshmoor commit of the list */
+	ref: string;
+	/** When that commit was made; lists from before 2026-12-27 do not say */
+	date?: string;
+}
+
 /**
  * Everything seen or heard comes from meshmoor through R2, so it can be changed without deploying this app.
  * If R2 can't be reached, the copies bundled with the app are used. That is never quiet: a file the library
@@ -56,6 +63,8 @@ export default new class ModelLibrary {
 	private swappedShape: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}> = {};
 	private isListLoaded: boolean = false;
 	private readonly missing: Set<string> = new Set();
+	/** The list this game is running with. Null while it has not come, or when only the bundled copies are used */
+	public loaded: AssetVersion = null;
 	public ready: Promise<void> = Promise.resolve();
 	/** The config on R2 has come or been given up on: `Tuning` holds what it says */
 	public tuned: Promise<void> = Promise.resolve();
@@ -70,6 +79,24 @@ export default new class ModelLibrary {
 			console.warn('No config on R2, using the usual models and numbers', e);
 		});
 		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
+	}
+
+	/** How many files the library's list did not have, so the bundled copy stands in */
+	public getMissingCount(): number {
+		return this.missing.size;
+	}
+
+	/** What a game started now would get, to compare with `loaded` */
+	public async fetchNewest(): Promise<AssetVersion> {
+		if (!Config.LibraryIsPinned) {
+			const {ref, date} = await this.fetchJSON('v/main.json', PinnedTimeout, 'no-store');
+
+			return {ref, date};
+		}
+
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, PinnedTimeout, 'no-store');
+
+		return {ref};
 	}
 
 	public getImageNames(): string[] {
@@ -252,7 +279,7 @@ export default new class ModelLibrary {
 	private async fetchFileList(): Promise<void> {
 		if (!Config.LibraryIsPinned) {
 			try {
-				this.setFiles((await this.fetchJSON('v/main.json')).files);
+				this.setList(await this.fetchJSON('v/main.json', LibraryTimeout, 'no-cache'));
 
 				return;
 			} catch (e) {
@@ -261,30 +288,31 @@ export default new class ModelLibrary {
 		}
 
 		const timeout = Config.LibraryIsPinned ? LibraryTimeout : PinnedTimeout;
-		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout);
+		const {ref} = await this.fetchJSON(`v/${LibraryGame}/version.json`, timeout, 'no-cache');
 
 		if (!/^[0-9a-f]{40}$/.test(ref)) {
 			throw new Error('Invalid model library version');
 		}
 
-		this.setFiles((await this.fetchJSON(`r/${ref}.json`, timeout)).files);
+		this.setList({ref, ...await this.fetchJSON(`r/${ref}.json`, timeout)});
 	}
 
-	private setFiles(files: Record<string, string>): void {
+	private setList({ref, date, files}: AssetVersion & {files: Record<string, string>}): void {
 		if (!files || Object.keys(files).length === 0) {
 			throw new Error('Empty list');
 		}
 
 		this.files = files;
 		this.isListLoaded = true;
+		this.loaded = {ref, date};
 	}
 
-	private async fetchJSON(path: string, timeout: number = LibraryTimeout): Promise<any> {
+	private async fetchJSON(path: string, timeout: number = LibraryTimeout, cache: RequestCache = 'default'): Promise<any> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeout);
 
 		try {
-			const response = await fetch(LibraryURL + path, {signal: controller.signal});
+			const response = await fetch(LibraryURL + path, {signal: controller.signal, cache});
 
 			if (!response.ok) {
 				throw new Error(`${path}: ${response.status}`);

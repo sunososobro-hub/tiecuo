@@ -322,6 +322,7 @@ export default class RideSystem extends System {
 					this.sounds.shot('crash_guardrail', 0, 0.3 + Math.min(0.3, fast * 0.02), 1.25 + Math.random() * 0.25);
 				} else {
 					this.sounds.shot(isHeavy ? 'crash_heavy' : 'crash_guardrail');
+					this.sounds.buzz('crash');
 				}
 			}
 

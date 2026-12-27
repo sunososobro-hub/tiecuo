@@ -48,6 +48,8 @@ export default class HandPose {
 
 	/** The magazine is being changed */
 	public isReloading: boolean = false;
+	/** How far the change has got, 0 to 1; null when there is none */
+	public reload: number | null = null;
 	/** 0 at the hip, 1 along the sights */
 	public aim: number = 0;
 	private lowered: number = 0;
@@ -68,13 +70,13 @@ export default class HandPose {
 		}
 
 		const size = this.swingSize * getAimSway(this.aim);
-		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * ReloadDepth;
+		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * (this.held === 'smg' ? 0 : ReloadDepth);
 
 		return getHeldPose(this.held, this.sinceBlow, [
 			Math.sin(this.swing / 2) * size * 0.012,
 			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05 * (1 - this.aim),
 			Math.sin(this.swing) * size * 0.012
-		], aspect, this.aim);
+		], aspect, this.aim, this.reload);
 	}
 
 	/**

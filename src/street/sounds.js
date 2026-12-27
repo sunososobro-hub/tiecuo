@@ -113,7 +113,8 @@ export function takeOf(name) {
 
 /** What is heard of a magazine being changed (#550), for `seconds`: out, in, then the slide. [seconds from now, sound] */
 export function reloadSounds(seconds) {
-	return [[0, 'load'], [seconds * .5, 'load'], [Math.max(0, seconds - .35), 'rifle_cock']];
+	// as the hands do it (world/hands/reloadMoves.ts): the old one out, the new one in, the bolt
+	return [[seconds * .22, 'load'], [seconds * .6, 'load'], [seconds * .72, 'rifle_cock']];
 }
 
 /** One of the dead taking hold (#556): the hands landing and its snarl up close. Not `bitten`, which is the teeth. fight: one of FIGHT, cue: a recorded one */

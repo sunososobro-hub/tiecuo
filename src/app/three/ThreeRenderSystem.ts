@@ -40,7 +40,8 @@ import thinOut, {ThinnedOut} from "~/app/three/thinOut";
 import {giveUp, isPhone, isWebGLForced, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
-import timing, {measure} from "~/app/three/timing";
+import timing, {countEvent, measure} from "~/app/three/timing";
+import GpuClock from "~/app/three/gpuClock";
 import {FringeFlag, getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import resources from '~/resources/resources.json';
@@ -178,6 +179,7 @@ export default class ThreeRenderSystem extends System {
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;
+	private gpuClock: GpuClock;
 	private shadowSize: number = 0;
 	private shadowFar: number = 0;
 	private shadowSetting: string = 'off';
@@ -297,9 +299,8 @@ export default class ThreeRenderSystem extends System {
 		this.isReady = true;
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
-		if (timing) {
-			timing.renderer = this.renderer;
-		}
+		timing.renderer = this.renderer;
+		this.gpuClock = new GpuClock(this.renderer);
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
 	}
@@ -314,9 +315,12 @@ export default class ThreeRenderSystem extends System {
 			return 'three';
 		}
 
-		const {render} = this.renderer.info;
+		return `three r${THREE.REVISION} ${this.backendName}`;
+	}
 
-		return `three ${this.backendName} · 畫質${this.quality.level.name} · ${render.drawCalls} 次 · ${(render.triangles / 1e6).toFixed(1)} 百萬面`;
+	/** Tiles and pictures are still being made, a bit in every frame */
+	public get isBuilding(): boolean {
+		return !this.isReady || this.work.size > 0 || this.warmup.busy;
 	}
 
 	/** ?debug (#458): the material of the ground seen at a point of the screen, and all ground of it lights up */
@@ -620,7 +624,7 @@ export default class ThreeRenderSystem extends System {
 		this.castSampleShadows();
 		this.updateShadows();
 		this.renderer.info.reset();
-		measure('畫圖', () => this.drawPicture());
+		this.gpuClock.around(now, () => measure('畫圖', () => this.drawPicture()));
 	}
 
 	private drawPicture(): void {
@@ -951,6 +955,7 @@ export default class ThreeRenderSystem extends System {
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
+		countEvent('建圖磚');
 
 		const ready = group.children.length > 0 ? this.warmup.prepare(group) : Promise.resolve();
 

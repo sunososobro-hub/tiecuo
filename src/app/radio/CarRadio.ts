@@ -1,5 +1,5 @@
 import {ArtHost} from "../ui/components/screens/Menu/reservedArt";
-import {createRadio} from "../../lib/game/radio";
+import {createRadio, getRadioGain, nextStop} from "../../lib/game/radio";
 import {RadioSongs, Song} from "../../lib/game/radioSongs";
 import getActionDock from "../world/story/ActionDock";
 import {getRadioChoice, setRadioChoice} from "./radioChoice";
@@ -8,10 +8,8 @@ import styles from './CarRadio.scss';
 // The radio of every vehicle one drives (#565): the owner's songs, streamed from R2 one at a time and only while they are heard.
 // They go through the game's own volume and mute button, like the engine
 
-/** 估：the songs are mastered loud; at this the engine and the dead are still heard over them */
-const Level = 0.22;
-/** With the dead close behind, a share of that */
-const Ducked = 0.25;
+/** With the dead close behind, a share of what the knob says: about as quiet as it was before the radio was turned up (#597) */
+const Ducked = 0.12;
 /** Seconds */
 const Fade = 0.3;
 const TitleSeconds = 6;
@@ -62,7 +60,7 @@ export default class CarRadio {
 
 	/** Every frame. `isRiding`: someone alive sits in a vehicle. `isInDanger`: what is behind them must be heard */
 	public update(isRiding: boolean, isInDanger: boolean): void {
-		const {isOn, volume} = getRadioChoice();
+		const {isOn, knob} = getRadioChoice();
 
 		if (isRiding) {
 			getActionDock().show('T', isOn ? '關電台' : '開電台', () => {
@@ -70,8 +68,12 @@ export default class CarRadio {
 				this.quietUntil = 0;
 				setRadioChoice({isOn: !getRadioChoice().isOn});
 			});
+			getActionDock().show('P', isOn ? `電台音量 ${Math.round(knob * 100)}%` : null, () => {
+				setRadioChoice({knob: nextStop(getRadioChoice().knob)});
+			});
 		} else if (this.isRiding) {
 			getActionDock().hide('T');
+			getActionDock().hide('P');
 		}
 
 		this.isRiding = isRiding;
@@ -96,7 +98,7 @@ export default class CarRadio {
 			return;
 		}
 
-		this.turn(this.isHeard ? Level * volume * (isInDanger ? Ducked : 1) : 0);
+		this.turn(this.isHeard ? getRadioGain(knob) * (isInDanger ? Ducked : 1) : 0);
 	}
 
 	/** Fades to a loudness; asked every frame */
@@ -224,7 +226,7 @@ export default class CarRadio {
 		const hasKeys = !window.matchMedia('(pointer: coarse)').matches;
 		const hint = document.createElement('small');
 
-		hint.textContent = '按 T 關電台';
+		hint.textContent = '按 T 關電台，P 調音量';
 		this.title.replaceChildren(`♪ ${name}`, ...(hasKeys ? [hint] : []));
 		this.title.classList.add(styles['title--shown']);
 		window.clearTimeout(this.titleTimer);

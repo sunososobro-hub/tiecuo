@@ -14,7 +14,7 @@ import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
-import {measure} from "~/app/three/timing";
+import {countEvent, measure} from "~/app/three/timing";
 import {savesMemory} from "~/app/three/engineChoice";
 import {device, LightReach, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
@@ -185,7 +185,11 @@ export default class TileSystem extends System {
 		}
 
 		this.removeCulledTiles();
-		measure('收圖磚', () => this.arrived.shift()?.());
+
+		if (this.arrived.length > 0) {
+			countEvent('收圖磚');
+			measure('收圖磚', () => this.arrived.shift()());
+		}
 	}
 
 	private updateTiles(): void {

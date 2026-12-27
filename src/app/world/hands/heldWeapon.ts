@@ -191,8 +191,8 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const over = move?.tilt ?? 0;
 		const jolt = (move?.rack ?? 0) * 0.02;
 		const weapon = Mat4.multiply(place({
-			at: [at[0] - over * 0.05 * narrow, at[1] + back * rise * 0.06 + over * 0.035, at[2] + back * kick - over * 0.13 + jolt],
-			turn: [turn[0] + back * rise + over * 0.22, turn[1] + over * 0.25, turn[2] + over * 0.55]
+			at: [at[0] - over * 0.07 * narrow, at[1] + back * rise * 0.06 + over * 0.095, at[2] + back * kick - over * 0.2 + jolt],
+			turn: [turn[0] + back * rise + over * 0.3, turn[1] + over * 0.35, turn[2] - over * 0.65]
 		}), Away);
 		const hold = (on: Vector, turned: Mat4): Mat4 => (
 			Mat4.translate(Mat4.multiply(Mat4.translate(weapon, ...on), turned), -Fist[0], -Fist[1], -Fist[2])

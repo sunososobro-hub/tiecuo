@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {savesMemory} from "~/app/three/engineChoice";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import getLayerTable from "~/app/three/layerTable";
 
@@ -53,9 +54,9 @@ export default class PictureArray {
 		this.texture.needsUpdate = true;
 	}
 
-	/** @param isWebGL sends the changes less often */
+	/** @param isWebGL sends the changes less often. So does a phone: WebGPU sends all layers for each, thirty megabytes that wait in memory */
 	public update(now: number, isWebGL: boolean): void {
-		if (this.isChanged && (!isWebGL || now - this.sentAt > SendEvery)) {
+		if (this.isChanged && (!(isWebGL || savesMemory) || now - this.sentAt > SendEvery)) {
 			this.isChanged = false;
 			this.sentAt = now;
 			this.texture.needsUpdate = true;

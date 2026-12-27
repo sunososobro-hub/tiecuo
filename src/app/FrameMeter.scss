@@ -1,0 +1,83 @@
+// Small print at the upper left (#603), under what is already there on a phone (the kills, NavPanel.scss)
+.meter {
+	position: fixed;
+	z-index: 21;
+	top: calc(8px + env(safe-area-inset-top));
+	left: calc(16px + env(safe-area-inset-left));
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 5px;
+	background: rgba(0, 0, 0, 0.4);
+	color: rgba(255, 255, 255, 0.85);
+	font: 11px/1.4 system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	touch-action: manipulation;
+
+	&:empty,
+	&[hidden] {
+		display: none;
+	}
+}
+
+:global(html.phone-hud) .meter {
+	top: calc(62px + env(safe-area-inset-top));
+	left: calc(14px + env(safe-area-inset-left));
+
+	// the finger may land a little beside it
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -4px -10px -14px;
+	}
+}
+
+.notice {
+	position: fixed;
+	z-index: 880;
+	left: 50%;
+	top: 28%;
+	transform: translateX(-50%);
+	padding: 10px 18px;
+	border-radius: 10px;
+	background: rgba(20, 22, 26, 0.92);
+	color: #fff;
+	font: 15px/1.5 system-ui, sans-serif;
+	pointer-events: none;
+}
+
+.box {
+	position: fixed;
+	z-index: 880;
+	inset: 5vh 8vw;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	box-sizing: border-box;
+	padding: 14px;
+	border-radius: 12px;
+	background: #1d2529;
+	color: #f5f2ea;
+	font: 15px/1.5 system-ui, sans-serif;
+
+	p {
+		margin: 0;
+	}
+
+	textarea {
+		flex: 1;
+		min-height: 0;
+		resize: none;
+		// smaller, and an iPhone zooms in on it
+		font-size: 16px;
+		user-select: text;
+		-webkit-user-select: text;
+		touch-action: auto;
+	}
+
+	button {
+		min-height: 44px;
+		font: inherit;
+		cursor: pointer;
+	}
+}

@@ -1,3 +1,5 @@
+// first: everything after it asks how big the screen is
+import "./sideways/turn";
 import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
 import ControlsSystem from "./systems/ControlsSystem";
@@ -28,25 +30,44 @@ import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
-import sideways from "~/app/sideways/sideways";
-import FrameMeter from "~/app/three/FrameMeter";
+import "~/app/sideways/sideways";
+import FrameMeter from "~/app/FrameMeter";
+import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
 import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {isDebugMode} from "~/app/debug";
 
-/** What the player and the others do; the rest only loads */
-const StandingStill: Set<unknown> = new Set([
-	ControlsSystem, PeopleSystem, StreetSystem, DoorSystem, RideSystem, HandsSystem, VehicleSystem
-]);
+/** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
+const SystemNames: [new () => System, string][] = [
+	[RenderSystem, '畫圖'],
+	[ControlsSystem, '走路和鏡頭'],
+	[PeopleSystem, '人和殭屍'],
+	[TileSystem, '圖磚清單'],
+	[TileObjectsSystem, '圖磚物件'],
+	[SceneSystem, '場景'],
+	[StreetSystem, '街上物件'],
+	[StoreSystem, '店'],
+	[FurnitureSystem, '家具'],
+	[DoorSystem, '門'],
+	[RideSystem, '車'],
+	[TerrainSystem, '地形'],
+	[TileLoadingSystem, '載圖磚'],
+	[MapWorkerSystem, '圖磚工人'],
+	[MapTimeSystem, '時間'],
+	[HandsSystem, '手'],
+	[UISystem, '介面'],
+	[PhoneHudSystem, '手機按鈕'],
+	[SlippyMapSystem, '平面地圖'],
+	[PickingSystem, '點選']
+];
+const systemNames = new Map(SystemNames);
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
-	private wasPaused = false;
 	private systemManager: SystemManager;
-	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
@@ -68,6 +89,7 @@ class App {
 		}
 
 		this.systemManager = new SystemManager();
+		describeGame(this.systemManager, () => this.systemManager.getSystem(this.renderSystem));
 
 		this.systemManager.addSystems(SettingsSystem);
 		this.systemManager.addSystems(UISystem);
@@ -137,38 +159,6 @@ class App {
 		}
 	}
 
-	/**
-	 * The phone has to be turned (#574): nobody moves and nothing is drawn or heard, what is on its way goes on loading.
-	 * Before one stands on the ground there is nothing to stop
-	 */
-	private get isPaused(): boolean {
-		const controls = this.systemManager.getSystem(ControlsSystem);
-
-		return sideways.isPaused && controls?.walkState === 'walking';
-	}
-
-	private quieten(isPaused: boolean): void {
-		if (!isPaused && !this.wasPaused) {
-			return;
-		}
-
-		this.wasPaused = isPaused;
-		const context = this.systemManager.getSystem(ControlsSystem).soundGraph?.context;
-
-		// asked every frame: a tap on the page wakes the sounds
-		if (isPaused && context?.state === 'running') {
-			context.suspend();
-		} else if (!isPaused && context?.state === 'suspended') {
-			context.resume();
-		}
-	}
-
-	private get engineNote(): string {
-		const system = this.systemManager.getSystem(this.renderSystem);
-
-		return system && 'note' in system ? String(system.note) : '舊引擎';
-	}
-
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
@@ -178,21 +168,15 @@ class App {
 		const deltaTime = seconds * (this.systemManager.getSystem(RideSystem)?.pace.step(seconds) ?? 1);
 		this.time = rafTime;
 
-		timing?.frame(rafTime);
-
-		const isPaused = this.isPaused;
-		this.quieten(isPaused);
+		// the home page is not the game
+		timing.frame(Menu.open ? null : rafTime);
 
 		// The new engine counts its own parts
 		this.systemManager.updateSystems(deltaTime, (type, update) => {
-			if (isPaused && (type === this.renderSystem || StandingStill.has(type))) {
-				return;
-			}
-
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {
-				measure(type === RenderSystem ? '畫圖' : '模擬', update);
+				measure(systemNames.get(type) ?? '其他系統', update);
 			}
 		});
 
@@ -201,7 +185,7 @@ class App {
 			startRecord.play(deltaTime);
 		}
 
-		this.frameMeter?.update(frameStart);
+		FrameMeter.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

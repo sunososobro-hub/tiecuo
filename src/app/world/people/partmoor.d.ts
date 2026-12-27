@@ -185,6 +185,8 @@ interface PartmoorDriveState extends PartmoorPose {
 
 /** Trails the vehicle and shakes: `wide` in degrees, `x` to the side and `y` up in metres, `roll` in radians */
 interface PartmoorDriveCamera {
+	/** 0 to 1, how much of a hit is still shaking it */
+	shock: number;
 	heading: number;
 	wide: number;
 	x: number;
@@ -336,24 +338,15 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
-	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
+	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
 		readonly kind: 'computer' | 'upright' | 'sideways';
 		destroy(): void;
 	};
-	createTiming(options: {title: string; label?: () => string; extra?: () => string}): {
-		/** Browser time in milliseconds, null while paused */
-		frame(now: number | null): void;
-		part<T>(name: string, work: () => T): T;
-		stats(): {fps: number; longest: number; hitches: number; parts: Record<string, number>};
-		text(): string;
-		reset(): void;
-		/** The three.js renderer, for the number of draw calls and new shaders */
-		renderer: any;
-	};
 	copyText(text: string): Promise<boolean>;
 	createQuality(options: {
 		maxLevel: number;
+		start?: number;
 		storageKey?: string;
 		storage?: Storage;
 		apply: (level: number) => void;

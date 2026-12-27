@@ -3,7 +3,7 @@ import '../../../../partmoor/screen.js';
 import styles from './Hud.scss';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['R', 'K', 'E', 'Q', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N'];
+const Order = ['fire', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N'];
 
 interface Action {
 	button: HTMLButtonElement;
@@ -73,7 +73,8 @@ export class ActionDock {
 		button.dataset.action = key;
 		button.hidden = true;
 		button.style.order = String(Order.indexOf(key));
-		hint.textContent = key;
+		// `fire` is the left button of the mouse: no key of the keyboard
+		hint.textContent = key === 'fire' ? '左鍵' : key;
 		button.append(action.label, hint);
 
 		// not `click`: phones send none for a second finger while the first one holds the stick

@@ -9,6 +9,7 @@ import Cast, {Eye, Place} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
+import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
 import {Thrown} from "../controls/FreeControlsNavigator";
 import {getCrashDamage} from "../vehicles/driveFeel";
@@ -26,21 +27,25 @@ import {
 } from "../../lib/game/arms";
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
-import {Game, readGame, SaveKey, writeGame} from "../../lib/game/save";
+import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
 import Menu from "../menu/menuState";
 import {getGameStorage, isDebugMode} from "../debug";
 import {updateRecords} from "../records";
-import {countBite, countStrike, countThrough, Records} from "../../lib/game/records";
+import {addDown, countBite, countRunOver, countStrike, countTally, countThrough, createTally, Records} from "../../lib/game/records";
+import {findRunOver, getRunSpeed, RunStreak} from "../vehicles/runOver";
+import gameHud from "../gameHud";
+import {isPhone} from "../three/engineChoice";
 import {FirstVersion} from "../firstVersion";
 import {
 	DebugStart, fill, giveArm, heal, keepAlive, readDebugStart, readImmortal, storyAt, whenIs, writeImmortal
 } from "../../lib/game/debug";
 import {feedFamily, isHungry, parkingSpot, standingSpots, Table} from "../../lib/game/family";
 import {describeLife, Life, Who} from "../../lib/game/who";
-import {createStory, DAY, lineFor, LINES} from "../../street/story";
+import {createStory, DAY, lineFor, LINES, minutes, secondsAt} from "../../street/story";
+import {Tuning} from "../../lib/game/tuning";
 import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import StreetSystem from "./StreetSystem";
@@ -60,7 +65,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
-import {nobodyAlive, Tuning} from "../../lib/game/tuning";
+import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
 import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
@@ -184,6 +189,10 @@ type Motion = keyof typeof Frames;
 export interface DebugTools {
 	state(): {day: number; night: boolean; immortal: boolean; held: Held};
 	setTime(day: number, night: boolean): void;
+	/** The time of the same day, minutes of the clock (#534); nothing else starts anew */
+	setClock(minutes: number): void;
+	/** Into a car on the nearest road */
+	drive(): void;
 	give(kind: ArmKind): void;
 	fill(): void;
 	rest(): void;
@@ -274,6 +283,11 @@ export default class PeopleSystem extends System {
 	private postNote: string = '';
 	private readonly health = createHealth();
 	private outbreak: Outbreak = null;
+	private readonly streak = new RunStreak();
+	/** ?debug&clock= */
+	private askedClock: number = null;
+	/** Old engine: nobody to throw, they are up again after a while */
+	private down: {dead: Dead; left: number}[] = [];
 	/** The dead, one object for every still picture: `dead[look][frame]` */
 	private deadObjects: GenericInstancedObject[][] = [];
 	/** Where the player stood a moment ago, to hear their steps */
@@ -290,6 +304,9 @@ export default class PeopleSystem extends System {
 	/** Who the player is; nobody for a game from before one could choose */
 	private who: Who = null;
 	private saveWait: number = SaveEvery;
+	/** The last place one stood or drove at (#612), and the vehicle left there by the page before */
+	private at: Spot = null;
+	private leftCar: LeftCar = null;
 	private speakers: Map<string, Speaker> = new Map();
 	/** Neighbours whose sleeve has been looked under, and what was there */
 	private readonly checked: Map<string, 'offended' | 'caught'> = new Map();
@@ -383,6 +400,7 @@ export default class PeopleSystem extends System {
 
 		if (this.saved) {
 			const {survivor, stash, arms, homeArms, rounds, taken, home, story, health} = this.saved;
+			gameHud.tally = this.saved.tally ?? createTally();
 			Object.assign(this.health, health);
 			Object.assign(this.grapple.body, this.saved.body);
 
@@ -405,6 +423,9 @@ export default class PeopleSystem extends System {
 			setDaysSheltered(gameSupplies, this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
 			this.home = asHome(home, Config.StartPosition);
+			this.at = this.saved.at ?? null;
+			this.leftCar = this.saved.car ?? null;
+			this.parked = this.leftCar;
 			this.boarded = Boolean(this.saved.boarded);
 			this.daySettled = story >= DAY;
 		}
@@ -449,6 +470,7 @@ export default class PeopleSystem extends System {
 		}
 
 		this.writeRecords();
+		const car = this.keepPlace();
 		const text = writeGame({
 			survivor: this.survivor,
 			stash: this.stash,
@@ -460,10 +482,13 @@ export default class PeopleSystem extends System {
 			taken: gameSupplies.taken,
 			ledger: this.ledger,
 			home: this.home,
+			...(this.at ? {at: this.at} : {}),
+			...(car ? {car} : {}),
 			...(this.who ? {who: this.who} : {}),
 			...(this.life?.family.length ? {familyOwed: this.table.owed} : {}),
 			boarded: this.boarded,
 			story: this.story.time,
+			tally: gameHud.tally,
 			savedAt: Date.now()
 		});
 
@@ -476,6 +501,41 @@ export default class PeopleSystem extends System {
 		} catch (e) {
 			// storage is full or not allowed: play goes on without it
 		}
+	}
+
+	/**
+	 * Notes where one is, for 「繼續」 (#612); while landing or looking from above the last place stands.
+	 * Driving, one comes back beside the vehicle, which is given back to be kept too
+	 */
+	private keepPlace(): LeftCar | null {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const driven = this.systemManager.getSystem(RideSystem).driven;
+
+		if (controls.walkState === 'walking') {
+			let {x, z}: {x: number; z: number} = controls.thrown ?? controls.personPosition;
+
+			if (driven) {
+				const {pose, spec} = driven;
+				[x, z] = getVehiclePoint(pose, spec.width / 2 + 0.8, 0, controls.ride?.scale ?? 1);
+			}
+
+			const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+			const isIndoors = !driven && ground !== null && controls.collision.isIndoors(x, z, ground);
+			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
+		}
+
+		if (driven) {
+			const {vehicle, pose, spec} = driven;
+			const isScooter = spec.lean > 0;
+
+			return {
+				kind: isScooter ? 'scooter' : 'car', color: isScooter ? vehicle.kind : this.leftCar?.color ?? 0,
+				x: pose.x, z: pose.z, heading: pose.heading
+			};
+		}
+
+		// still where the page before left it, and nobody has got in since
+		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;
 	}
 
 	/** Loaded the first time the camera comes down, so a visit from above costs nothing */
@@ -532,6 +592,11 @@ export default class PeopleSystem extends System {
 			if (isDebugMode) {
 				this.debugStart = readDebugStart(location.search);
 				this.setTime(this.debugStart.day, this.debugStart.night);
+
+				if (this.debugStart.clock !== null) {
+					this.askedClock = this.debugStart.clock;
+					this.startAt((this.debugStart.day - 1) * DAY + secondsAt(this.debugStart.clock));
+				}
 			}
 
 			const tiles = this.systemManager.getSystem(TileSystem);
@@ -706,9 +771,12 @@ export default class PeopleSystem extends System {
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		const herd = herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0);
 
-		this.outbreak.gather(around, startRecord.isLight ? Math.ceil(herd / 2) : herd);
+		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
+
+		this.outbreak.gather(around, startRecord.isLight ? Math.ceil(out / 2) : out);
 
 		this.outbreak.update(around);
+		this.updateRunOver(x, z, step);
 		this.updateGrapple(x, z, scale, player ? step : 0);
 
 		if (this.immortal) {
@@ -719,6 +787,79 @@ export default class PeopleSystem extends System {
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	/** Whoever the driven vehicle runs into goes flying (#546) */
+	private updateRunOver(x: number, z: number, seconds: number): void {
+		for (const {who, x: atX, z: atZ, turn} of this.cast?.gotUp.splice(0) ?? []) {
+			this.outbreak.standUp(who as Dead, atX, atZ, turn);
+		}
+
+		this.down = this.down.filter(one => {
+			one.left -= seconds;
+
+			if (one.left > 0) {
+				return true;
+			}
+
+			this.outbreak.standUp(one.dead, one.dead.x, one.dead.z, one.dead.heading);
+
+			return false;
+		});
+
+		const ride = this.systemManager.getSystem(RideSystem);
+		const owned = ride.driven;
+
+		if (!owned) {
+			return;
+		}
+
+		const {scale} = ride;
+		const hits = findRunOver(this.outbreak.herd, owned.pose, owned.spec, scale);
+
+		if (hits.length === 0) {
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		for (const {target, isDead: isKilled, push} of hits) {
+			this.bleed(target, owned.pose.x, owned.pose.z, scale);
+			this.outbreak.runInto(target, isKilled);
+			const isThrown = this.cast?.runOver(target, push, Math.atan2(-push.x, -push.z), isKilled, scale * target.tall, isPhone());
+
+			if (!isThrown && !isKilled) {
+				this.down.push({dead: target, left: 3});
+			}
+
+			if (isKilled) {
+				fell(this.page);
+				this.deadVoices.felled(target);
+				addDown(gameHud.tally, 'ran');
+				this.unwritten.push(countRunOver);
+			} else {
+				this.deadVoices.struck(target);
+			}
+		}
+
+		owned.pose.speed *= getRunSpeed(hits.length);
+		controls.playCue('body_drop_concrete');
+		controls.jolt(Math.min(0.8, 0.3 + Math.abs(owned.pose.speed) / 40));
+
+		if (this.streak.add(hits.length, performance.now() / 1000)) {
+			ride.pace.jolt();
+		}
+	}
+
+	/** What the upper left shows, and the sky follows (#534) */
+	private showClock(): void {
+		const isGame = hasDead(Menu.mode) && this.story !== null;
+		// the test game keeps its fixed sky for pictures, unless a time was asked for
+		const isFixed = isDebugMode && this.debugStart?.clock == null && this.askedClock === null;
+
+		gameHud.clock = isGame ? this.story.clock() : null;
+		gameHud.minutes = isGame && !isFixed ? minutes(this.story.time) : null;
+		gameHud.isNight = isGame && isNight(this.story.time, DAY);
 	}
 
 	/** They take hold, and bite when one does not get free in time (#543) */
@@ -806,7 +947,10 @@ export default class PeopleSystem extends System {
 
 	/** Another day or hour, with the world as it is then (?debug) */
 	private setTime(day: number, night: boolean): void {
-		const time = storyAt(day, night, DAY);
+		this.startAt(storyAt(day, night, DAY));
+	}
+
+	private startAt(time: number): void {
 
 		this.story = this.createStory(time);
 		this.survivor.lived = time;
@@ -815,6 +959,9 @@ export default class PeopleSystem extends System {
 		this.ledger = {};
 		gameSupplies.days = time / DAY;
 		this.outbreak.reset();
+		this.down = [];
+		this.cast?.clearRun();
+		gameHud.tally = createTally();
 	}
 
 	/** Null without ?debug, and until one is on foot */
@@ -828,6 +975,11 @@ export default class PeopleSystem extends System {
 		return {
 			state: () => ({...whenIs(this.story.time, DAY), immortal: this.immortal, held: this.held}),
 			setTime: (day, night): void => this.setTime(day, night),
+			setClock: (at): void => {
+				this.askedClock = at;
+				this.story.time = Math.floor(this.story.time / DAY) * DAY + secondsAt(at);
+			},
+			drive: (): void => this.systemManager.getSystem(RideSystem).driveNow(),
 			give: (kind): void => {
 				giveArm(this.arms, this.rounds, kind);
 				this.choice = kind;
@@ -1006,6 +1158,10 @@ export default class PeopleSystem extends System {
 		this.recordWait = RecordEvery;
 
 		if (this.unwritten.length > 0) {
+			const total = countTally(gameHud.tally);
+			this.unwritten.push(records => {
+				records.best = Math.max(records.best, total);
+			});
 			const changes = this.unwritten.splice(0);
 			updateRecords(records => changes.forEach(change => change(records)));
 		}
@@ -1052,6 +1208,7 @@ export default class PeopleSystem extends System {
 			this.view.showHit(isHeadShot ? 'head' : isDown ? 'down' : 'hit');
 
 			if (isDown) {
+				addDown(gameHud.tally, isHeadShot ? 'head' : 'shot');
 				this.putDown(target, x, z);
 			} else {
 				this.deadVoices.struck(target);
@@ -1190,6 +1347,7 @@ export default class PeopleSystem extends System {
 		}
 
 		if (isDown) {
+			addDown(gameHud.tally, isHeadShot ? 'head' : 'shot');
 			this.putDown(blow.hit, x, z);
 			this.view.showNews('倒了一隻', isGun(this.held) ? '槍聲傳得很遠，附近幾條街的都會過來。' : '打鬥聲會把附近的引過來。', '');
 		} else {
@@ -1676,7 +1834,7 @@ export default class PeopleSystem extends System {
 				ground(px, pz) !== null && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 
-			this.parked = spot && {kind: transport, color: this.who.seed % 97, ...spot};
+			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});
 		}
 	}
 
@@ -1921,7 +2079,10 @@ export default class PeopleSystem extends System {
 				this.talk(x, z, scale, step);
 				this.countAlive(x, z, scale, step);
 				this.updateDead(x, z, scale, step);
-				this.view.countdown(DAY - this.story.time, DAY);
+				this.showClock();
+				// until the first dark
+				const dusk = Tuning.game.duskShare * DAY;
+				this.view.countdown(dusk - this.story.time, dusk);
 			}
 
 			// hunger only runs while one is on foot

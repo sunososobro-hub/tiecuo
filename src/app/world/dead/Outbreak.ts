@@ -19,6 +19,8 @@ const BehindWide = 1.3;
 const FirstFew = 3;
 const OneMoreEvery = 12;
 const GroupPause = 3;
+/** #614：上街這麼多秒之後，會跑的才開始跑 */
+const RunnerAfter = 5;
 /** Those from behind come this way for so long, seconds */
 const StalkFor = 25;
 const Lost = 70;
@@ -132,9 +134,36 @@ export default class Outbreak {
 		}
 	}
 
+	/** Knocked over by a vehicle and getting up again (#546): not in the herd meanwhile */
+	private readonly floored: Set<Dead> = new Set();
+
+	/** Run into: it leaves the herd, for good or until `standUp`. A dead one counts as struck down */
+	public runInto(target: Dead, isDead: boolean): void {
+		const at = this.herd.indexOf(target);
+
+		if (at === -1) {
+			return;
+		}
+
+		this.herd.splice(at, 1);
+
+		if (!isDead) {
+			this.floored.add(target);
+		}
+	}
+
+	/** On its feet again where it came to lie, still reeling */
+	public standUp(target: Dead, x: number, z: number, heading: number): void {
+		if (this.floored.delete(target)) {
+			Object.assign(target, {x, z, heading, stagger: 1, lunge: 0, wait: 1});
+			this.herd.push(target);
+		}
+	}
+
 	/** Nobody bitten, nobody about: another day begins (?debug) */
 	public reset(): void {
 		this.herd = [];
+		this.floored.clear();
 		this.isQuiet = false;
 		this.called = 0;
 		this.time = 0;
@@ -184,7 +213,8 @@ export default class Outbreak {
 			pace: 0.72 + this.random() * 0.56,
 			tall: 0.92 + this.random() * 0.16,
 			tint: this.draw(this.tintBag, DeadTints),
-			drift: (this.random() - 0.5) * 0.24
+			drift: (this.random() - 0.5) * 0.24,
+			runner: this.random() < Tuning.game.runnerShare
 		}));
 	}
 
@@ -210,7 +240,7 @@ export default class Outbreak {
 			prey.push({x, z, noise, hidden: player.indoors, grabbable: true});
 		}
 
-		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: []};
+		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: [], isEarly: this.time < RunnerAfter};
 		this.grabbed = world.grabbed;
 		const bitten = updateDead(this.herd, world, seconds, this.random);
 		for (const at of bitten) {

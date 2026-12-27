@@ -71,6 +71,11 @@ export class CrashPace {
 		}
 	}
 
+	/** Whoever calls this decides when (runOver.ts) */
+	public jolt(): void {
+		this.left = SlowSeconds;
+	}
+
 	/** @param seconds real ones. @returns how many of the game go by in one of them */
 	public step(seconds: number): number {
 		const pace = this.left > 0 ? SlowPace : 1;

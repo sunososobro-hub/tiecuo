@@ -1,7 +1,6 @@
 // How it starts: somebody bites people at the airport, far from this small town. Pure data and a clock, no three.js, so it can be tested with node.
 // The street has one ordinary day before the dead come. Where the sickness comes from is never said. All names are made up except the airport.
 export let DAY = 240;                                         // seconds of play in one day; the map sets it from its tuning (#416)
-export const OPEN = 8 * 60, CLOSE = 18 * 60;                  // the minutes of the clock a day stands for
 
 /** at: seconds since the start; news is what the phone shows, event is what changes on the street */
 export const EVENTS = [
@@ -34,18 +33,40 @@ export const LINES = {
 };
 
 export const stage = time => time < 55 ? 0 : time < DAY ? 1 : 2;
-// Day one is an ordinary 08:00-18:00. From day two each day starts at night (the first
-// NightShare of it, src/lib/game/night.ts), so the clock runs 19:00-05:00 through the
-// dark and 05:00-19:00 through the light, continuous across the day boundary (#404).
-export const NIGHT_SHARE = 0.3, DUSK = 19 * 60, DAWN = 5 * 60;
+// The time of day (#534). One clock for the sky, the dead and the lit windows: a new game opens at 17:00, the dark
+// comes at 18:30 and takes the biggest part of the day. Each part of the day has its own share of `DAY` seconds, so
+// the evening is slow enough to learn the gun in, the night long and the light hours quick (lib/game/night.ts).
+export let DUSK_SHARE = 0.23, NIGHT_SHARE = 0.6;
+/** Minutes of the clock: where a new game opens, where the dark comes and where it goes */
+export const START = 17 * 60, DUSK = 18 * 60 + 30, DAWN = 5 * 60 + 30;
+const Day = 24 * 60;
+
+export function setNight(dusk, night) {
+	DUSK_SHARE = dusk;
+	NIGHT_SHARE = night;
+}
+
+/** 0 to 1440 */
+export const minutes = time => {
+	const f = (time % DAY) / DAY;
+	if (f < DUSK_SHARE) return START + f / DUSK_SHARE * (DUSK - START);
+	if (f < DUSK_SHARE + NIGHT_SHARE) return (DUSK + (f - DUSK_SHARE) / NIGHT_SHARE * (Day - DUSK + DAWN)) % Day;
+	return DAWN + (f - DUSK_SHARE - NIGHT_SHARE) / (1 - DUSK_SHARE - NIGHT_SHARE) * (START - DAWN);
+};
+
+/** The other way round: seconds into a day at which the clock shows `m` */
+export const secondsAt = m => {
+	const since = (m - START + Day) % Day;
+	const dusk = DUSK - START, night = Day - DUSK + DAWN;
+	if (since < dusk) return since / dusk * DUSK_SHARE * DAY;
+	if (since < dusk + night) return (DUSK_SHARE + (since - dusk) / night * NIGHT_SHARE) * DAY;
+	return (DUSK_SHARE + NIGHT_SHARE + (since - dusk - night) / (START - DAWN) * (1 - DUSK_SHARE - NIGHT_SHARE)) * DAY;
+};
+
 export const clock = time => {
-	const day = Math.floor(time / DAY), f = (time % DAY) / DAY;
-	let m;
-	if (day === 0) m = OPEN + f * (CLOSE - OPEN);
-	else if (f < NIGHT_SHARE) m = DUSK + f / NIGHT_SHARE * (24 * 60 - DUSK + DAWN);
-	else m = DAWN + (f - NIGHT_SHARE) / (1 - NIGHT_SHARE) * (DUSK - DAWN);
-	m = Math.floor(m) % (24 * 60);
-	return `第 ${day + 1} 天 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	// a hair more: 18:30 must not read 18:29
+	const m = Math.floor(minutes(time) + 1e-6) % Day;
+	return `第 ${Math.floor(time / DAY) + 1} 天 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
 /** @param on {news(kind, text, clock), event(name)}  @param start seconds already played: what happened before is in `read` but not told again */

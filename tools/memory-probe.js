@@ -46,7 +46,8 @@
 	for (const n of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) wrap(n, (s, x) => drop(x));
 
 	const {createImageBitmap: make} = window;
-	window.createImageBitmap = async (...a) => { const b = await make(...a); return addWeak(b, '解碼圖片', `ImageBitmap ${b.width}x${b.height}`, b.width * b.height * 4); };
+	const caller = () => (new Error().stack || '').split('\n').slice(3, 7).map(l => l.trim().replace(/^at (async )?/, '').replace(/ ?\(.*/, '')).join(' < ');
+	window.createImageBitmap = async (...a) => { const from = caller(); const b = await make(...a); return addWeak(b, '解碼圖片', `ImageBitmap ${b.width}x${b.height}${b.width >= 1024 ? ' ' + from : ''}`, b.width * b.height * 4); };
 	const {close} = ImageBitmap.prototype; ImageBitmap.prototype.close = function () { live.delete(weak.get(this)); return close.call(this); };
 	// a picture the page keeps may stay decoded: the browser decides, so this is the most it can be
 	const {decode} = HTMLImageElement.prototype;

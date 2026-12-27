@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
@@ -111,7 +112,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 	function clear(entry: Rooms): void {
 		for (const mesh of entry.meshes) {
 			entry.group.remove(mesh);
-			mesh.geometry.dispose();
+			letGo(mesh);
 		}
 
 		entry.meshes = [];

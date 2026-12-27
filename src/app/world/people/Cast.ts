@@ -42,6 +42,21 @@ interface Role extends PartmoorRole {
 	hits?: number;
 }
 
+/** One of the dead under or behind a vehicle */
+interface Run {
+	who: object;
+	role: Role;
+	/** Null: it only falls, by the motion */
+	doll: PartmoorDoll | null;
+	/** As `put` was asked for it */
+	scale: number;
+	body: PersonBody;
+	clothes: string;
+	look: number;
+	isDead: boolean;
+	age: number;
+}
+
 export interface Eye {
 	x: number;
 	y: number;
@@ -57,6 +72,14 @@ const Forget = 240;
 const LieSeconds = 25;
 const SinkSeconds = 3;
 const SinkDepth = 0.6;
+/** Run over (#546): how many bodies at once tumble for real, the others only fall; how many are kept */
+const PhoneDolls = 4;
+const DeskDolls = 8;
+const MostBodies = 16;
+/** 估：lies so long before it gets up again, or before the dead one goes into the ground. Seconds */
+const UpAfter = 1.2;
+const SimpleUpAfter = 2.5;
+const DeadFor = 20;
 /** The part of the fall in the motion `Turn`, which goes on with getting up again */
 const Fall = {from: 0.05, to: 0.3, hold: true, fade: 0.12};
 const SlopeReach = 0.4;
@@ -117,13 +140,19 @@ export default class Cast {
 					moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']
 				},
 				hero: {still: [has('Stand', 'Idle')], moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']},
-				dead: {still: ['ZIdle'], moves: ['ZWalk']}
+				// the fast ones run (#614)
+				dead: {still: ['ZIdle'], moves: ['ZWalk', 'Run']}
 			}
 		});
 		this.actors = Partmoor.createActors<Role>(motion, {
 			getHeight, forget: Forget, slopeReach: SlopeReach, lie: LieSeconds, sink: SinkSeconds, sinkDepth: SinkDepth
 		});
 	}
+
+	/** Those run over, until they are up again or gone (#546) */
+	private readonly run: Run[] = [];
+	/** Who got up again, and where: the rules take them back */
+	public readonly gotUp: {who: object; x: number; z: number; turn: number}[] = [];
 
 	/** Everybody of this frame */
 	public get shown(): Role[] {
@@ -206,17 +235,105 @@ export default class Cast {
 		this.actors.fell(who, 'Turn', Fall);
 	}
 
+	/**
+	 * One of the dead is run into. Call it for one that was put in the frame before
+	 * @param push metres per second. `facing` towards where it came from, as atan2(dx, dz). False when there is nobody to throw
+	 */
+	public runOver(who: object, push: {x: number; y: number; z: number}, facing: number, isDead: boolean, scale: number, phone: boolean): boolean {
+		const role = this.deadRoles.get(who);
+		const {look, tint} = who as {look: number; tint: number};
+
+		if (!role?.man.ready) {
+			return false;
+		}
+
+		const moving = this.run.filter(({doll}) => doll?.state === 'falling' || doll?.state === 'rising').length;
+		let doll: PartmoorDoll = null;
+
+		if (moving < (phone ? PhoneDolls : DeskDolls)) {
+			doll = this.dolls.fall(role.man, {push, height: 0.9});
+		} else {
+			role.man.turn = facing;
+			(role.man as PartmoorMan & {yaw: number}).yaw = facing;
+			role.man.play('Turn', Fall);
+		}
+
+		role.man.look = null;
+		this.run.push({who, role, doll, scale: scale, body: this.people.models[look], clothes: `dead ${tint}`, look, isDead, age: 0});
+
+		if (this.run.length > MostBodies) {
+			this.forgetRun(0);
+		}
+
+		return true;
+	}
+
+	private forgetRun(index: number): void {
+		const {doll} = this.run[index];
+
+		if (doll) {
+			this.dolls.release(doll.man);
+		}
+
+		this.run.splice(index, 1);
+	}
+
+	/** Everyone run over is gone */
+	public clearRun(): void {
+		while (this.run.length > 0) {
+			this.forgetRun(0);
+		}
+
+		this.gotUp.length = 0;
+	}
+
 	public update(deltaTime: number, eye: Eye): void {
+		for (const run of this.run) {
+			const {x, y, z, turn} = run.role.man;
+			run.age += deltaTime;
+			run.role = this.put(run.who, 'dead', run.body, run.clothes, run.look, {x, y, z, turn, scale: run.scale});
+		}
+
 		this.actors.near = PeopleDetail.near;
 		this.actors.update(deltaTime, eye);
 		// writes over the motion of whoever is down
 		this.dolls.update(deltaTime);
+		this.settleRun();
 
 		const man = this.player?.man;
 
 		// thrown, one holds nothing
 		if (this.playerGunPose && !this.doll && man?.ready) {
 			this.playerGun = holdGun(man, this.playerGunPose);
+		}
+	}
+
+	private settleRun(): void {
+		for (let i = this.run.length - 1; i >= 0; i--) {
+			const {who, role, doll, isDead, age, scale} = this.run[i];
+			const {man} = role;
+
+			if (isDead) {
+				const lain = doll ? (doll.state === 'lying' ? doll.time : 0) : age;
+				man.y -= Math.min(1, Math.max(0, lain - DeadFor) / SinkSeconds) * SinkDepth * scale;
+
+				if (lain > DeadFor + SinkSeconds) {
+					this.forgetRun(i);
+				}
+
+				continue;
+			}
+
+			if (doll?.state === 'lying' && doll.time > UpAfter) {
+				doll.rise();
+			} else if (doll ? doll.state === 'up' : age > SimpleUpAfter) {
+				if (!doll) {
+					man.stop(0.4);
+				}
+
+				this.gotUp.push({who, x: man.x, z: man.z, turn: man.turn});
+				this.forgetRun(i);
+			}
 		}
 	}
 

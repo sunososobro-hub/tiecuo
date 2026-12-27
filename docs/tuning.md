@@ -66,17 +66,17 @@ R2 連不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建�
 ## 材質倍率 `materials`（只影響新引擎，`?engine=old` 不吃）
 
 和 `tuning` 同一份 `config.json`，但是最外層的另一塊。每個數字是**乘在材質原本的值上**的倍率：預設 1（畫面不變），範圍 0～3。
-`roughness` 粗糙度（小=亮滑）、`metalness` 金屬度、`normal` 法線強度（0=平）。乘完的粗糙度和金屬度最多到 1。缺漏、不是數字、超出範圍或 R2 連不到時用 1。
+`roughness` 粗糙度（小=亮滑）、`metalness` 金屬度、`normal` 法線強度（0=平）、`grime` 髒污濃度（0=乾淨，#503；地形只作用在水泥地、路邊只作用在鋪面、房子只作用在牆）。乘完的粗糙度和金屬度最多到 1。缺漏、不是數字、超出範圍或 R2 連不到時用 1。
 例：`"materials": {"road": {"roughness": 0.6}}` 只讓馬路變亮，其他不動。
 
 | 名字 | 是什麼 | 可調 | 原本的值從哪來 |
 |---|---|---|---|
-| `terrain` | 地形（土、草、水泥地） | `roughness` `normal` | 粗糙度寫死 0.9；法線用地面貼圖 |
-| `ground` | 路邊鋪面和圍籬 | `roughness` `normal` | 貼圖（圍籬沒有法線貼圖，`normal` 只影響鋪面） |
+| `terrain` | 地形（土、草、水泥地） | `roughness` `normal` `grime` | 粗糙度寫死 0.9；法線用地面貼圖 |
+| `ground` | 路邊鋪面和圍籬 | `roughness` `normal` `grime` | 貼圖（圍籬沒有法線貼圖，`normal` 只影響鋪面） |
 | `road` | 馬路 | `roughness` `normal` | 粗糙度寫死 0.9（輪印、瀝青、積水在程式裡算）；法線用碎石貼圖 |
 | `paint` | 路面白漆 | `roughness` | 寫死 0.85 |
 | `water` | 水 | `roughness` `normal` | 寫死 0.12～0.7（泡沫）；波紋用水的貼圖 |
-| `house` | 房子外牆、屋頂 | `roughness` `metalness` `normal` | 貼圖（含走近換的高解析牆面） |
+| `house` | 房子外牆、屋頂 | `roughness` `metalness` `normal` `grime` | 貼圖（含走近換的高解析牆面） |
 | `model` | 街上擺的模型 | `roughness` | 寫死 0.8 |
 | `foliage` | 模型植物的葉和花盆 | `roughness` | 寫死 0.95 |
 | `tree` | 遠一點的行道樹 | `roughness` | 寫死 0.9 |

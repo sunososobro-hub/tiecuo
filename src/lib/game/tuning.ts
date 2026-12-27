@@ -71,15 +71,16 @@ const Scale = [1, 0, 3];
 const Rough = {roughness: Scale};
 const Bumpy = {roughness: Scale, normal: Scale};
 const Metal = {roughness: Scale, metalness: Scale, normal: Scale};
+/** `grime`: strength of the dirt worked out in the shader (#503), 0 is clean */
 
 /** Only what the material really has: nothing here is without effect */
 const MaterialRanges = {
-	terrain: Bumpy,
-	ground: Bumpy,
+	terrain: {...Bumpy, grime: Scale},
+	ground: {...Bumpy, grime: Scale},
 	road: Bumpy,
 	paint: Rough,
 	water: Bumpy,
-	house: Metal,
+	house: {...Metal, grime: Scale},
 	model: Rough,
 	foliage: Rough,
 	tree: Rough,

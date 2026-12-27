@@ -29,7 +29,7 @@
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
 - **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
-- **量**：`?fps`。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
+- **量**：左上角小字是幀率和畫質（點它或 P 收起，齒輪選單再打開）；按 O 或齒輪選單「複製效能紀錄」複製整份紀錄，一直在背景記（#603）。新的耗時工作用 `measure('名字', …)` 包，偶爾發生的事用 `countEvent('名字')`，紀錄裡就會有。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
 
 ## 上線時還少的（2026-12-26）
 
@@ -113,7 +113,7 @@
 | `parts.ts` | 掛新東西的地方 |
 | `TilePages.ts`、`Places.ts`、`vertexPacking.ts` | 很多圖磚收在幾個大 mesh |
 | `PictureQuality.ts` | 四級畫質和自動升降 |
-| `timing.ts`、`FrameMeter.ts` | `?fps`：每格花在哪 |
+| `timing.ts`、`gpuClock.ts`（畫面和複製在 `app/FrameMeter.ts`，情境在 `app/perfStates.ts`，統計在 `lib/perf/`，不綁這款遊戲） | 每幀花在哪、顯卡時間 |
 | `hands.ts` | 第一人稱的手和手上的武器 |
 | `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
 | `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |

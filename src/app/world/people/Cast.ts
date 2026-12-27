@@ -3,6 +3,7 @@ import '../../../../partmoor/actions/actors.js';
 import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
+import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
@@ -85,6 +86,7 @@ export default class Cast {
 	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
 	private readonly dolls: PartmoorRagdolls;
 	private player: Role = null;
+	private playerBones: PartmoorPerson['bones'] = null;
 	/** The player's body while it falls, lies and gets up (#529) */
 	private doll: PartmoorDoll = null;
 
@@ -176,6 +178,7 @@ export default class Cast {
 		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, at);
 
 		this.player = role;
+		this.playerBones = (hero ?? this.people.models[look]).bones;
 
 		role.worn = hero?.outfit;
 	}
@@ -211,6 +214,7 @@ export default class Cast {
 			return null;
 		}
 
+		sitOnScooter(this.player.man, this.playerBones);
 		this.doll = this.dolls.fall(this.player.man, {push, height, velocity: {x: 0, y: 0, z: 0}});
 
 		return this.doll;

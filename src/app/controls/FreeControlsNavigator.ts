@@ -111,7 +111,7 @@ export interface Thrown {
 
 const ThrownAtMost = 2;
 /** The camera while one tumbles, metres from the body */
-const ThrownCamera = {back: 4.6, up: 0.7};
+const ThrownCamera = {back: 4.6, up: 0.15};
 const MovementKeys: string[] = [
 	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'

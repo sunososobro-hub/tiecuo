@@ -29,6 +29,7 @@ const MaxStreetLinkDistance = 100;
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
+import {VoiceCall} from "~/lib/game/deadVoices";
 
 export interface ControlsState {
 	x: number;
@@ -334,7 +335,15 @@ export default class ControlsSystem extends System {
 		this.walkSounds.fight(names);
 	}
 
-	/** One of DOORS in sounds.js */
+	public playRifleCock(): void {
+		this.walkSounds.cock();
+	}
+
+	public playVoices(calls: VoiceCall[], scale: number): void {
+		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
+	}
+
+	/** One of DOORS in sounds.js, or a recorded door */
 	public playDoorSound(name: string): void {
 		this.walkSounds.door(name);
 	}

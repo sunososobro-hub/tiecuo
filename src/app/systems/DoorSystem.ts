@@ -84,7 +84,12 @@ export default class DoorSystem extends System {
 
 			this.systemManager.getSystem(ControlsSystem).playDoorSound(`shutter_${sound}`);
 		} else if (handle) {
+			const wasOpen = handle.door.state.isOpen;
 			useDoor(handle.door.state);
+
+			if (handle.door.state.isOpen && !wasOpen) {
+				this.systemManager.getSystem(ControlsSystem).playDoorSound('door_creak');
+			}
 		}
 	}
 

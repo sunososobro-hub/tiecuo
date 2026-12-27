@@ -2,6 +2,7 @@ import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
+import {soundFiles} from "../../street/sounds";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -128,7 +129,8 @@ it('has the furniture of every room and every sound of the street', () => {
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
 		.matchAll(/^\t(\w+):/gm)].map(match => match[1]);
 	const wantedSounds = [
-		...names('GROUND').map(name => `steps/step_${name}`), ...names('FIGHT').map(name => `fight/fight_${name}`),
+		...Object.values(soundFiles() as Record<string, {file: string}>).map(({file}) => file.replace(/^base\/sfx\/|\.wav$/g, '')),
+		...names('FIGHT').map(name => `fight/fight_${name}`),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => `ambience/${name}`)
 	];
 

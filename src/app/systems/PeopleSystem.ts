@@ -48,6 +48,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {isNight} from "../../lib/game/night";
+import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
 import {
 	bittenNow, CaughtLines, describeHurt, Hurt, hurtOf, InspectReach, OffendedLines, SeenReach, ShowSeconds, SuspectLines, woundLines
@@ -448,7 +449,9 @@ export default class PeopleSystem extends System {
 		const bodies = await loadBodies();
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const pace = createPacer();
-		const {masked, dead} = await loadSkinPictures(bodies.picture);
+		// the people of #322 bring their own masked and dead pictures
+		const isSimple = bodies.models.some(({dress}) => !dress);
+		const {masked, dead} = isSimple ? await loadSkinPictures(bodies.picture) : {masked: null, dead: null};
 
 		await pace();
 		this.tall = bodies.models.map(person => person.tall);
@@ -823,7 +826,7 @@ export default class PeopleSystem extends System {
 
 	/** 第一天天黑前店還開著，拿東西要付錢 */
 	private shopsOpen(): boolean {
-		return this.story.time < DAY;
+		return !nobodyAlive() && this.story.time < DAY;
 	}
 
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
@@ -1327,6 +1330,11 @@ export default class PeopleSystem extends System {
 			this.restore();
 			this.who = this.who ?? (this.saved ? null : Menu.who);
 			this.life = this.who ? describeLife(this.who) : null;
+
+			// the family of an older game is not at home either; they stay in the save through `who`
+			if (this.life && nobodyAlive()) {
+				this.life = {...this.life, family: []};
+			}
 		}
 
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
@@ -1353,11 +1361,16 @@ export default class PeopleSystem extends System {
 			const careful = (walker: Walker): boolean => isCareful(walker.look);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
 
-			this.crowd.update(x, z, scale, step, wary, walker => (
-				this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
-				this.isFallen(walker) ||
-				this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
-			));
+			// nobody alive: nobody is put on the street at all
+			if (nobodyAlive()) {
+				this.crowd.walkers = [];
+			} else {
+				this.crowd.update(x, z, scale, step, wary, walker => (
+					this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
+					this.isFallen(walker) ||
+					this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
+				));
+			}
 			this.story.update(step);
 			this.updatePage(x, z);
 			// everybody shelters at home and eats what is there (#36)

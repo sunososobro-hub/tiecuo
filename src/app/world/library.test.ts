@@ -212,6 +212,8 @@ it('knows the same code names as the route list on R2 (#348)', async () => {
 	}
 
 	expect(slots.notWired).toEqual(storedCodes.notWired);
+	// house parts are all loaded, also one no house has yet, so they do not count
+	expect(storedCodes.notWired.filter(code => files[slots.models[code]])).toEqual([]);
 }, 10000);
 
 it('can swap every mid and far copy along with its model (#348)', () => {

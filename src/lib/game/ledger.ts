@@ -1,7 +1,7 @@
 // The book of the outbreak (#5): one page for each cell of about 600 m, in shares of its people. A page is only
 // opened when somebody comes there, and is then brought up to date at once, however long it has been: there is no
 // limit. Same seed, same day, same page on every device. Every number is 估.
-import {Tuning} from "./tuning";
+import {nobodyAlive, Tuning} from "./tuning";
 
 /** Degrees, about 600 m each way in Taiwan */
 const CellLat = 0.0054;
@@ -80,6 +80,13 @@ function openPage(key: string, kind: CellKind): Page {
 export function touch(ledger: Ledger, key: string, day: number, kind: CellKind = 'home'): Page {
 	const today = Math.max(FirstDay, Math.floor(day) || 0);
 	const page = ledger[key] ?? (ledger[key] = openPage(key, kind));
+
+	// also a page written when there still were living people: the save is read as it is, the people are gone
+	// (rounding left alone, so that a clock turned back changes nothing)
+	if (nobodyAlive() && page.bitten + unhurt(page) > 1e-9) {
+		page.bitten = 0;
+		page.dead = Math.max(0, 1 - page.gone);
+	}
 
 	while (page.day < today) {
 		if (page.bitten < Quiet && page.dead < Quiet) {

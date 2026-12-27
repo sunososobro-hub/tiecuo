@@ -8,7 +8,9 @@ export const FirstVersion = {
 	/** The live site is walked, not flown */
 	noFlight: true,
 	/** Food does not run down and nobody starves */
-	noHunger: true
+	noHunger: true,
+	/** The news cards of the story (快訊、即時、社會、警報) belong to the story mode, which is not there yet (#532) */
+	noNews: true
 };
 
 /** ?debug and ?fly are for making the game and its pictures: they keep flying and the panels */

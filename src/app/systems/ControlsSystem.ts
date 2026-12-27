@@ -177,6 +177,8 @@ export default class ControlsSystem extends System {
 		if (start.who) {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
+			// shooting is done through one's own eyes (#532); V still steps back
+			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie';
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, 0);
 			return;

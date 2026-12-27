@@ -11,6 +11,7 @@ import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import {findArt, Probe} from "./reservedArt";
 import {Tuning} from "../../../../../lib/game/tuning";
+import {GameMode, StartPlaces} from "../../../../../lib/game/mode";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -20,9 +21,6 @@ const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * li
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
-/** Where everybody new wakes, near Taipei 101 (the spot of docs/test-area.md) */
-const Spawn = {lat: 25.03306, lon: 121.5633};
-
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
@@ -44,9 +42,10 @@ const Progress: React.FC = () => {
 
 	useEffect(() => Menu.listen(setProgress), []);
 
-	return <div className={classes.progress}>
+	// gone when all has come, its room stays: the menu does not jump
+	return <div className={classes.progress} style={progress >= 1 ? {visibility: 'hidden'} : undefined}>
 		<div className={classes.bar}><div style={{width: `${progress * 100}%`}}/></div>
-		<span>{progress >= 1 ? '準備好了' : `載入中 ${Math.floor(progress * 100)}%`}</span>
+		<span>{`載入中 ${Math.floor(progress * 100)}%`}</span>
 	</div>;
 };
 
@@ -181,12 +180,7 @@ const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 	</div>;
 };
 
-type Entry = 'continue' | 'start' | 'zombie' | 'settings';
-
-const Lock: React.FC = () => <svg viewBox={'0 0 16 16'} aria-hidden={true}>
-	<path d={'M4.5 7V5a3.5 3.5 0 0 1 7 0v2'} fill={'none'} stroke={'currentColor'} strokeWidth={1.8}/>
-	<rect x={2.5} y={7} width={11} height={8} rx={1} fill={'currentColor'}/>
-</svg>;
+type Entry = 'continue' | GameMode | 'settings';
 
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
@@ -236,7 +230,7 @@ const MenuScreen: React.FC = () => {
 	const close = (): void => setOpen(false);
 
 	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
-		className: (selected ?? (games.length > 0 ? 'continue' : 'start')) === name
+		className: (selected ?? (games.length > 0 ? 'continue' : 'zombie')) === name
 			? `${classes.item} ${classes.selected}` : classes.item,
 		onPointerEnter: (): void => setSelected(name),
 		onFocus: (): void => setSelected(name)
@@ -244,7 +238,7 @@ const MenuScreen: React.FC = () => {
 
 	const begin = (who: Who): void => {
 		const [, lat, lon] = describeLife(who).town;
-		const place = FullPeople ? {lat, lon} : Spawn;
+		const place = FullPeople ? {lat, lon} : StartPlaces.zombie;
 
 		try {
 			setAside(getGameStorage());
@@ -253,6 +247,12 @@ const MenuScreen: React.FC = () => {
 		}
 
 		Menu.close({who, place});
+		close();
+	};
+
+	/** Driving and strolling keep nothing: the kept game is left as it is */
+	const play = (mode: GameMode): void => {
+		Menu.close({who: roll(), place: StartPlaces[mode], mode});
 		close();
 	};
 
@@ -286,19 +286,12 @@ const MenuScreen: React.FC = () => {
 				>
 					繼續
 				</button>}
-				<button {...entry('start')} onClick={(): void => setPage('choose')}>開始生存</button>
-				<button className={classes.item} disabled>
-					扮演喪屍
-					<small><Lock/>尚未開放</small>
-				</button>
-				<button className={classes.item} disabled>劇情模式<small><Lock/>開發中</small></button>
-				<button className={classes.item} disabled>射殭屍<small><Lock/>開發中</small></button>
+				<button {...entry('zombie')} onClick={(): void => setPage('choose')}>打殭屍</button>
+				<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
+				<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
 				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>
-			<a className={classes.credit} href={'https://www.openstreetmap.org/copyright'} target={'_blank'} rel={'noreferrer'}>
-				地圖 © OpenStreetMap 貢獻者
-			</a>
 		</div>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>

@@ -4,6 +4,8 @@ import StreetSystem from "./StreetSystem";
 import PeopleSystem from "./PeopleSystem";
 import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
+import Menu from "../menu/menuState";
+import {startOnRoad} from "../../lib/game/startOnRoad";
 import getActionDock from "../world/story/ActionDock";
 import DriveSounds from "../controls/DriveSounds";
 import getVehicleSpec from "../vehicles/specs";
@@ -27,6 +29,8 @@ const BodyRadius = 0.4;
 /** 估：最多記得幾台開過的車 */
 const MaxOwned = 16;
 const RestoreEvery = 1;
+/** How long a drive waits for the road to load before it begins where one stands, seconds */
+const RoadWait = 8;
 
 /** A vehicle somebody has been in: it stays where it was left */
 export interface Owned {
@@ -55,6 +59,9 @@ export default class RideSystem extends System {
 	/** Parked scooters of the tiles that were taken: a tile that is loaded again has them again */
 	private readonly taken: Set<string> = new Set();
 	private restoreWait: number = 0;
+	/** 飆車 (#532): put into a car once, as soon as one stands */
+	private hasStarted: boolean = false;
+	private roadWait: number = RoadWait;
 	private readout: HTMLElement = null;
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 
@@ -250,6 +257,29 @@ export default class RideSystem extends System {
 		this.current = null;
 	}
 
+	private startDrive(seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (Menu.mode !== 'race' || this.hasStarted || Menu.open || controls.walkState !== 'walking') {
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const scale = getScale(x, z);
+		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, scale);
+		this.roadWait -= seconds;
+
+		if (!road && this.roadWait > 0) {
+			return;
+		}
+
+		const vehicle = createOwnCar(Math.floor(Math.random() * 100));
+		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+
+		this.hasStarted = true;
+		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+	}
+
 	private findObstacles(): void {
 		const {x, z} = this.current.pose;
 		const {scale} = this.ride;
@@ -315,6 +345,8 @@ export default class RideSystem extends System {
 		if (!controls.collision) {
 			return;
 		}
+
+		this.startDrive(deltaTime || 0);
 
 		const dock = getActionDock();
 

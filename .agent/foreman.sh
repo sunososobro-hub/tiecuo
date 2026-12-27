@@ -20,7 +20,7 @@ for n in $(jq -r '.[]|select((.pull_request|not) and any(.labels[];.name=="claim
   c=$(gh api "$R/issues/$n/comments?since=$m&per_page=100" --jq "[.[]|select(.created_at>\"$m\")]|length")
   [ "$c" != 0 ] || done_list="$done_list#$n "
 done
-# 自動煞車（so 哥睡著也有效）：算最近開工幾個工人，超過就不再派；部署連三次失敗也不派
+# 自動煞車（so 哥睡著也有效）：算最近開工幾個工人，超過就不再接新單；部署連三次失敗也不接
 DAY_CAP=80 NIGHT_CAP=12   # 滾動 24 小時／夜裡 0～8 點合計
 claims() { local since=$1 p n sum=0; for p in 1 2 3 4 5 6 7 8 9 10; do
   n=$(gh api "$R/issues/comments?since=$since&per_page=100&page=$p" --jq "[length, (map(select(.user.login==\"sunososobro-hub\" and .created_at>=\"$since\" and (.body[0:40]|test(\"認領\"))))|length)]|join(\" \")")
@@ -51,10 +51,10 @@ out=$(jq -rn --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" -
   | ($c|map(select(age<$stale))) as $run
   | ($c|map(select(age>=$stale and age<86400))) as $stuck
   | ($m|map(select(.pull_request and (.draft|not) and age>=$stale and age<86400))) as $pr
-  | ([$q[] as $n|$m[]|select(.number==$n and (has("claimed")|not) and (has("needs-owner")|not))]) as $next
+  | ([$q[] as $n|$m[]|select(.number==$n and (has("claimed")|not) and (has("needs-owner")|not) and (has("needs-opus")|not) and (has("外包")|not))]) as $next
   | ($d.workflow_runs|map(select(.status=="completed" and .conclusion!="cancelled"))|first) as $last
   | (if $last and $last.conclusion!="success" then ["部署失敗：\($last.html_url)"] else [] end) as $bad
-  | (if $brake=="" then ([$max-($run|length),2]|min) else 0 end) as $room
+  | (if $brake=="" then ([$max-($run|length),1]|min) else 0 end) as $room
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready
   # 有空位、排隊少於 2 張：叫醒去補單
@@ -63,9 +63,9 @@ out=$(jq -rn --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" -
   "1 煞車 \(if $brake=="" then "🟢" else "🛑" end) 24 小時開工 \($used) \($brake)",
   "2 上線 \(lamp(($bad|length)==0)) \(if ($bad|length)==0 then "最近一次成功" else $bad[0] end)",
   "3 卡住 \(lamp(($stuck+$pr|length)==0 and $done=="")) \($stuck+$pr|length) 張\(if $done=="" then "" else "；已合併沒收尾：\($done)" end)", ($stuck[]|"   單 "+line), ($pr[]|"   PR "+line),
-  "4 派工 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)、排隊 \($next|length)、這輪可再派 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
+  "4 接單 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)、排隊 \($next|length)、這輪可接 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
   "5 補單 \(lamp(($low|not) and $daily=="")) \(if $low then "排隊快空了，要補" else "不用補" end)\(if $daily=="" then "" else "；今天還沒開：\($daily)" end)",
-  (if ($bad+$stuck+$pr|length)==0 and $done=="" and ($low|not) and $daily=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP（\(if $brake!="" then $brake elif $room<=0 then "名額滿，\($run|length) 個在做、\($next|length) 張排隊，有人做完就派" elif ($next|length)>0 then "排隊的都被別張擋著" else "沒有單" end)）" else "結論 GO：處理上面 🟡 的步驟" end)')
+  (if ($bad+$stuck+$pr|length)==0 and $done=="" and ($low|not) and $daily=="" and ($room<=0 or ($ready|length)==0) then "結論 STOP（\(if $brake!="" then $brake elif $room<=0 then "名額滿，\($run|length) 個在做、\($next|length) 張排隊，有人做完就接" elif ($next|length)>0 then "排隊的都被別張擋著" else "沒有單" end)）" else "結論 GO：處理上面 🟡 的步驟" end)')
 echo "$out"
 # 6 記錄：改寫 #551 底下同一則留言，只留最近 12 次
 LOG=8114098048

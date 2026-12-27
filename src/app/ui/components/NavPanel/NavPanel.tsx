@@ -1,8 +1,10 @@
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import styles from './NavPanel.scss';
-import {IoSettingsOutline} from 'react-icons/io5';
+import {IoSettingsOutline, IoTrophyOutline} from 'react-icons/io5';
 import GoToPlace from "./GoToPlace";
 import devTools from "~/app/ui/devTools";
+import Menu from "~/app/menu/menuState";
+import {hasDead} from "~/lib/game/mode";
 
 /** One round button at the upper right; settings, about and a place to go to are inside it (#180, #542) */
 const NavPanel: React.FC<{
@@ -15,6 +17,10 @@ const NavPanel: React.FC<{
 	}
 ) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
+
+	// what is played is chosen on the home page, after this has been drawn
+	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
 
 	const open = (name: string): void => {
 		setActiveModalWindow(name);
@@ -23,6 +29,14 @@ const NavPanel: React.FC<{
 
 	return (
 		<div className={styles.nav}>
+			{hasRecords && <button
+				className={styles.nav__icon}
+				aria-label='戰績'
+				aria-expanded={activeModalWindow === 'records'}
+				onClick={(): void => open(activeModalWindow === 'records' ? '' : 'records')}
+			>
+				<IoTrophyOutline size={24}/>
+			</button>}
 			<button
 				className={styles.nav__icon}
 				aria-label='選單'

@@ -8,6 +8,7 @@ import SearchPanel from "~/app/ui/components/SearchPanel";
 import TimePanel from "~/app/ui/components/TimePanel";
 import NavPanel from "~/app/ui/components/NavPanel";
 import InfoModalPanel from "~/app/ui/components/InfoModalPanel";
+import RecordsModalPanel from "~/app/ui/components/RecordsModalPanel";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import styles from './MainScreen.scss';
 import SavedPlacesModalPanel from "~/app/ui/components/SavedPlacesModalPanel";
@@ -70,6 +71,9 @@ const MainScreen: React.FC = () => {
 			}
 			{
 				activeModalWindow === 'settings' && <SettingsModalPanel onClose={closeModal}/>
+			}
+			{
+				activeModalWindow === 'records' && <RecordsModalPanel onClose={closeModal}/>
 			}
 			{
 				activeModalWindow === 'savedPlaces' && <SavedPlacesModalPanel onClose={closeModal}/>

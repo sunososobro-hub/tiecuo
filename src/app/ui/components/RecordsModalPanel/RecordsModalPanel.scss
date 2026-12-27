@@ -1,0 +1,23 @@
+.list {
+	margin: 0;
+
+	&--two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		column-gap: 24px;
+	}
+}
+
+.row {
+	display: flex;
+	justify-content: space-between;
+	padding: 6px 0;
+	font-size: 16px;
+	border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+
+	dd {
+		margin: 0;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+}

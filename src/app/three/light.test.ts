@@ -31,7 +31,7 @@ function createLight(height: number): {light: any; asked: any; update: () => voi
 			const moment = outdoorMoment(height, {...options, clouds: now.clouds, mist: now.mist});
 
 			options.sun.intensity = 1;
-			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon]});
+			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer});
 
 			return moment;
 		}
@@ -50,7 +50,27 @@ function createLight(height: number): {light: any; asked: any; update: () => voi
 beforeAll(() => {
 	(global as any).location = {search: ''};
 });
-afterEach(() => applyTuning());
+afterEach(() => {
+	applyTuning();
+	(global as any).location.search = '';
+});
+
+test('the cloud layer is enabled by default and can be disabled without changing the weather', () => {
+	(global as any).location.search = '?cloud=0.44';
+	const enabled = createLight(40);
+
+	enabled.update();
+	expect(enabled.asked.cloudLayer).toBe(true);
+	expect(enabled.asked.clouds).toBe(0.44);
+
+	(global as any).location.search = '?cloud=0.44&cloudlayer=0';
+	const disabled = createLight(40);
+
+	disabled.update();
+	expect(disabled.asked.cloudLayer).toBe(false);
+	expect(disabled.asked.clouds).toBe(0.44);
+	expect(disabled.asked.moment).toEqual(enabled.asked.moment);
+});
 
 test('without a config the light is what it always was', () => {
 	const {asked, light, update} = createLight(-14);

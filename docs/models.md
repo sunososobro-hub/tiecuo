@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 226 項；另有 26 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 234 項；另有 19 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `main` 自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -215,7 +215,7 @@
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
-## 植物（另有中、遠兩級）（18）
+## 植物（另有中、遠兩級）（25）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -231,6 +231,13 @@
 | `cryptomeria_a` | 柳杉 | `styles/modern/realistic/nature/forest/cryptomeria_a.glb` |
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
+| `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
+| `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
+| `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |
+| `bank_sweep` | 一片長草（遠看） | `styles/modern/realistic/nature/bank/bank_sweep.glb` |
+| `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
+| `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
+| `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
 | `shrub_wild` | 野生灌木 | `styles/modern/realistic/nature/forest/shrub_wild.glb` |
 | `weed_flower` | 野花雜草 | `styles/modern/realistic/nature/forest/weed_flower.glb` |
 | `fern_clump` | 蕨叢 | `styles/modern/realistic/nature/forest/fern_clump.glb` |

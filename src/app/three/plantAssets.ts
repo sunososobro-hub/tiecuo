@@ -1,0 +1,59 @@
+import * as THREE from 'three/webgpu';
+import ModelLibrary from "~/app/world/ModelLibrary";
+import parseGLB from "~/app/objects/models/parseGLB";
+import ForestParts from "~/app/three/forestParts";
+import {createPicture} from "~/app/three/forestPicture";
+
+const Folder = 'styles/modern/realistic/nature/';
+const pictures: Map<string, Promise<any>> = new Map();
+
+/** Each picture is fetched and sent to the graphics card once, whoever draws with it */
+function getPicture(path: string, isColor: boolean): Promise<any> {
+	if (!pictures.has(path)) {
+		const picture = createPicture(ModelLibrary.loadRemote(path), isColor);
+
+		picture.catch(() => pictures.delete(path));
+		pictures.set(path, picture);
+	}
+
+	return pictures.get(path);
+}
+
+/**
+ * Plants and stones from the model library for `createForestAround`.
+ * @param getFile the file of a name such as `fern_clump_mid`, under `styles/modern/realistic/nature/`, without its ending
+ * @param kinds leave it out for all of the wood
+ */
+export default async function loadPlantAssets(getFile: (name: string) => string, kinds?: string[]): Promise<any> {
+	return ForestParts.loadForestPlants(THREE, async (name: string) => {
+		const path = `${Folder}${getFile(name)}.glb`;
+		const model = parseGLB(await ModelLibrary.loadRemote(path));
+		const geometry = new THREE.BufferGeometry();
+		const color = new Float32Array(model.color.length / 3 * 4).fill(1);
+
+		for (let i = 0; i < color.length / 4; i++) {
+			color.set(model.color.subarray(i * 3, i * 3 + 3), i * 4);
+		}
+
+		geometry.setIndex(new THREE.BufferAttribute(model.indices, 1));
+		geometry.setAttribute('position', new THREE.BufferAttribute(model.position, 3));
+		geometry.setAttribute('normal', new THREE.BufferAttribute(model.normal, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(model.uv, 2));
+		geometry.setAttribute('uv1', new THREE.BufferAttribute(model.uv1, 2));
+		geometry.setAttribute('color', new THREE.BufferAttribute(color, 4));
+
+		const {imageURI} = model.parts[0];
+		const picture = imageURI && new URL(imageURI, `file:///${path}`).pathname.slice(1);
+		const mesh = {
+			isMesh: true,
+			geometry,
+			material: picture ? {
+				map: await getPicture(picture, true),
+				// Only the leaves near by have one
+				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
+			} : {}
+		};
+
+		return {scene: {traverse: (callback: (object: any) => void): void => callback(mesh)}};
+	}, kinds);
+}

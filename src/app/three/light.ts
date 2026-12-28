@@ -57,7 +57,11 @@ export default class MapLight {
 	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
 		this.table = createLightTable(OUTDOOR_KEYS);
 		this.takeTuning();
-		this.outdoor = createOutdoorLight(THREE, TSL, {sun: this.sun, moon: this.table.moon, keys: this.table.keys});
+		const params = new URLSearchParams(location.search);
+		// ?cloudlayer=0 restores the original sky without changing weather or ground lighting.
+		this.outdoor = createOutdoorLight(THREE, TSL, {
+			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0'
+		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;
 		scene.fogNode = this.outdoor.airNode;
@@ -67,7 +71,7 @@ export default class MapLight {
 		this.renderer = renderer;
 		this.finish = this.outdoor.finish({renderer, scene, camera, ao, bloom, shadows: () => this.getShadows()});
 
-		const asked = new URLSearchParams(location.search).get('cloud');
+		const asked = params.get('cloud');
 
 		this.clouds = asked === null ? null : THREE.MathUtils.clamp(Number(asked) || 0, 0, 1);
 	}

@@ -38,7 +38,8 @@ async function start(): Promise<void> {
 	const skip = new URLSearchParams(location.search).get('partmoor') === 'local';
 	// An immutable URL previously validated by this game can be fetched immediately; the
 	// manifest still controls updates and rollbacks. Private mode/storage errors are harmless.
-	const key = 'partmoor-last-release';
+	// A new reviewed pin invalidates the preceding deployment's cached fallback once.
+	const key = 'partmoor-last-release:' + Pin;
 	let lastRelease = Pin;
 	try { lastRelease = localStorage.getItem(key) || Pin; } catch { /* storage unavailable */ }
 	const chosen = skip ? {bundle: local, source: 'local'} :

@@ -34,6 +34,7 @@
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
 - **著色器編過就留著**（`keepShaders.ts`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。**不要讓第一塊圖磚等著色器**：試過，慢手機上城鎮晚 5～8 秒才出現（`PROBE=tools/first-seen-probe.js EVAL='firstSeen()'` 看得到）。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
 - **有變才送**（`sendLess.ts`，#598）：three.js 對標成 `DynamicDrawUsage` 的資料每一遍都整份重傳，不管有沒有變；現在只看 `needsUpdate`，**改了陣列一定要設它**。著色器的數字一塊併成一次送，沒變的表不送。楊梅街上站著：每格 1,174 次、1.1 MB → 279 次、55 kB。
+- **共用材質的第二個 mesh 也要等**（#598）：第一個還在 `warmup.prepare` 時，第二個直接進場景，貼圖就會在那一格當場上傳；七種殭屍一起來，真手機頓了半秒。看誰在幀裡上傳：`PROBE=tools/texture-probe.js EVAL='textureTable()'`，`now … new` 就是。
 - **圖片在旁邊開**（`world/pictureHelper.ts`，#598）：解圖、縮圖、讀回像素都會卡住主執行緒，連 `createImageBitmap` 縮已開好的圖也是。要縮的圖用 `openPicture`，要像素用 `readPicture`；瀏覽器不行才回主執行緒做。
 - **每格算位置的**用 `object.placeInstances(list)`，不要自己 `new Float32Array` 再 `setInstancesInterleavedBuffer`：跟上一格一樣就什麼都不做，不重排也不重送（#598）。
 - **手機怎麼量**（#598）：`PHONE=1 SIZE=932x381 DPR=2.6 WALK=link NODRAW=1 PACE=1 THROTTLE=4 PROFILE=1`：處理器慢四倍，站著、走路各留一份 CPU 分析；加 `SLOW_START=1` 連進場也慢、也分析。只能比前後，不是真機的毫秒。

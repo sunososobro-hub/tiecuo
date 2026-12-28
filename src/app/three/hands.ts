@@ -140,12 +140,17 @@ export default function createHands(context: ThreeContext): ThreePart {
 				return;
 			}
 
+			let hasNew = false;
+
 			for (const part of hands) {
 				const {object, matrix} = part;
 
-				if (!object.model) {
+				// one new piece in a frame: each brings a picture of its own, and all of a gun and two hands at once are a hitch (#598)
+				if (!object.model || hasNew && !meshes.has(object)) {
 					continue;
 				}
+
+				hasNew ||= !meshes.has(object);
 
 				const mesh = meshes.get(object) ?? createMesh(part);
 

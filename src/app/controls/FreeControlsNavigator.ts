@@ -4,6 +4,7 @@ import ControlsNavigator from "./ControlsNavigator";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "../Config";
 import MathUtils from "~/lib/math/MathUtils";
+import {advance, finish} from "~/lib/steps";
 import {ControlsState} from "../systems/ControlsSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
@@ -37,6 +38,11 @@ const Acceleration = 8;
 // Used in place of the distance to the ground when looking at the sky
 const MinHashPitch = MathUtils.toRad(5);
 const MaxTimeStep = 0.1;
+/** Milliseconds in each frame to open the houses around: a tenth of a slow one, up to the most (#711) */
+const OpenTime = 4;
+const OpenTimeMost = 8;
+/** While nobody walks yet: landing, or behind the cover */
+const LandingTime = 16;
 const NearPlane = 2;
 const FarPlane = 100000;
 // Walking: how far a click may move and still be a click
@@ -183,6 +189,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public walkState: WalkState = 'off';
 	private landing: {
 		x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number; isChecking?: boolean; giveUpAfter?: number;
+		/** Looks for a place to stand */
+		search?: Generator<void, {x: number; z: number} | null>;
 	} = null;
 	/** Whether the last landing somebody waited for was given up, as the ground never came */
 	public isGroundMissing: boolean = false;
@@ -651,8 +659,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const rings = Math.floor(this.landing.ready / (2 * HomeSettleWait));
 		const places = HomeSearch.filter(([dx, dz]) => Math.max(Math.abs(dx), Math.abs(dz)) <= 40 * rings);
 
-		for (const [dx, dz] of places) {
-			this.collision.openNear(x + dx, z + dz, ground);
+		const until = performance.now() + LandingTime;
+
+		// on with this in the next frame: the places that are farther wait for the nearer ones
+		if (!places.every(([dx, dz]) => this.collision.openNear(x + dx, z + dz, ground, until - performance.now()))) {
+			return false;
 		}
 
 		// capped, so that a slow device gets as many looks as a fast one
@@ -794,8 +805,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return;
 		}
 
+		this.landing.search ??= this.findSpot(x, z);
+
+		const found = advance(this.landing.search, LandingTime);
+
+		if (!found) {
+			return;
+		}
+
 		// Nowhere to stand: the player picks the spot
-		const isStanding = this.standAt(x, z);
+		const isStanding = this.standAt(x, z, found.value);
 
 		if (!isStanding) {
 			this.walkState = 'placing';
@@ -804,12 +823,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.endLanding(isStanding);
 	}
 
-	/** Puts the person on the ground at this point, or next to the house that is there */
-	private standAt(x: number, z: number): boolean {
-		const spot = this.collision.findOutdoors(x, z, (px, pz) => (
+	private findSpot(x: number, z: number): Generator<void, {x: number; z: number} | null> {
+		return this.collision.findOutdoorsInSteps(x, z, (px, pz) => (
 			!this.collision.isLoaded(px, pz) && this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
 		), BodyRadius);
+	}
 
+	/** Puts the person on the ground at this point, or next to the house that is there */
+	private standAt(x: number, z: number, spot: {x: number; z: number} | null = finish(this.findSpot(x, z))): boolean {
 		if (!spot) {
 			return false;
 		}
@@ -1414,7 +1435,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		if (this.walkState === 'walking') {
-			this.collision.openNear(this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z));
+			this.collision.openNear(
+				this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z),
+				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost)
+			);
 			const {x, z} = this.camera.position;
 			this.walk(deltaTime);
 

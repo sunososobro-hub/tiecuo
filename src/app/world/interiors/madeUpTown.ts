@@ -24,8 +24,8 @@ export interface Town {
 	getGround: (x: number, z: number) => number;
 }
 
-/** Streets turned by `angle`, houses of 4 to 30 m on both sides. `slope` is the rise over the run */
-export async function buildTown(angle: number, slope: number, seed: number, hasUpstairs: boolean = true): Promise<Town> {
+/** Streets turned by `angle`, houses of 4 to 30 m on both sides. `slope` is the rise over the run. All houses open, unless told not to */
+export async function buildTown(angle: number, slope: number, seed: number, hasUpstairs: boolean = true, isOpen: boolean = true): Promise<Town> {
 	const rnd = new SeededRandom(seed);
 	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
 	// s along the streets, d across, meters from the middle of the tile
@@ -102,11 +102,9 @@ export async function buildTown(angle: number, slope: number, seed: number, hasU
 	const collision = new WalkCollision(() => [tile], TileSize, hasUpstairs);
 	const getGround = (x: number, z: number): number => getHeight(x - tile.position.x, z - tile.position.z) * Scale;
 
-	for (let x = TileSize / 2 - 170; x < TileSize / 2 + 170; x += 28) {
+	for (let x = TileSize / 2 - 170; isOpen && x < TileSize / 2 + 170; x += 28) {
 		for (let z = TileSize / 2 - 170; z < TileSize / 2 + 170; z += 28) {
-			for (let i = 0; i < 3; i++) {
-				collision.openNear(tile.position.x + x, tile.position.z + z, getGround);
-			}
+			collision.openNear(tile.position.x + x, tile.position.z + z, getGround);
 		}
 	}
 

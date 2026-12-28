@@ -41,6 +41,7 @@
 - **每格算位置的**用 `object.placeInstances(list)`，不要自己 `new Float32Array` 再 `setInstancesInterleavedBuffer`：跟上一格一樣就什麼都不做，不重排也不重送（#598）。
 - **手機怎麼量**（#598）：`PHONE=1 SIZE=932x381 DPR=2.6 WALK=link NODRAW=1 PACE=1 THROTTLE=4 PROFILE=1`：處理器慢四倍，站著、走路各留一份 CPU 分析；加 `SLOW_START=1` 連進場也慢、也分析。只能比前後，不是真機的毫秒。
 - **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
+- **開房子也分幀**（#711）：`WalkCollision.openNear(…, ms)` 一次開一間、近的先開，走路時每幀 4～8 毫秒；排隔間、擺家具都是一小步一小步的 generator，要一次做完用 `lib/steps.ts` 的 `finish`。店面進來換圖磚時，沒切到的房子不關，不要再整批重開。
 - 每格都跑的程式不要讀 `innerHeight`、`getBoundingClientRect` 這類版面數字：瀏覽器會當場重新排版。在 `resize` 時記下來（#598）。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
 - **量**：左上角小字是幀率和畫質（點它或 P 收起，齒輪選單再打開）；按 O 或齒輪選單「複製效能紀錄」複製整份紀錄，一直在背景記（#603）。新的耗時工作用 `measure('名字', …)` 包，偶爾發生的事用 `countEvent('名字')`，紀錄裡就會有。「顯卡每幀」那行把影子、街景、暗角、光暈分開（只有 WebGPU），先看它再決定要減哪一段。手機和「低」沒有特效，街景直接畫，連手和車內一起叫「街景（直接畫）、手、車內」（#598 之前錯標成「光束、反彈光和其他」）。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。

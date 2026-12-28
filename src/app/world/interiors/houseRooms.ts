@@ -1,5 +1,6 @@
 import {OpenedBuilding, WallThickness} from "./openBuilding";
-import furnish, {BackRooms, Furniture, GroundRooms, UpperRooms} from "./furnish";
+import {finish} from "~/lib/steps";
+import {BackRooms, Furniture, furnishInSteps, GroundRooms, UpperRooms} from "./furnish";
 import {StepsSlack} from "./houseWalls";
 import {coverFloor, Flight, getCorners, getStairArea, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
 
@@ -46,12 +47,20 @@ const BodyRadius = 0.4;
 /** What stands in a room leaves a way this much wider on both sides: just as wide as the person is too narrow to find */
 const Spare = 0.08;
 const Cell = 0.2;
+/** So many places of a room are looked at in one step */
+const CellsAtOnce = 32;
 
-function getDistance(x: number, z: number, [ax, az]: number[], [bx, bz]: number[]): number {
-	const [dx, dz] = [bx - ax, bz - az];
+/** Whether a point is this far from a line. Asked for every place of a room and every line in it (#711) */
+function isOff(x: number, z: number, ax: number, az: number, bx: number, bz: number, distance: number): boolean {
+	if ((ax < bx ? ax : bx) > x + distance || (ax < bx ? bx : ax) < x - distance ||
+		(az < bz ? az : bz) > z + distance || (az < bz ? bz : az) < z - distance) {
+		return true;
+	}
+
+	const dx = bx - ax, dz = bz - az;
 	const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
 
-	return Math.hypot(x - ax - dx * t, z - az - dz * t);
+	return Math.hypot(x - ax - dx * t, z - az - dz * t) >= distance;
 }
 
 /** The places in a room that one comes from or goes to: doorways, and both ends of the stairs */
@@ -80,7 +89,7 @@ function getStops({flights: [flight], storeys, unit}: House, level: number, side
 }
 
 /** Can one walk from each of the stops to all others, past what stands in the room? */
-function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: Furniture[], stops: Point[]): boolean {
+function *isPassable({flights: [flight], unit}: House, sides: Side[], furniture: Furniture[], stops: Point[]): Generator<void, boolean> {
 	const ring = getCorners(sides);
 	const [minX, minZ] = [0, 1].map(k => Math.min(...ring.map(p => p[k])));
 	const [maxX, maxZ] = [0, 1].map(k => Math.max(...ring.map(p => p[k])));
@@ -93,8 +102,8 @@ function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: 
 		const [x, z] = [minX + i * Cell, minZ + j * Cell];
 
 		return isInRing(x, z, ring) && !(steps && isInRing(x, z, steps)) &&
-			sides.every(({ax, az, bx, bz}) => getDistance(x, z, [ax, az], [bx, bz]) >= BodyRadius) &&
-			lines.every(([a, b]) => getDistance(x, z, a, b) >= BodyRadius + Spare) &&
+			sides.every(({ax, az, bx, bz}) => isOff(x, z, ax, az, bx, bz, BodyRadius)) &&
+			lines.every(([a, b]) => isOff(x, z, a[0], a[1], b[0], b[1], BodyRadius + Spare)) &&
 			!furniture.some(f => isInRing(x, z, f.corners as Point[]));
 	};
 	const known = new Map<number, boolean>();
@@ -121,8 +130,13 @@ function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: 
 
 	const reached = new Set([starts[0].join()]);
 	const queue = [starts[0]];
+	let count = 0;
 
 	for (const [i, j] of queue) {
+		if (count++ % CellsAtOnce === 0) {
+			yield;
+		}
+
 		for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
 			if (!reached.has(`${a},${b}`) && check(a, b)) {
 				reached.add(`${a},${b}`);
@@ -135,40 +149,49 @@ function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: 
 }
 
 /** Leaves out what was put in last until every door of the room can be reached */
-function clearWays(house: House, sides: Side[], furniture: Furniture[], stops: Point[]): Furniture[] {
+function *clearWays(house: House, sides: Side[], furniture: Furniture[], stops: Point[]): Generator<void, Furniture[]> {
 	const left = [...furniture];
 
-	while (left.length && stops.length && !isPassable(house, sides, left, stops)) {
+	while (left.length && stops.length && !(yield* isPassable(house, sides, left, stops))) {
 		left.pop();
 	}
 
 	return left;
 }
 
-function furnishStorey(house: House, level: number, seed: number, door: Door, avoided: number[][][] = []): Furniture[] {
-	return house.storeys[level].rooms.flatMap((sides, i) => {
+function *furnishStorey(
+	house: House, level: number, seed: number, door: Door, avoided: number[][][] = []
+): Generator<void, Furniture[]> {
+	const all: Furniture[] = [];
+
+	for (const [i, sides] of house.storeys[level].rooms.entries()) {
 		const isFront = level === 0 && isInRing(door.x + door.inX, door.z + door.inZ, getCorners(sides));
 		const kinds = level > 0 ? UpperRooms : isFront ? GroundRooms : BackRooms;
 		// neighboring rooms must not start from neighboring numbers: their first draws are alike
 		const own = (seed + (level * 31 + i) * 15485863) % 2147483646;
 
-		return clearWays(
-			house, sides, furnish(getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds),
-			getStops(house, level, sides, isFront ? door : null)
+		const furniture = yield* furnishInSteps(
+			getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds
 		);
-	});
+
+		all.push(...yield* clearWays(house, sides, furniture, getStops(house, level, sides, isFront ? door : null)));
+	}
+
+	return all;
 }
 
 /** @param avoided where there should be nothing if there is room elsewhere: behind the shutter */
-export const furnishGround = (house: House, seed: number, door: Door, avoided?: number[][][]): Furniture[] => (
+export const furnishGroundInSteps = (house: House, seed: number, door: Door, avoided?: number[][][]): Generator<void, Furniture[]> => (
 	furnishStorey(house, 0, seed, door, avoided)
 );
 
 /** Only for a house that somebody goes into: there are many, and nobody looks into them from the street */
-export function furnishUpstairs(house: House, seed: number, door: Door): void {
-	house.storeys.forEach((storey, level) => {
+export function *furnishUpstairsInSteps(house: House, seed: number, door: Door): Generator<void> {
+	for (const [level, storey] of house.storeys.entries()) {
 		if (level > 0) {
-			storey.furniture = furnishStorey(house, level, seed, door);
+			storey.furniture = yield* furnishStorey(house, level, seed, door);
 		}
-	});
+	}
 }
+
+export const furnishUpstairs = (house: House, seed: number, door: Door): void => finish(furnishUpstairsInSteps(house, seed, door));

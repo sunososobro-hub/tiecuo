@@ -2,8 +2,9 @@ import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3D
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
+import {finish} from "~/lib/steps";
 import type {Furniture} from "./furnish";
-import planHouse, {addGap, chainSides, coverFloor, FloorShape, getCorners, House} from "./housePlan";
+import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
 import type {Opening, RoomShell} from "./roomShell";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
@@ -27,6 +28,8 @@ const MaxStoreys = 4;
 const DoorRooms = [1.6, 0.9];
 /** Along the wall, from one place tried for the door to the next */
 const DoorShift = 0.45;
+/** So many corners of the tile are looked at in one step */
+const CornersAtOnce = 6144;
 const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, color & 0xff];
 const TempleRidge = rgb(TempleRidgeColor);
 const Pillar = rgb(PillarColor);
@@ -299,7 +302,12 @@ function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: n
  * @param seed decides the looks of the house, its rooms and stairs
  * @param hasRooms without them the ground floor is one room, and there is nothing above
  */
-export default function openBuilding(
+export default function openBuilding(...building: Parameters<typeof openBuildingInSteps>): OpenedBuilding | null {
+	return finish(openBuildingInSteps(...building));
+}
+
+/** The same in many small steps: a big house takes a phone 200 ms and more (#711) */
+export function *openBuildingInSteps(
 	buffers: Tile3DBuffersExtruded,
 	start: number,
 	size: number,
@@ -308,7 +316,7 @@ export default function openBuilding(
 	neighbors: number[][][] = [],
 	seed: number = 1,
 	hasRooms: boolean = false
-): OpenedBuilding | null {
+): Generator<void, OpenedBuilding | null> {
 	const source: Vertex[] = [];
 
 	for (let i = start; i < start + size; i++) {
@@ -375,13 +383,8 @@ export default function openBuilding(
 
 		return [x, z];
 	};
-	/** Roofs of the buildings close to this one, seen from above. Read once, when the first wall is tried */
-	let roofs: number[][][] = null;
-	const getRoofs = (): number[][][] => {
-		if (roofs) {
-			return roofs;
-		}
-
+	/** Roofs of the buildings close to this one, seen from above */
+	const readRoofs = function *(this: void): Generator<void, number[][][]> {
 		const xs = source.map(v => v.position[0]);
 		const zs = source.map(v => v.position[2]);
 		const reach = DoorRooms[0];
@@ -389,10 +392,14 @@ export default function openBuilding(
 		const [minZ, maxZ] = [Math.min(...zs) - reach, Math.max(...zs) + reach];
 		const p = buffers.positionBuffer;
 
-		roofs = neighbors.flatMap(outline => outline.slice(2).map((c, i) => [outline[0], outline[i + 1], c]));
+		const found = neighbors.flatMap(outline => outline.slice(2).map((c, i) => [outline[0], outline[i + 1], c]));
 
 		for (let i = 0; i + 3 <= buffers.localIdBuffer.length; i += 3) {
 			const k = i * 3;
+
+			if (i % CornersAtOnce === 0) {
+				yield;
+			}
 
 			if ((i >= start && i < start + size) ||
 				Math.max(p[k], p[k + 3], p[k + 6]) < minX || Math.min(p[k], p[k + 3], p[k + 6]) > maxX ||
@@ -403,11 +410,11 @@ export default function openBuilding(
 			const triangle = [0, 3, 6].map(o => [p[k + o], p[k + o + 1], p[k + o + 2]]);
 
 			if (!isUpright(cross(triangle[0], triangle[1], triangle[2]))) {
-				roofs.push(triangle.map(([x, , z]) => [x, z]));
+				found.push(triangle.map(([x, , z]) => [x, z]));
 			}
 		}
 
-		return roofs;
+		return found;
 	};
 	/** Can a person walk up to a door with its middle here? Houses in a row share their side walls, others leave a gap too narrow */
 	const isOpenTo = (x: number, z: number, [inX, inZ]: [number, number], depth: number): boolean => {
@@ -416,7 +423,7 @@ export default function openBuilding(
 				const px = x - inX * out + inZ * across * DoorWidth;
 				const pz = z - inZ * out - inX * across * DoorWidth;
 
-				if (getRoofs().some(t => isOnTriangle(px, pz, t))) {
+				if (roofs.some(t => isOnTriangle(px, pz, t))) {
 					return false;
 				}
 			}
@@ -443,6 +450,8 @@ export default function openBuilding(
 	let level = base;
 
 	for (const [a, b, c] of floor) {
+		yield;
+
 		for (let i = 0; i <= GroundSamples; i++) {
 			for (let j = 0; i + j <= GroundSamples; j++) {
 				const [u, v] = [i / GroundSamples, j / GroundSamples];
@@ -460,6 +469,7 @@ export default function openBuilding(
 	const height = Math.min(RoomHeight, top - level - 0.05, ceiling - level);
 	const doorHeight = Math.min(DoorHeight, height - 0.1);
 
+	const roofs = yield* readRoofs();
 	// The longest wall which is wide enough and has room in front of it, and the place nearest to its middle
 	let doorEdge: number[] = null;
 	let from = 0;
@@ -470,6 +480,8 @@ export default function openBuilding(
 			const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
 
 			for (let i = 0; !doorEdge && Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
+				yield;
+
 				const place = space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1);
 				const middle = place + DoorWidth / 2;
 
@@ -497,6 +509,8 @@ export default function openBuilding(
 	if (ground !== null && level > ground + 1) {
 		return null;
 	}
+
+	yield;
 
 	const along = (v: Vertex): number => (v.position[0] - ax) * dx + (v.position[2] - az) * dz;
 	const vertices: Vertex[] = [];
@@ -604,11 +618,11 @@ export default function openBuilding(
 		const px = (e[0] + e[2]) / 2 - x * 0.3;
 		const pz = (e[1] + e[3]) / 2 - z * 0.3;
 
-		return getRoofs().some(t => isOnTriangle(px, pz, t));
+		return roofs.some(t => isOnTriangle(px, pz, t));
 	};
 
 	/** Null for a house of an odd shape: two outlines, or lines that do not meet */
-	function plan(): House | null {
+	function *plan(): Generator<void, House | null> {
 		const outline = chainSides(edges.map(e => [...e]), WallThickness);
 
 		if (!outline) {
@@ -626,6 +640,8 @@ export default function openBuilding(
 		const base = under + SlabThickness;
 
 		for (let y = base; floors.length < MaxStoreys && eaves - y >= LeastStorey; y += UpperStorey) {
+			yield;
+
 			const sides = chainSides(getOutline(source, y + 1), WallThickness);
 
 			if (!sides) {
@@ -638,6 +654,8 @@ export default function openBuilding(
 		// The same windows as outside, except where there is a neighbor or the front door
 		for (const {sides, floorHeight, ceilingHeight} of floors) {
 			for (const side of sides) {
+				yield;
+
 				const edge = [side.ax, side.az, side.bx, side.bz];
 				const windows = isShared(edge) ? [] : findWindows(source, edge, floorHeight, ceilingHeight);
 
@@ -647,10 +665,10 @@ export default function openBuilding(
 			}
 		}
 
-		return planHouse({floors, unit: 1, seed, door});
+		return yield* planHouseInSteps({floors, unit: 1, seed, door});
 	}
 
-	const house = hasRooms ? plan() : null;
+	const house = hasRooms ? yield* plan() : null;
 	const ceilingFloor = house ? coverFloor(getCorners(house.storeys[0].sides), house.storeys[1]?.hole) : floor;
 
 	for (const [triangles, y, up, textureId, color] of [
@@ -679,7 +697,9 @@ export default function openBuilding(
 
 	const openings: Opening[] = [];
 
-	edges.forEach((edge, index) => {
+	for (const [index, edge] of edges.entries()) {
+		yield;
+
 		const [x0, z0, x1, z1] = edge;
 		const l = length(edge);
 		let gap: number[] = null;
@@ -704,7 +724,7 @@ export default function openBuilding(
 				}
 			}
 		}
-	});
+	}
 
 	const shell: RoomShell = {
 		walls: walls.map(({ax: x0, az: z0, bx: x1, bz: z1, inX: nx, inZ: nz}) => ({

@@ -304,18 +304,11 @@ export default class StoreSystem extends System {
 
 	/** Changes the tile and tells the walking person's walls, in one go */
 	private putChange(tile: Tile, {cut, walls, walks}: TileChange): void {
-		const {collision, personPosition} = this.systemManager.getSystem(ControlsSystem);
-		const {terrainHeightProvider} = this.systemManager.getSystem(TerrainSystem);
-		const {x, z} = personPosition ?? this.systemManager.getSystem(SceneSystem).objects.camera.position;
-
-		collision.rebuild(
-			tile, () => {
-				putCut(tile, cut);
-				tile.shopTriangles.push(...walls, ...walks.map(({triangles}) => triangles));
-				tile.shopFloors.push(...walks.flatMap(({floors}) => floors));
-			},
-			x, z, (px, pz) => terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true)
-		);
+		this.systemManager.getSystem(ControlsSystem).collision.rebuild(tile, () => {
+			putCut(tile, cut);
+			tile.shopTriangles.push(...walls, ...walks.map(({triangles}) => triangles));
+			tile.shopFloors.push(...walks.flatMap(({floors}) => floors));
+		});
 		this.tiles.get(tile).houses.push(...cut.houses);
 
 		// A building drawn by this tile now may have been cut in the tile that drew it before

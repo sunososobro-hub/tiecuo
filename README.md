@@ -50,7 +50,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 **Streets GL** is a real-time 3D map renderer built for visualizing [OpenStreetMap](https://www.openstreetmap.org/) data with a heavy focus on eye-candy features.
 
-The whole project is written in Typescript. For rendering it uses a custom low-level library that wraps WebGL2 API, and for managing the rendering pipeline it uses a simple render graph (or frame graph) implementation. Geometry generation is done on the fly; supported map features include but are not limited to complex building shapes (according to the de-facto standard [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) schema), roads and paths, trees, etc.
+The whole project is written in Typescript. Rendering uses three.js with WebGPU (`src/app/three`, the default, falling back to WebGL2; see [docs/engine-three.md](docs/engine-three.md)). The original Streets GL renderer, a custom WebGL2 library with a render graph, is still available with `?engine=old`. Geometry generation is done on the fly; supported map features include but are not limited to complex building shapes (according to the de-facto standard [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) schema), roads and paths, trees, etc.
 
 The goals of this project include providing a way to explore the feature-rich OSM database in 3D, promoting open data, and offering a way for the mapping community to easily validate the map by visual means.
 
@@ -61,6 +61,8 @@ The goals of this project include providing a way to explore the feature-rich OS
 </div>
 
 ## ⭐ Features
+
+This list comes from Streets GL; some effects exist only in the old renderer (`?engine=old`).
 
 - Support for the most common OpenStreetMap features
 - Configurable time of day
@@ -77,7 +79,7 @@ The goals of this project include providing a way to explore the feature-rich OS
 
 ## 💻 Minimum requirements
 
-To run this application, you need a machine that supports WebGL2. It's recommended to use an up-to-date version of Google Chrome. Additionally, for a smooth experience, you will likely need a modern discrete GPU.
+To run this application, you need a browser that supports WebGPU or WebGL2. It's recommended to use an up-to-date version of Google Chrome. Additionally, for a smooth experience, you will likely need a modern discrete GPU.
 
 ## 🗂️ Data sources
 
@@ -95,7 +97,7 @@ Map tiles are served from a small Node.js server located at [tiles.streets.gl](h
 
 This repository includes several separable modules without any external dependencies that can be used in other projects with minimal modifications.
 
-- [renderer](src/lib/renderer) — a simple WebGL2 renderer built from scratch (WebGPU support is also planned but hasn't been implemented yet).
+- [renderer](src/lib/renderer) — a simple WebGL2 renderer built from scratch, used by the old engine (`?engine=old`).
 - [render-graph](src/lib/render-graph) — a minimal render graph (a.k.a. frame graph) implementation for easier rendering pipeline management. It automatically reorders render passes each frame, taking into account their dependencies, and culls out render passes that don't contribute to the final image. It also does basic memory management for framebuffers.
 - [math](src/lib/math) — math utilities.
 - [core](src/lib/core) — includes scene graph and some basic classes that describe a 3D scene. Depends on `math`.

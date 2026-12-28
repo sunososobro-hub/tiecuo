@@ -17,8 +17,7 @@ const path = process.argv[2];
 const archive = new PMTiles(new FileSource(new File([await openAsBlob(path)], path)));
 const header = await archive.getHeader();
 const metadata = await archive.getMetadata();
-const {bounds, name} = JSON.parse(readFileSync(new URL('area.json', import.meta.url)));
-const [west, south, east, north] = bounds.split(',').map(Number);
+const {name} = JSON.parse(readFileSync(new URL('area.json', import.meta.url)));
 
 const tileX = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
 const tileY = (lat, z) => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** z);
@@ -49,13 +48,17 @@ if (!time) {
 writeFileSync('timestamp.txt', time);
 console.log(`${name}: ${header.numAddressedTiles} tiles, zoom ${header.minZoom} to ${header.maxZoom}, data of ${time}`);
 
-const [x0, x1, y0, y1] = [tileX(west, 16), tileX(east, 16), tileY(north, 16), tileY(south, 16)];
+// Sample inside the places that have data (Taiwan and Kanto), not the ocean between them.
+const Areas = [[118.0, 21.7, 122.2, 26.5], [138.5, 35.2, 140.9, 36.9]];
 const own = {}, original = {};
 let compared = 0;
 
-for (let i = 0; i < Samples; i++) {
-	const x = x0 + Math.floor((x1 - x0) * (i + 0.5) / Samples);
-	const y = y0 + Math.floor((y1 - y0) * ((i * 5) % Samples + 0.5) / Samples);
+for (let i = 0; i < Samples * Areas.length; i++) {
+	const [w, s, e, n] = Areas[i % Areas.length];
+	const [x0, x1, y0, y1] = [tileX(w, 16), tileX(e, 16), tileY(n, 16), tileY(s, 16)];
+	const j = Math.floor(i / Areas.length);
+	const x = x0 + Math.floor((x1 - x0) * (j + 0.5) / Samples);
+	const y = y0 + Math.floor((y1 - y0) * ((j * 5) % Samples + 0.5) / Samples);
 	const [mine, theirs] = await Promise.all([archive.getZxy(16, x, y), fetch(`${Original}/16/${x}/${y}`).catch(() => null)]);
 
 	if (!theirs?.ok) {

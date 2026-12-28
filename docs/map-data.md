@@ -11,7 +11,7 @@
 
 ## 怎麼運作
 
-1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
+1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html) 和日本關東檔（富士山、河口湖，#695），用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
    切之前 `tools/map/profile.py` 給 `StreetsProfile` 加三樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）。PR 上只用假的一角試切（`try.py`）
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著

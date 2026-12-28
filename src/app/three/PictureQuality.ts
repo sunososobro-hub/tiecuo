@@ -31,7 +31,7 @@ export interface PictureLevel {
 	coarse: number;
 	/** Phones only: how far the map is loaded, of what the device could take */
 	mapReach: number;
-	/** Meters from the camera to the last furniture that is drawn, seen through doors and shop windows */
+	/** Phones only: meters from the camera to the last furniture that is drawn, seen through doors and shop windows */
 	furnitureReach: number;
 }
 

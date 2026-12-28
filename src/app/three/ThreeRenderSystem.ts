@@ -219,8 +219,6 @@ export default class ThreeRenderSystem extends System {
 	public readonly work: PartmoorBudget = Partmoor.createBudget();
 	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
 	public warmup: PartmoorWarmup;
-	/** Those of houses and ground are there */
-	private hasTileShaders: boolean = false;
 	/** Those of the samples whose shadow shaders have not been built yet */
 	private shadowSamples: any[] = [];
 	private sampleFrames: number = 0;
@@ -519,15 +517,13 @@ export default class ThreeRenderSystem extends System {
 			return mesh;
 		};
 
-		// The first tile waits for these: written in the frame in which it comes, their shaders take a tenth of a second (#598)
+		// The first tile does not wait for these: the town would come seconds later on a slow phone (#598)
 		this.prepareSamples([
 			createSample(createHouseGeometry(flat as Tile3DBuffersExtruded, true), house, true),
 			...[surface, road, paint].map(material => createSample(ground, material)),
 			createSample(river, water),
 			createSample(ground, fence, true)
-		]).then(() => {
-			this.hasTileShaders = true;
-		});
+		]);
 		this.prepareSamples([
 			createSample(instance(InstanceStructure.Tree), tree, true),
 			...[false, true].map(isOnWheels => createSample(
@@ -638,10 +634,10 @@ export default class ThreeRenderSystem extends System {
 		// everything is chosen again
 		this.chosen.x = Infinity;
 		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
-		this.systemManager.getSystem(FurnitureSystem).reach = furnitureReach;
 
 		if (savesMemory) {
 			this.coarse = coarse;
+			this.systemManager.getSystem(FurnitureSystem).reach = furnitureReach;
 			this.systemManager.getSystem(SceneSystem).nearReach = nearReach;
 			this.systemManager.getSystem(TileSystem).mapReach = mapReach;
 		}
@@ -861,7 +857,7 @@ export default class ThreeRenderSystem extends System {
 
 			if (!meshes) {
 				// The buffers arrive some time after the tile
-				if (this.hasTileShaders && tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
+				if (tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
 					this.startTile(tile);
 				}
 

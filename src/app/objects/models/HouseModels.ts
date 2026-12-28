@@ -176,18 +176,19 @@ export default class HouseModels {
 		});
 	}
 
-	public static async loadDetailedModels(): Promise<NamedModel[]> {
+	/** @param hasUpstairs the ground floor is empty and open to the stairs, which are drawn by themselves (three/interiors.ts) */
+	public static async loadDetailedModels(hasUpstairs: boolean = false): Promise<NamedModel[]> {
 		const names = Object.keys(Parts);
 		const geometries = await Promise.all(names.map(name => ModelLibrary.loadHousePart(name)));
 		const parts = new Map(names.map((name, i) => [name, geometries[i]]));
 
 		return HouseRecipes.map((house, i) => ({
 			name: <Tile3DInstanceType>`house${i}`,
-			model: this.buildNear(house, i, parts)
+			model: this.buildNear(house, i, parts, hasUpstairs ? 'room_open' : 'room')
 		}));
 	}
 
-	private static buildNear(house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>): ModelSourceBuffers {
+	private static buildNear(house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>, room: string): ModelSourceBuffers {
 		const builder = new HouseBuilder(house.wall);
 		const rnd = new SeededRandom(seed * 7919 + 17);
 		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
@@ -197,8 +198,8 @@ export default class HouseModels {
 		const shell = isThreeEngine(location.search) ? 'shell_plain' : 'shell';
 
 		put('arcade', [0, 0, 0], house.wall);
-		put('room', [0, 0, 0]);
-		put('window_half', sockets('room', 'window_half')[0]);
+		put(room, [0, 0, 0]);
+		put('window_half', sockets(room, 'window_half')[0]);
 
 		// The curtain below its box goes up and down, so it is drawn by itself (shutterModel.ts, DoorSystem)
 		put('shutter_frame', sockets('arcade', 'shutter')[0], house.shutterColor);

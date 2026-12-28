@@ -58,6 +58,8 @@ export default class Tile extends Object3D {
 	public earthworks: EarthworksBuffers = null;
 	/** Where the wood stands, see `forestRoom.ts`; null without one */
 	public forestRoom: Uint8Array = null;
+	/** Where water is seen, see `waterMap.ts`; null without any */
+	public water: Uint8Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -114,6 +116,7 @@ export default class Tile extends Object3D {
 		this.roads = buffers.roads;
 		this.earthworks = buffers.earthworks;
 		this.forestRoom = buffers.forestRoom;
+		this.water = buffers.water;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

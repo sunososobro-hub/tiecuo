@@ -20,6 +20,20 @@ describe('third person camera', () => {
 	it('goes back out slowly', () => {
 		expect(getBoom(eye, 0, 0, () => false, BoomOutdoors, 1, 0.1).distance).toBeCloseTo(1.4);
 	});
+
+	it('stays right behind where only the shoulder side is walled', () => {
+		const boom = getBoom(eye, 0, 0, (x, _y, z) => z > 0.3 && x < -0.5, BoomOutdoors, BoomOutdoors, 0.1);
+
+		expect(boom.distance).toBeCloseTo(BoomOutdoors);
+		expect(Math.abs(boom.z)).toBeLessThan(0.01);
+	});
+
+	it('goes lower behind somebody on the way up', () => {
+		const level = getBoom(eye, 0, 0, () => false, BoomOutdoors, BoomOutdoors, 0.1);
+		const climbing = getBoom(eye, 0, 0, () => false, BoomOutdoors, BoomOutdoors, 0.1, 1);
+
+		expect(climbing.y).toBeLessThan(level.y - 1);
+	});
 });
 
 describe('switching between the two views', () => {

@@ -22,4 +22,6 @@ export default interface Tile3DFeatureCollection {
 	earthworks?: EarthworksBuffers;
 	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */
 	forestRoom?: Uint8Array;
+	/** Where water is seen, see `waterMap.ts`. Null without any */
+	water?: Uint8Array;
 }

@@ -1,3 +1,4 @@
+import {isThreeEngine} from "~/app/three/engineChoice";
 import System from '../System';
 import Object3D from '~/lib/core/Object3D';
 import PerspectiveCamera from '~/lib/core/PerspectiveCamera';
@@ -146,7 +147,7 @@ export default class SceneSystem extends System {
 	}
 
 	private loadModels(): void {
-		HouseModels.loadDetailedModels()
+		HouseModels.loadDetailedModels(isThreeEngine(location.search))
 			.then(models => {
 				for (const {name, model} of models) {
 					this.objects.instancedObjects.get(name).setModel(model);

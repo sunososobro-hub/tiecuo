@@ -64,7 +64,8 @@ export interface Around {
 	yaw?: number;
 	/** In plain sight of the player: nobody appears there */
 	isSeen?(x: number, z: number): boolean;
-	push(x: number, z: number, radius: number): {x: number; z: number};
+	/** Out of the walls, and not into deep water. `from`: where it stood before this step */
+	push(x: number, z: number, radius: number, from: {x: number; z: number}): {x: number; z: number};
 }
 
 export default class Outbreak {
@@ -117,7 +118,10 @@ export default class Outbreak {
 			}
 
 			for (let i = 0; i < GroupSize && this.herd.length < (isCalled ? total : size); i++) {
-				this.add(px + (this.random() - 0.5) * 5 * scale, pz + (this.random() - 0.5) * 5 * scale);
+				const [gx, gz] = [px + (this.random() - 0.5) * 5 * scale, pz + (this.random() - 0.5) * 5 * scale];
+
+				// by the water the group stands closer
+				this.add(...(around.allows(gx, gz) ? [gx, gz] : [px, pz]) as [number, number]);
 
 				if (isCalled) {
 					this.herd[this.herd.length - 1].goal = {...this.callFrom, left: CalledFor};
@@ -242,6 +246,7 @@ export default class Outbreak {
 
 		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: [], isEarly: this.time < RunnerAfter};
 		this.grabbed = world.grabbed;
+		const before = new Map(this.herd.map(dead => [dead, {x: dead.x, z: dead.z}]));
 		const bitten = updateDead(this.herd, world, seconds, this.random);
 		for (const at of bitten) {
 			// the player is never among them: taken hold of instead
@@ -252,7 +257,7 @@ export default class Outbreak {
 		separate(this.herd, player && {x, z}, scale);
 
 		for (const dead of this.herd) {
-			Object.assign(dead, around.push(dead.x, dead.z, Body * scale));
+			Object.assign(dead, around.push(dead.x, dead.z, Body * scale, before.get(dead) ?? dead));
 		}
 
 		this.flee(neighbours, scale);

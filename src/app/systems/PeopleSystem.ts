@@ -627,7 +627,9 @@ export default class PeopleSystem extends System {
 			this.settlement = settlement;
 			// everybody has a home: there are no passers-by
 			const town: Town = {
-				allows: (px, pz) => settlement.allows(px, pz) && !this.systemManager.getSystem(StreetSystem).isOnRoad(px, pz),
+				allows: (px, pz) => settlement.allows(px, pz) &&
+					!this.systemManager.getSystem(ControlsSystem).collision?.isDeep(px, pz) &&
+					!this.systemManager.getSystem(StreetSystem).isOnRoad(px, pz),
 				count: (px, pz, radius) => settlement.count(px, pz, radius),
 				getHomes: (px, pz, radius) => settlement.getHomes(px, pz, radius),
 				isHomesOnly: () => true
@@ -758,10 +760,11 @@ export default class PeopleSystem extends System {
 		const collision: WalkCollision = controls.collision;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const indoors = ground !== null && collision.isIndoors(x, z, ground);
-		// behind nailed doors and windows one is neither seen nor heard
+		// behind nailed doors and windows one is neither seen nor heard, and nobody climbs stairs after one
 		// shut in a car one is not seen (#309)
 		this.isMoving = step > 0 && moved / step > HeardSpeed;
-		const player = walking && !controls.isInCar && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
+		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
+		const player = walking && !controls.isInCar && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
 			indoors
 		} : null;
@@ -781,11 +784,11 @@ export default class PeopleSystem extends System {
 			},
 			crowd: this.crowd,
 			isOut: walker => !(isCareful(walker.look) && this.story.time >= DAY),
-			allows: (px, pz) => this.settlement.allows(px, pz),
-			push: (px, pz, radius) => {
+			allows: (px, pz) => this.settlement.allows(px, pz) && !collision.isDeep(px, pz),
+			push: (px, pz, radius, from) => {
 				const feet = heights.getHeightGlobalInterpolated(px, pz, true);
 
-				return feet === null ? {x: px, z: pz} : collision.push(px, pz, feet, radius);
+				return feet === null ? {x: px, z: pz} : collision.pushOnFoot(from, px, pz, feet, radius);
 			}
 		};
 
@@ -1285,6 +1288,7 @@ export default class PeopleSystem extends System {
 		return feet !== null && (controls.isFirstPerson ?
 			aimsAtBody(eye, yaw, pitch, target, feet, scale, slack) :
 			aimsAtBody(eye, yaw, Math.atan2(eye.y - feet - ChestHeight * scale, Math.hypot(target.x - eye.x, target.z - eye.z)), target, feet, scale, slack)) &&
+			!controls.collision.isFloorBetween(eye.x, eye.z, controls.feetHeight, target.x, target.z) &&
 			controls.collision.isClear(eye, {x: target.x, y: feet + ChestHeight * scale, z: target.z});
 	}
 
@@ -1371,7 +1375,9 @@ export default class PeopleSystem extends System {
 		}
 
 		const yaw = holder ? Math.atan2(holder.z - z, holder.x - x) : controls.walkYaw;
-		const blow = swing(this.fighter, this.held, {x, z, yaw}, holder ? [holder] : this.outbreak.herd, scale,
+		// A knife does not go through the floor; from a window one can still shoot
+		const herd = !isGun(this.held) && controls.collision.isUpstairs(x, z, controls.feetHeight) ? [] : this.outbreak.herd;
+		const blow = swing(this.fighter, this.held, {x, z, yaw}, holder ? [holder] : herd, scale,
 			this.rounds, target => Boolean(holder) || !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {
@@ -1873,7 +1879,7 @@ export default class PeopleSystem extends System {
 		};
 		const spots = standingSpots(this.home, this.life.family.length, (px, pz, radius) => (
 			room ? room.isFloor(px, pz) && isClear(px, pz, room.floorHeight, radius) && Math.hypot(px - room.door.x, pz - room.door.z) > scale :
-				ground(px, pz) !== null && isClear(px, pz, ground(px, pz), radius)
+				ground(px, pz) !== null && !collision.isDeep(px, pz) && isClear(px, pz, ground(px, pz), radius)
 		), scale);
 
 		this.kin = spots.map(spot => ({
@@ -1888,7 +1894,7 @@ export default class PeopleSystem extends System {
 			// without a door, beside where one set out
 			const door = room?.door ?? {x, z, inX: 1, inZ: 0};
 			const spot = parkingSpot(door, transport, (px, pz, radius) => (
-				ground(px, pz) !== null && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
+				ground(px, pz) !== null && !collision.isDeep(px, pz) && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 
 			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});

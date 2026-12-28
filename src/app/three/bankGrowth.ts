@@ -34,7 +34,7 @@ export default class BankGrowth {
 		const edge = this.land.getRoadDistance(x, z);
 
 		if (kind === Land.Road) {
-			return edge > -OverRoad ? 0.6 : 0;
+			return edge > -OverRoad ? 0.3 : 0;
 		}
 
 		if (kind === Land.Built || kind === Land.Taken || edge >= FarthestEdge) {

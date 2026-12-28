@@ -129,7 +129,7 @@ describe('what grows beside a mountain road', () => {
 
 		look(hill);
 		expect(hill.growth.getCover(...step(303))).toBe(0);
-		expect(hill.growth.getCover(...step(305.9))).toBeGreaterThan(0.4);
+		expect(hill.growth.getCover(...step(305.9))).toBeGreaterThan(0.2);
 		expect(hill.growth.getCover(...step(308))).toBeGreaterThan(0.9);
 		expect(hill.growth.getCover(...step(325))).toBeGreaterThan(0.9);
 		expect(hill.growth.getCover(...step(325, 100))).toBe(0);

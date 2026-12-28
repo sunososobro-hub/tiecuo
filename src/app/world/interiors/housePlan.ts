@@ -1,6 +1,7 @@
 import Earcut from "earcut";
 // The same random numbers as the furniture and the sample street
 import {createRandom} from "../../../street/interior";
+import {finish} from "~/lib/steps";
 import type {Furniture} from "./furnish";
 
 // Where the stairs and the inside walls of a house go: pure rules over the outline of every floor, no pictures. The
@@ -157,23 +158,41 @@ export function isInRing(x: number, z: number, ring: Point[]): boolean {
 	return isInside;
 }
 
-/** Do two convex shapes overlap: separating axes along their sides */
-function overlaps(a: Point[], b: Point[]): boolean {
-	return [a, b].every(shape => shape.every(([x0, z0], i) => {
-		const [x1, z1] = shape[(i + 1) % shape.length];
-		const [nx, nz] = [z1 - z0, x0 - x1];
-		const range = (points: Point[]): [number, number] => {
-			const d = points.map(([x, z]) => x * nx + z * nz);
+/** Whether a line along one of the sides of `shape` keeps the two apart */
+function isApart(shape: Point[], a: Point[], b: Point[]): boolean {
+	for (let i = 0; i < shape.length; i++) {
+		const from = shape[i];
+		const to = shape[(i + 1) % shape.length];
+		const nx = to[1] - from[1];
+		const nz = from[0] - to[0];
+		let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
 
-			return [Math.min(...d), Math.max(...d)];
-		};
-		const [a0, a1] = range(a);
-		const [b0, b1] = range(b);
+		for (const point of a) {
+			const d = point[0] * nx + point[1] * nz;
+
+			a0 = Math.min(a0, d);
+			a1 = Math.max(a1, d);
+		}
+
+		for (const point of b) {
+			const d = point[0] * nx + point[1] * nz;
+
+			b0 = Math.min(b0, d);
+			b1 = Math.max(b1, d);
+		}
+
 		const slack = 1e-6 * Math.hypot(nx, nz);
 
-		return a0 < b1 - slack && b0 < a1 - slack;
-	}));
+		if (!(a0 < b1 - slack && b0 < a1 - slack)) {
+			return true;
+		}
+	}
+
+	return false;
 }
+
+/** Do two convex shapes overlap: separating axes along their sides. Asked thousands of times for a house (#711) */
+const overlaps = (a: Point[], b: Point[]): boolean => !isApart(a, a, b) && !isApart(b, a, b);
 
 /** Triangles of a floor, seen from above, with a hole left out */
 export function coverFloor(ring: Point[], hole: Point[] | null = null): Point[][] {
@@ -295,7 +314,7 @@ function isBesideFlight({ax, az, bx, bz, inset}: Side, {from, to, kind}: Gap, fl
 }
 
 /** Along a wall, where there is room for it on every floor and the front door is left alone */
-function findStairs({floors, unit, door}: HouseRequest, random: () => number): Flight | null {
+function *findStairs({floors, unit, door}: HouseRequest, random: () => number): Generator<void, Flight | null> {
 	const entrance = getEntrance(door, unit);
 	const [width, run, landing] = [StairWidth * unit, StairRun * unit, Landing * unit];
 	const found: {flight: Flight; score: number}[] = [];
@@ -306,6 +325,8 @@ function findStairs({floors, unit, door}: HouseRequest, random: () => number): F
 		const off = side.inset + width / 2 + 0.005 * unit;
 
 		for (let from = landing; from + run + landing <= l; from += SearchStep * 2 * unit) {
+			yield;
+
 			for (const way of [1, -1]) {
 				const foot = way > 0 ? from : from + run;
 				const flight: Flight = {
@@ -394,9 +415,9 @@ function divide(sides: Side[], {a, b}: Cut, gap: Gap, inset: number): [Side[], S
  * @param keep what no wall may stand in
  * @param solid what a doorway may not open on
  */
-function divideFloor(
+function *divideFloor(
 	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][]
-): {rooms: Side[][]; partitions: Partition[]} {
+): Generator<void, {rooms: Side[][]; partitions: Partition[]}> {
 	const half = PartitionThickness / 2 * unit;
 	const doorWidth = InnerDoorWidth * unit;
 	const lintel = floorHeight + Math.min(InnerDoorHeight * unit, ceilingHeight - floorHeight - 0.1 * unit);
@@ -437,6 +458,8 @@ function divideFloor(
 		}
 
 		for (const {cut} of ways.sort((a, b) => a.score - b.score)) {
+			yield;
+
 			const {a, b} = cut;
 			const width = Math.hypot(b.x - a.x, b.z - a.z);
 			const [dx, dz] = [(b.x - a.x) / width, (b.z - a.z) / width];
@@ -455,6 +478,8 @@ function divideFloor(
 			const places: number[] = [];
 
 			for (let s = inset; s + doorWidth <= width - inset; s += SearchStep * unit) {
+				yield;
+
 				const clear = DoorClearance * unit;
 				const front = [at(s, -clear), at(s + doorWidth, -clear), at(s + doorWidth, clear), at(s, clear)];
 
@@ -488,17 +513,19 @@ function divideFloor(
 }
 
 /** The stairs go up through every floor in the same place, one flight over the other */
-export default function planHouse(request: HouseRequest): House {
+export function *planHouseInSteps(request: HouseRequest): Generator<void, House> {
 	const {floors, unit, seed, door} = request;
 	const random = createRandom(seed);
 	const settled = request.stairs && {...request.stairs, width: StairWidth * unit, run: StairRun * unit, bottom: 0, top: 0};
-	const stairs = floors.length > 1 ? settled ?? findStairs(request, random) : null;
+	const stairs = floors.length > 1 ? settled ?? (yield* findStairs(request, random)) : null;
 	const used = (stairs ? floors : floors.slice(0, 1)).map(floor => ({
 		...floor,
 		sides: floor.sides.map(side => ({...side, gaps: side.gaps.filter(gap => !stairs || !isBesideFlight(side, gap, stairs))}))
 	}));
 	const flights = stairs ? used.slice(1).map((floor, i) => ({...stairs, bottom: used[i].floorHeight, top: floor.floorHeight})) : [];
-	const storeys = used.map((floor, i): Storey => {
+	const storeys: Storey[] = [];
+
+	for (const [i, floor] of used.entries()) {
 		const landing = Landing * unit;
 		const [wall, open] = [-StairWidth / 2 * unit, (StairWidth / 2 + SideRoom) * unit];
 		const keep = stairs ? [getStrip(stairs, -landing, stairs.run + landing, wall, open + landing)] : [];
@@ -510,13 +537,17 @@ export default function planHouse(request: HouseRequest): House {
 			solid.push(getEntrance(door, unit));
 		}
 
-		return {...floor, ...divideFloor(floor, unit, random, keep, solid), hole: i > 0 ? getStairHole(stairs) : null};
-	});
+		storeys.push({...floor, ...yield* divideFloor(floor, unit, random, keep, solid), hole: i > 0 ? getStairHole(stairs) : null});
+	}
 
 	const corners = used.flatMap(({sides}) => getCorners(sides));
 	const [xs, zs] = [corners.map(p => p[0]), corners.map(p => p[1])];
 
 	return {storeys, flights, unit, seed, bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]};
+}
+
+export default function planHouse(request: HouseRequest): House {
+	return finish(planHouseInSteps(request));
 }
 
 /** How high the steps are at this point, or null beside them: farther off than the slack on the open side or by the wall */

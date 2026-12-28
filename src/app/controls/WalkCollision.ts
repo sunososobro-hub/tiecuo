@@ -1,14 +1,17 @@
-import openBuilding, {DoorHeight, DoorWidth, isOnFloor, Obstacle, OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
+import {finish} from "~/lib/steps";
+import {
+	DoorHeight, DoorWidth, isOnFloor, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
+} from "~/app/world/interiors/openBuilding";
 import {
 	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
 } from "~/app/world/interiors/doors";
 import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
-import furnish from "~/app/world/interiors/furnish";
+import {furnishInSteps} from "~/app/world/interiors/furnish";
 import {
 	getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getShutterWalls, getStandingFloor, planPartHouse
 } from "~/app/world/interiors/partHouse";
 import {House, isInRing} from "~/app/world/interiors/housePlan";
-import {furnishGround, furnishUpstairs} from "~/app/world/interiors/houseRooms";
+import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
 import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
@@ -53,7 +56,6 @@ const SearchStep = 0.5;
 const MaxSearchRadius = 80;
 /** Buildings this near to the walking person get a door and a hollow ground floor */
 const OpenRadius = 25;
-/** At most this many in one call, so that a town block does not stall one frame */
 /** How near the middle of a doorway is under its lintel */
 const DoorwayDepth = 0.6;
 /** What is farther away throws no shadow that matters here, in meters */
@@ -64,17 +66,21 @@ const CeilingAbove = 1.8;
 const ShutterHeadroom = 2.3;
 /** From the small door to the far end of its shutter and an arm's length on, with room to spare */
 const HandleSearch = 8;
-const OpenPerCall = 4;
+/** So many corners of a tile are looked at in one step */
+const CornersAtOnce = 6144;
 
 /** The parts of a Tile that are needed here */
 export interface CollisionTile {
 	position: {x: number; z: number};
-	extrudedMesh?: {positions: Float32Array; data?: Parameters<typeof openBuilding>[0]};
+	extrudedMesh?: {positions: Float32Array; data?: Parameters<typeof openBuildingInSteps>[0]};
 	interiors?: OpenedBuilding[];
 	buildingOffsetMap?: Map<number, [number, number]>;
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
-	closeInteriors?: () => void;
+	/** What `addInterior` would have to work out */
+	prepareInterior?: (interior: OpenedBuilding) => void;
+	/** With the ids of map buildings, or the keys of townhouses made of parts */
+	removeInteriors?: (gone: Map<OpenedBuilding, number | string>) => void;
 	changeInteriors?: (change: () => void) => void;
 	/** What is left of buildings with a shop in them, and the shops (#243) */
 	cutBuildings?: Map<number, Vertex[]>;
@@ -83,6 +89,82 @@ export interface CollisionTile {
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 	/** Where water is seen, see `waterMap.ts` */
 	water?: Uint8Array;
+}
+
+interface MapBuilding {
+	id: number;
+	x: number;
+	z: number;
+	reach: number;
+	/** Whether it has been tried */
+	done: boolean;
+}
+
+/** One house that is being opened, a few steps in each frame */
+interface Opening {
+	tile: CollisionTile;
+	steps: Generator<void>;
+}
+
+/** Something to do at this distance: the nearest is done first */
+type Offer = (distance: number, tile: CollisionTile, start: () => Generator<void>) => void;
+
+/** By its place, as others of the tile may go away */
+const getHouseKey = (name: string, places: ArrayLike<number>, at: number): string => `${name}:${places[at]}:${places[at + 2]}`;
+
+function getPartHouseKeys(tile: CollisionTile): Set<string> {
+	const keys = new Set<string>();
+
+	for (const [name, {rawLOD0}] of tile.instanceBuffers) {
+		for (let i = 0; /^house\d+$/.test(name) && i < rawLOD0.length; i += 5) {
+			keys.add(getHouseKey(name, rawLOD0, i));
+		}
+	}
+
+	return keys;
+}
+
+interface Bounds {
+	minX: number;
+	minZ: number;
+	maxX: number;
+	maxZ: number;
+}
+
+const interiorBounds: WeakMap<OpenedBuilding, Bounds> = new WeakMap();
+
+/** What an opened building takes of the ground, with its walls. Worked out once */
+function getBounds(interior: OpenedBuilding): Bounds {
+	let bounds = interiorBounds.get(interior);
+
+	if (!bounds) {
+		bounds = {minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity};
+
+		const include = (x: number, z: number): void => {
+			bounds.minX = Math.min(bounds.minX, x);
+			bounds.minZ = Math.min(bounds.minZ, z);
+			bounds.maxX = Math.max(bounds.maxX, x);
+			bounds.maxZ = Math.max(bounds.maxZ, z);
+		};
+
+		interior.vertices.forEach(({position}) => include(position[0], position[2]));
+		interior.floor.forEach(triangle => triangle.forEach(([x, z]) => include(x, z)));
+
+		if (interior.house) {
+			const [x0, x1, z0, z1] = interior.house.bounds;
+
+			include(x0, z0);
+			include(x1, z1);
+		}
+
+		interiorBounds.set(interior, bounds);
+	}
+
+	return bounds;
+}
+
+function isWithin({minX, minZ, maxX, maxZ}: Bounds, x: number, z: number): boolean {
+	return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
 }
 
 /** What stands in the street of this tile: its middle and how far it reaches */
@@ -276,10 +358,15 @@ export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, CollisionGrid> = new WeakMap();
 
-	/** Per tile, the middle of every building and how far it reaches, and whether it has been tried */
-	private readonly buildings: WeakMap<CollisionTile, {id: number; x: number; z: number; reach: number; done: boolean}[]> = new WeakMap();
+	/** Per tile, the middle of every building and how far it reaches */
+	private readonly buildings: WeakMap<CollisionTile, MapBuilding[]> = new WeakMap();
 
-	/** Townhouses made of parts that have their room already, by their place in the buffers */
+	/** Whose hollow self it is: the id of a map building, or the key of a townhouse */
+	private readonly opened: WeakMap<CollisionTile, Map<OpenedBuilding, number | string>> = new WeakMap();
+
+	private opening: Opening = null;
+
+	/** Townhouses made of parts that have their room already or are getting it, by `getHouseKey` */
 	private readonly rooms: WeakMap<CollisionTile, Set<string>> = new WeakMap();
 
 	/** The front doors of every tile, in tile coordinates */
@@ -416,11 +503,17 @@ export default class WalkCollision {
 		grid.addTrianglesLater(positions, done, positions.length / 3);
 
 		for (const interior of tile.interiors ?? []) {
-			addInterior(grid, interior);
+			const {minX, minZ, maxX, maxZ} = getBounds(interior);
+
+			// furniture and doorsteps do not stick out farther than that
+			grid.addLater(minX - 1, minZ - 1, maxX + 1, maxZ + 1, () => addInterior(grid, interior));
 		}
 
 		for (const vertices of tile.cutBuildings?.values() ?? []) {
-			grid.addTrianglesLater(vertices.flatMap(v => v.position), 0, vertices.length);
+			const corners = new Float32Array(vertices.length * 3);
+
+			vertices.forEach(({position}, i) => corners.set(position, i * 3));
+			grid.addTrianglesLater(corners, 0, vertices.length);
 		}
 
 		for (const triangles of tile.shopTriangles ?? []) {
@@ -457,7 +550,7 @@ export default class WalkCollision {
 
 				grid.addLater(x - reach, z - reach, x + reach, z + reach, () => {
 					if (recipe) {
-						addHouse(grid, +recipe, x, y, z, scale, rotation, this.hasUpstairs, `${name}:${i}`);
+						addHouse(grid, +recipe, x, y, z, scale, rotation, this.hasUpstairs, getHouseKey(name, [x, y, z], 0));
 						addShutter(grid, this.getShutterState(getPlaceId(x + tile.position.x, z + tile.position.z), +recipe), [x, y, z, scale, rotation]);
 					} else if (isTree) {
 						addBox(grid, box, new Float32Array([x, y, z, 1, rotation]), 0);
@@ -503,134 +596,227 @@ export default class WalkCollision {
 	}
 
 	/**
-	 * Changes the buildings of a tile. The houses that were open are opened again at once, so that whoever is in one
-	 * of them stays in
+	 * Changes the buildings of a tile. The houses that were open stay open, so that whoever is in one of them stays in,
+	 * apart from those that are gone or cut now. Opening all of them again took a phone half a second (#711)
 	 */
-	public rebuild(
-		tile: CollisionTile, change: () => void, x: number, z: number, getGround: (x: number, z: number) => number | null
-	): void {
-		const count = tile.interiors?.length ?? 0;
-		const rebuildAll = (): void => {
-			tile.closeInteriors?.();
-			change();
+	public rebuild(tile: CollisionTile, change: () => void): void {
+		const opened = this.opened.get(tile) ?? new Map<OpenedBuilding, number | string>();
+		const mapDoors = (this.doors.get(tile) ?? []).filter(({kind}) => kind === 'map');
 
-			for (let i = 0; i < count && tile.interiors.length < count; i += OpenPerCall) {
-				this.openNear(x, z, getGround);
-			}
-		};
-
-		this.grids.delete(tile);
-		this.rooms.delete(tile);
-		this.doors.delete(tile);
-
-		// they stand where they stood
-		for (const building of this.buildings.get(tile) ?? []) {
-			building.done = false;
+		if (this.opening?.tile === tile) {
+			this.opening = null;
 		}
 
+		const changeAll = (): void => {
+			change();
+
+			const houses = getPartHouseKeys(tile);
+			const gone = Array.from(opened).filter(([, id]) => typeof id === 'string' ? !houses.has(id) : tile.cutBuildings?.has(id));
+
+			gone.forEach(([interior]) => opened.delete(interior));
+			tile.removeInteriors?.(new Map(gone));
+		};
+
 		if (tile.changeInteriors) {
-			tile.changeInteriors(rebuildAll);
+			tile.changeInteriors(changeAll);
 		} else {
-			rebuildAll();
+			changeAll();
+		}
+
+		const isOpen = new Set(opened.values());
+
+		this.grids.delete(tile);
+		this.rooms.set(tile, new Set(Array.from(isOpen).filter((id): id is string => typeof id === 'string')));
+		this.doors.delete(tile);
+
+		if (mapDoors.length > 0) {
+			const left = new Set(Array.from(opened.keys(), ({door}) => `${door.x}:${door.z}`));
+
+			this.getDoors(tile).push(...mapDoors.filter(({x, z}) => left.has(`${x}:${z}`)));
+		}
+
+		// what could not be opened before may have room for a door now
+		for (const building of this.buildings.get(tile) ?? []) {
+			building.done = isOpen.has(building.id);
 		}
 	}
 
-	/** Gives the buildings around the point their door and ground floor */
-	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null): void {
-		let left = OpenPerCall;
+	/**
+	 * Gives the buildings around the point their door and ground floor, the nearest first
+	 * @param ms to work at it in this call: a house takes a phone 100 ms and more (#711)
+	 * @returns whether all of them are open
+	 */
+	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null, ms: number = Infinity): boolean {
+		const until = performance.now() + ms;
+
+		do {
+			this.opening ??= this.findNext(x, z, getGround);
+
+			if (!this.opening) {
+				return true;
+			}
+
+			if (this.opening.steps.next().done) {
+				this.opening = null;
+			}
+		} while (performance.now() < until);
+
+		return false;
+	}
+
+	/** What has to be done next around the point. Null when there is nothing */
+	private findNext(x: number, z: number, getGround: (x: number, z: number) => number | null): Opening | null {
+		let next: Opening = null;
+		let least = Infinity;
+		const offer = (distance: number, tile: CollisionTile, start: () => Generator<void>): void => {
+			if (distance < least) {
+				least = distance;
+				next = {tile, steps: start()};
+			}
+		};
 
 		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ, tile) => {
-			this.openPartHouses(grid, tile, localX, localZ);
-			this.furnishNear(grid, tile, localX, localZ);
+			this.offerPartHouses(tile, localX, localZ, offer);
+			this.offerUpstairs(tile, localX, localZ, offer);
 
 			if (!tile.addInterior) {
 				return;
 			}
 
 			if (!this.buildings.has(tile)) {
-				const positions = tile.extrudedMesh.positions;
-
-				this.buildings.set(tile, Array.from(tile.buildingOffsetMap, ([id, [start, size]]) => {
-					let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-
-					for (let i = start * 3; i < (start + size) * 3; i += 3) {
-						minX = Math.min(minX, positions[i]);
-						maxX = Math.max(maxX, positions[i]);
-						minZ = Math.min(minZ, positions[i + 2]);
-						maxZ = Math.max(maxZ, positions[i + 2]);
-					}
-
-					return {id, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2, done: false};
-				}));
+				offer(0, tile, () => this.listBuildings(tile));
+				return;
 			}
 
-			const worldGround = (px: number, pz: number): number | null => getGround(px + tile.position.x, pz + tile.position.z);
-
 			for (const building of this.buildings.get(tile)) {
+				const distance = Math.max(0, Math.hypot(building.x - localX, building.z - localZ) - building.reach);
+
 				// A building drawn by the next tile is hidden in this one, and is opened there
-				if (left === 0 || building.done || !tile.isBuildingVisible(building.id) ||
-					Math.hypot(building.x - localX, building.z - localZ) - building.reach > OpenRadius) {
-					continue;
-				}
-
-				const [start, size] = tile.buildingOffsetMap.get(building.id);
-				const isNear = (px: number, pz: number, reach: number): boolean =>
-					Math.hypot(px - building.x, pz - building.z) < building.reach + reach;
-				const interior = openBuilding(
-					tile.extrudedMesh.data, start, size, worldGround,
-					getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
-					getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
-					building.id, this.hasUpstairs
-				);
-
-				building.done = true;
-
-				if (interior) {
-					const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
-
-					// The doorway of a map building is measured in map units
-					const door = createDoor('map', interior, 1, this.getDoorState(building.id, true), true);
-					this.getDoors(tile).push(door);
-
-					// The building decides the furniture, so it stays the same
-					interior.furniture = interior.house ?
-						furnishGround(interior.house, building.id % 2147483646, interior.door) :
-						furnish(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat));
-
-					tile.addInterior(building.id, interior);
-					// The solid walls are passed over from now on: nothing else of the tile has to be sorted again
-					addInterior(grid, interior);
-					addDoor(grid, door);
-					left--;
+				if (!building.done && distance <= OpenRadius && tile.isBuildingVisible(building.id)) {
+					offer(distance, tile, () => this.openMapBuilding(tile, building, getGround));
 				}
 			}
 		});
+
+		return next;
 	}
 
-	/** Puts furniture into the upper floors of a house that somebody is about to enter, one house at a time */
-	private furnishNear(grid: CollisionGrid, tile: CollisionTile, localX: number, localZ: number): void {
-		const near = tile.interiors?.find(({house, door, floor}) => (
-			house && house.storeys.some((storey, i) => i > 0 && !storey.furniture) &&
-			(Math.hypot(door.x - localX, door.z - localZ) < FurnishRadius || isOnFloor(localX, localZ, floor))
-		));
+	private *listBuildings(tile: CollisionTile): Generator<void> {
+		const {positions} = tile.extrudedMesh;
+		const list: MapBuilding[] = [];
+		let left = CornersAtOnce;
 
-		if (near) {
-			furnishUpstairs(near.house, Math.abs(getPlaceId(near.door.x + tile.position.x, near.door.z + tile.position.z)), near.door);
-			near.house.storeys.forEach((storey, i) => i > 0 && addFurniture(grid, storey));
+		for (const [id, [start, size]] of tile.buildingOffsetMap) {
+			let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+
+			for (let i = start * 3; i < (start + size) * 3; i += 3) {
+				minX = Math.min(minX, positions[i]);
+				maxX = Math.max(maxX, positions[i]);
+				minZ = Math.min(minZ, positions[i + 2]);
+				maxZ = Math.max(maxZ, positions[i + 2]);
+			}
+
+			list.push({id, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2, done: false});
+			left -= size;
+
+			if (left < 0) {
+				left = CornersAtOnce;
+				yield;
+			}
 		}
+
+		this.buildings.set(tile, list);
 	}
 
-	/** The townhouses made of parts are hollow already: near ones get their floor to stand on and their furniture */
-	private openPartHouses(grid: CollisionGrid, tile: CollisionTile, localX: number, localZ: number): void {
-		if (!tile.interiors) {
+	private noteOpened(tile: CollisionTile, interior: OpenedBuilding, id: number | string): void {
+		if (!this.opened.has(tile)) {
+			this.opened.set(tile, new Map());
+		}
+
+		this.opened.get(tile).set(interior, id);
+	}
+
+	private *openMapBuilding(
+		tile: CollisionTile, building: MapBuilding, getGround: (x: number, z: number) => number | null
+	): Generator<void> {
+		building.done = true;
+
+		const [start, size] = tile.buildingOffsetMap.get(building.id);
+		const worldGround = (px: number, pz: number): number | null => getGround(px + tile.position.x, pz + tile.position.z);
+		const isNear = (px: number, pz: number, reach: number): boolean =>
+			Math.hypot(px - building.x, pz - building.z) < building.reach + reach;
+		const interior = yield* openBuildingInSteps(
+			tile.extrudedMesh.data, start, size, worldGround,
+			getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
+			getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
+			building.id, this.hasUpstairs
+		);
+
+		if (!interior) {
 			return;
 		}
 
-		if (!this.rooms.has(tile)) {
-			this.rooms.set(tile, new Set());
+		const at = MathUtils.meters2degrees(interior.door.x + tile.position.x, interior.door.z + tile.position.z);
+
+		// The building decides the furniture, so it stays the same
+		interior.furniture = yield* (interior.house ?
+			furnishGroundInSteps(interior.house, building.id % 2147483646, interior.door) :
+			furnishInSteps(interior, building.id % 2147483646, MathUtils.getMercatorScaleFactor(at.lat)));
+
+		yield;
+		tile.prepareInterior?.(interior);
+
+		// all of the rest is one step: nobody stands between the solid house and the hollow one
+		yield;
+
+		if (!tile.extrudedMesh || !tile.isBuildingVisible(building.id)) {
+			// left to another tile meanwhile
+			building.done = false;
+			return;
 		}
 
-		const rooms = this.rooms.get(tile);
+		// The doorway of a map building is measured in map units
+		const door = createDoor('map', interior, 1, this.getDoorState(building.id, true), true);
+		const grid = this.getGrid(tile);
+
+		this.getDoors(tile).push(door);
+		tile.addInterior(building.id, interior);
+		this.noteOpened(tile, interior, building.id);
+		// The solid walls are passed over from now on: nothing else of the tile has to be sorted again
+		addInterior(grid, interior);
+		addDoor(grid, door);
+	}
+
+	/** Furniture for the upper floors of a house that somebody is about to enter */
+	private offerUpstairs(tile: CollisionTile, localX: number, localZ: number, offer: Offer): void {
+		for (const interior of tile.interiors ?? []) {
+			const {house, door, floor} = interior;
+
+			if (!house || !house.storeys.some((storey, i) => i > 0 && !storey.furniture)) {
+				continue;
+			}
+
+			const distance = Math.hypot(door.x - localX, door.z - localZ);
+
+			if (distance < FurnishRadius || isOnFloor(localX, localZ, floor)) {
+				offer(Math.min(distance, FurnishRadius), tile, () => this.furnishAbove(tile, interior));
+			}
+		}
+	}
+
+	private *furnishAbove(tile: CollisionTile, {house, door}: OpenedBuilding): Generator<void> {
+		yield* furnishUpstairsInSteps(house, Math.abs(getPlaceId(door.x + tile.position.x, door.z + tile.position.z)), door);
+
+		const grid = this.getGrid(tile);
+
+		house.storeys.forEach((storey, i) => i > 0 && grid && addFurniture(grid, storey));
+	}
+
+	/** The townhouses made of parts are hollow already: near ones get their floor to stand on and their furniture */
+	private offerPartHouses(tile: CollisionTile, localX: number, localZ: number, offer: Offer): void {
+		if (!tile.interiors) {
+			return;
+		}
 
 		for (const [name, {rawLOD0}] of tile.instanceBuffers) {
 			if (!/^house\d+$/.test(name)) {
@@ -638,34 +824,50 @@ export default class WalkCollision {
 			}
 
 			for (let i = 0; i < rawLOD0.length; i += 5) {
-				const [x, y, z, scale, rotation] = rawLOD0.subarray(i, i + 5);
+				const distance = Math.hypot(rawLOD0[i] - localX, rawLOD0[i + 2] - localZ);
 
-				if (Math.hypot(x - localX, z - localZ) > (OpenRadius + HouseDepth) * scale || rooms.has(`${name}:${i}`)) {
-					continue;
+				if (distance <= (OpenRadius + HouseDepth) * rawLOD0[i + 3] && !this.rooms.get(tile)?.has(getHouseKey(name, rawLOD0, i))) {
+					const place = Array.from(rawLOD0.subarray(i, i + 5));
+
+					offer(distance, tile, () => this.openPartHouse(tile, name, place));
 				}
-
-				const room = getPartHouseRoom(x, y, z, scale, rotation);
-				const worldX = x + tile.position.x;
-				const worldZ = z + tile.position.z;
-
-				rooms.add(`${name}:${i}`);
-
-				if (this.hasUpstairs) {
-					const recipe = +name.slice('house'.length);
-
-					room.house = planPartHouse(HouseRecipes[recipe], x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
-					room.furniture = furnishGround(room.house, getPlaceId(worldX, worldZ), room.door, room.avoided);
-					room.house.key = `${name}:${i}`;
-				} else {
-					room.furniture = furnish(room, getPlaceId(worldX, worldZ), scale);
-					room.shell = getPartHouseShell(x, y, z, scale, rotation, getPlaceId(worldX, worldZ));
-				}
-
-				addInterior(grid, room);
-				room.floor = getStandingFloor(x, z, scale, rotation);
-				tile.interiors.push(room);
 			}
 		}
+	}
+
+	private *openPartHouse(tile: CollisionTile, name: string, place: number[]): Generator<void> {
+		const [x, y, z, scale, rotation] = place;
+		const key = getHouseKey(name, place, 0);
+		const seed = getPlaceId(x + tile.position.x, z + tile.position.z);
+		const room = getPartHouseRoom(x, y, z, scale, rotation);
+
+		if (!this.rooms.has(tile)) {
+			this.rooms.set(tile, new Set());
+		}
+
+		this.rooms.get(tile).add(key);
+
+		if (this.hasUpstairs) {
+			room.house = yield* planPartHouse(HouseRecipes[+name.slice('house'.length)], x, y, z, scale, rotation, seed);
+			room.furniture = yield* furnishGroundInSteps(room.house, seed, room.door, room.avoided);
+			room.house.key = key;
+		} else {
+			room.furniture = yield* furnishInSteps(room, seed, scale);
+			room.shell = getPartHouseShell(x, y, z, scale, rotation, seed);
+		}
+
+		yield;
+
+		const grid = this.getGrid(tile);
+
+		if (!grid) {
+			return;
+		}
+
+		addInterior(grid, room);
+		room.floor = getStandingFloor(x, z, scale, rotation);
+		tile.interiors.push(room);
+		this.noteOpened(tile, room, key);
 	}
 
 	/** The floor or the steps of an opened building or the pavement of a shop under the feet, or null outside */
@@ -677,6 +879,11 @@ export default class WalkCollision {
 			const localZ = z - tile.position.z;
 
 			for (const interior of tile.interiors ?? []) {
+				// asked for everybody in the street in every frame, and most houses are elsewhere (#711)
+				if (!isWithin(getBounds(interior), localX, localZ)) {
+					continue;
+				}
+
 				if (Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor)) {
 					heights.push(interior.floorHeight);
 				}
@@ -932,11 +1139,30 @@ export default class WalkCollision {
 	}
 
 	/** The nearest dry point under open sky, for a click on a roof or on the sea */
-	public findOutdoors(x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number): {x: number; z: number} {
+	public findOutdoors(...from: Parameters<WalkCollision['findOutdoorsInSteps']>): {x: number; z: number} | null {
+		return finish(this.findOutdoorsInSteps(...from));
+	}
+
+	/** The same, a place at a time: where nobody has walked yet the walls have to be sorted first (#711) */
+	public *findOutdoorsInSteps(
+		x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number
+	): Generator<void, {x: number; z: number} | null> {
+		for (const tile of Array.from(this.getTiles())) {
+			const [localX, localZ] = [x - tile.position.x, z - tile.position.z];
+			const margin = this.tileSize / 2;
+
+			if (localX >= -margin && localZ >= -margin && localX <= this.tileSize + margin && localZ <= this.tileSize + margin) {
+				this.getGrid(tile);
+				yield;
+			}
+		}
+
 		for (let distance = 0; distance <= MaxSearchRadius; distance += SearchStep) {
 			const count = Math.max(1, Math.ceil(distance * 2 * Math.PI / SearchStep));
 
 			for (let i = 0; i < count; i++) {
+				yield;
+
 				const angle = i / count * 2 * Math.PI;
 				const point = {x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance};
 				const ground = this.isWet(point.x, point.z) ? null : getGround(point.x, point.z);

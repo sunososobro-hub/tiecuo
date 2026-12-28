@@ -166,7 +166,7 @@ describe('WalkCollision', () => {
 			town.cutBuildings.set(7, vertices);
 			town.shopTriangles.push(new Float32Array(wall(8, 0)));
 			town.shopFloors.push({floor: [[[0, 5], [20, 5], [20, 11]], [[0, 5], [20, 11], [0, 11]]], floorHeight: 0.5});
-		}, 10, 15, ground);
+		});
 
 		expect(goIn()).toBeCloseTo(8.4, 3);
 		expect(walls.getFloorHeight(10, 9, 0)).toBe(0.5);

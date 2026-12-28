@@ -36,6 +36,46 @@ export type TileInstanceBuffers = Map<Tile3DInstanceType, {
 	boundingBoxLOD1: AABB3D;
 }>;
 
+type PackedVertices = Pick<
+	Tile3DBuffersExtruded, 'positionBuffer' | 'uvBuffer' | 'normalBuffer' | 'colorBuffer' | 'textureIdBuffer' | 'localIdBuffer'
+> & {min: number[]; max: number[]};
+
+const packedVertices: WeakMap<Vertex[], PackedVertices> = new WeakMap();
+
+/** One building as buffers. Kept as long as the building */
+function packVertices(vertices: Vertex[]): PackedVertices {
+	const known = packedVertices.get(vertices);
+
+	if (known) {
+		return known;
+	}
+
+	const count = vertices.length;
+	const packed: PackedVertices = {
+		positionBuffer: new Float32Array(count * 3), uvBuffer: new Float32Array(count * 2), normalBuffer: new Float32Array(count * 3),
+		colorBuffer: new Uint8Array(count * 3), textureIdBuffer: new Uint8Array(count), localIdBuffer: new Uint32Array(count),
+		min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity]
+	};
+
+	vertices.forEach(({position, uv, normal, color, textureId, localId}, i) => {
+		for (let k = 0; k < 3; k++) {
+			packed.positionBuffer[i * 3 + k] = position[k];
+			packed.normalBuffer[i * 3 + k] = normal[k];
+			packed.colorBuffer[i * 3 + k] = color[k];
+			packed.min[k] = Math.min(packed.min[k], position[k]);
+			packed.max[k] = Math.max(packed.max[k], position[k]);
+		}
+
+		packed.uvBuffer[i * 2] = uv[0];
+		packed.uvBuffer[i * 2 + 1] = uv[1];
+		packed.textureIdBuffer[i] = textureId;
+		packed.localIdBuffer[i] = localId;
+	});
+	packedVertices.set(vertices, packed);
+
+	return packed;
+}
+
 export default class Tile extends Object3D {
 	private static counter = 0;
 
@@ -248,6 +288,11 @@ export default class Tile extends Object3D {
 		}
 	}
 
+	/** Ahead of `addInterior`, in another frame */
+	public prepareInterior({vertices}: OpenedBuilding): void {
+		packVertices(vertices);
+	}
+
 	/** Swaps one solid building for its hollow self */
 	public addInterior(packedId: number, interior: OpenedBuilding): void {
 		this.hideBuilding(packedId);
@@ -256,20 +301,25 @@ export default class Tile extends Object3D {
 		this.updateInteriorMesh();
 	}
 
-	/** All opened buildings are solid again */
-	public closeInteriors(): void {
-		for (const id of this.openedBuildings) {
-			if (!this.cutBuildings.has(id)) {
+	/** Takes hollow buildings away that are cut now, and townhouses made of parts (told by a key instead of an id) */
+	public removeInteriors(gone: Map<OpenedBuilding, number | string>): void {
+		const left = this.interiors.filter(interior => !gone.has(interior));
+
+		if (left.length === this.interiors.length) {
+			return;
+		}
+
+		for (const id of gone.values()) {
+			if (typeof id === 'number' && this.openedBuildings.delete(id) && !this.cutBuildings.has(id)) {
 				this.showBuilding(id);
 			}
 		}
 
-		this.openedBuildings.clear();
-		this.interiors.length = 0;
+		this.interiors.splice(0, Infinity, ...left);
 		this.updateInteriorMesh();
 	}
 
-	/** Swaps solid buildings for what is left of them. Close the interiors first */
+	/** Swaps solid buildings for what is left of them. Take away their interiors after that */
 	public cut(buildings: Map<number, Vertex[]>): void {
 		for (const [id, vertices] of buildings) {
 			if (this.isBuildingVisible(id)) {
@@ -295,9 +345,10 @@ export default class Tile extends Object3D {
 		}
 	}
 
-	/** Takes away the street things and townhouses for which `isGone` says yes */
-	public removeInstances(isGone: (type: Tile3DInstanceType, x: number, z: number) => boolean): void {
-		for (const [type, buffers] of this.instanceBuffers) {
+	/** Takes away the street things and townhouses of these kinds for which it says yes */
+	public removeInstances(gone: Map<Tile3DInstanceType, (x: number, z: number) => boolean>): void {
+		for (const [type, isGone] of gone) {
+			const buffers = this.instanceBuffers.get(type);
 			const {structure} = Tile3DInstanceLODConfig[type];
 			const size = InstanceStructureSchemas[structure].componentsPerInstance;
 
@@ -306,7 +357,7 @@ export default class Tile extends Object3D {
 				const kept: number[] = [];
 
 				for (let i = 0; i < raw.length; i += size) {
-					if (!isGone(type, raw[i], raw[i + 2])) {
+					if (!isGone(raw[i], raw[i + 2])) {
 						kept.push(i);
 					}
 				}
@@ -344,7 +395,6 @@ export default class Tile extends Object3D {
 
 		const parts = [...this.interiors.map(i => i.vertices), ...this.cutBuildings.values()];
 		const count = parts.reduce((sum, vertices) => sum + vertices.length, 0);
-		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
 
 		if (this.interiorMesh) {
 			this.remove(this.interiorMesh);
@@ -356,46 +406,37 @@ export default class Tile extends Object3D {
 			return;
 		}
 
-		// Straight into the buffers: again for every house that opens while one walks (#617)
-		const positionBuffer = new Float32Array(count * 3);
-		const uvBuffer = new Float32Array(count * 2);
-		const normalBuffer = new Float32Array(count * 3);
-		const colorBuffer = new Uint8Array(count * 3);
-		const textureIdBuffer = new Uint8Array(count);
-		const localIdBuffer = new Uint32Array(count);
-		let i = 0;
+		// Again for every house that opens while one walks (#617): each is only read once (#711)
+		const packed = parts.filter(vertices => vertices.length > 0).map(packVertices);
+		const join = <T extends Float32Array | Uint8Array | Uint32Array>(all: T, pick: (part: PackedVertices) => T): T => {
+			let at = 0;
 
-		for (const vertices of parts) {
-			for (const {position, uv, normal, color, textureId, localId} of vertices) {
-				const [x, y, z] = position;
-
-				for (let k = 0; k < 3; k++) {
-					positionBuffer[i * 3 + k] = position[k];
-					normalBuffer[i * 3 + k] = normal[k];
-					colorBuffer[i * 3 + k] = color[k];
-				}
-
-				uvBuffer[i * 2] = uv[0];
-				uvBuffer[i * 2 + 1] = uv[1];
-				textureIdBuffer[i] = textureId;
-				localIdBuffer[i] = localId;
-
-				boundingBox.minX = Math.min(boundingBox.minX, x);
-				boundingBox.minY = Math.min(boundingBox.minY, y);
-				boundingBox.minZ = Math.min(boundingBox.minZ, z);
-				boundingBox.maxX = Math.max(boundingBox.maxX, x);
-				boundingBox.maxY = Math.max(boundingBox.maxY, y);
-				boundingBox.maxZ = Math.max(boundingBox.maxZ, z);
-				i++;
+			for (const part of packed) {
+				all.set(pick(part), at);
+				at += pick(part).length;
 			}
-		}
+
+			return all;
+		};
 
 		this.interiorMesh = new TileExtrudedMesh({
-			positionBuffer, uvBuffer, normalBuffer, colorBuffer, textureIdBuffer, localIdBuffer,
+			positionBuffer: join(new Float32Array(count * 3), part => part.positionBuffer),
+			uvBuffer: join(new Float32Array(count * 2), part => part.uvBuffer),
+			normalBuffer: join(new Float32Array(count * 3), part => part.normalBuffer),
+			colorBuffer: join(new Uint8Array(count * 3), part => part.colorBuffer),
+			textureIdBuffer: join(new Uint8Array(count), part => part.textureIdBuffer),
+			localIdBuffer: join(new Uint32Array(count), part => part.localIdBuffer),
 			idBuffer: new Uint32Array(0),
 			noHomeBuffer: new Uint8Array(0),
 			offsetBuffer: new Uint32Array(0),
-			boundingBox
+			boundingBox: {
+				minX: Math.min(...packed.map(({min}) => min[0])),
+				minY: Math.min(...packed.map(({min}) => min[1])),
+				minZ: Math.min(...packed.map(({min}) => min[2])),
+				maxX: Math.max(...packed.map(({max}) => max[0])),
+				maxY: Math.max(...packed.map(({max}) => max[1])),
+				maxZ: Math.max(...packed.map(({max}) => max[2]))
+			}
 		});
 		this.add(this.interiorMesh);
 		this.interiorMesh.updateMatrix();

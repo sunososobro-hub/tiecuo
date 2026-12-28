@@ -1,5 +1,5 @@
 import {OpenedBuilding, RoomWall} from "./openBuilding";
-import planHouse, {addGap, createSides, FloorShape, House, Point} from "./housePlan";
+import {addGap, createSides, FloorShape, House, planHouseInSteps, Point} from "./housePlan";
 import {
 	ArcadeDepth, HouseCurb, HouseDepth, HouseDoorway, HouseGroundFloor, HouseRecipe, HouseUpperFloor, HouseWidth
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -183,9 +183,9 @@ const ShutterHole: Hole = [-1.85, 1.85, 0.15, 2.9];
 const StairFoot = {x: 1.625, z: -7.6};
 
 /** All floors of the house, their rooms and the stairs between them */
-export function planPartHouse(
+export function *planPartHouse(
 	{floors}: HouseRecipe, x: number, y: number, z: number, scale: number, rotation: number, seed: number
-): House {
+): Generator<void, House> {
 	const place = placeIn(x, z, scale, rotation);
 	const [frontX, frontZ] = [Math.sin(rotation), Math.cos(rotation)];
 
@@ -202,7 +202,7 @@ export function planPartHouse(
 	const [doorX, doorZ] = place((HouseDoorway.left + HouseDoorway.right) / 2, RoomFront);
 	const [stairX, stairZ] = place(StairFoot.x, StairFoot.z);
 
-	const house = planHouse({
+	const house = yield* planHouseInSteps({
 		floors: [
 			shape(RoomFront, 0, HouseCurb, CeilingHeight, [
 				[ShutterHole, RoomFront, 'gap'], ...GroundBackHoles.map((hole): [Hole, number, 'gap'] => [hole, InnerBack, 'gap'])

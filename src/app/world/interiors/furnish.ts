@@ -1,3 +1,4 @@
+import {finish} from "~/lib/steps";
 import {isOnFloor, OpenedBuilding, RoomWall, WallThickness} from "./openBuilding";
 // The sample street's room types and sizes, with what a home on the map has besides (#195)
 import {createRandom, ROOMS, SIZES} from "../../../street/interior";
@@ -51,22 +52,37 @@ const BigRoom = 60;
 const EntranceHalfWidth = 1.5;
 const EntranceDepth = 2.4;
 
-/** Do two rectangles overlap: separating axes along their sides */
-function overlaps(a: number[][], b: number[][]): boolean {
-	return [a, b].every(shape => [0, 1].every(i => {
+/** Whether a line along one of the first two sides of `shape` keeps the two apart */
+function isApart(shape: number[][], a: number[][], b: number[][]): boolean {
+	for (let i = 0; i < 2; i++) {
 		const nx = shape[i + 1][1] - shape[i][1];
 		const nz = shape[i][0] - shape[i + 1][0];
-		const range = (points: number[][]): number[] => {
-			const d = points.map(([x, z]) => x * nx + z * nz);
+		let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
 
-			return [Math.min(...d), Math.max(...d)];
-		};
-		const [a0, a1] = range(a);
-		const [b0, b1] = range(b);
+		for (const point of a) {
+			const d = point[0] * nx + point[1] * nz;
 
-		return a0 < b1 && b0 < a1;
-	}));
+			a0 = Math.min(a0, d);
+			a1 = Math.max(a1, d);
+		}
+
+		for (const point of b) {
+			const d = point[0] * nx + point[1] * nz;
+
+			b0 = Math.min(b0, d);
+			b1 = Math.max(b1, d);
+		}
+
+		if (!(a0 < b1 && b0 < a1)) {
+			return true;
+		}
+	}
+
+	return false;
 }
+
+/** Do two rectangles overlap: separating axes along their sides */
+const overlaps = (a: number[][], b: number[][]): boolean => !isApart(a, a, b) && !isApart(b, a, b);
 
 /** A rectangle from the middle of its back side, going the way (inX, inZ) */
 function rectangle(x: number, z: number, inX: number, inZ: number, halfWidth: number, depth: number): number[][] {
@@ -97,6 +113,13 @@ function fits(corners: number[][], interior: OpenedBuilding, scale: number): boo
  * @param rooms what the room may be
  */
 export default function furnish(interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms): Furniture[] {
+	return finish(furnishInSteps(interior, seed, scale, rooms));
+}
+
+/** The same, a place at a time */
+export function *furnishInSteps(
+	interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms
+): Generator<void, Furniture[]> {
 	const random = createRandom(seed);
 	const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
 	const room = pick(rooms);
@@ -176,6 +199,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 			const z = wall.az + (wall.bz - wall.az) * t + wall.inZ * off;
 
 			isPlaced = tryAt(x, z, wall.inX, wall.inZ);
+			yield;
 		}
 
 		// What a room must have is looked for along every wall when chance did not find the place, in the end also where it is in the way
@@ -192,6 +216,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 					wall.ax + (wall.bx - wall.ax) * t + wall.inX * off, wall.az + (wall.bz - wall.az) * t + wall.inZ * off,
 					wall.inX, wall.inZ, isLastResort
 				);
+				yield;
 			}
 		}
 	}

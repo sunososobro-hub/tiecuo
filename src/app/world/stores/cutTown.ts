@@ -360,7 +360,7 @@ export function *cutTile(tile: Tile, scale: number, shops: PlacedShop[]): Genera
 /** Whether another tile has left buildings to this one since the cut was made, which does not know them */
 export const isOutdated = (tile: Tile, {elsewhere}: TileCut): boolean => elsewhere.some(id => tile.isDrawnHere(id));
 
-/** Changes the tile. The interiors have to be closed */
+/** Changes the tile. The interiors of what is cut have to be taken away after that */
 export function putCut(tile: Tile, {buildings, times, gone}: TileCut): void {
 	const here = new Map(Array.from(buildings).filter(([id]) => tile.isDrawnHere(id)));
 
@@ -377,7 +377,9 @@ export function putCut(tile: Tile, {buildings, times, gone}: TileCut): void {
 	}
 
 	if (gone.size > 0) {
-		tile.removeInstances((type, x, z) => gone.get(type)?.has(getPlace(x, z)) ?? false);
+		tile.removeInstances(new Map(Array.from(gone, ([type, places]) => (
+			[type, (x: number, z: number): boolean => places.has(getPlace(x, z))]
+		))));
 	}
 }
 

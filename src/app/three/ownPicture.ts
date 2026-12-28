@@ -9,6 +9,10 @@ function getBlank(colorSpace: string): any {
 		const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 
 		blank.colorSpace = colorSpace;
+		// as pictures have them. Nearest, which is what a DataTexture starts with, makes a shader that reads single pixels and never the smaller
+		// copies: leaves and cloth farther off turn into specks
+		blank.minFilter = THREE.LinearMipmapLinearFilter;
+		blank.magFilter = THREE.LinearFilter;
 		blank.needsUpdate = true;
 		blanks.set(colorSpace, blank);
 	}

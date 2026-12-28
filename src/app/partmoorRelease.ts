@@ -4,7 +4,8 @@ type Fetcher = typeof fetch;
 
 export const Pin = '976dd145fab85938c72816c484fcffb82abcebce';
 const Versions = 'https://raw.githubusercontent.com/sunososobro-hub/partmoor/main/versions.json';
-const CDN = 'https://cdn.jsdelivr.net/gh/sunososobro-hub/partmoor@';
+const CDN = 'https://cdn.jsdelivr.net/combine/';
+const PartPath = 'gh/sunososobro-hub/partmoor@';
 const sha = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{40}$/.test(v);
 
 export function pickRelease(versions: unknown, pin = Pin): string {
@@ -23,32 +24,65 @@ export function complete(local: PartmoorBundle, candidate: PartmoorBundle): bool
 		Object.keys(local).every(name => Object.prototype.hasOwnProperty.call(candidate, name) && typeof candidate[name] === typeof local[name]);
 }
 
-// Only immutable, commit-addressed code is fetched. All files must arrive before evaluating any of them.
-export async function fetchRelease(local: PartmoorBundle, request: Fetcher, signal: AbortSignal): Promise<{version: string; sources: string[]}> {
-	let versions: unknown = null;
+// Bound the manifest separately: an unavailable version service must not prevent reading cached code.
+async function getManifest(request: Fetcher, signal: AbortSignal, timeoutMs: number): Promise<unknown> {
+	const controller = new AbortController();
+	let cancelled: () => void;
+	const cancellation = new Promise<null>(resolve => { cancelled = (): void => resolve(null); });
+	const stop = (): void => { controller.abort(); cancelled(); };
+	signal.addEventListener('abort', stop, {once: true});
+	if (signal.aborted) stop();
+	let timer: ReturnType<typeof setTimeout>;
 	try {
-		const response = await request(Versions, {signal, cache: 'no-cache'});
-		if (response.ok) versions = await response.json();
-	} catch (e) {
-		if (signal.aborted) throw e;
-		// Missing manifest: the tested release pin still works when jsDelivr is up.
+		return await Promise.race([
+			cancellation,
+			(async (): Promise<unknown> => {
+				try {
+					const response = await request(Versions, {signal: controller.signal, cache: 'no-cache'});
+					return response.ok ? await response.json() : null;
+				} catch {
+					return null;
+				}
+			})(),
+			new Promise<null>(resolve => {
+				timer = setTimeout(() => { stop(); resolve(null); }, timeoutMs);
+			})
+		]);
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener('abort', stop);
+		stop();
 	}
-	const version = pickRelease(versions);
-	const sources = await Promise.all(Object.keys(local.parts).map(async (name): Promise<string> => {
-		const response = await request(CDN + version + '/dist/' + name + '.js', {signal, cache: 'force-cache'});
-		if (!response.ok) throw new Error('partmoor: HTTP ' + response.status + ' (' + name + ')');
-		return response.text();
-	}));
+}
+
+// Fetch the last known release concurrently with the manifest, in one immutable CDN request.
+// On warm visits the same URL can be served from the browser's HTTP cache. Never publish it
+// until the manifest has selected a release; on a new SHA fetch that entire release instead.
+export async function fetchRelease(local: PartmoorBundle, request: Fetcher, signal: AbortSignal,
+	lastRelease = Pin, manifestTimeoutMs = 5000): Promise<{version: string; sources: string[]}> {
+	const initial = sha(lastRelease) ? lastRelease : Pin;
+	const get = async (version: string): Promise<string[]> => {
+		const url = CDN + Object.keys(local.parts).map(name => PartPath + version + '/dist/' + name + '.js').join(',');
+		const response = await request(url, {signal, cache: 'force-cache'});
+		if (!response.ok) throw new Error('partmoor: HTTP ' + response.status);
+		return [await response.text()];
+	};
+	const prefetch = get(initial).catch(() => null);
+	const manifest = await getManifest(request, signal, manifestTimeoutMs);
+	if (signal.aborted) throw new Error('partmoor: cancelled');
+	const version = manifest === null ? initial : pickRelease(manifest);
+	const sources = version === initial ? await prefetch : await get(version);
+	if (!sources) throw new Error('partmoor: release unavailable');
 	return {version, sources};
 }
 
 export async function choosePartmoor(local: PartmoorBundle, request: Fetcher, evaluate: (sources: string[]) => Promise<PartmoorBundle>,
-	timeoutMs = 2500): Promise<{bundle: PartmoorBundle; source: string}> {
+	timeoutMs = 12000, lastRelease = Pin): Promise<{bundle: PartmoorBundle; source: string}> {
 	const abort = new AbortController();
 	let timer: ReturnType<typeof setTimeout>;
 	const offline = {bundle: local, source: 'local'};
 	const remote = async (): Promise<typeof offline> => {
-		const {version, sources} = await fetchRelease(local, request, abort.signal);
+		const {version, sources} = await fetchRelease(local, request, abort.signal, lastRelease);
 		if (abort.signal.aborted) return offline;
 		const candidate = await evaluate(sources);
 		return !abort.signal.aborted && complete(local, candidate) ? {bundle: candidate, source: version} : offline;

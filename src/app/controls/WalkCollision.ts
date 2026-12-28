@@ -212,6 +212,26 @@ function addBox(grid: CollisionGrid, [halfWidth, halfLength, height]: readonly [
 	});
 }
 
+/** All that may touch the circle, each once and in the order of the cells */
+function getWallsAround(grid: CollisionGrid, x: number, z: number, radius: number): Iterable<Wall> {
+	const [firstI, lastI, firstJ, lastJ] = [toCell(x - radius), toCell(x + radius), toCell(z - radius), toCell(z + radius)];
+
+	if (firstI === lastI && firstJ === lastJ) {
+		return grid.getWalls(firstI, firstJ) ?? [];
+	}
+
+	// a wall lies in every cell it passes
+	const walls = new Set<Wall>();
+
+	for (let i = firstI; i <= lastI; i++) {
+		for (let j = firstJ; j <= lastJ; j++) {
+			grid.getWalls(i, j)?.forEach(wall => walls.add(wall));
+		}
+	}
+
+	return walls;
+}
+
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, CollisionGrid> = new WeakMap();
@@ -772,20 +792,21 @@ export default class WalkCollision {
 		this.forEachNear(x, z, this.tileSize / 2, (grid, _x, _z, tile) => {
 			const localX = point.x - tile.position.x;
 			const localZ = point.z - tile.position.z;
-			const walls = new Set<Wall>();
-
-			for (let i = toCell(localX - radius); i <= toCell(localX + radius); i++) {
-				for (let j = toCell(localZ - radius); j <= toCell(localZ + radius); j++) {
-					grid.getWalls(i, j)?.forEach(wall => walls.add(wall));
-				}
-			}
-
+			const walls = getWallsAround(grid, localX, localZ, radius);
 			let px = localX;
 			let pz = localZ;
 
 			// More than one pass: pushed out of one wall in a corner, the person can land inside the next
 			for (let pass = 0; pass < 3; pass++) {
+			const [passX, passZ] = [px, pz];
+
 			for (const {ax, az, bx, bz, bottom, top, isThere, thing, owner} of walls) {
+				// Asked for a dozen points in every frame, with thousands of walls in a cell, and nearly all of them out of reach (#598)
+				if ((ax < bx ? ax : bx) > px + radius || (ax < bx ? bx : ax) < px - radius ||
+					(az < bz ? az : bz) > pz + radius || (az < bz ? bz : az) < pz - radius) {
+					continue;
+				}
+
 				if (thing && thing.buffer[thing.at + 3] === 0) {
 					continue;
 				}
@@ -820,6 +841,11 @@ export default class WalkCollision {
 					px += -dz / length * radius;
 					pz += dx / length * radius;
 				}
+			}
+
+			// Touches nothing: the next pass would find the same
+			if (px === passX && pz === passZ) {
+				break;
 			}
 			}
 

@@ -708,13 +708,20 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
 		const boom = getBoom(eye, this.yaw, this.pitch, (x, y, z) => {
 			const ground = this.getGroundHeight(x, z);
-			const pushed = this.collision.push(x, z, feet, CameraRadius);
+
+			if (ground !== null && y < ground + CameraRadius) {
+				return true;
+			}
 
 			const headroom = this.collision.getHeadroom(x, z, feet);
 
-			return (ground !== null && y < ground + CameraRadius) ||
-				(headroom !== null && y > headroom - CameraRadius) ||
-				Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+			if (headroom !== null && y > headroom - CameraRadius) {
+				return true;
+			}
+
+			const pushed = this.collision.push(x, z, feet, CameraRadius);
+
+			return Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
 		}, (ceiling === null ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime);
 
 		this.boom.set(boom.x, boom.y, boom.z);

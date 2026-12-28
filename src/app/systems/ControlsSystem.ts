@@ -465,6 +465,14 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.dragView(dx, dy);
 	}
 
+	public takeDodge(): number {
+		return this.freeNavigator?.takeDodge() ?? 0;
+	}
+
+	public dodge(side: number, metres: number, seconds: number): void {
+		this.freeNavigator?.dodge(side, metres, seconds);
+	}
+
 	public takeFingerTurn(): number {
 		return this.freeNavigator?.takeFingerTurn() ?? 0;
 	}

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "@jest/globals";
-import {createDead, strikeDead} from "./dead";
+import {createDead, dodgeLunges, strikeDead, updateDead} from "./dead";
 import {findCues, pickThreat, turnStep} from "./threat";
 
 const me = {x: 0, z: 0};
@@ -47,5 +47,25 @@ describe('the dead behind (#712)', () => {
 		expect(herd[0].x - 3).toBeGreaterThan(0.15);
 		expect(herd[0].x - 3).toBeLessThan(0.5);
 		expect(herd[0].stagger).toBeGreaterThan(0);
+	});
+});
+
+describe('stepping aside (#713)', () => {
+	it('leaves a lunge in the air: it stumbles on and cannot take hold', () => {
+		const lunging = createDead(0.8, 0, 0);
+		Object.assign(lunging, {lunge: 0.3, wait: 2});
+		const far = createDead(8, 0, 0);
+		expect(dodgeLunges([lunging, far], {x: 0, z: 0}, 1)).toBe(1);
+		const grabbed: typeof lunging[] = [];
+		const world = {scale: 1, prey: [{x: 0, z: 1.6, noise: 6, grabbable: true}], light: null as null, night: false, allows: (): boolean => true, grabbed};
+
+		for (let i = 0; i < 60; i++) {
+			updateDead([lunging], world, 1 / 60);
+		}
+
+		expect(grabbed).toEqual([]);
+		expect(lunging.x).toBeLessThan(0);
+		expect(Math.abs(lunging.z)).toBeLessThan(0.05);
+		expect(lunging.stumble).toBeCloseTo(0.5);
 	});
 });

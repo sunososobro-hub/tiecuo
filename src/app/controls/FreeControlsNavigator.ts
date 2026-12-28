@@ -14,6 +14,7 @@ import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
 import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
+import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
@@ -125,7 +126,13 @@ const MovementKeys: string[] = [
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
 ];
 
+/** 估：拇指橫向甩這麼多像素才算閃身；電腦連按兩下同一個方向鍵的間隔，毫秒 */
+const FlickDistance = 35;
+const DoubleTap = 280;
+
 interface TouchPoint {
+	/** When it came down, the event's own time: a slow frame must not turn a flick into a walk */
+	at?: number;
 	id: number;
 	startX: number;
 	startY: number;
@@ -893,6 +900,26 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		promise?.catch?.((): void => undefined);
 	}
 
+	/** A step aside asked for and not yet taken: -1 left, 1 right (#713) */
+	private dodgeAsked: number = 0;
+	private lastTap: {code: string; at: number} = null;
+	private dash: {x: number; z: number; left: number} = null;
+
+	public takeDodge(): number {
+		const asked = this.dodgeAsked;
+		this.dodgeAsked = 0;
+
+		return asked;
+	}
+
+	/** One quick step to the side, stopped by walls like any other */
+	public dodge(side: number, metres: number, seconds: number): void {
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(this.camera.position.x, this.camera.position.z).lat);
+		const speed = side * metres * scale / seconds;
+
+		this.dash = {x: -Math.sin(this.yaw) * speed, z: Math.cos(this.yaw) * speed, left: seconds};
+	}
+
 	/** Radians a finger has turned the eyes since this was last asked (#712) */
 	private fingerTurned: number = 0;
 
@@ -984,6 +1011,18 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		e.preventDefault();
+
+		if ((e.code === 'KeyA' || e.code === 'KeyD') && !e.repeat && !this.pressedKeys.has(e.code) && this.walkState === 'walking') {
+			const now = performance.now();
+
+			if (this.lastTap?.code === e.code && now - this.lastTap.at <= DoubleTap) {
+				this.dodgeAsked = e.code === 'KeyA' ? -1 : 1;
+				this.lastTap = null;
+			} else {
+				this.lastTap = {code: e.code, at: now};
+			}
+		}
+
 		this.pressedKeys.add(e.code);
 	}
 
@@ -995,7 +1034,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		e.preventDefault();
 
 		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
-			const touch: TouchPoint = {id, startX: x, startY: y, x, y};
+			const touch: TouchPoint = {id, startX: x, startY: y, x, y, at: e.timeStamp};
 
 			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads) {
 				this.stickTouch = touch;
@@ -1043,6 +1082,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 				if (e.type === 'touchend' && this.walkState === 'walking' && !this.ride && locksRun(x - startX, y - startY, StickRadius)) {
 					this.lockedStick = this.stickTouch;
+				}
+
+				const [dx, dy] = [x - startX, y - startY];
+
+				if (e.type === 'touchend' && this.walkState === 'walking' && !this.ride &&
+					e.timeStamp - this.stickTouch.at <= Tuning.game.flickSeconds * 1000 &&
+					Math.abs(dx) >= FlickDistance && Math.abs(dx) > 2 * Math.abs(dy)) {
+					this.dodgeAsked = Math.sign(dx);
 				}
 
 				this.stickTouch = null;
@@ -1262,15 +1309,25 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** Moves in short steps, each stopped by the walls. Along a wall the person slides */
 	private walk(deltaTime: number): void {
-		const length = Math.hypot(this.velocity.x, this.velocity.z) * deltaTime;
+		let [vx, vz] = [this.velocity.x, this.velocity.z];
+
+		if (this.dash) {
+			const share = Math.min(this.dash.left, deltaTime) / (deltaTime || 1);
+			vx += this.dash.x * share;
+			vz += this.dash.z * share;
+			this.dash.left -= deltaTime;
+			this.dash = this.dash.left > 0 && !this.isHeld ? this.dash : null;
+		}
+
+		const length = Math.hypot(vx, vz) * deltaTime;
 		const steps = Math.max(1, Math.ceil(length / MaxWalkStep));
 		const feet = this.camera.position.y - this.eyeHeight;
 
 		for (let i = 0; i < steps; i++) {
 			const {x, z} = this.collision.pushOnFoot(
 				this.camera.position,
-				this.camera.position.x + this.velocity.x * deltaTime / steps,
-				this.camera.position.z + this.velocity.z * deltaTime / steps,
+				this.camera.position.x + vx * deltaTime / steps,
+				this.camera.position.z + vz * deltaTime / steps,
 				feet,
 				BodyRadius
 			);

@@ -1,5 +1,5 @@
 import type {GLBGeometry} from "~/app/objects/models/parseGLB";
-import type {RoomShell, ShellWall} from "~/app/world/interiors/roomShell";
+import type {FittingName, RoomShell, ShellWall} from "~/app/world/interiors/roomShell";
 import {createRandom} from "../../street/interior";
 
 // The triangles of the insides of rooms (interiors.ts): no three.js here, so it can be tested
@@ -19,7 +19,7 @@ export type RoomSurfaces = Record<SurfaceName, Surface>;
 /** The same, ready to be put together with others: a hundred times as fast as from plain lists (#598) */
 export type PackedRoom = Record<SurfaceName, Record<keyof Surface, Float32Array>>;
 
-export interface RoomModels {
+export interface RoomModels extends Record<FittingName, GLBGeometry> {
 	skirting: GLBGeometry;
 	doorFrame: GLBGeometry;
 	window: GLBGeometry;
@@ -29,6 +29,9 @@ export interface RoomModels {
 /** What the models are built for, meters */
 const [DoorModelWidth, DoorModelHeight] = [1.4, 2.4];
 const [WindowModelWidth, WindowModelHeight, WindowModelBack] = [1.2, 1.4, 0.19];
+
+/** How far a window without glass is moved into the room, from the middle of the wall */
+const ViewModelOut = 0.1;
 
 const WallColors = [0xD8C6A4, 0xDCD4C2, 0xD6BC8A, 0xB4C4AC, 0xD6BCA4, 0xAEC2D2];
 const WoodColors = [0xFFFFFF, 0xD8C0A8, 0xFFF2DC];
@@ -183,11 +186,16 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 	 * A model standing on a wall: x along it, y up, z out into the room. `color` replaces the color of tinted parts
 	 */
 	function place(
-		model: GLBGeometry, origin: number[], right: number[], forward: number[], scale: number[], color: number, shade: number
+		model: GLBGeometry, origin: number[], right: number[], forward: number[], scale: number[], color: number, shade: number,
+		skipped: string = null
 	): void {
 		const tint = rgb(color);
 
 		for (const {start, count, name} of model.parts) {
+			if (name === skipped) {
+				continue;
+			}
+
 			const target: SurfaceName = name === 'glass' ? 'glass' : name === 'Tube' ? 'bright' : 'plain';
 
 			for (let i = start; i < start + count; i += 3) {
@@ -283,8 +291,26 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 			}
 		}
 
-		for (const {from, to, bottom, top, kind} of holes) {
+		for (const {from, to, bottom, top, kind, depth} of holes) {
 			const s = (from + to) / 2;
+
+			if (depth) {
+				// Just over the wall on this side, and a little over the middle: the room behind draws the other half
+				const [front, back] = [0.01 * unit, -depth - 0.002 * unit];
+				const trim = rgb(colors.trim).map(v => v * 0.75 * shadeAt(s, floorHeight + unit));
+
+				for (const [p, q, normal] of [
+					[[from, floorHeight], [from, top], [right[0], 0, right[1]]],
+					[[to, floorHeight], [to, top], [-right[0], 0, -right[1]]],
+					[[from, top], [to, top], [0, -1, 0]]
+				]) {
+					const points = [at(p[0], p[1], front), at(q[0], q[1], front), at(q[0], q[1], back), at(p[0], p[1], back)];
+
+					for (const corner of [[0, 1, 2], [0, 2, 3]]) {
+						triangle('plain', corner.map(k => points[k]), [[0, 0], [0, 0], [0, 0]], [trim, trim, trim], normal);
+					}
+				}
+			}
 
 			if (kind === 'door') {
 				place(
@@ -295,6 +321,11 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 				const scale = [(to - from) / WindowModelWidth, (top - bottom) / WindowModelHeight, unit];
 
 				place(models.window, at(s, bottom, (WindowModelBack + 0.012) * unit), right, inward, scale, colors.trim, 1);
+			} else if (kind === 'view') {
+				// In the hole, behind the glass of the outside: from in here one looks through that
+				const scale = [(to - from) / WindowModelWidth, (top - bottom) / WindowModelHeight, unit];
+
+				place(models.window, at(s, bottom, ViewModelOut * unit), right, inward, scale, colors.trim, 0.9, 'glass');
 			}
 
 			yield;
@@ -345,6 +376,19 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 	yield* cover(floor, floorHeight + 0.006 * unit, 1, floorName, colors.floor, PictureMeters[floorName]);
 	yield* cover(ceiling, ceilingHeight - 0.006 * unit, -1, 'wall', CeilingColor, PictureMeters.wall);
+
+	for (const {model, at, right, forward, scale} of shell.fittings ?? []) {
+		place(models[model], at, right, forward, scale, colors.wall, 0.8);
+		yield;
+	}
+
+	for (const {corners, normal} of shell.panels ?? []) {
+		const shade = rgb(CeilingColor).map(v => v * 0.55);
+
+		for (const corner of [[0, 1, 2], [0, 2, 3]]) {
+			triangle('plain', corner.map(k => corners[k]), [[0, 0], [0, 0], [0, 0]], [shade, shade, shade], normal);
+		}
+	}
 
 	if (shell.hasLamps) {
 		for (const [x, z] of lamps) {

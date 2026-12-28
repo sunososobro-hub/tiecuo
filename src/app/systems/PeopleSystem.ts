@@ -760,10 +760,11 @@ export default class PeopleSystem extends System {
 		const collision: WalkCollision = controls.collision;
 		const ground = heights.getHeightGlobalInterpolated(x, z, true);
 		const indoors = ground !== null && collision.isIndoors(x, z, ground);
-		// behind nailed doors and windows one is neither seen nor heard
+		// behind nailed doors and windows one is neither seen nor heard, and nobody climbs stairs after one
 		// shut in a car one is not seen (#309)
 		this.isMoving = step > 0 && moved / step > HeardSpeed;
-		const player = walking && !controls.isInCar && !isDead(this.survivor) && !(this.boarded && this.atHome && indoors) ? {
+		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
+		const player = walking && !controls.isInCar && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
 			indoors
 		} : null;
@@ -1287,6 +1288,7 @@ export default class PeopleSystem extends System {
 		return feet !== null && (controls.isFirstPerson ?
 			aimsAtBody(eye, yaw, pitch, target, feet, scale, slack) :
 			aimsAtBody(eye, yaw, Math.atan2(eye.y - feet - ChestHeight * scale, Math.hypot(target.x - eye.x, target.z - eye.z)), target, feet, scale, slack)) &&
+			!controls.collision.isFloorBetween(eye.x, eye.z, controls.feetHeight, target.x, target.z) &&
 			controls.collision.isClear(eye, {x: target.x, y: feet + ChestHeight * scale, z: target.z});
 	}
 
@@ -1373,7 +1375,9 @@ export default class PeopleSystem extends System {
 		}
 
 		const yaw = holder ? Math.atan2(holder.z - z, holder.x - x) : controls.walkYaw;
-		const blow = swing(this.fighter, this.held, {x, z, yaw}, holder ? [holder] : this.outbreak.herd, scale,
+		// A knife does not go through the floor; from a window one can still shoot
+		const herd = !isGun(this.held) && controls.collision.isUpstairs(x, z, controls.feetHeight) ? [] : this.outbreak.herd;
+		const blow = swing(this.fighter, this.held, {x, z, yaw}, holder ? [holder] : herd, scale,
 			this.rounds, target => Boolean(holder) || !isGun(this.held) || this.isInSights(target, x, z, scale));
 
 		if (!blow) {

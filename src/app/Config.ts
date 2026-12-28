@@ -76,8 +76,8 @@ const Config = {
 		},
 		mist: {
 			label: '霧',
-			status: ['0', '1', '2', '3'],
-			statusLabels: ['無', '淡', '中', '濃'],
+			status: ['0', '4', '1', '2', '3'],
+			statusLabels: ['無', '遠景', '淡', '中', '濃'],
 			statusDefault: '3',
 			category: 'graphics'
 		},

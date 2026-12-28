@@ -1,4 +1,4 @@
-import {fitPicture} from "./world/shrinkPicture";
+import '../../partmoor/smooth/pictures.js';
 import {classifyDevice, Limits} from "./device";
 
 test('what a phone does not tell counts as little', () => {
@@ -20,7 +20,7 @@ test('a computer is never cut down, whatever it tells', () => {
 });
 
 test('a picture keeps its shape, and one that fits is left as it is', () => {
-	expect(fitPicture(1024, 2576, 512)).toEqual({width: 512, height: 1288});
-	expect(fitPicture(512, 512, 512)).toEqual({width: 512, height: 512});
-	expect(fitPicture(1024, 2576, Infinity)).toEqual({width: 1024, height: 2576});
+	expect(Partmoor.fitPicture(1024, 2576, 512)).toEqual({width: 512, height: 1288});
+	expect(Partmoor.fitPicture(512, 512, 512)).toEqual({width: 512, height: 512});
+	expect(Partmoor.fitPicture(1024, 2576, Infinity)).toEqual({width: 1024, height: 2576});
 });

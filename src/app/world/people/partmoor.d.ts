@@ -42,6 +42,13 @@ interface PartmoorWarmup {
 	readonly busy: boolean;
 	/** For what is not in the scene yet. One after the other, never fails */
 	prepare(object: any): Promise<void>;
+	/** Of a prepare still under way that has one of its materials, or null */
+	waiting(object: any): Promise<void> | null;
+}
+
+interface PartmoorPictures {
+	read(url: string, size: number, flipped?: boolean): Promise<Uint8ClampedArray | null>;
+	open(blob: Blob, options?: ImageBitmapOptions, widest?: number): Promise<ImageBitmap>;
 }
 
 interface PartmoorMotionClip {
@@ -347,12 +354,21 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	copyText(text: string): Promise<boolean>;
+	findSpared(load: {code: number; card: number | null}): 'code' | 'card' | null;
+	createPictures(): PartmoorPictures;
+	fitPicture(width: number, height: number, widest: number): {width: number; height: number};
+	sendChangedAttributes(backend: any): boolean;
+	sendChangedNumbers(backend: any): boolean;
+	keepShaders(renderer: any): (() => number) | null;
+	buildShadersBeside(renderer: any): boolean;
 	createQuality(options: {
 		maxLevel: number;
 		start?: number;
 		storageKey?: string;
 		storage?: Storage;
-		apply: (level: number, why?: string) => void;
+		version?: string;
+		load?: () => {code: number; card: number | null};
+		apply: (level: number, why?: string, spared?: 'code' | 'card' | null) => void;
 	}): {
 		readonly level: number;
 		readonly auto: boolean;

@@ -10,6 +10,7 @@ import LandCover, {drawLand} from "~/app/three/landCover";
 import type {GroundPiece} from "~/app/three/grassLand";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
+import {isSnowy} from "~/app/three/snow";
 import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
@@ -44,7 +45,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		light: 0.74,
 		tuft: 0.48,
 		height,
-		cover: (x, z) => growth.getCover(x, z),
+		cover: (x, z) => isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z),
 		edge: (x, z) => land.getRoadDistance(x, z),
 		dry: (_x, _z, y) => growth.getDryness(y)
 	});

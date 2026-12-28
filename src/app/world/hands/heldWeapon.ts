@@ -51,10 +51,9 @@ export const HeldFiles: Record<ArmKind, HeldWeapon> = {
 	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]},
 	worn_pistol: {file: `${Guns}worn_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.158]},
 	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]},
-	// stands in until the submachine gun has a model of its own (#571): then only this file and these numbers change
-	smg: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568], port: [-0.02, 0.085, 0.06],
-		magazine: {min: [-0.0135, -0.14, 0.045], max: [0.0135, 0.012, 0.145]},
-		sights: {rear: [0.1285, 0.03], front: [0.1405, 0.41]}}
+	smg: {file: `${Guns}compact_smg.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.356], port: [-0.02, 0.085, 0.06],
+		magazine: {min: [-0.0135, -0.14, 0.06], max: [0.0135, 0.012, 0.12]},
+		sights: {rear: [0.1285, 0.03], front: [0.1405, 0.3]}}
 };
 
 /** The middle of a closed fist, from the wrist */
@@ -206,7 +205,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
 			kind === 'worn_carbine' || kind === 'smg' ?
 				// around the upright grip under the front
-				hold([0, 0.005, 0.261], basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
+				hold([0, 0.005, kind === 'smg' ? 0.212 : 0.261], basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
 				// under the front, thumb along it
 				hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
 

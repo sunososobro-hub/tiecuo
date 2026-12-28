@@ -3,14 +3,15 @@ import {uniform} from 'three/tsl';
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {createFlash, createHandMesh} from "~/app/three/hands";
+import {HeldFiles} from "~/app/world/hands/heldWeapon";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import Vec3 from "~/lib/math/Vec3";
 
 /** The fire at the muzzle is a little larger out in the world than the one before the eyes */
 const FlashScale = 1.4;
 const FlashSeconds = 0.07;
-/** The muzzle of the carbine, in the gun's own metres (heldWeapon.ts) */
-const Muzzle = new Vec3(0, 0.078, 0.6);
+/** How far ahead of the muzzle the fire is, metres */
+const FlashAhead = 0.03;
 
 /** The gun in the hands of the player's body, seen from behind the shoulder (#592) */
 export default function createHeldGun(context: ThreeContext): ThreePart {
@@ -73,7 +74,8 @@ export default function createHeldGun(context: ThreeContext): ThreePart {
 			}
 
 			if (parts.length > 0 && sinceShot < FlashSeconds) {
-				const at = Vec3.applyMatrix4(Muzzle, gun.weapon);
+				const [x, y, z] = HeldFiles[people.held].muzzle ?? [0, 0, 0];
+				const at = Vec3.applyMatrix4(new Vec3(x, y, z + FlashAhead), gun.weapon);
 				// towards the camera, as the one before the eyes is
 				flash.position.set(at.x, at.y, at.z);
 				flash.quaternion.copy(context.camera.quaternion);

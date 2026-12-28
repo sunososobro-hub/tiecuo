@@ -184,7 +184,8 @@
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
 | `worn_pistol` | 舊手槍 | `styles/modern/realistic/weapons/worn_pistol.glb` |
-| `worn_carbine` | 舊卡賓槍；衝鋒槍的模型還沒做，先用這把頂著（#571），換這條兩把一起換 | `styles/modern/realistic/weapons/worn_carbine.glb` |
+| `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
+| `compact_smg` | 衝鋒槍（#581） | `styles/modern/realistic/weapons/compact_smg.glb` |
 | `pistol_casing` | 開槍跳出來的彈殼（#581） | `styles/modern/realistic/weapons/pistol_casing.glb` |
 
 ## 家具（附備份的）（24）

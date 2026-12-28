@@ -1039,16 +1039,26 @@ export default class ThreeRenderSystem extends System {
 		const count = houses.positionBuffer.length / 3;
 
 		if (count > 0) {
-			meshes.houses = this.getHousePages().add(count, houseOwner, packHouses(houses), getHousePieces(houses));
+			const packed = packHouses(houses);
+
+			yield;
+
+			const pieces = getHousePieces(houses);
+
+			yield;
+			meshes.houses = this.getHousePages().add(count, houseOwner, packed, pieces);
 			yield;
 		}
 
-		const add = (pages: TilePages, data: Parameters<typeof packGround>[0], run: GroundRun): void => {
-			meshes.ground.push({pages, lot: pages.add(run.count, owner, packGround(data, run))});
+		const add = function *(pages: TilePages, data: Parameters<typeof packGround>[0], run: GroundRun): Generator<void> {
+			const packed = packGround(data, run);
+
+			yield;
+			meshes.ground.push({pages, lot: pages.add(run.count, owner, packed)});
 		};
 
 		for (const [layer, run] of getGroundRuns(tile.projectedMesh.data.textureIdBuffer).entries()) {
-			add(this.getGroundPages(run.kind, layer), tile.projectedMesh.data, run);
+			yield* add(this.getGroundPages(run.kind, layer), tile.projectedMesh.data, run);
 			yield;
 		}
 
@@ -1057,7 +1067,7 @@ export default class ThreeRenderSystem extends System {
 		const fences = tile.huggingMesh.data.textureIdBuffer.length;
 
 		if (fences > 0) {
-			add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences});
+			yield* add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences});
 			yield;
 		}
 

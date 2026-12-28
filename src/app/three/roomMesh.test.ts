@@ -1,4 +1,4 @@
-import buildRoom, {cutWall, getLamps, getRoomColors, joinSurfaces, RoomModels, RoomSurfaces} from "./roomMesh";
+import buildRoom, {cutWall, getLamps, getRoomColors, joinSurfaces, RoomModels, PackedRoom} from "./roomMesh";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 
 describe('rooms', () => {
@@ -40,7 +40,7 @@ describe('rooms', () => {
 			count++;
 		}
 
-		const room = step.value as RoomSurfaces;
+		const room = step.value as PackedRoom;
 		const floor = getRoomColors(7).isWood ? 'wood' : 'tile';
 		const {position} = joinSurfaces([room, room], floor);
 		let area = 0;

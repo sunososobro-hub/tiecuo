@@ -19,6 +19,7 @@ import {
 } from "~/app/three/groundNodes";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
+import {getSnow} from './snow';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {paintSideWall} from './wallWear';
@@ -373,6 +374,12 @@ export default class MapMaterials {
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
+
+			color.assign(mix(color, snow.color, snow.amount));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), snow.amount.mul(0.8)));
+			forest.amount = forest.amount.mul(snow.amount.oneMinus());
 
 			if (isDebugMode) {
 				const flags = {

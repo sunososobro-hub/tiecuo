@@ -19,6 +19,7 @@ import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
+import createSnow from "~/app/three/snow";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
@@ -102,6 +103,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createCarFires,
 	createLandmarks,
 	createMist,
+	createSnow,
 	createDriveEffects,
 	// last: it bends all that was drawn before
 	createBodycam

@@ -56,7 +56,7 @@ import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
 import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
-import {aimsAtBody, aimsAtHead, Dead} from "../../lib/game/dead";
+import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
 import {
 	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
 } from "../../lib/game/grapple";
@@ -1209,6 +1209,25 @@ export default class PeopleSystem extends System {
 		}
 	}
 
+	/** Seconds until one can step aside again */
+	private dodgeWait: number = 0;
+
+	/** A flick of the walking thumb, or A or D twice (#713) */
+	private updateDodge(x: number, z: number, scale: number, seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const side = controls.takeDodge();
+		this.dodgeWait = Math.max(0, this.dodgeWait - seconds);
+
+		if (!side || this.dodgeWait > 0 || controls.isBusy || isDead(this.survivor) || isHeld(this.grapple)) {
+			return;
+		}
+
+		const {dodgeDistance, dodgeSeconds, dodgeRest} = Tuning.game;
+		this.dodgeWait = dodgeSeconds + dodgeRest;
+		controls.dodge(side, dodgeDistance, dodgeSeconds);
+		dodgeLunges(this.outbreak.herd, {x, z}, scale);
+	}
+
 	/** Red at the edge towards those one cannot see (#712) */
 	private updateThreatEdge(x: number, z: number, scale: number, seconds: number): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
@@ -2253,6 +2272,7 @@ export default class PeopleSystem extends System {
 				this.lastHeld = this.held;
 				this.updateVoices(x, z, scale, step);
 				this.updateAim(step);
+				this.updateDodge(x, z, scale, step);
 				this.updateAutoTurn(x, z, scale, step);
 				this.updateBurst(x, z, scale, step);
 				this.updateThreatEdge(x, z, scale, step);

@@ -32,6 +32,13 @@ const Ranges = {
 		// one round of a burst drives one back this far, metres, and holds it this long, seconds
 		hitPush: [0.18, 0, 1],
 		hitStop: [0.6, 0, 3],
+		// stepping aside (#713): a thumb on the walking side flicked left or right and lifted within so many seconds; how far
+		// and how long the step is, the rest before the next, and how long one that missed stumbles
+		flickSeconds: [0.22, 0.05, 0.6],
+		dodgeDistance: [1.6, 0, 4],
+		dodgeSeconds: [0.22, 0.05, 1],
+		dodgeRest: [1.2, 0, 10],
+		dodgeStumble: [1.5, 0, 5],
 		sightDay: [14, 1, 60],
 		sightNight: [7, 1, 60],
 		lightReach: [60, 0, 300],

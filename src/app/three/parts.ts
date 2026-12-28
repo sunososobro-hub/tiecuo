@@ -19,10 +19,12 @@ import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
+import createSnow from "~/app/three/snow";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import createForest from "~/app/three/forest";
+import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
@@ -84,6 +86,7 @@ export interface ThreePart {
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createForest,
+	createBank,
 	createGrass,
 	createFlatMap,
 	createPeople,
@@ -100,6 +103,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createCarFires,
 	createLandmarks,
 	createMist,
+	createSnow,
 	createDriveEffects,
 	// last: it bends all that was drawn before
 	createBodycam

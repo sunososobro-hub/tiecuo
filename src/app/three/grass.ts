@@ -12,6 +12,7 @@ import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
 import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {isSnowy} from "~/app/three/snow";
 
 const Model = 'styles/taiwan/lowpoly/nature/grass_tuft.glb';
 /** Of the model, meters */
@@ -127,7 +128,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		const {density, scale} = open > lot ?
 			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
 
-		if (density * open <= lot) {
+		if (density * open <= lot || isSnowy(x, z, heights.getHeightAt(x, z))) {
 			return Bare;
 		}
 

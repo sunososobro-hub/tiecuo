@@ -17,7 +17,9 @@ import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundHash, groundGrime, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
+import {getSnow} from './snow';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {paintSideWall} from './wallWear';
@@ -352,10 +354,20 @@ export default class MapMaterials {
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
 			});
 
+			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
+
+			// At the very edge of a road there is still some gravel
+			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
+			bump.assign(mix(bump, soilBump, bank.amount));
+
 			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 
-			color.assign(mix(color, steep.color, steep.amount));
-			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steep.amount));
+			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
+			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+
+			color.assign(mix(color, steep.color, steepness));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
 				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
@@ -363,6 +375,12 @@ export default class MapMaterials {
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
+
+			color.assign(mix(color, snow.color, snow.amount));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), snow.amount.mul(0.8)));
+			forest.amount = forest.amount.mul(snow.amount.oneMinus());
 
 			if (isDebugMode) {
 				const flags = {

@@ -15,15 +15,37 @@ export interface AroundForest {
 	dispose(): void;
 }
 
+type Place = (x: number, z: number) => number;
+type Grow = (x0: number, z0: number, x1: number, z1: number) => {kind: string; x: number; y: number; z: number; scale: number}[];
+
+export interface BankLayers {
+	big: Grow;
+	young?: Grow;
+	under: Grow;
+}
+
 interface ForestParts {
-	loadForestPlants(three: any, load: (name: string) => Promise<any>): Promise<any>;
+	loadForestPlants(three: any, load: (name: string) => Promise<any>, kinds?: string[]): Promise<any>;
+	/** What grows and lies on the slopes beside roads: `rules` for one `createForestAround` each */
+	bankRules(options: {
+		seed?: number;
+		height: Place;
+		/** 0 to 1: how much may grow there */
+		cover: Place;
+		/** Meters to the nearest road */
+		edge: Place;
+		dry?: (x: number, z: number, height: number) => number;
+		light?: number;
+		/** Meters from one tuft of grass to the next */
+		tuft?: number;
+	}): {plants: BankLayers; stones: BankLayers};
 	createForestAround(three: any, tsl: any, options: {
 		assets: any;
-		height: (x: number, z: number) => number;
-		trees: (x: number, z: number) => number;
-		plants: (x: number, z: number) => number;
-		edge: (x: number, z: number) => number;
-		ready: (x0: number, z0: number, x1: number, z1: number) => number | false;
+		height: Place;
+		trees?: Place;
+		plants?: Place;
+		edge?: Place;
+		ready: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 		sun: any;
 		[option: string]: any;
 	}): AroundForest;

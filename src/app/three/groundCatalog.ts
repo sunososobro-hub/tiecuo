@@ -88,11 +88,11 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '底層地面（土和草）', ids: [], terrain: ['natural'],
 		textures: ['weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'genericTerrainNormal'],
-		places: ['沒有別的東西蓋住的地面（底層地面）']
+		places: ['沒有別的東西蓋住的地面：乾濕泥土和草的自然混色（底層地面）']
 	},
 	{
 		name: '底層地面（土和碎石帶）', ids: [], terrain: ['band'], textures: ['weedySoilDiffuse', 'weedySoilNormal', 'gravelDiffuse'],
-		places: ['水泥地和野地之間的過渡（底層地面）']
+		places: ['水泥地和野地之間的過渡：裸土與少量碎石（底層地面）']
 	},
 	{
 		name: '陡坡岩壁', ids: [], terrain: ['steep'],

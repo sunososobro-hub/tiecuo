@@ -146,9 +146,9 @@
 "helipadNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/6En/7l/+tvk70l0uLQAA",
 "gardenDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABwAQCdASoQABAAAkA4JYgCdAFAAAD+8DkhavX3lDsTERcAAAA=",
 "gardenNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/7A/+SPk5YYTA7AAA",
-"soilDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABQAQCdASoQABAAAkA4JQBOgCgAAP7udn9eqWuUm4ElatHAAAA=",
-"soilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/56Z/9y//W3jLe5aKAQAA",
-"soilMask": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoQABAAAkA4JaACdLoAA5gA/vXmf+N5vNbOP/7Kx/6Dv/0Hf7JAAA==",
+"soilDiffuse": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADwAQCdASoQABAAAkA4JQBOgCIjsKQFGQAA/sAJ3TxnFMe5lijeqFj+ebHbbjxWqyi6q/BuRt8t26T9UBgAAA==",
+"soilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/9y//W3yd6S6XFoAA",
+"soilMask": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAACwAQCdASoQABAAAkA4JbACdLoABDAAAP716wd+i7Pyt4IVn/kb4xK0mn/2Wg6/9mB//phIX4yKYAAA",
 "grassDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABwAQCdASoQABAAAkA4JYgCdAFAAAD+7/7BnfoV6y++kUE0AAA=",
 "grassNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/7A/+SPk5YYTA7AAA",
 "forestFloorDiffuse": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAABQAQCdASoQABAAAkA4JTB1gDwgAP7xXqt+QQju8xMuJk5GH/w7ub2HiAA=",
@@ -202,7 +202,7 @@
 "concreteDiffuse": "data:image/webp;base64,UklGRioAAABXRUJQVlA4IB4AAABwAQCdASoQABAAAkA4JZwCdAF1AAD+yTq8EX2ZMAA=",
 "concreteNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAIHgAD+zoL/z0z/7l/+tvk70l0uLQAA",
 "concreteMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoQABAAAkA4JaACdLoB+AADsAD+8dyP/CrcMQzVf/fQD3oB70A/wQAA",
-"weedySoilDiffuse": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAACQAQCdASoQABAAAkA4JY0wARgAiwAA/u9/d66IHbSXTOy6mkJS1yNqJOH0YTVfHWUAkgAA",
-"weedySoilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/9y//W3jLe5aKAQAA",
+"weedySoilDiffuse": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAQCdASoQABAAAkA4JYzuF7YJUARgAP7vXY2yW/LfhD+jxJOJHFOWh4CxpNGye5qh7gpJpZQHTcXypYr4jFhus62WiNgAAAA=",
+"weedySoilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/56Z/9y//W3sZjCaSOwAA",
 "weedsDiffuse": "data:image/webp;base64,UklGRi4AAABXRUJQVlA4ICIAAABQAQCdASoQABAAAkA4JYgABAAAAP7vUoIV/9feUOxMXhAA"
 }

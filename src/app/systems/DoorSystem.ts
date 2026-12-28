@@ -163,7 +163,7 @@ export default class DoorSystem extends System {
 			object.position.set(originX, 0, originZ);
 			object.updateMatrix();
 			object.updateMatrixWorld();
-			object.setInstancesInterleavedBuffer(new Float32Array(instances[kind]));
+			object.placeInstances(instances[kind]);
 		}
 
 		this.oldShutters?.update(this.curtains);

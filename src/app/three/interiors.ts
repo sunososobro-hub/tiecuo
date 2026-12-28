@@ -5,7 +5,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import buildRoom, {joinSurfaces, RoomModels, RoomSurfaces, Surface, SurfaceName} from "~/app/three/roomMesh";
+import buildRoom, {joinSurfaces, RoomModels, PackedRoom, Surface, SurfaceName} from "~/app/three/roomMesh";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 
 // What one sees inside the opened ground floors (#194): walls, floor and ceiling with pictures from the model
@@ -26,6 +26,8 @@ const ModelFiles: Record<keyof RoomModels, string> = {
 };
 /** A library that did not answer is asked again after this long */
 const RetrySeconds = 30;
+/** All rooms of a tile are one mesh for each material, and a street of doors opens at once: milliseconds between two times that they are put together */
+const ShowEvery = 700;
 
 interface Rooms {
 	group: any;
@@ -71,7 +73,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 	const {systemManager, view} = context;
 	const groups: Map<Tile, Rooms> = new Map();
 	/** A room never changes: its light is worked out once, however many doors open beside it (#365) */
-	const built: WeakMap<RoomShell, RoomSurfaces> = new WeakMap();
+	const built: WeakMap<RoomShell, PackedRoom> = new WeakMap();
 	let library: Library = null;
 	let materials: Record<SurfaceName, any> = null;
 	let isLoading = false;
@@ -167,9 +169,16 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 
 	/** Among the work of the frames, one room after the other. More doors may open meanwhile */
 	function *rebuild(tile: Tile, entry: Rooms): Generator<void> {
+		let shownAt = -Infinity;
+
 		for (let shell = getNext(tile); shell; shell = getNext(tile)) {
 			built.set(shell, yield* buildRoom(shell, library.models));
-			show(entry, getShells(tile).filter(s => built.has(s)));
+
+			if (performance.now() - shownAt > ShowEvery) {
+				show(entry, getShells(tile).filter(s => built.has(s)));
+				shownAt = performance.now();
+			}
+
 			yield;
 		}
 

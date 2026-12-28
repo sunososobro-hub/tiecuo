@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {savesMemory} from "~/app/three/engineChoice";
 import ResourceLoader from "~/app/world/ResourceLoader";
+import {readPicture} from "~/app/world/pictureHelper";
 import getLayerTable from "~/app/three/layerTable";
 
 /** WebGL makes the small copies of all layers again when one changes: then several arrive together. Milliseconds */
@@ -47,8 +48,12 @@ export default class PictureArray {
 		this.texture.generateMipmaps = true;
 
 		layers.forEach((name, layer) => {
-			this.write(layer, ResourceLoader.get(name));
-			ResourceLoader.onImageLoad(name, image => work.add(() => this.change(layer, image), {order: Order}), onDemand);
+			this.write(layer, this.read(ResourceLoader.get(name)));
+			ResourceLoader.onImageLoad(name, async image => {
+				const pixels = await readPicture(image.src, size, isFlipped);
+
+				work.add(() => this.change(layer, pixels ?? this.read(image)), {order: Order});
+			}, onDemand);
 		});
 
 		this.texture.needsUpdate = true;
@@ -63,18 +68,24 @@ export default class PictureArray {
 		}
 	}
 
-	private change(layer: number, image: CanvasImageSource): void {
-		this.write(layer, image);
+	private change(layer: number, pixels: Uint8ClampedArray): void {
+		this.write(layer, pixels);
 		this.texture.addLayerUpdate(layer);
 		this.isChanged = true;
 	}
 
-	private write(layer: number, image: CanvasImageSource): void {
+	private write(layer: number, pixels: Uint8ClampedArray): void {
+		this.texture.image.data.set(pixels, layer * this.size * this.size * 4);
+	}
+
+	/** Slow with a big picture: `readPicture` does the same beside the game */
+	private read(image: CanvasImageSource): Uint8ClampedArray {
 		const {context, size} = this;
 
 		context.setTransform(1, 0, 0, this.isFlipped ? -1 : 1, 0, this.isFlipped ? size : 0);
 		context.clearRect(0, 0, size, size);
 		context.drawImage(image, 0, 0, size, size);
-		this.texture.image.data.set(context.getImageData(0, 0, size, size).data, layer * size * size * 4);
+
+		return context.getImageData(0, 0, size, size).data;
 	}
 }

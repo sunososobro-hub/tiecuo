@@ -16,6 +16,9 @@ export interface Surface {
 /** What a room is drawn with, one surface for each material */
 export type RoomSurfaces = Record<SurfaceName, Surface>;
 
+/** The same, ready to be put together with others: a hundred times as fast as from plain lists (#598) */
+export type PackedRoom = Record<SurfaceName, Record<keyof Surface, Float32Array>>;
+
 export interface RoomModels {
 	skirting: GLBGeometry;
 	doorFrame: GLBGeometry;
@@ -252,6 +255,8 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 						triangle('wall', corner.map(k => points[k]), corner.map(k => uv[k]), corner.map(k => shaded[k]), [wall.inX, 0, wall.inZ]);
 					}
 				}
+
+				yield;
 			}
 		}
 
@@ -274,6 +279,7 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 				const s = s0 + width * (i + 0.5);
 
 				place(models.skirting, at(s, floorHeight, 0.009 * unit), right, inward, [width, unit, unit], colors.trim, shadeAt(s, floorHeight + 0.5));
+				yield;
 			}
 		}
 
@@ -290,6 +296,8 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 				place(models.window, at(s, bottom, (WindowModelBack + 0.012) * unit), right, inward, scale, colors.trim, 1);
 			}
+
+			yield;
 		}
 
 		yield;
@@ -341,22 +349,32 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 	if (shell.hasLamps) {
 		for (const [x, z] of lamps) {
 			place(models.lamp, [x, ceilingHeight - 0.006 * unit, z], [1, 0], [0, 1], [unit, unit, unit], colors.trim, 0.9);
+			yield;
 		}
 	}
 }
 
 /** One room, in steps of a millisecond or so: that of a big shop takes a few hundred of them (#365) */
-export default function *buildRoom(shell: RoomShell, models: RoomModels): Generator<void, RoomSurfaces> {
+export default function *buildRoom(shell: RoomShell, models: RoomModels): Generator<void, PackedRoom> {
 	const names: SurfaceName[] = ['wall', 'wood', 'tile', 'plain', 'glass', 'bright'];
 	const surfaces = Object.fromEntries(names.map(name => [name, {position: [], uv: [], color: []}])) as unknown as RoomSurfaces;
 
 	yield* addRoom(surfaces, shell, models);
 
-	return surfaces;
+	const packed = {} as PackedRoom;
+
+	for (const name of names) {
+		const {position, uv, color} = surfaces[name];
+
+		packed[name] = {position: Float32Array.from(position), uv: Float32Array.from(uv), color: Float32Array.from(color)};
+		yield;
+	}
+
+	return packed;
 }
 
 /** The surfaces of many rooms as one */
-export function joinSurfaces(rooms: RoomSurfaces[], name: SurfaceName): Record<keyof Surface, Float32Array> {
+export function joinSurfaces(rooms: PackedRoom[], name: SurfaceName): Record<keyof Surface, Float32Array> {
 	const join = (key: keyof Surface): Float32Array => {
 		const joined = new Float32Array(rooms.reduce((sum, room) => sum + room[name][key].length, 0));
 		let at = 0;

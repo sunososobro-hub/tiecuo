@@ -1,4 +1,4 @@
-import {fitPicture} from "./world/openPicture";
+import {fitPicture} from "./world/shrinkPicture";
 import {classifyDevice, Limits} from "./device";
 
 test('what a phone does not tell counts as little', () => {

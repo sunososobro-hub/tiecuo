@@ -107,6 +107,7 @@
 	"styles/modern/realistic/weapons/service_rifle.glb": "/library/service_rifle.glb",
 	"styles/modern/realistic/weapons/worn_pistol.glb": "/library/worn_pistol.glb",
 	"styles/modern/realistic/weapons/worn_carbine.glb": "/library/worn_carbine.glb",
+	"styles/modern/realistic/weapons/compact_smg.glb": "/library/compact_smg.glb",
 	"styles/modern/realistic/weapons/pistol_casing.glb": "/library/pistol_casing.glb",
 	"base/sfx/fight/fight_rifle.wav": "/library/fight_rifle.wav",
 	"base/sfx/fight/fight_hit_body.wav": "/library/fight_hit_body.wav",

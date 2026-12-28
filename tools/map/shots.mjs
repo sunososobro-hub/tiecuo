@@ -11,10 +11,11 @@ const Views = {      // the first two are the spots of tools/preview.mjs
 	street: '24.912878,121.143494,14,0,45',
 	air: '24.912380,121.144043,24,60,130',
 	town: '24.91100,121.14600,40,30,900',
-	// Around Mount Fuji (#668), from the north shore of Kawaguchiko; only our own map
-	'fuji-south': '35.5170,138.7500,6,180,3000',
-	'fuji-north': '35.5170,138.7500,6,0,3000',
-	'fuji-high': '35.4600,138.7400,12,180,6000'
+	// Around Mount Fuji (#668), only our own map. Low and level to look for the mountain, with the fog off; the last one as people see it
+	'fuji-south': '35.5170,138.7500,4,180,3000',
+	'fuji-near': '35.4550,138.7450,3,180,3500',
+	'fuji-near-north': '35.4550,138.7450,3,0,3500',
+	'fuji-town': '35.5000,138.7650,30,180,1200'
 };
 const Own = 'map.jovenven.com', Original = 'tiles.streets.gl';
 const Size = {width: 960, height: 540}, WaitMs = Number(process.env.WAIT ?? 90000);
@@ -64,7 +65,8 @@ for (const [view, hash] of Object.entries(Views).filter(([view]) => !process.env
 		page.on('console', message => ['error', 'warning'].includes(message.type()) && note(message.text().slice(0, 300)));
 
 		const start = Date.now();
-		await page.goto(`${site}/?fly#${hash}`);
+		const query = view.startsWith('fuji') && view !== 'fuji-town' ? 'fly&mist=0' : 'fly';
+		await page.goto(`${site}/?${query}#${hash}`);
 		await page.waitForTimeout(WaitMs);
 		await page.screenshot({path: join(out, `${view}-${kind}.png`), timeout: 120000});
 		seen.seconds = Math.round((Date.now() - start) / 1000);

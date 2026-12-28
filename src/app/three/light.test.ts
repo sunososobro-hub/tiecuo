@@ -31,7 +31,7 @@ function createLight(height: number): {light: any; asked: any; update: () => voi
 			const moment = outdoorMoment(height, {...options, clouds: now.clouds, mist: now.mist});
 
 			options.sun.intensity = 1;
-			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer});
+			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer, naturalStars: options.naturalStars});
 
 			return moment;
 		}
@@ -70,6 +70,19 @@ test('the cloud layer is enabled by default and can be disabled without changing
 	expect(disabled.asked.cloudLayer).toBe(false);
 	expect(disabled.asked.clouds).toBe(0.44);
 	expect(disabled.asked.moment).toEqual(enabled.asked.moment);
+});
+
+test('natural stars are enabled by default and can be disabled without changing outdoor lighting', () => {
+	const enabled = createLight(-25);
+	enabled.update();
+	expect(enabled.asked.naturalStars).toBe(true);
+
+	(global as any).location.search = '?naturalstars=0';
+	const disabled = createLight(-25);
+	disabled.update();
+	expect(disabled.asked.naturalStars).toBe(false);
+	expect(disabled.asked.moment).toEqual(enabled.asked.moment);
+	expect(disabled.asked.cloudLayer).toBe(enabled.asked.cloudLayer);
 });
 
 test('without a config the light is what it always was', () => {

@@ -1,4 +1,4 @@
-/* partmoor 0.20.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.24.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
@@ -35,6 +35,7 @@ const OUTDOOR_DEFAULTS = {
   mistHeight: 90,              // metres above the ground around the camera where only a third of the mist is left
   blue: .6,                    // how blue shadows are, 1 = as the bare sky
   stars: 1,
+  nightFill: 1,                // optional extra light on things at night, not on the sky (0..3, 1 leaves the picture alone)
   film: { saturation: 1.04, curve: .2, shadows: [.985, .995, 1.03], highlights: [1.03, 1, .965] },
 };
 
@@ -51,7 +52,34 @@ const CONTACT_DEFAULTS = {
 const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x)), smoothUp = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 
-/** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast, `mist` times the usual mist. */
+// Deterministic seamless cloud density, baked once. The sky samples it, rather than
+// running six octaves of noise per pixel or drawing another full-screen pass.
+function cloudDensityTexture(THREE) {
+  const size = 256, data = new Uint8Array(size * size);
+  const grid = (x, y, n) => {
+    let h = Math.imul(x & (n - 1), 0x1f123bb5) ^ Math.imul(y & (n - 1), 0x5f356495) ^ Math.imul(n, 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+  const noise = (x, y, n) => {
+    x *= n; y *= n;
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    return lerp(lerp(grid(i, j, n), grid(i + 1, j, n), a), lerp(grid(i, j + 1, n), grid(i + 1, j + 1, n), a), b);
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let sum = 0, weight = 0, a = 1;
+    for (let n = 4; n <= 128; n *= 2, a *= .56) { sum += a * noise(x / size, y / size, n); weight += a; }
+    data[y * size + x] = Math.round(clamp01((sum / weight - .5) * 1.5 + .5) * 255);
+  }
+  const map = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  map.name = 'Outdoor / cloud density'; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+/** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast,
+ * `mist` times the usual mist, `nightFill` (0..3) times the shadow fill at full night, 1 leaves it unchanged. */
 function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts }, { keys } = o; let i = 0; while (i < keys.length - 2 && el < keys[i + 1].el) i++;
   const A = keys[i], B = keys[i + 1], k = clamp01((A.el - el) / (A.el - B.el)), mix = n => Array.isArray(A[n]) ? A[n].map((a, j) => lerp(a, B[n][j], k)) : lerp(A[n], B[n], k);
@@ -65,6 +93,10 @@ function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   m.mist *= mist; m.clouds = clouds;
   m.moon = smoothUp(o.moonFrom[0], o.moonFrom[1], el) * (1 - .75 * clouds);
   m.night = smoothUp(0, -10, el);
+  // Keep exposure, stars, sky, fog and the direct moonlight untouched. Only the diffuse
+  // light already sent to surfaces changes; no extra shader or render pass is needed.
+  const nightFill = Number.isFinite(o.nightFill) ? Math.max(0, Math.min(3, o.nightFill)) : 1;
+  if (nightFill !== 1 && m.night > 0) m.fill = m.fill.map(v => v * lerp(1, nightFill, m.night));
   // What the ground sends back: sun and sky on it, times its colour
   m.ground = o.albedo.map((a, j) => a * ((m.sun[j] * high + o.moon[j] * m.moon * .7) * o.lit + open(j) + m.fill[j]) / Math.PI);
   return m;
@@ -73,7 +105,7 @@ function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
 /**
  * @param {object} o  sun (DirectionalLight, its colour and strength are set here; the game places it along `toLight`), and any of OUTDOOR_DEFAULTS
  * @returns fill (a light: add it to the scene, instead of any ambient or hemisphere light), skyNode, airNode (for scene.backgroundNode and
- *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower}), toLight, moment, uniforms, skyAt(direction)
+ *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower, nightFill}), toLight, moment, uniforms, skyAt(direction)
  */
 function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
@@ -93,12 +125,52 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     const up = d.y.max(0), away = exp(up.mul(-4.5)), toward = d.dot(U.toSun).max(0), side = normalize(vec3(d.x, 0, d.z).add(1e-5)).dot(normalize(vec3(U.toSun.x, 0, U.toSun.z).add(1e-5))).mul(.5).add(.5);
     return mix(U.zenith, U.horizon, away).add(U.glow.mul(pow(toward, 6).mul(.5).add(pow(toward, 60).mul(.6)).mul(away.mul(.75).add(.25)).add(side.mul(side).mul(exp(up.mul(-8))).mul(.4))));
   };
+  // The opt-in layer is only in the visible sky, never in skyAt (used by every
+  // lit surface and the fog). Existing callers get exactly the original shader.
+  const cloudLayer = opts.cloudLayer, cloudMap = cloudLayer && (cloudLayer.strength ?? 1) > 0 ? cloudDensityTexture(THREE) : null;
+  const cloudCover = cloudMap ? uniform(0) : null;
   const skyNode = Fn(() => {
     const d = normalize(positionWorldDirection).toVar(), s = d.dot(U.toSun), m = d.dot(U.toMoon), c = skyAt(d).toVar();
     c.addAssign(U.disc.mul(smoothstep(.99992, .99997, s).add(pow(s.max(0), 1500).mul(.04))));
     c.addAssign(U.moonDisc.mul(smoothstep(.99982, .99988, m).add(pow(m.max(0), 300).mul(.035))));
-    const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
-    c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    if (opts.naturalStars === true) {
+      TSL.If(U.stars.greaterThan(0), () => {
+        // Octahedral hemisphere coordinates, with a stable irregular star within each occupied cell.
+        // A circular PSF and derivative-sized footprint replace the old bright voxel edges.
+        const p = d.xz.div(d.abs().dot(vec3(1)).max(1e-4)).mul(320).toVar();
+        const cell = floor(p).toVar(), seed = cell.add(512).dot(TSL.vec2(1, 1024)).toVar();
+        const h = hash(seed).toVar(), bright = h.sub(.992).div(.008).clamp(0, 1).toVar();
+        const centre = TSL.vec2(hash(seed.add(1031)), hash(seed.add(2053))).mul(.32).add(.34);
+        const radius = bright.mul(.10).add(.14).toVar();
+        const pixel = TSL.fwidth(p.x).max(TSL.fwidth(p.y)).toVar();
+        const footprint = radius.max(pixel.mul(.65)).min(.33).toVar();
+        const shape = smoothstep(footprint.mul(.2), footprint, p.sub(cell).sub(centre).length()).oneMinus();
+        // Conserve the light of a subpixel star rather than growing a glaring disk on phones.
+        const flux = radius.div(footprint).pow(2).mul(bright.pow(2).mul(.26).add(bright.mul(.035)));
+        const tint = mix(vec3(1, .88, .78), vec3(.78, .88, 1), hash(seed.add(3079)));
+        c.addAssign(tint.mul(U.stars.mul(flux).mul(shape).mul(smoothstep(.02, .3, d.y))));
+      });
+    } else {
+      const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
+      c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    }
+    if (cloudMap) {
+      const scale = cloudLayer.scale ?? .24, strength = clamp01(cloudLayer.strength ?? 1);
+      // Project onto a distant horizontal layer: clouds flatten towards the horizon.
+      const uv = d.xz.div(d.y.max(.06)).mul(scale).add(TSL.vec2(.37, .61)).toVar();
+      const density = TSL.texture(cloudMap, uv).r.toVar();
+      const facing = TSL.texture(cloudMap, uv.add(U.toSun.xz.mul(.025))).r;
+      const edge = density.sub(facing).mul(4).clamp(0, 1);
+      const threshold = mix(.72, .19, cloudCover).toVar();
+      const opacity = smoothstep(threshold, threshold.add(.14), density).mul(smoothstep(.04, .16, d.y)).mul(smoothstep(0, .12, cloudCover)).mul(strength);
+      // Thick interiors scatter less light; the edge facing the sun glows. Use
+      // the current sky and glow colours so dusk is warm and night stays dark.
+      const thick = smoothstep(threshold, threshold.add(.28), density);
+      const base = lum(U.horizon).mul(mix(1.55, .72, thick));
+      const silver = edge.mul(U.night.oneMinus()).mul(cloudCover.oneMinus()).mul(.9);
+      const cloud = vec3(base).add(vec3(lum(U.zenith)).mul(silver)).add(U.glow.mul(s.max(0).mul(.6).add(edge.mul(.8))));
+      c.assign(mix(c, cloud, opacity.clamp(0, 1)));
+    }
     return vec4(c, 0);
   })();
 
@@ -134,6 +206,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const set = (u, a, k = 1) => u.value.setRGB(a[0] * k, a[1] * k, a[2] * k), real = new THREE.Vector3();
   const light = {
     fill: new FillLight(), skyNode, airNode, skyAt, airTo, uniforms: U, moment: null,
+    ...(cloudMap ? { cloudLayerTexture: cloudMap } : {}),
     /** unit vector to the sun, at night to the moon: where the game puts its DirectionalLight */
     toLight: new THREE.Vector3(0, 1, 0),
     /** Film colour as the renderer's tone mapping: a soft shoulder that keeps the colours of daylight, and a light grade. */
@@ -147,11 +220,13 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       renderer.library.addToneMapping(tone, THREE.CustomToneMapping); renderer.toneMapping = THREE.CustomToneMapping; light.renderer = renderer;
     },
     /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies.
-     *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is. */
-    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1 }) {
-      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist });
+     *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is.
+     *  nightFill: override the night-only shadow fill multiplier for this frame. */
+    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1, nightFill = o.nightFill }) {
+      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist, nightFill });
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
+      if (cloudCover) cloudCover.value = clamp01(clouds);
       const open = 1 - clouds; set(U.disc, m.sun, 6 * open * smoothUp(-1.5, .5, el)); set(U.moonDisc, [.85, .9, 1], 1.4 * open * smoothUp(2, -8, el));
       U.beams.value = m.beams = smoothUp(-1, 3, el) * smoothUp(26, 11, el) * open; U.fillPower.value = fillPower; U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
@@ -271,5 +346,5 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
-P.parts.outdoor = '0.20.0';
+P.parts.outdoor = '0.24.0';
 })();

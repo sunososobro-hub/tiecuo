@@ -58,9 +58,10 @@ export default class MapLight {
 		this.table = createLightTable(OUTDOOR_KEYS);
 		this.takeTuning();
 		const params = new URLSearchParams(location.search);
-		// ?cloudlayer=0 restores the original sky without changing weather or ground lighting.
+		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
-			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0'
+			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0',
+			naturalStars: params.get('naturalstars') !== '0'
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;

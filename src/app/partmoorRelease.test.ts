@@ -20,12 +20,36 @@ test('one release for the whole map; no missing or mixed versions', () => {
 	expect(complete(local, {...online, draw: 2})).toBe(false);
 });
 
-test('all online parts fetched from the same pinned commit', async () => {
+const combined = (version: string): string => 'https://cdn.jsdelivr.net/combine/' +
+	['a', 'b'].map(name => 'gh/sunososobro-hub/partmoor@' + version + '/dist/' + name + '.js').join(',');
+
+test('manifest and cached release fetched concurrently, one immutable request per release', async () => {
 	const request = jest.fn(async (url: string): Promise<Response> =>
 		response(url.includes('versions.json') ? {tiecuo: sha} : url));
-	const result = await fetchRelease(local, request as unknown as typeof fetch, new AbortController().signal);
-	expect(result.version).toBe(sha);
-	expect(result.sources).toEqual(['a', 'b'].map(name => 'https://cdn.jsdelivr.net/gh/sunososobro-hub/partmoor@' + sha + '/dist/' + name + '.js'));
+	const result = await fetchRelease(local, request as unknown as typeof fetch, new AbortController().signal, sha);
+	expect(result).toEqual({version: sha, sources: [combined(sha)]});
+	expect(request.mock.calls.map(call => call[0])).toEqual([combined(sha), expect.stringContaining('versions.json')]);
+});
+
+test('a new manifest pin replaces the prefetched release, including rollback to built-in pin', async () => {
+	const request = jest.fn(async (url: string): Promise<Response> =>
+		response(url.includes('versions.json') ? {tiecuo: sha} : url));
+	expect(await fetchRelease(local, request as unknown as typeof fetch, new AbortController().signal))
+		.toEqual({version: sha, sources: [combined(sha)]});
+	expect(request.mock.calls.map(call => call[0])).toEqual([combined(Pin), expect.stringContaining('versions.json'), combined(sha)]);
+	const reset = (async (url: string): Promise<Response> =>
+		response(url.includes('versions.json') ? {default: null} : url)) as typeof fetch;
+	expect(await fetchRelease(local, reset, new AbortController().signal, sha))
+		.toEqual({version: Pin, sources: [combined(Pin)]});
+});
+
+test('manifest timeout still uses last validated release; immutable code request uses HTTP cache', async () => {
+	const request = jest.fn((url: string, _options: RequestInit): Promise<Response> =>
+		url.includes('versions.json') ? new Promise(() => undefined) : Promise.resolve(response(url)));
+	expect(await fetchRelease(local, request as unknown as typeof fetch, new AbortController().signal, sha, 10))
+		.toEqual({version: sha, sources: [combined(sha)]});
+	expect(request.mock.calls[0][1].cache).toBe('force-cache');
+	expect(request.mock.calls[1][1].signal.aborted).toBe(true);
 });
 
 test('online preferred; any failed file or missing export means whole local bundle', async () => {

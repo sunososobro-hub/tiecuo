@@ -2,7 +2,7 @@
 // any consumer evaluates; never swap functions while a player is driving or a frame is being drawn.
 import './sideways/turn';
 import './partmoorLocal';
-import {choosePartmoor, PartmoorBundle} from './partmoorRelease';
+import {choosePartmoor, PartmoorBundle, Pin} from './partmoorRelease';
 
 // Identical transform to webpack's bundled parts: safe-area and viewport units must follow the
 // rotated game on phones (#607), even when the original script is served from a CDN.
@@ -36,7 +36,16 @@ export function evaluateParts(sources: string[]): Promise<PartmoorBundle> {
 async function start(): Promise<void> {
 	const local = host.Partmoor;
 	const skip = new URLSearchParams(location.search).get('partmoor') === 'local';
-	const chosen = skip ? {bundle: local, source: 'local'} : await choosePartmoor(local, fetch.bind(globalThis), evaluateParts);
+	// An immutable URL previously validated by this game can be fetched immediately; the
+	// manifest still controls updates and rollbacks. Private mode/storage errors are harmless.
+	const key = 'partmoor-last-release';
+	let lastRelease = Pin;
+	try { lastRelease = localStorage.getItem(key) || Pin; } catch { /* storage unavailable */ }
+	const chosen = skip ? {bundle: local, source: 'local'} :
+		await choosePartmoor(local, fetch.bind(globalThis), evaluateParts, undefined, lastRelease);
+	if (chosen.source !== 'local') {
+		try { localStorage.setItem(key, chosen.source); } catch { /* storage unavailable */ }
+	}
 	host.Partmoor = chosen.bundle;
 	host.partmoorSource = chosen.source;
 	console.info('Partmoor source:', chosen.source);

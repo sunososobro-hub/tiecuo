@@ -17,11 +17,11 @@ import {LightKeys, Tuning} from "~/lib/game/tuning";
 const SunDistance = 1000;
 
 /**
- * The usual day (issue #473): a white overcast sky over darker ground, as a body camera shows it. Only by day, the night stays as it was.
+ * The usual day (issue #473): a white overcast sky. The ground and the shadows are as bright as before #473 (#484). Only by day, the night stays as it was.
  * clouds 0 to 1; the rest is times what partmoor gives: sky how bright it is, grey how much of its colour goes, fill the light in the
  * shadows that does not come from the sky, exposure of the picture
  */
-const Overcast = {clouds: 0.85, sky: 2.3, grey: 0.7, fill: 0.15, exposure: 0.78};
+const Overcast = {clouds: 0.85, sky: 1.8, grey: 0.7, fill: 1, exposure: 1};
 /** Height of the sun in degrees where the grey day starts to come and where it is all there */
 const DayFrom = -6;
 const DayFull = 4;

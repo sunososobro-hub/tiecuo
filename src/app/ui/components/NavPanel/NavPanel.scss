@@ -39,7 +39,10 @@
 		width: max-content;
 		// a phone held sideways has little height
 		max-height: calc(100vh - 80px);
+		// what the address bar leaves (#688)
+		max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 		overflow: hidden auto;
+		overscroll-behavior: contain;
 		touch-action: pan-y;
 		@extend %panel-bg;
 		@extend %panel-border;

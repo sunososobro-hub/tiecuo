@@ -36,7 +36,12 @@ const HereItem: React.FC<{onStreetView: () => void}> = ({onStreetView}) => {
 			<button onClick={(): void => {
 				copy(location.origin + location.pathname + location.search + hereHash(view));
 			}}>複製這裡的連結</button>
-			{note && <div role='status' className={styles.here__note}>{note}</div>}
+			{note && <div
+				role='status'
+				className={styles.here__note}
+				// under the last button: not seen in a short menu (#688)
+				ref={(element): void => element?.scrollIntoView({block: 'nearest'})}
+			>{note}</div>}
 		</>
 	);
 };

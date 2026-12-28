@@ -315,6 +315,108 @@ function moveSliders(): void {
 	}
 }
 
+/** The finger's way before it counts as a scroll, and what is left of a flick's speed after a sixtieth of a second */
+const ScrollSlop = 6;
+const Glide = 0.95;
+
+/** The nearest around what is touched that has more than it shows */
+const scrollerOf = (target: EventTarget): HTMLElement => {
+	for (let element = target as HTMLElement; element && element !== document.body; element = element.parentElement) {
+		if (element.scrollHeight > element.clientHeight && /auto|scroll/.test(getComputedStyle(element).overflowY)) {
+			return element;
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Browsers differ in which way a finger scrolls what has been turned, and some do not scroll it at all (#688):
+ * while the picture is turned the finger moves the list here, the same in every browser
+ */
+function moveScrollers(): void {
+	let drag: {box: HTMLElement; id: number; x: number; y: number; last: number; at: number; speed: number; isOn: boolean} = null;
+	let glide = 0;
+
+	document.addEventListener('touchstart', ({changedTouches, target, timeStamp}) => {
+		cancelAnimationFrame(glide);
+
+		const touch = changedTouches[0];
+		const box = turn && !drag ? scrollerOf(target) : null;
+
+		if (box) {
+			const {identifier: id, clientX: x, clientY: y} = touch;
+			drag = {box, id, x, y, last: y, at: timeStamp, speed: 0, isOn: false};
+		}
+	}, {capture: true, passive: true});
+
+	document.addEventListener('touchmove', e => {
+		const touch = drag && Array.from(e.changedTouches).find(({identifier}) => identifier === drag.id);
+
+		if (!touch) {
+			return;
+		}
+
+		const {clientX, clientY} = touch;
+
+		if (!drag.isOn) {
+			const across = Math.abs(clientX - drag.x);
+			const along = Math.abs(clientY - drag.y);
+
+			// across a slider it is the slider's
+			if ((e.target as HTMLInputElement).type === 'range' && across >= along && across > 0) {
+				drag = null;
+				return;
+			}
+
+			drag.isOn = along >= ScrollSlop;
+		}
+
+		// from the first move on, or the browser starts to scroll its own way
+		if (e.cancelable) {
+			e.preventDefault();
+		}
+
+		if (drag.isOn) {
+			const way = drag.last - clientY;
+			drag.box.scrollTop += way;
+			drag.speed = way / Math.max(1, e.timeStamp - drag.at);
+			drag.last = clientY;
+			drag.at = e.timeStamp;
+		}
+	}, {capture: true, passive: false});
+
+	const end = ({changedTouches, timeStamp}: TouchEvent): void => {
+		if (!drag || !Array.from(changedTouches).some(({identifier}) => identifier === drag.id)) {
+			return;
+		}
+
+		const {box, isOn, at} = drag;
+		// pixels in a sixtieth of a second; a finger that rested first flicks nothing
+		let speed = isOn && timeStamp - at < 80 ? drag.speed * 16 : 0;
+		let top = box.scrollTop;
+
+		drag = null;
+
+		const step = (): void => {
+			top += speed;
+			box.scrollTop = top;
+			speed *= Glide;
+
+			if (Math.abs(speed) > 0.5 && Math.abs(box.scrollTop - top) < 1) {
+				glide = requestAnimationFrame(step);
+			}
+		};
+
+		if (speed) {
+			glide = requestAnimationFrame(step);
+		}
+	};
+
+	document.addEventListener('touchend', end, true);
+	document.addEventListener('touchcancel', end, true);
+}
+
 function start(): void {
 	try {
 		const kept = localStorage.getItem(SideKey);
@@ -352,6 +454,7 @@ function start(): void {
 	new MutationObserver(turnAllStyles).observe(document.head, {childList: true});
 	document.head.addEventListener('load', turnAllStyles, true);
 	moveSliders();
+	moveScrollers();
 	followHand();
 }
 

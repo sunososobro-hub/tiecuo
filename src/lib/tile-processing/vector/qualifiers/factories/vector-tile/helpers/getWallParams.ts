@@ -29,6 +29,11 @@ const lookup: Record<string, {
 		type: 'concrete',
 		defaultHeight: 3
 	},
+	// A low parapet: at the 3 m of a wall one can not see the sea from the quay (#655)
+	seawall: {
+		type: 'concrete',
+		defaultHeight: 1
+	},
 };
 
 export default function getWallParams(tags: VectorTile.FeatureTags): {

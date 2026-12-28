@@ -20,6 +20,14 @@ export interface Wall {
 	thing?: {buffer: Float32Array; at: number};
 	/** The building of the map it belongs to: hidden ones are drawn in another tile, or hollow */
 	owner?: number;
+	/** Only in the way of feet between these heights */
+	from?: number;
+	to?: number;
+	/**
+	 * The outside of a townhouse made of parts: its key. Houses in a row overlap a little, and inside one house the
+	 * outside of the next is neither seen nor felt
+	 */
+	outside?: string;
 }
 
 /** A triangle seen from above, with the height of each corner, and the building it belongs to */

@@ -47,6 +47,8 @@ const MaxDropDistance = 20000;
 const BodyRadius = 0.4;
 // Room around the third person camera
 const CameraRadius = 0.2;
+/** How fast the camera goes down behind somebody who starts up the stairs, per second */
+const ClimbRate = 4;
 // Waking up at home: a moment for the houses around to be opened, then farther places are tried
 const HomeSettleWait = 0.5;
 // Given up and stood outdoors after this long of looking (seconds) and this many tries: one slow frame is not a search.
@@ -81,11 +83,15 @@ export interface Ride {
 	scale: number;
 	/** Other vehicles in the way. Walls are asked for here */
 	depth: Depth;
+	/** The engine is full of water (#699): it rolls out, and there is nothing left but to get out */
+	isStalled?: boolean;
 }
 
 // The camera comes back behind the vehicle this long after it was last turned, and this fast
 const LookBackDelay = 1.5;
 const LookBackRate = 3;
+/** 估：how fast water stops a vehicle, 1/s */
+const WaterDrag = 3;
 const RidePitch = MathUtils.toRad(12);
 /** Through one's own eyes the picture gets wider by this share of what it does from behind, and upright phones see tall already */
 const OwnEyesWide = 0.5;
@@ -175,13 +181,15 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isGroundMissing: boolean = false;
 	/** Told once when the landing is over: whether the person stands there */
 	private onLanded: (isStanding: boolean) => void = null;
-	/** Water around the landing, where nobody is put down */
+	/** Water around the landing by the raw map, for the tiles that are not loaded yet */
 	private isLandingWater: (x: number, z: number) => boolean = null;
 	/** Seen from behind the shoulder; V looks through the person's own eyes */
 	public isThirdPerson: boolean = true;
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** How steep the steps ahead are, eased: the camera must not jump at the foot of the stairs */
+	private climb: number = 0;
 	/** 1 behind the shoulder, 0 through the eyes; glides over ViewSwitchSeconds when the view switches */
 	private viewBlend: number = 1;
 	/** Hides the loading world until the person stands at home */
@@ -413,11 +421,19 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.thrown = null;
 		this.removeBoom();
-		// walls push from there in the next step
-		this.camera.position.set(x, y + StandingEyeHeight, z);
+		// walls push from there in the next step, and nobody is left in deep water
+		const spot = this.getOutOfWater(x, z);
+		const ground = spot.x === x && spot.z === z ? y : this.getGroundHeight(spot.x, spot.z) ?? y;
+		this.camera.position.set(spot.x, ground + StandingEyeHeight, spot.z);
 		this.eyeHeight = StandingEyeHeight;
 		this.floorLift = 0;
 		this.velocity.set(0, 0, 0);
+	}
+
+	/** The place itself, or the nearest bank when it is in deep water */
+	public getOutOfWater(x: number, z: number): {x: number; z: number} {
+		return this.collision.isDeep(x, z) &&
+			this.collision.findOutdoors(x, z, (px, pz) => this.getGroundHeight(px, pz), BodyRadius) || {x, z};
 	}
 
 	private updateThrown(deltaTime: number): void {
@@ -489,7 +505,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			steer: MathUtils.clamp(keys.steer + this.pads.steer, -1, 1),
 			handbrake: keys.handbrake || this.pads.handbrake
 		} : keys;
-		const input = getSlideInput(driven, state);
+		const input = getSlideInput(this.ride.isStalled ? {...driven, throttle: 0, handbrake: false} : driven, state);
+
+		if (this.ride.isStalled) {
+			const left = Math.exp(-WaterDrag * deltaTime);
+			state.speed *= left;
+			state.slide = (state.slide ?? 0) * left;
+		}
+
 
 		this.removeBoom();
 		const under = this.getGroundHeight(state.x, state.z) ?? 0;
@@ -706,7 +729,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const eye = this.camera.position;
 		const feet = eye.y - this.eyeHeight;
 		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
-		const boom = getBoom(eye, this.yaw, this.pitch, (x, y, z) => {
+		const climb = this.collision.getClimb(eye.x, eye.z, feet, this.yaw);
+
+		this.climb = MathUtils.lerp(this.climb, climb, 1 - Math.exp(-ClimbRate * deltaTime));
+
+		const isBlockedInside = this.collision.getIndoorView(eye.x, eye.z, eye.y, CameraRadius);
+		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
 			const ground = this.getGroundHeight(x, z);
 
 			if (ground !== null && y < ground + CameraRadius) {
@@ -722,7 +750,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const pushed = this.collision.push(x, z, feet, CameraRadius);
 
 			return Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
-		}, (ceiling === null ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime);
+		}), (ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;
@@ -772,7 +800,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Puts the person on the ground at this point, or next to the house that is there */
 	private standAt(x: number, z: number): boolean {
 		const spot = this.collision.findOutdoors(x, z, (px, pz) => (
-			this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
+			!this.collision.isLoaded(px, pz) && this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
 		), BodyRadius);
 
 		if (!spot) {
@@ -1217,7 +1245,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const feet = this.camera.position.y - this.eyeHeight;
 
 		for (let i = 0; i < steps; i++) {
-			const {x, z} = this.collision.push(
+			const {x, z} = this.collision.pushOnFoot(
+				this.camera.position,
 				this.camera.position.x + this.velocity.x * deltaTime / steps,
 				this.camera.position.z + this.velocity.z * deltaTime / steps,
 				feet,

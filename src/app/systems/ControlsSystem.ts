@@ -30,6 +30,7 @@ const MinMapStartPitch = MathUtils.toRad(35);
 const ClickSlop = 5;
 // A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
 const MaxStreetLinkDistance = 100;
+import {isThreeEngine} from "~/app/three/engineChoice";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
@@ -134,7 +135,7 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize);
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision);
 		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
@@ -341,6 +342,11 @@ export default class ControlsSystem extends System {
 		return this.walkState === 'walking' ? this.freeNavigator.eye : this.camera.position;
 	}
 
+	/** How high the walking person's feet are, or null when not on foot */
+	public get feetHeight(): number | null {
+		return this.walkState === 'walking' ? this.freeNavigator.feetHeight : null;
+	}
+
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
 		if (this.thrown) {
@@ -405,7 +411,9 @@ export default class ControlsSystem extends System {
 	}
 
 	public getOut(x: number, z: number): void {
-		this.freeNavigator.getOut(x, z);
+		const spot = this.freeNavigator.getOutOfWater(x, z);
+
+		this.freeNavigator.getOut(spot.x, spot.z);
 	}
 
 	/** Where the walking person looks, in radians: positive is down */

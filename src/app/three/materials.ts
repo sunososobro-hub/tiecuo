@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
-	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, property, renderGroup, screenCoordinate, select, sin, smoothstep,
+	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
 } from 'three/tsl';
@@ -40,6 +40,9 @@ const FringeMeters = 20;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
 
+/** How far the side of the house next door may stick into a room, in map units */
+const NextDoorReach = 0.36;
+
 /** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
 export interface ViewUniforms {
 	camera: any;
@@ -58,6 +61,15 @@ export interface ViewUniforms {
 	/** Points to the sun */
 	sun: any;
 	ringOrigins: any;
+	/** The townhouse that the camera is in, so that the walls next door do not stick into it. See `getNextDoor` */
+	room: {
+		/** x, z of the middle of the front, then the way it faces */
+		place: any;
+		/** Half its width between the walls, 0 for none; how deep it is; where the ground floor and the floors above start behind the front */
+		size: any;
+		/** Its lowest and its highest point, and where the ground floor ends */
+		height: any;
+	};
 }
 
 export function createViewUniforms(ringCount: number): ViewUniforms {
@@ -74,7 +86,11 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
-		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup)
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
+		room: {
+			place: uniform(new THREE.Vector4()).setGroup(renderGroup), size: uniform(new THREE.Vector4()).setGroup(renderGroup),
+			height: uniform(new THREE.Vector3()).setGroup(renderGroup)
+		}
 	};
 }
 
@@ -408,6 +424,7 @@ export default class MapMaterials {
 		const packed = attribute('normalId', 'vec4');
 		const paint = attribute('paint', 'vec4');
 		const place = uv();
+		const isNextDoor = this.getNextDoor();
 		const layers = tableNode(houses.table).element(int(varying(packed.w).mul(255).round())).toVar();
 		const picture = (layer: any): any => texture(houses.texture, place).depth(int(layer.round()));
 		// Close by, the walls that have sharper pictures show those
@@ -424,6 +441,8 @@ export default class MapMaterials {
 		// were drawn around the player (#363)
 		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
 		material.colorNode = Fn(() => {
+			Discard(isNextDoor);
+
 			const color = seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z));
 
 			return vec4(toLinear(color.mul(getWallGrime(place, glass))).mul(mix(1, 0.4, glass)), 1);
@@ -726,6 +745,22 @@ export default class MapMaterials {
 		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal);
 	}
 
+	/**
+	 * Is this a piece of the house next door? Houses in a row overlap by some centimeters, and a wall of the one stood
+	 * in the rooms of the other: along the side walls of the house that the camera is in, nothing but its own rooms is drawn
+	 */
+	private getNextDoor(): any {
+		const {place, size, height} = this.view.room;
+		const from = positionWorld.xz.sub(place.xy);
+		const across = from.x.mul(place.w).sub(from.y.mul(place.z)).abs();
+		const behind = from.x.mul(place.z).add(from.y.mul(place.w)).negate();
+		const front = select(positionWorld.y.lessThan(height.z), size.z, size.w);
+
+		return size.x.greaterThan(0).and(across.lessThan(size.x)).and(across.greaterThan(size.x.sub(NextDoorReach)))
+			.and(behind.greaterThan(front)).and(behind.lessThan(size.y))
+			.and(positionWorld.y.greaterThan(height.x)).and(positionWorld.y.lessThan(height.y));
+	}
+
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
 	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
@@ -776,6 +811,11 @@ export default class MapMaterials {
 			}
 
 			Discard(color.a.lessThan(0.5));
+
+			// Furniture has pictures of its own, and stands along those walls
+			if (!picture) {
+				Discard(this.getNextDoor());
+			}
 
 			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();

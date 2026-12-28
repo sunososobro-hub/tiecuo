@@ -72,4 +72,6 @@ export default interface Tile3DBuffers {
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */
 	forestRoom: Uint8Array | null;
+	/** See `waterMap.ts` */
+	water: Uint8Array | null;
 }

@@ -5,8 +5,12 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import Upstairs, {setRoom} from "~/app/three/upstairs";
+import getStoreyShells from "~/app/world/interiors/houseShells";
 import buildRoom, {joinSurfaces, RoomModels, PackedRoom, Surface, SurfaceName} from "~/app/three/roomMesh";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
+import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
+import type {House} from "~/app/world/interiors/housePlan";
 
 // What one sees inside the opened ground floors (#194): walls, floor and ceiling with pictures from the model
 // library, and its windows, door frames, skirting boards and lamps. The rooms light themselves: the sun and the sky do
@@ -22,7 +26,11 @@ const ModelFiles: Record<keyof RoomModels, string> = {
 	skirting: `${Parts}interior/skirting.glb`,
 	doorFrame: `${Parts}interior/door_frame.glb`,
 	window: `${Parts}windows/window_half.glb`,
-	lamp: 'styles/modern/realistic/lighting/tube_lamp.glb'
+	lamp: 'styles/modern/realistic/lighting/tube_lamp.glb',
+	stairs: `${Parts}interior/stairs.glb`,
+	stairRail: `${Parts}interior/stair_rail.glb`,
+	floorRail: `${Parts}interior/floor_rail.glb`,
+	railPost: `${Parts}interior/rail_post.glb`
 };
 /** A library that did not answer is asked again after this long */
 const RetrySeconds = 30;
@@ -126,7 +134,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		samples.children.forEach(letGo);
 	}
 
-	function clear(entry: Rooms): void {
+	function clear(entry: Pick<Rooms, 'group' | 'meshes'>): void {
 		for (const mesh of entry.meshes) {
 			entry.group.remove(mesh);
 			letGo(mesh);
@@ -135,7 +143,22 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		entry.meshes = [];
 	}
 
-	const getShells = (tile: Tile): RoomShell[] => tile.interiors.map(i => i.shell).filter(Boolean);
+	/** Asked in every frame, and the same house has to give the same shells */
+	const groundShells: WeakMap<House, RoomShell[]> = new WeakMap();
+
+	function getGroundShells({house, shell}: OpenedBuilding): RoomShell[] {
+		if (!house) {
+			return shell ? [shell] : [];
+		}
+
+		if (!groundShells.has(house)) {
+			groundShells.set(house, getStoreyShells(house, 0));
+		}
+
+		return groundShells.get(house);
+	}
+
+	const getShells = (tile: Tile): RoomShell[] => tile.interiors.flatMap(getGroundShells);
 	const isShown = (shells: RoomShell[], entry: Rooms): boolean => (
 		shells.length === entry.shells.length && shells.every((shell, i) => shell === entry.shells[i])
 	);
@@ -148,11 +171,8 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		return getShells(tile).filter(shell => !built.has(shell)).sort((a, b) => getDistance(a) - getDistance(b))[0];
 	}
 
-	function show(entry: Rooms, shells: RoomShell[]): void {
-		const rooms = shells.map(shell => built.get(shell));
-
-		clear(entry);
-		entry.shells = shells;
+	function addRooms(group: any, rooms: PackedRoom[]): any[] {
+		const meshes: any[] = [];
 
 		for (const name of Object.keys(materials) as SurfaceName[]) {
 			const surface = joinSurfaces(rooms, name);
@@ -160,11 +180,19 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			if (surface.position.length) {
 				const mesh = createMesh(surface, materials[name]);
 
-				entry.group.add(mesh);
+				group.add(mesh);
 				mesh.updateMatrixWorld(true);
-				entry.meshes.push(mesh);
+				meshes.push(mesh);
 			}
 		}
+
+		return meshes;
+	}
+
+	function show(entry: Rooms, shells: RoomShell[]): void {
+		clear(entry);
+		entry.shells = shells;
+		entry.meshes = addRooms(entry.group, shells.map(shell => built.get(shell)));
 	}
 
 	/** Among the work of the frames, one room after the other. More doors may open meanwhile */
@@ -186,6 +214,22 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		entry.isBuilding = false;
 	}
 
+	/** The floors above, one room after the other too. They are put into the picture floor by floor */
+	const upstairs = new Upstairs({
+		build: (key, tile, shells, done) => context.work.add(function *(): Generator<void> {
+			const rooms: PackedRoom[] = [];
+
+			for (const shell of shells) {
+				rooms.push(yield* buildRoom(shell, library.models));
+				yield;
+			}
+
+			done(addRooms(groups.get(tile).group, rooms));
+		}, {key}),
+		drop: key => context.work.drop(key),
+		remove: (tile, meshes) => clear({group: groups.get(tile).group, meshes})
+	});
+
 	return {
 		addTile(tile: Tile, group: any): void {
 			groups.set(tile, {group, meshes: [], shells: [], isBuilding: false});
@@ -194,6 +238,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			const entry = groups.get(tile);
 
 			if (entry) {
+				upstairs.removeTile(tile);
 				context.work.drop(entry);
 				clear(entry);
 				groups.delete(tile);
@@ -226,6 +271,14 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 				} else if (!isLoading && wait <= 0) {
 					load();
 				}
+			}
+
+			if (library) {
+				const {objects} = systemManager.getSystem(SceneSystem);
+				const {position} = objects.camera;
+
+				upstairs.update(objects.tiles.filter(tile => groups.has(tile)), position.x, position.z);
+				setRoom(view.room, objects.tiles, position, context.pivot);
 			}
 		}
 	};

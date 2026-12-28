@@ -2,8 +2,12 @@ import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
+import {isOnFloor, OpenedBuilding} from "../world/interiors/openBuilding";
 import loadFurniture, {FurniturePart} from "../world/interiors/loadFurniture";
 import MathUtils from "~/lib/math/MathUtils";
+
+/** From the front door, in map units */
+const UpstairsReach = 16;
 
 /** Puts the furniture of the opened buildings on the screen. A model is loaded when a room first needs it */
 export default class FurnitureSystem extends System {
@@ -35,6 +39,15 @@ export default class FurnitureSystem extends System {
 		}
 	}
 
+	/** The ground floor, and the floors above for whoever is close enough to climb there */
+	private getFurnished(interior: OpenedBuilding, x: number, z: number): Pick<OpenedBuilding, 'furniture' | 'floorHeight'>[] {
+		const {house, door} = interior;
+
+		return house && (Math.hypot(door.x - x, door.z - z) < UpstairsReach || isOnFloor(x, z, interior.floor)) ?
+			[interior, ...house.storeys.slice(1)] :
+			[interior];
+	}
+
 	public update(): void {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const originX = Math.round(camera.position.x);
@@ -42,7 +55,7 @@ export default class FurnitureSystem extends System {
 		const instances: Map<string, number[]> = new Map();
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight} of tile.interiors) {
+			for (const {furniture = [], floorHeight} of tile.interiors.flatMap(o => this.getFurnished(o, camera.position.x - tile.position.x, camera.position.z - tile.position.z))) {
 				for (const {model, x, z, heading} of furniture) {
 					const worldX = x + tile.position.x, worldZ = z + tile.position.z;
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(worldX, worldZ).lat);

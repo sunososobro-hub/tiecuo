@@ -17,8 +17,21 @@ const Ranges = {
 		awaySecondsPerDay: [3600, 60, 604800],
 		shambleSpeed: [0.75, 0.1, 4],
 		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
-		runnerShare: [0.5, 0, 1],
+		runnerShare: [0.3, 0, 1],
 		runSpeed: [5, 0.5, 8],
+		// the dead behind a phone's player (#712): how fast the held trigger turns round (radians a second), how far off it
+		// looks for one, half of what counts as in front (radians), how many metres closer a charging one counts
+		turnRate: [12, 1, 60],
+		turnReach: [25, 3, 60],
+		turnFront: [0.22, 0.02, 1.5],
+		chargeLead: [5, 0, 30],
+		// the red edge: always for one this near, for one heard or coming up to the far one, metres; how many at most
+		cueNear: [7, 0, 30],
+		cueFar: [18, 3, 60],
+		cueCount: [3, 0, 6],
+		// one round of a burst drives one back this far, metres, and holds it this long, seconds
+		hitPush: [0.18, 0, 1],
+		hitStop: [0.6, 0, 3],
 		sightDay: [14, 1, 60],
 		sightNight: [7, 1, 60],
 		lightReach: [60, 0, 300],
@@ -150,7 +163,7 @@ const MaterialRanges = {
 	hands: Rough
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

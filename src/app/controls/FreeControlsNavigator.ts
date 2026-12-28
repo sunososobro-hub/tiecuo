@@ -893,8 +893,22 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		promise?.catch?.((): void => undefined);
 	}
 
+	/** Radians a finger has turned the eyes since this was last asked (#712) */
+	private fingerTurned: number = 0;
+
+	public takeFingerTurn(): number {
+		const turned = this.fingerTurned;
+		this.fingerTurned = 0;
+
+		return turned;
+	}
+
 	private look(dx: number, dy: number, sensitivity: number): void {
 		const turn = sensitivity * getAimTurn(this.aim);
+
+		if (sensitivity === TouchSensitivity) {
+			this.fingerTurned += Math.hypot(dx, dy) * turn;
+		}
 
 		this.yaw += dx * turn;
 		this.pitch += dy * turn;
@@ -904,6 +918,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public dragView(dx: number, dy: number): void {
 		if (this.isEnabled) {
 			this.look(dx, dy, TouchSensitivity);
+		}
+	}
+
+	/** Turns the eyes by itself, radians: to the right and down (#712) */
+	public turnView(right: number, down: number): void {
+		if (this.isEnabled) {
+			this.yaw += right;
+			this.pitch += down;
 		}
 	}
 

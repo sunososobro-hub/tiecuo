@@ -77,6 +77,8 @@ import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../l
 import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {getFireOnly} from "../phoneChoice";
+import ThreatEdge from "../world/story/ThreatEdge";
+import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import {armBone} from "../world/people/armWear";
@@ -167,6 +169,11 @@ const AimSlack = 0.1;
 const TouchSlack = 0.03;
 /** 手機按住射這麼久才開始瞄準，秒：點一下不會一拉一放 */
 const TouchAimAfter = 0.12;
+/** 估：手指轉超過這麼多弧度才算自己在拖；拖過之後這麼多秒不自動轉 */
+const FingerTurn = 0.012;
+const FingerHold = 0.6;
+/** Seconds one stays pointed at after it was heard (#712) */
+const HeardFor = 1.5;
 /** Set once the first game's lesson has been done or skipped (#575) */
 const LessonKey = 'lesson';
 /** 估：衝鋒槍一發最多穿過幾隻、打多遠（公尺）；打中和沒打中各多引來幾隻 */
@@ -961,6 +968,14 @@ export default class PeopleSystem extends System {
 		});
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		controls.playVoices(calls, scale);
+
+		for (const call of calls) {
+			const dead = this.outbreak.herd.find(other => other.x === call.x && other.z === call.z);
+
+			if (dead) {
+				this.heard.set(dead, HeardFor);
+			}
+		}
 		controls.setStrain(isDead(this.survivor) ? null : {
 			chased: this.outbreak.herd.some(dead => dead.goal && Math.hypot(dead.x - x, dead.z - z) < ChasedWithin * scale),
 			hurt: this.health.wound !== 'none' || this.grapple.body.hp < 1,
@@ -1147,8 +1162,75 @@ export default class PeopleSystem extends System {
 		return this.reload !== null;
 	}
 
+	private isFireDown: boolean = false;
+	/** The one the held trigger is turning to, and seconds the finger still has the say */
+	private turnTo: Dead = null;
+	private fingerHold: number = 0;
+	private readonly threatEdge = new ThreatEdge();
+	private heard: Map<Dead, number> = new Map();
+
+	/** On a phone the held trigger turns round to the dead when none stands in front (#712) */
+	private updateAutoTurn(x: number, z: number, scale: number, seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const finger = controls.takeFingerTurn();
+		this.fingerHold = finger > FingerTurn ? FingerHold : Math.max(0, this.fingerHold - seconds);
+
+		if (!this.isTouch || !this.isFireDown || this.fingerHold > 0 || !isGun(this.held) || controls.walkState !== 'walking' ||
+			controls.isBusy || isDead(this.survivor) || isHeld(this.grapple)) {
+			this.turnTo = null;
+			return;
+		}
+
+		const eye = controls.personPosition;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const chestOf = (dead: Dead): number => {
+			const feet = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+
+			return feet === null ? null : feet + ChestHeight * scale;
+		};
+		const clear = (dead: Dead): boolean => {
+			const y = chestOf(dead);
+
+			return y !== null && !controls.collision.isFloorBetween(eye.x, eye.z, controls.feetHeight, dead.x, dead.z) &&
+				controls.collision.isClear(eye, {x: dead.x, y, z: dead.z});
+		};
+
+		if (!this.turnTo || !this.outbreak.herd.includes(this.turnTo) || !clear(this.turnTo)) {
+			this.turnTo = pickThreat(this.outbreak.herd, eye, controls.walkYaw, scale, clear);
+		}
+
+		const target = this.turnTo;
+
+		if (target) {
+			const down = Math.atan2(eye.y - chestOf(target), Math.hypot(target.x - eye.x, target.z - eye.z));
+			const yaw = Math.atan2(target.z - eye.z, target.x - eye.x);
+
+			controls.turnView(turnStep(controls.walkYaw, yaw, seconds), turnStep(controls.walkPitch, down, seconds));
+		}
+	}
+
+	/** Red at the edge towards those one cannot see (#712) */
+	private updateThreatEdge(x: number, z: number, scale: number, seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
+		const halfView = Math.atan(Math.tan(MathUtils.toRad(camera.effectiveFov) / 2) * camera.aspect);
+
+		for (const [dead, left] of this.heard) {
+			if (left > seconds) {
+				this.heard.set(dead, left - seconds);
+			} else {
+				this.heard.delete(dead);
+			}
+		}
+
+		this.threatEdge.show(!this.isTouch || controls.isBusy || isDead(this.survivor) ? [] :
+			findCues(this.outbreak.herd, {x, z}, controls.walkYaw, scale, halfView, dead => this.heard.has(dead)));
+	}
+
 	/** The trigger or the button, pressed or let go */
 	private press(isDown: boolean): void {
+		this.isFireDown = isDown;
+
 		if (!isDown) {
 			letGo(this.trigger);
 		} else if (isAutomatic(getHeld(this.arms, this.choice))) {
@@ -2171,7 +2253,9 @@ export default class PeopleSystem extends System {
 				this.lastHeld = this.held;
 				this.updateVoices(x, z, scale, step);
 				this.updateAim(step);
+				this.updateAutoTurn(x, z, scale, step);
 				this.updateBurst(x, z, scale, step);
+				this.updateThreatEdge(x, z, scale, step);
 				this.updateReload(step);
 				this.updateFight(x, z, scale);
 				this.updateLesson(x, z, scale, step);
@@ -2197,6 +2281,8 @@ export default class PeopleSystem extends System {
 				}
 			} else {
 				this.isAimHeld = false;
+				this.isFireDown = false;
+				this.threatEdge.show([]);
 				letGo(this.trigger);
 				this.updateAim(step);
 				this.view.hideStatus();
@@ -2260,6 +2346,7 @@ export default class PeopleSystem extends System {
 			this.offer = null;
 			this.view.hide();
 			this.lesson?.hud.hide();
+			this.threatEdge.show([]);
 		}
 
 		const all = this.objects.flatMap(motions => [...motions.Walk, ...motions.Idle]).concat(...this.maskedObjects.values(), ...this.deadObjects.flat(),

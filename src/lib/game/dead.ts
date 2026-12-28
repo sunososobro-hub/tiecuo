@@ -354,9 +354,8 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 	return best;
 }
 
-/** How far a blow drives one back, and one round of a burst, metres. 估 */
+/** How far a blow drives one back, metres. 估 */
 const BlowPush = 0.6;
-const BurstPush = 0.1;
 
 /** One blow, which also drives it back. True when it is down, and gone from the herd. A shot in the head fells at once */
 export function strikeDead(
@@ -364,13 +363,14 @@ export function strikeDead(
 ): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
-	// eleven a second: each one only shakes it
-	const push = weapon === 'smg' ? BurstPush : BlowPush;
+	// eleven a second: each one only a step back, but it gets no nearer (#712)
+	const isBurst = weapon === 'smg';
+	const push = isBurst ? Tuning.game.hitPush : BlowPush;
 
 	target.x += Math.sin(away) * push * scale;
 	target.z += Math.cos(away) * push * scale;
 	target.wait = StrikePause * 2;
-	target.stagger = Stagger;
+	target.stagger = isBurst ? Tuning.game.hitStop : Stagger;
 	target.hits++;
 
 	if (!isHeadShot && target.hits < BlowsToFell[weapon]) {

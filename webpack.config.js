@@ -85,6 +85,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest')},
+				// VenGame reads it to know the author owns this site; keep it while the game is listed
+				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},
 				// which parts the game uses and its numbers, read by the game and models.html
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},

@@ -47,6 +47,7 @@ import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
 import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, Views} from "~/app/three/views";
 import {installDrawParts} from "~/app/three/drawParts";
+import {allowAlike, installDrawAlike} from "~/app/three/drawAlike";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
@@ -311,6 +312,7 @@ export default class ThreeRenderSystem extends System {
 		await this.renderer.init();
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		installDrawAlike(this.renderer);
 		Partmoor.keepShaders(this.renderer);
 		Partmoor.sendChangedAttributes(this.renderer.backend);
 		Partmoor.sendChangedNumbers(this.renderer.backend);
@@ -1254,6 +1256,7 @@ export default class ThreeRenderSystem extends System {
 			);
 
 			mesh.name = name;
+			allowAlike(mesh);
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
 			const throwsShadow = !WithoutShadow.includes(name) && !Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow &&
@@ -1335,6 +1338,7 @@ export default class ThreeRenderSystem extends System {
 			entry.standModel = model;
 			entry.stand.name = `${name} stand`;
 			entry.stand.castShadow = true;
+			allowAlike(entry.stand);
 			entry.stand.userData.picture = entry.mesh.userData.picture;
 			entry.stand.frustumCulled = false;
 			entry.standSorted = null;

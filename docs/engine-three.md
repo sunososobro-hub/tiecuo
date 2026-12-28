@@ -34,6 +34,7 @@
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
 - **著色器編過就留著**（partmoor `keepshaders`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。**不要讓第一塊圖磚等著色器**：試過，慢手機上城鎮晚 5～8 秒才出現（`PROBE=tools/first-seen-probe.js EVAL='firstSeen()'` 看得到）。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
 - **只差貼圖就共用一份材質**（`ownPicture.ts`，#598）：每個材質各寫一次著色器文字，慢手機上一次 60～300 ms，一件 20 塊的家具就寫 20 次。貼圖改放在 `mesh.userData`，材質裡用 `ownPicture('名字', uv())` 取；家具、植物、人、車、手都是這樣。新貼圖還是要先 `warmup.prepare`。
+- **長得一樣的一起畫**（`drawAlike.ts`，只有 WebGPU，#598）：同一格、同一個鏡頭裡，材質、貼圖、矩陣、收不收影子、頂點排法都一樣的 mesh，只有第一個走 three.js 的整套流程，後面的只換頂點就畫，順序不變。新的 mesh 呼叫 `allowAlike(mesh)` 就加入；要省到，材質要共用、位置寫在實例裡而不是 `mesh.position`。`onBeforeRender` 照樣會叫，但**不要在裡面改材質的數字**：後面的用的是第一個的。看有幾次真的省到，數 `_geometries.updateForRender` 收到的 `leader`。
 - **有變才送**（partmoor `sendless`，#598）：three.js 對標成 `DynamicDrawUsage` 的資料每一遍都整份重傳，不管有沒有變；現在只看 `needsUpdate`，**改了陣列一定要設它**。著色器的數字一塊併成一次送，沒變的表不送。楊梅街上站著：每格 1,174 次、1.1 MB → 279 次、55 kB。
 - **共用材質的第二個 mesh 也要等**（#598）：第一個還在 `warmup.prepare` 時，第二個直接進場景，貼圖就會在那一格當場上傳；七種殭屍一起來，真手機頓了半秒。看誰在幀裡上傳：`PROBE=tools/texture-probe.js EVAL='textureTable()'`，`now … new` 就是。
 - **圖片在旁邊開**（partmoor `pictures`，接在 `world/openPicture.ts`，#598）：解圖、縮圖、讀回像素都會卡住主執行緒，連 `createImageBitmap` 縮已開好的圖也是。要縮的圖用 `openPicture`，要像素用 `readPicture`；瀏覽器不行才回主執行緒做。

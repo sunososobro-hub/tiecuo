@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {allowAlike} from "~/app/three/drawAlike";
 import letGo from "~/app/three/letGo";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem, {CarView} from "~/app/systems/StreetSystem";
@@ -45,6 +46,7 @@ class Copies {
 		for (const mesh of meshes) {
 			mesh.frustumCulled = false;
 			mesh.visible = false;
+			allowAlike(mesh);
 			this.parent.add(mesh);
 		}
 	}

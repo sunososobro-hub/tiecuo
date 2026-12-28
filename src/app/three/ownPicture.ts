@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {texture, uniform} from 'three/tsl';
+import {tellApart} from "~/app/three/drawAlike";
 
 /** Of a picture before a mesh has said which: the shader is written once, and these are part of its text */
 const blanks: Map<string, any> = new Map();
@@ -26,6 +27,8 @@ function getBlank(colorSpace: string): any {
  * @param isColor its colours are sRGB for the graphics card
  */
 export function ownPicture(name: string, place: any, isColor: boolean = false): any {
+	tellApart(name);
+
 	const node = texture(getBlank(isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace), place);
 
 	// two of them start with the same blank and are still two

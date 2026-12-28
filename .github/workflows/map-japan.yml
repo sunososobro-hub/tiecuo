@@ -58,8 +58,10 @@ jobs:
           printf 'area\n1\n %s %s\n %s %s\n %s %s\n %s %s\n %s %s\nEND\nEND\n' $w $s $e $s $e $n $w $n $w $s > area.poly
           osmium tags-filter area.osm.pbf wr/building wr/building:part -o drawn.osm.pbf
           osmium export drawn.osm.pbf --geometry-types=polygon -f geojsonseq -o drawn.geojsonseq
-          # footprints.py as for Taiwan, without its floor of a million buildings
-          PYTHONPATH=tools/map python3 -c "import footprints as f; f.MIN_COUNT = 0; f.main('area.osm.pbf', 'area.poly', 'drawn.geojsonseq', 'extra.osm.pbf')"
+          # footprints.py as for Taiwan, without its floor of a million buildings (it runs as it is loaded, so a changed copy)
+          sed 's/= 12, 1_000_000 /= 12, 0 /' tools/map/footprints.py > footprints-japan.py
+          grep -q '= 12, 0 ' footprints-japan.py
+          python3 footprints-japan.py area.osm.pbf area.poly drawn.geojsonseq extra.osm.pbf
           time=$(osmium fileinfo -g header.option.osmosis_replication_timestamp area.osm.pbf)
           osmium merge area.osm.pbf extra.osm.pbf --output-header="osmosis_replication_timestamp=$time" -o merged.osm.pbf
       - name: Cut

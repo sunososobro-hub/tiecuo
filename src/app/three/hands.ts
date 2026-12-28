@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
-import {atan, attribute, cos, float, length, materialRoughness, max, pow, texture, uniform, uv, vec3, vec4} from 'three/tsl';
+import {atan, attribute, cos, float, length, materialRoughness, max, pow, uniform, uv, vec3, vec4} from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import createCasings from "~/app/three/casings";
 import {toLinear} from "~/app/three/groundNodes";
 import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture} from "~/app/three/ownPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /** The view of the hands is their own, as in the old engine (handProjection.ts). Degrees */
@@ -45,6 +46,23 @@ export function createFlash(strength: any, turn: any): any {
 	return mesh;
 }
 
+/** By how rough they are. The pictures come with the meshes (`ownPicture.ts`): another gun needs no new shader */
+const materials: Map<number, any> = new Map();
+const handColor = vec4(toLinear(ownPicture('picture', uv()).rgb.mul(attribute('color', 'vec3'))), 1);
+const handRoughness = materialRoughness.mul(MaterialScale.hands.roughness).min(1);
+
+function getHandMaterial(roughness: number): any {
+	if (!materials.has(roughness)) {
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
+
+		material.colorNode = handColor;
+		material.roughnessNode = handRoughness;
+		materials.set(roughness, material);
+	}
+
+	return materials.get(roughness);
+}
+
 /** A piece of a hand or of what it holds, placed by its matrix */
 export function createHandMesh({object, roughness}: HandPart): any {
 	const {position, normal, uv: place, color, indices} = object.model;
@@ -61,13 +79,9 @@ export function createHandMesh({object, roughness}: HandPart): any {
 	picture.flipY = false;
 	picture.needsUpdate = true;
 
-	const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness});
+	const mesh = new THREE.Mesh(geometry, getHandMaterial(roughness));
 
-	material.colorNode = vec4(toLinear(texture(picture, uv()).rgb.mul(attribute('color', 'vec3'))), 1);
-	material.roughnessNode = materialRoughness.mul(MaterialScale.hands.roughness).min(1);
-
-	const mesh = new THREE.Mesh(geometry, material);
-
+	mesh.userData.picture = picture;
 	mesh.matrixAutoUpdate = false;
 	mesh.frustumCulled = false;
 

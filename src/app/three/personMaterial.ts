@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import {attribute, dFdx, dFdy, float, inverseSqrt, max, positionView, texture, uv, varying, vec3, vec4} from 'three/tsl';
+import {attribute, dFdx, dFdy, float, inverseSqrt, max, positionView, uv, varying, vec3, vec4} from 'three/tsl';
 import {toLinear} from "~/app/three/groundNodes";
 import {Costume} from "~/app/world/people/Cast";
 import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture} from "~/app/three/ownPicture";
 
 const open = (picture: ImageBitmap): any => {
 	const image = new THREE.Texture(picture);
@@ -30,13 +31,14 @@ function tilt(normal: any, tilted: any): any {
 	return u.mul(tilted.x.mul(scale)).sub(v.mul(tilted.y.mul(scale))).add(normal.mul(tilted.z)).normalize();
 }
 
-/** Colour, creases and shine of the people of #322. `normal`: of the bent body, in view space */
-export default function dressPerson(material: any, {picture, relief, surface}: Costume, normal: any): void {
-	const images = [picture, relief, surface].map(open);
-	const [color, bumps, rough] = images.map(image => texture(image, uv()));
+/** What a mesh in these clothes brings along in `userData`, for `ownPicture` */
+export function openCostume({picture, relief, surface}: Costume): Record<string, any> {
+	return {picture: open(picture), relief: open(relief), surface: open(surface)};
+}
 
-	// whoever throws the material away throws these away too
-	material.userData.images = images;
+/** Colour, creases and shine of the people of #322, whose pictures come with the mesh. `normal`: of the bent body, in view space */
+export default function dressPerson(material: any, normal: any): void {
+	const [color, bumps, rough] = ['picture', 'relief', 'surface'].map(name => ownPicture(name, uv()));
 
 	material.maskNode = color.a.greaterThan(0.4);
 	material.colorNode = vec4(toLinear(color.rgb).mul(varying(attribute('color', 'vec3'))), 1);

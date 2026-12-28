@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
-import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, texture, uniform, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
+import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, uniform, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
-import dressPerson from "~/app/three/personMaterial";
+import dressPerson, {openCostume} from "~/app/three/personMaterial";
 import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture} from "~/app/three/ownPicture";
 
 /** Most people in the picture at once */
 const MaxPeople = 96;
@@ -45,9 +46,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const poses = new THREE.DataTexture(data, Texels, MaxPeople, THREE.RGBAFormat, THREE.FloatType);
 	/** One for each level that somebody was seen in; the others are holes, which `flat` leaves out */
 	const groups: Map<Costume, Group[]> = new Map();
-	const materials: Map<ImageBitmap, any> = new Map();
-	/** For what lies on the skin: see-through at its edges */
-	const onSkin: Map<ImageBitmap, any> = new Map();
+	/** By what the shader has to do: the clothes come with the mesh (`ownPicture.ts`) */
+	const materials: Map<string, any> = new Map();
+	const pictures: Map<ImageBitmap, Record<string, any>> = new Map();
 	const holder = new THREE.Group();
 
 	const darkness = uniform(FootShadowBeside);
@@ -74,8 +75,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	poses.needsUpdate = true;
 	context.world.add(holder);
 
-	const createMaterial = (costume: Costume): any => {
-		const {picture, isOnSkin, relief} = costume;
+	const createMaterial = ({isOnSkin, relief}: Costume): any => {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.8});
 		const vNormal = varyingProperty('vec3', 'vPersonNormal');
 
@@ -104,24 +104,18 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.person.roughness).min(1);
 
 		if (relief) {
-			dressPerson(material, costume, material.normalNode);
+			dressPerson(material, material.normalNode);
 
 			return material;
 		}
 
-		const image = new THREE.Texture(picture);
-
-		image.flipY = false;
-		image.anisotropy = 4;
-		image.needsUpdate = true;
-
-		const color = texture(image, uv());
+		const color = ownPicture('picture', uv());
 
 		if (isOnSkin) {
 			material.transparent = true;
 			material.depthWrite = false;
 			material.opacityNode = color.a;
-			// blood is wet
+			// what lies on the skin is see-through at its edges, and blood is wet
 			material.roughness = 0.45;
 		} else {
 			// a mask and not Discard: the shadow of the hair has its holes too
@@ -133,16 +127,30 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		return material;
 	};
 
+	const openPlain = (picture: ImageBitmap): Record<string, any> => {
+		const image = new THREE.Texture(picture);
+
+		image.flipY = false;
+		image.anisotropy = 4;
+		image.needsUpdate = true;
+
+		return {picture: image};
+	};
+
 	const createGroup = (costume: Costume, source: PartmoorPerson['mesh']): Group => {
-		const {color, picture, isOnSkin} = costume;
+		const {color, picture, isOnSkin, relief} = costume;
 		const geometry = new THREE.InstancedBufferGeometry();
 		const rows = new THREE.InstancedBufferAttribute(new Float32Array(MaxPeople), 1);
 
-		const made = isOnSkin ? onSkin : materials;
-		const isNew = !made.has(picture);
+		const kind = relief ? 'dressed' : isOnSkin ? 'on skin' : 'plain';
+		const isNew = !pictures.has(picture) || !materials.has(kind);
 
-		if (isNew) {
-			made.set(picture, createMaterial(costume));
+		if (!pictures.has(picture)) {
+			pictures.set(picture, relief ? openCostume(costume) : openPlain(picture));
+		}
+
+		if (!materials.has(kind)) {
+			materials.set(kind, createMaterial(costume));
 		}
 
 		rows.setUsage(THREE.DynamicDrawUsage);
@@ -156,7 +164,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		geometry.setAttribute('row', rows);
 		geometry.instanceCount = 0;
 
-		const mesh = new THREE.Mesh(geometry, made.get(picture));
+		const mesh = new THREE.Mesh(geometry, materials.get(kind));
+
+		Object.assign(mesh.userData, pictures.get(picture));
 
 		mesh.frustumCulled = false;
 		mesh.castShadow = !isOnSkin;

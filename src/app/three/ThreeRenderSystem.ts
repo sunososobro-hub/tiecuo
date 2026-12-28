@@ -241,14 +241,13 @@ export default class ThreeRenderSystem extends System {
 	private readonly tileCorner: any = new THREE.Vector3();
 	private palette: any;
 	private paletteVersion: number = -1;
-	private readonly pictureMaterials: Map<ImageBitmap, any> = new Map();
-	private readonly wheelMaterials: Map<ImageBitmap, any> = new Map();
-	/** Leaves cut out of a picture, near and far */
-	private readonly foliageMaterials: Map<ImageBitmap, any>[] = [new Map(), new Map()];
+	/** Things from the library by what their shader has to do; those with a picture bring it along */
+	private readonly instanceMaterials: Map<string, any> = new Map();
+	private readonly instancePictures: Map<ImageBitmap, any> = new Map();
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
-	/** Their shaders are there */
-	private readonly readyMaterials: Set<any> = new Set();
+	/** Their shaders and pictures are there: a picture, or the material of what has none */
+	private readonly ready: Set<any> = new Set();
 	private readonly chosen = {x: Infinity, y: 0, z: 0, direction: new THREE.Vector3(), gathered: new THREE.Vector3(), time: 0, tiles: '', lens: ''};
 
 	public postInit(): void {
@@ -544,7 +543,7 @@ export default class ThreeRenderSystem extends System {
 
 		for (const mesh of meshes) {
 			mesh.visible = false;
-			this.readyMaterials.add(mesh.material);
+			this.ready.add(mesh.material);
 		}
 
 		this.shadowSamples.push(...meshes.filter(mesh => mesh.castShadow));
@@ -1260,7 +1259,9 @@ export default class ThreeRenderSystem extends System {
 			const throwsShadow = !WithoutShadow.includes(name) && !Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.noShadow &&
 				!(object instanceof GenericInstancedObject && !object.castsShadow);
 
-			const isNewMaterial = !this.readyMaterials.has(mesh.material);
+			mesh.userData.picture = this.getInstancePicture(object);
+
+			const isNew = !this.ready.has(this.getReadyKey(mesh));
 
 			const made: InstanceMesh = {
 				mesh, model: object.model, instances: null, structure, sorted: null, choice: 0, previous,
@@ -1271,8 +1272,8 @@ export default class ThreeRenderSystem extends System {
 			entry = made;
 			this.instances.set(object, entry);
 
-			// Of a person there is one mesh for each moment of a step: those that share a material are drawn at once
-			if (isNewMaterial) {
+			// Of a person there is one mesh for each moment of a step: those that share a picture are drawn at once
+			if (isNew) {
 				this.showWhenReady(object, entry);
 			} else {
 				this.show(entry);
@@ -1295,7 +1296,7 @@ export default class ThreeRenderSystem extends System {
 		const standModel = this.getStandModel(name, object);
 
 		// its shadow comes with it: before that its pictures would be sent in the middle of a frame
-		if (standModel && this.readyMaterials.has(entry.mesh.material)) {
+		if (standModel && this.ready.has(this.getReadyKey(entry.mesh))) {
 			this.updateStand(name, entry, standModel);
 		}
 	}
@@ -1334,6 +1335,7 @@ export default class ThreeRenderSystem extends System {
 			entry.standModel = model;
 			entry.stand.name = `${name} stand`;
 			entry.stand.castShadow = true;
+			entry.stand.userData.picture = entry.mesh.userData.picture;
 			entry.stand.frustumCulled = false;
 			entry.standSorted = null;
 			this.scene.add(entry.stand);
@@ -1360,7 +1362,7 @@ export default class ThreeRenderSystem extends System {
 			return;
 		}
 
-		this.readyMaterials.add(entry.mesh.material);
+		this.ready.add(this.getReadyKey(entry.mesh));
 		this.show(entry);
 	}
 
@@ -1427,18 +1429,26 @@ export default class ThreeRenderSystem extends System {
 		});
 	}
 
-	private getFoliageMaterial(picture: ImageBitmap, isFar: boolean): any {
-		const materials = this.foliageMaterials[isFar ? 1 : 0];
+	private getReadyKey({userData, material}: any): any {
+		return userData.picture ?? material;
+	}
 
-		if (!materials.has(picture)) {
+	private getInstancePicture(object: InstancedObject): any {
+		const picture = object instanceof GenericInstancedObject ? object.picture : null;
+
+		if (!picture) {
+			return null;
+		}
+
+		if (!this.instancePictures.has(picture)) {
 			const texture = new THREE.Texture(picture);
 
 			texture.flipY = false;
 			texture.needsUpdate = true;
-			materials.set(picture, this.materials.createFoliage(texture, isFar));
+			this.instancePictures.set(picture, texture);
 		}
 
-		return materials.get(picture);
+		return this.instancePictures.get(picture);
 	}
 
 	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure, isOnWheels: boolean): any {
@@ -1450,25 +1460,14 @@ export default class ThreeRenderSystem extends System {
 			return this.materials.wire;
 		}
 
-		const picture = object instanceof GenericInstancedObject ? object.picture : null;
+		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
+		const key = foliage > 0 ? `foliage ${foliage}` : `${picture ? 'picture' : 'palette'} ${isOnWheels}`;
 
-		if (object instanceof GenericInstancedObject && object.foliage > 0) {
-			return this.getFoliageMaterial(object.picture, object.foliage === 2);
+		if (!this.instanceMaterials.has(key)) {
+			this.instanceMaterials.set(key, foliage > 0 ?
+				this.materials.createFoliage(foliage === 2) : this.materials.createInstance(picture !== null, isOnWheels));
 		}
 
-		const materials = isOnWheels ? this.wheelMaterials : this.pictureMaterials;
-
-		if (!materials.has(picture)) {
-			const texture = picture && new THREE.Texture(picture);
-
-			if (texture) {
-				texture.flipY = false;
-				texture.needsUpdate = true;
-			}
-
-			materials.set(picture, this.materials.createInstance(texture ?? undefined, isOnWheels));
-		}
-
-		return materials.get(picture);
+		return this.instanceMaterials.get(key);
 	}
 }

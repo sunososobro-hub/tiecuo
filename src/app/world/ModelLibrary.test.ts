@@ -58,7 +58,7 @@ describe('ModelLibrary', () => {
 	it('swaps a texture by its code (#467)', async () => {
 		serve({
 			'v/main.json': {files: {'base/a.webp': '3.webp', 'base/new.webp': '4.webp'}},
-			'v/tiecuo/config.json': {models: {}, assets: {wall: {file: 'base/new.webp', zh: '牆'}}}
+			'/config.json': {models: {}, assets: {wall: {file: 'base/new.webp', zh: '牆'}}}
 		});
 
 		library.connect();
@@ -73,7 +73,7 @@ describe('ModelLibrary', () => {
 		await library.loadModel('trafficLight');
 		await library.loadRemote('styles/b.bin');
 
-		expect(asked).toEqual([`${URL}v/main.json`, `${URL}v/tiecuo/config.json`, `${URL}o/1.glb`, `${URL}o/2.bin`]);
+		expect(asked).toEqual([`${URL}v/main.json`, '/config.json', `${URL}o/1.glb`, `${URL}o/2.bin`]);
 		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/3.webp`, '/textures/a.webp']);
 		expect(errors).not.toHaveBeenCalled();
 	});
@@ -116,7 +116,7 @@ describe('ModelLibrary', () => {
 	it('uses the file the list on R2 swaps in, and the usual one when that file is not there', async () => {
 		const swapped = serve({
 			'v/main.json': {files: {'styles/b.bin': 'old.bin', 'styles/new.bin': 'new.bin'}},
-			'v/tiecuo/config.json': {models: {thing: 'styles/new.bin'}}
+			'/config.json': {models: {thing: 'styles/new.bin'}}
 		});
 
 		library.connect();
@@ -137,7 +137,7 @@ describe('ModelLibrary', () => {
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			library = require('~/app/world/ModelLibrary').default;
 
-			const asked = serve({'v/main.json': {files: {...old, ...files}}, 'v/tiecuo/config.json': {models}});
+			const asked = serve({'v/main.json': {files: {...old, ...files}}, '/config.json': {models}});
 
 			library.connect();
 			await library.ready;
@@ -189,7 +189,7 @@ describe('ModelLibrary', () => {
 	it('takes size and sockets from the swapped model entry', async () => {
 		serve({
 			'v/main.json': {files: {'y.glb': 'y.glb'}},
-			'v/tiecuo/config.json': {models: {trafficLight: {path: 'y.glb', min: [-1, 0, -1], max: [1, 5, 1], sockets: {top: [[0, 5, 0, 0]]}}}}
+			'/config.json': {models: {trafficLight: {path: 'y.glb', min: [-1, 0, -1], max: [1, 5, 1], sockets: {top: [[0, 5, 0, 0]]}}}}
 		});
 
 		library.connect();
@@ -203,7 +203,7 @@ describe('ModelLibrary', () => {
 	it('swaps a sound by its code, and ignores the names and groups beside it', async () => {
 		const swapped = serve({
 			'v/main.json': {files: {'base/sfx/fight/fight_shot.wav': 'old.wav', 'base/sfx/new.wav': 'new.wav'}},
-			'v/tiecuo/config.json': {
+			'/config.json': {
 				models: {thing: 'styles/b.bin'},
 				groups: ['音效'],
 				info: {thing: {zh: '東西', group: '其他', sub: '其他'}},

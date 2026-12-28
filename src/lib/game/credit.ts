@@ -1,4 +1,4 @@
-// Who made the game, one line on the home page (#606). "credit" in meshmoor's games/tiecuo/config.json changes it without a deploy
+// Who made the game, one line on the home page (#606). "credit" in src/resources/config.json changes it
 export interface Credit {
 	name: string;
 	url: string;

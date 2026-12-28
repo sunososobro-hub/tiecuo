@@ -1,5 +1,5 @@
 // Which material a piece of ground gets (#460), in this order:
-// 1. its own, by OSM object ("way/123"), from "ground" in meshmoor games/tiecuo/config.json: live, no deploy
+// 1. its own, by OSM object ("way/123"), from "ground" in src/resources/config.json
 // 2. what its surface tag says: paving_stones, concrete or asphalt
 // 3. none of these: the shared usual material of its kind
 // All are pictures the map already has

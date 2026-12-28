@@ -58,6 +58,8 @@ export default class SceneSystem extends System {
 	public pivotDelta: Vec2 = new Vec2();
 	/** How far away houses turn into plain ones, of the usual distance: less on a slow graphics card */
 	public houseReach: number = 1;
+	/** The same for the detailed ones, with thousands of triangles each. Phones only */
+	public nearReach: number = 1;
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
 
@@ -286,7 +288,9 @@ export default class SceneSystem extends System {
 	): void {
 		const isShadow = camera !== this.objects.camera;
 		const {x, y, z} = this.objects.camera.position;
-		const reach = (distance: number): number => distance === HouseMidDistance ? distance * this.houseReach : distance;
+		const reach = (distance: number): number => distance * (
+			distance === HouseMidDistance ? this.houseReach : distance === HouseNearDistance ? this.nearReach : 1
+		);
 		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
 		const to = reach(range[1]);
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;

@@ -141,6 +141,7 @@ describe('picture quality', () => {
 			expect(level.shadowReach).toBeLessThan(better.shadowReach);
 			expect(level.houseReach).toBeLessThan(better.houseReach);
 			expect(level.smallestThing).toBeGreaterThan(better.smallestThing);
+			expect(level.nearReach).toBeLessThan(better.nearReach);
 			expect(level.furnitureReach).toBeLessThan(better.furnitureReach);
 			expect(level.mapReach).toBeLessThanOrEqual(better.mapReach);
 			expect(level.coarse).toBeGreaterThanOrEqual(better.coarse);

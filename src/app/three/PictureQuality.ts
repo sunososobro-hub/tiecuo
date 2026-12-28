@@ -19,6 +19,8 @@ export interface PictureLevel {
 	smallestThing: number;
 	/** How far away houses stop being drawn with their windows and eaves, and cars get simpler, of the usual distance */
 	houseReach: number;
+	/** Phones only: the same for townhouses and shops with all their details, as many triangles as a street has otherwise. No nearer than doors open (25 m) */
+	nearReach: number;
 	/** How many of the nearest people have feet that stay put and move in every frame */
 	people: number;
 	/** Share of the plants in the woods */
@@ -73,10 +75,10 @@ export function findSpared({code, card}: Load): Spared {
 
 /** From the best to the lightest. Their names are those of the setting, in the same order */
 export const PictureLevels: PictureLevel[] = [
-	{name: '最高', pixels: 1, shadowDivider: 1, shadowEvery: 1, shadowReach: 1, smallestThing: 0.0015, houseReach: 1, people: 8, forest: 1, grass: 1, coarse: 1, mapReach: 1, furnitureReach: 60},
-	{name: '高', pixels: 0.9, shadowDivider: 1, shadowEvery: 2, shadowReach: 0.7, smallestThing: 0.003, houseReach: 0.8, people: 6, forest: 0.85, grass: 0.8, coarse: 1, mapReach: 1, furnitureReach: 45},
-	{name: '中', pixels: 0.75, shadowDivider: 2, shadowEvery: 2, shadowReach: 0.4, smallestThing: 0.005, houseReach: 0.55, people: 4, forest: 0.65, grass: 0.55, coarse: 2, mapReach: 0.85, furnitureReach: 28},
-	{name: '低', pixels: 0.6, shadowDivider: 2, shadowEvery: 4, shadowReach: 0.2, smallestThing: 0.009, houseReach: 0.35, people: 2, forest: 0.45, grass: 0.3, coarse: 4, mapReach: 0.65, furnitureReach: 16}
+	{name: '最高', pixels: 1, shadowDivider: 1, shadowEvery: 1, shadowReach: 1, smallestThing: 0.0015, houseReach: 1, nearReach: 1, people: 8, forest: 1, grass: 1, coarse: 1, mapReach: 1, furnitureReach: 60},
+	{name: '高', pixels: 0.9, shadowDivider: 1, shadowEvery: 2, shadowReach: 0.7, smallestThing: 0.003, houseReach: 0.8, nearReach: 0.9, people: 6, forest: 0.85, grass: 0.8, coarse: 1, mapReach: 1, furnitureReach: 45},
+	{name: '中', pixels: 0.75, shadowDivider: 2, shadowEvery: 2, shadowReach: 0.4, smallestThing: 0.005, houseReach: 0.55, nearReach: 0.75, people: 4, forest: 0.65, grass: 0.55, coarse: 2, mapReach: 0.85, furnitureReach: 28},
+	{name: '低', pixels: 0.6, shadowDivider: 2, shadowEvery: 4, shadowReach: 0.2, smallestThing: 0.009, houseReach: 0.35, nearReach: 0.6, people: 2, forest: 0.45, grass: 0.3, coarse: 4, mapReach: 0.65, furnitureReach: 16}
 ];
 
 /** The start is slow everywhere: nothing is decided until the map has been quiet for so long, or at the latest after `StartTime`. Milliseconds */

@@ -631,7 +631,7 @@ export default class ThreeRenderSystem extends System {
 
 	/** All of it without new shaders: the maps change their size, not their number */
 	private applyQuality(): void {
-		const {houseReach, coarse, mapReach, furnitureReach} = this.quality.level;
+		const {houseReach, nearReach, coarse, mapReach, furnitureReach} = this.quality.level;
 
 		this.resize();
 		this.lensKey = '';
@@ -642,6 +642,7 @@ export default class ThreeRenderSystem extends System {
 
 		if (savesMemory) {
 			this.coarse = coarse;
+			this.systemManager.getSystem(SceneSystem).nearReach = nearReach;
 			this.systemManager.getSystem(TileSystem).mapReach = mapReach;
 		}
 	}

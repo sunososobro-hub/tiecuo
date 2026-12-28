@@ -681,9 +681,9 @@ export default class StoreSystem extends System {
 
 	/** The detailed townhouses have many thousands of triangles each: only near ones are drawn with them, as SceneSystem does */
 	private isNear(house: CutHouse): boolean {
-		const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
+		const {nearReach, objects: {camera: {position: {x, z}}}} = this.systemManager.getSystem(SceneSystem);
 
-		return Math.hypot(house.x - x, house.z - z) < HouseNearDistance * house.scale;
+		return Math.hypot(house.x - x, house.z - z) < HouseNearDistance * nearReach * house.scale;
 	}
 
 	/** Gives back what puts the new houses in the place of the old ones, null when they are still right */

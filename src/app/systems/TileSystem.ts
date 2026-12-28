@@ -36,6 +36,8 @@ export default class TileSystem extends System {
 	private cameraFrustum: Frustum;
 	private objectsManager: TileObjectsSystem;
 	public enableTerrainHeight: boolean = true;
+	/** Of the usual distance, by picture quality. Phones only */
+	public mapReach: number = 1;
 
 	public postInit(): void {
 		this.objectsManager = this.systemManager.getSystem(TileObjectsSystem);
@@ -198,9 +200,10 @@ export default class TileSystem extends System {
 		if (
 			!this.cameraFrustum ||
 			this.cameraFrustum.fov !== camera.effectiveFov ||
+			this.cameraFrustum.far !== mapMeters * this.mapReach ||
 			this.cameraFrustum.aspect !== camera.aspect
 		) {
-			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, mapMeters);
+			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, mapMeters * this.mapReach);
 			this.cameraFrustum.updateViewSpaceVertices();
 		}
 

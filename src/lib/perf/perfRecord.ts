@@ -287,6 +287,17 @@ export default class PerfRecord {
 		return this.describe(this.total);
 	}
 
+	/** Of the last seconds only */
+	public recent(seconds: number): PerfStats {
+		const sum = createSum();
+
+		for (const one of this.seconds.slice(-seconds)) {
+			addSum(sum, one.sum);
+		}
+
+		return this.describe(sum);
+	}
+
 	private describe(sum: Sum): PerfStats {
 		const frames = sum.frames || 1;
 		const parts: Record<string, number> = {};

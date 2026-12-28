@@ -29,9 +29,10 @@
 - 面數多的模型用簡單的丟影子：`GenericInstancedObject.shadowModel`，或 LOD 設定的 `noShadow`。
 - 每格都變的 uniform 放 `ViewUniforms`，並 `.setGroup(renderGroup)`：一格寫一次。用預設的會每個 mesh 各寫一次。
 - **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
+- **自動調**（#598）：手機一開始就在「中」（好一點的）或「低」，順了再自己升；每換一個版本重新量。降級時看最近三秒是程式慢還是顯卡慢（`findSpared`），另一邊少降一級：顯卡管 `OfTheCard` 那幾欄（畫素、陰影圖大小、草、遠處貼地的東西），其他算程式的；瀏覽器不說顯卡時間就兩邊都降。`nearReach`、`mapReach`、`coarse`、`furnitureReach` 只有手機會用，電腦不變。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
-- **著色器編過就留著**（`keepShaders.ts`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
+- **著色器編過就留著**（`keepShaders.ts`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。**不要讓第一塊圖磚等著色器**：試過，慢手機上城鎮晚 5～8 秒才出現（`PROBE=tools/first-seen-probe.js EVAL='firstSeen()'` 看得到）。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
 - **有變才送**（`sendLess.ts`，#598）：three.js 對標成 `DynamicDrawUsage` 的資料每一遍都整份重傳，不管有沒有變；現在只看 `needsUpdate`，**改了陣列一定要設它**。著色器的數字一塊併成一次送，沒變的表不送。楊梅街上站著：每格 1,174 次、1.1 MB → 279 次、55 kB。
 - **圖片在旁邊開**（`world/pictureHelper.ts`，#598）：解圖、縮圖、讀回像素都會卡住主執行緒，連 `createImageBitmap` 縮已開好的圖也是。要縮的圖用 `openPicture`，要像素用 `readPicture`；瀏覽器不行才回主執行緒做。
 - **每格算位置的**用 `object.placeInstances(list)`，不要自己 `new Float32Array` 再 `setInstancesInterleavedBuffer`：跟上一格一樣就什麼都不做，不重排也不重送（#598）。

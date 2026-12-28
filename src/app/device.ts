@@ -17,7 +17,7 @@ export interface DeviceLimits {
 	/** Meters to the farthest tiles, and how many are kept, also behind the camera */
 	mapMeters: number;
 	mapTiles: number;
-	/** Picture quality to begin with, 0 the best (PictureQuality.ts) */
+	/** Picture quality to begin with, 0 the best (PictureQuality.ts). On the careful side: up it goes by itself when all is smooth (#598) */
 	firstQuality: number;
 	/** Pixels across the widest picture of a shop or a piece of furniture */
 	modelPicture: number;
@@ -39,8 +39,8 @@ export function classifyDevice({isPhone, memory, cores, largestPicture}: DeviceF
 
 /** A tile of Taipei takes some twelve megabytes and as much again on the graphics card */
 export const Limits: Record<DeviceClass, DeviceLimits> = {
-	weak: {mapMeters: 2000, mapTiles: 28, firstQuality: 2, modelPicture: 512, leafPicture: 1024},
-	medium: {mapMeters: 2500, mapTiles: 36, firstQuality: 1, modelPicture: 1024, leafPicture: 1024},
+	weak: {mapMeters: 2000, mapTiles: 28, firstQuality: 3, modelPicture: 512, leafPicture: 1024},
+	medium: {mapMeters: 2500, mapTiles: 36, firstQuality: 2, modelPicture: 1024, leafPicture: 1024},
 	// as it always was
 	computer: {mapMeters: 8000, mapTiles: 150, firstQuality: 0, modelPicture: Infinity, leafPicture: Infinity}
 };

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
 import Config from "~/app/Config";
+import {allowAlike} from "~/app/three/drawAlike";
 import {savesMemory} from "~/app/three/engineChoice";
 import Places, {getPageSize} from "~/app/three/Places";
 import {Nobody, VertexArrays} from "~/app/three/vertexPacking";
@@ -272,6 +273,7 @@ export default class TilePages {
 		const mesh = new THREE.Mesh(geometry, material);
 
 		mesh.name = meshName;
+		allowAlike(mesh);
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
 		mesh.receiveShadow = true;

@@ -27,6 +27,7 @@ import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
@@ -272,7 +273,7 @@ export default class MapMaterials {
 		this.groundTable = tableNode(pictures.ground.table);
 		this.terrain = this.createTerrain();
 		this.house = this.createHouse();
-		this.townhouse = this.createInstance(undefined, false, true);
+		this.townhouse = this.createInstance(false, false, true);
 		this.surface = this.createOnGround('surface');
 		this.road = this.createOnGround('road');
 		this.water = this.createOnGround('water');
@@ -783,12 +784,12 @@ export default class MapMaterials {
 	}
 
 	/**
-	 * @param picture a picture of its own; without one the shared palette is used
+	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
 	 * @param isTownhouse the palette models of HouseModels, at all three distances
 	 */
-	public createInstance(picture?: any, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
-		const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
+	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
+		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
 		this.placeInstance(material, isOnWheels);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
@@ -797,7 +798,7 @@ export default class MapMaterials {
 			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
 			const normal = attribute('normal', 'vec3').abs();
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
-			const color = texture(picture ?? this.palette, place).toVar();
+			const color = (hasPicture ? ownPicture('picture', place) : texture(this.palette, place)).toVar();
 			const shade = this.getTileShade(wall);
 
 			if (isTownhouse) {
@@ -811,7 +812,7 @@ export default class MapMaterials {
 			Discard(color.a.lessThan(0.5));
 
 			// Furniture has pictures of its own, and stands along those walls
-			if (!picture) {
+			if (!hasPicture) {
 				Discard(this.getNextDoor());
 			}
 
@@ -823,13 +824,13 @@ export default class MapMaterials {
 
 	/**
 	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
-	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other
+	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
 	 */
-	public createFoliage(picture: any, isFar: boolean): any {
+	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
-		const color = texture(picture, uv());
+		const color = ownPicture('picture', uv());
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
-		const texel = fwidth(uv().mul(vec2(picture.image.width, picture.image.height)));
+		const texel = fwidth(uv().mul(ownPictureSize('picture')));
 		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
 
 		this.placeInstance(material);

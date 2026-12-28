@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cross, dFdx, dFdy, faceDirection, float, fract, Fn, max, mix, positionGeometry, positionView,
-	positionViewDirection, pow, property, reflect, select, smoothstep, step, texture, uv, varying, vec2, vec3, vec4,
+	positionViewDirection, pow, property, reflect, select, smoothstep, step, uv, varying, vec2, vec3, vec4,
 	materialRoughness
 } from 'three/tsl';
 import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture} from "~/app/three/ownPicture";
 import {GLBGeometry, GLBMaterial} from "~/app/objects/models/parseGLB";
 import {AccentNames} from "~/app/world/street/carModels";
 import {linearToSRGB} from "~/app/objects/models/ModelPalette";
@@ -182,8 +183,8 @@ function getMirrored(sky: SkyUniforms, normal: any): any {
 /** Share of the light a clear surface throws back */
 const getGloss = (normal: any): any => pow(float(1).sub(normal.dot(positionViewDirection).clamp(0, 1)), 5).mul(0.96).add(0.04);
 
-/** Paint, plastic, chrome, rubber and lamps of a car */
-export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPictures): any {
+/** Paint, plastic, chrome, rubber and lamps of all cars. Each mesh brings its own `CarPictures` in `userData` (`ownPicture.ts`) */
+export function createSolidMaterial({sky, view}: ThreeContext): any {
 	const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide});
 	const normal = property('vec3', 'carNormal');
 	const roughness = property('float', 'carRoughness');
@@ -198,16 +199,16 @@ export function createSolidMaterial({sky, view}: ThreeContext, pictures: CarPict
 		const stuff = look.x.mul(255).round().toVar();
 		const is = (kind: Stuff): any => stuff.equal(kind);
 		const hasPicture = look.w.greaterThan(0.5).toVar();
-		const surface = texture(pictures.surface, uv()).toVar();
+		const surface = ownPicture('surface', uv()).toVar();
 		const own = select(is(Stuff.Paint), paint.rgb, select(is(Stuff.Accent), varying(attribute('accent', 'vec3')), toLinear(tone.rgb)));
-		const color = own.mul(select(hasPicture, texture(pictures.color, uv()).rgb, vec3(1))).toVar();
+		const color = own.mul(select(hasPicture, ownPicture('color', uv(), true).rgb, vec3(1))).toVar();
 		const open = select(hasPicture, surface.x, 1).toVar();
 
 		roughness.assign(select(hasPicture, surface.y, look.y).max(0.06).mul(MaterialScale.car.roughness).clamp(0.06, 1));
 		metalness.assign(select(hasPicture, surface.z, look.z).mul(MaterialScale.car.metalness).min(1));
 		normal.assign(base);
 		const strength = vec3(MaterialScale.car.normal, MaterialScale.car.normal, 1);
-		normal.assign(bend(base, select(hasPicture, texture(pictures.normal, uv()).xyz.mul(2).sub(1).mul(strength), vec3(0, 0, 1))));
+		normal.assign(bend(base, select(hasPicture, ownPicture('normal', uv()).xyz.mul(2).sub(1).mul(strength), vec3(0, 0, 1))));
 
 		// Nothing else in the picture mirrors yet (docs/engine-three.md, part 2): cars look like plaster without it
 		const shine = float(1).sub(roughness);

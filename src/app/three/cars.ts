@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {allowAlike} from "~/app/three/drawAlike";
 import letGo from "~/app/three/letGo";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem, {CarView} from "~/app/systems/StreetSystem";
@@ -45,6 +46,7 @@ class Copies {
 		for (const mesh of meshes) {
 			mesh.frustumCulled = false;
 			mesh.visible = false;
+			allowAlike(mesh);
 			this.parent.add(mesh);
 		}
 	}
@@ -96,14 +98,16 @@ class Piece extends Copies {
 		return this.meshes.length > 0;
 	}
 
-	public async load(context: ThreeContext, glass: any): Promise<void> {
+	public async load(context: ThreeContext, paint: any, glass: any): Promise<void> {
 		const model = await loadCarModel(this.name, this.level);
 		const pictures = await createCarPictures(model, isPhone() ? 1024 : 2048);
 
 		this.pictures = pictures;
 
 		const geometries = createCarGeometries(model, this.buffer);
-		const solid = new THREE.Mesh(geometries.solid, createSolidMaterial(context, pictures));
+		const solid = new THREE.Mesh(geometries.solid, paint);
+
+		Object.assign(solid.userData, pictures);
 
 		solid.castShadow = solid.receiveShadow = true;
 		const meshes = [solid, ...(geometries.glass ? [new THREE.Mesh(geometries.glass, glass)] : [])];
@@ -122,8 +126,6 @@ class Piece extends Copies {
 			letGo(mesh);
 		}
 
-		// the glass is everybody's
-		this.meshes[0]?.material.dispose();
 		Object.values(this.pictures ?? {}).forEach(picture => {
 			picture.dispose();
 			picture.image.close();
@@ -138,6 +140,7 @@ class Piece extends Copies {
  */
 class Cars implements ThreePart {
 	private readonly group: any = new THREE.Group();
+	private readonly paint: any;
 	private readonly glass: any;
 	private readonly undersides: Undersides;
 	private readonly sizes: any[] = CarKinds.map(({width, length}) => new THREE.Color(width + 0.3, length + 0.3, 0));
@@ -151,6 +154,7 @@ class Cars implements ThreePart {
 	private readonly limits: number[] = isPhone() ? [PhoneNearMeters, PhoneMidMeters] : [NearMeters, MidMeters];
 
 	public constructor(private readonly context: ThreeContext) {
+		this.paint = createSolidMaterial(context);
 		this.glass = createGlassMaterial(context);
 		this.undersides = new Undersides(this.group);
 		context.world.add(this.group);
@@ -281,7 +285,7 @@ class Cars implements ThreePart {
 
 			++this.loads;
 			this.wanted.delete(piece);
-			piece.load(this.context, this.glass)
+			piece.load(this.context, this.paint, this.glass)
 				.catch(e => {
 					console.warn(`No ${piece.name} at level ${piece.level}`, e);
 					setTimeout(() => this.wanted.add(piece), RetryAfter);

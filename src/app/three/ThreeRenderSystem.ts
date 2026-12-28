@@ -32,6 +32,7 @@ import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processi
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
+import {fujiAlpineShare} from "./fujiGroundRules";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
 import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
@@ -438,10 +439,14 @@ export default class ThreeRenderSystem extends System {
 			const height = (dx: number, dz: number): number => heights.getHeightGlobalInterpolated(x + dx, z + dz, true) ?? 0;
 			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
 			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
+			const usage = this.builtUp.getUsage(tile, north, east);
+			const camera = this.view.camera.value;
+			const alpine = fujiAlpineShare(x, z, height(0, 0), slope,
+				Math.hypot(x - this.pivot.x - camera.x, z - this.pivot.y - camera.y), usage);
 
 			return {material: findByTerrain(groundKindAt(
 				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
-				this.builtUp.getUsage(tile, north, east), slope, this.builtUp.getRoom(tile, north, east) ?? 0
+				usage, slope, this.builtUp.getRoom(tile, north, east) ?? 0, alpine
 			)), source: nobody};
 		}
 

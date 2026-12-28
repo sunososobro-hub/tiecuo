@@ -20,6 +20,7 @@ import {
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {getSnow} from './snow';
+import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {paintSideWall} from './wallWear';
@@ -376,6 +377,10 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
+			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
+			color.assign(mix(color, alpine.color, alpine.amount));
+			bump.assign(mix(bump, soilBump, alpine.amount));
+
 			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
@@ -386,7 +391,7 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: alpine.amount.oneMinus()
 			});
 
 			// No wood on a wall, and none on a cliff

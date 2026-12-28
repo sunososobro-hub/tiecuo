@@ -60,10 +60,10 @@ export interface ForestLand {
  * @param up normal of the land, in the world
  */
 export function getForestLand(
-	{land, room, ground, position, up, sun}: {land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any}
+	{land, room, ground, position, up, sun, cover = float(1)}: {land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any; cover?: any}
 ): ForestLand {
 	const {at, pixel} = ground;
-	const amount = smoothstep(-0.2, 2.5, room).toVar();
+	const amount = smoothstep(-0.2, 2.5, room).mul(cover).toVar();
 	const color = vec3(0).toVar();
 	const normal = up.toVar();
 	const canopy = ForestParts.forestCanopy(THREE, TSL, {sun});

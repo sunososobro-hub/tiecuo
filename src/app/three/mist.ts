@@ -8,7 +8,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /**
  * Fog with drifting puffs (#489). How thick is the player's setting `mist` (#693), heavy to begin with; an address with
- * `?mist=0` none, `?mist=1|2|3` light, medium or heavy, goes before it. `&puffs=0` without the puffs, `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
+ * `?mist=0` none, `?mist=1|2|3` light, medium or heavy, goes before it. None takes the haze of the far away too (#694). `&puffs=0` without the puffs, `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
  * haze: per metre; count: puffs on a computer, a phone has half; alpha: of one puff at its middle
  */
 export const MistLevels = [
@@ -31,6 +31,8 @@ export default function createMist(context: ThreeContext): ThreePart {
 	const asked = new URLSearchParams(location.search);
 	// none until the setting or the address is read
 	let level: typeof MistLevels[number] = null;
+	// chosen: no mist at all, the haze of the far away goes with it (#694)
+	let off = false;
 	const times = asked.has('puffs') ? Math.max(0, Number(asked.get('puffs')) || 0) : 1;
 	const countOf = (puffs: number): number => Math.round(puffs * times * (isPhone() ? 0.5 : 1));
 	// room for the thickest: a thinner one draws the first of them
@@ -92,6 +94,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 	// the menu takes effect at once
 	const choose = (value: string): void => {
 		level = MistLevels[Number(value) - 1] ?? null;
+		off = level === null && Number(value) === 0;
 
 		if (mesh && level) {
 			mesh.geometry.instanceCount = countOf(level.count);
@@ -112,7 +115,10 @@ export default function createMist(context: ThreeContext): ThreePart {
 			const share = (1 - THREE.MathUtils.smoothstep(above, FadeFrom, FadeTo)) * (1 - context.mapShare);
 
 			// light.ts sets the haze of the moment anew every frame, before the parts
-			if (level) {
+			if (off) {
+				sky.air.value = 0;
+				sky.mist.value = 0;
+			} else if (level) {
 				sky.air.value = THREE.MathUtils.lerp(sky.air.value, Math.max(sky.air.value, level.haze), share);
 			}
 

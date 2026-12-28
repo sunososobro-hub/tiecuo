@@ -31,9 +31,11 @@
 - **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- **著色器編過就留著**（`keepShaders.ts`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
+- **手機怎麼量**（#598）：`PHONE=1 SIZE=932x381 DPR=2.6 WALK=link NODRAW=1 PACE=1 THROTTLE=4 PROFILE=1`：處理器慢四倍，站著、走路各留一份 CPU 分析。只能比前後，不是真機的毫秒。
 - **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
-- **量**：左上角小字是幀率和畫質（點它或 P 收起，齒輪選單再打開）；按 O 或齒輪選單「複製效能紀錄」複製整份紀錄，一直在背景記（#603）。新的耗時工作用 `measure('名字', …)` 包，偶爾發生的事用 `countEvent('名字')`，紀錄裡就會有。「顯卡每幀」那行把影子、街景、暗角、光暈分開（只有 WebGPU），先看它再決定要減哪一段。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
+- **量**：左上角小字是幀率和畫質（點它或 P 收起，齒輪選單再打開）；按 O 或齒輪選單「複製效能紀錄」複製整份紀錄，一直在背景記（#603）。新的耗時工作用 `measure('名字', …)` 包，偶爾發生的事用 `countEvent('名字')`，紀錄裡就會有。「顯卡每幀」那行把影子、街景、暗角、光暈分開（只有 WebGPU），先看它再決定要減哪一段。手機和「低」沒有特效，街景直接畫，連手和車內一起叫「街景（直接畫）、手、車內」（#598 之前錯標成「光束、反彈光和其他」）。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
 - **殭屍效能（#285）**：效能紀錄依活動屍群 0、1–4、5–9、10–19、20+ 隻分組，包含幀率、程式與顯卡時間、繪製與面數。這是模擬中的屍群數（包含鏡頭外），不是 GPU 實際畫的隻數。未載好顯示「殭屍未就緒」。真機用同一位置、固定畫質、同一朝向，開 `?debug`，先等地圖補完；按「清掉附近的」再每次「叫 5 隻殭屍」累加至 0／5／10／20，分別站 20 秒。每段按 O 留紀錄，並確認對應分組；若屍群數變了，重做該段。不要用不同畫質或不同地點的數字直接比較。
 
 ## 上線時還少的（2026-12-26）

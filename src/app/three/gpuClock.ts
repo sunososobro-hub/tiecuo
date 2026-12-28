@@ -11,6 +11,11 @@ function getPassName({renderTarget}: any): string {
 		return '合成到螢幕';
 	}
 
+	// Without effects (phones, the lowest quality) the town is drawn into the nameless picture of three.js itself, the hands after it (#598)
+	if (renderTarget.isPostProcessingRenderTarget) {
+		return '街景（直接畫）、手、車內';
+	}
+
 	const name = renderTarget.texture?.name || renderTarget.depthTexture?.name || '';
 
 	return PassNames.find(([pattern]) => pattern.test(name))?.[1] ?? '光束、反彈光和其他';

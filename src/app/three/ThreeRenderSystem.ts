@@ -3,6 +3,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import {buildShadersBeside, keepShaders} from "~/app/three/keepShaders";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -212,6 +213,8 @@ export default class ThreeRenderSystem extends System {
 	public readonly work: PartmoorBudget = Partmoor.createBudget();
 	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
 	public warmup: PartmoorWarmup;
+	/** Those of houses and ground are there */
+	private hasTileShaders: boolean = false;
 	/** Those of the samples whose shadow shaders have not been built yet */
 	private shadowSamples: any[] = [];
 	private sampleFrames: number = 0;
@@ -302,6 +305,7 @@ export default class ThreeRenderSystem extends System {
 		await this.renderer.init();
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		keepShaders(this.renderer);
 		prepareCamera(this.camera);
 
 		this.renderer.info.autoReset = false;
@@ -327,6 +331,7 @@ export default class ThreeRenderSystem extends System {
 		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
 		await this.warmup.prepare(this.scene);
 		this.createSamples();
+		buildShadersBeside(this.renderer);
 		this.isReady = true;
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
@@ -493,37 +498,49 @@ export default class ThreeRenderSystem extends System {
 			return geometry;
 		};
 
-		const samples = new THREE.Group();
-
-		const add = (geometry: any, material: any, castShadow: boolean = false): void => {
+		const createSample = (geometry: any, material: any, castShadow: boolean = false): any => {
 			const mesh = new THREE.Mesh(geometry, material);
 
 			mesh.frustumCulled = false;
 			mesh.receiveShadow = true;
 			mesh.castShadow = castShadow;
-			samples.add(mesh);
+
+			return mesh;
 		};
 
-		add(createHouseGeometry(flat as Tile3DBuffersExtruded, true), house, true);
-		[surface, road, paint].forEach(material => add(ground, material));
-		add(river, water);
-		add(ground, fence, true);
-		add(instance(InstanceStructure.Tree), tree, true);
-		[false, true].forEach(isOnWheels => add(
-			instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
-		));
-		add(instance(InstanceStructure.Generic), this.materials.townhouse, true);
-		add(instance(InstanceStructure.Advanced), wire);
-
-		this.warmup.prepare(samples).then(() => {
-			// They stay, unseen: a shader that nobody uses any more is thrown away
-			this.scene.add(samples);
-			samples.children.forEach((mesh: any) => {
-				mesh.visible = false;
-				this.readyMaterials.add(mesh.material);
-			});
-			this.shadowSamples = samples.children.filter((mesh: any) => mesh.castShadow);
+		// The first tile waits for these: written in the frame in which it comes, their shaders take a tenth of a second (#598)
+		this.prepareSamples([
+			createSample(createHouseGeometry(flat as Tile3DBuffersExtruded, true), house, true),
+			...[surface, road, paint].map(material => createSample(ground, material)),
+			createSample(river, water),
+			createSample(ground, fence, true)
+		]).then(() => {
+			this.hasTileShaders = true;
 		});
+		this.prepareSamples([
+			createSample(instance(InstanceStructure.Tree), tree, true),
+			...[false, true].map(isOnWheels => createSample(
+				instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
+			)),
+			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
+			createSample(instance(InstanceStructure.Advanced), wire)
+		]);
+	}
+
+	/** They stay, unseen: a shader that nobody uses any more is thrown away */
+	private async prepareSamples(meshes: any[]): Promise<void> {
+		const samples = new THREE.Group();
+
+		samples.add(...meshes);
+		await this.warmup.prepare(samples);
+		this.scene.add(samples);
+
+		for (const mesh of meshes) {
+			mesh.visible = false;
+			this.readyMaterials.add(mesh.material);
+		}
+
+		this.shadowSamples.push(...meshes.filter(mesh => mesh.castShadow));
 	}
 
 	/** The shaders of the shadow maps are only built when something is drawn into one: one sample in every few frames */
@@ -822,7 +839,7 @@ export default class ThreeRenderSystem extends System {
 
 			if (!meshes) {
 				// The buffers arrive some time after the tile
-				if (tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
+				if (this.hasTileShaders && tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
 					this.startTile(tile);
 				}
 

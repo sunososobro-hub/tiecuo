@@ -86,8 +86,11 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 	function load(): void {
 		isLoading = true;
 
-		loadLibrary().then(loaded => {
-			materials = createMaterials(loaded.textures);
+		loadLibrary().then(async loaded => {
+			const made = createMaterials(loaded.textures);
+
+			await prepareMaterials(made);
+			materials = made;
 			library = loaded;
 		}).catch(e => {
 			console.warn('Rooms stay plain', e);
@@ -107,6 +110,18 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		mesh.matrixAutoUpdate = false;
 
 		return mesh;
+	}
+
+	/** Their shaders, before the first door opens */
+	async function prepareMaterials(made: Record<SurfaceName, any>): Promise<void> {
+		const samples = new THREE.Group();
+
+		for (const material of Object.values(made)) {
+			samples.add(createMesh({position: new Float32Array(9), uv: new Float32Array(6), color: new Float32Array(9)}, material));
+		}
+
+		await context.warmup.prepare(samples);
+		samples.children.forEach(letGo);
 	}
 
 	function clear(entry: Rooms): void {

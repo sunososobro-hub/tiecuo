@@ -342,7 +342,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 每一塊地面照這個順序決定（`tile3d/groundMaterials.ts`），全台一樣：
 
-1. **這個物件有自己指定的**：meshmoor `games/tiecuo/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，推上 meshmoor 幾分鐘後生效，不用部署。
+1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `main` 自動上線後生效。
 2. **物件有 `surface=paving_stones`／`concrete`／`asphalt`**：鋪面、停車場、行人廣場、步道用對應的材質。車道的柏油、水泥本來就照標籤（有標線的版本）；`paving_stones` 的車道改成路磚。自行車道保留自己的顏色。
 3. **沒有標籤**：同一種地面共用的預設材質。
 

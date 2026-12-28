@@ -1,4 +1,4 @@
-// The numbers one tunes often (#416). meshmoor's games/tiecuo/config.json, "tuning", changes them without a deploy;
+// The numbers one tunes often (#416). src/resources/config.json, "tuning", changes them;
 // docs/tuning.md says what each one does. Read them when they are used, not when a module loads.
 import {setDay, setNight} from '../../street/story';
 

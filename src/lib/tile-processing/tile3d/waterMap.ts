@@ -13,7 +13,9 @@ const Cell = TileSize / WaterCells;
 
 /** Calls back for every cell whose middle lies in the triangle, with the weights of its corners b and c */
 function fillTriangle(p: Float32Array, at: number, paint: (cell: number, b: number, c: number) => void): void {
-	const [ax, az, bx, bz, cx, cz] = [p[at], p[at + 2], p[at + 3], p[at + 5], p[at + 6], p[at + 8]].map(v => v / Cell - 0.5);
+	// No lists: the banks of one tile are tens of thousands of triangles
+	const ax = p[at] / Cell - 0.5, az = p[at + 2] / Cell - 0.5, bx = p[at + 3] / Cell - 0.5;
+	const bz = p[at + 5] / Cell - 0.5, cx = p[at + 6] / Cell - 0.5, cz = p[at + 8] / Cell - 0.5;
 	const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
 
 	if (area === 0) {
@@ -53,8 +55,15 @@ export default function getWaterMap(
 		for (let i = 0; i < textureIdBuffer.length; i += 3) {
 			const id = textureIdBuffer[i];
 
-			if (id === ProjectedTextures.Shore && zIndex !== ZIndexMap.Waterway) {
-				// U: metres to the bank, below 0 on land. The x of the normal: how much of a road's bank reaches in (ShoreHandler)
+			// U: metres to the bank, below 0 on land. The x of the normal: how much of a road's bank reaches in (ShoreHandler)
+			const isBank = id === ProjectedTextures.Shore && zIndex !== ZIndexMap.Waterway;
+			const u0 = uv[i * 2], u1 = uv[i * 2 + 2], u2 = uv[i * 2 + 4];
+
+			if (isBank && u0 <= 0 && u1 <= 0 && u2 <= 0) {
+				continue;
+			}
+
+			if (isBank && (Math.min(u0, u1, u2) <= 0 || Math.max(n[i * 3], n[i * 3 + 3], n[i * 3 + 6]) >= 0.5)) {
 				fillTriangle(positionBuffer, i * 3, (cell, b, c) => {
 					const mix = (list: Float32Array, size: number): number =>
 						list[i * size] * (1 - b - c) + list[(i + 1) * size] * b + list[(i + 2) * size] * c;

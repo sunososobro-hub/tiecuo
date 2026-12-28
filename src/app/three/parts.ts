@@ -15,6 +15,7 @@ import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
 import createStreetLights from "~/app/three/streetLights";
 import createFlashlight from "~/app/three/flashlight";
+import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
@@ -96,6 +97,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createShutters,
 	createStreetLights,
 	createFlashlight,
+	createCarFires,
 	createLandmarks,
 	createMist,
 	createDriveEffects,

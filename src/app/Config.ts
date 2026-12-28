@@ -74,6 +74,13 @@ const Config = {
 			statusDefault: 'auto',
 			category: 'graphics'
 		},
+		mist: {
+			label: '霧',
+			status: ['0', '1', '2', '3'],
+			statusLabels: ['無', '淡', '中', '濃'],
+			statusDefault: '3',
+			category: 'graphics'
+		},
 		shadows: {
 			label: '陰影',
 			status: ['off', 'low', 'medium', 'high'],

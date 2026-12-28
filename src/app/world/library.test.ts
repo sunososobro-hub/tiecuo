@@ -18,12 +18,6 @@ const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
 };
 
-/** Code names in the route list of meshmoor's games/tiecuo/config.json */
-interface RouteCodes {
-	models: string[];
-	notWired: string[];
-}
-
 const read = (file: string): any => JSON.parse(fs.readFileSync(file, 'utf8'));
 const walk = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {
 	const full = path.join(folder, entry.name);
@@ -47,7 +41,7 @@ const all = [
 	...Object.entries(textures).map(([local, file]) => ({path: file, local})),
 	...Object.entries(files).map(([file, local]) => ({path: file, local}))
 ];
-const {files: stored, codes: storedCodes}: {files: Record<string, string>; codes: RouteCodes} = read(path.join(Source, '../tools/library-list.json'));
+const {files: stored}: {files: Record<string, string>} = read(path.join(Source, '../tools/library-list.json'));
 const code = walk(Source).filter(file => /\.(ts|tsx|js)$/.test(file) && !/\.test\.ts$/.test(file) && !file.includes('partmoor'));
 
 /** What the live site reads. Without a network the copy in tools/ has to do */
@@ -197,24 +191,22 @@ it('every model has a line in the route list, so it can be swapped on R2 (#348)'
 		expect(used.filter(file => !listed.has(file))).toEqual([]);
 	});
 
-it('knows the same code names as the route list on R2 (#348)', async () => {
+it('knows the same code names as the config (#348, #679)', () => {
 	const slots = read(path.join(Resources, 'modelSlots.json'));
 	const names = Object.keys(slots.models);
-	const live = await fetchLive('tiecuo/config.json');
-	const lists: RouteCodes[] = [storedCodes, ...(live ? [{models: Object.keys(live.models), notWired: live.notWired}] : [])];
+	const {models: routes, notWired, assets} = read(path.join(Resources, 'config.json'));
+	const codes = Object.keys(routes);
 
-	for (const {models: codes, notWired} of lists) {
-		// a code only the game knows cannot be swapped on R2
-		expect(names.filter(name => !codes.includes(name))).toEqual([]);
-		// one only R2 knows does nothing: fine while it is marked as not wired yet
-		expect(codes.filter(code => !names.includes(code) && !notWired.includes(code))).toEqual([]);
-		expect(notWired.filter(code => !codes.includes(code))).toEqual([]);
-	}
-
-	expect(slots.notWired).toEqual(storedCodes.notWired);
+	// a code only the game knows cannot be swapped in the config
+	expect(names.filter(name => !codes.includes(name))).toEqual([]);
+	// one only the config knows does nothing: fine while it is marked as not wired yet
+	expect(codes.filter(code => !names.includes(code) && !notWired.includes(code))).toEqual([]);
+	expect(notWired.filter((code: string) => !codes.includes(code))).toEqual([]);
+	expect(slots.notWired).toEqual(notWired);
 	// house parts are all loaded, also one no house has yet, so they do not count
-	expect(storedCodes.notWired.filter(code => files[slots.models[code]])).toEqual([]);
-}, 10000);
+	expect(notWired.filter((code: string) => files[slots.models[code]])).toEqual([]);
+	expect(Object.keys(read(path.join(Resources, 'assetSlots.json')).assets).filter(code => !assets[code])).toEqual([]);
+});
 
 it('can swap every mid and far copy along with its model (#348)', () => {
 	const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));

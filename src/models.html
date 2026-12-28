@@ -69,7 +69,8 @@ nav{display:none;position:fixed;left:0;bottom:0;z-index:3;background:#111317;bor
 <p>地標：台北101（李祖原聯合建築師事務所設計）、中正紀念堂（楊卓成設計）、國父紀念館（王大閎設計）、圓山大飯店（楊卓成設計）。模型只在遊戲裡看得到，不提供下載。</p>
 <script type="importmap">{"imports":{"three":"./street/three/three.module.min.js","three/addons/":"./street/three/addons/"}}</script>
 <script type="module">
-// Files, Chinese names and groups (models, sounds, textures, pictures, fonts) all come from games/tiecuo/config.json in meshmoor: change it there and reload
+// Which files the game uses (models, sounds, textures, pictures, fonts) comes from config.json of this site (src/resources/config.json).
+// The Chinese names and groups of models are the library's catalogue: `info` and `groups` of games/tiecuo/config.json in meshmoor
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {soundFiles} from './street/sounds.js';
@@ -82,7 +83,9 @@ const json = async path => {
 	return response.json();
 };
 const {files} = await json('v/main.json');
-const {models, notWired = [], groups = [], info = {}, sounds: listed = {}, assets = {}} = await json('v/tiecuo/config.json');
+const {models, notWired = [], sounds: listed = {}, assets = {}} = await (await fetch('config.json', {cache: 'no-cache'})).json();
+// without the catalogue the models still show, under their code names
+const {groups = [], info = {}} = await json('v/tiecuo/config.json').catch(() => ({}));
 const url = path => R2 + 'o/' + files[path];
 // a code the config says nothing about still shows, under its code name
 const about = code => ({zh: code, group: '其他', sub: '其他', ...info[code]});

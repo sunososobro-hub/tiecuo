@@ -15,6 +15,8 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
+/** Which parts the game uses and its numbers: ours, not the library's (#679) */
+const ConfigURL = '/config.json';
 // The clock also runs while the main thread is busy drawing: 4 s was too short for a slow device, which then used only bundled files
 const LibraryTimeout = 20000;
 /** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
@@ -63,7 +65,7 @@ export interface AssetVersion {
  */
 export default new class ModelLibrary {
 	private files: Record<string, string> = {};
-	/** Files swapped by the list on R2: the usual path in the library to the one to use instead */
+	/** Files swapped by the config: the usual path in the library to the one to use instead */
 	private swaps: Record<string, string> = {};
 	/** Size and sockets that come with a swapped model, by code name: they follow the model, not the slot (#348) */
 	private swappedShape: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}> = {};
@@ -72,7 +74,7 @@ export default new class ModelLibrary {
 	/** The list this game is running with. Null while it has not come, or when only the bundled copies are used */
 	public loaded: AssetVersion = null;
 	public ready: Promise<void> = Promise.resolve();
-	/** The config on R2 has come or been given up on: `Tuning` holds what it says */
+	/** The config has come or been given up on: `Tuning` holds what it says */
 	public tuned: Promise<void> = Promise.resolve();
 
 	public connect(): void {
@@ -82,7 +84,7 @@ export default new class ModelLibrary {
 		});
 
 		this.tuned = this.fetchSwaps().catch(e => {
-			console.warn('No config on R2, using the usual models and numbers', e);
+			console.warn('No config, using the usual models and numbers', e);
 		});
 		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
@@ -259,9 +261,9 @@ export default new class ModelLibrary {
 		return [swapped.replace(/\.glb$/, `${level}.glb`), swapped].filter((p, i) => i === 1 || this.files[p]);
 	}
 
-	/** `v/tiecuo/config.json` is meshmoor's games/tiecuo/config.json: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
+	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, sounds, assets, tuning, materials, ground, credit} = await this.fetchJSON(`v/${LibraryGame}/config.json`, PinnedTimeout);
+		const {models, sounds, assets, tuning, materials, ground, credit} = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
 
 		applyTuning(tuning);
 		applyCredit(credit);
@@ -333,12 +335,12 @@ export default new class ModelLibrary {
 		this.loaded = {ref, date};
 	}
 
-	private async fetchJSON(path: string, timeout: number = LibraryTimeout, cache: RequestCache = 'default'): Promise<any> {
+	private async fetchJSON(path: string, timeout: number = LibraryTimeout, cache: RequestCache = 'default', base: string = LibraryURL): Promise<any> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeout);
 
 		try {
-			const response = await fetch(LibraryURL + path, {signal: controller.signal, cache});
+			const response = await fetch(base + path, {signal: controller.signal, cache});
 
 			if (!response.ok) {
 				throw new Error(`${path}: ${response.status}`);

@@ -255,6 +255,8 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 						triangle('wall', corner.map(k => points[k]), corner.map(k => uv[k]), corner.map(k => shaded[k]), [wall.inX, 0, wall.inZ]);
 					}
 				}
+
+				yield;
 			}
 		}
 
@@ -277,6 +279,7 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 				const s = s0 + width * (i + 0.5);
 
 				place(models.skirting, at(s, floorHeight, 0.009 * unit), right, inward, [width, unit, unit], colors.trim, shadeAt(s, floorHeight + 0.5));
+				yield;
 			}
 		}
 
@@ -293,6 +296,8 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 				place(models.window, at(s, bottom, (WindowModelBack + 0.012) * unit), right, inward, scale, colors.trim, 1);
 			}
+
+			yield;
 		}
 
 		yield;
@@ -344,6 +349,7 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 	if (shell.hasLamps) {
 		for (const [x, z] of lamps) {
 			place(models.lamp, [x, ceilingHeight - 0.006 * unit, z], [1, 0], [0, 1], [unit, unit, unit], colors.trim, 0.9);
+			yield;
 		}
 	}
 }

@@ -16,6 +16,11 @@ export const ScooterWidth = 0.7;
 export function isOverlapping(a: Footprint, b: Footprint, scale: number, margin: number = 0): boolean {
 	const [dx, dz] = [(b.x - a.x) / scale, (b.z - a.z) / scale];
 
+	// most of them are far off: farther than from middle to corner of both (#598)
+	if (Math.hypot(dx, dz) > (a.length + a.width + b.length + b.width) / 2 + margin * 2) {
+		return false;
+	}
+
 	// two rectangles are apart when they are apart along a side of one of them
 	return [a.heading, a.heading + Math.PI / 2, b.heading, b.heading + Math.PI / 2].every(axis => {
 		const reach = ({heading, length, width}: Footprint): number => (

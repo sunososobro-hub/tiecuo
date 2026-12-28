@@ -2,6 +2,7 @@ import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
 import {deadPictureOf, Neighbours} from "./characters";
 import createNeighbour, {Opened} from "./neighbour";
+import openPicture from "~/app/world/openPicture";
 import {PersonBody} from "./PeopleLoader";
 import readPerson from "./readPerson";
 
@@ -10,19 +11,6 @@ export const PhoneLike = Boolean(globalThis.matchMedia?.('(pointer: coarse)').ma
 const PictureSize = PhoneLike ? 512 : 1024;
 const Kinds = PhoneLike ? 4 : 8;
 const Options: ImageBitmapOptions = {premultiplyAlpha: 'none', colorSpaceConversion: 'none'};
-
-async function openPicture(blob: Blob, most: number): Promise<ImageBitmap> {
-	const bitmap = await createImageBitmap(blob, Options);
-
-	if (bitmap.width <= most) {
-		return bitmap;
-	}
-
-	const smaller = await createImageBitmap(bitmap, {...Options, resizeWidth: most, resizeHeight: most, resizeQuality: 'high'});
-	bitmap.close();
-
-	return smaller;
-}
 
 const opened: Map<string, Promise<Opened>> = new Map();
 
@@ -33,7 +21,7 @@ export function openPerson(path: string, size: number): Promise<Opened> {
 			const person = readPerson(file);
 
 			// the third is half as large as the others
-			return {person, bitmaps: await Promise.all(person.pictures.map((blob, i) => openPicture(blob, i === 2 ? size / 2 : size)))};
+			return {person, bitmaps: await Promise.all(person.pictures.map((blob, i) => openPicture(blob, Options, i === 2 ? size / 2 : size)))};
 		});
 
 		coming.catch(() => opened.delete(path));
@@ -53,7 +41,7 @@ export default async function loadNeighbours(looks: number, dead: number): Promi
 		const files = await Promise.all(kinds.map(async (kind, i) => {
 			const [body, picture] = await Promise.all([
 				openPerson(kind.path, PictureSize),
-				i >= dead ? null : ModelLibrary.loadRemote(deadPictureOf(kind)).then(file => openPicture(new Blob([file], {type: 'image/webp'}), PictureSize))
+				i >= dead ? null : ModelLibrary.loadRemote(deadPictureOf(kind)).then(file => openPicture(new Blob([file], {type: 'image/webp'}), Options, PictureSize))
 			]);
 
 			return {kind, body, picture};

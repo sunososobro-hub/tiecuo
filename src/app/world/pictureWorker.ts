@@ -1,3 +1,5 @@
+import shrinkPicture from "~/app/world/shrinkPicture";
+
 /** Opens pictures beside the game: decoding, shrinking and reading one back took the main thread of a phone up to half a second (#598) */
 export interface PictureJob {
 	id: number;
@@ -6,10 +8,18 @@ export interface PictureJob {
 	isFlipped: boolean;
 }
 
+export interface BitmapJob {
+	id: number;
+	blob: Blob;
+	options: ImageBitmapOptions;
+	/** Pixels, no wider: its shape stays */
+	widest: number;
+}
+
 export interface PictureDone {
 	id: number;
-	/** RGBA, null when it did not work out */
-	pixels: Uint8ClampedArray | null;
+	/** RGBA of a PictureJob, a bitmap of the other. Null when it did not work out */
+	result: Uint8ClampedArray | ImageBitmap | null;
 }
 
 const canvases: Map<number, OffscreenCanvasRenderingContext2D> = new Map();
@@ -22,7 +32,7 @@ function getContext(size: number): OffscreenCanvasRenderingContext2D {
 	return canvases.get(size);
 }
 
-async function open({url, size, isFlipped}: PictureJob): Promise<Uint8ClampedArray> {
+async function readPixels({url, size, isFlipped}: PictureJob): Promise<Uint8ClampedArray> {
 	// the page has just loaded it, so it does not come over the network again
 	const response = await fetch(url, {cache: 'force-cache'});
 
@@ -43,9 +53,10 @@ async function open({url, size, isFlipped}: PictureJob): Promise<Uint8ClampedArr
 
 const page = self as unknown as Worker;
 
-page.addEventListener('message', async ({data}: MessageEvent<PictureJob>) => {
-	const pixels = await open(data).catch((): null => null);
-	const done: PictureDone = {id: data.id, pixels};
+page.addEventListener('message', async ({data}: MessageEvent<PictureJob | BitmapJob>) => {
+	const work: Promise<Uint8ClampedArray | ImageBitmap> = 'blob' in data ? shrinkPicture(data.blob, data.options, data.widest) : readPixels(data);
+	const result = await work.catch((): null => null);
+	const done: PictureDone = {id: data.id, result};
 
-	page.postMessage(done, pixels ? [pixels.buffer] : []);
+	page.postMessage(done, result ? [result instanceof ImageBitmap ? result : result.buffer] : []);
 });

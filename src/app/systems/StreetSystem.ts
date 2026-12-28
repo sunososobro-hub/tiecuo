@@ -355,7 +355,7 @@ export default class StreetSystem extends System {
 			object.position.set(originX, 0, originZ);
 			object.updateMatrix();
 			object.updateMatrixWorld();
-			object.setInstancesInterleavedBuffer(new Float32Array(list));
+			object.placeInstances(list);
 		}
 
 		this.oldEngineCars?.update(this.cars, originX, originZ);

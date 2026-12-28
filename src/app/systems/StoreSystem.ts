@@ -544,7 +544,7 @@ export default class StoreSystem extends System {
 		object.position.set(this.origin.x, 0, this.origin.z);
 		object.updateMatrix();
 		object.updateMatrixWorld();
-		object.setInstancesInterleavedBuffer(new Float32Array(instances));
+		object.placeInstances(instances);
 	}
 
 	private showShops(): void {

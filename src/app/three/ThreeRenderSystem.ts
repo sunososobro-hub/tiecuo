@@ -231,6 +231,7 @@ export default class ThreeRenderSystem extends System {
 	private housePages: TilePages = null;
 	private readonly viewVolume: any = new THREE.Frustum();
 	private readonly viewMatrix: any = new THREE.Matrix4();
+	private pixelsPerRadian: number = 1;
 	private readonly tileBox: any = new THREE.Box3();
 	private readonly tileCorner: any = new THREE.Vector3();
 	private palette: any;
@@ -866,6 +867,7 @@ export default class ThreeRenderSystem extends System {
 		const {x, z} = this.camera.position;
 		const reaches = this.getShadowReaches();
 
+		this.updatePixelsPerRadian();
 		this.viewVolume.setFromProjectionMatrix(
 			this.viewMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
 			this.camera.coordinateSystem, this.camera.reversedDepth
@@ -951,8 +953,9 @@ export default class ThreeRenderSystem extends System {
 		return Math.max(0, Math.floor(LeastHousePixels * distance / this.pixelsPerRadian - RoofDepth * this.getTilt(land, distance)));
 	}
 
-	private get pixelsPerRadian(): number {
-		return window.innerHeight / 2 / Math.tan(this.camera.fov * Math.PI / 360);
+	/** Asked for every tile in every frame, and `innerHeight` makes the browser look at its page */
+	private updatePixelsPerRadian(): void {
+		this.pixelsPerRadian = window.innerHeight / 2 / Math.tan(this.camera.fov * Math.PI / 360);
 	}
 
 	/** Of the shadow maps, from the nearest: meters from the camera from which something can throw a shadow into it */

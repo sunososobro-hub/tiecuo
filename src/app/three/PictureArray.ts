@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {savesMemory} from "~/app/three/engineChoice";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import readPicture from "~/app/three/readPicture";
+import {readPicture} from "~/app/world/pictureHelper";
 import getLayerTable from "~/app/three/layerTable";
 
 /** WebGL makes the small copies of all layers again when one changes: then several arrive together. Milliseconds */

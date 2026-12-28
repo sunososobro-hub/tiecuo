@@ -235,6 +235,8 @@ export default class ThreeRenderSystem extends System {
 	private housePages: TilePages = null;
 	private readonly viewVolume: any = new THREE.Frustum();
 	private readonly viewMatrix: any = new THREE.Matrix4();
+	/** Pixels of the page, kept from the last `resize` */
+	private screenHeight: number = window.innerHeight;
 	private pixelsPerRadian: number = 1;
 	/** `PictureLevel.coarse` on a phone */
 	private coarse: number = 1;
@@ -647,7 +649,8 @@ export default class ThreeRenderSystem extends System {
 	private resize(): void {
 		// The old engine draws one pixel for each pixel of the page; a phone has three, half of them is a fair middle
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
-		this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+		this.screenHeight = window.innerHeight;
+		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
 	}
 
 	public update(deltaTime: number): void {
@@ -968,9 +971,9 @@ export default class ThreeRenderSystem extends System {
 		return Math.max(0, Math.floor(LeastHousePixels * this.coarse * distance / this.pixelsPerRadian - RoofDepth * this.getTilt(land, distance)));
 	}
 
-	/** Asked for every tile in every frame, and `innerHeight` makes the browser look at its page */
+	/** Asked for every tile in every frame. `innerHeight` would make the browser lay out its whole page there and then (#598) */
 	private updatePixelsPerRadian(): void {
-		this.pixelsPerRadian = window.innerHeight / 2 / Math.tan(this.camera.fov * Math.PI / 360);
+		this.pixelsPerRadian = this.screenHeight / 2 / Math.tan(this.camera.fov * Math.PI / 360);
 	}
 
 	/** Of the shadow maps, from the nearest: meters from the camera from which something can throw a shadow into it */

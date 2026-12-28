@@ -141,19 +141,52 @@ export function finish<T>(steps: Generator<void, T>): T {
 	}
 }
 
-/** For every cell of a square the distance to the nearest one that is marked, in cells and exact (Felzenszwalb and Huttenlocher) */
-export function *getDistances(isMarked: Uint8Array, side: number): Generator<void, Float32Array> {
+/**
+ * For every cell of a square the distance to the nearest one that is marked, in cells and exact (Felzenszwalb and Huttenlocher)
+ * @param margin rows at both ends that nobody asks for: they count as marked or not, but what comes out for them is of no use
+ */
+export function *getDistances(isMarked: Uint8Array, side: number, margin: number = 0): Generator<void, Float32Array> {
 	const far = 1e6;
 	const result = new Float32Array(side * side);
 	const line = new Float64Array(side);
 	const places = new Int32Array(side);
 	const starts = new Float64Array(side + 1);
+	const end = side - margin;
 
-	const transform = (offset: number, step: number): void => {
+	// Across the rows it is only counting, down and up again
+	const steps = new Int32Array(side).fill(side);
+
+	for (let row = 0; row < end; row++) {
+		for (let i = 0, at = row * side; i < side; i++, at++) {
+			steps[i] = isMarked[at] ? 0 : steps[i] + 1;
+			result[at] = steps[i];
+		}
+	}
+
+	yield;
+	steps.fill(side);
+
+	for (let row = side - 1; row >= margin; row--) {
+		for (let i = 0, at = row * side; i < side; i++, at++) {
+			steps[i] = isMarked[at] ? 0 : steps[i] + 1;
+
+			if (row < end) {
+				const nearest = Math.min(result[at], steps[i]);
+
+				// so many steps are only counted where nothing is marked
+				result[at] = nearest >= side ? far : nearest * nearest;
+			}
+		}
+	}
+
+	yield;
+
+	for (let row = margin; row < end; row++) {
+		const offset = row * side;
 		let last = 0;
 
 		for (let i = 0; i < side; i++) {
-			line[i] = result[offset + i * step];
+			line[i] = result[offset + i];
 		}
 
 		places[0] = 0;
@@ -179,25 +212,15 @@ export function *getDistances(isMarked: Uint8Array, side: number): Generator<voi
 				++k;
 			}
 
-			result[offset + i * step] = (i - places[k]) ** 2 + line[places[k]];
+			result[offset + i] = Math.sqrt((i - places[k]) ** 2 + line[places[k]]);
 		}
-	};
 
-	for (let i = 0; i < result.length; i++) {
-		result[i] = isMarked[i] ? 0 : far;
-	}
-
-	for (const step of [side, 1]) {
-		for (let i = 0; i < side; i++) {
-			transform(step === 1 ? i * side : i, step);
-
-			if (i % LinesAtOnce === LinesAtOnce - 1) {
-				yield;
-			}
+		if ((row - margin) % LinesAtOnce === LinesAtOnce - 1) {
+			yield;
 		}
 	}
 
-	return result.map(Math.sqrt);
+	return result;
 }
 
 interface Block {
@@ -434,7 +457,7 @@ export default class LandCover {
 				return out;
 			}
 
-			const outside = yield *getDistances(marked, side);
+			const outside = yield *getDistances(marked, side, MarginCells);
 
 			for (let i = 0; i < BlockCells; i++) {
 				for (let j = 0; j < BlockCells; j++) {

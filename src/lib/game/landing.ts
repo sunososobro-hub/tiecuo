@@ -1,9 +1,10 @@
 import MathUtils from "~/lib/math/MathUtils";
+import {isInFuji} from "~/lib/tile-processing/vector/providers/fuji";
 import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import PBFGeometryParser, {PBFPolygon} from "~/lib/tile-processing/vector/providers/pbf/PBFGeometryParser";
 
-// Where somebody who typed coordinates comes down (#542): in Taiwan, on dry land, or not at all
+// Where somebody who typed coordinates comes down (#542): in Taiwan or around Mount Fuji (#668), on dry land, or not at all
 
 const Pbf = require('pbf');
 const proto = require('../tile-processing/vector/providers/pbf/vector_tile.js').Tile;
@@ -29,7 +30,7 @@ const BankMargin = 3;
 const KnownReach = 100;
 
 export const LandingErrors = {
-	abroad: '那裡不在台灣，我們只有台灣的地圖',
+	abroad: '那裡沒有地圖，我們只有台灣和日本富士山一帶',
 	sea: '那裡是水上或沒有地圖，附近找不到能站的地方',
 	offline: '地圖現在連不上，等一下再試'
 };
@@ -66,7 +67,7 @@ async function readWater(x: number, y: number): Promise<PBFPolygon[] | null> {
 
 /** The nearest dry point to the coordinates, or one of LandingErrors */
 export default async function findLanding(lat: number, lon: number): Promise<Landing | string> {
-	if (!isInTaiwan(lat, lon)) {
+	if (!isInTaiwan(lat, lon) && !isInFuji(lat, lon)) {
 		return LandingErrors.abroad;
 	}
 

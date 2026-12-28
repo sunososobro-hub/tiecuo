@@ -1,5 +1,6 @@
 import {FetchSource, PMTiles} from 'pmtiles';
 import Config from "~/app/Config";
+import {isFujiTile} from "~/lib/tile-processing/vector/providers/fuji";
 
 const OwnMapTimeout = 15000;
 const OwnMapRetryDelay = 30000;
@@ -72,8 +73,28 @@ export async function getOwnMapInfo(): Promise<OwnMapInfo> {
 	return askOwnMap(({info}) => info);
 }
 
-/** Our own map in R2 only (tools/map, #80). Null when it has no such tile or can't be reached: outside Taiwan is blank */
+let fujiMap: PMTiles = null;
+
+/** Its own file and its own errors: a failure there must not leave Taiwan alone for a while */
+async function askFujiMap(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
+	fujiMap ??= new PMTiles(new FetchSource(`${Config.OwnMapEndpoint}/${Config.FujiMapFile}`));
+
+	try {
+		const own = await withTimeout(fujiMap.getZxy(zoom, x, y));
+
+		return own ? own.data : null;
+	} catch (e) {
+		console.warn('The map around Mount Fuji is not available', e);
+		return null;
+	}
+}
+
+/** Our own maps in R2 only (tools/map, #80). Null when they have no such tile or can't be reached: outside Taiwan and Fuji (#668) is blank */
 export default async function fetchVectorTile(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
+	if (isFujiTile(x, y, zoom)) {
+		return askFujiMap(x, y, zoom);
+	}
+
 	const own = await askOwnMap(({archive}) => archive.getZxy(zoom, x, y));
 
 	return own ? own.data : null;

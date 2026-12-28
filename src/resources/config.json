@@ -1,5 +1,6 @@
 {
 	"credit": {"name": "@alonsohsu", "url": "https://www.threads.com/@alonsohsu"},
+	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"ground": {},
 	"models": {
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",

@@ -13,5 +13,20 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	relax: {lat: 25.02990, lon: 121.53580}
 };
 
+const UsualSpawn = {...StartPlaces.zombie};
+
+/**
+ * "spawn" of src/resources/config.json moves where the zombie game begins (#666). All three numbers, and in or around
+ * Taiwan, or the place above stays. The object is changed in place: whoever was already given it sees the new one.
+ */
+export function applySpawn(raw?: unknown): void {
+	const {lat, lon, yaw} = (raw ?? {}) as Partial<Record<'lat' | 'lon' | 'yaw', unknown>>;
+	const within = (value: unknown, min: number, max: number): boolean =>
+		typeof value === 'number' && value >= min && value <= max;
+	const usable = within(lat, 20, 27) && within(lon, 116, 123) && within(yaw, 0, 360);
+
+	Object.assign(StartPlaces.zombie, usable ? {lat, lon, yaw} : UsualSpawn);
+}
+
 /** Only the zombie game has dead, wounds, weapons and a save */
 export const hasDead = (mode: GameMode): boolean => mode === 'zombie';

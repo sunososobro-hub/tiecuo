@@ -47,7 +47,8 @@ export class Tile3DFeaturesToBuffersConverter {
 			instances: this.getInstanceBuffers(collection.instances),
 			roads: collection.roads ?? new Float32Array(0),
 			earthworks: collection.earthworks ?? null,
-			forestRoom: collection.forestRoom ?? null
+			forestRoom: collection.forestRoom ?? null,
+			water: collection.water ?? null
 		};
 	}
 

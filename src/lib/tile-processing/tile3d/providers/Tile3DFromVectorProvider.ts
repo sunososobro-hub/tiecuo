@@ -51,6 +51,7 @@ import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-proce
 
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
+import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import RoadSpace from "~/lib/game/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import LandHeights from "~/lib/earthworks/landHeights";
@@ -190,6 +191,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
 		collection.forestRoom = isForestDense ?
 			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
+		collection.water = getWaterMap(collection.projected);
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 		collection.earthworks = earthworks?.getBuffers();
 

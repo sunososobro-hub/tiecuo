@@ -1,5 +1,6 @@
 import {describe, expect, it} from "@jest/globals";
 import WalkCollision, {CollisionTile} from "./WalkCollision";
+import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import type {Vertex} from "~/app/world/interiors/openBuilding";
 
 // One house at (100, 100) facing +z, on flat ground at height 0: front wall of the lot z = 100, back z = 88
@@ -169,5 +170,35 @@ describe('WalkCollision', () => {
 
 		expect(goIn()).toBeCloseTo(8.4, 3);
 		expect(walls.getFloorHeight(10, 9, 0)).toBe(0.5);
+	});
+
+	it('lets nobody walk into the sea, puts nobody down in it, and keeps the pier dry (#699)', () => {
+		const sheet = (zIndex: number, id: number, x0: number, z0: number, x1: number, z1: number): any => ({
+			zIndex,
+			positionBuffer: new Float32Array([x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0]),
+			normalBuffer: new Float32Array(18), uvBuffer: new Float32Array(12), textureIdBuffer: new Uint8Array(6).fill(id)
+		});
+		// at the equator, where a map unit is a metre
+		const coast: CollisionTile = {
+			position: {x: 0, z: 0}, extrudedMesh: {positions: new Float32Array(0)}, instanceBuffers: new Map(),
+			water: getWaterMap([sheet(0, 0, 300, -20, 640, 640), sheet(20, 15, 200, 100, 640, 106)])
+		};
+		const shore = new WalkCollision(() => [coast], 611.4962);
+		const go = (z: number): {x: number; z: number} => {
+			let at = {x: 295, z};
+
+			for (let i = 0; i < 200; i++) {
+				at = shore.pushOnFoot(at, at.x + 0.2, at.z, 0, 0.4);
+			}
+
+			return at;
+		};
+
+		expect(go(300).x).toBeLessThan(303);
+		expect(go(103).x).toBeCloseTo(335);
+		expect(shore.isDeep(330, 300)).toBe(true);
+		expect(shore.isDeep(330, 103)).toBe(false);
+		expect(shore.findOutdoors(330, 300, ground, 0.4).x).toBeLessThanOrEqual(300.6);
+		expect(shore.isWet(9000, 0)).toBe(false);
 	});
 });

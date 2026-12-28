@@ -133,7 +133,8 @@ export default class RideSystem extends System {
 	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
 	private *getAround(x: number, z: number, scale: number): Generator<Candidate> {
 		for (const owned of this.owned) {
-			if (owned !== this.current && Math.hypot(owned.pose.x - x, owned.pose.z - z) < Around * scale) {
+			// one that lies in deep water does not start again (#699)
+			if (owned !== this.current && Math.hypot(owned.pose.x - x, owned.pose.z - z) < Around * scale && !this.isInWater(owned)) {
 				yield {pose: owned.pose, spec: owned.spec, take: (): Owned => owned};
 			}
 		}
@@ -165,6 +166,10 @@ export default class RideSystem extends System {
 				return this.keep(vehicle, parked, spec);
 			}
 		};
+	}
+
+	private isInWater({pose}: Owned): boolean {
+		return this.systemManager.getSystem(ControlsSystem).collision.isDeep(pose.x, pose.z);
 	}
 
 	private *getTraffic(x: number, z: number, scale: number): Generator<Candidate> {
@@ -265,6 +270,10 @@ export default class RideSystem extends System {
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
 			onDrive: (input, hit, seconds): void => {
+				if (this.ride.isStalled) {
+					return;
+				}
+
 				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, owned.spec.maxSpeed);
 				this.feel(owned, input, hit, seconds);
 			}
@@ -444,7 +453,7 @@ export default class RideSystem extends System {
 		const spot = getExitSpot(state, spec, BodyRadius, scale, (x, z) => {
 			const ground = heights.getHeightGlobalInterpolated(x, z, true);
 
-			if (ground === null || controls.collision.isIndoors(x, z, ground) || this.ride.depth(x, z, BodyRadius * scale) > 0) {
+			if (ground === null || controls.collision.isDeep(x, z) || controls.collision.isIndoors(x, z, ground) || this.ride.depth(x, z, BodyRadius * scale) > 0) {
 				return false;
 			}
 
@@ -532,7 +541,7 @@ export default class RideSystem extends System {
 		}
 
 		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
-		const text = `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
+		const text = this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
 		this.readout.hidden = false;
 
@@ -571,6 +580,13 @@ export default class RideSystem extends System {
 
 		if (this.current) {
 			this.current.vehicle.s = this.current.pose.run;
+
+			if (!this.ride.isStalled && this.isInWater(this.current)) {
+				this.ride.isStalled = true;
+				this.sounds.slide(false);
+				this.sounds.stop(true);
+			}
+
 			this.findObstacles();
 			this.knockLightThings(deltaTime || 0);
 			const {x, z} = this.current.pose;

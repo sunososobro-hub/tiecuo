@@ -411,7 +411,9 @@ export default class ControlsSystem extends System {
 	}
 
 	public getOut(x: number, z: number): void {
-		this.freeNavigator.getOut(x, z);
+		const spot = this.freeNavigator.getOutOfWater(x, z);
+
+		this.freeNavigator.getOut(spot.x, spot.z);
 	}
 
 	/** Where the walking person looks, in radians: positive is down */

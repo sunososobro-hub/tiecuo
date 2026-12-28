@@ -12,6 +12,8 @@ import {furnishGround, furnishUpstairs} from "~/app/world/interiors/houseRooms";
 import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
+import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
+import {readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
 import CollisionGrid, {Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
@@ -79,6 +81,8 @@ export interface CollisionTile {
 	shopTriangles?: Float32Array[];
 	shopFloors?: {floor: number[][][]; floorHeight: number}[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
+	/** Where water is seen, see `waterMap.ts` */
+	water?: Uint8Array;
 }
 
 /** What stands in the street of this tile: its middle and how far it reaches */
@@ -927,7 +931,7 @@ export default class WalkCollision {
 		return roof !== null && roof > ground + MinRoofHeight;
 	}
 
-	/** The nearest point under open sky, for a click on a roof */
+	/** The nearest dry point under open sky, for a click on a roof or on the sea */
 	public findOutdoors(x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number): {x: number; z: number} {
 		for (let distance = 0; distance <= MaxSearchRadius; distance += SearchStep) {
 			const count = Math.max(1, Math.ceil(distance * 2 * Math.PI / SearchStep));
@@ -935,7 +939,7 @@ export default class WalkCollision {
 			for (let i = 0; i < count; i++) {
 				const angle = i / count * 2 * Math.PI;
 				const point = {x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance};
-				const ground = getGround(point.x, point.z);
+				const ground = this.isWet(point.x, point.z) ? null : getGround(point.x, point.z);
 
 				if (ground === null || this.isIndoors(point.x, point.z, ground)) {
 					continue;
@@ -951,6 +955,51 @@ export default class WalkCollision {
 		}
 
 		return null;
+	}
+
+	/** The tile that was asked about water last: nearly always the next one too */
+	private waterTile: CollisionTile = null;
+
+	/** Whether water is seen there (#699). A bridge or a pier over it is not water, and what is not loaded is not either */
+	public isWet(x: number, z: number): boolean {
+		const isOn = ({position, extrudedMesh}: CollisionTile): boolean => extrudedMesh &&
+			x >= position.x && z >= position.z && x < position.x + this.tileSize && z < position.z + this.tileSize;
+
+		if (!this.waterTile || !isOn(this.waterTile)) {
+			this.waterTile = null;
+
+			for (const tile of this.getTiles()) {
+				if (isOn(tile)) {
+					this.waterTile = tile;
+					break;
+				}
+			}
+		}
+
+		const {water, position} = this.waterTile ?? {};
+
+		return Boolean(water) && readWaterMap(water, x - position.x, z - position.z);
+	}
+
+	private readonly asksWet = (x: number, z: number): boolean => this.isWet(x, z);
+
+	/** Too deep to stand in or to drive through: the one rule for all that moves on the ground, see `lib/game/water.ts` */
+	public isDeep(x: number, z: number): boolean {
+		return this.isWet(x, z) &&
+			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+	}
+
+	/** Like `push` for somebody on foot who comes from `from`: deep water stops them too, unless they are on a floor over it */
+	public pushOnFoot(from: Place, x: number, z: number, feet: number, radius: number): Place {
+		const pushed = this.push(x, z, feet, radius);
+
+		if (!this.isDeep(pushed.x, pushed.z) || this.getFloorHeight(pushed.x, pushed.z, feet) !== null) {
+			return pushed;
+		}
+
+		const along = stepByWater(from, pushed, (px, pz) => this.isDeep(px, pz));
+
+		return along.x === from.x && along.z === from.z ? along : this.push(along.x, along.z, feet, radius);
 	}
 
 	/** Moves a circle standing at this height out of the walls it touches */

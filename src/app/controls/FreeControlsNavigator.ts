@@ -83,11 +83,15 @@ export interface Ride {
 	scale: number;
 	/** Other vehicles in the way. Walls are asked for here */
 	depth: Depth;
+	/** The engine is full of water (#699): it rolls out, and there is nothing left but to get out */
+	isStalled?: boolean;
 }
 
 // The camera comes back behind the vehicle this long after it was last turned, and this fast
 const LookBackDelay = 1.5;
 const LookBackRate = 3;
+/** 估：how fast water stops a vehicle, 1/s */
+const WaterDrag = 3;
 const RidePitch = MathUtils.toRad(12);
 /** Through one's own eyes the picture gets wider by this share of what it does from behind, and upright phones see tall already */
 const OwnEyesWide = 0.5;
@@ -177,7 +181,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isGroundMissing: boolean = false;
 	/** Told once when the landing is over: whether the person stands there */
 	private onLanded: (isStanding: boolean) => void = null;
-	/** Water around the landing, where nobody is put down */
+	/** Water around the landing by the raw map, for the tiles that are not loaded yet */
 	private isLandingWater: (x: number, z: number) => boolean = null;
 	/** Seen from behind the shoulder; V looks through the person's own eyes */
 	public isThirdPerson: boolean = true;
@@ -417,11 +421,19 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.thrown = null;
 		this.removeBoom();
-		// walls push from there in the next step
-		this.camera.position.set(x, y + StandingEyeHeight, z);
+		// walls push from there in the next step, and nobody is left in deep water
+		const spot = this.getOutOfWater(x, z);
+		const ground = spot.x === x && spot.z === z ? y : this.getGroundHeight(spot.x, spot.z) ?? y;
+		this.camera.position.set(spot.x, ground + StandingEyeHeight, spot.z);
 		this.eyeHeight = StandingEyeHeight;
 		this.floorLift = 0;
 		this.velocity.set(0, 0, 0);
+	}
+
+	/** The place itself, or the nearest bank when it is in deep water */
+	public getOutOfWater(x: number, z: number): {x: number; z: number} {
+		return this.collision.isDeep(x, z) &&
+			this.collision.findOutdoors(x, z, (px, pz) => this.getGroundHeight(px, pz), BodyRadius) || {x, z};
 	}
 
 	private updateThrown(deltaTime: number): void {
@@ -493,7 +505,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			steer: MathUtils.clamp(keys.steer + this.pads.steer, -1, 1),
 			handbrake: keys.handbrake || this.pads.handbrake
 		} : keys;
-		const input = getSlideInput(driven, state);
+		const input = getSlideInput(this.ride.isStalled ? {...driven, throttle: 0, handbrake: false} : driven, state);
+
+		if (this.ride.isStalled) {
+			const left = Math.exp(-WaterDrag * deltaTime);
+			state.speed *= left;
+			state.slide = (state.slide ?? 0) * left;
+		}
+
 
 		this.removeBoom();
 		const under = this.getGroundHeight(state.x, state.z) ?? 0;
@@ -781,7 +800,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Puts the person on the ground at this point, or next to the house that is there */
 	private standAt(x: number, z: number): boolean {
 		const spot = this.collision.findOutdoors(x, z, (px, pz) => (
-			this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
+			!this.collision.isLoaded(px, pz) && this.isLandingWater?.(px, pz) ? null : this.getGroundHeight(px, pz)
 		), BodyRadius);
 
 		if (!spot) {
@@ -1226,7 +1245,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const feet = this.camera.position.y - this.eyeHeight;
 
 		for (let i = 0; i < steps; i++) {
-			const {x, z} = this.collision.push(
+			const {x, z} = this.collision.pushOnFoot(
+				this.camera.position,
 				this.camera.position.x + this.velocity.x * deltaTime / steps,
 				this.camera.position.z + this.velocity.z * deltaTime / steps,
 				feet,

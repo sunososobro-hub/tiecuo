@@ -42,7 +42,7 @@ const LANDMARK_KEY = (() => {
 })();
 
 module.exports = (env, argv) => ([{
-	entry: './src/app/App.ts',
+	entry: './src/app/partmoorBootstrap.ts',
 	output: {
 		filename: './js/index.[contenthash].js',
 		path: path.resolve(__dirname, 'build')

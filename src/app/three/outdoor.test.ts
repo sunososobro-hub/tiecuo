@@ -1,6 +1,7 @@
-import * as fs from 'fs';
-import {OutdoorPin} from './outdoor';
+import loadOutdoor from './outdoor';
 
-test('the pinned version of outdoor is the one of the copy beside it', () => {
-	expect(fs.readFileSync('partmoor/VERSION', 'utf8').split('\n')[1]).toBe(OutdoorPin);
+test('outdoor uses the already-selected release without performing another network load', async () => {
+	const createOutdoorLight = Partmoor.createOutdoorLight;
+	const OUTDOOR_KEYS = Partmoor.OUTDOOR_KEYS;
+	expect(await loadOutdoor()).toEqual({createOutdoorLight, OUTDOOR_KEYS});
 });

@@ -465,6 +465,22 @@ export default class ControlsSystem extends System {
 		this.freeNavigator?.dragView(dx, dy);
 	}
 
+	public takeDodge(): number {
+		return this.freeNavigator?.takeDodge() ?? 0;
+	}
+
+	public dodge(side: number, metres: number, seconds: number): void {
+		this.freeNavigator?.dodge(side, metres, seconds);
+	}
+
+	public takeFingerTurn(): number {
+		return this.freeNavigator?.takeFingerTurn() ?? 0;
+	}
+
+	public turnView(right: number, down: number): void {
+		this.freeNavigator?.turnView(right, down);
+	}
+
 	/** The gun climbs, and comes down again: radians, positive is up and to the right */
 	public liftView(up: number, right: number = 0): void {
 		this.freeNavigator?.liftView(up, right);

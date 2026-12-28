@@ -32,6 +32,8 @@ export interface Dead {
 	/** Seconds until its lunge lands, and whether it has hold of the player (#543) */
 	lunge?: number;
 	holding?: boolean;
+	/** Seconds it still stumbles after lunging at nothing (#713) */
+	stumble?: number;
 }
 
 export interface Prey {
@@ -156,6 +158,22 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		if (!dead.goal) {
 			const call = calls.find(c => Math.hypot(c.x - dead.x, c.z - dead.z) <= Tuning.game.callReach * scale);
 			dead.goal = call ? {...call.goal} : null;
+		}
+
+		if (dead.stumble > 0) {
+			dead.stumble = Math.max(0, dead.stumble - seconds);
+			dead.stagger = Math.max(0, dead.stagger - seconds);
+			// its own weight carries it on the way it was going, then it stands
+			const lurch = dead.stumble > Tuning.game.dodgeStumble - LurchSeconds ? LurchSpeed * scale * seconds : 0;
+			const [lx, lz] = [dead.x + Math.sin(dead.heading) * lurch, dead.z + Math.cos(dead.heading) * lurch];
+
+			if (world.allows(lx, lz)) {
+				dead.x = lx;
+				dead.z = lz;
+			}
+
+			dead.walking = false;
+			continue;
 		}
 
 		if (dead.goal) {
@@ -337,6 +355,33 @@ export function separate(herd: Dead[], me: {x: number; z: number} | null, scale:
 	}
 }
 
+/** 估：撲空往前衝多快、多久；正跑過來的多近算正要撲，公尺 */
+const LurchSpeed = 3.5;
+const LurchSeconds = 0.3;
+const AboutToLunge = 2.5;
+
+/** The player steps aside from `me` (#713): those lunging or about to run into them miss, and stumble on. How many */
+export function dodgeLunges(herd: Dead[], me: {x: number; z: number}, scale: number): number {
+	let missed = 0;
+
+	for (const dead of herd) {
+		const isCharging = dead.runner && dead.goal?.run && dead.walking &&
+			Math.hypot(dead.x - me.x, dead.z - me.z) <= AboutToLunge * scale;
+
+		if (dead.holding || dead.stumble > 0 || !(dead.lunge > 0 || isCharging)) {
+			continue;
+		}
+
+		dead.heading = Math.atan2(me.x - dead.x, me.z - dead.z);
+		dead.lunge = 0;
+		dead.walking = false;
+		dead.stumble = dead.stagger = dead.wait = Tuning.game.dodgeStumble;
+		missed++;
+	}
+
+	return missed;
+}
+
 /** The nearest one within reach of an arm, or null */
 export function findTarget(herd: Dead[], x: number, z: number, scale: number): Dead | null {
 	let best: Dead = null;
@@ -354,9 +399,8 @@ export function findTarget(herd: Dead[], x: number, z: number, scale: number): D
 	return best;
 }
 
-/** How far a blow drives one back, and one round of a burst, metres. 估 */
+/** How far a blow drives one back, metres. 估 */
 const BlowPush = 0.6;
-const BurstPush = 0.1;
 
 /** One blow, which also drives it back. True when it is down, and gone from the herd. A shot in the head fells at once */
 export function strikeDead(
@@ -364,13 +408,14 @@ export function strikeDead(
 ): boolean {
 	const away = Math.atan2(target.x - x, target.z - z);
 
-	// eleven a second: each one only shakes it
-	const push = weapon === 'smg' ? BurstPush : BlowPush;
+	// eleven a second: each one only a step back, but it gets no nearer (#712)
+	const isBurst = weapon === 'smg';
+	const push = isBurst ? Tuning.game.hitPush : BlowPush;
 
 	target.x += Math.sin(away) * push * scale;
 	target.z += Math.cos(away) * push * scale;
 	target.wait = StrikePause * 2;
-	target.stagger = Stagger;
+	target.stagger = Math.max(target.stagger, isBurst ? Tuning.game.hitStop : Stagger);
 	target.hits++;
 
 	if (!isHeadShot && target.hits < BlowsToFell[weapon]) {

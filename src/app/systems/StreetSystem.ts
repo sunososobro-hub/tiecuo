@@ -265,7 +265,7 @@ export default class StreetSystem extends System {
 		const takeRoom = (vehicle: Vehicle, at: Placed): boolean => {
 			const own = getFootprint(vehicle, at);
 			const margin = vehicle.hidden ? ShowAgain : 0;
-			vehicle.hidden = this.shown.some(other => (broken || isSameWay(own, other)) && isOverlapping(own, other, scale, margin));
+			vehicle.hidden = this.shown.some(other => isOverlapping(own, other, scale, margin) && (broken || isSameWay(own, other)));
 
 			if (!vehicle.hidden) {
 				this.shown.push({vehicle, ...own});

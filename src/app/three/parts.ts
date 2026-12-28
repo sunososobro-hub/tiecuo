@@ -24,6 +24,7 @@ import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
 import createForest from "~/app/three/forest";
+import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
 import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 
@@ -85,6 +86,7 @@ export interface ThreePart {
 /** One line for each */
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createForest,
+	createBank,
 	createGrass,
 	createFlatMap,
 	createPeople,

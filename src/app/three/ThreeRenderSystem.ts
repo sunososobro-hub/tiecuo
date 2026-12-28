@@ -3,6 +3,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/warmup.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import {sendChangedAttributes, sendChangedNumbers} from "~/app/three/sendLess";
 import {buildShadersBeside, keepShaders} from "~/app/three/keepShaders";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
@@ -306,6 +307,8 @@ export default class ThreeRenderSystem extends System {
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
 		keepShaders(this.renderer);
+		sendChangedAttributes(this.renderer.backend);
+		sendChangedNumbers(this.renderer.backend);
 		prepareCamera(this.camera);
 
 		this.renderer.info.autoReset = false;

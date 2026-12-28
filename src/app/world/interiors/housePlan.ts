@@ -107,6 +107,8 @@ export const StairWidth = 1;
 export const StairRun = 3.6;
 /** Kept free at both ends of a flight and along its open side */
 export const Landing = 0.95;
+/** No inside wall and no doorway comes nearer to the open side of a flight than the landing and this much: the rail stands out a little, and one has to get past */
+const SideRoom = 0.2;
 export const PartitionThickness = 0.12;
 export const InnerDoorWidth = 1.1;
 export const InnerDoorHeight = 2.2;
@@ -497,8 +499,10 @@ export default function planHouse(request: HouseRequest): House {
 	}));
 	const flights = stairs ? used.slice(1).map((floor, i) => ({...stairs, bottom: used[i].floorHeight, top: floor.floorHeight})) : [];
 	const storeys = used.map((floor, i): Storey => {
-		const keep = stairs ? [getStairArea(stairs, unit)] : [];
-		const solid = stairs ? [getStairHole(stairs)] : [];
+		const landing = Landing * unit;
+		const [wall, open] = [-StairWidth / 2 * unit, (StairWidth / 2 + SideRoom) * unit];
+		const keep = stairs ? [getStrip(stairs, -landing, stairs.run + landing, wall, open + landing)] : [];
+		const solid = stairs ? [getStrip(stairs, 0, stairs.run, wall, open)] : [];
 
 		if (i === 0) {
 			keep.push(getEntrance(door, unit));

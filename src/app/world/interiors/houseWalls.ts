@@ -17,7 +17,8 @@ export interface HouseLine {
 }
 
 /** A person is wider for the walls than to look at: this much is given back beside the steps and in doorways, or one gets stuck in them. Meters */
-const [StepsSlack, FloorSlack, JambSlack] = [0.18, 0.05, 0.12];
+export const StepsSlack = 0.18;
+const [FloorSlack, JambSlack] = [0.05, 0.12];
 /** The side of a flight is cut into this many pieces, as a wall here is as high at one end as at the other */
 const FlightPieces = 9;
 /** Lower than this below the steps nobody walks, in meters */

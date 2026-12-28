@@ -718,6 +718,14 @@ export default class WalkCollision {
 		return found?.house.storeys.length > 1 && feet > found.house.storeys[1].floorHeight - StepUp;
 	}
 
+	/** Is somebody on the ground under the same roof, with a floor in between? */
+	public isFloorBetween(x: number, z: number, feet: number, targetX: number, targetZ: number): boolean {
+		const found = this.findHouse(x, z, feet + StepUp);
+
+		return found !== null && this.isUpstairs(x, z, feet) &&
+			isInFootprint(found.house, targetX - found.tile.position.x, targetZ - found.tile.position.z);
+	}
+
 	/** How steeply the steps under the feet go up the way one looks: 0 on a level floor, and on the way down */
 	public getClimb(x: number, z: number, feet: number, yaw: number): number {
 		const found = this.findHouse(x, z, feet + StepUp);

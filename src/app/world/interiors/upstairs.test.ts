@@ -28,11 +28,12 @@ function explore({collision, tile, getGround}: Town, start: number[], reach: num
 		for (let i = 0; i < 8; i++) {
 			const a = i / 4 * Math.PI + turn;
 			const pushed = collision.push(x + tx + Math.cos(a) * step, z + tz + Math.sin(a) * step, feet, BodyRadius);
-			const height = collision.getFloorHeight(pushed.x, pushed.z, feet) ?? getGround(pushed.x, pushed.z);
+			const floor = collision.getFloorHeight(pushed.x, pushed.z, feet);
+			const height = floor ?? getGround(pushed.x, pushed.z);
 			const place = [pushed.x - tx, pushed.z - tz, height];
 
-			// nobody jumps down a floor or climbs a wall
-			if (Math.abs(height - feet) < 0.9 && Math.hypot(place[0] - start[0], place[1] - start[1]) < reach && !seen.has(key(place))) {
+			// nobody jumps down a floor or climbs a wall, but on a slope a front door may be this high over the street
+			if (Math.abs(height - feet) < (floor === null ? 1.5 : 0.9) && Math.hypot(place[0] - start[0], place[1] - start[1]) < reach && !seen.has(key(place))) {
 				seen.add(key(place));
 				places.push(place);
 			}

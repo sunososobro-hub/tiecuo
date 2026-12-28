@@ -1,6 +1,7 @@
 import {OpenedBuilding, WallThickness} from "./openBuilding";
 import furnish, {BackRooms, Furniture, GroundRooms, UpperRooms} from "./furnish";
-import {coverFloor, Flight, getCorners, getStairArea, getStairHole, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
+import {StepsSlack} from "./houseWalls";
+import {coverFloor, Flight, getCorners, getStairArea, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
 
 // Fills the rooms of a planned house (housePlan.ts) with furniture, every room by itself
 
@@ -84,9 +85,10 @@ function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: 
 	const [minX, minZ] = [0, 1].map(k => Math.min(...ring.map(p => p[k])));
 	const [maxX, maxZ] = [0, 1].map(k => Math.max(...ring.map(p => p[k])));
 	const [columns, rows] = [Math.ceil((maxX - minX) / Cell), Math.ceil((maxZ - minZ) / Cell)];
-	const lines = [...furniture.map(f => f.corners), ...flight ? [getStairHole(flight)] : []]
+	// The rail at the ends of the steps stands a little out into the room (houseWalls.ts)
+	const steps = flight && getStrip(flight, 0, flight.run, -flight.width / 2, flight.width / 2 + StepsSlack * unit);
+	const lines = [...furniture.map(f => f.corners), ...steps ? [steps] : []]
 		.flatMap(corners => corners.map((a, i) => [a, corners[(i + 1) % corners.length]]));
-	const steps = flight && getStairHole(flight);
 	const isFree = (i: number, j: number): boolean => {
 		const [x, z] = [minX + i * Cell, minZ + j * Cell];
 

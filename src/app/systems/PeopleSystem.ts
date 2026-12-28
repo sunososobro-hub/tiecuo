@@ -1286,6 +1286,7 @@ export default class PeopleSystem extends System {
 		return feet !== null && (controls.isFirstPerson ?
 			aimsAtBody(eye, yaw, pitch, target, feet, scale, slack) :
 			aimsAtBody(eye, yaw, Math.atan2(eye.y - feet - ChestHeight * scale, Math.hypot(target.x - eye.x, target.z - eye.z)), target, feet, scale, slack)) &&
+			!controls.collision.isFloorBetween(eye.x, eye.z, controls.feetHeight, target.x, target.z) &&
 			controls.collision.isClear(eye, {x: target.x, y: feet + ChestHeight * scale, z: target.z});
 	}
 

@@ -1294,7 +1294,8 @@ export default class ThreeRenderSystem extends System {
 
 		const standModel = this.getStandModel(name, object);
 
-		if (standModel) {
+		// its shadow comes with it: before that its pictures would be sent in the middle of a frame
+		if (standModel && this.readyMaterials.has(entry.mesh.material)) {
 			this.updateStand(name, entry, standModel);
 		}
 	}

@@ -1,10 +1,10 @@
 import '../../../partmoor/budget.js';
 import {StreetPower} from "~/app/three/streetLights";
-import '../../../partmoor/warmup.js';
+import '../../../partmoor/smooth/warmup.js';
+import '../../../partmoor/smooth/sendless.js';
+import '../../../partmoor/smooth/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
-import {sendChangedAttributes, sendChangedNumbers} from "~/app/three/sendLess";
-import {buildShadersBeside, keepShaders} from "~/app/three/keepShaders";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -312,9 +312,9 @@ export default class ThreeRenderSystem extends System {
 		await this.renderer.init();
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
-		keepShaders(this.renderer);
-		sendChangedAttributes(this.renderer.backend);
-		sendChangedNumbers(this.renderer.backend);
+		Partmoor.keepShaders(this.renderer);
+		Partmoor.sendChangedAttributes(this.renderer.backend);
+		Partmoor.sendChangedNumbers(this.renderer.backend);
 		prepareCamera(this.camera);
 
 		this.renderer.info.autoReset = false;
@@ -340,7 +340,7 @@ export default class ThreeRenderSystem extends System {
 		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
 		await this.warmup.prepare(this.scene);
 		this.createSamples();
-		buildShadersBeside(this.renderer);
+		Partmoor.buildShadersBeside(this.renderer);
 		this.isReady = true;
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 

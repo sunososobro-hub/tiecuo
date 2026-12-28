@@ -1,4 +1,4 @@
-import '../../../partmoor/quality.js';
+import '../../../partmoor/smooth/quality.js';
 import {device, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
@@ -45,10 +45,6 @@ export interface Load {
 }
 
 export type Spared = 'code' | 'card' | null;
-/** So much faster than the other one, and fast enough for thirty frames with room to spare: it is not what holds the picture up */
-const FarFaster = 2;
-const FastEnough = 14;
-
 const StorageKey = 'tiecuo-quality';
 
 /** What earlier versions have found out is of no use any more */
@@ -65,13 +61,7 @@ function forgetOthers(key: string, storage?: Storage): string {
 }
 
 /** Which of the two need not be spared as much as the other */
-export function findSpared({code, card}: Load): Spared {
-	if (card === null || !(code > 0) || !(card > 0)) {
-		return null;
-	}
-
-	return card * FarFaster < code && card < FastEnough ? 'card' : code * FarFaster < card && code < FastEnough ? 'code' : null;
-}
+export const findSpared = (load: Load): Spared => Partmoor.findSpared(load);
 
 /** From the best to the lightest. Their names are those of the setting, in the same order */
 export const PictureLevels: PictureLevel[] = [
@@ -103,10 +93,12 @@ export default class PictureQuality {
 		this.quality = Partmoor.createQuality({
 			maxLevel: PictureLevels.length - 1,
 			start: Limits[device].firstQuality,
+			storageKey: forgetOthers(StorageKey, storage),
 			// a new version may be faster or slower: found out anew (#598)
-			storageKey: forgetOthers(`${StorageKey}-${typeof COMMIT_SHA === 'string' ? COMMIT_SHA.slice(0, 7) : ''}`, storage),
+			version: typeof COMMIT_SHA === 'string' ? COMMIT_SHA.slice(0, 7) : '',
+			load: this.getLoad,
 			...(storage && {storage}),
-			apply: (index, why) => this.set(index, why)
+			apply: (index, _, spared) => this.set(index, spared)
 		});
 
 		// after starts that never got into the game (#593) the setting has to wait
@@ -161,14 +153,9 @@ export default class PictureQuality {
 		}
 	}
 
-	private set(index: number, why?: string): void {
+	private set(index: number, spared: Spared): void {
 		this.index = index;
-
-		if (why === 'slow') {
-			this.spared = findSpared(this.getLoad());
-		} else if (why === 'forced') {
-			this.spared = null;
-		}
+		this.spared = spared;
 
 		this.current = this.mix();
 		setTimingQuality(this.label);

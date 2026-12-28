@@ -1,4 +1,7 @@
-import {sendChangedAttributes, sendChangedNumbers} from "~/app/three/sendLess";
+import '../../../partmoor/smooth/sendless.js';
+
+const sendChangedAttributes = (backend: any): boolean => Partmoor.sendChangedAttributes(backend);
+const sendChangedNumbers = (backend: any): boolean => Partmoor.sendChangedNumbers(backend);
 
 test('a buffer is sent again only after needsUpdate', () => {
 	const send = jest.fn();

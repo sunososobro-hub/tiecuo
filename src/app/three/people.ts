@@ -48,8 +48,6 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const materials: Map<ImageBitmap, any> = new Map();
 	/** For what lies on the skin: see-through at its edges */
 	const onSkin: Map<ImageBitmap, any> = new Map();
-	/** Materials that are still being prepared */
-	const waiting: Map<any, Promise<void>> = new Map();
 	const holder = new THREE.Group();
 
 	const darkness = uniform(FootShadowBeside);
@@ -167,14 +165,10 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		// The first in these clothes waits for its shaders and pictures, a few frames. So do the others that come meanwhile (another level of
 		// detail): in the picture too soon they send the pictures in the middle of a frame, half a second when seven kinds come at once (#598)
 		if (isNew) {
-			const coming = context.warmup.prepare(mesh).then(() => {
-				waiting.delete(mesh.material);
-			});
-
-			waiting.set(mesh.material, coming);
+			context.warmup.prepare(mesh);
 		}
 
-		const ready = waiting.get(mesh.material);
+		const ready = context.warmup.waiting(mesh);
 
 		if (ready) {
 			ready.then(() => holder.add(mesh));

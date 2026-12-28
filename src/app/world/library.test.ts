@@ -1,7 +1,7 @@
 import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
+import {BackRooms, GroundRooms, Rooms, UpperRooms} from "~/app/world/interiors/furnish";
 import {soundFiles} from "../../street/sounds";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
@@ -119,7 +119,7 @@ it('has the furniture of every room and every sound of the street', () => {
 	const shelf = 'styles/modern/realistic/';
 	const items = Object.assign({}, ...Object.values(read(path.join(Resources, files[`${shelf}index.json`])).categories)
 		.map((category: any) => category.items));
-	const wanted = new Set(GroundRooms.flatMap(room => Rooms[room].flat()));
+	const wanted = new Set([...GroundRooms, ...BackRooms, ...UpperRooms].flatMap(room => Rooms[room].flat()));
 	// the altar table stands on another shelf of the library (loadFurniture.ts)
 	const elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
 

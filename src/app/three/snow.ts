@@ -34,6 +34,9 @@ const summit = uniform(new THREE.Vector2()).setGroup(renderGroup);
 /** Middle of the ragged edge and half its height, in stretched meters */
 const line = uniform(new THREE.Vector2(1e6, 1)).setGroup(renderGroup);
 
+/** Share the already updated Fuji origin with distant ground shading; no new per-frame state. */
+export const fujiRegion = (place: any): {near: any; offset: any} => ({near: isNear, offset: place.sub(summit)});
+
 /** Whether snow lies on the ground there, for what would grow on it. Mercator meters, the height as `GroundHeights` has it */
 export function isSnowy(x: number, z: number, height: number): boolean {
 	return height > Tuning.fuji.snowLine * Stretch && x > South && x < North && z > West && z < East;

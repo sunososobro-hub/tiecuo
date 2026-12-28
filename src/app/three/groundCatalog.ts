@@ -88,7 +88,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '底層地面（土和草）', ids: [], terrain: ['natural'],
 		textures: ['weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'genericTerrainNormal'],
-		places: ['沒有別的東西蓋住的地面：乾濕泥土和草的自然混色（底層地面）']
+		places: ['沒有別的東西蓋住的地面：乾濕泥土和草的自然混色（底層地面）', '富士山遠景高海拔的火山岩屑和裸岩（沿用土的貼圖）']
 	},
 	{
 		name: '底層地面（土和碎石帶）', ids: [], terrain: ['band'], textures: ['weedySoilDiffuse', 'weedySoilNormal', 'gravelDiffuse'],
@@ -101,7 +101,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	},
 	{
 		name: '樹林地面', ids: [], terrain: ['forest'], textures: ['forestFloorDiffuse'],
-		places: ['有樹林的山坡（底層地面）']
+		places: ['有樹林的山坡（底層地面）', '富士山遠景林帶依坡度及高度過渡至火山岩屑']
 	}
 ];
 

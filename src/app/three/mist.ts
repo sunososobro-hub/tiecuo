@@ -2,12 +2,13 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
+import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /**
- * Fog with drifting puffs (#489). Heavy unless the address says else: `?mist=0` none, `?mist=1|2` light or medium,
- * `&puffs=0` without the puffs, `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
+ * Fog with drifting puffs (#489). How thick is the player's setting `mist` (#693), heavy to begin with; an address with
+ * `?mist=0` none, `?mist=1|2|3` light, medium or heavy, goes before it. `&puffs=0` without the puffs, `&puffs=2` twice as many. The first 100 m stay without haze (partmoor `outdoor`).
  * haze: per metre; count: puffs on a computer, a phone has half; alpha: of one puff at its middle
  */
 export const MistLevels = [
@@ -28,15 +29,12 @@ const FadeTo = 500;
 
 export default function createMist(context: ThreeContext): ThreePart {
 	const asked = new URLSearchParams(location.search);
-	// heavy is what the owner picked (#489)
-	const level = MistLevels[Number(asked.get('mist') ?? 3) - 1];
-
-	if (!level) {
-		return {};
-	}
-
+	// none until the setting or the address is read
+	let level: typeof MistLevels[number] = null;
 	const times = asked.has('puffs') ? Math.max(0, Number(asked.get('puffs')) || 0) : 1;
-	const count = Math.round(level.count * times * (isPhone() ? 0.5 : 1));
+	const countOf = (puffs: number): number => Math.round(puffs * times * (isPhone() ? 0.5 : 1));
+	// room for the thickest: a thinner one draws the first of them
+	const count = countOf(MistLevels[MistLevels.length - 1].count);
 	const sky = context.sky as any;
 	let mesh: any = null;
 	let shown = false;
@@ -91,6 +89,20 @@ export default function createMist(context: ThreeContext): ThreePart {
 	}
 
 	let time = 0;
+	// the menu takes effect at once
+	const choose = (value: string): void => {
+		level = MistLevels[Number(value) - 1] ?? null;
+
+		if (mesh && level) {
+			mesh.geometry.instanceCount = countOf(level.count);
+		}
+	};
+
+	if (asked.has('mist')) {
+		choose(asked.get('mist'));
+	} else {
+		context.systemManager.getSystem(SettingsSystem).settings.onChange('mist', ({statusValue}) => choose(statusValue), true);
+	}
 
 	return {
 		update(deltaTime: number): void {
@@ -100,7 +112,9 @@ export default function createMist(context: ThreeContext): ThreePart {
 			const share = (1 - THREE.MathUtils.smoothstep(above, FadeFrom, FadeTo)) * (1 - context.mapShare);
 
 			// light.ts sets the haze of the moment anew every frame, before the parts
-			sky.air.value = THREE.MathUtils.lerp(sky.air.value, Math.max(sky.air.value, level.haze), share);
+			if (level) {
+				sky.air.value = THREE.MathUtils.lerp(sky.air.value, Math.max(sky.air.value, level.haze), share);
+			}
 
 			time += deltaTime;
 			// in double precision: Mercator metres are too large for the graphics card
@@ -109,8 +123,8 @@ export default function createMist(context: ThreeContext): ThreePart {
 				THREE.MathUtils.euclideanModulo(time * Wind[1] - z, Box)
 			);
 			middle.value.set(context.camera.position.x, ground, context.camera.position.z);
-			strength.value = level.alpha * share;
-			shown = share > 0;
+			strength.value = (level?.alpha ?? 0) * share;
+			shown = level !== null && share > 0;
 
 			if (mesh) {
 				mesh.visible = shown;

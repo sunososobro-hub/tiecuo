@@ -1,8 +1,9 @@
 import {BagSize, describeOffer, findShop, takeGoods} from "./foraging";
 import {createHealth, MaxMedicine} from "./health";
-import {bagLoad, createSurvivor, passTime, StartMeals, StartMoney} from "./hunger";
+import {bagLoad, createSurvivor, passTime} from "./hunger";
 import {createSupplyLedger, getSupplies, shopSite, SupplyKinds, takeSupplies} from "./supplies";
 import {parsePlaces, Place} from "./survival";
+import {Tuning} from "./tuning";
 
 const lat = 24.9137;
 const lon = 121.1457;
@@ -50,7 +51,7 @@ test('while the shops are open a portion costs money and leaves the book', () =>
 	expect(takeGoods(ledger, offer, survivor, health, 'food', true)).toBe(false);
 	expect(takeGoods(ledger, offer, survivor, health, 'medicine', true)).toBe(true);
 	expect(health.medicine).toBe(1);
-	expect(survivor.money).toBe(StartMoney - 150);
+	expect(survivor.money).toBe(Tuning.game.startMoney - 150);
 	expect(getSupplies(ledger, shopSite(pharmacy)).medicine).toBe(before - 1);
 
 	survivor.money = 100;
@@ -72,7 +73,7 @@ test('afterwards nothing costs, but the bag has an end for everything together',
 	}
 
 	expect(bagLoad(survivor, health.medicine)).toBe(BagSize);
-	expect(survivor.meals).toBe(StartMeals);
+	expect(survivor.meals).toBe(Tuning.game.startMeals);
 	expect(takeGoods(ledger, offer, survivor, health, 'food', false)).toBe(false);
 	expect(describeOffer(offer, survivor, health, false).buttons).toEqual([]);
 });

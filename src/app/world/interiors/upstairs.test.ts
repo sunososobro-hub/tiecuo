@@ -12,21 +12,22 @@ import {furnishUpstairs} from "./houseRooms";
 // Every room of every house in made-up towns has to be reached on foot from its front door, up the stairs, and the
 // street again from the top floor (#14)
 
-const Grid = 0.25;
+/** Meters from place to place. Big steps can miss a doorway that is walked through with ease, so what they did not reach is tried again */
+const [BigStep, SmallStep] = [0.25, 0.15];
 /** Houses of each kind in each town. All of them (UPSTAIRS_ALL=1) were walked when this was written */
 const Sample = process.env.UPSTAIRS_ALL ? Infinity : 6;
 
 /** Everywhere one can walk to from a place, as [x, z, feet] in tile coordinates, inside a circle around the start */
-function explore({collision, tile, getGround}: Town, start: number[], reach: number, turn: number): number[][] {
+function explore({collision, tile, getGround}: Town, start: number[], reach: number, turn: number, step: number): number[][] {
 	const {x: tx, z: tz} = tile.position;
-	const key = ([x, z, feet]: number[]): string => [x / Grid, z / Grid, feet / 0.4].map(Math.round).join();
+	const key = ([x, z, feet]: number[]): string => [x / step, z / step, feet / 0.4].map(Math.round).join();
 	const seen = new Set([key(start)]);
 	const places = [start];
 
 	for (const [x, z, feet] of places) {
 		for (let i = 0; i < 8; i++) {
 			const a = i / 4 * Math.PI + turn;
-			const pushed = collision.push(x + tx + Math.cos(a) * Grid, z + tz + Math.sin(a) * Grid, feet, BodyRadius);
+			const pushed = collision.push(x + tx + Math.cos(a) * step, z + tz + Math.sin(a) * step, feet, BodyRadius);
 			const height = collision.getFloorHeight(pushed.x, pushed.z, feet) ?? getGround(pushed.x, pushed.z);
 			const place = [pushed.x - tx, pushed.z - tz, height];
 
@@ -70,32 +71,40 @@ describe('the houses of a town', () => {
 				const size = Math.max(...getCorners(house.storeys[0].sides).map(([x, z]) => Math.hypot(x - door.x, z - door.z))) + 3;
 				const turn = Math.atan2(door.inZ, door.inX);
 				const start = [door.x + door.inX * 0.9, door.z + door.inZ * 0.9, floorHeight];
-				const places = explore(town, start, size, turn);
-
 				counts[vertices.length ? 'map' : 'part']++;
 				counts.stairs += house.flights.length ? 1 : 0;
 				counts.floors += house.storeys.length;
 
-				house.storeys.forEach(({rooms, floorHeight: height}, level) => rooms.forEach((sides, i) => {
-					counts.rooms++;
+				counts.rooms += house.storeys.reduce((sum, {rooms}) => sum + rooms.length, 0);
 
-					const ring = getCorners(sides);
-					const inside = places.filter(([x, z, feet]) => Math.abs(feet - height) < 0.05 && isInRing(x, z, ring));
+				const check = (step: number): string[] => {
+					const places = explore(town, start, size, turn, step);
+					const missed: string[] = [];
 
-					if (inside.length < 5) {
-						failures.push([name, `floor ${level} room ${i}`]);
-					}
+					house.storeys.forEach(({rooms, floorHeight: height}, level) => rooms.forEach((sides, i) => {
+						const ring = getCorners(sides);
+						const inside = places.filter(([x, z, feet]) => Math.abs(feet - height) < 0.05 && isInRing(x, z, ring));
 
-					if (level === house.storeys.length - 1 && i === 0 && inside.length) {
-						const out = explore(town, inside[0], size * 1.5, turn).some(([x, z, feet]) => (
-							feet < floorHeight + 0.5 && (x - door.x) * door.inX + (z - door.z) * door.inZ < -0.5
-						));
-
-						if (!out) {
-							failures.push([name, 'cannot get out']);
+						if (inside.length < 5) {
+							missed.push(`floor ${level} room ${i}`);
 						}
-					}
-				}));
+
+						if (level === house.storeys.length - 1 && i === 0 && inside.length) {
+							const out = explore(town, inside[0], size * 1.5, turn, step).some(([x, z, feet]) => (
+								feet < floorHeight + 0.5 && (x - door.x) * door.inX + (z - door.z) * door.inZ < -0.5
+							));
+
+							if (!out) {
+								missed.push('cannot get out');
+							}
+						}
+					}));
+
+					return missed;
+				};
+				const missed = check(BigStep).length ? check(SmallStep) : [];
+
+				failures.push(...missed.map(what => [name, what]));
 			}
 
 			process.stdout.write(`${JSON.stringify(counts)}\n`);

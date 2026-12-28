@@ -7,6 +7,7 @@ import Cast from "~/app/world/people/Cast";
 import {HeroBody, loadHeroBody, loadMotions, loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {Who} from "../../lib/game/who";
+import {Tuning} from "../../lib/game/tuning";
 
 /** Up and down, degrees: narrow, so that the person is not stretched */
 const Fov = 24;
@@ -31,7 +32,8 @@ export interface Preview {
 }
 
 export default async function createPreview(canvas: HTMLCanvasElement): Promise<Preview> {
-	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true});
+	// WebGL2, apart from the game's WebGPU device: on the live site nobody showed here (#292), and one person needs no more
+	const renderer = new THREE.WebGPURenderer({canvas, antialias: true, alpha: true, forceWebGL: true});
 
 	await renderer.init();
 	renderer.toneMapping = THREE.NeutralToneMapping;
@@ -63,6 +65,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 			scene.remove(holder);
 			holder.traverse((object: any) => {
 				object.geometry?.dispose();
+				object.material?.userData.images?.forEach((image: any) => image.dispose());
 				object.material?.dispose();
 			});
 			holder = null;
@@ -104,6 +107,21 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 		key.position.set(Math.sin(angle + 0.7) * 3, 2.6, Math.cos(angle + 0.7) * 3);
 		rim.position.set(Math.sin(angle - 2.4) * 3, 2, Math.cos(angle - 2.4) * 3);
 
+		// moved and sized by config.json (#427): the feet stay where they are when only the size changes
+		const {personX, personY, personSize} = Tuning.choose;
+
+		if (personX || personY || personSize !== 1) {
+			camera.clearViewOffset();
+			camera.zoom = 1;
+			camera.updateProjectionMatrix();
+
+			const feet = (1 - new THREE.Vector3(0, 0, 0).project(camera).y) / 2;
+			const down = (0.5 + (feet - 0.5) * personSize) - feet + personY / 100;
+
+			camera.zoom = personSize;
+			camera.setViewOffset(width, height, -personX / 100 * width, down * height, width, height);
+		}
+
 		cast.begin();
 		cast.putPlayer(who0, hero, 0, {x: 0, y: 0, z: 0, turn: 0, scale: 1});
 		cast.update(seconds, camera.position);
@@ -138,7 +156,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 				systemManager: {getSystem: () => ({cast: shown})}
 			} as unknown as ThreeContext);
 
-			return {height: Math.round((next.tall ?? 1) * 170), weight: next.weight ?? 0};
+			return {height: Math.round((next.height ?? (next.tall ?? 1) * 1.7) * 100), weight: next.weight ?? 0};
 		},
 		turn: (by): void => {
 			angle += by;

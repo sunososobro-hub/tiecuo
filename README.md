@@ -8,7 +8,9 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
-- 網址不帶 `#` 打開時先到首頁，背景同時載入；「開始生存」挑縣市、年紀、性別並重骰人（`src/app/menu`、`lib/game/who.ts`：只記種子和挑的東西，同一顆種子同一個人），在那個鄉鎮的屋裡起床。舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
+- 網址不帶 `#` 打開時先到首頁，背景同時載入；「開始生存」挑縣市、年紀、性別並重骰人（`src/app/menu`、`lib/game/who.ts`：只記種子和挑的東西，同一顆種子同一個人），在那個鄉鎮的屋裡起床。舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
+- 手機一律畫成橫的（#574、#607）：按開始會試著全螢幕並鎖橫向；網頁還是直的（鎖直向、App 內建瀏覽器），就把 `<body>` 轉 90 度，從首頁就是橫的。只有 `src/app/sideways/turn.ts` 知道這件事：`innerWidth`、`clientX`、`getBoundingClientRect`、`matchMedia` 在手機上問到的都已經是橫的，照平常寫就好；樣式的 `vw`、`vh`、`env(safe-area-inset-*)` 照平常寫，打包時由 `tools/turn-loader.js` 換成變數（不要寫 `${n}vw` 這種拼出來的，換不到）。要自己貼到 `<html>` 上的東西不會跟著轉，一律放進 `<body>`。平板、電腦不管。觸控檢查：`tools/phone-touch.play.js`（怎麼跑寫在檔頭）
+- 手機的按鈕（#573）：位置和大小只在 `src/lib/game/phoneControls.ts` 那張表，樣子在 `world/story/PhoneHud.scss`，接線在 `systems/PhoneHudSystem.ts`。新的動作照舊用 `getActionDock().show()`：要出現在「射」旁邊就把鍵名加進 `NearKeys`，沒加的自動收進「⋯」。`?fly`、`?debug` 用舊的排法。開車：油門按住才走，拇指可以滑到煞車再滑回（#613；`Pedals`，觸控檢查 `tools/phone-drive.play.js`）
 - 起床的屋子門沒鎖，第三人稱走路，V 切第一人稱；帶 `#` 的網址，距離 100 公尺內的直接站在那一點第三人稱走路（重新整理回到同一點），更遠的照舊是飛行模式；`?fly#…` 一律飛行。飛行操作跟城下之戰一樣；按 F 切到地圖模式
 - 開場只載必要的，貼圖先用模糊小圖頂著，背景慢慢換成清楚的
 
@@ -18,6 +20,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 換或加模型、音效、任何看得到聽得到的檔 | 先放進 meshmoor 的 `main`，再登記：照名字用的模型改 `tools/models.mjs` 的對照表，照路徑抓的檔在 `src/resources/libraryFiles.json` 加一行；跑 `node tools/library.mjs ../meshmoor`（一次更新全部打包備援和 `tools/library-list.json`；和別人撞到就重跑）。漏了 `npm test` 會紅（`library.test.ts`） |
 | 換花草樹盆栽 | 改 `src/app/objects/models/plantList.ts` 的名字，跑 `node tools/library.mjs ../meshmoor` |
 | 只換東西的樣子 | 改 meshmoor 的 `main` 就好，約兩分鐘後線上就是新的，不用改這裡、不用部署：開發期間遊戲直接讀最新清單（R2 的 `v/main.json`）。抓不到才用 `games/tiecuo/version.json` 那一版，再不行才用打包備援。會改到大小、原點、節點名的，先讓遊戲端合進去並部署 |
+| 換用哪個檔、改數值 | 改本倉庫的 [`src/resources/config.json`](src/resources/config.json)（用哪些零件、數值多少，#679），合進 `main` 自動上線。meshmoor 的 `games/tiecuo/config.json` 只剩 `info`、`groups`（圖鑑的中文名、分類）有在讀，其他是留給舊版的 |
 | 正式上線（還沒） | `src/app/Config.ts` 的 `LibraryIsPinned` 改成 `true`，之後只有 `games/tiecuo/version.json` 的 `ref` 那一版會上線 |
 | 換主角（或之後其他固定角色）的長相 | 改 `src/app/world/people/characters.ts` 那一行；模型要有 `people_clips` 的骨頭名稱、靜止時不轉、一張圖包在檔案裡（產生器 meshmoor `tools/hero/hero.py`） |
 | 房門、招牌重出 GLB | 形狀在 `tools/built/`（只給這支工具用，遊戲只讀 GLB）：`node tools/export_models.mjs <資料夾>`，放進 meshmoor 的 `doors/`、`signs/`，再跑 `tools/library.mjs` |

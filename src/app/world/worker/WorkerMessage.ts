@@ -1,3 +1,5 @@
+import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+
 export namespace WorkerMessage {
 	export enum ToWorkerType {
 		Start,
@@ -9,7 +11,9 @@ export namespace WorkerMessage {
 		tile: [number, number];
 		overpassEndpoint?: string;
 		isTerrainHeightEnabled?: boolean;
+		hasEarthworks?: boolean;
 		isForestDense?: boolean;
+		groundChoices?: GroundChoices;
 		height?: Float64Array;
 	}
 

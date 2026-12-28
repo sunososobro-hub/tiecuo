@@ -90,7 +90,8 @@ export function getPlaces(): Place[] {
 	return latest;
 }
 
-export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
+/** Without making them the ones `getPlaces` answers with */
+export function toPlaces(json: {elements?: OverpassElement[]}): Place[] {
 	const places: Place[] = [];
 
 	for (const element of json.elements ?? []) {
@@ -110,9 +111,13 @@ export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
 		});
 	}
 
-	latest = places;
-
 	return places;
+}
+
+export function parsePlaces(json: {elements?: OverpassElement[]}): Place[] {
+	latest = toPlaces(json);
+
+	return latest;
 }
 
 /** Metres and compass degrees (clockwise from north), good enough over a few kilometres */

@@ -24,7 +24,7 @@ const getStairEnds = (flight: Flight, unit: number): Point[] => (
 );
 
 /** One room as furnish.ts wants it. Its walls start as far behind what one sees as those of an opened building */
-function getRoom({storeys, flights, unit}: House, level: number, index: number, door: Door): OpenedBuilding {
+function getRoom({storeys, flights, unit}: House, level: number, index: number, door: Door, avoided: number[][][]): OpenedBuilding {
 	const {rooms, partitions, floorHeight, ceilingHeight} = storeys[level];
 	const sides = rooms[index];
 
@@ -36,12 +36,14 @@ function getRoom({storeys, flights, unit}: House, level: number, index: number, 
 		}),
 		floor: coverFloor(getCorners(sides)),
 		taken: [...partitions.map(p => getThreshold(p, unit)), ...flights.slice(0, 1).flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
-		vertices: [], floorHeight, ceilingHeight, door
+		avoided, vertices: [], floorHeight, ceilingHeight, door
 	};
 }
 
 /** As in FreeControlsNavigator, on the map */
 const BodyRadius = 0.4;
+/** What stands in a room leaves a way this much wider on both sides: just as wide as the person is too narrow to find */
+const Spare = 0.08;
 const Cell = 0.2;
 
 function getDistance(x: number, z: number, [ax, az]: number[], [bx, bz]: number[]): number {
@@ -90,7 +92,7 @@ function isPassable({flights: [flight], unit}: House, sides: Side[], furniture: 
 
 		return isInRing(x, z, ring) && !(steps && isInRing(x, z, steps)) &&
 			sides.every(({ax, az, bx, bz}) => getDistance(x, z, [ax, az], [bx, bz]) >= BodyRadius) &&
-			lines.every(([a, b]) => getDistance(x, z, a, b) >= BodyRadius) &&
+			lines.every(([a, b]) => getDistance(x, z, a, b) >= BodyRadius + Spare) &&
 			!furniture.some(f => isInRing(x, z, f.corners as Point[]));
 	};
 	const known = new Map<number, boolean>();
@@ -141,7 +143,7 @@ function clearWays(house: House, sides: Side[], furniture: Furniture[], stops: P
 	return left;
 }
 
-function furnishStorey(house: House, level: number, seed: number, door: Door): Furniture[] {
+function furnishStorey(house: House, level: number, seed: number, door: Door, avoided: number[][][] = []): Furniture[] {
 	return house.storeys[level].rooms.flatMap((sides, i) => {
 		const isFront = level === 0 && isInRing(door.x + door.inX, door.z + door.inZ, getCorners(sides));
 		const kinds = level > 0 ? UpperRooms : isFront ? GroundRooms : BackRooms;
@@ -149,13 +151,16 @@ function furnishStorey(house: House, level: number, seed: number, door: Door): F
 		const own = (seed + (level * 31 + i) * 15485863) % 2147483646;
 
 		return clearWays(
-			house, sides, furnish(getRoom(house, level, i, isFront ? door : null), own, house.unit, kinds),
+			house, sides, furnish(getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds),
 			getStops(house, level, sides, isFront ? door : null)
 		);
 	});
 }
 
-export const furnishGround = (house: House, seed: number, door: Door): Furniture[] => furnishStorey(house, 0, seed, door);
+/** @param avoided where there should be nothing if there is room elsewhere: behind the shutter */
+export const furnishGround = (house: House, seed: number, door: Door, avoided?: number[][][]): Furniture[] => (
+	furnishStorey(house, 0, seed, door, avoided)
+);
 
 /** Only for a house that somebody goes into: there are many, and nobody looks into them from the street */
 export function furnishUpstairs(house: House, seed: number, door: Door): void {

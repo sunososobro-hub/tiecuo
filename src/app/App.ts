@@ -1,3 +1,5 @@
+// first: everything after it asks how big the screen is
+import "./sideways/turn";
 import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
 import ControlsSystem from "./systems/ControlsSystem";
@@ -9,6 +11,8 @@ import PeopleSystem from "./systems/PeopleSystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
+import RideSystem from "./systems/RideSystem";
+import PhoneHudSystem from "./systems/PhoneHudSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
 import HandsSystem from "./systems/HandsSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
@@ -24,25 +28,69 @@ import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import System from "~/app/System";
+import gameHud from "~/app/gameHud";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
-import FrameMeter from "~/app/three/FrameMeter";
+import "~/app/sideways/sideways";
+import FrameMeter from "~/app/FrameMeter";
+import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
-import {fallBackToOldEngine, isThreeEngine} from "~/app/three/engineChoice";
+import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
+import startRecord, {AskAfter} from "~/app/startRecord";
+import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
+import {isDebugMode} from "~/app/debug";
+
+/** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
+const SystemNames: [new () => System, string][] = [
+	[RenderSystem, '畫圖'],
+	[ControlsSystem, '走路和鏡頭'],
+	[PeopleSystem, '人和殭屍'],
+	[TileSystem, '圖磚清單'],
+	[TileObjectsSystem, '圖磚物件'],
+	[SceneSystem, '場景'],
+	[StreetSystem, '街上物件'],
+	[StoreSystem, '店'],
+	[FurnitureSystem, '家具'],
+	[DoorSystem, '門'],
+	[RideSystem, '車'],
+	[TerrainSystem, '地形'],
+	[TileLoadingSystem, '載圖磚'],
+	[MapWorkerSystem, '圖磚工人'],
+	[MapTimeSystem, '時間'],
+	[HandsSystem, '手'],
+	[UISystem, '介面'],
+	[PhoneHudSystem, '手機按鈕'],
+	[SlippyMapSystem, '平面地圖'],
+	[PickingSystem, '點選']
+];
+const systemNames = new Map(SystemNames);
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
 	private systemManager: SystemManager;
-	private readonly frameMeter: FrameMeter = timing && new FrameMeter(() => this.engineNote);
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
-		this.init();
+		if (isDebugMode) {
+			showLastStart();
+		}
+
+		// The light picture did not help either: no more trying without being asked
+		if (startRecord.fails >= AskAfter) {
+			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init());
+		} else {
+			this.init();
+		}
 	}
 
 	private init(): void {
+		if (startRecord.isLight) {
+			showLightNotice();
+		}
+
 		this.systemManager = new SystemManager();
+		describeGame(this.systemManager, () => this.systemManager.getSystem(this.renderSystem));
 
 		this.systemManager.addSystems(SettingsSystem);
 		this.systemManager.addSystems(UISystem);
@@ -78,6 +126,8 @@ class App {
 				StreetSystem,
 				FurnitureSystem,
 				DoorSystem,
+				RideSystem,
+				PhoneHudSystem,
 				HandsSystem,
 				SlippyMapSystem,
 				VehicleSystem,
@@ -86,8 +136,13 @@ class App {
 				TileLoadingSystem,
 			);
 
+			startRecord.reach('準備地圖', isThreeEngine(location.search) ? '' : '舊引擎');
 			ResourceLoader.loadRemaining();
-		});
+
+			if (!isThreeEngine(location.search)) {
+				document.getElementById('canvas').addEventListener('webglcontextlost', () => stopDrawing('WebGL'));
+			}
+		}).catch(giveUp);
 
 		this.update();
 	}
@@ -101,35 +156,61 @@ class App {
 		try {
 			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
 		} catch (error) {
-			fallBackToOldEngine(error);
+			giveUp(error);
 		}
 	}
 
-	private get engineNote(): string {
-		const system = this.systemManager.getSystem(this.renderSystem);
+	private hushed: boolean = false;
 
-		return system && 'note' in system ? String(system.note) : '舊引擎';
+	private hush(paused: boolean): void {
+		if (!paused && !this.hushed) {
+			return;
+		}
+
+		// asked every frame: a tap on the home page may wake the sound again
+		const context = this.systemManager.getSystem(ControlsSystem)?.soundContext;
+
+		if (context && paused && context.state === 'running') {
+			context.suspend();
+		} else if (context && !paused) {
+			context.resume();
+		}
+
+		this.hushed = paused;
 	}
 
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
 		const frameStart = performance.now();
-		const deltaTime = (rafTime - this.time) / 1e3;
+		// a crash slows the time for a moment (#529)
+		const seconds = (rafTime - this.time) / 1e3;
+		const deltaTime = seconds * (this.systemManager.getSystem(RideSystem)?.pace.step(seconds) ?? 1);
 		this.time = rafTime;
 
-		timing?.frame(rafTime);
+		// the home page is not the game
+		timing.frame(Menu.open ? null : rafTime);
 
 		// The new engine counts its own parts
-		this.systemManager.updateSystems(deltaTime, (type, update) => {
+		// the home page opened in the middle of a game: the game stands still, and is silent (#560)
+		// the same while one is off looking at the real street (#577)
+		const isPaused = Menu.paused || gameHud.isPaused;
+		this.hush(isPaused);
+
+		if (!isPaused) this.systemManager.updateSystems(deltaTime, (type, update) => {
 			if (type === this.renderSystem && type !== RenderSystem) {
 				update();
 			} else {
-				measure(type === RenderSystem ? '畫圖' : '模擬', update);
+				measure(systemNames.get(type) ?? '其他系統', update);
 			}
 		});
 
-		this.frameMeter?.update(frameStart);
+		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
+			startRecord.reach('遊戲中');
+			startRecord.play(deltaTime);
+		}
+
+		FrameMeter.update(frameStart);
 
 		const frameTime = performance.now() - frameStart;
 		this.systemManager.getSystem(UISystem).updateFrameTime(frameTime);

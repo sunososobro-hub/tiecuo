@@ -3,7 +3,9 @@ import styles from './FlightPanel.scss';
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import devTools from "~/app/ui/devTools";
+import {isHudHidden} from "~/app/firstVersion";
 import FoldingHint from "./FoldingHint";
+import {IoAirplane, IoCamera} from "react-icons/io5";
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -31,6 +33,7 @@ const CrouchButton: React.FC = () => {
 
 	return <button
 		className={styles.button + ' ' + styles.touchOnly}
+		data-crouch
 		aria-pressed={isCrouching}
 		onClick={(): void => {
 			actions.setCrouchToggled(!isCrouching);
@@ -59,6 +62,11 @@ const FlightPanel: React.FC = () => {
 		actions.setFlightSpeed(SpeedPresets.find(preset => preset > speed + 1) ?? SpeedPresets[0]);
 	};
 
+	// the first version: a phone has its own buttons (PhoneHudSystem.ts), crouching among them
+	if (isHudHidden) {
+		return null;
+	}
+
 	return <>
 		<div className={styles.flightPanel}>
 			{devTools && isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
@@ -70,7 +78,10 @@ const FlightPanel: React.FC = () => {
 					actions.toggleFlight();
 				}
 			}}>
-				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : '回飛行'}
+				{isFlying && walkState === 'off' ? '🧍 小黃人' : walkState === 'placing' ? '收起小黃人' : <>
+					<IoAirplane className={styles.deskOnly}/>回飛行
+					{walkState === 'walking' && <kbd className={styles.deskOnly}>F</kbd>}
+				</>}
 			</button>
 			{walkState === 'walking' && <CrouchButton/>}
 			{walkState === 'walking' && <button
@@ -80,11 +91,13 @@ const FlightPanel: React.FC = () => {
 					e.currentTarget.blur();
 					actions.toggleThirdPerson();
 				}}
-			>換視角</button>}
+			>
+				<IoCamera className={styles.deskOnly}/>換視角<kbd className={styles.deskOnly}>V</kbd>
+			</button>}
 			<FoldingHint key={`${walkState}-${isFlying}`} text={
 				walkState === 'placing' ? '點地面，就站到那裡' :
 				walkState === 'landing' ? '載入中，馬上落地…' :
-				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，按住 C 蹲，V 換視角' :
+				walkState === 'walking' ? '點畫面用滑鼠轉頭，WASD 走，Shift 跑，左鍵射，右鍵瞄準，R 換彈，E 開門上下車，按住 C 蹲，V 換視角' :
 				isFlying ?
 					'點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速' :
 					'點地面站過去；左鍵拖地面，右鍵轉，滾輪縮放'

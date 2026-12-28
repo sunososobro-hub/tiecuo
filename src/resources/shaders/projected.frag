@@ -57,6 +57,7 @@ uniform sampler2D tWaterNoise;
 #define GRAVEL 33
 #define SHORE 255
 #define ROAD_PAINT 42
+#define RED_PAINT 43
 #define LAYER(id) float((id - 1) * 3)
 #define ROAD_LANES 8.
 #define LANE_METERS 3.
@@ -255,13 +256,13 @@ void main() {
 	vec3 mask = texture(tMap, vec3(uv, layer + 2)).rgb;
 
 	#if IS_EXTRUDED == 0
-		if (vTextureId == ROAD_PAINT) {
+		if (vTextureId == ROAD_PAINT || vTextureId == RED_PAINT) {
 			// White paint, whole and clean: a little darker where wheels go over it
 			float size = TILE_SIZE * DETAIL_UV_SCALE;
 			vec2 at = fract((vPosition.xz + detailTextureOffset) / size) * size;
 			float wear = groundNoise(at / 0.9 + 21.) * 0.6 + groundNoise(at / 0.12 + 57.) * 0.4;
 
-			color = vec4(vec3(0.82, 0.815, 0.79) * mix(1., 0.86, smoothstep(0.4, 0.8, wear)), 1.);
+			color = vec4((vTextureId == RED_PAINT ? vec3(0.45, 0.045, 0.03) : vec3(0.82, 0.815, 0.79)) * mix(1., 0.86, smoothstep(0.4, 0.8, wear)), 1.);
 			normalMapUnpacked = vec3(0, 0, 1);
 			mask = vec3(0.85, 0, 0);
 		}

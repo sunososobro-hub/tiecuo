@@ -1,10 +1,12 @@
 import Config from "~/app/Config";
+import {isDebugAddress, skyStart} from "~/lib/game/debug";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
 import RenderSystem from "./RenderSystem";
 import * as RG from "~/lib/render-graph";
 import ControlsSystem from "./ControlsSystem";
+import PeopleSystem from "./PeopleSystem";
 import {getAtoms} from "~/app/ui/state/atoms";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PickingSystem from "~/app/systems/PickingSystem";
@@ -14,20 +16,24 @@ import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSyst
 import UISystemState from "~/app/ui/UISystemState";
 import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 import UIActions from "~/app/ui/UIActions";
+import {pickMode} from "~/app/three/pickMode";
 
 const FPSUpdateInterval = 0.4;
+// Not 'mapTimeMode': under that name every visit so far has stored the fixed morning, asked for or not
+const TimeModeKey = 'skyMode';
 
 export default class UISystem extends System {
 	private ui: UI;
+	private readonly sky = skyStart(location.search, Date.now());
 	private state: UISystemState = {
 		activeFeature: null,
 		fps: 0,
 		fpsSmooth: 0,
 		frameTime: 0,
 		frameTimeSmooth: 0,
-		mapTime: Date.now(),
-		mapTimeMode: this.getMapTimeModeFromLocalStorage(),
-		mapTimeMultiplier: 1,
+		mapTime: this.sky.time,
+		mapTimeMode: this.getMapTimeMode(),
+		mapTimeMultiplier: this.sky.multiplier,
 		renderGraph: null,
 		resourcesLoadingProgress: 0,
 		resourceInProgressPath: '',
@@ -47,7 +53,11 @@ export default class UISystem extends System {
 		this.systemManager.onSystemReady(MapTimeSystem, system => {
 			this.ui.addStateFieldListener('mapTimeMode', value => {
 				system.setState(value);
-				localStorage.setItem('mapTimeMode', value.toString());
+
+				// the test game leaves the choice of the real one alone
+				if (!isDebugAddress(location.search)) {
+					localStorage.setItem(TimeModeKey, value.toString());
+				}
 			});
 		});
 
@@ -83,9 +93,8 @@ export default class UISystem extends System {
 
 		const actions: UIActions = {
 			updateRenderGraph: () => this.updateRenderGraph(),
-			goToLatLon: (lat: number, lon: number): void => {
-				this.systemManager.getSystem(ControlsSystem).setLatLon(lat, lon);
-			},
+			goToLatLon: (lat: number, lon: number): Promise<string | null> =>
+				this.systemManager.getSystem(ControlsSystem).goToLatLon(lat, lon),
 			goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number): void => {
 				this.systemManager.getSystem(ControlsSystem).setState(lat, lon, pitch, yaw, distance);
 			},
@@ -126,6 +135,12 @@ export default class UISystem extends System {
 			getControlsStateHash: (): string => {
 				return this.systemManager.getSystem(ControlsSystem).getCurrentStateHash();
 			},
+			getDebugTools: () => this.systemManager.getSystem(PeopleSystem)?.debugTools ?? null,
+			pickGround: (clientX: number, clientY: number) =>
+				pickMode.renderer?.pickGround(clientX, clientY) ?? null,
+			clearGroundPick: () => pickMode.renderer?.clearGroundPick(),
+			setGroundPicking: (isOn: boolean) => pickMode.isOn = isOn && pickMode.renderer !== null,
+			isGroundPicking: () => pickMode.isOn,
 			getViewpoint: () => {
 				const controls = this.systemManager.getSystem(ControlsSystem);
 
@@ -134,6 +149,11 @@ export default class UISystem extends System {
 				}
 
 				return {...controls.getLatLon(), heading: MathUtils.toDeg(controls.northDirection)};
+			},
+			getStreetViewpoint: () => {
+				const controls = this.systemManager.getSystem(ControlsSystem);
+
+				return controls?.isTilesVisible ? controls.getStreetViewpoint() : null;
 			}
 		}
 
@@ -224,14 +244,10 @@ export default class UISystem extends System {
 		this.ui.setStateFieldValue('renderGraph', this.getRenderGraph());
 	}
 
-	private getMapTimeModeFromLocalStorage(): number {
-		const saved = localStorage.getItem('mapTimeMode');
+	private getMapTimeMode(): number {
+		const saved = isDebugAddress(location.search) ? null : localStorage.getItem(TimeModeKey);
 
-		if (saved !== null) {
-			return parseInt(saved);
-		}
-
-		return 1;
+		return saved !== null ? parseInt(saved) : this.sky.mode;
 	}
 
 	private updateNorthDirection(): void {

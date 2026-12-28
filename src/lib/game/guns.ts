@@ -1,13 +1,14 @@
-// Guns (#37): there are few, only in police stations and army posts, at the places OpenStreetMap has them. Rounds are
-// only ever used up. What lies about after the outbreak is a small part of what the book of supplies has there: the rest
+// Guns (#37): there are few, only in police stations and army posts, at the places OpenStreetMap has them.
+// What lies about after the outbreak is a small part of what the book of supplies has there: the rest
 // is locked away and stays in the book. Pure numbers.
 
 import type {Arms} from "./arms";
 import {isDead, Survivor} from "./hunger";
 import {getSupplies, shopSite, Site, siteKey, SupplyLedger, takeSupplies} from "./supplies";
 import {distanceAndBearing, Place} from "./survival";
+import {Tuning} from "./tuning";
 
-export const GunKinds = ['pistol', 'rifle'] as const;
+export const GunKinds = ['pistol', 'rifle', 'worn_pistol', 'worn_carbine', 'smg'] as const;
 export type GunKind = typeof GunKinds[number];
 /** What is in the pocket: each gun takes only its own */
 export type Rounds = Partial<Record<GunKind, number>>;
@@ -19,7 +20,24 @@ export const Posts: Record<Post, {gun: GunKind; name: string; guns: number; roun
 	police: {gun: 'pistol', name: '派出所', guns: 1, rounds: 12, reach: 25},
 	military: {gun: 'rifle', name: '營區', guns: 2, rounds: 10, reach: 60}
 };
-export const MaxRounds: Record<GunKind, number> = {pistol: 24, rifle: 20};
+/** What a magazine holds (#550): `rounds` is what is left in it, the spare ones never run out */
+export const MaxRounds: Readonly<Record<GunKind, number>> = {
+	get pistol(): number {
+		return Tuning.game.pistolMag;
+	},
+	get rifle(): number {
+		return Tuning.game.rifleMag;
+	},
+	get worn_pistol(): number {
+		return Tuning.game.pistolMag;
+	},
+	get worn_carbine(): number {
+		return Tuning.game.rifleMag;
+	},
+	get smg(): number {
+		return Tuning.game.smgMag;
+	}
+};
 /** 估：營區周圍多遠算危險，公尺；多幾隻殭屍 */
 export const PostDanger = 150;
 export const PostHerd = 6;

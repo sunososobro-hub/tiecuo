@@ -1,4 +1,4 @@
-/* partmoor 0.13.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.20.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
@@ -73,7 +73,7 @@ function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
 /**
  * @param {object} o  sun (DirectionalLight, its colour and strength are set here; the game places it along `toLight`), and any of OUTDOOR_DEFAULTS
  * @returns fill (a light: add it to the scene, instead of any ambient or hemisphere light), skyNode, airNode (for scene.backgroundNode and
- *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist}), toLight, moment, uniforms, skyAt(direction)
+ *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower}), toLight, moment, uniforms, skyAt(direction)
  */
 function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
@@ -82,7 +82,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const uniform = v => TSL.uniform(v).setGroup(renderGroup), color = () => uniform(new THREE.Color()), U = {
     zenith: color(), horizon: color(), glow: color(), ground: color(), fill: color(), disc: color(), moonDisc: color(),
     toSun: uniform(new THREE.Vector3(0, 1, 0)), toMoon: uniform(new THREE.Vector3(...o.moonDir).normalize()),
-    beams: uniform(0), air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
+    fillPower: uniform(1), beams: uniform(0), air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
   };
   const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
   // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
@@ -124,9 +124,9 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       const n = normalWorld, up = n.y.mul(.5).add(.5), sideways = n.dot(normalize(vec3(U.toSun.x, .25, U.toSun.z))).mul(.5).add(.5);
       // what lies around takes the blue out of the sky's light: half in the shade is not under a blue lamp
       const blue = mix(U.horizon, U.zenith, up.mul(.6)), sky = mix(vec3(lum(blue)).mul(vec3(1.03, 1, .95)), blue, o.blue).mul(up).add(U.glow.mul(sideways.mul(sideways)).mul(.22));
-      const all = sky.add(U.ground.mul(up.oneMinus())).mul(PI).add(U.fill.mul(up.mul(.5).add(.5))).toVar();
+      const all = sky.add(U.ground.mul(up.oneMinus())).mul(PI).add(U.fill.mul(up.mul(.5).add(.5))).mul(U.fillPower).toVar();
       ambient.assign(all); builder.context.irradiance.addAssign(all);
-      builder.context.lightingModel.indirectRadiance((d, rough) => mix(U.ground, skyAt(normalize(vec3(d.x, d.y.max(0), d.z))), smoothstep(float(rough).add(.02).negate(), float(rough).add(.02), d.y)), builder);
+      builder.context.lightingModel.indirectRadiance((d, rough) => mix(U.ground, skyAt(normalize(vec3(d.x, d.y.max(0), d.z))), smoothstep(float(rough).add(.02).negate(), float(rough).add(.02), d.y)).mul(U.fillPower), builder);
     }
   }
   FillLight.registerNode(FillNode);
@@ -146,13 +146,14 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       })(color, exposure);
       renderer.library.addToneMapping(tone, THREE.CustomToneMapping); renderer.toneMapping = THREE.CustomToneMapping; light.renderer = renderer;
     },
-    /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies. */
-    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1 }) {
+    /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies.
+     *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is. */
+    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1 }) {
       real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist });
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
       const open = 1 - clouds; set(U.disc, m.sun, 6 * open * smoothUp(-1.5, .5, el)); set(U.moonDisc, [.85, .9, 1], 1.4 * open * smoothUp(2, -8, el));
-      U.beams.value = m.beams = smoothUp(-1, 3, el) * smoothUp(26, 11, el) * open; U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
+      U.beams.value = m.beams = smoothUp(-1, 3, el) * smoothUp(26, 11, el) * open; U.fillPower.value = fillPower; U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
       if (sun) { sun.intensity = 1; isNight ? sun.color.setRGB(...o.moon.map(v => v * m.moon)) : sun.color.setRGB(...m.sun.map(v => v * smoothUp(-2.5, 0, el))); }
       if (light.renderer) light.renderer.toneMappingExposure = m.exposure;
@@ -164,6 +165,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
    * screen. One extra full-screen draw, plus those of the steps that are on. Without it (weak phones) render the scene as usual.
    * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted;
    *   shadows: () => the LightShadows of the sun, nearest first (one, or those of a cascade), for beams and bounce
+   *   contact: { quality: 'mobile' } opts into a narrower four-tap depth-aware reconstruction; the default is unchanged.
    * @returns set({contact, glare, beams, bounce}) switches steps on or off (glare and beams are drawn only while the sun is low), render() draws instead of renderer.render(scene, camera), dispose()
    */
   light.finish = ({ renderer, scene, camera, ao, bloom, shadows = () => [], samples = 4, contact: C = {} }) => {
@@ -179,6 +181,19 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
         const p = start.add(vec2(i, j)).mul(texel).toVar(), q = vec2(1).sub(p.sub(at).div(texel).abs().div(2.5)).max(0);
         const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
         sum.addAssign(map.sample(p).mul(w)); weight.addAssign(w);
+      }
+      return sum.div(weight).toVar();
+    };
+    // Mobile contact only: use the four surrounding AO texel centres rather than the wide 4 x 4 filter.
+    // Keep the depth comparison so a wall does not smear its AO onto a distant surface. If none of
+    // the taps represent this surface, prefer no AO to a dark halo. No extra target or draw is needed.
+    const gatherContactMobile = (map, at, z) => {
+      const texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).add(.5).toVar();
+      const sum = float(1e-3).toVar(), weight = float(1e-3).toVar();
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const p = start.add(vec2(i, j)).mul(texel).toVar(), q = vec2(1).sub(p.sub(at).div(texel).abs()).max(0);
+        const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
+        sum.addAssign(map.sample(p).r.mul(w)); weight.addAssign(w);
       }
       return sum.div(weight).toVar();
     };
@@ -220,7 +235,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       material.fragmentNode = Fn(() => {
         const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar(), z = metres(depth.sample(at).r).toVar();
         if (shade) {
-          const open = gather(shade.getTextureNode(), at, z).r.clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
+          const map = shade.getTextureNode(), open = (c.quality === 'mobile' ? gatherContactMobile(map, at, z) : gather(map, at, z).r).clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
           rgb.mulAssign(mix(1, dark, town.a.mul(1 - c.onSun).add(c.onSun)));
         }
         if (looks) {
@@ -256,5 +271,5 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
-P.parts.outdoor = '0.13.0';
+P.parts.outdoor = '0.20.0';
 })();

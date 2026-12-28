@@ -1,3 +1,6 @@
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
+
 export interface BoundingBox {
 	minX: number;
 	minY: number;
@@ -26,6 +29,10 @@ export interface Tile3DBuffersProjected {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
+	/** See `Tile3DProjectedGeometry`. Null where no water runs */
+	flowBuffer: Int8Array;
+	/** Which vertices come from which map object. The rest the game laid itself */
+	sources?: (GroundSource & {start: number; count: number})[];
 	boundingBox: BoundingBox;
 }
 
@@ -61,6 +68,8 @@ export default interface Tile3DBuffers {
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
 	roads: Float32Array;
+	/** Null where nothing was built into the land */
+	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */
 	forestRoom: Uint8Array | null;
 }

@@ -22,11 +22,23 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - name: Check
-        run: npm run typecheck && npm test
+        run: npm run typecheck
       - name: Build
+        env:
+          LANDMARK_KEY: ${{ secrets.LANDMARK_KEY }}
         run: npm run build
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"
+  # Tests of what is now on main, beside the deploy so they do not hold it back. A failure turns the run red.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test

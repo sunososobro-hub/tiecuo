@@ -3,6 +3,7 @@ import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/provider
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import VectorNodeHandler from "~/lib/tile-processing/tile3d/handlers/VectorNodeHandler";
 import VectorPolylineHandler from "~/lib/tile-processing/tile3d/handlers/VectorPolylineHandler";
+import BankHandler from "~/lib/tile-processing/tile3d/handlers/BankHandler";
 import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -19,6 +20,7 @@ import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import MathUtils from "~/lib/math/MathUtils";
 import Road from "~/lib/road-graph/Road";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import WaterFlow, {WaterOnTile} from "~/lib/tile-processing/tile3d/flow";
 import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
 import PowerlineHandler from "~/lib/tile-processing/tile3d/handlers/PowerlineHandler";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
@@ -26,6 +28,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
 import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
@@ -38,6 +41,8 @@ import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
+	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
+	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
 }
@@ -47,9 +52,21 @@ import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-proce
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import RoadSpace from "~/lib/game/roadSpace";
+import Earthworks from "~/lib/earthworks/Earthworks";
+import LandHeights from "~/lib/earthworks/landHeights";
+import getRoadStrips from "~/lib/earthworks/roadStrips";
+import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
+import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
+import {isOnLandmarkSite} from "~/app/world/landmarks/list";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
+import {getRoadRank} from "~/lib/game/cars";
 
 const TileSize = 611.4962158203125;
+/** Ways that are made level on a slope; a footpath goes as the land goes */
+const BuiltPaths = ['roadway', 'railway', 'tramway'];
+/** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
+const WaterOfTiles: Map<string, Promise<WaterOnTile>> = new Map();
+const MaxWaterOfTiles = 100;
 /** A road further from a house than this has no say in which wall is its front. Meters */
 const FrontRoadReach = 60;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -80,7 +97,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {isForestDense} = this.params;
-		const forestRoom = isForestDense ? getForestRoom(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)) : null;
+		// As the map has it, with the viaducts: no tree stands where one goes over
+		const woods = {...vectorTile};
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];
@@ -88,6 +106,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isInTaiwan(lat, lon)) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+			// Before anything reads the outlines: no two houses share ground
+			vectorTile.areas = separateBuildings(vectorTile.areas, scale);
 			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
 			vectorTile.areas = street.areas;
 			vectorTile.polylines = street.polylines;
@@ -114,39 +134,153 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
+		const earthworks = this.params.hasEarthworks ? await this.getEarthworks(vectorTile, x, y, zoom) : null;
+		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
+		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
+
+		// Where a landmark stands (#462, #466), only the new engine draws it. They still count as buildings for the town around
+		if (isForestDense && getLandmarkKey()) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+			const isThere = (px: number, pz: number): boolean => isOnLandmarkSite(px + offset.x, pz + offset.y);
+
+			extruded = extruded.filter(({descriptor, rings}) => !(
+				(descriptor.type === 'building' || descriptor.type === 'buildingPart') && isThere(
+					rings[0].nodes.reduce((sum, node) => sum + node.x, 0) / rings[0].nodes.length,
+					rings[0].nodes.reduce((sum, node) => sum + node.y, 0) / rings[0].nodes.length
+				)
+			));
+			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
+		}
+
 		if (isForestDense) {
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}
 
 		// Replaced houses are not extruded, but still count as buildings for the town around them
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded});
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded}, flow);
 
 		if (roadSurface) {
-			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape));
+			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines()));
+		}
+
+		if (isInTaiwan(lat, lon)) {
+			handlers.push(new BankHandler(vectorTile.polylines));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
 		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
 		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
-		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, this.params.heightPromise);
+		if (isInTaiwan(lat, lon)) {
+			Tile3DFromVectorProvider.planConstructionSites(handlers, vectorTile, x, y, zoom);
+		}
+		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, heightPromise);
 		Tile3DFromVectorProvider.addRoadGraphToHandlers(handlers, roadSurface !== null);
 
-		const collection = Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers);
+		const collection = useEarthworks(earthworks, () => Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers));
 
 		if (roadSurface) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
 			const space = Tile3DFromVectorProvider.getRoadSpace(vectorTile, x, y, zoom, roadSurface.shape.fills);
 
-			collection.instances = await keepOffRoads(collection.instances, space, scale, this.params.heightPromise);
+			collection.instances = await keepOffRoads(collection.instances, space, scale, heightPromise);
 		}
 
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
-		collection.forestRoom = forestRoom;
+		collection.forestRoom = isForestDense ?
+			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
+		collection.earthworks = earthworks?.getBuffers();
 
 		return collection;
+	}
+
+	/** How the roads change the land; null where it is flat enough */
+	private async getEarthworks(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<Earthworks> {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const land = await LandHeights.load(this.params.heightPromise);
+		const getNatural = (px: number, pz: number): number => land.getAt(px, pz) * scale;
+		const roads = collection.polylines
+			.filter(({descriptor}) => descriptor.type === 'path' && BuiltPaths.includes(descriptor.pathType))
+			.map(({descriptor, nodes}) => ({
+				points: nodes.map((node): [number, number] => [node.x, node.y]),
+				halfWidth: (descriptor.width || 6) / 2 * scale * (descriptor.pathType === 'roadway' ? 1 : 2)
+			}));
+		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getNatural), getNatural);
+
+		return earthworks.isEmpty ? null : earthworks;
+	}
+
+	/** Meters, on the changed land */
+	private getHeightsOn(earthworks: Earthworks, x: number, y: number, zoom: number): Tile3DProviderParams['heightPromise'] {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+
+		return async positions => {
+			const changes = Array.from({length: positions.length / 2}, (_, i) =>
+				earthworks.getChange(positions[i * 2], positions[i * 2 + 1]) / scale);
+
+			// The positions are gone after this
+			return (await this.params.heightPromise(positions)).map((height, i) => height + changes[i]);
+		};
+	}
+
+	private getWaterFlow(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<WaterFlow> {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const loadAround = (): Promise<WaterOnTile[]> => Promise.all(
+			[[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(async ([dx, dy]) => {
+				const {lines, areas} = await this.getWaterOfTile(x + dx, y + dy, zoom);
+				const move = ([px, pz]: Point): Point => [px - dy * TileSize, pz + dx * TileSize];
+
+				return {
+					lines: lines.map(line => ({...line, points: line.points.map(move)})),
+					areas: areas.map(rings => rings.map(ring => ring.map(move)))
+				};
+			})
+		);
+		const own = Tile3DFromVectorProvider.getWater(collection, scale);
+
+		return WaterFlow.create(own, loadAround, this.params.heightPromise, TileSize, scale);
+	}
+
+	private getWaterOfTile(x: number, y: number, zoom: number): Promise<WaterOnTile> {
+		const key = `${zoom}/${x}/${y}`;
+		let water = WaterOfTiles.get(key);
+
+		if (!water) {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway']).then(collection => {
+				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
+
+				return Tile3DFromVectorProvider.getWater(collection, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+			}).catch((): WaterOnTile => {
+				// Outside the map, or the server cannot be reached: the river goes by what is on its own tile
+				WaterOfTiles.delete(key);
+
+				return {lines: [], areas: []};
+			});
+			WaterOfTiles.set(key, water);
+
+			if (WaterOfTiles.size > MaxWaterOfTiles) {
+				WaterOfTiles.delete(WaterOfTiles.keys().next().value);
+			}
+		}
+
+		return water;
+	}
+
+	private static getWater({polylines, areas}: VectorFeatureCollection, scale: number): WaterOnTile {
+		return {
+			lines: polylines
+				.filter(({descriptor, nodes}) => descriptor.type === 'waterway' && nodes.length > 1)
+				.map(({descriptor, nodes, osmReference}, i) => ({
+					id: osmReference?.id ? `${osmReference.type}/${osmReference.id}` : `${nodes[0].x}/${nodes[0].y}/${i}`,
+					points: nodes.map((node): Point => [node.x, node.y]),
+					halfWidth: descriptor.width / 2 * scale
+				})),
+			areas: areas
+				.filter(({descriptor}) => descriptor.type === 'water')
+				.map(({rings}) => rings.map(({nodes}) => nodes.map((node): Point => [node.x, node.y])))
+		};
 	}
 
 	/** The carriageways cars drive on (#24), in the coordinates of the tile */
@@ -158,7 +292,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			.map(({descriptor, nodes}) => ({
 				points: nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (descriptor.width || 6) / 2 * scale,
-				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0,
+				rank: getRoadRank(descriptor.roadClass)
 			})));
 	}
 
@@ -215,7 +350,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		});
 	}
 
-	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection): Handler[] {
+	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection, flow: WaterFlow): Handler[] {
 		const handlers: Handler[] = [];
 
 		for (const feature of collection.nodes) {
@@ -231,7 +366,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		handlers.push(new PowerlineHandler(collection));
-		handlers.push(new ShoreHandler(collection));
+		handlers.push(new ShoreHandler(collection, flow));
 
 		return handlers;
 	}
@@ -519,7 +654,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const isHouse = getHouseTest(outlines, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		for (const handler of handlers) {
-			if (handler instanceof VectorAreaHandler) {
+			if (handler instanceof VectorAreaHandler || handler instanceof BankHandler) {
 				handler.keepClearOfHouses(isHouse);
 			}
 		}
@@ -577,6 +712,34 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				arcadeRoads.filter(road => isNear(arcadeBoxes.get(road)))
 			);
 		});
+	}
+
+	/** Half-built high-rises, clear of the houses and roads around them */
+	private static planConstructionSites(
+		handlers: Handler[],
+		collection: VectorFeatureCollection,
+		x: number,
+		y: number,
+		zoom: number
+	): void {
+		const buildings = collection.areas
+			.filter(({descriptor}) => descriptor.type === 'building' || descriptor.type === 'buildingPart' ||
+				descriptor.type === 'buildingConstruction')
+			.flatMap(area => area.rings.map(ring => ring.nodes.map(node => <Point>[node.x, node.y])));
+		const roads = collection.polylines
+			.filter(p => p.descriptor.type === 'path')
+			.map(p => ({
+				points: p.nodes.map(node => <Point>[node.x, node.y]),
+				halfWidth: (p.descriptor.width || 4) / 2
+			}));
+
+		// The buildings being built first: they are mapped where they stand. Each site stays off those before it
+		const sites = handlers.filter((h): h is VectorAreaHandler => h instanceof VectorAreaHandler)
+			.sort((a, b) => Number(b.isBuildingConstruction()) - Number(a.isBuildingConstruction()));
+
+		for (const handler of sites) {
+			buildings.push(...handler.planConstruction(buildings, roads));
+		}
 	}
 
 	private static async updateFeaturesHeight(

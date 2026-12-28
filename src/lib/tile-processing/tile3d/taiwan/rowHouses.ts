@@ -373,7 +373,7 @@ function splitBlock(area: VectorArea, roads: VectorPolyline[], compounds: Point[
 			type: OSMReferenceType.Way,
 			id: getHouseId(area.osmReference.type, area.osmReference.id, house.index)
 		},
-		descriptor: {...d, ombb: undefined, poi: undefined},
+		descriptor: {...d, ombb: undefined, poi: undefined, buildingFacadeSeed: area.osmReference.id},
 		rings: [{
 			type: VectorAreaRingType.Outer,
 			nodes: [...house.points, house.points[0]].map(([x, y]) =>

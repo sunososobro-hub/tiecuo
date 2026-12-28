@@ -502,6 +502,8 @@ export default function planHouse(request: HouseRequest): House {
 
 		if (i === 0) {
 			keep.push(getEntrance(door, unit));
+			// the front door stands open there
+			solid.push(getEntrance(door, unit));
 		}
 
 		return {...floor, ...divideFloor(floor, unit, random, keep, solid), hole: i > 0 ? getStairHole(stairs) : null};

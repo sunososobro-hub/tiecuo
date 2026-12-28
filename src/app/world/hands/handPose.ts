@@ -1,5 +1,6 @@
 import Mat4 from "~/lib/math/Mat4";
 import {ArmKind} from "~/lib/game/arms";
+import {getAimSway} from "~/lib/game/aim";
 import getHeldPose, {HeldPose} from "./heldWeapon";
 
 // How the two hands hang in front of the eyes and swing with the steps: the numbers of `createHands` in src/street/people.js
@@ -16,6 +17,8 @@ const PunchRate = 3.2;
 /** Something new comes up from below in this many seconds, from this far down, metres */
 const DrawSeconds = 0.3;
 const DrawDepth = 0.3;
+/** While the magazine is changed the gun is this much lower, metres */
+const ReloadDepth = 0.09;
 
 export interface Arm {
 	/** Left is -1, right is 1 */
@@ -43,6 +46,14 @@ export default class HandPose {
 		this.isNewBlow = true;
 	}
 
+	/** The magazine is being changed */
+	public isReloading: boolean = false;
+	/** How far the change has got, 0 to 1; null when there is none */
+	public reload: number | null = null;
+	/** 0 at the hip, 1 along the sights */
+	public aim: number = 0;
+	private lowered: number = 0;
+
 	/** What the hands close around, null when they are empty */
 	public hold(held: ArmKind | null): void {
 		if (held !== this.held) {
@@ -58,14 +69,14 @@ export default class HandPose {
 			return null;
 		}
 
-		const size = this.swingSize;
-		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth;
+		const size = this.swingSize * getAimSway(this.aim);
+		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * (this.held === 'smg' ? 0 : ReloadDepth);
 
 		return getHeldPose(this.held, this.sinceBlow, [
 			Math.sin(this.swing / 2) * size * 0.012,
-			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05,
+			Math.abs(Math.cos(this.swing)) * size * 0.012 - below + this.raise * 0.05 * (1 - this.aim),
 			Math.sin(this.swing) * size * 0.012
-		], aspect);
+		], aspect, this.aim, this.reload);
 	}
 
 	/**
@@ -82,6 +93,7 @@ export default class HandPose {
 		this.sinceBlow = this.isNewBlow ? 0 : this.sinceBlow + deltaTime;
 		this.isNewBlow = false;
 		this.sinceDrawn += deltaTime;
+		this.lowered += ((this.isReloading ? 1 : 0) - this.lowered) * Math.min(1, deltaTime * 9);
 		this.punch = Math.max(0, this.punch - deltaTime * PunchRate);
 		this.jab = Math.sin(this.punch * Math.PI);
 

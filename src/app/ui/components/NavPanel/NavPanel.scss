@@ -2,8 +2,8 @@
 
 .nav {
 	position: absolute;
-	top: 16px;
-	right: 16px;
+	top: calc(16px + env(safe-area-inset-top));
+	right: calc(16px + env(safe-area-inset-right));
 	display: flex;
 	flex-direction: row;
 	justify-content: end;
@@ -21,21 +21,35 @@
 
 	}
 
+	&__note {
+		margin: 0;
+		padding: 10px 20px;
+		font-size: 13px;
+		line-height: 1.6;
+	}
+
 	&__menu {
 		position: absolute;
 		top: 56px;
 		right: 0;
-		// above the small map and the version label (version.js, 70)
+		// above the small map
 		z-index: 75;
 		display: flex;
 		flex-direction: column;
 		width: max-content;
-		overflow: hidden;
+		// a phone held sideways has little height
+		max-height: calc(100vh - 80px);
+		// what the address bar leaves (#688)
+		max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+		overflow: hidden auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
 		@extend %panel-bg;
 		@extend %panel-border;
 		@extend %panel-border-radius;
 
-		button {
+		button, a {
+			flex: none;
 			min-height: 44px;
 			padding: 0 20px;
 			border: 0;
@@ -45,16 +59,200 @@
 			text-align: left;
 			cursor: pointer;
 		}
+
+		a {
+			display: flex;
+			align-items: center;
+			color: inherit;
+			text-decoration: none;
+		}
+	}
+}
+
+.here {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-left: 20px;
+	font-size: 13px;
+
+	&__note {
+		width: 260px;
+		padding: 0 20px 8px;
+		font-size: 13px;
+		word-break: break-all;
+		user-select: text;
+	}
+}
+
+.paused {
+	position: fixed;
+	inset: 0;
+	z-index: 200;
+	border: 0;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font: inherit;
+	font-size: 20px;
+	cursor: pointer;
+}
+
+.goto {
+	width: 260px;
+	padding: 10px 12px 4px 20px;
+	font-size: 15px;
+
+	&__row {
+		display: flex;
+		gap: 4px;
+
+		input {
+			flex: 1;
+			min-width: 0;
+			min-height: 44px;
+			padding: 0 10px;
+			border: 1px solid rgba(128, 128, 128, 0.6);
+			border-radius: 8px;
+			background: none;
+			color: inherit;
+			font: inherit;
+			// smaller, and an iPhone zooms in on it
+			font-size: 16px;
+		}
+
+		button {
+			padding: 0 8px !important;
+			white-space: nowrap;
+		}
+	}
+
+	&__places {
+		display: flex;
+		flex-direction: column;
+
+		button {
+			padding: 6px 0 !important;
+			border-bottom: 1px solid rgba(128, 128, 128, 0.35) !important;
+			color: inherit !important;
+			font-size: 14px !important;
+			line-height: 1.4;
+		}
+
+		small {
+			padding: 4px 0;
+			font-size: 11px;
+			opacity: 0.7;
+		}
+	}
+
+	&__error:not(:empty) {
+		padding: 6px 0;
+		font-size: 14px;
 	}
 }
 
 @include themify($themes) {
-	.nav__icon, .nav__menu button {
+	.nav__icon, .nav__menu button, .nav__menu a, .nav__note, .goto, .here {
 		color: themed('text-color');
 	}
 
 	// solid: the small map lies under it
 	.nav__menu {
 		background-color: themed('bg-primary');
+	}
+}
+
+// A computer's screen (#300): dark like the panels
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.nav__icon {
+		background: rgba(0, 0, 0, 0.62) !important;
+		border: 1px solid rgba(255, 255, 255, 0.14) !important;
+		color: #fff !important;
+	}
+}
+
+// Who went down, and the time of the game (#546, #534): at the upper left, above the thumb that walks
+.hud {
+	position: fixed;
+	top: calc(16px + env(safe-area-inset-top));
+	left: calc(16px + env(safe-area-inset-left));
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	// only the button takes a touch
+	pointer-events: none;
+	color: #fff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+
+	&__kills {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 64px;
+		height: 44px;
+		padding: 0 14px;
+		border: 1.5px solid rgba(255, 255, 255, 0.45);
+		border-radius: 24px;
+		background: rgba(12, 12, 14, 0.55);
+		color: inherit;
+		font: 700 17px sans-serif;
+		pointer-events: auto;
+		cursor: pointer;
+	}
+
+	&__count {
+		display: inline-block;
+		animation: hud-jump 0.35s ease-out;
+	}
+
+	&__clock {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 3px 9px;
+		border-radius: 12px;
+		background: rgba(12, 12, 14, 0.42);
+		font: 13px sans-serif;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+@keyframes hud-jump {
+	30% {
+		transform: scale(1.6);
+		color: #ff6a50;
+	}
+}
+
+// ?debug keeps the panels at the upper left, which a player does not see: clear of them
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	:global(html:not(.minimal-hud)) .hud {
+		top: 132px;
+	}
+}
+
+@media (pointer: coarse) {
+	:global(html:not(.minimal-hud)) .hud {
+		left: calc(72px + env(safe-area-inset-left));
+	}
+}
+
+// A phone (#573): the gear ends the row of PhoneHud.scss
+:global(html.phone-hud) {
+	.nav {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(12px + env(safe-area-inset-right));
+	}
+
+	.nav__icon {
+		border: 1.5px solid rgba(255, 255, 255, 0.45);
+		background: rgba(12, 12, 14, 0.42);
+		color: rgba(255, 255, 255, 0.92);
+	}
+
+	.hud {
+		top: calc(8px + env(safe-area-inset-top));
+		left: calc(12px + env(safe-area-inset-left));
 	}
 }

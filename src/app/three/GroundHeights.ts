@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
+import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
-import {fillRing, RingCells, RingCorners} from "~/app/three/ringGrid";
+import {fillFineRing, fillRing, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
+import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
 /** Corners of the finest ring from Mercator 0 to the edge of the world: they are the pixels of the height tiles of zoom 12 */
 const HalfWorld = 2 ** 19;
@@ -12,7 +14,10 @@ const CoarseZoom = 9;
 /** Tiles that arrive one after the other share an update. Milliseconds */
 const RefillDelay = 250;
 
-/** The height of the ground around the camera, one layer of a texture for each ring. Both the ground and what lies on it read it */
+/**
+ * The height of the ground around the camera, one layer of a texture for each ring. Both the ground and what lies on it
+ * read it. The first `FineRings` have the roads cut into the land, the others are those of `Terrain`
+ */
 export default class GroundHeights {
 	public readonly texture: any;
 	/** South-west corners of the rings in meters, absolute */
@@ -21,16 +26,27 @@ export default class GroundHeights {
 	private readonly keys: string[] = [];
 	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
+	/** A road has been cut into the land of the fine rings since they were filled */
+	private hasNewEarthworks: boolean = false;
 	private lastRefill: number = -Infinity;
 	private isEnabled: boolean = true;
 	private readonly scales: Map<number, number> = new Map();
 
 	public constructor(
 		private readonly terrainSystem: TerrainSystem,
-		ringCount: number,
+		landRingCount: number,
 		private readonly work: PartmoorBudget
 	) {
+		const ringCount = FineRings + landRingCount;
 		const data = new Float32Array(RingCorners ** 2 * 4 * ringCount);
+
+		terrainSystem.terrainHeightProvider.earthworks.onChange = (x, z): void => {
+			const {origins: {[FineRings - 1]: origin}, cellSizes: {[FineRings - 1]: cell}} = this;
+			const isNear = (at: number, from: number): boolean =>
+				at + Config.TileSize * 1.1 > from && at - Config.TileSize * 0.1 < from + cell * RingCells;
+
+			this.hasNewEarthworks ||= isNear(x, origin.x) && isNear(z, origin.z);
+		};
 
 		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount);
 		this.texture.format = THREE.RGBAFormat;
@@ -42,7 +58,7 @@ export default class GroundHeights {
 
 		for (let i = 0; i < ringCount; i++) {
 			this.origins.push({x: 0, z: 0});
-			this.cellSizes.push(WorldSize / (HalfWorld * 2) * 2 ** i);
+			this.cellSizes.push(WorldSize / (HalfWorld * 2) * (i < FineRings ? 1 / LevelSquares[i] : 2 ** (i - FineRings)));
 		}
 	}
 
@@ -54,27 +70,32 @@ export default class GroundHeights {
 	/** For single places; the tiles behind it may have changed with every frame */
 	private reader: (cornerX: number, cornerZ: number) => number = null;
 
-	public update(terrain: Terrain, now: number): void {
+	public update(terrain: Terrain, camera: {x: number; z: number}, now: number): void {
 		this.reader = null;
 
 		const {height0, height1} = this.terrainSystem.areaLoaders;
 		const tileCount = height0.loadedCount * 1000 + height1.loadedCount;
 
-		if (tileCount !== this.tileCount && now - this.lastRefill > RefillDelay) {
-			this.tileCount = tileCount;
-			this.lastRefill = now;
+		if (now - this.lastRefill > RefillDelay) {
+			const isNewLand = tileCount !== this.tileCount;
 
-			// Heights have arrived: one ring after the other, the nearest first
-			for (let ring = 0; ring < this.keys.length; ring++) {
-				this.work.add(() => this.fill(ring), {order: ring - this.origins.length, key: `height${ring}`});
+			if (isNewLand || this.hasNewEarthworks) {
+				this.tileCount = tileCount;
+				this.hasNewEarthworks = false;
+				this.lastRefill = now;
+
+				// Heights have arrived, or roads that only change the fine rings: one ring after the other, the nearest first
+				for (let ring = 0; ring < (isNewLand ? this.keys.length : Math.min(this.keys.length, FineRings)); ring++) {
+					this.work.add(() => this.fill(ring), {order: ring - this.origins.length, key: `height${ring}`});
+				}
 			}
 		}
 
 		for (let ring = 0; ring < this.origins.length; ring++) {
-			const {position, size} = terrain.children[ring];
 			const cell = this.cellSizes[ring];
-			const x = Math.round((position.x - size / 2) / cell);
-			const z = Math.round((position.z - size / 2) / cell);
+			const [x, z] = ring < FineRings ?
+				[camera.x, camera.z].map(v => Math.round(v / cell / 2) * 2 - RingCells / 2) :
+				this.getCorner(terrain.children[ring - FineRings], cell);
 			const key = `${x},${z}`;
 
 			if (this.keys[ring] === key) {
@@ -91,22 +112,33 @@ export default class GroundHeights {
 		}
 	}
 
+	private getCorner({position, size}: {position: {x: number; z: number}; size: number}, cell: number): number[] {
+		return [Math.round((position.x - size / 2) / cell), Math.round((position.z - size / 2) / cell)];
+	}
+
 	private fill(ring: number): void {
 		const {x, z} = this.corners[ring];
-		const step = 2 ** ring;
-		const getHeight = this.createHeightReader();
-		const heightAt = this.isEnabled ?
-			(cx: number, cz: number): number => getHeight(cx * step, cz * step) :
-			(): number => 0;
+		const {data} = this.texture.image;
+		const offset = ring * RingCorners ** 2 * 4;
+		const landAt = this.isEnabled ? this.createHeightReader() : (): number => 0;
 
-		fillRing(this.texture.image.data, ring * RingCorners ** 2 * 4, x, z, this.cellSizes[ring], heightAt);
+		if (ring < FineRings) {
+			const {earthworks} = this.terrainSystem.terrainHeightProvider;
+
+			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
+		} else {
+			const step = 2 ** (ring - FineRings);
+
+			fillRing(data, offset, x, z, this.cellSizes[ring], (cx, cz) => landAt(cx * step, cz * step));
+		}
+
 		this.texture.addLayerUpdate(ring);
 		this.texture.needsUpdate = true;
 	}
 
-	/** The ring a tile lies on, as in `Terrain.getTileParams`. -1 where nothing is drawn on the ground any more */
+	/** The ring a tile lies on, as in `Terrain.getTileParams`; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
 	public getRing(centerX: number, centerZ: number, tileSize: number): number {
-		for (let ring = 0; ring < this.origins.length - 1; ring++) {
+		for (let ring = FineRings; ring < this.origins.length - 1; ring++) {
 			const {x, z} = this.origins[ring];
 			const size = this.cellSizes[ring] * RingCells;
 			const margin = tileSize / 2;
@@ -121,19 +153,20 @@ export default class GroundHeights {
 
 	/** Whether the height at this place is the real one, not zero or that of the coarse map. Mercator meters */
 	public isKnown(x: number, z: number): boolean {
-		const column = Math.floor(z / this.cellSizes[0]) + HalfWorld;
-		const row = HalfWorld - Math.floor(x / this.cellSizes[0]) - 1;
+		const column = Math.floor(z / CellSize) + HalfWorld;
+		const row = HalfWorld - Math.floor(x / CellSize) - 1;
 
 		return !this.isEnabled || !!this.terrainSystem.terrainHeightProvider.heightLoader.getBitmap(column >> 8, row >> 8, FineZoom, 1);
 	}
 
-	/** On the triangles of the finest ring, as `GroundShape.getAt`. Mercator meters */
+	/** Of the ground as it is drawn next to the camera, as `GroundShape.getAt`. Mercator meters */
 	public getHeightAt(x: number, z: number): number {
-		if (!this.isEnabled) {
-			return 0;
-		}
+		return this.isEnabled ? this.getLandHeight(x, z) + this.terrainSystem.terrainHeightProvider.earthworks.getChange(x, z) : 0;
+	}
 
-		const cell = this.cellSizes[0];
+	/** On the triangles of the ring with the known heights */
+	private getLandHeight(x: number, z: number): number {
+		const cell = CellSize;
 		const [cx, cz] = [Math.floor(x / cell), Math.floor(z / cell)];
 		const [u, v] = [x / cell - cx, z / cell - cz];
 		this.reader ??= this.createHeightReader();
@@ -151,6 +184,13 @@ export default class GroundHeights {
 		return u + v > 1 ?
 			plane(corner(1, 1), corner(0, 1), corner(1, 0), 1 - u, 1 - v) :
 			plane(corner(0, 0), corner(1, 0), corner(0, 1), u, v);
+	}
+
+	/** Rise per meter. Mercator meters */
+	public getSlopeAt(x: number, z: number): number {
+		const here = this.getHeightAt(x, z);
+
+		return Math.hypot(this.getHeightAt(x + 1, z) - here, this.getHeightAt(x, z + 1) - here);
 	}
 
 	/** Seventeen thousand corners are asked for in a row, and nearly all lie in the same height tile as the one before */

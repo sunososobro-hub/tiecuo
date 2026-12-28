@@ -19,6 +19,12 @@
 	}
 }
 
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.search {
+		width: 300px;
+	}
+}
+
 @media (max-width: 480px) and (orientation: portrait) {
 	// Clear of the two round buttons at the top right
 	.search {
@@ -47,8 +53,7 @@
 		z-index: 80;
 	}
 
-	:global(.pm-dash),
-	:global(.ver-btn) {
+	:global(.pm-dash) {
 		display: none;
 	}
 }

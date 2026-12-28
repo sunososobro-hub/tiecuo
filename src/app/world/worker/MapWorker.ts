@@ -2,11 +2,16 @@ import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {measure} from "~/app/three/timing";
+import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
+	/** Roads are cut into the land, which only the new engine draws */
+	hasEarthworks: boolean;
 	isForestDense: boolean;
+	/** Objects with a ground material of their own, from the config on R2 */
+	groundChoices: GroundChoices;
 }
 
 export default class MapWorker {

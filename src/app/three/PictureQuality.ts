@@ -1,6 +1,8 @@
-import '../../../partmoor/quality.js';
+import '../../../partmoor/smooth/quality.js';
+import {device, Limits} from "~/app/device";
+import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
-import {setTimingLabel} from "~/app/three/timing";
+import {setTimingQuality} from "~/app/three/timing";
 
 /** How much of the picture is drawn. Every number here can change in the middle of the game without new shaders */
 export interface PictureLevel {
@@ -15,20 +17,58 @@ export interface PictureLevel {
 	shadowReach: number;
 	/** Radius over distance of the smallest thing that is drawn: grass and small things go first. 0.0015 is a pixel and a half */
 	smallestThing: number;
-	/** How far away houses stop being drawn with their windows and eaves, of the usual distance */
+	/** How far away houses stop being drawn with their windows and eaves, and cars get simpler, of the usual distance */
 	houseReach: number;
+	/** Phones only: the same for townhouses and shops with all their details, as many triangles as a street has otherwise. No nearer than doors open (25 m) */
+	nearReach: number;
 	/** How many of the nearest people have feet that stay put and move in every frame */
 	people: number;
 	/** Share of the plants in the woods */
 	forest: number;
+	/** Share of the blades of grass around the camera */
+	grass: number;
+	/** Phones only: what lies on the ground and houses in the distance go when they are so many times as high as on a computer */
+	coarse: number;
+	/** Phones only: how far the map is loaded, of what the device could take */
+	mapReach: number;
+	/** Phones only: meters from the camera to the last furniture that is drawn, seen through doors and shop windows */
+	furnitureReach: number;
 }
+
+/** What only the graphics card works for. With a fast card and a slow processor these stay one level better, and the other way round (#598) */
+const OfTheCard = ['pixels', 'shadowDivider', 'grass', 'coarse'] as const;
+
+/** Milliseconds a frame takes the page itself and the graphics card, null where the browser does not tell */
+export interface Load {
+	code: number;
+	card: number | null;
+}
+
+export type Spared = 'code' | 'card' | null;
+const StorageKey = 'tiecuo-quality';
+
+/** What earlier versions have found out is of no use any more */
+function forgetOthers(key: string, storage?: Storage): string {
+	try {
+		const kept = storage ?? localStorage;
+
+		Object.keys(kept).filter(name => name.startsWith(StorageKey) && name !== key).forEach(name => kept.removeItem(name));
+	} catch (e) {
+		// blocked: then nothing is remembered either
+	}
+
+	return key;
+}
+
+/** Which of the two need not be spared as much as the other */
+export const findSpared = (load: Load): Spared => Partmoor.findSpared(load);
 
 /** From the best to the lightest. Their names are those of the setting, in the same order */
 export const PictureLevels: PictureLevel[] = [
-	{name: '最高', pixels: 1, shadowDivider: 1, shadowEvery: 1, shadowReach: 1, smallestThing: 0.0015, houseReach: 1, people: 8, forest: 1},
-	{name: '高', pixels: 0.9, shadowDivider: 1, shadowEvery: 2, shadowReach: 0.7, smallestThing: 0.003, houseReach: 0.8, people: 6, forest: 0.85},
-	{name: '中', pixels: 0.75, shadowDivider: 2, shadowEvery: 2, shadowReach: 0.4, smallestThing: 0.005, houseReach: 0.55, people: 4, forest: 0.65},
-	{name: '低', pixels: 0.6, shadowDivider: 2, shadowEvery: 4, shadowReach: 0.2, smallestThing: 0.009, houseReach: 0.35, people: 2, forest: 0.45}
+	{name: '最高', pixels: 1, shadowDivider: 1, shadowEvery: 1, shadowReach: 1, smallestThing: 0.0015, houseReach: 1, nearReach: 1, people: 8, forest: 1, grass: 1, coarse: 1, mapReach: 1, furnitureReach: 60},
+	{name: '高', pixels: 0.9, shadowDivider: 1, shadowEvery: 2, shadowReach: 0.7, smallestThing: 0.003, houseReach: 0.8, nearReach: 0.9, people: 6, forest: 0.85, grass: 0.8, coarse: 1, mapReach: 1, furnitureReach: 45},
+	{name: '中', pixels: 0.75, shadowDivider: 2, shadowEvery: 2, shadowReach: 0.4, smallestThing: 0.005, houseReach: 0.55, nearReach: 0.75, people: 4, forest: 0.65, grass: 0.55, coarse: 2, mapReach: 0.85, furnitureReach: 28},
+	{name: '低', pixels: 0.6, shadowDivider: 2, shadowEvery: 4, shadowReach: 0.2, smallestThing: 0.009, houseReach: 0.35, nearReach: 0.6, people: 2, forest: 0.45, grass: 0.3, coarse: 4, mapReach: 0.65, furnitureReach: 16}
 ];
 
 /** The start is slow everywhere: nothing is decided until the map has been quiet for so long, or at the latest after `StartTime`. Milliseconds */
@@ -42,17 +82,31 @@ export default class PictureQuality {
 	private readonly listeners: Listener[] = [];
 	private readonly quality: ReturnType<typeof Partmoor.createQuality>;
 	private index: number = 0;
+	private current: PictureLevel = PictureLevels[0];
+	private spared: Spared = null;
 	private startedAt: number = null;
 	private busyAt: number = 0;
 	private hasBegun: boolean = false;
 
-	public constructor(settings: SettingsContainer, storage?: Storage) {
+	/** @param getLoad of the last seconds: tells whether the page or the graphics card is slow */
+	public constructor(settings: SettingsContainer, storage?: Storage, private readonly getLoad: () => Load = (): Load => ({code: 0, card: null})) {
 		this.quality = Partmoor.createQuality({
 			maxLevel: PictureLevels.length - 1,
-			storageKey: 'tiecuo-quality',
+			start: Limits[device].firstQuality,
+			storageKey: forgetOthers(StorageKey, storage),
+			// a new version may be faster or slower: found out anew (#598)
+			version: typeof COMMIT_SHA === 'string' ? COMMIT_SHA.slice(0, 7) : '',
+			load: this.getLoad,
 			...(storage && {storage}),
-			apply: index => this.set(index)
+			apply: (index, _, spared) => this.set(index, spared)
 		});
+
+		// after starts that never got into the game (#593) the setting has to wait
+		if (startRecord.isLight) {
+			this.quality.force(PictureLevels.length - 1);
+
+			return;
+		}
 
 		settings.onChange('quality', ({statusValue}) => {
 			if (statusValue === 'auto') {
@@ -67,7 +121,15 @@ export default class PictureQuality {
 	}
 
 	public get level(): PictureLevel {
-		return PictureLevels[this.index];
+		return this.current;
+	}
+
+	/** Its name and who chose it, for the frame meter */
+	public get label(): string {
+		// while it is being made it already sets the first level
+		const more = {code: '，程式不減', card: '，畫面不減'}[this.spared] ?? '';
+
+		return `${this.level.name}（${this.quality?.auto === false ? '手動' : `自動${more}`}）`;
 	}
 
 	/** Calls at once, and again with every change. `index` 0 is the best, 3 the lightest */
@@ -91,12 +153,29 @@ export default class PictureQuality {
 		}
 	}
 
-	private set(index: number): void {
+	private set(index: number, spared: Spared): void {
 		this.index = index;
-		setTimingLabel(`畫質${this.level.name}`);
+		this.spared = spared;
+
+		this.current = this.mix();
+		setTimingQuality(this.label);
 
 		for (const listener of this.listeners) {
 			listener(this.level, index);
 		}
+	}
+
+	/** Of the level, with what need not be spared from the one above */
+	private mix(): PictureLevel {
+		const level = PictureLevels[this.index];
+		const better = PictureLevels[Math.max(0, this.index - 1)];
+
+		if (!this.spared) {
+			return level;
+		}
+
+		const [ofCard, ofCode] = this.spared === 'card' ? [better, level] : [level, better];
+
+		return {...ofCode, ...Object.fromEntries(OfTheCard.map(key => [key, ofCard[key]])), name: level.name};
 	}
 }

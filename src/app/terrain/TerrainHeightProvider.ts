@@ -1,9 +1,12 @@
+import EarthworksMap from "~/lib/earthworks/EarthworksMap";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainHeightLoader from "~/app/terrain/TerrainHeightLoader";
 import Vec2 from "~/lib/math/Vec2";
 
 export default class TerrainHeightProvider {
 	public readonly heightLoader: TerrainHeightLoader;
+	/** What roads change about the land. Tiles bring it with them */
+	public readonly earthworks: EarthworksMap = new EarthworksMap();
 	private readonly requestZoom: number;
 	private readonly bitmapZoom: number;
 	private readonly fallbackValue: number = 0;
@@ -59,7 +62,25 @@ export default class TerrainHeightProvider {
 		return height;
 	}
 
+	/** The ground as it is drawn next to the camera, with the roads cut into it. Null where it is not loaded */
 	public getHeightGlobalInterpolated(x: number, y: number, applyMercatorScale: boolean): number {
+		const height = this.getLandHeight(x, y, applyMercatorScale);
+
+		if (height === null || this.fallbackEnabled) {
+			return height;
+		}
+
+		const change = this.earthworks.getChange(x, y);
+
+		if (change === 0 || applyMercatorScale) {
+			return height + change;
+		}
+
+		return height + change / MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, y).lat);
+	}
+
+	/** The land as the survey has it, without roads */
+	public getLandHeight(x: number, y: number, applyMercatorScale: boolean): number {
 		if (this.fallbackEnabled) {
 			return this.fallbackValue;
 		}

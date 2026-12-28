@@ -1,5 +1,5 @@
 import earcut from 'earcut';
-import {getOrchard} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {getOrchard, suitsGround} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -24,9 +24,11 @@ import {
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
+import {planSite, Site, SitePoint, SiteRoad} from "~/lib/tile-processing/tile3d/taiwan/constructionSite";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
@@ -47,6 +49,9 @@ const ShutterTextureSize = 2.4;
 
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
+
+/** Paved areas, whose surface tag picks the material. A court, a lawn or water keeps its own */
+const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection'];
 
 /** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
 const FringeWidths: Record<number, number> = Object.fromEntries([
@@ -74,6 +79,7 @@ export default class VectorAreaHandler implements Handler {
 	private isHouse: (x: number, y: number) => boolean;
 	private readonly groundHeights: Map<string, number> = new Map();
 	private templeRidge: boolean = false;
+	private site: Site = null;
 	private schoolCorridors: boolean = false;
 
 	public constructor(feature: VectorArea) {
@@ -152,6 +158,48 @@ export default class VectorAreaHandler implements Handler {
 		this.arcadeRoads = arcadeRoads;
 	}
 
+	/** A half-built high-rise on this construction site, if there is room between these houses and roads (#199) */
+	public planConstruction(buildings: SitePoint[][], roads: SiteRoad[]): SitePoint[][] {
+		const isFootprint = this.descriptor.type === 'buildingConstruction';
+
+		if (!isFootprint && this.descriptor.type !== 'construction') {
+			return [];
+		}
+
+		const outer = this.rings.find(ring => ring.type !== VectorAreaRingType.Inner);
+
+		if (!outer) {
+			return [];
+		}
+
+		const toPoints = (nodes: VectorNode[]): SitePoint[] => nodes.map(n => [n.x, n.y]);
+		const outline = toPoints(outer.nodes);
+		const poi = this.getMultipolygon().getPoleOfInaccessibility();
+
+		// One tile builds it: the one its middle is in
+		if (poi.x < 0 || poi.y < 0 || poi.x >= TileSize || poi.y >= TileSize) {
+			return [];
+		}
+
+		this.site = planSite({
+			outline,
+			holes: this.rings.filter(ring => ring.type === VectorAreaRingType.Inner).map(ring => toPoints(ring.nodes)),
+			center: [poi.x, poi.y],
+			isFootprint,
+			buildings,
+			roads,
+			seed: this.osmReference.id || 0,
+			levels: this.descriptor.buildingLevels,
+			scale: this.mercatorScale
+		});
+
+		return this.site?.taken ?? [];
+	}
+
+	public isBuildingConstruction(): boolean {
+		return this.descriptor.type === 'buildingConstruction';
+	}
+
 	private getMultipolygon(): Tile3DMultipolygon {
 		if (this.multipolygon === null) {
 			this.multipolygon = new Tile3DMultipolygon();
@@ -189,10 +237,20 @@ export default class VectorAreaHandler implements Handler {
 			return {
 				positions: new Float64Array(orchard.plants.flatMap(p => [p.x, p.y])),
 				callback: (heights: Float64Array): void => {
+					if (!suitsGround(orchard.type, heights)) {
+						return;
+					}
+
 					orchard.plants.forEach(({x, y, scale}, i) => {
 						const instance = this.createGenericInstance(x, heights[i], y, orchard.type);
 
 						instance.scale *= scale;
+
+						// The rows of a paddy are square to each other: turned any other way the patches leave gaps
+						if (orchard.type === 'rice') {
+							instance.rotation = Math.floor(instance.rotation / (Math.PI / 2)) * Math.PI / 2;
+						}
+
 						this.instances.push(instance);
 					});
 				}
@@ -283,6 +341,23 @@ export default class VectorAreaHandler implements Handler {
 						const z = points3D[i].z;
 
 						this.instances.push(this.createShrub(x, y, z));
+					}
+				}
+			};
+		}
+
+		if (this.site) {
+			const {parts, corners} = this.site;
+			// The building stands on its highest corner, the crane and the fence with it
+			const positions = corners.flat();
+
+			return {
+				positions: new Float64Array(positions),
+				callback: (heights: Float64Array): void => {
+					const ground = Math.max(...heights) * this.mercatorScale;
+
+					for (const {type, x, z, dy, rotation, scale} of parts) {
+						this.instances.push({type: 'instance', instanceType: type, x, y: ground + dy, z, scale, rotation});
 					}
 				}
 			};
@@ -385,12 +460,15 @@ export default class VectorAreaHandler implements Handler {
 				return features;
 			}
 			case 'buildingConstruction': {
-				return this.handleGenericSurface({
-					textureId: ProjectedTextures.Soil,
-					isOriented: false,
-					zIndex: ZIndexMap.Construction,
-					uvScale: 25,
-				});
+				return [
+					...this.handleGenericSurface({
+						textureId: ProjectedTextures.Soil,
+						isOriented: false,
+						zIndex: ZIndexMap.Construction,
+						uvScale: 25,
+					}),
+					...this.instances
+				];
 			}
 			case 'grass': {
 				return this.handleGenericSurface({
@@ -852,6 +930,18 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask?: boolean;
 		}
 	): Tile3DFeature[] {
+		if (textureId !== ProjectedTextures.Water) {
+			const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
+				(TaggedAreas.includes(this.descriptor.type) ?
+					getTaggedGround(this.descriptor.surface, this.mercatorScale) : null);
+
+			// A tag that says what the area has anyway changes nothing, not even how large its picture is
+			if (chosen && chosen.textureId !== textureId) {
+				({textureId, uvScale} = chosen);
+				[isOriented, stretch] = [false, false];
+			}
+		}
+
 		const builder = new Tile3DProjectedGeometryBuilder(this.getMultipolygon());
 		builder.setZIndex(zIndex);
 
@@ -869,7 +959,8 @@ export default class VectorAreaHandler implements Handler {
 			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
 		}
 
-		const features: Tile3DFeature[] = [builder.getGeometry()];
+		const ground = getGroundSource(this.osmReference, this.descriptor.surface, TaggedAreas.includes(this.descriptor.type));
+		const features: Tile3DFeature[] = [{...builder.getGeometry(), ground} as Tile3DFeature];
 
 		if (addUsageMask) {
 			features.push(builder.getTerrainMaskGeometry());
@@ -1090,6 +1181,11 @@ export default class VectorAreaHandler implements Handler {
 			pebble: {
 				wall: ExtrudedTextures.FacadePebbleWall,
 				window: ExtrudedTextures.FacadePebbleWindow,
+				width: 4
+			},
+			stone: {
+				wall: ExtrudedTextures.FacadeStoneWall,
+				window: ExtrudedTextures.FacadeStoneWindow,
 				width: 4
 			}
 		};

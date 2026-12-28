@@ -1,9 +1,13 @@
-import React from "react";
+import React, {useContext, useEffect, useState} from "react";
+import {useRecoilValue} from "recoil";
+import {AtomsContext} from "~/app/ui/UI";
+import {isHudHidden} from "~/app/firstVersion";
+import Menu from "~/app/menu/menuState";
 import Panel from "~/app/ui/components/Panel";
 import styles from './LegalAttributionPanel.scss';
 
-const LegalAttribution: React.FC = () => {
-	return <Panel className={styles.attributionPanel}>
+/** Whose data the map is; 關於 shows the same */
+export const Credits: React.FC = () => <>
 		© <a href={'https://www.openstreetmap.org/copyright'} target={'_blank'}>OpenStreetMap</a>
 		{' '}
 		© <a href={'https://docs.overturemaps.org/attribution/'} target={'_blank'}>Overture Maps</a>
@@ -15,6 +19,39 @@ const LegalAttribution: React.FC = () => {
 		<a href={'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'} target={'_blank'}>Terrain Tiles</a>
 		{' '}
 		<a href={'/licenses.html'} target={'_blank'}>授權聲明</a>
+</>;
+
+/** OpenStreetMap lets the credit fold away after five seconds; it stays in 關於 */
+const CreditSeconds = 6;
+
+const LegalAttribution: React.FC = () => {
+	const atoms = useContext(AtomsContext);
+	const isLoaded = useRecoilValue(atoms.resourcesLoadingProgress) >= 1;
+	const [isGone, setGone] = useState(false);
+
+	// the pages before the game cover the corner: the seconds count only once they are gone (#553)
+	const [isCovered, setCovered] = useState(Menu.open);
+
+	useEffect(() => {
+		const stop = Menu.listen(() => setCovered(Menu.open));
+
+		return () => {
+			stop();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!isHudHidden || !isLoaded || isCovered) {
+			return undefined;
+		}
+
+		const timer = window.setTimeout(() => setGone(true), CreditSeconds * 1000);
+
+		return () => window.clearTimeout(timer);
+	}, [isLoaded, isCovered]);
+
+	return isGone ? null : <Panel className={styles.attributionPanel}>
+		<Credits/>
 	</Panel>
 }
 

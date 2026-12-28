@@ -1,6 +1,7 @@
 import '../../../../partmoor/motion.js';
-import Cast from "./Cast";
 import {PeopleBodies} from "./PeopleLoader";
+import Cast, {ArmLook} from "./Cast";
+import {Hurt} from "~/lib/game/inspect";
 
 const names = ['Root', 'Chest', 'Head', 'Thigh.L', 'Shin.L', 'Foot.L', 'UpperArm.L', 'Forearm.L', 'Grip.L', 'Thigh.R', 'Shin.R', 'Foot.R', 'UpperArm.R', 'Forearm.R', 'Grip.R'];
 const parents = [-1, 0, 1, 0, 3, 4, 1, 6, 7, 0, 9, 10, 1, 12, 13];
@@ -55,4 +56,104 @@ test('a hand with a bag is at the side of the body', () => {
 
 	expect(man.hand('R').x).toBeGreaterThan(0.2);
 	expect(man.hand('R').y).toBeCloseTo(0.87, 1);
+});
+
+/** A straight arm of the person's own right, 4 cm thick, from the elbow down */
+function armMesh(): PartmoorPerson['mesh'] {
+	const [position, normal, joints, weights, indices]: number[][] = [[], [], [], [], []];
+
+	for (let row = 0; row <= 6; row++) {
+		for (let c = 0; c < 10; c++) {
+			const angle = c / 5 * Math.PI;
+			const down = row / 6;
+			const i = row * 10 + c;
+			const next = row * 10 + (c + 1) % 10;
+			position.push(-0.22 - 0.04 * down + Math.cos(angle) * 0.04, 1.1 - 0.23 * down, Math.sin(angle) * 0.04);
+			normal.push(Math.cos(angle), 0, Math.sin(angle));
+			joints.push(7, 8, 0, 0);
+			weights.push(255 - Math.round(down * 255), Math.round(down * 255), 0, 0);
+
+			if (row < 6) {
+				indices.push(i, next, i + 10, next, next + 10, i + 10);
+			}
+		}
+	}
+
+	return {
+		position: new Float32Array(position), normal: new Float32Array(normal), uv: new Float32Array(140), color: new Float32Array(210),
+		joints: new Uint8Array(joints), weights: new Uint8Array(weights), indices: new Uint32Array(indices)
+	};
+}
+
+test('a hidden bite is only seen while the arm is held up', () => {
+	const mesh = armMesh();
+	const sleeved = {mesh: {}, gloved: null as Float32Array};
+	const cast = new Cast({
+		...bodies,
+		models: [{mesh, bones, gloved: null, tall: 1, sleeved}],
+		wounds: {},
+		motions: {...motions, ShowArmL: clip('ShowArmL')}
+	} as unknown as PeopleBodies, null, null, () => 0);
+	const who = {};
+	const hurt: Hurt = {kind: 'bite', arm: 'right', spot: 1, cover: 'sleeves'};
+	const look = (arms: ArmLook): Cast['shown'][0] => {
+		cast.begin();
+		cast.putPerson(who, 0, false, place, null, {L: 0, R: 0}, arms);
+		cast.update(0.1, place);
+
+		return cast.shown[0];
+	};
+
+	expect(look({hurt, isShowing: false}).worn).toBeUndefined();
+	expect(look({hurt, isShowing: false}).costume.mesh).toBe(sleeved.mesh);
+
+	const shown = look({hurt, isShowing: true});
+	expect(shown.costume.mesh).toBe(mesh);
+	expect(shown.worn.isOnSkin).toBe(true);
+
+	const bandaged = {...hurt, cover: 'bandage' as const};
+	expect(look({hurt: bandaged, isShowing: false}).worn.isOnSkin).toBe(false);
+	// the bite is on the same spot of the same arm as before
+	expect(look({hurt: bandaged, isShowing: true}).worn).toBe(shown.worn);
+	expect(look({hurt: {...hurt, kind: 'none', cover: 'open'}, isShowing: true}).worn).toBeUndefined();
+});
+
+test('a player thrown off a scooter starts on the seat, flies, lies still and gets up', () => {
+	const cast = new Cast(bodies, null, null, () => 5, () => 0);
+	const me = {};
+	const frame = (): PartmoorMan => {
+		cast.begin();
+		cast.putPlayer(me, null, 0, {...place, y: 5, turn: 0.4});
+		cast.update(1 / 30, place);
+
+		return cast.shown[0].man;
+	};
+
+	expect(cast.throwPlayer({x: 0, y: 2, z: 5}, 1.1)).toBeNull();
+	frame();
+	const doll = cast.throwPlayer({x: 0, y: 2, z: 5}, 1.1);
+	const man = frame();
+	const knee = 4 * 12;
+	// the knees are ahead of the hips, not under them
+	const kneeAt = [0, 4, 8].map(row => man.bones[knee + row] * -0.12 + man.bones[knee + row + 1] * 0.5 + man.bones[knee + row + 3]);
+	const hipAt = [0, 4, 8].map(row => man.bones[row + 1] * 0.89 + man.bones[row + 3]);
+	expect(Math.hypot(kneeAt[0] - hipAt[0], kneeAt[2] - hipAt[2])).toBeGreaterThan(0.25);
+
+	const states = new Set<string>();
+
+	for (let i = 0; i < 600 && doll.state !== 'up'; i++) {
+		expect(man.bones.every(Number.isFinite)).toBe(true);
+		states.add(doll.state);
+		frame();
+		doll.state === 'lying' && doll.rise();
+	}
+
+	expect([...states]).toEqual(['falling', 'lying', 'rising'].filter(state => states.has(state)));
+	expect(doll.state).toBe('up');
+	expect(man.z).toBeGreaterThan(1.5);
+	cast.endThrow();
+	cast.begin();
+	cast.putPlayer(me, null, 0, {...place, x: 9, y: 5});
+	cast.update(1 / 30, place);
+	expect(cast.shown[0].man.x).toBe(9);
 });

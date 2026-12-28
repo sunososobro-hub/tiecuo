@@ -12,14 +12,18 @@
 ## 怎麼運作
 
 1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
-   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加兩樣：紅綠燈（`point` 層 `trafficSignals`）和補給點（`supply` 層，只在第 14 級）。PR 上只用假的一角試切（`try.py`）
+   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加三樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）。PR 上只用假的一角試切（`try.py`）
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
 4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
 
-- R2 桶是 `tiecuo-tiles`，門口是 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署）。誰都能讀，只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
+- R2 桶是 `tiecuo-tiles`。網站直接讀桶的網域 `map.jovenven.com`（不算 Worker 次數；CORS 設在桶上）。寫入走 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署），只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
+
+## 日本富士山一帶（#668）
+
+`tools/map/japan.json` 是範圍，`map-japan` 流程用 Geofabrik 的日本中部檔切，只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
 
 ## 房子
 

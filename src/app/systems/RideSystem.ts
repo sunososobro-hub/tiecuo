@@ -1,0 +1,597 @@
+import System from "../System";
+import ControlsSystem from "./ControlsSystem";
+import StreetSystem from "./StreetSystem";
+import PeopleSystem from "./PeopleSystem";
+import TerrainSystem from "./TerrainSystem";
+import TileSystem from "./TileSystem";
+import Menu from "../menu/menuState";
+import {startOnRoad} from "../../lib/game/startOnRoad";
+import offerInteraction from "../world/story/Interact";
+import DriveSounds from "../controls/DriveSounds";
+import CarRadio from "../radio/CarRadio";
+import getVehicleSpec, {getVehicleEngineKind} from "../vehicles/specs";
+import {
+	createDriveState, DriveInput, DriveState, findVehicle, getDistanceToVehicle, getExitSpot, getFootprint, getVehiclePoint, Pose, VehicleSpec
+} from "../vehicles/drive";
+import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/driveFeel";
+import {Ride} from "../controls/FreeControlsNavigator";
+import MathUtils from "~/lib/math/MathUtils";
+import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+
+// Any vehicle that is seen on the map can be got into, driven and left (#309). How that goes is partmoor's `drive`;
+// this is where this game's vehicles come from: the traffic, the parked scooters of the tiles and the ones left behind
+
+/** 估：離車身多近可以上車，公尺 */
+const Reach = 1.6;
+/** Only vehicles this near are looked at, or are in the way, metres */
+const Around = 20;
+const BodyRadius = 0.4;
+/** 估：最多記得幾台開過的車 */
+const MaxOwned = 16;
+const RestoreEvery = 1;
+/** How long a drive waits for the road to load before it begins where one stands, seconds */
+const RoadWait = 8;
+
+/** 估：what a vehicle sends flying without being slowed (#529), and how near its middle has to come, metres */
+const LightThings: Tile3DInstanceType[] = ['trafficCone', 'flowerPot'];
+const LightReach = 0.5;
+/** 估：slower than this one only leans against them, m/s */
+const KnockSpeed = 2.5;
+/** What can be taken off the map for good */
+const Takeable: Tile3DInstanceType[] = [...ScooterColors.map((_, i): Tile3DInstanceType => `scooter${i}`), ...LightThings];
+/** 估：sliding sideways faster than this the tyres leave marks, smoke and are heard, m/s */
+const MarkSlide = 1.1;
+/** A scooter that lost its rider: seconds until it lies flat, and how fast it stops sliding, m/s² */
+const TipSeconds = 0.45;
+const TipDrag = 6;
+const MaxEffects = 60;
+
+/** Something to be seen for a moment: three/driveEffects.ts takes them. Map units, speeds in m/s */
+export type DriveEffect = {x: number; y: number; z: number; scale: number} & (
+	{kind: 'sparks' | 'chips'; count: number; vx: number; vz: number} |
+	{kind: 'smoke'} |
+	/** The end of a stripe of rubber: joined to the last one of the same wheel unless that is `isNew` */
+	{kind: 'mark'; wheel: number; isNew: boolean; heading: number; width: number} |
+	{kind: 'knocked'; name: string; way: number; speed: number; heading: number; size: number}
+);
+
+/** A vehicle somebody has been in: it stays where it was left */
+export interface Owned {
+	/** What is drawn. `s` follows the meters driven, for the wheels */
+	vehicle: Vehicle;
+	pose: DriveState;
+	spec: VehicleSpec;
+	/** On its side after a crash: 0 upright to 1 flat, to which side, and how it still slides, m/s */
+	tip?: {share: number; side: 1 | -1; vx: number; vz: number};
+}
+
+interface Candidate {
+	pose: Pose;
+	spec: VehicleSpec;
+	/** Takes it from where it was */
+	take: () => Owned;
+}
+
+const getThingKey = (name: string, x: number, z: number): string => `${name}:${Math.round(x)},${Math.round(z)}`;
+const getScale = (x: number, z: number): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+
+export default class RideSystem extends System {
+	/** Drawn by StreetSystem, the one being driven included */
+	public readonly owned: Owned[] = [];
+	private current: Owned = null;
+	private ride: Ride = null;
+	/** Circles of the vehicles around the one being driven, map units */
+	private obstacles: {x: number; z: number; radius: number}[] = [];
+	/** Parked scooters of the tiles that were taken: a tile that is loaded again has them again */
+	private readonly taken: Set<string> = new Set();
+	private restoreWait: number = 0;
+	/** 飆車 (#532): put into a car once, as soon as one stands */
+	private hasStarted: boolean = false;
+	private roadWait: number = RoadWait;
+	private readout: HTMLElement = null;
+	/** Taken by whoever draws them */
+	public readonly effects: DriveEffect[] = [];
+	/** Time goes slower for the moment of a crash */
+	public readonly pace: CrashPace = new CrashPace();
+	private hitWait: number = 0;
+	private isMarking: boolean = false;
+	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
+	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
+	private readonly radio: CarRadio = new CarRadio(() => {
+		const graph = this.systemManager.getSystem(ControlsSystem).soundGraph;
+		// the radio is inside the car with the player: not dulled
+		return graph && {context: graph.context, out: graph.direct};
+	});
+
+	public postInit(): void {
+	}
+
+	/** The one being driven, or null */
+	public get driven(): Owned | null {
+		return this.current;
+	}
+
+	/** Map units in a metre, where the last vehicle was got into */
+	public get scale(): number {
+		return this.ride?.scale ?? 1;
+	}
+
+	private keep(vehicle: Vehicle, pose: Pose, spec: VehicleSpec): Owned {
+		const owned: Owned = {vehicle, pose: createDriveState(pose), spec};
+		owned.pose.run = vehicle.s;
+		this.owned.push(owned);
+
+		if (this.owned.length > MaxOwned) {
+			this.owned.shift();
+		}
+
+		return owned;
+	}
+
+	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
+	private *getAround(x: number, z: number, scale: number): Generator<Candidate> {
+		for (const owned of this.owned) {
+			if (owned !== this.current && Math.hypot(owned.pose.x - x, owned.pose.z - z) < Around * scale) {
+				yield {pose: owned.pose, spec: owned.spec, take: (): Owned => owned};
+			}
+		}
+
+		yield* this.getTraffic(x, z, scale);
+		yield* this.getParked(x, z, scale);
+		yield* this.getOwnAtTheDoor(x, z, scale);
+	}
+
+	/** The one the player came home with (#292) */
+	private *getOwnAtTheDoor(x: number, z: number, scale: number): Generator<Candidate> {
+		const people = this.systemManager.getSystem(PeopleSystem);
+		const parked = people.parked;
+
+		if (!parked || Math.hypot(parked.x - x, parked.z - z) > Around * scale) {
+			return;
+		}
+
+		const vehicle: Vehicle = parked.kind === 'car' ? createOwnCar(parked.color) : {
+			type: 'scooter', kind: parked.color % ScooterKinds, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length,
+			s: 0, forward: true, left: true, askew: 0
+		};
+		const spec = getVehicleSpec(vehicle.type, vehicle.kind);
+
+		yield {
+			pose: parked, spec, take: (): Owned => {
+				people.parked = null;
+
+				return this.keep(vehicle, parked, spec);
+			}
+		};
+	}
+
+	private *getTraffic(x: number, z: number, scale: number): Generator<Candidate> {
+		const street = this.systemManager.getSystem(StreetSystem);
+		const isBroken = !street.isTraffic;
+
+		for (const lane of street.nearLanes) {
+			for (const vehicle of lane.vehicles) {
+				if (vehicle.hidden || isBroken && !vehicle.left) {
+					continue;
+				}
+
+				const at = vehicle.type === 'car' ? placeCar(lane, vehicle, scale, isBroken) : place(lane, vehicle, scale, isBroken);
+
+				if (Math.hypot(at.x - x, at.z - z) < Around * scale) {
+					const spec = getVehicleSpec(vehicle.type, vehicle.kind);
+
+					yield {pose: at, spec, take: (): Owned => this.takeFromLane(lane, vehicle, at, spec)};
+				}
+			}
+		}
+	}
+
+	private takeFromLane(lane: Lane, vehicle: Vehicle, pose: Pose, spec: VehicleSpec): Owned {
+		lane.vehicles = lane.vehicles.filter(other => other !== vehicle);
+
+		return this.keep(vehicle, pose, spec);
+	}
+
+	private *getParked(x: number, z: number, scale: number): Generator<Candidate> {
+		const size = MathUtils.getTileSizeInMeters(16);
+		const reach = Around * scale;
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			const {x: tileX, z: tileZ} = tile.position;
+
+			if (x < tileX - reach || z < tileZ - reach || x > tileX + size + reach || z > tileZ + size + reach) {
+				continue;
+			}
+
+			for (let color = 0; color < ScooterColors.length; color++) {
+				const name: Tile3DInstanceType = `scooter${color}`;
+				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
+
+				for (let i = 0; raw && i < raw.length; i += 5) {
+					const pose = {x: raw[i] + tileX, z: raw[i + 2] + tileZ, heading: raw[i + 4]};
+
+					if (raw[i + 3] === 0 || Math.hypot(pose.x - x, pose.z - z) > reach) {
+						continue;
+					}
+
+					const spec = getVehicleSpec('scooter', color);
+
+					yield {
+						pose, spec, take: (): Owned => {
+							this.taken.add(getThingKey(name, pose.x, pose.z));
+							tile.setInstanceScale(name, i, 0);
+
+							return this.keep({
+								type: 'scooter', kind: color, paint: 0, rider: 0, length: spec.length, s: 0, forward: true,
+								left: true, askew: 0
+							}, pose, spec);
+						}
+					};
+				}
+			}
+		}
+	}
+
+	/** A tile that came back has its scooters and cones again: the taken ones go */
+	private takeAwayAgain(): void {
+		if (this.taken.size === 0) {
+			return;
+		}
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			for (const name of Takeable) {
+				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
+
+				for (let i = 0; raw && i < raw.length; i += 5) {
+					if (raw[i + 3] !== 0 && this.taken.has(getThingKey(name, raw[i] + tile.position.x, raw[i + 2] + tile.position.z))) {
+						tile.setInstanceScale(name, i, 0);
+					}
+				}
+			}
+		}
+	}
+
+	private getIn(owned: Owned): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		delete owned.tip;
+		this.isMarking = false;
+		this.current = owned;
+		this.ride = {
+			state: owned.pose,
+			spec: owned.spec,
+			scale: getScale(owned.pose.x, owned.pose.z),
+			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
+			onDrive: (input, hit, seconds): void => {
+				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, owned.spec.maxSpeed);
+				this.feel(owned, input, hit, seconds);
+			}
+		};
+		this.sounds.prepare();
+
+		this.sounds.start(getVehicleEngineKind(owned.vehicle.type, owned.vehicle.kind));
+
+		this.findObstacles();
+		controls.getIn(this.ride);
+	}
+
+	/** How deep a circle is in the vehicles around the one that is driven, or was until now */
+	public getObstacleDepth(x: number, z: number, radius: number): number {
+		return this.obstacles.reduce((sum, other) => sum + Math.max(0, radius + other.radius - Math.hypot(other.x - x, other.z - z)), 0);
+	}
+
+	private show(effect: DriveEffect): void {
+		// the old engine draws none of them
+		if (this.effects.length < MaxEffects) {
+			this.effects.push(effect);
+		}
+	}
+
+	/** What a frame of driving did: knocks, scrapes, slides (#529) */
+	private feel(owned: Owned, input: DriveInput, hit: number, seconds: number): void {
+		const {pose, spec} = owned;
+		const {scale} = this.ride;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const getHeight = (x: number, z: number): number => heights.getHeightGlobalInterpolated(x, z, true) ?? 0;
+		const [sin, cos] = [Math.sin(pose.heading), Math.cos(pose.heading)];
+		const {slide = 0} = pose;
+		const [vx, vz] = [sin * pose.speed + cos * slide, cos * pose.speed - sin * slide];
+		const fast = Math.hypot(vx, vz);
+		this.hitWait -= seconds;
+
+		if (pose.hit && (hit > GrazeHit || fast > 4)) {
+			const [x, z] = getVehiclePoint(pose, pose.hit.left, pose.hit.forward, scale);
+			const at = {x, z, y: getHeight(x, z) + 0.55 * scale, scale};
+			const isGraze = hit <= GrazeHit;
+			const isHeavy = hit >= HeavyHit;
+
+			// they fly off along the wall and away from it
+			this.show({...at, kind: 'sparks', count: isGraze ? 3 : isHeavy ? 30 : 16, vx: vx * 0.6 + pose.hit.x * 2, vz: vz * 0.6 + pose.hit.z * 2});
+
+			if (isHeavy) {
+				this.show({...at, kind: 'chips', count: 22, vx: vx - pose.hit.x * hit * 0.8, vz: vz - pose.hit.z * hit * 0.8});
+				this.pace.hit(hit);
+			}
+
+			if (this.hitWait <= 0) {
+				this.hitWait = isGraze ? 0.55 : 0.6;
+
+				if (isGraze) {
+					this.sounds.shot('crash_guardrail', 0, 0.3 + Math.min(0.3, fast * 0.02), 1.25 + Math.random() * 0.25);
+				} else {
+					this.sounds.shot(isHeavy ? 'crash_heavy' : 'crash_guardrail');
+					this.sounds.buzz('crash');
+				}
+			}
+
+			if (isThrown(spec, hit)) {
+				owned.tip = {share: 0, side: slide > 0 ? -1 : 1, vx, vz};
+				this.sounds.slide(false);
+				this.systemManager.getSystem(ControlsSystem).throwOff(getThrow(pose, hit), hit);
+
+				return;
+			}
+		}
+
+		this.leaveMarks(owned, input, getHeight);
+	}
+
+	private leaveMarks({pose, spec}: Owned, input: DriveInput, getHeight: (x: number, z: number) => number): void {
+		const {scale} = this.ride;
+		const isSliding = Math.abs(pose.slide ?? 0) > MarkSlide || input.handbrake && Math.abs(pose.speed) > 4;
+
+		this.sounds.slide(isSliding);
+
+		if (!isSliding) {
+			this.isMarking = false;
+
+			return;
+		}
+
+		if (this.isMarking && Math.hypot(pose.x - this.lastMark.x, pose.z - this.lastMark.z) < 0.35 * scale) {
+			return;
+		}
+
+		Object.assign(this.lastMark, {x: pose.x, z: pose.z});
+		const sides = spec.lean > 0 ? [0] : [spec.width * 0.41, -spec.width * 0.41];
+
+		sides.forEach((left, wheel) => {
+			const [x, z] = getVehiclePoint(pose, left, -spec.length * 0.3, scale);
+			const at = {x, z, y: getHeight(x, z), scale};
+
+			this.show({
+				...at, kind: 'mark', wheel, isNew: !this.isMarking, width: spec.lean > 0 ? 0.1 : 0.19,
+				heading: pose.heading + Math.atan2(pose.slide ?? 0, Math.max(0.1, Math.abs(pose.speed)))
+			});
+			this.show({...at, kind: 'smoke'});
+		});
+		this.isMarking = true;
+	}
+
+	/** Cones and flower pots in front go flying before they can be in the way */
+	private knockLightThings(seconds: number): void {
+		const {pose, spec} = this.current;
+		const {scale} = this.ride;
+		const speed = Math.hypot(pose.speed, pose.slide ?? 0);
+
+		if (speed < KnockSpeed) {
+			return;
+		}
+
+		const size = MathUtils.getTileSizeInMeters(16);
+		// where it will be by the next frame
+		const reach = LightReach + speed * Math.min(0.1, seconds) * 1.5;
+		const rough = (spec.length / 2 + reach) * scale;
+		const way = pose.heading + Math.atan2(pose.slide ?? 0, pose.speed);
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			const [localX, localZ] = [pose.x - tile.position.x, pose.z - tile.position.z];
+
+			if (localX < -rough || localZ < -rough || localX > size + rough || localZ > size + rough) {
+				continue;
+			}
+
+			for (const name of LightThings) {
+				const raw = tile.instanceBuffers.get(name)?.rawLOD0;
+
+				for (let i = 0; raw && i < raw.length; i += 5) {
+					if (raw[i + 3] === 0 || Math.abs(raw[i] - localX) > rough || Math.abs(raw[i + 2] - localZ) > rough) {
+						continue;
+					}
+
+					const [x, y, z] = [raw[i] + tile.position.x, raw[i + 1], raw[i + 2] + tile.position.z];
+
+					if (getDistanceToVehicle(pose, spec, x, z, scale) > reach) {
+						continue;
+					}
+
+					this.show({kind: 'knocked', name, x, y, z, scale, way: way + (Math.random() - 0.5) * 0.7, speed, heading: raw[i + 4], size: raw[i + 3]});
+					this.taken.add(getThingKey(name, x, z));
+					tile.setInstanceScale(name, i, 0);
+					this.systemManager.getSystem(ControlsSystem).playFight(['thud']);
+				}
+			}
+		}
+	}
+
+	/** A scooter without its rider slides on and falls over */
+	private tipOver(seconds: number): void {
+		for (const {tip, pose} of this.owned) {
+			if (!tip) {
+				continue;
+			}
+
+			tip.share = Math.min(1, tip.share + seconds / TipSeconds);
+			const speed = Math.hypot(tip.vx, tip.vz);
+
+			if (speed > 0) {
+				const scale = getScale(pose.x, pose.z);
+				const left = Math.max(0, speed - TipDrag * seconds) / speed;
+				tip.vx *= left;
+				tip.vz *= left;
+				pose.x += tip.vx * scale * seconds;
+				pose.z += tip.vz * scale * seconds;
+			}
+		}
+	}
+
+	private getOut(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const {state, spec, scale} = this.ride;
+		const spot = getExitSpot(state, spec, BodyRadius, scale, (x, z) => {
+			const ground = heights.getHeightGlobalInterpolated(x, z, true);
+
+			if (ground === null || controls.collision.isIndoors(x, z, ground) || this.ride.depth(x, z, BodyRadius * scale) > 0) {
+				return false;
+			}
+
+			const pushed = controls.collision.push(x, z, ground, BodyRadius * scale);
+
+			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
+		});
+
+		// boxed in all round: out where one sits, and the walls push from there
+		controls.getOut(...(spot ?? [state.x, state.z] as [number, number]));
+		this.sounds.slide(false);
+		this.sounds.stop(true);
+		this.current = null;
+	}
+
+	/** ?debug: into a car on the nearest road, or where one stands */
+	public driveNow(): void {
+		if (this.current) {
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {x, z} = controls.personPosition;
+		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, getScale(x, z));
+		const vehicle = createOwnCar(0);
+		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+
+		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+	}
+
+	private startDrive(seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (Menu.mode !== 'race' || this.hasStarted || Menu.open || controls.walkState !== 'walking') {
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const scale = getScale(x, z);
+		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, scale);
+		this.roadWait -= seconds;
+
+		if (!road && this.roadWait > 0) {
+			return;
+		}
+
+		const vehicle = createOwnCar(Math.floor(Math.random() * 100));
+		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+
+		this.hasStarted = true;
+		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+	}
+
+	private findObstacles(): void {
+		const {x, z} = this.current.pose;
+		const {scale} = this.ride;
+
+		this.obstacles = [];
+
+		// the parked scooters of the tiles are walls already (WalkCollision)
+		for (const {pose, spec} of [...this.getTraffic(x, z, scale), ...this.owned.filter(other => other !== this.current)]) {
+			this.obstacles.push(...getFootprint(pose, spec, scale));
+		}
+	}
+
+	private updateReadout(): void {
+		// the panels hide what is only for walking
+		document.body.classList.toggle('riding', this.current !== null);
+
+		if (!this.current) {
+			if (this.readout) {
+				this.readout.hidden = true;
+			}
+
+			return;
+		}
+
+		if (!this.readout) {
+			this.readout = document.createElement('div');
+			this.readout.dataset.ride = '';
+			this.readout.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom, 0px) + 30px);' +
+				'transform:translateX(-50%);z-index:5;pointer-events:none;white-space:nowrap;padding:4px 12px;border-radius:14px;' +
+				'background:rgba(20,17,13,.72);color:#e8e0d0;font:14px sans-serif;';
+			document.body.appendChild(this.readout);
+		}
+
+		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
+		const text = `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
+
+		this.readout.hidden = false;
+
+		if (this.readout.textContent !== text) {
+			this.readout.textContent = text;
+		}
+	}
+
+	public update(deltaTime: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		// Flying off or jumping elsewhere leaves the vehicle where it is
+		if (this.current && controls.ride !== this.ride) {
+			this.current = null;
+			this.sounds.slide(false);
+			this.sounds.stop(false);
+		}
+
+		this.restoreWait -= deltaTime || 0;
+
+		if (this.restoreWait <= 0) {
+			this.restoreWait = RestoreEvery;
+			this.takeAwayAgain();
+		}
+
+		this.updateReadout();
+		this.tipOver(deltaTime || 0);
+		this.radio.update(this.current !== null && !Menu.open && controls.strain !== null, controls.strain?.chased ?? false);
+
+		// Made with the camera, in the first update of the controls
+		if (!controls.collision) {
+			return;
+		}
+
+		this.startDrive(deltaTime || 0);
+
+		if (this.current) {
+			this.current.vehicle.s = this.current.pose.run;
+			this.findObstacles();
+			this.knockLightThings(deltaTime || 0);
+			const {x, z} = this.current.pose;
+			// there is nothing else to do from a seat
+			offerInteraction('ride', {label: '下車', x, z, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
+
+			return;
+		}
+
+		let found: Candidate = null;
+
+		if (controls.walkState === 'walking' && !controls.thrown) {
+			const {x, z} = controls.personPosition;
+			const scale = getScale(x, z);
+
+			found = findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
+		}
+
+		const me = controls.personPosition;
+		offerInteraction('ride', found && {
+			label: found.spec.lean > 0 ? '騎車' : '上車', x: found.pose.x, z: found.pose.z, run: (): void => this.getIn(found.take())
+		}, {x: me.x, z: me.z, yaw: controls.walkYaw});
+	}
+}

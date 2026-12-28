@@ -3,13 +3,13 @@ import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3D
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {HouseLayout, packHouses, VertexArrays} from "~/app/three/vertexPacking";
-import {createRingGeometry} from "~/app/three/ringGrid";
+import {createRingGeometry, FineRings} from "~/app/three/ringGrid";
 
 /** Room for more of the same model, so that the buffer is not made again with every one that comes into view */
 const SpareInstances = 1.5;
 
 export function createTerrainGeometry(ringCount: number): any {
-	const {position, index} = createRingGeometry(ringCount);
+	const {position, index} = createRingGeometry(ringCount, FineRings);
 	const geometry = new THREE.BufferGeometry();
 
 	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -19,8 +19,8 @@ export function createTerrainGeometry(ringCount: number): any {
 }
 
 /** For the hollow houses around the walking person, which change as one mesh */
-export function createHouseGeometry(data: Tile3DBuffersExtruded, slot: number): any {
-	return createPackedGeometry(packHouses(data, slot), HouseLayout);
+export function createHouseGeometry(data: Tile3DBuffersExtruded, isHidden: boolean = false): any {
+	return createPackedGeometry(packHouses(data, isHidden), HouseLayout);
 }
 
 export function createPackedGeometry(arrays: VertexArrays, layout: Record<string, number>): any {

@@ -93,14 +93,18 @@ function getArea(polygon: Corner[]): number {
 	}, 0)) / 2;
 }
 
-/** @param positions x, y, z of each corner, as the buildings are drawn: outward when turning left. Null for what has no roof or no wall */
+/** @param positions x, y, z of each corner, as the buildings are drawn: outward when turning left. Null for what has no roof.
+ * A roof with no walls (building=roof, a gas station canopy) is a footprint too: it must make way for a shop (#357) */
 export function readFootprint(id: string, positions: ArrayLike<number>, start: number, count: number, scale: number): Footprint | null {
 	const footprint: Footprint = {
 		id, walls: [], roofs: [], area: 0, low: Infinity, high: -Infinity, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity
 	};
 
 	for (let i = start * 3; i + 9 <= (start + count) * 3; i += 9) {
-		const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => positions[i + k]);
+		// every triangle of a tile in one frame: no arrays on the way (#617)
+		const ax = positions[i], ay = positions[i + 1], az = positions[i + 2];
+		const bx = positions[i + 3], by = positions[i + 4], bz = positions[i + 5];
+		const cx = positions[i + 6], cy = positions[i + 7], cz = positions[i + 8];
 		const ux = bx - ax, uy = by - ay, uz = bz - az;
 		const vx = cx - ax, vy = cy - ay, vz = cz - az;
 		const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -127,19 +131,21 @@ export function readFootprint(id: string, positions: ArrayLike<number>, start: n
 			continue;
 		}
 
-		const [p, q] = [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]]
-			.map(([px, pz, qx, qz]) => [[px, pz], [qx, qz]])
-			.reduce((a, b) => (
-				Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]) > Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) ? b : a
-			));
-		const flat = Math.hypot(nx, nz);
+		// The longest edge, seen from above
+		const ab = Math.hypot(ux, uz), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(vx, vz);
 
-		if (Math.hypot(q[0] - p[0], q[1] - p[1]) > scale) {
-			footprint.walls.push({ax: p[0], az: p[1], bx: q[0], bz: q[1], nx: nx / flat, nz: nz / flat});
+		if (Math.max(ab, bc, ca) > scale) {
+			const flat = Math.hypot(nx, nz);
+			const normal = {nx: nx / flat, nz: nz / flat};
+
+			footprint.walls.push(
+				ab >= bc && ab >= ca ? {ax, az, bx, bz, ...normal} :
+					bc >= ca ? {ax: bx, az: bz, bx: cx, bz: cz, ...normal} : {ax: cx, az: cz, bx: ax, bz: az, ...normal}
+			);
 		}
 	}
 
-	return footprint.roofs.length > 0 && footprint.walls.length > 0 ? footprint : null;
+	return footprint.roofs.length > 0 ? footprint : null;
 }
 
 /** A house that is not among the drawn triangles but known by its box: the middle of its front, looking along the rotation */
@@ -259,13 +265,14 @@ export interface Town {
 }
 
 /**
+ * One try at each step, for work over many frames (#635)
  * @param x the point of the shop on the map
  * @param taken the ground of the shops that are there already
  * @returns null when there is no good place: better no shop than one in the road
  */
-export default function placeShop(
+export function *findShopSpot(
 	x: number, z: number, {body, stands}: Pick<ShopKind, 'body' | 'stands'>, {buildings, roads, scale}: Town, taken: Rect[]
-): ShopSpot | null {
+): Generator<void, ShopSpot | null> {
 	const size = (value: number): number => value * scale;
 	const ground = {half: size(body.platform), back: size(body.back), edge: size(body.edge)};
 	const groundArea = ground.half * 2 * (ground.edge - ground.back);
@@ -280,8 +287,9 @@ export default function placeShop(
 		return Math.hypot(ax + dx * t - x, az + dz * t - z);
 	};
 
-	const own = near.filter(b => isUnder(b.roofs, x, z)).sort((a, b) => a.area - b.area)[0] ??
-		(stands === 'open' ? undefined : near
+	// A roof without walls is no house to stand in or to be kept out by: the shop goes under it and it is cut away
+	const own = near.filter(b => b.walls.length > 0 && isUnder(b.roofs, x, z)).sort((a, b) => a.area - b.area)[0] ??
+		(stands === 'open' ? undefined : near.filter(b => b.walls.length > 0)
 			.map(building => ({building, distance: Math.min(...building.walls.map(wallDistance))}))
 			.filter(({distance}) => distance < size(WallReach))
 			.sort((a, b) => a.distance - b.distance)[0]?.building);
@@ -306,7 +314,7 @@ export default function placeShop(
 
 			if (building === own && canSwap || overlap > building.area * Swallowed) {
 				spot.swaps.push(building.id);
-			} else if (!isInWall && overlap > groundArea * MaxOverlap) {
+			} else if (!isInWall && building.walls.length > 0 && overlap > groundArea * MaxOverlap) {
 				return null;
 			} else if (overlap > 0 && getOverlap(building, house) > 0) {
 				spot.cuts.push(building.id);
@@ -325,7 +333,9 @@ export default function placeShop(
 		const others = near.filter(b => b !== own);
 		// Houses of a row in one line are one long wall
 		const walls = own.walls.map(wall => own.walls.length > 1 ? wall : joinRow(wall, others, size(0.5)));
-		const choices = walls.map(wall => {
+		const costs: {wall: Wall; long: number; cost: number}[] = [];
+
+		for (const wall of walls) {
 			const {ax, az, bx, bz, nx, nz} = wall;
 			const long = Math.hypot(bx - ax, bz - az);
 			const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
@@ -333,8 +343,11 @@ export default function placeShop(
 				.filter(p => (p.x - mx) * nx + (p.z - mz) * nz > p.distance / 2)[0];
 			const cost = (road ? road.distance - road.half : size(RoadReach)) + wallDistance(wall) / 2 + Math.max(0, width - long) * 2;
 
-			return {wall, long, cost};
-		}).filter(({long}) => canSwap || long > width * 0.55).sort((a, b) => a.cost - b.cost);
+			costs.push({wall, long, cost});
+			yield;
+		}
+
+		const choices = costs.filter(({long}) => canSwap || long > width * 0.55).sort((a, b) => a.cost - b.cost);
 
 		for (const {wall: {ax, az, bx, bz, nx, nz}, long} of choices) {
 			const [dx, dz] = [(bx - ax) / long, (bz - az) / long];
@@ -348,8 +361,10 @@ export default function placeShop(
 				const isOpen = Outside.every(out => {
 					const [px, pz] = [wx + nx * size(out), wz + nz * size(out)];
 
-					return !others.some(b => isUnder(b.roofs, px, pz));
+					return !others.some(b => b.walls.length > 0 && isUnder(b.roofs, px, pz));
 				});
+
+				yield;
 
 				if (!isOpen) {
 					continue;
@@ -357,6 +372,8 @@ export default function placeShop(
 
 				// Where the road is close, the shop moves back into the house: an arcade is left before it
 				for (let push = 0; push <= body.edge - body.front + 0.3; push += 0.4) {
+					yield;
+
 					const out = size(Proud - body.front - push);
 					const rect: Rect = {x: wx + nx * out, z: wz + nz * out, rotation: Math.atan2(nx, nz), ...ground};
 
@@ -391,6 +408,8 @@ export default function placeShop(
 		const length = Math.hypot(ux, uz);
 
 		for (const turn of [1, -1]) {
+			yield;
+
 			const [nx, nz] = [-ux / length * turn, -uz / length * turn];
 			const rect: Rect = {x: road.x - nx * away, z: road.z - nz * away, rotation: Math.atan2(nx, nz), ...ground};
 
@@ -407,6 +426,18 @@ export default function placeShop(
 	}
 
 	return null;
+}
+
+/** `findShopSpot` in one go */
+export default function placeShop(...args: Parameters<typeof findShopSpot>): ShopSpot | null {
+	const steps = findShopSpot(...args);
+	let step = steps.next();
+
+	while (!step.done) {
+		step = steps.next();
+	}
+
+	return step.value as ShopSpot | null;
 }
 
 /** The front of a townhouse, longer by the fronts of the next houses in line with it: at most one to each side */

@@ -1,7 +1,9 @@
 import Pbf from 'pbf';
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import {parsePlaces, Place} from "./survival";
+import {distanceAndBearing, parsePlaces, Place, toPlaces} from "./survival";
+import type {ShopType} from "./supplies";
 import {getShopKind, ShopKindName} from "./shopKinds";
+import type {CellKind} from "./ledger";
 
 // The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
 // building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
@@ -88,6 +90,88 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 		.slice(0, MaxPlaces);
 
 	return parsePlaces({elements});
+}
+
+/** 估：格子中心多遠內算數，公尺；幾間店以下算鄉下 */
+const CellReach = 400;
+const RuralShops = 3;
+
+/** What the cell around this centre is, from the map alone, so every device says the same. Throws 連不上 */
+export async function readCellKind(lat: number, lon: number): Promise<CellKind> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const north = CellReach / MetresPerDegree;
+	const east = north / Math.cos(lat * Math.PI / 180);
+	const tiles: Promise<any[]>[] = [];
+
+	for (let x = tileX(lon - east); x <= tileX(lon + east); x++) {
+		for (let y = tileY(lat + north); y <= tileY(lat - north); y++) {
+			if (!await readLayers(x, y)) {
+				throw new Error('連不上');
+			}
+
+			tiles.push(readTile(x, y, 'supply'), readTile(x, y, 'shops'));
+		}
+	}
+
+	const near = (await Promise.all(tiles)).flat()
+		.filter(e => distanceAndBearing(lat, lon, e.lat, e.lon).distance <= CellReach);
+
+	return kindOfCell(near.map(e => e.tags));
+}
+
+export function kindOfCell(tags: Record<string, string>[]): CellKind {
+	const isHot = tags.some(({amenity, railway}) =>
+		amenity === 'hospital' || amenity === 'marketplace' || railway === 'station' || railway === 'halt');
+
+	if (isHot) {
+		return 'hot';
+	}
+
+	return tags.length < RuralShops ? 'rural' : 'home';
+}
+
+/** How many tiles of about 2.2 km `findNearest` goes out, at most */
+const MaxRings = 7;
+
+/** The nearest place of this kind, however far within some 15 km; null when there is none. For ?debug (#338) */
+export async function findNearest(lat: number, lon: number, shop: ShopType): Promise<Place | null> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const [cx, cy] = [tileX(lon), tileY(lat)];
+	const away = (place: Place): number => distanceAndBearing(lat, lon, place.lat, place.lon).distance;
+	let best: Place = null;
+
+	for (let ring = 0; ring <= MaxRings; ring++) {
+		const tiles: Promise<any[]>[] = [];
+
+		for (let x = cx - ring; x <= cx + ring; x++) {
+			for (let y = cy - ring; y <= cy + ring; y++) {
+				if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === ring) {
+					tiles.push(readTile(x, y, 'supply'));
+				}
+			}
+		}
+
+		const hadOne = best !== null;
+
+		for (const place of toPlaces({elements: (await Promise.all(tiles)).flat()})) {
+			if (place.shop === shop && (!best || away(place) < away(best))) {
+				best = place;
+			}
+		}
+
+		// one just over the edge of the next ring can still be nearer
+		if (hadOne) {
+			break;
+		}
+	}
+
+	return best;
 }
 
 /** A place with a building of its own */

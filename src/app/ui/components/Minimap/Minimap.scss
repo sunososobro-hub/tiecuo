@@ -55,3 +55,12 @@
 		right: 88px;
 	}
 }
+
+// A computer's screen (#300): under the two round buttons and the version number
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.minimap {
+		top: 108px;
+		width: 184px;
+		height: 184px;
+	}
+}

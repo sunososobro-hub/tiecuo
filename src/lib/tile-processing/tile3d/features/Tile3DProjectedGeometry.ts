@@ -1,8 +1,11 @@
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import AABB3D from "~/lib/math/AABB3D";
+import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export const ZIndexMap = {
 	Water: 0,
+	/** Over the big triangles of a river, under what lies in it */
+	River: 0.5,
 	Grass: 1,
 	Sand: 2,
 	Rock: 3,
@@ -49,4 +52,8 @@ export default interface Tile3DProjectedGeometry extends Tile3DFeature {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
+	/** Water only: four bytes a vertex, -127 to 127 for -1 to 1. x and z downstream, root of the slope, nothing (flow.ts) */
+	flowBuffer?: Int8Array;
+	/** Ground laid for a map object */
+	ground?: GroundSource;
 }

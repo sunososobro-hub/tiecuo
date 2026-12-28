@@ -1,5 +1,5 @@
 import {isOnFloor, OpenedBuilding, RoomWall, WallThickness} from "./openBuilding";
-// The same room types and sizes as the sample street's houses
+// The sample street's room types and sizes, with what a home on the map has besides (#195)
 import {createRandom, ROOMS, SIZES} from "../../../street/interior";
 
 // What stands on an opened ground floor: a room type and furniture against the walls, decided by the building's seed.
@@ -10,6 +10,23 @@ export const GroundRooms = ['雜貨店', '服飾店', '小吃店', '倉庫', '�
 /** Behind the shop or the living room, and upstairs */
 export const BackRooms = ['廚房', '儲藏室', '浴室'];
 export const UpperRooms = ['臥室', '臥室', '客廳', '書房', '浴室', '儲藏室'];
+
+/** width, depth, height in meters; the depth is twice what reaches farthest from the model's middle */
+export const Sizes: Record<string, number[]> = {
+	...(SIZES as Record<string, number[]>),
+	sofa: [1.94, 0.87, 0.85], coffee_table: [1.1, 0.6, 0.58], tv_cabinet: [1.62, 0.52, 1.3],
+	altar_table: [1.69, 0.86, 2.18], fridge: [0.68, 0.75, 1.74]
+};
+
+/** room type: [must have, may have] */
+export const Rooms: Record<string, string[][]> = {
+	...(ROOMS as unknown as Record<string, string[][]>),
+	客廳: [['altar_table', 'sofa', 'tv_cabinet', 'coffee_table'], ['bookcase', 'folding_screen']],
+	廚房: [['kitchen_counter', 'fridge', 'round_table'], ['kitchen_cupboard']]
+};
+
+/** Between a sofa and its coffee table, meters */
+const TableGap = 0.35;
 
 export interface Furniture {
 	model: string;
@@ -25,6 +42,8 @@ export interface Furniture {
 
 const Gap = 0.05;
 const Tries = 80;
+/** Meters between the places tried one by one */
+const SearchStep = 0.1;
 const MayChance = 0.55;
 /** A room this much bigger, in square meters, gets the optional furniture once more */
 const BigRoom = 60;
@@ -81,7 +100,7 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 	const random = createRandom(seed);
 	const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
 	const room = pick(rooms);
-	const [must, may] = (ROOMS as unknown as Record<string, string[][]>)[room];
+	const [must, may] = Rooms[room];
 	const area = interior.floor.reduce((sum, [a, b, c]) => (
 		sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
 	), 0) / scale ** 2;
@@ -94,16 +113,58 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 	const headroom = interior.ceilingHeight - interior.floorHeight;
 
 	for (const model of wanted) {
-		const [width, depth, height] = (SIZES as Record<string, number[]>)[model].map(v => v * scale);
+		const [width, depth, height] = Sizes[model].map(v => v * scale);
 
 		if (height > headroom) {
 			continue;
 		}
 
-		for (let attempt = 0; attempt < Tries; attempt++) {
+		/** Puts it with the middle of its back at x, z, facing (inX, inZ), if there is room */
+		const tryAt = (x: number, z: number, inX: number, inZ: number, isLastResort: boolean = false): boolean => {
+			const corners = rectangle(x, z, inX, inZ, width / 2, depth);
+
+			if (!fits(corners, interior, scale) || entrance && overlaps(corners, entrance) ||
+				[...items.map(o => o.corners), ...interior.taken ?? [], ...(isLastResort ? [] : interior.avoided ?? [])].some(o => overlaps(corners, o))) {
+				return false;
+			}
+
+			items.push({
+				model,
+				room,
+				x: x + inX * depth / 2,
+				z: z + inZ * depth / 2,
+				heading: Math.atan2(inX, inZ),
+				corners,
+				height
+			});
+
+			return true;
+		};
+
+		const sofa = items.find(item => item.model === 'sofa');
+
+		// The coffee table stands in front of the sofa, not against a wall
+		if (model === 'coffee_table' && sofa) {
+			const inX = Math.sin(sofa.heading), inZ = Math.cos(sofa.heading);
+			const off = (Sizes.sofa[1] / 2 + TableGap) * scale;
+
+			if (tryAt(sofa.x + inX * off, sofa.z + inZ * off, inX, inZ)) {
+				continue;
+			}
+		}
+
+		let isPlaced = false;
+
+		for (let attempt = 0; attempt < Tries && !isPlaced; attempt++) {
 			let at = random() * total;
 			const wall = interior.walls.find(w => (at -= wallLength(w)) < 0) ?? interior.walls[0];
 			const length = wallLength(wall);
+
+			// The television looks at the sofa, if it can be had
+			if (model === 'tv_cabinet' && sofa && attempt < Tries / 2 &&
+				wall.inX * Math.sin(sofa.heading) + wall.inZ * Math.cos(sofa.heading) > -0.9) {
+				continue;
+			}
 
 			if (length < width + Gap * 2) {
 				continue;
@@ -113,23 +174,25 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 			const off = (WallThickness + Gap) * scale;
 			const x = wall.ax + (wall.bx - wall.ax) * t + wall.inX * off;
 			const z = wall.az + (wall.bz - wall.az) * t + wall.inZ * off;
-			const corners = rectangle(x, z, wall.inX, wall.inZ, width / 2, depth);
 
-			if (!fits(corners, interior, scale) || entrance && overlaps(corners, entrance) ||
-				[...items.map(o => o.corners), ...interior.taken ?? []].some(o => overlaps(corners, o))) {
-				continue;
+			isPlaced = tryAt(x, z, wall.inX, wall.inZ);
+		}
+
+		// What a room must have is looked for along every wall when chance did not find the place, in the end also where it is in the way
+		for (let i = 0; i < interior.walls.length * 2 && !isPlaced && must.includes(model); i++) {
+			const isLastResort = i >= interior.walls.length;
+			const wall = interior.walls[i % interior.walls.length];
+			const length = wallLength(wall);
+			const off = (WallThickness + Gap) * scale;
+
+			for (let s = width / 2 + Gap * scale; s <= length - width / 2 - Gap * scale && !isPlaced; s += SearchStep * scale) {
+				const t = s / length;
+
+				isPlaced = tryAt(
+					wall.ax + (wall.bx - wall.ax) * t + wall.inX * off, wall.az + (wall.bz - wall.az) * t + wall.inZ * off,
+					wall.inX, wall.inZ, isLastResort
+				);
 			}
-
-			items.push({
-				model,
-				room,
-				x: x + wall.inX * depth / 2,
-				z: z + wall.inZ * depth / 2,
-				heading: Math.atan2(wall.inX, wall.inZ),
-				corners,
-				height
-			});
-			break;
 		}
 	}
 

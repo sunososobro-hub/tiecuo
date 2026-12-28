@@ -15,9 +15,9 @@ const [NearDoor, FarDoor] = [7, 16];
 
 interface Storeys {
 	tile: Tile;
-	interior: OpenedBuilding;
-	/** One for each floor that is built, from the second one up */
+	/** The meshes of each floor that is built, from the second one up */
 	floors: any[][];
+	isBuilding: boolean;
 }
 
 /** Tells the materials which townhouse the camera is in, see `getNextDoor` in materials.ts */
@@ -42,25 +42,37 @@ export function setRoom(room: ViewUniforms['room'], tiles: Iterable<Tile>, {x, y
 	}
 }
 
+interface Builder {
+	/** Works out the rooms among the work of the frames, puts them into the picture and gives back what is to be taken away later */
+	build: (key: object, tile: Tile, shells: RoomShell[], done: (meshes: any[]) => void) => void;
+	/** Stops what was begun under this key */
+	drop: (key: object) => void;
+	remove: (tile: Tile, meshes: any[]) => void;
+}
+
 export default class Upstairs {
 	private readonly houses: Map<OpenedBuilding, Storeys> = new Map();
 
-	/** @param build puts the rooms into the picture, and gives back what is to be taken away later */
-	public constructor(
-		private readonly build: (tile: Tile, shells: RoomShell[]) => any[], private readonly remove: (tile: Tile, meshes: any[]) => void
-	) {
+	public constructor(private readonly builder: Builder) {
 	}
 
 	private isNear({door, house}: OpenedBuilding, x: number, z: number, reach: number): boolean {
 		return Math.hypot(door.x - x, door.z - z) < reach || house.storeys.some(({sides}) => isInRing(x, z, getCorners(sides)));
 	}
 
-	/** One floor in one frame at most: a big one takes a while */
+	private leave(interior: OpenedBuilding, storeys: Storeys): void {
+		this.builder.drop(storeys);
+		storeys.floors.forEach(meshes => this.builder.remove(storeys.tile, meshes));
+		this.houses.delete(interior);
+	}
+
+	/** One floor after the other */
 	public update(tiles: Iterable<Tile>, x: number, z: number): void {
 		for (const [interior, storeys] of this.houses) {
-			if (!this.isNear(interior, x - storeys.tile.position.x, z - storeys.tile.position.z, FarDoor)) {
-				storeys.floors.forEach(meshes => this.remove(storeys.tile, meshes));
-				this.houses.delete(interior);
+			// The houses of a tile are opened anew when a shop is cut out of one of them
+			if (!storeys.tile.interiors.includes(interior) ||
+				!this.isNear(interior, x - storeys.tile.position.x, z - storeys.tile.position.z, FarDoor)) {
+				this.leave(interior, storeys);
 			}
 		}
 
@@ -74,24 +86,26 @@ export default class Upstairs {
 					continue;
 				}
 
-				const storeys = this.houses.get(interior) ?? {tile, interior, floors: []};
+				const storeys = this.houses.get(interior) ?? {tile, floors: [], isBuilding: false};
 
 				this.houses.set(interior, storeys);
 
-				if (storeys.floors.length < house.storeys.length - 1) {
-					storeys.floors.push(this.build(tile, getStoreyShells(house, storeys.floors.length + 1)));
-					return;
+				if (!storeys.isBuilding && storeys.floors.length < house.storeys.length - 1) {
+					storeys.isBuilding = true;
+					this.builder.build(storeys, tile, getStoreyShells(house, storeys.floors.length + 1), meshes => {
+						storeys.floors.push(meshes);
+						storeys.isBuilding = false;
+					});
 				}
 			}
 		}
 	}
 
-	/** The meshes go with the tile */
+	/** Before the group of the tile goes */
 	public removeTile(tile: Tile): void {
 		for (const [interior, storeys] of this.houses) {
 			if (storeys.tile === tile) {
-				storeys.floors.forEach(meshes => this.remove(tile, meshes));
-				this.houses.delete(interior);
+				this.leave(interior, storeys);
 			}
 		}
 	}

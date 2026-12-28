@@ -133,6 +133,13 @@ const Config = {
 			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
+		},
+		bodycam: {
+			label: '密錄器鏡頭（第一人稱）',
+			status: ['off', 'on'],
+			statusLabels: ['關', '開'],
+			statusDefault: 'on',
+			category: 'graphics'
 		}
 	} as SettingsSchema,
 	// Finding supplies only; map tiles come from our own map below, not Overpass (#80)
@@ -144,8 +151,10 @@ const Config = {
 	// false while the game is being made: the newest models, textures and sounds of meshmoor (`v/main.json`).
 	// true for the release: only what meshmoor's games/tiecuo/version.json names (README)
 	LibraryIsPinned: false,
-	OwnMapEndpoint: 'https://tiecuo-map.sunososobro.workers.dev',
+	OwnMapEndpoint: 'https://map.jovenven.com',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
+	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"
+	FujiMapFile: 't/9c16f6abc50c6920de7dc56fc3b01938f4726bd7.pmtiles',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 

@@ -14,6 +14,10 @@ describe('home', () => {
 		}
 	});
 
+	it('keeps a home around Mount Fuji', () => {
+		expect(asHome(at(35.51, 138.76), start)).toEqual(at(35.51, 138.76));
+	});
+
 	it('puts a saved home outside Taiwan back to the start', () => {
 		for (const place of [at(31.23, 121.47), at(40.76494, -73.9786), {x: 0, z: 0}]) {
 			expect(isInTaiwan(place)).toBe(false);

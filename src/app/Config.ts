@@ -153,6 +153,8 @@ const Config = {
 	LibraryIsPinned: false,
 	OwnMapEndpoint: 'https://map.jovenven.com',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
+	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"
+	FujiMapFile: 't/9c16f6abc50c6920de7dc56fc3b01938f4726bd7.pmtiles',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 

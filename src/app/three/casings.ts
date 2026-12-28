@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
+import ModelLibrary from "~/app/world/ModelLibrary";
+import parseGLB from "~/app/objects/models/parseGLB";
 
-// The empty cases a burst throws out (#571). Seen for half a second, a thumbnail long: each is one flat brass sliver
-// turned to the eyes, all in one draw. They live in the space of the hands, where the gun is
+// The empty cases a burst throws out (#571). Seen for half a second, a thumbnail long: each is the library's pistol
+// case (#581), all in one draw. They live in the space of the hands, where the gun is
 
 const Most = 12;
 const Seconds = 0.5;
 const Gravity = 9.8;
-/** Length and thickness, metres */
-const Size: [number, number] = [0.018, 0.006];
+const Model = 'styles/modern/realistic/weapons/pistol_casing.glb';
 
 interface Case {
 	at: [number, number, number];
@@ -24,9 +25,32 @@ export interface Casings {
 	update(seconds: number): void;
 }
 
+/** Stands in until the model has come: three corners in one spot, so nothing is seen. The same attributes, for the same shader */
+function createBlank(): any {
+	const geometry = new THREE.BufferGeometry();
+
+	for (const name of ['position', 'normal', 'color']) {
+		geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+	}
+
+	return geometry;
+}
+
+async function loadCase(): Promise<any> {
+	const {position, normal, color, indices} = parseGLB(await ModelLibrary.loadRemote(Model));
+	const geometry = new THREE.BufferGeometry();
+
+	geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+	geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+	geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+
+	return geometry;
+}
+
 export default function createCasings(): Casings {
 	const mesh = new THREE.InstancedMesh(
-		new THREE.PlaneGeometry(...Size), new THREE.MeshStandardNodeMaterial({color: 0xc79a45, roughness: 0.35, side: THREE.DoubleSide}), Most
+		createBlank(), new THREE.MeshStandardNodeMaterial({vertexColors: true, metalness: 0.6, roughness: 0.35}), Most
 	);
 	const place = new THREE.Matrix4();
 	const cases: Case[] = [];
@@ -42,6 +66,10 @@ export default function createCasings(): Casings {
 	};
 
 	clear(0);
+	loadCase().then(geometry => {
+		mesh.geometry.dispose();
+		mesh.geometry = geometry;
+	}).catch(e => console.error('No casing model', e));
 
 	return {
 		mesh,

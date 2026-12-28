@@ -38,6 +38,8 @@ const LookAgain = 900;
 const StampSteps = 6;
 /** Triangles that are drawn before the game gets a turn */
 const TrianglesAtOnce = 1500;
+/** The same for the lines of cells that distances are worked out along */
+const LinesAtOnce = 80;
 
 export function getLand(textureId: number): Land {
 	// The ragged edge of an area and the paint on a road lie over something else
@@ -128,8 +130,19 @@ export function *drawLand(mask: Float32Array, ground: GroundPiece[]): Generator<
 	return cells;
 }
 
+/** All steps of a piece of work at once */
+export function finish<T>(steps: Generator<void, T>): T {
+	for (;;) {
+		const step = steps.next();
+
+		if (step.done === true) {
+			return step.value;
+		}
+	}
+}
+
 /** For every cell of a square the distance to the nearest one that is marked, in cells and exact (Felzenszwalb and Huttenlocher) */
-export function getDistances(isMarked: Uint8Array, side: number): Float32Array {
+export function *getDistances(isMarked: Uint8Array, side: number): Generator<void, Float32Array> {
 	const far = 1e6;
 	const result = new Float32Array(side * side);
 	const line = new Float64Array(side);
@@ -174,12 +187,14 @@ export function getDistances(isMarked: Uint8Array, side: number): Float32Array {
 		result[i] = isMarked[i] ? 0 : far;
 	}
 
-	for (let i = 0; i < side; i++) {
-		transform(i, side);
-	}
+	for (const step of [side, 1]) {
+		for (let i = 0; i < side; i++) {
+			transform(step === 1 ? i * side : i, step);
 
-	for (let i = 0; i < side; i++) {
-		transform(i * side, 1);
+			if (i % LinesAtOnce === LinesAtOnce - 1) {
+				yield;
+			}
+		}
 	}
 
 	return result.map(Math.sqrt);
@@ -202,8 +217,14 @@ const MarginCells = Math.ceil(FarthestEdge / CellSize);
 export default class LandCover {
 	private readonly tiles: Map<string, {id: number; cells: Uint8Array}> = new Map();
 	private readonly blocks: Map<string, Block> = new Map();
+	/** Blocks that are being measured */
+	private readonly pending: Set<string> = new Set();
 
-	public constructor(private readonly getHeight: (x: number, z: number) => number) {
+	/** @param later does the steps of measuring the block around a place when there is time: walking into new land asks for many at once */
+	public constructor(
+		private readonly getHeight: (x: number, z: number) => number,
+		private readonly later: (work: () => Generator<void, void>, x: number, z: number) => void = (work): void => finish(work())
+	) {
 	}
 
 	private static getKey(x: number, z: number): string {
@@ -236,7 +257,7 @@ export default class LandCover {
 		return tile.cells[(row + Cells) % Cells * Cells + (column + Cells) % Cells];
 	}
 
-	/** Changes when the land or its height does. False where nothing is known yet */
+	/** Changes when the land or its height does, once that is measured. False where nothing is known yet */
 	public getState(x: number, z: number, now: number): string | false {
 		const block = this.getBlock(x, z, now);
 
@@ -292,8 +313,8 @@ export default class LandCover {
 		const key = this.getBlockKey(x, z);
 		const old = this.blocks.get(key);
 
-		if (old && now - old.lookedAt < LookAgain) {
-			return old;
+		if (this.pending.has(key) || old && now - old.lookedAt < LookAgain) {
+			return old ?? null;
 		}
 
 		const x0 = Math.floor(x / BlockSize) * BlockSize;
@@ -309,7 +330,24 @@ export default class LandCover {
 			return old;
 		}
 
-		const block = {stamp, lookedAt: now, ...this.measureDistances(x0, z0), steep: this.measureSteepness(x0, z0)};
+		this.pending.add(key);
+		this.later(() => this.measure(key, stamp, x0, z0, now), x, z);
+
+		return this.blocks.get(key) ?? null;
+	}
+
+	private *measure(key: string, stamp: string, x0: number, z0: number, now: number): Generator<void, void> {
+		try {
+			const steep = this.measureSteepness(x0, z0);
+
+			yield;
+
+			const distances = yield *this.measureDistances(x0, z0);
+
+			this.blocks.set(key, {stamp, lookedAt: now, ...distances, steep});
+		} finally {
+			this.pending.delete(key);
+		}
 
 		// Those left behind long ago
 		if (this.blocks.size > 200) {
@@ -320,9 +358,6 @@ export default class LandCover {
 			}
 		}
 
-		this.blocks.set(key, block);
-
-		return block;
 	}
 
 	private getStamp(x0: number, z0: number): string | null {
@@ -359,7 +394,7 @@ export default class LandCover {
 		return parts.join();
 	}
 
-	private measureDistances(x0: number, z0: number): {road: Float32Array; built: Float32Array} {
+	private *measureDistances(x0: number, z0: number): Generator<void, {road: Float32Array; built: Float32Array}> {
 		const side = BlockCells + MarginCells * 2;
 		const isRoad = new Uint8Array(side * side);
 		const isBuilt = new Uint8Array(side * side);
@@ -391,7 +426,7 @@ export default class LandCover {
 			}
 		}
 
-		const crop = (marked: Uint8Array): Float32Array => {
+		const crop = function *(marked: Uint8Array): Generator<void, Float32Array> {
 			const out = new Float32Array(BlockCells * BlockCells).fill(FarthestEdge);
 
 			// Open country has none
@@ -399,7 +434,7 @@ export default class LandCover {
 				return out;
 			}
 
-			const outside = getDistances(marked, side);
+			const outside = yield *getDistances(marked, side);
 
 			for (let i = 0; i < BlockCells; i++) {
 				for (let j = 0; j < BlockCells; j++) {
@@ -415,7 +450,9 @@ export default class LandCover {
 			return out;
 		};
 
-		return {road: crop(isRoad), built: crop(isBuilt)};
+		yield;
+
+		return {road: yield *crop(isRoad), built: yield *crop(isBuilt)};
 	}
 
 	private measureSteepness(x0: number, z0: number): Float32Array {

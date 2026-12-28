@@ -255,7 +255,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 顏色 | 低海拔綠到黃綠，900 公尺起越高越黃，2,600 公尺最黃 |
 | 坡面底色 | 近處深色的土和落葉，60 公尺外是一叢一叢的草和灌木（畫在地上，沒有模型）；坡度 75% 以上才露岩石 |
 
-擺放的規則在 partmoor `forest` 的 `bankRules`（草木多密、多高、石頭聚在哪）；能長的地方在 `src/app/three/bankGrowth.ts`；離路多遠、多陡在 `landCover.ts`（每塊圖磚 0.6 公尺一格，鏡頭 260 公尺內才算）；底色在 `bankGround.ts`。模型是 meshmoor `modern/realistic/nature/bank`。改前改後：`docs/shots/bank-297.jpg`。
+擺放的規則在 partmoor `forest` 的 `bankRules`（草木多密、多高、石頭聚在哪）；能長的地方在 `src/app/three/bankGrowth.ts`；離路多遠、多陡在 `landCover.ts`（每塊圖磚 0.6 公尺一格，鏡頭 260 公尺內才算）；底色在 `bankGround.ts`。模型是 meshmoor `modern/realistic/nature/bank`。改前改後：`docs/shots/bank-297.jpg`（左改前、右改後；上到下：北海岸、觀霧用假陡坡、陽明山）。
 
 ## 檳榔園和香蕉園
 

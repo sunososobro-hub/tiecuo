@@ -2,7 +2,7 @@ import ForestParts from "~/app/three/forestParts";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Config from "~/app/Config";
 import BankGrowth from "~/app/three/bankGrowth";
-import LandCover, {Cells, drawLand, fillTriangle, getDistances, getLand, Land} from "~/app/three/landCover";
+import LandCover, {Cells, drawLand, fillTriangle, finish, getDistances, getLand, Land} from "~/app/three/landCover";
 import {FringeFlag} from "~/app/three/projectedRuns";
 
 const Size = Config.TileSize;
@@ -13,20 +13,13 @@ function rectangle(x0: number, z0: number, x1: number, z1: number): number[] {
 }
 
 function draw(...areas: [number, number[]][]): Uint8Array {
-	const steps = drawLand(new Float32Array(0), areas.map(([texture, corners]) => ({
+	return finish(drawLand(new Float32Array(0), areas.map(([texture, corners]) => ({
 		// As in the pages: moved by an offset, the texture is the last of four bytes
 		position: new Float32Array(corners.map((v, i) => v + [100, 0, -50][i % 3])),
 		offset: [100, -50],
 		uv: new Float32Array(corners.length / 3 * 2),
 		normalId: new Uint8Array(corners.flatMap((_, i) => i % 3 ? [] : [0, 0, 0, texture]))
-	})));
-	let step = steps.next();
-
-	while (!step.done) {
-		step = steps.next();
-	}
-
-	return step.value as Uint8Array;
+	}))));
 }
 
 /** A road of 6 m to the north through the middle of a tile, on a hillside that rises to the east */
@@ -77,7 +70,7 @@ describe('land around the camera', () => {
 
 		marked[5 * 20 + 5] = marked[15 * 20 + 2] = 1;
 
-		const distances = getDistances(marked, 20);
+		const distances = finish(getDistances(marked, 20));
 
 		for (const [i, j] of [[0, 0], [5, 5], [19, 19], [14, 9]]) {
 			expect(distances[i * 20 + j]).toBeCloseTo(Math.min(Math.hypot(i - 5, j - 5), Math.hypot(i - 15, j - 2)), 4);
@@ -113,6 +106,27 @@ describe('land around the camera', () => {
 		rise = 0.5;
 		expect(land.getState(10, 300, 15000)).not.toBe(second);
 	});
+});
+
+test('land that is measured later: unknown until then, and what was known stays in the meantime', () => {
+	const waiting: (() => Generator<void, void>)[] = [];
+	const land = new LandCover((_x, z) => z * 0.4, work => waiting.push(work));
+	const finishAll = (): void => waiting.splice(0).forEach(work => finish(work()));
+
+	land.setTile(Size / 2, Size / 2, 1, new Uint8Array(Cells * Cells));
+	expect(land.getState(10, 300, 0)).toBe(false);
+	expect(land.getState(12, 302, 0)).toBe(false);
+	expect(waiting).toHaveLength(1);
+	finishAll();
+
+	const first = land.getState(10, 300, 0);
+
+	expect(first).toBeTruthy();
+	land.setTile(-Size / 2, Size / 2, 2, new Uint8Array(Cells * Cells));
+	expect(land.getState(10, 300, 10000)).toBe(first);
+	expect(waiting).toHaveLength(1);
+	finishAll();
+	expect(land.getState(10, 300, 10000)).not.toBe(first);
 });
 
 describe('what grows beside a mountain road', () => {

@@ -25,7 +25,9 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
 	const tiles: Map<Tile, {ground: GroundPiece[]; isDrawn: boolean}> = new Map();
 	const middle = ({position}: Tile): [number, number] => [position.x + TileSize / 2, position.z + TileSize / 2];
-	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null);
+	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null, (steps, x, z) => {
+		work.add(steps, {order: Math.hypot(x - pivot.x - context.camera.position.x, z - pivot.y - context.camera.position.z)});
+	});
 	const growth = new BankGrowth(land, height, (x, z) => {
 		for (const [{position, forestRoom}] of tiles) {
 			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {

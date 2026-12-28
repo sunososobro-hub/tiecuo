@@ -6,7 +6,8 @@ import plants from "~/app/objects/models/plantList";
 import BankGrowth from "~/app/three/bankGrowth";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
-import LandCover, {drawLand, PackedLand, packLand} from "~/app/three/landCover";
+import LandCover, {drawLand} from "~/app/three/landCover";
+import type {GroundPiece} from "~/app/three/grassLand";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
@@ -22,7 +23,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const {scene, pivot, sun, quality, warmup, work, heights} = context;
 	const {TileSize} = Config;
 	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
-	const tiles: Map<Tile, {ground: PackedLand; isDrawn: boolean}> = new Map();
+	const tiles: Map<Tile, {ground: GroundPiece[]; isDrawn: boolean}> = new Map();
 	const middle = ({position}: Tile): [number, number] => [position.x + TileSize / 2, position.z + TileSize / 2];
 	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null);
 	const growth = new BankGrowth(land, height, (x, z) => {
@@ -125,10 +126,8 @@ export default function createBank(context: ThreeContext): ThreePart {
 	};
 
 	return {
-		addTile: (tile): void => {
-			const {positionBuffer, textureIdBuffer} = tile.projectedMesh.data;
-
-			tiles.set(tile, {ground: packLand(positionBuffer, textureIdBuffer), isDrawn: false});
+		addTile: (tile, _group, ground): void => {
+			tiles.set(tile, {ground, isDrawn: false});
 		},
 		removeTile: (tile): void => {
 			tiles.delete(tile);
@@ -137,7 +136,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		},
 		update: (deltaTime): void => {
 			updateLand();
-			growth.setPivot(pivot.x, pivot.y);
+			growth.setPattern(pivot, context.view.patternOffset.value);
 
 			for (const grove of groves) {
 				grove.object.visible = context.mapShare < 1;

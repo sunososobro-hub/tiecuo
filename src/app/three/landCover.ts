@@ -1,6 +1,7 @@
 import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import type {GroundPiece} from "~/app/three/grassLand";
 
 /** What the map says lies on a spot. Where the wood stands is known elsewhere, see `forestRoom.ts` */
 export enum Land {
@@ -40,7 +41,8 @@ const TrianglesAtOnce = 1500;
 
 export function getLand(textureId: number): Land {
 	// The ragged edge of an area and the paint on a road lie over something else
-	if ((textureId >= FringeFlag && textureId !== ProjectedTextures.Shore) || textureId === ProjectedTextures.RoadPaint) {
+	if ((textureId >= FringeFlag && textureId !== ProjectedTextures.Shore) ||
+		textureId === ProjectedTextures.RoadPaint || textureId === ProjectedTextures.RedPaint) {
 		return null;
 	}
 
@@ -83,63 +85,43 @@ export function fillTriangle(
 	}
 }
 
-/** The triangles on the ground of a tile, small enough to keep: the graphics card has the only other copy */
-export interface PackedLand {
-	/** Three times x and z for each triangle: hundredths of a cell, starting `PackedMargin` cells outside the tile */
-	corners: Uint16Array;
-	lands: Uint8Array;
-}
-
-const PackedMargin = 256;
-const PackedSteps = 65535 / (Cells + PackedMargin * 2);
-
-export function packLand(positions: Float32Array, textureIds: Uint8Array): PackedLand {
-	const all = Array.from({length: textureIds.length / 3}, (_, i) => getLand(textureIds[i * 3]));
-	const count = all.filter(land => land !== null).length;
-	const corners = new Uint16Array(count * 6);
-	const lands = new Uint8Array(count);
-	const pack = (meters: number): number =>
-		Math.max(0, Math.min(65535, Math.round((meters / CellSize + PackedMargin) * PackedSteps)));
-	let next = 0;
-
-	all.forEach((land, i) => {
-		if (land !== null) {
-			for (let corner = 0; corner < 3; corner++) {
-				corners[next * 6 + corner * 2] = pack(positions[(i * 3 + corner) * 3]);
-				corners[next * 6 + corner * 2 + 1] = pack(positions[(i * 3 + corner) * 3 + 2]);
-			}
-
-			lands[next++] = land;
-		}
-	});
-
-	return {corners, lands};
-}
-
-/** The land of one tile as cells, row by row from the south, west to east. What comes later covers what came before; `mask`: houses and roads, 0 to 1 */
-export function *drawLand(mask: Float32Array, {corners, lands}: PackedLand): Generator<void, Uint8Array> {
+/**
+ * The land of one tile as cells, row by row from the south, west to east. What comes later covers what came before
+ * @param mask houses and roads, triangles of x and z from 0 to 1
+ * @param ground what the map has on the ground there, see `ThreePart.addTile`
+ */
+export function *drawLand(mask: Float32Array, ground: GroundPiece[]): Generator<void, Uint8Array> {
 	const cells = new Uint8Array(Cells * Cells);
-	const draw = (source: ArrayLike<number>, i: number, scale: number, offset: number, land: Land): void => fillTriangle(
-		cells, Cells, land,
-		source[i] * scale - offset, source[i + 1] * scale - offset, source[i + 2] * scale - offset,
-		source[i + 3] * scale - offset, source[i + 4] * scale - offset, source[i + 5] * scale - offset
-	);
 
-	for (let i = 0; i < mask.length / 6; i++) {
-		draw(mask, i * 6, Cells, 0, Land.Built);
+	for (let i = 0; i < mask.length; i += 6) {
+		fillTriangle(
+			cells, Cells, Land.Built, mask[i] * Cells, mask[i + 1] * Cells, mask[i + 2] * Cells,
+			mask[i + 3] * Cells, mask[i + 4] * Cells, mask[i + 5] * Cells
+		);
 
-		if (i % TrianglesAtOnce === TrianglesAtOnce - 1) {
+		if (i % (TrianglesAtOnce * 6) === (TrianglesAtOnce - 1) * 6) {
 			yield;
 		}
 	}
 
 	yield;
 
-	for (let i = 0; i < lands.length; i++) {
-		draw(corners, i * 6, 1 / PackedSteps, PackedMargin, lands[i]);
+	for (const {position, normalId, offset: [dx, dz] = [0, 0]} of ground) {
+		for (let i = 0; i < normalId.length / 4; i += 3) {
+			const land = getLand(normalId[i * 4 + 3]);
+			const p = i * 3;
 
-		if (i % TrianglesAtOnce === TrianglesAtOnce - 1) {
-			yield;
+			if (land !== null) {
+				fillTriangle(
+					cells, Cells, land, (position[p] - dx) / CellSize, (position[p + 2] - dz) / CellSize,
+					(position[p + 3] - dx) / CellSize, (position[p + 5] - dz) / CellSize,
+					(position[p + 6] - dx) / CellSize, (position[p + 8] - dz) / CellSize
+				);
+			}
+
+			if (i % (TrianglesAtOnce * 3) === (TrianglesAtOnce - 1) * 3) {
+				yield;
+			}
 		}
 	}
 

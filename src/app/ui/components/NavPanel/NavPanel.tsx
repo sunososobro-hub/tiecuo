@@ -1,16 +1,23 @@
-import React, {useContext, useState} from "react";
+import React, {useEffect, useState} from "react";
 import styles from './NavPanel.scss';
-import {IoSettingsOutline} from 'react-icons/io5';
-import {ActionsContext} from "~/app/ui/UI";
+import {IoMoonOutline, IoSettingsOutline, IoSkullOutline, IoSunnyOutline} from 'react-icons/io5';
+import gameHud from "~/app/gameHud";
+import GoToPlace from "./GoToPlace";
+import FullscreenItem from "./FullscreenItem";
+import HereItem from "./HereItem";
+import FrameMeter from "~/app/FrameMeter";
 import devTools from "~/app/ui/devTools";
+import Menu from "~/app/menu/menuState";
+import {hasDead} from "~/lib/game/mode";
+import {countTally} from "~/lib/game/records";
 
-const geolocationOptions = {
-	enableHighAccuracy: true,
-	timeout: 30000,
-	maximumAge: 300_000
-};
+const HudEvery = 250;
 
-/** One round button at the upper right; settings, about and "where am I" are inside it (#180) */
+const readHud = (): {kills: number; clock: string; isNight: boolean} => (
+	{kills: countTally(gameHud.tally), clock: gameHud.clock, isNight: gameHud.isNight}
+);
+
+/** One round button at the upper right; settings, about and a place to go to are inside it (#180, #542) */
 const NavPanel: React.FC<{
 	setActiveModalWindow: (name: string) => void;
 	activeModalWindow: string;
@@ -20,29 +27,51 @@ const NavPanel: React.FC<{
 		activeModalWindow
 	}
 ) => {
-	const actions = useContext(ActionsContext);
 	const [isOpen, setIsOpen] = useState(false);
-	const [isLocating, setLocating] = useState(false);
+	const [hud, setHud] = useState(readHud);
+	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
+	const [isPaused, setPaused] = useState(false);
+
+	// what is played is chosen on the home page, after this has been drawn
+	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
+
+	useEffect(() => {
+		const timer = setInterval(() => setHud(old => {
+			const now = readHud();
+
+			return now.kills === old.kills && now.clock === old.clock && now.isNight === old.isNight ? old : now;
+		}), HudEvery);
+
+		return () => clearInterval(timer);
+	}, []);
 
 	const open = (name: string): void => {
 		setActiveModalWindow(name);
 		setIsOpen(false);
 	};
 
-	const locate = (): void => {
-		setLocating(true);
-		navigator.geolocation.getCurrentPosition(position => {
-			actions.goToLatLon(position.coords.latitude, position.coords.longitude);
-			setLocating(false);
-			setIsOpen(false);
-		}, error => {
-			console.error(error);
-			setLocating(false);
-		}, geolocationOptions);
-	};
-
 	return (
 		<div className={styles.nav}>
+			{isPaused && <button className={styles.paused} onClick={(): void => {
+				gameHud.isPaused = false;
+				setPaused(false);
+			}}>暫停中，點一下繼續</button>}
+			{hasRecords && <div className={styles.hud}>
+				<button
+					className={styles.hud__kills}
+					aria-label='戰績'
+					aria-expanded={activeModalWindow === 'records'}
+					onClick={(): void => open(activeModalWindow === 'records' ? '' : 'records')}
+				>
+					<IoSkullOutline size={20}/>
+					{/* a new one each time, so that the number jumps */}
+					<span key={hud.kills} className={hud.kills > 0 ? styles.hud__count : ''}>{hud.kills}</span>
+				</button>
+				{hud.clock && <div className={styles.hud__clock}>
+					{hud.isNight ? <IoMoonOutline size={14}/> : <IoSunnyOutline size={14}/>}
+					<span>{hud.clock}</span>
+				</div>}
+			</div>}
 			<button
 				className={styles.nav__icon}
 				aria-label='選單'
@@ -60,11 +89,27 @@ const NavPanel: React.FC<{
 			</button>
 			{
 				isOpen && <div className={styles.nav__menu}>
-					{navigator.geolocation && <button disabled={isLocating} onClick={locate}>
-						{isLocating ? '定位中…' : '到我的位置'}
-					</button>}
+					<button onClick={(): void => {
+						setIsOpen(false);
+						Menu.reopen();
+					}}>回主選單</button>
+					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
+					<HereItem onStreetView={(): void => {
+						gameHud.isPaused = true;
+						setPaused(true);
+						setIsOpen(false);
+					}}/>
 					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
+					<FullscreenItem onDone={(): void => setIsOpen(false)}/>
 					<button onClick={(): void => open('settings')}>設定</button>
+					<button aria-pressed={FrameMeter.isShown} onClick={(): void => {
+						FrameMeter.toggle();
+						setIsOpen(false);
+					}}>{FrameMeter.isShown ? '不顯示幀率' : '顯示幀率'}</button>
+					<button onClick={(): void => {
+						FrameMeter.copy();
+						setIsOpen(false);
+					}}>複製效能紀錄</button>
 					<button onClick={(): void => open('info')}>關於</button>
 				</div>
 			}

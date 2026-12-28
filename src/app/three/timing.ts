@@ -1,20 +1,36 @@
-import '../../../partmoor/timing.js';
+import PerfRecord from "~/lib/perf/perfRecord";
 
-let label = '';
+let quality = '';
+let describe: () => string[] = () => [];
+let describeMore: () => string[] = () => [];
 
-/** Counts only with `?fps` on the address. What a frame spends its time on, by name: docs/engine-three.md */
-const timing = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps') ?
-	Partmoor.createTiming({title: '鐵皮末日', label: () => label}) :
-	null;
+/** Always on (#603). What a frame spends its time on, by name: docs/engine-three.md */
+const timing = new PerfRecord({
+	title: '鐵皮末日',
+	stateNames: ['動作', '日夜', '地圖', '活動殭屍數', '畫質'],
+	states: (): string[] => [...describe(), quality || '還沒定'],
+	extra: (): string[] => describeMore()
+});
 
 export default timing;
 
-/** Runs the work and counts its time under this name. Inside another one it counts for the outer one */
+/** Runs the work and counts its time under this name. Inside another one it is taken off the outer one */
 export function measure<T>(name: string, work: () => T): T {
-	return timing ? timing.part(name, work) : work();
+	return timing.part(name, work);
 }
 
-/** What is going on, for the record: its numbers are kept apart for each */
-export function setTimingLabel(value: string): void {
-	label = value;
+/** Something that happens now and then, such as a tile that was built */
+export function countEvent(name: string): void {
+	timing.event(name);
+}
+
+export function setTimingQuality(value: string): void {
+	quality = value;
+}
+
+/** @param states what is going on, in the order of `stateNames`, without the quality
+ * @param more lines for the top of the record */
+export function describeTiming(states: () => string[], more: () => string[]): void {
+	describe = states;
+	describeMore = more;
 }

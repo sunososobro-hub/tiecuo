@@ -1,7 +1,8 @@
 // Where the player's home is (#259). The home is kept with the game, a reload wakes up there, and a home
-// that cannot be one (outside Taiwan, where there is no map) is put back to where the game starts.
+// that cannot be one (outside Taiwan and the part around Mount Fuji, where there is no map) is put back to where the game starts.
 
 import MathUtils from "../math/MathUtils";
+import {isInFuji} from "../tile-processing/vector/providers/fuji";
 
 export interface Place {
 	/** Map units */
@@ -18,7 +19,9 @@ export function isInTaiwan({x, z}: Place): boolean {
 
 /** `place` when it can be a home, the start of the game otherwise */
 export function asHome(place: Place, start: {lat: number; lon: number}): Place {
-	if (isInTaiwan(place)) {
+	const {lat, lon} = MathUtils.meters2degrees(place.x, place.z);
+
+	if (isInTaiwan(place) || isInFuji(lat, lon)) {
 		return {x: place.x, z: place.z};
 	}
 

@@ -2085,6 +2085,54 @@
      "parts": [],
      "note": "身體跟活人版完全一樣，遠版用活人的 _mid、_far；皮膚和眼睛會微微發光"
     },
+    "hands_glove_work": {
+     "zh": "第一人稱的手套（工地粗工手套）",
+     "file": "characters/hands_glove_work.glb",
+     "tris": 6706,
+     "size": [
+      0.16,
+      0.13,
+      0.55
+     ],
+     "parts": [],
+     "note": "戴棉紗手套的 hands_human，掌心和指尖沾膠；tools/cruise/hand_gloves.py"
+    },
+    "hands_glove_work_grip": {
+     "zh": "第一人稱的手套（握拳）",
+     "file": "characters/hands_glove_work_grip.glb",
+     "tris": 6706,
+     "size": [
+      0.16,
+      0.13,
+      0.55
+     ],
+     "parts": [],
+     "note": "戴棉紗手套的 hands_human，掌心和指尖沾膠；tools/cruise/hand_gloves.py"
+    },
+    "hands_glove_work_trigger": {
+     "zh": "第一人稱的手套（扣扳機）",
+     "file": "characters/hands_glove_work_trigger.glb",
+     "tris": 6706,
+     "size": [
+      0.16,
+      0.13,
+      0.55
+     ],
+     "parts": [],
+     "note": "戴棉紗手套的 hands_human，掌心和指尖沾膠；tools/cruise/hand_gloves.py"
+    },
+    "hands_glove_work_support": {
+     "zh": "第一人稱的手套（托槍管）",
+     "file": "characters/hands_glove_work_support.glb",
+     "tris": 6706,
+     "size": [
+      0.16,
+      0.13,
+      0.55
+     ],
+     "parts": [],
+     "note": "戴棉紗手套的 hands_human，掌心和指尖沾膠；tools/cruise/hand_gloves.py"
+    },
     "hands_human": {
      "zh": "第一人稱的手（活人，右手）",
      "file": "characters/hands_human.glb",
@@ -4238,6 +4286,30 @@
   "weapons": {
    "zh": "槍",
    "items": {
+    "worn_carbine": {
+     "zh": "舊卡賓槍",
+     "file": "weapons/worn_carbine.glb",
+     "tris": 13672,
+     "size": [
+      0.052,
+      0.281,
+      0.886
+     ],
+     "parts": [],
+     "note": "紅點鏡、纏繩膠帶護木、垂直握把、槍托纏布；槍口朝 +z，原點在握把中間，左手握把 z 0.26；通用外型，沒有廠牌字樣；tools/firearms_worn.py"
+    },
+    "worn_pistol": {
+     "zh": "舊手槍",
+     "file": "weapons/worn_pistol.glb",
+     "tris": 7222,
+     "size": [
+      0.03,
+      0.146,
+      0.217
+     ],
+     "parts": [],
+     "note": "下掛槍燈、握把纏布、螺紋槍口；同 worn_carbine"
+    },
     "service_pistol": {
      "zh": "制式手槍",
      "file": "weapons/service_pistol.glb",

@@ -2,12 +2,26 @@ import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
+import createBlood from "~/app/three/blood";
+import createDriveEffects from "~/app/three/driveEffects";
+import createTiltedScooters from "~/app/three/tiltedScooters";
+import createGrass from "~/app/three/grass";
+import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
+import createHeldGun from "~/app/three/heldGun";
 import createCars from "~/app/three/cars";
+import createCockpit from "~/app/three/cockpit";
 import createInteriors from "~/app/three/interiors";
+import createShutters from "~/app/three/shutters";
 import createStreetLights from "~/app/three/streetLights";
+import createFlashlight from "~/app/three/flashlight";
+import createCarFires from "~/app/three/carFires";
+import createLandmarks from "~/app/three/landmarks";
+import createBodycam from "~/app/three/bodycam";
+import createMist from "~/app/three/mist";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
+import BuiltUpLand from "~/app/three/BuiltUpLand";
 import createForest from "~/app/three/forest";
 import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
@@ -17,6 +31,10 @@ import MapMaterials, {ViewUniforms} from "~/app/three/materials";
 export interface SkyUniforms {
 	horizon: any;
 	zenith: any;
+	/** What the ground throws back up */
+	ground: any;
+	/** Height of the land around the camera */
+	base: any;
 }
 
 /** What a part of the picture gets to work with */
@@ -39,6 +57,8 @@ export interface ThreeContext {
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
+	/** Which land is built up, and which is wood */
+	builtUp: BuiltUpLand;
 	/** The CSMShadowNode, null without shadows */
 	shadows: any;
 	/** How much a slow graphics card is spared: `quality.onChange` */
@@ -56,8 +76,8 @@ export interface ThreePart {
 	update?(deltaTime: number): void;
 	/** After the picture of the town, for what lies on top of it: render with `renderer`, which keeps what is there */
 	draw?(): void;
-	/** A tile has arrived; what lies on its ground (`projectedMesh`) is only there now. What is added to `group` is in tile coordinates (x north, z east) and goes away with it */
-	addTile?(tile: Tile, group: any): void;
+	/** A tile has arrived. What is added to `group` is in tile coordinates (x north, z east) and goes away with it. `ground` is what the map has on the ground there, roads and lawns and water, until the tile goes */
+	addTile?(tile: Tile, group: any, ground: GroundPiece[]): void;
 	/** Free geometries here; the group is already out of the scene */
 	removeTile?(tile: Tile, group: any): void;
 }
@@ -66,10 +86,23 @@ export interface ThreePart {
 export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createForest,
 	createBank,
+	createGrass,
 	createFlatMap,
 	createPeople,
+	createBlood,
 	createHands,
+	createHeldGun,
 	createCars,
+	createCockpit,
+	createTiltedScooters,
 	createInteriors,
-	createStreetLights
+	createShutters,
+	createStreetLights,
+	createFlashlight,
+	createCarFires,
+	createLandmarks,
+	createMist,
+	createDriveEffects,
+	// last: it bends all that was drawn before
+	createBodycam
 ];

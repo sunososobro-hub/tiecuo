@@ -24,6 +24,7 @@ import {
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
@@ -48,6 +49,9 @@ const ShutterTextureSize = 2.4;
 
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
+
+/** Paved areas, whose surface tag picks the material. A court, a lawn or water keeps its own */
+const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection'];
 
 /** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
 const FringeWidths: Record<number, number> = Object.fromEntries([
@@ -926,6 +930,18 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask?: boolean;
 		}
 	): Tile3DFeature[] {
+		if (textureId !== ProjectedTextures.Water) {
+			const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
+				(TaggedAreas.includes(this.descriptor.type) ?
+					getTaggedGround(this.descriptor.surface, this.mercatorScale) : null);
+
+			// A tag that says what the area has anyway changes nothing, not even how large its picture is
+			if (chosen && chosen.textureId !== textureId) {
+				({textureId, uvScale} = chosen);
+				[isOriented, stretch] = [false, false];
+			}
+		}
+
 		const builder = new Tile3DProjectedGeometryBuilder(this.getMultipolygon());
 		builder.setZIndex(zIndex);
 
@@ -943,7 +959,8 @@ export default class VectorAreaHandler implements Handler {
 			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
 		}
 
-		const features: Tile3DFeature[] = [builder.getGeometry()];
+		const ground = getGroundSource(this.osmReference, this.descriptor.surface, TaggedAreas.includes(this.descriptor.type));
+		const features: Tile3DFeature[] = [{...builder.getGeometry(), ground} as Tile3DFeature];
 
 		if (addUsageMask) {
 			features.push(builder.getTerrainMaskGeometry());
@@ -1164,6 +1181,11 @@ export default class VectorAreaHandler implements Handler {
 			pebble: {
 				wall: ExtrudedTextures.FacadePebbleWall,
 				window: ExtrudedTextures.FacadePebbleWindow,
+				width: 4
+			},
+			stone: {
+				wall: ExtrudedTextures.FacadeStoneWall,
+				window: ExtrudedTextures.FacadeStoneWindow,
 				width: 4
 			}
 		};

@@ -1,7 +1,7 @@
 import {Counties} from "./counties";
 import {isInTaiwan} from "./home";
 import MathUtils from "../math/MathUtils";
-import {AgeBands, describeLife, readWho, Who} from "./who";
+import {AgeBands, describeLife, readWho, rollPlayer, Who} from "./who";
 
 const who: Who = {seed: 42, sex: 'female', age: 'middle', county: '台南市'};
 
@@ -84,4 +84,22 @@ test('the family fits the person, and everybody in it is grown up', () => {
 	expect(alone).toBeGreaterThan(100);
 	expect(alone).toBeLessThan(260);
 	expect(Array.from(transports).sort()).toEqual(['car', 'none', 'scooter']);
+});
+
+describe('the one person of the first version (#499)', () => {
+	test('only the colours differ; alone and without a vehicle', () => {
+		const a = rollPlayer(() => 0);
+		const b = rollPlayer(() => 0.99);
+
+		expect({...a, gear: null}).toEqual({...b, gear: null});
+		expect(a.gear).not.toEqual(b.gear);
+		expect(describeLife(a)).toMatchObject({family: [], transport: 'none', name: describeLife(b).name});
+	});
+
+	test('the colours are kept with the game, damaged ones are left out', () => {
+		const who = rollPlayer(() => 0.5);
+
+		expect(readWho(JSON.parse(JSON.stringify(who)))).toEqual(who);
+		expect(readWho({...who, gear: {helmet: 99, coat: 0, boots: 0}}).gear).toBeUndefined();
+	});
 });

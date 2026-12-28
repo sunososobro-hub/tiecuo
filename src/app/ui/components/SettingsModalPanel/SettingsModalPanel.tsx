@@ -1,4 +1,4 @@
-import React, {useContext, useMemo, useRef} from "react";
+import React, {useContext, useMemo, useRef, useState} from "react";
 import ModalPanel from "~/app/ui/components/ModalPanel";
 import styles from './SettingsModalPanel.scss';
 import {useRecoilValue} from "recoil";
@@ -8,7 +8,13 @@ import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategory
 import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
+import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
+import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
+import {setFireOnly} from "~/app/phoneChoice";
+import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
+import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
 const SettingsModalPanel: React.FC<{
 	onClose: () => void;
@@ -19,13 +25,15 @@ const SettingsModalPanel: React.FC<{
 	const endpoints = useRecoilValue(atoms.overpassEndpoints);
 	const setEndpoints = actions.setOverpassEndpoints;
 	const endpointsRef = useRef(null);
+	// the sliders read their kept values again after a reset
+	const [volumeResets, setVolumeResets] = useState(0);
 
 	const categorizedGroups = useMemo(() => {
 		const categories: Record<string, SettingsGroupStructure[]> = {};
 
 		for (const [key, schemaEntry] of Object.entries(schema)) {
-			// The map draws no text (#187), so its switch is not offered
-			if (schemaEntry.parent || key === 'labels') {
+			// The map draws no text (#187), so its switch is not offered; the ground always has its heights (#539)
+			if (schemaEntry.parent || key === 'labels' || key === 'terrainHeight') {
 				continue;
 			}
 
@@ -58,6 +66,12 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<TurnSetting/>
+					<FireSetting key={`fire${volumeResets}`}/>
+				</ModalCategory>
+				<ModalCategory label={'聲音'}>
+					<SoundVolumes key={volumeResets}/>
+					<RadioSetting key={`radio${volumeResets}`}/>
 				</ModalCategory>
 				<ModalCategory label={'畫面'}>
 					{
@@ -66,11 +80,21 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 				</ModalCategory>
+				<ModalCategory label={'關於'}>
+					{/* the home page has no credit line of its own (#532): it is here */}
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
+				</ModalCategory>
 				<ModalButtonRow
 					labels={['恢復預設值']}
 					icons={[<AiOutlineUndo size={16} />]}
 					onClicks={[
-						(): void => actions.resetSettings()
+						(): void => {
+							actions.resetSettings();
+							resetVolumes();
+							resetRadioVolume();
+							setFireOnly(false);
+							setVolumeResets(volumeResets + 1);
+						}
 					]}
 				/>
 			</ModalCategoryContainer>

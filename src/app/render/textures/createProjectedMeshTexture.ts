@@ -4,7 +4,7 @@ import {createLazyTexture2DArray} from "~/app/render/textures/lazyTextures";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
 export const ProjectedLayers: string[] = [
-	'pavementDiffuse', 'commonNormal', 'commonMask',
+	'pavementDiffuse', 'pavementNormal', 'pavementMask',
 	'asphaltDiffuse', 'asphaltNormal', 'commonMask',
 	'cobblestoneDiffuse', 'cobblestoneNormal', 'commonMask',
 	'footballPitchDiffuse', 'commonNormal', 'commonMask',

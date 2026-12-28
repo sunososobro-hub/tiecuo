@@ -1,9 +1,14 @@
 import '~/street/partmoor/sound.js';
-import {createStreetSounds} from '~/street/sounds.js';
+import {createStreetSounds, grabSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {CrouchStepLoudness} from "./crouch";
+import {RunSpeed, WalkSpeed} from "./walkSpeed";
+import {createBreathing, getBreathLoudness, Strain} from "~/lib/game/breathing";
+import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
+import MathUtils from "~/lib/math/MathUtils";
+import type {SoundGraph} from "./DriveSounds";
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
@@ -14,6 +19,11 @@ export default class WalkSounds {
 	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path));
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
+	private indoors: boolean = false;
+	private rounds: number = 0;
+	private readonly breathing = createBreathing();
+	/** What weighs on the player besides running; null for one who breathes no more */
+	private strain: Strain = {chased: false, hurt: false, tired: false, low: false};
 
 	public constructor(
 		/** Where the person is: the camera may be behind them */
@@ -42,6 +52,11 @@ export default class WalkSounds {
 		});
 	}
 
+	/** Where other sounds of the game plug in, under the same volume and mute */
+	public get graph(): SoundGraph {
+		return this.sounds.graph;
+	}
+
 	private toggle(): void {
 		this.sounds.toggle();
 		this.updateLabel();
@@ -57,11 +72,79 @@ export default class WalkSounds {
 	/** The sounds of a blow, at the player's own hands */
 	public fight(names: string[]): void {
 		for (const name of names) {
-			this.sounds.fight(name);
+			const gun = gunSounds(name, this.indoors);
+
+			if (gun?.indoor) {
+				this.sounds.cue(gun.indoor);
+			} else {
+				this.sounds.fight(name);
+			}
+
+			if (gun) {
+				setTimeout(() => this.sounds.cue('casing_ring'), gun.casing * 1000);
+			}
 		}
 	}
 
-	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean): void {
+	public cue(name: string): void {
+		this.sounds.cue(name);
+	}
+
+	/** One round of a burst; every third case is heard on the ground, all of them would be a rattle */
+	public burst(hit: 'head' | 'body' | null): void {
+		this.sounds.burst(hit);
+
+		if (this.rounds++ % 3 === 0) {
+			setTimeout(() => this.sounds.cue('casing_ring'), 550);
+		}
+	}
+
+	/** A magazine being changed, over as long as it takes */
+	public reload(seconds: number): void {
+		for (const [after, name] of reloadSounds(seconds) as [number, string][]) {
+			setTimeout(() => name === 'load' ? this.sounds.fight(name) : this.sounds.cue(name), after * 1000);
+		}
+	}
+
+	/** One of the dead takes hold */
+	public grabbed(): void {
+		const {fight, cue} = grabSounds();
+		this.sounds.fight(fight);
+		this.sounds.cue(cue);
+	}
+
+	/** The rifle is loaded and cocked as it comes into the hands */
+	public cock(): void {
+		setTimeout(() => this.sounds.cue('rifle_cock'), 350);
+	}
+
+	/**
+	 * What the dead are heard doing this frame
+	 * @param me place in map units, `yaw` as the walking camera has it
+	 * @param scale map units per metre
+	 */
+	public voices(calls: VoiceCall[], me: {x: number; z: number; yaw: number}, scale: number): void {
+		this.sounds.ear(me.x / scale, me.z / scale, Math.cos(me.yaw), Math.sin(me.yaw));
+
+		for (const {name, x, z, volume} of calls) {
+			if (Math.hypot(x - me.x, z - me.z) <= HearRange * scale) {
+				this.sounds.voice(name, {x: x / scale, z: z / scale}, volume);
+			}
+		}
+	}
+
+	public setStrain(strain: Strain): void {
+		this.strain = strain;
+	}
+
+	/** A door that makes a noise, right in front of the player: one of DOORS in sounds.js */
+	public door(name: string): void {
+		this.sounds.door(name);
+	}
+
+	public update(deltaTime: number, isWalking: boolean, isFootfall: boolean, isCrouching: boolean, isRiding: boolean,
+		/** 0 through the eyes, 1 behind the shoulder */
+		view: number): void {
 		const {x, z} = this.getPosition();
 
 		if (!isWalking) {
@@ -80,7 +163,16 @@ export default class WalkSounds {
 
 		this.button.hidden = false;
 		this.last = {x, z};
+		this.indoors = isIndoors;
 		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
 			isCrouching ? CrouchStepLoudness : 1);
+
+		const speed = deltaTime > 0 && moved < MaxStep && !isRiding ? moved / deltaTime : 0;
+		const breath = this.strain && this.breathing.update(deltaTime,
+			MathUtils.clamp((speed - WalkSpeed) / (RunSpeed - WalkSpeed), 0, 1), this.strain);
+
+		if (breath) {
+			this.sounds.breathe(breath.volume * getBreathLoudness(view), breath.rate);
+		}
 	}
 }

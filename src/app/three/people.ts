@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import {attribute, cameraViewMatrix, Fn, int, ivec2, textureLoad, texture, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
+import {attribute, cameraViewMatrix, Fn, int, ivec2, materialRoughness, textureLoad, texture, uniform, uv, varying, varyingProperty, vec3, vec4} from 'three/tsl';
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
 import dressPerson from "~/app/three/personMaterial";
+import {MaterialScale} from "~/app/three/materialScale";
 
 /** Most people in the picture at once */
 const MaxPeople = 96;
@@ -19,6 +20,15 @@ const WoundsFrom = 40;
 
 /** From here on the middle body is drawn, then the far one, metres. The far one is about as many triangles as a passer-by of before */
 const LevelFrom = [8, 24];
+const LeastReach = 0.4;
+/** The soft shadow under everybody's feet (#516): its width in meters, how dark it is where nothing else darkens the
+ * ground (the lightest picture has no contact shadows) and where something does, and how far above the ground it lies */
+const FootShadowWidth = 1.2;
+const FootShadowAlone = 0.75;
+const FootShadowBeside = 0.25;
+const FootShadowLift = 0.15;
+/** Index of the lightest picture, see light.ts */
+const LightestPicture = 3;
 
 interface Group {
 	mesh: any;
@@ -40,8 +50,25 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const onSkin: Map<ImageBitmap, any> = new Map();
 	const holder = new THREE.Group();
 
-	context.quality.onChange(({people}) => {
+	const darkness = uniform(FootShadowBeside);
+	const footMaterial = new THREE.MeshBasicNodeMaterial({
+		color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+	});
+
+	// darkest in the middle, gone at the rim
+	footMaterial.opacityNode = uv().sub(0.5).length().mul(2).oneMinus().mul(1.8).clamp(0, 1).mul(darkness);
+
+	const feet = new THREE.InstancedMesh(
+		new THREE.PlaneGeometry(FootShadowWidth, FootShadowWidth).rotateX(-Math.PI / 2), footMaterial, MaxPeople
+	);
+	const footPlace = new THREE.Matrix4();
+
+	feet.frustumCulled = false;
+	context.warmup.prepare(feet).then(() => holder.add(feet));
+
+	context.quality.onChange(({people}, index) => {
 		PeopleDetail.near = people;
+		darkness.value = index < LightestPicture ? FootShadowBeside : FootShadowAlone;
 	});
 	poses.minFilter = poses.magFilter = THREE.NearestFilter;
 	poses.needsUpdate = true;
@@ -73,6 +100,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 			return vec3(...rows.map(line => line.dot(at))).add(read(int(Bones * 3)).xyz);
 		})();
 		material.normalNode = cameraViewMatrix.mul(vec4(vNormal, 0)).xyz.normalize();
+		// reads material.roughness, which blood lowers below
+		material.roughnessNode = materialRoughness.mul(MaterialScale.person.roughness).min(1);
 
 		if (relief) {
 			dressPerson(material, costume, material.normalNode);
@@ -133,9 +162,16 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		mesh.castShadow = !isOnSkin;
 		mesh.receiveShadow = true;
 
-		// The first in these clothes waits for the shaders, a few frames
+		// The first in these clothes waits for its shaders and pictures, a few frames. So do the others that come meanwhile (another level of
+		// detail): in the picture too soon they send the pictures in the middle of a frame, half a second when seven kinds come at once (#598)
 		if (isNew) {
-			context.warmup.prepare(mesh).then(() => holder.add(mesh));
+			context.warmup.prepare(mesh);
+		}
+
+		const ready = context.warmup.waiting(mesh);
+
+		if (ready) {
+			ready.then(() => holder.add(mesh));
 		} else {
 			holder.add(mesh);
 		}
@@ -144,7 +180,9 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	};
 
 	const putRow = (costume: Costume, row: number, away: number = 0): void => {
-		const level = costume.farther ? LevelFrom.filter(from => away > from).length : 0;
+		// a lower picture quality takes the lighter bodies sooner
+		const reach = Math.max(LeastReach, PeopleDetail.near / 8);
+		const level = costume.farther ? LevelFrom.filter(from => away > from * reach).length : 0;
 		const levels = groups.get(costume) ?? [];
 		const group = levels[level] ??= createGroup(costume, level > 0 ? costume.farther[level - 1] : costume.mesh);
 
@@ -164,6 +202,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 			for (const group of Array.from(groups.values()).flat()) {
 				group.count = 0;
 			}
+
+			feet.count = 0;
 
 			if (cast && cast.shown.length > 0) {
 				const {man: first} = cast.shown[0];
@@ -185,14 +225,21 @@ export default function createPeople(context: ThreeContext): ThreePart {
 
 					putRow(costume, row, man.away);
 
-					if (worn && man.away < WoundsFrom) {
-						putRow(worn, row);
+					// wounds are too small to be seen from afar, an outfit is not
+					if (worn && (worn.relief || man.away < WoundsFrom)) {
+						putRow(worn, row, worn.relief ? man.away : 0);
 					}
 
 					data.set(man.bones, row * Texels * 4);
 					data.set([man.x - origin.x, man.y, man.z - origin.z, 1], (row * Texels + Bones * 3) * 4);
+					footPlace.makeScale(man.scale, 1, man.scale)
+						.setPosition(man.x - origin.x, man.y + FootShadowLift, man.z - origin.z);
+					feet.setMatrixAt(row, footPlace);
 					row++;
 				}
+
+				feet.count = row;
+				feet.instanceMatrix.needsUpdate = true;
 
 				poses.needsUpdate = row > 0;
 			}

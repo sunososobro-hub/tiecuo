@@ -3,6 +3,7 @@ import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/provi
 import {distanceAndBearing, parsePlaces, Place, toPlaces} from "./survival";
 import type {ShopType} from "./supplies";
 import {getShopKind, ShopKindName} from "./shopKinds";
+import type {CellKind} from "./ledger";
 
 // The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
 // building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
@@ -89,6 +90,47 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 		.slice(0, MaxPlaces);
 
 	return parsePlaces({elements});
+}
+
+/** 估：格子中心多遠內算數，公尺；幾間店以下算鄉下 */
+const CellReach = 400;
+const RuralShops = 3;
+
+/** What the cell around this centre is, from the map alone, so every device says the same. Throws 連不上 */
+export async function readCellKind(lat: number, lon: number): Promise<CellKind> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const north = CellReach / MetresPerDegree;
+	const east = north / Math.cos(lat * Math.PI / 180);
+	const tiles: Promise<any[]>[] = [];
+
+	for (let x = tileX(lon - east); x <= tileX(lon + east); x++) {
+		for (let y = tileY(lat + north); y <= tileY(lat - north); y++) {
+			if (!await readLayers(x, y)) {
+				throw new Error('連不上');
+			}
+
+			tiles.push(readTile(x, y, 'supply'), readTile(x, y, 'shops'));
+		}
+	}
+
+	const near = (await Promise.all(tiles)).flat()
+		.filter(e => distanceAndBearing(lat, lon, e.lat, e.lon).distance <= CellReach);
+
+	return kindOfCell(near.map(e => e.tags));
+}
+
+export function kindOfCell(tags: Record<string, string>[]): CellKind {
+	const isHot = tags.some(({amenity, railway}) =>
+		amenity === 'hospital' || amenity === 'marketplace' || railway === 'station' || railway === 'halt');
+
+	if (isHot) {
+		return 'hot';
+	}
+
+	return tags.length < RuralShops ? 'rural' : 'home';
 }
 
 /** How many tiles of about 2.2 km `findNearest` goes out, at most */

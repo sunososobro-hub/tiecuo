@@ -1,7 +1,12 @@
 import '../../../../partmoor/motion.js';
+import '../../../../partmoor/actions/actors.js';
+import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
+import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
+import deadPose from "./deadPose";
+import holdGun, {GunInHands, GunPose} from "./holdGun";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -30,18 +35,29 @@ export interface Place {
 	scale: number;
 }
 
-interface Role {
-	man: PartmoorMan;
+interface Role extends PartmoorRole {
 	costume: Costume;
 	/** A wound or a bandage, drawn with the same bones */
 	worn?: Costume;
-	isShowing?: boolean;
-	/** The frame in which they were last asked for */
-	seen: number;
-	/** Lying on the ground for so many seconds; not set for those who stand */
-	down?: number;
 	wait?: number;
 	hits?: number;
+	/** When one of the dead jerks again, ms */
+	jerk?: number;
+}
+
+/** One of the dead under or behind a vehicle */
+interface Run {
+	who: object;
+	role: Role;
+	/** Null: it only falls, by the motion */
+	doll: PartmoorDoll | null;
+	/** As `put` was asked for it */
+	scale: number;
+	body: PersonBody;
+	clothes: string;
+	look: number;
+	isDead: boolean;
+	age: number;
 }
 
 export interface Eye {
@@ -59,35 +75,67 @@ const Forget = 240;
 const LieSeconds = 25;
 const SinkSeconds = 3;
 const SinkDepth = 0.6;
+/** Run over (#546): how many bodies at once tumble for real, the others only fall; how many are kept */
+const PhoneDolls = 4;
+const DeskDolls = 8;
+const MostBodies = 16;
+/** 估：lies so long before it gets up again, or before the dead one goes into the ground. Seconds */
+const UpAfter = 1.2;
+const SimpleUpAfter = 2.5;
+const DeadFor = 20;
 /** The part of the fall in the motion `Turn`, which goes on with getting up again */
 const Fall = {from: 0.05, to: 0.3, hold: true, fade: 0.12};
 const SlopeReach = 0.4;
+/** Clothes tints of the dead (#406), multiplied into the vertex colours: muted, dirty, none the same twice in a group */
+const DeadTintColors: [number, number, number][] = [
+	[1, 1, 1], [0.55, 0.62, 0.85], [0.85, 0.55, 0.5], [0.55, 0.75, 0.55],
+	[0.9, 0.8, 0.5], [0.65, 0.55, 0.8], [0.5, 0.7, 0.75], [0.8, 0.65, 0.55]
+];
 
 /**
  * Who is on the street and how they move, for the new engine: every person has bones, posed anew all the time (partmoor's `motion`),
  * instead of a round of still pictures. The rules of the game say who is where; `src/app/three/people.ts` draws `shown`.
  */
+/** The vertex colours under one tint */
+const tinted = (color: Float32Array, tint: [number, number, number]): Float32Array => {
+	const out = color.slice();
+
+	for (let i = 0; i < out.length; i++) {
+		out[i] *= tint[i % 3];
+	}
+
+	return out;
+};
+
 export default class Cast {
-	/** Everybody of this frame */
-	public shown: Role[] = [];
-	private readonly motion: PartmoorMotion;
-	private readonly roles: Map<object, Role> = new Map();
-	private readonly bodies: Map<PartmoorPerson['bones'], object> = new Map();
+	private readonly actors: PartmoorActors<Role>;
 	private readonly costumes: Map<string, Costume> = new Map();
-	private readonly fallen: {role: Role; y: number}[] = [];
-	private frame: number = 0;
-	private seeds: number = 0;
+	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
+	private readonly dolls: PartmoorRagdolls;
+	private player: Role = null;
+	private playerBones: PartmoorPerson['bones'] = null;
+	/** The player's body while it falls, lies and gets up (#529) */
+	private doll: PartmoorDoll = null;
+
+	/** What the player is to hold, set anew in every frame; null for empty hands (#592) */
+	public playerGunPose: GunPose | null = null;
+	/** Where that gun is after `update`, for whoever draws it */
+	public playerGun: GunInHands | null = null;
 
 	public constructor(
 		private readonly people: PeopleBodies,
 		private readonly masked: ImageBitmap,
 		private readonly deadPicture: ImageBitmap,
-		private readonly getHeight: (x: number, z: number) => number | null
+		getHeight: (x: number, z: number) => number | null,
+		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
-		const {motions} = people;
+		const motions = deadPose(people.motions);
+		// asphalt; nobody lies on a roof, so the ground is the ground
+		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});
+
 		const has = (name: string, other: string): string => motions[name] ? name : other;
 
-		this.motion = Partmoor.createMotion({
+		const motion = Partmoor.createMotion({
 			motions,
 			styles: {
 				living: {
@@ -95,15 +143,30 @@ export default class Cast {
 					moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']
 				},
 				hero: {still: [has('Stand', 'Idle')], moves: motions.Jog ? ['Walk', 'Jog', 'Run'] : ['Walk', 'Run']},
-				dead: {still: ['ZIdle'], moves: ['ZWalk']}
+				// the fast ones run (#614)
+				dead: {still: ['ZIdle'], moves: ['ZWalk', 'Run']}
 			}
 		});
+		this.actors = Partmoor.createActors<Role>(motion, {
+			getHeight, forget: Forget, slopeReach: SlopeReach, lie: LieSeconds, sink: SinkSeconds, sinkDepth: SinkDepth
+		});
+	}
+
+	/** Those run over, until they are up again or gone (#546) */
+	private readonly run: Run[] = [];
+	/** Who got up again, and where: the rules take them back */
+	public readonly gotUp: {who: object; x: number; z: number; turn: number}[] = [];
+
+	/** Everybody of this frame */
+	public get shown(): Role[] {
+		return this.actors.shown;
 	}
 
 	/** Starts a new frame: who is not asked for again is not there */
 	public begin(): void {
-		this.frame++;
-		this.shown = [];
+		this.actors.begin();
+		this.playerGunPose = null;
+		this.playerGun = null;
 	}
 
 	/** A neighbour. `who` stays the same object for as long as it is the same one */
@@ -123,34 +186,31 @@ export default class Cast {
 
 	private showArm(role: Role, arms?: ArmLook): void {
 		const isShowing = Boolean(arms?.isShowing);
-
-		if (isShowing === Boolean(role.isShowing)) {
-			return;
-		}
-
-		role.isShowing = isShowing;
-
-		if (!isShowing) {
-			role.man.stop(0.5);
-			return;
-		}
-
-		const motion = `ShowArm${armBone(arms.hurt)}`;
+		const motion = isShowing ? `ShowArm${armBone(arms.hurt)}` : null;
 
 		// younger than the other motions: without it the arm just hangs
-		if (this.people.motions[motion]) {
-			role.man.play(motion, {legs: false, hold: true, fade: 0.45});
-		}
+		this.actors.hold(role, isShowing, this.people.motions[motion] ? motion : null, {legs: false, fade: 0.45}, 0.5);
 	}
 
 	/** @param wait seconds until it can bite again: when that starts anew without a blow, it has just bitten */
-	public putDead(who: object, look: number, place: Place, wait: number, hits: number, goal: Eye | null): void {
-		const role = this.put(who, 'dead', this.people.models[look], 'dead', look, place);
+	public putDead(who: object, look: number, place: Place, wait: number, hits: number, goal: Eye | null, tint: number = 0): void {
+		const role = this.put(who, 'dead', this.people.models[look], `dead ${tint}`, look, place);
 
 		if (wait > (role.wait ?? wait) + 0.5 && hits === role.hits) {
 			role.man.play('ZBite', {legs: false, fade: 0.1});
+		} else if (!(role.man as PartmoorMan & {playing: string | null}).playing) {
+			const now = performance.now();
+
+			if (role.jerk !== undefined && now > role.jerk) {
+				role.man.play('ZTwitch', {legs: false, fade: 0.08});
+			}
+
+			if (role.jerk === undefined || now > role.jerk) {
+				role.jerk = now + 2500 + Math.random() * 4000;
+			}
 		}
 
+		this.deadRoles.set(who, role);
 		role.wait = wait;
 		role.hits = hits;
 		role.man.look = goal;
@@ -163,92 +223,164 @@ export default class Cast {
 
 	/** The player's own body */
 	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
-		this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, place);
+		// the fall says where the body is, until it stands again
+		const at = this.doll ? {...place, x: this.doll.man.x, y: this.doll.man.y, z: this.doll.man.z, turn: this.doll.man.turn} : place;
+		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, at);
+
+		this.player = role;
+		this.playerBones = (hero ?? this.people.models[look]).bones;
+
+		role.worn = hero?.outfit;
 	}
 
-	/** One of the dead is struck down: it falls over and stays there for a while */
-	public fell(who: object): void {
-		const role = this.roles.get(who);
+	/**
+	 * One of the dead is struck down: it falls over and stays there for a while.
+	 * @param facing towards where the blow came from, as atan2(dx, dz): the fall is backwards, with the force
+	 */
+	public fell(who: object, facing?: number): void {
+		const man = this.deadRoles.get(who)?.man;
 
-		if (!role) {
-			return;
+		if (man && facing !== undefined) {
+			man.turn = facing;
+			(man as PartmoorMan & {yaw: number}).yaw = facing;
 		}
 
-		this.roles.delete(who);
-		role.down = 0;
+		this.actors.fell(who, 'Turn', Fall);
+	}
+
+	/**
+	 * One of the dead is run into. Call it for one that was put in the frame before
+	 * @param push metres per second. `facing` towards where it came from, as atan2(dx, dz). False when there is nobody to throw
+	 */
+	public runOver(who: object, push: {x: number; y: number; z: number}, facing: number, isDead: boolean, scale: number, phone: boolean): boolean {
+		const role = this.deadRoles.get(who);
+		const {look, tint} = who as {look: number; tint: number};
+
+		if (!role?.man.ready) {
+			return false;
+		}
+
+		const moving = this.run.filter(({doll}) => doll?.state === 'falling' || doll?.state === 'rising').length;
+		let doll: PartmoorDoll = null;
+
+		if (moving < (phone ? PhoneDolls : DeskDolls)) {
+			doll = this.dolls.fall(role.man, {push, height: 0.9});
+		} else {
+			role.man.turn = facing;
+			(role.man as PartmoorMan & {yaw: number}).yaw = facing;
+			role.man.play('Turn', Fall);
+		}
+
 		role.man.look = null;
-		role.man.play('Turn', Fall);
-		this.fallen.push({role, y: role.man.y});
+		this.run.push({who, role, doll, scale: scale, body: this.people.models[look], clothes: `dead ${tint}`, look, isDead, age: 0});
+
+		if (this.run.length > MostBodies) {
+			this.forgetRun(0);
+		}
+
+		return true;
+	}
+
+	private forgetRun(index: number): void {
+		const {doll} = this.run[index];
+
+		if (doll) {
+			this.dolls.release(doll.man);
+		}
+
+		this.run.splice(index, 1);
+	}
+
+	/** Everyone run over is gone */
+	public clearRun(): void {
+		while (this.run.length > 0) {
+			this.forgetRun(0);
+		}
+
+		this.gotUp.length = 0;
 	}
 
 	public update(deltaTime: number, eye: Eye): void {
-		for (const {role, y} of this.fallen) {
-			role.down += deltaTime;
-			role.man.y = y - Math.max(0, role.down - LieSeconds) / SinkSeconds * SinkDepth * role.man.scale;
-			this.shown.push(role);
+		for (const run of this.run) {
+			const {x, y, z, turn} = run.role.man;
+			run.age += deltaTime;
+			run.role = this.put(run.who, 'dead', run.body, run.clothes, run.look, {x, y, z, turn, scale: run.scale});
 		}
 
-		while (this.fallen.length > 0 && this.fallen[0].role.down > LieSeconds + SinkSeconds) {
-			this.fallen.shift();
-		}
+		this.actors.near = PeopleDetail.near;
+		this.actors.update(deltaTime, eye);
+		// writes over the motion of whoever is down
+		this.dolls.update(deltaTime);
+		this.settleRun();
 
-		for (const [who, role] of this.roles) {
-			if (this.frame - role.seen > Forget) {
-				this.roles.delete(who);
+		const man = this.player?.man;
+
+		// thrown, one holds nothing
+		if (this.playerGunPose && !this.doll && man?.ready) {
+			this.playerGun = holdGun(man, this.playerGunPose);
+		}
+	}
+
+	private settleRun(): void {
+		for (let i = this.run.length - 1; i >= 0; i--) {
+			const {who, role, doll, isDead, age, scale} = this.run[i];
+			const {man} = role;
+
+			if (isDead) {
+				const lain = doll ? (doll.state === 'lying' ? doll.time : 0) : age;
+				man.y -= Math.min(1, Math.max(0, lain - DeadFor) / SinkSeconds) * SinkDepth * scale;
+
+				if (lain > DeadFor + SinkSeconds) {
+					this.forgetRun(i);
+				}
+
+				continue;
+			}
+
+			if (doll?.state === 'lying' && doll.time > UpAfter) {
+				doll.rise();
+			} else if (doll ? doll.state === 'up' : age > SimpleUpAfter) {
+				if (!doll) {
+					man.stop(0.4);
+				}
+
+				this.gotUp.push({who, x: man.x, z: man.z, turn: man.turn});
+				this.forgetRun(i);
 			}
 		}
+	}
 
-		this.motion.near = PeopleDetail.near;
-		this.motion.update(this.shown.map(role => role.man), deltaTime, eye);
+	/**
+	 * The player is thrown, after `putPlayer` and `update` of the same frame
+	 * @param push metres per second. `height`: metres above the feet where it hits
+	 */
+	public throwPlayer(push: {x: number; y: number; z: number}, height: number): PartmoorDoll | null {
+		if (!this.player?.man.ready) {
+			return null;
+		}
+
+		sitOnScooter(this.player.man, this.playerBones);
+		this.doll = this.dolls.fall(this.player.man, {push, height, velocity: {x: 0, y: 0, z: 0}});
+
+		return this.doll;
+	}
+
+	/** On its feet: the body goes with the steps again */
+	public endThrow(): void {
+		if (this.doll) {
+			this.dolls.release(this.doll.man);
+			this.doll.man.ready = false;
+			this.doll = null;
+		}
 	}
 
 	private put(who: object, style: string, body: PersonBody | HeroBody, clothes: string, look: number, place: Place): Role {
 		const costume = this.getCostume(body, clothes, look);
-		let role = this.roles.get(who);
+		const role = this.actors.put(who, {bones: body.bones, style, place, tall: 'tall' in body ? body.tall : 1});
 
-		if (!role || role.man.body !== this.getBody(body)) {
-			role = {man: this.motion.person(this.getBody(body), {style, seed: this.seeds++}), costume, seen: this.frame};
-			this.roles.set(who, role);
-		} else if (role.seen < this.frame - 1) {
-			// was away: no steps from where it stood before
-			role.man.ready = false;
-		}
-
-		const {man} = role;
-		const tall = 'tall' in body ? body.tall : 1;
-
-		Object.assign(man, place, {scale: place.scale * tall});
 		role.costume = costume;
-		role.seen = this.frame;
-		this.setSlope(man, place);
-		this.shown.push(role);
 
 		return role;
-	}
-
-	/** Only for those whose feet are worked out. Not indoors, where the floor is not the ground */
-	private setSlope(man: PartmoorMan, {x, y, z, scale}: Place): void {
-		man.slopeX = man.slopeZ = 0;
-
-		if (!man.detail) {
-			return;
-		}
-
-		const step = SlopeReach * scale;
-		const [here, east, north] = [this.getHeight(x, z), this.getHeight(x, z + step), this.getHeight(x + step, z)];
-
-		if (here !== null && east !== null && north !== null && Math.abs(here - y) < 0.2) {
-			man.slopeX = (north - here) / step;
-			man.slopeZ = (east - here) / step;
-		}
-	}
-
-	private getBody({bones}: {bones: PartmoorPerson['bones']}): object {
-		if (!this.bodies.has(bones)) {
-			this.bodies.set(bones, this.motion.body(bones));
-		}
-
-		return this.bodies.get(bones);
 	}
 
 	private getWorn(look: number, {hurt, isShowing}: ArmLook): Costume | undefined {
@@ -277,15 +409,20 @@ export default class Cast {
 		const key = clothes === 'hero' ? clothes : `${clothes} ${look}`;
 		let costume = this.costumes.get(key);
 
-		if (!costume) {
+		if (!costume && 'dress' in body && body.dress) {
+			costume = body.dress(clothes);
+			this.costumes.set(key, costume);
+		} else if (!costume) {
 			const isCareful = clothes.startsWith('careful');
 			const worn = clothes.endsWith(' sleeved') && 'sleeved' in body ? body.sleeved : body;
 
+			const tint = clothes.startsWith('dead ') ? DeadTintColors[Number(clothes.slice(5)) % DeadTintColors.length] : null;
+
 			costume = {
 				mesh: worn.mesh,
-				color: isCareful ? (worn as PersonBody).gloved : undefined,
+				color: isCareful ? (worn as PersonBody).gloved : tint && worn.mesh.color ? tinted(worn.mesh.color, tint) : undefined,
 				picture: 'picture' in body ? body.picture :
-					isCareful ? this.masked : clothes === 'dead' ? this.deadPicture : this.people.picture,
+					isCareful ? this.masked : clothes.startsWith('dead') ? this.deadPicture : this.people.picture,
 				...('relief' in body ? {farther: body.farther, relief: body.relief, surface: body.surface} : {})
 			};
 			this.costumes.set(key, costume);

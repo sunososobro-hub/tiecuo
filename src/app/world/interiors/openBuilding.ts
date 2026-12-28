@@ -51,6 +51,8 @@ export interface OpenedBuilding {
 	furniture?: Furniture[];
 	/** Rectangles of the floor where something stands already */
 	taken?: number[][][];
+	/** And where something may stand only if there is no other place for it */
+	avoided?: number[][][];
 	/** Three vertices per triangle */
 	vertices: Vertex[];
 	shell?: RoomShell;
@@ -136,7 +138,7 @@ type WindowPlace = Omit<Opening, 'wall' | 'kind'>;
 const WindowTextures: number[] = [
 	ExtrudedTextures.FacadeGlass, ExtrudedTextures.FacadeBrickWindow, ExtrudedTextures.FacadePlasterWindow,
 	ExtrudedTextures.FacadeWoodWindow, ExtrudedTextures.FacadeBlockWindow, ExtrudedTextures.FacadeTileWindow,
-	ExtrudedTextures.FacadePebbleWindow
+	ExtrudedTextures.FacadePebbleWindow, ExtrudedTextures.FacadeStoneWindow
 ];
 /** The window in its picture, as a part of one repetition of it, the same both ways */
 const PaneFrom = 0.26;

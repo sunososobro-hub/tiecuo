@@ -1,7 +1,10 @@
-// Night (#4): from the first day on, each day starts in the dark. A lit window then brings the dead. 估.
+// Night (#4, #534): from 18:30 to 05:30 on the clock of street/story.js. The dead see less, a lit window brings them. 估.
+import {Tuning} from "./tuning";
 
-/** How much of each day is dark */
-export const NightShare = 0.3;
 
-/** @param time seconds into the story; the first day has no night, the dead are not there yet */
-export const isNight = (time: number, day: number): boolean => time >= day && time % day < NightShare * day;
+/** @param time seconds into the story */
+export const isNight = (time: number, day: number): boolean => {
+	const f = time % day / day;
+
+	return f >= Tuning.game.duskShare && f < Tuning.game.duskShare + Tuning.game.darkShare;
+};

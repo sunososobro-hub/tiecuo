@@ -5,6 +5,8 @@ import Vec3 from "~/lib/math/Vec3";
 import Config from "../Config";
 import SunCalc from 'suncalc';
 import Easing from "~/lib/math/Easing";
+import {getMoon, getSun, SkyAngles} from "~/lib/game/daylight";
+import gameHud from "../gameHud";
 import UISystem from "./UISystem";
 import {createTimeOfInterest} from "astronomy-bundle/time";
 import {createStar} from "astronomy-bundle/stars";
@@ -65,7 +67,16 @@ export default class MapTimeSystem extends System {
 		this.state = MapTimeState.Static;
 	}
 
+	private static toDirection({azimuth, altitude}: SkyAngles): Vec3 {
+		return Vec3.multiplyScalar(MathUtils.polarToCartesian(azimuth + Math.PI, altitude), -1);
+	}
+
 	private getTargetSunAndMoonDirection(): [Vec3, Vec3] {
+		// a game has its own clock (#534), whatever the real one says
+		if (gameHud.minutes !== null) {
+			return [MapTimeSystem.toDirection(getSun(gameHud.minutes)), MapTimeSystem.toDirection(getMoon(gameHud.minutes))];
+		}
+
 		switch (this.state) {
 			case MapTimeState.Dynamic: {
 				const latLon = this.systemManager.getSystem(ControlsSystem).getLatLon();

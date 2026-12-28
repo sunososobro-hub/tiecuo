@@ -3,6 +3,7 @@ import {ActionsContext} from "~/app/ui/UI";
 import type {DebugTools} from "~/app/systems/PeopleSystem";
 import {ArmKinds, ArmLabels} from "~/lib/game/arms";
 import {DebugDays} from "~/lib/game/debug";
+import GroundPick from './GroundPick';
 import styles from './DebugPanel.scss';
 
 const RefreshInterval = 250;
@@ -57,6 +58,7 @@ const DebugPanel: React.FC = () => {
 		>
 			測試模式 {isOpen ? '▴' : '▾'}
 		</button>
+		<GroundPick/>
 		{isOpen && <div className={styles.panel}>
 			<div>
 				{DebugDays.map(n => button(`第${DayNames[n - 1]}天`, tools => tools.setTime(n, n > 1 && night), day === n))}

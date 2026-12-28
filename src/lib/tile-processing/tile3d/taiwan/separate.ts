@@ -48,6 +48,8 @@ export default function separateBuildings(areas: VectorArea[], scale: number): V
 
 	const result: VectorArea[][] = areas.map(area => [area]);
 	const kept: typeof houses = [];
+	// Ground a house lost without another house under it: a part of a building standing there would float (#363)
+	const orphanGround: Area[] = [];
 
 	for (const house of houses) {
 		const [x0, y0, x1, y1] = house.box;
@@ -64,8 +66,11 @@ export default function separateBuildings(areas: VectorArea[], scale: number): V
 
 		if (!piece || Math.abs(getSignedArea(piece.outer)) < house.size * MinShare) {
 			result[house.index] = [];
+			orphanGround.push(left);
 			continue;
 		}
+
+		orphanGround.push(subtract(left, getArea([piece.outer])));
 
 		const toRing = (points: Point[], turn: number, type: VectorAreaRingType): VectorArea['rings'][number] => {
 			const ordered = Math.sign(getSignedArea(points)) === turn ? points : points.slice().reverse();
@@ -83,6 +88,28 @@ export default function separateBuildings(areas: VectorArea[], scale: number): V
 
 		result[house.index] = [{...house.area, descriptor: {...house.area.descriptor, ombb: undefined}, rings}];
 		kept.push({...house, shape: getArea([piece.outer])});
+	}
+
+	if (orphanGround.length > 0) {
+		const lost = orphanGround.flat();
+		const standing = kept.flatMap(h => h.shape);
+
+		areas.forEach((area, index) => {
+			// Only what starts in the air can be left floating; houses themselves were settled above
+			if (area.descriptor.type === 'building' && !(area.descriptor.buildingMinHeight > 0)) {
+				return;
+			}
+
+			const rings = area.rings.filter(r => r.type === VectorAreaRingType.Outer)
+				.map(r => r.nodes.map(n => <Point>[n.x / scale, n.y / scale]));
+			const shape = getArea(rings);
+			const size = getSize(shape);
+
+			if (size > 0 && getSize(intersect(shape, lost)) > size / 2 &&
+				getSize(intersect(shape, standing)) <= size / 2) {
+				result[index] = [];
+			}
+		});
 	}
 
 	return result.flat();

@@ -1,0 +1,230 @@
+// The numbers one tunes often (#416). src/resources/config.json, "tuning", changes them;
+// docs/tuning.md says what each one does. Read them when they are used, not when a module loads.
+import {setDay, setNight} from '../../street/story';
+
+/** [usual, least, most] */
+const Ranges = {
+	game: {
+		daySeconds: [240, 200, 7200],
+		// the clock (#534): of one day, the share of the evening from 17:00 to the dark at 18:30, then of the dark until
+		// 05:30; what is left is the light hours. How many more of the dead are out in the dark, times the usual
+		duskShare: [0.23, 0.02, 0.3],
+		darkShare: [0.6, 0, 0.65],
+		nightHerd: [1.5, 1, 3],
+		// running them over (#546): from this speed on it kills, m/s; how much of its speed the vehicle loses each time
+		runKillSpeed: [6, 2, 30],
+		runDrag: [0.05, 0, 0.5],
+		awaySecondsPerDay: [3600, 60, 604800],
+		shambleSpeed: [0.75, 0.1, 4],
+		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
+		runnerShare: [0.5, 0, 1],
+		runSpeed: [5, 0.5, 8],
+		sightDay: [14, 1, 60],
+		sightNight: [7, 1, 60],
+		lightReach: [60, 0, 300],
+		callReach: [8, 0, 50],
+		walkNoise: [6, 0, 30],
+		fightNoise: [20, 0, 100],
+		daysWithoutFood: [1.5, 0.2, 10],
+		mealValue: [0.6, 0.05, 1],
+		startMeals: [2, 0, 6],
+		startMoney: [600, 0, 100000],
+		daysToTurn: [2, 0.1, 14],
+		daysToFester: [4, 0.1, 30],
+		// shooting (#550): body hits that fell one, rounds in a magazine, seconds to change it. A head hit always fells
+		pistolBody: [3, 1, 12],
+		rifleBody: [2, 1, 12],
+		pistolMag: [6, 1, 30],
+		rifleMag: [10, 1, 60],
+		reloadSeconds: [1.5, 0.2, 10],
+		// the submachine gun (#571): rounds a second, in a magazine, into a body that fell one; radians a round is off at
+		// first, how much more after a long burst, how far the muzzle climbs; seconds until it is steady again
+		smgRate: [11, 1, 20],
+		smgMag: [30, 1, 200],
+		smgBody: [5, 1, 40],
+		smgSpread: [0.022, 0, 0.3],
+		smgBloom: [0.035, 0, 0.3],
+		smgClimb: [0.05, 0, 0.5],
+		smgSettle: [0.4, 0.05, 5],
+		// looking along the sights (#567): how fast it is reached (1/s); of the usual, the view's height, turning and
+		// walking; radians a round is still off
+		aimRate: [10, 1, 60],
+		aimFov: [0.53, 0.2, 1],
+		aimTurn: [0.45, 0.1, 1],
+		aimWalk: [0.55, 0.1, 1],
+		aimSpread: [0.0006, 0, 0.1],
+		// being taken hold of and bitten (#543)
+		lungeSeconds: [0.6, 0.1, 3],
+		struggleSeconds: [3, 0.5, 15],
+		escapePresses: [6, 1, 40],
+		coatBlocks: [2, 0, 10],
+		biteDamage: [0.25, 0.01, 1],
+		shoveStagger: [2, 0.2, 10],
+		grabSafe: [1, 0, 10],
+		regenDelay: [20, 0, 600],
+		regenSeconds: [100, 5, 3600],
+		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
+		crashSpeed: [7, 2, 30],
+		crashDamage: [0.15, 0, 1]
+	},
+	// how a new game opens (#431): shares of a cell's people dead at day `day` of the outbreak, by what the cell is
+	start: {
+		day: [30, 0, 365],
+		// all three at 1: nobody but the player is alive (#499)
+		hotDead: [1, 0, 1],
+		homeDead: [1, 0, 1],
+		ruralDead: [1, 0, 1],
+		weeklyRise: [0.09, 0, 0.5],
+		billhook: [1, 0, 1],
+		pistol: [1, 0, 1],
+		rounds: [6, 0, 24]
+	},
+	// what drives on the roads (#526): metres of lane for each vehicle, and how many of them are scooters. The longest bus fits in the least
+	traffic: {
+		townSpacing: [32, 15, 5000],
+		mountainSpacing: [300, 15, 5000],
+		scooterShare: [0.55, 0, 1]
+	},
+	light: {
+		exposure: [1, 0.5, 1.8],
+		haze: [1, 0, 5],
+		mist: [1, 0, 5],
+		windowGlow: [1.5, 0, 6],
+		windowLit: [0.35, 0, 1],
+		wallNight: [0.03, 0, 0.3],
+		glassGlow: [0.7, 0, 2],
+		streetLampPower: [90, 0, 400],
+		streetPoolStrength: [0.28, 0, 1],
+		flashlightPower: [25, 0, 400],
+		carFirePower: [60, 0, 400],
+		sun: [1, 0, 3],
+		moon: [1, 0, 3],
+		fill: [1, 0, 3],
+		shadowBias: [-0.0002, -0.01, 0.01],
+		shadowNormalBias: [0.05, 0, 1],
+		shadowFar: [1, 0.25, 3],
+		shadowSize: [1, 0.25, 2]
+	},
+	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
+	choose: {
+		shade: [0, 0, 0.9],
+		standX: [0, -40, 40],
+		standBottom: [4.5, 0, 60],
+		standSize: [1, 0.3, 2],
+		personX: [0, -40, 40],
+		personY: [0, -30, 30],
+		personSize: [1, 0.5, 1.5],
+		// the data panel on the right: its width, percent of the page, and how dark it is (#434)
+		panelWidth: [42, 28, 60],
+		panelDark: [0.92, 0, 1]
+	}
+};
+
+/** Multipliers on what a material has by itself (roughness, metalness, strength of its normals), "materials" of config.json */
+const Scale = [1, 0, 3];
+const Rough = {roughness: Scale};
+const Bumpy = {roughness: Scale, normal: Scale};
+const Metal = {roughness: Scale, metalness: Scale, normal: Scale};
+/** `grime`: strength of the dirt worked out in the shader (#503), 0 is clean */
+
+/** Only what the material really has: nothing here is without effect */
+const MaterialRanges = {
+	terrain: {...Bumpy, grime: Scale},
+	ground: {...Bumpy, grime: Scale},
+	road: Bumpy,
+	paint: Rough,
+	water: Bumpy,
+	house: {...Metal, grime: Scale},
+	model: Rough,
+	foliage: Rough,
+	tree: Rough,
+	wire: Rough,
+	car: Metal,
+	glass: Rough,
+	person: Bumpy,
+	hands: Rough
+};
+
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks'];
+
+type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
+
+export const Tuning = {} as Groups;
+
+type MaterialGroups = {[G in keyof typeof MaterialRanges]: Record<keyof typeof MaterialRanges[G], number>};
+
+export const Materials = {} as MaterialGroups;
+
+/** Every number of `into` goes back to the usual one unless `raw` has a sensible one for it */
+function take(into: object, allRanges: Record<string, Record<string, number[]>>, raw: unknown): void {
+	for (const [group, ranges] of Object.entries(allRanges)) {
+		const given = (raw as any)?.[group];
+		const values: Record<string, number> = {};
+
+		for (const [name, [usual, least, most]] of Object.entries(ranges)) {
+			const value = given?.[name];
+			const fits = Number.isFinite(value) && value >= least && value <= most && (!Whole.includes(name) || Number.isInteger(value));
+
+			values[name] = fits ? value : usual;
+		}
+
+		(into as any)[group] = values;
+	}
+}
+
+/** Colours of partmoor's `outdoor`, by its names */
+const KeyColors = ['fill', 'sun', 'zenith', 'horizon'] as const;
+
+/** One row for a height of the sun. A colour that is not there keeps partmoor's: it must not be `undefined` either */
+export type LightKey = {el: number} & {[C in typeof KeyColors[number]]?: number[]};
+/** Sun/sky table from config tuning.light.keys (#448); empty means partmoor's own table */
+export let LightKeys: LightKey[] = [];
+
+function takeKeys(raw: unknown): LightKey[] {
+	const given = (raw as any)?.light?.keys;
+
+	if (!Array.isArray(given)) {
+		return [];
+	}
+
+	const isColor = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n) && n >= 0 && n <= 10);
+	const keys: LightKey[] = [];
+
+	for (const row of given) {
+		if (!Number.isFinite(row?.el) || row.el < -30 || row.el > 90) {
+			continue;
+		}
+
+		const key: LightKey = {el: row.el};
+
+		// `sky` is the older name of `zenith`
+		for (const [name, color] of [['zenith', row.sky], ...KeyColors.map(c => [c, row[c]])] as [typeof KeyColors[number], unknown][]) {
+			if (isColor(color)) {
+				key[name] = color;
+			}
+		}
+
+		if (Object.keys(key).length > 1) {
+			keys.push(key);
+		}
+	}
+
+	return keys.slice(0, 16);
+}
+
+/** Every share at 1: the player is the only one alive, indoors and out (#499) */
+export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
+
+export function applyTuning(raw?: unknown): void {
+	take(Tuning, Ranges, raw);
+	LightKeys = takeKeys(raw);
+	setDay(Tuning.game.daySeconds);
+	setNight(Tuning.game.duskShare, Tuning.game.darkShare);
+}
+
+export function applyMaterials(raw?: unknown): void {
+	take(Materials, MaterialRanges, raw);
+}
+
+applyTuning();
+applyMaterials();

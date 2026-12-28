@@ -32,7 +32,7 @@ export function getGroundKind(textureId: number): GroundKind {
 		return GroundKind.Water;
 	}
 
-	return textureId === ProjectedTextures.RoadPaint ? GroundKind.Paint : GroundKind.Surface;
+	return textureId === ProjectedTextures.RoadPaint || textureId === ProjectedTextures.RedPaint ? GroundKind.Paint : GroundKind.Surface;
 }
 
 /**

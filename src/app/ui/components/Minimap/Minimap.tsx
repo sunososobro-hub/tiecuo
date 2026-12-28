@@ -1,5 +1,5 @@
 // 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
-import React, {useContext, useEffect, useRef} from "react";
+import React, {useContext, useEffect, useRef, useState} from "react";
 import Pbf from 'pbf';
 import {ActionsContext} from "~/app/ui/UI";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
@@ -86,8 +86,26 @@ function toTile(lat: number, lon: number): {x: number; y: number; metres: number
 const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
+	// #380: the map is away until asked for (N); at home nobody needs it
+	const [shown, setShown] = useState<boolean>(false);
 
 	useEffect(() => {
+		const toggle = (e: KeyboardEvent): void => {
+			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
+			if (e.code === 'KeyN' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
+				setShown(value => !value);
+			}
+		};
+		window.addEventListener('keydown', toggle);
+		return () => window.removeEventListener('keydown', toggle);
+	}, []);
+
+	useEffect(() => {
+		// the canvas is only there while the map is shown
+		if (!shown) {
+			return undefined;
+		}
+
 		const context = canvas.current.getContext('2d');
 		const tiles = new Map<string, Shapes>();
 
@@ -261,7 +279,11 @@ const Minimap: React.FC = () => {
 		const timer = window.setInterval(draw, 100);
 
 		return () => window.clearInterval(timer);
-	}, []);
+	}, [shown]);
+
+	if (!shown) {
+		return null;
+	}
 
 	return <canvas
 		ref={canvas}

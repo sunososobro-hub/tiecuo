@@ -18,6 +18,8 @@ export interface VectorPolylineDescriptor {
 	wallType?: 'stone' | 'concrete' | 'hedge';
 	/** OSM highway value of a roadway */
 	roadClass?: string;
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
 	/** False: lines along the edges only */
@@ -37,6 +39,8 @@ export interface VectorAreaDescriptor {
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
 		'buildingConstruction' | 'shrubbery' | 'roadwayArea';
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
 	treeType?: TreeType;
 	buildingLevels?: number;
@@ -50,8 +54,10 @@ export interface VectorAreaDescriptor {
 	buildingRoofAngle?: number;
 	/** The value of the building tag */
 	buildingKind?: string;
-	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble';
+	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble' | 'stone';
 	buildingFacadeColor?: number;
+	/** Houses cut from one outline share this seed, so one continuous wall keeps one facade (#339) */
+	buildingFacadeSeed?: number;
 	buildingRoofMaterial?: 'default' | 'tiles' | 'metal' | 'concrete' | 'thatch' | 'eternit' | 'grass' | 'glass' |
 		'tar';
 	buildingRoofColor?: number;

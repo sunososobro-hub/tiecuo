@@ -21,6 +21,10 @@
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
 
+## 日本富士山一帶（#668）
+
+`tools/map/japan.json` 是範圍，`map-japan` 流程用 Geofabrik 的日本中部檔切，只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
+
 ## 房子
 
 OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（`tools/map/footprints.py`，切圖時每次抓最新版）。

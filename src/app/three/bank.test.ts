@@ -2,7 +2,7 @@ import ForestParts from "~/app/three/forestParts";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Config from "~/app/Config";
 import BankGrowth from "~/app/three/bankGrowth";
-import LandCover, {Cells, drawLand, fillTriangle, getDistances, getLand, Land, packLand} from "~/app/three/landCover";
+import LandCover, {Cells, drawLand, fillTriangle, getDistances, getLand, Land} from "~/app/three/landCover";
 import {FringeFlag} from "~/app/three/projectedRuns";
 
 const Size = Config.TileSize;
@@ -13,9 +13,13 @@ function rectangle(x0: number, z0: number, x1: number, z1: number): number[] {
 }
 
 function draw(...areas: [number, number[]][]): Uint8Array {
-	const positions = new Float32Array(areas.flatMap(([, corners]) => corners));
-	const textures = new Uint8Array(areas.flatMap(([texture, corners]) => new Array(corners.length / 3).fill(texture)));
-	const steps = drawLand(new Float32Array(0), packLand(positions, textures));
+	const steps = drawLand(new Float32Array(0), areas.map(([texture, corners]) => ({
+		// As in the pages: moved by an offset, the texture is the last of four bytes
+		position: new Float32Array(corners.map((v, i) => v + [100, 0, -50][i % 3])),
+		offset: [100, -50],
+		uv: new Float32Array(corners.length / 3 * 2),
+		normalId: new Uint8Array(corners.flatMap((_, i) => i % 3 ? [] : [0, 0, 0, texture]))
+	})));
 	let step = steps.next();
 
 	while (!step.done) {

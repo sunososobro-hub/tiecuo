@@ -2,12 +2,21 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 179 項；另有 18 款做好了還沒接。
-- **要換模型**：改 meshmoor 的 `games/tiecuo/config.json`（代號 → 檔案路徑），推上 `main` 約一分半自動到 R2，重開遊戲就換，不用改程式、不用部署。不要直接改 R2。
-- 新檔要先在 meshmoor 裡。大小、掛點目前仍照原模型，換上的模型尺寸要差不多。這份文件本身不影響遊戲。
-- 汽車目前是程式畫的方塊，沒有模型檔（換真車在 PR #342）。
-- 貼圖、音效、樣品街不在這張表。
+- 目前遊戲用到 234 項；另有 19 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `main` 自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。
+- 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
+- 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
+- 模型的中文名、大類、小類寫在 meshmoor `games/tiecuo/config.json` 的 `info`、`groups`（型錄，#453）；音效清單寫在本倉庫 `config.json` 的 `sounds`。改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
+- 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
+- 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
+- 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
+- 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
+- 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
+
+## 地標（台北101 #462、中正紀念堂 #466、國父紀念館 #468、圓山大飯店 #469，不在 meshmoor）
+
+模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。清單（位置、基地範圍）在 `src/app/world/landmarks/list.ts`，101 的在 `taipei101.ts`。101 以外的檔案照地圖方向畫：原點在地面正中、+X 東、+Z 南；貼圖用相對路徑 `tex/<名字>.webp`（加密存 `landmarks-enc/tex/`）。明文檔絕不放進任何倉庫、單子或附件。
 
 ## 地圖上的東西、店面、公共建築（78）
 
@@ -49,10 +58,11 @@
 | `siteFence` | 工地圍籬 | `styles/taiwan/lowpoly/construction/site_fence.glb` |
 | `scooter` | 機車 | `styles/taiwan/lowpoly/vehicles/scooter.glb` |
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
+| `cockpitCar` | 汽車駕駛座內裝 | `styles/modern/realistic/vehicles/offroad_cockpit.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
-| `storeFrontAGemini` | 超商店面二版（暖色） | `styles/taiwan/lowpoly/street/store_front_a-gemini.glb` |
-| `storeFrontBGemini` | 超商店面二版（冷色） | `styles/taiwan/lowpoly/street/store_front_b-gemini.glb` |
+| `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |
+| `storeFrontBrick` | 便利商店（磚紅） | `styles/taiwan/lowpoly/street/store_front_brick.glb` |
 | `drinkShop` | 飲料店 | `styles/taiwan/lowpoly/shops/drink_shop.glb` |
 | `breakfastShop` | 早餐店 | `styles/taiwan/lowpoly/shops/breakfast_shop.glb` |
 | `coffeeShop` | 咖啡店 | `styles/taiwan/lowpoly/shops/coffee_shop.glb` |
@@ -130,7 +140,7 @@
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
 | `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
-## 人、動作、手（9）
+## 人、動作、手（23）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -138,22 +148,43 @@
 | `female` | 路人・女 | `styles/taiwan/realistic/characters/people/female.bin` |
 | `survivor_man` | 主角・年輕男子（工作外套、牛仔褲、背包） | `styles/taiwan/realistic/characters/people/survivor_man.glb` |
 | `survivor_young_man` | 寫實主角・青年男（#322，選角選到青年男時） | `styles/taiwan/realistic/characters/people/survivor_young_man.glb` |
+| `survivor_young_woman` | 寫實主角・青年女（#322） | `styles/taiwan/realistic/characters/people/survivor_young_woman.glb` |
+| `survivor_middle_man` | 寫實主角・中年男（#322） | `styles/taiwan/realistic/characters/people/survivor_middle_man.glb` |
+| `survivor_middle_woman` | 寫實主角・中年女（#322） | `styles/taiwan/realistic/characters/people/survivor_middle_woman.glb` |
+| `survivor_old_man` | 寫實主角・老年男（#322） | `styles/taiwan/realistic/characters/people/survivor_old_man.glb` |
+| `survivor_old_woman` | 寫實主角・老年女（#322） | `styles/taiwan/realistic/characters/people/survivor_old_woman.glb` |
+| `student_man` | 路人・年輕男（T 恤）（#322） | `styles/taiwan/realistic/characters/people/student_man.glb` |
+| `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
+| `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
+| `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |
+| `grandpa` | 路人・阿公（#322） | `styles/taiwan/realistic/characters/people/grandpa.glb` |
+| `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |
+| `worker` | 路人・工人（條紋 T 恤）（#322） | `styles/taiwan/realistic/characters/people/worker.glb` |
+| `shopkeeper` | 路人・老闆娘（#322） | `styles/taiwan/realistic/characters/people/shopkeeper.glb` |
+| `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
 | `hands_human_grip` | 第一人稱的手（握拳拿東西） | `styles/modern/realistic/characters/hands_human_grip.glb` |
 | `hands_human_trigger` | 第一人稱的手（食指扣扳機） | `styles/modern/realistic/characters/hands_human_trigger.glb` |
 | `hands_human_support` | 第一人稱的手（托著槍管前段） | `styles/modern/realistic/characters/hands_human_support.glb` |
+| `hands_glove_work` | 第一人稱的手套（工地粗工手套） | `styles/modern/realistic/characters/hands_glove_work.glb` |
+| `hands_glove_work_grip` | 第一人稱的手套（握拳） | `styles/modern/realistic/characters/hands_glove_work_grip.glb` |
+| `hands_glove_work_trigger` | 第一人稱的手套（扣扳機） | `styles/modern/realistic/characters/hands_glove_work_trigger.glb` |
+| `hands_glove_work_support` | 第一人稱的手套（托槍管） | `styles/modern/realistic/characters/hands_glove_work_support.glb` |
 
 ## 武器（5）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `cleaver` | 菜刀 | `styles/modern/lowpoly/weapons/cleaver.glb` |
+| `billhook` | 柴刀 | `styles/taiwan/realistic/weapons/billhook.glb` |
 | `stick` | 棍子 | `styles/modern/lowpoly/weapons/stick.glb` |
 | `bat` | 球棒 | `styles/modern/lowpoly/sports_gear/bat.glb` |
 | `service_pistol` | 制式手槍 | `styles/modern/realistic/weapons/service_pistol.glb` |
 | `service_rifle` | 制式步槍 | `styles/modern/realistic/weapons/service_rifle.glb` |
+| `worn_pistol` | 舊手槍 | `styles/modern/realistic/weapons/worn_pistol.glb` |
+| `worn_carbine` | 舊卡賓槍；衝鋒槍的模型還沒做，先用這把頂著（#571），換這條兩把一起換 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 
 ## 家具（附備份的）（24）
 
@@ -184,7 +215,7 @@
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
 
-## 植物（另有中、遠兩級）（24）
+## 植物（另有中、遠兩級）（25）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -193,6 +224,7 @@
 | `sapling_b` | 小樹（細葉、歪） | `styles/modern/realistic/nature/forest/sapling_b.glb` |
 | `giant_taro` | 姑婆芋 | `styles/modern/realistic/nature/forest/giant_taro.glb` |
 | `silvergrass` | 芒草 | `styles/modern/realistic/nature/silvergrass.glb` |
+| `grass_tuft` | 草葉（一叢，鋪草地和牆腳雜草，沒有中、遠級） | `styles/taiwan/lowpoly/nature/grass_tuft.glb` |
 | `tree_slim_a` | 高瘦闊葉樹（細葉） | `styles/modern/realistic/nature/forest/tree_slim_a.glb` |
 | `tree_slim_b` | 高瘦闊葉樹（斜） | `styles/modern/realistic/nature/forest/tree_slim_b.glb` |
 | `tree_round_a` | 圓冠闊葉樹 | `styles/modern/realistic/nature/forest/tree_round_a.glb` |
@@ -212,6 +244,44 @@
 | `pot_clay` | 陶盆闊葉 | `styles/modern/realistic/nature/pots/pot_clay.glb` |
 | `pot_plastic` | 塑膠盆蕨 | `styles/modern/realistic/nature/pots/pot_plastic.glb` |
 | `foam_box` | 保麗龍箱盆栽 | `styles/modern/realistic/nature/pots/foam_box.glb` |
+
+## 汽車（中、遠兩級跟著換）（31）
+
+車身、輪子各一個代號。長寬和輪子位置還寫在 `src/lib/game/cars.ts`（#525），換尺寸不同的車要等那張。
+
+| 代號 | 是什麼 | 接哪個檔 |
+|---|---|---|
+| `ambulance` | 救護車車身 | `styles/modern/realistic/vehicles/cars/ambulance.glb` |
+| `bus_city` | 市區公車車身 | `styles/modern/realistic/vehicles/cars/bus_city.glb` |
+| `car_wheel_alloy` | 小客車輪子（鋁圈） | `styles/modern/realistic/vehicles/cars/car_wheel_alloy.glb` |
+| `car_wheel_cap` | 小客車輪子（鐵圈加蓋） | `styles/modern/realistic/vehicles/cars/car_wheel_cap.glb` |
+| `citycar_body` | 小型都會車車身 | `styles/modern/realistic/vehicles/cars/citycar_body.glb` |
+| `coach` | 遊覽車車身 | `styles/modern/realistic/vehicles/cars/coach.glb` |
+| `coupe_body` | 雙門跑車車身 | `styles/modern/realistic/vehicles/cars/coupe_body.glb` |
+| `fire_engine` | 消防車車身 | `styles/modern/realistic/vehicles/cars/fire_engine.glb` |
+| `hatchback_body` | 五門掀背車車身 | `styles/modern/realistic/vehicles/cars/hatchback_body.glb` |
+| `mpv` | 七人座車身 | `styles/modern/realistic/vehicles/cars/mpv.glb` |
+| `offroad_wheel` | 越野車輪子 | `styles/modern/realistic/vehicles/offroad_wheel.glb` |
+| `pickup_body` | 雙排座皮卡車身 | `styles/modern/realistic/vehicles/pickup_body.glb` |
+| `police_car` | 警車車身 | `styles/modern/realistic/vehicles/cars/police_car.glb` |
+| `sedan_90s_body` | 九〇年代老轎車車身 | `styles/modern/realistic/vehicles/cars/sedan_90s_body.glb` |
+| `sedan_body` | 四門轎車車身 | `styles/modern/realistic/vehicles/cars/sedan_body.glb` |
+| `service_wheel_dual` | 大車輪子（後，雙胎） | `styles/modern/realistic/vehicles/cars/service_wheel_dual.glb` |
+| `service_wheel_large` | 大車輪子（前，單胎） | `styles/modern/realistic/vehicles/cars/service_wheel_large.glb` |
+| `service_wheel_small` | 公務車輪子 | `styles/modern/realistic/vehicles/cars/service_wheel_small.glb` |
+| `suv_family` | 中型休旅車身 | `styles/modern/realistic/vehicles/cars/suv_family.glb` |
+| `suv_small` | 小型休旅車身 | `styles/modern/realistic/vehicles/cars/suv_small.glb` |
+| `suv_wheel` | 休旅車輪子 | `styles/modern/realistic/vehicles/cars/suv_wheel.glb` |
+| `taxi_estate` | 計程車車身（旅行車） | `styles/modern/realistic/vehicles/cars/taxi_estate.glb` |
+| `truck_box` | 3.5 噸箱型貨車 | `styles/modern/realistic/vehicles/cars/truck_box.glb` |
+| `truck_canvas` | 帆布篷小貨車 | `styles/modern/realistic/vehicles/cars/truck_canvas.glb` |
+| `truck_flatbed` | 平斗小貨車 | `styles/modern/realistic/vehicles/cars/truck_flatbed.glb` |
+| `truck_garbage` | 垃圾車 | `styles/modern/realistic/vehicles/cars/truck_garbage.glb` |
+| `truck_mixer` | 水泥預拌車 | `styles/modern/realistic/vehicles/cars/truck_mixer.glb` |
+| `truck_wheel` | 貨車輪子 | `styles/modern/realistic/vehicles/cars/truck_wheel.glb` |
+| `truck_wheel_small` | 小貨車輪子 | `styles/modern/realistic/vehicles/cars/truck_wheel_small.glb` |
+| `van_box` | 方頭廂型車車身 | `styles/modern/realistic/vehicles/cars/van_box.glb` |
+| `van_wheel` | 廂型車輪子 | `styles/modern/realistic/vehicles/cars/van_wheel.glb` |
 
 ## 燈（1）
 
@@ -251,3 +321,25 @@
 | `sealed_shopfront` | 封死店面 | `styles/modern/realistic/street/sealed_shopfront.glb` |
 | `military_backpack` | 軍用後背包 | `styles/modern/realistic/props/military_backpack.glb` |
 | `arm_bandage` | 手臂包紮帶 | `styles/modern/realistic/props/arm_bandage.glb` |
+
+## 做好了、還沒接進遊戲的河岸、側牆（#348）（8）
+
+| 代號 | 是什麼 | 接哪個檔 |
+|---|---|---|
+| `shell_plain` | 樓層側牆和後牆（側牆乾淨，髒污給遊戲畫） | `styles/taiwan/lowpoly/house_parts/walls/shell_plain.glb` |
+| `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
+| `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
+| `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |
+| `bank_sweep` | 一片長草（遠看用） | `styles/modern/realistic/nature/bank/bank_sweep.glb` |
+| `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
+| `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
+| `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
+
+## 貼圖、介面圖、字型（#467）
+
+代號、檔案、中文名、分類在 `src/resources/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
+
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），合進 `main` 自動上線，不用改程式。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
+- `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
+

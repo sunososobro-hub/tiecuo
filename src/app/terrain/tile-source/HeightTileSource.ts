@@ -19,12 +19,12 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 		const tile = await heightLoader.getOrLoadTile(this.x, this.y, this.zoom, this);
 
 		if (this.deleted) {
-			this.heightLoaderTile.tracker.release(this);
+			tile.tracker.release(this);
 			return;
 		}
 
 		this.heightLoaderTile = tile;
-		this.data = tile.getLevel(level).data;
+		this.data = tile.getLevel(level)?.data ?? null;
 	}
 
 	public async load(): Promise<void> {

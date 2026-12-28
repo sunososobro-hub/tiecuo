@@ -1,4 +1,5 @@
 import houseParts from '~/resources/houseParts.json';
+import {isThreeEngine} from "~/app/three/engineChoice";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -7,7 +8,6 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import SeededRandom from "~/lib/math/SeededRandom";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import cutDoorway from "~/app/objects/models/cutDoorway";
 import {
 	ArcadeDepth,
 	getHouseHeight,
@@ -42,13 +42,12 @@ const Shade = 0x8E8A80;
 const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
 const DoorWood = 0x7A5638;
-const DoorFrame = 0x9AA3A6;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
 /** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
 const TiledOffset = 8;
 
-const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
+export const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
 	const value = (hex >> shift & 255) / 255;
 	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 });
@@ -194,21 +193,15 @@ export default class HouseModels {
 		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
 
+		// Only the new renderer paints the bare shell. Keep the baked marks on the fallback renderer.
+		const shell = isThreeEngine(location.search) ? 'shell_plain' : 'shell';
+
 		put('arcade', [0, 0, 0], house.wall);
 		put('room', [0, 0, 0]);
 		put('window_half', sockets('room', 'window_half')[0]);
 
-		const {left, right, top: doorTop} = HouseDoorway;
-		builder.addPart(cutDoorway(parts.get(house.shutter), left, right, doorTop), sockets('arcade', 'shutter')[0], house.shutterColor);
-		this.addDoorFrame(builder);
-
-		// The part of a closed shutter has no back: from inside one would look right through it
-		if (house.shutter === 'shutter') {
-			const [bottom, lintel, shutterTop, z] = [HouseCurb, HouseCurb + doorTop, 2.9, -ArcadeDepth - 0.16];
-
-			builder.addQuad([[1.85, bottom, z], [right, bottom, z], [right, shutterTop, z], [1.85, shutterTop, z]], house.shutterColor, 0.7);
-			builder.addQuad([[right, lintel, z], [-1.85, lintel, z], [-1.85, shutterTop, z], [right, shutterTop, z]], house.shutterColor, 0.7);
-		}
+		// The curtain below its box goes up and down, so it is drawn by itself (shutterModel.ts, DoorSystem)
+		put('shutter_frame', sockets('arcade', 'shutter')[0], house.shutterColor);
 
 		let y = HouseGroundFloor;
 
@@ -217,7 +210,7 @@ export default class HouseModels {
 			const front = `front_${type}`;
 			const isCaged = rnd.generate() < 0.5 && type !== 'balcony';
 
-			put('shell', floor);
+			put(shell, floor);
 			put(front, floor, house.wall);
 
 			for (const kind of ['window_wide', 'window_half', 'door_balcony']) {
@@ -237,7 +230,7 @@ export default class HouseModels {
 			}
 
 			for (const kind of ['window_half', 'window_bath', 'ac']) {
-				for (const socket of sockets('shell', kind)) {
+				for (const socket of sockets(shell, kind)) {
 					if (kind !== 'ac' || rnd.generate() < 0.6) {
 						put(kind === 'ac' ? 'ac_split' : kind, add(floor, socket));
 					}
@@ -269,17 +262,6 @@ export default class HouseModels {
 		this.addFoundation(builder);
 
 		return builder.build(this.getBoundingBox(house));
-	}
-
-	/** The frame of the doorway in the shutter. The door in it opens and shuts, so it is drawn by DoorSystem */
-	private static addDoorFrame(builder: HouseBuilder): void {
-		const {left, right, top} = HouseDoorway;
-		const [floor, lintel, post] = [HouseCurb, HouseCurb + top, 0.05];
-		const [front, back] = [-ArcadeDepth + 0.02, -ArcadeDepth - 0.2];
-
-		builder.addBox([left - post, floor, back], [left, lintel, front], DoorFrame);
-		builder.addBox([right, floor, back], [right + post, lintel, front], DoorFrame);
-		builder.addBox([left - post, lintel, back], [right + post, lintel + post, front], DoorFrame, 1, '');
 	}
 
 	/** Reaches into the ground, for houses on a slope */

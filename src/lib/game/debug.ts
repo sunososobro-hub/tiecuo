@@ -6,8 +6,9 @@ import {MaxRounds, Rounds} from "./guns";
 import {isGun} from "./fight";
 import {createHealth, Health} from "./health";
 import {Survivor} from "./hunger";
-import {isNight, NightShare} from "./night";
+import {isNight} from "./night";
 import type {Storage} from "./slots";
+import {Tuning} from "./tuning";
 
 export const isDebugAddress = (search: string): boolean => new URLSearchParams(search).has('debug');
 
@@ -36,17 +37,20 @@ export const DebugDays = [1, 2, 3];
 export const FirstDebugDay = 2;
 const MaxDead = 20;
 
-/** Seconds into the story. Each day starts in the dark, the first one has no night */
+/** Seconds into the story: in the middle of the dark, or of the light hours. The first day is the start of the game */
 export function storyAt(dayNumber: number, night: boolean, day: number): number {
 	const start = (dayNumber - 1) * day;
+	const {duskShare, darkShare} = Tuning.game;
 
-	return start === 0 ? 0 : start + day * (night ? NightShare / 3 : NightShare + 0.02);
+	return start === 0 ? 0 : start + day * (night ? duskShare + darkShare / 2 : (1 + duskShare + darkShare) / 2);
 }
 
 export interface DebugStart {
 	day: number;
 	night: boolean;
 	arm: ArmKind | null;
+	/** Minutes of the clock asked for with &clock=18:00 (#534), or null */
+	clock: number | null;
 	/** How many of the dead stand there at once */
 	dead: number;
 }
@@ -56,13 +60,40 @@ export function readDebugStart(search: string): DebugStart {
 	const query = new URLSearchParams(search);
 	const day = Number(query.get('day'));
 	const dead = Math.floor(Number(query.get('dead')));
+	const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(query.get('clock') ?? '');
 
 	return {
 		day: DebugDays.includes(day) ? day : FirstDebugDay,
 		night: query.has('night') && query.get('night') !== '0',
 		arm: ArmKinds.find(kind => kind === query.get('arm')) ?? null,
+		clock: time ? Number(time[1]) * 60 + Number(time[2]) : null,
 		dead: dead > 0 ? Math.min(MaxDead, dead) : 0
 	};
+}
+
+/** The night of the fixed pictures: 23:00 in Taiwan */
+const FixedNight = Date.parse('2026-12-26T15:00:00Z');
+
+export interface SkyStart {
+	/** As in the time panel: 0 follows the clock, 1 is the fixed morning sun */
+	mode: number;
+	time: number;
+	/** How fast the clock goes */
+	multiplier: number;
+}
+
+/**
+ * The sky and the sun go with the real time. The test game stands still instead, so two pictures from one spot can be
+ * compared (#420): always the same sun by day, or the same night with &night
+ */
+export function skyStart(search: string, now: number): SkyStart {
+	if (!isDebugAddress(search)) {
+		return {mode: 0, time: now, multiplier: 1};
+	}
+
+	return readDebugStart(search).night ?
+		{mode: 0, time: FixedNight, multiplier: 0} :
+		{mode: 1, time: now, multiplier: 0};
 }
 
 export const whenIs = (story: number, day: number): {day: number; night: boolean} => (

@@ -1,7 +1,8 @@
-import {createSurvivor, passTime, StartMoney} from './hunger';
+import {createSurvivor, passTime} from './hunger';
 import {Game, readGame, writeGame} from './save';
 import {createSupplyLedger, getSupplies, takeSupplies} from './supplies';
 import {createStory, DAY} from '../../street/story';
+import {Tuning} from "./tuning";
 
 const game = (): Game => ({
 	survivor: {food: 0.4, meals: 1, water: 2, money: 140, lived: 300}, stash: {meals: 3, water: 1, medicine: 2}, arms: {knife: 1}, homeArms: {tool: 2}, health: {wound: 'bite', left: 10, medicine: 2}, ledger: {'1/2': {day: 3, bitten: 0.1, dead: 0.2, gone: 0}},
@@ -54,6 +55,22 @@ test('a game saved before water and money still comes back', () => {
 	const old = {...game(), version: 1, survivor: {food: 0.4, meals: 1, lived: 300}, stash: {meals: 3}};
 	const read = readGame(JSON.stringify(old));
 
-	expect(read.survivor).toMatchObject({water: 0, money: StartMoney});
+	expect(read.survivor).toMatchObject({water: 0, money: Tuning.game.startMoney});
 	expect(read.stash).toEqual({meals: 3, water: 0, medicine: 0});
+});
+
+test('where one was comes back, and what one drove', () => {
+	const left: Game = {...game(), at: {x: 13500000, z: 2800000, yaw: -1.2, in: true}, car: {kind: 'car', color: 3, x: 1, z: 2, heading: 0.5}};
+
+	expect(readGame(writeGame(left))).toEqual(left);
+});
+
+test('a place that is none is left out and the game still read', () => {
+	const change = (part: object): Game => readGame(JSON.stringify({...JSON.parse(writeGame(game())), ...part}));
+
+	for (const at of [null, {}, {x: 1, z: 'a', yaw: 0}, {x: 1e12, z: 0, yaw: 0}, {x: 1, z: 1}]) {
+		expect(change({at})).toEqual(game());
+	}
+
+	expect(change({car: {kind: 'boat', color: 1, x: 1, z: 1, heading: 0}})).toEqual(game());
 });

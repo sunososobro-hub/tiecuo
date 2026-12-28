@@ -8,10 +8,26 @@
 	padding: 20px 24px;
 	border: 1px solid #eee;
 	width: 600px;
+	overflow-y: auto;
+	z-index: 76;
 	font-size: 14px;
 	@extend %panel-bg;
 	@extend %panel-border;
 	@extend %panel-border-radius;
+
+	// narrower than the window of a phone (#452)
+	@media (max-width: 700px) {
+		left: 16px;
+		width: auto;
+		box-sizing: border-box;
+	}
+
+	// a phone held sideways: all the height under the row of buttons
+	@media (max-height: 480px) {
+		top: calc(64px + env(safe-area-inset-top));
+		right: calc(12px + env(safe-area-inset-right));
+		max-height: calc(100% - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+	}
 
 	&__header {
 		font-size: 24px;

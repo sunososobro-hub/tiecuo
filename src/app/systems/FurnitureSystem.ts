@@ -10,6 +10,9 @@ export default class FurnitureSystem extends System {
 	/** One object for every material of a model. Empty while loading, or if it could not be loaded */
 	private readonly objects: Map<string, GenericInstancedObject[]> = new Map();
 
+	/** Meters to the last piece that is drawn, by picture quality */
+	public reach: number = Infinity;
+
 	public postInit(): void {
 	}
 
@@ -45,8 +48,13 @@ export default class FurnitureSystem extends System {
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(worldX, worldZ).lat);
 					const list = instances.get(model) ?? [];
 
-					list.push(worldX - originX, floorHeight, worldZ - originZ, scale, heading);
 					instances.set(model, list);
+
+					if (Math.hypot(worldX - originX, worldZ - originZ) > this.reach * scale) {
+						continue;
+					}
+
+					list.push(worldX - originX, floorHeight, worldZ - originZ, scale, heading);
 				}
 			}
 		}
@@ -68,7 +76,7 @@ export default class FurnitureSystem extends System {
 				object.position.set(originX, 0, originZ);
 				object.updateMatrix();
 				object.updateMatrixWorld();
-				object.setInstancesInterleavedBuffer(new Float32Array(list));
+				object.placeInstances(list);
 			}
 		}
 	}

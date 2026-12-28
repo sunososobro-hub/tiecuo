@@ -1,4 +1,4 @@
-import {createDebugStorage, fill, giveArm, heal, isDebugAddress, keepAlive, readDebugStart, storyAt, whenIs, writeImmortal} from "./debug";
+import {createDebugStorage, fill, giveArm, heal, isDebugAddress, keepAlive, readDebugStart, skyStart, storyAt, whenIs, writeImmortal} from "./debug";
 import {Arms} from "./arms";
 import {MaxRounds, Rounds} from "./guns";
 import {createHealth, hurt, passWound} from "./health";
@@ -63,7 +63,7 @@ test('a weapon goes into the hands at once, with no more than two carried', () =
 	giveArm(arms, rounds, 'pistol');
 	giveArm(arms, rounds, 'rifle');
 	expect(Object.entries(arms).filter(([, count]) => count)).toEqual([['pistol', 1], ['rifle', 1]]);
-	expect(rounds).toEqual(MaxRounds);
+	expect(rounds).toEqual({pistol: MaxRounds.pistol, rifle: MaxRounds.rifle});
 
 	rounds.pistol = 0;
 	giveArm(arms, rounds, 'pistol');
@@ -93,8 +93,19 @@ test('nobody dies while told not to, and everybody gets well', () => {
 });
 
 test('the address says when, with what and with how many of the dead', () => {
-	expect(readDebugStart('?debug')).toEqual({day: 2, night: false, arm: null, dead: 0});
-	expect(readDebugStart('?debug&day=3&night&arm=pistol&dead=5')).toEqual({day: 3, night: true, arm: 'pistol', dead: 5});
-	expect(readDebugStart('?debug&day=9&night=0&arm=tank&dead=-1')).toEqual({day: 2, night: false, arm: null, dead: 0});
+	expect(readDebugStart('?debug')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null});
+	expect(readDebugStart('?debug&day=3&night&arm=pistol&dead=5')).toEqual({day: 3, night: true, arm: 'pistol', dead: 5, clock: null});
+	expect(readDebugStart('?debug&day=9&night=0&arm=tank&dead=-1')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null});
 	expect(readDebugStart('?debug&dead=9999').dead).toBe(20);
+});
+
+test('the sky follows the clock, and stands still in the test game', () => {
+	expect(skyStart('', 5)).toEqual({mode: 0, time: 5, multiplier: 1});
+	expect(skyStart('?debug&day=1', 5)).toEqual({mode: 1, time: 5, multiplier: 0});
+
+	const night = skyStart('?debug&day=1&night', 5);
+
+	expect(night).toEqual(skyStart('?debug&night', 9));
+	expect(night.mode).toBe(0);
+	expect(night.multiplier).toBe(0);
 });

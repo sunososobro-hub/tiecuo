@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import * as TSL from 'three/tsl';
 import Tile from "~/app/objects/Tile";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {Tuning} from "~/lib/game/tuning";
 
 /** For the story: the power is cut, no street lamp burns */
-export const StreetPower = {isOn: true};
+export const StreetPower = {isOn: false};
 
 /** Where the light leaves the model (street_lamp.glb): meters up, and out along the arm */
 const HeadHeight = 7.85;
@@ -19,29 +21,34 @@ const PoolLift = 0.2;
 /** Squares along one side of the patch of light, so that it follows a slope */
 const PoolSteps = 4;
 const LampColor = [1, 0.66, 0.34];
-const PoolStrength = 0.28;
 /** Real lights for the lamps nearest to what is looked at; all others only glow. Their number never changes: that would rebuild shaders */
 const RealLights = 4;
 const RealLightsOnPhone = 2;
-const RealLightPower = 90;
 const RealLightReach = 20;
 /** How far ahead of the camera the lamps with a real light are looked for */
 const LookAhead = 10;
 /** Seconds between two choices of those lamps */
 const ChooseEvery = 0.25;
 
+/** Seconds between two times the lamps of all tiles are put into one mesh */
+const JoinEvery = 1;
+
 interface Lamps {
 	tile: Tile;
 	/** Heads in tile coordinates: x, y, z per lamp */
 	heads: Float32Array;
-	meshes: any;
+	/** The patches of light on the ground, in tile coordinates too: `PoolCorners` for each lamp */
+	pools: Float32Array;
 }
+
+const PoolCorners = (PoolSteps + 1) ** 2;
 
 /** Street lamps burning after sunset (#296). The posts are instances like any other; this adds only their light */
 export default function createStreetLights(context: ThreeContext): ThreePart {
 	const {systemManager, heights} = context;
 	const {positionGeometry, attribute, uv, vec3, vec4, uniform, cameraViewMatrix, cameraProjectionMatrix, modelWorldMatrix} = TSL;
 	const strength = uniform(0);
+	const poolStrength = uniform(Tuning.light.streetPoolStrength);
 	const tiles: Map<Tile, Lamps> = new Map();
 	const color = vec3(...LampColor);
 
@@ -70,7 +77,25 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 	pool.polygonOffset = true;
 	pool.polygonOffsetFactor = -2;
 	pool.colorNode = color;
-	pool.opacityNode = falloff.pow(2).mul(PoolStrength).mul(strength);
+	pool.opacityNode = falloff.pow(2).mul(poolStrength).mul(strength);
+
+	/** The patches of a tile. `posts`: height of the foot of each */
+	const getPools = (tile: Tile, heads: Float32Array, posts: number[]): Float32Array => {
+		const row = PoolSteps + 1;
+		const pools = new Float32Array(posts.length * PoolCorners * 3);
+
+		for (let i = 0; i < posts.length * PoolCorners; i++) {
+			const lamp = Math.floor(i / PoolCorners);
+			const corner = i % PoolCorners;
+			const x = heads[lamp * 3] + (Math.floor(corner / row) / PoolSteps * 2 - 1) * PoolRadius;
+			const z = heads[lamp * 3 + 2] + (corner % row / PoolSteps * 2 - 1) * PoolRadius;
+			const [wx, wz] = [tile.position.x + x, tile.position.z + z];
+
+			pools.set([x, (heights.isKnown(wx, wz) ? heights.getHeightAt(wx, wz) : posts[lamp]) + PoolLift, z], i * 3);
+		}
+
+		return pools;
+	};
 
 	const createGlow = (heads: Float32Array): any => {
 		const square = new THREE.PlaneGeometry(1.8, 1.8);
@@ -82,47 +107,76 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 		geometry.setAttribute('head', new THREE.InstancedBufferAttribute(heads, 3));
 		geometry.instanceCount = heads.length / 3;
 
-		return new THREE.Mesh(geometry, glow);
+		return geometry;
 	};
 
-	/** One mesh for all patches of a tile. `posts`: x, y, z of the foot, in tile coordinates */
-	const createPools = (tile: Tile, heads: Float32Array, posts: number[]): any => {
+	const createPools = (position: Float32Array): any => {
 		const row = PoolSteps + 1;
-		const position: number[] = [];
-		const uvs: number[] = [];
+		const uvs = new Float32Array(position.length / 3 * 2);
 		const index: number[] = [];
 
-		for (let lamp = 0; lamp < heads.length / 3; lamp++) {
-			const first = position.length / 3;
+		for (let i = 0; i < position.length / 3; i++) {
+			const [a, b] = [Math.floor(i % PoolCorners / row), i % PoolCorners % row];
 
-			for (let i = 0; i < row; i++) {
-				for (let j = 0; j < row; j++) {
-					const x = heads[lamp * 3] + (i / PoolSteps * 2 - 1) * PoolRadius;
-					const z = heads[lamp * 3 + 2] + (j / PoolSteps * 2 - 1) * PoolRadius;
-					const [wx, wz] = [tile.position.x + x, tile.position.z + z];
-					const y = heights.isKnown(wx, wz) ? heights.getHeightAt(wx, wz) : posts[lamp];
+			uvs.set([a / PoolSteps, b / PoolSteps], i * 2);
 
-					position.push(x, y + PoolLift, z);
-					uvs.push(i / PoolSteps, j / PoolSteps);
-				}
-			}
-
-			for (let i = 0; i < PoolSteps; i++) {
-				for (let j = 0; j < PoolSteps; j++) {
-					const a = first + i * row + j;
-
-					index.push(a, a + 1, a + row, a + 1, a + row + 1, a + row);
-				}
+			if (a < PoolSteps && b < PoolSteps) {
+				index.push(i, i + 1, i + row, i + 1, i + row + 1, i + row);
 			}
 		}
 
 		const geometry = new THREE.BufferGeometry();
 
-		geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+		geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 		geometry.setIndex(index);
 
-		return new THREE.Mesh(geometry, pool);
+		return geometry;
+	};
+
+	/** All lamps of the map: two draws, and not two for each tile */
+	const meshes: any[] = [];
+	let isJoined = true;
+	let sinceJoin = 0;
+
+	const joinLamps = (): void => {
+		const all = Array.from(tiles.values());
+		const origin = {x: context.pivot.x, z: context.pivot.y};
+		const join = (get: (lamps: Lamps) => Float32Array): Float32Array => {
+			const joined = new Float32Array(all.reduce((sum, lamps) => sum + get(lamps).length, 0));
+			let at = 0;
+
+			for (const lamps of all) {
+				const part = get(lamps);
+				const [dx, dz] = [lamps.tile.position.x - origin.x, lamps.tile.position.z - origin.z];
+
+				for (let i = 0; i < part.length; i += 3) {
+					joined[at++] = part[i] + dx;
+					joined[at++] = part[i + 1];
+					joined[at++] = part[i + 2] + dz;
+				}
+			}
+
+			return joined;
+		};
+		const geometries = [createPools(join(({pools}) => pools)), createGlow(join(({heads}) => heads))];
+
+		geometries.forEach((geometry, i) => {
+			if (!meshes[i]) {
+				const mesh = new THREE.Mesh(geometry, [pool, glow][i]);
+
+				mesh.name = 'streetLights';
+				// The glow is moved in the shader, a bounding sphere would not know
+				mesh.frustumCulled = false;
+				meshes[i] = mesh;
+				context.warmup.prepare(mesh).then(() => context.world.add(mesh));
+			} else {
+				meshes[i].geometry.dispose();
+				meshes[i].geometry = geometry;
+			}
+
+			meshes[i].position.set(origin.x, 0, origin.z);
+		});
 	};
 
 	const lights: any[] = [];
@@ -174,6 +228,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 			const night = StreetPower.isOn ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
 
 			strength.value = night;
+			poolStrength.value = Tuning.light.streetPoolStrength;
 			sinceChoice += deltaTime;
 
 			if (night > 0 && sinceChoice >= ChooseEvery) {
@@ -182,14 +237,22 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 			}
 
 			for (const light of lights) {
-				light.intensity = light.userData.hasLamp ? night * RealLightPower : 0;
+				light.intensity = light.userData.hasLamp ? night * Tuning.light.streetLampPower : 0;
 			}
 
-			for (const {meshes} of tiles.values()) {
-				meshes.visible = night > 0;
+			sinceJoin += deltaTime;
+
+			if (night > 0 && !isJoined && (sinceJoin >= JoinEvery || tiles.size === 0)) {
+				isJoined = true;
+				sinceJoin = 0;
+				joinLamps();
+			}
+
+			for (const mesh of meshes) {
+				mesh.visible = night > 0 && tiles.size > 0;
 			}
 		},
-		addTile(tile: Tile, group: any): void {
+		addTile(tile: Tile): void {
 			const instances = tile.instanceBuffers.get('streetLamp')?.rawLOD0;
 
 			if (!instances || instances.length === 0) {
@@ -208,21 +271,11 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 				feet.push(y);
 			}
 
-			const meshes = new THREE.Group();
-
-			for (const mesh of [createPools(tile, heads, feet), createGlow(heads)]) {
-				// The glow is moved in the shader, a bounding sphere would not know
-				mesh.frustumCulled = false;
-				meshes.add(mesh);
-			}
-
-			meshes.name = 'streetLights';
-			group.add(meshes);
-			tiles.set(tile, {tile, heads, meshes});
+			tiles.set(tile, {tile, heads, pools: getPools(tile, heads, feet)});
+			isJoined = false;
 		},
-		removeTile(tile: Tile, group: any): void {
-			group.getObjectByName('streetLights')?.children.forEach((mesh: any) => mesh.geometry.dispose());
-			tiles.delete(tile);
+		removeTile(tile: Tile): void {
+			isJoined = !tiles.delete(tile) && isJoined;
 		}
 	};
 }

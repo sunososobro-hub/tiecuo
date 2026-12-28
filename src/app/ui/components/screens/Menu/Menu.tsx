@@ -1,37 +1,78 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu from "~/app/menu/menuState";
+import Menu, {playZombieNext} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
-import {AgeBands, TransportLabels, describeLife, Sex, Who} from "../../../../../lib/game/who";
+import {AgeBands, TransportLabels, describeLife, GearColors, GearLabels, GearParts, rollPlayer, Sex, Who} from "../../../../../lib/game/who";
 import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
+import sideways from "~/app/sideways/sideways";
+import ComputerHint, {dropComputerHint} from "./ComputerHint";
+import {findArt, Probe} from "./reservedArt";
+import {Tuning} from "../../../../../lib/game/tuning";
+import {getCredit, listenCredit} from "../../../../../lib/game/credit";
+import {GameMode, StartPlaces} from "../../../../../lib/game/mode";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
+/**
+ * The first version has one person (#499): the choice of county, age and sex, their background and the list of
+ * earlier games are hidden, not gone. True brings them back
+ */
+const FullPeople: boolean = false;
+/** Driving and strolling are hidden for now, not gone (#562). True brings their two entries back */
+const MoreModes: boolean = false;
 // everything is rolled, nothing is picked (#292)
-const roll = (): Who => ({
+const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
-});
+} : rollPlayer();
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
+
+// null until it is known where the picture comes from
+const useArt = (file: string, shipped?: string): string => {
+	const [url, setUrl] = useState<string>(null);
+
+	useEffect(() => findArt(file, setUrl, () => new Image() as unknown as Probe, shipped), [file, shipped]);
+
+	return url;
+};
 
 const Progress: React.FC = () => {
 	const [progress, setProgress] = useState(Menu.progress);
 
 	useEffect(() => Menu.listen(setProgress), []);
 
-	return <div className={classes.progress}>
+	// gone when all has come, its room stays: the menu does not jump
+	return <div className={classes.progress} style={progress >= 1 ? {visibility: 'hidden'} : undefined}>
 		<div className={classes.bar}><div style={{width: `${progress * 100}%`}}/></div>
-		<span>{progress >= 1 ? '準備好了' : `載入中 ${Math.floor(progress * 100)}%`}</span>
+		<span>{`載入中 ${Math.floor(progress * 100)}%`}</span>
 	</div>;
 };
 
-const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({onBack, onChoose}) => {
+const CreditLine: React.FC = () => {
+	const [{name, url}, setCredit] = useState(getCredit);
+
+	useEffect(() => listenCredit(setCredit), []);
+
+	return <div className={classes.credit}>
+		Created by <a href={url} target={'_blank'} rel={'noopener noreferrer'}>{name}</a> on Threads
+	</div>;
+};
+
+interface ChooseProps {
+	// the owner's pictures, null when there is none
+	scene: string;
+	plate: string;
+	onBack: () => void;
+	onChoose: (who: Who) => void;
+}
+
+const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 	const [who, setWho] = useState<Who>(roll);
 	const [body, setBody] = useState<Body>(null);
 	const [failed, setFailed] = useState(false);
@@ -74,7 +115,12 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 		});
 	}, [preview, who]);
 
+	// read here, not when the module loads: config.json may arrive later (#416)
+	const look = Tuning.choose;
+
 	return <div className={classes.choose}>
+		{scene && <img className={classes.chooseScene} src={scene} alt={''} draggable={false}/>}
+		{look.shade > 0 && <div className={classes.dim} style={{opacity: look.shade}}/>}
 		<div
 			className={classes.stage}
 			onPointerDown={(e): void => {
@@ -94,35 +140,74 @@ const Choose: React.FC<{onBack: () => void; onChoose: (who: Who) => void}> = ({o
 				drag.current = null;
 			}}
 		>
-			<div className={classes.pedestal}/>
+			<div className={classes.pedestal} style={{
+				'--stand-x': `${look.standX}%`, '--stand-bottom': `${look.standBottom}%`, '--stand-size': look.standSize
+			} as React.CSSProperties}/>
 			<canvas ref={canvas}/>
 			<div className={failed || !body ? classes.wait : classes.hint}>{failed ? '這台裝置畫不出人物' : body ? '左右拖曳可以轉著看' : '人物載入中…'}</div>
 		</div>
-		<div className={classes.panel}>
-			<h2>你是誰</h2>
-			<div className={classes.card}>
-				<strong>{life.name}</strong>
-				<div>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</div>
-				<div>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</div>
-				<div>住在 {who.county}{life.town[0]}</div>
-				<div>家人：{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
-					({relation, name, years}) => `${relation} ${name}（${years}）`
-				).join('、')}</div>
-				<div>交通工具：{TransportLabels[life.transport]}</div>
-			</div>
+		<div className={classes.panel} style={{
+			'--panel-width': `${look.panelWidth}%`, '--panel-dark': look.panelDark,
+			...(plate ? {background: `#222123 url("${plate}") center / cover`} : {})
+		} as React.CSSProperties}>
+			{FullPeople ? <>
+				<h2>你是誰</h2>
+				<div className={classes.card}>
+					<strong>{life.name}</strong>
+					<dl>
+						<dt>性別年齡</dt>
+						<dd>{who.sex === 'male' ? '男' : '女'}　{life.years} 歲</dd>
+						<dt>身高身材</dt>
+						<dd>{body ? `${body.height} 公分　${describeBuild(body.weight)}` : '　'}</dd>
+						<dt>住址</dt>
+						<dd>{who.county}{life.town[0]}</dd>
+						<dt>家人</dt>
+						<dd>{life.family.length === 0 ? '沒有，一個人住' : life.family.map(
+							({relation, name, years}) => `${relation} ${name}（${years}）`
+						).join('、')}</dd>
+						<dt>交通工具</dt>
+						<dd>{TransportLabels[life.transport]}</dd>
+					</dl>
+				</div>
+			</> : <>
+				<h2>這身裝備</h2>
+				<div className={classes.card}>
+					<dl>
+						{who.gear && GearParts.map(part => {
+							const [name, color] = GearColors[part][who.gear[part]];
+
+							return <React.Fragment key={part}>
+								<dt>{GearLabels[part]}</dt>
+								<dd><i className={classes.swatch} style={{background: color}}/>{name}色</dd>
+							</React.Fragment>;
+						})}
+					</dl>
+				</div>
+			</>}
 			<div className={classes.actions}>
+				<button className={classes.pick} onClick={(): void => onChoose(who)}>
+					▶&#xFE0E; {FullPeople ? `就是${who.sex === 'male' ? '他' : '她'}了` : '就穿這樣'}
+				</button>
 				<button onClick={(): void => setWho(roll())}>重骰</button>
-				<button className={classes.main} onClick={(): void => onChoose(who)}>就是他了</button>
-				<button className={classes.back} onClick={onBack}>返回</button>
+				<button onClick={onBack}>返回</button>
 			</div>
 		</div>
 	</div>;
 };
 
+type Entry = 'continue' | GameMode | 'settings';
+
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
+	const scene = useArt('home-bg.jpg');
+	const sign = useArt('tin_sign_title.webp');
+	// asked for with the home page, so that they are there when the page is opened (#427)
+	const chooseScene = useArt('choose-bg.jpg', null);
+	const choosePlate = useArt('choose-panel.webp', null);
+	// the entry with the triangle before it: the one last pointed at, at first the first one
+	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
 		try {
 			return listGames(getGameStorage());
@@ -130,6 +215,21 @@ const MenuScreen: React.FC = () => {
 			return [];
 		}
 	});
+
+	/** Chosen while somebody is already there: waits for a yes */
+	const [replacing, setReplacing] = useState<Who>(null);
+
+	// opened again from the menu of the game (#560): the home page first
+	useEffect(() => Menu.listen(() => {
+		if (Menu.paused) {
+			setPage('home');
+			setSettings(false);
+			setReplacing(null);
+			setSelected(null);
+		}
+
+		setOpen(Menu.open);
+	}), []);
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -140,6 +240,7 @@ const MenuScreen: React.FC = () => {
 		const hold = (e: KeyboardEvent): void => {
 			if (e.code === 'Escape') {
 				setSettings(false);
+				setReplacing(null);
 			}
 
 			e.stopImmediatePropagation();
@@ -153,10 +254,28 @@ const MenuScreen: React.FC = () => {
 		return null;
 	}
 
-	const close = (): void => setOpen(false);
+	const close = (): void => {
+		dropComputerHint();
+		setOpen(false);
+	};
+
+	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
+		className: (selected ?? (Menu.started || games.length > 0 ? 'continue' : 'zombie')) === name
+			? `${classes.item} ${classes.selected}` : classes.item,
+		onPointerEnter: (): void => setSelected(name),
+		onFocus: (): void => setSelected(name)
+	});
 
 	const begin = (who: Who): void => {
+		// a game is going on in this page: the new one starts from a fresh load
+		if (Menu.started) {
+			playZombieNext(who);
+			location.reload();
+			return;
+		}
+
 		const [, lat, lon] = describeLife(who).town;
+		const place = FullPeople ? {lat, lon} : StartPlaces.zombie;
 
 		try {
 			setAside(getGameStorage());
@@ -164,7 +283,13 @@ const MenuScreen: React.FC = () => {
 			console.warn('The earlier game cannot be put aside', e);
 		}
 
-		Menu.close({who, place: {lat, lon}});
+		Menu.close({who, place});
+		close();
+	};
+
+	/** Driving and strolling keep nothing: the kept game is left as it is */
+	const play = (mode: GameMode): void => {
+		Menu.close({who: roll(), place: StartPlaces[mode], mode});
 		close();
 	};
 
@@ -181,28 +306,49 @@ const MenuScreen: React.FC = () => {
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
-		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328) */}
-		{page !== 'choose' && <div className={classes.art}>
-			<img className={classes.scene} src={'reserved/home-bg.jpg'} alt={''} draggable={false}/>
-			<img className={classes.sign} src={'reserved/tin_sign_title.webp'} alt={'鐵皮末日'} draggable={false}/>
-		</div>}
-		{page === 'home' && <div className={classes.home}>
-			<div className={classes.buttons}>
-				{games.length > 0 && <button
-					className={classes.main}
-					onClick={(): void => games.length === 1 ? goOn(games[0].index) : setPage('continue')}
+		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328, #424) */}
+		{page !== 'choose' && <>
+			<div className={classes.art}>
+				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
+			</div>
+			{page === 'home' && <div className={classes.shade}/>}
+			{sign && <img className={classes.sign} src={sign} alt={'鐵皮末日'} draggable={false}/>}
+		</>}
+		{page === 'home' && <div className={classes.column}>
+			<div className={classes.entries}>
+				{(Menu.started || games.length > 0) && <button
+					{...entry('continue')}
+					// the one in play comes first; without one the latest put aside
+					onClick={(): void => {
+						sideways.start();
+
+						if (Menu.started) {
+							Menu.back();
+						} else if (!FullPeople || games.length === 1) {
+							goOn(games[0].index);
+						} else {
+							setPage('continue');
+						}
+					}}
 				>
 					繼續
 				</button>}
-				<button className={games.length > 0 ? '' : classes.main} onClick={(): void => setPage('choose')}>開始生存</button>
-				<button disabled>扮演喪屍<small>還沒開放</small></button>
-				<button onClick={(): void => setSettings(true)}>設定</button>
+				<button {...entry('zombie')} onClick={(): void => {
+					// the browser allows it only during a tap: here, so that the next page is sideways already
+					sideways.start();
+					setPage('choose');
+				}}>打殭屍</button>
+				{MoreModes && <>
+					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
+					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
+				</>}
+				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
 			</div>
 			<Progress/>
-			<a className={classes.credit} href={'https://www.openstreetmap.org/copyright'} target={'_blank'} rel={'noreferrer'}>
-				地圖 © OpenStreetMap 貢獻者
-			</a>
+			<ComputerHint/>
+			<CreditLine/>
 		</div>}
+		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>
@@ -217,7 +363,17 @@ const MenuScreen: React.FC = () => {
 				<button onClick={(): void => setPage('home')}>返回</button>
 			</div>
 		</div>}
-		{page === 'choose' && <Choose onBack={(): void => setPage('home')} onChoose={begin}/>}
+		{page === 'choose' && <Choose
+			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
+			onChoose={(who): void => !FullPeople && (Menu.started || games.length > 0) ? setReplacing(who) : begin(who)}
+		/>}
+		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
+			<div>
+				<p>已經有一個人在過日子了。<br/>換成新的？</p>
+				<button className={classes.pick} onClick={(): void => begin(replacing)}>換掉，重新開始</button>
+				<button onClick={(): void => setReplacing(null)}>取消</button>
+			</div>
+		</div>}
 		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
 	</div>;
 };

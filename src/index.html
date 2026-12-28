@@ -4,15 +4,31 @@
         <meta charset="UTF-8">
         <title>鐵皮末日</title>
         <meta name="description" content="在 3D 台灣裡活下去：透天厝、鐵皮加蓋、電線杆，地圖資料來自 OpenStreetMap">
-        <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+        <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="apple-touch-icon" href="/images/icon-192.png">
+        <meta name="theme-color" content="#14161a">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <link rel="icon" type="image/png" href="/images/favicon.png?v=2">
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+        <!-- What styles read instead of vw, vh and env() (tools/turn-loader.js). A phone whose page stays upright has others: src/app/sideways/turn.ts -->
+        <style>
+            :root {
+                --vw: 1vw; --vh: 1vh; --dvh: 1vh; --pan-y: pan-y;
+                --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
+                --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+            }
+            @supports (height: 1dvh) { :root { --dvh: 1dvh; } }
+            html { background: #14161a; overflow: hidden; overscroll-behavior: none; }
+        </style>
     </head>
     <body>
         <div id="wrapper">
             <div id="ui"></div>
             <canvas id="canvas"></canvas>
         </div>
-        <script src="/version.js" defer></script>
+    <script src="https://game.jovenven.com/count.js" data-game="tiecuo" async></script>
     </body>
 </html>

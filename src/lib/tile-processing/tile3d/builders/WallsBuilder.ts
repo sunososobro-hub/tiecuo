@@ -170,7 +170,8 @@ export default class WallsBuilder {
 
 			if (!nextSegment || nextSegment[0] === 0) {
 				const wallLength = currentWall[currentWall.length - 1][1];
-				const windowCount = Math.round(wallLength / windowWidth);
+				// A short return wall gets no window: squeezed into it, the window is cut at the corner (#339)
+				const windowCount = wallLength < windowWidth * 0.75 ? 0 : Math.round(wallLength / windowWidth);
 				const actualWindowWidth = wallLength / windowCount;
 
 				if (windowCount > 0) {

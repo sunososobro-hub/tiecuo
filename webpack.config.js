@@ -13,13 +13,36 @@ const COMMIT_BRANCH = process.env.COOLIFY_BRANCH || process.env.GITHUB_REF_NAME 
 const VERSION = require('./package.json').version;
 // shown on screen: day of the commit in Taiwan and its short hash, for example "12-25 · a1b2c3d"
 const COMMIT_DAY = new Date(childProcess.execSync('git log -1 --format=%ct').toString() * 1000 + 8 * 3600e3).toISOString().slice(5, 10);
+// when this build was made, Taiwan time: 關於 shows it
+const BUILD_DATE = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
 }));
 
+// Taipei 101 (#462): its files are encrypted. A key that does not open them counts as no key, so the map keeps its own
+// buildings there
+const LANDMARK_KEY = (() => {
+	const key = process.env.LANDMARK_KEY || '';
+
+	try {
+		const data = require('fs').readFileSync(path.join(__dirname, 'src/resources/landmarks-enc/taipei_101_far.glb.enc'));
+		const decipher = require('crypto').createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), data.subarray(0, 12));
+		decipher.setAuthTag(data.subarray(-16));
+		decipher.update(data.subarray(12, -16));
+		decipher.final();
+		console.log('LANDMARK_KEY opens the landmarks');
+
+		return key;
+	} catch {
+		console.warn(key ? 'LANDMARK_KEY does not open the landmarks: left out' : 'No LANDMARK_KEY: no landmarks');
+
+		return '';
+	}
+})();
+
 module.exports = (env, argv) => ([{
-	entry: './src/app/App.ts',
+	entry: './src/app/partmoorBootstrap.ts',
 	output: {
 		filename: './js/index.[contenthash].js',
 		path: path.resolve(__dirname, 'build')
@@ -56,10 +79,19 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
+				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
+				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
+				// encrypted (#462); nothing asks for them without the key
+				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
+				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest')},
+				// which parts the game uses and its numbers, read by the game and models.html
+				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
+				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)
+				{from: './package.json', to: path.resolve(__dirname, 'build/version.json'), transform: () => JSON.stringify({commit: COMMIT_SHA, date: BUILD_DATE})},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({
 					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`)
@@ -73,7 +105,9 @@ module.exports = (env, argv) => ([{
 		new DefinePlugin({
 			COMMIT_SHA: JSON.stringify(COMMIT_SHA),
 			COMMIT_BRANCH: JSON.stringify(COMMIT_BRANCH),
-			VERSION: JSON.stringify(VERSION)
+			VERSION: JSON.stringify(VERSION),
+			BUILD_DATE: JSON.stringify(BUILD_DATE),
+			LANDMARK_KEY: JSON.stringify(LANDMARK_KEY)
 		})
 	],
 	module: {
@@ -82,6 +116,13 @@ module.exports = (env, argv) => ([{
 				test: /straight-skeleton[\\/]dist[\\/]index\.js$/,
 				loader: path.resolve(__dirname, 'tools/wasm-loader.js'),
 				enforce: 'pre' // on the package as published, before esbuild rewrites it
+			}, {
+				// styles written in the code: the same change as in the style sheets
+				test: /\.[jt]sx?$/,
+				include: [path.resolve(__dirname, 'src/app'), path.resolve(__dirname, 'partmoor')],
+				exclude: path.resolve(__dirname, 'src/app/sideways/turn.ts'),
+				loader: path.resolve(__dirname, 'tools/turn-loader.js'),
+				enforce: 'pre'
 			}, {
 				test: /\.vert|.frag|.glsl$/i,
 				use: [
@@ -102,11 +143,12 @@ module.exports = (env, argv) => ([{
 					{
 						loader: 'css-loader',
 						options: {
-							importLoaders: 1,
+							importLoaders: 2,
 							modules: true,
 							url: false
 						},
 					},
+					path.resolve(__dirname, 'tools/turn-loader.js'),
 					'sass-loader'
 				],
 				sideEffects: true

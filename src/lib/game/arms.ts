@@ -15,10 +15,10 @@ export const MaxCarried = 2;
  * What can be in one's hands, the better one first. The book of supplies only knows knives and tools:
  * a tool out of a home is a bat, one from a hardware shop is a stick. The guns come last: nobody shoots unasked (guns.ts)
  */
-export const ArmKinds = ['knife', 'bat', 'tool', 'pistol', 'rifle'] as const;
+export const ArmKinds = ['billhook', 'knife', 'bat', 'tool', 'pistol', 'rifle', 'worn_pistol', 'worn_carbine', 'smg'] as const;
 export type ArmKind = typeof ArmKinds[number];
-export const ArmLabels: Record<ArmKind, '菜刀' | '球棒' | '棍子' | '手槍' | '步槍'> =
-	{knife: '菜刀', bat: '球棒', tool: '棍子', pistol: '手槍', rifle: '步槍'};
+export const ArmLabels: Record<ArmKind, '柴刀' | '菜刀' | '球棒' | '棍子' | '手槍' | '步槍' | '舊手槍' | '舊卡賓槍' | '衝鋒槍'> =
+	{billhook: '柴刀', knife: '菜刀', bat: '球棒', tool: '棍子', pistol: '手槍', rifle: '步槍', worn_pistol: '舊手槍', worn_carbine: '舊卡賓槍', smg: '衝鋒槍'};
 
 export type Arms = Partial<Record<ArmKind, number>>;
 

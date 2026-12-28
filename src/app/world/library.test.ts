@@ -2,6 +2,7 @@ import {createHash} from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import {GroundRooms, Rooms} from "~/app/world/interiors/furnish";
+import {soundFiles} from "../../street/sounds";
 
 // Everything the player sees or hears comes from the model library (CLAUDE.md, #270). This fails when something is left out.
 // If a file is missing or old: put it into meshmoor's main, add its line to the list it belongs to (see tools/library.mjs),
@@ -11,7 +12,7 @@ const Source = path.join(__dirname, '../..');
 const Resources = path.join(Source, 'resources');
 const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|ogg|m4a|flac)$/i;
 /** Fonts and icons are not part of the rule */
-const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png'];
+const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png', '/images/icon-192.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
@@ -40,18 +41,18 @@ const all = [
 	...Object.entries(textures).map(([local, file]) => ({path: file, local})),
 	...Object.entries(files).map(([file, local]) => ({path: file, local}))
 ];
-const stored: Record<string, string> = read(path.join(Source, '../tools/library-list.json')).files;
+const {files: stored}: {files: Record<string, string>} = read(path.join(Source, '../tools/library-list.json'));
 const code = walk(Source).filter(file => /\.(ts|tsx|js)$/.test(file) && !/\.test\.ts$/.test(file) && !file.includes('partmoor'));
 
 /** What the live site reads. Without a network the copy in tools/ has to do */
-async function fetchLiveList(): Promise<Record<string, string>> {
+async function fetchLive(name: string): Promise<any> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 3000);
 
 	try {
-		const response = await (globalThis as any).fetch('https://models.jovenven.com/v/main.json', {signal: controller.signal});
+		const response = await (globalThis as any).fetch(`https://models.jovenven.com/v/${name}`, {signal: controller.signal});
 
-		return response.ok ? (await response.json()).files : null;
+		return response.ok ? await response.json() : null;
 	} catch {
 		return null;
 	} finally {
@@ -60,7 +61,7 @@ async function fetchLiveList(): Promise<Record<string, string>> {
 }
 
 it('finds every file in the library', async () => {
-	const live = await fetchLiveList();
+	const live = (await fetchLive('main.json'))?.files;
 
 	for (const list of live ? [stored, live] : [stored]) {
 		expect(all.map(file => file.path).filter(file => !list[file])).toEqual([]);
@@ -128,7 +129,8 @@ it('has the furniture of every room and every sound of the street', () => {
 	const names = (table: string): string[] => [...sounds.match(new RegExp(`${table} = \\{([\\s\\S]*?)\\n\\};`))[1]
 		.matchAll(/^\t(\w+):/gm)].map(match => match[1]);
 	const wantedSounds = [
-		...names('GROUND').map(name => `steps/step_${name}`), ...names('FIGHT').map(name => `fight/fight_${name}`),
+		...Object.values(soundFiles() as Record<string, {file: string}>).map(({file}) => file.replace(/^base\/sfx\/|\.wav$/g, '')),
+		...names('FIGHT').map(name => `fight/fight_${name}`),
 		...['wind_loop', 'air_loop', 'wind_gust'].map(name => `ambience/${name}`)
 	];
 
@@ -168,8 +170,6 @@ it('builds no new shapes in code', () => {
 
 it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
-		'app/world/dead/deadPicture.ts': '#330',
-		'app/world/story/mask.ts': '#330',
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
 		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
 	};
@@ -190,3 +190,39 @@ it('every model has a line in the route list, so it can be swapped on R2 (#348)'
 
 		expect(used.filter(file => !listed.has(file))).toEqual([]);
 	});
+
+it('knows the same code names as the config (#348, #679)', () => {
+	const slots = read(path.join(Resources, 'modelSlots.json'));
+	const names = Object.keys(slots.models);
+	const {models: routes, notWired, assets} = read(path.join(Resources, 'config.json'));
+	const codes = Object.keys(routes);
+
+	// a code only the game knows cannot be swapped in the config
+	expect(names.filter(name => !codes.includes(name))).toEqual([]);
+	// one only the config knows does nothing: fine while it is marked as not wired yet
+	expect(codes.filter(code => !names.includes(code) && !notWired.includes(code))).toEqual([]);
+	expect(notWired.filter((code: string) => !codes.includes(code))).toEqual([]);
+	expect(slots.notWired).toEqual(notWired);
+	// house parts are all loaded, also one no house has yet, so they do not count
+	expect(notWired.filter((code: string) => files[slots.models[code]])).toEqual([]);
+	expect(Object.keys(read(path.join(Resources, 'assetSlots.json')).assets).filter(code => !assets[code])).toEqual([]);
+});
+
+it('can swap every mid and far copy along with its model (#348)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'modelSlots.json')).models));
+	const copies = Object.keys(files).filter(file => /_(mid|far)\.glb$/.test(file));
+
+	expect(copies.length).toBeGreaterThan(50);
+	expect(copies.filter(file => !listed.has(file) && !listed.has(file.replace(/_(mid|far)\.glb$/, '.glb')))).toEqual([]);
+});
+
+it('has a line in the asset list for every texture, picture and data file, so it can be swapped on R2 (#467)', () => {
+	const listed = new Set(Object.values(read(path.join(Resources, 'assetSlots.json')).assets));
+	const used = [
+		...Object.values(textures),
+		...Object.values<any>(models.images).map(image => image.path),
+		...Object.keys(files).filter(file => !/\.(glb|bin|wav)$/.test(file))
+	];
+
+	expect(used.filter(file => !listed.has(file))).toEqual([]);
+});

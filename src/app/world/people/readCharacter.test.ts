@@ -1,5 +1,5 @@
 import readCharacter from "./readCharacter";
-import {bakePose} from "./bakePeople";
+import '../../../../partmoor/actions/stills.js';
 
 /** One triangle on two bones, as small as a character can be */
 function glb(change: (gltf: any) => void = (): void => {}): ArrayBuffer {
@@ -52,7 +52,7 @@ describe('readCharacter', () => {
 		expect(Array.from(character.picture.bytes)).toEqual([1, 2, 3, 4]);
 
 		// the head turns half round: only the point that hangs on it moves
-		const {position} = bakePose({...character, sex: 'male', tall: 1}, new Map([['Head.rotation', [0, 1, 0, 0]]]));
+		const {position} = Partmoor.bakePose({...character, sex: 'male', tall: 1}, new Map([['Head.rotation', [0, 1, 0, 0]]]));
 		expect(Array.from(position).map(v => Math.round(v))).toEqual([0, 0, 0, 1, 0, 0, 0, 2, 0]);
 	});
 

@@ -1,4 +1,5 @@
 import placeholders from '~/resources/placeholders.json';
+import {savesMemory} from "~/app/three/engineChoice";
 import ModelLibrary from "~/app/world/ModelLibrary";
 
 export type ResourceJSON = Record<string, {url: string; type: string}>;
@@ -92,7 +93,9 @@ export default new class ResourceLoader {
 
 		const isLast = (name: string): boolean => name.startsWith(LastImagesPrefix);
 		const names = Array.from(this.urls.keys()).filter(name => (
-			!this.images.has(name) && (!this.waiting.has(name) || this.wanted.has(name))
+			!this.images.has(name) && (!this.waiting.has(name) || this.wanted.has(name)) &&
+			// the rest is for the old engine
+			(!savesMemory || this.listeners.has(name))
 		));
 		const queue = this.queue = [...names.filter(name => !isLast(name)), ...names.filter(isLast)];
 
@@ -123,7 +126,11 @@ export default new class ResourceLoader {
 			try {
 				const image = await ResourceLoader.loadImage(candidate);
 
-				this.images.set(name, image);
+				// whoever listens takes what they need from it: kept here it could stay decoded, a quarter of a gigabyte in all (#593)
+				if (!savesMemory || EssentialImages.includes(name)) {
+					this.images.set(name, image);
+				}
+
 				this.listeners.get(name)?.forEach(listener => listener(image));
 				this.listeners.delete(name);
 

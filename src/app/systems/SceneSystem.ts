@@ -58,6 +58,8 @@ export default class SceneSystem extends System {
 	public pivotDelta: Vec2 = new Vec2();
 	/** How far away houses turn into plain ones, of the usual distance: less on a slow graphics card */
 	public houseReach: number = 1;
+	/** The same for the detailed ones, with thousands of triangles each. Phones only */
+	public nearReach: number = 1;
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
 
@@ -286,7 +288,9 @@ export default class SceneSystem extends System {
 	): void {
 		const isShadow = camera !== this.objects.camera;
 		const {x, y, z} = this.objects.camera.position;
-		const reach = (distance: number): number => distance === HouseMidDistance ? distance * this.houseReach : distance;
+		const reach = (distance: number): number => distance * (
+			distance === HouseMidDistance ? this.houseReach : distance === HouseNearDistance ? this.nearReach : 1
+		);
 		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
 		const to = reach(range[1]);
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
@@ -354,6 +358,11 @@ export default class SceneSystem extends System {
 			const tileInstances: TileInstances[] = [];
 
 			for (const tile of tiles) {
+				// Asked first: most things are only drawn nearby, and the boxes of two hundred kinds in all tiles take long
+				if (tile.distanceToCamera >= Math.max(config.LOD0MaxDistance, config.LOD1MaxDistance)) {
+					continue;
+				}
+
 				const bbox0 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 0);
 
 				if (!bbox0) {
@@ -361,8 +370,8 @@ export default class SceneSystem extends System {
 				}
 
 				if (
-					isSeen(bbox0.toSpace(tile.matrixWorld)) &&
-					tile.distanceToCamera < config.LOD0MaxDistance
+					tile.distanceToCamera < config.LOD0MaxDistance &&
+					isSeen(bbox0.toSpace(tile.matrixWorld))
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 0, origin);
 
@@ -377,8 +386,8 @@ export default class SceneSystem extends System {
 				const bbox1 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 1);
 
 				if (
-					isSeen(bbox1.toSpace(tile.matrixWorld)) &&
-					tile.distanceToCamera < config.LOD1MaxDistance
+					tile.distanceToCamera < config.LOD1MaxDistance &&
+					isSeen(bbox1.toSpace(tile.matrixWorld))
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 1, origin);
 

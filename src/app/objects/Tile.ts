@@ -75,6 +75,7 @@ export default class Tile extends Object3D {
 	public interiorMesh: TileExtrudedMesh;
 	public readonly interiors: OpenedBuilding[] = [];
 	private readonly openedBuildings: Set<number> = new Set();
+	private isChangingInteriors: boolean = false;
 	/** What is left of the buildings that have a shop in them (#243), three vertices per triangle. Drawn with the interiors */
 	public readonly cutBuildings: Map<number, Vertex[]> = new Map();
 	/** The shops, for walking into them: nine numbers per triangle, in tile coordinates */
@@ -321,18 +322,26 @@ export default class Tile extends Object3D {
 		}
 	}
 
-	private updateInteriorMesh(): void {
-		const vertices = [...this.interiors, ...Array.from(this.cutBuildings.values(), left => ({vertices: left}))].flatMap(i => i.vertices);
-		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
+	/** Several changes to the interiors and cuts, with one new mesh at the end instead of one for each */
+	public changeInteriors(change: () => void): void {
+		this.isChangingInteriors = true;
 
-		for (const {position: [x, y, z]} of vertices) {
-			boundingBox.minX = Math.min(boundingBox.minX, x);
-			boundingBox.minY = Math.min(boundingBox.minY, y);
-			boundingBox.minZ = Math.min(boundingBox.minZ, z);
-			boundingBox.maxX = Math.max(boundingBox.maxX, x);
-			boundingBox.maxY = Math.max(boundingBox.maxY, y);
-			boundingBox.maxZ = Math.max(boundingBox.maxZ, z);
+		try {
+			change();
+		} finally {
+			this.isChangingInteriors = false;
+			this.updateInteriorMesh();
 		}
+	}
+
+	private updateInteriorMesh(): void {
+		if (this.isChangingInteriors) {
+			return;
+		}
+
+		const parts = [...this.interiors.map(i => i.vertices), ...this.cutBuildings.values()];
+		const count = parts.reduce((sum, vertices) => sum + vertices.length, 0);
+		const boundingBox = {minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity};
 
 		if (this.interiorMesh) {
 			this.remove(this.interiorMesh);
@@ -340,17 +349,46 @@ export default class Tile extends Object3D {
 			this.interiorMesh = null;
 		}
 
-		if (vertices.length === 0) {
+		if (count === 0) {
 			return;
 		}
 
+		// Straight into the buffers: again for every house that opens while one walks (#617)
+		const positionBuffer = new Float32Array(count * 3);
+		const uvBuffer = new Float32Array(count * 2);
+		const normalBuffer = new Float32Array(count * 3);
+		const colorBuffer = new Uint8Array(count * 3);
+		const textureIdBuffer = new Uint8Array(count);
+		const localIdBuffer = new Uint32Array(count);
+		let i = 0;
+
+		for (const vertices of parts) {
+			for (const {position, uv, normal, color, textureId, localId} of vertices) {
+				const [x, y, z] = position;
+
+				for (let k = 0; k < 3; k++) {
+					positionBuffer[i * 3 + k] = position[k];
+					normalBuffer[i * 3 + k] = normal[k];
+					colorBuffer[i * 3 + k] = color[k];
+				}
+
+				uvBuffer[i * 2] = uv[0];
+				uvBuffer[i * 2 + 1] = uv[1];
+				textureIdBuffer[i] = textureId;
+				localIdBuffer[i] = localId;
+
+				boundingBox.minX = Math.min(boundingBox.minX, x);
+				boundingBox.minY = Math.min(boundingBox.minY, y);
+				boundingBox.minZ = Math.min(boundingBox.minZ, z);
+				boundingBox.maxX = Math.max(boundingBox.maxX, x);
+				boundingBox.maxY = Math.max(boundingBox.maxY, y);
+				boundingBox.maxZ = Math.max(boundingBox.maxZ, z);
+				i++;
+			}
+		}
+
 		this.interiorMesh = new TileExtrudedMesh({
-			positionBuffer: new Float32Array(vertices.flatMap(v => v.position)),
-			uvBuffer: new Float32Array(vertices.flatMap(v => v.uv)),
-			normalBuffer: new Float32Array(vertices.flatMap(v => v.normal)),
-			colorBuffer: new Uint8Array(vertices.flatMap(v => v.color)),
-			textureIdBuffer: new Uint8Array(vertices.map(v => v.textureId)),
-			localIdBuffer: new Uint32Array(vertices.map(v => v.localId)),
+			positionBuffer, uvBuffer, normalBuffer, colorBuffer, textureIdBuffer, localIdBuffer,
 			idBuffer: new Uint32Array(0),
 			noHomeBuffer: new Uint8Array(0),
 			offsetBuffer: new Uint32Array(0),
@@ -377,6 +415,11 @@ export default class Tile extends Object3D {
 
 	public isBuildingVisible(id: number): boolean {
 		return this.buildingVisibilityMap.get(id);
+	}
+
+	/** Not left to another tile: solid, opened or cut */
+	public isDrawnHere(id: number): boolean {
+		return this.isBuildingVisible(id) || this.openedBuildings.has(id) || this.cutBuildings.has(id);
 	}
 
 	public dispose(): void  {

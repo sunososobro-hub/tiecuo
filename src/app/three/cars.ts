@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import letGo from "~/app/three/letGo";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem, {CarView} from "~/app/systems/StreetSystem";
 import {CarKinds} from "~/lib/game/cars";
@@ -118,7 +119,7 @@ class Piece extends Copies {
 	public dispose(): void {
 		for (const mesh of this.meshes) {
 			mesh.removeFromParent();
-			mesh.geometry.dispose();
+			letGo(mesh);
 		}
 
 		// the glass is everybody's
@@ -189,7 +190,7 @@ class Cars implements ThreePart {
 		this.loadNext();
 	}
 
-	private addCar({car, x, y, z, heading, pitch, roll, scale}: CarView, isDriven: boolean): void {
+	private addCar({car, x, y, z, heading, pitch, roll, scale, dive, sway}: CarView, isDriven: boolean): void {
 		const {camera, world} = this.context;
 		const {body, axles, length} = CarKinds[car.kind];
 		const reach = length / 2 * scale;
@@ -210,6 +211,8 @@ class Cars implements ThreePart {
 		const place = new THREE.Vector3(x - this.group.position.x, y, z - this.group.position.z);
 		const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, heading, roll, 'YXZ'));
 		const [paint, accent] = this.paints[car.kind][car.paint];
+		// the wheels stay on the road, the body moves on its springs (#529)
+		const sprung = turned.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(dive, 0, sway, 'YXZ')));
 
 		const shown = this.getPiece(body, level);
 		const wheels = axles.map(({wheel}) => this.getPiece(wheel, level));
@@ -219,7 +222,7 @@ class Cars implements ThreePart {
 			return;
 		}
 
-		shown.add(place, scale, turned, paint, isDriven, accent);
+		shown.add(place, scale, sprung, paint, isDriven, accent);
 		this.undersides.add(place.clone().setY(y + 0.03), scale, turned, paint, isDriven, this.sizes[car.kind]);
 
 		for (const [i, axle] of axles.entries()) {

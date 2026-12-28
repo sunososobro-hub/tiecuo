@@ -22,13 +22,21 @@ export default function thinOut(
 	smallest: number,
 	reaches: number[]
 ): ThinnedOut {
+	// No culling and no shadow bands: keep the same output ownership without visiting every record.
+	if (smallest <= 0 && reaches.length === 0) {
+		return {instances: instances.slice(), counts: []};
+	}
+
 	const total = instances.length / stride;
 	const bands = new Int8Array(total);
 	const sizes = new Array(reaches.length + 1).fill(0);
+	const {x: eyeX, y: eyeY, z: eyeZ} = eye;
 
 	for (let i = 0; i < total; i++) {
 		const at = i * stride;
-		const distance = Math.hypot(instances[at] - eye.x, instances[at + 1] - eye.y, instances[at + 2] - eye.z);
+		// Local map metres: no overflow in the squared distance.
+		const dx = instances[at] - eyeX, dy = instances[at + 1] - eyeY, dz = instances[at + 2] - eyeZ;
+		const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
 		if (smallest > 0 && radius * instances[at + 3] < distance * smallest) {
 			bands[i] = -1;
@@ -51,7 +59,13 @@ export default function thinOut(
 
 	for (let i = 0; i < total; i++) {
 		if (bands[i] >= 0) {
-			kept.set(instances.subarray(i * stride, (i + 1) * stride), next[bands[i]]++ * stride);
+			// The stride is a handful of numbers. Avoid creating one typed-array view per instance.
+			const from = i * stride;
+			const to = next[bands[i]]++ * stride;
+
+			for (let k = 0; k < stride; k++) {
+				kept[to + k] = instances[from + k];
+			}
 		}
 	}
 

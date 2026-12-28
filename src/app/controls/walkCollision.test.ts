@@ -34,6 +34,33 @@ function walk(x: number, z: number, dx: number, dz: number, steps: number): {x: 
 }
 
 describe('WalkCollision', () => {
+	it('does not leave the person inside a wall when pushed into a corner', () => {
+		// Two mapped walls that meet at (10, 10)
+		const corner: CollisionTile = {
+			position: {x: 0, z: 0},
+			extrudedMesh: {positions: new Float32Array([
+				10, 0, 0, 10, 0, 10, 10, 10, 10, 10, 0, 0, 10, 10, 10, 10, 10, 0,
+				0, 0, 10, 10, 0, 10, 10, 10, 10, 0, 0, 10, 10, 10, 10, 0, 10, 10
+			])},
+			instanceBuffers: new Map()
+		};
+		const walls = new WalkCollision(() => [corner], 611);
+		let end = {x: 8, z: 8};
+
+		for (let i = 0; i < 60; i++) {
+			end = walls.push(end.x + 0.2, end.z + 0.2, 0, 0.4);
+		}
+
+		expect(end.x).toBeLessThanOrEqual(9.6 + 0.01);
+		expect(end.z).toBeLessThanOrEqual(9.6 + 0.01);
+	});
+
+	it('pushes out a person standing dead centre on a wall line', () => {
+		const end = collision.push(1200, 2110, 0, 0.4);
+
+		expect(Math.abs(end.x - 1200)).toBeCloseTo(0.4, 3);
+	});
+
 	it('stops at the back wall of a house', () => {
 		expect(walk(1100, 2080, 0, 0.25, 100).z).toBeCloseTo(2087.6, 3);
 	});
@@ -56,6 +83,24 @@ describe('WalkCollision', () => {
 		expect(collision.isClear(from, {x: 1199, y: 1, z: 2110})).toBe(true);
 		expect(collision.isClear({...from, z: 2125}, {x: 1210, y: 1, z: 2125})).toBe(true);
 		expect(collision.isClear({...from, y: 12}, {x: 1210, y: 11, z: 2110})).toBe(true);
+	});
+
+	it('knows sun from shade: behind a wall, under a low and a high sun, in the arcade', () => {
+		const low = {x: Math.cos(0.3), y: Math.sin(0.3), z: 0};
+		const high = {x: Math.cos(1.4), y: Math.sin(1.4), z: 0};
+		const at = {x: 1190, y: 1.2, z: 2110};
+
+		expect(collision.isLit(at, low)).toBe(false);
+		expect(collision.isLit(at, high)).toBe(true);
+		// the other way there is nothing
+		expect(collision.isLit(at, {...low, x: -low.x})).toBe(true);
+		expect(collision.isLit(at, {x: 0, y: -1, z: 0})).toBe(false);
+
+		// Under the front of the house: only a low sun shines in
+		const arcade = {x: 1100, y: 1.2, z: 2098.5};
+
+		expect(collision.isLit(arcade, {x: 0, y: high.y, z: high.x})).toBe(false);
+		expect(collision.isLit(arcade, {x: 0, y: low.y, z: low.x})).toBe(true);
 	});
 
 	it('moves a click on a roof to the nearest open spot', () => {

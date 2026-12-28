@@ -1,0 +1,73 @@
+// Over everything, touched by nothing
+.hint {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	z-index: 1100;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	padding: 22px 26px;
+	border-radius: 12px;
+	background: rgba(20, 22, 26, .88);
+	color: #e6ded0;
+	font-size: 18px;
+	letter-spacing: 2px;
+	white-space: nowrap;
+	pointer-events: none;
+	// whoever reads it still holds the phone upright
+	transform: translate(-50%, -50%) rotate(-90deg);
+	animation: leave .3s 1.6s both;
+}
+
+:global(html[data-turned=right]) .hint {
+	transform: translate(-50%, -50%) rotate(90deg);
+}
+
+:global(html[data-turned=no]) .hint {
+	display: none;
+}
+
+.phone {
+	width: 48px;
+	height: 86px;
+	border: 4px solid #e6ded0;
+	border-radius: 10px;
+	animation: turn 1s .3s ease-in-out both;
+}
+
+:global(html[data-turned=right]) .phone {
+	animation-name: turnRight;
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(-90deg);
+	}
+}
+
+@keyframes turnRight {
+	to {
+		transform: rotate(90deg);
+	}
+}
+
+@keyframes leave {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.phone {
+		animation: none;
+		transform: rotate(-90deg);
+	}
+}
+
+// a slider lets the panel scroll across it (turn.ts moves it along)
+:global(html[data-turned=left] input[type=range]),
+:global(html[data-turned=right] input[type=range]) {
+	touch-action: pan-x pan-y;
+}

@@ -2,11 +2,17 @@
 
 import {Who} from "../../lib/game/who";
 import {isDebugAddress} from "../../lib/game/debug";
+import {GameMode, StartPlaces} from "../../lib/game/mode";
+import {rollPlayer} from "../../lib/game/who";
+import {setAside} from "../../lib/game/slots";
+import {getGameStorage} from "../debug";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
 	who?: Who;
-	place?: {lat: number; lon: number};
+	place?: {lat: number; lon: number; yaw?: number};
+	/** Without one, the zombie game */
+	mode?: GameMode;
 }
 
 /** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before; ?debug too, unless ?menu=1 is asked for */
@@ -20,12 +26,39 @@ const wantsMenu = (): boolean => {
 	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
 };
 
+const AgainKey = 'tiecuo-again';
+
+/** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
+export function playZombieNext(who?: Who): void {
+	try {
+		sessionStorage.setItem(AgainKey, who ? JSON.stringify(who) : '1');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
+// null: not asked for; {}: somebody new; {who}: the one chosen before the reload
+const takeAgain = (): {who?: Who} | null => {
+	try {
+		const again = sessionStorage.getItem(AgainKey);
+		sessionStorage.removeItem(AgainKey);
+
+		return again === null ? null : again === '1' ? {} : {who: JSON.parse(again)};
+	} catch (e) {
+		return null;
+	}
+};
+
 class Menu {
 	/** True while the pages are over the game, which then waits */
 	public open: boolean = wantsMenu();
 	private start: Start = null;
+	/** A game is going on behind, or has been */
+	public started: boolean = false;
 	/** Who was just chosen, for a game that has nothing saved yet */
 	public who: Who = null;
+	/** What is being played; a link straight to the map is the zombie game */
+	public mode: GameMode = 'zombie';
 	private readonly loaded: Record<string, number> = {textures: 0, engine: 0, people: 0};
 	private readonly listeners: Set<(progress: number) => void> = new Set();
 
@@ -36,14 +69,53 @@ class Menu {
 		return textures * 0.3 + engine * 0.3 + people * 0.4;
 	}
 
+	public constructor() {
+		const again = takeAgain();
+
+		if (again?.who) {
+			// only now: the page that was left has saved its game once more on the way out
+			try {
+				setAside(getGameStorage());
+			} catch (e) {
+				console.warn('The earlier game cannot be put aside', e);
+			}
+		}
+
+		if (again) {
+			this.close({who: again.who ?? rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+		}
+
+		this.started = !this.open;
+	}
+
+	/** Back to the home page in the middle of a game (#560): the game stands still until `back` */
+	public reopen(): void {
+		this.open = true;
+		this.tell();
+	}
+
+	public back(): void {
+		this.open = false;
+		this.tell();
+	}
+
+	/** True while the home page is over a game already going */
+	public get paused(): boolean {
+		return this.open && this.started;
+	}
+
 	public report(part: 'textures' | 'engine' | 'people', share: number): void {
 		this.loaded[part] = share;
+		this.tell();
+	}
 
+	private tell(): void {
 		for (const listener of this.listeners) {
 			listener(this.progress);
 		}
 	}
 
+	/** Told of every step of the progress, and when a game was chosen */
 	public listen(listener: (progress: number) => void): () => void {
 		this.listeners.add(listener);
 		listener(this.progress);
@@ -55,8 +127,11 @@ class Menu {
 
 	public close(start: Start): void {
 		this.open = false;
+		this.started = true;
 		this.who = start.who ?? null;
+		this.mode = start.mode ?? 'zombie';
 		this.start = start;
+		this.tell();
 	}
 
 	/** What was chosen, handed out once */

@@ -1,4 +1,6 @@
 import '../../../../partmoor/dash.js';
+import {isHudHidden} from "../../firstVersion";
+import {compassMarks} from "../../../lib/game/compass";
 import styles from './DeskHud.scss';
 
 export interface DeskStatus {
@@ -18,6 +20,8 @@ export interface DeskStatus {
 	/** Metres from home */
 	away: number;
 	atHome: boolean;
+	/** Degrees clockwise from north, for the compass strip */
+	heading: number;
 }
 
 interface Presses {
@@ -35,6 +39,10 @@ export default class DeskHud {
 	private readonly me: PartmoorDash;
 	private readonly hands: PartmoorDash;
 	private readonly where: PartmoorDash;
+	/** The thin compass strip at the top edge (#380): cardinal marks sliding past a centre notch */
+	private readonly compass = document.createElement('div');
+	private readonly compassMarks: HTMLSpanElement[] = [];
+	private lastHeading = NaN;
 
 	public constructor({onEat, onSwitch, onSwing, onDetails}: Presses) {
 		this.me = Partmoor.createDash({
@@ -57,22 +65,61 @@ export default class DeskHud {
 			]
 		});
 		this.where = Partmoor.createDash({
-			side: 'right', x: 16, y: 302, layout: 'column', className: `${styles.panel} ${styles.where}`,
+			side: 'right', x: 16, y: 120, layout: 'column', className: `${styles.panel} ${styles.where}`,
 			items: [{key: 'time', value: ''}, {key: 'home', value: ''}]
 		});
+		this.compass.className = styles.compass;
+		this.compass.setAttribute('aria-hidden', 'true');
+
+		for (let i = 0; i < 5; i++) {
+			const mark = document.createElement('span');
+			this.compassMarks.push(mark);
+			this.compass.append(mark);
+		}
+
+		const notch = document.createElement('i');
+		notch.className = styles.compassNotch;
+		this.compass.append(notch);
+		document.body.append(this.compass);
 		this.hide();
+	}
+
+	/** Asked every frame; the marks only move when the heading does */
+	private showCompass(heading: number): void {
+		if (Math.abs(heading - this.lastHeading) < 0.1) {
+			return;
+		}
+
+		this.lastHeading = heading;
+		const marks = compassMarks(heading);
+
+		this.compassMarks.forEach((span, i) => {
+			const mark = marks[i];
+
+			if (!mark) {
+				span.style.display = 'none';
+				return;
+			}
+
+			span.style.display = '';
+			span.textContent = mark.label;
+			span.style.left = `${50 + mark.at * 48}%`;
+			span.className = mark.isNorth ? styles.compassNorth : '';
+		});
 	}
 
 	/** Asked every frame: the part only touches the page when a value changed. Null takes the panels away */
 	public show(status: DeskStatus | null): void {
-		document.body.classList.toggle('desk-hud', status !== null);
+		document.body.classList.toggle('desk-hud', status !== null && !isHudHidden);
 
-		if (!status) {
+		if (!status || isHudHidden) {
 			this.hide();
 			return;
 		}
 
-		const {day, time, food, stamina, meals, wound, woundDays, isHungry, held, isGun, away, atHome} = status;
+		const {day, time, food, stamina, meals, wound, woundDays, isHungry, held, isGun, away, atHome, heading} = status;
+		this.compass.style.display = '';
+		this.showCompass(heading);
 		const days = woundDays.toFixed(1);
 		const warnings = [
 			wound === 'bite' && `⚠ 被咬傷（${days} 天後變身）　☣ ${days}d`,
@@ -82,7 +129,7 @@ export default class DeskHud {
 
 		this.me.set({day, food, stamina, wound: warnings, meal: `🍱 吃・乾糧 x${meals}`});
 		this.me.show('wound', warnings !== '');
-		this.hands.set({held: `手上：${held} ✊`, swing: `${isGun ? '射擊' : '揮擊'} 👊`});
+		this.hands.set({held, swing: isGun ? '射擊' : '揮擊'});
 		this.where.set({time: `DAY ${day} · ${time}`, home: atHome ? '🏠 在家' : `🏠 離家 ${Math.round(away)} m`});
 		this.me.hidden = this.hands.hidden = this.where.hidden = false;
 	}
@@ -90,5 +137,7 @@ export default class DeskHud {
 	public hide(): void {
 		document.body.classList.remove('desk-hud');
 		this.me.hidden = this.hands.hidden = this.where.hidden = true;
+		this.compass.style.display = 'none';
+		this.lastHeading = NaN;
 	}
 }

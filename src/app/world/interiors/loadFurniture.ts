@@ -1,3 +1,6 @@
+import {device, Limits} from "~/app/device";
+import {savesMemory} from "~/app/three/engineChoice";
+import openPicture from "~/app/world/openPicture";
 import ModelLibrary from "../ModelLibrary";
 import parseGLB, {GLBPart} from "~/app/objects/models/parseGLB";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -80,12 +83,13 @@ export default async function loadFurniture(model: string): Promise<FurniturePar
 			imageURI ? new Blob([await ModelLibrary.loadRemote(new URL(imageURI, `file:///${path}`).pathname.slice(1))]) : null;
 
 		if (blob) {
-			const bitmap = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
+			const bitmap = await openPicture(blob, {premultiplyAlpha: 'none'}, Limits[savesMemory ? device : 'computer'].modelPicture);
 
 			if (indices.every(i => uv[i * 2] > -0.01 && uv[i * 2] < 1.01 && uv[i * 2 + 1] > -0.01 && uv[i * 2 + 1] < 1.01)) {
 				picture = bitmap;
 			} else {
 				picture = await plainPicture(bitmap);
+				bitmap.close();
 				uv = new Float32Array(uv.length);
 			}
 		}

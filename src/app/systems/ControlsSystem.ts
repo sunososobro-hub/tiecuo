@@ -187,18 +187,18 @@ export default class ControlsSystem extends System {
 		}
 
 		this.awaiting = false;
-		const {lat, lon} = start.place ?? Config.StartPosition;
+		const {lat, lon, yaw = 0}: {lat: number; lon: number; yaw?: number} = start.place ?? Config.StartPosition;
 		const town = MathUtils.degrees2meters(lat, lon);
 		const saved = !start.who && savedPlaces();
 
-		// somebody new starts in the open near Taipei 101, not in whatever house is nearest (#537)
+		// somebody new starts in the open in the street, not in whatever house is nearest (#537)
 		if (start.who) {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
 			// shooting is done through one's own eyes (#532); V still steps back
 			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie';
 			// waits as long for the map as a link does
-			this.freeNavigator.walkToLink(town.x, town.y, 0);
+			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;
 		}
 

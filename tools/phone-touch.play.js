@@ -1,7 +1,7 @@
 // Fingers on a phone's game, for tools/preview.mjs (#607): walk, look, fire, the settings with their slider and scrolling, the
 // phone really turned in the middle, typing a place. Every point is said as the player sees it, sideways, and put on the page here,
 // so the same run does for a page that stays upright (SIZE=390x844) and one that lies (SIZE=844x390).
-//   PHONE=1 MENU=1 SIZE=390x844 GPU=webgl AT=25.034,121.56325 MESHMOOR=../meshmoor PLAY=tools/phone-touch.play.js node tools/preview.mjs <folder>
+//   PHONE=1 MENU=1 SIZE=390x844 GPU=webgl AT=22.66023,121.47541 MESHMOOR=../meshmoor PLAY=tools/phone-touch.play.js node tools/preview.mjs <folder>
 const cdp=await p.context().newCDPSession(p),size=p.viewportSize(),upright=size.height>size.width,W=Math.max(size.width,size.height),H=Math.min(size.width,size.height);
 // how the picture lies in the page: not turned, or with its left edge at the top (left) or the bottom (right)
 let lies=!upright,side='left';const at=([x,y],id=0)=>lies?{x,y,id}:side==='left'?{x:H-y,y:x,id}:{x:y,y:W-x,id};

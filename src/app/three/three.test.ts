@@ -9,7 +9,7 @@ import Places, {getPageSize} from "./Places";
 import {GroundLayout, GroundRing, Nobody, packGround} from "./vertexPacking";
 import TilePages, {Ground, Lot} from "./TilePages";
 import {findTriangle} from "./groundSample";
-import PictureQuality, {PictureLevels} from "./PictureQuality";
+import PictureQuality, {findSpared, PictureLevels} from "./PictureQuality";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -141,6 +141,10 @@ describe('picture quality', () => {
 			expect(level.shadowReach).toBeLessThan(better.shadowReach);
 			expect(level.houseReach).toBeLessThan(better.houseReach);
 			expect(level.smallestThing).toBeGreaterThan(better.smallestThing);
+			expect(level.nearReach).toBeLessThan(better.nearReach);
+			expect(level.furnitureReach).toBeLessThan(better.furnitureReach);
+			expect(level.mapReach).toBeLessThanOrEqual(better.mapReach);
+			expect(level.coarse).toBeGreaterThanOrEqual(better.coarse);
 		});
 	});
 
@@ -152,6 +156,33 @@ describe('picture quality', () => {
 		expect(seen).toEqual([0, 1]);
 		frames(40, 60);
 		expect(seen).toEqual([0, 1, 0]);
+	});
+
+	test('only the slow one of the two is spared, and both when nobody can tell', () => {
+		expect(findSpared({code: 40, card: 10})).toBe('card');
+		expect(findSpared({code: 8, card: 30})).toBe('code');
+		expect(findSpared({code: 31, card: 24})).toBe(null);
+		// both too slow for thirty frames
+		expect(findSpared({code: 70, card: 30})).toBe(null);
+		expect(findSpared({code: 40, card: null})).toBe(null);
+		expect(findSpared({code: 0, card: 0})).toBe(null);
+
+		const drop = (code: number, card: number | null): typeof PictureLevels[0] => {
+			const quality = new PictureQuality(new SettingsContainer({quality: {statusValue: 'auto'}}), localStorage, () => ({code, card}));
+
+			for (let i = 0, now = 0; i < 11 * 25; i++) {
+				quality.tick(now += 40, false);
+			}
+
+			return quality.level;
+		};
+
+		expect(drop(35, null)).toEqual(PictureLevels[1]);
+		expect(drop(35, 5)).toEqual({
+			...PictureLevels[1], pixels: PictureLevels[0].pixels, grass: PictureLevels[0].grass, shadowDivider: PictureLevels[0].shadowDivider,
+			coarse: PictureLevels[0].coarse
+		});
+		expect(drop(5, 35)).toMatchObject({name: PictureLevels[1].name, pixels: PictureLevels[1].pixels, people: PictureLevels[0].people});
 	});
 
 	test('a map that is still being built does not count as a slow card', () => {

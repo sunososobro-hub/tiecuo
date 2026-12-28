@@ -12,6 +12,8 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import FurnitureSystem from "~/app/systems/FurnitureSystem";
+import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
@@ -45,7 +47,7 @@ import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
 import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, Views} from "~/app/three/views";
 import {installDrawParts} from "~/app/three/drawParts";
-import {giveUp, isPhone, isWebGLForced, stopDrawing} from "~/app/three/engineChoice";
+import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
 import timing, {countEvent, measure} from "~/app/three/timing";
@@ -120,6 +122,9 @@ const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 /** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
 const WorkTime = 4;
 const WorkTimeMost = 40;
+
+/** Long enough to tell whether the page or the graphics card is slow */
+const LoadSeconds = 3;
 
 /** Long enough for the nearest shadow map to be drawn anew at any quality */
 const SampleFrames = 4;
@@ -214,8 +219,6 @@ export default class ThreeRenderSystem extends System {
 	public readonly work: PartmoorBudget = Partmoor.createBudget();
 	/** Nothing enters the scene before it is ready: `await warmup.prepare(mesh)` */
 	public warmup: PartmoorWarmup;
-	/** Those of houses and ground are there */
-	private hasTileShaders: boolean = false;
 	/** Those of the samples whose shadow shaders have not been built yet */
 	private shadowSamples: any[] = [];
 	private sampleFrames: number = 0;
@@ -232,6 +235,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly viewVolume: any = new THREE.Frustum();
 	private readonly viewMatrix: any = new THREE.Matrix4();
 	private pixelsPerRadian: number = 1;
+	/** `PictureLevel.coarse` on a phone */
+	private coarse: number = 1;
 	private readonly tileBox: any = new THREE.Box3();
 	private readonly tileCorner: any = new THREE.Vector3();
 	private palette: any;
@@ -512,15 +517,13 @@ export default class ThreeRenderSystem extends System {
 			return mesh;
 		};
 
-		// The first tile waits for these: written in the frame in which it comes, their shaders take a tenth of a second (#598)
+		// The first tile does not wait for these: the town would come seconds later on a slow phone (#598)
 		this.prepareSamples([
 			createSample(createHouseGeometry(flat as Tile3DBuffersExtruded, true), house, true),
 			...[surface, road, paint].map(material => createSample(ground, material)),
 			createSample(river, water),
 			createSample(ground, fence, true)
-		]).then(() => {
-			this.hasTileShaders = true;
-		});
+		]);
 		this.prepareSamples([
 			createSample(instance(InstanceStructure.Tree), tree, true),
 			...[false, true].map(isOnWheels => createSample(
@@ -580,7 +583,11 @@ export default class ThreeRenderSystem extends System {
 
 		settings.onChange('terrainHeight', ({statusValue}) => this.heights.setEnabled(statusValue === 'on'), true);
 		settings.onChange('shadows', ({statusValue}) => this.setShadows(statusValue), true);
-		this.quality = new PictureQuality(settings);
+		this.quality = new PictureQuality(settings, undefined, () => {
+			const {code, gpu} = timing.recent(LoadSeconds);
+
+			return {code, card: gpu};
+		});
 		this.quality.onChange((_, index) => {
 			this.light.setQuality(index);
 			this.applyQuality();
@@ -620,13 +627,20 @@ export default class ThreeRenderSystem extends System {
 
 	/** All of it without new shaders: the maps change their size, not their number */
 	private applyQuality(): void {
-		const {houseReach} = this.quality.level;
+		const {houseReach, nearReach, coarse, mapReach, furnitureReach} = this.quality.level;
 
 		this.resize();
 		this.lensKey = '';
 		// everything is chosen again
 		this.chosen.x = Infinity;
 		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
+
+		if (savesMemory) {
+			this.coarse = coarse;
+			this.systemManager.getSystem(FurnitureSystem).reach = furnitureReach;
+			this.systemManager.getSystem(SceneSystem).nearReach = nearReach;
+			this.systemManager.getSystem(TileSystem).mapReach = mapReach;
+		}
 	}
 
 	private resize(): void {
@@ -843,7 +857,7 @@ export default class ThreeRenderSystem extends System {
 
 			if (!meshes) {
 				// The buffers arrive some time after the tile
-				if (this.hasTileShaders && tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
+				if (tile.extrudedMesh && !this.building.has(tile) && this.tiles.size + this.building.size < MostTiles) {
 					this.startTile(tile);
 				}
 
@@ -945,12 +959,12 @@ export default class ThreeRenderSystem extends System {
 
 	/** Whether nothing that lies on this land is as high as a pixel */
 	private isLine(land: [number, number] | null, distance: number): boolean {
-		return GroundPatch * this.getTilt(land, distance) / distance * this.pixelsPerRadian < LeastPixels;
+		return GroundPatch * this.getTilt(land, distance) / distance * this.pixelsPerRadian < LeastPixels * this.coarse;
 	}
 
 	/** Of the houses that can be seen from here. Whole meters: it changes seldom */
 	private getLeastHeight(land: [number, number] | null, distance: number): number {
-		return Math.max(0, Math.floor(LeastHousePixels * distance / this.pixelsPerRadian - RoofDepth * this.getTilt(land, distance)));
+		return Math.max(0, Math.floor(LeastHousePixels * this.coarse * distance / this.pixelsPerRadian - RoofDepth * this.getTilt(land, distance)));
 	}
 
 	/** Asked for every tile in every frame, and `innerHeight` makes the browser look at its page */

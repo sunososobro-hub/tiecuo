@@ -352,7 +352,7 @@ declare const Partmoor: {
 		start?: number;
 		storageKey?: string;
 		storage?: Storage;
-		apply: (level: number) => void;
+		apply: (level: number, why?: string) => void;
 	}): {
 		readonly level: number;
 		readonly auto: boolean;

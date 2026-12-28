@@ -784,11 +784,10 @@ export default class MapMaterials {
 	}
 
 	/**
-	 * @param picture a picture of its own; without one the shared palette is used
+	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
 	 * @param isTownhouse the palette models of HouseModels, at all three distances
 	 */
-	/** @param hasPicture each mesh brings its own (`ownPicture.ts`), or the palette is used */
 	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
@@ -813,7 +812,7 @@ export default class MapMaterials {
 			Discard(color.a.lessThan(0.5));
 
 			// Furniture has pictures of its own, and stands along those walls
-			if (!picture) {
+			if (!hasPicture) {
 				Discard(this.getNextDoor());
 			}
 
@@ -825,9 +824,8 @@ export default class MapMaterials {
 
 	/**
 	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
-	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other
+	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
 	 */
-	/** Each mesh brings its own picture (`ownPicture.ts`) */
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const color = ownPicture('picture', uv());

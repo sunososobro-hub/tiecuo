@@ -122,6 +122,8 @@
 | `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
 | `lightTable.ts`、`shadowTuning.ts` | 設定檔的天色表、月光、影子數字；設定晚到也會套上，不重編著色器（#448） |
 | `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
+| `bank.ts`、`bankGrowth.ts`、`landCover.ts`、`bankGround.ts` | 路旁的坡：長草、灌木、石頭和坡面底色，見 `map-rules.md`。地面資料讀 `addTile` 給的那份；離路多遠由 `context.work` 分步算，近的先 |
+| `plantAssets.ts` | 植物和石頭的模型，林子和坡地共用，同一張貼圖只上傳一次 |
 | `parts.ts` | 掛新東西的地方 |
 | `TilePages.ts`、`Places.ts`、`vertexPacking.ts` | 很多圖磚收在幾個大 mesh |
 | `views.ts`、`sortViews.ts`、`drawParts.ts` | 哪個鏡頭畫哪些東西、畫 mesh 的哪一段 |
@@ -133,7 +135,7 @@
 | `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
 | `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
-| `mist.ts` | 霧和飄動的霧粒子（#489），預設濃：網址 `?mist=0` 關，`1`、`2` 是淡、中，`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
+| `mist.ts` | 霧和飄動的霧粒子（#489），濃度在齒輪的設定（#693，預設濃）；網址 `?mist=` 優先：`0` 關，`1`、`2`、`3` 是淡、中、濃，`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
 ## 路挖進地裡（#290，`src/lib/earthworks`）

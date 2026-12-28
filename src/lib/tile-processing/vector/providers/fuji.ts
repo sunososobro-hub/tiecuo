@@ -2,6 +2,9 @@
 
 const [West, South, East, North] = [138.6, 35.3, 138.92, 35.58];
 
+export const FujiBounds = {west: West, south: South, east: East, north: North};
+export const FujiSummit = {lat: 35.3606, lon: 138.7274};
+
 export function isInFuji(lat: number, lon: number): boolean {
 	return lat >= South && lat <= North && lon >= West && lon <= East;
 }

@@ -17,7 +17,10 @@ export function isOverlapping(a: Footprint, b: Footprint, scale: number, margin:
 	const [dx, dz] = [(b.x - a.x) / scale, (b.z - a.z) / scale];
 
 	// most of them are far off: farther than from middle to corner of both (#598)
-	if (Math.hypot(dx, dz) > (a.length + a.width + b.length + b.width) / 2 + margin * 2) {
+	const far = (a.length + a.width + b.length + b.width) / 2 + margin * 2;
+
+	// squared: every vehicle asks every other in every frame, and `Math.hypot` alone showed in the profile
+	if (dx * dx + dz * dz > far * far) {
 		return false;
 	}
 
@@ -39,11 +42,19 @@ export function isSameWay(a: Footprint, b: Footprint): boolean {
 /** Is `b` in the way of `a`, which drives on: before it, going its way, and less than `gap` metres off */
 export function isInTheWay(a: Footprint, b: Footprint, scale: number, gap: number): boolean {
 	const [dx, dz] = [(b.x - a.x) / scale, (b.z - a.z) / scale];
+	const long = (a.length + b.length) / 2 + gap;
+	const wide = (a.width + b.width) / 2;
+
+	// farther than the corner of the stretch looked at: no angles needed
+	if (dx * dx + dz * dz >= long * long + wide * wide) {
+		return false;
+	}
+
 	const ahead = dx * Math.sin(a.heading) + dz * Math.cos(a.heading);
 	const aside = Math.abs(dx * Math.cos(a.heading) - dz * Math.sin(a.heading));
 	// of two that see each other before them only one waits
 	const behind = -dx * Math.sin(b.heading) - dz * Math.cos(b.heading);
 
 	return isSameWay(a, b) && ahead > 0 && ahead > behind &&
-		ahead < (a.length + b.length) / 2 + gap && aside < (a.width + b.width) / 2;
+		ahead < long && aside < wide;
 }

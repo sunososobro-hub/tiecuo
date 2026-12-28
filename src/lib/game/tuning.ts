@@ -105,6 +105,11 @@ const Ranges = {
 		shadowFar: [1, 0.25, 3],
 		shadowSize: [1, 0.25, 2]
 	},
+	// snow on Mount Fuji (#694): from this height on, and half the height of its ragged edge. Meters above the sea
+	fuji: {
+		snowLine: [2700, 0, 5000],
+		snowEdge: [350, 10, 1500]
+	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {
 		shade: [0, 0, 0.9],

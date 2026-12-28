@@ -9,6 +9,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
 import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import {isSnowy} from "~/app/three/snow";
 
 const Seed = 250;
 /** Farther than any shadow map of the wood reaches over its edge. Meters */
@@ -35,7 +36,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);
 
-		return getForestShares(room, room > 0 ? heights.getSlopeAt(x, z) : 0);
+		return getForestShares(room > 0 && isSnowy(x, z, heights.getHeightAt(x, z)) ? RoomLowest : room, room > 0 ? heights.getSlopeAt(x, z) : 0);
 	};
 	let forest: AroundForest = null;
 

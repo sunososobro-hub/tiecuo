@@ -16,5 +16,10 @@ export default {
 	shrubs: ['forest/shrub_wild'],
 	/** Between town houses; a name twice comes up twice as often */
 	weeds: ['forest/weed_flower', 'forest/weed_flower', 'forest/fern_clump'],
-	pots: ['pots/pot_clay', 'pots/pot_plastic', 'pots/foam_box']
+	pots: ['pots/pot_clay', 'pots/pot_plastic', 'pots/foam_box'],
+	/** What covers the slopes beside roads (three/bank.ts), by its names in partmoor's `bankRules`. All but shrubs, ferns and silvergrass lie in bank/ */
+	bank: {
+		plants: ['bank_grass_a', 'bank_grass_b', 'bank_grass_c', 'bank_sweep', 'shrub_wild', 'fern_clump', 'weed_flower', 'silvergrass'],
+		stones: ['bank_boulder', 'bank_slab', 'bank_shard']
+	}
 };

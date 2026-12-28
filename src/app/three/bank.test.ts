@@ -77,6 +77,26 @@ describe('land around the camera', () => {
 		}
 	});
 
+	test('distances are exact between the margins, whatever is marked in them', () => {
+		const side = 40;
+		const margin = 12;
+		let seed = 598;
+		const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+		for (const share of [0, 0.002, 0.01, 0.3]) {
+			const marked = new Uint8Array(side * side).map(() => random() < share ? 1 : 0);
+			const places = [...marked.keys()].filter(at => marked[at]).map(at => [Math.floor(at / side), at % side]);
+			const distances = finish(getDistances(marked, side, margin));
+
+			for (let i = margin; i < side - margin; i++) {
+				for (let j = 0; j < side; j++) {
+					// 1000 where there is none
+					expect(distances[i * side + j]).toBeCloseTo(Math.min(1000, ...places.map(([a, b]) => Math.hypot(i - a, j - b))), 3);
+				}
+			}
+		}
+	});
+
 	test('knows how far the road is and how steep the land, also next door to an unknown tile', () => {
 		const {land} = createHill(0.4);
 

@@ -61,6 +61,7 @@ export default class SceneSystem extends System {
 	public houseReach: number = 1;
 	/** The same for the detailed ones, with thousands of triangles each. Phones only */
 	public nearReach: number = 1;
+	private readonly isThree: boolean = isThreeEngine(location.search);
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
 
@@ -414,6 +415,26 @@ export default class SceneSystem extends System {
 		}
 	}
 
+	/**
+	 * The town moves under the camera with every step, so all of it has to be worked out again. three.js has places of its own: with it nobody asks for
+	 * those of the two hundred kinds of instances or of what lies in a tile, only for the tiles, the camera and the names (#598)
+	 */
+	private updateMatrices(): void {
+		if (!this.isThree) {
+			this.scene.updateMatrixWorldRecursively();
+			return;
+		}
+
+		this.scene.updateMatrixWorldFromParent();
+		this.objects.wrapper.updateMatrixWorldFromParent();
+
+		for (const object of this.objects.wrapper.children) {
+			if (!(object instanceof InstancedObject)) {
+				object.updateMatrixWorldFromParent();
+			}
+		}
+	}
+
 	public update(deltaTime: number): void {
 		const cameraPos = this.objects.camera.position;
 
@@ -438,8 +459,7 @@ export default class SceneSystem extends System {
 
 		this.updateTiles();
 
-		//this.scene.updateMatrixRecursively();
-		this.scene.updateMatrixWorldRecursively();
+		this.updateMatrices();
 
 		this.objects.camera.updateMatrixWorldInverse();
 		this.objects.camera.updateFrustum();

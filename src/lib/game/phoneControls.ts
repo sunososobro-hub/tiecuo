@@ -23,12 +23,16 @@ export const PhoneLayout = {
 	brake: {x: 0.77, y: 0.79, size: 0.32, min: 112, max: 156},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The tongue of the one who plays the dead (#788): below and beside the bite, only while somebody is in reach */
+	tongue: {x: 0.745, y: 0.91, size: 0.135, min: 48, max: 64},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
-	/** The hunter's ears (#864): beside the eye */
+	/** The hunter's ears (#864): beside the eye; while 翻找 stands there they wait behind the three dots */
 	ear: {x: 0.775, y: 0.28, size: 0.16, min: 56, max: 72},
-	/** One of the dead at a door and a piece to search (#815): the second one stands under the door's button */
-	search: {x: 0.815, y: 0.92, size: 0.14, min: 50, max: 64},
+	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
+	search: {x: 0.815, y: 0.26, size: 0.16, min: 56, max: 72},
+	/** The dead jumping to where the chase is (#849): on the left above the stick, beside the round map, away from bite and the eye */
+	jump: {x: 0.27, y: 0.46, size: 0.15, min: 52, max: 68},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;
@@ -65,11 +69,12 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
 );
 
 /**
- * The buttons with a place of their own: the trigger, the push (#743), and for one of the dead the way down and the
+ * The buttons with a place of their own: the trigger, the tongue (#788), the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | 'eye' | 'ear' | null => (
-	key === 'fire' ? 'fire' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : isDead && key === 'Y' ? 'ear' : null
+export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false): 'fire' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | null => (
+	key === 'fire' ? 'fire' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
+		isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : isDead && key === 'Y' && !isSearching ? 'ear' : isDead && key === 'B' ? 'jump' : null
 );
 
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */

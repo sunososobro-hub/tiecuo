@@ -3,7 +3,7 @@ import '../../../../partmoor/screen.js';
 import styles from './Hud.scss';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['fire', 'K', 'R', 'Y', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
+const Order = ['fire', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
 
 interface Action {
 	button: HTMLButtonElement;
@@ -143,7 +143,7 @@ export class ActionDock {
 	}
 
 	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
-	public place(key: string, place: 'fire' | 'push' | 'eye' | 'ear' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+	public place(key: string, place: 'fire' | 'tongue' | 'push' | 'eye' | 'ear' | 'jump' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
 		const {button} = this.actions.get(key);
 
 		if (button.dataset.place !== place) {

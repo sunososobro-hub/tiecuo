@@ -53,7 +53,7 @@ const Sources = ['rifle_indoor_burst'];
 
 /** Sounds that are only files, never made on the spot. folder -> names */
 const RECORDED = {
-	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
+	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle', 'tongue_out', 'tongue_stick', 'tongue_back'],
 	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor', 'rifle_indoor_burst', 'bullet_head', 'body_drop_concrete'],
 	doors: ['door_creak', 'glass_break'],
 	scream: [   // of the living (#773), which one is lib/game/screams.ts
@@ -72,6 +72,7 @@ const RECORDED = {
 export const LEVELS = {
 	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
 	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9,
+	tongue_out: .8, tongue_stick: .9, tongue_back: .8,
 	smg: .6, bullet_body: .7, bullet_head: .9, body_drop_concrete: 1
 };
 

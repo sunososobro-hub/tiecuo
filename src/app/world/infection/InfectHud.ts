@@ -1,5 +1,6 @@
 import '../../../../partmoor/buttons.js';
 import {formatSeconds, Infection} from "../../../lib/game/infection";
+import {covers} from "../../framePace";
 
 // 自己寫 infect HUD：只有這個模式用的計數、方向和結束畫面
 const Style = `
@@ -32,6 +33,7 @@ html[data-coach='bite'] [data-dock] button[data-action='fire']{animation:infect-
 text-shadow:0 3px 0 #2a0500,0 0 24px #000a;pointer-events:none;animation:infect-first 2.4s ease-out forwards}
 @keyframes infect-first{0%{transform:translate(-50%,-50%) scale(2.4);opacity:0}10%{transform:translate(-50%,-50%) scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
 .infect-puff{position:fixed;z-index:21;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 10px;border-radius:12px;background:#fffdf5;color:#221a12;font:700 14px/1.4 system-ui,sans-serif;pointer-events:none}
+html[data-coach] .infect-say{top:calc(env(safe-area-inset-top, 0px) + 120px)}
 .infect-coach[hidden],.infect-puff[hidden],.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-nose[hidden]{display:none}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']{font-size:24px;font-weight:700}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']::after{display:none}
@@ -189,12 +191,13 @@ export default class InfectHud {
 
 		if (game.isOver && this.end.hidden) {
 			this.title.textContent = '全島感染';
-			this.result.textContent = `花了 ${formatSeconds(game.time)}` +
+			this.result.textContent = `你感染 ${game.mine.toLocaleString('en-US')} 人・花了 ${formatSeconds(game.time)}` +
 				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '');
 			document.exitPointerLock?.();
 		}
 
 		this.end.hidden = !game.isOver;
+		covers.set(this, game.isOver ? 'part' : null);
 	}
 
 	public hide(): void {
@@ -202,5 +205,6 @@ export default class InfectHud {
 		this.top.hidden = this.line.hidden = this.end.hidden = true;
 		this.coach(null);
 		this.bubbles([]);
+		covers.set(this, null);
 	}
 }

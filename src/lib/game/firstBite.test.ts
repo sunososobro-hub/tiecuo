@@ -79,7 +79,7 @@ test('one chased long staggers, bends over to pant, and is run down', () => {
 	// left alone at a distance they pant, then only jog, slower than the player
 	const tired = one({mood: 'flee', ran: Tuning.winded.after + 1});
 	expect(chase(tired, 1, 100).panted).toBe(true);
-	chase(tired, Tuning.winded.rest, 100);
+	chase(tired, Tuning.winded.bent, 100);
 	expect(fleeSpeed(tired)).toBeLessThanOrEqual(Rules.tired);
 });
 

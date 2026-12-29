@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {build} from 'esbuild';
-import {Sql} from './reports.mjs';
+import {Sql, saveShot} from './reports.mjs';
 
 const {outputFiles} = await build({entryPoints: ['functions/api/report.js'], bundle: true, format: 'esm', write: false});
 const {onRequest} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
@@ -19,6 +19,7 @@ const post = async (body, ip = `192.0.2.${++address % 250}`) => {
 
 	return {status: r.status, ...await r.json()};
 };
+const picture = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(100000);
 const rows = () => exec('SELECT * FROM pm_report');
 
 const data = {
@@ -35,6 +36,13 @@ for (const secret of ['王小明', '25.03', '121.56', 's3cret', 'token', 'a@b.tw
 }
 
 assert.equal((await post({data: {name: '王小明'}})).status, 400, 'nothing of the list in it');
+assert.equal((await post({data, shot: 'data:image/png;base64,AAAA'})).status, 400, 'pictures only, as JPEG');
+assert.equal((await post({data, shot: picture + 'A'.repeat(60000)})).status, 413, 'too large a picture');
+const shot = await post({data, shot: picture});
+assert.equal(shot.status, 200);
+assert.equal(exec(Sql.latest).find(r => r.code === shot.code).shot, picture.length);
+assert.throws(() => saveShot(shot.code, picture, '.'), /公開庫/);
+exec(`DELETE FROM pm_report WHERE code='${shot.code}'`);
 const statuses = [];
 for (let i = 0; i < 7; i++) {
 	statuses.push((await post({data}, '198.51.100.9')).status);

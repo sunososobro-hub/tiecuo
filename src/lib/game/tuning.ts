@@ -16,6 +16,12 @@ const Ranges = {
 		runDrag: [0.05, 0, 0.5],
 		awaySecondsPerDay: [3600, 60, 604800],
 		shambleSpeed: [0.75, 0.1, 4],
+		// jumping to where the chase is (#849): seconds between two jumps, and with nobody chasing how far from the living
+		// one comes down, metres
+		jumpRest: [60, 0, 600],
+		jumpClosest: [30, 10, 100],
+		jumpNear: [150, 40, 400],
+		jumpFar: [200, 50, 500],
 		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
 		runnerShare: [0.3, 0, 1],
 		runSpeed: [5, 0.5, 8],
@@ -25,6 +31,12 @@ const Ranges = {
 		turnReach: [25, 3, 60],
 		turnFront: [0.22, 0.02, 1.5],
 		chargeLead: [5, 0, 30],
+		// playing one of the dead (#855): the others stop so far behind, metres; with the player this near the one they are
+		// after they run at this share and leave the last bite to him when he is this near, metres
+		packBehind: [1.8, 1, 6],
+		packNear: [10, 0, 40],
+		packSlow: [0.6, 0.2, 1],
+		packLeaveBite: [5, 0, 20],
 		// the red edge: always for one this near, for one heard or coming up to the far one, metres; how many at most
 		cueNear: [7, 0, 30],
 		cueFar: [18, 3, 60],
@@ -116,6 +128,13 @@ const Ranges = {
 		mountainSpacing: [300, 15, 5000],
 		scooterShare: [0.55, 0, 1]
 	},
+	// the tongue of the one who plays the dead (#788): how far it reaches, metres; seconds until it can be shot again; half of
+	// what counts as in front, radians
+	tongue: {
+		range: [9, 4, 15],
+		rest: [4, 1, 30],
+		half: [0.45, 0.1, 1.5]
+	},
 	light: {
 		exposure: [1, 0.5, 1.8],
 		haze: [1, 0, 5],
@@ -152,7 +171,7 @@ const Ranges = {
 	winded: {
 		after: [14, 6, 40],
 		fade: [5, 1, 10],
-		rest: [3.5, 1, 15],
+		bent: [3.5, 1, 15],
 		stagger: [0.9, 0.5, 3],
 		ease: [2, 0, 6]
 	},
@@ -160,6 +179,21 @@ const Ranges = {
 	fuji: {
 		snowLine: [2700, 0, 5000],
 		snowEdge: [350, 10, 1500]
+	},
+	// playing one of the dead, the chase (#851): the player's dash (how long, the rest after it, metres a second, from how far
+	// to how far, half of what counts as ahead, radians) and those of the others who go round to cut the way off (their
+	// share, how far ahead of the one who runs they make for, how near they go straight at him, metres a second)
+	chase: {
+		pounceSeconds: [3, 0, 10],
+		pounceRest: [8, 0, 60],
+		pounceSpeed: [6, 4, 8],
+		pounceFrom: [3, 0, 10],
+		pounceReach: [18, 5, 40],
+		pounceHalf: [0.5, 0.1, 1.5],
+		flankShare: [0.4, 0, 1],
+		flankAhead: [9, 0, 30],
+		flankFrom: [4, 0, 20],
+		flankSpeed: [5.5, 2, 7]
 	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {

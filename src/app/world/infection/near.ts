@@ -33,6 +33,8 @@ export default class Near {
 	/** The cell each was taken from */
 	private readonly homes: Map<Human | Turned, number> = new Map();
 	private wait: number = 0;
+	/** After a jump to the living (#849): none of them appears within `radius` of where one came down */
+	public quiet: {x: number; z: number; radius: number} | null = null;
 
 	public constructor(
 		private readonly game: Infection,
@@ -145,6 +147,39 @@ export default class Near {
 		return true;
 	}
 
+	/** Everybody back into the counts: the player jumps elsewhere (#849) */
+	public clear(): void {
+		const {humans, turned} = this.game;
+		humans.forEach(one => this.island.live[this.homes.get(one) ?? this.cellOf(one)]++);
+		turned.forEach(one => this.island.dead[this.cellOf(one)]++);
+		humans.length = turned.length = 0;
+		this.homes.clear();
+		this.quiet = null;
+	}
+
+	/** A chase in view after a jump (#849): one quarry out of `cell` and one of the dead after it, if the counts have them */
+	public stage(cell: number, preyAt: Point, chaserAt: Point): void {
+		const {game, island} = this;
+		const look = (): number => Math.floor(this.random() * this.looks) % this.looks;
+
+		if (island.live[cell] > 0) {
+			const prey = createHuman(preyAt, look(), this.random);
+			island.live[cell]--;
+			this.homes.set(prey, cell);
+			game.humans.push(prey);
+		}
+
+		if (island.dead[cell] > 0) {
+			const heading = Math.atan2(preyAt.x - chaserAt.x, preyAt.z - chaserAt.z);
+			const one = createTurned(chaserAt, look(), heading, 0, this.random);
+			island.dead[cell]--;
+			this.homes.set(one, cell);
+			game.turned.push(one);
+		}
+
+		game.total = game.humans.length + game.turned.length;
+	}
+
 	public update(me: Point, world: InfectionWorld, seconds: number): void {
 		const {game, island} = this;
 		this.wait -= seconds;
@@ -161,7 +196,10 @@ export default class Near {
 		for (let i = 0; i < 16 && game.humans.length < NearRules.living; i++) {
 			const found = this.find(me, world);
 
-			if (found && island.live[found.cell] > 0 && this.makeRoom(me, world.scale)) {
+			const isQuiet = found && this.quiet &&
+				Math.hypot(found.at.x - this.quiet.x, found.at.z - this.quiet.z) < this.quiet.radius;
+
+			if (found && !isQuiet && island.live[found.cell] > 0 && this.makeRoom(me, world.scale)) {
 				const one = createHuman(found.at, look(), this.random);
 				island.live[found.cell]--;
 				this.homes.set(one, found.cell);

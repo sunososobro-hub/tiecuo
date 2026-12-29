@@ -1,4 +1,4 @@
-import {canFullscreen, goSideways, isFullscreen, isPhone, leaveFullscreen} from "./sideways";
+import {canFullscreen, goSideways, isFullscreen, isFullscreenMissing, isPhone, isTapToEnter, leaveFullscreen} from "./sideways";
 
 const createPage = (): any => {
 	const page: any = {fullscreenElement: null, documentElement: {}};
@@ -59,4 +59,41 @@ it('is for phones only', () => {
 	expect(isPhone(true, {width: 844, height: 390})).toBe(true);
 	expect(isPhone(true, {width: 820, height: 1180})).toBe(false);
 	expect(isPhone(false, {width: 500, height: 400})).toBe(false);
+});
+
+describe('tapping into the full screen (#799)', () => {
+	const tap = {isPhone: true, isInstalled: false, hasLeft: false, isLink: false};
+	const full = (): any => {
+		const page: any = {fullscreenElement: null, documentElement: {}};
+		page.documentElement.requestFullscreen = (): void => {
+			page.fullscreenElement = page.documentElement;
+		};
+
+		return page;
+	};
+
+	test('the first tap, and again after having dropped out', () => {
+		const page = full();
+
+		expect(isTapToEnter(page, tap)).toBe(true);
+		page.fullscreenElement = page.documentElement;
+		expect(isTapToEnter(page, tap)).toBe(false);
+		page.fullscreenElement = null;
+		expect(isTapToEnter(page, tap)).toBe(true);
+	});
+
+	test('not on a link, not after leaving by the button, not on a computer or a tablet', () => {
+		expect(isTapToEnter(full(), {...tap, isLink: true})).toBe(false);
+		expect(isTapToEnter(full(), {...tap, hasLeft: true})).toBe(false);
+		expect(isTapToEnter(full(), {...tap, isPhone: false})).toBe(false);
+		// the button stays, to go back by
+		expect(isFullscreenMissing(full(), true, false)).toBe(true);
+	});
+
+	test('nothing where the browser cannot, or when opened from the home screen', () => {
+		expect(isTapToEnter({documentElement: {}}, tap)).toBe(false);
+		expect(isFullscreenMissing({documentElement: {}}, true, false)).toBe(false);
+		expect(isTapToEnter(full(), {...tap, isInstalled: true})).toBe(false);
+		expect(isFullscreenMissing(full(), true, true)).toBe(false);
+	});
 });

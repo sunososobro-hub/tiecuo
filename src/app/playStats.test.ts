@@ -11,6 +11,7 @@ test('a step is told once, and sent at once', () => {
 
 test('only the public site, in a hand-driven browser, without ?debug, counts as players', () => {
 	expect(isTestTraffic('tiecuo.pages.dev', '', false)).toBe(false);
+	expect(isTestTraffic('tin.jovenven.com', '', false)).toBe(false);
 	expect(isTestTraffic('tiecuo.pages.dev', '', true)).toBe(true);
 	expect(isTestTraffic('tiecuo.pages.dev', '?debug', false)).toBe(true);
 	expect(isTestTraffic('abc.tiecuo.pages.dev', '', false)).toBe(true);

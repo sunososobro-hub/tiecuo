@@ -24,6 +24,7 @@ box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,
 .infect-coach{position:fixed;z-index:35;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
 width:max-content;max-width:min(520px, 70vw);box-sizing:border-box;padding:6px 8px 6px 14px;border-radius:12px;background:rgba(16,14,11,.86);color:#f3ead8;font:700 18px/1.45 system-ui,sans-serif;pointer-events:none}
 .infect-coach i{display:block;width:40px;height:40px;background:#ffd23a;clip-path:polygon(50% 0,92% 48%,66% 48%,66% 100%,34% 100%,34% 48%,8% 48%)}
+.infect-coach i[hidden]{display:none}
 .infect-coach button{pointer-events:auto;touch-action:none;white-space:nowrap;min-height:40px;padding:0 12px;border:1px solid #fff7;border-radius:8px;background:transparent;color:inherit;font:600 13px system-ui,sans-serif;cursor:pointer}
 html[data-coach='bite'] [data-dock] button[data-action='fire']{animation:infect-ring 1s ease-in-out infinite alternate}
 @keyframes infect-ring{from{box-shadow:0 0 0 2px #ffd23a}to{box-shadow:0 0 0 9px #ffd23a55}}

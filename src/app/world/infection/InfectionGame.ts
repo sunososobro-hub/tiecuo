@@ -35,6 +35,8 @@ const StartPitch = 0.06;
 const Afternoon = 15 * 60;
 /** The player's own clothes among the dead */
 const PlayerLook = 0;
+/** Metres from the hunting ground at which the player has gone somewhere else: the hunt starts again there */
+const LeftBehind = 600;
 
 /**
  * Playing the first of the dead (#728) on the real map: the rules are in `lib/game/infection`, here they meet the ground,
@@ -110,6 +112,11 @@ export default class InfectionGame {
 			return;
 		}
 
+		// after 「去別的地方」 the people are still where the hunt began, on tiles that are gone
+		if (this.game && Math.hypot(x - this.game.centre.x, z - this.game.centre.z) > LeftBehind * scale) {
+			this.restart();
+		}
+
 		if (!this.game) {
 			this.game = createInfection({x, z});
 			this.gather = 0;
@@ -141,7 +148,9 @@ export default class InfectionGame {
 
 		if (isReady && !game.isOver) {
 			if (this.wantsBite && game.wait === 0) {
-				const turned = bite(game, hunter, world);
+				// not through the floor from upstairs
+				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
+				const turned = isAbove ? null : bite(game, hunter, world);
 				// the snap is seen whether it lands or not
 				me.wait = BitePause;
 				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;

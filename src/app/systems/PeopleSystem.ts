@@ -127,6 +127,8 @@ const GunKickSeconds = 0.09;
 const GunStance = 0.5;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
+/** Milliseconds a frame may spend getting to know a newly loaded tile (#927) */
+const TownBuildMs = 4;
 /** The middle of the house one is in is no farther than this, metres */
 const HouseSearch = 80;
 
@@ -679,7 +681,7 @@ export default class PeopleSystem extends System {
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale, TownBuildMs);
 			this.settlement = settlement;
 			// everybody has a home: there are no passers-by
 			const town: Town = {
@@ -2443,6 +2445,7 @@ export default class PeopleSystem extends System {
 		const instances: Map<GenericInstancedObject, number[]> = new Map();
 
 		if (visible) {
+			this.settlement?.startFrame();
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
 			const careful = (walker: Walker): boolean => isCareful(walker.look);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);

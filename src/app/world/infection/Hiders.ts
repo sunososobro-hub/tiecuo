@@ -120,6 +120,11 @@ export default class Hiders implements InfectionPart {
 			search(this.hiding, spot, sideOf(spot, me));
 			this.controls.pushFightFov();
 			this.controls.playFight(['thud']);
+
+			// what has doors creaks as it opens (#781). No wardrobe of its own yet: the house door's creak
+			if (spot.kind === 'wardrobe' || spot.kind === 'cupboard' || spot.kind === 'locker') {
+				this.controls.playDoorSound('door_creak');
+			}
 		}
 
 		this.wantsSearch = false;

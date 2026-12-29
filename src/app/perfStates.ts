@@ -4,6 +4,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem from "~/app/systems/HandsSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PeopleSystem from "~/app/systems/PeopleSystem";
+import RideSystem from "~/app/systems/RideSystem";
 import FrameMeter from "~/app/FrameMeter";
 import timing, {describeTiming} from "~/app/three/timing";
 import lossRecord from "~/app/lossRecord";
@@ -46,7 +47,11 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 			return '看地圖';
 		}
 
-		return controls.ride ? '開車' : now - shotAt < ShootingTime * 1000 ? '開槍' : '走路';
+		if (controls.ride) {
+			return systems.getSystem(RideSystem)?.driven?.spec.lean > 0 ? '騎車' : '開車';
+		}
+
+		return now - shotAt < ShootingTime * 1000 ? '開槍' : '走路';
 	};
 
 	// asked while it still draws: a card that has been taken away does not say its name

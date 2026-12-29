@@ -51,6 +51,10 @@ interface Houses {
 export default class Settlement {
 	/** Kept per tile, built the first time it is asked about */
 	private readonly tiles: WeakMap<SettlementTile, Houses> = new WeakMap();
+	/** Tiles half built: a town has thousands of buildings, too many for one frame (#927) */
+	private readonly building: WeakMap<SettlementTile, Generator<void, Houses>> = new WeakMap();
+	/** Milliseconds of building spent since the last frame started */
+	private spent: number = 0;
 	/** Cells of a tile and what is around it, on one side, and which one is the first */
 	private readonly cellCount: number;
 	private readonly firstCell: number;
@@ -58,12 +62,15 @@ export default class Settlement {
 	/**
 	 * @param reach how far from a building one can still be, map units
 	 * @param scale map units per meter
+	 * @param budget milliseconds a frame may spend on new tiles; a tile is as good as not loaded until it is done.
+	 * The caller says when a frame starts, see startFrame
 	 */
 	public constructor(
 		private readonly getTiles: () => Iterable<SettlementTile>,
 		private readonly tileSize: number,
 		private readonly reach: number,
-		private readonly scale: number = 1
+		private readonly scale: number = 1,
+		private readonly budget: number = Infinity
 	) {
 		this.firstCell = Math.floor(-tileSize / 2 / CellSize);
 		this.cellCount = Math.floor(tileSize * 1.5 / CellSize) - this.firstCell + 1;
@@ -110,7 +117,38 @@ export default class Settlement {
 			return houses;
 		}
 
-		houses = {homes: [], middles: [], cells: new Uint8Array(this.cellCount ** 2)};
+		let job = this.building.get(tile);
+
+		if (!job) {
+			job = this.build(tile);
+			this.building.set(tile, job);
+		}
+
+		const start = performance.now();
+
+		while (this.spent + performance.now() - start < this.budget) {
+			const step = job.next();
+
+			if (step.done) {
+				houses = step.value as Houses;
+				this.tiles.set(tile, houses);
+				this.building.delete(tile);
+				break;
+			}
+		}
+
+		this.spent += performance.now() - start;
+
+		return houses;
+	}
+
+	public startFrame(): void {
+		this.spent = 0;
+	}
+
+	/** Stops after every building, so that it can go on in a later frame */
+	private *build(tile: SettlementTile): Generator<void, Houses> {
+		const houses: Houses = {homes: [], middles: [], cells: new Uint8Array(this.cellCount ** 2)};
 
 		const positions = tile.extrudedMesh.positions;
 
@@ -120,6 +158,7 @@ export default class Settlement {
 			);
 
 			this.addHome(houses, packedId, area, levels, minX, maxX, minZ, maxZ, tile.nonHomes?.has(packedId));
+			yield;
 		}
 
 		// townhouses made of parts: x, y, z of the middle of the front, scale, rotation
@@ -139,10 +178,9 @@ export default class Settlement {
 					HouseWidth * HouseDepth, recipe.floors.length + 1,
 					middleX - halfX, middleX + halfX, middleZ - halfZ, middleZ + halfZ
 				);
+				yield;
 			}
 		}
-
-		this.tiles.set(tile, houses);
 
 		return houses;
 	}

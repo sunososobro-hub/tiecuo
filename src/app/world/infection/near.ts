@@ -76,15 +76,18 @@ export default class Near {
 	private putBack(me: Point, scale: number): void {
 		const isGone = (one: Point): boolean => Math.hypot(one.x - me.x, one.z - me.z) > NearRules.leave * scale;
 
-		for (const one of this.game.humans.filter(isGone)) {
-			this.island.live[this.homes.get(one) ?? this.cellOf(one)]++;
-			this.homes.delete(one);
-			this.game.humans.splice(this.game.humans.indexOf(one), 1);
-		}
+		this.game.humans.filter(isGone).forEach(one => this.takeBack(one));
 
 		for (const one of this.game.turned.filter(isGone)) {
 			this.release(one);
 		}
+	}
+
+	/** One of the living is a number again */
+	public takeBack(one: Human): void {
+		this.island.live[this.homes.get(one) ?? this.cellOf(one)]++;
+		this.homes.delete(one);
+		this.game.humans.splice(this.game.humans.indexOf(one), 1);
 	}
 
 	private release(one: Turned): void {

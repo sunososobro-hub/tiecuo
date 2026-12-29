@@ -119,6 +119,8 @@ export interface Infection {
 	centre: Point;
 	/** Seconds until the player can bite again */
 	wait: number;
+	/** The player has never bitten anybody (#918): the others of the dead leave that to him, and his teeth reach farther */
+	first?: boolean;
 	/** Bitten by the player's own mouth, the score of the list (#868): the others' bites are not in it */
 	mine: number;
 	/** Where the next of the living are, when none is there in person (#820) */
@@ -765,6 +767,18 @@ export function turnOver(game: Infection, human: Human, world: InfectionWorld, r
 	return turned;
 }
 
+/** Metres the player's teeth reach: farther for the very first bite (#918) */
+export const biteReach = (game: Infection): number => game.first ? Math.max(Rules.bite, Tuning.firstBite.reach) : Rules.bite;
+
+/** Would the teeth find this one now */
+export function isInBite(game: Infection, me: Hunter, human: Human, world: InfectionWorld): boolean {
+	const far = distance(me, human) / world.scale;
+	const [anyway, half] = game.first ? [Rules.bite, Tuning.firstBite.reachHalf] : [Rules.biteAnyway, Rules.biteHalf];
+
+	return human.held !== 'hidden' && human.held !== 'down' && isSameStorey(me, human, world.scale) && far <= biteReach(game) &&
+		(far <= anyway || between(toward(me, human), Math.PI / 2 - me.yaw) <= half) && world.canSee(me, human);
+}
+
 /** The player's teeth. The new one of the dead, or null when nobody was in reach */
 export function bite(game: Infection, me: Hunter, world: InfectionWorld, random: () => number = Math.random): Turned | null {
 	if (game.wait > 0 || game.isOver) {
@@ -772,19 +786,13 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 	}
 
 	game.wait = Rules.bitePause;
-	const heading = Math.PI / 2 - me.yaw;
-	const reached = game.humans.filter(human => {
-		const far = distance(me, human) / world.scale;
-
-		return human.held !== 'hidden' && human.held !== 'down' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
-			world.canSee(me, human);
-	}).sort((a, b) => distance(me, a) - distance(me, b));
+	const reached = game.humans.filter(human => isInBite(game, me, human, world)).sort((a, b) => distance(me, a) - distance(me, b));
 
 	return reached.length > 0 ? turnOver(game, reached[0], world, random) : null;
 }
 
 /** Nearest of the living, for the nose of the dead */
-export function findNearest(game: Infection, from: Point, isSeenOnly: boolean = false): Human | null {
+export function findNearest(game: Pick<Infection, 'humans'>, from: Point, isSeenOnly: boolean = false): Human | null {
 	let best: Human = null;
 
 	for (const human of game.humans) {
@@ -1036,7 +1044,9 @@ function stepTurned(
 
 	if (one.think <= 0) {
 		one.think = ThinkEvery * (0.8 + random() * 0.4);
-		const near = game.humans.filter(human => human.held !== 'hidden' && distance(human, one) <= Rules.sight * scale)
+		// the one set out for the player's first bite is not theirs (#918)
+		const humans = game.first ? game.humans.filter(human => !human.easy) : game.humans;
+		const near = humans.filter(human => human.held !== 'hidden' && distance(human, one) <= Rules.sight * scale)
 			.sort((a, b) => distance(a, one) - distance(b, one)).slice(0, 3)
 			// one who hides is walked past
 			.find(human => distance(human, one) <= (human.mood === 'hide' ? Rules.hiddenSight : Rules.sight) * scale && world.canSee(one, human));
@@ -1063,7 +1073,7 @@ function stepTurned(
 			one.stuck = 0;
 		} else if (!one.goal && !one.act) {
 			// nobody in sight: after the nose, each from another side, so that the way out is cut off
-			const smelled = findNearest(game, one, true);
+			const smelled = findNearest({humans}, one, true);
 			one.roams = !smelled;
 
 			if (smelled) {
@@ -1154,13 +1164,14 @@ export function updateInfection(
 	}
 
 	for (const human of game.humans.filter(one => !one.held)) {
-		stepHuman(game, human, threats, world, seconds, random);
+		// nor does the one for the first bite run from the others (#918)
+		stepHuman(game, human, game.first && human.easy ? threats.filter(threat => threat === me) : threats, world, seconds, random);
 	}
 
 	for (const one of [...game.turned]) {
 		stepTurned(game, one, me, world, seconds, random);
 
-		if (one.rising > 0 || one.wait > 0 || one.y !== undefined) {
+		if (game.first || one.rising > 0 || one.wait > 0 || one.y !== undefined) {
 			continue;
 		}
 

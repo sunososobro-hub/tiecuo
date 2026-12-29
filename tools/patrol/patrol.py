@@ -53,12 +53,15 @@ def fetch():
     for issue in issues:
         if 'pull_request' not in issue and 'claimed' in label_names(issue) and issue.get('comments'):
             comments[issue['number']] = api_all('repos/%s/issues/%d/comments?sort=created' % (REPO, issue['number']))
-    runs = api('repos/%s/actions/workflows/deploy.yml/runs?branch=main&status=completed&per_page=20' % REPO)
+    # Two ways to production (#887): promotion runs inside pr-validate on a push to dev, a direct fix runs deploy on main
+    runs = [run for query in ('pr-validate.yml/runs?branch=dev&event=push', 'deploy.yml/runs?branch=main')
+            for run in api('repos/%s/actions/workflows/%s&status=completed&per_page=20' % (REPO, query))['workflow_runs']]
+    runs.sort(key=lambda run: run['created_at'], reverse=True)
     commits = api('repos/%s/commits?per_page=1' % MODELS_REPO)
     return {
         'issues': issues,
         'comments': comments,
-        'runs': runs['workflow_runs'],
+        'runs': runs,
         'meshmoor_sha': commits[0]['sha'] if commits else '',
     }
 

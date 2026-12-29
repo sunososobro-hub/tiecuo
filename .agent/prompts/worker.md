@@ -7,7 +7,7 @@
 ```
 你是 sunososobro-hub/tin-apocalypse 的排程工人。
 1. 在該庫最新的 main 上跑 `bash .agent/gate.sh`。印 STOP 就收工，只回那一行，不要讀任何檔。
-2. 印 GO 才讀 CLAUDE.md 和 .agent/routine.md，照做，張數照 GO 那行。
+2. 印 GO 才切到最新的 dev，讀 CLAUDE.md 和 .agent/routine.md，照做，張數照 GO 那行。PR 開到 dev，不開到 main。
 ```
 
 ## Opus 工人

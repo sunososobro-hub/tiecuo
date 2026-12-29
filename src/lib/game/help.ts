@@ -59,5 +59,7 @@ export function spareOf({percent, leaveMe}: Help, bitten: number, mine: number, 
  */
 export const rateOf = (percent: number): number => percent >= 100 ? Infinity : percent / 300;
 
-/** In a game kept from before the player's own bites were counted: as if it had gone by these rules so far */
-export const guessMine = ({percent}: Help, bitten: number): number => Math.round(bitten * (100 - Math.min(percent, 100)) / 100);
+/** In a game kept from before this rule: what of `bitten` is over the share, and so is left out of it */
+export const beforeOf = ({percent}: Help, bitten: number, mine: number): number => (
+	percent >= 100 ? 0 : Math.max(0, bitten - Math.floor(mine * 100 / (100 - percent)))
+);

@@ -1,7 +1,7 @@
 // How much of the island the player gets to bite, with the others held back (#878)
 import {createHuman, createInfection, createTurned, InfectionWorld, updateInfection} from './infection';
 import {countLive, createIsland, findCell, Island, People, Spread, stepIsland} from './island';
-import {guessMine, rateOf, readHelp, spareOf, usualHelp} from './help';
+import {beforeOf, rateOf, readHelp, spareOf, usualHelp} from './help';
 import {applyTuning} from './tuning';
 
 afterEach(() => applyTuning());
@@ -110,6 +110,9 @@ test('what is kept of the settings, and of a game from before', () => {
 	expect(readHelp(null)).toEqual({percent: 90, leaveMe: 20});
 	expect(readHelp('{"percent": 40, "leaveMe": 999}')).toEqual({percent: 40, leaveMe: 20});
 	expect(readHelp('nonsense')).toEqual(usualHelp());
-	expect(spareOf(usualHelp(), 1000, guessMine(usualHelp(), 1000), 1000)).toBe(0);
+	// 1,000 bitten under the old rules, 30 of them his: the others go on as he bites
+	const before = beforeOf(usualHelp(), 1000, 30);
+	expect(spareOf(usualHelp(), 1000 - before, 30, 1000)).toBe(0);
+	expect(spareOf(usualHelp(), 1001 - before, 31, 999)).toBe(9);
 	expect(spareOf({percent: 0, leaveMe: 0}, 1, 1, 100)).toBe(0);
 });

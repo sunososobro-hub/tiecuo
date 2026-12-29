@@ -230,7 +230,9 @@ export interface SavedHunt {
 	time: number;
 	/** Played with other than the usual help of the others (#878): off the list */
 	custom?: boolean;
-	/** How many the player bit himself; not in games kept from before (#878) */
+	/** Bitten before the others' help was measured by the player's own count (#878); not in games kept from before */
+	before?: number;
+	/** The player's own count (#868); not in games kept before it */
 	mine?: number;
 	/** Where the player stood */
 	lat: number;
@@ -248,6 +250,7 @@ export function readHunt(text: string | null): SavedHunt | null {
 			values.every(n => Number.isInteger(n) && n >= 0);
 
 		return saved?.version === 1 && isCount(saved.live) && isCount(saved.dead) && Number.isFinite(saved.time) &&
+			(saved.mine === undefined || Number.isInteger(saved.mine) && saved.mine >= 0) &&
 			findCell(saved.lat, saved.lon) >= 0 && countLive(saved) > 0 ? saved : null;
 	} catch (e) {
 		return null;

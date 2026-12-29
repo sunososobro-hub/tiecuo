@@ -1,4 +1,4 @@
-// The zombie list (#801): how many were infected first, then the shorter time, folded into the one number partmoor's
+// The zombie list (#801): how many the player infected with his own mouth first (#868), then the shorter time, folded into the one number partmoor's
 // board sorts by. Used by the page and by the server (functions/api/board.js): no DOM here
 
 /** The living of the whole island, the same as `People` of island.ts (tested) */
@@ -13,22 +13,12 @@ export const fromScore = (score: number): {infected: number; seconds: number} =>
 });
 
 /**
- * [infected, seconds]: about half the time `stepIsland` takes, or less, when a herd of 100 sits in the fullest cell every
- * second (more than a game can do: the run gave 100:9 500:28 1000:51 1500:79 2000:213). Faster than this is not taken
+ * Own bites come one at a time, `Rules.bitePause` (0.7 s) apart; less is asked for, so that another of the player's
+ * moves (the tongue, #788) may follow a bite closely
  */
-const Fastest: [number, number][] = [[1, 0], [100, 3], [500, 10], [1000, 16], [1500, 30], [2000, 100]];
+const SecondsEach = 0.5;
 
-export function fastestSeconds(infected: number): number {
-	const i = Fastest.findIndex(([n]) => n >= infected);
-
-	if (i <= 0) {
-		return i === 0 ? 0 : Fastest[Fastest.length - 1][1];
-	}
-
-	const [[a, s], [b, t]] = [Fastest[i - 1], Fastest[i]];
-
-	return Math.floor(s + (t - s) * (infected - a) / (b - a));
-}
+export const fastestSeconds = (infected: number): number => Math.floor(Math.max(0, infected - 1) * SecondsEach);
 
 export const isPossible = (score: number): boolean => {
 	if (!Number.isInteger(score)) {
@@ -48,5 +38,5 @@ export const isNameAllowed = (name: string): boolean => {
 	return !Rude.some(word => plain.includes(word));
 };
 
-/** A new list since the goal became 2,000 (#817): the scores of the larger island stay in the database, unshown */
-export const BoardGame = 'tiecuo-infect-2000';
+/** A new list since only own bites count (#868): the scores of the earlier lists stay in the database, unshown */
+export const BoardGame = 'tiecuo-infect-mine';

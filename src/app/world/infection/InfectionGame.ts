@@ -14,7 +14,7 @@ import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
 import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
-import {guessMine, isUsualHelp, rateOf, spareOf} from "../../../lib/game/help";
+import {beforeOf, isUsualHelp, rateOf, spareOf} from "../../../lib/game/help";
 import {getHelp} from "~/app/helpChoice";
 import {createPounce, isPrey as isPouncePrey, paceOf, updatePounce} from "../../../lib/game/pounce";
 import createWorld, {EyeLine} from "./createWorld";
@@ -123,8 +123,8 @@ export default class InfectionGame {
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
 	private finds: number = 0;
-	/** How many the player bit himself; the others' help is measured by it (#878) */
-	private mine: number = 0;
+	/** Bitten that the others' share is not measured against (#878): a game kept from before the rule */
+	private before: number = 0;
 	/** Played at some time with other than the usual help: off the list */
 	private isCustom: boolean = false;
 	/** Since when the last ones have been the player's alone, on the clock of the island */
@@ -177,7 +177,7 @@ export default class InfectionGame {
 	}
 
 	private score(): number {
-		return toScore(People - this.living(), this.game.time);
+		return toScore(this.game.mine, this.game.time);
 	}
 
 	/** To the list, unless the help of the others was set otherwise (#878) */
@@ -190,7 +190,7 @@ export default class InfectionGame {
 		const help = getHelp();
 		const living = this.living();
 
-		return {spare: spareOf(help, People - living, this.mine, living), rate: rateOf(help.percent)};
+		return {spare: spareOf(help, People - living - this.before, this.game.mine, living), rate: rateOf(help.percent)};
 	}
 
 	/** Each step: a change of the settings counts from here on, and the moment the others stand down is told */
@@ -243,9 +243,10 @@ export default class InfectionGame {
 		this.board.begin(Boolean(saved));
 		this.island = saved ? restoreIsland(saved) : createIsland();
 		this.game = createInfection({x, z});
+		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
-		this.mine = saved ? saved.mine ?? guessMine(getHelp(), People - countLive(this.island)) : 0;
+		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
 		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，遠一點按「舌頭」，關著的門可撞開，靠牆按住「爬」' :
@@ -266,7 +267,8 @@ export default class InfectionGame {
 
 		try {
 			getGameStorage().setItem(HuntKey, JSON.stringify({
-				version: 1, ...this.near.count(), time: this.island.time, lat, lon, mine: this.mine, custom: this.isCustom || undefined
+				version: 1, ...this.near.count(), time: this.island.time, mine: this.game.mine, lat, lon,
+				before: this.before, custom: this.isCustom || undefined
 			}));
 		} catch (e) {
 			console.warn('The game cannot be kept', e);
@@ -621,8 +623,8 @@ export default class InfectionGame {
 		}
 
 		if (isMine) {
+			this.game.mine++;
 			step('bite');
-			this.mine++;
 			this.cried = this.island.time;
 			this.warp.found();
 			// a shove of the view and a jolt, both over before they are in the way

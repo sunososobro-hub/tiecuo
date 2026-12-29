@@ -109,6 +109,8 @@ export interface Infection {
 	centre: Point;
 	/** Seconds until the player can bite again */
 	wait: number;
+	/** Bitten by the player's own mouth, the score of the list (#868): the others' bites are not in it */
+	mine: number;
 	/** Where the next of the living are, when none is there in person (#820) */
 	scent?: Point | null;
 	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
@@ -251,7 +253,7 @@ const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export const createInfection = (centre: Point): Infection => ({
-	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
+	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, mine: 0, isOver: false
 });
 
 export const createHuman = (at: Point, look: number, random: () => number): Human => ({

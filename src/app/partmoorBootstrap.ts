@@ -3,7 +3,7 @@
 import './sideways/turn';
 import './partmoorLocal';
 import {createStats} from '../../partmoor/net/stats.js';
-import {attach, isTestTraffic, step} from './playStats';
+import {attach, isTestTraffic, step, watchHomeStay} from './playStats';
 import {choosePartmoor, PartmoorBundle, Pin} from './partmoorRelease';
 
 // Identical transform to webpack's bundled parts: safe-area and viewport units must follow the
@@ -40,6 +40,7 @@ async function start(): Promise<void> {
 	try {
 		attach(createStats({game: 'tiecuo', dev: isTestTraffic(location.hostname, location.search, navigator.webdriver)}));
 		step('load');
+		watchHomeStay();
 	} catch (e) {
 		console.warn('No counting', e);
 	}

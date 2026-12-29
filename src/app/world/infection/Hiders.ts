@@ -2,11 +2,10 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, Places, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, openShare, Places, reachable, search, sideOf, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import {Lids} from "../../../lib/game/lids";
 import {createScreams, Cry} from "../../../lib/game/screams";
 
-/** How far the feet of one under a bed stick out beyond its foot, metres from the middle of the bed */
-const FeetOut = 1.45;
 /** A window this near to a hiding place is one of its house, metres */
 const InTheHouse = 12;
 /** How often the furniture is looked through, seconds */
@@ -19,6 +18,8 @@ export default class Hiders {
 	private spots: Spot[] = [];
 	private wait: number = 0;
 	private wantsSearch: boolean = false;
+	/** Places opened by the fright of breaking glass, not by the player */
+	private readonly flushed: Set<string> = new Set();
 	private time: number = 0;
 
 	public constructor(
@@ -35,14 +36,12 @@ export default class Hiders {
 
 	/** Glass breaks (#770): whoever hides near it does not stay to be found */
 	public flush(at: {x: number; z: number}, scale: number): void {
-		for (const {spot, phase} of [...this.hiding.hiders]) {
-			if (phase === 'hidden' && Math.hypot(spot.x - at.x, spot.z - at.z) <= InTheHouse * scale) {
-				const found = search(this.hiding, spot);
+		for (const {spot, phase} of this.hiding.hiders) {
+			const key = spotKey(spot);
 
-				if (found) {
-					this.cry('found', found.human, scale);
-					this.say('屋裡有人嚇得往外逃！', 2);
-				}
+			if (phase === 'hidden' && !this.hiding.searched.has(key) && Math.hypot(spot.x - at.x, spot.z - at.z) <= InTheHouse * scale) {
+				search(this.hiding, spot, sideOf(spot, at));
+				this.flushed.add(key);
 			}
 		}
 	}
@@ -82,26 +81,22 @@ export default class Hiders {
 		});
 
 		if (this.wantsSearch && spot) {
-			const found = search(this.hiding, spot);
+			search(this.hiding, spot, sideOf(spot, me));
 			this.controls.pushFightFov();
 			this.controls.playFight(['thud']);
-
-			if (found) {
-				this.startle(found, me, scale);
-			} else {
-				this.say('裡面是空的。', 1.5);
-			}
 		}
 
 		this.wantsSearch = false;
 
-		for (const {kind, hider} of updateHiding(this.hiding, game, me, world, seconds)) {
-			if (kind === 'breath') {
-				this.play('mask_breath', hider.spot, scale, 1);
-			} else if (kind === 'shake') {
-				this.play('shuffle', hider.spot, scale, 0.9);
-			} else if (kind === 'fled') {
-				this.cry('chase', hider.human, scale);
+		for (const event of updateHiding(this.hiding, game, me, world, seconds)) {
+			if (event.kind === 'opened') {
+				this.opened(event.hider, me, scale);
+			} else if (event.kind === 'breath') {
+				this.play('mask_breath', event.hider.spot, scale, 1);
+			} else if (event.kind === 'shake') {
+				this.play('shuffle', event.hider.spot, scale, 0.9);
+			} else if (event.kind === 'fled') {
+				this.cry('chase', event.hider.human, scale);
 			}
 		}
 
@@ -111,6 +106,23 @@ export default class Hiders {
 			if (shaking > 0) {
 				this.controls.shaking.set(spotKey(at), Math.sin(shaking * 45) * 0.05);
 			}
+		}
+
+		this.controls.opened.clear();
+
+		for (const [key, {side}] of this.hiding.opening) {
+			this.controls.opened.set(key, {share: openShare(this.hiding, key), side});
+		}
+	}
+
+	private opened(found: Hider | null, me: {x: number; z: number; yaw: number}, scale: number): void {
+		if (!found) {
+			this.say('裡面是空的。', 1.5);
+		} else if (this.flushed.has(spotKey(found.spot))) {
+			this.cry('found', found.human, scale);
+			this.say('屋裡有人嚇得往外逃！', 2);
+		} else {
+			this.startle(found, me, scale);
 		}
 	}
 
@@ -135,19 +147,23 @@ export default class Hiders {
 
 		const {spot, phase} = hider;
 		const place = {x: human.x, y: spot.floor, z: human.z, turn: human.heading, scale};
+		const share = openShare(this.hiding, spotKey(spot));
 
 		if (phase !== 'hidden') {
 			// dragged out on the back, then the arms go up, then away on the seat
 			const pose = phase === 'dragged' ? 'lie' : phase === 'shock' ? 'shield' : 'scoot';
 			cast.putSurvivor(human, human.look, place, pose, true);
-		} else if (spot.kind === 'bed') {
-			// only the feet stick out
-			const far = FeetOut * scale;
+		} else if (share > 0 || spot.kind === 'bed') {
+			// seen once it opens; of one under a bed the feet stick out before
+			const {man: [x, my, mz], pose, size = 1, rise = 0, aside = 0} = Lids[spot.kind];
+			const mx = x + aside * share * (this.hiding.opening.get(spotKey(spot))?.side ?? 0);
+			const c = Math.cos(spot.heading), s = Math.sin(spot.heading);
 			cast.putSurvivor(human, human.look, {
-				...place, x: spot.x + Math.sin(spot.heading) * far, z: spot.z + Math.cos(spot.heading) * far, turn: spot.heading
-			}, 'lie', true);
-		} else if (spot.kind === 'table') {
-			cast.putSurvivor(human, human.look, place, 'duck', true);
+				x: spot.x + (mx * c + mz * s) * scale,
+				y: spot.floor + (my + rise * (1 - share)) * scale,
+				z: spot.z + (mz * c - mx * s) * scale,
+				turn: spot.heading, scale: scale * size
+			}, pose, share > 0);
 		}
 
 		return true;

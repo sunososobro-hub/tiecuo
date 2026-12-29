@@ -21,6 +21,8 @@ export const PhoneLayout = {
 	right: {x: 0.215, y: 0.76, size: 0.2, min: 64, max: 96},
 	gas: {x: 0.885, y: 0.74, size: 0.22, min: 72, max: 110},
 	brake: {x: 0.755, y: 0.82, size: 0.16, min: 56, max: 80},
+	/** Pushing the dead off (#743): above the trigger, only while one is close */
+	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;

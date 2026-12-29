@@ -237,3 +237,44 @@ describe('WalkCollision', () => {
 		expect(shore.isDeep(300.9, 100)).toBe(false);
 	});
 });
+
+describe('slits between houses (#910)', () => {
+	// two walls along z from 10 to 20, `width` apart
+	const slit = (width: number): WalkCollision => {
+		const wall = (x: number): number[] => [x, 0, 10, x, 0, 20, x, 10, 20, x, 0, 10, x, 10, 20, x, 10, 10];
+		const walls: CollisionTile = {
+			position: {x: 0, z: 0},
+			extrudedMesh: {positions: new Float32Array([...wall(100), ...wall(100 + width)])},
+			instanceBuffers: new Map()
+		};
+
+		return new WalkCollision(() => [walls], 611);
+	};
+	const walkIn = (width: number, from: {x: number; z: number}, dx: number, dz: number, steps: number): {x: number; z: number} => {
+		const town = slit(width);
+		let at = from;
+
+		for (let i = 0; i < steps; i++) {
+			at = town.pushOnFoot(at, at.x + dx, at.z + dz, 0, 0.4);
+		}
+
+		return at;
+	};
+
+	it('does not take the person into a slit narrower than the body', () => {
+		for (const width of [0.3, 0.6, 0.65]) {
+			const {x, z} = walkIn(width, {x: 100 + width / 2, z: 8}, 0, 0.25, 40);
+
+			// stopped at the mouth, or gone round the end of one of the walls
+			expect(z < 10 || x < 100 || x > 100 + width).toBe(true);
+		}
+	});
+
+	it('takes the person through a lane of the width of the body', () => {
+		expect(walkIn(0.8, {x: 100.4, z: 8}, 0, 0.25, 40).z).toBeGreaterThan(17);
+	});
+
+	it('lets somebody who is already in a slit walk out', () => {
+		expect(walkIn(0.5, {x: 100.25, z: 15}, 0, 0.25, 40).z).toBeGreaterThan(20);
+	});
+});

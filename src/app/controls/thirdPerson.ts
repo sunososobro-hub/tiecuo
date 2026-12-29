@@ -8,6 +8,8 @@ const Lift = 0.4;
 const Step = 0.1;
 /** Nearer than this, right behind the person may be better than over the shoulder */
 const Close = 1.2;
+/** Between two walls nearer than this to each other (less the camera's own room) the camera goes right behind (#910) */
+const NarrowSpan = 1.2;
 /** Going up steps, the camera stays this much of their slope lower behind: the next flight hangs over it */
 const ClimbShare = 0.6;
 /** How fast it goes back out after a wall, in meters per second. Coming in is at once, or it would look through */
@@ -55,6 +57,31 @@ export interface Boom {
 	distance: number;
 }
 
+/** Walls close at both hands, as between two houses: looking along such a slit */
+function isNarrow(
+	eye: {x: number; y: number; z: number},
+	yaw: number,
+	isBlocked: (x: number, y: number, z: number) => boolean
+): boolean {
+	const [rightX, rightZ] = [-Math.sin(yaw), Math.cos(yaw)];
+	let span = 0;
+
+	for (const hand of [1, -1]) {
+		let free = 0;
+
+		while (!isBlocked(eye.x + rightX * hand * (free + Step), eye.y, eye.z + rightZ * hand * (free + Step))) {
+			free += Step;
+			span += Step;
+
+			if (span > NarrowSpan) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
 export function getBoom(
 	eye: {x: number; y: number; z: number},
 	yaw: number,
@@ -68,6 +95,8 @@ export function getBoom(
 	/** Tells whether a point of the line from the eyes to the camera is in something: a thin check, as the eyes may be near a wall */
 	isCut: ((x: number, y: number, z: number) => boolean) | null = null
 ): Boom {
+	// indoors the rooms have their own thin check of the line to the camera
+	const narrow = !isCut && isNarrow(eye, yaw, isBlocked);
 	const reach = Math.min(wanted, previous + EaseOut * deltaTime);
 	const forward = [Math.cos(pitch) * Math.cos(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)];
 	const right = [-Math.sin(yaw), Math.cos(yaw)];
@@ -77,11 +106,13 @@ export function getBoom(
 		right[1] * side - forward[2] * distance
 	];
 	const isFree = ([x, y, z]: number[]): boolean => !isBlocked(eye.x + x, eye.y + y, eye.z + z);
+	// in a slit the line to the camera is checked too, so that no corner comes between
+	const cut = isCut ?? (narrow ? isBlocked : null);
 	const isSeen = ([x, y, z]: number[]): boolean => {
 		const steps = Math.ceil(Math.hypot(x, y, z) / Step);
 
 		for (let i = 1; i < steps; i++) {
-			if (isCut(eye.x + x * i / steps, eye.y + y * i / steps, eye.z + z * i / steps)) {
+			if (cut(eye.x + x * i / steps, eye.y + y * i / steps, eye.z + z * i / steps)) {
 				return false;
 			}
 		}
@@ -102,7 +133,7 @@ export function getBoom(
 		}
 
 		// an open door leaf may stand between the eyes and a camera that is itself in the clear (#772)
-		while (isCut && distance > 0 && !isSeen(at(distance, side))) {
+		while (cut && distance > 0 && !isSeen(at(distance, side))) {
 			distance = Math.max(0, distance - Step);
 		}
 
@@ -110,7 +141,7 @@ export function getBoom(
 	};
 	// The shoulder offset fades with the reach, or the last frame of the glide
 	// into the eyes would snap sideways by the whole shoulder width
-	let side = isFree(at(0, Shoulder)) ? Shoulder * Math.min(1, reach) : 0;
+	let side = !narrow && isFree(at(0, Shoulder)) ? Shoulder * Math.min(1, reach) : 0;
 	let distance = getDistance(side);
 
 	// On narrow stairs the shoulder's side may end at a wall while there is room right behind
@@ -120,6 +151,16 @@ export function getBoom(
 		if (middle > distance + Close / 2) {
 			side = 0;
 			distance = middle;
+		}
+	}
+
+	// looking across a slit, a camera over either shoulder may get farther back than one right behind
+	for (const other of narrow ? [Shoulder, -Shoulder] : []) {
+		const farther = isFree(at(0, other)) ? getDistance(other) : 0;
+
+		if (farther > distance + Step) {
+			side = other;
+			distance = farther;
 		}
 	}
 

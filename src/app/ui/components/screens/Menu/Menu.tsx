@@ -14,6 +14,7 @@ import ZombieBoard from "./ZombieBoard";
 import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import TitleSign from './TitleSign';
 import useArt from './useArt';
+import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
@@ -268,6 +269,12 @@ const MenuScreen: React.FC = () => {
 		window.addEventListener('keydown', hold, true);
 		return () => window.removeEventListener('keydown', hold, true);
 	}, [open]);
+
+	useEffect(() => {
+		if (open && page === 'home') {
+			step('home');
+		}
+	}, [open, page]);
 
 	if (!open) {
 		return null;

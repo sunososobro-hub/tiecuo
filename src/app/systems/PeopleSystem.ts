@@ -1,4 +1,5 @@
 import System from "../System";
+import {step} from "~/app/playStats";
 import startRecord from "~/app/startRecord";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
@@ -278,12 +279,15 @@ export default class PeopleSystem extends System {
 		const spots: HidingSpot[] = [];
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight} of tile.interiors) {
+			for (const {furniture = [], floorHeight, door} of tile.interiors) {
+				// an inside room has no door of its own: nobody runs in there from the street
+				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
+
 				for (const {model, x, z, heading} of furniture) {
 					const kind = SpotModels[model];
 
 					if (kind) {
-						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading});
+						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way});
 					}
 				}
 			}
@@ -1007,6 +1011,10 @@ export default class PeopleSystem extends System {
 		this.view.showBody(isDead(this.survivor) ? null : body);
 		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
 		this.view.showAgain(isDead(this.survivor));
+
+		if (isDead(this.survivor)) {
+			step('end');
+		}
 	}
 
 	private struggleNow(): void {
@@ -1018,6 +1026,7 @@ export default class PeopleSystem extends System {
 
 	/** A new game at once, as the home page's button begins one */
 	private playAgain(): void {
+		step('again');
 		this.isOver = true;
 		getGameStorage().removeItem(SaveKey);
 		playZombieNext();

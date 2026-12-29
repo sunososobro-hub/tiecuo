@@ -11,7 +11,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
-import type {DriveInput} from "~/lib/game/phoneControls";
+import type {DriveInput} from "~/lib/drivepad/drivepad";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";

@@ -30,6 +30,8 @@ export interface DoorState {
 	swing: number;
 	/** Seconds that a locked door goes on shaking */
 	rattle: number;
+	/** How often one of the dead has thrown itself against it (#810) */
+	bashes?: number;
 }
 
 /** In the coordinates of its tile */
@@ -155,6 +157,39 @@ export function useDoor(state: DoorState): void {
 	} else {
 		state.isOpen = !state.isOpen;
 	}
+}
+
+/** So often a locked door has to be hit before it gives way; one that is not locked gives way at once (#810) */
+export const LockedBashes = 3;
+
+/** Shut, so there is something to throw oneself against */
+export const canBash = ({door: {state, shutter}, isShutter, door}: DoorHandle): boolean => (
+	isShutter ? !shutter.isOpen && !isRaised(shutter) : !state.isOpen && isDoorThere(door)
+);
+
+/** One of the dead throws itself against it: it shakes, and in the end it is open for good. True when this blow did that */
+export function bashDoor({door: {state, shutter}, isShutter}: DoorHandle): boolean {
+	state.isTried = true;
+	state.bashes = (state.bashes ?? 0) + 1;
+
+	const target = isShutter ? shutter : state;
+	target.rattle = RattleTime;
+
+	if (state.isLocked && state.bashes < LockedBashes) {
+		return false;
+	}
+
+	state.isLocked = false;
+
+	if (isShutter) {
+		shutter.isOpen = true;
+		shutter.rest = 0;
+		state.isOpen = false;
+	} else {
+		state.isOpen = true;
+	}
+
+	return true;
 }
 
 export function describeDoor({isOpen, isTried, isLocked}: DoorState): string {

@@ -53,12 +53,12 @@ const NavPanel: React.FC<{
 
 	return (
 		<div className={styles.nav}>
-			{isPaused && <button className={styles.paused} onClick={(): void => {
+			{isPaused && <button data-stat='nav-unpause' className={styles.paused} onClick={(): void => {
 				gameHud.isPaused = false;
 				setPaused(false);
 			}}>暫停中，點一下繼續</button>}
 			{hasRecords && <div className={styles.hud}>
-				<button
+				<button data-stat='nav-records'
 					className={styles.hud__kills}
 					aria-label='戰績'
 					aria-expanded={activeModalWindow === 'records'}
@@ -73,7 +73,7 @@ const NavPanel: React.FC<{
 					<span>{hud.clock}</span>
 				</div>}
 			</div>}
-			<button
+			<button data-stat='nav-menu'
 				className={styles.nav__icon}
 				aria-label='選單'
 				aria-expanded={isOpen}
@@ -90,7 +90,7 @@ const NavPanel: React.FC<{
 			</button>
 			{
 				isOpen && <div className={styles.nav__menu}>
-					<button onClick={(): void => {
+					<button data-stat='nav-home' onClick={(): void => {
 						setIsOpen(false);
 						Menu.reopen();
 					}}>回主選單</button>
@@ -103,16 +103,16 @@ const NavPanel: React.FC<{
 					}}/>
 					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
 					<FullscreenItem onDone={(): void => setIsOpen(false)}/>
-					<button onClick={(): void => open('settings')}>設定</button>
-					<button aria-pressed={FrameMeter.isShown} onClick={(): void => {
+					<button data-stat='nav-settings' onClick={(): void => open('settings')}>設定</button>
+					<button data-stat='frame-meter' aria-pressed={FrameMeter.isShown} onClick={(): void => {
 						FrameMeter.toggle();
 						setIsOpen(false);
 					}}>{FrameMeter.isShown ? '不顯示幀率' : '顯示幀率'}</button>
-					<button onClick={(): void => {
+					<button data-stat='copy-perf' onClick={(): void => {
 						FrameMeter.copy();
 						setIsOpen(false);
 					}}>複製效能紀錄</button>
-					<button onClick={(): void => open('info')}>關於</button>
+					<button data-stat='nav-about' onClick={(): void => open('info')}>關於</button>
 				</div>
 			}
 		</div>

@@ -26,6 +26,7 @@ const SearchResults: React.FC<{
 			return (
 				<div
 					className={styles.searchList__item}
+					data-stat='search-result'
 					onClick={(): void => {
 						actions.walkToLatLon(result.lat, result.lon);
 						onSelect();

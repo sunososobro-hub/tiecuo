@@ -19,7 +19,7 @@ const RadioSetting: React.FC = () => {
 	return <>
 		<Setting name={'車上電台'}>
 			<div className={styles.selectButtons}>
-				{[true, false].map(isOn => <button
+				{[true, false].map(isOn => <button data-stat='setting-radio'
 					className={styles.selectButtons__button +
 						(choice.isOn === isOn ? ' ' + styles['selectButtons__button--disabled'] : '')}
 					key={String(isOn)}

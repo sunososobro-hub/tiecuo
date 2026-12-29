@@ -123,8 +123,8 @@ export default class InfectBoard {
 			root.setAttribute('role', 'dialog');
 			root.innerHTML = '<form><p data-mine></p><p data-rank role="status">送出中…</p>' +
 				'<p data-ask hidden>要留名字嗎？不留就是匿名</p><input maxlength="10" placeholder="最多 10 個字" hidden>' +
-				'<div><button type="submit" hidden>留名字</button><button type="button" data-skip>跳過</button></div>' +
-				'<div><button type="button" data-copy>複製成績</button></div></form>';
+				'<div><button type="submit" data-stat="board-name" hidden>留名字</button><button type="button" data-stat="board-skip" data-skip>跳過</button></div>' +
+				'<div><button type="button" data-stat="board-copy" data-copy>複製成績</button></div></form>';
 			const find = <T extends HTMLElement>(what: string): T => root.querySelector<T>(what);
 			const [rank, input, ok, skip, copy] = [find('[data-rank]'), find<HTMLInputElement>('input'),
 				find('[type=submit]'), find('[data-skip]'), find('[data-copy]')];

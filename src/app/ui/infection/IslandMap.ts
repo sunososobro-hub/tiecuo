@@ -4,6 +4,7 @@ import {Island} from "../../../lib/game/island";
 import {placeOfTap, shareOfTap} from "../../../lib/game/airDrop";
 import MathUtils from "~/lib/math/MathUtils";
 import {covers} from "~/app/framePace";
+import {pressed} from '~/app/playStats';
 
 /** Canvas pixels for a square of `Island.land` */
 const Dot = 4;
@@ -30,6 +31,7 @@ export default class IslandMap {
 	public constructor(private readonly onRestart: () => void, private readonly onDrop: (lat: number, lon: number) => void) {
 		window.addEventListener('keydown', e => {
 			if (e.code === 'KeyM' && !e.repeat && document.documentElement.classList.contains('is-infect')) {
+				pressed('minimap');
 				this.toggle();
 			}
 		});
@@ -62,8 +64,10 @@ export default class IslandMap {
 		[this.living, this.kin] = Array.from(legend.querySelectorAll('b'));
 		const close = document.createElement('button');
 		close.textContent = '回遊戲';
+		close.dataset.stat = 'island-close';
 		close.addEventListener('click', () => this.close());
 		this.again = document.createElement('button');
+		this.again.dataset.stat = 'island-restart';
 		// a second tap says yes
 		this.again.addEventListener('click', () => {
 			if (this.again.textContent === '重新開始') {

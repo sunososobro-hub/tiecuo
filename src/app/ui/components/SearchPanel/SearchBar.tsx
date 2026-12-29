@@ -1,6 +1,7 @@
 import {IoCloseOutline, IoSearch} from "react-icons/io5";
 import React, {useEffect, useRef} from "react";
 import styles from './SearchBar.scss';
+import {pressed} from '~/app/playStats';
 
 const SearchBar: React.FC<{
 	search: (query: string) => void;
@@ -15,6 +16,7 @@ const SearchBar: React.FC<{
 				!document.pointerLockElement && !(e.target instanceof HTMLInputElement)) {
 				e.preventDefault();
 				inputRef.current.focus();
+				pressed('search-open');
 			}
 		};
 		window.addEventListener('keydown', onKey);
@@ -45,6 +47,7 @@ const SearchBar: React.FC<{
 		{inputRef.current && inputRef.current.value.length > 0 && (
 			<div
 				className={styles.icon}
+				data-stat='search-clear'
 				style={{cursor: 'pointer'}}
 				onClick={(): void => {
 					inputRef.current.value = '';

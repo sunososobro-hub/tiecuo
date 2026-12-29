@@ -22,7 +22,7 @@ const SettingSelect: React.FC<{
 					classNames += ' ' + styles['selectButtons__button--disabled'];
 				}
 
-				return <button
+				return <button data-stat={'setting-' + id}
 					className={classNames}
 					key={status}
 					onClick={(): void => {

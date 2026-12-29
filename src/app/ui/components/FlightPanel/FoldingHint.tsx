@@ -43,7 +43,7 @@ const FoldingHint: React.FC<{text: string}> = ({text}) => {
 	}, [isOpen, isPinned]);
 
 	return <div className={styles.folding}>
-		<button
+		<button data-stat='help-fold'
 			className={styles.foldButton}
 			aria-expanded={isOpen}
 			onClick={(e): void => {

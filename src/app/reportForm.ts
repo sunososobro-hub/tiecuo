@@ -44,6 +44,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 	};
 
 	send.type = 'button';
+	send.dataset.stat = 'report-send';
 	note.type = 'text';
 	note.maxLength = NoteLength;
 	note.placeholder = '想多說一句（選填）';
@@ -79,6 +80,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 
 			copy.type = 'button';
 			copy.dataset.copy = '';
+			copy.dataset.stat = 'report-copy';
 			copy.addEventListener('click', async () => {
 				const text = getText();
 

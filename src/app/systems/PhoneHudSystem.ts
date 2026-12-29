@@ -9,6 +9,7 @@ import {getOwnPlace, NearWidth, PhoneButton, PhoneLayout, pickNear} from "../../
 import {DrivePad} from "../../lib/drivepad/drivepad";
 import padStyles from '../../lib/drivepad/drivepad.scss';
 import styles from '../world/story/PhoneHud.scss';
+import {pressed} from '~/app/playStats';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
 const NearKeys = ['E', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
@@ -51,7 +52,15 @@ export default class PhoneHudSystem extends System {
 		this.create('view', '換視角', {up: () => controls.toggleThirdPerson()});
 		this.create('more', '更多', {up: () => this.openMore(!this.isMoreOpen)});
 
-		this.pad = new DrivePad({root: this.root, press: Partmoor.press, speed: () => this.speed, styles: padStyles});
+		// the pad names its parts after it has wired them: the name is read at the press
+		const press: typeof Partmoor.press = (element, on) => Partmoor.press(element, {...on, down: at => {
+			if (element.dataset.phone !== 'wheel') {
+				pressed('phone-' + element.dataset.phone);
+			}
+
+			on.down?.(at);
+		}});
+		this.pad = new DrivePad({root: this.root, press, speed: () => this.speed, styles: padStyles});
 		for (const name of ['wheel', 'gas', 'brake'] as const) {
 			this.pad[name].classList.add(styles.spot, styles.pad);
 			PhoneHudSystem.place(this.pad[name], name);
@@ -104,7 +113,11 @@ export default class PhoneHudSystem extends System {
 		}
 
 		// not `click`: phones send none for a second finger
-		Partmoor.press(button, {down: () => on.down?.(), up: () => on.up?.()});
+		Partmoor.press(button, {down: () => {
+			// the same action as the key V: the same name
+			pressed(name === 'view' ? 'view' : 'phone-' + name);
+			on.down?.();
+		}, up: () => on.up?.()});
 		this.root.append(button);
 
 		return button;

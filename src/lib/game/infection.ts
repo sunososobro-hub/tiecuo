@@ -56,9 +56,11 @@ export interface Human extends Point {
 	/** Seconds left of going round what one walked into */
 	round?: number;
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'tongue';
+	held?: 'hidden' | 'out' | 'enter' | 'tongue';
 	/** Height of the feet while dragged by the tongue (#788) */
 	y?: number;
+	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
+	refuge?: Point | null;
 	/** Who screamed since last asked, for the sound */
 	cried?: boolean;
 }
@@ -96,6 +98,8 @@ export interface Infection {
 	wait: number;
 	/** Where the next of the living are, when none is there in person (#820) */
 	scent?: Point | null;
+	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
+	homes?: boolean;
 	/** Where the player has been lately, oldest first: the way round the houses for those left behind (#820) */
 	crumbs?: Point[];
 	isOver: boolean;
@@ -334,8 +338,8 @@ const isByCover = (at: Point, world: InfectionWorld): boolean => {
 };
 
 /** Out of the running: down when something is between oneself and the dead, else on the feet */
-function stop(human: Human, threats: Threat[], world: InfectionWorld): void {
-	const isCovered = isByCover(human, world) && threats.every(threat => !world.canSee(human, threat));
+function stop(human: Human, threats: Threat[], world: InfectionWorld, hasHomes: boolean = false): void {
+	const isCovered = !hasHomes && isByCover(human, world) && threats.every(threat => !world.canSee(human, threat));
 
 	human.goal = null;
 	human.walking = false;
@@ -417,12 +421,12 @@ function stepHuman(
 			} else if (human.round === 0) {
 				human.way = pickWay(game, human, seen, world, random);
 			}
-		} else if (human.mood === 'flee' && human.safe > Rules.hideAfter && !human.goal) {
+		} else if (human.mood === 'flee' && human.safe > Rules.hideAfter && !human.goal && !human.refuge) {
 			human.goal = findCover(game, human, threats, world, random);
 
 			// nowhere to go: stop where one is
 			if (!human.goal && human.safe > Rules.hideAfter * 2) {
-				stop(human, threats, world);
+				stop(human, threats, world, game.homes);
 			}
 		} else if (human.mood === 'flee' && !human.goal && human.pace < Stuck && human.startle === 0) {
 			human.way = random() * Math.PI * 2;
@@ -447,11 +451,17 @@ function stepHuman(
 
 	if (human.mood === 'flee') {
 		if (human.goal && (distance(human, human.goal) < 0.6 * world.scale || human.pace < Stuck)) {
-			stop(human, threats, world);
+			stop(human, threats, world, game.homes);
 			return;
 		}
 
-		turnTo(human, human.goal ? toward(human, human.goal) : human.way ?? human.heading, seconds);
+		// the way to the door is shut off: on without it
+		if (human.refuge && human.pace < Stuck) {
+			human.refuge = null;
+		}
+
+		const aim = human.refuge ?? human.goal;
+		turnTo(human, aim ? toward(human, aim) : human.way ?? human.heading, seconds);
 		human.walking = true;
 		step(human, human.ran > Rules.breath ? Rules.tired : Rules.flee, world, seconds);
 	} else if (human.mood === 'calm') {

@@ -147,7 +147,7 @@ export function shoot(tongue: Tongue, game: Infection, me: Tongued, world: Tongu
 	const {human, via} = prey;
 	const feet = world.ground(human.x, human.z) ?? me.feet;
 	// stands frozen from now on
-	Object.assign(human, {held: 'tongue', walking: false, goal: null, heading: Math.atan2(me.x - human.x, me.z - human.z), y: feet});
+	Object.assign(human, {held: 'tongue', walking: false, goal: null, refuge: null, heading: Math.atan2(me.x - human.x, me.z - human.z), y: feet});
 	Object.assign(tongue, {
 		phase: 'out', time: 0, rest: Tuning.tongue.rest, human, via, from: {x: human.x, z: human.z, feet}, tip: getMouth(me, world.scale)
 	});

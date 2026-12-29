@@ -5,7 +5,7 @@ import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
 import gameHud from "~/app/gameHud";
-import type Cast from "../people/Cast";
+import type {default as Cast, Saddle} from "../people/Cast";
 import type WalkCollision from "~/app/controls/WalkCollision";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
@@ -28,6 +28,8 @@ export interface InfectionPlace {
 	getHeight(x: number, z: number): number | null;
 	/** Leaves a scooter or a car to be got into */
 	park(type: 'scooter' | 'car', x: number, z: number, heading: number): void;
+	/** The saddle the player is seen on from behind, or null */
+	getSaddle(): Saddle | null;
 	bleeding: Bleed[];
 	/** The furniture somebody fits in or under, in the houses that are open (#773) */
 	findSpots(): Spot[];
@@ -376,6 +378,13 @@ export default class InfectionGame {
 					cast?.playTurning(one);
 				}
 			}
+		}
+
+		const saddle = this.place.getSaddle();
+
+		// on a scooter it is the same one that walks (#787)
+		if (cast && saddle) {
+			cast.putRider(this.me, this.me.look, saddle, this.me.tint);
 		}
 
 		const {body} = controls;

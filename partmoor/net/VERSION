@@ -2,3 +2,4 @@ partmoor 0.24.0
 7df7e62f75ac8ec5b3e5f269789b5baac2df68ca
 board
 https://github.com/sunososobro-hub/partmoor (board.js is the module src/net/board.js, imported as a module so that the release picked at start never swaps it; do not edit)
+stats.js: src/net/stats.js of 9fa5f077a387740bea93af47fce4886a349e272f, a module like board.js

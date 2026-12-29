@@ -11,6 +11,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
 import type {Outdoor} from "~/app/three/outdoor";
 import createLightTable, {LightTable} from "~/app/three/lightTable";
+import {createFilm} from "~/app/three/film";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 /** Meters between the sun of the shadows and the camera */
@@ -43,6 +44,8 @@ export default class MapLight {
 	private readonly table: LightTable;
 	/** The numbers `table` was made with: new ones are a new object */
 	private tuned: object = null;
+	/** The colour grade (#520), read by the shader of the picture */
+	private readonly grade = createFilm();
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
@@ -60,7 +63,7 @@ export default class MapLight {
 		const params = new URLSearchParams(location.search);
 		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
-			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0',
+			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film,
 			naturalStars: params.get('naturalstars') !== '0'
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
@@ -82,6 +85,7 @@ export default class MapLight {
 		if (this.tuned !== Tuning.light) {
 			this.tuned = Tuning.light;
 			this.table.set(LightKeys, Tuning.light.moon);
+			this.grade.update();
 		}
 	}
 

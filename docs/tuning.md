@@ -121,9 +121,43 @@
 | `shadowNormalBias` | 影子法線偏移（#448）：越大雜紋越少，細的影子會變細、不見 | 0.05 | 0～1 |
 | `shadowFar` | 影子距離倍率（#448）：越大越遠還有影子，但近的影子變糊 | 1 | 0.25～3 |
 | `shadowSize` | 影子解析度倍率（#448）：越大邊緣越利、越吃顯示卡 | 1 | 0.25～2 |
+| `film` | 整張畫面的色調（#520，只有新引擎），四個數字見下面「色調 `film`」 | 見下 | 見下 |
 | `keys` | 太陽/天色表覆寫（#448）：`[{el, zenith:[r,g,b], horizon:[...], sun:[...], fill:[...]}]`。`zenith` 頭頂天色（舊名 `sky` 也收）、`horizon` 天邊、`sun` 太陽光、`fill` 陰影裡另外補的光。`el` 是太陽高度，要剛好是 45、20、8、2、-3、-8、-14 其中一個才生效；沒寫或寫壞的顏色用原本的。每個數字 0～10 | 無 | el -30～90 |
 
 `startMeals`、`startMoney` 只影響新遊戲。`/street/` 試玩頁不讀這份設定。
+
+### 色調 `film`
+
+寫在 `tuning.light` 裡的 `film`。只改想改的，其他用預設；`?engine=old` 不吃。例：`"film": {"saturation": 0.8}`。
+
+| 名字 | 做什麼 | 預設 | 範圍 |
+|---|---|---|---|
+| `saturation` | 顏色濃淡（0=黑白，大=鮮豔） | 1.04 | 0～2 |
+| `curve` | 對比：暗的更暗、亮的更亮（晚上自動收掉） | 0.2 | 0～1 |
+| `shadows` | 暗部偏色，`[紅, 綠, 藍]` 各乘多少（1=不偏） | [0.985, 0.995, 1.03] | 每個 0.5～1.5 |
+| `highlights` | 亮部偏色，同上 | [1.03, 1, 0.965] | 每個 0.5～1.5 |
+
+## 整套風格 `look`、`looks`（#520）
+
+在 `config.json` 最外層。`looks` 是一套一套的風格，每套只寫跟原本不同的 `light`（就是 `tuning.light`，含 `film`）和 `materials`；沒寫的沿用 `tuning.light`、`materials`。`look` 是線上用哪一套。`tuning.game`、`tuning.start` 和畫質分級不進風格。
+
+加一套：
+
+1. 在 `looks` 裡加一個名字，只寫要改的數字。名字和範圍照上面兩節的表。
+2. 網址加 `?look=名字` 試看（只有自己看得到，例：`https://tiecuo.pages.dev/?look=bodycam`）。
+3. 要換成全部玩家的預設，把 `"look"` 改成那個名字；換回來改成 `"default"`。
+
+`default` 是空的，畫面就是原本的樣子。名字不存在就用 `default`；某個數字亂填（不是數字、超出範圍）就用遊戲內建的預設值。`bodycam` 是範例：顏色淡、對比高、霧重一點、牆和地更髒。
+
+```json
+"looks": {
+	"default": {},
+	"dusty": {
+		"light": {"haze": 1.8, "film": {"saturation": 0.8, "highlights": [1.06, 1, 0.9]}},
+		"materials": {"house": {"grime": 1.8}}
+	}
+}
+```
 
 ## 富士山的雪 `tuning.fuji`（#694，只影響新引擎）
 

@@ -1,3 +1,4 @@
+import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";

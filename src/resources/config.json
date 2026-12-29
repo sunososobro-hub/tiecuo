@@ -2,6 +2,7 @@
 	"credit": {"name": "@alonsohsu", "url": "https://www.threads.com/@alonsohsu"},
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
+	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
 	"models": {
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
@@ -752,7 +753,6 @@
 		"studentManDead": {"file": "styles/taiwan/realistic/characters/people/student_man_dead.webp", "zh": "年輕男的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"grandpaDead": {"file": "styles/taiwan/realistic/characters/people/grandpa_dead.webp", "zh": "阿公的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
-		"titleSign": {"file": "tin_sign_title.webp", "zh": "《屍戰鬼島》招牌", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

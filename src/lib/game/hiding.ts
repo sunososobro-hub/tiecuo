@@ -1,9 +1,27 @@
-// The living who hide in the furniture of the houses (#773): under a bed, in a wardrobe, under a table. Whoever is the
-// first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
+// The living who hide in the furniture of the houses (#773, #815): under a bed, in a wardrobe, behind a shower curtain
+// (`Places`). Whoever is the first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
 // 自己寫 hiding：partmoor 沒有躲藏和翻找的零件；規則只有這個模式用
 import type {Human, Infection, InfectionWorld} from "./infection";
 
-export type SpotKind = 'bed' | 'wardrobe' | 'table';
+/**
+ * The list of hiding places (#815, used by #812): furniture of the rooms that an adult fits in or under.
+ * `model`: of the library. `ask`: the button. `out`: how far in front of the middle one stands after being pulled out, metres
+ */
+export const Places = {
+	bed: {model: 'double_bed', name: '床底', ask: '掀床單', out: 1.5},
+	wardrobe: {model: 'wardrobe', name: '衣櫃', ask: '開衣櫃', out: 1.0},
+	table: {model: 'round_table', name: '圓桌下', ask: '掀桌巾', out: 1.1},
+	buffet: {model: 'buffet_table', name: '長桌下', ask: '掀桌巾', out: 1.1},
+	shower: {model: 'shower_stall', name: '淋浴間', ask: '拉浴簾', out: 1.2},
+	cupboard: {model: 'kitchen_cupboard', name: '廚房下櫃', ask: '開櫥櫃', out: 0.9},
+	locker: {model: 'staff_locker', name: '置物櫃', ask: '開置物櫃', out: 0.85},
+	cage: {model: 'roll_cage', name: '籠車', ask: '開籠車', out: 1.0},
+	cart: {model: 'laundry_cart', name: '洗衣車', ask: '翻洗衣車', out: 1.0},
+	trunk: {model: 'prop_trunk', name: '大木箱', ask: '掀箱蓋', out: 0.95},
+	rack: {model: 'costume_rack', name: '衣架後', ask: '撥開衣服', out: 0.9}
+} as const;
+
+export type SpotKind = keyof typeof Places;
 
 /** A piece of furniture somebody fits in or under. Map units; `heading` as atan2(dx, dz) of its front */
 export interface Spot {
@@ -15,12 +33,16 @@ export interface Spot {
 }
 
 /** Which models of the library one hides in or under */
-export const SpotModels: Record<string, SpotKind> = {double_bed: 'bed', wardrobe: 'wardrobe', round_table: 'table'};
+export const SpotModels: Record<string, SpotKind> = Object.fromEntries(
+	(Object.keys(Places) as SpotKind[]).map(kind => [Places[kind].model, kind])
+);
 
 /** Metres and seconds */
 export const Hide = {
-	/** So many of the living hide at most */
-	most: 5,
+	/** Of the pieces in the open houses round about one in so many has somebody, never fewer than `fewest` or more than `most` */
+	share: 3,
+	fewest: 3,
+	most: 10,
 	/** Nobody slips into hiding this near the player, nor in sight nearer than `unseen` */
 	near: 9,
 	unseen: 25,
@@ -68,10 +90,10 @@ export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wai
 
 export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
 
-/** How far in front of the middle of the piece one stands after being pulled out, metres */
-export const Out: Record<SpotKind, number> = {bed: 1.5, wardrobe: 1.0, table: 1.1};
-
 const distance = (a: {x: number; z: number}, b: {x: number; z: number}): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** How many hide at once with this many pieces about */
+export const mostHidden = (pieces: number): number => Math.max(Hide.fewest, Math.min(Hide.most, Math.ceil(pieces / Hide.share)));
 
 /** Once a second one of the living who is not looked at slips into a free piece of furniture */
 export function slipAway(
@@ -80,7 +102,7 @@ export function slipAway(
 ): Hider | null {
 	hiding.wait -= seconds;
 
-	if (hiding.wait > 0 || hiding.hiders.length >= Hide.most) {
+	if (hiding.wait > 0 || hiding.hiders.length >= mostHidden(spots.length)) {
 		return null;
 	}
 
@@ -113,7 +135,7 @@ export function slipAway(
 
 /** Where one stands after being pulled out */
 const frontOf = ({kind, x, z, heading}: Spot, scale: number): {x: number; z: number} => (
-	{x: x + Math.sin(heading) * Out[kind] * scale, z: z + Math.cos(heading) * Out[kind] * scale}
+	{x: x + Math.sin(heading) * Places[kind].out * scale, z: z + Math.cos(heading) * Places[kind].out * scale}
 );
 
 /**
@@ -184,7 +206,7 @@ export function updateHiding(
 			}
 		} else if (hider.phase === 'dragged') {
 			const share = Math.min(1, hider.time / Hide.drag);
-			const far = Out[spot.kind] * scale * share;
+			const far = Places[spot.kind].out * scale * share;
 			const to = {x: spot.x + Math.sin(spot.heading) * far, z: spot.z + Math.cos(spot.heading) * far};
 			Object.assign(human, world.push(human, to.x, to.z, 0.2 * scale));
 

@@ -6,9 +6,11 @@ import HunterEyeView, {HuntSight} from "./HunterEye";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
+import InfectBoard from "./InfectBoard";
+import {toScore} from "../../../lib/game/infectionScore";
+import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
 import type {default as Cast, Saddle} from "../people/Cast";
-import type WalkCollision from "~/app/controls/WalkCollision";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
@@ -17,9 +19,9 @@ import {
 	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
-	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, readHunt, restoreIsland, Spread, stepIsland
+	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
 } from "../../../lib/game/island";
-import {playInfectNext} from "../../menu/menuState";
+import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
 import {HideBodyDistance} from "../../controls/thirdPerson";
@@ -46,8 +48,6 @@ const Finds = ['咬到了！他等一下會站起來，跟你一起追。', '逮
 /** A still picture instead of a body with bones, for the old engine */
 export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean, phase: number, x: number, y: number, z: number, heading: number, tall: number) => void;
 
-/** How high above the ground one looks and is seen, metres */
-const EyeLine = 1.4;
 /** Seconds the houses get before anybody is put among them */
 const HousesFirst = 4;
 /** Seconds between two writings of the game into the browser */
@@ -92,6 +92,8 @@ export default class InfectionGame {
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
 	private finds: number = 0;
+	private readonly board = new InfectBoard();
+	/** Waiting on the list before the page is left for a new game */
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
 	}};
@@ -109,6 +111,16 @@ export default class InfectionGame {
 		window.addEventListener('pagehide', () => this.save());
 		document.addEventListener('visibilitychange', () => document.hidden && this.save());
 
+		// back to the home page in the middle of a game (#801): what has been done so far goes on the list
+		let wasPaused = false;
+		Menu.listen(() => {
+			if (Menu.paused && !wasPaused && this.game && !this.game.isOver && !this.isLeaving) {
+				this.board.submit(this.score(), true);
+			}
+
+			wasPaused = Menu.paused;
+		});
+
 		window.addEventListener('mousedown', e => {
 			if (e.button === 0 && document.pointerLockElement) {
 				this.wantsBite = true;
@@ -118,9 +130,23 @@ export default class InfectionGame {
 
 	private scale: number = 1;
 
+	private score(): number {
+		return toScore(People - countLive(this.island) - this.game.humans.length, this.game.time);
+	}
+
 	/** A new game from the harbour */
-	private restart(): void {
+	private async restart(): Promise<void> {
+		if (this.isLeaving) {
+			return;
+		}
+
 		this.isLeaving = true;
+
+		if (this.game && !this.game.isOver) {
+			this.map.close();
+			await this.board.submit(this.score(), false);
+		}
+
 		this.island = null;
 		this.game = null;
 
@@ -143,6 +169,7 @@ export default class InfectionGame {
 			console.warn('No kept game', e);
 		}
 
+		this.board.begin(Boolean(saved));
 		this.island = saved ? restoreIsland(saved) : createIsland();
 		this.game = createInfection({x, z});
 		this.near = new Near(this.game, this.island, this.looks);
@@ -174,6 +201,7 @@ export default class InfectionGame {
 	private end(): void {
 		this.game.isOver = true;
 		this.result = {best: this.island.time, isNew: false};
+		this.board.submit(this.score(), false);
 
 		try {
 			const storage = getGameStorage();
@@ -228,27 +256,6 @@ export default class InfectionGame {
 		return best;
 	}
 
-	private createWorld(scale: number): InfectionWorld {
-		const {getHeight} = this.place;
-		const collision: WalkCollision = this.place.controls.collision;
-		const eye = (at: {x: number; z: number}): {x: number; y: number; z: number} => ({x: at.x, y: (getHeight(at.x, at.z) ?? 0) + EyeLine * scale, z: at.z});
-
-		return {
-			scale,
-			allows: (x, z): boolean => {
-				const ground = getHeight(x, z);
-
-				return ground !== null && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground);
-			},
-			push: (from, x, z, radius): {x: number; z: number} => {
-				const ground = getHeight(x, z);
-
-				return ground === null ? {x: from.x, z: from.z} : collision.pushOnFoot(from, x, z, ground, radius);
-			},
-			canSee: (from, to) => collision.isClear(eye(from), eye(to))
-		};
-	}
-
 	/** One step of the game. `isPlaying`: the player is on foot; without it everything waits */
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
@@ -273,7 +280,7 @@ export default class InfectionGame {
 
 		const {game, island, me} = this;
 		this.scale = scale;
-		const world = this.createWorld(scale);
+		const world = createWorld(this.place.controls.collision, this.place.getHeight, scale);
 		game.centre = {x, z};
 		this.age += seconds;
 

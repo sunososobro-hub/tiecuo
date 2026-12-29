@@ -1,0 +1,51 @@
+// The server of the zombie list (#801) on a real SQLite in memory: node tools/board-server.mjs (Node 22 and up)
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {build} from 'esbuild';
+
+const load = async (file) => {
+	const {outputFiles} = await build({entryPoints: [file], bundle: true, format: 'esm', write: false});
+	return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+};
+const {onRequest, config} = await load('functions/api/board.js');
+const {toScore} = await load('src/lib/game/infectionScore.ts');
+
+const sqlite = new DatabaseSync(':memory:');
+const exec = (sql, a) => sqlite.prepare(sql).all(Object.fromEntries([...sql.matchAll(/\?(\d+)/g)].map(m => ['?' + m[1], a[m[1] - 1]]))).map(r => ({...r}));
+const statement = (sql, a = []) => ({sql, a, bind: (...b) => statement(sql, b), run: async () => exec(sql, a), all: async () => ({results: exec(sql, a)})});
+const env = {BOARD: {prepare: statement, batch: async list => list.forEach(s => exec(s.sql, s.a))}};
+config.perMinute = 1000;
+
+const post = async (body) => {
+	const r = await onRequest({env, request: new Request('https://t.test/api/board', {method: 'POST', body: JSON.stringify({game: 'tiecuo-infect', ...body})})});
+	return {status: r.status, ...await r.json()};
+};
+const list = async () => (await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-infect')})).json();
+const player = n => String(n).repeat(32);
+/** A round begun so many seconds ago */
+const begun = async (ago) => {
+	const {run} = await post({do: 'run'});
+	exec(`UPDATE pm_run SET t0=t0-${ago * 1000} WHERE id='${run}'`, []);
+	return run;
+};
+const send = (run, n, infected, seconds, more = {}) => post({do: 'score', run, player: player(n), score: toScore(infected, seconds), ...more});
+
+assert.deepEqual(await list(), {top: [], total: 0});
+assert.equal((await send(await begun(10), 1, 50, 600)).status, 409, 'less time has passed than it says');
+assert.equal((await send(await begun(1e4), 1, 4316, 600)).status, 400, 'more than the island holds');
+assert.equal((await send(await begun(1e4), 1, 4315, 60)).status, 400, 'faster than it can be');
+const once = await begun(1e4);
+assert.equal((await send(once, 1, 100, 600)).rank, 1);
+assert.equal((await send(once, 1, 200, 600)).status, 409, 'sent twice');
+assert.equal((await send(await begun(1e4), 2, 100, 500)).rank, 1, 'same number, shorter time first');
+assert.equal((await send(await begun(1e4), 3, 100, 500)).rank, 2, 'a tie: the earlier one stays ahead');
+// taken up again days later
+const saved = await begun(3 * 86400);
+assert.equal((await send(saved, 4, 10, 100, {keep: true})).status, 200);
+assert.equal((await send(saved, 5, 4000, 900, {keep: true})).status, 409, 'the round is of one player');
+assert.equal((await send(saved, 4, 900, 800)).rank, 1);
+assert.equal((await list()).total, 4, 'one line a device');
+assert.equal((await post({do: 'name', player: player(4), name: '<img src=x>'})).me.name, '<img src=x', 'kept as text, cut at 10');
+assert.equal((await post({do: 'name', player: player(4), name: 'fuck'})).status, 400);
+assert.equal((await onRequest({env: {}, request: new Request('https://t.test/api/board?game=tiecuo-infect')})).status, 503, 'no database');
+console.log('board server: ok');

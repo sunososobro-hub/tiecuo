@@ -1,7 +1,8 @@
 import {bite, createInfection, InfectionWorld, populate, updateInfection} from "./infection";
-import {createHiding, Hide, reachable, search, slipAway, Spot, updateHiding} from "./hiding";
+import {createHiding, Hide, mostHidden, Places, reachable, search, slipAway, Spot, updateHiding} from "./hiding";
 import {createScreams, ScreamNames} from "./screams";
 import {createRandom} from "../../street/interior";
+import {Rooms} from "../../app/world/interiors/furnish";
 
 const world: InfectionWorld = {
 	scale: 1, allows: () => true, push: (_, x, z) => ({x, z}), canSee: () => true
@@ -68,8 +69,15 @@ describe('hiding', () => {
 			slipAway(hiding, game, spots, {x: 0, z: 0}, blind, 1);
 		}
 
-		expect(hiding.hiders.length).toBe(Hide.most);
+		expect(hiding.hiders.length).toBe(mostHidden(spots.length));
 		expect(slipAway(createHiding(), start(), [{...spot, x: 2}], {x: 0, z: 0}, blind, 1)).toBeNull();
+	});
+
+	test('more hide where there is more to hide in', () => {
+		expect([mostHidden(1), mostHidden(15), mostHidden(100)]).toEqual([Hide.fewest, 5, Hide.most]);
+		// every piece of the list is one the rooms are furnished with
+		const furnished = new Set(Object.values(Rooms).flatMap(([must, may]) => [...must, ...may]));
+		Object.values(Places).forEach(({model}) => expect(furnished).toContain(model));
 	});
 
 	test('does not scream the same twice in a row', () => {

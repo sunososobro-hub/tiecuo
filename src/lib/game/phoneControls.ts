@@ -57,6 +57,14 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
 	order.find(key => shown.includes(key)) ?? null
 );
 
+/**
+ * The buttons with a place of their own: the trigger, the push (#743), and for one of the dead the way down and the
+ * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
+ */
+export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | 'eye' | null => (
+	key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
+);
+
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */
 export const locksRun = (dx: number, dy: number, radius: number): boolean => (
 	-dy >= radius * 2.1 && Math.abs(dx) <= -dy * 0.5

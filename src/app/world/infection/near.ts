@@ -110,6 +110,23 @@ export default class Near {
 		return Math.hypot(free.x - at.x, free.z - at.z) > 0.05 * scale ? null : {at, cell};
 	}
 
+	/** One of the living at just this place (#860), out of the counts as any other; its cell may be empty, then another one gives */
+	public place(at: Point, look: number): Human | null {
+		const here = this.cellAt(at);
+		const from = here >= 0 && this.island.live[here] > 0 ? here : this.island.live.findIndex(n => n > 0);
+
+		if (here < 0 || from < 0) {
+			return null;
+		}
+
+		const one = createHuman(at, look, this.random);
+		this.island.live[from]--;
+		this.homes.set(one, here);
+		this.game.humans.push(one);
+
+		return one;
+	}
+
 	/** Room for one more of the living: the farthest of the dead goes back into the counts */
 	private makeRoom(me: Point, scale: number): boolean {
 		const {humans, turned} = this.game;

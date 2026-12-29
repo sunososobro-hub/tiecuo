@@ -180,7 +180,8 @@ export function runHome(hiding: Hiding, game: Infection, spots: Spot[], me: {x: 
 	}
 
 	for (const human of game.humans) {
-		if (human.held || human.refuge || human.mood !== 'flee') {
+		// the one of the first bite stays out in the open (#860)
+		if (human.easy || human.held || human.down || human.refuge || human.mood !== 'flee') {
 			continue;
 		}
 

@@ -5,12 +5,12 @@ const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 43
 const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
 	// one of the dead at a shut door with a wall to climb (#810)
-	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search', 'jump'],
+	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search', 'jump', 'leap'],
 	// the ears (#864): where there is no piece to search, they are beside the eye
-	ears: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'ear', 'jump'],
+	ears: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'ear', 'jump', 'leap'],
 	driving: ['wheel', 'leave', 'brake', 'gas'],
 	// one of the dead with somebody in reach of the tongue (#788), at a door with a wall to climb
-	tongue: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'search', 'jump']
+	tongue: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'search', 'jump', 'leap']
 };
 
 /** The top row of a car (#840) */

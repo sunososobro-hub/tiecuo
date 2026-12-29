@@ -13,7 +13,7 @@ import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
-const {compare, findGrowth, Allowed} = createRequire(import.meta.url)('./perfgate-compare.js');
+const {compare, findGrowth, findOverCap, Allowed} = createRequire(import.meta.url)('./perfgate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baseFile = path.join(root, 'tools/perfgate-base.json');
 const views = ['street=24.912878,121.143494,14,0,45', 'air=24.912380,121.144043,24,60,130', 'far=24.912131,121.144318,22,45,1500'];
@@ -24,7 +24,7 @@ if (onlyMemory && process.argv.includes('--update')) throw new Error('--update n
 
 const preview = (env, asked = []) => execFileSync('node', [path.join(root, 'tools/preview.mjs'), fs.mkdtempSync(path.join(os.tmpdir(), 'perfgate-')), ...asked], {
 	cwd: root, encoding: 'utf8', maxBuffer: 1e8, timeout: 900000,
-	env: {...process.env, NODRAW: '1', PROBE: path.join(root, 'tools/perfgate-probe.js'), TIME: '2026-12-26T04:00Z', ...env}
+	env: {...process.env, MESHMOOR: '', LIBRARY: '', NODRAW: '1', PROBE: path.join(root, 'tools/perfgate-probe.js'), TIME: '2026-12-26T04:00Z', ...env}
 });
 
 const now = {};
@@ -64,18 +64,28 @@ if (!onlyMemory) {
 }
 
 // The game of the home page as a phone plays it, on WebGPU as there: standing, then to and fro over the same ground (issue #786)
-const played = preview({
-	MENU: '1', MODE: '當殭屍', AT: '22.66045,121.47445', PHONE: '1', SIZE: '932x381', DPR: '2.6', ENGINE: 'three', MEMORY: '1', WAIT: '0',
-	PLAY: path.join(root, 'tools/memorygate.play.js'), STORE: '{"quality":{"statusValue":"3"}}'
-});
-const told = played.split('\n').find(l => l.startsWith('MEMORY '));
-if (!told) throw new Error(`memory: nothing measured\n${played.slice(-3000)}`);
-const memory = JSON.parse(told.slice(7));
-if (memory.engine !== 'WebGPU' || !memory.walks || memory.lost) throw new Error(`memory: not the game on WebGPU: ${told}`);
-if (memory.partmoor !== expected) throw new Error(`memory: the game ran partmoor ${memory.partmoor}, not ${expected}: the release does not load`);
+const playPhone = (script, env = {}) => {
+	const played = preview({
+		MENU: '1', MODE: '當殭屍', AT: '22.66045,121.47445', PHONE: '1', SIZE: '932x381', DPR: '2.6', ENGINE: 'three', MEMORY: '1', WAIT: '0',
+		PLAY: path.join(root, 'tools', script), STORE: '{"quality":{"statusValue":"3"}}', ...env
+	});
+	const told = played.split('\n').find(l => l.startsWith('MEMORY '));
+	if (!told) throw new Error(`memory: nothing measured (${script})\n${played.slice(-3000)}`);
+	console.log(told);
+	const memory = JSON.parse(told.slice(7));
+	if (memory.engine !== 'WebGPU' || memory.lost) throw new Error(`memory: not the game on WebGPU: ${told}`);
+	if (memory.partmoor !== expected) throw new Error(`memory: the game ran partmoor ${memory.partmoor}, not ${expected}: the release does not load`);
+	return memory;
+};
+const memory = playPhone('memorygate.play.js');
+if (!memory.walks) throw new Error('memory: the game did not get to the infected on foot');
 const most = kind => Math.max(...[memory.stand, ...memory.laps].map(one => one[kind]));
 now.memory = {texturesMB: most('textures'), geometryMB: most('geometry'), targetsMB: most('targets')};
-console.log(told);
+// The same with the models and textures of the live site, standing by people and houses (issue #883): held to the most only, not to the
+// base, as the library changes without this repository
+const online = playPhone('memorygate-online.play.js', {LIBRARY: '1', ...(process.env.MESHMOOR ? {MESHMOOR: process.env.MESHMOOR} : {})});
+// Nothing from the library, or a file of it missing, would measure the bundled copies and pass
+if (!online.came || online.failed.length || !online.visits) throw new Error(`memory: the online models were not measured: ${JSON.stringify(online)}`);
 
 console.log(JSON.stringify(now, null, '\t'));
 if (process.argv.includes('--update')) {
@@ -85,8 +95,10 @@ if (process.argv.includes('--update')) {
 	const worse = compare(onlyMemory ? {memory: base.memory} : base, now);
 	const growth = findGrowth(memory.laps);
 	if (growth) worse.push(growth);
+	const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);
+	worse.push(...[findOverCap('bundled', bundled), findOverCap('online', online.most)].filter(Boolean));
 	if (worse.length) {
-		console.log(`\nToo much (more than ${Allowed * 100}% over tools/perfgate-base.json, or growing):\n  ${worse.join('\n  ')}\nMake it cheaper, or raise the base (node tools/perfgate.mjs --update) and say why in the PR.`);
+		console.log(`\nToo much (more than ${Allowed * 100}% over tools/perfgate-base.json, growing, or over the most memory):\n  ${worse.join('\n  ')}\nMake it cheaper, or raise the base (node tools/perfgate.mjs --update) and say why in the PR.`);
 		process.exit(1);
 	}
 	console.log(`\nWithin ${Allowed * 100}% of the base.`);

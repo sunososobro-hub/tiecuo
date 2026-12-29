@@ -3,7 +3,7 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
-import {fillFineRing, fillRing, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
+import {fillFineRing, fillRing, fillWalls, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
 /** Corners of the finest ring from Mercator 0 to the edge of the world: they are the pixels of the height tiles of zoom 12 */
@@ -16,7 +16,8 @@ const RefillDelay = 250;
 
 /**
  * The height of the ground around the camera, one layer of a texture for each ring. Both the ground and what lies on it
- * read it. The first `FineRings` have the roads cut into the land, the others are those of `Terrain`
+ * read it. The first `FineRings` have the roads cut into the land, the others are those of `Terrain`. After all of them
+ * come the walls of the fine ones, see `fillWalls`
  */
 export default class GroundHeights {
 	public readonly texture: any;
@@ -28,6 +29,7 @@ export default class GroundHeights {
 	private tileCount: number = -1;
 	/** A road has been cut into the land of the fine rings since they were filled */
 	private hasNewEarthworks: boolean = false;
+	private readonly hasWalls: boolean[] = [];
 	private lastRefill: number = -Infinity;
 	private isEnabled: boolean = true;
 	private readonly scales: Map<number, number> = new Map();
@@ -38,7 +40,7 @@ export default class GroundHeights {
 		private readonly work: PartmoorBudget
 	) {
 		const ringCount = FineRings + landRingCount;
-		const data = new Float32Array(RingCorners ** 2 * 4 * ringCount);
+		const data = new Float32Array(RingCorners ** 2 * 4 * (ringCount + FineRings));
 
 		terrainSystem.terrainHeightProvider.earthworks.onChange = (x, z): void => {
 			const {origins: {[FineRings - 1]: origin}, cellSizes: {[FineRings - 1]: cell}} = this;
@@ -48,7 +50,7 @@ export default class GroundHeights {
 			this.hasNewEarthworks ||= isNear(x, origin.x) && isNear(z, origin.z);
 		};
 
-		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount);
+		this.texture = new THREE.DataArrayTexture(data, RingCorners, RingCorners, ringCount + FineRings);
 		this.texture.format = THREE.RGBAFormat;
 		this.texture.type = THREE.FloatType;
 		this.texture.minFilter = THREE.NearestFilter;
@@ -126,6 +128,7 @@ export default class GroundHeights {
 			const {earthworks} = this.terrainSystem.terrainHeightProvider;
 
 			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
+			this.fillWalls(ring, x, z);
 		} else {
 			const step = 2 ** (ring - FineRings);
 
@@ -134,6 +137,21 @@ export default class GroundHeights {
 
 		this.texture.addLayerUpdate(ring);
 		this.texture.needsUpdate = true;
+	}
+
+	/** Most places have none, and then nothing is sent to the graphics card */
+	private fillWalls(ring: number, x: number, z: number): void {
+		const layer = this.origins.length + ring;
+		const {earthworks} = this.terrainSystem.terrainHeightProvider;
+		const hasWalls = this.isEnabled && fillWalls(
+			this.texture.image.data, layer * RingCorners ** 2 * 4, ring, x, z, (cellX, cellZ) => earthworks.getWall(cellX, cellZ)
+		);
+
+		if (hasWalls || this.hasWalls[ring]) {
+			this.texture.addLayerUpdate(layer);
+		}
+
+		this.hasWalls[ring] = hasWalls;
 	}
 
 	/** The ring a tile lies on, as in `Terrain.getTileParams`; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */

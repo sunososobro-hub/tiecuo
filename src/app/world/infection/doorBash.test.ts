@@ -1,8 +1,9 @@
 import {describe, expect, it, jest} from "@jest/globals";
 import DoorBash from "./DoorBash";
-import {canBash, createDoorState, DoorHandle, LockedBashes} from "../interiors/doors";
+import {canBash, createDoorState, DoorHandle} from "../interiors/doors";
 import {createShutterState} from "../interiors/shutters";
 import {createTurned, createInfection} from "../../../lib/game/infection";
+import {woodBursts} from "../../../lib/game/woodBursts";
 
 const handle = (isLocked: boolean, isShutter: boolean = false): DoorHandle => ({
 	door: {
@@ -15,7 +16,7 @@ const handle = (isLocked: boolean, isShutter: boolean = false): DoorHandle => ({
 const create = (at: DoorHandle): {bash: DoorBash; sounds: jest.Mock} => {
 	const sounds = jest.fn();
 	const controls = {
-		collision: {findHandle: () => at}, personPosition: {x: 0, y: 0, z: -1}, feetHeight: 0, playDoorSound: sounds, playFight: jest.fn()
+		collision: {findHandle: () => at}, personPosition: {x: 0, y: 0, z: -1}, feetHeight: 0, playDoorSound: sounds, playFight: jest.fn(), playCue: jest.fn()
 	};
 
 	return {bash: new DoorBash(controls as any, () => 0), sounds};
@@ -24,45 +25,30 @@ const create = (at: DoorHandle): {bash: DoorBash; sounds: jest.Mock} => {
 const one = (z: number): ReturnType<typeof createTurned> => createTurned({x: 0, z}, 0, 0, 0, () => 0.5);
 
 describe('the dead at a shut door (#810)', () => {
-	it('open a locked one with the third blow and a free one with the first', () => {
-		for (const [isLocked, blows] of [[true, LockedBashes], [false, 1]] as [boolean, number][]) {
+	it('burst a locked one with the player\'s first blow, with wood flying', () => {
+		for (const isLocked of [true, false]) {
 			const at = handle(isLocked);
 			const {bash} = create(at);
-			const game = createInfection({x: 0, z: 0});
+			woodBursts.length = 0;
 
-			for (let i = 1; i <= blows; i++) {
-				expect(bash.find()).toBe(at);
-				expect(bash.hit(game, at, 1).isBroken).toBe(i === blows);
-				expect(at.door.state.isOpen).toBe(i === blows);
-				expect(at.door.state.rattle).toBeGreaterThan(0);
-			}
-
+			expect(bash.find()).toBe(at);
+			expect(bash.hit(at).isBroken).toBe(true);
+			expect(at.door.state.isOpen).toBe(true);
+			expect(woodBursts.length).toBe(1);
 			expect(bash.find()).toBeNull();
 		}
 	});
 
-	it('break a roll-up shutter so that it goes up', () => {
+	it('break a roll-up shutter so that it goes up, without wood', () => {
 		const at = handle(true, true);
 		const {bash, sounds} = create(at);
-		const game = createInfection({x: 0, z: 0});
-
-		for (let i = 0; i < LockedBashes; i++) {
-			bash.hit(game, at, 1);
-		}
+		woodBursts.length = 0;
+		bash.hit(at);
 
 		expect(at.door.shutter.isOpen).toBe(true);
 		expect(canBash(at)).toBe(false);
 		expect(sounds).toHaveBeenLastCalledWith('shutter_roll');
-	});
-
-	it('are helped by those who stand by the door', () => {
-		const at = handle(true);
-		const {bash} = create(at);
-		const game = createInfection({x: 0, z: 0});
-		game.turned.push(one(-1), one(-1.5), one(-30));
-
-		expect(bash.hit(game, at, 1).isBroken).toBe(true);
-		expect(game.turned[2].wait).toBe(0);
+		expect(woodBursts.length).toBe(0);
 	});
 
 	it('are hit by one of one\'s own that they hold up, and only then', () => {

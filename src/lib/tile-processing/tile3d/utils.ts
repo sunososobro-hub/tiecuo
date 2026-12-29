@@ -1,3 +1,4 @@
+import type {WallBuffers} from "~/lib/earthworks/coast";
 import MathUtils from "~/lib/math/MathUtils";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -70,6 +71,12 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 
 	if (buffers.earthworks) {
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
+
+		const {wallIndex, walls}: Partial<WallBuffers> = buffers.earthworks;
+
+		if (walls) {
+			transferables.push(wallIndex.buffer, walls.buffer);
+		}
 	}
 
 	if (buffers.projected.flowBuffer) {

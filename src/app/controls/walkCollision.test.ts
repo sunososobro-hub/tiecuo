@@ -209,4 +209,31 @@ describe('WalkCollision', () => {
 		expect(shore.findOutdoors(330, 300, ground, 0.4).x).toBeLessThanOrEqual(300.6);
 		expect(shore.isWet(9000, 0)).toBe(false);
 	});
+
+	it('stops everybody at the edge of a quay, where the water is deep at once (#780)', () => {
+		const sea: any = {
+			zIndex: 0, positionBuffer: new Float32Array([300, 0, -20, 300, 0, 640, 640, 0, 640, 300, 0, -20, 640, 0, 640, 640, 0, -20]),
+			normalBuffer: new Float32Array(18), uvBuffer: new Float32Array(12), textureIdBuffer: new Uint8Array(6)
+		};
+		const quay: CollisionTile = {
+			position: {x: 0, z: 0}, extrudedMesh: {positions: new Float32Array(0)}, instanceBuffers: new Map(),
+			water: getWaterMap([sea], (x, z) => x < 303 && z > 200)
+		};
+		const shore = new WalkCollision(() => [quay], 611.4962);
+		const go = (z: number): number => {
+			let at = {x: 295, z};
+
+			for (let i = 0; i < 100; i++) {
+				at = shore.pushOnFoot(at, at.x + 0.2, at.z, 0, 0.4);
+			}
+
+			return at.x;
+		};
+
+		expect(go(400)).toBeLessThan(300.7);
+		// from a beach one may wade out a little
+		expect(go(100)).toBeGreaterThan(301);
+		expect(shore.isDeep(300.9, 400)).toBe(true);
+		expect(shore.isDeep(300.9, 100)).toBe(false);
+	});
 });

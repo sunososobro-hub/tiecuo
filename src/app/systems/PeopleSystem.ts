@@ -2,6 +2,7 @@ import System from "../System";
 import {step} from "~/app/playStats";
 import startRecord from "~/app/startRecord";
 import SceneSystem from "./SceneSystem";
+import Vec3 from "~/lib/math/Vec3";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
@@ -84,7 +85,7 @@ import ThreatEdge from "../world/story/ThreatEdge";
 import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
-import InfectionGame from "../world/infection/InfectionGame";
+import InfectionGame, {InfectionPlace} from "../world/infection/InfectionGame";
 import DuelGame from "../world/duel/DuelGame";
 import session from "../duel/session";
 import type {HuntSight} from "../world/infection/HunterEye";
@@ -714,12 +715,24 @@ export default class PeopleSystem extends System {
 
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
 					},
+					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
+						const owned = this.systemManager.getSystem(RideSystem).driven;
+
+						return owned && {type: owned.vehicle.type, pose: owned.pose, spec: owned.spec};
+					},
 					bleeding: this.bleeding,
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
-					biteRival: this.duel?.bite
+					biteRival: this.duel?.bite,
+					project: (px, py, pz): {x: number; y: number} | null => {
+						const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
+						// the scene is moved so that the camera stays near the middle
+						const at = Vec3.project(new Vec3(px + wrapper.position.x, py, pz + wrapper.position.z), camera);
+
+						return at.z > 1 ? null : {x: (at.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - at.y * 0.5) * window.innerHeight};
+					}
 				}, DeadLooks);
 			}
 			// not waited for: the streets fill while it loads

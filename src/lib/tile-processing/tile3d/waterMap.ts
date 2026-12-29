@@ -37,9 +37,14 @@ function fillTriangle(p: Float32Array, at: number, paint: (cell: number, b: numb
 	}
 }
 
-/** @param projected all that lies on the ground of the tile. @returns null where there is no water */
+/**
+ * @param projected all that lies on the ground of the tile
+ * @param isBelowWall where the water is deep right from its edge, at a quay (#780). Comes as a second map behind the first
+ * @returns null where there is no water
+ */
 export default function getWaterMap(
-	projected: Pick<Tile3DProjectedGeometry, 'zIndex' | 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer'>[]
+	projected: Pick<Tile3DProjectedGeometry, 'zIndex' | 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer'>[],
+	isBelowWall: (x: number, z: number) => boolean = null
 ): Uint8Array | null {
 	const isWater = (id: number): boolean => id === ProjectedTextures.Water || id === ProjectedTextures.Shore;
 
@@ -78,13 +83,17 @@ export default function getWaterMap(
 		}
 	}
 
-	const bits = new Uint8Array(wet.length / 8);
+	const bits = new Uint8Array(wet.length / 8 * (isBelowWall ? 2 : 1));
 	let isDry = true;
 
 	for (let i = 0; i < wet.length; i++) {
 		if (wet[i]) {
 			bits[i >> 3] |= 1 << (i & 7);
 			isDry = false;
+
+			if (isBelowWall?.((Math.floor(i / WaterCells) + 0.5) * Cell, (i % WaterCells + 0.5) * Cell)) {
+				bits[(wet.length + i) >> 3] |= 1 << (i & 7);
+			}
 		}
 	}
 
@@ -92,8 +101,13 @@ export default function getWaterMap(
 }
 
 /** Whether water is seen at a place of the tile, in its coordinates (x north, z east) */
-export function readWaterMap(map: Uint8Array, x: number, z: number): boolean {
-	const cell = Math.min(WaterCells - 1, Math.max(0, Math.floor(x / Cell))) * WaterCells +
+export const readWaterMap = (map: Uint8Array, x: number, z: number): boolean => readMap(map, 0, x, z);
+
+/** Whether that water lies below a wall, so that nobody can wade there */
+export const readWallWater = (map: Uint8Array, x: number, z: number): boolean => readMap(map, WaterCells * WaterCells, x, z);
+
+function readMap(map: Uint8Array, start: number, x: number, z: number): boolean {
+	const cell = start + Math.min(WaterCells - 1, Math.max(0, Math.floor(x / Cell))) * WaterCells +
 		Math.min(WaterCells - 1, Math.max(0, Math.floor(z / Cell)));
 
 	return (map[cell >> 3] & 1 << (cell & 7)) !== 0;

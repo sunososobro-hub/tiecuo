@@ -7,7 +7,7 @@ import HandPose from "../world/hands/handPose";
 import getHandModel, {splitModel} from "../world/hands/handModel";
 import parseGLB from "../objects/models/parseGLB";
 import PeopleSystem from "./PeopleSystem";
-import getHeldPose, {HandFiles, HandShape, HeldFiles} from "../world/hands/heldWeapon";
+import getHeldPose, {HandFiles, HandShape, HeldFiles, getMounts, setMounts} from "../world/hands/heldWeapon";
 import {ArmKind} from "../../lib/game/arms";
 import {isAutomatic, isGun} from "../../lib/game/fight";
 import {RunSpeed} from "../controls/walkSpeed";
@@ -132,16 +132,19 @@ export default class HandsSystem extends System {
 	}
 
 	private async loadWeapon(arm: ArmKind): Promise<void> {
-		const {file, roughness} = HeldFiles[arm];
+		const {file, code} = HeldFiles[arm];
 		const weapon = parseGLB(await ModelLibrary.loadRemote(file));
 
-		for (const {start, count, image} of weapon.parts) {
+		// the mounts travel inside the model; its line in the config can say otherwise (#525)
+		setMounts(arm, {...weapon.sockets, ...ModelLibrary.getSockets(code)});
+
+		for (const {start, count, image, material: {roughness}} of weapon.parts) {
 			const picture = image ?
 				await createImageBitmap(new Blob([image.bytes], {type: image.type}), {premultiplyAlpha: 'none'}) :
 				await HandsSystem.createWhite();
 
 			const model = getHandModel(weapon, start, count, 1);
-			const {magazine} = HeldFiles[arm];
+			const {magazine} = getMounts(arm);
 
 			if (!magazine) {
 				this.addPart(model, picture, {side: 1, arm, roughness});

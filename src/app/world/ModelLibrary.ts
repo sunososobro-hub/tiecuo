@@ -166,7 +166,7 @@ export default new class ModelLibrary {
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
 	public getSockets(name: string): Record<string, number[][]> {
-		return this.swappedShape[name]?.sockets ?? Models[name].sockets ?? {};
+		return this.swappedShape[name]?.sockets ?? Models[name]?.sockets ?? {};
 	}
 
 	private async loadFile(file: LibraryFile, name: string): Promise<GLBGeometry> {

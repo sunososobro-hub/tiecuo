@@ -7,6 +7,8 @@ import PBFTileDecoder from "~/lib/tile-processing/vector/providers/pbf/PBFTileDe
 import {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 import {getPlaces, Place} from "~/lib/game/survival";
+import {getRadar, onRadar, Point} from "~/lib/game/radar";
+import MathUtils from "~/lib/math/MathUtils";
 import styles from './Minimap.scss';
 
 const proto = require('~/lib/tile-processing/vector/providers/pbf/vector_tile.js').Tile;
@@ -87,7 +89,12 @@ const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	// #380: the map is away until asked for (N); at home nobody needs it
-	const [shown, setShown] = useState<boolean>(false);
+	const [asked, setShown] = useState<boolean>(false);
+	// #807: while playing the first of the dead it is always there, with everybody near on it
+	const [isHunt, setHunt] = useState<boolean>(false);
+	const shown = asked || isHunt;
+
+	useEffect(() => onRadar(setHunt), []);
 
 	useEffect(() => {
 		const toggle = (e: KeyboardEvent): void => {
@@ -210,7 +217,10 @@ const Minimap: React.FC = () => {
 			const far = new Map<Place['kind'], {dx: number; dy: number; distance: number}>();
 			const seen = new Set<Place['kind']>();
 
-			for (const place of getPlaces()) {
+			const radar = getRadar();
+
+			// where food and guns are is nothing to the dead
+			for (const place of radar ? [] : getPlaces()) {
 				const at = toTile(place.lat, place.lon);
 				const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
 				const distance = Math.hypot(dx, dy);
@@ -227,6 +237,29 @@ const Minimap: React.FC = () => {
 				if (!seen.has(kind)) {
 					mark(dx / distance * rim, dy / distance * rim, Marks[kind].letter, Marks[kind].color);
 				}
+			}
+
+			if (radar) {
+				const dot = ({x, z}: Point, color: string, isDead: boolean): void => {
+					const {lat, lon} = MathUtils.meters2degrees(x, z);
+					const at = toTile(lat, lon);
+					const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
+
+					if (Math.hypot(dx, dy) > GroundRadius - 8) {
+						return;
+					}
+
+					context.fillStyle = color;
+					context.strokeStyle = isDead ? '#000' : 'rgba(0, 0, 0, 0.35)';
+					context.lineWidth = isDead ? 5 : 2;
+					context.beginPath();
+					context.arc(Size / 2 + dx, Size / 2 + dy, 9, 0, Math.PI * 2);
+					context.stroke();
+					context.fill();
+				};
+
+				radar.living.forEach(one => dot(one, '#5ee07a', false));
+				radar.dead.forEach(one => dot(one, '#ff4b3a', true));
 			}
 
 			// The directions turn with the view, on their own ring; north stands out
@@ -287,13 +320,13 @@ const Minimap: React.FC = () => {
 
 	return <canvas
 		ref={canvas}
-		className={styles.minimap}
+		className={isHunt ? `${styles.minimap} ${styles.hunt}` : styles.minimap}
 		width={Size}
 		height={Size}
 		role='button'
-		aria-label='回正北'
-		title='回正北'
-		onClick={actions.lookAtNorth}
+		aria-label={isHunt ? '全島地圖' : '回正北'}
+		title={isHunt ? '全島地圖（M）' : '回正北'}
+		onClick={isHunt ? (): void => getRadar()?.open() : actions.lookAtNorth}
 	/>;
 }
 

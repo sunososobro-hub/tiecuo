@@ -37,8 +37,9 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		display: none;
 	}
 
-	// two thumbs for walking, four buttons for driving
-	&:not([data-mode='drive']) .button.spot,
+	// two thumbs for walking; a slider, two pedals and the top row for driving
+	&:not([data-mode='drive']) .pad,
+	&:not([data-mode='drive']) .bar,
 	&:not([data-mode='walk']) .stick {
 		display: none;
 	}
@@ -71,10 +72,85 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		height: 52%;
 	}
 
-	// a thumb slides from one pedal to the other: `on` says where it is
-	&:active:not([data-phone='gas'], [data-phone='brake']), &.on {
+	&:active {
 		background: rgba(179, 38, 30, 0.72);
 	}
+}
+
+// the car's controls (lib/drivepad): their places and shapes; PhoneAspect in phoneControls.ts says the same
+.pad {
+	z-index: 21;
+
+	&[data-phone='wheel'] {
+		width: calc(3 * clamp(var(--min), #{$down} * var(--size), var(--max)));
+	}
+
+	&[data-phone='gas'],
+	&[data-phone='brake'] {
+		width: calc(0.6 * clamp(var(--min), #{$down} * var(--size), var(--max)));
+	}
+}
+
+// the top row while driving: the middle of the picture is left to the road
+.bar {
+	position: fixed;
+	z-index: 5;
+	top: calc(8px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	padding: 5px 14px;
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #e8e0d0;
+	font: 14px/1.4 sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translateX(-50%);
+
+	b {
+		min-width: 2ch;
+		font-size: 20px;
+		text-align: right;
+	}
+
+	small {
+		font-size: 11px;
+		opacity: 0.75;
+	}
+
+	span, em {
+		margin-left: 6px;
+	}
+
+	em {
+		color: #ff8a5c;
+		font-style: normal;
+		font-weight: 700;
+	}
+}
+
+// a narrow phone: keep clear of the day beside the kills and of the round buttons
+@media (max-width: 700px) {
+	.bar {
+		gap: 4px;
+		padding: 4px 8px;
+		font-size: 12px;
+
+		b {
+			font-size: 17px;
+		}
+
+		span, em {
+			margin-left: 3px;
+		}
+	}
+}
+
+// the line at the bottom says the same (RideSystem)
+:global(html.phone-hud [data-ride]) {
+	display: none;
 }
 
 // the row beside the gear (NavPanel.scss)

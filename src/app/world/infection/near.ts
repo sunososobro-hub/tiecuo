@@ -156,7 +156,11 @@ export default class Near {
 			const found = this.find(me, world);
 
 			if (found && island.dead[found.cell] > 0) {
-				const one = createTurned(found.at, look(), this.random() * Math.PI * 2, 0, this.random);
+				// not the clothes of one who is here already (#820)
+				const worn = new Set(game.turned.map(other => other.look));
+				const unworn = Array.from({length: this.looks}, (_, i) => i).filter(i => !worn.has(i));
+				const own = unworn.length > 0 ? unworn[Math.floor(this.random() * unworn.length) % unworn.length] : look();
+				const one = createTurned(found.at, own, this.random() * Math.PI * 2, 0, this.random);
 				island.dead[found.cell]--;
 				this.homes.set(one, found.cell);
 				game.turned.push(one);

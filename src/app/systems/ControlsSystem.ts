@@ -11,7 +11,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
-import type {DriveInput} from "~/lib/game/phoneControls";
+import type {DriveInput} from "~/lib/drivepad/drivepad";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
@@ -675,6 +675,14 @@ export default class ControlsSystem extends System {
 	/** The left thumb is on the picture, or its run goes on by itself */
 	public get isStickUsed(): boolean {
 		return this.freeNavigator?.isStickUsed ?? false;
+	}
+
+	public get isPushing(): boolean {
+		return this.freeNavigator?.isPushing ?? false;
+	}
+
+	public nudgeTo(x: number, z: number): void {
+		this.freeNavigator?.nudgeTo(x, z);
 	}
 
 	public get isCrouchToggled(): boolean {

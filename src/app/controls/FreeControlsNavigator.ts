@@ -56,6 +56,8 @@ const MaxDropDistance = 20000;
 const BodyRadius = 0.4;
 // Room around the third person camera
 const CameraRadius = 0.2;
+/** How near a wall the line from the eyes to the camera may pass, in a house */
+const SightRadius = 0.07;
 /** How fast the camera goes down behind somebody who starts up the stairs, per second */
 const ClimbRate = 4;
 // Waking up at home: a moment for the houses around to be opened, then farther places are tried
@@ -756,6 +758,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.climb = MathUtils.lerp(this.climb, climb, 1 - Math.exp(-ClimbRate * deltaTime));
 
 		const isBlockedInside = this.collision.getIndoorView(eye.x, eye.z, eye.y, CameraRadius);
+		const isCutInside = isBlockedInside && this.collision.getIndoorView(eye.x, eye.z, eye.y, SightRadius);
 		// the camera goes no farther than this from the eyes, with its shoulder
 		const around = isBlockedInside ? null : this.collision.lookAround(eye.x, eye.z, feet, BoomOutdoors + 0.5, CameraRadius);
 		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
@@ -772,7 +775,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			}
 
 			return around.isInWay(x, z);
-		}), (ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb);
+		}), (ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb, isCutInside);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;

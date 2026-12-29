@@ -153,7 +153,7 @@ export default class InfectionGame {
 	private scale: number = 1;
 
 	private score(): number {
-		return toScore(People - countLive(this.island) - this.game.humans.length, this.game.time);
+		return toScore(this.game.mine, this.game.time);
 	}
 
 	/** A new game from the harbour */
@@ -195,6 +195,7 @@ export default class InfectionGame {
 		this.board.begin(Boolean(saved));
 		this.island = saved ? restoreIsland(saved) : createIsland();
 		this.game = createInfection({x, z});
+		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
@@ -215,7 +216,7 @@ export default class InfectionGame {
 		}
 
 		try {
-			getGameStorage().setItem(HuntKey, JSON.stringify({version: 1, ...this.near.count(), time: this.island.time, lat, lon}));
+			getGameStorage().setItem(HuntKey, JSON.stringify({version: 1, ...this.near.count(), time: this.island.time, mine: this.game.mine, lat, lon}));
 		} catch (e) {
 			console.warn('The game cannot be kept', e);
 		}
@@ -450,6 +451,7 @@ export default class InfectionGame {
 		}
 
 		if (isMine) {
+			this.game.mine++;
 			step('bite');
 			this.cried = this.island.time;
 			// a shove of the view and a jolt, both over before they are in the way

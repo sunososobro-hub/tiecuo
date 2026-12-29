@@ -67,6 +67,7 @@ import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
 import {device, DeviceNames} from "~/app/device";
 import startRecord from "~/app/startRecord";
+import lossRecord from "~/app/lossRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
@@ -281,6 +282,7 @@ export default class ThreeRenderSystem extends System {
 		this.renderer.onError = (info: any): void => {
 			onError.call(this.renderer, info);
 			startRecord.noteError(info);
+			lossRecord.noteError(info);
 
 			if (isStarting()) {
 				giveUp(info);
@@ -350,6 +352,7 @@ export default class ThreeRenderSystem extends System {
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
 		timing.renderer = this.renderer;
+		lossRecord.watch(this.renderer);
 		this.gpuClock = new GpuClock(this.renderer);
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);

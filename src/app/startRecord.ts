@@ -108,6 +108,11 @@ class StartRecord {
 		return this.now.fails;
 	}
 
+	/** In the game, of this start */
+	public get seconds(): number {
+		return this.now.seconds;
+	}
+
 	private watch(): void {
 		// closed while nobody looks is nothing special
 		document.addEventListener('visibilitychange', () => this.write());

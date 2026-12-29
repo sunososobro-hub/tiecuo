@@ -5,12 +5,17 @@ import HandsSystem from "~/app/systems/HandsSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import FrameMeter from "~/app/FrameMeter";
-import {describeTiming} from "~/app/three/timing";
+import timing, {describeTiming} from "~/app/three/timing";
+import lossRecord from "~/app/lossRecord";
+import Menu from "~/app/menu/menuState";
+import type {GameMode} from "~/lib/game/mode";
 import {isGun} from "~/lib/game/fight";
 import {zombieLoad} from "~/lib/game/zombieLoad";
 
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
+
+const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '療育'};
 
 /** What the new engine tells; the old one has none of it */
 interface Engine extends System {
@@ -56,9 +61,12 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 		];
 	});
 
-	FrameMeter.describe(() => {
+	const getQuality = (): string => {
 		const name = (getEngine() as Engine)?.quality?.level.name;
 
 		return name ? `畫質${name}` : '';
-	});
+	};
+
+	FrameMeter.describe(getQuality);
+	lossRecord.describe(() => [ModeNames[Menu.mode], getAction(), getQuality()].filter(Boolean), () => timing.text());
 }

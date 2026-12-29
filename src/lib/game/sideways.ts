@@ -55,6 +55,17 @@ export async function leaveFullscreen(page: FullPage): Promise<void> {
 	}
 }
 
+/** Where the address bar can be got rid of and is still there (#799). Phones only, and not one opened from the home screen */
+export const isFullscreenMissing = (page: FullPage, isPhone: boolean, isInstalled: boolean): boolean => (
+	isPhone && !isInstalled && canFullscreen(page) && !isFullscreen(page)
+);
+
+/** Whether this tap goes into the full screen: not on a link, and not after the player left it by the button */
+export const isTapToEnter = (
+	page: FullPage,
+	{isPhone, isInstalled, hasLeft, isLink}: {isPhone: boolean; isInstalled: boolean; hasLeft: boolean; isLink: boolean}
+): boolean => !hasLeft && !isLink && isFullscreenMissing(page, isPhone, isInstalled);
+
 async function lockSideways(screen: TurnableScreen): Promise<boolean> {
 	try {
 		if (!screen.orientation?.lock) {

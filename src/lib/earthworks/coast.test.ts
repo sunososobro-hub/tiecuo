@@ -1,8 +1,11 @@
 import Coast, {BedDepth, CoastSource, QuayTop} from "./coast";
 import {CellSize, LevelSquares, TileCells} from "./grid";
+import Earthworks from "./Earthworks";
+import EarthworksMap from "./EarthworksMap";
 import SeaShare, {Rings} from "./seaShare";
+import {fillFineRing, fillWalls, RingCorners} from "~/app/three/ringGrid";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
-import levelSea, {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
+import levelSea, {reachWalls, SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 const Size = CellSize * TileCells;
@@ -15,7 +18,7 @@ const basin = box(shoreAt - 60, 200, shoreAt + 120, 330);
 const sea: Rings = [[
 	[-Size, -Size], [shoreAt, -Size], [shoreAt, 200], [shoreAt + 120, 200], [shoreAt + 120, 330], [shoreAt, 330], [shoreAt, 2 * Size], [-Size, 2 * Size]
 ]];
-const hill = (x: number): number => Math.max(0, x - 180) * 0.03 * scale;
+const hill = (x: number): number => Math.max(0, x - 180) * 0.025 * scale;
 const make = (change: Partial<CoastSource> = {}): Coast => Coast.create({
 	water: sea, basins: [basin], ports: [], decks: [], getNatural: hill, scale, ...change
 });
@@ -101,6 +104,14 @@ test('ponds, streams and lakes in the hills stay as they are', () => {
 	expect(lake.getHeight(shoreAt + 5, 40)).toBe(748 * scale);
 });
 
+test('no quay is cut into a hill', () => {
+	const steep = (x: number): number => Math.max(0, x - 340) * 0.6 * scale;
+	const coast = make({getNatural: steep});
+
+	expect(coast.getHeight(372, 260)).toBeLessThan(6 * scale);
+	expect(coast.getHeight(395, 260)).toBeCloseTo(steep(395), 5);
+});
+
 test('two tiles find the same ground where they meet', () => {
 	const west = make({basins: [box(shoreAt - 60, 560, shoreAt + 90, 700)], water: [[
 		[-Size, -Size], [shoreAt, -Size], [shoreAt, 560], [shoreAt + 90, 560], [shoreAt + 90, 700], [shoreAt, 700], [shoreAt, 2 * Size], [-Size, 2 * Size]
@@ -118,11 +129,12 @@ test('two tiles find the same ground where they meet', () => {
 			expect(west.hasCell(cell, TileCells)).toBe(east.hasCell(cell, 0));
 
 			if (west.hasCell(cell, TileCells)) {
-				west.getLevel(cell, TileCells, level).slice(0, LevelSquares[level]).forEach(({change, mark}, i) => {
+				west.getLevel(cell, TileCells, level).slice(0, LevelSquares[level]).forEach(({change, drop, toWall}, i) => {
 					const other = east.getLevel(cell, 0, level)[i];
 
 					expect(change).toBeCloseTo(other.change, 3);
-					expect(mark).toBeCloseTo(other.mark, 3);
+					expect(drop).toBeCloseTo(other.drop, 3);
+					expect(toWall[0]).toBeCloseTo(other.toWall[0], 2);
 				});
 			}
 		}
@@ -181,6 +193,19 @@ test('the sea is laid level, a pond stays on the ground', () => {
 	expect([1, 4, 7].map(i => here.positionBuffer[i])).toEqual([SeaLevelFlag, SeaLevelFlag, SeaLevelFlag]);
 	expect(here.normalBuffer[0]).toBe(0);
 	expect([1, 4, 7].map(i => pond.positionBuffer[i])).toEqual([0, 0, 0]);
+
+	// two meters behind the wall of the basin, and two meters up a beach
+	const [wall, beach] = [water([300, 0, 332, 320, 0, 332, 320, 0, 326]), water([252, 0, 40, 252, 0, 60, 246, 0, 50])];
+
+	for (const {uvBuffer, textureIdBuffer} of [wall, beach]) {
+		textureIdBuffer.fill(ProjectedTextures.Shore);
+		uvBuffer.set([-2, 0, -2, 0, 4, 0]);
+	}
+
+	levelSea([wall, beach], coast);
+	reachWalls([wall, beach], coast);
+	expect([0, 2, 4].map(i => wall.uvBuffer[i] > 0)).toEqual([true, true, true]);
+	expect([0, 2, 4].map(i => beach.uvBuffer[i] > 0)).toEqual([false, false, true]);
 });
 
 test('a channel belongs to the sea for some hundred meters, then less and less', () => {
@@ -191,4 +216,69 @@ test('a channel belongs to the sea for some hundred meters, then less and less',
 
 	expect(values).toEqual([...values].sort((a, b) => b - a));
 	expect(values[4]).toBe(0);
+});
+
+test('the drawn ground has a wall where the water begins: no corner of the land out on it, none of the water on the land', () => {
+	const coast = make();
+	let count = 0;
+
+	for (const level of [0, 1, 2]) {
+		const size = CellSize / LevelSquares[level];
+
+		for (let cell = 6; cell < 11; cell++) {
+			for (const [i, {change, drop, toWall}] of coast.getLevel(cell, 8, level).entries()) {
+				const x = cell * CellSize + i % LevelSquares[level] * size;
+				const z = 8 * CellSize + Math.floor(i / LevelSquares[level]) * size;
+				const height = hill(x) + change + drop;
+
+				if (x > 265 && (toWall[0] !== 0 || toWall[1] !== 0)) {
+					// both sides end a little behind the edge of the basin
+					expect(Math.hypot(Math.max(0, z + toWall[1] - 330), Math.max(0, x + toWall[0] - 370))).toBeCloseTo(0.3 * scale, 1);
+					count++;
+				}
+
+				if (x > 395) {
+					continue;
+				}
+
+				expect(height).toBeCloseTo((coast.isWater(x, z) ? -BedDepth : QuayTop) * scale, 1);
+			}
+		}
+	}
+
+	expect(count).toBeGreaterThan(40);
+});
+
+test('nobody wades beside a wall', () => {
+	const coast = make();
+
+	expect(coast.isBelowWall(300, 329)).toBe(true);
+	expect(coast.isBelowWall(300, 331)).toBe(false);
+	expect(coast.isBelowWall(shoreAt - 1, 40)).toBe(false);
+});
+
+test('the drawn ground stays below the water, also where a ring takes the shape of the next one', () => {
+	const coast = make();
+	const works = new EarthworksMap();
+
+	works.add(new Earthworks([], hill, coast).getBuffers(), 0, 0);
+
+	for (const level of [0, 1]) {
+		const [originX, originZ] = [300, 300].map(v => Math.round(v / CellSize * LevelSquares[level]) - 64 >> 1 << 1);
+		const [shape, walls] = [new Float32Array(RingCorners ** 2 * 4), new Float32Array(RingCorners ** 2 * 4)];
+
+		fillFineRing(shape, 0, level, originX, originZ, (x, z) => hill(x * CellSize), (x, z) => works.getBlock(x, z));
+		expect(fillWalls(walls, 0, level, originX, originZ, (x, z) => works.getWall(x, z))).toBe(true);
+
+		for (let i = 0; i < RingCorners ** 2; i++) {
+			const x = (originX + i % RingCorners) * CellSize / LevelSquares[level];
+			const z = (originZ + Math.floor(i / RingCorners)) * CellSize / LevelSquares[level];
+
+			// In the basin, further from its edge than one square of the next ring
+			if (x > 255 && x < 355 && z > 215 && z < 315) {
+				expect(shape[i * 4] + walls[i * 4 + 2]).toBeLessThan(0);
+				expect(shape[i * 4 + 1] + walls[i * 4 + 3]).toBeLessThan(0);
+			}
+		}
+	}
 });

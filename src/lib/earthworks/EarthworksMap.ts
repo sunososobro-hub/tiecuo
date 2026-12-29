@@ -1,4 +1,5 @@
 import {EarthworksBuffers, IndexSide} from "~/lib/earthworks/Earthworks";
+import type {WallBuffers} from "~/lib/earthworks/coast";
 import {BlockCorners, CellSize, getCornerWeights, LevelSquares, TileCells} from "~/lib/earthworks/grid";
 
 /** Cells from Mercator 0 to the edge of the world */
@@ -12,6 +13,8 @@ interface Block {
 
 interface Cell {
 	pieces: Block[];
+	/** Of the walls in it, see `WallBuffers` */
+	wall?: {data: Int16Array; at: number};
 	/** All of them as one; made when somebody asks for it */
 	whole: Block | null;
 }
@@ -26,23 +29,36 @@ export default class EarthworksMap {
 	public onChange: (x: number, z: number) => void = () => null;
 
 	/** @param cellX number of the south-west cell of the tile */
-	public add({index, blocks}: EarthworksBuffers, cellX: number, cellZ: number): void {
+	public add({index, blocks, wallIndex, walls}: EarthworksBuffers & Partial<WallBuffers>, cellX: number, cellZ: number): void {
 		this.forBlocks(index, cellX, cellZ, (key, block) => {
 			this.setPieces(key, [...this.cells.get(key)?.pieces ?? [], {data: blocks, at: block * BlockCorners * 2}]);
 		});
+
+		if (wallIndex) {
+			this.forBlocks(wallIndex, cellX, cellZ, (key, block) => {
+				this.cells.get(key).wall ??= {data: walls, at: block * BlockCorners * 3};
+			});
+		}
+
 		this.onChange(cellX * CellSize, cellZ * CellSize);
 	}
 
-	public remove({index, blocks}: EarthworksBuffers, cellX: number, cellZ: number): void {
+	public remove({index, blocks, walls}: EarthworksBuffers & Partial<WallBuffers>, cellX: number, cellZ: number): void {
 		this.forBlocks(index, cellX, cellZ, key => {
-			this.setPieces(key, this.cells.get(key)?.pieces.filter(({data}) => data !== blocks) ?? []);
+			const cell = this.cells.get(key);
+
+			if (cell?.wall?.data === walls) {
+				cell.wall = undefined;
+			}
+
+			this.setPieces(key, cell?.pieces.filter(({data}) => data !== blocks) ?? []);
 		});
 		this.onChange(cellX * CellSize, cellZ * CellSize);
 	}
 
 	private setPieces(key: number, pieces: Block[]): void {
 		if (pieces.length > 0) {
-			this.cells.set(key, {pieces, whole: pieces.length === 1 ? pieces[0] : null});
+			this.cells.set(key, {pieces, whole: pieces.length === 1 ? pieces[0] : null, wall: this.cells.get(key)?.wall});
 		} else {
 			this.cells.delete(key);
 		}
@@ -63,6 +79,11 @@ export default class EarthworksMap {
 		cell.whole ??= merge(cell.pieces);
 
 		return cell.whole;
+	}
+
+	/** Where the ground of a cell is drawn up to a wall, laid out as the blocks but with three numbers for each corner */
+	public getWall(cellX: number, cellZ: number): {data: Int16Array; at: number} | undefined {
+		return this.cells.get(getKey(cellX, cellZ))?.wall;
 	}
 
 	/** Meters up or down at a place, on the finest grid */

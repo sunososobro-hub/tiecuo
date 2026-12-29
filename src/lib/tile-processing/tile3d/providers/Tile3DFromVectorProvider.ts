@@ -56,6 +56,10 @@ import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import RoadSpace from "~/lib/game/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import LandHeights from "~/lib/earthworks/landHeights";
+import type Coast from "~/lib/earthworks/coast";
+import getCoast, {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
+import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
@@ -67,8 +71,10 @@ const TileSize = 611.4962158203125;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
-const WaterOfTiles: Map<string, Promise<WaterOnTile>> = new Map();
+const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = new Map();
 const MaxWaterOfTiles = 100;
+/** The eight tiles around one */
+const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 /** A road further from a house than this has no say in which wall is its front. Meters */
 const FrontRoadReach = 60;
 const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -96,6 +102,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const vectorTile = await this.vectorProvider.getCollection({x, y, zoom});
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
+
+		const shore = getShoreOnTile(vectorTile);
 
 		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
@@ -138,7 +146,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
-		const earthworks = this.params.hasEarthworks ? await this.getEarthworks(vectorTile, x, y, zoom) : null;
+		const land = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
+		const coast = land && isInTaiwan(lat, lon) ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
+		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
 
@@ -194,25 +204,62 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
 		collection.forestRoom = isForestDense ?
 			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
-		collection.water = getWaterMap(collection.projected);
+
+		if (coast) {
+			const walls = getQuayWalls(coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+
+			levelSea(collection.projected, coast);
+			collection.hugging.push(...(walls ? [walls] : []));
+		}
+
+		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
+
+		if (coast) {
+			reachWalls(collection.projected, coast);
+		}
+
 		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
 		collection.earthworks = earthworks?.getBuffers();
 
 		return collection;
 	}
 
-	/** How the roads change the land; null where it is flat enough */
-	private async getEarthworks(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<Earthworks> {
+	/** Height of the untouched land, in Mercator meters */
+	private async getLand(x: number, y: number, zoom: number): Promise<(px: number, pz: number) => number> {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const land = await LandHeights.load(this.params.heightPromise);
-		const getNatural = (px: number, pz: number): number => land.getAt(px, pz) * scale;
+
+		return (px, pz) => land.getAt(px, pz) * scale;
+	}
+
+	/** Where the land meets the sea; null where it does not */
+	private async getCoast(
+		collection: VectorFeatureCollection, shore: ShoreOnTile, getNatural: (px: number, pz: number) => number, x: number, y: number, zoom: number
+	): Promise<Coast> {
+		if (shore.water.length + shore.basins.length + shore.ports.length === 0) {
+			return null;
+		}
+
+		const around = await Promise.all(Around.map(async ([dx, dy]) =>
+			moveShore((await this.getWaterOfTile(x + dx, y + dy, zoom)).shore, -dy * TileSize, dx * TileSize)
+		));
+
+		return getCoast(collection, shore, around, getNatural, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+	}
+
+	/** How the roads and the shore change the land; null where it is flat enough */
+	private async getEarthworks(
+		collection: VectorFeatureCollection, coast: Coast, getNatural: (px: number, pz: number) => number, x: number, y: number, zoom: number
+	): Promise<Earthworks> {
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const roads = collection.polylines
 			.filter(({descriptor}) => descriptor.type === 'path' && BuiltPaths.includes(descriptor.pathType))
 			.map(({descriptor, nodes}) => ({
 				points: nodes.map((node): [number, number] => [node.x, node.y]),
 				halfWidth: (descriptor.width || 6) / 2 * scale * (descriptor.pathType === 'roadway' ? 1 : 2)
 			}));
-		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getNatural), getNatural);
+		const getHeight = coast ? (px: number, pz: number): number => coast.getHeight(px, pz) : getNatural;
+		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getHeight, coast), getNatural, coast);
 
 		return earthworks.isEmpty ? null : earthworks;
 	}
@@ -233,7 +280,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 	private getWaterFlow(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<WaterFlow> {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const loadAround = (): Promise<WaterOnTile[]> => Promise.all(
-			[[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(async ([dx, dy]) => {
+			Around.map(async ([dx, dy]) => {
 				const {lines, areas} = await this.getWaterOfTile(x + dx, y + dy, zoom);
 				const move = ([px, pz]: Point): Point => [px - dy * TileSize, pz + dx * TileSize];
 
@@ -248,20 +295,23 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		return WaterFlow.create(own, loadAround, this.params.heightPromise, TileSize, scale);
 	}
 
-	private getWaterOfTile(x: number, y: number, zoom: number): Promise<WaterOnTile> {
+	private getWaterOfTile(x: number, y: number, zoom: number): Promise<WaterOnTile & {shore: ShoreOnTile}> {
 		const key = `${zoom}/${x}/${y}`;
 		let water = WaterOfTiles.get(key);
 
 		if (!water) {
-			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway']).then(collection => {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand']).then(collection => {
 				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
 
-				return Tile3DFromVectorProvider.getWater(collection, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
-			}).catch((): WaterOnTile => {
+				return {
+					...Tile3DFromVectorProvider.getWater(collection, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)),
+					shore: getShoreOnTile(collection)
+				};
+			}).catch(() => {
 				// Outside the map, or the server cannot be reached: the river goes by what is on its own tile
 				WaterOfTiles.delete(key);
 
-				return {lines: [], areas: []};
+				return {lines: [], areas: [], shore: getShoreOnTile({areas: []})};
 			});
 			WaterOfTiles.set(key, water);
 

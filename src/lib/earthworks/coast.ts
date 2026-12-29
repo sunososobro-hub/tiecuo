@@ -15,6 +15,12 @@ export const BedDepth = 0.15;
 /** So far from the water a quay is level, as its concrete goes (tile3d/quays.ts); then it meets the land again. Meters */
 const QuayWidth = 30;
 const QuayBank = 24;
+/** No quay is cut into a hill: land higher than this stays, [beside the water, behind the quay]. Meters */
+const HillFrom = [9, 6];
+/** So much higher it stays altogether */
+const HillOver = 3;
+/** The survey is wrong about the first meters behind the water, there the hill may begin only slowly. Meters */
+const HillNear = 8;
 /** Any other shore is as high as the survey says from here on. Meters: what the map of a tile has beyond its edge */
 const ShoreBank = 8.5;
 /** A shore this near to a harbour of the map is a quay. Meters */
@@ -27,8 +33,28 @@ const BasinGate = [6, 10];
 const ReachMeters = QuayWidth + QuayBank;
 /** The share of made ground a changed shore has: so little that plants stay, but the neighbor tile knows of it */
 export const CoastShare = 0.05;
-/** Nobody asks for longer distances to the edge of a quay */
-const MaxMark = 20;
+
+/** Goes along with `EarthworksBuffers` where there are quays */
+export interface WallBuffers {
+	/** As its `index`, for the cells with the wall of a quay in them */
+	wallIndex: Int16Array;
+	/** For each corner how far the ground is drawn aside to the wall, x and z, and how far down. `WallUnit` */
+	walls: Int16Array;
+}
+
+/** Numbers in `walls` for one Mercator meter */
+export const WallUnit = 256;
+
+/** A corner of the ground as it is drawn: see `Coast.getLevel` */
+export interface CoastCorner {
+	/** What to add to the height of the untouched land */
+	change: number;
+	isSea: boolean;
+	/** From here to the wall, for the corners on both sides of it */
+	toWall: [x: number, z: number];
+	/** Out on the water beside a wall `change` is that of the quay, for what lies on its edge; the ground is so much lower */
+	drop: number;
+}
 
 type Point = [x: number, z: number];
 
@@ -58,6 +84,8 @@ interface Place {
 	distance: number;
 	/** Is the nearest edge a wall */
 	isQuay: boolean;
+	/** To the nearest place on that edge */
+	toEdge: Point;
 	/** 0 to 1: level with the quays */
 	quay: number;
 	/** 0 to 1: does the water here belong to the sea */
@@ -67,17 +95,28 @@ interface Place {
 
 const Size = CellSize * TileCells;
 const Squares = LevelSquares[0];
+const SmallCell = CellSize / 4;
 /** Cells around the tile that are known too */
 const Around = 1;
+/** The ground ends so far behind the face of the wall, or the two would show through each other. Meters */
+const BehindWall = 0.3;
+/** As far as one wades out from any other bank, and a bit. Meters */
+const WallWater = 3;
 /** Pieces of an edge are no longer than this, so that each is a quay or not. Meters */
 const PieceLength = 10;
 
-function getDistance(x: number, z: number, [ax, az]: Point, [bx, bz]: Point): number {
-	const [dx, dz] = [bx - ax, bz - az];
-	const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-	const [awayX, awayZ] = [ax + dx * t - x, az + dz * t - z];
+/** To the nearest place on an edge. Asked some hundred thousand times for a tile: one list for all answers */
+const way: Point = [0, 0];
 
-	return Math.sqrt(awayX * awayX + awayZ * awayZ);
+function findWay(x: number, z: number, {a, b}: {a: Point; b: Point}): number {
+	const dx = b[0] - a[0];
+	const dz = b[1] - a[1];
+	const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+
+	way[0] = a[0] + dx * t - x;
+	way[1] = a[1] + dz * t - z;
+
+	return Math.sqrt(way[0] * way[0] + way[1] * way[1]);
 }
 
 /** Outlines, asked again and again how far away they are */
@@ -114,8 +153,29 @@ class Outlines<T extends {a: Point; b: Point}> {
 		}
 	}
 
+	/** By small cells: the few edges one of which is the nearest to every place in it */
+	private readonly nearest: Map<number, T[]> = new Map();
+
 	private getNear(x: number, z: number): T[] | undefined {
 		return this.buckets.get(Math.floor(x / CellSize) * 1000 + Math.floor(z / CellSize));
+	}
+
+	private getNearest(x: number, z: number): T[] {
+		const [i, j] = [Math.floor(x / SmallCell), Math.floor(z / SmallCell)];
+		const key = i * 10000 + j;
+		let edges = this.nearest.get(key);
+
+		if (!edges) {
+			const [middleX, middleZ] = [(i + 0.5) * SmallCell, (j + 0.5) * SmallCell];
+			const all = this.getNear(middleX, middleZ) ?? [];
+			const distances = all.map(edge => findWay(middleX, middleZ, edge));
+			const least = distances.reduce((p, q) => Math.min(p, q), Infinity);
+
+			edges = all.filter((_, k) => distances[k] <= least + SmallCell * Math.SQRT2 + 1e-6);
+			this.nearest.set(key, edges);
+		}
+
+		return edges;
 	}
 
 	public hasNear(x: number, z: number): boolean {
@@ -125,8 +185,8 @@ class Outlines<T extends {a: Point; b: Point}> {
 	public findNearest(x: number, z: number): {distance: number; edge: T | null} {
 		let [distance, nearest]: [number, T] = [this.reach, null];
 
-		for (const edge of this.getNear(x, z) ?? []) {
-			const away = getDistance(x, z, edge.a, edge.b);
+		for (const edge of this.getNearest(x, z)) {
+			const away = findWay(x, z, edge);
 
 			if (away < distance) {
 				[distance, nearest] = [away, edge];
@@ -180,6 +240,8 @@ export default class Coast {
 	private readonly decks: Outlines<{a: Point; b: Point}>;
 	private readonly natural: (x: number, z: number) => number;
 	private readonly scale: number;
+	/** Small cells with the water below a wall in them */
+	private readonly wallCells: Set<number> = new Set();
 	/** The lowest land around a corner of the grid of the survey */
 	private readonly lowest: Map<number, number> = new Map();
 	/** By cell: what is known of the corners of its finest squares, null where nothing changes */
@@ -199,6 +261,19 @@ export default class Coast {
 		this.decks = new Outlines(toEdges(decks), reach);
 		this.edges = this.getShore(water);
 		this.shore = new Outlines(this.edges, reach + CellSize);
+
+		for (const {a, b, isQuay} of this.edges) {
+			const toCell = (v: number): number => Math.floor(v / SmallCell);
+			const reachOut = WallWater * scale;
+			const [fromX, toX] = [toCell(Math.min(a[0], b[0]) - reachOut), toCell(Math.max(a[0], b[0]) + reachOut)];
+			const [fromZ, toZ] = [toCell(Math.min(a[1], b[1]) - reachOut), toCell(Math.max(a[1], b[1]) + reachOut)];
+
+			for (let i = fromX; isQuay && i <= toX; i++) {
+				for (let j = fromZ; j <= toZ; j++) {
+					this.wallCells.add(i * 10000 + j);
+				}
+			}
+		}
 	}
 
 	/** @returns null where the tile has no sea */
@@ -306,10 +381,19 @@ export default class Coast {
 				)
 			);
 
-			quay = (1 - smoothstep(0, QuayBank, away)) * sea;
+			const behind = smoothstep(HillNear, QuayWidth, distance / this.scale);
+			const hill = HillFrom[0] + (HillFrom[1] - HillFrom[0]) * behind;
+
+			quay = (1 - smoothstep(0, QuayBank, away)) * (1 - smoothstep(hill, hill + HillOver, natural / this.scale)) * sea;
 		}
 
-		return {distance: isWater ? -distance : distance, isQuay: edge?.isQuay ?? false, quay, sea, natural};
+		if (edge) {
+			findWay(x, z, edge);
+		}
+
+		return {
+			distance: isWater ? -distance : distance, isQuay: edge?.isQuay ?? false, toEdge: edge ? [way[0], way[1]] : [0, 0], quay, sea, natural
+		};
 	}
 
 	/** @param margin so far out on the water the ground is still as high as the quay: no triangle that touches it leans */
@@ -364,38 +448,72 @@ export default class Coast {
 		return this.getCell(cellX, cellZ) !== null;
 	}
 
-	/** What to add to the height of the untouched land at each corner of a level of `grid`, x fastest, and whether it is sea. */
-	public getLevel(cellX: number, cellZ: number, level: number): {change: number; isSea: boolean; mark: number}[] {
+	/**
+	 * The corners of a level of `grid` in a cell, x fastest. Squares are too large for a wall, so the ones next to it are
+	 * drawn up to it from both sides, those of the land above those of the water
+	 */
+	public getLevel(cellX: number, cellZ: number, level: number): CoastCorner[] {
 		const places = this.getCell(cellX, cellZ);
 		const squares = LevelSquares[level];
-		const step = Squares / squares;
-		const margin = CellSize / squares * 1.45;
+		const size = CellSize / squares;
+		const margin = size * 1.45;
 
 		return Array.from({length: squares * squares}, (_, i) => {
-			const place = places[Math.floor(i / squares) * step * Squares + i % squares * step];
+			const [u, v] = [i % squares, Math.floor(i / squares)];
+			const place = places[(v * Squares + u) * Squares / squares];
+			const {distance, isQuay, sea, natural, toEdge} = place;
+			const isSea = distance < 0 && sea > 0;
+			const ground = this.getGround(place, margin);
+			const behind = 1 - BehindWall * this.scale / distance;
+			const isAtWall = isQuay && sea > 0 && Math.abs(distance) < margin &&
+				this.isBetween(cellX * CellSize + u * size, cellZ * CellSize + v * size, size, distance < 0);
 
 			return {
-				change: this.getGround(place, margin) - place.natural,
-				isSea: place.distance < 0 && place.sea > 0,
-				mark: this.getMark(place)
+				change: ground - natural, isSea, toWall: isAtWall && distance !== 0 ? toEdge.map(v => v * behind) as Point : [0, 0],
+				drop: isSea ? this.getGround(place, 0) - ground : 0
 			};
 		});
 	}
 
-	/** Meters to the wall of a quay, below 0 out on the water, where the ground is not drawn */
-	private getMark({distance, isQuay, sea}: Place): number {
-		return isQuay && sea > 0 ? Math.max(-MaxMark, Math.min(MaxMark, distance / this.scale)) : MaxMark;
+	/** Is a corner beside this one on the other side of the water's edge */
+	private isBetween(x: number, z: number, size: number, isWater: boolean): boolean {
+		return [-1, 0, 1].some(i => [-1, 0, 1].some(j => this.isWater(x + i * size, z + j * size) !== isWater));
+	}
+
+	/** Is the nearest bank a wall */
+	public isAtWall(x: number, z: number): boolean {
+		return this.shore.findNearest(x, z).edge?.isQuay ?? false;
+	}
+
+	/** Is this place on the water so near to a wall that nobody can wade there */
+	public isBelowWall(x: number, z: number): boolean {
+		if (!this.wallCells.has(Math.floor(x / SmallCell) * 10000 + Math.floor(z / SmallCell))) {
+			return false;
+		}
+
+		const {distance, edge} = this.shore.findNearest(x, z);
+
+		return edge !== null && edge.isQuay && distance < WallWater * this.scale && this.isWater(x, z) && this.getSea(x, z) > 0;
 	}
 
 	/** The land with its shore, before roads are cut into it */
 	public getHeight(x: number, z: number): number {
-		const [cellX, cellZ] = [Math.floor(x / CellSize), Math.floor(z / CellSize)];
+		const unit = CellSize / Squares;
+		const [cornerX, cornerZ] = [Math.round(x / unit), Math.round(z / unit)];
+		// Most who ask stand on a corner of the finest grid: that is known already
+		const isCorner = Math.abs(cornerX * unit - x) < 1e-6 && Math.abs(cornerZ * unit - z) < 1e-6;
+		const [cellX, cellZ] = isCorner ?
+			[Math.floor(cornerX / Squares), Math.floor(cornerZ / Squares)] : [Math.floor(x / CellSize), Math.floor(z / CellSize)];
 
-		if (cellX < -2 || cellZ < -2 || cellX > TileCells + 1 || cellZ > TileCells + 1 || !this.hasCell(cellX, cellZ)) {
+		if (Math.min(cellX, cellZ) < -2 || Math.max(cellX, cellZ) > TileCells + 1) {
 			return this.natural(x, z);
 		}
 
-		return this.getGround(this.measure(x, z), CellSize / Squares * 1.45);
+		const places = this.getCell(cellX, cellZ);
+
+		return places === null ? this.natural(x, z) : this.getGround(
+			isCorner ? places[(cornerZ - cellZ * Squares) * Squares + cornerX - cellX * Squares] : this.measure(x, z), unit * 1.45
+		);
 	}
 
 	/** 0 to 1: how much of a quay, or of the slope behind it, there is at a place */

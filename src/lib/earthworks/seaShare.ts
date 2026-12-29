@@ -62,7 +62,11 @@ export function spread(starts: Uint8Array, isOpen: (cell: number) => boolean, si
 	starts.forEach((value, i) => {
 		if (value) {
 			distance[i] = 0;
-			waiting[0].push(i);
+
+			// From the middle of the sea there is nowhere to go
+			if (!(starts[i - 1] && starts[i + 1] && starts[i - side] && starts[i + side])) {
+				waiting[0].push(i);
+			}
 		}
 	});
 
@@ -93,6 +97,39 @@ export function spread(starts: Uint8Array, isOpen: (cell: number) => boolean, si
 	return distance;
 }
 
+/** From every cell to the nearest marked one, in two sweeps */
+export function getDistances(marked: Uint8Array, side: number): Float32Array {
+	const distance = Float32Array.from(marked, value => value ? 0 : Infinity);
+	const sweep = (at: (i: number) => number, sign: number): void => {
+		for (let u = 0; u < side; u++) {
+			for (let v = 0; v < side; v++) {
+				const cell = at(u) * side + at(v);
+
+				if (u > 0) {
+					distance[cell] = Math.min(distance[cell], distance[cell - sign * side] + 1);
+
+					if (v > 0) {
+						distance[cell] = Math.min(distance[cell], distance[cell - sign * (side + 1)] + Math.SQRT2);
+					}
+
+					if (v < side - 1) {
+						distance[cell] = Math.min(distance[cell], distance[cell - sign * (side - 1)] + Math.SQRT2);
+					}
+				}
+
+				if (v > 0) {
+					distance[cell] = Math.min(distance[cell], distance[cell - sign] + 1);
+				}
+			}
+		}
+	};
+
+	sweep(i => i, 1);
+	sweep(i => side - 1 - i, -1);
+
+	return distance;
+}
+
 export default class SeaShare {
 	private readonly cell: number;
 	private readonly open: Float32Array;
@@ -111,7 +148,7 @@ export default class SeaShare {
 
 		const metersPerCell = this.cell / scale;
 		const dry = wet.map(value => value ? 0 : 1);
-		const toLand = spread(dry, () => true, Side, OpenWater / metersPerCell + 1);
+		const toLand = getDistances(dry, Side);
 		const wide = wet.map((value, i) => value && toLand[i] * metersPerCell > OpenWater ? 1 : 0);
 
 		named.forEach((value, i) => named[i] = value && wet[i] ? 1 : 0);

@@ -85,7 +85,8 @@ const MainScreen: React.FC = () => {
 			<FlightPanel/>
 			{!isHudHidden && <SurvivalDash/>}
 			{isDebugMode && <DebugPanel/>}
-			{!isHudHidden && <Minimap/>}
+			{/* it puts itself away: the first version has no small map but while playing the first of the dead (#807) */}
+			<Minimap/>
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

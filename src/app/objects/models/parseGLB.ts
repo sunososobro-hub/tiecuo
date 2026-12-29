@@ -45,6 +45,8 @@ export interface GLBGeometry {
 	indices: Uint32Array;
 	/** 1 for vertices of nodes called `tint…`: the game decides their color */
 	tint: Uint8Array;
+	/** Mounts written in the file (`extras.sockets` of a node), by name: points in the model's metres (#525) */
+	sockets?: Record<string, number[][]>;
 }
 
 const JSONHeaderOffset = 12;
@@ -245,6 +247,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		uv: new Float32Array(uv),
 		uv1: uv1.length === uv.length ? new Float32Array(uv1) : undefined,
 		parts,
-		tint: new Uint8Array(tint)
+		tint: new Uint8Array(tint),
+		sockets: Object.assign({}, ...(gltf.nodes ?? []).map((node: any) => node.extras?.sockets))
 	};
 }

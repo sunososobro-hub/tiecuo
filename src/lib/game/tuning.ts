@@ -83,6 +83,17 @@ const Ranges = {
 		grabSafe: [1, 0, 10],
 		regenDelay: [20, 0, 600],
 		regenSeconds: [100, 5, 3600],
+		// pushing them off before they take hold (#743): how near they must be, metres; up to this many it works in full,
+		// from this many on only a little; how far each is driven then, metres, and how long it reels, seconds; the rest
+		// before the next push
+		pushReach: [1.5, 0.5, 4],
+		pushFew: [2, 1, 20],
+		pushCrowd: [5, 1, 40],
+		pushDistance: [1.6, 0, 5],
+		pushCrowdDistance: [0.5, 0, 5],
+		pushStagger: [1, 0, 5],
+		pushCrowdStagger: [0.4, 0, 5],
+		pushRest: [3, 0, 30],
 		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
 		crashSpeed: [7, 2, 30],
 		crashDamage: [0.15, 0, 1]
@@ -237,12 +248,45 @@ function takeKeys(raw: unknown): LightKey[] {
 	return keys.slice(0, 16);
 }
 
+/** The colour grade on top of the picture (#520), partmoor `outdoor`'s `film` by its names. Its own values are the usual ones */
+export const FilmRanges = {
+	saturation: [1.04, 0, 2],
+	curve: [0.2, 0, 1]
+};
+/** [red, green, blue] that the dark and the light parts are multiplied by */
+export const FilmTints = {
+	shadows: [0.985, 0.995, 1.03],
+	highlights: [1.03, 1, 0.965]
+};
+const TintRange = [0.5, 1.5];
+
+export let Film: {saturation: number; curve: number; shadows: number[]; highlights: number[]};
+
+function takeFilm(raw: unknown): typeof Film {
+	const given = (raw as any)?.light?.film;
+	const number = ([usual, least, most]: number[], value: any): number => Number.isFinite(value) && value >= least && value <= most ? value : usual;
+	const tint = (name: keyof typeof FilmTints): number[] => {
+		const value = given?.[name];
+		const fits = Array.isArray(value) && value.length === 3 && value.every(n => Number.isFinite(n) && n >= TintRange[0] && n <= TintRange[1]);
+
+		return [...(fits ? value : FilmTints[name])];
+	};
+
+	return {
+		saturation: number(FilmRanges.saturation, given?.saturation),
+		curve: number(FilmRanges.curve, given?.curve),
+		shadows: tint('shadows'),
+		highlights: tint('highlights')
+	};
+}
+
 /** Every share at 1: the player is the only one alive, indoors and out (#499) */
 export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
 
 export function applyTuning(raw?: unknown): void {
 	take(Tuning, Ranges, raw);
 	LightKeys = takeKeys(raw);
+	Film = takeFilm(raw);
 	setDay(Tuning.game.daySeconds);
 	setNight(Tuning.game.duskShare, Tuning.game.darkShare);
 }

@@ -138,6 +138,22 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
+	// pushing them off (#743)
+	button[data-place='push'] {
+		@include spot;
+		@include glass;
+		padding: 0;
+		font-size: 20px;
+
+		kbd {
+			display: none;
+		}
+
+		&:active {
+			background: rgba(179, 38, 30, 0.72);
+		}
+	}
+
 	button[data-place='near'],
 	button[data-place='leave'] {
 		@include spot;

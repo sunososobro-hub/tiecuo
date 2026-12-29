@@ -1,16 +1,22 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {measure} from "~/app/three/timing";
+import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
-	tileServerEndpoint: string;
-	vectorTilesEndpointTemplate: string;
 	isTerrainHeightEnabled: boolean;
+	/** Roads are cut into the land, which only the new engine draws */
+	hasEarthworks: boolean;
+	isForestDense: boolean;
+	/** Objects with a ground material of their own, from the config on R2 */
+	groundChoices: GroundChoices;
 }
 
 export default class MapWorker {
 	private worker: Worker;
+	/** Tiles given to this worker and not finished; the caller counts one up when it picks the worker */
 	public queueLength = 0;
 	private tilesInProgress: Map<string, {
 		resolve: (value: Tile3DBuffers) => void;
@@ -26,8 +32,6 @@ export default class MapWorker {
 	}
 
 	public async requestTile(x: number, y: number, params: TileRequestParams): Promise<Tile3DBuffers> {
-		this.queueLength++;
-
 		const promise = new Promise<Tile3DBuffers>((resolve, reject) => {
 			this.tilesInProgress.set(`${x},${y}`, {resolve, reject});
 		});
@@ -61,7 +65,7 @@ export default class MapWorker {
 				break;
 			case WorkerMessage.FromWorkerType.RequestHeight:
 				const positions = data.payload as Float64Array;
-				const heightArray = this.terrainHeightCallback(positions);
+				const heightArray = measure('算高度', () => this.terrainHeightCallback(positions));
 
 				this.sendMessage({
 					type: WorkerMessage.ToWorkerType.Height,

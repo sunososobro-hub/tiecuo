@@ -5,25 +5,25 @@ const Config = {
 	MaxConcurrentTiles: 150,
 	MaxTilesPerWorker: 1,
 	WorkersCount: Math.min(4, navigator.hardwareConcurrency),
-	StartPosition: {lat: 40.76494, lon: -73.97860, pitch: 45, yaw: 0, distance: 2000},
+	StartPosition: {lat: 24.9137, lon: 121.1457, pitch: 25, yaw: 0, distance: 250},
 	MinCameraDistance: 10,
 	MaxCameraDistance: 4000,
 	SlippyMapTransitionDuration: 400,
-	MinFreeCameraHeight: 10,
+	MinFreeCameraHeight: 2,
 	CameraZoomSmoothing: 0.4,
 	CameraZoomSpeed: 0.0005,
 	CameraZoomTrackpadFactor: 4,
 	MinCameraPitch: 5,
 	MaxCameraPitch: 89.99,
-	MinFreeCameraPitch: -89.99,
-	MaxFreeCameraPitch: 89.99,
+	MinFreeCameraPitch: -86,
+	MaxFreeCameraPitch: 86,
 	GroundCameraSpeed: 400,
 	GroundCameraSpeedFast: 1200,
-	FreeCameraSpeed: 400,
-	FreeCameraSpeedFast: 1200,
-	FreeCameraRotationSensitivity: 0.00002,
-	FreeCameraYawSpeed: 0.8,
-	FreeCameraPitchSpeed: 0.8,
+	GroundCameraYawSpeed: 0.8,
+	GroundCameraPitchSpeed: 0.8,
+	FlightDefaultSpeed: 40,
+	FlightMinSpeed: 5,
+	FlightMaxSpeed: 2000,
 	MinTexturedRoofArea: 50,
 	MaxTexturedRoofAABBArea: 2e6,
 	BuildingSmoothNormalsThreshold: 30,
@@ -40,7 +40,7 @@ const Config = {
 	TerrainNormalMixRange: [10000, 14500],
 	TerrainUsageTextureSize: 512,
 	TerrainUsageTexturePadding: 3,
-	TerrainUsageSDFPasses: 3,
+	TerrainUsageSDFPasses: 4,
 	TerrainDetailUVScale: 64,
 	SlippyMapMinZoom: 0,
 	SlippyMapMaxZoom: 16,
@@ -48,55 +48,62 @@ const Config = {
 	SlippyMapFetchBatchSize: 4,
 	SettingsSchema: {
 		fov: {
-			label: 'Vertical field of view',
+			label: '垂直視野角度',
 			selectRange: [5, 120, 1],
 			selectRangeDefault: 40,
 			category: 'general'
 		},
 		labels: {
-			label: 'Text labels',
+			label: '地圖文字',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'general'
 		},
 		terrainHeight: {
-			label: 'Use terrain elevation data',
+			label: '地形起伏',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'general'
 		},
-		/*airTraffic: {
-			label: 'Real-time air traffic',
-			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
-			category: 'general'
-		},*/
+		quality: {
+			label: '畫質',
+			status: ['auto', '0', '1', '2', '3'],
+			statusLabels: ['自動', '最高', '高', '中', '低'],
+			statusDefault: 'auto',
+			category: 'graphics'
+		},
+		mist: {
+			label: '霧',
+			status: ['0', '4', '1', '2', '3'],
+			statusLabels: ['無', '遠景', '淡', '中', '濃'],
+			statusDefault: '3',
+			category: 'graphics'
+		},
 		shadows: {
-			label: 'Shadows',
+			label: '陰影',
 			status: ['off', 'low', 'medium', 'high'],
-			statusLabels: ['Disabled', 'Low', 'Medium', 'High'],
+			statusLabels: ['關', '低', '中', '高'],
 			statusDefault: 'medium',
 			category: 'graphics'
 		},
 		taa: {
-			label: 'TAA',
+			label: '反鋸齒（TAA）',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		},
 		dof: {
-			label: 'Depth of field',
+			label: '景深',
 			status: ['off', 'low', 'high'],
-			statusLabels: ['Disabled', 'Low quality', 'High quality'],
+			statusLabels: ['關', '低品質', '高品質'],
 			statusDefault: 'off',
 			category: 'graphics'
 		},
 		dofAperture: {
-			label: 'Aperture',
+			label: '光圈',
 			parent: 'dof',
 			parentStatusCondition: ['low', 'high'],
 			selectRange: [0.001, 1, 0.001],
@@ -105,44 +112,57 @@ const Config = {
 			category: 'graphics'
 		},
 		dofMode: {
-			label: 'Focusing mode',
+			label: '對焦位置',
 			parent: 'dof',
 			parentStatusCondition: ['low', 'high'],
 			status: ['center', 'cursor'],
-			statusLabels: ['Screen center', 'Cursor position'],
+			statusLabels: ['畫面中央', '游標位置'],
 			statusDefault: 'center',
 			category: 'graphics'
 		},
 		bloom: {
-			label: 'Bloom',
+			label: '光暈、光束',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		},
 		ssr: {
-			label: 'Screen-space reflections',
+			label: '畫面反射',
 			status: ['off', 'low', 'high'],
-			statusLabels: ['Disabled', 'Low quality', 'High quality'],
+			statusLabels: ['關', '低品質', '高品質'],
 			statusDefault: 'off',
 			category: 'graphics'
 		},
 		ssao: {
-			label: 'Screen-space ambient occlusion',
+			label: '角落陰影、反彈光',
 			status: ['off', 'on'],
-			statusLabels: ['Disabled', 'Enabled'],
+			statusLabels: ['關', '開'],
+			statusDefault: 'on',
+			category: 'graphics'
+		},
+		bodycam: {
+			label: '密錄器鏡頭（第一人稱）',
+			status: ['off', 'on'],
+			statusLabels: ['關', '開'],
 			statusDefault: 'on',
 			category: 'graphics'
 		}
 	} as SettingsSchema,
+	// Finding supplies only; map tiles come from our own map below, not Overpass (#80)
 	OverpassEndpoints: [
-		{url: 'https://overpass-api.de/api/interpreter', isEnabled: true},
-		{url: 'https://overpass.openstreetmap.ru/cgi/interpreter', isEnabled: false},
-		{url: 'https://overpass.kumi.systems/api/interpreter', isEnabled: false}
+		{url: 'https://overpass.private.coffee/api/interpreter', isEnabled: true}
 	],
-	TileServerEndpoint: 'https://tiles.streets.gl',
-	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-	TilesEndpointTemplate: 'https://tiles.streets.gl/vector/{z}/{x}/{y}'
+	// Set to false to stop asking Nominatim (search and saved-place names) without touching code (#80)
+	NominatimEnabled: true,
+	// false while the game is being made: the newest models, textures and sounds of meshmoor (`v/main.json`).
+	// true for the release: only what meshmoor's games/tiecuo/version.json names (README)
+	LibraryIsPinned: false,
+	OwnMapEndpoint: 'https://map.jovenven.com',
+	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
+	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"
+	FujiMapFile: 't/9c16f6abc50c6920de7dc56fc3b01938f4726bd7.pmtiles',
+	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 
 export default Config;

@@ -8,6 +8,20 @@ import {InstanceStructure, InstanceStructureSchemas} from "~/lib/tile-processing
 export default class GenericInstancedObject extends InstancedObject {
 	protected schema = InstanceStructureSchemas[InstanceStructure.Generic]
 
+	/** A picture of its own; without one the shared color palette is used */
+	public picture: ImageBitmap = null;
+	/**
+	 * 1: cut-out leaves, seen from both sides, lit by their own normals, and not thinned out by distance.
+	 * 2: whole plants as flat pictures, which also fade when seen from their edge
+	 */
+	public foliage: 0 | 1 | 2 = 0;
+	/** Small things do without a shadow in the new engine */
+	public castsShadow: boolean = true;
+	/** New engine: not drawn when its radius over its distance is less than this, whatever the picture quality */
+	public smallestSeen: number = 0;
+	/** Fewer triangles that throw the shadow in the new engine, in the place of the model itself */
+	public shadowModel: ModelSourceBuffers = null;
+
 	public constructor(instanceBuffers: ModelSourceBuffers) {
 		super(instanceBuffers);
 	}
@@ -47,6 +61,17 @@ export default class GenericInstancedObject extends InstancedObject {
 					normalized: false,
 					buffer: renderer.createAttributeBuffer({
 						data: this.instanceBuffers.uv
+					})
+				}),
+				renderer.createAttribute({
+					name: 'color',
+					size: 3,
+					type: RendererTypes.AttributeType.Float32,
+					format: RendererTypes.AttributeFormat.Float,
+					normalized: false,
+					buffer: renderer.createAttributeBuffer({
+						data: this.instanceBuffers.color ??
+							new Float32Array(this.instanceBuffers.position.length).fill(1)
 					})
 				}),
 				renderer.createAttribute({

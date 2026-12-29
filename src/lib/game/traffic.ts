@@ -1,0 +1,289 @@
+// Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
+import {CarKinds, getAxleReach, pickCarKind, RoadRank} from './cars';
+import {Footprint, isInTheWay, ScooterWidth} from './footprint';
+import {Tuning} from './tuning';
+
+/** Cars keep off footways, service lanes and tracks */
+export const CarRoads = [
+	'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link',
+	'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street'
+];
+
+export interface RoadLine {
+	/** x, z of the middle of the road, map units */
+	points: [number, number][];
+	/** Half the width of the carriageway, map units */
+	half: number;
+	oneway: boolean;
+	rank: RoadRank;
+}
+
+/** Flat numbers to hand over from the worker: points, half, oneway, rank, then x and z of every point, road after road */
+export function packRoads(roads: RoadLine[]): Float32Array {
+	return new Float32Array(roads.flatMap(({points, half, oneway, rank}) => [
+		points.length, half, oneway ? 1 : 0, rank, ...points.flat()
+	]));
+}
+
+export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: number = 0): RoadLine[] {
+	const roads: RoadLine[] = [];
+
+	for (let i = 0; i < data.length;) {
+		const count = data[i];
+		const points = Array.from({length: count}, (_, p): [number, number] => (
+			[data[i + 4 + p * 2] + offsetX, data[i + 5 + p * 2] + offsetZ]
+		));
+		roads.push({points, half: data[i + 1], oneway: data[i + 2] === 1, rank: data[i + 3]});
+		i += 4 + count * 2;
+	}
+
+	return roads;
+}
+
+/** True on the carriageway: people do not stroll there */
+export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
+	return roads.some(({points, half}) => points.some(([bx, bz], i) => {
+		if (i === 0) {
+			return false;
+		}
+
+		const [ax, az] = points[i - 1];
+		const [dx, dz] = [bx - ax, bz - az];
+		const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+
+		return Math.hypot(ax + dx * t - x, az + dz * t - z) < half;
+	}));
+}
+
+export const ScooterKinds = 6;
+/** 估：公尺每秒 */
+const Speed = 8;
+/** 車頭前面這麼近有人或車就停，公尺 */
+const StopGap = 3;
+const ScooterLength = 1.9;
+/** 估：和別條路線上的車至少留這麼多，公尺 */
+const CrossGap = 1;
+/** 估：走到車旁這麼近（離車中線，公尺），車就停下來等 */
+const HoldAside = 3;
+/** 爆發後還留在路邊的車佔幾成 */
+const LeftShare = 0.4;
+
+export interface Vehicle {
+	type: 'car' | 'scooter';
+	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds` */
+	kind: number;
+	/** Of a car: which of the paints of its kind */
+	paint: number;
+	/** Whoever is on the scooter: a number, the same person as long as the road is loaded. Of the player's car: its number */
+	rider: number;
+	/** Meters */
+	length: number;
+	/** Metres run along its lane */
+	s: number;
+	forward: boolean;
+	/** Stays at the kerb after the outbreak, askew by this much */
+	left: boolean;
+	askew: number;
+	/** Would stand in another one: not shown, not to be got into (#541) */
+	hidden?: boolean;
+}
+
+export interface Lane {
+	road: RoadLine;
+	/** Metres */
+	length: number;
+	vehicles: Vehicle[];
+}
+
+export interface Placed {
+	x: number;
+	z: number;
+	heading: number;
+}
+
+const getLength = (points: [number, number][], scale: number): number => points.reduce(
+	(sum, [x, z], i) => i === 0 ? 0 : sum + Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) / scale, 0
+);
+
+/** 估：路旁這個半徑內，高低差平均超過這麼多就算山路，公尺 */
+const MountainReach = 100;
+const MountainRelief = 35;
+
+/**
+ * Does the road go through mountains
+ * @param getHeight of the ground in map units, null where it is not known
+ * @returns null if no height is known yet
+ */
+export function isMountainRoad(
+	{points}: RoadLine, scale: number, getHeight: (x: number, z: number) => number | null
+): boolean | null {
+	const reliefs: number[] = [];
+
+	for (const [x, z] of [points[0], points[points.length >> 1], points[points.length - 1]]) {
+		const around = Array.from({length: 8}, (_, i) => getHeight(
+			x + Math.cos(i * Math.PI / 4) * MountainReach * scale, z + Math.sin(i * Math.PI / 4) * MountainReach * scale
+		)).filter(height => height !== null);
+
+		if (around.length === 8) {
+			reliefs.push((Math.max(...around) - Math.min(...around)) / scale);
+		}
+	}
+
+	return reliefs.length === 0 ? null : reliefs.reduce((sum, relief) => sum + relief, 0) / reliefs.length > MountainRelief;
+}
+
+/** The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526) */
+export function createLane(road: RoadLine, scale: number, isMountain: boolean = false): Lane {
+	let seed = Math.abs(Math.floor(road.points[0][0] * 7 + road.points[0][1] * 13 + road.points.length)) % 2147483646 + 1;
+	const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
+	// the first numbers of near seeds are near too
+	random();
+	random();
+
+	const roadLength = getLength(road.points, scale);
+	const vehicles: Vehicle[] = [];
+	const {townSpacing, mountainSpacing, scooterShare} = Tuning.traffic;
+	const spacing = isMountain ? mountainSpacing : townSpacing;
+
+	for (const forward of road.oneway ? [true] : [true, false]) {
+		const phase = random() * spacing;
+
+		let first: Vehicle = null;
+		let last: Vehicle = null;
+
+		for (let at = phase; at < roadLength; at += spacing) {
+			const scooter = random() < scooterShare;
+			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random(), isMountain);
+			const length = scooter ? ScooterLength : CarKinds[kind].length;
+
+			// moved back where it would stand in the one before it
+			const s = last ? Math.max(at, last.s + (last.length + length) / 2 + StopGap) : at;
+			const vehicle: Vehicle = {
+				type: scooter ? 'scooter' : 'car',
+				kind,
+				paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
+				rider: vehicles.length * 5 + Math.floor(phase),
+				length, s, forward,
+				left: random() < LeftShare,
+				// a bus across the road would stand in the houses
+				askew: (random() - 0.5) * 0.7 * Math.min(1, 4.5 / length)
+			};
+
+			// no room left, also for the first one coming round again
+			if (first && (s >= roadLength || first.s + roadLength - s < (first.length + length) / 2 + StopGap)) {
+				continue;
+			}
+
+			vehicles.push(vehicle);
+			first = first ?? vehicle;
+			last = vehicle;
+		}
+	}
+
+	return {road, length: roadLength, vehicles};
+}
+
+/** Bodies for the car of a household */
+const FamilyCars = ['sedan_body', 'hatchback_body', 'suv_small', 'suv_family', 'sedan_90s_body'];
+
+/** The car of the player. The same number is always the same car */
+export function createOwnCar(number: number): Vehicle {
+	const kind = CarKinds.findIndex(({body}) => body === FamilyCars[number % FamilyCars.length]);
+	const {length, paints} = CarKinds[kind];
+
+	return {type: 'car', kind, paint: number * 7 % paints.length, rider: number, length, s: 0, forward: true, left: true, askew: 0};
+}
+
+/** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
+export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
+	const {points, half} = road;
+	let rest = forward ? s : length - s;
+
+	for (let i = 1; i < points.length; i++) {
+		const [ax, az] = points[i - 1];
+		const [bx, bz] = points[i];
+		const size = Math.hypot(bx - ax, bz - az) / scale;
+
+		if (rest > size && i < points.length - 1) {
+			rest -= size;
+			continue;
+		}
+
+		const t = size > 0 ? Math.min(1, rest / size) : 0;
+		const sign = forward ? 1 : -1;
+		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
+		const aside = parked ? Math.max(half / 2, half - (type === 'car' ? CarKinds[kind].width / 2 + 0.1 : 1) * scale) : half / 2;
+
+		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
+		return {
+			x: ax + (bx - ax) * t - Math.cos(heading) * aside,
+			z: az + (bz - az) * t + Math.sin(heading) * aside,
+			heading: heading + (parked ? askew : 0)
+		};
+	}
+
+	return {x: points[0][0], z: points[0][1], heading: 0};
+}
+
+/** Like `place`, for something long: both axles are on the road, so it turns through a bend instead of jumping round */
+export function placeCar(lane: Lane, car: Vehicle, scale: number, parked: boolean): Placed {
+	if (parked) {
+		return place(lane, car, scale, true);
+	}
+
+	const [front, rear] = getAxleReach(CarKinds[car.kind]);
+	const at = (s: number): Placed => place(lane, {...car, s: Math.max(0, Math.min(lane.length, s))}, scale, false);
+	const a = at(car.s + front);
+	const b = at(car.s + rear);
+	const [dx, dz] = [a.x - b.x, a.z - b.z];
+	const t = -rear / (front - rear);
+
+	return {
+		x: b.x + dx * t,
+		z: b.z + dz * t,
+		heading: Math.hypot(dx, dz) > scale / 2 ? Math.atan2(dx, dz) : a.heading
+	};
+}
+
+export function getFootprint({type, kind, length}: Vehicle, {x, z, heading}: Placed): Footprint {
+	return {x, z, heading, length, width: type === 'car' ? CarKinds[kind].width : ScooterWidth};
+}
+
+/** A vehicle that is shown, for the ones of other roads to wait for */
+export interface Shown extends Footprint {
+	vehicle: Vehicle;
+}
+
+/** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
+export function drive(
+	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false,
+	others: readonly Shown[] = []
+): void {
+	for (const vehicle of lane.vehicles) {
+		const at = place(lane, vehicle, scale, false);
+		const {x, z, heading} = at;
+		const own = getFootprint(vehicle, at);
+		const [dx, dz] = person ? [(person.x - x) / scale, (person.z - z) / scale] : [Infinity, Infinity];
+		const ahead = dx * Math.sin(heading) + dz * Math.cos(heading);
+		const aside = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
+		const blocked = person !== null && ahead > 0 && ahead < vehicle.length / 2 + StopGap && aside < 1.5 ||
+			// somebody walking up to its side: it waits, to be got into (#309)
+			isOnFoot && person !== null && Math.abs(ahead) < vehicle.length / 2 + 1 && aside < HoldAside ||
+			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap) ||
+			others.some(other => other.vehicle !== vehicle && !lane.vehicles.includes(other.vehicle) &&
+				isInTheWay(own, other, scale, CrossGap));
+
+		if (!blocked) {
+			const s = vehicle.s + Speed * seconds;
+
+			if (s < lane.length) {
+				vehicle.s = s;
+			} else if (!lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+				other.s - (s - lane.length) < (vehicle.length + other.length) / 2 + StopGap)) {
+				// back to the start of the road only when there is room: it waits at the end
+				vehicle.s = s - lane.length;
+			}
+		}
+	}
+}

@@ -10,12 +10,11 @@ import VectorTileLineStringHandler from "~/lib/tile-processing/vector/handlers/V
 import VectorTilePointHandler from "~/lib/tile-processing/vector/handlers/VectorTilePointHandler";
 import {VectorFeature} from "~/lib/tile-processing/vector/features/VectorFeature";
 import {getCollectionFromVectorFeatures} from "~/lib/tile-processing/vector/utils";
-import Utils from "~/app/Utils";
-import Config from "~/app/Config";
+import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 const proto = require('./pbf/vector_tile.js').Tile;
 
-const PBFTagTypesMap: TagTypesMap = {
+export const PBFTagTypesMap: TagTypesMap = {
 	"@ombb00": TagTypes.Double,
 	"@ombb01": TagTypes.Double,
 	"@ombb10": TagTypes.Double,
@@ -99,32 +98,35 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 		return getCollectionFromVectorFeatures(features);
 	}
 
-	private static async fetchTile(x: number, y: number, zoom: number): Promise<VectorTile.Tile> {
-		const size = 40075016.68 / (1 << zoom);
-		const url = PBFVectorFeatureProvider.getTileURL(x, y, zoom);
-		const response = await fetch(url, {
-			method: 'GET'
-		});
+	/** Only the features whose `type` is one of these: much less work than the whole tile */
+	public async getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection> {
+		const vectorTile = await PBFVectorFeatureProvider.fetchTile(x, y, zoom, types);
+		const handlers = PBFVectorFeatureProvider.getVectorTileHandlers(vectorTile);
 
-		if (response.status !== 200) {
-			throw new Error(`Failed to fetch tile: ${response.status}`);
-		}
-
-		const pbf = new Pbf(await response.arrayBuffer());
-		const obj = proto.read(pbf) as PBFTile;
-
-		return PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
+		return getCollectionFromVectorFeatures(PBFVectorFeatureProvider.getFeaturesFromHandlers(handlers));
 	}
 
-	private static getTileURL(x: number, y: number, zoom: number): string {
-		return Utils.resolveEndpointTemplate({
-			template: Config.TilesEndpointTemplate,
-			values: {
-				x: x,
-				y: y,
-				z: zoom
+	private static async fetchTile(x: number, y: number, zoom: number, types?: string[]): Promise<VectorTile.Tile> {
+		const size = 40075016.68 / (1 << zoom);
+		const data = await fetchVectorTile(x, y, zoom);
+
+		if (!data) {
+			throw new Error(`Failed to fetch tile: ${zoom}/${x}/${y}`);
+		}
+
+		const pbf = new Pbf(data);
+		const obj = proto.read(pbf) as PBFTile;
+
+		if (types) {
+			for (const layer of obj.layers) {
+				const key = layer.keys.indexOf('type');
+
+				layer.features = layer.features.filter(({tags}) =>
+					tags.some((tag, i) => i % 2 === 0 && tag === key && types.includes(layer.values[tags[i + 1]].string_value)));
 			}
-		});
+		}
+
+		return PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
 	}
 
 	private static getVectorTileHandlers(vectorTile: VectorTile.Tile): VectorTileHandler[] {

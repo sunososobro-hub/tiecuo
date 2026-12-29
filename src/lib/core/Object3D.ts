@@ -57,12 +57,17 @@ export default class Object3D {
 		return this.matrixWorld;
 	}
 
-	public updateMatrixWorldRecursively(): void {
+	/** From that of the parent as it is, which has to be up to date */
+	public updateMatrixWorldFromParent(): void {
 		if (this.parent) {
 			this.matrixWorld = Mat4.multiply(this.parent.matrixWorld, this.matrix);
 		} else {
 			this.matrixWorld = Mat4.copy(this.matrix);
 		}
+	}
+
+	public updateMatrixWorldRecursively(): void {
+		this.updateMatrixWorldFromParent();
 
 		for (let i = 0; i < this.children.length; ++i) {
 			this.children[i].updateMatrixWorldRecursively();

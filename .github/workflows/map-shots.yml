@@ -1,0 +1,29 @@
+# Pictures with our own map and with only the one of Streets GL, side by side, on the branch map-shots (overwritten every time)
+name: map-shots
+on:
+  push:
+    branches: [main]
+    paths: [tools/map/shots.mjs, src/lib/tile-processing/vector/providers/fetchVectorTile.ts, .github/workflows/map-shots.yml]
+  workflow_dispatch:
+concurrency: {group: map-shots, cancel-in-progress: true}
+jobs:
+  shots:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci && npm run build
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -yq fonts-noto-cjk
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node tools/map/shots.mjs "$RUNNER_TEMP/shots"
+      - run: |
+          cd "$RUNNER_TEMP/shots" && git init -q -b map-shots && git add .
+          git -c user.name=map-shots -c user.email=actions@github.com commit -qm "Pictures of ${GITHUB_SHA::7}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY" map-shots
+        env: {GITHUB_TOKEN: '${{ github.token }}'}

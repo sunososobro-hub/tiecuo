@@ -1,0 +1,223 @@
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import Config from "~/app/Config";
+import Tile from "~/app/objects/Tile";
+import plants from "~/app/objects/models/plantList";
+import BankFaces from "~/app/three/bankFaces";
+import BankGrowth from "~/app/three/bankGrowth";
+import {isPhone} from "~/app/three/engineChoice";
+import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
+import LandCover, {drawLand} from "~/app/three/landCover";
+import type {GroundPiece} from "~/app/three/grassLand";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import loadPlantAssets from "~/app/three/plantAssets";
+import PlantTurn from "~/app/three/plantTurn";
+import {isSnowy} from "~/app/three/snow";
+import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
+
+/** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
+const LandReach = 260;
+/** A shadow map this wide shows no blade of grass. Meters */
+const WidestShadow = 260;
+/** Rock lies on the ground: only what is close by throws a shadow one can see */
+const WidestRockShadow = 60;
+const RetryAfter = 20000;
+/** What is known of the foot of the rocks is worked out again after so long. Milliseconds */
+const KeepFor = 1500;
+/** Whether a square is steep is measured again after so long, and when a tile comes or goes. Milliseconds */
+const KeepSteepFor = 10000;
+
+type AroundReady = (x0: number, z0: number, x1: number, z1: number) => number | string | false;
+
+/**
+ * The slopes beside roads (#297): long grass over the kerb, shrubs and stones that lie half in the earth; bare rock where it is
+ * too steep for them. Four draw calls
+ */
+export default function createBank(context: ThreeContext): ThreePart {
+	const {scene, pivot, sun, quality, warmup, work, heights} = context;
+	const {TileSize} = Config;
+	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
+	const tiles: Map<Tile, {ground: GroundPiece[]; isDrawn: boolean}> = new Map();
+	const middle = ({position}: Tile): [number, number] => [position.x + TileSize / 2, position.z + TileSize / 2];
+	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null, (steps, x, z) => {
+		work.add(steps, {order: Math.hypot(x - pivot.x - context.camera.position.x, z - pivot.y - context.camera.position.z)});
+	});
+	const growth = new BankGrowth(land, height, (x, z) => {
+		for (const [{position, forestRoom}] of tiles) {
+			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
+				return !!forestRoom && readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
+			}
+		}
+
+		return false;
+	});
+	const faces = new BankFaces(land, height);
+	const groves: {grove: AroundForest; turn: PlantTurn}[] = [];
+	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
+	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();
+	const isSteep = (x0: number, z0: number, x1: number, z1: number): boolean => {
+		const key = `${x0},${z0}`;
+		const now = performance.now();
+		let known = steep.get(key);
+
+		if (!known || now - known.at > KeepSteepFor) {
+			steep.set(key, known = {isSteep: faces.hasSteepLand(x0, z0, x1, z1), at: now});
+		}
+
+		return known.isSteep;
+	};
+	const rules = ForestParts.bankRules({
+		seed: 297,
+		// the sun of `outdoor` is strong
+		light: 0.74,
+		tuft: 0.48,
+		height,
+		cover: (x, z) => {
+			const cover = isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
+
+			return cover > 0 ? cover * (1 - 0.8 * faces.getRock(x, z)) : 0;
+		},
+		edge: (x, z) => land.getRoadDistance(x, z),
+		dry: (_x, _z, y) => growth.getDryness(y),
+		stony: (x, z) => faces.getStones(x, z)
+	});
+
+	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>, widestShadow: number = WidestShadow): Promise<void> => {
+		const assets = await loadPlantAssets(name => {
+			// The nearest silvergrass is its middle model: the full one has 4000 triangles
+			const isFull = name === 'silvergrass';
+
+			return isFull ? 'silvergrass_mid' : (/^(bank|silvergrass)_/.exec(name) ? (name.startsWith('bank') ? 'bank/' : '') : 'forest/') + name;
+		}, kinds);
+		const turn = new PlantTurn();
+		const ready = (options.ready as AroundReady) ??
+			((x0: number, z0: number, x1: number, z1: number): string | false => land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now()));
+		const grove = ForestParts.createForestAround(THREE, TSL, {
+			assets,
+			rules: own,
+			height,
+			sun,
+			lean: true,
+			sink: 0,
+			farShadow: false,
+			// The alpha of the picture is the share of the sky's light (#281)
+			coverage: false,
+			buildMs: 1.5,
+			origin: [pivot.x, pivot.y],
+			...options,
+			...turn.options,
+			ready: (x0, z0, x1, z1) => !turn.isOver && ready(x0, z0, x1, z1)
+		});
+
+		grove.uniforms.glow.value = 0.45;
+		limitShadows(grove, widestShadow);
+
+		// The shaders are made on the side
+		for (const mesh of [grove.near, grove.far]) {
+			mesh.visible = true;
+			mesh.geometry.instanceCount = 1;
+		}
+
+		await warmup.prepare(grove.object);
+		scene.add(grove.object);
+		groves.push({grove, turn});
+		quality.onChange(({forest}) => grove.setAmount(forest));
+	};
+	const near = isPhone() ? 0.65 : 1;
+	const reach = (...levels: number[]): number[] => levels.map(level => level * near);
+	const tryToAdd = (...what: Parameters<typeof add>): void => {
+		add(...what).catch(error => {
+			console.warn('Nothing grows on the banks, trying again', error);
+			setTimeout(() => tryToAdd(...what), RetryAfter);
+		});
+	};
+
+	tryToAdd(plants.bank.plants, rules.plants, {
+		levels: reach(18, 48, 130), underLevels: reach(8, 17, 33), most: [18000, 16000], sway: 1.3
+	});
+	tryToAdd(plants.bank.stones, rules.stones, {
+		solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]
+	});
+
+	const getLandState = (x0: number, z0: number, x1: number, z1: number): string | false =>
+		land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now());
+
+	tryToAdd(plants.bank.faces, {big: (...square) => faces.grow(...square), under: () => []}, {
+		solid: true, sway: 0, levels: reach(36, 100, 300), underLevels: [1, 2, 3], most: [16000],
+		// Level land need not be measured to know that there is no rock on it
+		ready: (x0: number, z0: number, x1: number, z1: number) => heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
+			(isSteep(x0, z0, x1, z1) ? getLandState(x0, z0, x1, z1) : 'level')
+	}, WidestRockShadow);
+	let forgotten = 0;
+
+	/** The land of the tiles around the camera, one after the other in spare time */
+	const updateLand = (): void => {
+		const {x, z} = context.camera.position;
+
+		for (const [tile, entry] of tiles) {
+			const [north, east] = middle(tile);
+			const distance = Math.max(Math.abs(north - pivot.x - x), Math.abs(east - pivot.y - z)) - TileSize / 2;
+
+			if (!entry.isDrawn && distance < LandReach) {
+				entry.isDrawn = true;
+				work.add(function *() {
+					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
+
+					if (tiles.get(tile) === entry) {
+						land.setTile(north, east, tile.localId, cells);
+					}
+				}, {order: distance, key: `land${tile.localId}`});
+			} else if (entry.isDrawn && distance > LandReach + TileSize) {
+				entry.isDrawn = false;
+				work.drop(`land${tile.localId}`);
+				land.removeTile(north, east);
+			}
+		}
+	};
+
+	return {
+		addTile: (tile, _group, ground): void => {
+			tiles.set(tile, {ground, isDrawn: false});
+			steep.clear();
+		},
+		removeTile: (tile): void => {
+			tiles.delete(tile);
+			work.drop(`land${tile.localId}`);
+			land.removeTile(...middle(tile));
+			steep.clear();
+		},
+		update: (deltaTime): void => {
+			updateLand();
+
+			if (performance.now() - forgotten > KeepFor) {
+				forgotten = performance.now();
+				faces.forget();
+			}
+
+			growth.setPattern(pivot, context.view.patternOffset.value);
+
+			for (const {grove, turn} of groves) {
+				grove.object.visible = context.mapShare < 1;
+				grove.setOrigin(pivot.x, pivot.y);
+				turn.begin();
+				grove.update(deltaTime, context.camera);
+			}
+		}
+	};
+}
+
+/** What stands first in the buffers is nearest: each shadow map draws only as many as it can show */
+function limitShadows({near, within}: AroundForest, widest: number): void {
+	const {geometry} = near;
+	let all = 0;
+
+	near.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
+		const width = shadowCamera.right - shadowCamera.left;
+
+		all = geometry.instanceCount;
+		geometry.instanceCount = width > widest ? 0 : Math.min(all, within(width).near);
+	};
+	near.onAfterShadow = (): void => {
+		geometry.instanceCount = all;
+	};
+}

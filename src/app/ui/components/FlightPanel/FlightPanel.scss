@@ -1,0 +1,241 @@
+@import "./../../styles/common.scss";
+
+.flightPanel {
+	position: absolute;
+	top: 132px;
+	left: 16px;
+	max-width: 330px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.button {
+	min-height: 44px;
+	padding: 0 14px;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+	pointer-events: auto;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: none;
+	@extend %panel-bg;
+	@extend %panel-border;
+	@extend %panel-border-radius;
+
+	&--touch {
+		width: 56px;
+		height: 56px;
+		padding: 0;
+		font-size: 18px;
+	}
+}
+
+.touchOnly {
+	display: none;
+}
+
+.hint, .touchHint {
+	width: 100%;
+	padding: 8px 12px;
+	font-size: 13px;
+	line-height: 1.5;
+	box-sizing: border-box;
+	@extend %panel-bg;
+	@extend %panel-border-radius;
+}
+
+.touchHint {
+	display: none;
+}
+
+.folding {
+	width: 100%;
+}
+
+.foldButton {
+	margin-bottom: 4px;
+	padding: 4px 10px;
+	border: 0;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+	pointer-events: auto;
+	@extend %panel-bg;
+	@extend %panel-border-radius;
+}
+
+.folding .hint {
+	pointer-events: none;
+}
+
+.vertical {
+	display: none;
+	position: absolute;
+	right: 16px;
+	bottom: 204px;
+	flex-direction: column;
+	gap: 8px;
+}
+
+@media (pointer: coarse) {
+	.folding {
+		display: none;
+	}
+
+	.touchHint {
+		display: block;
+	}
+
+	.vertical {
+		display: flex;
+	}
+
+	.touchOnly {
+		display: block;
+	}
+}
+
+@include themify($themes) {
+	.button, .hint, .touchHint, .foldButton {
+		color: themed('text-color');
+	}
+}
+
+// The opened numbers reach down to here (#180); on a phone they need the room below too (#18)
+:global(body.dash-open) .flightPanel {
+	top: 340px;
+}
+
+@media (max-width: 480px), (max-height: 480px) {
+	:global(body.dash-open) .flightPanel {
+		display: none;
+	}
+}
+
+// A phone held sideways: up and down stand left of the round buttons, which fill the right edge (#18)
+@media (max-height: 480px) and (orientation: landscape) {
+	.vertical {
+		right: 96px;
+		bottom: 56px;
+	}
+
+	// only as wide as its words: the small map is right of it
+	.touchHint {
+		width: auto;
+	}
+}
+
+// A phone held upright: the small map is at the upper right
+@media (max-width: 480px) and (orientation: portrait) {
+	.flightPanel {
+		max-width: calc(100% - 156px);
+	}
+
+	// walking, the small map moves to the upper left (Minimap.scss)
+	:global(body.walking) .flightPanel {
+		top: 244px;
+		// one above the other along the edge: in a row they reach into the middle (#271)
+		flex-direction: column;
+		align-items: flex-start;
+	}
+}
+
+// Said once on any phone, upright or sideways, then it leaves the thumb's side of the screen (#18)
+@media (max-width: 480px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
+	.touchHint--fade {
+		animation: hint-out 0.5s 6s forwards;
+	}
+}
+
+@keyframes hint-out {
+	to {
+		opacity: 0;
+		visibility: hidden;
+	}
+}
+
+// nobody crouches at the wheel (#309)
+:global(body.riding) [data-crouch] {
+	display: none;
+}
+
+.deskOnly {
+	display: none;
+}
+
+// A computer's screen (#300)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.flightPanel {
+		top: 76px;
+		max-width: 340px;
+	}
+
+	// see-through and dark whatever the system's theme, like the panels
+	.button, .hint, .foldButton[aria-expanded='false'] {
+		background: rgba(0, 0, 0, 0.62) !important;
+		border: 1px solid rgba(255, 255, 255, 0.14) !important;
+		color: #fff !important;
+	}
+
+	.button:not(.touchOnly) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border-radius: 12px;
+	}
+
+	svg.deskOnly {
+		display: block;
+		flex: none;
+		font-size: 20px;
+	}
+
+	b.deskOnly, kbd.deskOnly {
+		display: inline;
+	}
+
+	kbd.deskOnly {
+		padding: 0 6px;
+		border: 1px solid rgba(255, 255, 255, 0.4);
+		border-radius: 5px;
+		font: 600 12px/1.6 sans-serif;
+	}
+
+	.folding {
+		position: relative;
+		min-height: 24px;
+	}
+
+	.hint {
+		display: flex;
+		gap: 10px;
+		padding: 10px 34px 10px 12px;
+		border-radius: 12px;
+	}
+
+	// open: only the arrow, in the box's upper right corner
+	.foldButton[aria-expanded='true'] {
+		color: #fff !important;
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		width: 24px;
+		height: 24px;
+		margin: 0;
+		padding: 0;
+		background: none;
+		overflow: hidden;
+		white-space: nowrap;
+		text-indent: -4.2em;
+		text-align: left;
+	}
+
+	// the numbers open beside the search box, not above these
+	:global(body.dash-open) .flightPanel {
+		top: 76px;
+	}
+}

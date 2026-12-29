@@ -1,4 +1,3 @@
-import MapboxVectorFeatureProvider from "~/lib/tile-processing/vector/providers/MapboxVectorFeatureProvider";
 import VectorFeatureProvider from "~/lib/tile-processing/vector/providers/VectorFeatureProvider";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import OverpassVectorFeatureProvider from "~/lib/tile-processing/vector/providers/OverpassVectorFeatureProvider";
@@ -9,14 +8,12 @@ import PBFVectorFeatureProvider from "~/lib/tile-processing/vector/providers/PBF
 
 export default class CombinedVectorFeatureProvider extends VectorFeatureProvider {
 	private readonly overpassProvider: OverpassVectorFeatureProvider;
-	private readonly mapboxProvider: MapboxVectorFeatureProvider;
 	private readonly pbfProvider: PBFVectorFeatureProvider;
 
 	public constructor(params: Tile3DProviderParams) {
 		super();
 
 		this.overpassProvider = new OverpassVectorFeatureProvider(params.overpassEndpoint);
-		this.mapboxProvider = new MapboxVectorFeatureProvider(params.vectorTilesEndpointTemplate);
 		this.pbfProvider = new PBFVectorFeatureProvider();
 	}
 
@@ -41,6 +38,10 @@ export default class CombinedVectorFeatureProvider extends VectorFeatureProvider
 				reject(err);
 			});
 		});
+	}
+
+	public getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection> {
+		return this.pbfProvider.getFeaturesOfTypes(x, y, zoom, types);
 	}
 
 	private mergeCollections(...collections: VectorFeatureCollection[]): VectorFeatureCollection {

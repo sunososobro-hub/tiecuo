@@ -2,7 +2,6 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
 
 export default class TreeMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {
@@ -36,21 +35,6 @@ export default class TreeMaterialContainer extends MaterialContainer {
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
 					value: null
-				}, {
-					name: 'tVolumeNormal',
-					block: null,
-					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
-						width: 256,
-						height: 256,
-						anisotropy: 16,
-						data: ResourceLoader.get('treeVolumeNormal'),
-						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
-						magFilter: RendererTypes.MagFilter.Linear,
-						wrap: RendererTypes.TextureWrap.Repeat,
-						format: RendererTypes.TextureFormat.RGBA8Unorm,
-						mipmaps: true
-					})
 				}
 			],
 			primitive: {

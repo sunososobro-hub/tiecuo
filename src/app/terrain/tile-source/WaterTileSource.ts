@@ -5,8 +5,7 @@ import WaterMask from "../../objects/WaterMask";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import PBFGeometryParser, {PBFPolygon, PBFRing} from "~/lib/tile-processing/vector/providers/pbf/PBFGeometryParser";
 import {Tile as proto} from "~/lib/tile-processing/vector/providers/pbf/vector_tile";
-import Utils from "~/app/Utils";
-import Config from "~/app/Config";
+import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 const Pbf = require('pbf');
 
@@ -19,16 +18,13 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 
 	private async fetchTile(x: number, y: number, zoom: number, scale: number): Promise<PBFPolygon[]> {
 		const polygons: PBFPolygon[] = [];
-		const url = WaterTileSource.getURL(x, y, zoom);
-		const response = await fetch(url, {
-			method: 'GET'
-		});
+		const data = await fetchVectorTile(x, y, zoom);
 
-		if (response.status !== 200) {
+		if (!data) {
 			return polygons;
 		}
 
-		const pbf = new Pbf(await response.arrayBuffer());
+		const pbf = new Pbf(data);
 		const obj = proto.read(pbf);
 
 		for (const layer of obj.layers) {
@@ -123,16 +119,5 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 		if (this.mask) {
 			this.mask.delete();
 		}
-	}
-
-	private static getURL(x: number, y: number, zoom: number): string {
-		return Utils.resolveEndpointTemplate({
-			template: Config.TilesEndpointTemplate,
-			values: {
-				x: x,
-				y: y,
-				z: zoom
-			}
-		});
 	}
 }

@@ -53,6 +53,7 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 				data: {
 					type: 'building',
 					...getBuildingParams(tags),
+					buildingKind: <string>tags.buildingType,
 					ombb: VectorTileAreaQualifierFactory.getOMBB(tags)
 				}
 			}];
@@ -213,6 +214,16 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 				type: QualifierType.Descriptor,
 				data: {
 					type: 'helipad'
+				}
+			}];
+		}
+
+		if (tags.type === 'harbourBasin' || tags.type === 'harbourLand') {
+			return [{
+				type: QualifierType.Descriptor,
+				data: {
+					type: 'harbour',
+					harbourKind: tags.type === 'harbourBasin' ? 'basin' : 'land'
 				}
 			}];
 		}

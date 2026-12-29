@@ -112,7 +112,7 @@ const SavedPlace: React.FC<{
 					actions.goToState(params.lat, params.lon, params.pitch, params.yaw, params.distance);
 				}}
 			>
-				Go
+				前往
 			</button>
 			<button
 				className={styles.container__controls__button}

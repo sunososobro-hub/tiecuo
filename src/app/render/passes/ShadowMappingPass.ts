@@ -1,3 +1,4 @@
+import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import Pass from "./Pass";
 import {InternalResourceType} from "~/lib/render-graph";
 import RenderPassResource from "../render-graph/resources/RenderPassResource";
@@ -17,7 +18,6 @@ import {
 	Tile3DInstanceLODConfig,
 	Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture";
 import Camera from "~/lib/core/Camera";
 import Vec2 from "~/lib/math/Vec2";
 import VehicleSystem from "~/app/systems/VehicleSystem";
@@ -129,6 +129,7 @@ export default class ShadowMappingPass extends Pass<{
 			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
 
 			tile.extrudedMesh.draw();
+			tile.interiorMesh?.draw();
 		}
 	}
 
@@ -189,7 +190,7 @@ export default class ShadowMappingPass extends Pass<{
 				[InstanceStructure.Generic]: this.genericInstanceMaterial,
 				[InstanceStructure.Advanced]: null
 			};
-			const material = materials[config.structure];
+			const material = materials[config?.structure ?? InstanceStructure.Generic];
 
 			if (!material) {
 				continue;
@@ -199,6 +200,14 @@ export default class ShadowMappingPass extends Pass<{
 
 			this.renderer.useMaterial(material);
 
+			if (material === this.genericInstanceMaterial) {
+				const picture = (<GenericInstancedObject>instancedObject).picture;
+				material.getUniform<UniformTexture2DArray>('tMap').value = <AbstractTexture2DArray>(
+					picture ? this.manager.texturePool.getPicture(picture) : this.manager.texturePool.get('instance')
+				);
+				material.updateUniform('tMap');
+			}
+
 			material.getUniform('projectionMatrix', 'MainBlock').value = new Float32Array(shadowCamera.projectionMatrix.values);
 			material.getUniform('modelViewMatrix', 'MainBlock').value = new Float32Array(mvMatrix.values);
 			material.updateUniformBlock('MainBlock');
@@ -206,7 +215,14 @@ export default class ShadowMappingPass extends Pass<{
 			const textureIdUniform = material.getUniform('textureId', 'PerInstanceType');
 
 			if (textureIdUniform) {
-				textureIdUniform.value = new Float32Array([InstanceTextureIdList[name as Tile3DInstanceType]]);
+				textureIdUniform.value = new Float32Array([0]);
+
+				const foliage = material.getUniform('foliage', 'PerInstanceType');
+
+				if (foliage) {
+					foliage.value = new Float32Array([(<GenericInstancedObject>instancedObject).foliage]);
+				}
+
 				material.updateUniformBlock('PerInstanceType');
 			}
 

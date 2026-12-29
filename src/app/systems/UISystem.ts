@@ -1,37 +1,45 @@
+import Config from "~/app/Config";
+import {isDebugAddress, skyStart} from "~/lib/game/debug";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
 import RenderSystem from "./RenderSystem";
 import * as RG from "~/lib/render-graph";
 import ControlsSystem from "./ControlsSystem";
+import PeopleSystem from "./PeopleSystem";
 import {getAtoms} from "~/app/ui/state/atoms";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PickingSystem from "~/app/systems/PickingSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SettingsStorageDecorator from "~/app/settings/SettingsStorageDecorator";
-import Utils from "~/app/Utils";
 import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
 import UISystemState from "~/app/ui/UISystemState";
 import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 import UIActions from "~/app/ui/UIActions";
+import {pickMode} from "~/app/three/pickMode";
 
 const FPSUpdateInterval = 0.4;
+// Not 'mapTimeMode': under that name every visit so far has stored the fixed morning, asked for or not
+const TimeModeKey = 'skyMode';
 
 export default class UISystem extends System {
 	private ui: UI;
+	private readonly sky = skyStart(location.search, Date.now());
 	private state: UISystemState = {
 		activeFeature: null,
 		fps: 0,
 		fpsSmooth: 0,
 		frameTime: 0,
 		frameTimeSmooth: 0,
-		mapTime: Date.now(),
-		mapTimeMode: this.getMapTimeModeFromLocalStorage(),
-		mapTimeMultiplier: 1,
+		mapTime: this.sky.time,
+		mapTimeMode: this.getMapTimeMode(),
+		mapTimeMultiplier: this.sky.multiplier,
 		renderGraph: null,
 		resourcesLoadingProgress: 0,
 		resourceInProgressPath: '',
-		northDirection: 0,
+		isFlying: true,
+		walkState: 'off',
+		flightSpeed: Config.FlightDefaultSpeed,
 		settingsSchema: {},
 		overpassEndpoints: [],
 		dataTimestamp: null
@@ -45,7 +53,11 @@ export default class UISystem extends System {
 		this.systemManager.onSystemReady(MapTimeSystem, system => {
 			this.ui.addStateFieldListener('mapTimeMode', value => {
 				system.setState(value);
-				localStorage.setItem('mapTimeMode', value.toString());
+
+				// the test game leaves the choice of the real one alone
+				if (!isDebugAddress(location.search)) {
+					localStorage.setItem(TimeModeKey, value.toString());
+				}
 			});
 		});
 
@@ -70,14 +82,6 @@ export default class UISystem extends System {
 		});
 
 		this.state.settingsSchema = this.systemManager.getSystem(SettingsSystem).schema;
-
-		this.detectMobile();
-	}
-
-	private detectMobile(): void {
-		if (Utils.isMobileBrowser() || !window.matchMedia("(pointer: fine)").matches) {
-			alert('Mobile devices and touch devices are not supported. Please use a computer with a mouse and keyboard.');
-		}
 	}
 
 	private updateDOM(): void {
@@ -89,14 +93,34 @@ export default class UISystem extends System {
 
 		const actions: UIActions = {
 			updateRenderGraph: () => this.updateRenderGraph(),
-			goToLatLon: (lat: number, lon: number): void => {
-				this.systemManager.getSystem(ControlsSystem).setLatLon(lat, lon);
-			},
+			goToLatLon: (lat: number, lon: number): Promise<string | null> =>
+				this.systemManager.getSystem(ControlsSystem).goToLatLon(lat, lon),
 			goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number): void => {
 				this.systemManager.getSystem(ControlsSystem).setState(lat, lon, pitch, yaw, distance);
 			},
+			walkToLatLon: (lat: number, lon: number): void => {
+				this.systemManager.getSystem(ControlsSystem).walkToLatLon(lat, lon);
+			},
 			lookAtNorth: () => {
 				this.systemManager.getSystem(ControlsSystem).lookAtNorth();
+			},
+			toggleFlight: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleFlight();
+			},
+			toggleWalk: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleWalk();
+			},
+			setFlightSpeed: (speed: number) => {
+				this.systemManager.getSystem(ControlsSystem).setFlightSpeed(speed);
+			},
+			toggleThirdPerson: () => {
+				this.systemManager.getSystem(ControlsSystem).toggleThirdPerson();
+			},
+			setCrouchToggled: (value: boolean) => {
+				this.systemManager.getSystem(ControlsSystem).setCrouchToggled(value);
+			},
+			setFlightVerticalInput: (value: number) => {
+				this.systemManager.getSystem(ControlsSystem).setFlightVerticalInput(value);
 			},
 			setTime: (time: number) => {
 				this.ui.setStateFieldValue('mapTime', time);
@@ -110,6 +134,26 @@ export default class UISystem extends System {
 			},
 			getControlsStateHash: (): string => {
 				return this.systemManager.getSystem(ControlsSystem).getCurrentStateHash();
+			},
+			getDebugTools: () => this.systemManager.getSystem(PeopleSystem)?.debugTools ?? null,
+			pickGround: (clientX: number, clientY: number) =>
+				pickMode.renderer?.pickGround(clientX, clientY) ?? null,
+			clearGroundPick: () => pickMode.renderer?.clearGroundPick(),
+			setGroundPicking: (isOn: boolean) => pickMode.isOn = isOn && pickMode.renderer !== null,
+			isGroundPicking: () => pickMode.isOn,
+			getViewpoint: () => {
+				const controls = this.systemManager.getSystem(ControlsSystem);
+
+				if (!controls || !controls.isTilesVisible) {
+					return null;
+				}
+
+				return {...controls.getLatLon(), heading: MathUtils.toDeg(controls.northDirection)};
+			},
+			getStreetViewpoint: () => {
+				const controls = this.systemManager.getSystem(ControlsSystem);
+
+				return controls?.isTilesVisible ? controls.getStreetViewpoint() : null;
 			}
 		}
 
@@ -145,6 +189,12 @@ export default class UISystem extends System {
 
 	private getRenderGraph(): RenderGraphSnapshot {
 		const renderSystem = this.systemManager.getSystem(RenderSystem);
+
+		// The new engine has no render graph
+		if (!renderSystem) {
+			return null;
+		}
+
 		const sourceGraph = renderSystem.getLastRenderGraph();
 		const sourcePassList = renderSystem.getLastRenderGraphPassList();
 
@@ -194,20 +244,18 @@ export default class UISystem extends System {
 		this.ui.setStateFieldValue('renderGraph', this.getRenderGraph());
 	}
 
-	private getMapTimeModeFromLocalStorage(): number {
-		const saved = localStorage.getItem('mapTimeMode');
+	private getMapTimeMode(): number {
+		const saved = isDebugAddress(location.search) ? null : localStorage.getItem(TimeModeKey);
 
-		if (saved !== null) {
-			return parseInt(saved);
-		}
-
-		return 1;
+		return saved !== null ? parseInt(saved) : this.sky.mode;
 	}
 
 	private updateNorthDirection(): void {
 		const controlsSystem = this.systemManager.getSystem(ControlsSystem);
 		if (controlsSystem) {
-			this.ui.setStateFieldValue('northDirection', Math.round(-MathUtils.toDeg(controlsSystem.northDirection)));
+			this.ui.setStateFieldValue('isFlying', controlsSystem.isFlying);
+			this.ui.setStateFieldValue('walkState', controlsSystem.walkState);
+			this.ui.setStateFieldValue('flightSpeed', Math.round(controlsSystem.flightSpeed));
 		}
 	}
 

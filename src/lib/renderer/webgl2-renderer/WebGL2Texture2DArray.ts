@@ -8,7 +8,7 @@ import WebGL2Constants from "~/lib/renderer/webgl2-renderer/WebGL2Constants";
 export default class WebGL2Texture2DArray extends WebGL2Texture implements AbstractTexture2DArray {
 	protected textureTypeConstant: number = WebGL2Constants.TEXTURE_2D_ARRAY;
 	public depth: number;
-	public data: TypedArray[] | HTMLImageElement[];
+	public data: TypedArray[] | HTMLImageElement[] | ImageBitmap[];
 
 	public constructor(renderer: WebGL2Renderer, params: AbstractTexture2DArrayParams) {
 		super(renderer, params);
@@ -28,7 +28,7 @@ export default class WebGL2Texture2DArray extends WebGL2Texture implements Abstr
 		this.renderer.bindTexture(this);
 		this.updateFlipY();
 
-		if (this.data.length > 0 && this.data[0] instanceof HTMLImageElement && (this.width === undefined || this.height === undefined)) {
+		if (WebGL2Texture.isImage(this.data[0]) && (this.width === undefined || this.height === undefined)) {
 			this.width = this.data[0].width;
 			this.height = this.data[0].height;
 		}
@@ -36,9 +36,9 @@ export default class WebGL2Texture2DArray extends WebGL2Texture implements Abstr
 		this.writeFromBuffer(null);
 
 		if (this.data.length > 0) {
-			if (this.data[0] instanceof HTMLImageElement) {
+			if (WebGL2Texture.isImage(this.data[0])) {
 				for (let i = 0; i < this.data.length; i++) {
-					this.writeSliceFromImage(<HTMLImageElement>this.data[i], i);
+					this.writeSliceFromImage(<HTMLImageElement | ImageBitmap>this.data[i], i);
 				}
 			} else {
 				for (let i = 0; i < this.data.length; i++) {
@@ -79,10 +79,17 @@ export default class WebGL2Texture2DArray extends WebGL2Texture implements Abstr
 		}
 	}
 
-	private writeSliceFromImage(image: HTMLImageElement, slice: number): void {
-		this.width = image.width;
-		this.height = image.height;
+	public updateLayer(layer: number, image: HTMLImageElement | ImageBitmap): void {
+		(this.data as (HTMLImageElement | ImageBitmap)[])[layer] = image;
 
+		this.renderer.bindTexture(this);
+		this.updateFlipY();
+		this.writeSliceFromImage(image, layer);
+		this.renderer.unbindTexture();
+	}
+
+	private writeSliceFromImage(source: HTMLImageElement | ImageBitmap, slice: number): void {
+		const image = this.fitToSize(source);
 		const {format, type} = WebGL2Texture.convertFormatToWebGLConstants(this.format);
 
 		this.gl.texSubImage3D(
@@ -98,6 +105,20 @@ export default class WebGL2Texture2DArray extends WebGL2Texture implements Abstr
 			type,
 			image
 		);
+	}
+
+	/** All layers have the same size, smaller images are stretched */
+	private fitToSize(image: HTMLImageElement | ImageBitmap): HTMLImageElement | ImageBitmap | HTMLCanvasElement {
+		if (image.width === this.width && image.height === this.height) {
+			return image;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.width = this.width;
+		canvas.height = this.height;
+		canvas.getContext('2d').drawImage(image, 0, 0, this.width, this.height);
+
+		return canvas;
 	}
 
 	private writeSliceFromBuffer(data: TypedArray, slice: number): void {

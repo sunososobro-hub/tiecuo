@@ -5,7 +5,7 @@ import styles from './TimePanel.scss';
 import timeButtonStyles from './TimeButton.scss';
 import TimeControls from "~/app/ui/components/TimePanel/TimeControls";
 
-const presets = ['Dynamic', 'Morning', 'Noon', 'Evening'];
+const presets = ['即時', '早上', '中午', '傍晚'];
 
 const TimePanel: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -13,7 +13,7 @@ const TimePanel: React.FC = () => {
 
 	return (
 		<div className={styles.timePanel}>
-			<div className={styles.timePanel__header}>Time of day</div>
+			<div className={styles.timePanel__header}>時間</div>
 			<div className={styles.timePanel__presets}>
 				{presets.map((presetName, i) => {
 					const isActive = timeMode === i;

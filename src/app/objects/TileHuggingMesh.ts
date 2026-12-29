@@ -5,11 +5,15 @@ import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import {Tile3DBuffersHugging} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Vec3 from "~/lib/math/Vec3";
 
+import {requestProjectedTextures} from "~/app/render/textures/requestMeshTextures";
+
 export default class TileHuggingMesh extends RenderableObject3D {
 	public mesh: AbstractMesh = null;
 
 	public constructor(private buffers: Tile3DBuffersHugging) {
 		super();
+
+		requestProjectedTextures(buffers.textureIdBuffer);
 
 		const box = buffers.boundingBox;
 
@@ -17,6 +21,21 @@ export default class TileHuggingMesh extends RenderableObject3D {
 			new Vec3(box.minX, box.minY, box.minZ),
 			new Vec3(box.maxX, box.maxY, box.maxZ)
 		);
+	}
+
+	public get data(): Tile3DBuffersHugging {
+		return this.buffers;
+	}
+
+	/** Somebody else has copied the vertices: they are not kept twice */
+	public release(): void {
+		this.buffers = {
+			...this.buffers,
+			positionBuffer: new Float32Array(0),
+			normalBuffer: new Float32Array(0),
+			uvBuffer: new Float32Array(0),
+			textureIdBuffer: new Uint8Array(0)
+		};
 	}
 
 	public isMeshReady(): boolean {

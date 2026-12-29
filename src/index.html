@@ -1,19 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
     <head>
         <meta charset="UTF-8">
-        <title>Streets GL</title>
-        <meta name="description" content="Streets GL is a OpenStreetMap 3D renderer that allows to explore the whole world in great detail">
-        <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-        <meta http-equiv="origin-trial" content="AkiPJEj7ed9ysO2EuWCRWSrq14GmpHcrZ9bHwrFAJUCRt6XO+pl6i79nGYNZfqBnWzs3ZJu5jkGVE7v41DabmAMAAABKeyJvcmlnaW4iOiJodHRwczovL3N0cmVldHMuZ2w6NDQzIiwiZmVhdHVyZSI6IldlYkdQVSIsImV4cGlyeSI6MTY5MTcxMTk5OX0=">
-        <link rel="icon" type="image/png" href="/images/favicon.png">
+        <title><%= htmlWebpackPlugin.options.gameTitle %></title>
+        <meta property="og:title" content="<%= htmlWebpackPlugin.options.gameTitle %>">
+        <meta name="description" content="在 3D 台灣裡當第一個殭屍，把附近的人都咬成同伴：透天厝、鐵皮加蓋、電線杆，地圖資料來自 OpenStreetMap">
+        <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="apple-touch-icon" href="/images/icon-192.png">
+        <meta name="theme-color" content="#14161a">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <link rel="icon" type="image/png" href="/images/favicon.png?v=2">
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-        <script defer src="https://web3dsurvey.com/collector.js"></script>
+        <!-- What styles read instead of vw, vh and env() (tools/turn-loader.js). A phone whose page stays upright has others: src/app/sideways/turn.ts -->
+        <style>
+            :root {
+                --vw: 1vw; --vh: 1vh; --dvh: 1vh; --pan-y: pan-y;
+                --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
+                --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+            }
+            @supports (height: 1dvh) { :root { --dvh: 1dvh; } }
+            html { background: #14161a; overflow: hidden; overscroll-behavior: none; }
+        </style>
     </head>
     <body>
         <div id="wrapper">
             <div id="ui"></div>
             <canvas id="canvas"></canvas>
         </div>
+    <script src="https://game.jovenven.com/count.js" data-game="tiecuo" async></script>
     </body>
 </html>

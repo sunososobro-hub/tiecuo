@@ -16,7 +16,12 @@ export function applyMercatorFactorToExtrudedFeatures(extruded: Tile3DExtrudedGe
 	}
 }
 
-export function getRoadUV(lanesForward: number, lanesBackward: number): {minX: number; maxX: number} {
+/**
+ * U range of the road texture for these lanes. The whole number in front carries the lanes and the seed
+ * (3 * (forward + 9 * backward + 81 * seed) + 1, seed 0..7; times 3 because a wide road spans -0.5..1.5): the texture repeats, so the picture is the same,
+ * and projected.frag reads from it where the edges of the road are.
+ */
+export function getRoadUV(lanesForward: number, lanesBackward: number, seed: number = 0, hasCenterLine: boolean = true): {minX: number; maxX: number} {
 	const texLanes = 8;
 	const laneMarkWidth = 1 / texLanes * 0.05;
 	const laneWidth = 1 / texLanes;
@@ -30,9 +35,11 @@ export function getRoadUV(lanesForward: number, lanesBackward: number): {minX: n
 	const min = minLane * laneWidth + 0.5;
 	const max = maxLane * laneWidth + 0.5;
 
+	const code = 3 * (lanesForward + 9 * lanesBackward + 81 * (Math.abs(Math.floor(seed)) % 8 + (hasCenterLine ? 0 : 8))) + 1;
+
 	return {
-		minX: min + laneMarkWidth,
-		maxX: max - laneMarkWidth
+		minX: code + min + laneMarkWidth,
+		maxX: code + max - laneMarkWidth
 	};
 }
 
@@ -46,6 +53,7 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.extruded.idBuffer.buffer,
 		buffers.extruded.offsetBuffer.buffer,
 		buffers.extruded.localIdBuffer.buffer,
+		buffers.extruded.noHomeBuffer.buffer,
 		buffers.projected.positionBuffer.buffer,
 		buffers.projected.normalBuffer.buffer,
 		buffers.projected.uvBuffer.buffer,
@@ -56,8 +64,25 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.hugging.textureIdBuffer.buffer,
 		buffers.terrainMask.positionBuffer.buffer,
 		buffers.labels.position.buffer,
-		buffers.labels.priority.buffer
+		buffers.labels.priority.buffer,
+		buffers.roads.buffer
 	];
+
+	if (buffers.earthworks) {
+		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
+	}
+
+	if (buffers.projected.flowBuffer) {
+		transferables.push(buffers.projected.flowBuffer.buffer);
+	}
+
+	if (buffers.forestRoom) {
+		transferables.push(buffers.forestRoom.buffer);
+	}
+
+	if (buffers.water) {
+		transferables.push(buffers.water.buffer);
+	}
 
 	for (const instance of Object.values(buffers.instances)) {
 		transferables.push(instance.interleavedBufferLOD0.buffer);
@@ -71,22 +96,26 @@ export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType'])
 	const lookup: Record<VectorNodeDescriptor['treeType'], number[]> = {
 		beech: [0],
 		fir: [1],
-		linden: [2, 3],
-		oak: [4],
-		genericBroadleaved: [0, 2, 3, 4],
+		linden: [2],
+		oak: [2],
+		genericBroadleaved: [0, 0, 2, 2, 3],
 		genericNeedleleaved: [1]
 	};
 
 	return lookup[type] ?? lookup.genericBroadleaved;
 }
 
+/** What grows in a mapped forest: the same, without the banyan (3), a temple tree with a red cloth around its trunk */
+export function getForestTextureIdFromType(type: VectorNodeDescriptor['treeType']): number[] {
+	return getTreeTextureIdFromType(type).filter(id => id !== 3);
+}
+
 export function getTreeHeightRangeFromTextureId(textureId: number): [number, number] {
 	const lookup: Record<number, [number, number]> = {
-		0: [14, 18],
-		1: [25, 35],
-		2: [14, 18],
-		3: [14, 18],
-		4: [12, 15]
+		0: [9, 14],
+		1: [15, 22],
+		2: [8, 12],
+		3: [9, 14]
 	};
 
 	return lookup[textureId];
@@ -94,11 +123,10 @@ export function getTreeHeightRangeFromTextureId(textureId: number): [number, num
 
 export function getTreeTextureScaling(textureId: number): number {
 	const lookup: Record<number, number> = {
-		0: 1.35,
-		1: 1.06,
-		2: 1.19,
-		3: 1.02,
-		4: 1.43
+		0: 1,
+		1: 1,
+		2: 1.175,
+		3: 1
 	};
 
 	return lookup[textureId];

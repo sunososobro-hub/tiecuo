@@ -2,7 +2,7 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
+import {createLazyTexture2D, createLazyTexture2DArray} from "~/app/render/textures/lazyTextures";
 import Config from "../../Config";
 
 export default class TerrainMaterialContainer extends MaterialContainer {
@@ -126,75 +126,68 @@ export default class TerrainMaterialContainer extends MaterialContainer {
 					name: 'tUsageMaps',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
-					value: this.renderer.createTexture2DArray({
-						depth: 2,
-						data: [
-							ResourceLoader.get('sandySoilDiffuse'),
-							ResourceLoader.get('sandySoilHeight')
-						],
+					value: createLazyTexture2DArray(this.renderer, {
+						depth: 7,
+						width: 512,
+						height: 512,
 						anisotropy: 16,
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, ['concreteDiffuse', 'concreteNormal', 'weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'forestFloorDiffuse', 'gravelDiffuse'])
 				}, {
 					name: 'tDetailMaps',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
-					value: this.renderer.createTexture2DArray({
+					value: createLazyTexture2DArray(this.renderer, {
 						depth: 2,
-						data: [
-							ResourceLoader.get('genericTerrainColor'),
-							ResourceLoader.get('genericTerrainNormal'),
-						],
+						width: 1024,
+						height: 1024,
 						anisotropy: 16,
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, ['genericTerrainColor', 'genericTerrainNormal'])
 				}, {
 					name: 'tDetailNoise',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('noise'),
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, 'noise')
 				}, {
 					name: 'tWaterNormal',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('waterNormal'),
 						minFilter: RendererTypes.MinFilter.LinearMipmapLinear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: true
-					})
+					}, 'waterNormal')
 				}, {
 					name: 'tBiomeMap',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
+					value: createLazyTexture2D(this.renderer, {
 						anisotropy: 16,
-						data: ResourceLoader.get('biomeMap'),
 						minFilter: RendererTypes.MinFilter.Linear,
 						magFilter: RendererTypes.MagFilter.Linear,
 						wrap: RendererTypes.TextureWrap.Repeat,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						mipmaps: false
-					})
+					}, 'biomeMap')
 				}
 			],
 			defines: {

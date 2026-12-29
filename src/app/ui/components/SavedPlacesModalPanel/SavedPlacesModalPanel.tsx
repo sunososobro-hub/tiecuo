@@ -7,6 +7,7 @@ import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SavedPlace, {SavedPlaceParams} from "~/app/ui/components/SavedPlacesModalPanel/SavedPlace";
 import {ActionsContext} from "~/app/ui/UI";
 import styles from './SavedPlacesModalPanel.scss';
+import Config from "~/app/Config";
 
 const SavedPlacesModalPanel: React.FC<{
 	onClose: () => void;
@@ -82,15 +83,19 @@ const SavedPlacesModalPanel: React.FC<{
 			lon: lon.toString()
 		});
 
-		fetch('https://nominatim.openstreetmap.org/reverse?' + urlParams.toString(), {
-			method: 'GET'
-		}).then(async response => {
-			const data = await response.json();
+		// Nominatim off in Config: save the position without asking for its name (#80)
+		const answer: Promise<any> = Config.NominatimEnabled
+			? fetch('https://nominatim.openstreetmap.org/reverse?' + urlParams.toString(), {
+				method: 'GET'
+			}).then(response => response.json())
+			: Promise.resolve({error: 'Nominatim is off'});
+
+		answer.then(async data => {
 
 			if (data.error) {
-				data.display_name = 'Unknown location';
+				data.display_name = '不知名的地點';
 				data.address = {
-					country: 'Earth'
+					country: '地球'
 				}
 			}
 
@@ -111,7 +116,7 @@ const SavedPlacesModalPanel: React.FC<{
 				yaw: +components[3],
 				distance: +components[4],
 				link: hash,
-				countryCode: data.address.country_code,
+				countryCode: data.address.country_code ?? '',
 				address: address
 			}]
 
@@ -139,7 +144,7 @@ const SavedPlacesModalPanel: React.FC<{
 		updateLocalStorage(newPlaces);
 	}
 
-	return <ModalPanel title={'Saved places'} onClose={onClose}>
+	return <ModalPanel title={'存點'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
 				{
@@ -162,12 +167,12 @@ const SavedPlacesModalPanel: React.FC<{
 						</div>
 					) : (
 						<div className={styles.savedPlacesPlaceholder}>
-							Nothing here yet
+							還沒有存點
 						</div>
 					)
 				}
 				<ModalButtonRow
-					labels={['Save current position']}
+					labels={['存下現在的位置']}
 					icons={[
 						<AiOutlinePlus size={16}/>,
 					]}

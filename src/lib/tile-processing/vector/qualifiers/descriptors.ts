@@ -5,7 +5,7 @@ type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' |
 
 export interface VectorNodeDescriptor {
 	type?: 'tree' | 'rock' | 'hydrant' | 'transmissionTower' | 'utilityPole' | 'artwork' | 'adColumn' | 'windTurbine' |
-	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture';
+	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture' | 'trafficSignals';
 	treeType?: TreeType;
 	direction?: number;
 	height?: number;
@@ -16,8 +16,14 @@ export interface VectorPolylineDescriptor {
 	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway';
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
 	wallType?: 'stone' | 'concrete' | 'hedge';
+	/** OSM highway value of a roadway */
+	roadClass?: string;
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 	isRoadwayMarked?: boolean;
+	/** False: lines along the edges only */
+	hasCenterLine?: boolean;
 	fenceMaterial?: 'wood' | 'chainLink' | 'metal' | 'concrete';
 	width?: number;
 	height?: number;
@@ -31,8 +37,14 @@ export interface VectorAreaDescriptor {
 	label?: string;
 	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
-		'buildingConstruction' | 'shrubbery' | 'roadwayArea';
+		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
+		/** As the map has it, and the ground made from it: `quays.ts` */
+		'harbour' | 'quay';
+	/** Water with boats, or land: a port, a breakwater */
+	harbourKind?: 'basin' | 'land';
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
 	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
 	treeType?: TreeType;
 	buildingLevels?: number;
@@ -44,8 +56,12 @@ export interface VectorAreaDescriptor {
 	buildingRoofOrientation?: 'along' | 'across';
 	buildingRoofDirection?: number;
 	buildingRoofAngle?: number;
-	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock';
+	/** The value of the building tag */
+	buildingKind?: string;
+	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble' | 'stone';
 	buildingFacadeColor?: number;
+	/** Houses cut from one outline share this seed, so one continuous wall keeps one facade (#339) */
+	buildingFacadeSeed?: number;
 	buildingRoofMaterial?: 'default' | 'tiles' | 'metal' | 'concrete' | 'thatch' | 'eternit' | 'grass' | 'glass' |
 		'tar';
 	buildingRoofColor?: number;

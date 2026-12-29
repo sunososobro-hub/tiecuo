@@ -1,3 +1,5 @@
+import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
+import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractMaterial from "~/lib/renderer/abstract-renderer/AbstractMaterial";
 import {
 	UniformFloat1,
@@ -35,10 +37,9 @@ import {
 	Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import AdvancedInstanceMaterialContainer from "~/app/render/materials/AdvancedInstanceMaterialContainer";
-import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
-import {AircraftPartTextures} from "~/app/render/textures/createAircraftTexture";
-import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
+import {AircraftPartTextures} from "~/app/vehicles/aircraft/AircraftPartTextures";
+import getHandProjection from "~/app/world/hands/handProjection";
 
 export default class GBufferPass extends Pass<{
 	GBufferRenderPass: {
@@ -77,6 +78,7 @@ export default class GBufferPass extends Pass<{
 	private terrainMaterial: AbstractMaterial;
 	private treeMaterial: AbstractMaterial;
 	private genericInstanceMaterial: AbstractMaterial;
+	private pictureInstanceMaterial: AbstractMaterial;
 	private advancedInstanceMaterial: AbstractMaterial;
 	private aircraftMaterial: AbstractMaterial;
 	private cameraMatrixWorldInversePrev: Mat4 = null;
@@ -127,6 +129,9 @@ export default class GBufferPass extends Pass<{
 		this.terrainMaterial = new TerrainMaterialContainer(this.renderer).material;
 
 		this.genericInstanceMaterial = new GenericInstanceMaterialContainer(this.renderer).material;
+		// hair is one sheet of strands, seen from both sides
+		this.pictureInstanceMaterial =
+			new GenericInstanceMaterialContainer(this.renderer, RendererTypes.CullMode.None).material;
 		this.genericInstanceMaterial.getUniform<UniformTexture2DArray>('tMap').value =
 			<AbstractTexture2DArray>this.manager.texturePool.get('instance');
 
@@ -242,6 +247,7 @@ export default class GBufferPass extends Pass<{
 			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
 
 			tile.extrudedMesh.draw();
+			tile.interiorMesh?.draw();
 		}
 	}
 
@@ -438,10 +444,17 @@ export default class GBufferPass extends Pass<{
 			};
 
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
-			const material = materials[config.structure];
+			const picture = instancedObject instanceof GenericInstancedObject ? instancedObject.picture : null;
+			const material = picture ? this.pictureInstanceMaterial : materials[config?.structure ?? InstanceStructure.Generic];
 			const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, instancedObject.matrixWorld);
 
 			this.renderer.useMaterial(material);
+
+			if (picture) {
+				material.getUniform<UniformTexture2DArray>('tMap').value =
+					<AbstractTexture2DArray>this.manager.texturePool.getPicture(picture);
+				material.updateUniform('tMap');
+			}
 
 			material.getUniform('projectionMatrix', 'MainBlock').value = new Float32Array(camera.jitteredProjectionMatrix.values);
 			material.getUniform('modelMatrix', 'MainBlock').value = new Float32Array(instancedObject.matrixWorld.values);
@@ -452,11 +465,47 @@ export default class GBufferPass extends Pass<{
 			const textureIdUniform = material.getUniform('textureId', 'PerInstanceType');
 
 			if (textureIdUniform) {
-				textureIdUniform.value = new Float32Array([InstanceTextureIdList[name as Tile3DInstanceType]]);
+				textureIdUniform.value = new Float32Array([0]);
+
+				const foliage = material.getUniform('foliage', 'PerInstanceType');
+
+				if (foliage) {
+					const kind = instancedObject instanceof GenericInstancedObject ? instancedObject.foliage : 0;
+					foliage.value = new Float32Array([kind]);
+				}
+
 				material.updateUniformBlock('PerInstanceType');
 			}
 
 			instancedObject.mesh.draw();
+		}
+	}
+
+	/** The player's hands are placed in front of the eyes, not on the map, and nothing on the map covers them */
+	private renderHands(): void {
+		const {camera, hands} = this.manager.sceneSystem.objects;
+		const material = this.pictureInstanceMaterial;
+
+		for (const {object, matrix, matrixPrev} of hands) {
+			if (!object.mesh) {
+				continue;
+			}
+
+			this.renderer.useMaterial(material);
+			material.getUniform<UniformTexture2DArray>('tMap').value =
+				<AbstractTexture2DArray>this.manager.texturePool.getPicture(object.picture);
+			material.updateUniform('tMap');
+			material.getUniform('projectionMatrix', 'MainBlock').value =
+				new Float32Array(getHandProjection(camera.aspect, camera.jitteredProjectionMatrix).values);
+			material.getUniform('modelMatrix', 'MainBlock').value = new Float32Array(Mat4.identity().values);
+			material.getUniform('viewMatrix', 'MainBlock').value = new Float32Array(matrix.values);
+			material.getUniform('modelViewMatrixPrev', 'MainBlock').value = new Float32Array(matrixPrev.values);
+			material.updateUniformBlock('MainBlock');
+			material.getUniform('textureId', 'PerInstanceType').value = new Float32Array([0]);
+			material.getUniform('foliage', 'PerInstanceType').value = new Float32Array([0]);
+			material.updateUniformBlock('PerInstanceType');
+
+			object.mesh.draw();
 		}
 	}
 
@@ -545,6 +594,7 @@ export default class GBufferPass extends Pass<{
 		this.renderProjectedMeshes();
 		this.renderHuggingMeshes();
 		this.renderInstances(instancesOrigin);
+		this.renderHands();
 		this.writeToObjectIdBuffer();
 
 		this.saveCameraMatrixWorldInverse();

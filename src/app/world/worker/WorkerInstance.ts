@@ -5,13 +5,15 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {SkeletonBuilder} from 'straight-skeleton';
+import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const ctx: Worker = self as any;
 
 class WorkerInstance {
 	private static TileZoom: number = 16;
 	private requestTerrainHeight: boolean = true;
-	private straightSkeletonReady: boolean = false;
+	// shared by all messages, so the wasm is fetched once per worker
+	private straightSkeletonReady: Promise<void> = null;
 
 	public constructor(private readonly ctx: Worker) {
 		this.addEventListeners();
@@ -19,10 +21,8 @@ class WorkerInstance {
 
 	private addEventListeners(): void {
 		ctx.addEventListener('message', async event => {
-			if (!this.straightSkeletonReady) {
-				await SkeletonBuilder.init();
-				this.straightSkeletonReady = true;
-			}
+			this.straightSkeletonReady ??= SkeletonBuilder.init();
+			await this.straightSkeletonReady;
 
 			const data = event.data as WorkerMessage.ToWorker;
 			const x = data.tile[0];
@@ -30,13 +30,14 @@ class WorkerInstance {
 
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
+				setGroundChoices(data.groundChoices);
 
 				this.fetchTile(
 					x,
 					y,
 					data.overpassEndpoint,
-					data.tileServerEndpoint,
-					data.vectorTilesEndpointTemplate,
+					data.hasEarthworks,
+					data.isForestDense
 				);
 			}
 		});
@@ -46,13 +47,13 @@ class WorkerInstance {
 		x: number,
 		y: number,
 		overpassEndpoint: string,
-		tileServerEndpoint: string,
-		vectorTilesEndpointTemplate: string,
+		hasEarthworks: boolean,
+		isForestDense: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			overpassEndpoint,
-			tileServerEndpoint,
-			vectorTilesEndpointTemplate,
+			hasEarthworks,
+			isForestDense,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions)
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});

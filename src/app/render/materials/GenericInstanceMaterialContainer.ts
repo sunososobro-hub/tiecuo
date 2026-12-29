@@ -2,10 +2,9 @@ import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import ResourceLoader from "../../world/ResourceLoader";
 
 export default class GenericInstanceMaterialContainer extends MaterialContainer {
-	public constructor(renderer: AbstractRenderer) {
+	public constructor(renderer: AbstractRenderer, cullMode = RendererTypes.CullMode.Back) {
 		super(renderer);
 
 		this.material = this.renderer.createMaterial({
@@ -37,6 +36,11 @@ export default class GenericInstanceMaterialContainer extends MaterialContainer 
 					type: RendererTypes.UniformType.Float1,
 					value: new Float32Array(1)
 				}, {
+					name: 'foliage',
+					block: 'PerInstanceType',
+					type: RendererTypes.UniformType.Float1,
+					value: new Float32Array(1)
+				}, {
 					name: 'tMap',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
@@ -45,7 +49,7 @@ export default class GenericInstanceMaterialContainer extends MaterialContainer 
 			],
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,
-				cullMode: RendererTypes.CullMode.Back
+				cullMode
 			},
 			depth: {
 				depthWrite: true,

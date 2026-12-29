@@ -1,0 +1,42 @@
+// The song on the car radio (#565): at the top in the middle, clear of the aim, the health and the buttons of a phone
+
+.title {
+	position: fixed;
+	z-index: 5;
+	top: calc(16px + env(safe-area-inset-top));
+	left: 50%;
+	// the round buttons of both upper corners stay free
+	max-width: calc(100vw - 160px);
+	box-sizing: border-box;
+	padding: 6px 14px;
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #e8e0d0;
+	font: 600 15px/1.4 sans-serif;
+	text-align: center;
+	pointer-events: none;
+	opacity: 0;
+	transform: translateX(-50%);
+	transition: opacity 0.8s;
+
+	&--shown {
+		opacity: 1;
+	}
+
+	small {
+		display: block;
+		font-size: 12px;
+		font-weight: 400;
+		opacity: 0.75;
+	}
+}
+
+// between the kills and the row of round buttons (#573)
+:global(html.phone-hud) .title {
+	max-width: calc(100vw - 390px);
+}
+
+// under the car's top row (#840)
+:global(html.phone-hud body.riding) .title {
+	top: calc(50px + env(safe-area-inset-top));
+}

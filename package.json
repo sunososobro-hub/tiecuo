@@ -1,5 +1,5 @@
 {
-	"name": "streets-gl",
+	"name": "tiecuo",
 	"version": "1.0.0",
 	"description": "OpenStreetMap 3D renderer",
 	"scripts": {
@@ -14,10 +14,11 @@
 	"author": "StrandedKitty",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/StrandedKitty/streets-gl.git"
+		"url": "https://github.com/sunososobro-hub/tiecuo.git"
 	},
 	"license": "MIT",
 	"devDependencies": {
+		"@fontsource/yuji-boku": "^5.3.2",
 		"@types/d3": "^7.4.0",
 		"@types/dagre": "^0.7.47",
 		"@types/dagre-d3": "^0.6.3",
@@ -41,15 +42,20 @@
 		"esbuild-loader": "^3.0.1",
 		"eslint": "^8.16.0",
 		"eslint-webpack-plugin": "^3.1.1",
+		"fontkit": "^2.0.4",
 		"html-webpack-plugin": "^5.5.0",
 		"http-server": "^14.1.1",
 		"jest": "^29.3.1",
 		"jest-mock-extended": "^3.0.1",
 		"mini-css-extract-plugin": "^2.6.1",
+		"pmtiles": "^4.5.0",
 		"raw-loader": "^4.0.1",
 		"sass": "^1.57.1",
 		"sass-loader": "^13.2.0",
 		"style-loader": "^3.3.1",
+		"terser-webpack-plugin": "^5.6.1",
+		"three": "0.170.0",
+		"three-webgpu": "npm:three@^0.188.0",
 		"ts-jest": "^29.0.5",
 		"ts-loader": "^9.4.1",
 		"ts-node": "^10.9.1",
@@ -60,14 +66,12 @@
 		"worker-loader": "^3.0.2"
 	},
 	"dependencies": {
-		"@loaders.gl/core": "^3.2.10",
-		"@loaders.gl/gltf": "^3.2.10",
 		"astronomy-bundle": "^7.5.5",
+		"clipper-lib": "^6.4.2",
 		"d3": "^7.6.1",
 		"dagre": "^0.8.5",
 		"dagre-d3": "^0.6.4",
 		"earcut": "^2.2.2",
-		"lerc": "^4.0.4",
 		"path-browserify": "^1.0.1",
 		"pbf": "^3.2.1",
 		"polybooljs": "^1.2.0",

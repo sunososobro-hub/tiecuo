@@ -1,3 +1,4 @@
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -15,4 +16,12 @@ export default interface Tile3DFeatureCollection {
 	terrainMask: Tile3DTerrainMaskGeometry[];
 	labels: Tile3DLabel[];
 	instances: Tile3DInstance[];
+	/** Where cars drive, packed by `packRoads` */
+	roads?: Float32Array;
+	/** How roads change the land; not there where they do not */
+	earthworks?: EarthworksBuffers;
+	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */
+	forestRoom?: Uint8Array;
+	/** Where water is seen, see `waterMap.ts`. Null without any */
+	water?: Uint8Array;
 }

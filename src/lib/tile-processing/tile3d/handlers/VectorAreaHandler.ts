@@ -1,3 +1,5 @@
+import earcut from 'earcut';
+import {getOrchard, suitsGround} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
@@ -9,7 +11,6 @@ import Vec2 from "~/lib/math/Vec2";
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
-import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import Tile3DMultipolygon, {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Config from "~/app/Config";
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -19,25 +20,67 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {
 	getTreeHeightRangeFromTextureId,
-	getTreeTextureIdFromType,
+	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
-import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {ExtrudedTextures, PavementSize, ProjectedTextures, SlabSize} from "~/lib/tile-processing/tile3d/textures";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
+import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
+import {planSite, Site, SitePoint, SiteRoad} from "~/lib/tile-processing/tile3d/taiwan/constructionSite";
+import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
+import MathUtils from "~/lib/math/MathUtils";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
+import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
+import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
+
+import getShopFront, {getWallSigns, hasShopFront, hasTallShopFront, Point, WallSign} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
 
 const TileSize = 611.4962158203125;
+// Metres
+const MinSlopeForFoundation = 0.1;
+const FoundationDepth = 1.5;
+const MaxBlankFoundation = 2.5;
+const FoundationStorey = 3;
+// Corrugated sheet turned on its side reads as a rolling shutter
+const ShutterTextureSize = 2.4;
+
+/** The ceiling under the upper floors, just below their soffit so the two don't flicker */
+const CeilingDrop = 0.02;
+
+/** Paved areas, whose surface tag picks the material. A court, a lawn or water keeps its own */
+const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection'];
+
+/** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
+const FringeWidths: Record<number, number> = Object.fromEntries([
+	...[
+		ProjectedTextures.ManicuredGrass, ProjectedTextures.Garden, ProjectedTextures.Soil, ProjectedTextures.Grass,
+		ProjectedTextures.Rock, ProjectedTextures.Sand, ProjectedTextures.ForestFloor, ProjectedTextures.GenericPitch,
+		ProjectedTextures.Farmland0, ProjectedTextures.Farmland1, ProjectedTextures.Farmland2
+	].map(id => [id, 5]),
+	[ProjectedTextures.Asphalt, 2]
+]);
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
-	private readonly descriptor: VectorAreaDescriptor;
+	private descriptor: VectorAreaDescriptor;
 	private readonly rings: VectorAreaRing[];
 	private mercatorScale: number = 1;
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
 	private multipolygon: Tile3DMultipolygon = null;
+	private isInTaiwan: boolean = false;
 	private instances: Tile3DInstance[] = [];
+	private ironRoof: IronRoof | null = null;
+	private shopFrontRoads: Point[][] | null = null;
+	private arcadeRoads: ArcadeRoad[] = [];
+	private isHouse: (x: number, y: number) => boolean;
+	private readonly groundHeights: Map<string, number> = new Map();
+	private templeRidge: boolean = false;
+	private site: Site = null;
+	private schoolCorridors: boolean = false;
 
 	public constructor(feature: VectorArea) {
 		this.osmReference = feature.osmReference;
@@ -74,6 +117,89 @@ export default class VectorAreaHandler implements Handler {
 		this.mercatorScale = scale;
 	}
 
+	/** Must be called after the mercator scale is set */
+	public applyTaiwanStyle(tileOrigin: Vec2): void {
+		this.isInTaiwan = true;
+
+		if (this.descriptor.type !== 'building') {
+			return;
+		}
+
+		const multipolygon = this.getMultipolygon();
+		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
+		const corner = this.rings[0].nodes[0];
+		const {descriptor, ironRoof, templeRidge, schoolCorridors} = getTaiwanBuildingStyle(this.descriptor, {
+			id: this.osmReference.id || 0,
+			area: multipolygon.getArea() / (this.mercatorScale ** 2),
+			rectangularity: builder.getAreaToOMBBRatio(),
+			isCourtyard: this.rings.length === 1 && isSanheyuan(
+				this.rings[0].nodes.slice(1).map(n => [n.x / this.mercatorScale, n.y / this.mercatorScale])
+			)
+		});
+
+		this.descriptor = descriptor;
+		this.ironRoof = ironRoof;
+		this.templeRidge = templeRidge === true;
+		this.schoolCorridors = schoolCorridors === true;
+	}
+
+	/** Orchards on farmland leave out the plants which would stand in a house */
+	public keepClearOfHouses(isHouse: (x: number, y: number) => boolean): void {
+		this.isHouse = isHouse;
+	}
+
+	public isFor(area: VectorArea): boolean {
+		return this.rings === area.rings;
+	}
+
+	/** Gives this house a shutter front towards these roads, if it is that kind of house */
+	public addShopFront(roads: Point[][], arcadeRoads: ArcadeRoad[] = []): void {
+		this.shopFrontRoads = roads;
+		this.arcadeRoads = arcadeRoads;
+	}
+
+	/** A half-built high-rise on this construction site, if there is room between these houses and roads (#199) */
+	public planConstruction(buildings: SitePoint[][], roads: SiteRoad[]): SitePoint[][] {
+		const isFootprint = this.descriptor.type === 'buildingConstruction';
+
+		if (!isFootprint && this.descriptor.type !== 'construction') {
+			return [];
+		}
+
+		const outer = this.rings.find(ring => ring.type !== VectorAreaRingType.Inner);
+
+		if (!outer) {
+			return [];
+		}
+
+		const toPoints = (nodes: VectorNode[]): SitePoint[] => nodes.map(n => [n.x, n.y]);
+		const outline = toPoints(outer.nodes);
+		const poi = this.getMultipolygon().getPoleOfInaccessibility();
+
+		// One tile builds it: the one its middle is in
+		if (poi.x < 0 || poi.y < 0 || poi.x >= TileSize || poi.y >= TileSize) {
+			return [];
+		}
+
+		this.site = planSite({
+			outline,
+			holes: this.rings.filter(ring => ring.type === VectorAreaRingType.Inner).map(ring => toPoints(ring.nodes)),
+			center: [poi.x, poi.y],
+			isFootprint,
+			buildings,
+			roads,
+			seed: this.osmReference.id || 0,
+			levels: this.descriptor.buildingLevels,
+			scale: this.mercatorScale
+		});
+
+		return this.site?.taken ?? [];
+	}
+
+	public isBuildingConstruction(): boolean {
+		return this.descriptor.type === 'buildingConstruction';
+	}
+
 	private getMultipolygon(): Tile3DMultipolygon {
 		if (this.multipolygon === null) {
 			this.multipolygon = new Tile3DMultipolygon();
@@ -98,6 +224,39 @@ export default class VectorAreaHandler implements Handler {
 	}
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
+		if (this.descriptor.type === 'farmland' && this.isInTaiwan) {
+			const rings = this.rings.slice()
+				.sort((a, b) => Number(a.type === VectorAreaRingType.Inner) - Number(b.type === VectorAreaRingType.Inner))
+				.map(ring => ring.nodes.map(node => new Vec2(node.x, node.y)));
+			const orchard = getOrchard(this.osmReference.id, rings, this.mercatorScale, TileSize, this.isHouse);
+
+			if (!orchard) {
+				return null;
+			}
+
+			return {
+				positions: new Float64Array(orchard.plants.flatMap(p => [p.x, p.y])),
+				callback: (heights: Float64Array): void => {
+					if (!suitsGround(orchard.type, heights)) {
+						return;
+					}
+
+					orchard.plants.forEach(({x, y, scale}, i) => {
+						const instance = this.createGenericInstance(x, heights[i], y, orchard.type);
+
+						instance.scale *= scale;
+
+						// The rows of a paddy are square to each other: turned any other way the patches leave gaps
+						if (orchard.type === 'rice') {
+							instance.rotation = Math.floor(instance.rotation / (Math.PI / 2)) * Math.PI / 2;
+						}
+
+						this.instances.push(instance);
+					});
+				}
+			};
+		}
+
 		if (this.descriptor.type === 'building' || this.descriptor.type === 'buildingPart') {
 			const positions: number[] = [];
 
@@ -114,6 +273,7 @@ export default class VectorAreaHandler implements Handler {
 					let maxHeight = -Infinity;
 
 					for (let i = 0; i < heights.length; i++) {
+						this.groundHeights.set(`${positions[i * 2]},${positions[i * 2 + 1]}`, heights[i]);
 						minHeight = Math.min(minHeight, heights[i]);
 						maxHeight = Math.max(maxHeight, heights[i]);
 					}
@@ -181,6 +341,23 @@ export default class VectorAreaHandler implements Handler {
 						const z = points3D[i].z;
 
 						this.instances.push(this.createShrub(x, y, z));
+					}
+				}
+			};
+		}
+
+		if (this.site) {
+			const {parts, corners} = this.site;
+			// The building stands on its highest corner, the crane and the fence with it
+			const positions = corners.flat();
+
+			return {
+				positions: new Float64Array(positions),
+				callback: (heights: Float64Array): void => {
+					const ground = Math.max(...heights) * this.mercatorScale;
+
+					for (const {type, x, z, dy, rotation, scale} of parts) {
+						this.instances.push({type: 'instance', instanceType: type, x, y: ground + dy, z, scale, rotation});
 					}
 				}
 			};
@@ -283,12 +460,15 @@ export default class VectorAreaHandler implements Handler {
 				return features;
 			}
 			case 'buildingConstruction': {
-				return this.handleGenericSurface({
-					textureId: ProjectedTextures.Soil,
-					isOriented: false,
-					zIndex: ZIndexMap.Construction,
-					uvScale: 25,
-				});
+				return [
+					...this.handleGenericSurface({
+						textureId: ProjectedTextures.Soil,
+						isOriented: false,
+						zIndex: ZIndexMap.Construction,
+						uvScale: 25,
+					}),
+					...this.instances
+				];
 			}
 			case 'grass': {
 				return this.handleGenericSurface({
@@ -315,18 +495,22 @@ export default class VectorAreaHandler implements Handler {
 				});
 			}
 			case 'farmland': {
+				// this.instances holds the betel palms or bananas, if the plot is an orchard
 				const rnd = new SeededRandom(this.osmReference.id);
 				const textureCount = 3;
 				const texture = Math.floor(rnd.generate() * textureCount);
 
-				return this.handleGenericSurface({
-					textureId: ProjectedTextures.Farmland0 + texture,
-					isOriented: true,
-					stretch: false,
-					orientation: SurfaceBuilderOrientation.Across,
-					zIndex: ZIndexMap.Farmland,
-					uvScale: 50
-				});
+				return [
+					...this.instances,
+					...this.handleGenericSurface({
+						textureId: ProjectedTextures.Farmland0 + texture,
+						isOriented: true,
+						stretch: false,
+						orientation: SurfaceBuilderOrientation.Across,
+						zIndex: ZIndexMap.Farmland,
+						uvScale: 50
+					})
+				];
 			}
 			case 'asphalt': {
 				return this.handleGenericSurface({
@@ -354,7 +538,16 @@ export default class VectorAreaHandler implements Handler {
 					textureId: ProjectedTextures.Pavement,
 					isOriented: false,
 					zIndex: ZIndexMap.FootwayArea,
-					uvScale: 10,
+					uvScale: PavementSize * this.mercatorScale,
+				});
+			}
+			case 'quay': {
+				return this.handleGenericSurface({
+					textureId: ProjectedTextures.Concrete,
+					isOriented: false,
+					zIndex: ZIndexMap.Quay,
+					uvScale: SlabSize * this.mercatorScale,
+					addUsageMask: true,
 				});
 			}
 			case 'helipad': {
@@ -423,7 +616,14 @@ export default class VectorAreaHandler implements Handler {
 		const facadeMinHeight = this.descriptor.buildingFoundation ? this.terrainMaxHeight : this.terrainMinHeight;
 		const foundationHeight = this.terrainMaxHeight - this.terrainMinHeight;
 
-		const {skirt, facadeHeightOverride} = builder.addRoof({
+		if (this.ironRoof) {
+			this.addIronRoof(builder, facadeMinHeight);
+		}
+
+		const {skirt, facadeHeightOverride} = this.ironRoof ? {
+			skirt: null,
+			facadeHeightOverride: undefined
+		} : builder.addRoof({
 			terrainHeight: facadeMinHeight,
 			type: roofParams.type,
 			buildingHeight: this.descriptor.buildingHeight,
@@ -442,53 +642,282 @@ export default class VectorAreaHandler implements Handler {
 
 		const facadeParams = this.getFacadeParams();
 
-		builder.addWalls({
+		const wallHeight = facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight);
+		const isTown = this.shopFrontRoads && !this.templeRidge;
+		const isTall = isTown && hasTallShopFront(this.descriptor);
+		const isLow = isTown && hasShopFront(this.descriptor);
+		// Not under a roof which has walls of its own along the outline
+		const arcade = (isLow || isTall) && !skirt ? this.getArcade(facadeMinHeight, facadeMinHeight + wallHeight) : null;
+		const room = arcade && [arcade.room.concat([arcade.room[0]]).map(([x, z]) => new Vec2(x, z))];
+		const walls = {
 			terrainHeight: facadeMinHeight,
-			levels: this.descriptor.buildingLevels,
 			windowWidth: facadeParams.windowWidth,
-			minHeight: this.descriptor.buildingMinHeight,
-			height: facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight),
-			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
 			textureIdWindow: facadeParams.textureIdWindow,
 			windowSeed: this.osmReference.id
-		});
+		};
 
-		if (this.descriptor.buildingFoundation && foundationHeight > 0.5) {
+		if (arcade) {
+			const storey = arcade.ceiling - facadeMinHeight;
+
+			builder.addWalls({...walls, levels: 1, minHeight: 0, height: storey, skirt: null, rings: room});
 			builder.addWalls({
-				terrainHeight: this.terrainMinHeight,
-				levels: foundationHeight / 4,
-				windowWidth: facadeParams.windowWidth,
-				minHeight: 0,
-				height: this.terrainMaxHeight - this.terrainMinHeight,
-				skirt: null,
-				color: facadeParams.color,
-				textureIdWall: facadeParams.textureIdWall,
-				textureIdWindow: facadeParams.textureIdWall,
-				windowSeed: this.osmReference.id
+				...walls, levels: this.descriptor.buildingLevels - 1, minHeight: storey, height: wallHeight, skirt: null
+			});
+			this.addArcade(builder, arcade);
+		} else {
+			builder.addWalls({
+				...walls,
+				levels: this.descriptor.buildingLevels,
+				minHeight: this.descriptor.buildingMinHeight,
+				height: wallHeight,
+				skirt: skirt
 			});
 		}
 
+		// A tall block without an arcade keeps its plain ground floor
+		const signs: WallSign[] = [...arcade?.signs ?? []];
+
+		if (isLow || arcade) {
+			this.addShutters(signs, builder, facadeMinHeight, facadeMinHeight + wallHeight, arcade);
+		}
+
+		// On a slope the walls go on down into the ground: the drawn ground can be a bit lower than
+		// the heights sampled at the corners, which shows as a gap under the building
+		if (this.descriptor.buildingMinHeight === 0 && foundationHeight > MinSlopeForFoundation) {
+			const bottom = this.terrainMinHeight - FoundationDepth;
+
+			// Where the low side stands this high out of the ground, the house gets more floors of
+			// windows downwards instead of one tall blank wall
+			const drop = facadeMinHeight - this.terrainMinHeight;
+			const floors = drop > MaxBlankFoundation ? Math.ceil(drop / FoundationStorey) : 0;
+			const windowsBottom = facadeMinHeight - floors * FoundationStorey;
+			const addPart = (from: number, to: number, levels: number, textureIdWindow: number): void => {
+				builder.addWalls({
+					terrainHeight: from,
+					levels,
+					windowWidth: facadeParams.windowWidth,
+					minHeight: 0,
+					height: to - from,
+					skirt: null,
+					color: facadeParams.color,
+					textureIdWall: facadeParams.textureIdWall,
+					textureIdWindow,
+					windowSeed: this.osmReference.id,
+					// Under an arcade it would close the front again
+					rings: room ?? undefined
+				});
+			};
+
+			if (floors > 0) {
+				addPart(windowsBottom, facadeMinHeight, floors, facadeParams.textureIdWindow);
+			}
+
+			if (windowsBottom > bottom) {
+				addPart(bottom, windowsBottom, (windowsBottom - bottom) / 4, facadeParams.textureIdWall);
+			}
+		}
+
+		if (this.templeRidge) {
+			builder.addSwallowtailRidge({
+				height: facadeMinHeight + this.descriptor.buildingHeight,
+				unit: this.mercatorScale,
+				color: TempleRidgeColor
+			});
+			builder.addTempleFront({
+				bottom: facadeMinHeight,
+				ground: this.terrainMinHeight,
+				wallHeight: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight,
+				unit: this.mercatorScale
+			});
+		}
+
+		if (this.schoolCorridors) {
+			builder.addSchoolCorridors({
+				bottom: facadeMinHeight,
+				ground: this.terrainMinHeight,
+				height: this.descriptor.buildingHeight,
+				levels: this.descriptor.buildingLevels,
+				unit: this.mercatorScale
+			});
+		}
+
+		const geometry = builder.getGeometry();
+		geometry.noHome = NonHomeKinds.includes(this.descriptor.buildingKind);
+
 		const features: Tile3DFeature[] = [
-			builder.getGeometry(),
+			geometry,
 			builder.getTerrainMaskGeometry()
 		];
 
-		if (this.descriptor.label) {
-			const pole = this.getMultipolygon().getPoleOfInaccessibility();
-			const height = facadeMinHeight + this.descriptor.buildingHeight + 5;
-			const labelFeature: Tile3DLabel = {
-				type: 'label',
-				position: [pole.x, height, pole.y],
-				priority: pole.z,
-				text: this.descriptor.label
-			};
-
-			features.push(labelFeature);
+		for (const {x, y, z, rotation, scale, sign} of signs) {
+			features.push(<Tile3DInstance>{
+				type: 'instance',
+				instanceType: `shopSign${sign}`,
+				x,
+				y: y * this.mercatorScale,
+				z,
+				scale: scale * this.mercatorScale,
+				rotation
+			});
 		}
 
+		// No names over buildings (#187): OpenStreetMap names show brands. The label still keeps named buildings from being replaced
+
 		return features;
+	}
+
+	private getArcade(floor: number, wallTop: number): Arcade | null {
+		const rings = this.getMultipolygon().rings;
+
+		if (rings.length !== 1 || this.descriptor.label) {
+			return null;
+		}
+
+		const {nodes} = rings[0];
+		const closed = nodes.length > 1 && nodes[0].equals(nodes[nodes.length - 1]);
+		const ring = closed ? nodes.slice(1) : nodes;
+
+		return getArcade({
+			ring: ring.map(node => <Point>[node.x, node.y]),
+			ground: ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
+			roads: this.arcadeRoads,
+			scale: this.mercatorScale,
+			floor,
+			levels: this.descriptor.buildingLevels,
+			wallTop,
+			id: this.osmReference.id || 0
+		});
+	}
+
+	/** The pillars under the upper floors, and the ceiling of the ground floor room */
+	private addArcade(builder: Tile3DExtrudedGeometryBuilder, {room, pillars, ceiling}: Arcade): void {
+		// Into the ground: the walls can start on the highest ground under the house, above the ground at a pillar
+		const bottom = this.terrainMinHeight - FoundationDepth;
+
+		for (const corners of pillars) {
+			corners.forEach((p, i) => {
+				const q = corners[(i + 1) % corners.length];
+				const units = Math.hypot(q[0] - p[0], q[1] - p[1]);
+				const width = units / this.mercatorScale / 4;
+
+				builder.addPanel({
+					position: [
+						q[0], bottom, q[1], p[0], bottom, p[1], p[0], ceiling, p[1],
+						q[0], bottom, q[1], p[0], ceiling, p[1], q[0], ceiling, q[1]
+					],
+					normal: [(q[1] - p[1]) / units, 0, -(q[0] - p[0]) / units],
+					uv: [width, 0, 0, 0, 0, 1, width, 0, 0, 1, width, 1],
+					color: PillarColor,
+					textureId: ExtrudedTextures.FacadePlasterWall
+				});
+			});
+		}
+
+		const triangles = earcut(room.flat());
+
+		for (let i = 0; i < triangles.length; i += 3) {
+			let [a, b, c] = triangles.slice(i, i + 3).map(k => room[k]);
+
+			// It faces down
+			if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0) {
+				[b, c] = [c, b];
+			}
+
+			builder.addPanel({
+				position: [a, b, c].flatMap(([x, z]) => [x, ceiling - CeilingDrop, z]),
+				normal: [0, -1, 0],
+				uv: [a, b, c].flatMap(([x, z]) => [x / this.mercatorScale / 10, z / this.mercatorScale / 10]),
+				color: RoomCeilingColor,
+				textureId: ExtrudedTextures.RoofConcrete
+			});
+		}
+	}
+
+	/** Without an arcade the shops have their signs on the wall: they are added to `signs` */
+	private addShutters(
+		signs: WallSign[], builder: Tile3DExtrudedGeometryBuilder, floor: number, wallTop: number, arcade: Arcade | null
+	): void {
+		for (const {type, nodes} of this.getMultipolygon().rings) {
+			if (type !== Tile3DRingType.Outer) {
+				continue;
+			}
+
+			const closed = nodes.length > 1 && nodes[0].equals(nodes[nodes.length - 1]);
+			const ring = closed ? nodes.slice(1) : nodes;
+			// Behind an arcade the shutters are on the wall which stepped back
+			const panels = getShopFront({
+				ring: arcade?.room ?? ring.map(node => <Point>[node.x, node.y]),
+				ground: arcade?.ground ?? ring.map(node => this.groundHeights.get(`${node.x},${node.y}`)),
+				roads: this.shopFrontRoads,
+				scale: this.mercatorScale,
+				floor,
+				storey: (wallTop - floor) / Math.max(1, this.descriptor.buildingLevels),
+				wallTop,
+				id: this.osmReference.id || 0
+			});
+
+			if (!arcade) {
+				signs.push(...getWallSigns({
+					panels, roads: this.arcadeRoads, scale: this.mercatorScale, wallTop, id: this.osmReference.id || 0
+				}));
+			}
+
+			for (const {a, b, bottomA, bottomB, top, normal, color} of panels) {
+				const width = Math.hypot(b[0] - a[0], b[1] - a[1]) / this.mercatorScale / ShutterTextureSize;
+				const [bu, au, tu] = [bottomB, bottomA, top].map(y => y / ShutterTextureSize);
+
+				builder.addPanel({
+					position: [
+						b[0], bottomB, b[1], a[0], bottomA, a[1], a[0], top, a[1],
+						b[0], bottomB, b[1], a[0], top, a[1], b[0], top, b[1]
+					],
+					normal: [normal[0], 0, normal[1]],
+					// The texture's ribs run along v, so u is the height
+					uv: [bu, width, au, 0, tu, 0, bu, width, tu, 0, tu, width],
+					color,
+					textureId: ExtrudedTextures.RoofMetal
+				});
+			}
+		}
+	}
+
+	private addIronRoof(builder: Tile3DExtrudedGeometryBuilder, terrainHeight: number): void {
+		const {color, wallHeight, gableHeight} = this.ironRoof;
+		const textureScale = 4;
+		const wallBottom = this.descriptor.buildingHeight;
+		const wallTop = wallBottom + wallHeight;
+
+		const {skirt, facadeHeightOverride} = builder.addRoof({
+			terrainHeight,
+			type: RoofType.Gabled,
+			buildingHeight: wallTop + gableHeight,
+			minHeight: wallTop,
+			height: gableHeight,
+			direction: null,
+			orientation: 'along',
+			angle: null,
+			textureId: ExtrudedTextures.RoofMetal,
+			color,
+			scaleX: textureScale,
+			scaleY: textureScale,
+			isStretched: false,
+			flip: false
+		});
+
+		builder.addWalls({
+			terrainHeight,
+			levels: 1,
+			windowWidth: textureScale * this.mercatorScale,
+			minHeight: wallBottom,
+			height: facadeHeightOverride ?? wallTop,
+			skirt,
+			color,
+			textureIdWall: ExtrudedTextures.RoofMetal,
+			textureIdWindow: ExtrudedTextures.RoofMetal,
+			windowSeed: this.osmReference.id
+		});
 	}
 
 	private handleGenericSurface(
@@ -510,6 +939,18 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask?: boolean;
 		}
 	): Tile3DFeature[] {
+		if (textureId !== ProjectedTextures.Water) {
+			const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
+				(TaggedAreas.includes(this.descriptor.type) ?
+					getTaggedGround(this.descriptor.surface, this.mercatorScale) : null);
+
+			// A tag that says what the area has anyway changes nothing, not even how large its picture is
+			if (chosen && chosen.textureId !== textureId) {
+				({textureId, uvScale} = chosen);
+				[isOriented, stretch] = [false, false];
+			}
+		}
+
 		const builder = new Tile3DProjectedGeometryBuilder(this.getMultipolygon());
 		builder.setZIndex(zIndex);
 
@@ -523,7 +964,12 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask: addUsageMask
 		});
 
-		const features: Tile3DFeature[] = [builder.getGeometry()];
+		if (textureId in FringeWidths) {
+			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
+		}
+
+		const ground = getGroundSource(this.osmReference, this.descriptor.surface, TaggedAreas.includes(this.descriptor.type));
+		const features: Tile3DFeature[] = [{...builder.getGeometry(), ground} as Tile3DFeature];
 
 		if (addUsageMask) {
 			features.push(builder.getTerrainMaskGeometry());
@@ -538,7 +984,7 @@ export default class VectorAreaHandler implements Handler {
 
 		const rotation = rnd.generate() * Math.PI * 2;
 
-		const textureIdList = getTreeTextureIdFromType(this.descriptor.treeType);
+		const textureIdList = getForestTextureIdFromType(this.descriptor.treeType);
 		const textureId = textureIdList[Math.floor(rnd.generate() * textureIdList.length)];
 		const textureScale = getTreeTextureScaling(textureId);
 
@@ -734,6 +1180,21 @@ export default class VectorAreaHandler implements Handler {
 			cementBlock: {
 				wall: ExtrudedTextures.FacadeBlockWall,
 				window: ExtrudedTextures.FacadeBlockWindow,
+				width: 4
+			},
+			tile: {
+				wall: ExtrudedTextures.FacadeTileWall,
+				window: ExtrudedTextures.FacadeTileWindow,
+				width: 4
+			},
+			pebble: {
+				wall: ExtrudedTextures.FacadePebbleWall,
+				window: ExtrudedTextures.FacadePebbleWindow,
+				width: 4
+			},
+			stone: {
+				wall: ExtrudedTextures.FacadeStoneWall,
+				window: ExtrudedTextures.FacadeStoneWindow,
 				width: 4
 			}
 		};

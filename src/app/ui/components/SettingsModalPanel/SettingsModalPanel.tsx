@@ -1,4 +1,4 @@
-import React, {useContext, useMemo, useRef} from "react";
+import React, {useContext, useMemo, useRef, useState} from "react";
 import ModalPanel from "~/app/ui/components/ModalPanel";
 import styles from './SettingsModalPanel.scss';
 import {useRecoilValue} from "recoil";
@@ -8,7 +8,17 @@ import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategory
 import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
+import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
+import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
+import {setFireOnly} from "~/app/phoneChoice";
+import sideways from "~/app/sideways/sideways";
+import ReportSetting from "~/app/ui/components/SettingsModalPanel/ReportSetting";
+import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
+import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
+
+import {getContact} from "../../../../lib/game/credit";
 
 const SettingsModalPanel: React.FC<{
 	onClose: () => void;
@@ -19,12 +29,15 @@ const SettingsModalPanel: React.FC<{
 	const endpoints = useRecoilValue(atoms.overpassEndpoints);
 	const setEndpoints = actions.setOverpassEndpoints;
 	const endpointsRef = useRef(null);
+	// the sliders read their kept values again after a reset
+	const [volumeResets, setVolumeResets] = useState(0);
 
 	const categorizedGroups = useMemo(() => {
 		const categories: Record<string, SettingsGroupStructure[]> = {};
 
 		for (const [key, schemaEntry] of Object.entries(schema)) {
-			if (schemaEntry.parent) {
+			// The map draws no text (#187), so its switch is not offered; the ground always has its heights (#539)
+			if (schemaEntry.parent || key === 'labels' || key === 'terrainHeight') {
 				continue;
 			}
 
@@ -48,28 +61,61 @@ const SettingsModalPanel: React.FC<{
 		return categories;
 	}, [schema]);
 
-	return <ModalPanel title={'Settings'} onClose={onClose}>
+	return <ModalPanel title={'設定'} onClose={onClose}>
 		<div className={styles.panelBodyContainer}>
 			<ModalCategoryContainer>
-				<ModalCategory label={'General'}>
+				<ModalCategory label={'一般'}>
 					{
 						categorizedGroups.general.map(group => {
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<TurnSetting/>
+					{sideways.isRefused() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						加入主畫面就沒有網址列
+					</p>}
+					<FireSetting key={`fire${volumeResets}`}/>
 				</ModalCategory>
-				<ModalCategory label={'Graphics'}>
+				<ModalCategory label={'聲音'}>
+					<SoundVolumes key={volumeResets}/>
+					<RadioSetting key={`radio${volumeResets}`}/>
+				</ModalCategory>
+				<ModalCategory label={'畫面'}>
 					{
 						categorizedGroups.graphics.map(group => {
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
 				</ModalCategory>
+				<ModalCategory label={'回報問題'}>
+					<ReportSetting/>
+				</ModalCategory>
+				<ModalCategory label={'關於'}>
+					{/* the home page has no credit line of its own (#532): it is here */}
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>純屬虛構</p>
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						有收匿名統計：造訪、手機或電腦、新舊訪客、遊玩時間、走到哪一步和花多久、畫面順不順、來源網站、語言、國家。
+						不記 IP 和暱稱，不用 cookie。網址加 ?nostats=1 可關。
+					</p>
+					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
+					</p>}
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						隱私：遊戲不會自己傳紀錄。按「回報問題」才送出列出的欄位和你打的那句話，遊戲中右上方的「截圖回報」按一下會另外送出當下的遊戲畫面（只有畫面，不含按鈕；遊戲不讀手機位置）。都不公開、不存 IP，保存 60 天後刪除。
+					</p>
+				</ModalCategory>
 				<ModalButtonRow
-					labels={['Reset to defaults']}
+					labels={['恢復預設值']}
 					icons={[<AiOutlineUndo size={16} />]}
 					onClicks={[
-						(): void => actions.resetSettings()
+						(): void => {
+							actions.resetSettings();
+							resetVolumes();
+							resetRadioVolume();
+							setFireOnly(false);
+							setVolumeResets(volumeResets + 1);
+						}
 					]}
 				/>
 			</ModalCategoryContainer>

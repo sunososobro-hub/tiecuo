@@ -1,0 +1,694 @@
+// The pages before the game (#292): dusk grey-blue and rust, as the backdrop
+$rust: #9a4a2c;
+$paper: #e6ded0;
+$red: #d9342b;
+$steel: rgba(30, 32, 36, 0.86);
+// what lies behind the words of the home page, whatever the picture is like there (#804). homeContrast.test.ts holds
+// every one of these to 4.5:1 with the words over plain white
+$shade: rgba(0, 0, 0, 0.68);
+$plate: rgba(0, 0, 0, 0.72);
+$solid: #b3261e;
+$word: #ffffff;
+$tag: #ffd27a;
+$column: clamp(230px, 26vw, 340px);
+// the start button is wider than the words around it: the one thing that has to be seen (#871)
+$start: clamp(270px, 40vw, 440px);
+
+.menu {
+	position: fixed;
+	inset: 0;
+	z-index: 900;
+	overflow: hidden;
+	color: $paper;
+	background: #14161a;
+	user-select: none;
+	-webkit-user-select: none;
+
+	button, select {
+		min-height: 44px;
+		padding: 8px 16px;
+		font-size: 16px;
+		color: $paper;
+		background: $steel;
+		border: 1px solid #6d5a4c;
+		border-radius: 4px;
+		cursor: pointer;
+		touch-action: manipulation;
+
+		&:hover:not(:disabled) {
+			border-color: $paper;
+		}
+
+		&:focus-visible {
+			outline: 2px solid $paper !important;
+		}
+
+		&:disabled {
+			color: #8b857c;
+			cursor: default;
+		}
+	}
+
+	button.main {
+		background: $rust;
+		border-color: #c9764f;
+		font-weight: bold;
+	}
+
+	// the one solid button of the home page (#804)
+	button.main {
+		display: flex;
+		align-items: center;
+		flex-direction: column;
+		justify-content: center;
+		width: 100%;
+		min-height: clamp(96px, 28vh, 150px);
+		font-size: clamp(38px, 11vh, 64px);
+		line-height: 1.15;
+		font-weight: 900;
+		letter-spacing: 8px;
+		text-indent: 8px;
+		white-space: nowrap;
+		color: $word;
+		background: $solid;
+		border: 3px solid $word;
+		border-radius: 14px;
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+		animation: call 1.6s ease-out infinite;
+
+		small {
+			font-size: clamp(16px, 4.4vh, 22px);
+			font-weight: bold;
+			letter-spacing: 3px;
+			text-indent: 0;
+		}
+
+		&:active {
+			transform: scale(0.97);
+		}
+	}
+
+	// under it: words only, no frame
+	button.word {
+		min-width: 64px;
+		min-height: 44px;
+		padding: 4px 10px;
+		font-size: clamp(18px, 3.2vh, 24px);
+		font-weight: bold;
+		letter-spacing: 3px;
+		white-space: nowrap;
+		color: $word;
+		text-shadow: 0 0 3px #000, 0 2px 6px #000;
+		background: none;
+		border: 0;
+	}
+
+	small {
+		display: block;
+		font-size: 14px;
+		font-weight: normal;
+	}
+}
+
+// a ring that goes out from the start button: it asks to be pressed (#871)
+@keyframes call {
+	from {
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(255, 255, 255, 0.75);
+	}
+
+	to {
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 16px rgba(255, 255, 255, 0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.menu button.main {
+		animation: none;
+	}
+}
+
+// dusk over corrugated iron
+.backdrop {
+	position: absolute;
+	inset: 0;
+	background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 14px, rgba(0, 0, 0, 0.18) 14px 28px),
+		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
+}
+
+// the picture (1838 x 856) fills the window; the sides give way first, the dark door on the left stays behind the words
+.art {
+	position: absolute;
+	inset: 0;
+}
+
+.scene {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 45% 50%;
+}
+
+// the left side darkened, so that the words can be read
+.shade {
+	position: fixed;
+	inset: 0;
+	// as dark as $shade to the end of the column, then away
+	background: linear-gradient(90deg, $shade calc(3% + env(safe-area-inset-left) + #{$column}),
+		transparent calc(3% + env(safe-area-inset-left) + #{$column} + 16vw));
+}
+
+// the big title at the top left; the column of entries starts under it (its height is two thirds of its width)
+.menu {
+	--sign: min(32vw, 52vh);
+	--sign-top: calc(max(8px, 4vh) + env(safe-area-inset-top));
+}
+
+.sign {
+	position: absolute;
+	left: calc(3% + env(safe-area-inset-left));
+	top: var(--sign-top);
+	width: var(--sign);
+	// a swapped picture of another shape stays in the same room
+	height: calc(var(--sign) * 0.667);
+	object-fit: contain;
+	object-position: left top;
+	pointer-events: none;
+}
+
+.home {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+	padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+
+	h2 {
+		margin: auto 0 0;
+		text-shadow: 0 2px 8px #000;
+	}
+}
+
+// the home page: one column on the left, under the sign; the right side is left to the picture
+.column {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(3% + env(safe-area-inset-left) - 16px);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: clamp(4px, 1.6vh, 14px);
+	width: calc(#{$start} + 32px);
+	padding: calc(var(--sign-top) + var(--sign) * 0.667 + 1vh) 16px calc(8px + env(safe-area-inset-bottom));
+	overflow-y: auto;
+}
+
+.entries {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(2px, 1vh, 10px);
+	width: 100%;
+	// the ring of the start button is not cut off at the top
+	flex-shrink: 0;
+}
+
+.words {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	gap: 0 8px;
+}
+
+// the survival game: small, in the corner across from the entries, clear of notches and round corners (#804)
+.menu button.survival {
+	position: absolute;
+	right: calc(14px + env(safe-area-inset-right));
+	bottom: calc(14px + env(safe-area-inset-bottom));
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 6px 12px;
+	font-size: 16px;
+	white-space: nowrap;
+	color: $word;
+	background: $plate;
+	border: 0;
+	border-radius: 6px;
+
+	small {
+		font-size: 14px;
+		color: $tag;
+		opacity: 1;
+	}
+}
+
+.games {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(420px, 100%);
+	max-height: 70vh;
+	margin-bottom: auto;
+	overflow-y: auto;
+	touch-action: pan-y;
+}
+
+.market {
+	position: absolute;
+	top: calc(10px + env(safe-area-inset-top));
+	right: calc(10px + env(safe-area-inset-right));
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 16px;
+	font-size: 15px;
+	font-weight: bold;
+	color: #fff;
+	text-decoration: none;
+	background: $steel;
+	border: 1px solid #c9764f;
+	border-radius: 4px;
+
+	&:hover {
+		border-color: $paper;
+	}
+}
+
+// the foot of the page, in the middle: the two lower corners are taken
+.notice {
+	position: absolute;
+	left: 50%;
+	bottom: calc(4px + env(safe-area-inset-bottom));
+	transform: translateX(-50%);
+	font-size: 11px;
+	white-space: nowrap;
+	text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000;
+	pointer-events: none;
+}
+
+// under VenGame, in the top right corner
+.rating {
+	position: absolute;
+	top: calc(62px + env(safe-area-inset-top));
+	right: calc(10px + env(safe-area-inset-right));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	font-size: 12px;
+	font-weight: 900;
+	line-height: 1;
+	color: #fff;
+	background: #d9621e;
+	border: 2px solid #fff;
+	border-radius: 5px;
+	pointer-events: none;
+
+	b {
+		font-size: 15px;
+	}
+}
+
+.swatch {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-right: 8px;
+	vertical-align: -2px;
+	border: 1px solid rgba(255, 255, 255, 0.6);
+	border-radius: 3px;
+}
+
+// asked before the person there is replaced (#499)
+.confirm {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.7);
+
+	> div {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		width: min(320px, 86vw);
+		padding: 20px;
+		text-align: center;
+		background: #1f2024;
+		border: 1px solid #6d5a4c;
+		border-radius: 6px;
+	}
+
+	p {
+		margin: 0 0 6px;
+		line-height: 1.6;
+	}
+}
+
+.menu .confirm button.pick {
+	color: #fff;
+	background: #b3261e;
+	border-color: #e0564c;
+}
+
+.progress {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	flex-shrink: 0;
+	font-size: 14px;
+	white-space: nowrap;
+	text-shadow: 0 1px 4px #000;
+}
+
+.bar {
+	flex: 0 1 200px;
+	min-width: 40px;
+	height: 5px;
+	background: rgba(0, 0, 0, 0.55);
+	border-radius: 3px;
+	overflow: hidden;
+
+	div {
+		height: 100%;
+		background: #c9764f;
+		transition: width 300ms linear;
+	}
+}
+
+// who made it (#606): the last line of the column, at the bottom left. Part of the column, so it never lies over an entry
+.credit {
+	flex-shrink: 0;
+	margin-top: auto;
+	font-size: 14px;
+	white-space: nowrap;
+	// the end of the line may lie on the bright street
+	text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000;
+
+	a {
+		display: inline-block;
+		padding: 8px 0;
+		color: #fff;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+}
+
+.choose {
+	position: absolute;
+	inset: 0;
+	display: flex;
+}
+
+// the owner's picture behind the person, and the darkening of it (#427)
+.chooseScene, .dim {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.chooseScene {
+	object-fit: cover;
+}
+
+.dim {
+	background: #000;
+}
+
+.stage {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	cursor: grab;
+	touch-action: none;
+
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+// the round stand under the feet, which sit this far up in the picture
+.pedestal {
+	position: absolute;
+	left: calc(50% + var(--stand-x, 0%));
+	bottom: var(--stand-bottom, 4.5%);
+	width: calc(min(46vh, 80%) * var(--stand-size, 1));
+	height: calc(8% * var(--stand-size, 1));
+	transform: translateX(-50%);
+	border-radius: 50%;
+	background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.2) 55%, rgba(160, 120, 90, 0.35) 80%, transparent);
+}
+
+.hint {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 6px;
+	text-align: center;
+	font-size: 12px;
+	color: #b9b2a6;
+	pointer-events: none;
+}
+
+// until the person stands there: where they will stand, so that it is not taken for nothing
+.wait {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 45%;
+	text-align: center;
+	font-size: 16px;
+	text-shadow: 0 1px 4px #000;
+	pointer-events: none;
+}
+
+// the data of the person on a dark sheet that comes out of the picture from the right (#434)
+.panel {
+	--edge: rgba(10, 11, 14, var(--panel-dark, 0.92));
+	width: clamp(270px, var(--panel-width, 42%), 560px);
+	display: flex;
+	flex-direction: column;
+	// over the picture behind
+	position: relative;
+	gap: 14px;
+	padding: max(20px, 6vh) calc(28px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 36px;
+	overflow-y: auto;
+	touch-action: pan-y;
+	background: linear-gradient(90deg, transparent, var(--edge) 18%);
+	text-shadow: 0 1px 4px #000;
+
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 0;
+		font-size: 16px;
+		letter-spacing: 4px;
+		color: #e2a44a;
+
+		&::after {
+			content: '';
+			flex: 1;
+			height: 1px;
+			background: linear-gradient(90deg, #e2a44a, transparent);
+		}
+	}
+}
+
+.card {
+	line-height: 1.6;
+	font-size: 15px;
+
+	strong {
+		display: block;
+		margin-bottom: 8px;
+		font-size: clamp(28px, 6vh, 48px);
+		font-weight: 900;
+		letter-spacing: 6px;
+		color: #fff;
+	}
+
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 6px 14px;
+		margin: 0;
+	}
+
+	dt {
+		color: #a39c91;
+		white-space: nowrap;
+	}
+
+	dd {
+		margin: 0;
+	}
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: auto;
+	text-shadow: none;
+
+	button {
+		flex: 1;
+	}
+}
+
+// the long red bar
+.menu .actions button.pick {
+	flex-basis: 100%;
+	min-height: 52px;
+	font-size: 20px;
+	font-weight: 900;
+	letter-spacing: 3px;
+	color: #fff;
+	background: #b3261e;
+	border-color: #e0564c;
+}
+
+// a phone held sideways: all of the panel has to fit in little height
+@media (max-height: 460px) {
+	.panel {
+		gap: 5px;
+		padding: 8px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 26px;
+
+		h2 {
+			font-size: 13px;
+		}
+	}
+
+	.menu button, .menu select {
+		min-height: 36px;
+	}
+
+	.menu {
+		--sign: min(26vw, 40vh);
+		--sign-top: calc(4px + env(safe-area-inset-top));
+	}
+
+	.menu button.word, .menu button.survival, .menu .confirm button {
+		min-height: 44px;
+	}
+
+	.menu button.main {
+		min-height: 100px;
+		font-size: 42px;
+	}
+
+	.column {
+		gap: 2px;
+	}
+
+	.entries {
+		gap: 2px;
+	}
+
+	.card {
+		line-height: 1.35;
+		font-size: 13px;
+
+		strong {
+			margin-bottom: 2px;
+			font-size: 22px;
+		}
+
+		dl {
+			gap: 1px 10px;
+		}
+	}
+
+	.actions {
+		gap: 5px;
+	}
+
+	.menu .actions button.pick {
+		min-height: 40px;
+		font-size: 17px;
+	}
+}
+
+@media (orientation: portrait) {
+	.choose {
+		flex-direction: column;
+	}
+
+	// held upright: the sign on top, the picture across the middle (the legs under the shutter and the one hiding
+	// both in the window), the entries below
+	.menu {
+		--sign: min(72vw, 30vh);
+		--sign-top: calc(2vh + env(safe-area-inset-top));
+	}
+
+	.art {
+		top: 22vh;
+		bottom: auto;
+		height: 50vh;
+		-webkit-mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
+		mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
+	}
+
+	// 46 to 88 % of the picture's width has to show
+	.scene {
+		object-position: 80% 50%;
+	}
+
+	.panel {
+		width: 100%;
+		max-height: 58%;
+		gap: 8px;
+		padding: 26px calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom));
+		background: linear-gradient(transparent, var(--edge) 36px);
+	}
+
+	.card {
+		line-height: 1.45;
+		font-size: 14px;
+
+		strong {
+			margin-bottom: 4px;
+			font-size: 30px;
+		}
+
+		dl {
+			gap: 2px 12px;
+		}
+	}
+
+	.column {
+		width: min(300px, 84vw);
+		padding-bottom: calc(10px + env(safe-area-inset-bottom));
+	}
+
+	// pushed to the bottom, under the picture
+	.entries {
+		margin-top: auto;
+		padding-top: 16px;
+		gap: 8px;
+	}
+
+	.credit {
+		margin-top: 0;
+	}
+
+	.shade {
+		background: linear-gradient(transparent 45%, $shade 58%);
+	}
+}

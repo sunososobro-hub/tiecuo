@@ -1,0 +1,85 @@
+.minimap {
+	position: absolute;
+	// At the right, under the version label and the mute button: at the left the numbers panel is in the way (#169)
+	top: 170px;
+	right: 16px;
+	width: 160px;
+	height: 160px;
+	border-radius: 50%;
+	border: 3px solid rgba(255, 255, 255, 0.85);
+	background: #2b2f2a;
+	// a tap on the map turns the view back to north
+	cursor: pointer;
+}
+
+@media (max-width: 480px) {
+	// At the right, under the version label: left of it the numbers panel is in the way (#161)
+	.minimap {
+		top: 110px;
+		left: auto;
+		right: 16px;
+		width: 112px;
+		height: 112px;
+	}
+}
+
+// A phone held sideways: the numbers are a row at the top, so the map goes to the bottom, right of the hint (#18)
+@media (max-height: 480px) and (orientation: landscape) {
+	.minimap {
+		top: auto;
+		bottom: 40px;
+		left: 250px;
+		width: 120px;
+		height: 120px;
+	}
+}
+
+// Walking on a phone held upright: under the folded numbers, away while they are open (#115)
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(body.walking) .minimap {
+		top: 120px;
+		left: 16px;
+	}
+
+	:global(body.walking.dash-open) .minimap {
+		display: none;
+	}
+}
+
+// Walking on a phone held sideways: the lower left is where the walking thumb goes, so the map moves to the upper right (#18)
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(body.walking) .minimap {
+		top: 118px;
+		bottom: auto;
+		left: auto;
+		right: 88px;
+	}
+}
+
+// A computer's screen (#300): under the two round buttons and the version number
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.minimap {
+		top: 108px;
+		width: 184px;
+		height: 184px;
+	}
+}
+
+// Playing the first of the dead (#807): at the upper left, clear of the stick, the bite and the row of numbers. Said twice over
+// so that none of the places above wins
+:global(body) .minimap.hunt.hunt {
+	top: calc(env(safe-area-inset-top, 0px) + 88px);
+	left: calc(env(safe-area-inset-left, 0px) + 10px);
+	right: auto;
+	bottom: auto;
+	width: 124px;
+	height: 124px;
+	touch-action: manipulation;
+}
+
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	:global(body) .minimap.hunt.hunt {
+		width: 184px;
+		height: 184px;
+	}
+}

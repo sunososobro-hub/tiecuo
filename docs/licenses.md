@@ -1,0 +1,74 @@
+# 授權盤點（2026-12-25，#8）
+
+名稱、劇情文字、招牌角色、音樂、主視覺保留權利，不在 MIT 裡，見 [`../LICENSE-RESERVED.md`](../LICENSE-RESERVED.md)（#304）。
+
+結論：貼圖和模型已是自己的或 CC0。別人的免費伺服器已照 #41 的決定改（#80），只剩補給點換自己的 R2。這是工程盤點，不是法律意見。
+
+## 檔案（src/resources 和打包內容）
+
+| 檔案 | 來源 | 授權 | 商用 |
+|---|---|---|---|
+| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
+| `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
+| `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
+| `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
+| `images/favicon.png` | 本專案換過 | 自己的 | 可 |
+| `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
+| `partmoor/` | 自家；內含 nipplejs 1.0.4 | MIT | 可，附聲明 |
+| Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
+
+## npm 套件（`dependencies` 含間接）
+
+授權讀自各套件的 package.json。沒有只限 GPL 的套件。
+
+| 授權 | 套件 |
+|---|---|
+| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、straight-skeleton、polybooljs 等 |
+| ISC | d3 系列、earcut、polylabel 等 |
+| BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
+| Unlicense | robust-predicates |
+| Boost 1.0 | clipper-lib（算路面形狀，#197） |
+
+另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
+
+react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Material、Grommet 是 Apache-2.0；**Font Awesome、IcoMoon 是 CC BY 4.0（IcoMoon 也可選 GPL），要標出處**（#42）。
+
+## 地圖與高度資料
+
+| 資料 | 授權 | 商用 |
+|---|---|---|
+| OpenStreetMap、Overture 房子輪廓 | ODbL（畫面右下角標示不能拿掉） | 可，相同方式分享 |
+| Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
+| 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
+| Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
+
+### Esri Terrain3D（#22 第 1 步）
+
+結論：**不能當成可免費商用**。程式現在不登入、不帶金鑰直接抓 `elevation3d.arcgis.com`。
+
+- Esri 的說明寫這些高度服務「free for users with an ArcGIS Online subscription account」，要登入；商用要看主合約：<https://desktop.arcgis.com/en/arcmap/latest/manage-data/raster-and-images/faqs-for-world-elevation-services.htm>
+- 主合約（查到的是 2015 年版）：使用者要是授權的人（匿名使用者另有適用條件），要標示 Esri：<https://www.esri.com/content/dam/esrisites/en-us/media/legal/ma-translations-2015-12/english.pdf>
+- Terrain 3D 項目頁（這次讀不到內文，沒核對）：<https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4>
+
+**已換掉（#22 第 2、3 步）**，改用下面的 Terrain Tiles。
+
+### Terrain Tiles
+
+AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain-tiles>），不用帳號和金鑰。授權跟著各來源：<https://github.com/tilezen/joerd/blob/master/docs/attribution.md>。台灣一帶主要是 SRTM（公有領域）和 ETOPO1（公有領域）；台灣以外有些來源是 CC BY 或類似條款，要標出處，畫面右下角的「Terrain Tiles」連到該清單。收費前若開放台灣以外，要把出處全文放進授權聲明頁（#42）。
+
+## 執行時連到的服務（#41）
+
+2026-12-25 決定，一律不用付費服務。#80 已照決定改程式（第 4 項切補給點放自己的 R2 還沒做，`needs-owner`）。
+
+| 服務 | 現在用在哪 | 條款 | 決定 |
+|---|---|---|---|
+| tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留。地圖只用自己的圖資：台灣以外空白、R2 掛了沒有備援（#80 拿掉別人的圖磚備援、時間戳和飛機資料） |
+| nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留**（#80 已改）：按 Enter 才查，不做自動完成；`src/app/Config.ts` 的 `NominatimEnabled` 設 `false` 就不問（搜尋只剩座標、存地點不查地名），不用改程式邏輯 |
+| tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |
+
+
+收費前要做完：補給點換自己的 R2，再看一次各家條款。
+
+首頁招牌的字：Yuji Boku（SIL OFL 1.1，Copyright 2021 The Yuji Project Authors），打包時由 `tools/title.js` 抽出 `title` 用到的字的外框。
+
+招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。

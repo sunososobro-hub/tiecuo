@@ -1,8 +1,7 @@
 #include <versionPrecision>
 #include <gBufferOut>
 
-#define USED_TEXTURE_SCALE 8000.
-#define GRASS_SCALE 8.
+#define GRASS_SIZE 4.
 
 in vec4 vNormalUV;
 in vec2 vDetailUV;
@@ -56,8 +55,9 @@ uniform sampler2D tWaterNormal;
 #include <sampleCatmullRom>
 #include <getTBN>
 #include <textureNoTile>
-#include <sampleWaterNormal>
 #include <RNM>
+#include <ground>
+#include <water>
 
 vec3 sampleNormalMap() {
     vec2 size = vec2(textureSize(tNormal, 0));
@@ -89,27 +89,13 @@ float edgeFactor() {
     return min(min(a3.x, a3.y), a3.z);
 }
 
-vec3 getWaterNormalMapValue(vec2 uv) {
-    vec3 col = texture(tWaterNormal, uv).rgb;
-    col.y = 1. - col.y;
-    return col * 2. - 1.;
-}
-
 bool isPointMasked(vec2 maskUV, sampler2D mask) {
     vec2 size = vec2(textureSize(mask, 0));
     return texelFetch(mask, ivec2(maskUV * size), 0).r > 0.5;
 }
 
-float remap(float value, float from1, float to1, float from2, float to2) {
-    return (value - from1) / (to1 - from1) * (to2 - from2) + from2;
-}
-
-// http://untitledgam.es/2017/01/height-blending-shader/
-vec3 heightblend(vec3 input1, float height1, vec3 input2, float height2) {
-    float height_start = max(height1, height2) - 0.02;
-    float level1 = max(height1 - height_start, 0.);
-    float level2 = max(height2 - height_start, 0.);
-    return ((input1 * level1) + (input2 * level2)) / (level1 + level2);
+float luminance(vec3 color) {
+    return dot(color, vec3(0.3, 0.6, 0.1));
 }
 
 void main() {
@@ -148,8 +134,11 @@ void main() {
     }
 
     vec2 normalizedTileUV = fract(vDetailUV / (TILE_SIZE * DETAIL_UV_SCALE));
-    vec3 detailNormal = textureNoTile(tDetailNoise, tDetailMaps, 1., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE);
-    vec3 detailColor = textureNoTile(tDetailNoise, tDetailMaps, 0., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE) * vBiomeColor;
+    // Mercator meters
+    vec2 groundPosition = normalizedTileUV * TILE_SIZE * DETAIL_UV_SCALE;
+    float pixelSize = length(fwidth(vDetailUV));
+
+    vec3 detailMapNormal = groundTexture(tDetailMaps, 1., groundPosition, GRASS_SIZE).rgb;
 
     vec3 waterUV = vec3(0);
     waterUV.xy = transformWater0.xy + vWaterUV * transformWater0.zw;
@@ -162,29 +151,67 @@ void main() {
     float waterSample = texture(tWater, waterUV).r;
     float waterFactor = waterSample * waterMask;
 
-    outColor = vec4(detailColor, 1);
+    // The ground of Army at the Walls (兵臨城下): one earth everywhere. Grass and trodden patches only tint it, every
+    // change is wide, and the large patches of light and dark are slight. The maps give light and dark, not colour
+    // Sampled through noise, so the texture does not lie in a grid
+    vec2 bent = groundPosition + vec2(groundNoise(groundPosition / 27. + 3.), groundNoise(groundPosition / 48. + 9.)) * 5.;
+    float near = 1. - smoothstep(0.08, 0.6, pixelSize);
+
+    vec3 soil = groundTexture(tUsageMaps, 2., groundPosition, 2.7).rgb;
+    vec3 soilNormal = groundTexture(tUsageMaps, 3., groundPosition, 2.7).rgb;
+    float grain = mix(1., luminance(soil) / 0.35, 0.7 * near + 0.15);
+    float coarse = luminance(groundTexture(tUsageMaps, 2., bent.yx, 14.).rgb) / 0.35;
+    float light = grain * mix(1., coarse, 0.35);
+
+    float patchy = groundNoise(bent / 11.) * 0.55 + groundNoise(bent / 3.7 + 40.) * 0.3 + groundNoise(groundPosition / 1.1 + 80.) * 0.15;
+    float grass = smoothstep(0.25, 0.75, patchy);
+    float straw = smoothstep(0.25, 0.75, groundNoise(bent / 29. + 17.));
+    float trodden = smoothstep(0.35, 0.8, groundNoise(bent / 16. + 61.) * 0.7 + groundNoise(groundPosition / 2.3 + 12.) * 0.3);
+    vec3 blades = groundTexture(tUsageMaps, 4., groundPosition, 2.).rgb;
+    float blade = mix(1., luminance(blades) / 0.3, 0.55 * near);
+
+    vec3 earth = mix(vec3(0.47, 0.39, 0.28), vec3(0.54, 0.46, 0.33), trodden);
+    vec3 green = mix(vec3(0.38, 0.41, 0.23), vec3(0.53, 0.48, 0.28), straw);
+    float cover = grass * (1. - 0.6 * trodden) * 0.85;
+
+    outColor = vec4(mix(earth * light, green * blade * mix(1., coarse, 0.3), cover), 1);
+    outColor.rgb *= 0.9 + 0.2 * groundNoise(bent / 43. + 5.);
     outGlow = vec3(0);
-    outNormal = packNormal(getNormal(detailNormal));
     outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
+    vec3 detailNormal = mix(soilNormal, detailMapNormal, cover);
 
-    usageFactor = remap(usageFactor, -0.2, 2., 0., 1.);
+    // Around houses and beside roads (the mask): concrete, then a wide way through bare earth and gravel to the land.
+    // usageFactor falls from 1 at the mask to 0 about 5 m from it
+    if (usageFactor > 0.) {
+        float ragged = (groundNoise(groundPosition / 2.9 + 23.) - 0.5) * 0.3 + (groundNoise(groundPosition / 0.8 + 70.) - 0.5) * 0.14;
+        float reach = usageFactor + ragged * (1. - smoothstep(0.85, 1., usageFactor));
 
-    vec3 usedTerrainColor = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 0)).rgb;
-    float usedTerrainHeight = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 1)).r;
+        float stony = smoothstep(0.02, 0.55, reach) * smoothstep(0.3, 0.75, groundNoise(groundPosition / 1.7 + 33.) * 0.6 + reach * 0.4);
+        vec3 gravel = groundTexture(tUsageMaps, 6., groundPosition, 2.2).rgb;
+        outColor.rgb = mix(outColor.rgb, earth * light, smoothstep(0., 0.6, reach) * 0.7);
+        outColor.rgb = mix(outColor.rgb, vec3(0.53, 0.48, 0.39) * mix(1., luminance(gravel) / 0.38, near), stony * 0.75);
 
-    outColor.rgb = heightblend(outColor.rgb, 1. - usageFactor, usedTerrainColor, usedTerrainHeight);
+        // tone: stains and joints between the slabs, weeds in them
+        vec3 yard = groundYard(groundPosition, 0.5, pixelSize);
+        vec3 concrete = mix(vec3(0.53, 0.5, 0.43), vec3(luminance(groundTexture(tUsageMaps, 0., groundPosition, 3.).rgb)), 0.25);
+        concrete *= mix(1., yard.z, 0.6) * (0.93 + 0.14 * groundNoise(bent / 6.));
+        float laid = smoothstep(0.45, 0.8, reach);
+        outColor.rgb = mix(outColor.rgb, concrete, laid);
+
+        vec3 concreteNormal = groundTexture(tUsageMaps, 1., groundPosition, 3.).rgb;
+        detailNormal = mix(mix(detailNormal, soilNormal, smoothstep(0., 0.6, reach)), concreteNormal, laid);
+    }
+
+    outNormal = packNormal(getNormal(detailNormal));
 
     if (waterFactor > 0.5) {
-        vec2 normalizedTileUV = fract(vDetailUV / (TILE_SIZE * DETAIL_UV_SCALE));
-        normalizedTileUV = vec2(normalizedTileUV.y, 1. - normalizedTileUV.x);
+        // The mask has no distance to the bank
+        Water water = getWater(tWaterNormal, tDetailNoise, groundPosition, TILE_SIZE * DETAIL_UV_SCALE, WATER_OPEN, pixelSize, time);
 
-        vec3 waterNormal = sampleWaterNormal(tWaterNormal, tDetailNoise, normalizedTileUV, time);
-        vec3 mvWaterNormal = vec3(modelViewMatrix * vec4(waterNormal, 0));
-
-        outColor = vec4(0.15, 0.2, 0.25, 0.5);
+        outColor = vec4(water.color, 0.5);
         outGlow = vec3(0);
-        outNormal = packNormal(mvWaterNormal);
-        outRoughnessMetalnessF0 = vec3(0.05, 0, 0.03);
+        outNormal = packNormal(vec3(modelViewMatrix * vec4(water.normal, 0)));
+        outRoughnessMetalnessF0 = vec3(water.roughness, 0, WATER_F0);
     }
 
     outMotion = getMotionVector(vClipPos, vClipPosPrev);

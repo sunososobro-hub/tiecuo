@@ -1,0 +1,186 @@
+// The pages before the game (#292): home and choosing who to be. What the game needs to know of them is here.
+
+import {Who} from "../../lib/game/who";
+import {isDebugAddress} from "../../lib/game/debug";
+import {GameMode, StartPlaces} from "../../lib/game/mode";
+import {defaultPlayer} from "../../lib/game/who";
+import {setAside} from "../../lib/game/slots";
+import {HuntKey, readHunt} from "../../lib/game/island";
+import {getGameStorage} from "../debug";
+
+export interface Start {
+	/** A new person; without one the game kept in this browser goes on */
+	who?: Who;
+	place?: {lat: number; lon: number; yaw?: number};
+	/** Without one, the zombie game */
+	mode?: GameMode;
+}
+
+/** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before; ?debug too, unless ?menu=1 is asked for */
+const wantsMenu = (): boolean => {
+	if (typeof location === 'undefined' || location.hash) {
+		return false;
+	}
+
+	const query = new URLSearchParams(location.search);
+
+	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
+};
+
+/** Where a game of this mode begins: that of the island is taken up where it was left (#768) */
+export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: number} {
+	try {
+		const saved = mode === 'infect' && readHunt(getGameStorage().getItem(HuntKey));
+
+		return saved ? {lat: saved.lat, lon: saved.lon} : StartPlaces[mode];
+	} catch (e) {
+		return StartPlaces[mode];
+	}
+}
+
+const AgainKey = 'tiecuo-again';
+
+/** The next load goes straight into the game of the first of the dead (#728) */
+export function playInfectNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'infect');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
+/** The next load shows the home page, whatever the address says (#756) */
+export function playHomeNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'home');
+	} catch (e) {
+		// not allowed: an address without a place shows the home page anyway
+	}
+}
+
+/** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
+export function playZombieNext(who?: Who): void {
+	try {
+		sessionStorage.setItem(AgainKey, who ? JSON.stringify(who) : '1');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
+// null: not asked for; {}: somebody new; {who}: the one chosen before the reload
+const takeAgain = (): {who?: Who; mode?: GameMode; home?: true} | null => {
+	try {
+		const again = sessionStorage.getItem(AgainKey);
+		sessionStorage.removeItem(AgainKey);
+
+		if (again === 'home') {
+			return {home: true};
+		}
+
+		return again === null ? null : again === '1' ? {} : again === 'infect' ? {mode: 'infect'} : {who: JSON.parse(again)};
+	} catch (e) {
+		return null;
+	}
+};
+
+class Menu {
+	/** True while the pages are over the game, which then waits */
+	public open: boolean = wantsMenu();
+	private start: Start = null;
+	/** A game is going on behind, or has been */
+	public started: boolean = false;
+	/** Who was just chosen, for a game that has nothing saved yet */
+	public who: Who = null;
+	/** A game was just chosen and the cover with the progress bar is up, or about to be (#734, `entering.ts`) */
+	public isEntering: boolean = false;
+	/** What is being played; a link straight to the map is the zombie game */
+	public mode: GameMode = 'zombie';
+	private readonly loaded: Record<string, number> = {textures: 0, engine: 0, people: 0};
+	private readonly listeners: Set<(progress: number) => void> = new Set();
+
+	/** How much of what is needed has come, 0 to 1 */
+	public get progress(): number {
+		const {textures, engine, people} = this.loaded;
+
+		return textures * 0.3 + engine * 0.3 + people * 0.4;
+	}
+
+	public constructor() {
+		const again = takeAgain();
+
+		if (again?.who) {
+			// only now: the page that was left has saved its game once more on the way out
+			try {
+				setAside(getGameStorage());
+			} catch (e) {
+				console.warn('The earlier game cannot be put aside', e);
+			}
+		}
+
+		if (again?.home) {
+			this.open = true;
+		} else if (again) {
+			const mode = again.mode ?? 'zombie';
+			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
+		}
+
+		this.started = !this.open;
+	}
+
+	/** Back to the home page in the middle of a game (#560): the game stands still until `back` */
+	public reopen(): void {
+		this.open = true;
+		this.tell();
+	}
+
+	public back(): void {
+		this.open = false;
+		this.tell();
+	}
+
+	/** True while the home page is over a game already going */
+	public get paused(): boolean {
+		return this.open && this.started;
+	}
+
+	public report(part: 'textures' | 'engine' | 'people', share: number): void {
+		this.loaded[part] = share;
+		this.tell();
+	}
+
+	private tell(): void {
+		for (const listener of this.listeners) {
+			listener(this.progress);
+		}
+	}
+
+	/** Told of every step of the progress, and when a game was chosen */
+	public listen(listener: (progress: number) => void): () => void {
+		this.listeners.add(listener);
+		listener(this.progress);
+
+		return () => {
+			this.listeners.delete(listener);
+		};
+	}
+
+	public close(start: Start): void {
+		this.open = false;
+		this.started = true;
+		this.isEntering = true;
+		this.who = start.who ?? null;
+		this.mode = start.mode ?? 'zombie';
+		this.start = start;
+		this.tell();
+	}
+
+	/** What was chosen, handed out once */
+	public takeStart(): Start | null {
+		const {start} = this;
+		this.start = null;
+
+		return start;
+	}
+}
+
+export default new Menu;

@@ -158,6 +158,10 @@ export default abstract class WebGL2Texture implements AbstractTexture {
 		this.deleted = true;
 	}
 
+	protected static isImage(data: unknown): data is HTMLImageElement | ImageBitmap {
+		return data instanceof HTMLImageElement || data instanceof ImageBitmap;
+	}
+
 	public static convertWrapToWebGLConstant(wrap: RendererTypes.TextureWrap): number {
 		switch (wrap) {
 			case RendererTypes.TextureWrap.ClampToEdge:

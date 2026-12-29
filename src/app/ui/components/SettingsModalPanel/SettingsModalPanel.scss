@@ -23,3 +23,11 @@
 		background-color: #909090;
 	}
 }
+
+// A phone held sideways: the whole panel scrolls, or nothing of the settings is left to see (#500)
+@media (max-height: 600px) {
+	.panelBodyContainer {
+		max-height: none;
+		overflow: visible;
+	}
+}

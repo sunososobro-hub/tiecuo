@@ -1,0 +1,27 @@
+{
+	"street": {
+		"draws": 279,
+		"triangles": 1857514,
+		"programs": 57
+	},
+	"air": {
+		"draws": 249,
+		"triangles": 1068549,
+		"programs": 54
+	},
+	"far": {
+		"draws": 74,
+		"triangles": 825680,
+		"programs": 36
+	},
+	"download": {
+		"codeKB": 1809,
+		"assetsKB": 105852,
+		"partmoorKB": 123
+	},
+	"memory": {
+		"texturesMB": 193,
+		"geometryMB": 20.6,
+		"targetsMB": 19.5
+	}
+}

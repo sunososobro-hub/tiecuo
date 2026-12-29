@@ -5,7 +5,7 @@ import WebGL2Constants from "~/lib/renderer/webgl2-renderer/WebGL2Constants";
 
 export default class WebGL2TextureCube extends WebGL2Texture implements AbstractTextureCube {
 	protected textureTypeConstant: number = WebGL2Constants.TEXTURE_CUBE_MAP;
-	public data: TypedArray[] | HTMLImageElement[];
+	public data: TypedArray[] | HTMLImageElement[] | ImageBitmap[];
 
 	public constructor(renderer: WebGL2Renderer, params: AbstractTextureCubeParams) {
 		super(renderer, params);
@@ -25,9 +25,9 @@ export default class WebGL2TextureCube extends WebGL2Texture implements Abstract
 		this.updateFlipY();
 
 		if (this.data.length === 6) {
-			if (this.data[0] instanceof HTMLImageElement) {
+			if (WebGL2Texture.isImage(this.data[0])) {
 				for (let i = 0; i < this.data.length; i++) {
-					this.writeSideFromImage(<HTMLImageElement>this.data[i], i);
+					this.writeSideFromImage(<HTMLImageElement | ImageBitmap>this.data[i], i);
 				}
 			} else {
 				for (let i = 0; i < this.data.length; i++) {
@@ -44,7 +44,7 @@ export default class WebGL2TextureCube extends WebGL2Texture implements Abstract
 		this.renderer.unbindTexture();
 	}
 
-	private writeSideFromImage(image: HTMLImageElement, side: number): void {
+	private writeSideFromImage(image: HTMLImageElement | ImageBitmap, side: number): void {
 		this.width = image.width;
 		this.height = image.height;
 

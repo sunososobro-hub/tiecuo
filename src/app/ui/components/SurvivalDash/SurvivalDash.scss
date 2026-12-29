@@ -1,0 +1,75 @@
+// The part is partmoor's `dash`; only what this game's screen needs on top of it
+.dash {
+	min-width: 118px;
+}
+
+// A phone held sideways: stay clear of the round buttons at the top right
+@media (max-height: 480px) and (orientation: landscape) {
+	.dash {
+		max-width: min(540px, calc(100% - 272px)) !important;
+	}
+}
+
+// Only the title until it is touched (#180)
+.dash > :global([data-key='title']) {
+	pointer-events: auto;
+	cursor: pointer;
+	// a finger needs more than one line of text; the margin keeps the row as low as it was
+	padding: 12px 0;
+	margin: -12px 0;
+
+	> :global(b)::after {
+		content: ' ▾';
+	}
+}
+
+:global(body.dash-open) .dash > :global([data-key='title'] b)::after {
+	content: ' ▴';
+}
+
+:global(body:not(.dash-open)) .dash > :global(.pm-dash-line:not([data-key='title'])) {
+	display: none;
+}
+
+// The walking person's mute button (WalkSounds.ts): under the version number at the upper right
+:global(.walk-mute) {
+	top: calc(116px + env(safe-area-inset-top));
+	right: 16px;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+	// under the round button: left of it is the small map (#271)
+	:global(.walk-mute) {
+		top: calc(76px + env(safe-area-inset-top));
+	}
+}
+
+// A computer's screen (#300): the area's numbers are a drop-down beside the search box, the sound button a round one beside the gear and the trophy (#545)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.dash {
+		top: 16px !important;
+		left: 324px !important;
+		min-height: 46px;
+		justify-content: center;
+		border-radius: 14px;
+	}
+
+	:global(.walk-mute) {
+		top: calc(16px + env(safe-area-inset-top));
+		right: 128px;
+		width: 48px;
+		height: 48px;
+		padding: 0 !important;
+		border-radius: 50% !important;
+		font-size: 0 !important;
+
+		&::before {
+			content: '🔊';
+			font-size: 20px;
+		}
+
+		&[aria-pressed='true']::before {
+			content: '🔇';
+		}
+	}
+}

@@ -1,6 +1,10 @@
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 
-export default function getPathLanes(tags: VectorTile.FeatureTags, defaultLanes: number): {
+export default function getPathLanes(
+	tags: VectorTile.FeatureTags,
+	defaultLanes: number,
+	defaultOnewayLanes: number = Math.max(1, Math.floor(defaultLanes / 2))
+): {
 	forward: number;
 	backward: number;
 } {
@@ -8,7 +12,7 @@ export default function getPathLanes(tags: VectorTile.FeatureTags, defaultLanes:
 	let lanesForward = <number>tags.lanesForward;
 	let lanesBackward = <number>tags.lanesBackward;
 	const lanesTotal = <number>tags.lanes ?? (
-		isOneWay ? Math.max(1, Math.floor(defaultLanes / 2)) : defaultLanes
+		isOneWay ? defaultOnewayLanes : defaultLanes
 	);
 
 	if (isOneWay) {

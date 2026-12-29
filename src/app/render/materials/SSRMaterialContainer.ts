@@ -1,7 +1,7 @@
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
-import ResourceLoader from "../../world/ResourceLoader";
+import {createLazyTexture2D} from "~/app/render/textures/lazyTextures";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 
 export default class SSRMaterialContainer extends MaterialContainer {
@@ -50,14 +50,13 @@ export default class SSRMaterialContainer extends MaterialContainer {
 					name: 'tNoise',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
-					value: this.renderer.createTexture2D({
-						data: ResourceLoader.get('blue_noise_rgba'),
+					value: createLazyTexture2D(this.renderer, {
 						mipmaps: false,
 						minFilter: RendererTypes.MinFilter.Nearest,
 						magFilter: RendererTypes.MagFilter.Nearest,
 						format: RendererTypes.TextureFormat.RGBA8Unorm,
 						wrap: RendererTypes.TextureWrap.Repeat
-					})
+					}, 'blue_noise_rgba')
 				}
 			],
 			defines: {

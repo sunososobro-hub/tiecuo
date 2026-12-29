@@ -1,3 +1,4 @@
+import {isThreeEngine} from "~/app/three/engineChoice";
 import System from '../System';
 import Object3D from '~/lib/core/Object3D';
 import PerspectiveCamera from '~/lib/core/PerspectiveCamera';
@@ -10,6 +11,7 @@ import MapTimeSystem from "./MapTimeSystem";
 import Vec3 from "~/lib/math/Vec3";
 import Labels from "../objects/Labels";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
+import HouseModels from "~/app/objects/models/HouseModels";
 import ModelManager from "../objects/models/ModelManager";
 import InstancedAircraftPart from "../objects/InstancedAircraftPart";
 import Terrain from "../objects/Terrain";
@@ -18,10 +20,18 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import InstancedTree from "~/app/objects/InstancedTree";
 import AdvancedInstancedObject from "~/app/objects/AdvancedInstancedObject";
 import InstancedObject from "~/app/objects/InstancedObject";
-import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import Config from "~/app/Config";
+import {HouseMidDistance, HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
+import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
+import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
+import Plants, {TileInstances} from "~/app/objects/Plants";
+import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 
 interface SceneObjects {
 	wrapper: Object3D;
@@ -33,12 +43,29 @@ interface SceneObjects {
 	terrain: Terrain;
 	instancedObjects: Map<string, InstancedObject>;
 	instancedAircraftParts: Map<AircraftPartType, InstancedAircraftPart>;
+	/** The player's own, empty when they are not seen */
+	hands: HandPart[];
 }
+
+import loadLitter, {LitterNames} from "~/app/world/street/loadLitter";
+
+const GenericModels: Tile3DInstanceType[] = [
+	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'rice', 'riceFar', 'acacia', 'acaciaFar', 'riverRocks', 'riverRocksFar', 'giantTaro', 'giantTaroFar', 'flowerPot',
+	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
+];
 
 export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
 	public pivotDelta: Vec2 = new Vec2();
+	/** How far away houses turn into plain ones, of the usual distance: less on a slow graphics card */
+	public houseReach: number = 1;
+	/** The same for the detailed ones, with thousands of triangles each. Phones only */
+	public nearReach: number = 1;
+	private readonly isThree: boolean = isThreeEngine(location.search);
+	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
+	private plants: Plants = null;
 
 	public postInit(): void {
 		this.initScene();
@@ -79,63 +106,53 @@ export default class SceneSystem extends System {
 			labels,
 			terrain,
 			instancedObjects: new Map(),
-			instancedAircraftParts: new Map()
+			instancedAircraftParts: new Map(),
+			hands: []
 		};
 
-		/*this.objects.instancedAircraftParts.set(
-			AircraftPartType.B777Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftB777'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.A321Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftA321'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.Cessna208Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftCessna208'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.ERJ135Body,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftERJ135'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterBody,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliBody'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterRotorSpinning,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotor'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterRotorStatic,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorStatic'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterTailRotorSpinning,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorTail'))
-		);
-		this.objects.instancedAircraftParts.set(
-			AircraftPartType.HelicopterTailRotorStatic,
-			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorTailStatic'))
-		);*/
 
-		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getGLTFModel('tree')));
-		this.objects.instancedObjects.set('adColumn', new GenericInstancedObject(ModelManager.getGLTFModel('adColumn')));
-		this.objects.instancedObjects.set('transmissionTower', new GenericInstancedObject(ModelManager.getGLTFModel('transmissionTower')));
-		this.objects.instancedObjects.set('hydrant', new GenericInstancedObject(ModelManager.getGLTFModel('hydrant')));
-		this.objects.instancedObjects.set('trackedCrane', new GenericInstancedObject(ModelManager.getGLTFModel('trackedCrane')));
-		this.objects.instancedObjects.set('towerCrane', new GenericInstancedObject(ModelManager.getGLTFModel('towerCrane')));
-		this.objects.instancedObjects.set('bench', new GenericInstancedObject(ModelManager.getGLTFModel('bench')));
-		this.objects.instancedObjects.set('picnicTable', new GenericInstancedObject(ModelManager.getGLTFModel('picnicTable')));
-		this.objects.instancedObjects.set('busStop', new GenericInstancedObject(ModelManager.getGLTFModel('busStop')));
-		this.objects.instancedObjects.set('windTurbine', new GenericInstancedObject(ModelManager.getGLTFModel('windTurbine')));
-		this.objects.instancedObjects.set('memorial', new GenericInstancedObject(ModelManager.getGLTFModel('memorial')));
-		this.objects.instancedObjects.set('statueSmall', new GenericInstancedObject(ModelManager.getGLTFModel('statue0')));
-		this.objects.instancedObjects.set('statueBig', new GenericInstancedObject(ModelManager.getGLTFModel('statue1')));
-		this.objects.instancedObjects.set('sculpture', new GenericInstancedObject(ModelManager.getGLTFModel('sculpture')));
-		this.objects.instancedObjects.set('shrubbery', new GenericInstancedObject(ModelManager.getGLTFModel('shrubbery')));
-		this.objects.instancedObjects.set('utilityPole', new GenericInstancedObject(ModelManager.getGLTFModel('utilityPole')));
-		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getGLTFModel('wire')));
+		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
+
+		for (const name of GenericModels) {
+			this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel(name)));
+		}
+
+		for (const {name, model} of HouseModels.getSimpleModels()) {
+			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
+		}
+
+		for (let i = 0; i < ShopSignCount; i++) {
+			const model = `shopSign${String(i + 1).padStart(2, '0')}`;
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(model));
+
+			this.objects.instancedObjects.set(`shopSign${i}`, object);
+			this.waitingModels.set(`shopSign${i}`, () => ModelManager.loadExactColors(model)
+				.then(loaded => object.setModel(loaded))
+				.catch(e => console.error(e)));
+		}
+
+		for (let i = 0; i < ScooterColors.length; i++) {
+			for (const name of [`scooter${i}`, `scooter${i}Far`]) {
+				this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			}
+		}
+
+		// Litter brings its own picture (loadLitter.ts). The old engine gets the empty model: nothing to see, but the tiles know the name
+		for (const name of LitterNames) {
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
+
+			// flat on the ground: only the bags throw a shadow
+			object.castsShadow = name === 'trash_bags';
+			this.objects.instancedObjects.set(name, object);
+
+			if (this.isThree) {
+				this.waitingModels.set(name, () => loadLitter(name, object).catch(e => console.error(e)));
+			}
+		}
+
+		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
+
+		this.loadModels();
 
 		this.scene.add(wrapper);
 		wrapper.add(
@@ -143,6 +160,75 @@ export default class SceneSystem extends System {
 			...this.objects.instancedObjects.values(),
 			...this.objects.instancedAircraftParts.values()
 		);
+	}
+
+	private loadModels(): void {
+		HouseModels.loadDetailedModels(isThreeEngine(location.search))
+			.then(models => {
+				for (const {name, model} of models) {
+					this.objects.instancedObjects.get(name).setModel(model);
+				}
+			})
+			.catch(e => console.error(e));
+
+		// The rest is downloaded when the first one of its kind is there to be seen (#7)
+		let scooters: Promise<void> = null;
+		const loadScooters = (): Promise<void> => scooters ??= ModelManager.loadScooters()
+			.then(models => models.forEach(({parked, far}, i) => {
+				this.objects.instancedObjects.get(`scooter${i}`).setModel(parked);
+				this.objects.instancedObjects.get(`scooter${i}Far`).setModel(far);
+			}))
+			.catch(e => console.error(e));
+
+		for (let i = 0; i < ScooterColors.length; i++) {
+			this.waitingModels.set(`scooter${i}`, loadScooters);
+			this.waitingModels.set(`scooter${i}Far`, loadScooters);
+		}
+
+		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
+			this.waitingModels.set(name, () => ModelManager.loadModel(name)
+				.then(model => this.objects.instancedObjects.get(name).setModel(model))
+				.catch(e => console.error(e)));
+		}
+
+		this.waitForPlants();
+	}
+
+	/** The models of objects/models/plantList.ts. The simple ones of before stay for when the library cannot be reached */
+	private waitForPlants(): void {
+		const fallbacks = PlantSources.map(name => this.waitingModels.get(name)).filter(Boolean);
+		let loading: Promise<void> = null;
+		const load = (): Promise<void> => loading ??= Plants.load()
+			.then(plants => {
+				this.plants = plants;
+
+				for (const [name, object] of plants.getObjects()) {
+					this.addInstancedObject(name, object);
+				}
+			})
+			.catch(async e => {
+				console.warn('No plants from the model library', e);
+				await Promise.all(fallbacks.map(fallback => fallback()));
+			});
+
+		for (const name of PlantSources) {
+			this.waitingModels.set(name, load);
+		}
+	}
+
+	private loadIfSeen(name: string, instances: Float32Array): void {
+		const load = instances.length > 0 && this.waitingModels.get(name);
+
+		if (load) {
+			this.waitingModels.delete(name);
+			load();
+		}
+	}
+
+	/** For things that are placed by another system, not by the map tiles */
+	public addInstancedObject(name: string, object: InstancedObject): void {
+		this.objects.instancedObjects.set(name, object);
+		this.objects.wrapper.add(object);
 	}
 
 	private getCameraFoVFromSettings(): number {
@@ -207,17 +293,93 @@ export default class SceneSystem extends System {
 		}
 	}
 
+	/** Levels of detail that are chosen by the distance of every single instance */
+	private updateRangedInstances(
+		name: string,
+		instancedObject: InstancedObject,
+		{source, range, noShadow}: LODConfig,
+		tiles: Tile[],
+		camera: Camera,
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean
+	): void {
+		const isShadow = camera !== this.objects.camera;
+		const {x, y, z} = this.objects.camera.position;
+		const reach = (distance: number): number => distance * (
+			distance === HouseMidDistance ? this.houseReach : distance === HouseNearDistance ? this.nearReach : 1
+		);
+		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
+		const to = reach(range[1]);
+		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
+		const buffers: Float32Array[] = [];
+
+		for (const tile of tiles) {
+			const bbox = tile.getInstancesBoundingBox(source, 0);
+
+			if (
+				!bbox || tile.distanceToCamera - tileRadius > to ||
+				Math.hypot(tile.distanceToCamera + tileRadius, y) < from ||
+				!isSeen(bbox.toSpace(tile.matrixWorld))
+			) {
+				continue;
+			}
+
+			const all = tile.getInstanceBufferWithTransform(source, 0, origin);
+
+			if (tile.distanceToCamera - tileRadius >= from && Math.hypot(tile.distanceToCamera + tileRadius, y) < to) {
+				buffers.push(all);
+				continue;
+			}
+
+			const picked: number[] = [];
+
+			for (let i = 0; i < all.length; i += 5) {
+				const distance = Math.hypot(all[i] + origin.x - x, all[i + 1] - y, all[i + 2] + origin.y - z);
+
+				if (distance >= from && distance < to) {
+					picked.push(all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4]);
+				}
+			}
+
+			buffers.push(new Float32Array(picked));
+		}
+
+		instancedObject.position.set(origin.x, 0, origin.y);
+		instancedObject.updateMatrix();
+		instancedObject.updateMatrixWorld();
+		const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
+		instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+		this.loadIfSeen(name, mergedBuffer);
+	}
+
 	public updateInstancedObjectsBuffers(
 		tiles: Tile[],
 		camera: Camera,
-		origin: Vec2
+		origin: Vec2,
+		isSeen: (box: AABB3D) => boolean = (box): boolean => camera.isFrustumIntersectsBoundingBox(box)
 	): void {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
-			let count = 0;
+
+			// Placed by its own system
+			if (!config) {
+				continue;
+			}
+
+			if (config.source) {
+				this.updateRangedInstances(name, instancedObject, config, tiles, camera, origin, isSeen);
+				continue;
+			}
+
+			const tileInstances: TileInstances[] = [];
 
 			for (const tile of tiles) {
+				// Asked first: most things are only drawn nearby, and the boxes of two hundred kinds in all tiles take long
+				if (tile.distanceToCamera >= Math.max(config.LOD0MaxDistance, config.LOD1MaxDistance)) {
+					continue;
+				}
+
 				const bbox0 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 0);
 
 				if (!bbox0) {
@@ -225,14 +387,14 @@ export default class SceneSystem extends System {
 				}
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox0.toSpace(tile.matrixWorld)) &&
-					tile.distanceToCamera < config.LOD0MaxDistance
+					tile.distanceToCamera < config.LOD0MaxDistance &&
+					isSeen(bbox0.toSpace(tile.matrixWorld))
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 0, origin);
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 
 					continue;
@@ -241,14 +403,14 @@ export default class SceneSystem extends System {
 				const bbox1 = tile.getInstancesBoundingBox(name as Tile3DInstanceType, 1);
 
 				if (
-					camera.isFrustumIntersectsBoundingBox(bbox1.toSpace(tile.matrixWorld)) &&
-					tile.distanceToCamera < config.LOD1MaxDistance
+					tile.distanceToCamera < config.LOD1MaxDistance &&
+					isSeen(bbox1.toSpace(tile.matrixWorld))
 				) {
 					const tileBuffer = tile.getInstanceBufferWithTransform(name as Tile3DInstanceType, 1, origin);
 
 					if (tileBuffer) {
 						buffers.push(tileBuffer);
-						count++;
+						tileInstances.push([tile, tileBuffer]);
 					}
 				}
 			}
@@ -258,7 +420,33 @@ export default class SceneSystem extends System {
 			instancedObject.updateMatrixWorld();
 
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
-			instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
+			// Loaded plants draw these themselves and leave only what stays a flat picture or a simple model
+			const isPlant = this.plants !== null && PlantSources.includes(name);
+
+			instancedObject.setInstancesInterleavedBuffer(isPlant ? this.plants.place(
+				name as PlantSource, tileInstances, this.objects.camera.position, origin, camera !== this.objects.camera
+			) : mergedBuffer);
+			this.loadIfSeen(name, mergedBuffer);
+		}
+	}
+
+	/**
+	 * The town moves under the camera with every step, so all of it has to be worked out again. three.js has places of its own: with it nobody asks for
+	 * those of the two hundred kinds of instances or of what lies in a tile, only for the tiles, the camera and the names (#598)
+	 */
+	private updateMatrices(): void {
+		if (!this.isThree) {
+			this.scene.updateMatrixWorldRecursively();
+			return;
+		}
+
+		this.scene.updateMatrixWorldFromParent();
+		this.objects.wrapper.updateMatrixWorldFromParent();
+
+		for (const object of this.objects.wrapper.children) {
+			if (!(object instanceof InstancedObject)) {
+				object.updateMatrixWorldFromParent();
+			}
 		}
 	}
 
@@ -286,8 +474,7 @@ export default class SceneSystem extends System {
 
 		this.updateTiles();
 
-		//this.scene.updateMatrixRecursively();
-		this.scene.updateMatrixWorldRecursively();
+		this.updateMatrices();
 
 		this.objects.camera.updateMatrixWorldInverse();
 		this.objects.camera.updateFrustum();

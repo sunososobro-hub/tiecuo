@@ -1,10 +1,10 @@
+import {getFirstCell} from "~/lib/earthworks/EarthworksMap";
 import Tile from "../objects/Tile";
 import Frustum from "~/lib/core/Frustum";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import ConvexHullGrahamScan from "~/lib/math/ConvexHullGrahamScan";
 import MathUtils from "~/lib/math/MathUtils";
-import Config from "../Config";
 import TileObjectsSystem from "./TileObjectsSystem";
 import System from "../System";
 import SceneSystem from './SceneSystem';
@@ -14,6 +14,13 @@ import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import {countEvent, measure} from "~/app/three/timing";
+import {savesMemory} from "~/app/three/engineChoice";
+import {device, LightReach, Limits} from "~/app/device";
+import startRecord from "~/app/startRecord";
+
+/** How far the map is loaded, and how many tiles are kept */
+const {mapMeters, mapTiles} = startRecord.isLight ? LightReach : Limits[savesMemory ? device : 'computer'];
 
 interface QueueItem {
 	position: Vec2;
@@ -24,9 +31,13 @@ interface QueueItem {
 export default class TileSystem extends System {
 	public readonly tiles: Map<string, Tile> = new Map();
 	private readonly queue: QueueItem[] = [];
+	/** Tiles the workers have finished. One in every frame is unpacked */
+	private readonly arrived: (() => void)[] = [];
 	private cameraFrustum: Frustum;
 	private objectsManager: TileObjectsSystem;
 	public enableTerrainHeight: boolean = true;
+	/** Of the usual distance, by picture quality. Phones only */
+	public mapReach: number = 1;
 
 	public postInit(): void {
 		this.objectsManager = this.systemManager.getSystem(TileObjectsSystem);
@@ -79,9 +90,17 @@ export default class TileSystem extends System {
 					return;
 				}
 
-				const instancedObjects = this.systemManager.getSystem(SceneSystem).objects.instancedObjects;
-				tile.load(tileData);
-				tile.updateInstancesBoundingBoxes(instancedObjects);
+				this.arrived.push(() => {
+					if (tile.disposed) {
+						return;
+					}
+
+					tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
+
+					if (tile.earthworks) {
+						this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.earthworks.add(tile.earthworks, ...getFirstCell(x, y));
+					}
+				});
 			}
 		});
 	}
@@ -98,11 +117,11 @@ export default class TileSystem extends System {
 		const heightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 
 		for (const pos of tile.usedHeightTiles) {
-			const tile = heightProvider.heightLoader.getTile(pos.x, pos.y, 12);
+			heightProvider.heightLoader.getTile(pos.x, pos.y, 12)?.tracker.release(tile);
+		}
 
-			if (tile) {
-				tile.tracker.release(tile);
-			}
+		if (tile.earthworks) {
+			heightProvider.earthworks.remove(tile.earthworks, ...getFirstCell(x, y));
 		}
 
 		tile.dispose();
@@ -168,6 +187,11 @@ export default class TileSystem extends System {
 		}
 
 		this.removeCulledTiles();
+
+		if (this.arrived.length > 0) {
+			countEvent('收圖磚');
+			measure('收圖磚', () => this.arrived.shift()());
+		}
 	}
 
 	private updateTiles(): void {
@@ -175,14 +199,16 @@ export default class TileSystem extends System {
 
 		if (
 			!this.cameraFrustum ||
-			this.cameraFrustum.fov !== camera.fov ||
+			this.cameraFrustum.fov !== camera.effectiveFov ||
+			this.cameraFrustum.far !== mapMeters * this.mapReach ||
 			this.cameraFrustum.aspect !== camera.aspect
 		) {
-			this.cameraFrustum = new Frustum(camera.fov, camera.aspect, 1, 8000);
+			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, mapMeters * this.mapReach);
 			this.cameraFrustum.updateViewSpaceVertices();
 		}
 
 		const worldSpaceFrustum = this.cameraFrustum.toSpace(camera.matrix);
+		// the nearest come first
 		const frustumTiles = this.getTilesInFrustum(worldSpaceFrustum, camera.position);
 
 		for (const tile of this.tiles.values()) {
@@ -191,7 +217,7 @@ export default class TileSystem extends System {
 
 		this.queue.length = 0;
 
-		for (const tilePosition of frustumTiles) {
+		for (const tilePosition of savesMemory ? frustumTiles.slice(0, mapTiles) : frustumTiles) {
 			if (!this.getTile(tilePosition.x, tilePosition.y)) {
 				this.addTile(tilePosition.x, tilePosition.y);
 				continue;
@@ -205,6 +231,22 @@ export default class TileSystem extends System {
 		}
 
 		this.updateTilesDistancesToCamera(camera);
+	}
+
+	/** Of the tiles wanted in the nine around (x, y), how far they are by `done`, 0 to 1; 0 before the one there is known */
+	public countAround(x: number, y: number, done: (tile: Tile) => number): number {
+		const isNear = (tx: number, ty: number): boolean => Math.abs(tx - x) <= 1 && Math.abs(ty - y) <= 1;
+		let wanted = this.queue.filter(({position}) => isNear(position.x, position.y)).length;
+		let ready = 0;
+
+		for (const tile of this.tiles.values()) {
+			if (isNear(tile.x, tile.y)) {
+				wanted++;
+				ready += done(tile);
+			}
+		}
+
+		return this.getTile(x, y) ? ready / wanted : 0;
 	}
 
 	public getNextTileToLoad(): QueueItem {
@@ -353,7 +395,7 @@ export default class TileSystem extends System {
 			return b.distance - a.distance;
 		});
 
-		const tilesToRemove = Math.min(tileList.length, this.tiles.size - Config.MaxConcurrentTiles);
+		const tilesToRemove = Math.min(tileList.length, this.tiles.size - mapTiles);
 
 		for (let i = 0; i < tilesToRemove; i++) {
 			this.removeTile(tileList[i].tile.x, tileList[i].tile.y);

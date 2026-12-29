@@ -2,16 +2,18 @@ import React, {useContext, useState} from "react";
 import classes from './LoadingScreen.scss';
 import {AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
+import Menu from "~/app/menu/menuState";
+import {GameName} from '~/app/title';
 
-const IssuesURL = 'https://github.com/StrandedKitty/streets-gl/issues';
+const IssuesURL = 'https://github.com/sunososobro-hub/tiecuo/issues';
 
 const LoadingScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
 	const loadingProgress = useRecoilValue(atoms.resourcesLoadingProgress);
-	const loadingPath = useRecoilValue(atoms.resourceInProgressPath);
 	const [showSelf, setShowSelf] = useState<boolean>(true);
 
-	if (!showSelf) {
+	// the home page shows the progress itself
+	if (!showSelf || Menu.open) {
 		return null;
 	}
 
@@ -26,16 +28,14 @@ const LoadingScreen: React.FC = () => {
 		onTransitionEnd={(): void => setShowSelf(false)}
 	>
 		<div className={classes.loadingScreen}>
-			<div className={classes.loadingScreen__title}>Streets GL</div>
+			<div className={classes.loadingScreen__title}>{GameName}</div>
 			<div className={classes.loadingScreen__progressBar}>
 				<div className={classes.loadingScreen__progressBar__inner} style={{width: `${loadingProgress * 100}%`}}/>
 			</div>
-			<div className={classes.loadingScreen__filePath}>{
-				loadingPath ? `Loading ${loadingPath}` : 'Done'
-			}</div>
+			<div className={classes.loadingScreen__filePath}>先進場，細節邊看邊補</div>
 			<div className={classes.loadingScreen__info}>
 				<a href={IssuesURL} target={'_blank'}>
-					Report an issue
+					回報問題
 				</a>
 			</div>
 		</div>

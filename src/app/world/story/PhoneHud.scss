@@ -1,0 +1,359 @@
+// The phone's buttons (#573): where and how big is in lib/game/phoneControls.ts, which sets --x --y --size --min --max
+$across: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+$down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+
+@mixin spot {
+	position: fixed;
+	left: calc(env(safe-area-inset-left, 0px) + #{$across} * var(--x));
+	top: calc(env(safe-area-inset-top, 0px) + #{$down} * var(--y));
+	width: clamp(var(--min), #{$down} * var(--size), var(--max));
+	height: clamp(var(--min), #{$down} * var(--size), var(--max));
+	transform: translate(-50%, -50%);
+}
+
+@mixin glass {
+	border: 1.5px solid rgba(255, 255, 255, 0.45);
+	border-radius: 50%;
+	background: rgba(12, 12, 14, 0.42);
+	color: rgba(255, 255, 255, 0.92);
+
+	// the finger may land a little beside it
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -4px;
+		border-radius: inherit;
+	}
+}
+
+.root {
+	display: none;
+}
+
+:global(html.phone-hud) .root {
+	display: block;
+
+	&[data-mode='off'] {
+		display: none;
+	}
+
+	// two thumbs for walking; a slider, two pedals and the top row for driving
+	&:not([data-mode='drive']) .pad,
+	&:not([data-mode='drive']) .bar,
+	&:not([data-mode='walk']) .stick {
+		display: none;
+	}
+}
+
+.spot {
+	@include spot;
+}
+
+.stick {
+	z-index: 8;
+	border: 2px solid rgba(255, 255, 255, 0.22);
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+.button {
+	z-index: 21;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	cursor: pointer;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	@include glass;
+
+	svg {
+		width: 52%;
+		height: 52%;
+	}
+
+	&:active {
+		background: rgba(179, 38, 30, 0.72);
+	}
+}
+
+// the car's controls (lib/drivepad): their places and shapes; PhoneAspect in phoneControls.ts says the same
+.pad {
+	z-index: 21;
+
+	&[data-phone='wheel'] {
+		width: calc(3 * clamp(var(--min), #{$down} * var(--size), var(--max)));
+	}
+
+	&[data-phone='gas'],
+	&[data-phone='brake'] {
+		width: calc(0.6 * clamp(var(--min), #{$down} * var(--size), var(--max)));
+	}
+}
+
+// the top row while driving: the middle of the picture is left to the road
+.bar {
+	position: fixed;
+	z-index: 5;
+	top: calc(8px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	padding: 5px 14px;
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #e8e0d0;
+	font: 14px/1.4 sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translateX(-50%);
+
+	b {
+		min-width: 2ch;
+		font-size: 20px;
+		text-align: right;
+	}
+
+	small {
+		font-size: 11px;
+		opacity: 0.75;
+	}
+
+	span, em {
+		margin-left: 6px;
+	}
+
+	em {
+		color: #ff8a5c;
+		font-style: normal;
+		font-weight: 700;
+	}
+}
+
+// a narrow phone: keep clear of the day beside the kills and of the round buttons
+@media (max-width: 700px) {
+	.bar {
+		gap: 4px;
+		padding: 4px 8px;
+		font-size: 12px;
+
+		b {
+			font-size: 17px;
+		}
+
+		span, em {
+			margin-left: 3px;
+		}
+	}
+}
+
+// the line at the bottom says the same (RideSystem)
+:global(html.phone-hud [data-ride]) {
+	display: none;
+}
+
+// the row beside the gear (NavPanel.scss)
+.corner {
+	position: fixed;
+	top: calc(8px + env(safe-area-inset-top, 0px));
+	right: calc(68px + env(safe-area-inset-right, 0px));
+	width: 48px;
+	height: 48px;
+
+	&[data-phone='view'] {
+		right: calc(124px + env(safe-area-inset-right, 0px));
+	}
+
+	&::before {
+		display: none;
+	}
+}
+
+// ActionDock's own buttons: the trigger, the one for what is in front, and the list under the three dots
+:global(html.phone-hud [data-dock]) {
+	top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+	right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+	bottom: auto !important;
+	left: auto !important;
+	z-index: 30;
+	flex-flow: column wrap-reverse;
+	max-height: calc(100vh - 76px);
+	transform: none !important;
+
+	button[data-place='none'],
+	button[data-place='more'] {
+		display: none;
+	}
+
+	button[data-place='more'] {
+		order: 0;
+		min-height: 48px;
+		background: rgba(20, 20, 22, 0.94);
+	}
+
+	button[data-place='fire'] {
+		@include spot;
+		@include glass;
+		padding: 0;
+		font-size: 0;
+
+		// sights
+		&::after {
+			content: '';
+			position: absolute;
+			inset: 22%;
+			border-radius: 50%;
+			border: 2.5px solid currentColor;
+			background: linear-gradient(currentColor, currentColor) center / 2.5px 100% no-repeat,
+				linear-gradient(currentColor, currentColor) center / 100% 2.5px no-repeat;
+		}
+
+		&:active {
+			background: rgba(179, 38, 30, 0.72);
+		}
+	}
+
+	// jumping to the chase (#849)
+	button[data-place='jump'] {
+		@include spot;
+		@include glass;
+		padding: 0 4px;
+		border-color: #ff6a55;
+		font-size: 14px;
+		line-height: 1.2;
+
+		kbd {
+			display: none;
+		}
+	}
+
+	// pushing them off (#743)
+	// the hunter's eye (#811)
+	button[data-place='eye'] {
+		@include spot;
+		@include glass;
+		padding: 0 4px;
+		border-color: #ffb02a;
+		font-size: 14px;
+		line-height: 1.2;
+
+		kbd {
+			display: none;
+		}
+	}
+
+	// pushing them off (#743), and the tongue (#788)
+	button[data-place='push'],
+	button[data-place='tongue'] {
+		@include spot;
+		@include glass;
+		padding: 0;
+		font-size: 20px;
+
+		kbd {
+			display: none;
+		}
+
+		&:active {
+			background: rgba(179, 38, 30, 0.72);
+		}
+	}
+
+	button[data-place='near'],
+	button[data-place='leave'],
+	button[data-place='search'] {
+		@include spot;
+		width: auto;
+		min-width: var(--min);
+		max-width: max(var(--min), calc(#{$across} * var(--near-width)));
+		padding: 4px 8px;
+		border: 1.5px solid rgba(255, 255, 255, 0.6);
+		border-radius: 14px;
+		background: rgba(20, 20, 22, 0.78);
+		font-size: 15px;
+		line-height: 1.25;
+		white-space: normal;
+		transform: translate(-100%, -50%);
+	}
+}
+
+:global(html.phone-hud [data-dock][data-open='true'] button[data-place='more']:not([hidden])) {
+	display: block;
+}
+
+:global(html.phone-hud [data-dock] button[hidden]) {
+	display: none;
+}
+
+// StoryView.ts makes these with their places written on them
+:global(html.phone-hud .story-ammo) {
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 30px) !important;
+	padding: 2px 12px !important;
+	background: rgba(12, 12, 14, 0.42) !important;
+	font-size: 14px !important;
+	pointer-events: auto !important;
+	touch-action: none;
+
+	// a tap on the number changes the magazine
+	&::before {
+		content: '';
+		position: absolute;
+		inset: -16px -16px -4px;
+	}
+}
+
+// under it, always clear: a heart and a thick red bar, so that it reads as health at a glance (#619)
+:global(html.phone-hud .story-health) {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	left: 50% !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important;
+	width: 180px !important;
+	padding: 2px 8px !important;
+	border-radius: 10px;
+	background: rgba(12, 12, 14, 0.6) !important;
+	transform: translateX(-50%);
+
+	&::before {
+		content: '\2665';
+		color: #ff4a3d;
+		font: 700 16px/1 sans-serif;
+	}
+
+	span {
+		display: none;
+	}
+
+	> div {
+		flex: 1;
+		height: 12px !important;
+		border-radius: 6px !important;
+	}
+}
+
+// grabbed: it takes the place of the button beside the trigger
+:global(html.phone-hud .story-held) {
+	left: auto !important;
+	right: calc(env(safe-area-inset-right, 0px) + #{$across} * 0.185) !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
+	width: 128px;
+	transform: none !important;
+	font-size: 13px !important;
+
+	button {
+		width: 104px !important;
+		height: 104px !important;
+	}
+}
+
+:global(html.phone-hud.is-held [data-dock] button[data-place='near']) {
+	display: none;
+}
+
+// the first game's lesson rings what is to be pressed (#575)
+:global(html.phone-hud[data-lesson='walk']) .stick {
+	border-color: #ffd23a;
+	box-shadow: 0 0 0 6px rgba(255, 210, 58, 0.4);
+}

@@ -11,12 +11,16 @@ interface MeshDisplayBufferPatch {
 	value: number;
 }
 
+import {requestExtrudedTextures} from "~/app/render/textures/requestMeshTextures";
+
 export default class TileExtrudedMesh extends RenderableObject3D {
 	public mesh: AbstractMesh = null;
 	private meshDisplayBufferPatches: MeshDisplayBufferPatch[] = [];
 
 	public constructor(private buffers: Tile3DBuffersExtruded) {
 		super();
+
+		requestExtrudedTextures(buffers.textureIdBuffer);
 
 		const box = buffers.boundingBox;
 
@@ -26,8 +30,22 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 		);
 	}
 
+	/** Triangles in tile coordinates, for walking into them */
+	public get positions(): Float32Array {
+		return this.buffers.positionBuffer;
+	}
+
+	public get data(): Tile3DBuffersExtruded {
+		return this.buffers;
+	}
+
 	public addDisplayBufferPatch(patch: MeshDisplayBufferPatch): void {
 		this.meshDisplayBufferPatches.push(patch);
+	}
+
+	/** For an engine that keeps its own copy of what is shown */
+	public takeDisplayBufferPatches(): MeshDisplayBufferPatch[] {
+		return this.meshDisplayBufferPatches.splice(0);
 	}
 
 	public isMeshReady(): boolean {

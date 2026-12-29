@@ -22,6 +22,7 @@
 		padding: 4px 8px;
 		font-size: 18px;
 		width: 100%;
+		min-width: 0;
 
 		&::placeholder {
 			font-weight: 600;
@@ -46,5 +47,17 @@
 
 	> svg {
 		display: block;
+	}
+}
+
+// A computer's screen (#300): dark like the panels
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.searchBar, .searchBar__input, .searchBar__input::placeholder {
+		color: #fff !important;
+	}
+
+	.searchBar {
+		background: rgba(0, 0, 0, 0.62) !important;
+		border: 1px solid rgba(255, 255, 255, 0.14) !important;
 	}
 }

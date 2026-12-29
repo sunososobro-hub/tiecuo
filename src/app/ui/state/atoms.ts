@@ -15,7 +15,9 @@ export interface AtomsCollection {
 	resourcesLoadingProgress: RecoilState<number>;
 	resourceInProgressPath: RecoilState<string>;
 	renderGraph: RecoilState<RenderGraphSnapshot>;
-	northDirection: RecoilState<number>;
+	isFlying: RecoilState<boolean>;
+	flightSpeed: RecoilState<number>;
+	walkState: RecoilState<string>;
 	settingsObject: (param: string) => RecoilState<SettingsObjectEntry>;
 	settingsSchema: RecoilState<SettingsSchema>;
 	overpassEndpoints: RecoilState<OverpassEndpoint[]>;
@@ -63,9 +65,17 @@ export const getAtoms = (
 			key: 'renderGraph',
 			effects: [bidirectionalSyncEffect('renderGraph', commonStorage)]
 		}),
-		northDirection: atom({
-			key: 'northDirection',
-			effects: [bidirectionalSyncEffect('northDirection', commonStorage)]
+		isFlying: atom({
+			key: 'isFlying',
+			effects: [bidirectionalSyncEffect('isFlying', commonStorage)]
+		}),
+		flightSpeed: atom({
+			key: 'flightSpeed',
+			effects: [bidirectionalSyncEffect('flightSpeed', commonStorage)]
+		}),
+		walkState: atom({
+			key: 'walkState',
+			effects: [bidirectionalSyncEffect('walkState', commonStorage)]
 		}),
 		settingsObject: atomFamily({
 			key: 'settingsObject',

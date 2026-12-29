@@ -1,0 +1,69 @@
+// In the page before the game: counts what each frame asks the graphics card for (tools/perfgate.mjs, issue #744). WebGL2 only; works with drawing turned off.
+(() => {
+	// The same random numbers in every run
+	let seed = 744;
+	Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+	// A phone with little memory, whatever machine this runs on (src/app/device.ts)
+	Object.defineProperty(navigator, 'deviceMemory', {configurable: true, get: () => 4});
+	// For PERFGATE_LEAK (tools/memorygate.play.js)
+	if (window.GPUAdapter) {
+		const {requestDevice} = GPUAdapter.prototype;
+		GPUAdapter.prototype.requestDevice = async function (...args) { return window.gameDevice = await requestDevice.apply(this, args); };
+	}
+
+	const now = {draws: 0, triangles: 0};
+	let programs = 0, last = null;
+	const count = (mode, vertices, instances) => {
+		now.draws++;
+		if (mode === 4) now.triangles += Math.floor(vertices / 3) * instances;
+		else if (mode === 5 || mode === 6) now.triangles += Math.max(0, vertices - 2) * instances;
+	};
+	const wrap = (target, name, before) => {
+		const old = target[name];
+		target[name] = function (...args) { before(args); return old.apply(this, args); };
+	};
+	const P = WebGL2RenderingContext.prototype;
+	wrap(P, 'drawArrays', a => count(a[0], a[2], 1));
+	wrap(P, 'drawElements', a => count(a[0], a[1], 1));
+	wrap(P, 'drawRangeElements', a => count(a[0], a[3], 1));
+	wrap(P, 'drawArraysInstanced', a => count(a[0], a[2], a[3]));
+	wrap(P, 'drawElementsInstanced', a => count(a[0], a[1], a[4]));
+	wrap(P, 'linkProgram', () => programs++);
+	// Without this extension three.js draws one by one, which is what gets counted
+	const getExtension = P.getExtension;
+	P.getExtension = function (name) { return name === 'WEBGL_multi_draw' ? null : getExtension.call(this, name); };
+
+	const frame = () => {
+		// window.perfExtra: draws this many more each frame, to see the gate turn red
+		if (window.perfExtra) for (let i = 0; i < window.perfExtra; i++) count(4, 300, 1);
+		last = {...now};
+		now.draws = now.triangles = 0;
+		requestAnimationFrame(frame);
+	};
+	requestAnimationFrame(frame);
+
+	// The most of 30 frames (shadows are not drawn in every frame), taken again until it stays the same
+	const sample = () => new Promise(done => {
+		let n = 0;
+		const most = {draws: 0, triangles: 0};
+		const step = () => {
+			for (const key in most) most[key] = Math.max(most[key], last ? last[key] : 0);
+			++n < 30 ? requestAnimationFrame(step) : done({...most, programs});
+		};
+		requestAnimationFrame(() => requestAnimationFrame(step));
+	});
+	window.perfSettle = async () => {
+		const start = performance.now();
+		let before = '', same = 0, value = null;
+		while (performance.now() - start < 180000) {
+			await new Promise(y => setTimeout(y, 2000));
+			value = await sample();
+			const text = JSON.stringify(value);
+			same = text === before ? same + 1 : 0;
+			before = text;
+			if (same >= 4 && value.draws > 0 && performance.now() - start > 30000) break;
+		}
+		return 'PERF ' + JSON.stringify({...value, stable: same >= 4, partmoor: window.partmoorSource});
+	};
+})();

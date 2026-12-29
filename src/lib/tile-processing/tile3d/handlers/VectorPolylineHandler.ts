@@ -13,7 +13,12 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import Road from "~/lib/road-graph/Road";
 import Intersection, {IntersectionDirection} from "~/lib/road-graph/Intersection";
 import {VectorAreaDescriptor, VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
-import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getRank} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
+import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+
+/** By rank: a driveway lies under a street, a street under a big road */
+const AsphaltLevels = [ZIndexMap.AsphaltRoadway, ZIndexMap.AsphaltDriveway, ZIndexMap.AsphaltLane, ZIndexMap.AsphaltRoadway];
 
 export default class VectorPolylineHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -48,9 +53,6 @@ export default class VectorPolylineHandler implements Handler {
 			}
 			case 'wall': {
 				return [this.handleWall()];
-			}
-			case 'waterway': {
-				return [this.handleWaterway()];
 			}
 		}
 
@@ -97,17 +99,22 @@ export default class VectorPolylineHandler implements Handler {
 		const params = VectorPolylineHandler.getPathParams(
 			this.descriptor.pathType,
 			this.descriptor.pathMaterial,
+			this.descriptor.roadClass,
 			this.descriptor.isRoadwayMarked,
 			this.descriptor.lanesForward,
 			this.descriptor.lanesBackward,
 			this.descriptor.width,
-			this.mercatorScale
+			this.mercatorScale,
+			this.osmReference?.id ?? 0,
+			this.descriptor.hasCenterLine !== false
 		);
 		const {vertices, vertexAdjacentToStart, vertexAdjacentToEnd} = this.getPathBuilderVertices();
 
 		if (vertices.length < 2) {
 			return features;
 		}
+
+		this.chooseGround(params[0]);
 
 		for (const path of params) {
 			const builder = new Tile3DProjectedGeometryBuilder();
@@ -127,7 +134,10 @@ export default class VectorPolylineHandler implements Handler {
 				vertexAdjacentToEnd
 			});
 
-			features.push(builder.getGeometry());
+			const {pathType, surface} = this.descriptor;
+			const ground = getGroundSource(this.osmReference, surface, pathType === 'footway' || pathType === 'roadway');
+
+			features.push({...builder.getGeometry(), ground} as Tile3DFeature);
 
 			if (path.needsUsageMask) {
 				features.push(builder.getTerrainMaskGeometry());
@@ -135,6 +145,26 @@ export default class VectorPolylineHandler implements Handler {
 		}
 
 		return features;
+	}
+
+	/**
+	 * A material of its own, or what the surface tag asks for (groundMaterials.ts). A road of asphalt or concrete
+	 * already has that, with its lanes; a cycleway keeps its colour
+	 */
+	private chooseGround(path: {textureId: number; uvScale: number; uvScaleY: number; uvMinX: number; uvMaxX: number; uvFollowRoad: boolean}): void {
+		const {pathType, surface} = this.descriptor;
+
+		if (!['footway', 'roadway', 'cycleway', 'runway'].includes(pathType)) {
+			return;
+		}
+
+		const isTagged = pathType === 'footway' || pathType === 'roadway' && surface === 'paving_stones';
+		const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
+			(isTagged ? getTaggedGround(surface, this.mercatorScale) : null);
+
+		if (chosen && chosen.textureId !== path.textureId) {
+			Object.assign(path, chosen, {uvScaleY: 1, uvMinX: 0, uvMaxX: 1, uvFollowRoad: false});
+		}
 	}
 
 	private getPathBuilderVertices(): {
@@ -245,20 +275,6 @@ export default class VectorPolylineHandler implements Handler {
 		return {...result, type: 'hugging'};
 	}
 
-	private handleWaterway(): Tile3DProjectedGeometry {
-		const builder = new Tile3DProjectedGeometryBuilder();
-		builder.setZIndex(ZIndexMap.Waterway);
-		builder.addRing(Tile3DRingType.Outer, this.vertices);
-
-		builder.addPath({
-			width: this.descriptor.width * this.mercatorScale,
-			uvFollowRoad: false,
-			textureId: ProjectedTextures.Water
-		});
-
-		return builder.getGeometry();
-	}
-
 	public getIntersectionMaterial(): VectorAreaDescriptor['intersectionMaterial'] {
 		if (this.descriptor.pathMaterial === 'concrete') {
 			return 'concrete';
@@ -278,11 +294,14 @@ export default class VectorPolylineHandler implements Handler {
 	private static getPathParams(
 		pathType: VectorPolylineDescriptor['pathType'],
 		pathMaterial: VectorPolylineDescriptor['pathMaterial'],
+		roadClass: string,
 		isRoadwayMarked: boolean,
 		lanesForward: number,
 		lanesBackward: number,
 		width: number,
-		mercatorScale: number
+		mercatorScale: number,
+		seed: number,
+		hasCenterLine: boolean
 	): {
 		textureId: number;
 		widthScale: number;
@@ -326,13 +345,13 @@ export default class VectorPolylineHandler implements Handler {
 					default: {
 						params[0].textureId = ProjectedTextures.Pavement;
 						params[0].zIndex = ZIndexMap.Footway;
-						params[0].uvScale = 10;
+						params[0].uvScale = PavementSize * mercatorScale;
 					}
 				}
 				break;
 			}
 			case 'roadway': {
-				const uvXParams = getRoadUV(lanesForward, lanesBackward);
+				const uvXParams = getRoadUV(lanesForward, lanesBackward, seed, hasCenterLine);
 				params[0].uvMinX = uvXParams.minX;
 				params[0].uvMaxX = uvXParams.maxX;
 				params[0].uvFollowRoad = true;
@@ -340,7 +359,7 @@ export default class VectorPolylineHandler implements Handler {
 				switch (pathMaterial) {
 					case 'asphalt': {
 						params[0].textureId = isRoadwayMarked ? ProjectedTextures.AsphaltRoad : ProjectedTextures.AsphaltUnmarkedRoad;
-						params[0].zIndex = ZIndexMap.AsphaltRoadway;
+						params[0].zIndex = AsphaltLevels[getRank(roadClass)];
 						params[0].uvScaleY = 12;
 						params[0].needsUsageMask = true;
 						break;

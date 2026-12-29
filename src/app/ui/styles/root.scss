@@ -18,9 +18,11 @@
 	body {
 		margin: 0;
 		color: #111111;
-		width: 100%;
-		height: 100%;
+		// the address bar and the keyboard come and go: nothing scrolls with them
+		position: fixed;
+		inset: 0;
 		overflow: hidden;
+		overscroll-behavior: none;
 		touch-action: none;
 		font-family: 'Inter', sans-serif;
 	}
@@ -39,4 +41,14 @@
 	a {
 		color: inherit;
 	}
+}
+
+// The first version shows only the gear (app/firstVersion.ts). Keys still work; on a phone the action buttons stay, nothing works without them
+:global(html.minimal-hud .game-status),
+:global(html.minimal-hud .game-details),
+:global(html.minimal-hud .walk-mute),
+:global(html.minimal-hud .walk-stamp),
+:global(html.minimal-hud [data-ride]),
+:global(html.minimal-hud [data-dock='computer']) {
+	display: none !important;
 }

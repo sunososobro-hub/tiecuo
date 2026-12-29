@@ -1,0 +1,28 @@
+.full {
+	position: fixed;
+	// under the round buttons at the top right: the middle of the top is the game's (counts, what is said)
+	top: calc(72px + env(safe-area-inset-top));
+	right: calc(20px + env(safe-area-inset-right));
+	z-index: 30;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	color: #fff;
+	background: rgba(30, 32, 36, 0.7);
+	border: 1px solid #6d5a4c;
+	border-radius: 4px;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+// the home page: beside VenGame, over the menu
+.home {
+	top: calc(12px + env(safe-area-inset-top));
+	right: calc(124px + env(safe-area-inset-right));
+	z-index: 901;
+	width: 44px;
+	height: 44px;
+}

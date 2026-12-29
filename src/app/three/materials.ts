@@ -1,0 +1,874 @@
+import * as TSL from 'three/tsl';
+import * as THREE from 'three/webgpu';
+import {
+	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
+	sqrt, step, texture, textureLoad,
+	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
+} from 'three/tsl';
+import Config from "~/app/Config";
+import GroundHeights from "~/app/three/GroundHeights";
+import BuiltUpLand from "~/app/three/BuiltUpLand";
+import PictureArray from "~/app/three/PictureArray";
+import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
+import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {FringeFlag} from "~/app/three/projectedRuns";
+import {FineRings, RingCells} from "~/app/three/ringGrid";
+import {Nobody} from "~/app/three/vertexPacking";
+import {
+	getGroundPlace, groundGrime, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+} from "~/app/three/groundNodes";
+import {getBankGround} from './bankGround';
+import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
+import {getSnow} from './snow';
+import {getFujiGround} from './fujiGround';
+import {getSteepGround} from './steepGround';
+import {getWaterSurface} from "~/app/three/waterSurface";
+import {paintSideWall} from './wallWear';
+import {getRoadWear, TarColor} from './roadWear';
+import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
+import {Tuning} from "~/lib/game/tuning";
+import {MaterialScale} from "~/app/three/materialScale";
+import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
+import type {SkyUniforms} from "~/app/three/parts";
+import {isDebugMode} from "~/app/debug";
+import {lightById, lightTerrain} from "~/app/three/materialPick";
+import {PavedBlock} from "~/app/three/pavedBlocks";
+
+/** The patterns on the ground start again every so many meters */
+export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
+
+/** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
+const FringeMeters = 20;
+/** Steeper than this nothing is parked. Rise per meter */
+const MaxLean = 0.5;
+
+/** How far the side of the house next door may stick into a room, in map units */
+const NextDoorReach = 0.36;
+
+/** What changes from frame to frame. Places are in meters from the pivot, see ThreeRenderSystem */
+export interface ViewUniforms {
+	camera: any;
+	/** From the pivot to where the patterns on the ground start */
+	patternOffset: any;
+	/** North-west corner of the map of tiles in `BuiltUpLand` */
+	mapCorner: any;
+	time: any;
+	windowLight: any;
+	windowGlow: any;
+	windowLit: any;
+	glassGlow: any;
+	wallNight: any;
+	/** Rain on the streets, 0..1. Nothing sets it yet */
+	wetness: any;
+	/** Points to the sun */
+	sun: any;
+	ringOrigins: any;
+	/** The townhouse that the camera is in, so that the walls next door do not stick into it. See `getNextDoor` */
+	room: {
+		/** x, z of the middle of the front, then the way it faces */
+		place: any;
+		/** Half its width between the walls, 0 for none; how deep it is; where the ground floor and the floors above start behind the front */
+		size: any;
+		/** Its lowest and its highest point, and where the ground floor ends */
+		height: any;
+	};
+}
+
+export function createViewUniforms(ringCount: number): ViewUniforms {
+	return {
+		// Shared by all that is drawn in one go: written once, and not again for every mesh
+		camera: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		patternOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		time: uniform(0).setGroup(renderGroup),
+		windowLight: uniform(0).setGroup(renderGroup),
+		windowGlow: uniform(Tuning.light.windowGlow).setGroup(renderGroup),
+		windowLit: uniform(Tuning.light.windowLit).setGroup(renderGroup),
+		glassGlow: uniform(Tuning.light.glassGlow).setGroup(renderGroup),
+		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
+		wetness: uniform(0).setGroup(renderGroup),
+		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
+		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
+		room: {
+			place: uniform(new THREE.Vector4()).setGroup(renderGroup), size: uniform(new THREE.Vector4()).setGroup(renderGroup),
+			height: uniform(new THREE.Vector3()).setGroup(renderGroup)
+		}
+	};
+}
+
+interface Surface {
+	/** sRGB */
+	color: any;
+	roughness: any;
+	/** Points up the slope, in the world */
+	normal: any;
+	glow?: any;
+	/** Lies over it, already in linear color */
+	forest?: ForestLand;
+}
+
+/** One function gives all of a surface, so that nothing is sampled twice */
+function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}): void {
+	const roughness = property('float');
+	const normal = property('vec3');
+
+	material.colorNode = Fn(() => {
+		const surface = getSurface();
+
+		roughness.assign(surface.roughness.mul(scale.roughness).min(1));
+		normal.assign(surface.normal);
+
+		if (surface.forest) {
+			const {color, amount, normal: forestNormal} = surface.forest;
+
+			normal.assign(mix(normal, forestNormal, amount).normalize());
+
+			return vec4(mix(toLinear(surface.color), color, amount), 1);
+		}
+
+		return vec4(toLinear(surface.color), 1);
+	})();
+	material.roughnessNode = roughness;
+	material.metalnessNode = float(0);
+	material.normalNode = cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
+}
+
+/** The normal of a picture that lies on the ground, turned with the slope */
+const tilt = (ground: any, picture: any): any =>
+	vec3(ground.x.add(picture.x), ground.y, ground.z.add(picture.y)).normalize();
+
+const tableNode = (table: number[][]): any =>
+	uniformArray(table.map(row => new THREE.Vector4(row[0], row[1] ?? 0, row[2] ?? 0, row[3] ?? 0)), 'vec4');
+
+/** Height and slope of the ground */
+export class GroundShape {
+	private readonly cells: any;
+
+	public constructor(private readonly heights: GroundHeights, private readonly view: ViewUniforms) {
+		this.cells = uniformArray(heights.cellSizes, 'float');
+	}
+
+	/** x, z in meters from the pivot, then the height */
+	public getCorner(corner: any, ring: any): {xz: any; shape: any} {
+		const cell = this.cells.element(ring);
+		const xz = this.view.ringOrigins.element(ring).add(vec2(corner).mul(cell)).toVar();
+		const texel = textureLoad(this.heights.texture, corner).depth(ring).toVar();
+		// Towards the edge a ring takes the shape of the next one, so there is no step between them
+		const away = xz.sub(this.view.camera).abs();
+		const part = max(away.x, away.y).div(cell.mul(RingCells / 2)).mul(2).sub(1);
+		const morph = smoothstep(0, 1, part.sub(0.1).mul(1.25));
+
+		return {xz, shape: vec3(mix(texel.x, texel.y, morph), texel.zw).toVar()};
+	}
+
+	/** Height and slope between the corners, on the very triangles the ground is drawn with */
+	public getAt(xz: any, tileRing: any): any {
+		const ring = int(tileRing).toVar();
+		const getPlace = (index: any): any => xz.sub(this.view.ringOrigins.element(index)).div(this.cells.element(index));
+		const isOutside = (at: any): any => at.x.lessThan(0).or(at.y.lessThan(0)).or(at.x.greaterThan(RingCells)).or(at.y.greaterThan(RingCells));
+		const place = getPlace(ring).toVar();
+
+		If(isOutside(place), () => {
+			ring.addAssign(1);
+			place.assign(getPlace(ring));
+		}).ElseIf(ring.equal(FineRings), () => {
+			for (let fine = FineRings - 1; fine >= 0; fine--) {
+				const inFine = getPlace(int(fine)).toVar();
+
+				If(isOutside(inFine).not(), () => {
+					ring.assign(fine);
+					place.assign(inFine);
+				});
+			}
+		});
+
+		const cell = floor(place).clamp(0, RingCells - 1).toVar();
+		const local = place.sub(cell).toVar();
+		const a = vec2(0).toVar();
+		const b = vec2(1, 0).toVar();
+		const c = vec2(0, 1).toVar();
+
+		If(mod(cell.x.add(cell.y), 2).lessThan(0.5), () => {
+			If(local.x.greaterThan(local.y), () => {
+				a.assign(vec2(1, 0));
+				b.assign(vec2(0, 0));
+				c.assign(vec2(1, 1));
+				local.x.assign(local.x.oneMinus());
+			}).Else(() => {
+				a.assign(vec2(0, 1));
+				b.assign(vec2(1, 1));
+				c.assign(vec2(0, 0));
+				local.y.assign(local.y.oneMinus());
+			});
+		}).Else(() => {
+			If(local.x.add(local.y).greaterThan(1), () => {
+				a.assign(vec2(1, 1));
+				b.assign(vec2(0, 1));
+				c.assign(vec2(1, 0));
+				local.assign(local.oneMinus());
+			});
+		});
+
+		const shapeA = this.getCorner(ivec2(cell.add(a)), ring).shape;
+		const shapeB = this.getCorner(ivec2(cell.add(b)), ring).shape;
+		const shapeC = this.getCorner(ivec2(cell.add(c)), ring).shape;
+
+		return shapeA.add(shapeB.sub(shapeA).mul(local.x)).add(shapeC.sub(shapeA).mul(local.y)).toVar();
+	}
+}
+
+const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
+
+export interface MapPictures {
+	houses: PictureArray;
+	nearHouses: PictureArray;
+	ground: PictureArray;
+	land: PictureArray;
+	grass: PictureArray;
+	trees: PictureArray;
+	water: any;
+}
+
+/**
+ * Dirt on the walls (#503), multiplies their color: splashed mud along the foot, streaks the rain has drawn downwards,
+ * stains. place: uv of a wall, x in window widths, y in floors from the foot. Glass stays cleaner, roofs are left alone
+ */
+function getWallGrime(place: any, glass: any): any {
+	const upright = smoothstep(0.7, 0.4, normalWorld.y.abs());
+	const ragged = groundNoise(place.mul(vec2(5, 4))).sub(0.5).mul(0.3);
+	const foot = smoothstep(0.02, 0.32, place.y.add(ragged)).oneMinus().mul(0.9);
+	// narrow across, long downwards, and only under some floors
+	const streak = smoothstep(0.55, 0.85, groundNoise(place.mul(vec2(11, 0.9)).add(31)))
+		.mul(smoothstep(0.3, 0.7, groundNoise(place.mul(vec2(1.3, 0.5)).add(57)))).mul(0.5);
+	const stain = smoothstep(0.55, 0.9, groundNoise(place.mul(vec2(0.9, 1.4)).add(113))).mul(0.3);
+	const amount = foot.add(streak).add(stain).mul(upright).mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime);
+
+	// the color is still in sRGB here: a little goes a long way
+	return mix(vec3(1), vec3(0.68, 0.64, 0.57), amount.min(1));
+}
+
+export default class MapMaterials {
+	public readonly terrain: any;
+	public readonly house: any;
+	public readonly townhouse: any;
+	public readonly surface: any;
+	public readonly road: any;
+	public readonly water: any;
+	public readonly paint: any;
+	public readonly fence: any;
+	public readonly tree: any;
+	public readonly wire: any;
+	/** For what lies or stands on the ground: height and slope at a place */
+	public readonly shape: GroundShape;
+	private readonly groundTable: any;
+
+	public constructor(
+		private readonly view: ViewUniforms,
+		private readonly pictures: MapPictures,
+		heights: GroundHeights,
+		private readonly builtUp: BuiltUpLand,
+		public readonly palette: any,
+		/** Asked for when the shaders are built: the light is made after the materials */
+		private readonly getSky: () => SkyUniforms
+	) {
+		this.shape = new GroundShape(heights, view);
+		this.groundTable = tableNode(pictures.ground.table);
+		this.terrain = this.createTerrain();
+		this.house = this.createHouse();
+		this.townhouse = this.createInstance(false, false, true);
+		this.surface = this.createOnGround('surface');
+		this.road = this.createOnGround('road');
+		this.water = this.createOnGround('water');
+		this.paint = this.createOnGround('paint');
+		this.fence = this.createOnGround('fence');
+		this.tree = this.createTree();
+		this.wire = this.createWire();
+	}
+
+	private createTerrain(): any {
+		const {view, pictures: {land, grass}, builtUp} = this;
+		const material = new THREE.MeshStandardNodeMaterial();
+		const vSlope = varyingProperty('vec2', 'vSlope');
+		const vPlace = varyingProperty('vec2', 'vPlace');
+		const vHeight = varyingProperty('float', 'vHeight');
+
+		material.positionNode = Fn(() => {
+			const corner = positionGeometry.toVar();
+			const {xz, shape} = this.shape.getCorner(ivec2(corner.xz), int(corner.y));
+
+			vSlope.assign(shape.yz);
+			vPlace.assign(xz);
+			vHeight.assign(shape.x);
+
+			return vec3(xz.x, shape.x, xz.y);
+		})();
+
+
+		setSurface(material, () => {
+			const ground = getGroundPlace(vPlace.add(view.patternOffset).toVar());
+			const {at} = ground;
+			const tile = vec2(vPlace.y.sub(view.mapCorner.y), view.mapCorner.x.sub(vPlace.x)).div(Config.TileSize).toVar();
+			const inMap = tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0))
+				.and(tile.x.lessThan(Config.TerrainMaskResolution)).and(tile.y.lessThan(Config.TerrainMaskResolution));
+			const slot = textureLoad(builtUp.map, ivec2(tile.clamp(0, Config.TerrainMaskResolution - 1))).x.mul(255).round();
+			const inTile = fract(tile);
+			const isLoaded = inMap.and(slot.lessThan(254)).toVar();
+			const readLandUse = (place: any): any => texture(builtUp.texture, place.mul(builtUp.uvScale).add(builtUp.uvOffset))
+				.depth(int(slot)).level(0).xy;
+			const inPicture = vec2(inTile.x, inTile.y.oneMinus()).toVar();
+			const landUse = readLandUse(inPicture).toVar();
+			// The same, some meters away: a paving block is laid by its middle
+			const usageAt = (offset: any): any =>
+				select(isLoaded, readLandUse(inPicture.add(vec2(offset.y, offset.x).div(Config.TileSize)).clamp(0, 1)).x, 0);
+			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
+			const usage = select(isLoaded, landUse.x, 0).toVar();
+
+			// Share the existing named noise function with the other terrain layers.
+			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
+				ground, land: land.texture, grass: grass.texture, usage, usageAt, groundGrime
+			}, {
+				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
+				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
+				gravel: [0.46, 0.43, 0.37], paving: [0.53, 0.5, 0.43],
+				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
+				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
+				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
+				block: PavedBlock, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+			}, {groundHash, groundNoise, groundTexture, groundYard});
+
+			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
+
+			// At the very edge of a road there is still some gravel
+			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
+			bump.assign(mix(bump, soilBump, bank.amount));
+
+			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
+			color.assign(mix(color, alpine.color, alpine.amount));
+			bump.assign(mix(bump, soilBump, alpine.amount));
+
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
+
+			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
+			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+
+			color.assign(mix(color, steep.color, steepness));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
+
+			const forest = getForestLand({
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: alpine.amount.oneMinus()
+			});
+
+			// No wood on a wall, and none on a cliff
+			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
+
+			color.assign(mix(color, snow.color, snow.amount));
+			bump.assign(mix(bump, vec3(0.5, 0.5, 1), snow.amount.mul(0.8)));
+			forest.amount = forest.amount.mul(snow.amount.oneMinus());
+
+			if (isDebugMode) {
+				const flags = {
+					forest: forest.amount, steep: step(0.5, steep.amount), apron: step(0.625, reached), band: step(0.3, reached)
+				};
+
+				color.assign(lightTerrain(color, flags));
+				forest.color = lightTerrain(forest.color, flags);
+			}
+
+			return {
+				color,
+				roughness: float(0.9),
+				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)),
+				forest
+			};
+		}, MaterialScale.terrain);
+
+		return material;
+	}
+
+	private createHouse(): any {
+		const {view, pictures: {houses, nearHouses}} = this;
+		const material = new THREE.MeshStandardNodeMaterial();
+		const packed = attribute('normalId', 'vec4');
+		const paint = attribute('paint', 'vec4');
+		const place = uv();
+		const isNextDoor = this.getNextDoor();
+		const layers = tableNode(houses.table).element(int(varying(packed.w).mul(255).round())).toVar();
+		const picture = (layer: any): any => texture(houses.texture, place).depth(int(layer.round()));
+		// Close by, the walls that have sharper pictures show those
+		const close = tableNode(getNearTable(nearHouses.table)).element(int(varying(packed.w).mul(255).round())).toVar();
+		const nearness = smoothstep(NearFrom, NearFull, positionView.length()).mul(close.w);
+		const seen = (far: any, near: any): any =>
+			mix(picture(far), texture(nearHouses.texture, place).depth(int(near.round())), nearness);
+		const mask = seen(layers.z, close.z).toVar();
+		// Glass is dark, and mirrors what `getGlassLight` says instead of one even sky
+		const glass = getGlassShare(mask).toVar();
+
+		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
+		// The mesh of the tile says where it stands, not a table: in merged pages houses of far tiles
+		// were drawn around the player (#363)
+		material.positionNode = select(paint.w.lessThan(0.999), positionGeometry, vec3(0));
+		material.colorNode = Fn(() => {
+			Discard(isNextDoor);
+
+			const color = seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z));
+
+			return vec4(toLinear(color.mul(getWallGrime(place, glass))).mul(mix(1, 0.4, glass)), 1);
+		})();
+		material.roughnessNode = mix(mask.x.mul(MaterialScale.house.roughness).min(1), 0.7, glass);
+		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1).mul(glass.oneMinus());
+		material.normalNode = normalMap(seen(layers.y, close.y).xyz, MaterialScale.house.normal);
+		material.emissiveNode = Fn(() => {
+			const glow = vec3(0).toVar();
+			const dx = dFdx(place).toVar();
+			const dy = dFdy(place).toVar();
+			const mirrored = vec3(0).toVar();
+			const isCurtain = layers.w.sub(houses.table[ExtrudedTextures.FacadeGlass][3]).abs().lessThan(0.5);
+
+			If(glass.greaterThan(0.01), () => {
+				mirrored.assign(getGlassLight({
+					sky: this.getSky(), place, offset: view.patternOffset, isCurtain, pixel: max(dx.length(), dy.length())
+				}).mul(glass));
+			});
+
+			If(view.windowLight.greaterThan(0), () => {
+				// The glow of a curtain wall fills its whole picture: lit by four modules like the other walls it
+				// makes blocks of 16 m (#444). There each pane, two to a module, has a lamp of its own
+				const isGlass = layers.w.sub(houses.table[ExtrudedTextures.FacadeGlass][3]).abs().lessThan(0.5);
+				const window = vec2(select(isGlass, floor(place.x.mul(2)),
+					floor(place.x.add(floor(place.y).mul(3)).mul(0.25))), floor(place.y));
+				const noise = groundHash(window.add(500)).toVar();
+				// Some floors are busier than others, so that the lit windows do not make an even grid
+				const busy = groundHash(vec2(floor(window.x.div(3)), window.y).add(90)).add(0.5);
+				const isLit = step(view.windowLight.mul(view.windowLit).mul(busy).oneMinus(), noise);
+				// Warm, plain and a few cold lamps; most of them dim, so that none burns out to white
+				const hue = groundHash(window.add(130)).toVar();
+				const lamp = mix(mix(vec3(1, 0.62, 0.3), vec3(1, 0.84, 0.6), smoothstep(0.35, 0.65, hue)),
+					vec3(0.62, 0.76, 1), step(0.85, hue));
+				const bright = groundHash(window.add(210));
+
+				const power = isLit.mul(bright.mul(bright).mul(0.6).add(0.15)).toVar();
+
+				If(isGlass, () => {
+					// Panes smaller than a pixel would flicker: far away all get the average
+					const far = smoothstep(0.6, 1.5, max(dx.x.abs(), dy.x.abs()).mul(2));
+					const mean = view.windowLight.mul(view.windowLit).mul(0.35);
+					// Brighter under the ceiling, so that floors stay apart
+					power.assign(mix(power.mul(mix(0.35, 1, fract(place.y))), mean.mul(0.675), far).mul(view.glassGlow));
+				});
+
+				glow.assign(texture(houses.texture, place).depth(int(layers.w.round())).grad(dx, dy).rgb
+					.mul(lamp).mul(power));
+
+				// A little of the town's light on the walls, so that a tower keeps its shape against the sky
+				const wall = toLinear(texture(houses.texture, place).depth(int(layers.x.round())).grad(dx, dy).rgb);
+
+				glow.addAssign(wall.add(0.04).mul(vec3(0.55, 0.68, 1)).mul(view.wallNight)
+					.mul(view.windowLight).div(view.windowGlow.max(0.001)));
+			});
+
+			return glow.mul(view.windowGlow).add(mirrored);
+		})();
+
+		return material;
+	}
+
+	/** Flat things that take their height from the ground, and the fences that stand on it */
+	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence'): any {
+		const {view} = this;
+		const isFence = kind === 'fence';
+		const material = new THREE.MeshStandardNodeMaterial({
+			side: isFence ? THREE.DoubleSide : THREE.FrontSide,
+			depthWrite: isFence,
+			polygonOffset: !isFence,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -2
+		});
+		const packed = attribute('normalId', 'vec4');
+		const vSlope = varyingProperty('vec2', 'vSlope');
+		const vPlace = varyingProperty('vec2', 'vPlace');
+
+		material.positionNode = Fn(() => {
+			const ring = int(packed.y.mul(255).round()).toVar();
+			const position = vec3(0).toVar();
+
+			// Too far away, or still being built (`Nobody`)
+			If(ring.lessThan(Nobody), () => {
+				// No table with the places of the tiles here, see `TilePages`
+				const corner = modelWorldMatrix.element(3).xz;
+				const xz = positionGeometry.xz.add(corner).toVar();
+				const shape = this.shape.getAt(xz, ring);
+
+				vSlope.assign(shape.yz);
+				vPlace.assign(xz);
+				position.assign(vec3(positionGeometry.x, positionGeometry.y.add(shape.x), positionGeometry.z));
+			});
+
+			return position;
+		})();
+
+		const flat = packed.xz.mul(255).sub(128).div(127);
+		// y is not stored, see `packGround`
+		const vNormal = varying(vec3(flat.x, sqrt(flat.dot(flat).oneMinus().max(0)), flat.y));
+		const id = varying(packed.w).mul(255).round();
+
+		if (isFence) {
+			material.maskNode = this.getGroundPicture(id).color.a.greaterThan(0.5);
+		}
+
+		setSurface(material, () => {
+			const up = slopeToNormal(vSlope).toVar();
+			const at = vPlace.add(view.patternOffset).toVar();
+
+			// ?debug lights up one material (#458)
+			const light = (surface: Surface): Surface => isDebugMode ? {
+				...surface,
+				color: lightById(surface.color, select(id.greaterThan(FringeFlag - 0.5).and(id.lessThan(254.5)), id.sub(FringeFlag), id))
+			} : surface;
+
+			switch (kind) {
+				case 'road':
+					return light(this.getRoad(at, id, up));
+				case 'water':
+					Discard(this.isMadeGround(at, vNormal.x));
+					return light(this.getWater(at, id));
+				case 'paint':
+					return light(this.getPaint(at, id, up));
+			}
+
+			const place = getGroundPlace(at);
+			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
+			const picture = this.getGroundPicture(
+				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
+			);
+
+			if (isFence) {
+				return light({
+					color: picture.color.rgb,
+					roughness: picture.mask.x,
+					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
+				});
+			}
+
+			Discard(isFringe.and(this.isOutsideFringe(at)));
+			Discard(this.isMadeGround(at, vNormal.x));
+
+			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
+			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
+
+			const color = picture.color.rgb.toVar();
+
+			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
+
+			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			If(id.equal(ProjectedTextures.Concrete), () => {
+				const yard = groundYard(at, float(0.5), place.pixel);
+
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+			});
+
+			return light({
+				color,
+				roughness: picture.mask.x,
+				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
+			});
+		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind]);
+
+		return material;
+	}
+
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	private isMadeGround(at: any, share: any): any {
+		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
+
+		return share.greaterThan(patches.mul(0.5).add(0.08));
+	}
+
+	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */
+	private isOutsideFringe(at: any): any {
+		const patches = groundNoise(at.div(2.6).add(31)).mul(0.55).add(groundNoise(at.div(0.9).add(5)).mul(0.3))
+			.add(groundNoise(at.div(0.3)).mul(0.15));
+
+		return uv().x.mul(2).sub(1).abs().greaterThan(smoothstep(0.22, 0.78, patches));
+	}
+
+	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {
+		const {ground} = this.pictures;
+		const layers = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).toVar();
+		const read = (layer: any): any => texture(ground.texture, place).depth(int(layer.round())).toVar();
+
+		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};
+	}
+
+	/** `wearRoad` of projected.frag: asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
+	private getRoad(at: any, id: any, up: any): Surface {
+		const {ground: pictures} = this.pictures;
+		const {wetness} = this.view;
+		const {Asphalt, AsphaltRoad, AsphaltUnmarkedRoad, ConcreteRoad, Gravel} = ProjectedTextures;
+		const [gravelLayer, gravelNormalLayer] = pictures.table[Gravel - 1];
+		const lanesAcross = 8;
+		const laneMeters = 3;
+		const width = lanesAcross * laneMeters;
+
+		const ground = getGroundPlace(at);
+		const place = uv();
+		const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
+		const isAsphalt = id.lessThan(AsphaltUnmarkedRoad + 0.5).or(isFringe);
+		const isMarked = id.equal(AsphaltRoad).or(id.equal(ConcreteRoad));
+		const isArea = id.equal(Asphalt).or(isFringe);
+
+		Discard(isFringe.and(this.isOutsideFringe(at)));
+
+		const sidePixel = fwidth(place.x).mul(width).toVar();
+		const bareLayer = this.groundTable.element(int(select(isMarked, id, id.sub(1)).clamp(0, pictures.table.length - 1))).x;
+		const concrete = texture(pictures.texture, place).depth(int(bareLayer.round())).rgb;
+		const big = groundNoise(at.div(17)).mul(0.55).add(groundNoise(at.div(5.3).add(40)).mul(0.3))
+			.add(groundNoise(at.div(1.4).add(80)).mul(0.15)).toVar();
+		const fine = groundNoise(at.div(1.9).add(9)).mul(0.6).add(groundNoise(at.div(0.45).add(70)).mul(0.4)).toVar();
+		const stones = groundTexture(pictures.texture, gravelLayer, ground, 0.8).rgb;
+		const stoneBump = groundTexture(pictures.texture, gravelNormalLayer, ground, 0.8).xy.mul(2).sub(1);
+		const stone = select(isAsphalt, stones.dot(vec3(0.3, 0.6, 0.1)).sub(0.386).mul(3.5).add(0.5).clamp(0, 1), 0.5).toVar();
+		const asphalt = vec3(0.3, 0.3, 0.295).mul(mix(0.9, 1.1, smoothstep(0.25, 0.75, big)))
+			.mul(mix(0.96, 1.04, fine)).mul(mix(0.62, 1.38, stone));
+		const color = select(isAsphalt, asphalt, concrete).toVar();
+		const roughness = float(0.9).toVar();
+		const bump = float(1).toVar();
+
+		If(isArea.not(), () => {
+			// The whole number in front of the U says how many lanes there are, see getRoadUV
+			const code = floor(place.x.div(3)).toVar();
+			const lanes = mod(code, 81);
+			const forward = mod(lanes, 9).toVar();
+			const backward = floor(lanes.div(9)).toVar();
+			const left = float(0.5).sub(forward.div(lanesAcross)).toVar();
+			const right = float(0.5).add(backward.div(lanesAcross));
+			const across = place.x.sub(code.mul(3)).sub(1).toVar();
+			const edge = across.sub(left).min(right.sub(across)).mul(width).toVar();
+			const road = vec2(across.sub(left).mul(width), place.y.mul(12)).toVar();
+
+			If(isAsphalt, () => {
+				const seed = mod(floor(code.div(81)), 8);
+				const busy = select(isMarked.and(code.lessThan(81 * 8)), 1, 0);
+				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel});
+				// Wheels and repairs leave less of the stones to see
+				const smooth = wear.track.mul(0.35).add(wear.repair.mul(0.3)).toVar();
+				// Rain stands in the tracks first
+				const water = smoothstep(0, 0.35, wetness.sub(wear.track.mul(0.5).add(0.15).oneMinus().mul(0.65))).toVar();
+
+				color.assign(mix(color, vec3(0.3, 0.3, 0.295), smooth).mul(wear.tone));
+				color.mulAssign(wear.crack.mul(0.62).oneMinus());
+				color.assign(mix(color, TarColor, wear.tar.mul(0.82)));
+				color.mulAssign(wetness.mul(0.4).oneMinus());
+				roughness.assign(mix(wear.track.mul(-0.2).add(0.9), 0.5, wear.tar));
+				roughness.assign(mix(roughness, 0.08, water));
+				bump.assign(mix(smooth.oneMinus(), 0, max(wear.tar.mul(0.8), water)));
+			});
+
+			If(isMarked, () => {
+				const middle = across.sub(0.5).mul(width).toVar();
+				// The seed counts to 8, streets without a line in the middle add 8 to it
+				const isDivided = code.lessThan(81 * 8);
+				const isTwoWay = isDivided.and(forward.greaterThan(0)).and(backward.greaterThan(0));
+				const yellow = select(isTwoWay, paintLine(middle.abs().sub(0.12).abs(), 0.06, sidePixel), 0);
+				// Between lanes of one direction: 4 m of line, 6 m without
+				const lane = fract(road.x.div(laneMeters).add(0.5)).sub(0.5).abs().mul(laneMeters);
+				const dash = paintLine(mod(road.y, 10).sub(5).abs(), 2, ground.pixel);
+				const white = paintLine(edge.sub(0.7).abs(), 0.075, sidePixel)
+					.max(paintLine(lane, 0.05, sidePixel).mul(dash).mul(step(1, edge)).mul(step(1, middle.abs())).mul(select(isDivided, 1, 0)));
+				// Paint fills the gaps between the stones and wears off their tops first
+				const worn = smoothstep(0.62, 0.9, stone.mul(0.55).add(fine.mul(0.25)).add(big.mul(0.35))).mul(0.45).add(0.1).oneMinus();
+				const shade = mix(0.9, 1.05, stone);
+
+				color.assign(mix(color, vec3(0.78, 0.775, 0.75).mul(shade), white.mul(worn)));
+				color.assign(mix(color, vec3(0.8, 0.6, 0.13).mul(shade), yellow.mul(worn)));
+			});
+
+			// The edge crumbles, dust and small stones collect there; they do not reach the line
+			If(edge.lessThan(0.5), () => {
+				const ragged = groundNoise(road.mul(vec2(3.1, 2.3))).sub(0.5).mul(0.34).add(groundNoise(road.mul(11)).sub(0.5).mul(0.1));
+				const dust = smoothstep(0.2, 0.04, edge.add(ragged)).add(smoothstep(0.3, 0, edge).mul(0.25)).clamp(0, 1).toVar();
+
+				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8)));
+			});
+		});
+
+		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
+	}
+
+	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
+	private getPaint(at: any, id: any, up: any): Surface {
+		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
+
+		return {
+			color: select(id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03), vec3(0.82, 0.815, 0.79)).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
+			roughness: float(0.85),
+			normal: up
+		};
+	}
+
+	private getWater(at: any, id: any): Surface {
+		// Meters to the bank; plain water is out of reach of any
+		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
+
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal);
+	}
+
+	/**
+	 * Is this a piece of the house next door? Houses in a row overlap by some centimeters, and a wall of the one stood
+	 * in the rooms of the other: along the side walls of the house that the camera is in, nothing but its own rooms is drawn
+	 */
+	private getNextDoor(): any {
+		const {place, size, height} = this.view.room;
+		const from = positionWorld.xz.sub(place.xy);
+		const across = from.x.mul(place.w).sub(from.y.mul(place.z)).abs();
+		const behind = from.x.mul(place.z).add(from.y.mul(place.w)).negate();
+		const front = select(positionWorld.y.lessThan(height.z), size.z, size.w);
+
+		return size.x.greaterThan(0).and(across.lessThan(size.x)).and(across.greaterThan(size.x.sub(NextDoorReach)))
+			.and(behind.greaterThan(front)).and(behind.lessThan(size.y))
+			.and(positionWorld.y.greaterThan(height.x)).and(positionWorld.y.lessThan(height.y));
+	}
+
+	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
+	private placeInstance(material: any, isOnWheels: boolean = false): void {
+		const place = attribute('place', 'vec4');
+		const angle = attribute('turn', 'float');
+		const c = cos(angle);
+		const s = sin(angle);
+		const rotate = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
+
+		material.positionNode = isOnWheels ? Fn(() => {
+			const offset = rotate(positionGeometry).mul(place.w).toVar();
+			const slope = this.shape.getAt(modelWorldMatrix.mul(vec4(place.xyz, 1)).xz, FineRings).yz.clamp(-MaxLean, MaxLean);
+
+			// All wheels on the ground: what is longer than wide goes up the road with its nose first
+			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
+		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
+		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+	}
+
+	private toFacingView(normal: any): any {
+		return cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
+	}
+
+	/**
+	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
+	 * @param isOnWheels leans with the ground it stands on
+	 * @param isTownhouse the palette models of HouseModels, at all three distances
+	 */
+	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
+		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
+
+		this.placeInstance(material, isOnWheels);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
+		material.colorNode = Fn(() => {
+			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
+			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
+			const normal = attribute('normal', 'vec3').abs();
+			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
+			const color = (hasPicture ? ownPicture('picture', place) : texture(this.palette, place)).toVar();
+			const shade = this.getTileShade(wall);
+
+			if (isTownhouse) {
+				// Include the instance group's translation and wrap at the same period as the moving map pivot.
+				const origin = modelWorldMatrix.element(3).xz.add(attribute('place', 'vec4').xz).add(this.view.patternOffset);
+				const seed = varying(groundHash(floor(mod(origin, PatternSize)))).setInterpolation('flat');
+
+				paintSideWall(color, wall, seed, MaterialScale.house.grime);
+			}
+
+			Discard(color.a.lessThan(0.5));
+
+			// Furniture has pictures of its own, and stands along those walls
+			if (!hasPicture) {
+				Discard(this.getNextDoor());
+			}
+
+			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
+		})();
+
+		return material;
+	}
+
+	/**
+	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
+	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
+	 */
+	public createFoliage(isFar: boolean): any {
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
+		const color = ownPicture('picture', uv());
+		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
+		const texel = fwidth(uv().mul(ownPictureSize('picture')));
+		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
+
+		this.placeInstance(material);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
+		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
+		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
+		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+
+		if (isFar) {
+			// The picture seen from its edge would show as a line
+			const face = dFdx(positionView).cross(dFdy(positionView)).normalize();
+			const seen = smoothstep(0.12, 0.5, face.dot(positionView.normalize()).abs());
+
+			material.maskNode = alpha.mul(seen).greaterThan(0.4);
+			// Only the picture seen from above casts a shadow: the upright ones would shade each other in hard
+			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
+			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(uv().x.mul(8)), 4).equal(3));
+		} else {
+			material.maskNode = alpha.greaterThan(0.4);
+		}
+
+		return material;
+	}
+
+	/** Ceramic tiles 24 x 6 cm in running bond. Far away the joints fade to their average */
+	private getTileShade(wall: any): any {
+		const scaled = wall.div(vec2(0.24, 0.06)).toVar();
+		const width = fwidth(scaled).toVar();
+		const tile = vec2(scaled.x.add(mod(floor(scaled.y), 2).mul(0.5)), scaled.y).toVar();
+		const joint = vec2(0.03, 0.12);
+		const edge = float(0.5).sub(fract(tile).sub(0.5).abs());
+		const line = smoothstep(joint.sub(width.mul(0.5)), joint.add(width.mul(0.5)), edge).oneMinus().toVar();
+		const coverage = mix(line.x.add(line.y).sub(line.x.mul(line.y)), 0.28, max(width.x, width.y).mul(1.5).sub(0.3).clamp(0, 1));
+		// Every tile is fired a little differently
+		const tone = groundHash(floor(tile).add(4000)).sub(0.5);
+
+		return coverage.mul(-0.3).add(1.084).add(tone.mul(0.12).mul(width.y.mul(2).sub(0.5).clamp(0, 1).oneMinus()));
+	}
+
+	private createTree(): any {
+		const {trees} = this.pictures;
+		const material = new THREE.MeshStandardNodeMaterial({roughness: 0.9});
+		const layer = int(varying(attribute('seed', 'float')).round().mul(2));
+
+		const color = texture(trees.texture, uv()).depth(layer);
+
+		this.placeInstance(material);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.tree.roughness).min(1);
+		// A mask and not Discard: the shadow has to know the shape of the leaves
+		material.maskNode = color.a.greaterThan(0.5);
+		// Toward the green of the models that stand nearer (plantList.ts), as in tree.frag of the old engine
+		material.colorNode = vec4(toLinear(color.rgb.mul(vec3(1.3, 1.42, 1.15)).min(1)), 1);
+
+		return material;
+	}
+
+	private createWire(): any {
+		const material = new THREE.MeshStandardNodeMaterial({roughness: 0.8});
+		const [z, y] = [attribute('turns', 'vec3').z, attribute('turns', 'vec3').y];
+		const rotate = mat3(cos(y), 0, sin(y).negate(), 0, 1, 0, sin(y), 0, cos(y))
+			.mul(mat3(cos(z), sin(z), 0, sin(z).negate(), cos(z), 0, 0, 0, 1));
+
+		material.positionNode = rotate.mul(positionGeometry.mul(attribute('stretch', 'vec3'))).add(attribute('place', 'vec3'));
+		material.normalNode = this.toFacingView(varying(rotate.mul(attribute('normal', 'vec3'))));
+		material.roughnessNode = materialRoughness.mul(MaterialScale.wire.roughness).min(1);
+		material.colorNode = vec4(toLinear(texture(this.palette, uv()).rgb), 1);
+
+		return material;
+	}
+}

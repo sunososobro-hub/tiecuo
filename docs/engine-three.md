@@ -1,0 +1,202 @@
+# 換引擎：three.js + WebGPU（#224）
+
+定案（12-26）：新版先上線。新引擎在 `main`、是預設，畫面的單直接做進 `main`。
+
+## 怎麼開
+
+預設就是新引擎。網址加 `?engine=old` 回舊引擎（先不拆）。新引擎下載不到、啟動 30 秒沒好、或開頭出錯，會自己換成 `?engine=old` 重開（`engineChoice.ts`）。
+
+- `&gpu=webgl`：假裝沒有 WebGPU，看退回 WebGL2 的樣子（平常會自己退）
+- `&fps`：畫面下方顯示引擎、畫質、畫了幾次、每秒幾格、最慢一格。**點一下就複製整份紀錄**（最慢的 20 格各在忙什麼、中途編了幾個著色器）。舊引擎也能用，兩邊比就看這個
+- 拍圖：`ENGINE=three node tools/preview.mjs <資料夾> …`（WebGPU）；加 `GPU=webgl` 快很多，看樣子用這個就好
+
+## 怎麼加一種東西
+
+1. 自己開一個檔 `src/app/three/<名字>.ts`，輸出 `(context: ThreeContext) => ThreePart`（型別在 `parts.ts`），在 `parts.ts` 的 `ThreeParts` 加一行。`ThreeRenderSystem.ts` 不用動。
+2. 跟著圖磚走的：`addTile(tile, group)` 把 mesh 加進 `group`，座標是圖磚裡的（x 北、z 東，公尺）；`removeTile` 釋放 geometry。不屬於圖磚的：加進 `context.world`，用 Mercator 公尺，跟 `Tile.position` 一樣。
+3. 貼地的東西：高度在頂點著色器算，用 `materials.shape.getAt(xz, ring)`；一般物件用資料層給的 y 就好。
+4. 材質用 `MeshStandardNodeMaterial`；貼圖顏色先過 `toLinear`。地面雜訊和混色在 `groundNodes.ts`。鏤空用 `maskNode`，不要用 `Discard`，不然影子是一整塊方的。`If` 裡取貼圖一定要給 `.grad()`，WebGPU 不准不給。
+5. 只是同一個模型放很多份：不用寫新引擎的程式，照舊 `SceneSystem.addInstancedObject`，兩個引擎都會畫。
+
+`mesh.receiveShadow`、`castShadow` 要自己開。three.js 的型別都是 `any`（它的型別要新版 TypeScript）。
+
+## 怎麼不拖慢（#285）
+
+- **先省繪製次數**：瓶頸在 CPU，每個 mesh 每格都要花一樣的錢，跟裡面有幾面無關。所有圖磚的路、草地、房子都收在一些大 mesh 裡（`TilePages.ts`，6 × 6 塊圖磚一組，一頁 26 萬個頂點）。**圖磚站在哪不要放成一張表讓著色器去查**：在有些顯示卡上會讀錯，遠處的房子、牆、路緣石畫到玩家身邊，只有真機看得到（#363、#509、#561）。位置直接寫進頂點，頁的原點在 mesh 的矩陣裡；頂點另外帶著地面第幾圈，拿掉的圖磚頂點歸零。楊梅俯看從 1,772 次降到 275 次。加新東西時：同材質的併成一個 mesh 或用實例，不要一塊圖磚一個；跟著圖磚走又很多的，開一個自己的 `TilePages`。
+- **誰看得到才畫**（`views.ts`）：主畫面和每張影子圖各有自己的圖層，`setViews(mesh, views)` 說誰看得到；沒人看的 mesh 連一次繪製都不花。一個 mesh 可以讓每個鏡頭各畫一部分（`drawParts.ts`，只有 WebGPU；WebGL2 畫整個）：大頁只畫看得到的圖磚，實例由 `sortViews.ts` 替每個鏡頭各排一份。
+- **排實例的 CPU 熱路徑（#285）**：先判斷模型是否大到任何陰影圖會畫它，再做光空間投影；距離改用局部座標平方和開根號，WebGL2 不再為每個實例建立 subarray，無裁切且無陰影分組時直接複製。保留原有畫面、陰影及距離門檻。使用 `node tools/bench-instance-selection.mjs <改前 commit>` 可重跑 10 萬筆固定合成資料的 CPU 基準，逐一核對排序結果（非遊戲 FPS）。
+- **遠到看不出來的不畫**：白線 1.2 公里、圍牆 2 公里；躺在地上的東西從側面看不滿一個像素高就不畫（看鏡頭多高、那塊地多陡）；5 公里外矮到不滿兩個像素的房子不畫。數字在 `ThreeRenderSystem.ts` 開頭。楊梅街上站著：1,207 → 641 個物件、1,734 萬 → 981 萬面（真機沒量），圖 `shots/walk-285.jpg`（上改前、下改後）。
+- 面數多的模型用簡單的丟影子：`GenericInstancedObject.shadowModel`，或 LOD 設定的 `noShadow`。
+- 每格都變的 uniform 放 `ViewUniforms`，並 `.setGroup(renderGroup)`：一格寫一次。用預設的會每個 mesh 各寫一次。
+- **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
+- **手機鎖 30 幀**（#843，`src/app/framePace.ts`，電腦不鎖）：多的幀在 `App.ts` 跳過，時間不走，下一幀補足。首頁和暫停 10 幀，載入時不鎖。鎖了以後自動畫質看「趕不趕得上拍子」和一幀的工作量，不看幀率。網址 `?lock=0` 關掉來比。蓋住街景的面板用 `covers.set(誰, 'part' 或 'all')` 報到：少畫或不畫 3D，遊戲照走。
+- **顯卡慢、程式快的手機**（#843）：自動降級時只有近景人數留在上一級，三角形照降；以前樹、房子細節都留著，「低」等於沒省到顯卡。
+- **地面和檳榔樹少送**（#843）：地面網格切成 16×16 格的塊，WebGPU 只畫鏡頭前面的（`landBlocks.ts`）；手機畫質中、低時，沒有遠景模型的樹 100 公尺外漸漸抽疏（`SparseFrom`），有了遠景模型就拿掉。
+- **自動調**（#598）：手機一開始就在「中」（好一點的）或「低」，順了再自己升；每換一個版本重新量。降級時看最近三秒是程式慢還是顯卡慢（`findSpared`），另一邊少降一級：顯卡管 `OfTheCard` 那幾欄（畫素、陰影圖大小、草、遠處貼地的東西），其他算程式的；瀏覽器不說顯卡時間就兩邊都降。`nearReach`、`mapReach`、`coarse`、`furnitureReach` 只有手機會用，電腦不變。
+- **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
+- **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
+- **著色器編過就留著**（partmoor `keepshaders`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。**不要讓第一塊圖磚等著色器**：試過，慢手機上城鎮晚 5～8 秒才出現（`PROBE=tools/first-seen-probe.js EVAL='firstSeen()'` 看得到）。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
+- **只差貼圖就共用一份材質**（`ownPicture.ts`，#598）：每個材質各寫一次著色器文字，慢手機上一次 60～300 ms，一件 20 塊的家具就寫 20 次。貼圖改放在 `mesh.userData`，材質裡用 `ownPicture('名字', uv())` 取；家具、植物、人、車、手都是這樣。新貼圖還是要先 `warmup.prepare`。
+- **長得一樣的一起畫**（`drawAlike.ts`，只有 WebGPU，#598）：同一格、同一個鏡頭裡，材質、貼圖、矩陣、收不收影子、頂點排法都一樣的 mesh，只有第一個走 three.js 的整套流程，後面的只換頂點就畫，順序不變。新的 mesh 呼叫 `allowAlike(mesh)` 就加入；要省到，材質要共用、位置寫在實例裡而不是 `mesh.position`。`onBeforeRender` 照樣會叫，但**不要在裡面改材質的數字**：後面的用的是第一個的。看有幾次真的省到，數 `_geometries.updateForRender` 收到的 `leader`。
+- **有變才送**（partmoor `sendless`，#598）：three.js 對標成 `DynamicDrawUsage` 的資料每一遍都整份重傳，不管有沒有變；現在只看 `needsUpdate`，**改了陣列一定要設它**。著色器的數字一塊併成一次送，沒變的表不送。楊梅街上站著：每格 1,174 次、1.1 MB → 279 次、55 kB。
+- **共用材質的第二個 mesh 也要等**（#598）：第一個還在 `warmup.prepare` 時，第二個直接進場景，貼圖就會在那一格當場上傳；七種殭屍一起來，真手機頓了半秒。看誰在幀裡上傳：`PROBE=tools/texture-probe.js EVAL='textureTable()'`，`now … new` 就是。
+- **圖片在旁邊開**（partmoor `pictures`，接在 `world/openPicture.ts`，#598）：解圖、縮圖、讀回像素都會卡住主執行緒，連 `createImageBitmap` 縮已開好的圖也是。要縮的圖用 `openPicture`，要像素用 `readPicture`；瀏覽器不行才回主執行緒做。
+- **每格算位置的**用 `object.placeInstances(list)`，不要自己 `new Float32Array` 再 `setInstancesInterleavedBuffer`：跟上一格一樣就什麼都不做，不重排也不重送（#598）。
+- **手機怎麼量**（#598）：`PHONE=1 SIZE=932x381 DPR=2.6 WALK=link NODRAW=1 PACE=1 THROTTLE=4 PROFILE=1`：處理器慢四倍，站著、走路各留一份 CPU 分析；加 `SLOW_START=1` 連進場也慢、也分析。只能比前後，不是真機的毫秒。
+- **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
+- **開房子也分幀**（#711）：`WalkCollision.openNear(…, ms)` 一次開一間、近的先開，走路時每幀 4～8 毫秒；排隔間、擺家具都是一小步一小步的 generator，要一次做完用 `lib/steps.ts` 的 `finish`。店面進來換圖磚時，沒切到的房子不關，不要再整批重開。
+- **會越走越多的東西不要整份重做**（#711）：打開的房間以前每開一間就全部重併、整份重送顯卡，走 750 公尺後慢手機一幀約 300 毫秒。現在一塊約 6 萬個頂點（`roomChunks.ts`），滿了就不再動，只重做最後一塊；80 公尺外的不畫。
+- **算三角形不要一個角一個小清單**（#598）：丟掉的小物件要瀏覽器停下來回收，手機上一次幾十毫秒。`roomMesh.ts` 的數字直接寫進會長大的陣列，做完再切一份出來，下一間接著用；共用的暫存不可以跨過 `yield`。
+- **一幀要問很多點的，先挑一次附近的**（#711）：第三人稱鏡頭一幀試約 40 個點，用 `WalkCollision.lookAround` 先挑出附近的牆和門再試。新圖磚的撞牆表由 `prepareNear` 先分幀算好，開車也是；沒算好的，走到 60 公尺內才當場算。
+- 每格都跑的程式不要讀 `innerHeight`、`getBoundingClientRect` 這類版面數字：瀏覽器會當場重新排版。在 `resize` 時記下來（#598）。
+- 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
+- **量**：左上角小字是幀率和畫質（點它或 P 收起，齒輪選單再打開）；按 O 或齒輪選單「複製效能紀錄」複製整份紀錄，一直在背景記（#603）。新的耗時工作用 `measure('名字', …)` 包，偶爾發生的事用 `countEvent('名字')`，紀錄裡就會有。「顯卡每幀」那行把影子、街景、暗角、光暈分開（只有 WebGPU），先看它再決定要減哪一段。手機和「低」沒有特效，街景直接畫，連手和車內一起叫「街景（直接畫）、手、車內」（#598 之前錯標成「光束、反彈光和其他」）。沒有顯示卡時看繪製和 `writeBuffer` 次數：`REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand ENGINE=three WAIT=150000 EVAL='gpuCounts()' node tools/preview.mjs …`（真圖磚、WebGPU，要等圖磚載完）；看哪一格頓：`PACE=1 NODRAW=1 ENGINE=three GPU=webgl node tools/preview.mjs …` 不畫三角形，只看自己的程式花多久、哪一格頓。
+- **殭屍效能（#285）**：效能紀錄依活動屍群 0、1–4、5–9、10–19、20+ 隻分組，包含幀率、程式與顯卡時間、繪製與面數。這是模擬中的屍群數（包含鏡頭外），不是 GPU 實際畫的隻數。未載好顯示「殭屍未就緒」。真機用同一位置、固定畫質、同一朝向，開 `?debug`，先等地圖補完；按「清掉附近的」再每次「叫 5 隻殭屍」累加至 0／5／10／20，分別站 20 秒。每段按 O 留紀錄，並確認對應分組；若屍群數變了，重做該段。不要用不同畫質或不同地點的數字直接比較。
+
+## 上線時還少的（2026-12-26）
+
+- 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標），舊引擎也沒有；要做路名得先有資料來源
+- TAA、景深
+- 溪的河道高低、落差、水花（#248 第 3、4 塊；流向已做，`waterSurface.ts`）
+- 設定裡上面這幾項的開關在新引擎沒作用
+
+## 怎麼加一種車（#261）
+
+1. 車身進了 meshmoor 的 `styles/modern/realistic/vehicles/cars/` 之後，在 `src/lib/game/cars.ts` 的 `CarKinds` 加一行：檔名、佔幾成、最小走哪種路、長寬、漆色、輪子（`index.json` 的 `wheels` 或 `note`；後軸雙輪的裡面那顆寫在 `inner`）。山路另外算比例寫 `mountain`（皮卡）；哪條算山路看 `traffic.ts` 的 `isMountainRoad`：路旁 100 公尺內高低差平均超過 35 公尺。
+2. 遠景版（`_far`）在 `src/resources/libraryFiles.json` 加一行，再跑 `node tools/library.mjs ../meshmoor`；近、中景只在 R2，不打包（二十幾台共 100 MB）。車有第二種可染色的材質名就加進 `AccentNames`。
+3. 看圖：`ONLY=<檔名> node tools/car-shots.mjs ../meshmoor <資料夾>`，幾秒一張，不用整張地圖；`NIGHT=1` 看車燈。
+
+`outdoor`（#281）只有漫射的天光，沒有鏡面反光，所以車漆和玻璃的反光是 `carMaterials.ts` 的 `getMirrored` 自己算的（`context.sky` 的天色、一圈暗的房子、路面）。哪天做了環境反光貼圖就拿掉它，不然會反兩次。R2 連不到時路上是打包的遠景版，近、中景 30 秒後再試。
+
+對照圖 `shots/cars-261.jpg`：左上改前、右上改後、左下晚上、右下爆發後。併進 main 後 `shots/cars-261-main.jpg`：上排同位置改前改後、左下山坡上的皮卡、右下晚上。
+
+## 光（#281）
+
+- 太陽、天空、星月、陰影裡的光、霧、色調全在 partmoor 的 `outdoor`；`light.ts` 只告訴它幾點、地面多高、設定開了什麼。要調顏色改那邊的 `OUTDOOR_KEYS`（太陽每個高度一列），不要在材質裡補光。
+- `outdoor` 從 CDN 照版本載入（`outdoor.ts`，#415）：partmoor `versions.json` 的 `tiecuo` 一行（沒有就 `default`）→ `OutdoorPin` → 站上的 `partmoor/outdoor.js`。換版、退版用 partmoor 的 `scripts/release.mjs tiecuo <commit>`，不用部署；換 `partmoor/outdoor.js` 複製品時 `OutdoorPin` 一起改（測試會抓）。
+- **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
+- 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
+- 晚上 `context.sun` 是月亮；影子照畫。
+- 星空使用 Partmoor `naturalStars`（預設啟用），`?naturalstars=0` 可以同機位切回原始星點；只影響可見天空，不改光照、霧或地形。離線副本來源記錄在 `partmoor/outdoor.VERSION`。
+- 夜晚比 partmoor 預設暗（#296）：`lightTable.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
+- 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
+- 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
+- 反彈光（同一個開關）：陰影裡的點往四周問影子圖有沒有曬到，靠近曬到的地面就亮一點、暖一點。光暈、光束（設定「光暈、光束」）只在太陽低或晚上畫。這幾樣在畫質「最高、高」才有，手機都沒有。
+- 第一人稱的手有自己的場景，吃不到城鎮的影子：`hands.ts` 每 0.1 秒用 `WalkCollision.isLit` 問「太陽有沒有被房子擋住」，擋住就把手的太陽光淡掉。樹蔭不算。
+- 拍一整天：`TIME=2026-12-25T23:20Z,2026-12-26T04:00Z,…` 逗號分開，一次載入拍好幾張；`MOUNTAINS=1` 加假的遠山。
+
+## 盤點：什麼留、什麼換
+
+| 層 | 在哪 | 怎麼辦 |
+|---|---|---|
+| 圖磚、OSM、生成規則 | `lib/tile-processing`、`app/world/worker` | 留。吐出來的就是頂點陣列（`Tile3DBuffers`），新引擎直接吃 |
+| 地形高度 | `app/terrain` 的載入器 | 留。高度在 CPU 上本來就有一份 |
+| 帳本、遊戲規則 | `lib/game` | 留 |
+| 走路、碰撞、鏡頭、時間 | `app/controls`、`MapTimeSystem` | 留。相機是自己的，每格抄進 three 的相機 |
+| 場景 | `SceneSystem`、`app/objects` | 留資料，不用它建 GPU 緩衝（`updateMesh`、`draw`） |
+| 介面 | `app/ui` | 留 |
+| 畫面 | `app/render`（14 個 pass）、`lib/renderer`、`lib/render-graph`、`resources/shaders`（88 個檔） | 換，見下表 |
+
+接縫只有一個：`App.ts` 選 `RenderSystem` 或 `ThreeRenderSystem`。
+
+## 畫面一項一項搬
+
+| 現有的 | 新引擎的做法 | 段 |
+|---|---|---|
+| 地面六圈 + 地形高度 | 一張高度圖陣列，頂點著色器讀 | 1 |
+| 地面混色（草、土、水泥、碎石） | TSL 重寫 `terrain.frag`、`ground.glsl` | 1 |
+| 房子（`extruded`）、窗光 | TSL 材質 + 貼圖陣列 | 1 |
+| 路、標線（`projected`） | TSL 重寫 `wearRoad` | 1 |
+| 透天厝、電線杆、樹、機車、人（實例） | `InstancedBufferGeometry` + TSL | 1 |
+| 太陽影子 | three 的 `CSMShadowNode` | 1 |
+| 天空、遠處的霧 | partmoor `outdoor`（#281） | 1 → 2 ☑ |
+| 圍牆、樹籬（`hugging`） | 跟路同一套 | 1 |
+| 水面、河岸 | 重寫 `water.glsl`、`bank.glsl` | 2 |
+| 環境反光、SSAO、TAA、光暈、景深 | three 的 TSL 後製節點 | 2 |
+| 手、室內、門 | 手要自己的投影；室內跟房子同材質 | 2 |
+| 2D 地圖模式、飛機、星空、月光（地圖文字見下面，不用搬） | 重寫 | 3 |
+| 效能：遮擋剔除、GPU 實例剔除、貼圖壓縮（KTX2） | WebGPU 才做得到的 | 3 |
+| 拿掉舊引擎（預設已是 three） | 全部不輸現在、so 哥看過之後 | 4 |
+
+## 檔案
+
+| 檔 | 做什麼 |
+|---|---|
+| `ThreeRenderSystem.ts` | 接到遊戲：相機、光、天空、圖磚進出、實例 |
+| `materials.ts`、`groundNodes.ts` | 所有材質（TSL）；一份程式 WebGPU 和 WebGL2 都能跑 |
+| `GroundHeights.ts`、`ringGrid.ts` | 地面的高度和格子：裡面三圈細的（2.4、4.8、9.6 公尺一格，離鏡頭約 300 公尺內，路挖進地裡看這三圈）、外面六圈粗的（38 公尺起） |
+| `BuiltUpLand.ts` | 哪裡是房子和路邊（水泥、碎石） |
+| `PictureArray.ts`、`layerTable.ts` | 貼圖陣列，同一張圖只存一次（舊引擎重複存） |
+| `projectedRuns.ts`、`geometry.ts` | 圖磚的頂點變成 three 的 geometry |
+| `thinOut.ts` | 小到看不見的不畫（一塊圖磚有幾千叢各 400 面的草） |
+| `forest.ts`、`forestLand.ts`、`forestPlants.ts` | 樹林：接 partmoor 的 `forest`，整片兩次繪製；規則看 `map-rules.md`「樹林」 |
+| `light.ts` | 太陽、天空、霧、色調、接觸陰影：接 partmoor 的 `outdoor` |
+| `lightTable.ts`、`shadowTuning.ts` | 設定檔的天色表、月光、影子數字；設定晚到也會套上，不重編著色器（#448） |
+| `people.ts` | 人：每人一列骨架放進一張小貼圖，著色器照著彎；同一套衣服一次畫完 |
+| `bank.ts`、`bankGrowth.ts`、`bankFaces.ts`、`landCover.ts`、`bankGround.ts` | 路旁的坡：長草、灌木、石頭、很陡處的岩壁和坡面底色，見 `map-rules.md`。地面資料讀 `addTile` 給的那份；離路多遠由 `context.work` 分步算，近的先 |
+| `plantAssets.ts` | 植物和石頭的模型，林子和坡地共用，同一張貼圖只上傳一次 |
+| `parts.ts` | 掛新東西的地方 |
+| `TilePages.ts`、`Places.ts`、`vertexPacking.ts` | 很多圖磚收在幾個大 mesh |
+| `views.ts`、`sortViews.ts`、`drawParts.ts` | 哪個鏡頭畫哪些東西、畫 mesh 的哪一段 |
+| `PictureQuality.ts` | 四級畫質和自動升降 |
+| `timing.ts`、`gpuClock.ts`（畫面和複製在 `app/FrameMeter.ts`，情境在 `app/perfStates.ts`，統計在 `lib/perf/`，不綁這款遊戲） | 每幀花在哪、顯卡時間 |
+| `hands.ts` | 第一人稱的手和手上的武器 |
+| `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
+| `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |
+| `waterSurface.ts` | 水面：水色、不流的水的波紋、河照流向動（流向在資料層的 `flow.ts`） |
+| `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
+| `flatMap.ts` | 拉很遠時的 2D 地圖 |
+| `mist.ts` | 霧和飄動的霧粒子（#489），濃度在齒輪的設定（#693，預設濃）；網址 `?mist=` 優先：`0` 關（遠景霧氣也一起關，#694），`1`、`2`、`3` 是淡、中、濃，`4` 遠景（保留四分之一原本天候空氣散射，不畫近地霧與粒子，第一個 100 m 照舊清楚），`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
+| `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
+
+## 路挖進地裡（#290，`src/lib/earthworks`）
+
+地形是 38 公尺一格，路原本像布一樣貼在坡上，整條歪一邊。現在路左右同高、沿路抹平，兩旁 12 公尺內的地接回原本的山坡。
+
+1. `roadStrips.ts`：圖磚工人把每條車道、鐵路沿路每 4 公尺取一個高度，往兩邊約 35 公尺抹平；相接的路共用一點，所以路口同高。橫向傾斜 6% 以下的路不動，平地畫面不變。步道不整平。
+2. `Earthworks.ts`：給一條線、半寬、目標高度（`Strip`），算出每個細格點要加減幾公尺、有多少是「做出來的地」（0～1）。線的邊外約 3 公尺是平的，再 10 公尺接回原地形；髮夾彎兩層中間是坡，不會互挖。**挖河道（#248）用同一個**：把溪的線和河床高度當 `Strip` 傳進去就好。
+3. 圖磚帶著這份資料到主程式（`EarthworksMap.ts`），兩格交界取比較確定的那一份。
+4. 圖磚裡的房子、電線杆、樹、護欄拿到的高度已經是改過的；主程式用 `terrainHeightProvider.getHeightGlobalInterpolated`（走路、車、人）。要原始地形才用 `getLandHeight`。
+5. 貼在地上的東西照細格切開（`earthworksCutter.ts`）。草、樹林地、水到路邊就停（交給陡坡的護坡畫法），鋪面和標線照樣畫。
+6. 車和機車跟著路的坡度傾斜（`createInstance` 的 `isOnWheels`）。
+
+舊引擎不整平（`hasEarthworks`）。離鏡頭約 300 公尺外慢慢變回原地形。樹林、護欄這類新引擎自己擺的東西，高度用 `materials.shape.getAt` 或上面那兩個函式，不要自己讀地形。
+
+**量到的**（真高度，沿路每 2 公尺一點）：髮夾彎那區的路橫向傾斜中位數 61% → 0.2%；沿路最陡的一成從 37% 降到 23%。繪製次數不變（同一處 550 次），那裡的面數 240 萬 → 420 萬（路和樹林地切細）。
+
+看的地方：觀霧 `#24.52017,121.11291,4.9,285,20`；髮夾彎 `?fly#24.56955,121.09370,38,30,190`、站著 `#24.56767,121.09387,10,63,20`；平地 `#24.91370,121.14570,25,0,250`。這裡拍不到觀霧的真高度（管制山區），用 `RIDGE=24.52017,121.11291` 假陡坡代替。改前改後：`docs/shots/roads-level-290.jpg`。
+
+## 人怎麼動（#234）
+
+- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。舊引擎還是輪播靜態模型。
+- 算骨架的是 partmoor 的 `motion`：照真的速度混合站、走、跑，腳踩住不滑，肩膀和手比屁股晚一點。要改走法去改 partmoor，不要改 `partmoor/` 裡的複製品。
+- 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
+- **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
+- 加一種動作：`cast` 裡那個人的 `man.play('動作名', …)`。例子：咬人 `ZBite`、倒地 `Turn` 的前三成。
+- **身上的傷和繃帶**（#286）：`Cast.ts` 給每個人多一件 `worn`，是貼著前臂的一小片網格（partmoor 的 `wear`），跟身體用同一列骨架畫；貼圖是 meshmoor 的 `base/textures/skin/wounds.webp`。要加別的東西（臂章、手錶）照 `armWear.ts` 加一種。骨頭名字的 `.L` 是這個人自己的右手，寫文字時用 `Hurt.arm`，不要看骨頭名字。
+
+### 寫實的人（#322）
+
+- 模型在 meshmoor `styles/taiwan/realistic/characters/people/<名>.glb`，由那邊的 `tools/people` 做（加人、改衣服改 `people.py` 再跑）。清單在 `src/app/world/people/characters.ts`。
+- 一個檔有近、中、遠三級同一個人和三張貼圖（底色、法線、遮蔽＋粗糙）。`readPerson.ts` 讀檔，`three/personMaterial.ts` 上材質，`three/people.ts` 的 `LevelFrom` 是換級的距離（公尺）。
+- 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
+- **皮膚、布、頭髮各自受光**（#234）：`readPerson.ts` 照檔案的 `parts` 記每個點是什麼（`Stuff`），跟頂點色放同一個緩衝區；`personMaterial.ts` 交給 partmoor 的 `bodylight`，還是一個材質、一次畫完。手機不做。整個調強弱或關掉：`config.json` 的 `materials.person.light`（0 是關）。新衣服的名字要加進 `StuffOf`，沒加就是一般的光。
+- 舊引擎不用這些，照舊畫以前的人。
+
+## 跟舊引擎不一樣的地方
+
+- 座標：以「支點」為原點（鏡頭離開 2 公里就搬），不是以鏡頭為原點，所以圖磚不用每格重算
+- 遠的影子兩格、四格才重畫一次；草叢、盆栽、電線沒有影子
+- three.js 用 0.188（套件名 `three-webgpu`）；`/street/` 還是 0.170，兩個不相干
+
+## 走近的外牆（#407）
+
+`nearFacades.ts`：玻璃帷幕、花崗石、磁磚牆在 60 公尺內換上 1024 px（手機 512）的色、法線、粗糙度，35 公尺內完全換好。圖在 meshmoor `base/textures/facade/*_1024_*`。10 層以上、圖上沒標外牆的高樓用玻璃帷幕、石材或磁磚（`buildingStyle.ts`）。對照圖 `shots/facades-407.jpg`：改前、改後、把高樓規則套到矮房上看玻璃（假地圖，只為看樣子）。
+
+## 起不來、畫到一半斷掉（#593）
+- `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 左下角看得到）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。網址 `?light=1` 強制開、`?light=0` 強制關。
+- 起不來：電腦試一次舊引擎，手機試一次省電模式，之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。
+- **畫面斷掉的紀錄**（#786，`src/app/lossRecord.ts`）：斷掉時記下瀏覽器給的原因、第幾秒、模式、在做什麼、畫質、貼圖和幾何用量（每 5 秒一列，留一分鐘，還有最高那次）、最後編的 6 個著色器、之前的繪圖錯誤，後面接整份效能紀錄。斷掉的畫面按「複製紀錄」就複製；重開以後加 `?debug` 左下角也有。只留在那個瀏覽器，不會自己送出去。自己試：在電腦上把 Chrome 的 GPU 程序關掉（`chrome://gpucrash`）。
+- **能不能不重新載入就接回畫面**（#786，讀程式的結論，沒有做）：現在不行，不值得做。裝置沒了，上面的貼圖、頂點、著色器全沒了；為了省手機記憶體，圖磚的頂點和一部分圖片送上去後主程式那份就放掉，要接回等於重抓重建整個城鎮，每個零件還要能換 renderer。如果是記憶體不夠，接回去也會再斷。「當殭屍」每 3 秒存一次，按「重新開始」接著玩就好。
+- 量用量：`MEMORY=1` 跑 `tools/preview.mjs`（算程式要了多少，不是手機實際上限）。
+- 進場前看裝置：`src/app/device.ts`，記憶體、核心數、繪圖上限查不到就當少的（iPhone 一律當少的）。圖磚多遠、幾塊、從哪一級畫質開始、圖多大都在那張表；電腦照舊。進場後依每格時間調整歸 #598。

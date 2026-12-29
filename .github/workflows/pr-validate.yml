@@ -1,27 +1,53 @@
 name: pr-validate
+# The job "lint-and-typecheck" is the check that main asks for before a merge: do not rename it.
+# The checks run side by side in partmoor's shared workflow; that job is red unless all of them passed.
 on:
   pull_request:
-    branches:
-      - dev
-    types:
-      - opened
-      - edited
-      - synchronize
+    branches: [main, dev]
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: pr-validate-${{ github.ref }}
+  # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  checks:
+    # Pinned to a commit: a change in partmoor reaches this repo only when this line is changed.
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
+    with:
+      # docs/tuning.md is read by a test, so it counts as code.
+      code-anyway: '^docs/tuning\.md$'
+      # The test shards must add up: 1/4 to 4/4. The last one builds, then runs the performance gate (#744, docs/perf-gate.md).
+      checks: >-
+        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
+         {"name": "test 1/4", "run": "npm test -- --shard=1/4"},
+         {"name": "test 2/4", "run": "npm test -- --shard=2/4"},
+         {"name": "test 3/4", "run": "npm test -- --shard=3/4"},
+         {"name": "test 4/4", "run": "npm test -- --shard=4/4"},
+         {"name": "build, perfgate", "run": "npm run build && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && CHROME=$(node -p \"require('playwright').chromium.executablePath()\") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs"}]
   lint-and-typecheck:
+    needs: checks
+    if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Checkout latest
-        uses: actions/checkout@v2
-        with:
-          fetch-depth: 0
-      - name: Setup Node
-        uses: actions/setup-node@v2
-        with:
-          node-version: 19
-      - name: Install dependencies
-        run: npm ci
-      - name: Run linter
-        run: npm run lint
-      - name: Run tsc
-        run: npm run typecheck
+      - env:
+          RESULT: ${{ needs.checks.result }}
+        run: echo "checks=$RESULT" && test "$RESULT" = success
+  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check and that are green.
+  test-site:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+  promote:
+    needs: [lint-and-typecheck, test-site]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote.yml
+    with:
+      passed: ${{ needs.lint-and-typecheck.result == 'success' && needs.test-site.result == 'success' }}
+    secrets: inherit

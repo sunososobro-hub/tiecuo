@@ -171,12 +171,22 @@ export default class VectorTileNodeQualifierFactory extends AbstractQualifierFac
 			}];
 		}
 
-		/*if (tags.type === 'utilityPole') {
+		if (tags.type === 'utilityPole') {
 			return [{
 				type: QualifierType.Descriptor,
 				data: {
 					type: 'utilityPole',
 					minHeight: <number>tags.minHeight ?? undefined
+				}
+			}];
+		}
+
+		// Not in the map tiles yet: the cut has to carry `highway=traffic_signals` under this name (#212)
+		if (tags.type === 'trafficSignals') {
+			return [{
+				type: QualifierType.Descriptor,
+				data: {
+					type: 'trafficSignals'
 				}
 			}];
 		}
@@ -189,7 +199,7 @@ export default class VectorTileNodeQualifierFactory extends AbstractQualifierFac
 					minHeight: <number>tags.minHeight ?? undefined
 				}
 			}];
-		}*/
+		}
 
 		return null;
 	}

@@ -12,7 +12,7 @@ box-sizing:border-box;padding:6px 16px;border-radius:12px;background:rgba(16,14,
 @keyframes infect-up{35%{transform:scale(1.7)}}
 .infect-nose{display:flex;align-items:center;gap:6px;font-size:14px}
 @media (max-width:700px){.infect-top{gap:9px;padding:6px 10px}}
-.infect-nose i{display:inline-block;width:0;height:0;border:7px solid transparent;border-top-width:0;border-bottom:14px solid #ffd23a}
+.infect-nose i{display:block;width:30px;height:30px;background:#ffd23a;clip-path:polygon(50% 0,86% 46%,62% 46%,62% 100%,38% 100%,38% 46%,14% 46%)}
 .infect-say{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);width:max-content;max-width:min(720px, 70vw);
 box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,11,.72);color:#f3ead8;font:600 15px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none}
 .infect-end{position:fixed;z-index:45;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(20,6,4,.72);color:#fff;font:600 18px/1.5 system-ui,sans-serif;text-align:center}

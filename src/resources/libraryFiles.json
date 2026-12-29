@@ -1,5 +1,7 @@
 {
 	"styles/modern/realistic/vehicles/offroad_cockpit.glb": "/library/offroad_cockpit.glb",
+	"styles/modern/realistic/characters/hands_glove_ride.glb": "/library/hands_glove_ride.glb",
+	"styles/modern/realistic/vehicles/moto_cockpit.glb": "/library/moto_cockpit.glb",
 	"styles/taiwan/realistic/characters/people/male.bin": "/library/male.bin",
 	"styles/taiwan/realistic/characters/people/female.bin": "/library/female.bin",
 	"styles/taiwan/realistic/characters/people/people.webp": "/library/people.webp",

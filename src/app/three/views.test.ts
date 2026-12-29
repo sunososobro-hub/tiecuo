@@ -45,6 +45,14 @@ describe('parts of a mesh', () => {
 		expect(pass.setPipeline).toHaveBeenCalledWith('pipeline');
 	});
 
+	test('also those of a mesh with an index', () => {
+		const {calls, info, draw} = make(true);
+
+		draw({ranges: [0, 9, 60, 30]}, true);
+		expect(calls).toEqual([['indexed', 9, 7, 0, 0, 0], ['indexed', 30, 7, 60, 0, 0]]);
+		expect(info.render).toEqual({drawCalls: 2, triangles: 13});
+	});
+
 	test('may start at a later instance', () => {
 		const {calls, draw} = make(true);
 
@@ -95,6 +103,30 @@ test('every view gets its own instances', () => {
 	// smaller than a pixel of that map
 	expect(names(2)).toEqual([]);
 	expect(instances.length).toBe(4 * 5);
+});
+
+test('a grove has fewer plants in the distance, always the same ones', () => {
+	const shape: InstanceShape = {stride: 5, radius: 5, reach: 10, isStretched: false};
+	const row = (z: number): number[][] => Array.from({length: 300}, (_, i) => [i, 0, z, 1, i * 0.7]);
+	const pick = (z: number, sparseFrom?: number): number[] => {
+		const {instances, counts} = sortViews(new Float32Array(row(z).flat()), shape, {
+			eye: {x: 150, y: 0, z: 0}, planes: [], smallest: 0, step: 3, turn: 0.03, texels: [], getMaps: () => 0, sparseFrom
+		});
+
+		return Array.from({length: counts[0]}, (_, i) => instances[i * 5]);
+	};
+
+	expect(pick(-1000)).toHaveLength(300);
+	expect(pick(-20, 200)).toHaveLength(300);
+
+	const [middle, far] = [pick(-400, 200), pick(-1000, 200)];
+
+	expect(middle.length).toBeGreaterThan(170);
+	expect(middle.length).toBeLessThan(230);
+	expect(far.length).toBeGreaterThan(70);
+	expect(far.length).toBeLessThan(130);
+	// the farthest are there all the way
+	far.forEach(plant => expect(middle).toContain(plant));
 });
 
 test('the shadow maps cover what lies ahead, whatever way the sun shines', () => {

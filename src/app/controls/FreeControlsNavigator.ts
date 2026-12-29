@@ -84,6 +84,15 @@ const LeavePitch = MathUtils.toRad(30);
 
 export type WalkState = 'off' | 'placing' | 'landing' | 'walking';
 
+/** Somebody else who moves the walking person for a while, or lets them stand higher (#770: the dead on walls and roofs) */
+export interface Mover {
+	/** Where the person is put in this frame, or null to walk as usual */
+	move(at: {x: number; z: number; feet: number; yaw: number}, seconds: number): {x: number; z: number; feet: number} | null;
+	/** A floor of its own under the feet, or null */
+	floor(x: number, z: number, feet: number): number | null;
+	blocks(x: number, z: number, feet: number): boolean;
+}
+
 /** A vehicle being driven */
 export interface Ride {
 	/** Told after every frame of driving; `hit` is the speed something was run into with, m/s, or 0 */
@@ -173,6 +182,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
+	public mover: Mover = null;
 	/** Share of the usual speed on foot: the dead are slow (#728) */
 	public pace: number = 1;
 	/** 0 at the hip, 1 along the sights: the view is nearer, turning and walking are slower */
@@ -1321,8 +1331,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.position.y += height;
 		}
 
+		const feet = this.camera.position.y - this.eyeHeight;
 		const floor = this.walkState === 'walking' ?
-			this.collision.getFloorHeight(x, z, this.camera.position.y - this.eyeHeight) :
+			this.mover?.floor(x, z, feet) ?? this.collision.getFloorHeight(x, z, feet) :
 			null;
 
 		if (this.walkState === 'walking') {
@@ -1360,9 +1371,32 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 				BodyRadius
 			);
 
+			if (this.mover?.blocks(x, z, feet)) {
+				break;
+			}
+
 			this.camera.position.x = x;
 			this.camera.position.z = z;
 		}
+	}
+
+	/** Puts the person where the mover says, when it does */
+	private carry(deltaTime: number): boolean {
+		const {x, y, z} = this.camera.position;
+		const spot = this.mover?.move({x, z, feet: y - this.eyeHeight, yaw: this.yaw}, deltaTime);
+
+		if (!spot) {
+			return false;
+		}
+
+		this.velocity.set(0, 0, 0);
+		this.dash = null;
+		this.floorLift = spot.feet - (this.getGroundHeight(spot.x, spot.z) ?? spot.feet);
+		this.camera.position.x = spot.x;
+		this.camera.position.y = spot.feet + this.eyeHeight;
+		this.camera.position.z = spot.z;
+
+		return true;
 	}
 
 	/** Widens the view on the street, and puts it back after. The screen may be turned at any time */
@@ -1445,13 +1479,19 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.updateLanding(frameTime);
 		}
 
+		let isCarried = false;
+
 		if (this.walkState === 'walking') {
 			this.collision.openNear(
 				this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z),
 				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost)
 			);
 			const {x, z} = this.camera.position;
-			this.walk(deltaTime);
+			isCarried = this.carry(deltaTime);
+
+			if (!isCarried) {
+				this.walk(deltaTime);
+			}
 
 			const moved = Math.hypot(this.camera.position.x - x, this.camera.position.z - z);
 			// Counted with reduced motion too, only the eyes stay level then
@@ -1469,7 +1509,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.camera.position.z += this.velocity.z * deltaTime;
 		}
 
-		this.updateHeight(deltaTime);
+		if (!isCarried) {
+			this.updateHeight(deltaTime);
+		}
+
 		this.camera.position.y += this.bobOffset;
 		this.addBoom(deltaTime);
 		this.finishUpdate(frameTime);

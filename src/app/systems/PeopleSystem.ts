@@ -84,6 +84,7 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame from "../world/infection/InfectionGame";
+import type {HuntSight} from "../world/infection/HunterEye";
 import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
 import {Neighbours} from "../world/people/characters";
@@ -405,6 +406,8 @@ export default class PeopleSystem extends System {
 	private recordWait: number = 0;
 	/** Where blood has just flown (three/blood.ts takes them) */
 	public readonly bleeding: Bleed[] = [];
+	/** What the hunter's eye shows (#811), for `three/footprints.ts` */
+	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: []};
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;
@@ -696,6 +699,7 @@ export default class PeopleSystem extends System {
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
 					},
 					bleeding: this.bleeding,
+					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
 				}, DeadLooks);

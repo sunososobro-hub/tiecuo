@@ -23,6 +23,10 @@ export const PhoneLayout = {
 	brake: {x: 0.755, y: 0.82, size: 0.16, min: 56, max: 80},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The hunter's eye of the dead (#811): high above the trigger */
+	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
+	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
+	search: {x: 0.815, y: 0.26, size: 0.16, min: 56, max: 72},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;
@@ -42,7 +46,7 @@ export interface Box {
 export function getBox(name: PhoneButton, width: number, height: number): Box {
 	const {x, y, size, min, max} = PhoneLayout[name];
 	const across = Math.min(max, Math.max(min, size * height));
-	const isPill = name === 'near' || name === 'leave';
+	const isPill = name === 'near' || name === 'leave' || name === 'search';
 	const wide = isPill ? Math.max(across, NearWidth * width) : across;
 	const left = x * width - (isPill ? wide : wide / 2);
 	const top = y * height - across / 2;
@@ -59,8 +63,8 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * The buttons with a place of their own: the trigger, the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | null => (
-	key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : isDead && key === 'G' ? 'leave' : null
+export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | 'eye' | null => (
+	key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
 );
 
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */

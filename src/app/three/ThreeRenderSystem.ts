@@ -126,6 +126,7 @@ const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 /** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
 const WorkTime = 4;
 const WorkTimeMost = 40;
+const PartNames = ThreeParts.map(([name]) => `零件・${name}`);
 
 /** Long enough to tell whether the page or the graphics card is slow */
 const LoadSeconds = 3;
@@ -340,10 +341,13 @@ export default class ThreeRenderSystem extends System {
 		this.listenToSettings();
 		this.resize();
 		window.addEventListener('resize', () => this.resize());
+		// Shaders for what arrives are put together in a callback between two frames: its time has a name too (#598)
+		const compileAsync = this.renderer.compileAsync.bind(this.renderer);
+		this.renderer.compileAsync = (...all: unknown[]): Promise<void> => measure('編著色器', () => compileAsync(...all));
 		this.warmup = Partmoor.createWarmup(THREE, {
 			renderer: this.renderer, scene: this.scene, camera: this.camera, target: () => this.light.target
 		});
-		this.parts = ThreeParts.map(create => create(this));
+		this.parts = ThreeParts.map(([, create]) => create(this));
 		// The ground and the sky: until they are there nothing can be seen. The rest is built while the player looks around
 		await this.warmup.prepare(this.scene);
 		this.createSamples();
@@ -720,7 +724,7 @@ export default class ThreeRenderSystem extends System {
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));
-		measure('零件', () => this.parts.forEach(part => part.update?.(deltaTime)));
+		measure('零件', () => this.parts.forEach((part, i) => part.update && measure(PartNames[i], () => part.update(deltaTime))));
 
 		this.castSampleShadows();
 		this.updateShadows();

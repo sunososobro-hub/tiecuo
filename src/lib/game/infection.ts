@@ -79,6 +79,8 @@ export interface Turned extends Dead {
 	stands?: number;
 	/** As `Human.open` */
 	open?: number;
+	/** Its goal is of its own wandering: given up for another at a wall (#820) */
+	roams?: boolean;
 	/** Height of the feet while off the ground (#770) */
 	y?: number;
 	/** The way up a wall or in at a window that it goes after the player, and the next point of it */
@@ -96,6 +98,8 @@ export interface Infection {
 	centre: Point;
 	/** Seconds until the player can bite again */
 	wait: number;
+	/** Where the next of the living are, when none is there in person (#820) */
+	scent?: Point | null;
 	isOver: boolean;
 }
 
@@ -119,6 +123,9 @@ export const Rules = {
 	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
 	turnedSmell: 2.1,
+	/** With none of the living there to go for, this far of the player at the most and the least, metres */
+	roam: 28,
+	roamNear: 4,
 	/** They come from all sides, this far beside the one they smell */
 	surround: 14,
 	/** Share of the usual walk and run of the player: 3.9 m/s at a run */
@@ -693,6 +700,32 @@ export function offTrail(one: Turned, world: InfectionWorld): void {
 	stand(one, world);
 }
 
+/** Nobody to go for (#820): on to the next place with the living, each its own way, and never far from the player */
+function roam(
+	game: Infection, one: Turned, me: Hunter | null, world: InfectionWorld, random: () => number, isStuck: boolean = false
+): Turned['goal'] {
+	const {scale} = world;
+	const from = me ?? one;
+	// its own side of the way: they fan out instead of forming a row
+	const side = ((game.turned.indexOf(one) * 0.618) % 1 - 0.5) * 2.4;
+	let best: Point = null;
+
+	for (let i = 0; i < 6; i++) {
+		// the later tries look anywhere, out of a corner
+		const isAhead = game.scent && i < 3 && !isStuck;
+		const way = isAhead ? toward(from, game.scent) + side + (random() - 0.5) * 0.8 : random() * Math.PI * 2;
+		const far = (Rules.roamNear + random() * (Rules.roam - Rules.roamNear)) * scale;
+		const at = {x: from.x + Math.sin(way) * far, z: from.z + Math.cos(way) * far};
+
+		if (world.allows(at.x, at.z) && distance(at, one) > 3 * scale && (i === 5 || world.canSee(one, at))) {
+			best = at;
+			break;
+		}
+	}
+
+	return best && {x: best.x, z: best.z, left: 3 + random() * 5};
+}
+
 /** Glass breaks: whoever of the living is near gets out of there */
 export function alarm(game: Infection, at: Point, scale: number): void {
 	for (const human of game.humans) {
@@ -703,7 +736,9 @@ export function alarm(game: Infection, at: Point, scale: number): void {
 	}
 }
 
-function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds: number, random: () => number): void {
+function stepTurned(
+	game: Infection, one: Turned, me: Hunter | null, world: InfectionWorld, seconds: number, random: () => number
+): void {
 	const {scale} = world;
 	one.wait = Math.max(0, one.wait - seconds);
 
@@ -742,18 +777,25 @@ function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds
 		if (near) {
 			one.goal = {x: near.x, z: near.z, left: 4, run: true};
 			one.detour = 0;
+			one.roams = false;
+		} else if (one.goal && one.roams && one.pace < Stuck) {
+			one.goal = roam(game, one, me, world, random, true);
+			one.pace = Rules.stroll;
 		} else if (!one.goal) {
 			// nobody in sight: after the nose, each from another side, so that the way out is cut off
 			const smelled = findNearest(game, one, true);
+			one.roams = !smelled;
 
 			if (smelled) {
 				const angle = game.turned.indexOf(one) * 2.4;
 				const aside = Math.min(Rules.surround * scale, distance(one, smelled) * 0.5);
 				one.goal = {x: smelled.x + Math.sin(angle) * aside, z: smelled.z + Math.cos(angle) * aside, left: 1.5};
+			} else {
+				one.goal = roam(game, one, me, world, random);
 			}
 		}
 
-		if (one.goal && one.detour === 0 && one.pace < Stuck) {
+		if (one.goal && !one.roams && one.detour === 0 && one.pace < Stuck) {
 			one.detour = 1 + random() * 1.5;
 			one.drift = (random() < 0.5 ? -1 : 1) * (1 + random() * 0.9);
 		}
@@ -800,7 +842,7 @@ export function updateInfection(
 	}
 
 	for (const one of [...game.turned]) {
-		stepTurned(game, one, world, seconds, random);
+		stepTurned(game, one, me, world, seconds, random);
 
 		if (one.rising > 0 || one.wait > 0 || one.y !== undefined) {
 			continue;

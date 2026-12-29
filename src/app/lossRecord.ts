@@ -16,11 +16,15 @@ interface Shader {
 	at: number;
 }
 
+import type {Report} from "~/lib/report/reportFields";
+
 export interface Loss {
 	at: number;
 	/** One line, short enough for the page itself */
 	short: string;
 	text: string;
+	/** For a report (#826); older kept ones have none */
+	facts?: Report;
 }
 
 const Key = 'tiecuo-lost';
@@ -66,15 +70,18 @@ export class LossRecord {
 	private readonly errors: Shader[] = [];
 	private getState: () => string[] = () => [];
 	private getReport: () => string = () => '';
+	private getFacts: () => Report = (): Report => ({});
 	private made: Loss = null;
 
 	/**
 	 * @param getState what is being played and how it is drawn, a few words each
 	 * @param getReport the long record of how fast it was
+	 * @param getFacts the same and more in the fields of a problem report
 	 */
-	public describe(getState: () => string[], getReport: () => string): void {
+	public describe(getState: () => string[], getReport: () => string, getFacts: () => Report = (): Report => ({})): void {
 		this.getState = getState;
 		this.getReport = getReport;
+		this.getFacts = getFacts;
 	}
 
 	/** Once the renderer is there. Only looks on: which shaders came last is the best trace a crash of the driver leaves */
@@ -136,6 +143,21 @@ export class LossRecord {
 		}
 	}
 
+	/** The record as it is now, for a problem report. @param why what has just gone wrong, if anything has */
+	public facts(why?: string): Report {
+		const known = LossRecord.ask(this.getFacts, {});
+		const errors = [why, ...this.errors.map(one => one.name), ...known.errors ?? []].filter(Boolean);
+
+		return {
+			...known,
+			second: this.seconds,
+			memory: readMemory(this.renderer) ?? undefined,
+			peak: this.peak ? {...this.peak.memory, second: this.peak.at} : undefined,
+			rows: this.rows.map(({at, memory}) => [at, memory.textures, memory.textureMB, memory.geometries, memory.geometryMB]),
+			errors
+		};
+	}
+
 	/** It happened. The first call counts: what follows is a consequence */
 	public close(reason: unknown): Loss {
 		if (this.made) {
@@ -149,7 +171,7 @@ export class LossRecord {
 		const state = LossRecord.ask(this.getState, []);
 		const short = [second(this.seconds), ...state, memory && say(memory), why].filter(Boolean).join('｜');
 
-		this.made = {at: Date.now(), short, text: [
+		this.made = {at: Date.now(), short, facts: this.facts(why), text: [
 			'=== 畫面斷掉的紀錄 ===',
 			`時間：${new Date().toISOString()}`,
 			`原因：${why}`,

@@ -394,6 +394,11 @@ const MenuScreen: React.FC = () => {
 			<ComputerHint/>
 			<CreditLine/>
 		</div>}
+		{/* the age rating and the notice (#817): over nothing that is pressed */}
+		{page === 'home' && <>
+			<span className={classes.rating} role={'img'} aria-label={'輔15 級'}>輔<b>15</b></span>
+			<span className={classes.notice}>純屬虛構</span>
+		</>}
 		{/* small, in the far corner: still being made (#804) */}
 		{page === 'home' && survival !== 'hidden' && <button className={classes.survival} onClick={(): void => {
 			if (!hasKept) {

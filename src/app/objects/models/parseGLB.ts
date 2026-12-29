@@ -23,6 +23,8 @@ export interface GLBPart {
 	name?: string;
 	/** Of the node it hangs on: for what moves by itself */
 	node?: string;
+	/** Where that node sits in the model */
+	pivot?: number[];
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
@@ -209,7 +211,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
-		parts.push({node, name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
+		parts.push({node, pivot: [m[12], m[13], m[14]], name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
 			start: indices.length, count: primitiveIndices.length, image: readImage(readPicture(gltf.materials?.[primitive.material])),
 			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
 

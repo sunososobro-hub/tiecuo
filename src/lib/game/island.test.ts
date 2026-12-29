@@ -1,6 +1,6 @@
 import {
 	countDead, countLive, createIsland, findCell, getCentre, Island, IslandState, keepBest, Neighbours, People, readHunt,
-	restoreIsland, stepIsland
+	restoreIsland, Spread, stepIsland
 } from "./island";
 
 /** How far apart, metres */
@@ -18,6 +18,7 @@ function playOut(busy: boolean): number {
 	let at = Harbour;
 	let going = 0;
 	let stay = 30;
+	let cried = -Infinity;
 
 	while (countLive(island) > 0 && island.time < 3600) {
 		if (going > 0) {
@@ -28,6 +29,7 @@ function playOut(busy: boolean): number {
 			if (island.live[at] > 0) {
 				island.live[at]--;
 				island.dead[at]++;
+				cried = island.time;
 			}
 		} else if (busy) {
 			const late = countLive(island) < People * 0.15;
@@ -40,14 +42,14 @@ function playOut(busy: boolean): number {
 			stay = late ? Math.min(20, island.live[to]) + 2 : 30;
 		}
 
-		stepIsland(island, 1);
+		stepIsland(island, 1, undefined, busy && island.time - cried <= Spread.cry);
 	}
 
 	return island.time;
 }
 
 test('the island holds the registered people, most of them in the villages', () => {
-	expect(People).toBe(4315);
+	expect(People).toBe(2000);
 	const big = createIsland().live.sort((a, b) => b - a);
 	expect(big.slice(0, 30).reduce((a, b) => a + b)).toBeGreaterThan(People * 0.5);
 	expect(big.filter(n => n > 0).length).toBeGreaterThan(150);
@@ -118,6 +120,17 @@ test('a game is taken up where it was left, and a broken one is not', () => {
 	expect(readHunt(null)).toBeNull();
 	expect(readHunt('{')).toBeNull();
 	expect(readHunt(text.replace('"version":1', '"version":9'))).toBeNull();
+});
+
+test('a game kept from the larger island is made smaller', () => {
+	const live = createIsland().live.map(n => n * 2);
+	const dead = live.map(() => 0);
+	dead[Harbour] = live[Harbour];
+	live[Harbour] = 0;
+	const back = restoreIsland({version: 1, live, dead, time: 5, lat: 0, lon: 0});
+
+	expect(countLive(back) + countDead(back)).toBe(People);
+	expect(countDead(back)).toBeGreaterThan(0);
 });
 
 test('only a faster time is the new record', () => {

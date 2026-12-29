@@ -1,0 +1,75 @@
+import {bite, createInfection, InfectionWorld, populate, updateInfection} from "./infection";
+import {createHiding, Hide, reachable, search, slipAway, Spot, updateHiding} from "./hiding";
+import {createScreams, ScreamNames} from "./screams";
+import {createRandom} from "../../street/interior";
+
+const world: InfectionWorld = {
+	scale: 1, allows: () => true, push: (_, x, z) => ({x, z}), canSee: () => true
+};
+const spot: Spot = {kind: 'bed', x: 40, z: 0, floor: 0, heading: 0};
+
+const start = (): ReturnType<typeof createInfection> => {
+	const game = createInfection({x: 0, z: 0});
+	const random = createRandom(1);
+
+	while (populate(game, world, 4, random) > 0) {
+		// until everybody is there
+	}
+
+	return game;
+};
+
+describe('hiding', () => {
+	test('keeps a hidden one still, out of sight and out of reach until the place is searched', () => {
+		const game = start();
+		const hiding = createHiding();
+		const blind: InfectionWorld = {...world, canSee: () => false};
+		const hider = slipAway(hiding, game, [spot], {x: 0, z: 0}, blind, 1);
+
+		expect(hider).not.toBeNull();
+		updateInfection(game, {x: 39.5, z: 0, yaw: 0, speed: 3}, world, 0.5);
+		expect([hider.human.x, hider.human.z]).toEqual([40, 0]);
+		game.wait = 0;
+		const others = game.humans.filter(human => human !== hider.human);
+		others.forEach(human => human.x += 500);
+		expect(bite(game, {x: 39.5, z: 0, yaw: 0, speed: 0}, world)).toBeNull();
+
+		const me = {x: 40, z: 1};
+		expect(reachable([spot], me, 0, 1)).toBe(spot);
+		expect(search(hiding, spot)).toBe(hider);
+		const events: string[] = [];
+
+		for (let i = 0; i < 60; i++) {
+			events.push(...updateHiding(hiding, game, me, world, 0.1).map(e => e.kind));
+		}
+
+		expect(events).toEqual(['out', 'fled']);
+		expect(hider.human.held).toBeUndefined();
+		expect(hider.human.mood).toBe('flee');
+		expect(search(hiding, spot)).toBeNull();
+	});
+
+	test('never takes somebody near the player, and no more than the most', () => {
+		const game = start();
+		const hiding = createHiding();
+		const blind: InfectionWorld = {...world, canSee: () => false};
+		const spots = Array.from({length: 20}, (_, i): Spot => ({...spot, x: 100 + i * 3}));
+
+		for (let i = 0; i < 30; i++) {
+			slipAway(hiding, game, spots, {x: 0, z: 0}, blind, 1);
+		}
+
+		expect(hiding.hiders.length).toBe(Hide.most);
+		expect(slipAway(createHiding(), start(), [{...spot, x: 2}], {x: 0, z: 0}, blind, 1)).toBeNull();
+	});
+
+	test('does not scream the same twice in a row', () => {
+		const scream = createScreams(() => 0);
+		const names = [scream('found', true, 0), scream('found', true, 0), scream('bitten', false, 0)];
+
+		expect(names[0]).not.toBe(names[1]);
+		names.forEach(name => expect(ScreamNames).toContain(name));
+		expect(scream('chase', true, 10)).not.toBeNull();
+		expect(scream('chase', false, 11)).toBeNull();
+	});
+});

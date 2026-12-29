@@ -1,0 +1,202 @@
+// The living who hide in the furniture of the houses (#773): under a bed, in a wardrobe, under a table. Whoever is the
+// first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
+// 自己寫 hiding：partmoor 沒有躲藏和翻找的零件；規則只有這個模式用
+import type {Human, Infection, InfectionWorld} from "./infection";
+
+export type SpotKind = 'bed' | 'wardrobe' | 'table';
+
+/** A piece of furniture somebody fits in or under. Map units; `heading` as atan2(dx, dz) of its front */
+export interface Spot {
+	kind: SpotKind;
+	x: number;
+	z: number;
+	floor: number;
+	heading: number;
+}
+
+/** Which models of the library one hides in or under */
+export const SpotModels: Record<string, SpotKind> = {double_bed: 'bed', wardrobe: 'wardrobe', round_table: 'table'};
+
+/** Metres and seconds */
+export const Hide = {
+	/** So many of the living hide at most */
+	most: 5,
+	/** Nobody slips into hiding this near the player, nor in sight nearer than `unseen` */
+	near: 9,
+	unseen: 25,
+	/** One searches from this near the middle of the piece */
+	reach: 1.9,
+	/** Out of the hiding place, then frozen with the arms up, then backing away */
+	drag: 0.7,
+	shock: 1.1,
+	crawl: 1.6,
+	crawlSpeed: 0.7,
+	/** The clues: how near they are heard or seen, and how long between two */
+	hear: 7,
+	breathEvery: 3.5,
+	shakeEvery: 6,
+	shake: 0.6
+};
+
+export type Phase = 'hidden' | 'dragged' | 'shock' | 'crawl';
+
+export interface Hider {
+	human: Human;
+	spot: Spot;
+	phase: Phase;
+	/** Seconds in this phase */
+	time: number;
+	/** Seconds until the next breath and the next shake of the furniture; `shaking`: seconds of this one left */
+	breath: number;
+	shake: number;
+	shaking: number;
+}
+
+export interface Hiding {
+	hiders: Hider[];
+	/** Places turned over already: nobody gets back in */
+	searched: Set<string>;
+	wait: number;
+}
+
+export interface HidingEvent {
+	kind: 'breath' | 'shake' | 'out' | 'fled';
+	hider: Hider;
+}
+
+export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wait: 0});
+
+export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
+
+/** How far in front of the middle of the piece one stands after being pulled out, metres */
+const Out: Record<SpotKind, number> = {bed: 1.5, wardrobe: 1.0, table: 1.1};
+
+const distance = (a: {x: number; z: number}, b: {x: number; z: number}): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Once a second one of the living who is not looked at slips into a free piece of furniture */
+export function slipAway(
+	hiding: Hiding, game: Infection, spots: Spot[], me: {x: number; z: number}, world: InfectionWorld, seconds: number,
+	random: () => number = Math.random
+): Hider | null {
+	hiding.wait -= seconds;
+
+	if (hiding.wait > 0 || hiding.hiders.length >= Hide.most) {
+		return null;
+	}
+
+	hiding.wait = 1;
+	const {scale} = world;
+	const taken = new Set(hiding.hiders.map(({spot}) => spotKey(spot)));
+	const free = spots.filter(spot => (
+		!taken.has(spotKey(spot)) && !hiding.searched.has(spotKey(spot)) && distance(spot, me) > Hide.near * scale
+	));
+	const unseen = game.humans.filter(human => (
+		!human.held && human.mood !== 'flee' && distance(human, me) > Hide.near * scale &&
+		(distance(human, me) > Hide.unseen * scale || !world.canSee(me, human))
+	));
+	// somebody always stays out in the open for the first bite
+	if (free.length === 0 || unseen.length === 0 || game.humans.filter(human => !human.held).length <= 3) {
+		return null;
+	}
+
+	// the nearest pieces first, so that the first house one walks into has somebody
+	const spot = free.sort((a, b) => distance(a, me) - distance(b, me))[Math.floor(random() * Math.min(3, free.length))];
+	const human = unseen[Math.floor(random() * unseen.length)];
+	const hider: Hider = {
+		human, spot, phase: 'hidden', time: 0, breath: random() * Hide.breathEvery, shake: random() * Hide.shakeEvery, shaking: 0
+	};
+	Object.assign(human, {x: spot.x, z: spot.z, held: 'hidden', walking: false, mood: 'hide', goal: null, heading: spot.heading});
+	hiding.hiders.push(hider);
+
+	return hider;
+}
+
+/** The piece within reach, on this floor */
+export function reachable(spots: Spot[], me: {x: number; z: number}, feet: number, scale: number): Spot | null {
+	const near = spots.filter(spot => distance(spot, me) <= Hide.reach * scale && Math.abs(spot.floor - feet) < 1.5 * scale)
+		.sort((a, b) => distance(a, me) - distance(b, me));
+
+	return near[0] ?? null;
+}
+
+/** Turns it over. The one who was in there, or null for an empty one */
+export function search(hiding: Hiding, spot: Spot): Hider | null {
+	const key = spotKey(spot);
+	hiding.searched.add(key);
+	const hider = hiding.hiders.find(one => one.phase === 'hidden' && spotKey(one.spot) === key);
+
+	if (!hider) {
+		return null;
+	}
+
+	Object.assign(hider, {phase: 'dragged', time: 0, shaking: 0});
+	hider.human.held = 'out';
+
+	return hider;
+}
+
+export function updateHiding(
+	hiding: Hiding, game: Infection, me: {x: number; z: number}, world: InfectionWorld, seconds: number
+): HidingEvent[] {
+	const events: HidingEvent[] = [];
+	const {scale} = world;
+
+	for (let i = hiding.hiders.length - 1; i >= 0; i--) {
+		const hider = hiding.hiders[i];
+		const {human, spot} = hider;
+
+		// bitten meanwhile
+		if (!game.humans.includes(human)) {
+			hiding.hiders.splice(i, 1);
+			continue;
+		}
+
+		hider.time += seconds;
+
+		if (hider.phase === 'hidden') {
+			const isNear = distance(spot, me) <= Hide.hear * scale;
+			hider.breath -= seconds;
+			hider.shake -= seconds;
+			hider.shaking = Math.max(0, hider.shaking - seconds);
+
+			if (isNear && hider.breath <= 0) {
+				hider.breath = Hide.breathEvery;
+				events.push({kind: 'breath', hider});
+			}
+
+			if (isNear && hider.shake <= 0) {
+				hider.shake = Hide.shakeEvery;
+				hider.shaking = Hide.shake;
+				events.push({kind: 'shake', hider});
+			}
+		} else if (hider.phase === 'dragged') {
+			const share = Math.min(1, hider.time / Hide.drag);
+			const far = Out[spot.kind] * scale * share;
+			const to = {x: spot.x + Math.sin(spot.heading) * far, z: spot.z + Math.cos(spot.heading) * far};
+			Object.assign(human, world.push(human, to.x, to.z, 0.2 * scale));
+
+			if (share === 1) {
+				Object.assign(hider, {phase: 'shock', time: 0});
+				events.push({kind: 'out', hider});
+			}
+		} else {
+			// face to whoever found them
+			human.heading = Math.atan2(me.x - human.x, me.z - human.z);
+
+			if (hider.phase === 'shock' && hider.time >= Hide.shock) {
+				Object.assign(hider, {phase: 'crawl', time: 0});
+			} else if (hider.phase === 'crawl') {
+				const step = Hide.crawlSpeed * scale * seconds;
+				Object.assign(human, world.push(human, human.x - Math.sin(human.heading) * step, human.z - Math.cos(human.heading) * step, 0.3 * scale));
+
+				if (hider.time >= Hide.crawl) {
+					Object.assign(human, {held: undefined, mood: 'flee', startle: 0.01, safe: 0, think: 0, way: human.heading + Math.PI});
+					hiding.hiders.splice(i, 1);
+					events.push({kind: 'fled', hider});
+				}
+			}
+		}
+	}
+
+	return events;
+}

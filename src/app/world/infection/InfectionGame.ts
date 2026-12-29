@@ -1,5 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import Hiders from "./Hiders";
+import type {Spot} from "../../../lib/game/hiding";
 import gameHud from "~/app/gameHud";
 import type Cast from "../people/Cast";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -19,6 +21,9 @@ export interface InfectionPlace {
 	/** Near the houses: where people are to be met */
 	isInTown(x: number, z: number): boolean;
 	bleeding: Bleed[];
+	/** The furniture somebody fits in or under, in the houses that are open (#773) */
+	findSpots(): Spot[];
+	isFemale(look: number): boolean;
 }
 
 /** A still picture instead of a body with bones, for the old engine */
@@ -52,6 +57,7 @@ export default class InfectionGame {
 	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
+	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
@@ -60,6 +66,7 @@ export default class InfectionGame {
 	public constructor(private readonly place: InfectionPlace, private readonly looks: number) {
 		// in daylight whatever the real clock says: the living have to be told from the dead at a glance
 		gameHud.minutes = Afternoon;
+		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
 		window.addEventListener('mousedown', e => {
@@ -74,6 +81,7 @@ export default class InfectionGame {
 		this.game = null;
 		this.last = null;
 		this.fresh.clear();
+		this.hiders.restart();
 	}
 
 	private createWorld(scale: number): InfectionWorld {
@@ -107,6 +115,7 @@ export default class InfectionGame {
 		if (!isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
 			dock.hide('fire');
+			this.hiders.hide();
 			this.wantsBite = false;
 
 			return;
@@ -167,10 +176,18 @@ export default class InfectionGame {
 				this.struck(turned, scale, false);
 			}
 
+			for (const human of game.humans) {
+				if (human.cried) {
+					human.cried = false;
+					this.hiders.cry('chase', human, scale);
+				}
+			}
+
 			settle(game);
 		}
 
 		this.wantsBite = false;
+		this.hiders.update(game, hunter, world, seconds, isReady && !game.isOver);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
 		dock.show('fire', game.isOver ? null : '咬', () => {}, false, this.hold);
 
@@ -185,6 +202,7 @@ export default class InfectionGame {
 		const {controls, bleeding, getHeight} = this.place;
 		const ground = getHeight(turned.x, turned.z);
 		this.fresh.add(turned);
+		this.hiders.cry('bitten', turned, scale);
 
 		if (ground !== null && bleeding.length < 8) {
 			const angle = this.me.heading;
@@ -204,6 +222,10 @@ export default class InfectionGame {
 		const {getHeight, controls} = this.place;
 
 		for (const human of this.game?.humans ?? []) {
+			if (cast && this.hiders.draw(cast, human, scale)) {
+				continue;
+			}
+
 			const y = getHeight(human.x, human.z);
 
 			if (y === null) {
@@ -212,7 +234,7 @@ export default class InfectionGame {
 
 			if (cast) {
 				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
-					human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null);
+					human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null, human.mood === 'flee');
 			} else {
 				putStill('living', human.look, human.walking, human.phase, human.x, y, human.z, human.heading, 1);
 			}
@@ -263,6 +285,7 @@ export default class InfectionGame {
 
 	/** The camera is up in the air, or the page is somewhere else */
 	public hide(): void {
+		this.hiders.hide();
 		this.hud.hide();
 		getActionDock().hide('fire');
 	}

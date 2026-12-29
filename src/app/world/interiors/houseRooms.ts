@@ -116,16 +116,24 @@ function *isPassable({flights: [flight], unit}: House, sides: Side[], furniture:
 
 		return known.get(key);
 	};
-	const starts = stops.map(([x, z]) => {
+	const findStart = ([x, z]: Point): number[] | undefined => {
 		const [i, j] = [Math.round((x - minX) / Cell), Math.round((z - minZ) / Cell)];
 		const near = [0, 1, -1, 2, -2].flatMap(di => [0, 1, -1, 2, -2].map(dj => [i + di, j + dj]))
 			.sort((a, b) => Math.hypot(a[0] - i, a[1] - j) - Math.hypot(b[0] - i, b[1] - j));
 
 		return near.find(([a, b]) => check(a, b) && Math.hypot(a - i, b - j) * Cell < 0.5 * unit);
-	});
+	};
+	const starts: number[][] = [];
 
-	if (starts.some(o => !o)) {
-		return false;
+	for (const stop of stops) {
+		const start = findStart(stop);
+
+		if (!start) {
+			return false;
+		}
+
+		starts.push(start);
+		yield;
 	}
 
 	const reached = new Set([starts[0].join()]);

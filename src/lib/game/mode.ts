@@ -33,10 +33,37 @@ export function applySpawn(raw?: unknown): void {
 }
 
 /**
- * The survival game (「打殭屍」) has no way in from the home page for now (#775): hidden, not gone, its saves are
- * kept. `?survival` in the address brings the button and the kept games back
+ * The way into the survival game (「打殭屍」) on the home page (#775, #792). "survival" of config.json: `hidden` none,
+ * `trial` a small button marked 開發中 with a warning the first time, `full` an ordinary one. Its saves are kept
+ * whatever is set
  */
-export const showsSurvival = (search: string): boolean => new URLSearchParams(search).has('survival');
+export type Survival = 'hidden' | 'trial' | 'full';
+
+let survival: Survival = 'hidden';
+const survivalListeners: Set<(value: Survival) => void> = new Set();
+
+/** Anything but the three words, or nothing yet, is `hidden` */
+export function applySurvival(raw?: unknown): void {
+	survival = raw === 'trial' || raw === 'full' ? raw : 'hidden';
+
+	for (const listener of survivalListeners) {
+		listener(survival);
+	}
+}
+
+/** Told at once and again when config.json has come */
+export function listenSurvival(listener: (value: Survival) => void): () => void {
+	survivalListeners.add(listener);
+	listener(survival);
+
+	return () => {
+		survivalListeners.delete(listener);
+	};
+}
+
+/** `?survival` in the address brings it in full, whatever is set */
+export const survivalEntry = (search: string, set: Survival = survival): Survival =>
+	new URLSearchParams(search).has('survival') ? 'full' : set;
 
 /** Only the zombie game has dead, wounds, weapons and a save */
 export const hasDead = (mode: GameMode): boolean => mode === 'zombie';

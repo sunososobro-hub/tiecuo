@@ -7,6 +7,8 @@ import {createScreams, Cry} from "../../../lib/game/screams";
 
 /** How far the feet of one under a bed stick out beyond its foot, metres from the middle of the bed */
 const FeetOut = 1.45;
+/** A window this near to a hiding place is one of its house, metres */
+const InTheHouse = 12;
 /** How often the furniture is looked through, seconds */
 const LookEvery = 0.5;
 
@@ -29,6 +31,20 @@ export default class Hiders {
 
 	public hide(): void {
 		getActionDock().hide('J');
+	}
+
+	/** Glass breaks (#770): whoever hides near it does not stay to be found */
+	public flush(at: {x: number; z: number}, scale: number): void {
+		for (const {spot, phase} of [...this.hiding.hiders]) {
+			if (phase === 'hidden' && Math.hypot(spot.x - at.x, spot.z - at.z) <= InTheHouse * scale) {
+				const found = search(this.hiding, spot);
+
+				if (found) {
+					this.cry('found', found.human, scale);
+					this.say('屋裡有人嚇得往外逃！', 2);
+				}
+			}
+		}
 	}
 
 	public cry(cry: Cry, at: {x: number; z: number; look: number}, scale: number): void {

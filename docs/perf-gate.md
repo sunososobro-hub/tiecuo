@@ -3,9 +3,9 @@
 PR 上量固定場景，任一項比 `tools/perfgate-base.json` 高超過一成就紅燈，並寫出哪一項多多少。手機的記憶體在同一塊地上一直漲（#786），或總量超過上限（#883），也紅燈。
 
 - 量什麼：街上、低空、高空三個視角的繪製次數、三角形數、著色器程式數；下載大小（程式 gzip、其他檔案、partmoor 零件 gzip）。
-- 記憶體（#786）：手機大小、WebGPU、畫質低、「當殭屍」、假地圖。站到不再載入，再在同一塊地來回走 7 圈（約 70 秒），加總程式要了多少：貼圖、幾何和緩衝、離屏圖（MB，`tools/memory-probe.js` 數的）。
+- 記憶體（#786）：手機大小、WebGPU、畫質低、「當殭屍」、假地圖。站到不再載入，再在同一塊地來回走 7 圈（每趟固定走 8 公尺，不是固定秒數：機器快慢會讓同樣秒數走出不同距離，看到的東西不同，幾何就量出兩種值，#937），加總程式要了多少：貼圖、幾何和緩衝、離屏圖（MB，`tools/memory-probe.js` 數的）。
 - 一直漲：7 圈裡超過一半的圈都多（每圈 0.3 MB 以上），而且總共多超過 2%。晚一點才看到新東西是跳一下，不算。
-- 怎麼跑：`npm run build && node tools/perfgate.mjs`；只量記憶體加 `ONLY=memory`，量別的打包加 `BUILD=<資料夾>`，看它變紅加 `PERFGATE_LEAK=2`（每圈故意漏 2 MB）。
+- 怎麼跑：`npm run build && node tools/perfgate.mjs`；只量記憶體加 `ONLY=memory`，量別的打包加 `BUILD=<資料夾>`，看它變紅加 `PERFGATE_LEAK=2`（每圈故意漏 2 MB 貼圖和 2 MB 緩衝）。
 - 要放寬：`node tools/perfgate.mjs --update`（用 CI 紀錄裡的數字），PR 寫原因。
 - partmoor 換版：partmoor 改 `versions.json` 的 PR 會用新版跑同一組（那邊的 `perf` 工作）。
 - 量不到：真手機、幀率、顯卡時間、填色成本；WebGPU 的繪製次數（那三個視角走 WebGL2）；線上素材的下載大小和繪製量（量的是內附備份；只有記憶體另外量線上的）；打殭屍的畫面。

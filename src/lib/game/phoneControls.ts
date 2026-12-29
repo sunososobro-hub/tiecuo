@@ -25,6 +25,8 @@ export const PhoneLayout = {
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
 	/** The tongue of the one who plays the dead (#788): below and beside the bite, only while somebody is in reach */
 	tongue: {x: 0.745, y: 0.91, size: 0.135, min: 48, max: 64},
+	/** The leap of one of the dead on to somebody (#858): under the trigger */
+	leap: {x: 0.885, y: 0.93, size: 0.135, min: 48, max: 64},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
 	/** The hunter's ears (#864): beside the eye; while 翻找 stands there they wait behind the three dots */
@@ -72,8 +74,8 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * The buttons with a place of their own: the trigger, the tongue (#788), the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false): 'fire' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | null => (
-	key === 'fire' ? 'fire' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
+export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false): 'fire' | 'leap' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | null => (
+	key === 'fire' ? 'fire' : isDead && key === 'H' ? 'leap' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
 		isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : isDead && key === 'Y' && !isSearching ? 'ear' : isDead && key === 'B' ? 'jump' : null
 );
 

@@ -2,16 +2,18 @@
 import {bite, createInfection, findNearest, Hunter, InfectionWorld, updateInfection} from "~/lib/game/infection";
 import {createIsland} from "~/lib/game/island";
 import Near from "../near";
-import createWorld from "./world";
-import type {Place} from "./loadPlace";
+import createWorld from "../createWorld";
+import {createRandom, Place} from "./loadPlace";
 
 export interface Counts {
 	/** Steps of the living and the dead whose way went through a wall */
 	through: number;
 	/** The same of the player */
 	mine: number;
-	/** Times somebody came to stand under a roof */
+	/** Times one of the living or the dead came to stand under a roof */
 	inside: number;
+	/** The same of the player, who may: in at the door of an open house */
+	indoors: number;
 	/** Times somebody came into deep water */
 	water: number;
 	/** Times somebody who wanted to walk got nowhere for five seconds */
@@ -26,14 +28,6 @@ const StuckAfter = 5;
 /** As `MaxWalkStep` and `BodyRadius` in FreeControlsNavigator, map units */
 const PlayerPiece = 0.25;
 const PlayerRadius = 0.4;
-
-const createRandom = (seed: number): (() => number) => (): number => {
-	seed = (seed + 0x6D2B79F5) | 0;
-	let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-	t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-
-	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 
 interface Body {
 	x: number;
@@ -71,7 +65,7 @@ export default function playGame(place: Place, seed: number, Step: number): Coun
 	const island = createIsland();
 	const near = new Near(game, island, 4, random, () => island.live.findIndex(n => n > 100));
 	const tracks: Map<Body, Track> = new Map();
-	const counts: Counts = {through: 0, mine: 0, inside: 0, water: 0, stuck: 0};
+	const counts: Counts = {through: 0, mine: 0, inside: 0, indoors: 0, water: 0, stuck: 0};
 
 	// as after some seconds in the game: the houses are open before anybody is put among them
 	collision.openNear(me.x, me.z, () => 0);
@@ -90,7 +84,7 @@ export default function playGame(place: Place, seed: number, Step: number): Coun
 			counts[one === me ? 'mine' : 'through']++;
 		}
 
-		counts.inside += inside && !track.inside ? 1 : 0;
+		counts[one === me ? 'indoors' : 'inside'] += inside && !track.inside ? 1 : 0;
 		counts.water += water && !track.water ? 1 : 0;
 		Object.assign(track, {x: one.x, z: one.z, inside, water});
 

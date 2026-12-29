@@ -402,7 +402,7 @@ export default class InfectionGame {
 		const isSeen = body && body.cameraDistance >= HideBodyDistance;
 		const eye = controls.personPosition;
 		const yaw = controls.walkYaw;
-		const at = isSeen ? {x: body.x, y: body.y + 1.36 * scale, z: body.z} : {x: eye.x, y: eye.y - 0.14 * scale, z: eye.z};
+		const at = isSeen ? {x: body.x, y: body.y + 1.36 * scale, z: body.z} : {x: eye.x, y: eye.y - 0.32 * scale, z: eye.z};
 		const out = (isSeen ? 0.26 : 0.3) * scale;
 		const points = [{x: at.x + Math.cos(yaw) * out, y: at.y, z: at.z + Math.sin(yaw) * out}];
 
@@ -410,7 +410,7 @@ export default class InfectionGame {
 			points.push({x: spot.x, y: spot.feet, z: spot.z});
 		}
 
-		Object.assign(tongueLine, {points, scale});
+		Object.assign(tongueLine, {points, scale, thick: isSeen ? 1 : 0.4});
 	}
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {

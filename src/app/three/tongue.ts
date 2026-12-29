@@ -62,7 +62,7 @@ export default function createTongue({world}: ThreeContext): ThreePart {
 
 	return {
 		update(): void {
-			const {points, scale} = tongueLine;
+			const {points, scale, thick: share} = tongueLine;
 			const [mouth] = points;
 			shaft.count = Math.min(Most, Math.max(0, points.length - 1));
 			tip.count = shaft.count > 0 ? 1 : 0;
@@ -79,12 +79,12 @@ export default function createTongue({world}: ThreeContext): ThreePart {
 				way.set(b.x - a.x, b.y - a.y, b.z - a.z);
 				const long = way.length();
 				turn.setFromUnitVectors(forward, way.normalize());
-				const thick = Thick * scale;
+				const thick = Thick * share * scale;
 				shaft.setMatrixAt(i, matrix.compose(at.set(a.x - mouth.x, a.y - mouth.y, a.z - mouth.z), turn, size.set(thick, thick, long)));
 			}
 
 			const end = points[points.length - 1];
-			tip.setMatrixAt(0, matrix.compose(at.set(end.x - mouth.x, end.y - mouth.y, end.z - mouth.z), turn, size.setScalar(scale)));
+			tip.setMatrixAt(0, matrix.compose(at.set(end.x - mouth.x, end.y - mouth.y, end.z - mouth.z), turn, size.setScalar(share < 1 ? scale * 0.8 : scale)));
 			shaft.instanceMatrix.needsUpdate = tip.instanceMatrix.needsUpdate = true;
 		}
 	};

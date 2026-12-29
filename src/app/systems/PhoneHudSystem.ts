@@ -5,7 +5,9 @@ import ControlsSystem from "./ControlsSystem";
 import Menu from "../menu/menuState";
 import {isHudHidden} from "../firstVersion";
 import getActionDock from "../world/story/ActionDock";
-import {getOwnPlace, NearWidth, Pedal, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
+import {getOwnPlace, NearWidth, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
+import {DrivePad} from "../../lib/drivepad/drivepad";
+import padStyles from '../../lib/drivepad/drivepad.scss';
 import styles from '../world/story/PhoneHud.scss';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
@@ -18,24 +20,23 @@ const icon = (path: string): string => (
 );
 const Icons = {
 	view: icon('<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>'),
-	more: icon('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>'),
-	left: icon('<path d="M15 5l-8 7 8 7z" fill="currentColor"/>'),
-	right: icon('<path d="M9 5l8 7-8 7z" fill="currentColor"/>'),
-	gas: icon('<path d="M6 12l6-6 6 6M6 18l6-6 6 6"/>'),
-	brake: icon('<path d="M8 6v12M16 6v12" stroke-width="4"/>')
+	more: icon('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>')
 };
 
 /**
- * The screen of a phone held sideways (#573): the left thumb walks, the right one fires. The buttons of what one can do
+ * The screen of a phone held sideways (#573): the left thumb walks, the right one fires; in a car
+ * the left one steers and the right one works the pedals (#840). The buttons of what one can do
  * stay the dock's; here they are only given their places. A computer has none of this
  */
 export default class PhoneHudSystem extends System {
 	private readonly root = document.createElement('div');
-	private readonly pedals: Pedals = new Pedals();
+	private pad: DrivePad = null;
+	private readonly bar = document.createElement('div');
+	/** Metres driven since getting in */
+	private driven: number = 0;
 	private speed: number = 0;
 	private isMoreOpen: boolean = false;
 	private isOn: boolean = false;
-	private readonly pedalButtons: Record<Pedal, HTMLButtonElement> = {gas: null, brake: null};
 
 	public postInit(): void {
 		if (!isHudHidden) {
@@ -50,22 +51,19 @@ export default class PhoneHudSystem extends System {
 		this.create('view', '換視角', {up: () => controls.toggleThirdPerson()});
 		this.create('more', '更多', {up: () => this.openMore(!this.isMoreOpen)});
 
-		for (const side of ['left', 'right'] as const) {
-			this.create(side, side === 'left' ? '左轉' : '右轉', {
-				down: () => this.pedals.pressSteer(side, true), up: () => this.pedals.pressSteer(side, false)
-			}, side);
+		this.pad = new DrivePad({root: this.root, press: Partmoor.press, speed: () => this.speed, styles: padStyles});
+		for (const name of ['wheel', 'gas', 'brake'] as const) {
+			this.pad[name].classList.add(styles.spot, styles.pad);
+			PhoneHudSystem.place(this.pad[name], name);
 		}
 
-		for (const pedal of ['gas', 'brake'] as const) {
-			this.pedalButtons[pedal] = this.create(pedal, pedal === 'gas' ? '油門' : '煞車', {
-				down: () => this.pedals.press(pedal, this.speed),
-				move: x => this.slide(pedal, x),
-				up: () => this.pedals.lift(pedal)
-			}, pedal);
-		}
+		// speed, how far, how the car is: what the game has of it
+		this.bar.className = styles.bar;
+		this.bar.dataset.phone = 'bar';
+		this.root.append(this.bar);
 
 		// nobody hears a finger lifted from a page that is not in front: the car would go on by itself
-		const release = (): void => this.pedals.release();
+		const release = (): void => this.pad.release();
 		window.addEventListener('blur', release);
 		document.addEventListener('visibilitychange', release);
 
@@ -94,14 +92,7 @@ export default class PhoneHudSystem extends System {
 		}
 	}
 
-	/** The thumb goes from one pedal to the other without being lifted (#613) */
-	private slide(finger: Pedal, x: number): void {
-		const {gas, brake} = this.pedalButtons;
-
-		this.pedals.slide(finger, x, gas.getBoundingClientRect(), brake.getBoundingClientRect(), this.speed);
-	}
-
-	private create(name: keyof typeof Icons, label: string, on: {down?: () => void; move?: (x: number) => void; up?: () => void}, spot?: PhoneButton): HTMLButtonElement {
+	private create(name: keyof typeof Icons, label: string, on: {down?: () => void; up?: () => void}, spot?: PhoneButton): HTMLButtonElement {
 		const button = document.createElement('button');
 		button.innerHTML = Icons[name];
 		button.dataset.phone = name;
@@ -113,7 +104,7 @@ export default class PhoneHudSystem extends System {
 		}
 
 		// not `click`: phones send none for a second finger
-		Partmoor.press(button, {down: () => on.down?.(), move: (dx, dy, {x}) => on.move?.(x), up: () => on.up?.()});
+		Partmoor.press(button, {down: () => on.down?.(), up: () => on.up?.()});
 		this.root.append(button);
 
 		return button;
@@ -140,19 +131,20 @@ export default class PhoneHudSystem extends System {
 		}
 
 		if (!isWalking) {
-			this.pedals.release();
+			this.pad?.release();
 		}
 
 		if (ride) {
 			this.speed = ride.state.speed;
-			controls.setPads(this.pedals.step(deltaTime || 0, this.speed));
+			const seconds = deltaTime || 0;
+			// state.speed is metres per second
+			this.driven += Math.abs(this.speed) * seconds;
+			controls.setPads(this.pad.step(this.speed, padStyles.pressed));
+			this.showBar(!!ride.isStalled);
 		} else {
-			this.pedals.release();
+			this.driven = 0;
+			this.pad?.release();
 			controls.setPads(null);
-		}
-
-		for (const pedal of ['gas', 'brake'] as const) {
-			this.pedalButtons[pedal]?.classList.toggle(styles.on, this.pedals.isHeld(pedal));
 		}
 
 		if (!isWalking) {
@@ -171,6 +163,16 @@ export default class PhoneHudSystem extends System {
 			const own = getOwnPlace(key, isDead);
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
+		}
+	}
+
+	private showBar(isStalled: boolean): void {
+		const far = this.driven < 1000 ? `${Math.round(this.driven)} m` : `${(this.driven / 1000).toFixed(1)} km`;
+		const html = `<b>${Math.round(Math.abs(this.speed) * 3.6)}</b><small>km/h</small><span>里程 ${far}</span>` +
+			(isStalled ? '<em>泡水熄火</em>' : '<span>車況正常</span>');
+
+		if (this.bar.innerHTML !== html) {
+			this.bar.innerHTML = html;
 		}
 	}
 }

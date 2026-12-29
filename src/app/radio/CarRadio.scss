@@ -35,3 +35,8 @@
 :global(html.phone-hud) .title {
 	max-width: calc(100vw - 390px);
 }
+
+// under the car's top row (#840)
+:global(html.phone-hud body.riding) .title {
+	top: calc(50px + env(safe-area-inset-top));
+}

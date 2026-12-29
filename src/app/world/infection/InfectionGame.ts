@@ -276,7 +276,7 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
-		this.first = new FirstBite(this.place, this.hud, !saved && !this.place.biteRival);
+		this.first = new FirstBite(this.place, this.hud, saved, Boolean(this.place.biteRival));
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
 		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
@@ -447,9 +447,9 @@ export default class InfectionGame {
 
 		if (this.age >= HousesFirst && !game.isOver) {
 			this.parkVehicles(x, z, world);
-			this.first.settle(this.near, {x, z}, world, this.looks);
 			// nobody is set out at the other end of a jump until the player stands there
 			if (!this.body.isGoing()) {
+				this.first.settle(this.near, game, hunter, world, this.looks, isRiding ? 0 : seconds);
 				this.near.update({x, z}, world, seconds);
 			}
 
@@ -529,7 +529,7 @@ export default class InfectionGame {
 		}, this.result, seconds, this.isCustom);
 		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
 
-		this.first.update(game, hunter, scale, seconds, this.age >= HousesFirst);
+		this.first.update(game, hunter, world, seconds, this.age >= HousesFirst);
 
 		if (this.map.isOpen) {
 			this.map.draw(this.near.count(), {x, z}, count);
@@ -550,8 +550,8 @@ export default class InfectionGame {
 		}
 
 		// teeth or tongue: the first of all is the player's to shout about (#860)
-		if (isMine && this.first && People - countLive(this.island) - this.game.humans.length === 1) {
-			this.first.blood(controls);
+		if (isMine && this.first && (this.first.isFirst || People - countLive(this.island) - this.game.humans.length === 1)) {
+			this.first.blood(controls, this.game);
 		}
 
 		if (isMine) {

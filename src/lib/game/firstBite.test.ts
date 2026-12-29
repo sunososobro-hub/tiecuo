@@ -1,6 +1,6 @@
-import {coachStep, createPuffs} from "./firstBite";
+import {Bitten, coachStep, createPuffs, hasBitten, Skipped} from "./firstBite";
 import {
-	bite, createHuman, createInfection, fleeSpeed, Human, Hunter, InfectionWorld, isPanting, isStaggering, Rules, updateInfection
+	bite, createHuman, createInfection, createTurned, fleeSpeed, Human, Hunter, InfectionWorld, isPanting, isStaggering, Rules, updateInfection
 } from "./infection";
 import {Tuning} from "./tuning";
 
@@ -45,7 +45,7 @@ function chase(human: Human, seconds: number, stopAt: number = 0): {bitten: numb
 }
 
 test('one thing at a time: walk, come near, bite', () => {
-	expect([14, 5, 1.5].map(coachStep)).toEqual(['walk', 'near', 'bite']);
+	expect([coachStep(14, false), coachStep(5, false), coachStep(1.5, true)]).toEqual(['walk', 'near', 'bite']);
 });
 
 test('the easy one is bitten well within half a minute', () => {
@@ -86,4 +86,49 @@ test('one chased long staggers, bends over to pant, and is run down', () => {
 test('the words take turns', () => {
 	const next = createPuffs();
 	expect(new Set([next(), next(), next(), next()]).size).toBe(4);
+});
+
+test('new to it is who has never bitten, not whose game is a new one (#918)', () => {
+	const none = {mine: 0, dead: [0, 0]};
+	expect(hasBitten(null, null, null)).toBe(false);
+	expect(hasBitten(null, null, none)).toBe(false);
+	expect(hasBitten(Skipped, null, none)).toBe(false);
+	expect(hasBitten(Bitten, null, null)).toBe(true);
+	expect(hasBitten(null, '700', null)).toBe(true);
+	expect(hasBitten(null, null, {mine: 3, dead: [0, 3]})).toBe(true);
+	// kept from before the count of one's own
+	expect(hasBitten(null, null, {dead: [0, 3]})).toBe(true);
+});
+
+test('the teeth reach farther for the very first bite, and only then', () => {
+	const at = (first: boolean, x: number, z: number): boolean => {
+		const game = Object.assign(createInfection({x: 0, z: 0}), {first});
+		game.humans.push(one({x, z}));
+
+		return bite(game, {x: 0, z: 0, yaw: 0, speed: 0}, open, random) !== null;
+	};
+	expect([at(true, 2.8, 0), at(false, 2.8, 0)]).toEqual([true, false]);
+	expect([at(true, -1.7, 0), at(false, -1.7, 0)]).toEqual([true, false]);
+	expect(at(true, 3.2, 0)).toBe(false);
+});
+
+test('before the first bite the others of the dead neither bite nor go for the easy one', () => {
+	for (const first of [true, false]) {
+		const game = Object.assign(createInfection({x: 0, z: 0}), {first, total: 2});
+		game.humans.push(one({easy: true}));
+		game.turned.push(createTurned({x: 14, z: 6}, 0, Math.PI, 0, random));
+		let nearest = Infinity;
+
+		for (let t = 0; t < 8; t += 0.05) {
+			updateInfection(game, {x: 0, z: 0, yaw: 0, speed: 0}, open, 0.05, random);
+			nearest = Math.min(nearest, ...game.humans.map(human => Math.hypot(human.x - game.turned[0].x, human.z - game.turned[0].z)));
+		}
+
+		expect(game.humans.length).toBe(first ? 1 : 0);
+
+		if (first) {
+			expect(game.humans[0].mood).toBe('calm');
+			expect(game.turned[0].goal?.run).toBeFalsy();
+		}
+	}
 });

@@ -1,5 +1,5 @@
 import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
-import {bite, findNearest, Rules} from "../../../lib/game/infection";
+import {bite, biteReach, findNearest} from "../../../lib/game/infection";
 
 /** The player's teeth: whoever is near enough comes before a door or a window */
 export default class Bite implements InfectionPart {
@@ -27,6 +27,6 @@ export default class Bite implements InfectionPart {
 	public label({game, hunter: {x, z}, world}: InfectionStep): string | null {
 		const prey = findNearest(game, {x, z});
 
-		return prey && Math.hypot(prey.x - x, prey.z - z) < Rules.bite * world.scale ? '咬' : null;
+		return prey && Math.hypot(prey.x - x, prey.z - z) < biteReach(game) * world.scale ? '咬' : null;
 	}
 }

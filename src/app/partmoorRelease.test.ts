@@ -88,3 +88,11 @@ test('all map side-effect imports are preloaded before the app evaluates', () =>
 	});
 	expect([...new Set([...scan('src/app'), ...scan('src/lib')])].filter(file => !preload.has(file))).toEqual([]);
 });
+
+test('an old release without alpine APIs cannot replace the vendored ground part', () => {
+	const fallback: PartmoorBundle = {parts: {ground: 'new'}, groundAlpine: (): number => 1, groundAlpineShare: (): number => 1};
+	const outdated: PartmoorBundle = {parts: {ground: 'old'}, groundNodes: (): number => 1};
+
+	expect(complete(fallback, outdated)).toBe(false);
+	expect(complete(fallback, {...fallback, parts: {ground: 'new'}})).toBe(true);
+});

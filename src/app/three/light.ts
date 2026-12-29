@@ -13,6 +13,7 @@ import type {Outdoor} from "~/app/three/outdoor";
 import createLightTable, {LightTable} from "~/app/three/lightTable";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
+import withNightDepth from "~/app/three/nightDepth";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
@@ -53,6 +54,8 @@ export default class MapLight {
 	private hasGlare: boolean = true;
 
 	private readonly finish: any;
+	/** 0 by day, 1 in the dark */
+	private readonly night: {value: number};
 
 	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
 		this.table = createLightTable(OUTDOOR_KEYS);
@@ -65,7 +68,9 @@ export default class MapLight {
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;
-		scene.fogNode = this.outdoor.airNode;
+		const depth = withNightDepth(this.outdoor);
+		this.night = depth.night;
+		scene.fogNode = depth.node;
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;
@@ -148,6 +153,7 @@ export default class MapLight {
 			fillPower: Tuning.light.fill
 		});
 
+		this.night.value = THREE.MathUtils.smoothstep(-sunHeight, -2, 8);
 		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
 
 		// the usual values of the moment, times what the config asks for

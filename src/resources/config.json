@@ -263,11 +263,7 @@
 		"scooter_fallen",
 		"scooter_burnt",
 		"sedan_wrecked",
-		"litter_bricks",
-		"litter_glass",
-		"litter_paper",
 		"dumpster",
-		"trash_bags",
 		"sign_fallen",
 		"pole_fallen",
 		"footbridge",
@@ -449,6 +445,7 @@
 		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"}
 	},
 	"assets": {
+		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric2Diffuse": {"file": "base/textures/roof/generic2_c.webp", "zh": "一般二屋頂・顏色", "group": "貼圖", "sub": "屋頂"},

@@ -1414,7 +1414,8 @@ export default class ThreeRenderSystem extends System {
 		const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2;
 		const isStretched = structure === InstanceStructure.Advanced;
 		// wires have three scales and no shadow
-		const smallest = isStretched ? 0 : this.quality.level.smallestThing;
+		const own = object instanceof GenericInstancedObject ? object.smallestSeen : 0;
+		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
 			const {instances, counts} = thinOut(object.instances, stride, radius, eye, smallest, this.getShadowReaches());

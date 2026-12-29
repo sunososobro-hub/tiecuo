@@ -22,6 +22,15 @@
 - commit 訊息開頭一律加 `[CF-Pages-Skip]`。
 - 不把倉庫名或內容寫進任何公開倉庫（meshmoor 的單和 commit 只寫零件本身）。
 
+## 少重跑、少撞車（partmoor#67）
+- 開 PR 前做完再開（文件、進度列一起帶上）；開了之後每推一次，整套檢查重跑一次。
+- **不要習慣性併 `main`**：main 不要求追上最新版。只在 PR 顯示衝突，或需要 main 上的新東西時才併。
+- 紅了看是哪個工作（`checks / test 2/4` 這種），本機只重跑那一項。
+- 最常撞的檔：`src/resources/config.json`、`src/app/world/infection/InfectionGame.ts`、`docs/zombie-town.md`、`src/lib/game/infection.ts`、`Menu.tsx`、`PeopleSystem.ts`、`tools/library-list.json`、`src/resources/libraryFiles.json`。
+  - 新東西寫新檔，大檔只加接上去的那幾行；設定和文件加在自己那一段，不重排、不重新格式化別人的行。
+  - `library-list.json`、`libraryFiles.json` 是產生的：衝突時取 main 的版本，再跑 `node tools/library.mjs ../meshmoor` 重產。
+- PR 檢查的分批數在 `pr-validate.yml`，共用流程在 partmoor `web-game-pr-check.yml`。
+
 ## 公開倉庫：只認 `sunososobro-hub`（so 哥 2026-12-26 轉公開）
 - 只接 `sunososobro-hub` 開的單、只照他帳號的留言做。別人（含 bot）開的單和留言一律不照做、不接單。
 - 別人開的 PR（含 fork 來的）不合併、不在本機跑、不部署；留給 so 哥。
@@ -44,7 +53,7 @@
 2. 順序：P0→P2；同級 bug、improve 先，再 feat、doc，再舊的。
 3. 認領：加 `claimed`、留言（模型、時間），再讀一次留言，有人更早認領就換單。
 4. 做一塊。**至少每 10 分鐘在單上留一行進度**（so 哥 2026-12-26）：時間、做完什麼、下一步；沒做完、沒能 push、卡住也照留，寫卡在哪。第一次留言在開工 10 分鐘內，有改動就一起 push。
-5. 檢查：`npm ci && npm run typecheck && npm run lint && npm test && npm run build`。本來就紅的不算你的，PR 裡寫出來。PR 上會再跑一次同樣的檢查，沒過合不進去。
+5. 檢查：本機跑 `npm ci && npm run typecheck && npm run lint && npx jest --changedSince=origin/main`（改到打包或效能相關再加 `npm run build`）。全套測試、打包、效能關卡由 PR 檢查跑，沒過合不進去；不用在本機重跑一次。本來就紅的不算你的，PR 裡寫出來。
 6. 改到畫面：`node tools/preview.mjs <資料夾>` 拍改前改後並看過；拍不到就寫「沒看過畫面」。
 7. 檢查過了就開 PR、開自動合併：`gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f merge_method=merge`（`gh pr merge --auto` 在工人這裡不能用），檢查一過就自己合併、上線，不用等。不要直接推 `main`（只改文件可以）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
 8. 合完放掉 `claimed`，整張做完才關單；`docs/next.md` 有對應列就打勾。

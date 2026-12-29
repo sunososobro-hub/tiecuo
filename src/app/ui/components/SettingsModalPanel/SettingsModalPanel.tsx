@@ -13,6 +13,7 @@ import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
 import sideways from "~/app/sideways/sideways";
+import ReportSetting from "~/app/ui/components/SettingsModalPanel/ReportSetting";
 import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
@@ -86,6 +87,9 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 				</ModalCategory>
+				<ModalCategory label={'回報問題'}>
+					<ReportSetting/>
+				</ModalCategory>
 				<ModalCategory label={'關於'}>
 					{/* the home page has no credit line of its own (#532): it is here */}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
@@ -97,6 +101,9 @@ const SettingsModalPanel: React.FC<{
 					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
 					</p>}
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						隱私：遊戲不會自己傳紀錄。按「回報問題」才送出列出的欄位和你打的那句話，不公開、不存 IP，保存 60 天後刪除。
+					</p>
 				</ModalCategory>
 				<ModalButtonRow
 					labels={['恢復預設值']}

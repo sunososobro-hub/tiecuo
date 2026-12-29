@@ -195,6 +195,8 @@
 | `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 | `compact_smg` | 衝鋒槍（#581） | `styles/modern/realistic/weapons/compact_smg.glb` |
 | `pistol_casing` | 開槍跳出來的彈殼（#581） | `styles/modern/realistic/weapons/pistol_casing.glb` |
+| `zombie_tongue` | 當殭屍吐的長舌（#788） | `styles/modern/realistic/weapons/zombie_tongue.glb` |
+| `zombie_tongue_tip` | 舌尖（#788） | `styles/modern/realistic/weapons/zombie_tongue_tip.glb` |
 
 ## 家具（附備份的）（24）
 

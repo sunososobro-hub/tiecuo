@@ -54,7 +54,9 @@ export interface Human extends Point {
 	/** Metres a second it really moved lately: against a wall this falls */
 	pace: number;
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out';
+	held?: 'hidden' | 'out' | 'tongue';
+	/** Height of the feet while dragged by the tongue (#788) */
+	y?: number;
 	/** Who screamed since last asked, for the sound */
 	cried?: boolean;
 }
@@ -441,7 +443,7 @@ export const createTurned = (at: Point, look: number, heading: number, rising: n
 });
 
 /** Bitten: off the list of the living, and up again as one of the dead */
-function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
+export function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
 	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
 	game.turned.push(turned);

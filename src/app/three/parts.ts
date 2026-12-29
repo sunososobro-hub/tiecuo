@@ -5,6 +5,7 @@ import createPeople from "~/app/three/people";
 import createBlood from "~/app/three/blood";
 import createDriveEffects from "~/app/three/driveEffects";
 import createGlass from "~/app/three/glass";
+import createTongue from "~/app/three/tongue";
 import createTiltedScooters from "~/app/three/tiltedScooters";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
@@ -109,6 +110,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createSnow,
 	createDriveEffects,
 	createGlass,
+	createTongue,
 	// last: it bends all that was drawn before
 	createBodycam
 ];

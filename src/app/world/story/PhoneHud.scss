@@ -138,8 +138,9 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
-	// pushing them off (#743)
-	button[data-place='push'] {
+	// pushing them off (#743), and the tongue (#788)
+	button[data-place='push'],
+	button[data-place='tongue'] {
 		@include spot;
 		@include glass;
 		padding: 0;

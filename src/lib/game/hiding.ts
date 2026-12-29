@@ -146,7 +146,8 @@ export function updateHiding(
 		const {human, spot} = hider;
 
 		// bitten meanwhile
-		if (!game.humans.includes(human)) {
+		// or taken by the tongue (#788)
+		if (!game.humans.includes(human) || human.held === 'tongue') {
 			hiding.hiders.splice(i, 1);
 			continue;
 		}

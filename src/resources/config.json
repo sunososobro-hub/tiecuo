@@ -256,6 +256,8 @@
 		"scooter_fallen": "styles/modern/realistic/vehicles/wrecks/scooter_fallen.glb",
 		"scooter_burnt": "styles/modern/realistic/vehicles/wrecks/scooter_burnt.glb",
 		"sedan_wrecked": "styles/modern/realistic/vehicles/wrecks/sedan_wrecked.glb",
+		"bollard": "styles/modern/realistic/street/bollard.glb",
+		"tyreFender": "styles/modern/realistic/street/tyre_fender.glb",
 		"litter_bricks": "styles/modern/realistic/street/litter_bricks.glb",
 		"litter_glass": "styles/modern/realistic/street/litter_glass.glb",
 		"litter_paper": "styles/modern/realistic/street/litter_paper.glb",

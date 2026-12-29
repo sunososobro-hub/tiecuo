@@ -1,14 +1,15 @@
 import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
-import type ControlsSystem from "~/app/systems/ControlsSystem";
-import type {Human, Infection, InfectionWorld, Turned} from "../../../lib/game/infection";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
+import type {Human} from "../../../lib/game/infection";
+import {BitePause} from "../../../lib/game/dead";
 import {createLeap, findPrey, startLeap, stopLeap, updateLeap} from "../../../lib/game/leap";
 
 /** 估：how far the view goes down on to whom one holds, radians */
 const Down = 0.7;
 
 /** The leap of the one who plays the dead (#858): the button, the jump itself, the view and how both are drawn */
-export default class LeapView {
+export default class LeapView implements InfectionPart {
 	private readonly leaping = createLeap();
 	private wants: boolean = false;
 	/** How far the view is down for it, radians: given back at the end */
@@ -17,20 +18,24 @@ export default class LeapView {
 	/** The leap is seen through one's own eyes: the view from behind comes back after */
 	private wasBehind: boolean = false;
 
-	public constructor(private readonly controls: ControlsSystem) {
+	private readonly controls: InfectionKit['place']['controls'];
+
+	public constructor(private readonly kit: InfectionKit) {
+		this.controls = kit.place.controls;
+		kit.body.isLeaping = (): boolean => this.isBusy;
 	}
 
 	/** In the air or on somebody: no walking and no biting of its own */
-	public get isBusy(): boolean {
+	private get isBusy(): boolean {
 		return this.leaping.phase !== 'idle';
 	}
 
-	public get isPinning(): boolean {
+	private get isPinning(): boolean {
 		return this.leaping.phase === 'pin';
 	}
 
-	/** One step; whoever was turned in it */
-	public update(game: Infection, world: InfectionWorld, isFree: boolean, seconds: number): Turned | null {
+	public act({game, world, seconds, isRiding}: InfectionStep): void {
+		const isFree = !game.isOver && !isRiding && this.kit.body.isOnFoot();
 		const {controls, leaping: leap} = this;
 		const {x, z} = controls.personPosition;
 		const feet = controls.feetHeight;
@@ -86,7 +91,10 @@ export default class LeapView {
 			this.wants = true;
 		});
 
-		return step?.turned ?? null;
+		if (step?.turned) {
+			this.kit.me.wait = BitePause;
+			this.kit.struck(step.turned, world.scale, true, false);
+		}
 	}
 
 	/** Behind the shoulder again, once it is over */
@@ -113,8 +121,8 @@ export default class LeapView {
 	}
 
 	/** Draws whom one holds down, on the back; false for anybody else */
-	public draw(cast: Cast, human: Human, y: number, scale: number): boolean {
-		if (human.held !== 'down') {
+	public drawHuman(cast: Cast, human: Human, y: number | null, scale: number): boolean {
+		if (y === null || human.held !== 'down') {
 			return false;
 		}
 

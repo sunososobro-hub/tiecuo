@@ -1,10 +1,9 @@
 import getActionDock from "../story/ActionDock";
 import {Curtain, dropCurtain} from "../../ui/infection/Curtain";
-import type ControlsSystem from "~/app/systems/ControlsSystem";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import MathUtils from "~/lib/math/MathUtils";
 import {alarm, Infection, InfectionWorld} from "../../../lib/game/infection";
 import {findCell, getCentre} from "../../../lib/game/island";
-import type {Lane} from "../../../lib/game/traffic";
 import {Tuning} from "../../../lib/game/tuning";
 import {landFar, Point, Rest, roadPoints, stageChase, towards, WarpTarget, pickTarget} from "../../../lib/game/warp";
 import type Near from "./near";
@@ -29,7 +28,7 @@ const toPoint = (cell: number): Point => {
 };
 
 /** The button that takes the player to where the chase is (#849): the rules are in `lib/game/warp` */
-export default class Warp {
+export default class Warp implements InfectionPart {
 	private readonly rest = new Rest();
 	/** On the way, behind the curtain: first the map there has to load, then everybody is set out */
 	private going: {
@@ -45,18 +44,12 @@ export default class Warp {
 	private timer: ReturnType<typeof setTimeout> = null;
 	private wants: boolean = false;
 	/** With nobody chasing: whom the arrow leads to until one is near, or null */
-	public lead: Point | null = null;
+	private lead: Point | null = null;
+	private readonly controls: InfectionKit['place']['controls'];
 
-	public constructor(
-		private readonly controls: ControlsSystem,
-		private readonly getLanes: () => readonly Lane[],
-		private readonly say: (text: string, seconds: number) => void,
-		private readonly isMapBuilt: () => boolean = (): boolean => true
-	) {
-	}
-
-	public get isGoing(): boolean {
-		return this.going !== null;
+	public constructor(private readonly kit: InfectionKit) {
+		this.controls = kit.place.controls;
+		Object.assign(kit.body, {isGoing: () => this.going !== null, lead: () => this.lead});
 	}
 
 	/** The player's teeth found somebody */
@@ -110,7 +103,7 @@ export default class Warp {
 		this.going = null;
 
 		if (reason) {
-			this.say(reason, 5);
+			this.kit.say(reason, 5);
 		}
 	}
 
@@ -153,14 +146,14 @@ export default class Warp {
 
 		going.there = true;
 		going.waited += seconds;
-		going.built += this.isMapBuilt() ? seconds : 0;
+		going.built += (this.kit.place.isMapBuilt?.() ?? true) ? seconds : 0;
 
 		// nobody is set out before the street can be seen: they would run off behind the curtain
 		if (going.waited < HousesFirst || going.built < Settle && going.waited < GiveUp) {
 			return;
 		}
 
-		const roads = roadPoints(this.getLanes(), scale);
+		const roads = roadPoints(this.kit.place.getLanes(), scale);
 		const stage = target.isChase ? stageChase(me, roads, world) : null;
 		const land = target.isChase ? stage?.land : landFar(me, target.at, roads, world);
 
@@ -179,7 +172,7 @@ export default class Warp {
 			near.stage(target.cell, stage.prey, stage.chaser);
 			// it runs at once, from the one behind it
 			alarm(game, stage.chaser, scale);
-			this.say('同伴在追！上去咬住他', 4);
+			this.kit.say('同伴在追！上去咬住他', 4);
 		}
 
 		// none of the living is set out right where one came down
@@ -188,11 +181,11 @@ export default class Warp {
 		if (!stage && !target.isChase) {
 			near.quiet = {x: from.x, z: from.z, radius: Tuning.game.jumpNear * scale};
 			this.lead = target.at;
-			this.say('沒有人在追。活人在前面，順著箭頭找', 5);
+			this.kit.say('沒有人在追。活人在前面，順著箭頭找', 5);
 		}
 
 		if (target.isChase && !stage) {
-			this.say('那裡擺不開，追逐沒接上。附近找找', 5);
+			this.kit.say('那裡擺不開，追逐沒接上。附近找找', 5);
 		}
 
 		const way = Math.atan2(look.z - from.z, look.x - from.x) - this.controls.walkYaw;
@@ -201,15 +194,19 @@ export default class Warp {
 	}
 
 	/** The player is taken elsewhere some other way (#904) */
-	public cancel(): void {
+	public leave(): void {
 		this.finish();
 		this.lead = null;
 	}
 
 	/** One step while the player is on foot in the game */
-	public update(
-		game: Infection, near: Near, me: Point, world: InfectionWorld, seconds: number, isUsable: boolean
-	): void {
+	public update({game, near, hunter: me, world, seconds, isRiding, isReady}: InfectionStep): void {
+		if (!isReady) {
+			return;
+		}
+
+		const {body} = this.kit;
+		const isUsable = !game.isOver && !isRiding && body.isOnFoot() && !body.isLeaping();
 		this.rest.pass(seconds);
 
 		// there, or gone off elsewhere: the usual nose again, and people appear as usual
@@ -230,7 +227,7 @@ export default class Warp {
 			this.jump(game, near, me, world.scale);
 		} else if (this.wants && isUsable) {
 			// on a computer the button is not on screen (#796): the key says why nothing happens
-			this.say(`冷卻中，還要 ${Math.ceil(this.rest.left)} 秒`, 2);
+			this.kit.say(`冷卻中，還要 ${Math.ceil(this.rest.left)} 秒`, 2);
 		}
 
 		this.wants = false;

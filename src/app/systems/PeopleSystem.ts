@@ -705,7 +705,9 @@ export default class PeopleSystem extends System {
 					findSpots: () => this.findHidingSpots(),
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
 					project: (px, py, pz): {x: number; y: number} | null => {
-						const at = Vec3.project(new Vec3(px, py, pz), this.systemManager.getSystem(SceneSystem).objects.camera);
+						const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
+						// the scene is moved so that the camera stays near the middle
+						const at = Vec3.project(new Vec3(px + wrapper.position.x, py, pz + wrapper.position.z), camera);
 
 						return at.z > 1 ? null : {x: (at.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - at.y * 0.5) * window.innerHeight};
 					}

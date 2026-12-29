@@ -121,10 +121,13 @@ export default class FirstBite {
 	private pant(game: Infection, me: Hunter, scale: number, seconds: number): void {
 		const words: {x: number; y: number; text: string}[] = [];
 
-		for (const human of game.humans) {
+		const far = (one: Human): number => Math.hypot(one.x - me.x, one.z - me.z);
+
+		// the nearest are read first
+		for (const human of [...game.humans].sort((a, b) => far(a) - far(b))) {
 			const isStanding = isPanting(human);
 
-			if (human.held || !(isStanding || isStaggering(human)) || Math.hypot(human.x - me.x, human.z - me.z) > PantReach * scale) {
+			if (human.held || !(isStanding || isStaggering(human)) || far(human) > PantReach * scale) {
 				this.puffs.delete(human);
 				continue;
 			}
@@ -139,10 +142,13 @@ export default class FirstBite {
 			}
 
 			const ground = this.place.getHeight(human.x, human.z);
-			const at = ground === null || words.length >= MostPuffs ? null :
-				this.place.project(human.x, ground + (EyeLine + 0.55) * scale, human.z);
+			// bent over, the head is lower
+			const high = isStanding ? EyeLine + 0.15 : EyeLine + 0.35;
+			const at = ground === null || words.length >= MostPuffs ? null : this.place.project(human.x, ground + high * scale, human.z);
 
-			if (at) {
+			// on the screen, and not over another one's words
+			if (at && at.x > 60 && at.x < window.innerWidth - 60 && at.y > 0 && at.y < window.innerHeight &&
+				words.every(other => Math.abs(other.x - at.x) > 150 || Math.abs(other.y - at.y) > 30)) {
 				words.push({...at, text: puff.text});
 			}
 		}

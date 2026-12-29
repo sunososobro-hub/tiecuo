@@ -41,6 +41,8 @@ const MaxTimeStep = 0.1;
 /** Milliseconds in each frame to open the houses around: a tenth of a slow one, up to the most (#711) */
 const OpenTime = 4;
 const OpenTimeMost = 8;
+/** And for the ground ahead: what stands on the next tile */
+const PrepareTime = 2;
 /** While nobody walks yet: landing, or behind the cover */
 const LandingTime = 16;
 const NearPlane = 2;
@@ -1405,6 +1407,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.isFootfall = false;
+
+		if (this.walkState === 'walking') {
+			this.collision.prepareNear(this.camera.position.x, this.camera.position.z, PrepareTime);
+		}
 
 		if (this.ride) {
 			this.stickRing.update(this.stickTouch, false);

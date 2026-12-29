@@ -49,3 +49,21 @@ it('finds the walls and ceilings that push and getHeadroom find', async () => {
 
 	expect(Math.min(counts.blocked, counts.free, counts.covered)).toBeGreaterThan(300);
 });
+
+it('knows the walls of a tile ahead a step at a time, and at once where somebody stands', async () => {
+	const [ahead, here] = [await buildTown(0.4, 0.02, 5, true, false), await buildTown(0.4, 0.02, 5, true, false)];
+	const roofs = ({collision, tile}: typeof ahead): (number | null)[] => Array.from({length: 400}, (_, i) => (
+		collision.getRoofHeight(tile.position.x + 200 + i % 20 * 8, tile.position.z + 200 + Math.floor(i / 20) * 8)
+	));
+	const grids = (ahead.collision as unknown as {grids: WeakMap<object, unknown>}).grids;
+	let calls = 0;
+
+	for (; !grids.has(ahead.tile) && calls < 1000; calls++) {
+		ahead.collision.prepareNear(ahead.tile.position.x - 100, ahead.tile.position.z + 300, 0);
+	}
+
+	expect(calls).toBeGreaterThan(1);
+	expect(calls).toBeLessThan(1000);
+	expect(roofs(ahead)).toEqual(roofs(here));
+	expect(roofs(here).some(height => height !== null)).toBe(true);
+});

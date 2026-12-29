@@ -17,7 +17,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
-import CollisionGrid, {Roof, toCell, Wall} from "./collisionGrid";
+import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -66,6 +66,8 @@ const CeilingAbove = 1.8;
 const ShutterHeadroom = 2.3;
 /** From the small door to the far end of its shutter and an arm's length on, with room to spare */
 const HandleSearch = 8;
+/** What stands on a tile has to be known once somebody is this near to it, in meters. Before that it may still be worked out */
+const GridReach = 60;
 /** So many corners of a tile are looked at in one step */
 const CornersAtOnce = 6144;
 
@@ -406,6 +408,7 @@ export default class WalkCollision {
 	private readonly opened: WeakMap<CollisionTile, Map<OpenedBuilding, number | string>> = new WeakMap();
 
 	private opening: Opening = null;
+	private preparing: Opening = null;
 
 	/** Townhouses made of parts that have their room already or are getting it, by `getHouseKey` */
 	private readonly rooms: WeakMap<CollisionTile, Set<string>> = new WeakMap();
@@ -522,6 +525,58 @@ export default class WalkCollision {
 		return nearest;
 	}
 
+	/** How far the point is from the square of the tile */
+	private getDistanceTo({position}: CollisionTile, x: number, z: number): number {
+		return Math.hypot(
+			Math.max(0, position.x - x, x - position.x - this.tileSize), Math.max(0, position.z - z, z - position.z - this.tileSize)
+		);
+	}
+
+	/**
+	 * Works out what stands on the tiles that somebody comes near to, before anybody bumps into it. In one go it took a
+	 * phone 40 ms, each time that the map grew (#711)
+	 * @param ms to work at it in this call
+	 */
+	public prepareNear(x: number, z: number, ms: number): void {
+		const until = performance.now() + ms;
+
+		do {
+			if (!this.preparing) {
+				const [tile] = Array.from(this.getTiles())
+					.filter(o => o.addInterior && o.extrudedMesh && !this.grids.has(o) && this.getDistanceTo(o, x, z) <= this.tileSize / 2)
+					.sort((a, b) => this.getDistanceTo(a, x, z) - this.getDistanceTo(b, x, z));
+
+				if (!tile) {
+					return;
+				}
+
+				this.preparing = {tile, steps: this.prepareGrid(tile)};
+			}
+
+			if (this.preparing.steps.next().done) {
+				this.preparing = null;
+			}
+		} while (performance.now() < until);
+	}
+
+	private *prepareGrid(tile: CollisionTile): Generator<void> {
+		const {positions} = tile.extrudedMesh;
+		let left = CornersAtOnce;
+
+		for (const [start, size] of tile.buildingOffsetMap?.values() ?? []) {
+			getChunkBoxes(positions, start, start + size);
+			left -= size;
+
+			if (left < 0) {
+				left = CornersAtOnce;
+				yield;
+			}
+		}
+
+		yield;
+		this.getGrid(tile);
+	}
+
 	private getGrid(tile: CollisionTile): CollisionGrid {
 		let grid = this.grids.get(tile);
 
@@ -608,6 +663,11 @@ export default class WalkCollision {
 
 			// Big buildings stick out of their tile
 			if (localX < -margin || localZ < -margin || localX > this.tileSize + margin || localZ > this.tileSize + margin) {
+				continue;
+			}
+
+			// nothing of it is in the way here yet, and it is being worked out (`prepareNear`)
+			if (tile.addInterior && !this.grids.has(tile) && this.getDistanceTo(tile, x, z) > GridReach) {
 				continue;
 			}
 

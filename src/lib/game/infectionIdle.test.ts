@@ -1,5 +1,5 @@
 // The turned with nobody left round about (#820): a minute without pictures, nobody stands about
-import {createInfection, createTurned, Hunter, Infection, InfectionWorld, Rules, updateInfection} from "./infection";
+import {createHuman, createInfection, createTurned, Hunter, Infection, InfectionWorld, Rules, updateInfection} from "./infection";
 
 const createRandom = (seed: number) => (): number => {
 	seed = seed + 0x6D2B79F5 | 0;
@@ -141,4 +141,31 @@ it('does not push for good at one it cannot get to', () => {
 	const share = spots.filter(spot => spot.worst > 3).length / spots.length;
 	console.log('standing share behind walls', share);
 	expect(share).toBeLessThan(0.21);
+});
+
+it('follows the player without getting onto his back, and leaves him the last bite (#855)', () => {
+	const game = createInfection({x: 0, z: 0});
+	const world: InfectionWorld = {
+		scale: 1, allows: () => true, canSee: () => true, push: (from, x, z) => ({x, z}), floor: () => 0
+	};
+	const me: Hunter = {x: 0, z: 0, yaw: 0, speed: 0, stands: 0, feet: 0};
+	const one = createTurned({x: 6, z: 0}, 0, 0, 0, () => 0.5);
+	Object.assign(one, {y: 0, trail: {points: [{x: 0, z: 0, feet: 0}], next: 0}});
+	game.turned.push(one);
+	game.total = 1;
+
+	for (let i = 0; i < 120; i++) {
+		updateInfection(game, me, world, 1 / 30, () => 0.5);
+		expect(Math.hypot(one.x, one.z)).toBeGreaterThan(0.9);
+	}
+
+	expect(one.trail).toBeUndefined();
+
+	const human = createHuman({x: one.x + 0.5, z: one.z}, 0, () => 0.5);
+	Object.assign(me, {x: human.x + 2, z: human.z});
+	Object.assign(one, {wait: 0});
+	game.humans.push(human);
+	game.total = 2;
+	updateInfection(game, me, world, 1 / 30, () => 0.5);
+	expect(game.humans).toHaveLength(1);
 });

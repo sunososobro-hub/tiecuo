@@ -1,23 +1,31 @@
 name: deploy
-# Every push to main goes live by itself (owner 2026-12-26). By hand, for a preview of another branch: gh workflow run deploy.yml --ref <branch>
+# A push to main goes live by itself. pr-validate calls this for a push to dev (test site https://dev.tiecuo.pages.dev),
+# promote calls it with branch main after it moved main (#887). By hand, for a preview of another branch: gh workflow run deploy.yml --ref <branch>
 # Cloudflare Pages direct upload: uses no Pages build quota. Needs secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 on:
   push:
     branches: [main]
     paths-ignore: ['**/*.md', 'docs/**', '.agent/**', 'shots/**']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      branch:
+        description: Deploy the newest commit of this branch. Empty = the commit of the run that calls.
+        type: string
+        default: ''
 permissions:
   contents: read
 # One at a time. A running deploy is never cut off; of the waiting ones only the newest stays, so many merges in a row still end live.
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   deploy:
+    concurrency:
+      group: deploy-${{ inputs.branch && format('refs/heads/{0}', inputs.branch) || github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branch || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
@@ -31,13 +39,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"
+          BRANCH: ${{ inputs.branch || github.ref_name }}
+        run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$BRANCH" --commit-hash "$(git rev-parse HEAD)"
   # Tests of what is now on main, beside the deploy so they do not hold it back. A failure turns the run red.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branch || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci

@@ -1,6 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
 import ZombieMoves from "./ZombieMoves";
+import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
 import {createTongue, findPrey, isReady, letGo, shoot, Tongued, TongueWorld, updateTongue} from "../../../lib/game/tongue";
 import {tongueLine} from "../../../lib/game/tongueLine";
@@ -354,7 +355,7 @@ export default class InfectionGame {
 		this.last = {x, z};
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
-		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
+		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed, feet: controls.feetHeight ?? undefined};
 		const driven = controls.ride && !controls.ride.isStalled ? this.place.getDriven() : null;
 		// standing with it, nothing is heard
 		hunter.engine = driven && Math.abs(driven.pose.speed) > 0.3 ?
@@ -646,7 +647,7 @@ export default class InfectionGame {
 		for (const one of this.game?.turned ?? []) {
 			const y = one.y ?? one.stands ?? getHeight(one.x, one.z);
 
-			if (y !== null) {
+			if (y !== null && !isBeforeCamera(controls.body, one, y, scale)) {
 				this.putDead(cast, one, y, scale, putStill);
 
 				if (this.fresh.delete(one)) {

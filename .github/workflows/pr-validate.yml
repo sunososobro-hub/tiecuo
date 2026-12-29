@@ -1,47 +1,53 @@
 name: pr-validate
-# The job name is the check that main asks for before a merge: do not rename it.
+# The job "lint-and-typecheck" is the check that main asks for before a merge: do not rename it.
+# The checks run side by side in partmoor's shared workflow; that job is red unless all of them passed.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  push:
+    branches: [dev]
 permissions:
   contents: read
   pull-requests: read
 concurrency:
   group: pr-validate-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  checks:
+    # Pinned to a commit: a change in partmoor reaches this repo only when this line is changed.
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
+    with:
+      # docs/tuning.md is read by a test, so it counts as code.
+      code-anyway: '^docs/tuning\.md$'
+      # The test shards must add up: 1/4 to 4/4. The last one builds, then runs the performance gate (#744, docs/perf-gate.md).
+      checks: >-
+        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
+         {"name": "test 1/4", "run": "npm test -- --shard=1/4"},
+         {"name": "test 2/4", "run": "npm test -- --shard=2/4"},
+         {"name": "test 3/4", "run": "npm test -- --shard=3/4"},
+         {"name": "test 4/4", "run": "npm test -- --shard=4/4"},
+         {"name": "build, perfgate", "run": "npm run build && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && CHROME=$(node -p \"require('playwright').chromium.executablePath()\") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs"}]
   lint-and-typecheck:
+    needs: checks
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      # Only text and pictures changed: the job still passes (main asks for it) but the steps are skipped.
-      # docs/tuning.md is read by a test, so it counts as code. If the list cannot be read, everything runs.
-      - name: What changed
-        id: changed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=unknown
-          if grep -qx 'docs/tuning.md' <<<"$files" || grep -qvE '\.md$|^(docs|shots|\.agent)/' <<<"$files"; then code=true; else code=false; fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: steps.changed.outputs.code == 'true'
-      - uses: actions/setup-node@v4
-        if: steps.changed.outputs.code == 'true'
-        with: { node-version: 22 }
-      - run: npm ci
-        if: steps.changed.outputs.code == 'true'
-      - run: npm run lint
-        if: steps.changed.outputs.code == 'true'
-      - run: npm run typecheck
-        if: steps.changed.outputs.code == 'true'
-      - run: npm test
-        if: steps.changed.outputs.code == 'true'
-      - run: npm run build
-        if: steps.changed.outputs.code == 'true'
-      # Performance gate (#744, docs/perf-gate.md). Needs the build above.
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-        if: steps.changed.outputs.code == 'true'
-      - run: CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs
-        if: steps.changed.outputs.code == 'true'
+      - env:
+          RESULT: ${{ needs.checks.result }}
+        run: echo "checks=$RESULT" && test "$RESULT" = success
+  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check and that are green.
+  test-site:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+  promote:
+    needs: [lint-and-typecheck, test-site]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote.yml
+    with:
+      passed: ${{ needs.lint-and-typecheck.result == 'success' && needs.test-site.result == 'success' }}
+    secrets: inherit

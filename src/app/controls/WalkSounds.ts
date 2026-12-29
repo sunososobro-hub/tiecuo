@@ -99,9 +99,15 @@ export default class WalkSounds {
 		this.sounds.cue(name);
 	}
 
+	private heardAt: number = 0;
+
 	/** One round of a burst; every third case is heard on the ground, all of them would be a rattle */
 	public burst(hit: 'head' | 'body' | null): void {
-		this.sounds.burst(hit);
+		// at the MG3's rate (#842) only every other shot is played: more of them would pile up on a phone
+		const now = performance.now();
+		const isHeard = now - this.heardAt > 70;
+		this.heardAt = isHeard ? now : this.heardAt;
+		this.sounds.burst(hit, isHeard);
 
 		if (this.rounds++ % 3 === 0) {
 			setTimeout(() => this.sounds.cue('casing_ring'), 550);

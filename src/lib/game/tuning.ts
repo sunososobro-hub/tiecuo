@@ -66,6 +66,12 @@ const Ranges = {
 		smgBloom: [0.035, 0, 0.3],
 		smgClimb: [0.05, 0, 0.5],
 		smgSettle: [0.4, 0.05, 5],
+		// the MG3 (#842): rounds a second, on a belt, into a body that fell one, how far the muzzle climbs, seconds to change the belt
+		mg3Rate: [19, 1, 25],
+		mg3Mag: [100, 1, 250],
+		mg3Body: [3, 1, 40],
+		mg3Climb: [0.09, 0, 0.5],
+		mg3ReloadSeconds: [4.5, 0.5, 15],
 		// looking along the sights (#567): how fast it is reached (1/s); of the usual, the view's height, turning and
 		// walking; radians a round is still off
 		aimRate: [10, 1, 60],

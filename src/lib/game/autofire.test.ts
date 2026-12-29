@@ -1,6 +1,6 @@
 import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger, Trigger} from "./autofire";
 import {getAimSpread} from "./aim";
-import {holdOnlyGun} from "./onlyGun";
+import {holdOnlyGuns, nextOnlyGun} from "./onlyGun";
 import {aimsAtBody, BlowsToFell, createDead, strikeDead} from "./dead";
 import {shootThrough} from "./fight";
 import type {Arms} from "./arms";
@@ -124,20 +124,37 @@ describe('the one gun of the first version', () => {
 		const home: Arms = {knife: 1};
 		const rounds: Rounds = {worn_pistol: 3};
 
-		expect(holdOnlyGun(arms, home, rounds, 'smg')).toBe('smg');
+		expect(holdOnlyGuns(arms, home, rounds, ['smg'])).toBe('smg');
 		expect(arms).toEqual({knife: 0, worn_pistol: 0, smg: 1});
 		expect(home).toEqual({knife: 2, worn_pistol: 1});
 		expect(rounds.smg).toBe(30);
 
 		rounds.smg = 7;
-		holdOnlyGun(arms, home, rounds, 'smg');
+		holdOnlyGuns(arms, home, rounds, ['smg']);
 		expect(rounds.smg).toBe(7);
 		expect(home).toEqual({knife: 2, worn_pistol: 1});
 	});
 
 	it('changes nothing when switched off', () => {
 		const arms: Arms = {knife: 1};
-		expect(holdOnlyGun(arms, {}, {}, null)).toBeUndefined();
+		expect(holdOnlyGuns(arms, {}, {}, null)).toBeUndefined();
 		expect(arms).toEqual({knife: 1});
+	});
+});
+
+describe('the MG3 (#842)', () => {
+	it('is held beside the submachine gun, and the switch goes between them', () => {
+		const rounds: {smg?: number; mg3?: number} = {};
+		const arms: {smg?: number; mg3?: number} = {};
+
+		expect(holdOnlyGuns(arms, {}, rounds, ['smg', 'mg3'])).toBe('smg');
+		expect(rounds.mg3).toBe(Tuning.game.mg3Mag);
+		expect(nextOnlyGun('smg', ['smg', 'mg3'])).toBe('mg3');
+		expect(nextOnlyGun('mg3', ['smg', 'mg3'])).toBe('smg');
+	});
+
+	it('fires faster than the submachine gun and takes longer to load', () => {
+		expect(Tuning.game.mg3Rate).toBeGreaterThan(Tuning.game.smgRate);
+		expect(Tuning.game.mg3ReloadSeconds).toBeGreaterThan(Tuning.game.reloadSeconds);
 	});
 });

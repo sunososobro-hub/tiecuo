@@ -235,12 +235,12 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${isOnlyGun ? '' : '　X 換'}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('fire', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, false, this.trigger);
 		this.showAction('R', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
-		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive && !isOnlyGun);
+		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive && hasChoice);
 	}
 
 	/** There only while one of the dead is close and a push is ready */

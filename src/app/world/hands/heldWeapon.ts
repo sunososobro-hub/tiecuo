@@ -58,7 +58,9 @@ export const HeldFiles: Record<ArmKind, {file: string; code: string}> = {
 	rifle: {file: `${Guns}service_rifle.glb`, code: 'service_rifle'},
 	worn_pistol: {file: `${Guns}worn_pistol.glb`, code: 'worn_pistol'},
 	worn_carbine: {file: `${Guns}worn_carbine.glb`, code: 'worn_carbine'},
-	smg: {file: `${Guns}compact_smg.glb`, code: 'compact_smg'}
+	smg: {file: `${Guns}compact_smg.glb`, code: 'compact_smg'},
+	// a stand-in until the belt-fed gun is in the library (#842)
+	mg3: {file: `${Guns}service_rifle.glb`, code: 'service_rifle'}
 };
 
 /** Until the model has come, and for a model that says nothing */
@@ -131,7 +133,9 @@ const PistolHold: Hold = {rest: {at: [0.095, -0.145, -0.43], turn: [0.03, 0.07, 
 const RifleHold: Hold = {rest: {at: [0.1, -0.17, -0.25], turn: [0.02, 0.045, 0]}, kick: 0.05, rise: 0.06, seconds: 0.45};
 /** Small kicks, one after the other: each is over when the next round leaves (1 / smgRate) */
 const BurstHold: Hold = {rest: RifleHold.rest, kick: 0.022, rise: 0.022, seconds: 0.13};
-const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold, smg: BurstHold};
+/** Each kick is larger than the SMG's and over before the next round (1 / mg3Rate) */
+const BeltHold: Hold = {rest: RifleHold.rest, kick: 0.034, rise: 0.035, seconds: 0.09};
+const Holds: Record<GunKind, Hold> = {pistol: PistolHold, rifle: RifleHold, worn_pistol: PistolHold, worn_carbine: RifleHold, smg: BurstHold, mg3: BeltHold};
 /** From the eyes to the rear sight of an aimed gun, metres: any farther and the end of the stock comes into view. 估 */
 const SightDistance = 0.3;
 const FlashSeconds = 0.07;

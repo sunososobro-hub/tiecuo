@@ -54,7 +54,7 @@ export function findPrey(game: Infection, me: Point & {yaw: number}, world: Infe
 		const far = Math.hypot(human.x - me.x, human.z - me.z) / scale;
 		const turn = Math.atan2(human.z - me.z, human.x - me.x) - me.yaw;
 
-		if (human.held || far < Least || far > Tuning.game.leapReach || Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > Half ||
+		if (human.held || human.down || far < Least || far > Tuning.game.leapReach || Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > Half ||
 			!isSameStorey(me, human, scale) || !world.canSee(me, human)) {
 			return false;
 		}

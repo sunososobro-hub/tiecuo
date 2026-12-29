@@ -180,7 +180,7 @@ export function runHome(hiding: Hiding, game: Infection, spots: Spot[], me: {x: 
 	}
 
 	for (const human of game.humans) {
-		if (human.held || human.refuge || human.mood !== 'flee') {
+		if (human.held || human.down || human.refuge || human.mood !== 'flee') {
 			continue;
 		}
 

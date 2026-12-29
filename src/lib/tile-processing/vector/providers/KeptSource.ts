@@ -1,8 +1,8 @@
 import {FetchSource} from 'pmtiles';
 import type {RangeResponse, Source} from 'pmtiles';
 
-// Pieces of our map files that were downloaded once stay in this browser (#893). The files are too large for Cloudflare's cache, so every
-// piece asked for is a paid read of the bucket, and pmtiles turns the browser's own cache off in Chrome and Edge on Windows: whoever
+// Pieces of our map files that were downloaded once stay in this browser (#893). Cloudflare does not cache them (no cache rule for
+// this kind of file on map.jovenven.com), so every piece asked for is a read of the bucket that counts, and pmtiles turns the browser's own cache off in Chrome and Edge on Windows: whoever
 // looked around downloaded the same tiles again and again. The files never change (their name is their content), so nothing gets old.
 // 自己寫 圖磚快取：partmoor 沒有同類零件，只有這款用圖磚
 

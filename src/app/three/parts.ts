@@ -3,6 +3,7 @@ import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createBlood from "~/app/three/blood";
+import createFootprints from "~/app/three/footprints";
 import createDriveEffects from "~/app/three/driveEffects";
 import createGlass from "~/app/three/glass";
 import createTiltedScooters from "~/app/three/tiltedScooters";
@@ -93,6 +94,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['平面地圖', createFlatMap],
 	['人', createPeople],
 	['血', createBlood],
+	['腳印', createFootprints],
 	['手', createHands],
 	['槍', createHeldGun],
 	['車', createCars],

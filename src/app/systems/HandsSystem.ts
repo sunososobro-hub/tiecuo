@@ -7,9 +7,10 @@ import HandPose from "../world/hands/handPose";
 import getHandModel, {splitModel} from "../world/hands/handModel";
 import parseGLB from "../objects/models/parseGLB";
 import PeopleSystem from "./PeopleSystem";
-import getHeldPose, {HandFiles, HandShape, HeldFiles, getMounts, setMounts} from "../world/hands/heldWeapon";
+import getHeldPose, {HandShape, getHandFile, HeldFiles, getMounts, setMounts} from "../world/hands/heldWeapon";
 import {ArmKind} from "../../lib/game/arms";
 import {isAutomatic, isGun} from "../../lib/game/fight";
+import Menu from "../menu/menuState";
 import {RunSpeed} from "../controls/walkSpeed";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import Mat4 from "~/lib/math/Mat4";
@@ -106,7 +107,12 @@ export default class HandsSystem extends System {
 	}
 
 	private async loadHand(shape: HandShape): Promise<void> {
-		const file = HandFiles[shape];
+		const file = getHandFile(shape, Menu.mode === 'infect');
+
+		if (!file) {
+			return;
+		}
+
 		const hand = parseGLB(await ModelLibrary.loadRemote(file));
 
 		for (const {start, count, image, imageURI} of hand.parts) {

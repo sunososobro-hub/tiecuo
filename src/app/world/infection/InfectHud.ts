@@ -93,7 +93,7 @@ export default class InfectHud {
 	 */
 	public show(
 		game: Infection, count: {live: number; dead: number}, smell: {turn: number; far: number} | null, result: {best: number; isNew: boolean} | null,
-		seconds: number
+		seconds: number, isOffList: boolean = false
 	): void {
 		document.documentElement.classList.add('is-infect');
 		this.sayLeft -= seconds;
@@ -121,7 +121,8 @@ export default class InfectHud {
 		if (game.isOver && this.end.hidden) {
 			this.title.textContent = '全島感染';
 			this.result.textContent = `你感染 ${game.mine.toLocaleString('en-US')} 人・花了 ${formatSeconds(game.time)}` +
-				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '');
+				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '') +
+				(isOffList ? '　改過同伴設定，不列入排行榜' : '');
 			document.exitPointerLock?.();
 		}
 

@@ -300,6 +300,7 @@
 		}
 	},
 	"tuning": {
+		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
@@ -319,6 +320,10 @@
 			"turnReach": 25,
 			"turnFront": 0.22,
 			"chargeLead": 5,
+			"packBehind": 1.8,
+			"packNear": 10,
+			"packSlow": 0.6,
+			"packLeaveBite": 5,
 			"cueNear": 7,
 			"cueFar": 18,
 			"cueCount": 3,

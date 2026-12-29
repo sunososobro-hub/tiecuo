@@ -31,6 +31,12 @@ const Ranges = {
 		turnReach: [25, 3, 60],
 		turnFront: [0.22, 0.02, 1.5],
 		chargeLead: [5, 0, 30],
+		// playing one of the dead (#855): the others stop so far behind, metres; with the player this near the one they are
+		// after they run at this share and leave the last bite to him when he is this near, metres
+		packBehind: [1.8, 1, 6],
+		packNear: [10, 0, 40],
+		packSlow: [0.6, 0.2, 1],
+		packLeaveBite: [5, 0, 20],
 		// the red edge: always for one this near, for one heard or coming up to the far one, metres; how many at most
 		cueNear: [7, 0, 30],
 		cueFar: [18, 3, 60],
@@ -168,6 +174,12 @@ const Ranges = {
 		flankAhead: [9, 0, 30],
 		flankFrom: [4, 0, 20],
 		flankSpeed: [5.5, 2, 7]
+	},
+	// how much the others of the dead help (#878): percent of the settings' slider, and how many of the last living they
+	// leave to the player. A game with other values is off the list
+	help: {
+		percent: [90, 0, 100],
+		leaveMe: [20, 0, 200]
 	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {

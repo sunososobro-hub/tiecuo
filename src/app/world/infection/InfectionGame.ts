@@ -1,6 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
 import ZombieMoves from "./ZombieMoves";
+import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
 import {createTongue, findPrey, isReady, letGo, shoot, Tongued, TongueWorld, updateTongue} from "../../../lib/game/tongue";
 import {tongueLine} from "../../../lib/game/tongueLine";
@@ -14,10 +15,12 @@ import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
 import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
+import {beforeOf, isUsualHelp, rateOf, spareOf} from "../../../lib/game/help";
+import {getHelp} from "~/app/helpChoice";
 import {createPounce, isPrey as isPouncePrey, paceOf, updatePounce} from "../../../lib/game/pounce";
 import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
-import {step} from "~/app/playStats";
+import {measure, step} from "~/app/playStats";
 import type {default as Cast, Saddle} from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
@@ -121,6 +124,12 @@ export default class InfectionGame {
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
 	private finds: number = 0;
+	/** Bitten that the others' share is not measured against (#878): a game kept from before the rule */
+	private before: number = 0;
+	/** Played at some time with other than the usual help: off the list */
+	private isCustom: boolean = false;
+	/** Since when the last ones have been the player's alone, on the clock of the island */
+	private alone: number = null;
 	private readonly board = new InfectBoard();
 	/** Waiting on the list before the page is left for a new game */
 	private readonly hold = {press: (isDown: boolean): void => {
@@ -149,7 +158,7 @@ export default class InfectionGame {
 		let wasPaused = false;
 		Menu.listen(() => {
 			if (Menu.paused && !wasPaused && this.game && !this.game.isOver && !this.isLeaving) {
-				this.board.submit(this.score(), true);
+				this.submit(true);
 			}
 
 			wasPaused = Menu.paused;
@@ -164,8 +173,36 @@ export default class InfectionGame {
 
 	private scale: number = 1;
 
+	private living(): number {
+		return countLive(this.island) + this.game.humans.length;
+	}
+
 	private score(): number {
 		return toScore(this.game.mine, this.game.time);
+	}
+
+	/** To the list, unless the help of the others was set otherwise (#878) */
+	private submit(keep: boolean): Promise<void> {
+		return this.isCustom ? Promise.resolve() : this.board.submit(this.score(), keep);
+	}
+
+	/** What the others may still do by themselves (#878) */
+	private helpOfOthers(): {spare: number; rate: number} {
+		const help = getHelp();
+		const living = this.living();
+
+		return {spare: spareOf(help, People - living - this.before, this.game.mine, living), rate: rateOf(help.percent)};
+	}
+
+	/** Each step: a change of the settings counts from here on, and the moment the others stand down is told */
+	private watchHelp(): void {
+		const help = getHelp();
+		this.isCustom = this.isCustom || !isUsualHelp(help);
+
+		if (this.alone === null && this.living() <= help.leaveMe && this.living() > 0) {
+			this.alone = this.island.time;
+			this.hud.say(`剩不到 ${help.leaveMe + 1} 人，同伴不出手了，全是你的`, 6);
+		}
 	}
 
 	/** A new game from the harbour */
@@ -179,7 +216,7 @@ export default class InfectionGame {
 
 		if (this.game && !this.game.isOver) {
 			this.map.close();
-			await this.board.submit(this.score(), false);
+			await this.submit(false);
 		}
 
 		this.island = null;
@@ -209,6 +246,8 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
+		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
+		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
 		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，遠一點按「舌頭」，關著的門可撞開，靠牆按住「爬」' :
@@ -228,7 +267,10 @@ export default class InfectionGame {
 		}
 
 		try {
-			getGameStorage().setItem(HuntKey, JSON.stringify({version: 1, ...this.near.count(), time: this.island.time, mine: this.game.mine, lat, lon}));
+			getGameStorage().setItem(HuntKey, JSON.stringify({
+				version: 1, ...this.near.count(), time: this.island.time, mine: this.game.mine, lat, lon,
+				before: this.before, custom: this.isCustom || undefined
+			}));
 		} catch (e) {
 			console.warn('The game cannot be kept', e);
 		}
@@ -236,9 +278,13 @@ export default class InfectionGame {
 
 	private end(): void {
 		this.game.isOver = true;
+		if (this.alone !== null && !this.isCustom) {
+			measure('mopup', (this.island.time - this.alone) * 1000);
+		}
+
 		step('end');
 		this.result = {best: this.island.time, isNew: false};
-		this.board.submit(this.score(), false);
+		this.submit(false);
 
 		try {
 			const storage = getGameStorage();
@@ -335,7 +381,7 @@ export default class InfectionGame {
 		this.last = {x, z};
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
-		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
+		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed, feet: controls.feetHeight ?? undefined};
 		// indoors the floor counts: nobody is bitten through it (#821)
 		const feet = controls.feetHeight;
 		hunter.stands = feet !== null && controls.collision.getFloorHeight(x, z, feet) !== null ? feet : undefined;
@@ -407,6 +453,9 @@ export default class InfectionGame {
 				this.bang(at, scale);
 			}
 
+			this.watchHelp();
+			game.companions = this.helpOfOthers();
+
 			for (const turned of updateInfection(game, hunter, world, seconds)) {
 				this.struck(turned, scale, false);
 			}
@@ -421,7 +470,7 @@ export default class InfectionGame {
 			this.tick += seconds;
 
 			if (this.tick >= 1) {
-				stepIsland(island, this.tick, this.near.dead(), island.time - this.cried <= Spread.cry);
+				stepIsland(island, this.tick, this.near.dead(), island.time - this.cried <= Spread.cry, this.helpOfOthers().spare);
 				this.tick = 0;
 			}
 
@@ -466,7 +515,7 @@ export default class InfectionGame {
 		const count = tally(island, game);
 		this.hud.show(game, count, nose && {
 			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
-		}, this.result, seconds);
+		}, this.result, seconds, this.isCustom);
 		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
 
 		if (this.map.isOpen) {
@@ -618,7 +667,7 @@ export default class InfectionGame {
 		for (const one of this.game?.turned ?? []) {
 			const y = one.y ?? one.stands ?? getHeight(one.x, one.z);
 
-			if (y !== null) {
+			if (y !== null && !isBeforeCamera(controls.body, one, y, scale)) {
 				this.putDead(cast, one, y, scale, putStill);
 
 				if (this.fresh.delete(one)) {

@@ -4,6 +4,8 @@
 	"ground": {},
 	"models": {
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
+		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
+		"cockpitScooter": "styles/modern/realistic/vehicles/moto_cockpit.glb",
 		"adColumn": "styles/taiwan/lowpoly/street/ad_pillar.glb",
 		"transmissionTower": "styles/taiwan/lowpoly/street/transmission_tower.glb",
 		"utilityPole": "styles/taiwan/lowpoly/street/utility_pole.glb",

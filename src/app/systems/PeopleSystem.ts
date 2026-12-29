@@ -707,6 +707,7 @@ export default class PeopleSystem extends System {
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
 					},
 					bleeding: this.bleeding,
+					swing: () => this.swings++,
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,

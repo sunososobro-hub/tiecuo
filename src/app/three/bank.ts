@@ -52,7 +52,11 @@ export default function createBank(context: ThreeContext): ThreePart {
 		light: 0.74,
 		tuft: 0.48,
 		height,
-		cover: (x, z) => isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z),
+		cover: (x, z) => {
+			const cover = isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
+
+			return cover > 0 ? cover * (1 - 0.8 * faces.getRock(x, z)) : 0;
+		},
 		edge: (x, z) => land.getRoadDistance(x, z),
 		dry: (_x, _z, y) => growth.getDryness(y),
 		stony: (x, z) => faces.getStones(x, z)
@@ -115,7 +119,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now());
 
 	tryToAdd(plants.bank.faces, {big: (...square) => faces.grow(...square), under: () => []}, {
-		solid: true, sway: 0, levels: reach(36, 90, 200), underLevels: [1, 2, 3], most: [12000],
+		solid: true, sway: 0, levels: reach(36, 100, 300), underLevels: [1, 2, 3], most: [16000],
 		// Level land need not be measured to know that there is no rock on it
 		ready: (x0: number, z0: number, x1: number, z1: number) => heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
 			(faces.hasSteepLand(x0, z0, x1, z1) ? getLandState(x0, z0, x1, z1) : 'level')

@@ -5,7 +5,7 @@ import {Land} from "~/app/three/landCover";
 type Height = (x: number, z: number) => number;
 
 /** From one patch of rock to the next. They are up to 14 m wide and 8 m deep and overlap. Meters */
-const Spacing = 4.8;
+const Spacing = 5.2;
 /** Rock looks out of the ground from the first slope on, and is all there is from the second. Rise per meter */
 const Steep = [0.92, 1.3];
 /** Half the width of a patch, how far it goes up and down the slope, and how deep its rim lies under the slope, at scale 1. Meters */
@@ -14,7 +14,9 @@ const Up = 5;
 const Down = 3.1;
 const RimDepth = 1.3;
 /** The slope is taken over so many meters: a patch does not follow every hump */
-const SlopeStep = 3.5;
+const SlopeStep = 4.5;
+/** Where the land bends a patch is let into it, down to this at scale 1, or it is made smaller. Meters */
+const Deepest = 1;
 const Smallest = 0.42;
 /** Concrete and the ditch beside a road or a house. Meters */
 const Beside = 1.2;
@@ -37,7 +39,8 @@ export interface RockFace {
 
 /** Bare rock where the land is too steep for anything else (#297), and what has fallen from it. Mercator meters: x north, z east */
 export default class BankFaces {
-	private readonly footCache: Map<string, number> = new Map();
+	private readonly stones: Map<string, number> = new Map();
+	private readonly rocks: Map<string, number> = new Map();
 
 	public constructor(private readonly land: LandCover, private readonly getHeight: Height) {
 	}
@@ -93,15 +96,16 @@ export default class BankFaces {
 		const room = this.land.getBuiltDistance(x, z) - Beside;
 		let scale = Math.min(0.75 + 0.6 * random(4), room / Wide);
 
-		// A bend in the land would leave the rim in the air: smaller, or none at all
-		while (scale >= Smallest && !this.isLying(x, z, sx, sz, scale)) {
+		let sink = 0;
+
+		while (scale >= Smallest && (sink = this.getSink(x, z, sx, sz, scale)) > Deepest * scale * Math.max(1, slope / 1.5)) {
 			scale *= 0.75;
 		}
 
 		return scale < Smallest ? null : {
 			kind: random(5) < 0.5 ? 'bank_face_a' : 'bank_face_b',
 			x,
-			y: this.getHeight(x, z),
+			y: this.getHeight(x, z) - sink,
 			z,
 			scale,
 			// The back of the model looks up the slope
@@ -114,42 +118,53 @@ export default class BankFaces {
 		};
 	}
 
-	private isLying(x: number, z: number, sx: number, sz: number, scale: number): boolean {
+	/** How far a patch has to go down for its whole rim to be under the ground. Infinity where something else is in the way */
+	private getSink(x: number, z: number, sx: number, sz: number, scale: number): number {
 		const slope = Math.hypot(sx, sz);
 		const [upX, upZ] = [sx / slope, sz / slope];
 		const here = this.getHeight(x, z);
+		let sink = 0;
 
-		return [[0, 0], [Up, 0], [-Down, 0], [0, Wide], [0, -Wide], [-Down * 0.8, Wide * 0.7], [-Down * 0.8, -Wide * 0.7]].every(([up, side]) => {
+		for (const [up, side] of [[0, 0], [Up, 0], [-Down, 0], [0, Wide], [0, -Wide], [-Down * 0.8, Wide * 0.7], [-Down * 0.8, -Wide * 0.7]]) {
 			const dx = (upX * up - upZ * side) * scale;
 			const dz = (upZ * up + upX * side) * scale;
 
-			return this.land.getLand(x + dx, z + dz) === Land.Open &&
-				here + sx * dx + sz * dz - this.getHeight(x + dx, z + dz) < RimDepth * 0.8 * scale;
-		});
+			if (this.land.getLand(x + dx, z + dz) !== Land.Open) {
+				return Infinity;
+			}
+
+			sink = Math.max(sink, here + sx * dx + sz * dz - this.getHeight(x + dx, z + dz) - RimDepth * 0.85 * scale);
+		}
+
+		return sink;
+	}
+
+	/** 0 to 1, how much of the ground is rock: hardly any grass there */
+	public getRock(x: number, z: number): number {
+		return this.remember(this.rocks, x, z, (px, pz) => smooth(Steep[0], Steep[1], Math.hypot(...this.getSlope(px, pz))));
 	}
 
 	/** How many stones lie here, 1 is the usual: they come down from a face and stay where it is less steep */
 	public getStones(x: number, z: number): number {
-		const [i, j] = [Math.round(x / 2), Math.round(z / 2)];
-		const key = `${i},${j}`;
-		let stones = this.footCache.get(key);
+		return this.remember(this.stones, x, z, (px, pz) => 1 + (FallenStones - 1) * this.getFoot(px, pz));
+	}
 
-		if (stones === undefined) {
-			stones = 1 + (FallenStones - 1) * this.getFoot(i * 2, j * 2);
+	/** Worked out once for every two meters */
+	private remember(known: Map<string, number>, x: number, z: number, find: (x: number, z: number) => number): number {
+		const [px, pz] = [Math.round(x / 2) * 2, Math.round(z / 2) * 2];
+		const key = `${px},${pz}`;
 
-			if (this.footCache.size > 20000) {
-				this.footCache.clear();
-			}
-
-			this.footCache.set(key, stones);
+		if (!known.has(key)) {
+			known.set(key, find(px, pz));
 		}
 
-		return stones;
+		return known.get(key);
 	}
 
 	/** Now and then: roads are cut into the land after it has come */
 	public forget(): void {
-		this.footCache.clear();
+		this.stones.clear();
+		this.rocks.clear();
 	}
 
 	private getFoot(x: number, z: number): number {

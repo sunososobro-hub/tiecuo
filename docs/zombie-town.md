@@ -119,6 +119,13 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 每 3 秒和離開頁面時存在瀏覽器（`tiecuo-infect`），再按「當殭屍」接著玩
 - 模擬一局約 11～14 分鐘（`island.test.ts`，`SHOW=1 npx jest lib/game/island`）。擴散主要靠自己滾，玩家勤快只快一點圖 `docs/shots/infection-768.jpg`
 
+## 當殭屍：第一口（#860，2026-12-29；數字都是估的）
+- 新開的一局，面向的方向約 14 公尺放一個好抓的活人：背對、慢慢走、2 公尺內才發覺，跑也只有 2.2 m/s（`tuning.firstBite`）
+- 沒玩過的人（沒有 `tiecuo-infect-taught`，也沒有最快紀錄）一次只提示一件事：往這走（大箭頭）→ 再靠近一點 → 按「咬」；可略過（Enter），咬到第一口就不再出現
+- 一局第一個感染跳「First Blood」，聲音暫用庫裡的現成檔
+- 活人跑累（`tuning.winded`）：衝刺漸漸變慢成小跑，累到底前 5 秒踉蹌彎腰，接著扶膝喘 3.5 秒、頭上冒一句；之後只小跑（3 m/s，玩家跑 3.9 追得上）。喘氣聲暫用 `mask_breath`
+- 規則 `lib/game/firstBite.ts`、`infection.ts` 的 `fleeSpeed`；畫面 `world/infection/FirstBite.ts`、`world/people/windedPose.ts`
+
 ## 當殭屍：獵人眼（#811，2026-12-29；數字都是估的）
 - 追殺（#851）：跑或走向前方看得到的活人時自動爆衝 3 秒（比逃的人快），冷卻 8 秒（`lib/game/pounce.ts`）；四成同伴不跟在屁股後面，繞到逃的人前方堵（`infection.ts` 的 `cutOff`）。數字在 `tuning.chase`
 - 「獵人眼」鈕（電腦 R，手機在扳機上方）：7 秒內 45 公尺裡活人的足跡發亮（越新越亮，留 30 秒），箭頭和氣味光柱指出最近 8 個人，屋裡躲的也算，穿牆看得到；之後冷卻 18 秒。`lib/game/hunterEye.ts`、`app/world/infection/HunterEye.ts`、`app/three/footprints.ts`（舊引擎只有箭頭）

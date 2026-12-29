@@ -15,6 +15,7 @@ import HunterEarsView from "./HunterEars";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
+import FirstBite from "./FirstBite";
 import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
 import {beforeOf, isUsualHelp, rateOf, spareOf} from "../../../lib/game/help";
@@ -29,7 +30,7 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, knockDown, Rules, Turned, updateInfection
+	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, isStaggering, knockDown, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
 	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
@@ -60,6 +61,8 @@ export interface InfectionPlace {
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
 	isFemale(look: number): boolean;
+	/** Where a point of the map is on the screen, pixels; null behind the camera */
+	project(x: number, y: number, z: number): {x: number; y: number} | null;
 }
 
 /** What is said when the player's own teeth find somebody: not the same twice in a row */
@@ -141,6 +144,7 @@ export default class InfectionGame {
 	/** Since when the last ones have been the player's alone, on the clock of the island */
 	private alone: number = null;
 	private readonly board = new InfectBoard();
+	private first: FirstBite = null;
 	/** Waiting on the list before the page is left for a new game */
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
@@ -259,12 +263,16 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
+		this.first = new FirstBite(this.place, this.hud, !saved);
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
 		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
-		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，遠一點按「舌頭」，關著的門可撞開，靠牆按住「爬」' :
-			'把島上的 2,000 人都感染。左鍵咬、撞門和破窗、T 吐舌頭、按住 G 爬牆、E 上車、M 大地圖', 12);
+		// one who is new to it is told one thing at a time
+		if (!this.first.isCoaching) {
+			this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，遠一點按「舌頭」，關著的門可撞開，靠牆按住「爬」' :
+				'把島上的 2,000 人都感染。左鍵咬、撞門和破窗、T 吐舌頭、按住 G 爬牆、E 上車、M 大地圖', 12);
+		}
 	}
 
 	private save(): void {
@@ -387,6 +395,7 @@ export default class InfectionGame {
 			dock.hide('T');
 			this.hiders.hide();
 			this.eye.hide();
+			this.first?.hide();
 			this.ears.hide();
 			this.warp.hide();
 			this.leap.hide();
@@ -437,6 +446,7 @@ export default class InfectionGame {
 
 		if (this.age >= HousesFirst && !game.isOver) {
 			this.parkVehicles(x, z, world);
+			this.first.settle(this.near, {x, z}, world, this.looks);
 			// nobody is set out at the other end of a jump until the player stands there
 			if (!this.warp.isGoing) {
 				this.near.update({x, z}, world, seconds);
@@ -564,6 +574,8 @@ export default class InfectionGame {
 		}, this.result, seconds, this.isCustom);
 		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
 
+		this.first.update(game, hunter, scale, seconds, this.age >= HousesFirst);
+
 		if (this.map.isOpen) {
 			this.map.draw(this.near.count(), {x, z}, count);
 		}
@@ -669,6 +681,11 @@ export default class InfectionGame {
 			bleeding.push({x: turned.x, y: ground + EyeLine * scale, z: turned.z, dx: Math.sin(angle), dz: Math.cos(angle), scale});
 		}
 
+		// teeth or tongue: the first of all is the player's to shout about (#860)
+		if (isMine && this.first && People - countLive(this.island) - this.game.humans.length === 1) {
+			this.first.blood(controls);
+		}
+
 		if (isMine) {
 			this.game.mine++;
 			step('bite');
@@ -704,7 +721,7 @@ export default class InfectionGame {
 			if (cast) {
 				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
 					human.down ? (human.down.left > GetUp ? 'knocked' : 'kneel') :
-						human.held === 'tongue' ? 'shield' : human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null,
+						human.held === 'tongue' ? 'shield' : human.mood === 'hide' ? 'hide' : isPanting(human) ? 'winded' : isStaggering(human) ? 'stagger' : null,
 					human.held === 'tongue' || human.mood === 'flee');
 			} else {
 				putStill('living', human.look, human.walking, human.phase, human.x, y, human.z, human.heading, 1);
@@ -768,6 +785,7 @@ export default class InfectionGame {
 		this.unstuck.hide();
 		this.hiders.hide();
 		this.eye.hide();
+		this.first?.hide();
 		this.ears.hide();
 		this.leap.hide();
 		this.warp.hide();

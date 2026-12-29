@@ -78,6 +78,18 @@ SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='stay' GROUP BY label;
 ```
 
+## 直拿還是橫拿（#928）
+
+手機在首頁出現時記 `home-portrait`／`home-landscape`，同一次造訪按了開始再記 `press-portrait`／`press-landscape`（按首頁那時的拿法算；借用 `btn` 事件，一次造訪各一次）。只送直／橫，電腦不記；「重新開始」跳過首頁，不算。看的是網頁本身的方向：鎖直向但橫著拿的人會算成直拿。
+
+```sql
+SELECT CASE WHEN label LIKE '%portrait' THEN '直拿' ELSE '橫拿' END 拿法,
+  sum(CASE WHEN label LIKE 'home-%' THEN n ELSE 0 END) 首頁, sum(CASE WHEN label LIKE 'press-%' THEN n ELSE 0 END) 按下,
+  round(100.0-100.0*sum(CASE WHEN label LIKE 'press-%' THEN n ELSE 0 END)/nullif(sum(CASE WHEN label LIKE 'home-%' THEN n ELSE 0 END),0),1) 首頁離開百分比
+FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='btn' AND day>='2026-12-31'
+  AND label IN ('home-portrait','home-landscape','press-portrait','press-landscape') GROUP BY 1;
+```
+
 ## 按鈕：每顆有多少造訪按過（#909）
 
 按鈕和它的快捷鍵送 `btn` 事件，只有名稱（名單在 `src/app/playStats.ts` 的 `Buttons`，`ev.js` 不收名單外的），不記座標、輸入的字、存檔或店名地名。**同一次造訪同一顆只送一次**，所以 `n` 就是「按過的造訪數」，不是按了幾下。加按鈕：寫 `data-stat='名稱'`（按住型或快捷鍵呼叫 `pressed('名稱')`），名稱加進名單。

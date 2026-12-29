@@ -28,6 +28,38 @@ test('who has started has not left the home page', () => {
 	});
 });
 
+test('a phone tells how it was held on the home page, and the same again when start is pressed', () => {
+	const run = (coarse: boolean, width: number, height: number, steps: string[]): string[] => {
+		const told: string[] = [];
+		const page = {clientWidth: width, clientHeight: height};
+		Object.assign(global, {
+			document: {documentElement: page, addEventListener: (): void => {}},
+			window: {matchMedia: () => ({matches: coarse}), addEventListener: (): void => {}}
+		});
+		jest.isolateModules(() => {
+			const stats = require('./playStats');
+			stats.attach({event: (name: string, label: string) => name === 'btn' && told.push(label), playing: (): void => {}, flush: (): void => {}});
+			steps.forEach((one, index) => {
+				stats.step(one);
+				// turned round between the two: still counted with the home page
+				if (index === 0) {
+					Object.assign(page, {clientWidth: height, clientHeight: width});
+				}
+			});
+		});
+		delete (global as any).document;
+		delete (global as any).window;
+
+		return told;
+	};
+
+	expect(run(true, 390, 844, ['home', 'press'])).toEqual(['home-portrait', 'press-portrait']);
+	expect(run(true, 844, 390, ['home'])).toEqual(['home-landscape']);
+	// a computer says nothing, and neither does a restart, which skips the home page
+	expect(run(false, 1280, 720, ['home', 'press'])).toEqual([]);
+	expect(run(true, 390, 844, ['press'])).toEqual([]);
+});
+
 test('the ranges of the stay', () => {
 	expect([0, 3000, 29999, 60000, 600000].map(stayRange)).toEqual(['0-3s', '3-10s', '10-30s', '1-3m', '3m+']);
 });

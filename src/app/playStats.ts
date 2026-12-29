@@ -26,7 +26,9 @@ export const Buttons = [
 	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',
 	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
 	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q',
-	'phone-view', 'phone-more', 'phone-gas', 'phone-brake'
+	'phone-view', 'phone-more', 'phone-gas', 'phone-brake',
+	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
+	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape'
 ] as const;
 export type Button = typeof Buttons[number];
 
@@ -54,6 +56,7 @@ let played: number = 0;
 let frames: number = 0;
 let counted: number = 0;
 let homeAt = 0;
+let homeHeld: 'portrait' | 'landscape' = null;
 let isStayTold = false;
 const told: Set<string> = new Set();
 
@@ -95,6 +98,20 @@ export function leave(): void {
 	counter.flush();
 }
 
+/**
+ * How a phone is held, by the page itself: innerWidth and matchMedia tell the turned picture (#607), the root element
+ * does not. Null on a computer
+ */
+function held(): typeof homeHeld {
+	if (typeof document === 'undefined' || !window.matchMedia('(pointer: coarse)').matches) {
+		return null;
+	}
+
+	const {clientWidth, clientHeight} = document.documentElement;
+
+	return clientHeight > clientWidth ? 'portrait' : 'landscape';
+}
+
 /** Once a page each; sent at once, a phone may close the page without a word */
 export function step(name: Step): void {
 	if (!counter || reached.has(name)) {
@@ -106,6 +123,12 @@ export function step(name: Step): void {
 
 	if (name === 'home') {
 		homeAt = performance.now();
+		homeHeld = held();
+	}
+
+	// counted as at the home page both times, so that one can be taken from the other; a restart never shows that page
+	if ((name === 'home' || name === 'press') && homeHeld) {
+		pressed(`${name}-${homeHeld}`);
 	}
 
 	counter.event('step', name, Math.round(performance.now()));

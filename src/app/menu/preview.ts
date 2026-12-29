@@ -8,6 +8,7 @@ import {HeroBody, loadHeroBody, loadMotions, loadPeopleFiles} from "~/app/world/
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {Who} from "../../lib/game/who";
 import {Tuning} from "../../lib/game/tuning";
+import {FramePace, isPaced, PhoneRate} from "../framePace";
 
 /** Up and down, degrees: narrow, so that the person is not stretched */
 const Fov = 24;
@@ -59,6 +60,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 	let last = 0;
 	let frame = 0;
 	let gone = false;
+	const pace = new FramePace();
 
 	const clear = (): void => {
 		if (holder) {
@@ -81,7 +83,7 @@ export default async function createPreview(canvas: HTMLCanvasElement): Promise<
 
 		const {clientWidth: width, clientHeight: height} = canvas;
 
-		if (!width || !height || !part) {
+		if (!width || !height || !part || isPaced && !pace.take(time, PhoneRate)) {
 			return;
 		}
 

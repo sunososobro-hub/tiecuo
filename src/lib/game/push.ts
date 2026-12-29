@@ -12,7 +12,7 @@ interface Point {
 const Step = 0.2;
 
 /** Those a push would reach. `clear` rules out the ones on the other side of a wall */
-export const pushTargets = (herd: Dead[], me: Point, scale: number, clear: (dead: Dead) => boolean = () => true): Dead[] => (
+export const pushTargets = (herd: Dead[], me: Point, scale: number, clear: (dead: Dead) => boolean = (): boolean => true): Dead[] => (
 	herd.filter(dead => !dead.holding && Math.hypot(dead.x - me.x, dead.z - me.z) <= Tuning.game.pushReach * scale && clear(dead))
 );
 

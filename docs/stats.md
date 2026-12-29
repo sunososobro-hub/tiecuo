@@ -3,8 +3,9 @@
 遊戲送到 `/api/ev`（`functions/api/ev.js`，算法是 partmoor 的 `server/stats.js`），存在排行榜用的那個 D1（綁定 `BOARD`）的 `pm_visit`、`pm_event`、`pm_last` 三張表。不需要金鑰：Cloudflare 後台 → D1 → 那個資料庫 → Console，貼下面的查詢。
 
 - 一次造訪 = 開一次頁面；按「重新開始」會重新載入，算新的一次。新訪客看 `ret=0`。
-- `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev、自動操作的瀏覽器、網址有 `?debug`）。
+- `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、網址有 `?debug`）。
 - `act` 是實際遊玩秒數：人在遊戲裡、沒暫停、30 秒內有操作。
+- 2026-12-29 上線後的第一段時間，tin.jovenven.com 來的玩家誤標成 `dev=1`，那天的 `dev=0` 偏少。
 - `day` 是 UTC 日期。`?nostats=1` 的裝置完全不送（`?nostats=0` 恢復）。
 
 每天的造訪、手機、新訪客、實際遊玩分鐘：

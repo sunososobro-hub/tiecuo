@@ -1,3 +1,4 @@
+import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
@@ -126,7 +127,7 @@ export default class InfectBoard {
 			const find = <T extends HTMLElement>(what: string): T => root.querySelector<T>(what);
 			const [rank, input, ok, skip, copy] = [find('[data-rank]'), find<HTMLInputElement>('input'),
 				find('[type=submit]'), find('[data-skip]'), find('[data-copy]')];
-			let text = `《屍戰鬼島》當殭屍：${describeScore(score)}`;
+			let text = `《${GameName}》當殭屍：${describeScore(score)}`;
 			const close = (): void => {
 				root.remove();
 				done();

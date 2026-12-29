@@ -15,6 +15,12 @@ const Hands = 'styles/modern/realistic/characters/hands_glove_work';
 export const HandFiles: Record<HandShape, string> = {
 	open: `${Hands}.glb`, grip: `${Hands}_grip.glb`, trigger: `${Hands}_trigger.glb`, support: `${Hands}_support.glb`
 };
+/** The hand of one of the dead (#794). The library has it open only */
+const DeadHand = 'styles/modern/realistic/characters/hands_zombie.glb';
+/** The file of a hand in this shape, null when there is none: the dead hold nothing */
+export const getHandFile = (shape: HandShape, isDead: boolean): string | null => (
+	!isDead ? HandFiles[shape] : shape === 'open' ? DeadHand : null
+);
 
 type Vector = [number, number, number];
 /** Where, and turned how far about x, then y, then z of the eyes: metres and radians */

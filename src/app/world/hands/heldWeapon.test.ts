@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import getHeldPose, {HeldFiles, getMounts, setMounts} from "./heldWeapon";
+import getHeldPose, {HeldFiles, getHandFile, getMounts, setMounts} from "./heldWeapon";
 import parseGLB from "~/app/objects/models/parseGLB";
 import {ArmKinds} from "~/lib/game/arms";
 import {isGun} from "~/lib/game/fight";
@@ -34,4 +34,10 @@ it('has a mount for the light inside the street lamp (#525)', () => {
 	const data = fs.readFileSync(path.join(__dirname, '../../../resources/models/street_lamp.glb'));
 
 	expect(parseGLB(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)).sockets.head).toEqual([[0, 7.85, 1.95]]);
+});
+
+test('the dead have the open hand of their own and close none', () => {
+	expect(getHandFile('open', true)).toContain('hands_zombie');
+	expect(getHandFile('grip', true)).toBeNull();
+	expect(getHandFile('open', false)).toContain('hands_glove_work');
 });

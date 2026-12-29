@@ -2,6 +2,7 @@ import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
 import ZombieMoves from "./ZombieMoves";
 import Hiders from "./Hiders";
+import HunterEyeView, {HuntSight} from "./HunterEye";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
@@ -18,7 +19,7 @@ import {
 	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
-	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, stepIsland
+	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
 } from "../../../lib/game/island";
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
@@ -35,10 +36,15 @@ export interface InfectionPlace {
 	/** The saddle the player is seen on from behind, or null */
 	getSaddle(): Saddle | null;
 	bleeding: Bleed[];
+	/** What the hunter's eye shows (#811) */
+	hunting: HuntSight;
 	/** The furniture somebody fits in or under, in the houses that are open (#773) */
 	findSpots(): Spot[];
 	isFemale(look: number): boolean;
 }
+
+/** What is said when the player's own teeth find somebody: not the same twice in a row */
+const Finds = ['咬到了！他等一下會站起來，跟你一起追。', '逮到你了！又多一個同伴。', '一口咬住！你的嘶吼讓全島同伴更兇。', '跑不掉的。他馬上是自己人。'];
 
 /** A still picture instead of a body with bones, for the old engine */
 export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean, phase: number, x: number, y: number, z: number, heading: number, tall: number) => void;
@@ -83,6 +89,10 @@ export default class InfectionGame {
 	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly moves: ZombieMoves;
+	private readonly eye: HunterEyeView;
+	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
+	private cried: number = -Infinity;
+	private finds: number = 0;
 	private readonly board = new InfectBoard();
 	/** Waiting on the list before the page is left for a new game */
 	private readonly hold = {press: (isDown: boolean): void => {
@@ -94,6 +104,9 @@ export default class InfectionGame {
 		gameHud.minutes = Afternoon;
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
+
+		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
+			[{name: 'gurgle', x: this.me.x, z: this.me.z, volume: 1}], this.scale));
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
 		window.addEventListener('pagehide', () => this.save());
@@ -115,6 +128,8 @@ export default class InfectionGame {
 			}
 		});
 	}
+
+	private scale: number = 1;
 
 	private score(): number {
 		return toScore(People - countLive(this.island) - this.game.humans.length, this.game.time);
@@ -255,6 +270,7 @@ export default class InfectionGame {
 			this.map.close();
 			dock.hide('fire');
 			this.hiders.hide();
+			this.eye.hide();
 			this.wantsBite = false;
 
 			return;
@@ -265,6 +281,7 @@ export default class InfectionGame {
 		}
 
 		const {game, island, me} = this;
+		this.scale = scale;
 		const world = createWorld(this.place.controls.collision, this.place.getHeight, scale);
 		game.centre = {x, z};
 		this.age += seconds;
@@ -315,6 +332,8 @@ export default class InfectionGame {
 				}
 			}
 
+			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
+
 			for (const turned of updateInfection(game, hunter, world, seconds)) {
 				this.struck(turned, scale, false);
 			}
@@ -329,7 +348,7 @@ export default class InfectionGame {
 			this.tick += seconds;
 
 			if (this.tick >= 1) {
-				stepIsland(island, this.tick, this.near.dead());
+				stepIsland(island, this.tick, this.near.dead(), island.time - this.cried <= Spread.cry);
 				this.tick = 0;
 			}
 
@@ -347,6 +366,7 @@ export default class InfectionGame {
 		}
 
 		this.wantsBite = false;
+		this.eye.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver);
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
 		const prey = opening && findNearest(game, {x, z});
@@ -379,10 +399,15 @@ export default class InfectionGame {
 		}
 
 		if (isMine) {
+			this.cried = this.island.time;
+			// a shove of the view and a jolt, both over before they are in the way
 			controls.playFight(['bitten']);
-			this.hud.say('咬到了！他等一下會站起來，跟你一起追。', 4);
+			controls.jolt(0.5);
+			this.hud.say(Finds[this.finds++ % Finds.length], 4);
 		} else {
-			this.hud.say('同伴咬到一個。', 3);
+			// heard from where it happened, so one knows which way
+			controls.playVoices([{name: 'screech', x: turned.x, z: turned.z, volume: 1}], scale);
+			this.hud.say('同伴嘶吼：找到一個！', 3);
 		}
 	}
 
@@ -463,6 +488,7 @@ export default class InfectionGame {
 	public hide(): void {
 		this.moves.hide();
 		this.hiders.hide();
+		this.eye.hide();
 		this.hud.hide();
 		setRadar(null);
 		this.map.close();

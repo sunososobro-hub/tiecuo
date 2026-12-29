@@ -20,6 +20,10 @@ export const Spread = {
 	bite: 0.15,
 	/** A dead one with nobody left for it moves on to the next cell so often */
 	move: 0.012,
+	/** While the first of the dead keeps finding people, its cry drives the others all over the island: so many times as fast */
+	driven: 2,
+	/** One find drives them for so long */
+	cry: 60,
 	/** Among the living some stray all the same */
 	stray: 0.0003
 };
@@ -147,9 +151,10 @@ function findWays(live: number[]): number[] {
 
 /**
  * One second or less of what goes on where nobody looks. `near`: the dead that are there in person, by cell; they spread
- * the illness to those of their cell who are only numbers
+ * the illness to those of their cell who are only numbers. `isDriven`: the player has lately found somebody
  */
-export function stepIsland(island: IslandState, seconds: number, near: Map<number, number> = new Map()): void {
+export function stepIsland(island: IslandState, seconds: number, near: Map<number, number> = new Map(), isDriven: boolean = false): void {
+	const drive = isDriven ? Spread.driven : 1;
 	const {live, dead, biting, moving} = island;
 	island.time += seconds;
 
@@ -157,7 +162,7 @@ export function stepIsland(island: IslandState, seconds: number, near: Map<numbe
 		const biters = dead[i] + (near.get(i) ?? 0);
 
 		if (live[i] > 0 && biters > 0) {
-			biting[i] += Spread.bite * biters * live[i] / (live[i] + biters) * seconds;
+			biting[i] += Spread.bite * drive * biters * live[i] / (live[i] + biters) * seconds;
 			const bitten = Math.min(live[i], Math.floor(biting[i]));
 			biting[i] -= bitten;
 			live[i] -= bitten;
@@ -173,7 +178,7 @@ export function stepIsland(island: IslandState, seconds: number, near: Map<numbe
 			continue;
 		}
 
-		moving[i] += dead[i] * (live[i] > 0 ? Spread.stray : Spread.move) * seconds;
+		moving[i] += dead[i] * (live[i] > 0 ? Spread.stray : Spread.move) * drive * seconds;
 		let going = Math.min(dead[i], Math.floor(moving[i]));
 		moving[i] -= going;
 		dead[i] -= going;

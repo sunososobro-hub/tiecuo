@@ -14,7 +14,7 @@ import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import {findArt, Probe} from "./reservedArt";
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
-import {GameMode, showsSurvival, StartPlaces} from "../../../../../lib/game/mode";
+import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -41,6 +41,23 @@ const useArt = (file: string, shipped?: string): string => {
 		[file, shipped]);
 
 	return url;
+};
+
+/** 「試玩」 was once said yes to: the warning is not shown again */
+const TriedKey = 'tiecuo-trial';
+const hasTried = (): boolean => {
+	try {
+		return localStorage.getItem(TriedKey) !== null;
+	} catch (e) {
+		return false;
+	}
+};
+const rememberTried = (): void => {
+	try {
+		localStorage.setItem(TriedKey, '1');
+	} catch (e) {
+		// not allowed: asked again next time
+	}
 };
 
 const Progress: React.FC = () => {
@@ -200,7 +217,12 @@ type Entry = 'continue' | GameMode | 'settings';
 
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
-	const [survival] = useState(() => showsSurvival(location.search));
+	const [set, setSet] = useState<Survival>('hidden');
+
+	useEffect(() => listenSurvival(setSet), []);
+
+	const survival = survivalEntry(location.search, set);
+	const [warning, setWarning] = useState(false);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
 	const scene = useArt('home-bg.jpg');
@@ -227,6 +249,7 @@ const MenuScreen: React.FC = () => {
 			setPage('home');
 			setSettings(false);
 			setReplacing(null);
+			setWarning(false);
 			setSelected(null);
 		}
 
@@ -243,6 +266,7 @@ const MenuScreen: React.FC = () => {
 			if (e.code === 'Escape') {
 				setSettings(false);
 				setReplacing(null);
+				setWarning(false);
 			}
 
 			e.stopImmediatePropagation();
@@ -261,9 +285,9 @@ const MenuScreen: React.FC = () => {
 		setOpen(false);
 	};
 
-	// without the survival game only the one in play can be gone on with: kept games are its games (#775)
-	const canContinue = Menu.started || survival && games.length > 0;
-	const usual: Entry = canContinue ? 'continue' : survival ? 'zombie' : 'infect';
+	// the one in play comes first. Kept games are those of the survival game: below it, never the main button (#792)
+	const keptGame = !Menu.started && survival !== 'hidden' && games.length > 0;
+	const usual: Entry = Menu.started ? 'continue' : 'infect';
 
 	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
 		className: (selected ?? usual) === name
@@ -309,6 +333,26 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
+	const playSurvival = (): void => {
+		// the browser allows it only during a tap: here, so that the next page is sideways already
+		sideways.start();
+
+		// from the game of the dead the kept one is reached over a fresh home page (#756)
+		if (Menu.started && Menu.mode !== 'zombie') {
+			if (games.length > 0) {
+				playHomeNext();
+				// without the place in the address, the next load is not taken straight to the map
+				location.assign(location.pathname + location.search);
+			} else {
+				begin(roll());
+			}
+		} else if (FullPeople) {
+			setPage('choose');
+		} else {
+			choose(roll());
+		}
+	};
+
 	const goOn = (index: number): void => {
 		try {
 			resume(getGameStorage(), index);
@@ -332,42 +376,15 @@ const MenuScreen: React.FC = () => {
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
-				{canContinue && <button
+				{Menu.started && <button
 					{...entry('continue')}
-					// the one in play comes first; without one the latest put aside
 					onClick={(): void => {
 						sideways.start();
-
-						if (Menu.started) {
-							Menu.back();
-						} else if (!FullPeople || games.length === 1) {
-							goOn(games[0].index);
-						} else {
-							setPage('continue');
-						}
+						Menu.back();
 					}}
 				>
 					繼續
 				</button>}
-				{survival && <button {...entry('zombie')} onClick={(): void => {
-					// the browser allows it only during a tap: here, so that the next page is sideways already
-					sideways.start();
-
-					// from the game of the dead the kept one is reached over a fresh home page (#756)
-					if (Menu.started && Menu.mode !== 'zombie') {
-						if (games.length > 0) {
-							playHomeNext();
-							// without the place in the address, the next load is not taken straight to the map
-							location.assign(location.pathname + location.search);
-						} else {
-							begin(roll());
-						}
-					} else if (FullPeople) {
-						setPage('choose');
-					} else {
-						choose(roll());
-					}
-				}}>打殭屍</button>}
 				<button {...entry('infect')} onClick={(): void => {
 					sideways.start();
 					play('infect');
@@ -380,6 +397,25 @@ const MenuScreen: React.FC = () => {
 			</div>
 			<Progress/>
 			<ComputerHint/>
+			{/* over the credit, which stays at the foot: config.json coming late moves nothing else (#792) */}
+			{survival !== 'hidden' && <div className={`${classes.survival} ${classes[`survival--${survival}`]}`}>
+				<button {...entry('zombie')} onClick={(): void => {
+					if (survival === 'trial' && !hasTried()) {
+						setWarning(true);
+					} else {
+						playSurvival();
+					}
+				}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>
+				{keptGame && <button {...entry('continue')} onClick={(): void => {
+					sideways.start();
+
+					if (!FullPeople || games.length === 1) {
+						goOn(games[0].index);
+					} else {
+						setPage('continue');
+					}
+				}}>繼續<small>打殭屍的進度</small></button>}
+			</div>}
 			<CreditLine/>
 		</div>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
@@ -401,6 +437,17 @@ const MenuScreen: React.FC = () => {
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
 			onChoose={choose}
 		/>}
+		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
+			<div>
+				<p>這個模式還在做，會有 bug，先玩玩看。</p>
+				<button className={classes.pick} onClick={(): void => {
+					rememberTried();
+					setWarning(false);
+					playSurvival();
+				}}>試玩</button>
+				<button onClick={(): void => setWarning(false)}>取消</button>
+			</div>
+		</div>}
 		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
 				<p>已經有一個人在過日子了。<br/>換成新的？</p>

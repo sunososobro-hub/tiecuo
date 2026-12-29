@@ -10,7 +10,7 @@ import ModalButton from "~/app/ui/components/ModalButton";
 import VersionTree from "./VersionTree";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 import {canFly} from "~/app/firstVersion";
-import {showsSurvival} from "../../../../lib/game/mode";
+import Menu from "~/app/menu/menuState";
 
 const RepositoryURL = 'https://github.com/sunososobro-hub/tiecuo';
 const OriginalURL = 'https://github.com/StrandedKitty/streets-gl';
@@ -44,9 +44,7 @@ const FlightKeys: {keys: JSX.Element; desc: string}[] = [
 	}
 ];
 
-const survival = showsSurvival(location.search);
-
-const WalkKeys: typeof FlightKeys = [
+const walkKeys = (survival: boolean): typeof FlightKeys => [
 	{
 		keys: <><Key text='W'/> <Key text='A'/> <Key text='S'/> <Key text='D'/>，<Key text='Shift'/></>,
 		desc: '走路 / 跑'
@@ -68,8 +66,6 @@ const WalkKeys: typeof FlightKeys = [
 	}
 ];
 
-const KeysConfig = canFly ? FlightKeys : WalkKeys;
-
 const InfoModalPanel: React.FC<{
 	onClose: () => void;
 }> = (
@@ -77,6 +73,9 @@ const InfoModalPanel: React.FC<{
 		onClose
 	}
 ) => {
+	// by the game being played
+	const keys = canFly ? FlightKeys : walkKeys(Menu.mode === 'zombie');
+
 	return <ModalPanel title={'說明'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
@@ -117,7 +116,7 @@ const InfoModalPanel: React.FC<{
 			<ModalCategory label={'操作'}>
 				<div className={styles.controls}>
 					{
-						KeysConfig.map(({keys, desc}, i) => (
+						keys.map(({keys, desc}, i) => (
 							<div className={styles.controlsRow} key={i}>
 								<div className={styles.controlsRow__desc}>{desc}</div>
 								<div className={styles.controlsRow__keys}>{keys}</div>

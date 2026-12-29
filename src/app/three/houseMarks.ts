@@ -4,7 +4,8 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 
 // The houses in which the hunter's ears hear somebody (#864): the whole house outlined, its walls faintly lit, and a
-// marker bobbing over the roof. All of it shines through walls; three draw calls, and only while the marks last
+// marker bobbing over the roof. All of it shines through walls; three draw calls. The shaders are built only once one plays
+// the first of the dead: no other game pays for them
 
 /** 估，公尺：框線粗細、屋頂標記大小和高度 */
 const Thick = 0.14, Mark = 1.1, Above = 2.6;
@@ -42,7 +43,7 @@ export default function createHouseMarks(context: ThreeContext): ThreePart {
 	const at = new THREE.Vector3();
 	const size = new THREE.Vector3();
 
-	Promise.all(all.map(mesh => context.warmup.prepare(mesh))).then(() => holder.add(...all));
+	let isAsked = false;
 	context.world.add(holder);
 
 	return {
@@ -50,6 +51,12 @@ export default function createHouseMarks(context: ThreeContext): ThreePart {
 			const {hunting} = context.systemManager.getSystem(PeopleSystem);
 			const {houses, scale} = hunting;
 			const count = {edges: 0, walls: 0, marks: 0};
+
+			if (hunting.isListening && !isAsked) {
+				isAsked = true;
+				Promise.all(all.map(mesh => context.warmup.prepare(mesh))).then(() => holder.add(...all));
+			}
+
 			shine.value = hunting.shine;
 
 			if (houses.length) {

@@ -415,7 +415,7 @@ export default class PeopleSystem extends System {
 	/** Where blood has just flown (three/blood.ts takes them) */
 	public readonly bleeding: Bleed[] = [];
 	/** What the hunter's eye shows (#811), for `three/footprints.ts` */
-	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: [], houses: [], shine: 0};
+	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: [], houses: [], shine: 0, isListening: false};
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;

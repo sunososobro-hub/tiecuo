@@ -21,6 +21,7 @@ export default class HunterEarsView {
 
 	public update(me: {x: number; z: number}, scale: number, seconds: number, isHunting: boolean): void {
 		updateEars(this.ears, seconds);
+		this.sight.isListening = true;
 
 		if (this.wants && isHunting && listen(this.ears, () => this.find(me, scale))) {
 			const {houses} = this.ears;

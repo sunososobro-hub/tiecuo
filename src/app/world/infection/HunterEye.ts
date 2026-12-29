@@ -11,6 +11,8 @@ export interface HuntSight {
 	/** The houses somebody was heard in, and how bright they still are, 0 to 1 */
 	houses: Home[];
 	shine: number;
+	/** Somebody is playing the first of the dead: get ready to draw the houses */
+	isListening: boolean;
 }
 
 // 自己寫 hunter eye HUD：只有這個模式用的方向圈

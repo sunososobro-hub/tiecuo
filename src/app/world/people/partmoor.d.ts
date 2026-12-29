@@ -251,7 +251,27 @@ interface PartmoorRandom {
 /** partmoor/loader.js */
 declare function loadPartmoor(game: string, options: {parts: string[]; keep?: boolean; pin?: string; local?: string}): Promise<typeof Partmoor>;
 
+/** Ground shader profile: all geographic choices are owned by the game. */
+interface PartmoorAlpineProfile {
+	heightRange: [number, number];
+	raggedHeight: number;
+	distanceRange: [number, number];
+	slopeRange: [number, number];
+	patchSize: [number, number];
+	patchOffset: number;
+	usageRange: [number, number];
+	bounds?: [number, number, number, number];
+	gentleColors: [[number, number, number], [number, number, number]];
+	steepColors: [[number, number, number], [number, number, number]];
+	brightnessRange: [number, number];
+	brightnessMix: number;
+}
+
 declare const Partmoor: {
+	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
+		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};
+	groundAlpineShare(input: {at: [number, number]; height: number; slope: number; distance: number; usage: number; enabled?: number},
+		profile: PartmoorAlpineProfile, noise?: (x: number, z: number) => number): number;
 	createActors<T extends PartmoorRole>(motion: PartmoorMotion, options?: {
 		getHeight?: (x: number, z: number) => number | null;
 		forget?: number; slopeReach?: number; lie?: number; sink?: number; sinkDepth?: number;

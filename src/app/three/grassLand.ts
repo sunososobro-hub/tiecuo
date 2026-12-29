@@ -1,5 +1,6 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import {isUnderBlock} from "~/app/three/pavedBlocks";
 
 // Where the blades of grass stand (#223). The ground is drawn green by the shader in materials.ts; the same noise is
 // worked out here once more, so that the blades grow where the picture under them is green and leave out what is trodden bare
@@ -104,8 +105,10 @@ const Paved: number[] = [T.Pavement, T.Cobblestone, T.Concrete];
  * @param usage how built up it is, 0 to 1, from `BuiltUpLand`
  * @param isAtEdge a wall, a pole or a road within reach: asked only where it matters
  * @param lot whoever needs no density up to this gets none
+ * @param usageAt the usage the ground is drawn with, `dx` and `dz` meters away: paving blocks are laid by their middle
  */
-export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0): Growth {
+export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0,
+	usageAt: (dx: number, dz: number) => number = (): number => usage): Growth {
 	if (texture >= 0) {
 		if (Paved.includes(texture)) {
 			return getYardGrowth(x, z, isAtEdge, lot);
@@ -125,11 +128,11 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 		return wild;
 	}
 
-	// `reach` of the shader: concrete by the house, then earth and gravel with less and less room for grass
+	// `reach` of the shader: blocks of concrete by the house (pavedBlocks.ts), then earth and gravel with less and less room for grass
 	const ragged = (groundNoise(x / 2.9 + 23, z / 2.9 + 23) - 0.5) * 0.3 + (groundNoise(x / 0.8 + 70, z / 0.8 + 70) - 0.5) * 0.14;
 	const reach = usage + ragged * (1 - smooth(0.85, 1, usage));
 
-	if (reach > 0.62) {
+	if (isUnderBlock(x, z, usageAt)) {
 		return getYardGrowth(x, z, isAtEdge, lot);
 	}
 

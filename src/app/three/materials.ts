@@ -16,7 +16,7 @@ import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
-	getGroundPlace, groundHash, groundGrime, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundGrime, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
@@ -33,6 +33,7 @@ import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
+import {PavedBlock} from "~/app/three/pavedBlocks";
 
 /** The patterns on the ground start again every so many meters */
 export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
@@ -313,14 +314,19 @@ export default class MapMaterials {
 			const slot = textureLoad(builtUp.map, ivec2(tile.clamp(0, Config.TerrainMaskResolution - 1))).x.mul(255).round();
 			const inTile = fract(tile);
 			const isLoaded = inMap.and(slot.lessThan(254)).toVar();
-			const landUse = texture(builtUp.texture, vec2(inTile.x, inTile.y.oneMinus()).mul(builtUp.uvScale).add(builtUp.uvOffset))
-				.depth(int(slot)).level(0).xy.toVar();
+			const readLandUse = (place: any): any => texture(builtUp.texture, place.mul(builtUp.uvScale).add(builtUp.uvOffset))
+				.depth(int(slot)).level(0).xy;
+			const inPicture = vec2(inTile.x, inTile.y.oneMinus()).toVar();
+			const landUse = readLandUse(inPicture).toVar();
+			// The same, some meters away: a paving block is laid by its middle
+			const usageAt = (offset: any): any =>
+				select(isLoaded, readLandUse(inPicture.add(vec2(offset.y, offset.x).div(Config.TileSize)).clamp(0, 1)).x, 0);
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
-				ground, land: land.texture, grass: grass.texture, usage, groundGrime
+				ground, land: land.texture, grass: grass.texture, usage, usageAt, groundGrime
 			}, {
 				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
 				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
@@ -328,8 +334,8 @@ export default class MapMaterials {
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
-				cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
-			}, {groundNoise, groundTexture, groundYard});
+				block: PavedBlock, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+			}, {groundHash, groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
 

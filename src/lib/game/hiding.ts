@@ -1,7 +1,7 @@
 // The living who hide in the furniture of the houses (#773, #815): under a bed, in a wardrobe, behind a shower curtain
 // (`Places`). Whoever is the first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
 // 自己寫 hiding：partmoor 沒有躲藏和翻找的零件；規則只有這個模式用
-import type {Human, Infection, InfectionWorld} from "./infection";
+import {freeNear, Human, Infection, InfectionWorld, stand} from "./infection";
 import {openness, OpenTime} from "./lids";
 
 /**
@@ -103,6 +103,8 @@ export interface Hider {
 	breath: number;
 	shake: number;
 	shaking: number;
+	/** Where to one is dragged */
+	to?: {x: number; z: number};
 }
 
 export interface Hiding {
@@ -300,7 +302,7 @@ export function slipAway(
 	const hider: Hider = {
 		human, spot, phase: 'hidden', time: 0, breath: random() * Hide.breathEvery, shake: random() * Hide.shakeEvery, shaking: 0
 	};
-	Object.assign(human, {x: spot.x, z: spot.z, held: 'hidden', walking: false, mood: 'hide', goal: null, heading: spot.heading});
+	Object.assign(human, {x: spot.x, z: spot.z, held: 'hidden', walking: false, mood: 'hide', goal: null, heading: spot.heading, stands: spot.floor});
 	hiding.hiders.push(hider);
 
 	return hider;
@@ -310,6 +312,32 @@ export function slipAway(
 const frontOf = ({kind, x, z, heading}: Spot, scale: number): {x: number; z: number} => (
 	{x: x + Math.sin(heading) * Places[kind].out * scale, z: z + Math.cos(heading) * Places[kind].out * scale}
 );
+
+/** Turns and distances round the front of a piece, the plain one first */
+const Turns = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2, Math.PI];
+const Farther = [0, 0.3, -0.25, 0.6];
+
+/** Somewhere clear of walls and furniture to be pulled out to, in sight of who pulls: in front if there is room (#821) */
+function outTo(spot: Spot, me: {x: number; z: number; stands?: number}, world: InfectionWorld): {x: number; z: number} {
+	const {scale} = world;
+
+	for (const more of Farther) {
+		for (const turn of Turns) {
+			const far = (Places[spot.kind].out + more) * scale;
+			const to = {
+				x: spot.x + Math.sin(spot.heading + turn) * far, z: spot.z + Math.cos(spot.heading + turn) * far, stands: spot.floor
+			};
+
+			if (distance(world.push(to, to.x, to.z, 0.3 * scale), to) < 0.01 * scale && world.canSee(to, {...me, stands: spot.floor})) {
+				return to;
+			}
+		}
+	}
+
+	const front = frontOf(spot, scale);
+
+	return freeNear({...front, stands: spot.floor}, world);
+}
 
 /**
  * The piece within reach, on this floor and in the same room: not through a wall (#793). One already turned over is left out.
@@ -380,7 +408,8 @@ export function updateHiding(
 		const {human, spot} = hider;
 
 		// bitten meanwhile
-		if (!game.humans.includes(human)) {
+		// or taken by the tongue (#788)
+		if (!game.humans.includes(human) || human.held === 'tongue') {
 			hiding.hiders.splice(i, 1);
 			continue;
 		}
@@ -410,9 +439,9 @@ export function updateHiding(
 			}
 		} else if (hider.phase === 'dragged') {
 			const share = Math.min(1, hider.time / Hide.drag);
-			const far = Places[spot.kind].out * scale * share;
-			const to = {x: spot.x + Math.sin(spot.heading) * far, z: spot.z + Math.cos(spot.heading) * far};
-			Object.assign(human, world.push(human, to.x, to.z, 0.2 * scale));
+			// out of the piece itself, which would otherwise be in the way
+			hider.to = hider.to ?? outTo(spot, me, world);
+			Object.assign(human, {x: spot.x + (hider.to.x - spot.x) * share, z: spot.z + (hider.to.z - spot.z) * share});
 
 			if (share === 1) {
 				Object.assign(hider, {phase: 'shock', time: 0});
@@ -427,6 +456,7 @@ export function updateHiding(
 			} else if (hider.phase === 'crawl') {
 				const step = Hide.crawlSpeed * scale * seconds;
 				Object.assign(human, world.push(human, human.x - Math.sin(human.heading) * step, human.z - Math.cos(human.heading) * step, 0.3 * scale));
+				stand(human, world);
 
 				if (hider.time >= Hide.crawl) {
 					Object.assign(human, {held: undefined, mood: 'flee', startle: 0.01, safe: 0, think: 0, way: human.heading + Math.PI});

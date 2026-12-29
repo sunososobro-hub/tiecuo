@@ -1,5 +1,6 @@
 import '../../../../partmoor/buttons.js';
 import {formatSeconds, Infection} from "../../../lib/game/infection";
+import {covers} from "../../framePace";
 
 // 自己寫 infect HUD：只有這個模式用的計數、方向和結束畫面
 const Style = `
@@ -119,16 +120,18 @@ export default class InfectHud {
 
 		if (game.isOver && this.end.hidden) {
 			this.title.textContent = '全島感染';
-			this.result.textContent = `花了 ${formatSeconds(game.time)}` +
+			this.result.textContent = `你感染 ${game.mine.toLocaleString('en-US')} 人・花了 ${formatSeconds(game.time)}` +
 				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '');
 			document.exitPointerLock?.();
 		}
 
 		this.end.hidden = !game.isOver;
+		covers.set(this, game.isOver ? 'part' : null);
 	}
 
 	public hide(): void {
 		document.documentElement.classList.remove('is-infect');
 		this.top.hidden = this.line.hidden = this.end.hidden = true;
+		covers.set(this, null);
 	}
 }

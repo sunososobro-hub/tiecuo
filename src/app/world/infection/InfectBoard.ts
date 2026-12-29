@@ -23,10 +23,11 @@ export const createZombieBoard = (): Board =>
 /** Test games and driven browsers stay off the list */
 export const isListed = (): boolean => !isDebugMode && !navigator.webdriver;
 
-export const describeScore = (score: number): string => {
+/** @param who whose count it is: the player's own (#868), nothing on the lines of the list */
+export const describeScore = (score: number, who: string = '你'): string => {
 	const {infected, seconds} = fromScore(score);
 
-	return `感染 ${infected.toLocaleString('en-US')} 人・${formatSeconds(seconds)}`;
+	return `${who}感染 ${infected.toLocaleString('en-US')} 人・${formatSeconds(seconds)}`;
 };
 
 const RunKey = 'tiecuo-infect-run';

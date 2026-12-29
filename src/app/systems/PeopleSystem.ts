@@ -710,6 +710,7 @@ export default class PeopleSystem extends System {
 					bleeding: this.bleeding,
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
+					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
 				}, DeadLooks);
 			}

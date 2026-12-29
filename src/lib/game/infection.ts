@@ -2,10 +2,13 @@
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
 // 自己寫 infection：partmoor 沒有逃跑、躲藏、圍捕的零件；規則只有這個模式用
 import {BitePause, createDead, Dead, separate, SickTint} from "./dead";
+import {Tuning} from "./tuning";
 
 interface Point {
 	x: number;
 	z: number;
+	/** Height of the floor one stands on, map units, when indoors; without it the ground (#821) */
+	stands?: number;
 }
 
 export interface InfectionWorld {
@@ -16,6 +19,8 @@ export interface InfectionWorld {
 	push(from: Point, x: number, z: number, radius: number): Point;
 	/** No wall between the two */
 	canSee(from: Point, to: Point): boolean;
+	/** The floor of a house under the point, the one nearest to `stands`; nothing in the open */
+	floor?(x: number, z: number, stands?: number): number | undefined;
 }
 
 /** The player, map units. `yaw` 0 looks towards +x */
@@ -55,12 +60,16 @@ export interface Human extends Point {
 	mind: number;
 	/** Metres a second it really moved lately: against a wall this falls */
 	pace: number;
+	/** Where one looks, standing by a wall indoors: away from it */
+	open?: number;
 	/** Seconds left of going round what one walked into */
 	round?: number;
 	/** Run into by a vehicle (#813): seconds still on the ground, and where the tumble ends. Alive, never bitten by it */
 	down?: {left: number; to: Point};
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'enter';
+	held?: 'hidden' | 'out' | 'enter' | 'tongue';
+	/** Height of the feet while dragged by the tongue (#788) */
+	y?: number;
 	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
 	refuge?: Point | null;
 	/** Who screamed since last asked, for the sound */
@@ -75,12 +84,18 @@ export interface Turned extends Dead {
 	think: number;
 	detour: number;
 	pace: number;
+	/** As `Point.stands` */
+	stands?: number;
+	/** As `Human.open` */
+	open?: number;
 	/** Its goal is of its own wandering: given up for another at a wall (#820) */
 	roams?: boolean;
 	/** What it does on one spot between two walks (#820): looks round, sniffs the air, bangs on the wall */
 	act?: {kind: 'look' | 'sniff' | 'bang'; left: number; way: number};
 	/** Times it has walked into a wall on the way to somebody */
 	stuck?: number;
+	/** Having walked into something on the way round (#851): straight after them until this second of the game */
+	noFlank?: number;
 	/** Height of the feet while off the ground (#770) */
 	y?: number;
 	/** The way up a wall or in at a window that it goes after the player, and the next point of it */
@@ -98,6 +113,8 @@ export interface Infection {
 	centre: Point;
 	/** Seconds until the player can bite again */
 	wait: number;
+	/** Bitten by the player's own mouth, the score of the list (#868): the others' bites are not in it */
+	mine: number;
 	/** Where the next of the living are, when none is there in person (#820) */
 	scent?: Point | null;
 	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
@@ -188,12 +205,63 @@ const DodgeFor = 0.8;
 /** Metres of the step a way out is tried with */
 const DodgeReach = 0.8;
 
+/** Farther apart than this in height is another storey, metres */
+const Storey = 1.8;
+/** A wall or a piece of furniture this near in front is one that somebody stands face to, metres */
+const FaceWall = 1;
+
+/** Nearer to a wall than this is in it, as the body looks, metres */
+const Clear = 0.2;
+
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Room for the body as one sees it */
+const isClearAt = (at: Point, world: InfectionWorld): boolean => (
+	distance(world.push(at, at.x, at.z, Clear * world.scale), at) < 0.02 * world.scale
+);
+
+/** Feet on the floor of the house one is in (#821) */
+export function stand(one: Point, world: InfectionWorld): void {
+	const floor = world.floor?.(one.x, one.z, one.stands);
+
+	if (floor !== undefined || one.stands !== undefined) {
+		one.stands = floor;
+	}
+}
+
+const isSameStorey = (a: Point, b: Point, scale: number): boolean => (
+	a.stands === undefined || b.stands === undefined || Math.abs(a.stands - b.stands) < Storey * scale
+);
+
+/** How far one gets that way, up to `FaceWall` and a little, map units */
+function roomAhead(one: Point, heading: number, world: InfectionWorld): number {
+	for (let far = 0.3; far <= FaceWall * 2; far += 0.25) {
+		const to = {x: one.x + Math.sin(heading) * far * world.scale, z: one.z + Math.cos(heading) * far * world.scale};
+
+		if (distance(world.push(one, to.x, to.z, Clear * world.scale), to) > 0.02 * world.scale) {
+			return far - 0.25;
+		}
+	}
+
+	return FaceWall * 2;
+}
+
+/** Standing about indoors with a wall before one's nose: the way with the most room */
+function lookAway(one: Point & {heading: number; open?: number}, world: InfectionWorld): void {
+	if (one.stands === undefined || roomAhead(one, one.open ?? one.heading, world) >= FaceWall) {
+		return;
+	}
+
+	const ways = Array.from({length: Ways}, (_, i) => one.heading + i / Ways * Math.PI * 2);
+	const rooms = ways.map(way => roomAhead(one, way, world));
+
+	one.open = ways[rooms.indexOf(Math.max(...rooms))];
+}
 const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.z - from.z);
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export const createInfection = (centre: Point): Infection => ({
-	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
+	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, mine: 0, isOver: false
 });
 
 export const createHuman = (at: Point, look: number, random: () => number): Human => ({
@@ -319,16 +387,17 @@ function pickWay(game: Infection, human: Human, threats: Threat[], world: Infect
 /** Of the ways round about, the one a short step really gets farthest in: out of a corner or a narrow place */
 function wayOut(from: Point, world: InfectionWorld, random: () => number): number {
 	const {scale} = world;
-	const first = random() * Math.PI * 2;
-	let best = first;
+	const turn = random() * Math.PI * 2;
+	let best = turn;
 	let bestGot = -Infinity;
 
 	for (let i = 0; i < Ways; i++) {
-		const heading = first + i / Ways * Math.PI * 2;
+		const heading = turn + i / Ways * Math.PI * 2;
 		const reach = DodgeReach * scale;
 		const to = world.push(from, from.x + Math.sin(heading) * reach, from.z + Math.cos(heading) * reach, Body * scale);
-		// not along a wall it was only shoved aside by
-		const got = world.allows(to.x, to.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
+		const first = world.push(from, from.x + Math.sin(heading) * reach / 16, from.z + Math.cos(heading) * reach / 16, Body * scale);
+		// not along a wall it was only shoved aside by, nor over a sliver of roof one cannot take the first step on to
+		const got = (world.allows(to.x, to.z) && world.allows(first.x, first.z)) || !world.allows(from.x, from.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
 
 		if (got > bestGot + 0.05 * scale) {
 			[best, bestGot] = [heading, got];
@@ -384,16 +453,29 @@ function findCover(game: Infection, human: Human, threats: Threat[], world: Infe
 	return null;
 }
 
+/** Indoors: a place to go to from where one is only if it is no squeeze into a wall or a piece of furniture */
+const isSqueezed = (from: Point, to: Point, world: InfectionWorld): boolean => (
+	from.stands !== undefined && !isClearAt({x: to.x, z: to.z, stands: from.stands}, world) && isClearAt(from, world)
+);
+
 /** One step on foot, along the walls. Metres a second it came to */
 function step(one: Point & {heading: number; pace: number}, speed: number, world: InfectionWorld, seconds: number): void {
 	const {x, z} = one;
 	const reach = speed * world.scale * seconds;
-	const to = world.push({x, z}, x + Math.sin(one.heading) * reach, z + Math.cos(one.heading) * reach, Body * world.scale);
+	const to = world.push({x, z, stands: one.stands}, x + Math.sin(one.heading) * reach, z + Math.cos(one.heading) * reach, Body * world.scale);
 
 	// a roof or missing ground stops one like a wall
-	if (world.allows(to.x, to.z) || !world.allows(x, z)) {
+	if ((world.allows(to.x, to.z) || !world.allows(x, z)) && !isSqueezed({x, z, stands: one.stands}, to, world)) {
+		const was = one.stands;
 		one.x = to.x;
 		one.z = to.z;
+		stand(one, world);
+
+		// a step up or down brings other walls into the way
+		if (one.stands !== was) {
+			Object.assign(one, world.push(one, one.x, one.z, Body * world.scale));
+			stand(one, world);
+		}
 	}
 
 	const share = Math.min(1, seconds * 4);
@@ -420,6 +502,11 @@ function stepHuman(
 
 	if (human.think <= 0) {
 		human.think = ThinkEvery * (0.8 + random() * 0.4);
+
+		if (!human.walking) {
+			lookAway(human, world);
+		}
+
 		const seen = threats.filter(threat => distance(human, threat) <= Math.max(Rules.sight, threat.engine ?? 0) * world.scale)
 			.sort((a, b) => distance(human, a) - distance(human, b)).slice(0, 4)
 			.filter(threat => notices(human, threat, world));
@@ -454,6 +541,10 @@ function stepHuman(
 	}
 
 	if (human.startle > 0) {
+		if (human.open !== undefined) {
+			turnTo(human, human.open, seconds);
+		}
+
 		human.startle = Math.max(0, human.startle - seconds);
 		human.walking = false;
 
@@ -517,13 +608,19 @@ function stepHuman(
 
 		if (human.mind <= 0) {
 			human.mood = 'calm';
-		} else if (!isPanting(human)) {
+		} else if (!isPanting(human) && human.open === undefined) {
 			// over one shoulder, then the other
 			human.way = human.way ?? human.heading;
 			turnTo(human, human.way + Math.sin(human.mind * 2) * 1.4, seconds * 0.3);
 		}
 	} else {
 		human.walking = false;
+	}
+
+	if (human.walking) {
+		delete human.open;
+	} else if (human.open !== undefined) {
+		turnTo(human, human.open, seconds);
 	}
 
 	human.phase = (human.phase + seconds * (human.walking ? (human.mood === 'flee' ? Rules.flee / 3 : Rules.stroll) / Stride : 0.25)) % 1;
@@ -595,9 +692,16 @@ export const createTurned = (at: Point, look: number, heading: number, rising: n
 });
 
 /** Bitten: off the list of the living, and up again as one of the dead */
-function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
+export function turnOver(game: Infection, human: Human, world: InfectionWorld, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
+	const {scale} = world;
 	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
+	turned.stands = human.stands;
+
+	// bitten half out of a wardrobe: up again beside it, not in it
+	if (turned.stands !== undefined && !isClearAt(turned, world)) {
+		Object.assign(turned, freeNear(turned, world));
+	}
 	game.turned.push(turned);
 	scream(game, human, scale);
 
@@ -615,11 +719,11 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 	const reached = game.humans.filter(human => {
 		const far = distance(me, human) / world.scale;
 
-		return human.held !== 'hidden' && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
+		return human.held !== 'hidden' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
 			world.canSee(me, human);
 	}).sort((a, b) => distance(me, a) - distance(me, b));
 
-	return reached.length > 0 ? turnOver(game, reached[0], world.scale, random) : null;
+	return reached.length > 0 ? turnOver(game, reached[0], world, random) : null;
 }
 
 /** Nearest of the living, for the nose of the dead */
@@ -672,6 +776,40 @@ function followTrail(one: Turned, scale: number, seconds: number): void {
 	one.phase = (one.phase + seconds * TrailSpeed / 3) % 1;
 }
 
+/** Here, or the nearest place about with room for a body: a window may give onto a cupboard (#821) */
+export function freeNear(one: Point, world: InfectionWorld): Point {
+	const {scale} = world;
+
+	// where a whole body does not fit, as much of one as is seen
+	for (const radius of [Body, Clear]) {
+		for (let far = 0; far <= 2; far += 0.2) {
+			for (let i = 0; i < (far ? Ways : 1); i++) {
+				const angle = i / Ways * Math.PI * 2;
+				const at = {x: one.x + Math.sin(angle) * far * scale, z: one.z + Math.cos(angle) * far * scale, stands: one.stands};
+
+				// between two things the pushes of one radius may cancel out and look like room: a smaller one tells
+				const isFree = [radius, Clear].every(r => distance(world.push(at, at.x, at.z, r * scale), at) < 0.01 * scale);
+
+				if (isFree && (far <= 0.6 || world.canSee(one, at))) {
+					return at;
+				}
+			}
+		}
+	}
+
+	return world.push(one, one.x, one.z, Body * scale);
+}
+
+/** At the end of a trail: down on the floor or the ground there, and clear of what stands there (#821) */
+export function offTrail(one: Turned, world: InfectionWorld): void {
+	one.stands = one.y;
+	delete one.trail;
+	delete one.y;
+	stand(one, world);
+	Object.assign(one, freeNear(one, world));
+	stand(one, world);
+}
+
 /** Right by the player, or between him and the camera */
 const isInTheWay = (at: Point, me: Hunter, scale: number): boolean => {
 	const far = distance(at, me) / scale;
@@ -714,7 +852,10 @@ function startAct(one: Turned, world: InfectionWorld, random: () => number): voi
 	));
 	const pick = random();
 	const kind = wall !== undefined && pick < 0.5 ? 'bang' : pick < 0.75 ? 'look' : 'sniff';
-	one.act = {kind, left: 1 + random() * 1.4, way: kind === 'bang' ? wall ?? one.heading : one.heading};
+	// looking and sniffing indoors is not done with the nose to a wall (#821)
+	delete one.open;
+	lookAway(one, world);
+	one.act = {kind, left: 1 + random() * 1.4, way: kind === 'bang' ? wall ?? one.heading : one.open ?? one.heading};
 }
 
 /** The player went on, or is where one stands: after him, or out of his way */
@@ -747,6 +888,31 @@ function keepWith(game: Infection, one: Turned, me: Hunter, world: InfectionWorl
 	}
 }
 
+/** For some of the dead (#851) the spot ahead of one who runs, to cut the way off; null for going straight at him */
+function cutOff(game: Infection, one: Turned, prey: Human, world: InfectionWorld): Turned['goal'] {
+	const {flankShare, flankAhead, flankFrom} = Tuning.chase;
+	const {scale} = world;
+
+	if (one.goal && one.pace < Stuck) {
+		one.noFlank = game.time + 8;
+	}
+
+	if (game.time < (one.noFlank ?? 0) || prey.mood !== 'flee' || (game.turned.indexOf(one) * 0.618) % 1 >= flankShare || distance(one, prey) <= flankFrom * scale) {
+		return null;
+	}
+
+	const [sin, cos] = [Math.sin(prey.heading), Math.cos(prey.heading)];
+	// still behind: round by its own side, not through him
+	const isBehind = (one.x - prey.x) * sin + (one.z - prey.z) * cos < 0;
+	const side = !isBehind ? 0 : ((one.x - prey.x) * cos - (one.z - prey.z) * sin < 0 ? -0.6 : 0.6);
+	const ahead = {
+		x: prey.x + (sin * flankAhead + cos * side * flankAhead) * scale, z: prey.z + (cos * flankAhead - sin * side * flankAhead) * scale
+	};
+
+	return world.allows(ahead.x, ahead.z) && world.canSee(one, ahead) && world.canSee(prey, ahead) ?
+		{...ahead, left: 2, run: true, flank: true} : null;
+}
+
 /** Glass breaks: whoever of the living is near gets out of there */
 export function alarm(game: Infection, at: Point, scale: number): void {
 	for (const human of game.humans) {
@@ -775,6 +941,18 @@ function stepTurned(
 	}
 
 	one.think -= seconds;
+
+	if (one.think <= 0 && !one.goal && !one.act) {
+		lookAway(one, world);
+	}
+
+	// banging on a wall one faces it on purpose (#820)
+	if (one.goal || one.act) {
+		delete one.open;
+	} else if (one.open !== undefined) {
+		turnTo(one, one.open, seconds);
+	}
+
 	one.detour = Math.max(0, one.detour - seconds);
 
 	if (one.think <= 0) {
@@ -785,7 +963,7 @@ function stepTurned(
 			.find(human => distance(human, one) <= (human.mood === 'hide' ? Rules.hiddenSight : Rules.sight) * scale && world.canSee(one, human));
 
 		if (near) {
-			one.goal = {x: near.x, z: near.z, left: 4, run: true};
+			one.goal = cutOff(game, one, near, world) ?? {x: near.x, z: near.z, left: 4, run: true};
 			one.detour = 0;
 			one.roams = false;
 			one.act = undefined;
@@ -847,7 +1025,7 @@ function stepTurned(
 	if (one.goal) {
 		one.goal.left -= seconds;
 		turnTo(one, toward(one, one.goal) + (one.detour > 0 ? one.drift : 0), seconds);
-		const speed = one.goal.run ? Rules.turnedHunt :
+		const speed = one.goal.flank ? Tuning.chase.flankSpeed : one.goal.run ? Rules.turnedHunt :
 			Rules.turnedSmell + (Rules.turnedHunt - Rules.turnedSmell) * (1 - game.humans.length / game.total);
 		step(one, speed, world, seconds);
 		one.phase = (one.phase + seconds * speed / 3) % 1;
@@ -874,7 +1052,9 @@ export function updateInfection(
 	const bitten: Turned[] = [];
 	game.time += seconds;
 	game.wait = Math.max(0, game.wait - seconds);
-	const threats: Threat[] = game.turned.filter(one => one.rising <= 0).map(one => ({x: one.x, z: one.z, speed: one.walking ? one.pace : 0}));
+	const threats: Threat[] = game.turned.filter(one => one.rising <= 0).map(one => (
+		{x: one.x, z: one.z, stands: one.stands, speed: one.walking ? one.pace : 0}
+	));
 
 	if (me) {
 		threats.push(me);
@@ -897,22 +1077,26 @@ export function updateInfection(
 			continue;
 		}
 
-		const caught = game.humans.find(human => human.held !== 'hidden' && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
+		const caught = game.humans.find(human => human.held !== 'hidden' && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 
 		if (caught) {
 			one.wait = BitePause;
-			bitten.push(turnOver(game, caught, scale, random));
+			bitten.push(turnOver(game, caught, world, random));
 		}
 	}
 
 	const standing = game.turned.filter(one => one.rising <= 0 && !one.trail);
-	const before = standing.map(({x, z}) => ({x, z}));
+	const before = standing.map(({x, z, stands}) => ({x, z, stands}));
 	separate(standing, me, scale, Rules.turnedApart);
 	standing.forEach((one, i) => {
 		if (one.x !== before[i].x || one.z !== before[i].z) {
 			const to = world.push(before[i], one.x, one.z, Body * scale);
 			// shoved in under a roof: better on the spot, in the crowd, as with a step (#789)
-			Object.assign(one, world.allows(to.x, to.z) || !world.allows(before[i].x, before[i].z) ? to : before[i]);
+			// indoors a shove is a small one, or it carries one through a piece of furniture
+			const isShoved = (world.allows(to.x, to.z) || !world.allows(before[i].x, before[i].z)) &&
+				!isSqueezed(before[i], to, world) && (before[i].stands === undefined || distance(before[i], to) < 0.1 * scale);
+			Object.assign(one, isShoved ? to : before[i]);
+			stand(one, world);
 		}
 	});
 

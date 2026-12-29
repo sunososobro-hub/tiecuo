@@ -9,6 +9,8 @@ import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import HelpSetting from "~/app/ui/components/SettingsModalPanel/HelpSetting";
+import {setHelp} from "~/app/helpChoice";
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
@@ -70,6 +72,7 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<HelpSetting key={`help${volumeResets}`}/>
 					<TurnSetting/>
 					{sideways.isRefused() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						加入主畫面就沒有網址列
@@ -114,6 +117,7 @@ const SettingsModalPanel: React.FC<{
 							resetVolumes();
 							resetRadioVolume();
 							setFireOnly(false);
+							setHelp(null);
 							setVolumeResets(volumeResets + 1);
 						}
 					]}

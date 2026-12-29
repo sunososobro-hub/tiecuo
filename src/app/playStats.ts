@@ -2,7 +2,7 @@
 // and nothing happens until `attach` has handed it partmoor's counter (partmoorBootstrap.ts)
 
 /** The places a visit goes through; functions/api/ev.js accepts these names and no others */
-export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again'] as const;
+export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again', 'mopup'] as const;
 export type Step = typeof Steps[number];
 
 export interface Counter {
@@ -30,6 +30,14 @@ export function step(name: Step): void {
 	reached.add(name);
 	counter.event('step', name, Math.round(performance.now()));
 	counter.flush();
+}
+
+/**
+ * A length of time, ms, under a name of `Steps`: sent with them, so that the server's route stays as it is. Being short,
+ * it never counts as the step a visit was left at
+ */
+export function measure(name: Step, ms: number): void {
+	counter?.event('step', name, Math.round(ms));
 }
 
 /** `isOn` says whether the game is going on in front of the player: only that time is play time */

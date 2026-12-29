@@ -113,6 +113,9 @@ export interface Infection {
 	scent?: Point | null;
 	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
 	homes?: boolean;
+	/** What the others of the dead may do by themselves (#878), `help.ts`: how many more they may take, and how soon,
+	 * a second, one with somebody in reach bites. Without it they bite at once, as many as they reach */
+	companions?: {spare: number; rate: number};
 	/** Where the player has been lately, oldest first: the way round the houses for those left behind (#820) */
 	crumbs?: Point[];
 	isOver: boolean;
@@ -959,6 +962,12 @@ function stepTurned(
 	}
 }
 
+/** May one of the others, with somebody in reach, bite in this step (#878) */
+function helps(companions: Infection['companions'], seconds: number, random: () => number): boolean {
+	return !companions || companions.spare >= 1 &&
+		(companions.rate === Infinity || random() < 1 - Math.exp(-companions.rate * seconds));
+}
+
 /** One step of everybody. Those who were bitten in it */
 export function updateInfection(
 	game: Infection, me: Hunter | null, world: InfectionWorld, seconds: number, random: () => number = Math.random
@@ -998,7 +1007,11 @@ export function updateInfection(
 
 		const caught = game.humans.find(human => human.held !== 'hidden' && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 
-		if (caught) {
+		if (caught && helps(game.companions, seconds, random)) {
+			if (game.companions) {
+				game.companions.spare--;
+			}
+
 			one.wait = BitePause;
 			bitten.push(turnOver(game, caught, world, random));
 		}

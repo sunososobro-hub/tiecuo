@@ -29,13 +29,16 @@ export function projectGeometryOnTerrain(
 		position,
 		uv,
 		height = 0,
-		isSoft = false
+		isSoft = false,
+		isWater = false
 	}: {
 		position: number[];
 		uv: number[];
 		height?: number;
 		/** Plants or water: ends where the ground is made, see earthworksCutter */
 		isSoft?: boolean;
+		/** The sea has a height of its own and need not be cut */
+		isWater?: boolean;
 	}
 ): {
 	position: number[];
@@ -88,7 +91,7 @@ export function projectGeometryOnTerrain(
 		for (const [x, z] of changed) {
 			const cut: CutGeometry = {position: [], uv: [], share: []};
 
-			cutInCell(trianglePositions.map((p, k) => <Corner>[...p, ...triangleUVs[k]]), x, z, isSoft, cut);
+			cutInCell(trianglePositions.map((p, k) => <Corner>[...p, ...triangleUVs[k]]), x, z, isSoft, cut, isWater);
 
 			for (let k = 1; k < cut.position.length; k += 3) {
 				cut.position[k] = height;

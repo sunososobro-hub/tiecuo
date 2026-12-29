@@ -70,7 +70,7 @@ export class LossRecord {
 	private readonly errors: Shader[] = [];
 	private getState: () => string[] = () => [];
 	private getReport: () => string = () => '';
-	private getFacts: () => Report = () => ({});
+	private getFacts: () => Report = (): Report => ({});
 	private made: Loss = null;
 
 	/**
@@ -78,7 +78,7 @@ export class LossRecord {
 	 * @param getReport the long record of how fast it was
 	 * @param getFacts the same and more in the fields of a problem report
 	 */
-	public describe(getState: () => string[], getReport: () => string, getFacts: () => Report = () => ({})): void {
+	public describe(getState: () => string[], getReport: () => string, getFacts: () => Report = (): Report => ({})): void {
 		this.getState = getState;
 		this.getReport = getReport;
 		this.getFacts = getFacts;

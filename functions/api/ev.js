@@ -5,5 +5,5 @@ import {collect} from '../_lib/partmoor-stats.js';
 import {Steps} from '../../src/app/playStats';
 
 export function onRequest({request, env}) {
-	return collect(request, env.BOARD, {games: ['tiecuo'], events: ['step'], steps: [...Steps]});
+	return collect(request, env.BOARD, {games: ['tiecuo'], events: ['step', 'stay'], steps: [...Steps]});
 }

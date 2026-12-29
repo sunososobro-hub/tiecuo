@@ -14,6 +14,7 @@ import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
 import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
+import {createPounce, isPrey as isPouncePrey, paceOf, updatePounce} from "../../../lib/game/pounce";
 import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
 import {step} from "~/app/playStats";
@@ -31,7 +32,7 @@ import {
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
-import {radarLiving, setRadar, tally} from "../../../lib/game/radar";
+import {isUnfound, radarLiving, setRadar, tally} from "../../../lib/game/radar";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
 /** What the game asks of the map around it, handed in by PeopleSystem */
@@ -102,6 +103,7 @@ export default class InfectionGame {
 	private readonly me: Dead = createDead(0, 0, PlayerLook, 0, {tint: SickTint});
 	private last: {x: number; z: number} = null;
 	private speed: number = 0;
+	private readonly pounce = createPounce();
 	private readonly voices = createDeadVoices();
 	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
 	private readonly map = new IslandMap(() => this.restart());
@@ -299,7 +301,7 @@ export default class InfectionGame {
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
 		const dock = getActionDock();
-		controls.setPace(Rules.playerShare);
+		controls.setPace(paceOf(this.pounce, Rules.playerShare));
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
@@ -385,6 +387,17 @@ export default class InfectionGame {
 				} else {
 					controls.playFight(['swing']);
 				}
+			}
+
+			// somebody seen ahead: after him by itself (#851)
+			const view = Math.PI / 2 - controls.walkYaw;
+			const isSeen = !isRiding && this.pounce.wait === 0 && game.humans.some(one => (
+				!isUnfound(one) && isPouncePrey(hunter, view, one, scale) && world.canSee(hunter, one)
+			));
+
+			if (updatePounce(this.pounce, isSeen, this.speed, Rules.playerShare, seconds)) {
+				controls.pushFightFov();
+				this.hud.say('撲上去！', 1.5);
 			}
 
 			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);

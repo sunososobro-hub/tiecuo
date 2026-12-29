@@ -1,4 +1,36 @@
-import {attach, isTestTraffic, noteFailed, noteLost, step} from './playStats';
+import {attach, isTestTraffic, noteFailed, noteLost, stayRange, step} from './playStats';
+
+test('leaving the home page with nothing started is told once, with how long', () => {
+	jest.isolateModules(() => {
+		const stats = require('./playStats');
+		const told: unknown[] = [];
+		const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+		stats.attach({event: (name: string, label: string, value: number) => told.push([name, label, value]), playing: (): void => {}, flush: (): void => {}});
+		stats.leaveHome();
+		stats.step('home');
+		now.mockReturnValue(13000);
+		stats.leaveHome();
+		stats.leaveHome();
+		expect(told).toEqual([['step', 'home', 1000], ['stay', '10-30s', 12000]]);
+		now.mockRestore();
+	});
+});
+
+test('who has started has not left the home page', () => {
+	jest.isolateModules(() => {
+		const stats = require('./playStats');
+		const told: string[] = [];
+		stats.attach({event: (name: string) => told.push(name), playing: (): void => {}, flush: (): void => {}});
+		stats.step('home');
+		stats.step('press');
+		stats.leaveHome();
+		expect(told).toEqual(['step', 'step']);
+	});
+});
+
+test('the ranges of the stay', () => {
+	expect([0, 3000, 29999, 60000, 600000].map(stayRange)).toEqual(['0-3s', '3-10s', '10-30s', '1-3m', '3m+']);
+});
 
 test('a step is told once, and sent at once', () => {
 	const told: string[] = [];

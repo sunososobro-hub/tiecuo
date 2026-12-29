@@ -11,7 +11,7 @@ const isTyping = (): boolean =>
 	document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
 
 /**
- * How fast it draws, in small print (#603): a tap or P puts it away, P or the gear's menu brings it back.
+ * How fast it draws, in small print (#603): not shown until P or the gear's menu asks for it (#903), a tap puts it away.
  * O, or the gear's menu, copies the whole record, which counts all the time
  */
 class FrameMeter {
@@ -142,7 +142,8 @@ class FrameMeter {
 			return;
 		}
 
-		if (isShown) {
+		// written while put away too: tools/memorygate.play.js reads the quality off it
+		{
 			const fps = Math.round(this.frames * 1000 / (now - this.shownAt));
 			this.element.textContent = [`${fps} 幀`, this.getQuality()].filter(Boolean).join(' · ');
 		}
@@ -154,9 +155,9 @@ class FrameMeter {
 
 function readShown(): boolean {
 	try {
-		return localStorage.getItem(ShownKey) !== '0';
+		return localStorage.getItem(ShownKey) === '1';
 	} catch (e) {
-		return true;
+		return false;
 	}
 }
 

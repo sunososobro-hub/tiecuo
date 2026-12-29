@@ -10,6 +10,7 @@ import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
 import {applyCredit} from "~/lib/game/credit";
 import {applyMaterials, applyTuning} from "~/lib/game/tuning";
+import {withLook} from "~/lib/game/look";
 import {applySpawn} from "~/lib/game/mode";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -262,9 +263,11 @@ export default new class ModelLibrary {
 		return [swapped.replace(/\.glb$/, `${level}.glb`), swapped].filter((p, i) => i === 1 || this.files[p]);
 	}
 
-	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, or one object's ground under `ground` */
+	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
-		const {models, sounds, assets, tuning, materials, ground, credit, spawn} = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
+		const config = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
+		const {models, sounds, assets, ground, credit, spawn} = config;
+		const {tuning, materials} = withLook(config);
 
 		applyTuning(tuning);
 		applyCredit(credit);

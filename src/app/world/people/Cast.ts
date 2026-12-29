@@ -56,13 +56,13 @@ interface Role extends PartmoorRole {
 	jerk?: number;
 }
 
-export type SurvivorPose = 'hide' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | null;
+export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | null;
 
 /** Metres of the face above the bone of the head, and its size on the body at rest */
 const Face = {up: 0.09, long: 0.15, around: 0.17, lift: 0.004};
 /** The motion of each pose. 'hide': not `CowerLow`, that one is down on the knees (#760). 'lie': the fall of `Turn`, on the back */
 const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: number}]> = {
-	hide: ['Cower', {}], pant: ['Fear', {}], duck: ['CowerFlat', {}], lie: ['Turn', {from: 0.29, to: 0.3}],
+	hide: ['Cower', {}], pant: ['Fear', {}], duck: ['CowerFlat', {}], kneel: ['CowerLow', {}], press: ['Press', {}], lie: ['Turn', {from: 0.29, to: 0.3}],
 	shield: ['Shield', {}], scoot: ['Scoot', {}]
 };
 

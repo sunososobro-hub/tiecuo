@@ -1,3 +1,4 @@
+import LongFrames, {sayLongFrame} from "./longFrames";
 // Finds out why a game stutters on somebody else's phone: counts every frame, keeps the slowest ones with what the game was
 // doing then, says where the time goes, and turns it into a text to paste. Knows nothing of this game, and sends nothing.
 // 自己寫 timing：partmoor 的 `timing` 沒有分情境、超過 0.25 秒的停頓、顯卡時間、判斷，還會丟掉超過 1 秒的停頓；這次排程拿不到
@@ -45,6 +46,8 @@ interface Sum {
 }
 
 interface HitchFrame {
+	/** When it began, in the clock of the frames */
+	began: number;
 	at: number;
 	ms: number;
 	states: string;
@@ -127,6 +130,7 @@ export default class PerfRecord {
 	private gpuParts: Map<string, number> = new Map();
 	private ownMs: number = 0;
 	private ownFrames: number = 0;
+	private readonly longFrames = new LongFrames();
 
 	public constructor(private readonly options: PerfOptions) {
 		this.now = options.now ?? ((): number => performance.now());
@@ -209,7 +213,7 @@ export default class PerfRecord {
 		this.gpuMs = this.gpuCount = 0;
 
 		if (gap > Hitch && (this.hitches.length < WorstKept || gap > this.hitches[WorstKept - 1].ms)) {
-			this.hitches.push({at: at / 1000, ms: gap, states: this.states.join('・'), parts: [...parts], events: [...events], shaders, textures});
+			this.hitches.push({began, at: at / 1000, ms: gap, states: this.states.join('・'), parts: [...parts], events: [...events], shaders, textures});
 			this.hitches.sort((a, b) => b.ms - a.ms);
 			this.hitches.length = Math.min(this.hitches.length, WorstKept);
 		}
@@ -426,9 +430,17 @@ export default class PerfRecord {
 
 		if (this.hitches.length) {
 			out.push('', `【最慢的 ${this.hitches.length} 次停頓】第幾秒｜毫秒｜在做什麼｜程式 ms｜新著色器｜新貼圖｜其他`);
-			this.hitches.forEach(({at, ms, states, parts, shaders, textures, events}) => out.push([
-				one(at), Math.round(ms), states || '-', this.list(this.names, parts, 1) || '-', shaders, textures, this.list(this.eventNames, events, 0) || '-'
-			].join('｜')));
+			this.hitches.forEach(({began, at, ms, states, parts, shaders, textures, events}) => {
+				out.push([
+					one(at), Math.round(ms), states || '-', this.list(this.names, parts, 1) || '-', shaders, textures, this.list(this.eventNames, events, 0) || '-'
+				].join('｜'));
+
+				const long = this.longFrames.during(began, began + ms);
+
+				if (long) {
+					out.push(`　瀏覽器：${sayLongFrame(long)}`);
+				}
+			});
 		}
 
 		out.push('', `【每 ${RowSeconds} 秒】第幾秒｜幀｜最慢 ms｜>50 ms｜程式 ms｜顯卡 ms｜繪製次數｜k 三角形｜在做什麼`, ...this.rows());
@@ -456,7 +468,7 @@ export default class PerfRecord {
 	}
 }
 
-function getCard(renderer: any): string {
+export function getCard(renderer: any): string {
 	const adapter = renderer?.backend?.device?.adapterInfo;
 
 	if (adapter) {

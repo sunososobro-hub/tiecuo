@@ -108,6 +108,11 @@ class StartRecord {
 		return this.now.fails;
 	}
 
+	/** The last error of this start, short */
+	public get note(): string {
+		return this.now.note;
+	}
+
 	/** In the game, of this start */
 	public get seconds(): number {
 		return this.now.seconds;

@@ -2,6 +2,7 @@
 // (`Places`). Whoever is the first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
 // 自己寫 hiding：partmoor 沒有躲藏和翻找的零件；規則只有這個模式用
 import type {Human, Infection, InfectionWorld} from "./infection";
+import {openness, OpenTime} from "./lids";
 
 /**
  * The list of hiding places (#815, used by #812): furniture of the rooms that an adult fits in or under.
@@ -78,15 +79,24 @@ export interface Hiding {
 	hiders: Hider[];
 	/** Places turned over already: nobody gets back in */
 	searched: Set<string>;
+	/** Those being opened or standing open, by place */
+	opening: Map<string, Opening>;
 	wait: number;
 }
 
-export interface HidingEvent {
-	kind: 'breath' | 'shake' | 'out' | 'fled';
-	hider: Hider;
+export interface Opening {
+	/** Seconds since it was started */
+	time: number;
+	/** The side of a bed: -1 or 1, by the sign of x of the model */
+	side: number;
+	isKnown: boolean;
 }
 
-export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wait: 0});
+export type HidingEvent = {kind: 'breath' | 'shake' | 'out' | 'fled'; hider: Hider} |
+	/** It is open: who was in there, or null */
+	{kind: 'opened'; hider: Hider | null};
+
+export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), opening: new Map(), wait: 0});
 
 export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
 
@@ -153,26 +163,53 @@ export function reachable(
 	return near.find(spot => world.canSee(me, spot) || world.canSee(me, frontOf(spot, scale))) ?? null;
 }
 
-/** Turns it over. The one who was in there, or null for an empty one */
-export function search(hiding: Hiding, spot: Spot): Hider | null {
-	const key = spotKey(spot);
-	hiding.searched.add(key);
-	const hider = hiding.hiders.find(one => one.phase === 'hidden' && spotKey(one.spot) === key);
+/** The side of the piece that is nearer to one standing there */
+export const sideOf = ({x, z, heading}: Spot, me: {x: number; z: number}): number => (
+	(me.x - x) * Math.cos(heading) - (me.z - z) * Math.sin(heading) < 0 ? -1 : 1
+);
 
-	if (!hider) {
-		return null;
+/** Starts to turn it over. Whether somebody was in there is known when it is open: `updateHiding` says so */
+export function search(hiding: Hiding, spot: Spot, side: number = 1): void {
+	const key = spotKey(spot);
+
+	if (!hiding.searched.has(key)) {
+		hiding.searched.add(key);
+		hiding.opening.set(key, {time: 0, side, isKnown: false});
+	}
+}
+
+/** How far open the piece at a place stands, 0 to 1 */
+export const openShare = (hiding: Hiding, key: string): number => openness(hiding.opening.get(key)?.time ?? 0);
+
+/** Those that are open: pulls out whoever is in there */
+function open(hiding: Hiding, seconds: number): HidingEvent[] {
+	const events: HidingEvent[] = [];
+
+	for (const [key, opening] of hiding.opening) {
+		opening.time += seconds;
+
+		if (opening.isKnown || opening.time < OpenTime) {
+			continue;
+		}
+
+		opening.isKnown = true;
+		const hider = hiding.hiders.find(one => one.phase === 'hidden' && spotKey(one.spot) === key) ?? null;
+
+		if (hider) {
+			Object.assign(hider, {phase: 'dragged', time: 0, shaking: 0});
+			hider.human.held = 'out';
+		}
+
+		events.push({kind: 'opened', hider});
 	}
 
-	Object.assign(hider, {phase: 'dragged', time: 0, shaking: 0});
-	hider.human.held = 'out';
-
-	return hider;
+	return events;
 }
 
 export function updateHiding(
 	hiding: Hiding, game: Infection, me: {x: number; z: number}, world: InfectionWorld, seconds: number
 ): HidingEvent[] {
-	const events: HidingEvent[] = [];
+	const events: HidingEvent[] = open(hiding, seconds);
 	const {scale} = world;
 
 	for (let i = hiding.hiders.length - 1; i >= 0; i--) {
@@ -189,6 +226,11 @@ export function updateHiding(
 		hider.time += seconds;
 
 		if (hider.phase === 'hidden') {
+			// no more clues from a place that is being opened
+			if (hiding.searched.has(spotKey(spot))) {
+				continue;
+			}
+
 			const isNear = distance(spot, me) <= Hide.hear * scale;
 			hider.breath -= seconds;
 			hider.shake -= seconds;

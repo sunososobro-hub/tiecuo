@@ -8,6 +8,7 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
+import PlantTurn from "~/app/three/plantTurn";
 import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {isSnowy} from "~/app/three/snow";
 
@@ -39,6 +40,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 		return getForestShares(room > 0 && isSnowy(x, z, heights.getHeightAt(x, z)) ? RoomLowest : room, room > 0 ? heights.getSlopeAt(x, z) : 0);
 	};
 	let forest: AroundForest = null;
+	const turn = new PlantTurn();
 
 	const start = async (): Promise<void> => {
 		const assets = await loadPlants();
@@ -56,7 +58,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 			plants: (x, z) => getShares(x, z).plants,
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
 			ready: (x0, z0, x1, z1) => {
-				if (!heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;
 				}
 
@@ -67,7 +69,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 			},
 			levels: phone ? [16, 48, CrownsFrom[1]] : [30, 85, CrownsFrom[1]],
 			underLevels: phone ? [6, 16, 34] : [11, 26, 58],
-			most: phone ? [12000, 16000] : [26000, 26000]
+			most: phone ? [12000, 16000] : [26000, 26000],
+			...turn.options
 		});
 
 		// The shaders are made on the side, and the first picture with the woods does not wait for them
@@ -132,6 +135,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 				// Behind the person the camera stands in the leaves: those between the two are left out
 				forest.uniforms.clear.value = body ? Math.max(NearestLeaf, body.cameraDistance * 0.9) : NearestLeaf;
 				forest.setOrigin(context.pivot.x, context.pivot.y);
+				turn.begin();
 				forest.update(deltaTime, context.camera);
 			}
 		},

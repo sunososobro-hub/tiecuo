@@ -44,7 +44,7 @@ function createTown(random: () => number, scale: number): InfectionWorld {
 	return {
 		scale,
 		allows: (x, z) => x / scale < 60 && !inside(x / scale, z / scale, 0),
-		push: (from, x, z, radius) => {
+		push: (from, x, z, radius): Point => {
 			const count = Math.max(1, Math.ceil(Math.hypot(x - from.x, z - from.z) / scale / 0.1));
 			let at = {x: from.x / scale, z: from.z / scale};
 
@@ -69,7 +69,7 @@ function createTown(random: () => number, scale: number): InfectionWorld {
 
 			return {x: at.x * scale, z: at.z * scale};
 		},
-		canSee: (from, to) => {
+		canSee: (from, to): boolean => {
 			const [ax, az, dx, dz] = [from.x, from.z, to.x - from.x, to.z - from.z].map(n => n / scale);
 
 			return !boxes.some(([x0, z0, x1, z1]) => {

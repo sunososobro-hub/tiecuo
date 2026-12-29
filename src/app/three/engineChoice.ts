@@ -1,7 +1,7 @@
 import startRecord from "~/app/startRecord";
 import lossRecord, {describeReason} from "~/app/lossRecord";
 import {showRestart} from "~/app/startNotice";
-import {broken} from "~/app/playStats";
+import {broken, failed} from "~/app/playStats";
 
 /** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
 export function isThreeEngine(search: string): boolean {
@@ -55,6 +55,7 @@ export function giveUp(error: unknown): void {
 
 	const next = getNextTry(location.href, isPhone(), startRecord.isLight);
 
+	failed('start', false, error);
 	broken('start');
 
 	if (next) {
@@ -78,6 +79,7 @@ export function stopDrawing(reason: unknown): void {
 		startRecord.noteError(describeReason(reason));
 	}
 
+	failed('lost', document.visibilityState !== 'visible', describeReason(reason));
 	showRestart('畫面斷掉了，進度有存。', 'lost', lossRecord.close(reason));
 }
 

@@ -38,7 +38,7 @@ export function evaluateParts(sources: string[]): Promise<PartmoorBundle> {
 async function start(): Promise<void> {
 	// before anything large is fetched: who leaves while it loads is counted too (#839)
 	try {
-		attach(createStats({game: 'tiecuo', dev: isTestTraffic(location.hostname, location.search, navigator.webdriver)}));
+		attach(createStats({game: 'tiecuo', dev: isTestTraffic(location.hostname, location.search, navigator.webdriver || /HeadlessChrome/.test(navigator.userAgent))}));
 		step('load');
 		watchHomeStay();
 	} catch (e) {

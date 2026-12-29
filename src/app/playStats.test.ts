@@ -88,3 +88,19 @@ test('who leaves while waiting says how long, on the home page or in the game no
 		expect(told).toEqual(['step home', 'step press', 'gone press']);
 	});
 });
+
+test('a failure says which kind, what drew and a short reason, and the next try that gets in is told', () => {
+	jest.isolateModules(() => {
+		const kept: Record<string, string> = {};
+		(global as any).sessionStorage = {getItem: (k: string): string => kept[k] ?? null, setItem: (k: string, v: string): string => kept[k] = v, removeItem: (k: string): boolean => delete kept[k]};
+		const stats = require('./playStats');
+		const told: string[] = [];
+		stats.attach({event: (name: string, label: string): number => told.push(`${name} ${label}`), playing: (): void => {}, flush: (): void => {}});
+		stats.setDrawsWith('webgpu');
+		stats.failed('lost', false, 'vkQueueSubmit failed with VK_ERROR_DEVICE_LOST');
+		stats.step('in');
+		expect(told).toEqual(['fail lost-load webgpu web VK_ERROR_DEVICE_LOST', 'step in', 'recovered lost-load']);
+		expect(stats.shortReason(new Error('bad https://a.example/x?id=1 code 42'))).toBe('bad code #');
+		delete (global as any).sessionStorage;
+	});
+});

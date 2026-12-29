@@ -34,6 +34,14 @@ FROM pm_last l JOIN pm_visit v ON v.game=l.game AND v.id=l.id
 WHERE l.game='tiecuo' AND v.dev=0 GROUP BY 1 ORDER BY 1;
 ```
 
+「畫面斷掉」的原因（#786）：標籤是「哪一種 繪圖方式 瀏覽器 短原因」。`start` 起不來、`lost-load` 進場前顯卡被收走、`lost-play` 玩到一半、`lost-away` 在背景時；`webgpu`／`webgl`／`none`（還沒拿到）；`app` 是別的 app 裡開的網頁（看 user agent，只是粗分）。`recovered` 是同一分頁失敗後又進到遊戲。
+
+```sql
+SELECT name, label 種類, dev, sum(n) 次數 FROM pm_event WHERE game='tiecuo' AND name IN ('fail','recovered') GROUP BY 1,2,3 ORDER BY 3,4 DESC;
+```
+
+2026-12-29 的舊資料裡，電腦那幾筆斷掉（en-US、無來源、零操作、幾秒內、接在部署後）推測是自動化檢查被算成玩家，看百分比時分開看。
+
 每一步有多少次造訪走到過，`平均秒` 是開頁後多久走到：
 
 ```sql

@@ -65,6 +65,11 @@ export function step(name: Step): void {
 	}
 
 	counter.event('step', name, Math.round(performance.now()));
+
+	if (name === 'in') {
+		tellRecovered();
+	}
+
 	counter.flush();
 }
 
@@ -75,6 +80,58 @@ export function broken(why: Why): void {
 	}
 
 	step('broken');
+}
+
+/** What draws, known once the graphics card has answered */
+let drawsWith: 'webgpu' | 'webgl' | 'none' = 'none';
+/** Kept for the tab over a reload, to tell whether the next try got into the game (#786) */
+const FailKey = 'tiecuo-failed';
+
+export function setDrawsWith(gpu: 'webgpu' | 'webgl'): void {
+	drawsWith = gpu;
+}
+
+/** A few words of an error, the same for the same trouble: a code if there is one, no addresses and no numbers */
+export function shortReason(error: unknown): string {
+	const text = String((error as any)?.message ?? error);
+	const code = /VK_ERROR_[A-Z_]+|DXGI_ERROR_[A-Z_]+/.exec(text)?.[0];
+
+	return code ?? (text.replace(/[a-z]+:\/\/\S+/gi, '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 30) || '?');
+}
+
+/** The browser that another app opens inside itself */
+export const isAppBrowser = (userAgent: string): boolean => /Line\/|FBAN|FBAV|Instagram|Barcelona|MicroMessenger|; wv\)/.test(userAgent);
+
+/** Why the picture is about to stop (#786): which kind, what drew, whose browser and why, in one label. It goes out with the `step('broken')` that follows */
+export function failed(kind: 'start' | 'lost', hidden: boolean, error: unknown): void {
+	if (!counter || reached.has('broken')) {
+		return;
+	}
+
+	const when = kind === 'start' ? 'start' : hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load';
+	const where = typeof navigator !== 'undefined' && isAppBrowser(navigator.userAgent) ? 'app' : 'web';
+
+	counter.event('fail', `${when} ${drawsWith} ${where} ${shortReason(error)}`.slice(0, 60));
+
+	try {
+		sessionStorage.setItem(FailKey, when);
+	} catch (e) {
+		// not allowed: then nobody knows about the next try
+	}
+}
+
+/** In the game after a failure in this tab: the next try worked */
+function tellRecovered(): void {
+	try {
+		const before = sessionStorage.getItem(FailKey);
+
+		if (before) {
+			sessionStorage.removeItem(FailKey);
+			counter.event('recovered', before);
+		}
+	} catch (e) {
+		// not allowed
+	}
 }
 
 /** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */

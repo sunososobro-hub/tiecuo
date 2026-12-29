@@ -153,6 +153,9 @@ export default class ZombieMoves implements InfectionPart {
 			});
 			alarm(game, hole, scale);
 			this.kit.body.holes.push({a: {x, z, feet: controls.feetHeight}, hole, b: to});
+		} else {
+			// over what was broken before (#781)
+			controls.playCue('glass_crunch');
 		}
 
 		vaultThrough(this.climber, {x, z, feet: controls.feetHeight}, window);

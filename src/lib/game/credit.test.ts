@@ -1,4 +1,4 @@
-import {applyCredit, getCredit, listenCredit} from "./credit";
+import {applyContact, applyCredit, getContact, getCredit, listenCredit} from "./credit";
 
 const usual = {name: '@alonsohsu', url: 'https://www.threads.com/@alonsohsu'};
 
@@ -20,4 +20,12 @@ test('what is missing or unusable stays the usual one', () => {
 		applyCredit(raw);
 		expect(getCredit()).toEqual(usual);
 	}
+});
+
+test('no address until a usable one is set', () => {
+	expect(getContact()).toBe('');
+	applyContact(' a@example.com ');
+	expect(getContact()).toBe('a@example.com');
+	applyContact('nothing');
+	expect(getContact()).toBe('');
 });

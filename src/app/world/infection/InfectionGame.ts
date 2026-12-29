@@ -176,8 +176,8 @@ export default class InfectionGame {
 		this.near = new Near(this.game, this.island, this.looks);
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
-		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把全島 4,315 人都感染。靠近按「咬」，靠牆按住「爬」，窗邊可破窗' :
-			'把全島 4,315 人都感染。左鍵咬和破窗、按住 G 爬牆、E 上車、M 大地圖', 12);
+		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，靠牆按住「爬」，窗邊可破窗' :
+			'把島上的 2,000 人都感染。左鍵咬和破窗、按住 G 爬牆、E 上車、M 大地圖', 12);
 	}
 
 	private save(): void {

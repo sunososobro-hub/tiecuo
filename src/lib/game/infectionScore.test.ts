@@ -8,17 +8,17 @@ it('sorts by the infected first, then by the shorter time', () => {
 	expect(toScore(11, 9999)).toBeGreaterThan(toScore(10, 1));
 	expect(toScore(10, 60)).toBeGreaterThan(toScore(10, 61));
 	expect(toScore(10, 60)).toBe(toScore(10, 60.9));
-	expect(fromScore(toScore(4315, 754))).toEqual({infected: 4315, seconds: 754});
+	expect(fromScore(toScore(2000, 754))).toEqual({infected: 2000, seconds: 754});
 });
 
 it('refuses more than the island holds, nobody, and too fast', () => {
-	expect(isPossible(toScore(MostInfected, 110))).toBe(true);
-	expect(isPossible(toScore(MostInfected, 109))).toBe(false);
+	expect(isPossible(toScore(MostInfected, 100))).toBe(true);
+	expect(isPossible(toScore(MostInfected, 99))).toBe(false);
 	expect(isPossible(toScore(MostInfected + 1, 9999))).toBe(false);
 	expect(isPossible(toScore(0, 9999))).toBe(false);
 	expect(isPossible(1.5)).toBe(false);
 	expect(fastestSeconds(1)).toBe(0);
-	expect(fastestSeconds(1500)).toBe(21);
+	expect(fastestSeconds(1500)).toBe(30);
 });
 
 it('keeps a few words off the list', () => {

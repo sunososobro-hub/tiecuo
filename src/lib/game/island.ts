@@ -1,10 +1,25 @@
-// The whole of 綠島 while playing the first of the dead (#768): 4315 living in cells of 250 m. Far from the player they are only
+// The whole of 綠島 while playing the first of the dead (#768): 2000 living in cells of 250 m. Far from the player they are only
 // numbers, and the dead spread among them by themselves; near the player `infection.ts` has some of them in person.
 // `island.json` comes from the map tiles (houses, roads, coast, 2026-12-29). Pure numbers: no drawing
 // 自己寫 island spread：partmoor 沒有以格子計的感染擴散；分布是這張地圖的
 import * as data from "./island.json";
 
-export const Island = data as unknown as {
+/** How many are to be infected (#817) */
+const Goal = 2000;
+
+/** The same spread of people over the cells with `total` in all: whole numbers, the largest remainders rounded up */
+export function scaleTo(counts: number[], total: number): number[] {
+	const all = counts.reduce((a, b) => a + b, 0);
+	const exact = counts.map(n => n * total / all);
+	const whole = exact.map(Math.floor);
+	const left = total - whole.reduce((a, b) => a + b, 0);
+	exact.map((n, i) => [n - whole[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+		.slice(0, left).forEach(([, i]) => whole[i]++);
+
+	return whole;
+}
+
+const measured = data as unknown as {
 	south: number; north: number; west: number; east: number;
 	/** Metres */
 	cell: number; cols: number; rows: number;
@@ -14,12 +29,15 @@ export const Island = data as unknown as {
 	land: string[];
 };
 
+const scaled = scaleTo(measured.cells.map(([, , n]) => n), Goal);
+export const Island = {...measured, cells: measured.cells.map(([c, r], i) => [c, r, scaled[i]])};
+
 /** 估, per second unless said otherwise */
 export const Spread = {
 	/** One of the dead among many of the living bites so often */
 	bite: 0.15,
 	/** A dead one with nobody left for it moves on to the next cell so often */
-	move: 0.012,
+	move: 0.016,
 	/** While the first of the dead keeps finding people, its cry drives the others all over the island: so many times as fast */
 	driven: 2,
 	/** One find drives them for so long */
@@ -226,9 +244,18 @@ export function readHunt(text: string | null): SavedHunt | null {
 	}
 }
 
-export const restoreIsland = (saved: SavedHunt): IslandState => ({
-	...createIsland(), live: [...saved.live], dead: [...saved.dead], time: saved.time
-});
+/** A game kept from when there were more people (#817) is made smaller, the share of the dead the same */
+export function restoreIsland(saved: SavedHunt): IslandState {
+	let {live, dead} = saved;
+
+	if (countLive(saved) + countDead(saved) > People) {
+		const all = scaleTo([...live, ...dead], People);
+		live = all.slice(0, live.length);
+		dead = all.slice(live.length);
+	}
+
+	return {...createIsland(), live: [...live], dead: [...dead], time: saved.time};
+}
 
 /** The new best time, seconds, when this one is faster */
 export function keepBest(before: string | null, seconds: number): {best: number; isNew: boolean} {

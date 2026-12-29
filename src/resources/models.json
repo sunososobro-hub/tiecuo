@@ -1356,6 +1356,62 @@
 				5.760000228881836,
 				1
 			]
+		},
+		"litter_bricks": {
+			"path": "styles/modern/realistic/street/litter_bricks.glb",
+			"local": "/models/litter_bricks.glb",
+			"min": [
+				-1.2843999862670898,
+				0,
+				-1.2660000324249268
+			],
+			"max": [
+				1.2091000080108643,
+				0.18549999594688416,
+				1.1842999458312988
+			]
+		},
+		"litter_glass": {
+			"path": "styles/modern/realistic/street/litter_glass.glb",
+			"local": "/models/litter_glass.glb",
+			"min": [
+				-0.9189000129699707,
+				0,
+				-1.0226999521255493
+			],
+			"max": [
+				0.9496999979019165,
+				0.02800000086426735,
+				1.0383000373840332
+			]
+		},
+		"litter_paper": {
+			"path": "styles/modern/realistic/street/litter_paper.glb",
+			"local": "/models/litter_paper.glb",
+			"min": [
+				-1.2049000263214111,
+				0,
+				-1.454800009727478
+			],
+			"max": [
+				1.256500005722046,
+				0.0706000030040741,
+				1.238700032234192
+			]
+		},
+		"trash_bags": {
+			"path": "styles/modern/realistic/street/trash_bags.glb",
+			"local": "/models/trash_bags.glb",
+			"min": [
+				-1.0326000452041626,
+				0,
+				-0.559499979019165
+			],
+			"max": [
+				1.191499948501587,
+				0.9354000091552734,
+				0.8798999786376953
+			]
 		}
 	},
 	"images": {

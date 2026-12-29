@@ -1,3 +1,4 @@
+import {getRiderTilt} from "~/app/three/scooterCockpit";
 import '../../../partmoor/budget.js';
 import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
@@ -784,6 +785,8 @@ export default class ThreeRenderSystem extends System {
 		camera.matrix.fromArray(source.matrixWorld.values);
 		camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
 		camera.position.set(x - this.pivot.x, y, z - this.pivot.y);
+		// two wheels lean into the bend, and the rider's head with them (#321)
+		camera.rotateZ(-getRiderTilt(this.systemManager.getSystem(ControlsSystem)));
 
 		// A living person on foot; a phone held upright shows little of the street as it is
 		const controls = this.systemManager.getSystem(ControlsSystem);
@@ -1425,7 +1428,8 @@ export default class ThreeRenderSystem extends System {
 		const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2;
 		const isStretched = structure === InstanceStructure.Advanced;
 		// wires have three scales and no shadow
-		const smallest = isStretched ? 0 : this.quality.level.smallestThing;
+		const own = object instanceof GenericInstancedObject ? object.smallestSeen : 0;
+		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
 			const {instances, counts} = thinOut(object.instances, stride, radius, eye, smallest, this.getShadowReaches());

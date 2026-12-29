@@ -318,6 +318,31 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
+	// litter: measured to the middle of the tile, so as far as flower pots; each one goes by its own size (`smallestSeen`)
+	litter_bricks: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	litter_glass: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	litter_paper: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	trash_bags: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	// power lines, etc.
 };
 

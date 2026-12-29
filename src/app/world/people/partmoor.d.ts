@@ -15,6 +15,8 @@ interface PartmoorPerson {
 		joints: Uint8Array;
 		weights: Uint8Array;
 		indices: Uint32Array;
+		/** What each point is made of (readPerson.ts, `Stuff`); only the models have it */
+		stuff?: Uint8Array;
 	};
 	bones: {name: string; parent: number; at: number[]; position: number[]}[];
 }
@@ -346,6 +348,8 @@ declare const Partmoor: {
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */
 	OUTDOOR_KEYS: {el: number; fill: number[]}[];
+	/** Skin, cloth and hair in the light, on top of what the material does */
+	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;

@@ -43,6 +43,7 @@
 - **每一步真的要短**（#365）：`work` 只在兩個 `yield` 之間停得下來，一步 500 毫秒就卡 500 毫秒。空曠的地方量不出來，要拿密集市區量：`roadScan/54894_28055.pbf` 是真的台北市中心，複製成多塊放進資料夾（`osmId` 和 `@` 開頭的座標要跟著改），用 `TILES=` 餵給 `preview.mjs`。canvas 一條路徑不要塞上千個三角形，時間會照平方長；走路時會一直變多的東西（打開的房間），每個只算一次、存起來。
 - **開房子也分幀**（#711）：`WalkCollision.openNear(…, ms)` 一次開一間、近的先開，走路時每幀 4～8 毫秒；排隔間、擺家具都是一小步一小步的 generator，要一次做完用 `lib/steps.ts` 的 `finish`。店面進來換圖磚時，沒切到的房子不關，不要再整批重開。
 - **會越走越多的東西不要整份重做**（#711）：打開的房間以前每開一間就全部重併、整份重送顯卡，走 750 公尺後慢手機一幀約 300 毫秒。現在一塊約 6 萬個頂點（`roomChunks.ts`），滿了就不再動，只重做最後一塊；80 公尺外的不畫。
+- **算三角形不要一個角一個小清單**（#598）：丟掉的小物件要瀏覽器停下來回收，手機上一次幾十毫秒。`roomMesh.ts` 的數字直接寫進會長大的陣列，做完再切一份出來，下一間接著用；共用的暫存不可以跨過 `yield`。
 - **一幀要問很多點的，先挑一次附近的**（#711）：第三人稱鏡頭一幀試約 40 個點，用 `WalkCollision.lookAround` 先挑出附近的牆和門再試。新圖磚的撞牆表由 `prepareNear` 先分幀算好，開車也是；沒算好的，走到 60 公尺內才當場算。
 - 每格都跑的程式不要讀 `innerHeight`、`getBoundingClientRect` 這類版面數字：瀏覽器會當場重新排版。在 `resize` 時記下來（#598）。
 - 不在新引擎裡的長工作（人物資料）：`await pace()`（`world/pacer.ts`）。
@@ -176,6 +177,7 @@
 - 模型在 meshmoor `styles/taiwan/realistic/characters/people/<名>.glb`，由那邊的 `tools/people` 做（加人、改衣服改 `people.py` 再跑）。清單在 `src/app/world/people/characters.ts`。
 - 一個檔有近、中、遠三級同一個人和三張貼圖（底色、法線、遮蔽＋粗糙）。`readPerson.ts` 讀檔，`three/personMaterial.ts` 上材質，`three/people.ts` 的 `LevelFrom` 是換級的距離（公尺）。
 - 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
+- **皮膚、布、頭髮各自受光**（#234）：`readPerson.ts` 照檔案的 `parts` 記每個點是什麼（`Stuff`），跟頂點色放同一個緩衝區；`personMaterial.ts` 交給 partmoor 的 `bodylight`，還是一個材質、一次畫完。手機不做。整個調強弱或關掉：`config.json` 的 `materials.person.light`（0 是關）。新衣服的名字要加進 `StuffOf`，沒加就是一般的光。
 - 舊引擎不用這些，照舊畫以前的人。
 
 ## 跟舊引擎不一樣的地方

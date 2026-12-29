@@ -1,6 +1,7 @@
 """Adds what our map needs to StreetsProfile.java before planetiler is built (run by .github/workflows/map.yml):
   traffic lights (#212)  layer point, type trafficSignals, zoom 16
   supplies (#80)         layer supply, one point per shop, hospital, ... (the centre of an area), zoom 14
+  harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port or breakwater, zoom 16
   shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
@@ -17,6 +18,7 @@ SIGNALS = '''    if (sourceFeature.hasTag("highway", "traffic_signals")) {
 
 CALL = '''    processSupply(sourceFeature, features);
     processShops(sourceFeature, features);
+    processHarbour(sourceFeature, features);
 
     if (StreetsUtils.isUnderground(sourceFeature)) {'''
 
@@ -59,6 +61,28 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
 
     setCommonFeatureParams(feature, sourceFeature);
     feature.setZoomRange(14, 14).setBufferPixels(0);
+  }
+
+  // The water itself is in layer water as before, but there it is one with ponds and the sea
+  private static void processHarbour(SourceFeature sourceFeature, FeatureCollector features) {
+    if (!(sourceFeature instanceof OsmSourceFeature) || !sourceFeature.canBePolygon()) {
+      return;
+    }
+
+    boolean isPort = sourceFeature.hasTag("landuse", "harbour", "port") || sourceFeature.hasTag("industrial", "port");
+    boolean isBasin = sourceFeature.hasTag("leisure", "marina") || sourceFeature.hasTag("water", "harbour") ||
+      sourceFeature.hasTag("seamark:type", "harbour") || (isPort && StreetsUtils.isWater(sourceFeature));
+
+    if (!isBasin && !isPort && !sourceFeature.hasTag("man_made", "breakwater", "quay")) {
+      return;
+    }
+
+    var feature = features.polygon("harbour")
+      .setAttr("type", isBasin ? "harbourBasin" : "harbourLand");
+
+    setCommonFeatureParams(feature, sourceFeature);
+    // 76 m: the quay of a basin on the next tile reaches over here
+    feature.setBufferPixels(32);
   }
 
   @Override

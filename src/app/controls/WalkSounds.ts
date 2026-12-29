@@ -8,12 +8,19 @@ import {RunSpeed, WalkSpeed} from "./walkSpeed";
 import {createBreathing, getBreathLoudness, Strain} from "~/lib/game/breathing";
 import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 import MathUtils from "~/lib/math/MathUtils";
+import {getNearestWater, getRiverVolume} from "~/lib/game/riverSound";
 import type {SoundGraph} from "./DriveSounds";
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
 /** A longer move in one frame is a jump to another place, not a walk, in meters */
 const MaxStep = 5;
+/** Water around the player is looked for this often, seconds */
+const RiverLookPeriod = 0.5;
+/** Water no higher than this is the sea or a river's mouth, which do not babble */
+const SeaHeight = 0.5;
+/** How much of the river is heard under a roof */
+const IndoorRiver = 0.3;
 
 export default class WalkSounds {
 	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path));
@@ -21,6 +28,8 @@ export default class WalkSounds {
 	private last: {x: number; z: number} = null;
 	private indoors: boolean = false;
 	private rounds: number = 0;
+	private riverWait: number = 0;
+	private riverVolume: number = 0;
 	private readonly breathing = createBreathing();
 	/** What weighs on the player besides running; null for one who breathes no more */
 	private strain: Strain = {chased: false, hurt: false, tired: false, low: false};
@@ -166,6 +175,7 @@ export default class WalkSounds {
 		this.indoors = isIndoors;
 		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
 			isCrouching ? CrouchStepLoudness : 1);
+		this.updateRiver(deltaTime, x, z, isIndoors);
 
 		const speed = deltaTime > 0 && moved < MaxStep && !isRiding ? moved / deltaTime : 0;
 		const breath = this.strain && this.breathing.update(deltaTime,
@@ -174,5 +184,23 @@ export default class WalkSounds {
 		if (breath) {
 			this.sounds.breathe(breath.volume * getBreathLoudness(view), breath.rate);
 		}
+	}
+
+	/** Running water is heard louder the nearer it is (#570) */
+	private updateRiver(deltaTime: number, x: number, z: number, isIndoors: boolean): void {
+		this.riverWait -= deltaTime;
+
+		if (this.riverWait <= 0) {
+			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+
+			this.riverWait = RiverLookPeriod;
+			this.riverVolume = getRiverVolume(getNearestWater(
+				(px, pz) => this.collision.isWet(px, pz) &&
+					this.terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true) > SeaHeight,
+				x, z, scale
+			));
+		}
+
+		this.sounds.river(isIndoors ? this.riverVolume * IndoorRiver : this.riverVolume);
 	}
 }

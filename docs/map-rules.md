@@ -141,6 +141,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 拍圖：`TIME=2026-12-26T03:00Z node tools/preview.mjs <資料夾> low=24.72420,121.29200,35,300,60 bank=24.72379,121.29253,6,20,14 bridge=24.72438,121.29181,12,60,45 stream=24.72573,121.29320,30,20,40 edge=24.723640,121.292801,14,60,12 town=24.724837,121.290123,25,75,70 pond=24.72645,121.28992,30,45,150 sea=24.72492,121.28586,20,60,300`。改前改後：`docs/shots/river-water.jpg`。
 
+## 港口的碼頭（#655）
+
+全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：`tile3d/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`。
+
+| 規則 | 現在的值 |
+|---|---|
+| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 水邊 30 公尺內的陸地鋪水泥、不長草，到第一條街道為止；港內的 `service` 路不算街道 |
+| 港區（`landuse=harbour`／`port`、`industrial=port`）、防波堤、碼頭（`man_made=breakwater`／`quay` 畫成面的） | 整塊水泥 |
+| 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
+| 岸邊 | 和鎮上一樣是直的水泥護岸 |
+
 ## 路面形狀
 
 全台（#197）。一格圖磚的柏油路聯集成一整塊，不再一條疊一條；只用 OpenStreetMap 的路線、`lanes`、`width`（沒有就一線 3 公尺），不比對別的圖資。程式：`taiwan/roadShape.ts`（形狀）、`roadNetwork.ts`（哪些路在哪裡相接）、`polygons.ts`（多邊形運算，套件 clipper-lib）、`RoadSurfaceHandler.ts`（變成畫面）。

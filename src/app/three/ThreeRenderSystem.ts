@@ -706,6 +706,13 @@ export default class ThreeRenderSystem extends System {
 		updateMaterialScale();
 		measure('地面', () => this.updateGround(now));
 		// a tenth of a slow frame is not felt either, and what is missing gets there sooner
+		// A tile that left this frame has no buffers: forget its half-done build before it takes another step
+		for (const tile of this.building.keys()) {
+			if (tile.disposed) {
+				this.work.drop(tile);
+			}
+		}
+
 		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());

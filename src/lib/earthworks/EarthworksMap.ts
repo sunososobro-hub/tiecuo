@@ -1,9 +1,12 @@
 import {EarthworksBuffers, IndexSide} from "~/lib/earthworks/Earthworks";
-import type {WallBuffers} from "~/lib/earthworks/coast";
+import {WallBuffers, WallUnit} from "~/lib/earthworks/coast";
 import {BlockCorners, CellSize, getCornerWeights, LevelSquares, TileCells} from "~/lib/earthworks/grid";
 
 /** Cells from Mercator 0 to the edge of the world */
 const HalfWorld = 2 ** 19;
+
+/** Between the edge of the ground and the face of a wall, Mercator meters. A bit more than `BehindWall` in `coast` */
+const WallThickness = 0.4;
 
 interface Block {
 	data: Float32Array;
@@ -86,7 +89,7 @@ export default class EarthworksMap {
 		return this.cells.get(getKey(cellX, cellZ))?.wall;
 	}
 
-	/** Meters up or down at a place, on the finest grid */
+	/** Meters up or down at a place, on the finest grid. Out on the water beside a quay down to the water */
 	public getChange(x: number, z: number): number {
 		const squares = LevelSquares[0];
 		const [atX, atZ] = [x / CellSize * squares, z / CellSize * squares];
@@ -98,7 +101,49 @@ export default class EarthworksMap {
 		}
 
 		return getCornerWeights(cornerX, cornerZ, atX - cornerX, atZ - cornerZ)
-			.reduce((sum, weight, i) => sum + weight * this.readCorner(cornerX + (i & 1), cornerZ + (i >> 1)), 0);
+			.reduce((sum, weight, i) => sum + weight * this.readCorner(cornerX + (i & 1), cornerZ + (i >> 1)), this.getDrop(atX, atZ));
+	}
+
+	/** x, z to the wall, and down, see `CoastCorner` */
+	private readWall(cornerX: number, cornerZ: number): [toX: number, toZ: number, drop: number] {
+		const squares = LevelSquares[0];
+		const [cellX, cellZ] = [Math.floor(cornerX / squares), Math.floor(cornerZ / squares)];
+		const wall = this.getWall(cellX, cellZ);
+		const at = wall && wall.at + ((cornerZ - cellZ * squares) * squares + cornerX - cellX * squares) * 3;
+
+		return wall ? [wall.data[at] / WallUnit, wall.data[at + 1] / WallUnit, wall.data[at + 2] / WallUnit] : [0, 0, 0];
+	}
+
+	/** How far the ground is below the height of the quay out on the water. In squares of the finest grid */
+	private getDrop(atX: number, atZ: number): number {
+		const [cornerX, cornerZ] = [Math.floor(atX), Math.floor(atZ)];
+		const corners = [0, 1, 2, 3].map(i => this.readWall(cornerX + (i & 1), cornerZ + (i >> 1)));
+		const lowest = Math.min(...corners.map(([, , drop]) => drop));
+
+		if (lowest === 0) {
+			return 0;
+		}
+
+		const [u, v] = [atX - cornerX, atZ - cornerZ];
+		const nearest = Math.round(u) + Math.round(v) * 2;
+		const [toX, toZ, drop] = corners[nearest];
+		const length = Math.hypot(toX, toZ);
+
+		if (length > 0) {
+			// How far past the wall, seen from the corner. The ground ends a little behind it: up to there one stands on the quay
+			const unit = CellSize / LevelSquares[0];
+			const past = (((u - Math.round(u)) * unit - toX) * toX + ((v - Math.round(v)) * unit - toZ) * toZ) / length;
+
+			if (drop < 0 ? past >= -WallThickness : past < WallThickness) {
+				return 0;
+			}
+		} else if (drop === 0 && corners.some(([x, z]) => x !== 0 || z !== 0)) {
+			return 0;
+		}
+
+		// On the water, where the corners of the land count as low as the others
+		return getCornerWeights(cornerX, cornerZ, u, v).reduce((sum, weight, i) =>
+			sum + weight * (corners[i][2] || (corners[i][0] !== 0 || corners[i][1] !== 0 ? lowest : 0)), 0);
 	}
 
 	private readCorner(cornerX: number, cornerZ: number): number {

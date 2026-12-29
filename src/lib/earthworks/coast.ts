@@ -96,6 +96,11 @@ interface Place {
 const Size = CellSize * TileCells;
 const Squares = LevelSquares[0];
 const SmallCell = CellSize / 4;
+/**
+ * So far out on the water the ground still counts as high as the quay, or what lies along its edge would lean: no square
+ * of any level that touches the land reaches further. The ground is not drawn there, see `CoastCorner.drop`
+ */
+const Margin = CellSize / LevelSquares[LevelSquares.length - 1] * 1.45;
 /** Cells around the tile that are known too */
 const Around = 1;
 /** The ground ends so far behind the face of the wall, or the two would show through each other. Meters */
@@ -396,8 +401,8 @@ export default class Coast {
 		};
 	}
 
-	/** @param margin so far out on the water the ground is still as high as the quay: no triangle that touches it leans */
-	private getGround({distance, isQuay, quay, sea, natural}: Place, margin: number): number {
+	/** @param margin see `Margin`. 0 gives the ground as it is drawn */
+	private getGround({distance, isQuay, quay, sea, natural}: Place, margin: number = Margin): number {
 		const {scale} = this;
 		const surface = natural * (1 - sea);
 
@@ -456,7 +461,6 @@ export default class Coast {
 		const places = this.getCell(cellX, cellZ);
 		const squares = LevelSquares[level];
 		const size = CellSize / squares;
-		const margin = size * 1.45;
 
 		return Array.from({length: squares * squares}, (_, i) => {
 			const [u, v] = [i % squares, Math.floor(i / squares)];
@@ -464,9 +468,9 @@ export default class Coast {
 			const {distance, isQuay, sea, natural, toEdge} = place;
 			const isSea = distance < 0 && sea > 0;
 			const coarse = this.getCoarse(cellX * Squares + u * Squares / squares, cellZ * Squares + v * Squares / squares);
-			const ground = coarse === null ? this.getGround(place, margin) : natural + coarse;
+			const ground = coarse === null ? this.getGround(place) : natural + coarse;
 			const behind = 1 - BehindWall * this.scale / distance;
-			const isAtWall = isQuay && sea > 0 && Math.abs(distance) < margin &&
+			const isAtWall = isQuay && sea > 0 && Math.abs(distance) < size * 1.45 &&
 				this.isBetween(cellX * CellSize + u * size, cellZ * CellSize + v * size, size, distance < 0);
 
 			return {
@@ -485,12 +489,12 @@ export default class Coast {
 		const [i, j] = [Math.floor(cornerX / step), Math.floor(cornerZ / step)];
 		const corners = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([u, v]) => this.getPlace(u * step, v * step));
 
-		if (corners.some(place => place !== null && place.distance < step * CellSize / Squares * 1.45)) {
+		if (corners.some(place => place !== null && place.distance < Margin && !(place.isQuay && place.distance > -Margin))) {
 			return null;
 		}
 
 		return getCornerWeights(i, j, cornerX / step - i, cornerZ / step - j)
-			.reduce((sum, weight, k) => sum + (corners[k] === null ? 0 : weight * (this.getGround(corners[k], 0) - corners[k].natural)), 0);
+			.reduce((sum, weight, k) => sum + (corners[k] === null ? 0 : weight * (this.getGround(corners[k]) - corners[k].natural)), 0);
 	}
 
 	/** At a corner of the finest grid. Null where nothing changes */
@@ -535,7 +539,7 @@ export default class Coast {
 		}
 
 		if (!isCorner) {
-			return this.hasCell(cellX, cellZ) ? this.getGround(this.measure(x, z), unit * 1.45) : this.natural(x, z);
+			return this.hasCell(cellX, cellZ) ? this.getGround(this.measure(x, z)) : this.natural(x, z);
 		}
 
 		const place = this.getPlace(cornerX, cornerZ);
@@ -546,7 +550,7 @@ export default class Coast {
 
 		const coarse = this.getCoarse(cornerX, cornerZ);
 
-		return coarse === null ? this.getGround(place, unit * 1.45) : place.natural + coarse;
+		return coarse === null ? this.getGround(place) : place.natural + coarse;
 	}
 
 	/** 0 to 1: how much of a quay, or of the slope behind it, there is at a place */

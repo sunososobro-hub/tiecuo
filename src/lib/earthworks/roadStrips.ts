@@ -14,6 +14,8 @@ const EvenOut = 160;
 const MaxChange = 5;
 /** A road that leans less than the first is left alone, one that leans more than the second is made level. Rise per meter across */
 const Leaning = [0.06, 0.12];
+/** Behind a quay a road that climbs more than this gets a ramp. Rise per meter */
+const RampSlope = 0.08;
 /** A ramp to a quay begins so far behind the slope there, along the road */
 const RampLength = 35;
 /** Roads are followed this far into the next tiles, which do the same, so that both sides come to the same height. The map has 57 m */
@@ -65,7 +67,7 @@ export default function getRoadStrips(
 			const quay = quays?.getQuay(x, z) ?? 0;
 
 			point = {
-				x, z, natural, height: natural, share: quay > 0 && quay < 1 ? 1 : 0, isFixed: inside < 0.1 - Beyond || quay === 1, beside: []
+				x, z, natural, height: natural, share: 0, isFixed: inside < 0.1 - Beyond || quay === 1, beside: []
 			};
 			points.set(key, point);
 		}
@@ -119,7 +121,11 @@ export default function getRoadStrips(
 	const all = Array.from(points.values());
 
 	if (quays) {
-		beginRamps(all.filter(({share, isFixed, x, z}) => share === 1 && !isFixed && quays.getQuay(x, z) > 0));
+		beginRamps(all.filter(({x, z, natural, isFixed, beside}) => {
+			const quay = quays.getQuay(x, z);
+
+			return quay > 0 && quay < 1 && !isFixed && beside.some(({point, near}) => Math.abs(point.natural - natural) * near > RampSlope);
+		}));
 	}
 
 	const free = all.filter(({isFixed, beside}) => !isFixed && beside.some(({point}) => point !== beside[0].point));

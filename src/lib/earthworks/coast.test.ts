@@ -282,3 +282,19 @@ test('the drawn ground stays below the water, also where a ring takes the shape 
 		}
 	}
 });
+
+test('who falls off a quay is down at the water, who stands at its edge is not', () => {
+	const works = new EarthworksMap();
+
+	works.add(new Earthworks([], hill, null, make()).getBuffers(), 0, 0);
+
+	const at = (x: number, z: number): number => hill(x) + works.getChange(x, z);
+
+	for (let x = 275; x < 360; x += 0.7) {
+		expect(at(x, 330.1)).toBeCloseTo(QuayTop * scale, 1);
+		expect(at(x, 335)).toBeCloseTo(QuayTop * scale, 1);
+		expect(at(x, 329.3)).toBeCloseTo(-BedDepth * scale, 1);
+		expect(at(x, 325)).toBeCloseTo(-BedDepth * scale, 1);
+		expect(at(x, 300)).toBeCloseTo(-BedDepth * scale, 1);
+	}
+});

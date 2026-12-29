@@ -25,6 +25,8 @@ export const PhoneLayout = {
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
+	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
+	search: {x: 0.815, y: 0.26, size: 0.16, min: 56, max: 72},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;
@@ -44,7 +46,7 @@ export interface Box {
 export function getBox(name: PhoneButton, width: number, height: number): Box {
 	const {x, y, size, min, max} = PhoneLayout[name];
 	const across = Math.min(max, Math.max(min, size * height));
-	const isPill = name === 'near' || name === 'leave';
+	const isPill = name === 'near' || name === 'leave' || name === 'search';
 	const wide = isPill ? Math.max(across, NearWidth * width) : across;
 	const left = x * width - (isPill ? wide : wide / 2);
 	const top = y * height - across / 2;

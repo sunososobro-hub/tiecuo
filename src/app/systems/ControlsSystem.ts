@@ -527,6 +527,8 @@ export default class ControlsSystem extends System {
 
 	/** Furniture that trembles right now, by `spotKey`: radians it is turned (#773) */
 	public readonly shaking: Map<string, number> = new Map();
+	/** Furniture that is opening or stands open, by place (#815) */
+	public readonly opened: Map<string, {share: number; side: number}> = new Map();
 
 	public playVoices(calls: VoiceCall[], scale: number): void {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);

@@ -383,7 +383,7 @@
 		"wire": {"roughness": 1},
 		"car": {"roughness": 1, "metalness": 1, "normal": 1},
 		"glass": {"roughness": 1},
-		"person": {"roughness": 1, "normal": 1},
+		"person": {"roughness": 1, "normal": 1, "light": 1},
 		"hands": {"roughness": 1}
 	},
 	"sounds": {

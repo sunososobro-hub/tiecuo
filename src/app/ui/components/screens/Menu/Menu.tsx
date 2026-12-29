@@ -10,6 +10,7 @@ import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import sideways from "~/app/sideways/sideways";
+import ZombieBoard from "./ZombieBoard";
 import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import TitleSign from './TitleSign';
 import useArt from './useArt';
@@ -408,6 +409,7 @@ const MenuScreen: React.FC = () => {
 			</div>}
 			<CreditLine/>
 		</div>}
+		{page === 'home' && <ZombieBoard/>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>

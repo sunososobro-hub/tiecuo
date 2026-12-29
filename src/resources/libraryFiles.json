@@ -110,6 +110,7 @@
 	"styles/modern/realistic/weapons/worn_carbine.glb": "/library/worn_carbine.glb",
 	"styles/modern/realistic/weapons/compact_smg.glb": "/library/compact_smg.glb",
 	"styles/modern/realistic/weapons/pistol_casing.glb": "/library/pistol_casing.glb",
+	"styles/modern/realistic/street/litter_glass.glb": "/library/litter_glass.glb",
 	"base/sfx/fight/fight_rifle.wav": "/library/fight_rifle.wav",
 	"base/sfx/fight/fight_hit_body.wav": "/library/fight_hit_body.wav",
 	"base/sfx/fight/fight_hit_head.wav": "/library/fight_hit_head.wav",

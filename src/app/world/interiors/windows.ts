@@ -9,6 +9,22 @@ const Widths = [0.5, 2.6];
 const Landing = 0.7;
 const OverBalcony = 1.7;
 
+/**
+ * Whether the point is within the plan of a townhouse of parts, arcade and all. A map building opened at the same place
+ * has holes that are not seen there: going through one would be going through the shutter
+ */
+export const isWithinTownhouse = ({frame, unit}: House, x: number, z: number): boolean => {
+	if (!frame) {
+		return false;
+	}
+
+	const [dx, dz] = [x - frame.x, z - frame.z];
+	const [sin, cos] = [Math.sin(frame.turn), Math.cos(frame.turn)];
+	const along = dx * sin + dz * cos;
+
+	return Math.abs(dx * cos - dz * sin) <= frame.halfWidth + 0.6 * unit && along <= 0.6 * unit && along >= -frame.back - 0.6 * unit;
+};
+
 /** The nearest window of the house that one at this place could go through, coordinates of its tile, and how near in metres */
 export function findHouseWindow(house: House, x: number, z: number, feet: number): {window: Window; far: number} | null {
 	const {unit, storeys} = house;

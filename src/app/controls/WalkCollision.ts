@@ -13,7 +13,7 @@ import {
 import {House, isInRing} from "~/app/world/interiors/housePlan";
 import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
 import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
-import {findHouseWindow} from "~/app/world/interiors/windows";
+import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
@@ -1021,6 +1021,8 @@ export default class WalkCollision {
 		for (const tile of this.getTiles()) {
 			const [localX, localZ] = [x - tile.position.x, z - tile.position.z];
 
+			const townhouses = (tile.interiors ?? []).map(({house}) => house).filter(house => house?.frame);
+
 			for (const {house} of tile.interiors ?? []) {
 				// within 8 m of the house
 				if (!house || localX < house.bounds[0] - 8 * house.unit || localX > house.bounds[1] + 8 * house.unit ||
@@ -1030,7 +1032,10 @@ export default class WalkCollision {
 
 				const found = findHouseWindow(house, localX, localZ, feet);
 
-				if (found && (!best || found.far < best.far)) {
+				const isUnseen = found && !house.frame &&
+					townhouses.some(other => isWithinTownhouse(other, found.window.hole.x, found.window.hole.z));
+
+				if (found && !isUnseen && (!best || found.far < best.far)) {
 					[best, origin] = [found, tile.position];
 				}
 			}

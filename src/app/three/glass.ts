@@ -10,7 +10,7 @@ import {GlassBurst, glassBursts} from "../../lib/game/glassBursts";
 const Most = 28;
 const Gravity = 9.8;
 /** 估：how big one piece is beside the heap of the model */
-const Size = [0.12, 0.3];
+const Size = [0.45, 0.8];
 const Model = 'styles/modern/realistic/street/litter_glass.glb';
 
 interface Piece {
@@ -21,16 +21,26 @@ interface Piece {
 	size: number;
 }
 
-export default function createGlass({world, warmup}: ThreeContext): ThreePart {
-	const material = new THREE.MeshStandardNodeMaterial({vertexColors: true, metalness: 0.3, roughness: 0.15});
+export default function createGlass({world}: ThreeContext): ThreePart {
+	const material = new THREE.MeshStandardNodeMaterial({vertexColors: true, metalness: 0.3, roughness: 0.15, emissive: 0x4a6a72});
 	const matrix = new THREE.Matrix4();
 	const turn = new THREE.Quaternion();
 	const axis = new THREE.Vector3(1, 0.3, 0.6).normalize();
-	let mesh: any = null;
+	// three corners in one spot until the model has come: nothing is seen, and the shader is the same
+	const blank = new THREE.BufferGeometry();
+
+	for (const name of ['position', 'normal', 'color']) {
+		blank.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+	}
+
+	const mesh = new THREE.InstancedMesh(blank, material, Most);
+	mesh.frustumCulled = false;
+	mesh.count = 0;
+	world.add(mesh);
 	let pieces: Piece[] = [];
 	let floor = 0;
 
-	ModelLibrary.loadRemote(Model).then(async data => {
+	ModelLibrary.loadRemote(Model).then(data => {
 		const {position, normal, color, indices} = parseGLB(data);
 		const geometry = new THREE.BufferGeometry();
 
@@ -38,13 +48,8 @@ export default function createGlass({world, warmup}: ThreeContext): ThreePart {
 		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
 		geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
 		geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-
-		const made = new THREE.InstancedMesh(geometry, material, Most);
-		made.frustumCulled = false;
-		made.count = 0;
-		await warmup.prepare(made);
-		world.add(made);
-		mesh = made;
+		mesh.geometry.dispose();
+		mesh.geometry = geometry;
 	}).catch(e => console.error('No broken glass', e));
 
 	const throwOut = ({x, y, z, floor: down, dx, dz, scale}: GlassBurst): void => {
@@ -63,10 +68,9 @@ export default function createGlass({world, warmup}: ThreeContext): ThreePart {
 	};
 
 	return {
-		update(seconds: number): void {
-			if (!mesh) {
-				return;
-			}
+		update(frame: number): void {
+			// after a slow frame the pieces must not be across the street
+			const seconds = Math.min(frame, 0.05);
 
 			while (glassBursts.length) {
 				throwOut(glassBursts.shift());

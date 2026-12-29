@@ -18,6 +18,8 @@ import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
 const LandReach = 260;
 /** A shadow map this wide shows no blade of grass. Meters */
 const WidestShadow = 260;
+/** Rock lies on the ground: only what is close by throws a shadow one can see */
+const WidestRockShadow = 60;
 const RetryAfter = 20000;
 /** What is known of the foot of the rocks is worked out again after so long. Milliseconds */
 const KeepFor = 1500;
@@ -62,7 +64,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		stony: (x, z) => faces.getStones(x, z)
 	});
 
-	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>): Promise<void> => {
+	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>, widestShadow: number = WidestShadow): Promise<void> => {
 		const assets = await loadPlantAssets(name => {
 			// The nearest silvergrass is its middle model: the full one has 4000 triangles
 			const isFull = name === 'silvergrass';
@@ -86,7 +88,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		});
 
 		grove.uniforms.glow.value = 0.45;
-		limitShadows(grove);
+		limitShadows(grove, widestShadow);
 
 		// The shaders are made on the side
 		for (const mesh of [grove.near, grove.far]) {
@@ -123,7 +125,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		// Level land need not be measured to know that there is no rock on it
 		ready: (x0: number, z0: number, x1: number, z1: number) => heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
 			(faces.hasSteepLand(x0, z0, x1, z1) ? getLandState(x0, z0, x1, z1) : 'level')
-	});
+	}, WidestRockShadow);
 	let forgotten = 0;
 
 	/** The land of the tiles around the camera, one after the other in spare time */
@@ -180,7 +182,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 }
 
 /** What stands first in the buffers is nearest: each shadow map draws only as many as it can show */
-function limitShadows({near, within}: AroundForest): void {
+function limitShadows({near, within}: AroundForest, widest: number): void {
 	const {geometry} = near;
 	let all = 0;
 
@@ -188,7 +190,7 @@ function limitShadows({near, within}: AroundForest): void {
 		const width = shadowCamera.right - shadowCamera.left;
 
 		all = geometry.instanceCount;
-		geometry.instanceCount = width > WidestShadow ? 0 : Math.min(all, within(width).near);
+		geometry.instanceCount = width > widest ? 0 : Math.min(all, within(width).near);
 	};
 	near.onAfterShadow = (): void => {
 		geometry.instanceCount = all;

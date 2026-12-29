@@ -1,5 +1,5 @@
 import {bite, createInfection, InfectionWorld, populate, updateInfection} from "./infection";
-import {createHiding, Hide, mostHidden, Places, reachable, search, slipAway, Spot, updateHiding} from "./hiding";
+import {createHiding, Hide, mostHidden, Places, openShare, reachable, search, slipAway, Spot, spotKey, updateHiding} from "./hiding";
 import {createScreams, ScreamNames} from "./screams";
 import {createRandom} from "../../street/interior";
 import {Rooms} from "../../app/world/interiors/furnish";
@@ -39,17 +39,23 @@ describe('hiding', () => {
 		expect(reachable([spot], me, 0, world)).toBe(spot);
 		// not from the other side of a wall (#793)
 		expect(reachable([spot], me, 0, {...world, canSee: () => false})).toBeNull();
-		expect(search(hiding, spot)).toBe(hider);
+		search(hiding, spot);
 		const events: string[] = [];
+		// nothing is known until it is open
+		expect(updateHiding(hiding, game, me, world, 0.1)).toEqual([]);
+		expect(hider.phase).toBe('hidden');
 
 		for (let i = 0; i < 60; i++) {
 			events.push(...updateHiding(hiding, game, me, world, 0.1).map(e => e.kind));
 		}
 
-		expect(events).toEqual(['out', 'fled']);
+		expect(events).toEqual(['opened', 'out', 'fled']);
+		expect(openShare(hiding, spotKey(spot))).toBe(1);
 		expect(hider.human.held).toBeUndefined();
 		expect(hider.human.mood).toBe('flee');
-		expect(search(hiding, spot)).toBeNull();
+		// searched once: it stays open and says nothing again
+		search(hiding, spot);
+		expect(updateHiding(hiding, game, me, world, 1)).toEqual([]);
 		expect(reachable([spot], me, 0, world, hiding.searched)).toBeNull();
 	});
 

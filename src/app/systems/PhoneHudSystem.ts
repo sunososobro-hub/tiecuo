@@ -160,7 +160,8 @@ export default class PhoneHudSystem extends System {
 		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, NearKeys);
 
 		for (const key of dock.shown) {
-			const own = getOwnPlace(key, isDead);
+			// a door and something to search: neither is put away (#815)
+			const own = getOwnPlace(key, isDead) ?? (isDead && key === 'J' && near === 'E' ? 'search' : null);
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
 		}

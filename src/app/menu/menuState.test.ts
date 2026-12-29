@@ -40,3 +40,27 @@ test('the survival game is hidden unless the address asks for it (#775)', () => 
 	expect(showsSurvival('?survival')).toBe(true);
 	expect(showsSurvival('?menu=1&survival=1')).toBe(true);
 });
+
+test('the home page is asked for after a reload, also with a place in the address (#756)', () => {
+	const kept = new Map<string, string>();
+	Object.assign(globalThis, {sessionStorage: {
+		getItem: (key: string): string => kept.get(key) ?? null,
+		setItem: (key: string, value: string): void => void kept.set(key, value),
+		removeItem: (key: string): void => void kept.delete(key)
+	}});
+
+	jest.isolateModules(() => {
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		const fresh = require('./menuState');
+		fresh.playHomeNext();
+	});
+	jest.isolateModules(() => {
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		const {default: menu} = require('./menuState');
+		expect(menu.open).toBe(true);
+		expect(menu.started).toBe(false);
+	});
+
+	expect(kept.size).toBe(0);
+	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
+});

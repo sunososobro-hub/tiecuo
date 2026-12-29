@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu, {playInfectNext, playZombieNext, getStartPlace} from "~/app/menu/menuState";
+import Menu, {playHomeNext, playInfectNext, playZombieNext, getStartPlace} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
@@ -353,7 +353,16 @@ const MenuScreen: React.FC = () => {
 					// the browser allows it only during a tap: here, so that the next page is sideways already
 					sideways.start();
 
-					if (FullPeople) {
+					// from the game of the dead the kept one is reached over a fresh home page (#756)
+					if (Menu.started && Menu.mode !== 'zombie') {
+						if (games.length > 0) {
+							playHomeNext();
+							// without the place in the address, the next load is not taken straight to the map
+							location.assign(location.pathname + location.search);
+						} else {
+							begin(roll());
+						}
+					} else if (FullPeople) {
 						setPage('choose');
 					} else {
 						choose(roll());

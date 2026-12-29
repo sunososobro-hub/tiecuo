@@ -11,8 +11,8 @@ jest.mock("../../ui/infection/IslandMap", () => ({}));
 it('counts the player\'s bites, not the others\'', () => {
 	const game = createInfection({x: 0, z: 0});
 	const playing = Object.assign(Object.create(InfectionGame.prototype), {
-		game, fresh: new Set(), finds: 0, warp: {found: (): void => {}}, island: {time: 0}, me: {heading: 0},
-		hiders: {cry: (): void => {}}, hud: {say: (): void => {}},
+		game, fresh: new Set(), finds: 0, parts: [], island: {time: 0}, me: {heading: 0},
+		body: {cry: (): void => {}}, hud: {say: (): void => {}},
 		place: {controls: {playFight: (): void => {}, jolt: (): void => {}, playVoices: (): void => {}}, bleeding: [], getHeight: (): number => null}
 	});
 

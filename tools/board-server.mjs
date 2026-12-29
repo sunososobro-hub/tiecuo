@@ -50,4 +50,9 @@ assert.equal((await list()).total, 4, 'one line a device');
 assert.equal((await post({do: 'name', player: player(4), name: '<img src=x>'})).me.name, '<img src=x', 'kept as text, cut at 10');
 assert.equal((await post({do: 'name', player: player(4), name: 'fuck'})).status, 400);
 assert.equal((await onRequest({env: {}, request: new Request('https://t.test/api/board?game=tiecuo-infect-mine')})).status, 503, 'no database');
+// too often from one address: the guard in front answers, the list is left alone
+let last;
+for (let i = 0; i < 61; i++) last = await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-infect-mine', {headers: {'cf-connecting-ip': '9.9.9.9'}})});
+assert.equal(last.status, 429);
+assert.equal((await last.json()).error, 'slow');
 console.log('board server: ok');

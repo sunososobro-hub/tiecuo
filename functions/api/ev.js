@@ -3,6 +3,7 @@
 // When each visit reached each step is this game's own (_lib/visit-path.js, #872).
 // How to read the numbers: docs/stats.md, docs/funnel.md
 import {collect} from '../_lib/partmoor-stats.js';
+import {guard} from '../_lib/partmoor-guard.js';
 import {keepPath} from '../_lib/visit-path.js';
 import {Buttons, Steps} from '../../src/app/playStats';
 
@@ -32,6 +33,10 @@ async function knownOnly(request) {
 const games = ['tiecuo'];
 
 export async function onRequest({request, env}) {
+	const no = await guard(request, env.BOARD, {game: 'tiecuo', what: 'ev', perMinute: 120, perDay: 8000});
+
+	if (no) return no;
+
 	// the copy is taken first: a body can be read only once
 	const path = keepPath(request.clone(), env.BOARD, games);
 	const [, answer] = await Promise.all([

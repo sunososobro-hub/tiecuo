@@ -1,5 +1,6 @@
 import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
+import {createOnline} from '../../../../partmoor/net/online.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
 import {getGameStorage, isApart, isDebugMode} from "../../debug";
@@ -17,8 +18,11 @@ export interface Board {
 	resume(id: string | null): void;
 }
 
+// one for every list of the page: a full or silent server is remembered, and the game goes on without a list
+const online = createOnline();
+
 export const createZombieBoard = (): Board =>
-	createBoard({game: BoardGame}) as Board;
+	createBoard({game: BoardGame, online}) as Board;
 
 /** Test games, games of two and driven browsers stay off the list */
 export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;

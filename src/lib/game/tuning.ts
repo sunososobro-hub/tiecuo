@@ -31,6 +31,12 @@ const Ranges = {
 		turnReach: [25, 3, 60],
 		turnFront: [0.22, 0.02, 1.5],
 		chargeLead: [5, 0, 30],
+		// playing one of the dead (#855): the others stop so far behind, metres; with the player this near the one they are
+		// after they run at this share and leave the last bite to him when he is this near, metres
+		packBehind: [1.8, 1, 6],
+		packNear: [10, 0, 40],
+		packSlow: [0.6, 0.2, 1],
+		packLeaveBite: [5, 0, 20],
 		// the red edge: always for one this near, for one heard or coming up to the far one, metres; how many at most
 		cueNear: [7, 0, 30],
 		cueFar: [18, 3, 60],

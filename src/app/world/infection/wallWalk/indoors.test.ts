@@ -14,11 +14,14 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 import {beforeAll, expect, it, jest} from "@jest/globals";
 import loadPlace from "./loadPlace";
 import playIndoors, {Counts} from "./playIndoors";
+import {Tuning} from "~/lib/game/tuning";
 
 const Places: [string, string][] = [['54921_28023', 'fishing village, Yehliu'], ['54882_28049', 'city, Luzhou'], ['54949_28043', 'hill town, Jiufen']];
 const Seeds = [1, 2, 3, 4, 5];
 
 beforeAll(() => {
+	// the watching player here never bites: without this the others would leave everybody to him for good (#855)
+	Tuning.game.packLeaveBite = 0;
 	(<const>['log', 'warn', 'error', 'info']).forEach(k => jest.spyOn(console, k).mockImplementation((): void => null));
 });
 

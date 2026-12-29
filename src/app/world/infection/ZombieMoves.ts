@@ -28,6 +28,8 @@ export default class ZombieMoves {
 	private isVaulting: boolean = false;
 	/** The broken windows as holes the tongue goes through (#788) */
 	public readonly holes: Hole[] = [];
+	/** The window in reach in this step, or null */
+	public opening: Window | null = null;
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.isHeld = isDown;
 	}};

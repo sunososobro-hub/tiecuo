@@ -1,5 +1,5 @@
 import getActionDock from "../story/ActionDock";
-import type {Infection, InfectionWorld} from "../../../lib/game/infection";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import type {Home} from "../../../lib/game/hiding";
 import {createHunterEye, eyeLabel, openEye, seenPrints, smelled, updateEye} from "../../../lib/game/hunterEye";
 
@@ -24,17 +24,15 @@ const Style = `
 `;
 
 /** The button of the hunter's eye (#811), the arrows round the middle of the screen to whom one smells, and what is to be drawn */
-export default class HunterEyeView {
+export default class HunterEyeView implements InfectionPart {
 	private readonly eye = createHunterEye();
 	private readonly tint = document.createElement('div');
 	private readonly ways: HTMLElement[] = [];
 	private wants: boolean = false;
+	private readonly sight: HuntSight;
 
-	public constructor(
-		private readonly sight: HuntSight,
-		private readonly getHeight: (x: number, z: number) => number | null,
-		private readonly onOpen: () => void
-	) {
+	public constructor(private readonly kit: InfectionKit) {
+		this.sight = kit.place.hunting;
 		const style = document.createElement('style');
 		style.textContent = Style;
 		document.head.append(style);
@@ -43,14 +41,13 @@ export default class HunterEyeView {
 		this.hide();
 	}
 
-	public update(
-		game: Infection, me: {x: number; z: number; yaw: number}, world: InfectionWorld, seconds: number, isHunting: boolean
-	): void {
-		const {scale} = world;
+	public update({game, hunter: me, world: {scale}, seconds, isReady}: InfectionStep): void {
+		const {controls, getHeight} = this.kit.place;
+		const isHunting = isReady && !game.isOver;
 		updateEye(this.eye, game.humans.filter(one => !one.held), scale, seconds);
 
 		if (this.wants && isHunting && openEye(this.eye)) {
-			this.onOpen();
+			controls.playVoices([{name: 'gurgle', x: me.x, z: me.z, volume: 1}], scale);
 		}
 
 		this.wants = false;
@@ -60,7 +57,7 @@ export default class HunterEyeView {
 
 		const near = isHunting ? smelled(this.eye, game.humans, me, scale) : [];
 		const onGround = <T extends {x: number; z: number}>(all: T[]): (T & {y: number})[] => all.flatMap(one => {
-			const y = this.getHeight(one.x, one.z);
+			const y = getHeight(one.x, one.z);
 
 			return y === null ? [] : [{...one, y}];
 		});

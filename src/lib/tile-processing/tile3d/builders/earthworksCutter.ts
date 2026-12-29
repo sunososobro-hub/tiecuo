@@ -32,9 +32,18 @@ export function isCellChanged(cellX: number, cellZ: number): boolean {
 }
 
 /** The part of a triangle in one changed cell. isSoft: plants and water, which end where the ground is made */
-export function cutInCell(corners: Corner[], cellX: number, cellZ: number, isSoft: boolean, out: CutGeometry): void {
+export function cutInCell(
+	corners: Corner[], cellX: number, cellZ: number, isSoft: boolean, out: CutGeometry, isWater: boolean = false
+): void {
 	const [x, z] = [cellX * CellSize, cellZ * CellSize];
 	const polygon = clip(clip(clip(clip(corners, 1, 0, x), -1, 0, -x - CellSize), 0, 1, z), 0, -1, -z - CellSize);
+
+	// The sea is level, whatever the ground does below it (seaSurface.ts)
+	if (isWater && corners.every(([cx, cz]) => current.isSea(cx, cz))) {
+		addPolygon(polygon, false, out);
+
+		return;
+	}
 
 	cutInSquare(polygon, cellX * LevelSquares[0], cellZ * LevelSquares[0], LevelSquares[0], isSoft, out);
 }

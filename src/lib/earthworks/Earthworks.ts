@@ -75,7 +75,7 @@ export default class Earthworks {
 	 * @param coast where the tile has a shore, what that makes of the land. The strips go by it
 	 */
 	public constructor(
-		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, coast: Coast = null
+		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, private readonly coast: Coast = null
 	) {
 		this.markCells(strips);
 
@@ -174,6 +174,11 @@ export default class Earthworks {
 		}
 
 		return true;
+	}
+
+	/** Does all the water here belong to the sea, which has a height of its own */
+	public isSea(x: number, z: number): boolean {
+		return this.coast !== null && this.coast.getSea(x, z) === 1;
 	}
 
 	/** What to add to the height of the untouched land */

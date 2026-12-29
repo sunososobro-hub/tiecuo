@@ -1,4 +1,4 @@
-import {CellSize, LevelSquares, TileCells} from "~/lib/earthworks/grid";
+import {CellSize, getCornerWeights, LevelSquares, TileCells} from "~/lib/earthworks/grid";
 import SeaShare, {Rings, smoothstep} from "~/lib/earthworks/seaShare";
 
 /**
@@ -463,7 +463,8 @@ export default class Coast {
 			const place = places[(v * Squares + u) * Squares / squares];
 			const {distance, isQuay, sea, natural, toEdge} = place;
 			const isSea = distance < 0 && sea > 0;
-			const ground = this.getGround(place, margin);
+			const coarse = this.getCoarse(cellX * Squares + u * Squares / squares, cellZ * Squares + v * Squares / squares);
+			const ground = coarse === null ? this.getGround(place, margin) : natural + coarse;
 			const behind = 1 - BehindWall * this.scale / distance;
 			const isAtWall = isQuay && sea > 0 && Math.abs(distance) < margin &&
 				this.isBetween(cellX * CellSize + u * size, cellZ * CellSize + v * size, size, distance < 0);
@@ -473,6 +474,30 @@ export default class Coast {
 				drop: isSea ? this.getGround(place, 0) - ground : 0
 			};
 		});
+	}
+
+	/**
+	 * Away from the water the slope behind a quay is made of the largest squares only: everything that lies on it is cut
+	 * along the squares it is made of, and nobody sees the difference. Null where that is not so
+	 */
+	private getCoarse(cornerX: number, cornerZ: number): number | null {
+		const step = Squares / LevelSquares[LevelSquares.length - 1];
+		const [i, j] = [Math.floor(cornerX / step), Math.floor(cornerZ / step)];
+		const corners = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([u, v]) => this.getPlace(u * step, v * step));
+
+		if (corners.some(place => place !== null && place.distance < step * CellSize / Squares * 1.45)) {
+			return null;
+		}
+
+		return getCornerWeights(i, j, cornerX / step - i, cornerZ / step - j)
+			.reduce((sum, weight, k) => sum + (corners[k] === null ? 0 : weight * (this.getGround(corners[k], 0) - corners[k].natural)), 0);
+	}
+
+	/** At a corner of the finest grid. Null where nothing changes */
+	private getPlace(cornerX: number, cornerZ: number): Place | null {
+		const [cellX, cellZ] = [Math.floor(cornerX / Squares), Math.floor(cornerZ / Squares)];
+
+		return this.getCell(cellX, cellZ)?.[(cornerZ - cellZ * Squares) * Squares + cornerX - cellX * Squares] ?? null;
 	}
 
 	/** Is a corner beside this one on the other side of the water's edge */
@@ -509,11 +534,19 @@ export default class Coast {
 			return this.natural(x, z);
 		}
 
-		const places = this.getCell(cellX, cellZ);
+		if (!isCorner) {
+			return this.hasCell(cellX, cellZ) ? this.getGround(this.measure(x, z), unit * 1.45) : this.natural(x, z);
+		}
 
-		return places === null ? this.natural(x, z) : this.getGround(
-			isCorner ? places[(cornerZ - cellZ * Squares) * Squares + cornerX - cellX * Squares] : this.measure(x, z), unit * 1.45
-		);
+		const place = this.getPlace(cornerX, cornerZ);
+
+		if (place === null) {
+			return this.natural(x, z);
+		}
+
+		const coarse = this.getCoarse(cornerX, cornerZ);
+
+		return coarse === null ? this.getGround(place, unit * 1.45) : place.natural + coarse;
 	}
 
 	/** 0 to 1: how much of a quay, or of the slope behind it, there is at a place */

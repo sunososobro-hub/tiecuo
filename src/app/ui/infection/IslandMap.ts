@@ -2,6 +2,7 @@
 // 自己寫 island map：Minimap 只畫身邊 180 公尺
 import {Island} from "../../../lib/game/island";
 import MathUtils from "~/lib/math/MathUtils";
+import {covers} from "~/app/framePace";
 
 /** Canvas pixels for a square of `Island.land` */
 const Dot = 4;
@@ -86,6 +87,7 @@ export default class IslandMap {
 
 		this.again.textContent = '重新開始';
 		this.root.hidden = false;
+		covers.set(this, 'all');
 		document.exitPointerLock?.();
 	}
 
@@ -96,6 +98,7 @@ export default class IslandMap {
 	public close(): void {
 		if (this.root) {
 			this.root.hidden = true;
+			covers.set(this, null);
 		}
 	}
 

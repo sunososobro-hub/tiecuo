@@ -180,7 +180,7 @@
 
 路燈的燈頭位置也寫在模型裡（`extras.sockets.head`）。
 
-## 武器（5）
+## 武器（14）
 
 握點、槍口、拋殼口、準星、彈匣跟著模型走（#525）：寫在 GLB 第一個節點的 `extras.sockets`（meshmoor `tools/sockets.py`，產生器重做模型後要再跑一次），格式同 `sockets`。`config.json` 那一行寫成物件帶 `sockets` 時以它為準。粗糙度用模型自己的材質。
 
@@ -195,6 +195,7 @@
 | `worn_pistol` | 舊手槍 | `styles/modern/realistic/weapons/worn_pistol.glb` |
 | `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 | `compact_smg` | 衝鋒槍（#581） | `styles/modern/realistic/weapons/compact_smg.glb` |
+| `belt_mg` | MG3 機槍（#842） | `styles/modern/realistic/weapons/belt_mg.glb` |
 | `pistol_casing` | 開槍跳出來的彈殼（#581） | `styles/modern/realistic/weapons/pistol_casing.glb` |
 | `zombie_tongue` | 當殭屍吐的長舌（#788） | `styles/modern/realistic/weapons/zombie_tongue.glb` |
 | `zombie_tongue_tip` | 舌尖（#788） | `styles/modern/realistic/weapons/zombie_tongue_tip.glb` |

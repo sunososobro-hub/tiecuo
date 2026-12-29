@@ -252,6 +252,7 @@
 		"tex_plush": "styles/modern/realistic/tex/plush_c.jpg",
 		"forestLeaves": "styles/modern/realistic/nature/forest/tex/forest_c.webp",
 		"bankStone": "styles/modern/realistic/nature/bank/tex/bank_stone_c.webp",
+		"bankStoneRough": "styles/modern/realistic/nature/bank/tex/bank_stone_orm.webp",
 		"bankFace": "styles/modern/realistic/nature/bank/tex/bank_face_c.webp",
 		"forestLeavesFar": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp",
 		"potsPicture": "styles/modern/realistic/nature/pots/tex/pots_c.webp",

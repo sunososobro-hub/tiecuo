@@ -18,14 +18,28 @@ export interface ReloadMove {
 /** Share of the whole at which each part ends; the sounds are heard at these too (street/sounds.js, reloadSounds) */
 export const ReloadParts = {reach: 0.2, out: 0.38, fetch: 0.44, in: 0.62, toBolt: 0.72, rack: 0.84, home: 1};
 
-/** The left hand at rest, on the upright grip under the front */
-const Foregrip: Point = [0, 0.005, 0.261];
-/** Around the bottom of the magazine while it sits in the gun */
-const Seated: Point = [0, -0.095, 0.095];
+/** Where the left hand goes on one kind of gun */
+interface Places {
+	/** At rest, under the front */
+	rest: Point;
+	/** Around the bottom of the magazine while it sits in the gun */
+	seated: Point;
+	bolt: Point;
+	boltBack: Point;
+}
+
+const Magazine: Places = {
+	// on the upright grip
+	rest: [0, 0.005, 0.261], seated: [0, -0.095, 0.095], bolt: [0.035, 0.11, 0.035], boltBack: [0.035, 0.11, -0.055]
+};
+/** A belt (#842): its box hangs on the left and comes off with it; last the cover over the feed is pressed shut */
+const BeltBox: Places = {
+	rest: [0, 0.025, 0.25], seated: [0.063, -0.1, 0.09], bolt: [0.02, 0.165, 0.09], boltBack: [0.015, 0.135, 0.06]
+};
+/** What the left hand holds at rest */
+export const getRest = (isBelt: boolean): Point => (isBelt ? BeltBox : Magazine).rest;
 /** Down at the belt, out of the picture */
 const Belt: Point = [0.04, -0.4, 0.0];
-const Bolt: Point = [0.035, 0.11, 0.035];
-const BoltBack: Point = [0.035, 0.11, -0.055];
 
 const smooth = (t: number): number => {
 	const k = Math.min(1, Math.max(0, t));
@@ -34,10 +48,14 @@ const smooth = (t: number): number => {
 };
 const between = (a: Point, b: Point, k: number): Point => <Point>a.map((v, i) => v + (b[i] - v) * smooth(k));
 const span = (t: number, from: number, to: number): number => (t - from) / (to - from);
-const fromSeat = (hand: Point): Point => <Point>hand.map((v, i) => v - Seated[i]);
 
-/** @param t 0 as the change begins, 1 when it is done */
-export default function getReloadMove(t: number): ReloadMove {
+/**
+ * @param t 0 as the change begins, 1 when it is done
+ * @param isBelt the gun is fed from a belt in a box on its side
+ */
+export default function getReloadMove(t: number, isBelt: boolean = false): ReloadMove {
+	const {rest: Foregrip, seated: Seated, bolt: Bolt, boltBack: BoltBack} = isBelt ? BeltBox : Magazine;
+	const fromSeat = (hand: Point): Point => <Point>hand.map((v, i) => v - Seated[i]);
 	const {reach, out, fetch, in: seated, toBolt, rack} = ReloadParts;
 	const tilt = smooth(t / reach) * (1 - smooth(span(t, rack, 1)));
 

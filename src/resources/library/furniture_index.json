@@ -519,9 +519,9 @@
      "file": "nature/bank/bank_boulder.glb",
      "mid": "nature/bank/bank_boulder_mid.glb",
      "far": "nature/bank/bank_boulder_far.glb",
-     "tris": 1634,
-     "tris_mid": 690,
-     "tris_far": 106,
+     "tris": 396,
+     "tris_mid": 196,
+     "tris_far": 102,
      "size": [
       1.65,
       0.9,
@@ -534,9 +534,9 @@
      "file": "nature/bank/bank_slab.glb",
      "mid": "nature/bank/bank_slab_mid.glb",
      "far": "nature/bank/bank_slab_far.glb",
-     "tris": 1038,
-     "tris_mid": 494,
-     "tris_far": 68,
+     "tris": 396,
+     "tris_mid": 194,
+     "tris_far": 66,
      "size": [
       1.32,
       0.31,
@@ -549,13 +549,58 @@
      "file": "nature/bank/bank_shard.glb",
      "mid": "nature/bank/bank_shard_mid.glb",
      "far": "nature/bank/bank_shard_far.glb",
-     "tris": 386,
-     "tris_mid": 196,
-     "tris_far": 24,
+     "tris": 298,
+     "tris_mid": 138,
+     "tris_far": 22,
      "size": [
       0.43,
       0.13,
       0.34
+     ],
+     "parts": []
+    },
+    "earth_bank": {
+     "zh": "裸露土坡",
+     "file": "nature/bank/earth_bank.glb",
+     "mid": "nature/bank/earth_bank_mid.glb",
+     "far": "nature/bank/earth_bank_far.glb",
+     "tris": 1110,
+     "tris_mid": 350,
+     "tris_far": 90,
+     "size": [
+      3.59,
+      1.12,
+      2.03
+     ],
+     "parts": []
+    },
+    "bank_face_a": {
+     "zh": "貼坡岩壁",
+     "file": "nature/bank/bank_face_a.glb",
+     "mid": "nature/bank/bank_face_a_mid.glb",
+     "far": "nature/bank/bank_face_a_far.glb",
+     "tris": 2299,
+     "tris_mid": 760,
+     "tris_far": 140,
+     "size": [
+      12.37,
+      5.57,
+      7.99
+     ],
+     "parts": []
+    },
+    "bank_face_b": {
+     "zh": "貼坡岩壁（鏡像）",
+     "file": "nature/bank/bank_face_b.glb",
+     "mid": "nature/bank/bank_face_b_mid.glb",
+     "far": "nature/bank/bank_face_b_far.glb",
+     "tris": 2299,
+     "tris_mid": 760,
+     "tris_far": 140,
+     "size": [
+      12.37,
+      5.57,
+      7.99
      ],
      "parts": []
     }
@@ -878,7 +923,7 @@
     "arm_bandage": {
      "zh": "手臂包紮帶",
      "file": "props/arm_bandage.glb",
-     "tris": 4298,
+     "tris": 2636,
      "size": [
       0.13,
       0.14,
@@ -1754,7 +1799,7 @@
     "gallery_edge": {
      "zh": "迴廊邊",
      "file": "interiors/structure/gallery_edge.glb",
-     "tris": 948,
+     "tris": 1208,
      "size": [
       1.6,
       1.7,
@@ -1766,10 +1811,10 @@
     "skylight": {
      "zh": "彩繪玻璃天窗",
      "file": "interiors/structure/skylight.glb",
-     "tris": 512,
+     "tris": 726,
      "size": [
       8.3,
-      1.37,
+      1.36,
       4.9
      ],
      "parts": [],
@@ -1778,11 +1823,11 @@
     "pipe_rack": {
      "zh": "天花板管線",
      "file": "interiors/structure/pipe_rack.glb",
-     "tris": 1126,
+     "tris": 1572,
      "size": [
       1.6,
-      0.23,
-      2.7
+      0.29,
+      2.71
      ],
      "parts": [],
      "note": "員工層，1.6 m 一段沿 x 接；頂在 y=0"
@@ -1790,9 +1835,9 @@
     "grand_stair": {
      "zh": "大樓梯",
      "file": "interiors/structure/grand_stair.glb",
-     "tris": 5748,
+     "tris": 8556,
      "size": [
-      5.28,
+      5.29,
       5.04,
       6.56
      ],
@@ -1802,11 +1847,11 @@
     "service_stair": {
      "zh": "員工樓梯",
      "file": "interiors/structure/service_stair.glb",
-     "tris": 2312,
+     "tris": 2222,
      "size": [
       1.56,
-      4.97,
-      6.43
+      4.89,
+      6.42
      ],
      "parts": [],
      "note": "寬 1.6 m、高 4 m、進深 6.4 m；從 +z 走上 -z"
@@ -4280,12 +4325,52 @@
       }
      },
      "note": "三軸，後輪是雙輪。滾筒 drum 繞自己的 Z 軸轉；車頭改 Paint、滾筒改 Drum、螺旋色帶改 Stripe；chute 是出料槽，可左右擺"
+    },
+    "scooter_commuter": {
+     "zh": "通勤速克達",
+     "parts": [],
+     "note": "直立靜態整車，含輪組，無品牌",
+     "file": "vehicles/cars/scooter_commuter.glb",
+     "tris": 9644,
+     "size": [
+      0.75,
+      1.19,
+      1.86
+     ],
+     "mid": "vehicles/cars/scooter_commuter_mid.glb",
+     "tris_mid": 4368,
+     "far": "vehicles/cars/scooter_commuter_far.glb",
+     "tris_far": 1804
     }
    }
   },
   "weapons": {
    "zh": "槍",
    "items": {
+    "belt_mg": {
+     "zh": "彈鏈機槍",
+     "file": "weapons/belt_mg.glb",
+     "tris": 8984,
+     "size": [
+      0.137,
+      0.254,
+      1.038
+     ],
+     "parts": [],
+     "note": "方形散熱套筒、喇叭形槍口、折起的兩腳架、左側彈箱和彈鏈（可用方框切出）；槍口朝 +z，原點在握把中間；通用外型，沒有廠牌字樣；tools/mg3.py"
+    },
+    "compact_smg": {
+     "zh": "短衝鋒槍",
+     "file": "weapons/compact_smg.glb",
+     "tris": 6760,
+     "size": [
+      0.048,
+      0.278,
+      0.622
+     ],
+     "parts": [],
+     "note": "紅點鏡、短護木、垂直握把、抽拉式槍托、直彈匣（可用方框切出）；槍口朝 +z，原點在握把中間，左手握把 z 0.21；通用外型，沒有廠牌字樣；tools/smg.py"
+    },
     "worn_carbine": {
      "zh": "舊卡賓槍",
      "file": "weapons/worn_carbine.glb",
@@ -4395,26 +4480,34 @@
     "scooter_fallen": {
      "zh": "倒地機車",
      "file": "vehicles/wrecks/scooter_fallen.glb",
-     "tris": 3781,
+     "tris": 5499,
      "size": [
       2.06,
       0.74,
-      1.85
+      1.86
      ],
      "parts": [],
-     "note": "側倒、散落碎片"
+     "note": "側倒、散落碎片",
+     "mid": "vehicles/wrecks/scooter_fallen_mid.glb",
+     "tris_mid": 3537,
+     "far": "vehicles/wrecks/scooter_fallen_far.glb",
+     "tris_far": 1921
     },
     "scooter_burnt": {
      "zh": "燒毀機車",
      "file": "vehicles/wrecks/scooter_burnt.glb",
-     "tris": 2561,
+     "tris": 3443,
      "size": [
       2.35,
       0.75,
-      1.82
+      1.83
      ],
      "parts": [],
-     "note": "只剩鐵架和輪框"
+     "note": "只剩鐵架和輪框",
+     "mid": "vehicles/wrecks/scooter_burnt_mid.glb",
+     "tris_mid": 2253,
+     "far": "vehicles/wrecks/scooter_burnt_far.glb",
+     "tris_far": 1287
     },
     "sedan_wrecked": {
      "zh": "撞毀轎車",
@@ -4426,7 +4519,11 @@
       4.5
      ],
      "parts": [],
-     "note": "由 sedan_body_mid 改：車頭撞凹、玻璃破、鏽斑、右前輪沒氣"
+     "note": "由 sedan_body_mid 改：車頭撞凹、玻璃破、鏽斑、右前輪沒氣",
+     "mid": "vehicles/wrecks/sedan_wrecked_mid.glb",
+     "tris_mid": 16178,
+     "far": "vehicles/wrecks/sedan_wrecked_far.glb",
+     "tris_far": 6613
     }
    }
   },
@@ -4448,7 +4545,7 @@
     "litter_glass": {
      "zh": "碎玻璃",
      "file": "street/litter_glass.glb",
-     "tris": 1955,
+     "tris": 1921,
      "size": [
       1.87,
       0.03,
@@ -4460,7 +4557,7 @@
     "litter_paper": {
      "zh": "紙屑紙板",
      "file": "street/litter_paper.glb",
-     "tris": 2754,
+     "tris": 2974,
      "size": [
       2.46,
       0.07,
@@ -4484,22 +4581,22 @@
     "trash_bags": {
      "zh": "黑垃圾袋堆",
      "file": "street/trash_bags.glb",
-     "tris": 3354,
+     "tris": 3045,
      "size": [
-      2.22,
+      1.99,
       0.94,
-      1.44
+      1.23
      ],
      "parts": []
     },
     "sign_fallen": {
      "zh": "倒下的路牌",
      "file": "street/sign_fallen.glb",
-     "tris": 4199,
+     "tris": 2768,
      "size": [
-      5.13,
-      0.34,
-      1.66
+      5.23,
+      0.33,
+      1.67
      ],
      "parts": [],
      "note": "綠底、無文字"
@@ -4586,6 +4683,30 @@
      ],
      "parts": [],
      "note": "騎樓店面，鐵捲門沿用 shutter_dented"
+    },
+    "bollard": {
+     "zh": "港邊繫船柱",
+     "file": "street/bollard.glb",
+     "tris": 470,
+     "size": [
+      0.42,
+      0.49,
+      0.41
+     ],
+     "parts": [],
+     "note": "紅漆鑄鐵柱，立在碼頭邊"
+    },
+    "tyre_fender": {
+     "zh": "輪胎護舷",
+     "file": "street/tyre_fender.glb",
+     "tris": 436,
+     "size": [
+      0.83,
+      1.09,
+      0.23
+     ],
+     "parts": [],
+     "note": "舊輪胎加兩條鐵鍊；背面 z=0 貼在碼頭牆上"
     }
    }
   }

@@ -2382,7 +2382,7 @@ export default class PeopleSystem extends System {
 			this.cast.playerGunPose = isArmed ? {
 				turn: heading, yaw: look, pitch: this.systemManager.getSystem(ControlsSystem).walkPitch - StandPitch,
 				raise: this.gunRaise, kick: Math.max(0, 1 - this.sinceShot / GunKickSeconds),
-				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol'
+				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol', isBelt: this.held === 'mg3'
 			} : null;
 			return;
 		}

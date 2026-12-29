@@ -28,6 +28,16 @@ describe('the mounts that travel inside each weapon (#525)', () => {
 		expect(getMounts('smg').magazine.min).toEqual([-0.0135, -0.14, 0.06]);
 		expect(getHeldPose('smg', Infinity, [0, 0, 0], 1).port).toBeDefined();
 	});
+
+	it('takes the belt box off the MG3 and puts the hand back under the front (#842)', () => {
+		setMounts('mg3', parseGLB(bundled(HeldFiles.mg3.file)).sockets);
+		const during = (reload: number | null) => getHeldPose('mg3', Infinity, [0, 0, 0], 1, 0, reload);
+
+		expect(during(null).left.shape).toBe('support');
+		expect(during(0.3).left.shape).toBe('grip');
+		expect(during(0.41).magazine).toBeNull();
+		expect(during(0.65).magazine).toBeTruthy();
+	});
 });
 
 it('has a mount for the light inside the street lamp (#525)', () => {

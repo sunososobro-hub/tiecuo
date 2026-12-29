@@ -1,5 +1,5 @@
 import Mat4 from "~/lib/math/Mat4";
-import getReloadMove, {Point} from "../hands/reloadMoves";
+import getReloadMove, {getRest, Point} from "../hands/reloadMoves";
 
 // The body seen from behind holds a gun (#592): the motion moves the legs and the chest as ever, then both arms are
 // bent anew, so that the hands are on the gun wherever it points. Numbers in, numbers out: it can move to partmoor.
@@ -19,6 +19,8 @@ export interface GunPose {
 	reload: number | null;
 	/** Held in one hand's reach: the other goes to the same grip */
 	isShort: boolean;
+	/** Fed from a belt in a box on its side */
+	isBelt?: boolean;
 }
 
 export interface GunInHands {
@@ -133,7 +135,7 @@ function reach(man: Man, body: Body, arm: number, target: Point, pole: Point): v
 export default function holdGun(man: Man, pose: GunPose): GunInHands {
 	const body = <Body>man.body;
 	const {scale} = man;
-	const {turn, yaw, pitch, raise, kick, reload, isShort} = pose;
+	const {turn, yaw, pitch, raise, kick, reload, isShort, isBelt = false} = pose;
 	const ahead: Point = [Math.sin(turn), 0, Math.cos(turn)];
 	const right: Point = [-Math.cos(turn), 0, Math.sin(turn)];
 	const up: Point = [0, 1, 0];
@@ -142,7 +144,7 @@ export default function holdGun(man: Man, pose: GunPose): GunInHands {
 	const sides = shoulders.map(at => dot(sub(at, shoulders[0]), right) + dot(sub(at, shoulders[1]), right));
 	const rightArm = sides[0] > sides[1] ? 0 : 1;
 	const chest = add([0, 0, 0], add(shoulders[0], shoulders[1]), 0.5);
-	const move = reload === null ? null : getReloadMove(reload);
+	const move = reload === null ? null : getReloadMove(reload, isBelt);
 	const over = move?.tilt ?? 0;
 
 	const down = mix(mix(0.3, pitch, raise), -0.25, over) - kick * 0.1;
@@ -171,7 +173,7 @@ export default function holdGun(man: Man, pose: GunPose): GunInHands {
 		]));
 	};
 	const onGun = ([a, b, c]: Point): Point => add(add(add(grip, x, a * scale), y, b * scale), forward, c * scale);
-	const free: Point = move ? move.hand : isShort ? [0.02, -0.02, 0.02] : [0, 0.005, 0.261];
+	const free: Point = move ? move.hand : isShort ? [0.02, -0.02, 0.02] : getRest(isBelt);
 	const pole = (side: number): Point => add(add(add([0, 0, 0], right, side * 0.7), up, -1), ahead, -0.2);
 
 	reach(man, body, rightArm, onGun([0, -0.02, -0.01]), pole(1));

@@ -150,7 +150,7 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 規則 `lib/game/warp.ts`，接畫面 `app/world/infection/Warp.ts`
 
 ## 打鬥和槍（#37，2026-12-26；數字都是估的）
-- 第一版只給一把衝鋒槍（#571）：按住連發，打完自己換彈，備彈無限；沒有換武器，也撿不到別的。開關是 `src/lib/game/onlyGun.ts` 的 `OnlyGun`，改成 `null` 刀、棍、別的槍和 X 鍵就全部回來。連發節奏、上飄、散布在 `lib/game/autofire.ts`，數字在 `tuning.game` 的 `smg…`。手機按住「射」拖動可以轉頭
+- 手上固定兩把：衝鋒槍（#571）和 MG3（#842），X 或「換武器」切換；按住連發，打完自己換彈，備彈無限，撿不到別的。MG3 的射速、傷害、彈鏈發數、換彈秒數在 `tuning.game` 的 `mg3…`，聲音先沿用衝鋒槍。開關是 `src/lib/game/onlyGun.ts` 的 `OnlyGuns`，改成 `null` 刀、棍、別的槍和 X 鍵就全部回來。連發節奏、上飄、散布在 `lib/game/autofire.ts`，數字在 `tuning.game` 的 `smg…`。手機按住「射」拖動可以轉頭
 - 瞄準（#567）：電腦按住滑鼠右鍵，左鍵射；手機按住「射」就自動瞄準。規則在 `lib/game/aim.ts`（不碰引擎，跟 `autofire.ts` 一起等搬進 partmoor），每把槍的準星位置在 `heldWeapon.ts` 的 `sights`，要瞄的槍也要加進 `fight.ts` 的 `canAimWith`
 - 按鍵（#587）：WASD 走、Shift 跑、左鍵或「揮／射」鈕打、右鍵瞄準、R 換彈、E 互動（開門、上下車，`lib/game/interact.ts`，準心對著的優先）、C 蹲、V 視角、X 換手上的，J 拿，Z 在家拿出來。準星只有拿槍、第一人稱才有
 - 近戰：菜刀、球棒（房子）、棍子（五金行），耗體力，18～20 公尺內聽得到

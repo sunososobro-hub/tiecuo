@@ -59,8 +59,7 @@ export const HeldFiles: Record<ArmKind, {file: string; code: string}> = {
 	worn_pistol: {file: `${Guns}worn_pistol.glb`, code: 'worn_pistol'},
 	worn_carbine: {file: `${Guns}worn_carbine.glb`, code: 'worn_carbine'},
 	smg: {file: `${Guns}compact_smg.glb`, code: 'compact_smg'},
-	// a stand-in until the belt-fed gun is in the library (#842)
-	mg3: {file: `${Guns}service_rifle.glb`, code: 'service_rifle'}
+	mg3: {file: `${Guns}belt_mg.glb`, code: 'belt_mg'}
 };
 
 /** Until the model has come, and for a model that says nothing */
@@ -215,7 +214,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const {y, z, tip} = sights ? alignSights(sights, SightDistance) : {y: 0, z: 0, tip: 0};
 		const {at, turn} = sights && aim > 0 ? mix(hip, {at: [sway[0], y + sway[1], z + sway[2]], turn: [tip, 0, 0]}, aim) : hip;
 		// turned over and brought in, so that the hand at the magazine is seen
-		const move = reload === null || !magazine ? null : getReloadMove(reload);
+		const move = reload === null || !magazine ? null : getReloadMove(reload, kind === 'mg3');
 		const over = move?.tilt ?? 0;
 		const jolt = (move?.rack ?? 0) * 0.02;
 		const weapon = Mat4.multiply(place({
@@ -239,7 +238,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 				hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
 
 		return {
-			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' ? 'support' : 'grip'},
+			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' || (kind === 'mg3' && !move) ? 'support' : 'grip'},
 			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
 			muzzle: Mat4.translate(weapon, ...(muzzle ?? Bare.grip)),
 			...(magazine ? {magazine: move && !move.magazine ? null : Mat4.translate(weapon, ...(move?.magazine ?? [0, 0, 0]))} : {}),

@@ -1,5 +1,6 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import ZombieMoves from "./ZombieMoves";
 import Hiders from "./Hiders";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
@@ -78,6 +79,7 @@ export default class InfectionGame {
 	private wantsBite: boolean = false;
 	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
+	private readonly moves: ZombieMoves;
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
 	}};
@@ -85,6 +87,7 @@ export default class InfectionGame {
 	public constructor(private readonly place: InfectionPlace, private readonly looks: number) {
 		// in daylight whatever the real clock says: the living have to be told from the dead at a glance
 		gameHud.minutes = Afternoon;
+		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
@@ -127,8 +130,8 @@ export default class InfectionGame {
 		this.near = new Near(this.game, this.island, this.looks);
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
-		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把全島 4,315 人都感染。靠近按「咬」，車旁可以上車' :
-			'把全島 4,315 人都感染。WASD 走、Shift 跑、左鍵咬、E 上車、M 大地圖', 12);
+		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把全島 4,315 人都感染。靠近按「咬」，靠牆按住「爬」，窗邊可破窗' :
+			'把全島 4,315 人都感染。左鍵咬和破窗、按住 G 爬牆、E 上車、M 大地圖', 12);
 	}
 
 	private save(): void {
@@ -236,6 +239,7 @@ export default class InfectionGame {
 
 		if (!isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			this.moves.hide();
 			this.map.close();
 			dock.hide('fire');
 			this.hiders.hide();
@@ -261,6 +265,12 @@ export default class InfectionGame {
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 		const isRiding = Boolean(controls.ride);
 
+		const opening = game.isOver || isRiding ? null : this.moves.update(game, world, scale);
+
+		if (isRiding) {
+			this.moves.hide();
+		}
+
 		if (this.age >= HousesFirst && !game.isOver) {
 			this.parkVehicles(x, z, world);
 			this.near.update({x, z}, world, seconds);
@@ -277,6 +287,12 @@ export default class InfectionGame {
 
 				if (turned) {
 					this.struck(turned, scale, true);
+				} else if (opening) {
+					const hole = this.moves.goThrough(game, opening, scale);
+
+					if (hole) {
+						this.hiders.flush(hole, scale);
+					}
 				} else {
 					controls.playFight(['swing']);
 				}
@@ -316,7 +332,9 @@ export default class InfectionGame {
 		this.wantsBite = false;
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
-		dock.show('fire', game.isOver || isRiding ? null : '咬', () => {}, false, this.hold);
+		const prey = opening && findNearest(game, {x, z});
+		const isPrey = prey && Math.hypot(prey.x - x, prey.z - z) < Rules.bite * scale;
+		dock.show('fire', game.isOver || isRiding ? null : opening && !isPrey ? this.moves.getLabel(opening) : '咬', () => {}, false, this.hold);
 
 		const nose = this.smell(x, z);
 		const left = countLive(island) + game.humans.length;
@@ -369,7 +387,7 @@ export default class InfectionGame {
 		}
 
 		for (const one of this.game?.turned ?? []) {
-			const y = getHeight(one.x, one.z);
+			const y = one.y ?? getHeight(one.x, one.z);
 
 			if (y !== null) {
 				this.putDead(cast, one, y, scale, putStill);
@@ -420,6 +438,7 @@ export default class InfectionGame {
 
 	/** The camera is up in the air, or the page is somewhere else */
 	public hide(): void {
+		this.moves.hide();
 		this.hiders.hide();
 		this.hud.hide();
 		this.map.close();

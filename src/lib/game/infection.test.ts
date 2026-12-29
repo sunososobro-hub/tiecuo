@@ -1,5 +1,5 @@
 import {
-	bite, createInfection, findNearest, formatSeconds, Hunter, Infection, InfectionWorld, populate, Rules, settle, updateInfection
+	alarm, bite, createInfection, findNearest, formatSeconds, Hunter, Infection, InfectionWorld, populate, Rules, settle, updateInfection
 } from "./infection";
 
 const createRandom = (seed: number) => (): number => {
@@ -271,6 +271,27 @@ test('the size of a metre on the map changes nothing', () => {
 	const {left} = playOut(3, 1.08);
 
 	expect(left).toBe(0);
+});
+
+test('breaking glass sends those near away from it, and a companion goes up after the player', () => {
+	const world = createWorld([]);
+	const game = createInfection({x: 0, z: 0});
+	human(game, 3, 0);
+	human(game, 40, 0);
+	human(game, 0, 3);
+	game.humans[2].held = 'hidden';
+	alarm(game, {x: 0, z: 0}, 1);
+	expect(game.humans.map(one => one.mood === 'flee')).toEqual([true, false, false]);
+	expect(game.humans[0].way).toBeCloseTo(Math.PI / 2);
+
+	const one = bite(game, still(3, 0), world);
+	Object.assign(one, {rising: 0, trail: {points: [{x: 3, z: 0, feet: 0}, {x: 3, z: 0, feet: 6}], next: 0}});
+
+	for (let i = 0; i < 60; i++) {
+		updateInfection(game, null, world, 0.05);
+	}
+
+	expect(one.y).toBeCloseTo(6);
 });
 
 test('time is written like on a watch', () => {

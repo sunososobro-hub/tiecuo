@@ -14,6 +14,10 @@ const EvenOut = 160;
 const MaxChange = 5;
 /** A road that leans less than the first is left alone, one that leans more than the second is made level. Rise per meter across */
 const Leaning = [0.06, 0.12];
+/** Behind a quay a road that climbs more than this gets a ramp. Rise per meter */
+const RampSlope = 0.08;
+/** A ramp to a quay begins so far behind the slope there, along the road */
+const RampLength = 35;
 /** Roads are followed this far into the next tiles, which do the same, so that both sides come to the same height. The map has 57 m */
 export const Beyond = 55;
 
@@ -34,11 +38,20 @@ const smoothstep = (from: number, to: number, value: number): number => {
 	return t * t * (3 - 2 * t);
 };
 
+/** What the shore of the sea does to the land, see `coast` */
+interface Quays {
+	/** 1 on a quay, down to 0 on the slope behind it */
+	getQuay: (x: number, z: number) => number;
+}
+
 /**
  * Roads as they are built and not as a cloth on a hill: level from side to side, and even along the way. Where the
- * land is flat nothing changes (share 0). getNatural: height of the land in Mercator meters
+ * land is flat nothing changes (share 0). On a quay they lie as it does, and a ramp leads down to it.
+ * getNatural: height of the land in Mercator meters
  */
-export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNatural: (x: number, z: number) => number): Strip[] {
+export default function getRoadStrips(
+	roads: RoadLine[], tileSize: number, getNatural: (x: number, z: number) => number, quays: Quays = null
+): Strip[] {
 	// Roads that meet share a point, so they meet at one height
 	const points: Map<string, Point> = new Map();
 	const lines: {line: Point[]; halfWidth: number}[] = [];
@@ -51,7 +64,11 @@ export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNa
 			const natural = getNatural(x, z);
 			const inside = Math.min(x, z, tileSize - x, tileSize - z);
 
-			point = {x, z, natural, height: natural, share: 0, isFixed: inside < 0.1 - Beyond, beside: []};
+			const quay = quays?.getQuay(x, z) ?? 0;
+
+			point = {
+				x, z, natural, height: natural, share: 0, isFixed: inside < 0.1 - Beyond || quay === 1, beside: []
+			};
 			points.set(key, point);
 		}
 
@@ -102,6 +119,15 @@ export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNa
 	}
 
 	const all = Array.from(points.values());
+
+	if (quays) {
+		beginRamps(all.filter(({x, z, natural, isFixed, beside}) => {
+			const quay = quays.getQuay(x, z);
+
+			return quay > 0 && quay < 1 && !isFixed && beside.some(({point, near}) => Math.abs(point.natural - natural) * near > RampSlope);
+		}));
+	}
+
 	const free = all.filter(({isFixed, beside}) => !isFixed && beside.some(({point}) => point !== beside[0].point));
 
 	if (all.every(({share}) => share === 0)) {
@@ -121,6 +147,23 @@ export default function getRoadStrips(roads: RoadLine[], tileSize: number, getNa
 		points: line.map(({x, z, height, share}) => ({x, z, height, share: share < 0.02 ? 0 : share})),
 		halfWidth
 	}));
+}
+
+/** The roads that lead away from these places are made as they are built, for some way */
+function beginRamps(starts: Point[]): void {
+	const reached: Map<Point, number> = new Map(starts.map(point => [point, 0]));
+
+	for (const [point, along] of reached) {
+		point.share = 1;
+
+		for (const {point: next, near} of point.beside) {
+			const distance = along + 1 / near;
+
+			if (!next.isFixed && distance < RampLength && !reached.has(next)) {
+				reached.set(next, distance);
+			}
+		}
+	}
 }
 
 function evenOut(points: Point[], key: 'height' | 'share', times: number): void {

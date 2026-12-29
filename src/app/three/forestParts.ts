@@ -38,6 +38,8 @@ interface ForestParts {
 		light?: number;
 		/** Meters from one tuft of grass to the next */
 		tuft?: number;
+		/** How many stones, 1 is the usual */
+		stony?: Place;
 	}): {plants: BankLayers; stones: BankLayers};
 	createForestAround(three: any, tsl: any, options: {
 		assets: any;

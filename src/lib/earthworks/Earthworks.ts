@@ -1,6 +1,7 @@
 import {
 	BlockCorners, CellSize, getCornerWeights, LevelCount, LevelOffsets, LevelSquares, TileCells
 } from "~/lib/earthworks/grid";
+import type {GetBump} from "~/lib/earthworks/bumps";
 import type Coast from "~/lib/earthworks/coast";
 import {CoastShare, WallBuffers, WallUnit} from "~/lib/earthworks/coast";
 
@@ -70,9 +71,12 @@ export default class Earthworks {
 
 	/**
 	 * @param getNatural height of the untouched land
+	 * @param getBump makes the banks uneven, see `bumps`
 	 * @param coast where the tile has a shore, what that makes of the land. The strips go by it
 	 */
-	public constructor(strips: Strip[], getNatural: (x: number, z: number) => number, coast: Coast = null) {
+	public constructor(
+		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, coast: Coast = null
+	) {
 		this.markCells(strips);
 
 		if (coast) {
@@ -84,7 +88,7 @@ export default class Earthworks {
 			this.blocks = new Float32Array(this.blockCount * BlockCorners * 2);
 
 			for (let level = 0; level < LevelCount; level++) {
-				this.fillLevel(level, strips, getNatural);
+				this.fillLevel(level, strips, getNatural, getBump);
 			}
 
 			if (coast) {
@@ -289,7 +293,7 @@ export default class Earthworks {
 		}
 	}
 
-	private fillLevel(level: number, strips: Strip[], getNatural: (x: number, z: number) => number): void {
+	private fillLevel(level: number, strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump): void {
 		const squares = LevelSquares[level];
 		const size = CellSize / squares;
 		const margin = Margins[level];
@@ -371,8 +375,11 @@ export default class Earthworks {
 					const bank = Math.min(1, (Reach - edges[at]) / (Reach - margin));
 					const [height, share] = [sums[at * 3 + 1] / weight, sums[at * 3 + 2] / weight];
 					const out = (block * BlockCorners + LevelOffsets[level] + i) * 2;
+					const [x, z] = [cornerX * size, cornerZ * size];
+					// As much of them as the road leans: beside a level one the land is not touched
+					const bump = getBump && share > 0 ? share * getBump(x, z, edges[at], margin, Reach, size) : 0;
 
-					this.blocks[out] = bank * (height - share * getNatural(cornerX * size, cornerZ * size));
+					this.blocks[out] = bank * (height - share * getNatural(x, z)) + bump;
 					this.blocks[out + 1] = bank * share;
 				}
 			}

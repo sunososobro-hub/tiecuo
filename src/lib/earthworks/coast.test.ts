@@ -261,7 +261,7 @@ test('the drawn ground stays below the water, also where a ring takes the shape 
 	const coast = make();
 	const works = new EarthworksMap();
 
-	works.add(new Earthworks([], hill, coast).getBuffers(), 0, 0);
+	works.add(new Earthworks([], hill, null, coast).getBuffers(), 0, 0);
 
 	for (const level of [0, 1]) {
 		const [originX, originZ] = [300, 300].map(v => Math.round(v / CellSize * LevelSquares[level]) - 64 >> 1 << 1);

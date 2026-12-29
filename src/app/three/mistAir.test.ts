@@ -1,11 +1,11 @@
 import {applyMistAir, DistanceMist, AirUniforms} from './mistAir';
 
-const moment = (air = 1 / 7000, mist = 1 / 4000): AirUniforms => ({air: {value: air}, mist: {value: mist}});
+const moment = (air = 1 / 7000, mist = 1 / 4000, beams = 1): AirUniforms => ({air: {value: air}, mist: {value: mist}, beams: {value: beams}});
 
-test('none still disables all haze as in #704', () => {
+test('none disables all haze (#704) and the beams in the air (#757)', () => {
 	const sky = moment();
 	applyMistAir(sky, '0', null, 0);
-	expect(sky).toEqual(moment(0, 0));
+	expect(sky).toEqual(moment(0, 0, 0));
 });
 
 test('distance haze retains a small share of weather air, never local mist', () => {

@@ -10,6 +10,7 @@ import ModalButton from "~/app/ui/components/ModalButton";
 import VersionTree from "./VersionTree";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 import {canFly} from "~/app/firstVersion";
+import {showsSurvival} from "../../../../lib/game/mode";
 
 const RepositoryURL = 'https://github.com/sunososobro-hub/tiecuo';
 const OriginalURL = 'https://github.com/StrandedKitty/streets-gl';
@@ -43,6 +44,8 @@ const FlightKeys: {keys: JSX.Element; desc: string}[] = [
 	}
 ];
 
+const survival = showsSurvival(location.search);
+
 const WalkKeys: typeof FlightKeys = [
 	{
 		keys: <><Key text='W'/> <Key text='A'/> <Key text='S'/> <Key text='D'/>，<Key text='Shift'/></>,
@@ -55,10 +58,13 @@ const WalkKeys: typeof FlightKeys = [
 		desc: '蹲下 / 換視角'
 	}, {
 		keys: <Key text='E'/>,
-		desc: '開門 / 上下車'
-	}, {
+		desc: survival ? '開門 / 上下車' : '開門'
+	}, survival ? {
 		keys: <>左鍵 / 右鍵 / <Key text='R'/></>,
 		desc: '射 / 瞄準 / 換彈'
+	} : {
+		keys: <>左鍵</>,
+		desc: '咬'
 	}
 ];
 
@@ -100,6 +106,11 @@ const InfoModalPanel: React.FC<{
 						</a>
 					</div>
 				</ModalPar>
+			</ModalCategory>
+		</ModalCategoryContainer>
+		<ModalCategoryContainer>
+			<ModalCategory label={'玩法'}>
+				<ModalPar>你是第一個殭屍。把附近的活人都咬成同伴就贏；他們會逃、會躲，跑得比你快。</ModalPar>
 			</ModalCategory>
 		</ModalCategoryContainer>
 		<ModalCategoryContainer>

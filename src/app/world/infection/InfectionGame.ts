@@ -62,6 +62,8 @@ export interface InfectionPlace {
 	findSpots(): Spot[];
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
+	/** The street around the person is all in the picture (#908) */
+	isMapBuilt(): boolean;
 	isFemale(look: number): boolean;
 	/** The arm seen through one's own eyes strikes (#895) */
 	swing(): void;
@@ -164,7 +166,7 @@ export default class InfectionGame {
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
-		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds));
+		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds), place.isMapBuilt);
 		this.leap = new LeapView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 

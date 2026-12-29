@@ -5,6 +5,8 @@ import {
 } from "../../../lib/game/climb";
 import {alarm, Infection, InfectionWorld, offTrail} from "../../../lib/game/infection";
 import {glassBursts} from "../../../lib/game/glassBursts";
+import createLandingGround from "./createLandingGround";
+import {findLanding, findOpenYaw} from "../../../lib/game/windowLanding";
 
 /** The others come after from this far, when they can see where it begins, metres */
 const FollowFrom = 30;
@@ -18,6 +20,11 @@ export default class ZombieMoves {
 	private isHeld: boolean = false;
 	private trail: Spot[] = null;
 	private readonly broken: Set<string> = new Set();
+	/** Windows looked at already: where one comes down, or null for one with no room behind it (#855) */
+	private readonly landings: Map<string, Spot | null> = new Map();
+	/** Who has been up this trail: not to be sent along it again */
+	private readonly followed: WeakMap<object, Spot[]> = new WeakMap();
+	private isVaulting: boolean = false;
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.isHeld = isDown;
 	}};
@@ -53,6 +60,14 @@ export default class ZombieMoves {
 		}
 
 		const at: Person = {x, z, feet, yaw: controls.walkYaw};
+
+		// down on the other side: not with the nose to a wall
+		if (this.isVaulting && climber.mode !== 'vault') {
+			const ground = createLandingGround(controls.collision, feet, scale);
+			controls.turnView(findOpenYaw(at, at.yaw, ground, scale) - at.yaw, 0);
+		}
+
+		this.isVaulting = climber.mode === 'vault';
 		this.follow(game, world, at, climbing);
 
 		const dock = getActionDock();
@@ -63,7 +78,26 @@ export default class ZombieMoves {
 		dock.show('G', label ?? (this.isHeld ? '爬' : null), () => {}, false, this.hold);
 		dock.show('Z', climber.mode === 'wall' ? '下來' : null, () => letDown(climber));
 
-		return climber.mode === 'vault' || climber.mode === 'down' ? null : controls.collision.findWindow(x, z, feet);
+		const window = climber.mode === 'vault' || climber.mode === 'down' ? null : controls.collision.findWindow(x, z, feet);
+
+		return window && this.withLanding(window, scale);
+	}
+
+	/** The window with a landing that one can walk on from, or null: there is no getting through this one */
+	private withLanding(window: Window, scale: number): Window | null {
+		const key = `${window.id}:${window.isWayOut}`;
+
+		if (!this.landings.has(key)) {
+			const {to, isWayOut} = window;
+			const feet = isWayOut ? this.getHeight(to.x, to.z) ?? to.feet : to.feet;
+			const ground = createLandingGround(this.controls.collision, feet, scale, !isWayOut);
+			const spot = findLanding(to, ground, scale);
+			this.landings.set(key, spot && {...spot, feet: to.feet});
+		}
+
+		const to = this.landings.get(key);
+
+		return to && {...window, to};
 	}
 
 	public getLabel({id}: Window): string {
@@ -118,9 +152,10 @@ export default class ZombieMoves {
 		}
 
 		for (const one of game.turned) {
-			if (!one.trail && one.y === undefined && one.rising <= 0 &&
+			if (!one.trail && one.y === undefined && one.rising <= 0 && this.followed.get(one) !== this.trail &&
 				Math.hypot(one.x - this.trail[0].x, one.z - this.trail[0].z) < FollowFrom * scale && world.canSee(one, this.trail[0])) {
 				one.trail = {points: this.trail, next: 0};
+				this.followed.set(one, this.trail);
 			}
 		}
 

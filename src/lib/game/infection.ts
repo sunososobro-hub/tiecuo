@@ -2,6 +2,7 @@
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
 // 自己寫 infection：partmoor 沒有逃跑、躲藏、圍捕的零件；規則只有這個模式用
 import {BitePause, createDead, Dead, separate, SickTint} from "./dead";
+import {Tuning} from "./tuning";
 
 interface Point {
 	x: number;
@@ -27,6 +28,8 @@ export interface Hunter extends Point {
 	yaw: number;
 	/** Metres a second */
 	speed: number;
+	/** Height of his feet, indoors or up on a roof */
+	feet?: number;
 }
 
 /** `hide`: down behind cover. `rest`: on the feet in the open, looking round */
@@ -689,9 +692,31 @@ function followTrail(one: Turned, scale: number, seconds: number): void {
 	one.phase = (one.phase + seconds * TrailSpeed / 3) % 1;
 }
 
-/** Here, or the nearest place about with room for a body: a window may give onto a cupboard (#821) */
-export function freeNear(one: Point, world: InfectionWorld): Point {
+/** After the player on his trail, but never up against his back: it stays behind him, clear of the camera (#855) */
+function followOn(one: Turned, me: Hunter | null, world: InfectionWorld, seconds: number): void {
 	const {scale} = world;
+	const feet = me?.feet ?? me?.stands;
+	const isBehindHim = feet !== undefined && one.y !== undefined && Math.abs(one.y - feet) < 0.4 * scale &&
+		distance(one, me) < Tuning.game.packBehind * scale;
+
+	if (!isBehindHim) {
+		followTrail(one, scale, seconds);
+		return;
+	}
+
+	one.walking = false;
+
+	// in the house with him: off the trail, and about its own ways
+	if (me.stands !== undefined && Math.abs(one.y - me.stands) < 0.4 * scale) {
+		offTrail(one, world, me);
+	}
+}
+
+/** Here, or the nearest place about with room for a body: a window may give onto a cupboard (#821) */
+export function freeNear(one: Point, world: InfectionWorld, keepFrom: Point | null = null): Point {
+	const {scale} = world;
+	// nobody is set down on top of the player (#855)
+	const apart = keepFrom ? Rules.turnedApart * scale : 0;
 
 	// where a whole body does not fit, as much of one as is seen
 	for (const radius of [Body, Clear]) {
@@ -703,7 +728,7 @@ export function freeNear(one: Point, world: InfectionWorld): Point {
 				// between two things the pushes of one radius may cancel out and look like room: a smaller one tells
 				const isFree = [radius, Clear].every(r => distance(world.push(at, at.x, at.z, r * scale), at) < 0.01 * scale);
 
-				if (isFree && (far <= 0.6 || world.canSee(one, at))) {
+				if (isFree && (!keepFrom || distance(at, keepFrom) >= apart) && (far <= 0.6 || world.canSee(one, at))) {
 					return at;
 				}
 			}
@@ -714,12 +739,12 @@ export function freeNear(one: Point, world: InfectionWorld): Point {
 }
 
 /** At the end of a trail: down on the floor or the ground there, and clear of what stands there (#821) */
-export function offTrail(one: Turned, world: InfectionWorld): void {
+export function offTrail(one: Turned, world: InfectionWorld, keepFrom: Point | null = null): void {
 	one.stands = one.y;
 	delete one.trail;
 	delete one.y;
 	stand(one, world);
-	Object.assign(one, freeNear(one, world));
+	Object.assign(one, freeNear(one, world, keepFrom));
 	stand(one, world);
 }
 
@@ -824,7 +849,7 @@ function stepTurned(
 	}
 
 	if (one.trail) {
-		followTrail(one, scale, seconds);
+		followOn(one, me, world, seconds);
 		return;
 	}
 
@@ -913,8 +938,10 @@ function stepTurned(
 	if (one.goal) {
 		one.goal.left -= seconds;
 		turnTo(one, toward(one, one.goal) + (one.detour > 0 ? one.drift : 0), seconds);
-		const speed = one.goal.run ? Rules.turnedHunt :
-			Rules.turnedSmell + (Rules.turnedHunt - Rules.turnedSmell) * (1 - game.humans.length / game.total);
+		const speed = (one.goal.run ? Rules.turnedHunt :
+			Rules.turnedSmell + (Rules.turnedHunt - Rules.turnedSmell) * (1 - game.humans.length / game.total)) *
+			// the player is by the one it is after: he gets there first
+			(me && !one.roams && distance(me, one.goal) < Tuning.game.packNear * scale ? Tuning.game.packSlow : 1);
 		step(one, speed, world, seconds);
 		one.phase = (one.phase + seconds * speed / 3) % 1;
 
@@ -965,7 +992,9 @@ export function updateInfection(
 			continue;
 		}
 
-		const caught = game.humans.find(human => human.held !== 'hidden' && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
+		const caught = game.humans.find(human => human.held !== 'hidden' &&
+			// the last bite is the player's (#855)
+			!(me && distance(me, human) < Tuning.game.packLeaveBite * scale && isSameStorey(me, human, scale)) && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 
 		if (caught) {
 			one.wait = BitePause;

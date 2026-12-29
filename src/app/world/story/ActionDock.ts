@@ -143,7 +143,7 @@ export class ActionDock {
 	}
 
 	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
-	public place(key: string, place: 'fire' | 'push' | 'near' | 'leave' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+	public place(key: string, place: 'fire' | 'push' | 'eye' | 'near' | 'leave' | 'more' | 'none', set: (button: HTMLElement) => void): void {
 		const {button} = this.actions.get(key);
 
 		if (button.dataset.place !== place) {

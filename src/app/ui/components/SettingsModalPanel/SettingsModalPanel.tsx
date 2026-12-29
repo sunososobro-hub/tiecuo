@@ -99,7 +99,7 @@ const SettingsModalPanel: React.FC<{
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>純屬虛構</p>
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						有收匿名統計：造訪、手機或電腦、新舊訪客、遊玩時間、走到哪一步和花多久、按過哪些按鈕、畫面順不順、來源網站、語言、國家。
-						不記 IP 和暱稱，不用 cookie。網址加 ?nostats=1 可關。
+						不記 IP 和暱稱，不用 cookie；瀏覽器裡存一個亂數代號分辨是不是同一台裝置。網址加 ?nostats=1 可關。
 					</p>
 					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>

@@ -670,7 +670,10 @@ export function freeNear(one: Point, world: InfectionWorld): Point {
 				const angle = i / Ways * Math.PI * 2;
 				const at = {x: one.x + Math.sin(angle) * far * scale, z: one.z + Math.cos(angle) * far * scale, stands: one.stands};
 
-				if (distance(world.push(at, at.x, at.z, radius * scale), at) < 0.01 * scale && (far <= 0.6 || world.canSee(one, at))) {
+				// between two things the pushes of one radius may cancel out and look like room: a smaller one tells
+				const isFree = [radius, Clear].every(r => distance(world.push(at, at.x, at.z, r * scale), at) < 0.01 * scale);
+
+				if (isFree && (far <= 0.6 || world.canSee(one, at))) {
 					return at;
 				}
 			}

@@ -330,6 +330,8 @@ export default class InfectionGame {
 				}
 			}
 
+			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
+
 			for (const turned of updateInfection(game, hunter, world, seconds)) {
 				this.struck(turned, scale, false);
 			}

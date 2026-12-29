@@ -2,6 +2,7 @@ import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
 import ZombieMoves from "./ZombieMoves";
 import Hiders from "./Hiders";
+import PounceView from "./Pounce";
 import DoorBash, {Bang} from "./DoorBash";
 import Unstuck from "./Unstuck";
 import HunterEyeView, {HuntSight} from "./HunterEye";
@@ -106,6 +107,7 @@ export default class InfectionGame {
 	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly moves: ZombieMoves;
+	private readonly pounce: PounceView;
 	private readonly doors: DoorBash;
 	private readonly unstuck: Unstuck;
 	private readonly eye: HunterEyeView;
@@ -124,6 +126,7 @@ export default class InfectionGame {
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
+		this.pounce = new PounceView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
 		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
@@ -284,7 +287,8 @@ export default class InfectionGame {
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
 		const dock = getActionDock();
-		controls.setPace(Rules.playerShare);
+		// the legs are not one's own in a leap (#858)
+		controls.setPace(this.pounce.isBusy ? 0 : Rules.playerShare);
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
@@ -295,6 +299,7 @@ export default class InfectionGame {
 			dock.hide('fire');
 			this.hiders.hide();
 			this.eye.hide();
+			this.pounce.hide();
 			this.wantsBite = false;
 
 			return;
@@ -340,7 +345,7 @@ export default class InfectionGame {
 			this.near.update({x, z}, world, seconds);
 
 			// no teeth from a seat
-			if (this.wantsBite && !isRiding && game.wait === 0) {
+			if (this.wantsBite && !isRiding && !this.pounce.isBusy && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
 				const turned = isAbove ? null : bite(game, hunter, world);
@@ -354,7 +359,7 @@ export default class InfectionGame {
 				if (turned) {
 					this.struck(turned, scale, true);
 				} else if (isBash) {
-					this.bang(this.doors.hit(game, door, scale), scale);
+					this.bang(this.doors.hit(door), scale);
 				} else if (opening) {
 					const hole = this.moves.goThrough(game, opening, scale);
 
@@ -364,6 +369,13 @@ export default class InfectionGame {
 				} else {
 					controls.playFight(['swing']);
 				}
+			}
+
+			const pounced = this.pounce.update(game, world, !game.isOver && !isRiding && this.moves.isOnFoot, seconds);
+
+			if (pounced) {
+				me.wait = BitePause;
+				this.struck(pounced, scale, true, false);
 			}
 
 			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
@@ -438,13 +450,13 @@ export default class InfectionGame {
 
 	private readonly openMap = (): void => this.map.toggle();
 
-	private struck(turned: Turned, scale: number, isMine: boolean): void {
+	private struck(turned: Turned, scale: number, isMine: boolean, isBloody: boolean = true): void {
 		const {controls, bleeding, getHeight} = this.place;
 		const ground = turned.stands ?? getHeight(turned.x, turned.z);
 		this.fresh.add(turned);
 		this.hiders.cry('bitten', turned, scale);
 
-		if (ground !== null && bleeding.length < 8) {
+		if (isBloody && ground !== null && bleeding.length < 8) {
 			const angle = this.me.heading;
 			bleeding.push({x: turned.x, y: ground + EyeLine * scale, z: turned.z, dx: Math.sin(angle), dz: Math.cos(angle), scale});
 		}
@@ -474,7 +486,7 @@ export default class InfectionGame {
 
 			const y = human.stands ?? getHeight(human.x, human.z);
 
-			if (y === null) {
+			if (y === null || cast && this.pounce.draw(cast, human, y, scale)) {
 				continue;
 			}
 
@@ -521,6 +533,7 @@ export default class InfectionGame {
 
 		this.drawnAt = {x: body.x, z: body.z};
 		Object.assign(me, {x: body.x, z: body.z});
+
 		me.phase = (me.phase + (me.walking ? 0.02 : 0.004)) % 1;
 		this.putDead(cast, me, body.y, scale, putStill);
 	}
@@ -542,6 +555,7 @@ export default class InfectionGame {
 		this.unstuck.hide();
 		this.hiders.hide();
 		this.eye.hide();
+		this.pounce.hide();
 		this.hud.hide();
 		setRadar(null);
 		this.map.close();

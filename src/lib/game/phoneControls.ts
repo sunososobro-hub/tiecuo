@@ -23,6 +23,8 @@ export const PhoneLayout = {
 	brake: {x: 0.77, y: 0.79, size: 0.32, min: 112, max: 156},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The leap of one of the dead (#858): under the trigger */
+	pounce: {x: 0.885, y: 0.93, size: 0.135, min: 48, max: 64},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
 	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
@@ -66,8 +68,8 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * The buttons with a place of their own: the trigger, the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | 'eye' | null => (
-	key === 'fire' ? 'fire' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
+export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'pounce' | 'push' | 'leave' | 'eye' | null => (
+	key === 'fire' ? 'fire' : isDead && key === 'B' ? 'pounce' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
 );
 
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */

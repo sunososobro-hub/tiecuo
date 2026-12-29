@@ -94,6 +94,10 @@ const Ranges = {
 		pushStagger: [1, 0, 5],
 		pushCrowdStagger: [0.4, 0, 5],
 		pushRest: [3, 0, 30],
+		// the leap of the one who plays the dead (#858): how far it reaches, metres; seconds before the next, and on the ground
+		pounceReach: [6, 2, 12],
+		pounceRest: [12, 0, 60],
+		pouncePin: [1.2, 0.3, 4],
 		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
 		crashSpeed: [7, 2, 30],
 		crashDamage: [0.15, 0, 1]

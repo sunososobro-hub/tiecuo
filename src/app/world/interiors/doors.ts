@@ -167,15 +167,15 @@ export const canBash = ({door: {state, shutter}, isShutter, door}: DoorHandle): 
 	isShutter ? !shutter.isOpen && !isRaised(shutter) : !state.isOpen && isDoorThere(door)
 );
 
-/** One of the dead throws itself against it: it shakes, and in the end it is open for good. True when this blow did that */
-export function bashDoor({door: {state, shutter}, isShutter}: DoorHandle): boolean {
+/** One of the dead throws itself against it: it shakes, and in the end it is open for good. True when this blow did that. `isForced`: the player's own blow (#858) */
+export function bashDoor({door: {state, shutter}, isShutter}: DoorHandle, isForced: boolean = false): boolean {
 	state.isTried = true;
 	state.bashes = (state.bashes ?? 0) + 1;
 
 	const target = isShutter ? shutter : state;
 	target.rattle = RattleTime;
 
-	if (state.isLocked && state.bashes < LockedBashes) {
+	if (!isForced && state.isLocked && state.bashes < LockedBashes) {
 		return false;
 	}
 

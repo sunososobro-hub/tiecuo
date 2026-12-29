@@ -214,7 +214,7 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
-	// pushing them off (#743)
+	// pushing them off (#743); the leap of the dead (#858)
 	// the hunter's eye (#811)
 	button[data-place='eye'] {
 		@include spot;
@@ -229,6 +229,7 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
+	button[data-place='pounce'],
 	button[data-place='push'] {
 		@include spot;
 		@include glass;

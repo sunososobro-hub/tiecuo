@@ -2,7 +2,7 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, Places, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, Places, reachable, runHome, search, slipAway, Spot, spotKey, stepRunners, updateHiding} from "../../../lib/game/hiding";
 import {createScreams, Cry} from "../../../lib/game/screams";
 
 /** How far the feet of one under a bed stick out beyond its foot, metres from the middle of the bed */
@@ -11,6 +11,8 @@ const FeetOut = 1.45;
 const InTheHouse = 12;
 /** How often the furniture is looked through, seconds */
 const LookEvery = 0.5;
+/** A door that somebody ran in at stands open so long, seconds */
+const DoorOpen = 2;
 
 /** The living in the furniture (#773): who hides where, the search button, the clues, the screams and how they are drawn */
 export default class Hiders {
@@ -20,6 +22,7 @@ export default class Hiders {
 	private wait: number = 0;
 	private wantsSearch: boolean = false;
 	private time: number = 0;
+	private readonly doors: {state: {isOpen: boolean}; left: number}[] = [];
 
 	public constructor(
 		private readonly controls: ControlsSystem,
@@ -27,6 +30,28 @@ export default class Hiders {
 		private readonly isFemale: (look: number) => boolean,
 		private readonly say: (text: string, seconds: number) => void
 	) {
+	}
+
+	/** The door gone in at swings open, and shut again behind. It stays unlocked: the player has to be able to follow */
+	private open({x, z}: {x: number; z: number}): void {
+		const door = this.controls.collision?.findDoor(x, z);
+
+		if (door && !door.state.isOpen) {
+			Object.assign(door.state, {isOpen: true, isLocked: false});
+			this.doors.push({state: door.state, left: DoorOpen});
+		}
+	}
+
+	private shutDoors(seconds: number): void {
+		for (let i = this.doors.length - 1; i >= 0; i--) {
+			const one = this.doors[i];
+			one.left -= seconds;
+
+			if (one.left <= 0) {
+				one.state.isOpen = false;
+				this.doors.splice(i, 1);
+			}
+		}
 	}
 
 	public hide(): void {
@@ -66,6 +91,7 @@ export default class Hiders {
 		const feet = this.controls.feetHeight;
 		this.time += seconds;
 		this.wait -= seconds;
+		this.shutDoors(seconds);
 
 		if (this.wait <= 0) {
 			this.wait = LookEvery;
@@ -73,6 +99,12 @@ export default class Hiders {
 		}
 
 		if (isHunting) {
+			runHome(this.hiding, game, this.spots, me, world);
+
+			for (const {door} of stepRunners(this.hiding, me, world, seconds)) {
+				this.open(door);
+			}
+
 			slipAway(this.hiding, game, this.spots, me, world, seconds);
 		}
 
@@ -127,6 +159,16 @@ export default class Hiders {
 
 	/** Draws one of the living who is held by a hiding place; false for anybody else */
 	public draw(cast: Cast, human: Human, scale: number): boolean {
+		if (human.held === 'enter') {
+			const runner = this.hiding.runners.find(one => one.human === human);
+
+			if (runner) {
+				cast.putSurvivor(human, human.look, {x: human.x, y: runner.spot.floor, z: human.z, turn: human.heading, scale}, null, true);
+
+				return true;
+			}
+		}
+
 		const hider = human.held && this.hiding.hiders.find(one => one.human === human);
 
 		if (!hider) {

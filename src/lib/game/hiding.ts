@@ -30,6 +30,36 @@ export interface Spot {
 	z: number;
 	floor: number;
 	heading: number;
+	/** The front door of its house and the way in (#812). Without one nobody runs there */
+	door?: {x: number; z: number; inX: number; inZ: number};
+}
+
+/** Running indoors (#812). Metres and seconds */
+export const Run = {
+	/** A door this near is one to run for */
+	reach: 22,
+	/** and not one the player stands this near to */
+	clear: 4,
+	/** So many crowd into one house */
+	nest: 4,
+	/** Someone already in there counts as this much nearer */
+	company: 8,
+	outside: 0.9,
+	inside: 1.2,
+	arrive: 0.8,
+	speed: 2.6,
+	/** Stuck indoors for so long: down where one is meant to be */
+	giveUp: 1.5
+};
+
+export interface Runner {
+	human: Human;
+	spot: Spot;
+	/** Seconds indoors, and those without getting nearer */
+	time: number;
+	stuck: number;
+	/** Through the doorway */
+	isIn: boolean;
 }
 
 /** Which models of the library one hides in or under */
@@ -79,6 +109,8 @@ export interface Hiding {
 	/** Places turned over already: nobody gets back in */
 	searched: Set<string>;
 	wait: number;
+	/** On the way to a piece of furniture (#812) */
+	runners: Runner[];
 }
 
 export interface HidingEvent {
@@ -86,7 +118,7 @@ export interface HidingEvent {
 	hider: Hider;
 }
 
-export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wait: 0});
+export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wait: 0, runners: []});
 
 export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
 
@@ -94,6 +126,132 @@ const distance = (a: {x: number; z: number}, b: {x: number; z: number}): number 
 
 /** How many hide at once with this many pieces about */
 export const mostHidden = (pieces: number): number => Math.max(Hide.fewest, Math.min(Hide.most, Math.ceil(pieces / Hide.share)));
+
+const homeKey = ({door}: Spot): string => door ? spotKey(door) : '';
+
+/** How many are in this house or on the way to it */
+const company = (hiding: Hiding, home: string): number => (
+	home ? [...hiding.hiders, ...hiding.runners].filter(({spot}) => homeKey(spot) === home).length : 0
+);
+
+const taken = (hiding: Hiding): Set<string> => new Set([...hiding.hiders, ...hiding.runners].map(({spot}) => spotKey(spot)));
+
+/** In front of the door, or just inside it */
+export const atDoor = ({door}: Spot, metres: number, scale: number): {x: number; z: number} => (
+	{x: door.x + door.inX * metres * scale, z: door.z + door.inZ * metres * scale}
+);
+
+/** Those on the run make for a house (#812), the same one where they can */
+export function runHome(hiding: Hiding, game: Infection, spots: Spot[], me: {x: number; z: number}, world: InfectionWorld): void {
+	const {scale} = world;
+	game.homes = spots.some(spot => spot.door);
+
+	for (let i = hiding.runners.length - 1; i >= 0; i--) {
+		const {human} = hiding.runners[i];
+
+		// bitten, gone, or the way was shut off
+		if (!game.humans.includes(human) || !human.held && !human.refuge) {
+			human.refuge = null;
+			hiding.runners.splice(i, 1);
+		}
+	}
+
+	for (const human of game.humans) {
+		if (human.held || human.refuge || human.mood !== 'flee') {
+			continue;
+		}
+
+		const used = taken(hiding);
+		let best: Spot = null;
+		let least = Infinity;
+
+		for (const spot of spots) {
+			if (!spot.door || used.has(spotKey(spot)) || hiding.searched.has(spotKey(spot))) {
+				continue;
+			}
+
+			const door = atDoor(spot, -Run.outside, scale);
+			const far = distance(human, door);
+
+			if (far > Run.reach * scale || distance(door, me) <= Run.clear * scale || far > distance(me, door) * 1.5) {
+				continue;
+			}
+
+			const others = company(hiding, homeKey(spot));
+			const score = far - Math.min(others, Run.nest) * Run.company * scale;
+
+			// asked last: it is the dear part
+			if (others < Run.nest && score < least && world.canSee(human, door)) {
+				[best, least] = [spot, score];
+			}
+		}
+
+		if (best) {
+			human.refuge = atDoor(best, -Run.outside, scale);
+			human.goal = null;
+			hiding.runners.push({human, spot: best, time: 0, stuck: 0, isIn: false});
+		}
+	}
+}
+
+/** Down into the piece of furniture */
+function settleIn(hiding: Hiding, {human, spot}: Runner, random: () => number): void {
+	Object.assign(human, {
+		x: spot.x, z: spot.z, held: 'hidden', refuge: null, walking: false, mood: 'hide', goal: null, heading: spot.heading
+	});
+	hiding.hiders.push({
+		human, spot, phase: 'hidden', time: 0, breath: random() * Hide.breathEvery, shake: random() * Hide.shakeEvery, shaking: 0
+	});
+}
+
+/** From the street in at the door and across the room. The doors that were gone in at */
+export function stepRunners(
+	hiding: Hiding, me: {x: number; z: number}, world: InfectionWorld, seconds: number, random: () => number = Math.random
+): Spot[] {
+	const {scale} = world;
+	const entered: Spot[] = [];
+
+	for (let i = hiding.runners.length - 1; i >= 0; i--) {
+		const runner = hiding.runners[i];
+		const {human, spot} = runner;
+
+		if (human.held !== 'enter') {
+			if (human.refuge && distance(human, human.refuge) <= Run.arrive * scale) {
+				human.held = 'enter';
+				entered.push(spot);
+			}
+
+			continue;
+		}
+
+		const to = runner.isIn ? spot : atDoor(spot, Run.inside, scale);
+		const far = distance(human, to);
+		const reach = Math.min(far, Run.speed * scale * seconds);
+		human.heading = Math.atan2(to.x - human.x, to.z - human.z);
+		human.walking = true;
+		human.phase = (human.phase + seconds) % 1;
+
+		if (reach > 0) {
+			const next = {x: human.x + (to.x - human.x) / far * reach, z: human.z + (to.z - human.z) / far * reach};
+			// in at the door whatever its leaf does; the walls inside are walls
+			const at = runner.isIn ? world.push(human, next.x, next.z, 0.2 * scale) : next;
+			runner.stuck = far - distance(at, to) < reach * 0.3 ? runner.stuck + seconds : 0;
+			Object.assign(human, {x: at.x, z: at.z});
+		}
+
+		const isThere = distance(human, to) <= (runner.isIn ? Places[spot.kind].out : 0.2) * scale;
+
+		if (!runner.isIn) {
+			runner.isIn = isThere;
+		} else if (isThere || runner.stuck > Run.giveUp || !world.canSee(me, spot)) {
+			// out of the player's sight nobody sees the last steps
+			settleIn(hiding, runner, random);
+			hiding.runners.splice(i, 1);
+		}
+	}
+
+	return entered;
+}
 
 /** Once a second one of the living who is not looked at slips into a free piece of furniture */
 export function slipAway(
@@ -108,9 +266,9 @@ export function slipAway(
 
 	hiding.wait = 1;
 	const {scale} = world;
-	const taken = new Set(hiding.hiders.map(({spot}) => spotKey(spot)));
+	const used = taken(hiding);
 	const free = spots.filter(spot => (
-		!taken.has(spotKey(spot)) && !hiding.searched.has(spotKey(spot)) && distance(spot, me) > Hide.near * scale
+		company(hiding, homeKey(spot)) < Run.nest && !used.has(spotKey(spot)) && !hiding.searched.has(spotKey(spot)) && distance(spot, me) > Hide.near * scale
 	));
 	const unseen = game.humans.filter(human => (
 		!human.held && human.mood !== 'flee' && distance(human, me) > Hide.near * scale &&
@@ -121,8 +279,9 @@ export function slipAway(
 		return null;
 	}
 
-	// the nearest pieces first, so that the first house one walks into has somebody
-	const spot = free.sort((a, b) => distance(a, me) - distance(b, me))[Math.floor(random() * Math.min(3, free.length))];
+	// the nearest pieces first, so that the first house one walks into has somebody, and company draws company
+	const near = (one: Spot): number => distance(one, me) - company(hiding, homeKey(one)) * Run.company * scale;
+	const spot = free.sort((a, b) => near(a) - near(b))[Math.floor(random() * Math.min(3, free.length))];
 	const human = unseen[Math.floor(random() * unseen.length)];
 	const hider: Hider = {
 		human, spot, phase: 'hidden', time: 0, breath: random() * Hide.breathEvery, shake: random() * Hide.shakeEvery, shaking: 0

@@ -233,6 +233,10 @@
 
 網址加 `?survival` 一律當 `full`。
 
+## 聯絡信箱 `contact`（#817）
+
+在 `config.json` 最外層。填一個信箱就顯示在「設定→關於」；空字串（現在）不顯示。
+
 ## 首頁署名 `credit`
 
 在 `config.json` 最外層，不在 `tuning` 裡。首頁左下角那行「Created by 名字 on Threads」（#606），缺了就用 `src/lib/game/credit.ts` 的預設。

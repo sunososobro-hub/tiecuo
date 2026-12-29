@@ -34,3 +34,12 @@ export function listenCredit(listener: (credit: Credit) => void): () => void {
 }
 
 export const getCredit = (): Credit => credit;
+
+// The address to write to (#817): "contact" of config.json. Empty until there is one, and then nothing is shown
+let contact = '';
+
+export function applyContact(raw?: unknown): void {
+	contact = typeof raw === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim()) ? raw.trim() : '';
+}
+
+export const getContact = (): string => contact;

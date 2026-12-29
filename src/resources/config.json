@@ -1,5 +1,6 @@
 {
 	"credit": {"name": "@alonsohsu", "url": "https://www.threads.com/@alonsohsu"},
+	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},

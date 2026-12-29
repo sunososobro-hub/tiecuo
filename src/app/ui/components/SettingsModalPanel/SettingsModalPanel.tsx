@@ -18,6 +18,8 @@ import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalP
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
+import {getContact} from "../../../../lib/game/credit";
+
 const SettingsModalPanel: React.FC<{
 	onClose: () => void;
 }> = ({onClose}) => {
@@ -91,6 +93,10 @@ const SettingsModalPanel: React.FC<{
 				<ModalCategory label={'關於'}>
 					{/* the home page has no credit line of its own (#532): it is here */}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>純屬虛構</p>
+					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
+					</p>}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						隱私：遊戲不會自己傳紀錄。按「回報問題」才送出列出的欄位和你打的那句話，不公開、不存 IP，保存 60 天後刪除。
 					</p>

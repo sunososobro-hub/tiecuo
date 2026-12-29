@@ -16,6 +16,18 @@ while (Date.now() - since < 12000 && Date.now() - start < 120000) {
 	stand = now;
 }
 const settled = Math.round((Date.now() - start) / 1000), laps = [];
+// Stutters (issue #901): what is written each frame while standing, then what walking builds and uploads inside frames
+const hitches = () => p.evaluate(() => window.hitches?.());
+// PERFGATE_HITCH: so many KB written in every frame and one program built inside a frame, to see the gate turn red
+if (process.env.PERFGATE_HITCH) await p.evaluate(kb => {
+	const buffer = gameDevice.createBuffer({size: kb * 1024, usage: GPUBufferUsage.COPY_DST}), data = new Uint8Array(kb * 1024);
+	const write = () => { gameDevice.queue.writeBuffer(buffer, 0, data); requestAnimationFrame(write); };
+	write();
+	setTimeout(() => gameDevice.createComputePipeline({layout: 'auto', compute: {module: gameDevice.createShaderModule({code: '@compute @workgroup_size(1) fn main() {}'})}}), 1000);
+}, +process.env.PERFGATE_HITCH);
+await hitches();
+await p.waitForTimeout(10000);
+const standing = await hitches();
 for (let lap = 0; lap < +(process.env.LAPS || 7); lap++) {
 	for (const key of ['KeyW', 'KeyS']) {
 		await p.keyboard.down(key);
@@ -24,9 +36,10 @@ for (let lap = 0; lap < +(process.env.LAPS || 7); lap++) {
 	}
 	laps.push(await kinds(+(process.env.PERFGATE_LEAK || 0)));
 }
+const walking = await hitches();
 const page = await p.evaluate(() => ({
 	engine: frameTiming.renderer?.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2', quality: document.getElementById('frame-meter')?.textContent,
 	walks: document.documentElement.classList.contains('is-infect'), lost: Boolean(document.getElementById('start-stop')), partmoor: window.partmoorSource
 }));
-console.log('MEMORY ' + JSON.stringify({settled, stand, laps, ...page}));
+console.log('MEMORY ' + JSON.stringify({settled, stand, laps, standing, walking, ...page}));
 await shot('memory');

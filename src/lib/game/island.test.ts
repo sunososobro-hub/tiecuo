@@ -1,6 +1,6 @@
 import {
 	countDead, countLive, createIsland, findCell, getCentre, Island, IslandState, keepBest, Neighbours, People, readHunt,
-	restoreIsland, stepIsland
+	restoreIsland, Spread, stepIsland
 } from "./island";
 
 /** How far apart, metres */
@@ -18,6 +18,7 @@ function playOut(busy: boolean): number {
 	let at = Harbour;
 	let going = 0;
 	let stay = 30;
+	let cried = -Infinity;
 
 	while (countLive(island) > 0 && island.time < 3600) {
 		if (going > 0) {
@@ -28,6 +29,7 @@ function playOut(busy: boolean): number {
 			if (island.live[at] > 0) {
 				island.live[at]--;
 				island.dead[at]++;
+				cried = island.time;
 			}
 		} else if (busy) {
 			const late = countLive(island) < People * 0.15;
@@ -40,7 +42,7 @@ function playOut(busy: boolean): number {
 			stay = late ? Math.min(20, island.live[to]) + 2 : 30;
 		}
 
-		stepIsland(island, 1);
+		stepIsland(island, 1, undefined, busy && island.time - cried <= Spread.cry);
 	}
 
 	return island.time;

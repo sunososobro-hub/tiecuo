@@ -139,6 +139,20 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	}
 
 	// pushing them off (#743)
+	// the hunter's eye (#811)
+	button[data-place='eye'] {
+		@include spot;
+		@include glass;
+		padding: 0 4px;
+		border-color: #ffb02a;
+		font-size: 14px;
+		line-height: 1.2;
+
+		kbd {
+			display: none;
+		}
+	}
+
 	button[data-place='push'] {
 		@include spot;
 		@include glass;

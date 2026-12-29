@@ -91,7 +91,12 @@ export default class Crowd {
 		return this.town.allows(x, z) && (Boolean(walker.resident) || !this.town.isHomesOnly?.(x, z));
 	}
 
-	/** Somebody in front of their own home. The same person always looks the same and comes from the same side */
+	/** The same person always has the same looks */
+	public lookOf(id: string): number {
+		return Math.floor(getShare(`${id} look`) * this.looks);
+	}
+
+	/** Somebody in front of their own home. They always come from the same side */
 	private leaveHome(id: string, home: Home, scale: number): Walker {
 		const side = getShare(`${id} side`) * Math.PI * 2;
 		let angle: number, px: number, pz: number;
@@ -114,7 +119,7 @@ export default class Crowd {
 			x: px,
 			z: pz,
 			heading: angle,
-			look: Math.floor(getShare(`${id} look`) * this.looks),
+			look: this.lookOf(id),
 			walking: getShare(`${id} walks`) >= IdleShare,
 			phase: this.random(),
 			resident: {id, home}

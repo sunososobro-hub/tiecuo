@@ -20,3 +20,10 @@
 :global(body.walking) .shot {
 	display: block;
 }
+
+// The first of the dead has its numbers across the top middle, and nothing upper left
+:global(html.is-infect) .shot {
+	top: calc(12px + env(safe-area-inset-top));
+	right: auto;
+	left: calc(14px + env(safe-area-inset-left));
+}

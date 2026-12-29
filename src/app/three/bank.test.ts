@@ -1,6 +1,7 @@
 import ForestParts from "~/app/three/forestParts";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Config from "~/app/Config";
+import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
 import LandCover, {Cells, drawLand, fillTriangle, finish, getDistances, getLand, Land} from "~/app/three/landCover";
 import {FringeFlag} from "~/app/three/projectedRuns";
@@ -209,5 +210,67 @@ describe('what grows beside a mountain road', () => {
 
 		expect(all.length).toBeGreaterThan(3000);
 		expect(all.filter(({z}) => z > 301 && z < 305)).toEqual([]);
+	});
+});
+
+describe('bare rock on steep land', () => {
+	const createFaces = (height: (x: number, z: number) => number): {faces: BankFaces; land: LandCover} => {
+		const land = new LandCover(height);
+
+		land.setTile(Size / 2, Size / 2, 1, draw(
+			[ProjectedTextures.AsphaltRoad, rectangle(0, 300, Size, 306)],
+			[ProjectedTextures.Farmland0, rectangle(0, 340, 200, 400)]
+		));
+		// as `createForestAround` asks before it plants
+		for (let x = 24; x < Size; x += 48) {
+			for (let z = 24; z < Size; z += 48) {
+				land.getState(x, z, 0);
+			}
+		}
+
+		return {faces: new BankFaces(land, height), land};
+	};
+
+	test('covers a steep slope and leaves the others alone', () => {
+		const count = (rise: number): number => createFaces((_x, z) => z * rise).faces.grow(200, 400, 400, 500).length;
+
+		expect(count(0.6)).toBe(0);
+		expect(count(1.5)).toBeGreaterThan(300);
+		expect(createFaces((_x, z) => z * 0.3).faces.hasSteepLand(200, 400, 224, 424)).toBe(false);
+		expect(createFaces((_x, z) => z * 1.2).faces.hasSteepLand(200, 400, 224, 424)).toBe(true);
+	});
+
+	test('keeps off roads and fields, looks down the slope, and its rim is under the ground', () => {
+		// rises to the east, with a ridge along it behind which it falls again
+		const height = (x: number, z: number): number => 1.5 * (z < 450 ? z : 900 - z) + 4 * Math.sin(x / 30);
+		const {faces, land} = createFaces(height);
+		const all = faces.grow(20, 250, 580, 600);
+
+		expect(all.length).toBeGreaterThan(400);
+
+		for (const {x, z, y, yaw, scale, sx, sz} of all) {
+			// as the shader turns it
+			const turn = (px: number, pz: number): [number, number] => [
+				(px * Math.cos(yaw) + pz * Math.sin(yaw)) * scale, (pz * Math.cos(yaw) - px * Math.sin(yaw)) * scale
+			];
+			const [upX, upZ] = turn(0, -1);
+
+			expect(upX * sx + upZ * sz).toBeGreaterThan(0.85 * Math.hypot(sx, sz) * scale);
+
+			for (const [px, pz] of [[0, 3.1], [6.5, 0], [-6.5, 0], [0, -5]]) {
+				const [dx, dz] = turn(px, pz);
+
+				expect(land.getLand(x + dx, z + dz)).not.toBe(Land.Road);
+				expect(y + sx * dx + sz * dz - 1.33 * scale).toBeLessThan(height(x + dx, z + dz) + 0.35);
+			}
+		}
+	});
+
+	test('stones gather at the foot', () => {
+		const {faces} = createFaces((_x, z) => z < 400 ? z * 0.1 : 40 + (z - 400) * 1.6);
+
+		expect(faces.getStones(300, 393)).toBeGreaterThan(3);
+		expect(faces.getStones(300, 370)).toBe(1);
+		expect(faces.getStones(300, 450)).toBe(1);
 	});
 });

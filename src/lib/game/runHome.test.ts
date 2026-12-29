@@ -36,7 +36,7 @@ const spots: Spot[] = Homes.flatMap(h => [-2, 0, 2].map((dx): Spot => ({
 const rng = (seed: number) => (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
 
 /** A player who goes to whoever is nearest, searches and bites */
-function play(seed: number) {
+function play(seed: number): {over: boolean; seconds: number; ran: number; streetCrouch: number; most: number; hid: number} {
 	const random = rng(seed);
 	const game: Infection = createInfection({x: 0, z: 0});
 

@@ -81,3 +81,11 @@ test('what is kept may be rubbish', () => {
 	expect(read('{"text":1}')).toBeNull();
 	expect(read('{"at":1,"short":"a","text":"b"}')).toEqual({at: 1, short: 'a', text: 'b'});
 });
+
+it('names the card in a report even when no frame of a game has run (#826)', () => {
+	const record = new LossRecord();
+
+	record.watch({backend: {device: {adapterInfo: {vendor: 'apple'}}}});
+
+	expect(record.facts().gpu).toBe('apple（WebGPU）');
+});

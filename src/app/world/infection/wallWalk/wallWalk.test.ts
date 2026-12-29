@@ -38,7 +38,7 @@ const play = async (tile: string, name: string, step: number): Promise<Counts> =
 	process.stdout.write(`${name}, steps of ${step.toFixed(3)} s:\n${all.map((c, i) => `  seed ${Seeds[i]} ${JSON.stringify(c)}`).join('\n')}\n`);
 
 	return all.reduce((sum, c) => ({
-		through: sum.through + c.through, mine: sum.mine + c.mine, inside: sum.inside + c.inside,
+		through: sum.through + c.through, mine: sum.mine + c.mine, inside: sum.inside + c.inside, indoors: sum.indoors + c.indoors,
 		water: sum.water + c.water, stuck: sum.stuck + c.stuck
 	}));
 };
@@ -46,13 +46,12 @@ const play = async (tile: string, name: string, step: number): Promise<Counts> =
 it.each(Places)('nobody goes through a wall in short steps: %s %s', async (tile, name) => {
 	const sum = await play(tile, name, Short);
 
-	expect([sum.through, sum.mine, sum.water]).toEqual([0, 0, 0]);
+	expect(sum).toMatchObject({through: 0, mine: 0, inside: 0, water: 0, stuck: 0});
 }, 300000);
 
-// Not asked for nothing yet: the living and the dead take their whole step at once, and a long one ends beyond the wall,
-// from where `push` puts them out on the far side. The counts are printed; the fix waits for the files of #770
-it.each(Places)('counts what long steps do: %s %s', async (tile, name) => {
+// The living and the dead take their whole step at once: `createWorld` walks a long one in pieces
+it.each(Places)('nobody goes through a wall in long steps: %s %s', async (tile, name) => {
 	const sum = await play(tile, name, Long);
 
-	expect(sum.mine).toBe(0);
+	expect(sum).toMatchObject({through: 0, mine: 0, inside: 0, water: 0, stuck: 0});
 }, 300000);

@@ -157,3 +157,37 @@ test('a player thrown off a scooter starts on the seat, flies, lies still and ge
 	cast.update(1 / 30, place);
 	expect(cast.shown[0].man.x).toBe(9);
 });
+
+test('one of the dead on a scooter is the same one that walks, sat down with the hands on the grips (#787)', () => {
+	const mesh = armMesh();
+	const cast = new Cast({...bodies, models: [{...bodies.models[0], mesh}]}, null, null, () => 0);
+	const me = {};
+	const frame = (ride: boolean): Cast['shown'][number] => {
+		cast.begin();
+		ride ? cast.putRider(me, 0, {...place, y: 2, pitch: 0, lean: 0}) : cast.putDead(me, 0, place, 0, 0, null);
+		cast.update(0.1, place);
+
+		return cast.shown[0];
+	};
+	const walking = frame(false).costume;
+	const rider = frame(true);
+
+	expect(cast.shown.length).toBe(1);
+	expect(rider.costume.picture).toBe(walking.picture);
+	expect(rider.costume.color).toBe(walking.color);
+	expect(rider.costume.mesh.uv).toBe(walking.mesh.uv);
+	expect(rider.man.y).toBe(2);
+	// where the joint of the right hand is now: just behind and above the right grip
+	const [x, y, z] = [0, 4, 8].map(row => {
+		const [a, b, c, d] = Array.from(rider.man.bones.subarray(14 * 12 + row, 14 * 12 + row + 4));
+
+		return a * at[14][0] + b * at[14][1] + c * at[14][2] + d;
+	});
+	expect(x).toBeGreaterThan(0.15);
+	expect(y).toBeGreaterThan(0.85);
+	expect(y).toBeLessThan(1.1);
+	expect(z).toBeGreaterThan(0.2);
+	expect(z).toBeLessThan(0.45);
+
+	expect(frame(false).costume).toBe(walking);
+});

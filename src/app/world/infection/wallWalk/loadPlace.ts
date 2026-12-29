@@ -17,9 +17,21 @@ const provider = new Tile3DFromVectorProvider({
 	heightPromise: async (p: Float32Array | Float64Array): Promise<Float64Array> => new Float64Array(p.length / 2)
 });
 
+export const createRandom = (seed: number): (() => number) => (): number => {
+	seed = (seed + 0x6D2B79F5) | 0;
+	let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+	t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
+	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 export default async function loadPlace(name: string): Promise<Place> {
 	const [x, y] = name.split('_').map(Number);
+	// trees and the like are strewn by chance: seeded here, or no two runs have the same trunks to walk into
+	const chance = Math.random;
+	Math.random = createRandom(x * 100000 + y);
 	const buffers = Tile3DFeaturesToBuffersConverter.convert(await provider.getCollection({x, y, zoom: 16}));
+	Math.random = chance;
 	const size = MathUtils.getTileSizeInMeters(16);
 	const position = MathUtils.tile2meters(x, y + 1);
 	const {extruded} = buffers;

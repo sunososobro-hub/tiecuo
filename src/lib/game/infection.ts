@@ -53,6 +53,8 @@ export interface Human extends Point {
 	mind: number;
 	/** Metres a second it really moved lately: against a wall this falls */
 	pace: number;
+	/** Seconds left of going round what one walked into */
+	round?: number;
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
 	held?: 'hidden' | 'out';
 	/** Who screamed since last asked, for the sound */
@@ -146,6 +148,12 @@ const ThinkEvery = 0.3;
 const TurnSpeed = 9;
 const Stride = 1.4;
 const Stuck = 0.35;
+/** Seconds: a turn about takes nearly one */
+const RoundFor = 1.6;
+/** The same on the run: the turn is quick then, and the dead are near */
+const DodgeFor = 0.8;
+/** Metres of the step a way out is tried with */
+const DodgeReach = 0.8;
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.z - from.z);
@@ -217,6 +225,7 @@ const scare = (human: Human): void => {
 		human.startle = human.mood === 'hide' ? Rules.hiddenStartle : Rules.startle;
 		human.mood = 'flee';
 		human.think = 0;
+		human.round = 0;
 	}
 
 	human.safe = 0;
@@ -262,6 +271,28 @@ function pickWay(game: Infection, human: Human, threats: Threat[], world: Infect
 			if (score > bestScore) {
 				[best, bestScore] = [heading, score];
 			}
+		}
+	}
+
+	return best;
+}
+
+/** Of the ways round about, the one a short step really gets farthest in: out of a corner or a narrow place */
+function wayOut(from: Point, world: InfectionWorld, random: () => number): number {
+	const {scale} = world;
+	const first = random() * Math.PI * 2;
+	let best = first;
+	let bestGot = -Infinity;
+
+	for (let i = 0; i < Ways; i++) {
+		const heading = first + i / Ways * Math.PI * 2;
+		const reach = DodgeReach * scale;
+		const to = world.push(from, from.x + Math.sin(heading) * reach, from.z + Math.cos(heading) * reach, Body * scale);
+		// not along a wall it was only shoved aside by
+		const got = world.allows(to.x, to.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
+
+		if (got > bestGot + 0.05 * scale) {
+			[best, bestGot] = [heading, got];
 		}
 	}
 
@@ -340,6 +371,7 @@ function stepHuman(
 ): void {
 	human.think -= seconds;
 	human.safe += seconds;
+	human.round = Math.max(0, (human.round ?? 0) - seconds);
 	human.ran = Math.max(0, human.ran + (human.mood === 'flee' && human.startle === 0 ? seconds : -seconds));
 
 	if (human.think <= 0) {
@@ -357,7 +389,14 @@ function stepHuman(
 				scream(game, human, world.scale);
 			}
 
-			human.way = pickWay(game, human, seen, world, random);
+			// running on the spot: what stops the legs may be too low to stop the eyes, and would be picked again (#789)
+			if (!wasCalm && human.startle === 0 && human.round === 0 && human.pace < Stuck) {
+				human.way = wayOut(human, world, random);
+				human.round = DodgeFor;
+				human.pace = Rules.stroll;
+			} else if (human.round === 0) {
+				human.way = pickWay(game, human, seen, world, random);
+			}
 		} else if (human.mood === 'flee' && human.safe > Rules.hideAfter && !human.goal) {
 			human.goal = findCover(game, human, threats, world, random);
 
@@ -408,8 +447,14 @@ function stepHuman(
 		if (human.walking) {
 			const ahead = {x: human.x + Math.sin(human.heading) * 1.5 * world.scale, z: human.z + Math.cos(human.heading) * 1.5 * world.scale};
 
-			// at the water or the edge of the ground one turns back
-			if (!world.allows(ahead.x, ahead.z) || distance(ahead, game.centre) > Rules.ground * world.scale) {
+			// against a wall or in a corner: about, and time to get there before home calls again, for the way there may
+			// lead into that very wall (#789)
+			if (human.round === 0 && human.pace < Stuck) {
+				human.way = wayOut(human, world, random);
+				human.round = RoundFor;
+				human.pace = Rules.stroll;
+			} else if (human.round === 0 && (!world.allows(ahead.x, ahead.z) || distance(ahead, game.centre) > Rules.ground * world.scale)) {
+				// at the water or the edge of the ground one turns back
 				human.way = toward(human, game.centre) + (random() - 0.5);
 			}
 
@@ -631,7 +676,9 @@ export function updateInfection(
 	separate(standing, me, scale);
 	standing.forEach((one, i) => {
 		if (one.x !== before[i].x || one.z !== before[i].z) {
-			Object.assign(one, world.push(before[i], one.x, one.z, Body * scale));
+			const to = world.push(before[i], one.x, one.z, Body * scale);
+			// shoved in under a roof: better on the spot, in the crowd, as with a step (#789)
+			Object.assign(one, world.allows(to.x, to.z) || !world.allows(before[i].x, before[i].z) ? to : before[i]);
 		}
 	});
 

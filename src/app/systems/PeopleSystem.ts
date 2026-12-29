@@ -5,7 +5,7 @@ import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
 import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadSkinPictures, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
-import Cast, {Eye, Place} from "../world/people/Cast";
+import Cast, {Eye, Place, Saddle} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
@@ -84,6 +84,7 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame from "../world/infection/InfectionGame";
+import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
 import {Neighbours} from "../world/people/characters";
 import {PhoneLike} from "../world/people/modelPeople";
@@ -681,6 +682,19 @@ export default class PeopleSystem extends System {
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
 					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
+					getSaddle: (): Saddle | null => {
+						const ride = this.systemManager.getSystem(RideSystem);
+						const owned = ride.driven;
+
+						if (owned?.vehicle.type !== 'scooter' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+							return null;
+						}
+
+						const {pose, spec} = owned;
+						const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, ride.scale);
+
+						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
+					},
 					bleeding: this.bleeding,
 					findSpots: () => this.findHidingSpots(),
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'

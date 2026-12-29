@@ -172,7 +172,8 @@ export default class ControlsSystem extends System {
 
 			this.updatePositionFromState(this.state);
 
-			if (Menu.open) {
+			// the game of the dead asked for before a reload (#802) begins at its own place, chosen like on the home page
+			if (Menu.open || Menu.mode === 'infect') {
 				this.awaiting = true;
 			} else {
 				this.goOnFrom(saved, startPosition.x, startPosition.y);

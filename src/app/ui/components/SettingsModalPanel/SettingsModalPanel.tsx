@@ -12,6 +12,7 @@ import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
+import sideways from "~/app/sideways/sideways";
 import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
@@ -67,6 +68,9 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 					<TurnSetting/>
+					{sideways.isRefused() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						加入主畫面就沒有網址列
+					</p>}
 					<FireSetting key={`fire${volumeResets}`}/>
 				</ModalCategory>
 				<ModalCategory label={'聲音'}>

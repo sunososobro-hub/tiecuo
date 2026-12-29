@@ -1,14 +1,11 @@
 import React, {useEffect, useState} from "react";
 import styles from './NavPanel.scss';
-import {canFullscreen, enterFullscreen, isFullscreen, leaveFullscreen} from "~/lib/game/sideways";
+import {canFullscreen, enterFullscreen, isFullscreen} from "~/lib/game/sideways";
 import sideways from "~/app/sideways/sideways";
 
 const Changes = ['fullscreenchange', 'webkitfullscreenchange'];
 
-/** Opened from the phone's home screen it has no address bar to begin with */
-const isInstalled = (): boolean => window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
-
-/** The full screen on and off (#574). Leaving it some other way is left at that */
+/** The full screen on and off (#574). Left by this button it stays left, left some other way the next tap goes back (#799) */
 const FullscreenItem: React.FC<{onDone: () => void}> = ({onDone}) => {
 	const [isFull, setFull] = useState(() => isFullscreen(document));
 
@@ -20,14 +17,14 @@ const FullscreenItem: React.FC<{onDone: () => void}> = ({onDone}) => {
 	}, []);
 
 	if (!canFullscreen(document)) {
-		return isInstalled() ? null : <p className={styles.nav__note}>這個瀏覽器不能全螢幕。<br/>把網頁「加入主畫面」，從那裡開就是。</p>;
+		return sideways.isInstalled() ? null : <p className={styles.nav__note}>這個瀏覽器不能全螢幕。<br/>把網頁「加入主畫面」，從那裡開就是。</p>;
 	}
 
 	return <button aria-pressed={isFull} onClick={(): void => {
 		if (isFull) {
-			leaveFullscreen(document);
+			sideways.leave();
 		} else if (sideways.isPhone) {
-			sideways.start();
+			sideways.enter();
 		} else {
 			enterFullscreen(document);
 		}

@@ -21,6 +21,14 @@ export interface Person {
 	dyes: Record<string, number[][]>;
 }
 
+/** How light falls on it (three/personMaterial.ts). The rest, eyes and shoes, is plain */
+export enum Stuff {plain, skin, cloth, hair}
+
+const StuffOf: Record<string, Stuff> = {
+	head: Stuff.skin, arm: Stuff.skin, hand: Stuff.skin, hair: Stuff.hair,
+	tee: Stuff.cloth, jacket: Stuff.cloth, jeans: Stuff.cloth, sleeves: Stuff.cloth, mask: Stuff.cloth
+};
+
 const Levels = ['near', 'middle', 'far'];
 const Sizes: Record<string, number> = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
 const Kinds: Record<number, [number, number, (view: DataView, offset: number) => number]> = {
@@ -58,14 +66,25 @@ export default function readPerson(buffer: ArrayBuffer): Person {
 		return out;
 	};
 
-	const meshes: Record<string, PartmoorPerson['mesh']> = Object.fromEntries(gltf.meshes.map(({name, primitives: [{attributes, indices}]}: any) => [name, {
+	const getStuff = (count: number, parts: Record<string, [number, number]> = {}): Uint8Array => {
+		const stuff = new Uint8Array(count);
+
+		for (const [name, [from, to]] of Object.entries(parts)) {
+			stuff.fill(StuffOf[name] ?? Stuff.plain, from, to);
+		}
+
+		return stuff;
+	};
+
+	const meshes: Record<string, PartmoorPerson['mesh']> = Object.fromEntries(gltf.meshes.map(({name, primitives: [{attributes, indices}], extras}: any) => [name, {
 		position: read(attributes.POSITION, Float32Array),
 		normal: read(attributes.NORMAL, Float32Array),
 		uv: read(attributes.TEXCOORD_0, Float32Array),
 		color: read(attributes.COLOR_0, Float32Array, 3),
 		joints: read(attributes.JOINTS_0, Uint8Array),
 		weights: read(attributes.WEIGHTS_0, Uint8Array),
-		indices: read(indices, Uint32Array)
+		indices: read(indices, Uint32Array),
+		stuff: getStuff(gltf.accessors[attributes.POSITION].count, extras?.parts)
 	}]));
 	const joints: number[] = gltf.skins[0].joints;
 	const bones: PartmoorPerson['bones'] = [];

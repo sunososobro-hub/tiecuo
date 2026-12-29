@@ -159,9 +159,11 @@ export default class PhoneHudSystem extends System {
 		const isDead = document.documentElement.classList.contains('is-infect');
 		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, NearKeys);
 
+		// a door and something to search: neither is put away (#815)
+		const isSearching = isDead && near === 'E' && dock.shown.includes('J');
+
 		for (const key of dock.shown) {
-			// a door and something to search: neither is put away (#815)
-			const own = getOwnPlace(key, isDead) ?? (isDead && key === 'J' && near === 'E' ? 'search' : null);
+			const own = getOwnPlace(key, isDead, isSearching) ?? (isSearching && key === 'J' ? 'search' : null);
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
 		}

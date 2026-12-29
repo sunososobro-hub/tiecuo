@@ -279,7 +279,11 @@ export default class PeopleSystem extends System {
 		const spots: HidingSpot[] = [];
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight, door} of tile.interiors) {
+			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
+				const home = {
+					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
+					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight
+				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
 
@@ -287,7 +291,7 @@ export default class PeopleSystem extends System {
 					const kind = SpotModels[model];
 
 					if (kind) {
-						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way});
+						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way, home});
 					}
 				}
 			}
@@ -411,7 +415,7 @@ export default class PeopleSystem extends System {
 	/** Where blood has just flown (three/blood.ts takes them) */
 	public readonly bleeding: Bleed[] = [];
 	/** What the hunter's eye shows (#811), for `three/footprints.ts` */
-	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: []};
+	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: [], houses: [], shine: 0, isListening: false};
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;

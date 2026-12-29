@@ -1,59 +1,43 @@
-import {describe, expect, it} from "@jest/globals";
-import {bite, createHuman, createInfection, InfectionWorld, updateInfection} from "./infection";
-import {createPounce, findPrey, stopPounce, updatePounce, startPounce} from "./pounce";
-import {Tuning} from "./tuning";
+import {Rules} from './infection';
+import {createPounce, isPrey, paceOf, updatePounce} from './pounce';
+import {applyTuning, Tuning} from './tuning';
 
-const open: InfectionWorld = {scale: 1, allows: () => true, push: (from, x, z) => ({x, z}), canSee: () => true};
-const me = {x: 0, z: 0, yaw: 0};
+afterEach(() => applyTuning());
 
-const create = (...at: [number, number][]): ReturnType<typeof createInfection> => {
-	const game = createInfection({x: 0, z: 0});
-	game.humans.push(...at.map(([x, z]) => createHuman({x, z}, 0, () => 0.5)));
-	game.total = game.humans.length;
+const me = {x: 0, z: 0};
 
-	return game;
-};
+test('only one ahead, not too near and not too far, is run at', () => {
+	expect(isPrey(me, 0, {x: 0, z: 10}, 1)).toBe(true);
+	expect(isPrey(me, 0, {x: 0, z: -10}, 1)).toBe(false);
+	expect(isPrey(me, 0, {x: 10, z: 0}, 1)).toBe(false);
+	expect(isPrey(me, 0, {x: 0, z: 1}, 1)).toBe(false);
+	expect(isPrey(me, 0, {x: 0, z: 30}, 1)).toBe(false);
+});
 
-describe('the leap of the dead (#858)', () => {
-	it('takes only one ahead, in reach and with a free way', () => {
-		expect(findPrey(create([-3, 0], [0, 3], [20, 0], [0.5, 0]), me, open)).toBeNull();
-		const game = create([5, 0], [3, 0.2]);
-		expect(findPrey(game, me, open)).toBe(game.humans[1]);
-		expect(findPrey(game, me, {...open, canSee: () => false})).toBeNull();
-		expect(findPrey(game, me, {...open, push: from => from})).toBeNull();
-	});
+test('the dash lasts about three seconds, is faster than the living, and then rests', () => {
+	const one = createPounce();
+	// running: 3.9 m/s with a share of 0.6
+	expect(updatePounce(one, true, 3.9, Rules.playerShare, 0.1)).toBe(true);
+	expect(3.9 / Rules.playerShare * paceOf(one, Rules.playerShare)).toBeGreaterThan(Rules.flee);
 
-	it('pins them, turns them without anybody else taking them, and then rests', () => {
-		const game = create([4, 0]);
-		const pounce = createPounce();
-		const prey = startPounce(pounce, game, me, open);
-		expect(prey.held).toBe('down');
+	let dashing = 0;
+	let again = 0;
 
-		let landings = 0, turned = null;
+	for (let time = 0.1; time < 20 && !again; time += 0.1) {
+		again = updatePounce(one, true, 3.9, Rules.playerShare, 0.1) ? time : 0;
+		dashing += one.left > 0 && !again ? 0.1 : 0;
+	}
 
-		for (let i = 0; i < 100 && !turned; i++) {
-			expect(bite(game, {x: 4, z: 0, yaw: 0, speed: 0}, open)).toBeNull();
-			updateInfection(game, {x: 0, z: 0, yaw: 0, speed: 0}, open, 0.05);
-			const step = updatePounce(pounce, game, open, 0.05);
-			landings += step?.isLanding ? 1 : 0;
-			turned = step?.turned ?? null;
-		}
+	expect(dashing).toBeCloseTo(Tuning.chase.pounceSeconds, 0);
+	expect(again).toBeCloseTo(Tuning.chase.pounceSeconds + Tuning.chase.pounceRest, 0);
+});
 
-		expect(landings).toBe(1);
-		expect([turned.x, turned.z]).toEqual([4, 0]);
-		expect(game.humans.length).toBe(0);
-		expect(pounce.rest).toBe(Tuning.game.pounceRest);
-		game.humans.push(createHuman({x: 3, z: 0}, 0, () => 0.5));
-		expect(startPounce(pounce, game, me, open)).toBeNull();
-		updatePounce(pounce, game, open, Tuning.game.pounceRest);
-		expect(startPounce(pounce, game, me, open)).toBeTruthy();
-	});
+test('a walk turns into as fast a dash; standing still or with nobody ahead there is none', () => {
+	const walk = createPounce();
+	updatePounce(walk, true, 1.2, 0.6, 0.1);
+	expect(1.2 * walk.share / 0.6).toBeCloseTo(Tuning.chase.pounceSpeed);
 
-	it('lets go when broken off', () => {
-		const game = create([4, 0]);
-		const pounce = createPounce();
-		const prey = startPounce(pounce, game, me, open);
-		stopPounce(pounce);
-		expect(prey.held).toBeUndefined();
-	});
+	expect(updatePounce(createPounce(), true, 0, 0.6, 0.1)).toBe(false);
+	expect(updatePounce(createPounce(), false, 3, 0.6, 0.1)).toBe(false);
+	expect(paceOf(createPounce(), 0.6)).toBe(0.6);
 });

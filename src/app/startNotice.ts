@@ -3,7 +3,7 @@
 import '../../partmoor/share.js';
 import startRecord, {describe} from "~/app/startRecord";
 import {Loss, readLoss} from "~/app/lossRecord";
-import {step} from "~/app/playStats";
+import {broken, step, Why} from "~/app/playStats";
 import {createReportForm} from "~/app/reportForm";
 
 const Font = "font:16px/1.6 system-ui,'PingFang TC','Noto Sans TC',sans-serif;color:#f3ead8;";
@@ -47,12 +47,12 @@ function copyButton({text}: Loss, below: HTMLElement): HTMLButtonElement {
 }
 
 /** Over everything, until the button is pressed. Only the first one: a second failure is a consequence of it */
-export function showStop(text: string, label: string, onPress: () => void, loss: Loss = null): void {
+export function showStop(text: string, label: string, onPress: () => void, why: Why, loss: Loss = null): void {
 	if (document.getElementById('start-stop')) {
 		return;
 	}
 
-	step('broken');
+	broken(why);
 
 	const cover = document.createElement('div');
 	const line = document.createElement('p');
@@ -87,8 +87,8 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 	document.body.appendChild(cover);
 }
 
-export function showRestart(text: string, loss?: Loss): void {
-	showStop(text, '重新開始', () => location.reload(), loss);
+export function showRestart(text: string, why: Why, loss?: Loss): void {
+	showStop(text, '重新開始', () => location.reload(), why, loss);
 }
 
 /** One sentence at the start in the light picture, with the way back */

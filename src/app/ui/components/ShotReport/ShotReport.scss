@@ -1,0 +1,22 @@
+// While walking, left of the round buttons: the numbers are upper left, the thumbs lower down (#826)
+.shot {
+	display: none;
+	position: fixed;
+	z-index: 60;
+	top: calc(22px + env(safe-area-inset-top));
+	right: calc(188px + env(safe-area-inset-right));
+	min-height: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 18px;
+	background: rgba(16, 14, 11, .55);
+	color: #f3ead8;
+	font: inherit;
+	font-size: 13px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+:global(body.walking) .shot {
+	display: block;
+}

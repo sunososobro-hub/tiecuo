@@ -2,7 +2,7 @@
 const SmallGap = 3000;
 
 /**
- * What of a mesh is drawn, for who looks at it. `ranges`: first vertex and how many, again and again.
+ * What of a mesh is drawn, for who looks at it. `ranges`: first vertex (or first of the index, where there is one) and how many, again and again.
  * `firstInstance`: the instances for this view start there in the buffer. three.js can neither draw several pieces of a mesh nor start in the middle
  */
 export interface DrawParts {
@@ -54,7 +54,17 @@ class PartsPass {
 	}
 
 	public drawIndexed(count: number, instances: number, first: number): void {
-		this.pass.drawIndexed(count, instances, first, 0, this.parts.firstInstance ?? 0);
+		const {ranges, firstInstance = 0} = this.parts;
+
+		if (!ranges) {
+			this.pass.drawIndexed(count, instances, first, 0, firstInstance);
+
+			return;
+		}
+
+		for (let i = 0; i < ranges.length; i += 2) {
+			this.pass.drawIndexed(ranges[i + 1], instances, ranges[i], 0, firstInstance);
+		}
 	}
 }
 
@@ -103,14 +113,14 @@ export function installDrawParts(renderer: any): boolean {
 	return true;
 }
 
-/** @param pieces in the order of their start @returns first and count, again and again */
-export function joinRanges(pieces: {start: number; count: number}[]): number[] {
+/** @param pieces in the order of their start @param gap up to so many vertices between two are drawn with them @returns first and count, again and again */
+export function joinRanges(pieces: {start: number; count: number}[], gap: number = SmallGap): number[] {
 	const ranges: number[] = [];
 
 	for (const piece of pieces) {
 		const last = ranges.length - 2;
 
-		if (last >= 0 && piece.start - (ranges[last] + ranges[last + 1]) < SmallGap) {
+		if (last >= 0 && piece.start - (ranges[last] + ranges[last + 1]) < gap) {
 			ranges[last + 1] = piece.start + piece.count - ranges[last];
 		} else {
 			ranges.push(piece.start, piece.count);

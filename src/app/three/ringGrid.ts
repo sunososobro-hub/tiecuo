@@ -34,10 +34,24 @@ function getHole(ring: number, fineRings: number): [from: number, to: number] {
 	return [from, RingCells - from];
 }
 
-/** Position attribute (corner x, ring, corner z) and index of all rings as one mesh */
-export function createRingGeometry(ringCount: number, fineRings: number = 0): {position: Float32Array; index: Uint32Array} {
+/** Squares along one side of a block: each is drawn only where it can be seen (#843) */
+const BlockCells = 16;
+
+/** A block of a ring: its squares, and where its corners are in the index */
+export interface RingBlock {
+	ring: number;
+	x: number;
+	z: number;
+	size: number;
+	start: number;
+	count: number;
+}
+
+/** Position attribute (corner x, ring, corner z) and index of all rings as one mesh, block after block */
+export function createRingGeometry(ringCount: number, fineRings: number = 0): {position: Float32Array; index: Uint32Array; blocks: RingBlock[]} {
 	const position = new Float32Array(ringCount * RingCorners ** 2 * 3);
 	const index: number[] = [];
+	const blocks: RingBlock[] = [];
 
 	for (let ring = 0, i = 0; ring < ringCount; ring++) {
 		const first = ring * RingCorners ** 2;
@@ -51,25 +65,36 @@ export function createRingGeometry(ringCount: number, fineRings: number = 0): {p
 			}
 		}
 
-		for (let z = 0; z < RingCells; z++) {
-			for (let x = 0; x < RingCells; x++) {
-				if (x >= holeFrom && x < holeTo && z >= holeFrom && z < holeTo) {
-					continue;
-				}
+		for (let block = 0; block < (RingCells / BlockCells) ** 2; block++) {
+			const blockX = block % (RingCells / BlockCells) * BlockCells;
+			const blockZ = Math.floor(block / (RingCells / BlockCells)) * BlockCells;
+			const start = index.length;
 
-				const a = first + z * RingCorners + x;
-				const [b, c, d] = [a + 1, a + RingCorners, a + RingCorners + 1];
+			for (let z = blockZ; z < blockZ + BlockCells; z++) {
+				for (let x = blockX; x < blockX + BlockCells; x++) {
+					if (x >= holeFrom && x < holeTo && z >= holeFrom && z < holeTo) {
+						continue;
+					}
 
-				if ((x + z) % 2 === 0) {
-					index.push(a, d, b, a, c, d);
-				} else {
-					index.push(a, c, b, b, c, d);
+					const a = first + z * RingCorners + x;
+					const [b, c, d] = [a + 1, a + RingCorners, a + RingCorners + 1];
+
+					if ((x + z) % 2 === 0) {
+						index.push(a, d, b, a, c, d);
+					} else {
+						index.push(a, c, b, b, c, d);
+					}
 				}
+			}
+
+			// some lie in the hole altogether
+			if (index.length > start) {
+				blocks.push({ring, x: blockX, z: blockZ, size: BlockCells, start, count: index.length - start});
 			}
 		}
 	}
 
-	return {position, index: new Uint32Array(index)};
+	return {position, index: new Uint32Array(index), blocks};
 }
 
 /** The height of a ring twice as coarse at a corner of this one; only its own corners are looked at in `heights` */

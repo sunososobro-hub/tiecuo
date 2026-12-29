@@ -3,6 +3,7 @@ import {device, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {setTimingQuality} from "~/app/three/timing";
+import {getFreeTime} from "~/app/framePace";
 
 /** How much of the picture is drawn. Every number here can change in the middle of the game without new shaders */
 export interface PictureLevel {
@@ -35,8 +36,13 @@ export interface PictureLevel {
 	furnitureReach: number;
 }
 
-/** What only the graphics card works for. With a fast card and a slow processor these stay one level better, and the other way round (#598) */
+/** What only the graphics card works for: these stay one level better with a fast card and a slow processor (#598) */
 const OfTheCard = ['pixels', 'shadowDivider', 'grass', 'coarse'] as const;
+/**
+ * What is hardly any work but for the page itself: this stays one level better with a fast processor and a slow card. How many triangles are
+ * drawn does not belong here: with that left as it was, the lightest picture took the card as long as the one before (#843)
+ */
+const OfTheCode = ['people'] as const;
 
 /** Milliseconds a frame takes the page itself and the graphics card, null where the browser does not tell */
 export interface Load {
@@ -74,6 +80,9 @@ export const PictureLevels: PictureLevel[] = [
 /** The start is slow everywhere: nothing is decided until the map has been quiet for so long, or at the latest after `StartTime`. Milliseconds */
 const QuietTime = 3000;
 const StartTime = 30000;
+/** With the frame rate limited (#843): how often it is asked how much work a frame is, and a gap that is no frame at all. Milliseconds */
+const LoadEvery = 500;
+const LongestGap = 1000;
 
 type Listener = (level: PictureLevel, index: number) => void;
 
@@ -87,6 +96,10 @@ export default class PictureQuality {
 	private startedAt: number = null;
 	private busyAt: number = 0;
 	private hasBegun: boolean = false;
+	private load: Load = null;
+	private loadAt: number = 0;
+	/** Frames there was time for and that were not counted yet */
+	private owed: number = 0;
 
 	/** @param getLoad of the last seconds: tells whether the page or the graphics card is slow */
 	public constructor(settings: SettingsContainer, storage?: Storage, private readonly getLoad: () => Load = (): Load => ({code: 0, card: null})) {
@@ -138,8 +151,12 @@ export default class PictureQuality {
 		listener(this.level, this.index);
 	}
 
-	/** Once in every frame. @param isBusy the map is still being built, which is slow on any device */
-	public tick(now: number, isBusy: boolean): void {
+	/**
+	 * Once in every frame that is drawn
+	 * @param isBusy the map is still being built, which is slow on any device
+	 * @param limit null when the browser alone says how often it draws. Otherwise (#843) the milliseconds since the last frame, by the clock of the browser's frames
+	 */
+	public tick(now: number, isBusy: boolean, limit: {gap: number} | null = null): void {
 		this.startedAt ??= now;
 
 		if (isBusy) {
@@ -148,7 +165,26 @@ export default class PictureQuality {
 
 		this.hasBegun ||= now - this.busyAt > QuietTime || now - this.startedAt > StartTime;
 
-		if (this.hasBegun) {
+		if (!this.hasBegun) {
+			return;
+		}
+
+		if (!limit || limit.gap <= 0 || limit.gap > LongestGap) {
+			this.owed = 0;
+			this.quality.tick(now);
+
+			return;
+		}
+
+		if (!this.load || now - this.loadAt >= LoadEvery) {
+			this.load = this.getLoad();
+			this.loadAt = now;
+		}
+
+		// It counts the frames that would have been drawn without the limit: the same picture for the same device as before, and a way back up
+		this.owed += limit.gap / getFreeTime(limit.gap, this.load);
+
+		for (; this.owed >= 1; --this.owed) {
 			this.quality.tick(now);
 		}
 	}
@@ -174,8 +210,8 @@ export default class PictureQuality {
 			return level;
 		}
 
-		const [ofCard, ofCode] = this.spared === 'card' ? [better, level] : [level, better];
+		const kept: readonly (keyof PictureLevel)[] = this.spared === 'card' ? OfTheCard : OfTheCode;
 
-		return {...ofCode, ...Object.fromEntries(OfTheCard.map(key => [key, ofCard[key]])), name: level.name};
+		return {...level, ...Object.fromEntries(kept.map(key => [key, better[key]]))};
 	}
 }

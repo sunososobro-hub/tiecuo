@@ -2,14 +2,14 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld, Turned} from "../../../lib/game/infection";
-import {createPounce, findPrey, startPounce, stopPounce, updatePounce} from "../../../lib/game/pounce";
+import {createLeap, findPrey, startLeap, stopLeap, updateLeap} from "../../../lib/game/leap";
 
 /** 估：how far the view goes down on to whom one holds, radians */
 const Down = 0.7;
 
 /** The leap of the one who plays the dead (#858): the button, the jump itself, the view and how both are drawn */
-export default class PounceView {
-	private readonly pounce = createPounce();
+export default class LeapView {
+	private readonly leaping = createLeap();
 	private wants: boolean = false;
 	/** How far the view is down for it, radians: given back at the end */
 	private tilt: number = 0;
@@ -22,16 +22,16 @@ export default class PounceView {
 
 	/** In the air or on somebody: no walking and no biting of its own */
 	public get isBusy(): boolean {
-		return this.pounce.phase !== 'idle';
+		return this.leaping.phase !== 'idle';
 	}
 
 	public get isPinning(): boolean {
-		return this.pounce.phase === 'pin';
+		return this.leaping.phase === 'pin';
 	}
 
 	/** One step; whoever was turned in it */
 	public update(game: Infection, world: InfectionWorld, isFree: boolean, seconds: number): Turned | null {
-		const {controls, pounce} = this;
+		const {controls, leaping: leap} = this;
 		const {x, z} = controls.personPosition;
 		const feet = controls.feetHeight;
 		const me = {
@@ -41,11 +41,11 @@ export default class PounceView {
 		const isUsable = isFree && feet !== null && !controls.collision.isUpstairs(x, z, feet);
 
 		if (!isUsable && this.isBusy) {
-			stopPounce(pounce);
+			stopLeap(leap);
 		}
 
 		if (this.wants && isUsable) {
-			const prey = startPounce(pounce, game, me, world);
+			const prey = startLeap(leap, game, me, world);
 
 			if (prey) {
 				// the eyes on to them
@@ -63,11 +63,11 @@ export default class PounceView {
 		}
 
 		this.wants = false;
-		const step = updatePounce(pounce, game, world, seconds);
+		const step = updateLeap(leap, game, world, seconds);
 
 		if (step) {
 			// held still on them, the camera is left alone
-			if (pounce.phase === 'leap' || step.isLanding) {
+			if (leap.phase === 'leap' || step.isLanding) {
 				controls.nudgeTo(step.at.x, step.at.z);
 			}
 
@@ -82,7 +82,7 @@ export default class PounceView {
 
 		this.lookBack();
 		this.shake(seconds);
-		getActionDock().show('B', isUsable && !this.isBusy && pounce.rest === 0 && findPrey(game, me, world) ? '飛撲' : null, () => {
+		getActionDock().show('Y', isUsable && !this.isBusy && leap.rest === 0 && findPrey(game, me, world) ? '飛撲' : null, () => {
 			this.wants = true;
 		});
 
@@ -126,10 +126,10 @@ export default class PounceView {
 	}
 
 	public hide(): void {
-		stopPounce(this.pounce);
+		stopLeap(this.leaping);
 		this.wants = false;
 		this.lookBack();
 		this.shake(1);
-		getActionDock().hide('B');
+		getActionDock().hide('Y');
 	}
 }

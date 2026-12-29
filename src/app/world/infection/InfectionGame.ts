@@ -62,7 +62,11 @@ export interface InfectionPlace {
 	findSpots(): Spot[];
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
+	/** The street around the person is all in the picture (#908) */
+	isMapBuilt(): boolean;
 	isFemale(look: number): boolean;
+	/** Playing against somebody (#890): the teeth of the player, true when they met him */
+	biteRival?(hunter: Hunter, world: InfectionWorld): boolean;
 	/** The arm seen through one's own eyes strikes (#895) */
 	swing(): void;
 	/** Where a point of the map is on the screen, pixels; null behind the camera */
@@ -164,7 +168,7 @@ export default class InfectionGame {
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
-		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds));
+		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds), place.isMapBuilt);
 		this.leap = new LeapView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
@@ -296,7 +300,7 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
-		this.first = new FirstBite(this.place, this.hud, !saved);
+		this.first = new FirstBite(this.place, this.hud, !saved && !this.place.biteRival);
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
 		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
@@ -495,16 +499,20 @@ export default class InfectionGame {
 			if (this.wantsBite && !isRiding && !this.leap.isBusy && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
-				const turned = isAbove ? null : bite(game, hunter, world);
+				const isRival = !isAbove && Boolean(this.place.biteRival?.(hunter, world));
+				const turned = isAbove || isRival ? null : bite(game, hunter, world);
 				// whoever is bitten comes first, then a shut door
-				const isBash = !turned && door !== null;
+				const isBash = !turned && !isRival && door !== null;
 				// the snap is seen whether it lands or not
 				me.wait = BitePause;
 				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;
 				controls.pushFightFov();
 				this.place.swing();
 
-				if (turned) {
+				if (isRival) {
+					game.wait = Rules.bitePause;
+					controls.playFight(['bitten']);
+				} else if (turned) {
 					this.struck(turned, scale, true);
 				} else if (isBash) {
 					this.bang(this.doors.hit(door), scale);

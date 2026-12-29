@@ -47,7 +47,7 @@ interface SceneObjects {
 	hands: HandPart[];
 }
 
-import loadLitter, {LitterNames} from "~/app/world/street/loadLitter";
+import loadLitter, {LitterNames, QuayFittingNames} from "~/app/world/street/loadLitter";
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
@@ -147,6 +147,17 @@ export default class SceneSystem extends System {
 
 			if (this.isThree) {
 				this.waitingModels.set(name, () => loadLitter(name, object).catch(e => console.error(e)));
+			}
+		}
+
+		// Like the litter; they stand or hang where they are put
+		for (const name of QuayFittingNames) {
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
+
+			this.objects.instancedObjects.set(name, object);
+
+			if (this.isThree) {
+				this.waitingModels.set(name, () => loadLitter(name, object, 0).catch(e => console.error(e)));
 			}
 		}
 

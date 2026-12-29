@@ -94,7 +94,7 @@ function getGap(x: number, z: number, [ax, az]: Point, [bx, bz]: Point): number 
 	return Math.hypot(ax + dx * t - x, az + dz * t - z);
 }
 
-function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
+export function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
 	let [from, to] = [0, 1];
 
 	for (const k of [0, 1]) {

@@ -19,6 +19,8 @@ const models = {
 	metroEntrance: 'civic/metro_entrance', policeStation: 'civic/police_station', fireStation: 'civic/fire_station',
 	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',
 	shoppingBag: 'handheld/shopping_bag',
+	// the edge of quays (#915)
+	bollard: 'styles/modern/realistic/street/bollard', tyreFender: 'styles/modern/realistic/street/tyre_fender',
 	// litter on the sidewalks (#740), from another style: whole paths
 	...Object.fromEntries(['litter_bricks', 'litter_glass', 'litter_paper', 'trash_bags'].map(n => [n, 'styles/modern/realistic/street/' + n]))
 };

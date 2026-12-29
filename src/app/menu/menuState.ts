@@ -5,6 +5,7 @@ import {isDebugAddress} from "../../lib/game/debug";
 import {GameMode, StartPlaces} from "../../lib/game/mode";
 import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
+import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
 
 export interface Start {
@@ -25,6 +26,17 @@ const wantsMenu = (): boolean => {
 
 	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
 };
+
+/** Where a game of this mode begins: that of the island is taken up where it was left (#768) */
+export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: number} {
+	try {
+		const saved = mode === 'infect' && readHunt(getGameStorage().getItem(HuntKey));
+
+		return saved ? {lat: saved.lat, lon: saved.lon} : StartPlaces[mode];
+	} catch (e) {
+		return StartPlaces[mode];
+	}
+}
 
 const AgainKey = 'tiecuo-again';
 
@@ -94,7 +106,7 @@ class Menu {
 
 		if (again) {
 			const mode = again.mode ?? 'zombie';
-			this.close({who: again.who ?? defaultPlayer(), place: StartPlaces[mode], mode});
+			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
 		}
 
 		this.started = !this.open;

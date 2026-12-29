@@ -7,6 +7,7 @@ const Style = `
 box-sizing:border-box;padding:6px 16px;border-radius:12px;background:rgba(16,14,11,.78);color:#f3ead8;font:700 17px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 .infect-top b{color:#ff6a55;font-size:21px}
 .infect-nose{display:flex;align-items:center;gap:6px;font-size:14px}
+.infect-map{pointer-events:auto;min-height:44px;margin:-4px -10px -4px 0;padding:0 14px;border-radius:10px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 15px system-ui,sans-serif;touch-action:manipulation}
 .infect-nose i{display:inline-block;width:0;height:0;border:7px solid transparent;border-top-width:0;border-bottom:14px solid #ffd23a}
 .infect-say{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);width:max-content;max-width:min(720px, 70vw);
 box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,11,.72);color:#f3ead8;font:600 15px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none}
@@ -36,12 +37,11 @@ const write = (to: HTMLElement, text: string): void => {
 	}
 };
 
-/** What one sees while playing the first of the dead (#728): how many have turned, the time, where it smells of people, and the end */
+/** What one sees while playing the first of the dead (#728): how many are left, the time, where it smells of people, and the end */
 export default class InfectHud {
 	private readonly top = element('div', 'infect-top');
 	private readonly count = element('span', '', this.top);
-	private readonly bitten = element('b', '', this.count);
-	private readonly total = element('span', '', this.count);
+	private readonly left = element('b', '', this.count);
 	private readonly clock = element('span', '', this.top);
 	private readonly nose = element('span', 'infect-nose', this.top);
 	private readonly arrow = element('i', '', this.nose);
@@ -52,11 +52,16 @@ export default class InfectHud {
 	private readonly result = element('p', '', this.end);
 	private sayLeft: number = 0;
 
-	public constructor(onAgain: () => void, onHome: () => void) {
+	public constructor(onAgain: () => void, onHome: () => void, onMap: () => void) {
 		const style = document.createElement('style');
 		style.textContent = Style;
 		document.head.append(style);
-		this.count.prepend('已感染 ');
+		this.count.prepend('剩 ');
+		this.count.append(' 人');
+		const map = element('button', 'infect-map', this.top) as HTMLButtonElement;
+		map.type = 'button';
+		map.textContent = '地圖';
+		map.addEventListener('click', onMap);
 		this.line.setAttribute('role', 'status');
 		this.end.setAttribute('role', 'dialog');
 		const buttons = element('div', '', this.end);
@@ -77,14 +82,19 @@ export default class InfectHud {
 		this.sayLeft = seconds;
 	}
 
-	/** @param smell where the nearest of the living is: radians to the right of straight ahead, and metres; null for nobody */
-	public show(game: Infection, isReady: boolean, smell: {turn: number; far: number} | null, seconds: number): void {
+	/**
+	 * @param left the living of the whole island
+	 * @param smell where the nearest of them is: radians to the right of straight ahead, and metres; null for nobody
+	 */
+	public show(
+		game: Infection, left: number, smell: {turn: number; far: number} | null, result: {best: number; isNew: boolean} | null,
+		seconds: number
+	): void {
 		document.documentElement.classList.add('is-infect');
 		this.sayLeft -= seconds;
-		this.top.hidden = !isReady;
+		this.top.hidden = false;
 		this.line.hidden = this.sayLeft <= 0 || game.isOver;
-		write(this.bitten, String(game.turned.length));
-		write(this.total, ` / ${game.total}`);
+		write(this.left, left.toLocaleString('en-US'));
 		write(this.clock, formatSeconds(game.time));
 		this.nose.hidden = smell === null;
 
@@ -94,8 +104,9 @@ export default class InfectHud {
 		}
 
 		if (game.isOver && this.end.hidden) {
-			this.title.textContent = '附近沒有活人了';
-			this.result.textContent = `感染 ${game.turned.length} 人，花了 ${formatSeconds(game.time)}`;
+			this.title.textContent = '全島感染';
+			this.result.textContent = `花了 ${formatSeconds(game.time)}` +
+				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '');
 			document.exitPointerLock?.();
 		}
 

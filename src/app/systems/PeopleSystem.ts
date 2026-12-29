@@ -658,7 +658,7 @@ export default class PeopleSystem extends System {
 				this.infection = new InfectionGame({
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
-					isInTown: (px, pz) => settlement.allows(px, pz),
+					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
 					bleeding: this.bleeding
 				}, DeadLooks);
 			}

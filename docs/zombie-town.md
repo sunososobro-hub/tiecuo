@@ -94,6 +94,14 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 規則和數字：`lib/game/infection.ts` 的 `Rules`；`infection.test.ts` 用程式玩整局，改數字後 `SHOW=1 npx jest infection` 看一局多久
 - 接地圖和畫面：`app/world/infection/`。還沒做：連線、活人反擊、人躲進屋裡
 
+## 當殭屍：全島（#768，2026-12-29；數字都是估的；跟上一節衝突時以這節為準）
+- 活人是綠島設籍 4,315 人。`lib/game/island.ts` 把全島切成 250 公尺的格子，每格的人數照圖磚裡的房子、路、海岸分（`island.json`）。遠處只算數字：有殭屍的格子會咬，沒人可咬的往最近有活人的格子走
+- 玩家附近才變成看得到的人（`app/world/infection/near.ts`），活人加殭屍最多 14 個身體，跟原本一樣多；走遠就放回格子。人躲進屋裡還沒做（#770）
+- 可以騎機車、開車：開局腳邊一台機車、身後一台汽車，路上和路邊的車也能上。坐在車上不能咬
+- 畫面上是剩幾人和時間；「地圖」鈕（電腦按 M）看全島哪裡還有活人，「重新開始」在那裡。全部感染才結算，記最快紀錄（`tiecuo-infect-best`）
+- 每 3 秒和離開頁面時存在瀏覽器（`tiecuo-infect`），再按「當殭屍」接著玩
+- 模擬一局約 15 分鐘（`island.test.ts`，`SHOW=1 npx jest lib/game/island`）。擴散主要靠自己滾，玩家勤快只快一點圖 `docs/shots/infection-768.jpg`
+
 ## 打鬥和槍（#37，2026-12-26；數字都是估的）
 - 第一版只給一把衝鋒槍（#571）：按住連發，打完自己換彈，備彈無限；沒有換武器，也撿不到別的。開關是 `src/lib/game/onlyGun.ts` 的 `OnlyGun`，改成 `null` 刀、棍、別的槍和 X 鍵就全部回來。連發節奏、上飄、散布在 `lib/game/autofire.ts`，數字在 `tuning.game` 的 `smg…`。手機按住「射」拖動可以轉頭
 - 瞄準（#567）：電腦按住滑鼠右鍵，左鍵射；手機按住「射」就自動瞄準。規則在 `lib/game/aim.ts`（不碰引擎，跟 `autofire.ts` 一起等搬進 partmoor），每把槍的準星位置在 `heldWeapon.ts` 的 `sights`，要瞄的槍也要加進 `fight.ts` 的 `canAimWith`

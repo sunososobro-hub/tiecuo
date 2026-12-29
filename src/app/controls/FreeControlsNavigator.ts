@@ -41,6 +41,8 @@ const MaxTimeStep = 0.1;
 /** Milliseconds in each frame to open the houses around: a tenth of a slow one, up to the most (#711) */
 const OpenTime = 4;
 const OpenTimeMost = 8;
+/** And for the ground ahead: what stands on the next tile */
+const PrepareTime = 2;
 /** While nobody walks yet: landing, or behind the cover */
 const LandingTime = 16;
 const NearPlane = 2;
@@ -752,6 +754,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.climb = MathUtils.lerp(this.climb, climb, 1 - Math.exp(-ClimbRate * deltaTime));
 
 		const isBlockedInside = this.collision.getIndoorView(eye.x, eye.z, eye.y, CameraRadius);
+		// the camera goes no farther than this from the eyes, with its shoulder
+		const around = isBlockedInside ? null : this.collision.lookAround(eye.x, eye.z, feet, BoomOutdoors + 0.5, CameraRadius);
 		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
 			const ground = this.getGroundHeight(x, z);
 
@@ -759,15 +763,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 				return true;
 			}
 
-			const headroom = this.collision.getHeadroom(x, z, feet);
+			const headroom = around.getHeadroom(x, z);
 
 			if (headroom !== null && y > headroom - CameraRadius) {
 				return true;
 			}
 
-			const pushed = this.collision.push(x, z, feet, CameraRadius);
-
-			return Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+			return around.isInWay(x, z);
 		}), (ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb);
 
 		this.boom.set(boom.x, boom.y, boom.z);
@@ -1405,6 +1407,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.isFootfall = false;
+
+		if (this.walkState === 'walking') {
+			this.collision.prepareNear(this.camera.position.x, this.camera.position.z, PrepareTime);
+		}
 
 		if (this.ride) {
 			this.stickRing.update(this.stickTouch, false);

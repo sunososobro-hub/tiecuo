@@ -92,11 +92,11 @@ export const Rules = {
 	flee: 4.7,
 	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
 	breath: 3,
-	tired: 3.2,
+	tired: 3,
 	/** Chased for so long one has to stand and pant, seconds */
 	spent: 14,
 	pant: 3.5,
-	turnedHunt: 3.5,
+	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
 	turnedSmell: 2.1,
 	/** They come from all sides, this far beside the one they smell */

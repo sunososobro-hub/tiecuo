@@ -2,7 +2,7 @@ import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
-import {getGameStorage, isDebugMode} from "../../debug";
+import {getGameStorage, isApart, isDebugMode} from "../../debug";
 
 // 自己寫 name dialog：partmoor 的 board 只管送和收，不畫畫面
 
@@ -20,8 +20,8 @@ export interface Board {
 export const createZombieBoard = (): Board =>
 	createBoard({game: BoardGame}) as Board;
 
-/** Test games and driven browsers stay off the list */
-export const isListed = (): boolean => !isDebugMode && !navigator.webdriver;
+/** Test games, games of two and driven browsers stay off the list */
+export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;
 
 /** @param who whose count it is: the player's own (#868), nothing on the lines of the list */
 export const describeScore = (score: number, who: string = '你'): string => {

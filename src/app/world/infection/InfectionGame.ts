@@ -55,6 +55,8 @@ export interface InfectionPlace {
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
 	isFemale(look: number): boolean;
+	/** Playing against somebody (#890): the teeth of the player, true when they met him */
+	biteRival?(hunter: Hunter, world: InfectionWorld): boolean;
 }
 
 /** What is said when the player's own teeth find somebody: not the same twice in a row */
@@ -418,15 +420,19 @@ export default class InfectionGame {
 			if (this.wantsBite && !isRiding && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
-				const turned = isAbove ? null : bite(game, hunter, world);
+				const isRival = !isAbove && Boolean(this.place.biteRival?.(hunter, world));
+				const turned = isAbove || isRival ? null : bite(game, hunter, world);
 				// whoever is bitten comes first, then a shut door
-				const isBash = !turned && door !== null;
+				const isBash = !turned && !isRival && door !== null;
 				// the snap is seen whether it lands or not
 				me.wait = BitePause;
 				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;
 				controls.pushFightFov();
 
-				if (turned) {
+				if (isRival) {
+					game.wait = Rules.bitePause;
+					controls.playFight(['bitten']);
+				} else if (turned) {
 					this.struck(turned, scale, true);
 				} else if (isBash) {
 					this.bang(this.doors.hit(game, door, scale), scale);

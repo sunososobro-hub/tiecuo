@@ -11,12 +11,14 @@ import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import sideways from "~/app/sideways/sideways";
 import ZombieBoard from "./ZombieBoard";
+import DuelPanel from "./DuelPanel";
 import TitleSign from './TitleSign';
 import useArt from './useArt';
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
+import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -218,6 +220,12 @@ const MenuScreen: React.FC = () => {
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
 	const [board, setBoard] = useState(false);
+	const [hasDuel, setHasDuel] = useState(false);
+	// an invitation, or 「再玩一場」 after a round
+	const [duel, setDuel] = useState(() => /[?&](room|duel)\b/.test(location.search));
+
+	useEffect(() => listenDuel(setHasDuel), []);
+
 	const scene = useArt('home-bg.jpg');
 	// asked for with the home page, so that they are there when the page is opened (#427)
 	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
@@ -391,6 +399,14 @@ const MenuScreen: React.FC = () => {
 						<button className={classes.word} onClick={(): void => play('race')}>飆車</button>
 						<button className={classes.word} onClick={(): void => play('relax')}>療育</button>
 					</>}
+					{hasDuel && <button className={classes.word} onClick={(): void => {
+						// a game is going on in this page: a room starts from a fresh load
+						if (Menu.started) {
+							location.assign(`${location.pathname}?duel`);
+						} else {
+							setDuel(true);
+						}
+					}}>雙人連線</button>}
 					<button className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
 					<button className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
 				</div>
@@ -471,6 +487,11 @@ const MenuScreen: React.FC = () => {
 			</div>
 		</div>}
 		{board && page === 'home' && <ZombieBoard onClose={(): void => setBoard(false)}/>}
+		{duel && hasDuel && page === 'home' && !Menu.started && <DuelPanel onClose={(): void => setDuel(false)} onAlone={(): void => {
+			setDuel(false);
+			sideways.start();
+			play('infect');
+		}}/>}
 		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
 	</div>;
 };

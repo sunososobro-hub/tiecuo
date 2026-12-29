@@ -85,6 +85,8 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame from "../world/infection/InfectionGame";
+import DuelGame from "../world/duel/DuelGame";
+import session from "../duel/session";
 import type {HuntSight} from "../world/infection/HunterEye";
 import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
@@ -340,6 +342,8 @@ export default class PeopleSystem extends System {
 
 	/** Playing the first of the dead (#728); null in the other modes */
 	private infection: InfectionGame = null;
+	/** Against somebody else (#890); null in every game alone */
+	private duel: DuelGame = null;
 	private readonly streak = new RunStreak();
 	/** ?debug&clock= */
 	private askedClock: number = null;
@@ -647,7 +651,7 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
-			if (!this.saved && hasDead(Menu.mode) && getGameStorage().getItem(LessonKey) === null) {
+			if (!this.saved && hasDead(Menu.mode) && !session.round && getGameStorage().getItem(LessonKey) === null) {
 				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};
 			}
 
@@ -687,6 +691,10 @@ export default class PeopleSystem extends System {
 			};
 			this.crowd = new Crowd(looks, Math.random, town);
 
+			if (session.round) {
+				this.duel = this.createDuel();
+			}
+
 			if (Menu.mode === 'infect') {
 				const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 				this.infection = new InfectionGame({
@@ -710,7 +718,8 @@ export default class PeopleSystem extends System {
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,
-					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
+					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
+					biteRival: this.duel?.bite
 				}, DeadLooks);
 			}
 			// not waited for: the streets fill while it loads
@@ -718,6 +727,25 @@ export default class PeopleSystem extends System {
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
+	}
+
+	private createDuel(): DuelGame {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		return new DuelGame({
+			controls, outbreak: this.outbreak,
+			getHeight: (x, z): number | null => heights.getHeightGlobalInterpolated(x, z, true),
+			isDead: (): boolean => isDead(this.survivor),
+			onBitten: (share): void => {
+				// how many it takes is up to the round, not to the health
+				this.grapple.body.hp = Math.max(0.05, this.grapple.body.hp - share);
+				this.grapple.calm = 0;
+				this.showGrapple();
+				controls.playFight(['bitten']);
+				controls.jolt(0.6);
+			}
+		});
 	}
 
 	/** @returns how many different people there are */
@@ -917,7 +945,7 @@ export default class PeopleSystem extends System {
 		}
 
 		const {scale} = ride;
-		const hits = findRunOver(this.outbreak.herd, owned.pose, owned.spec, scale);
+		const hits = findRunOver(this.outbreak.herd.filter(dead => !this.outbreak.isGuest(dead)), owned.pose, owned.spec, scale);
 
 		if (hits.length === 0) {
 			return;
@@ -2549,6 +2577,9 @@ export default class PeopleSystem extends System {
 			} else {
 				this.drawPlayer(instances, originX, originZ, scale, step);
 			}
+
+			this.duel?.update(x, z, scale, step, onFoot);
+			this.duel?.draw(this.cast, scale);
 
 			if (this.cast) {
 				this.drawKin(x, y, z, scale);

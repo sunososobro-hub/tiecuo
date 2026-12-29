@@ -33,6 +33,17 @@ export interface Spot {
 	heading: number;
 	/** The front door of its house and the way in (#812). Without one nobody runs there */
 	door?: {x: number; z: number; inX: number; inZ: number};
+	/** Its house, for the hunter's ears (#864) */
+	home?: Home;
+}
+
+/** The outline of a house: walls as its tile has them, `x` and `z` where the tile lies; `floor` to `top` in height */
+export interface Home {
+	walls: {ax: number; az: number; bx: number; bz: number}[];
+	x: number;
+	z: number;
+	floor: number;
+	top: number;
 }
 
 /** Running indoors (#812). Metres and seconds */
@@ -170,7 +181,7 @@ export function runHome(hiding: Hiding, game: Infection, spots: Spot[], me: {x: 
 
 	for (const human of game.humans) {
 		// the one of the first bite stays out in the open (#860)
-		if (human.easy || human.held || human.refuge || human.mood !== 'flee') {
+		if (human.easy || human.held || human.down || human.refuge || human.mood !== 'flee') {
 			continue;
 		}
 

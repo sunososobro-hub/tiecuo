@@ -28,6 +28,8 @@ export interface Hunter extends Point {
 	yaw: number;
 	/** Metres a second */
 	speed: number;
+	/** Metres the engine of what he drives is heard, over any walls (#813) */
+	engine?: number;
 	/** Height of his feet, indoors or up on a roof */
 	feet?: number;
 }
@@ -64,6 +66,8 @@ export interface Human extends Point {
 	open?: number;
 	/** Seconds left of going round what one walked into */
 	round?: number;
+	/** Run into by a vehicle (#813): seconds still on the ground, and where the tumble ends. Alive, never bitten by it */
+	down?: {left: number; to: Point};
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
 	held?: 'hidden' | 'out' | 'enter' | 'tongue';
 	/** Height of the feet while dragged by the tongue (#788) */
@@ -121,6 +125,9 @@ export interface Infection {
 	scent?: Point | null;
 	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
 	homes?: boolean;
+	/** What the others of the dead may do by themselves (#878), `help.ts`: how many more they may take, and how soon,
+	 * a second, one with somebody in reach bites. Without it they bite at once, as many as they reach */
+	companions?: {spare: number; rate: number};
 	/** Where the player has been lately, oldest first: the way round the houses for those left behind (#820) */
 	crumbs?: Point[];
 	isOver: boolean;
@@ -181,7 +188,14 @@ export const Rules = {
 	/** A wall or other cover this near is one to get down behind */
 	coverNear: 1.5,
 	/** Out in the open one stands and looks round for so long, seconds, before the day goes on */
-	lookout: 8
+	lookout: 8,
+	/** A vehicle that is driven is heard this far (#813): the car well before the scooter, both before steps. 估 */
+	carHeard: 30,
+	scooterHeard: 15,
+	/** Run into, one lies so long, seconds, clear of the side of the vehicle by so much, and is there so fast (#813). 估 */
+	knockedFor: 3,
+	knockClear: 0.6,
+	knockSpeed: 8
 };
 
 const Body = 0.3;
@@ -296,6 +310,7 @@ const loudness = (speed: number): number => speed < 0.3 ? 0 : speed < 1.1 ? 1.2 
 
 interface Threat extends Point {
 	speed: number;
+	engine?: number;
 }
 
 const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean => {
@@ -306,6 +321,11 @@ const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean =
 	// its mind is elsewhere until somebody is right by it
 	if (human.easy && human.mood !== 'flee') {
 		return far <= Tuning.firstBite.notice && world.canSee(human, threat);
+	}
+
+	// whoever hides already stays down and lets it pass
+	if (!isHiding && far <= (threat.engine ?? 0)) {
+		return true;
 	}
 
 	// one's own breath is loud in a hiding place
@@ -445,7 +465,7 @@ export const isPanting = (human: Human): boolean => (
 
 /** Still on the run, the legs giving out */
 export const isStaggering = (human: Human): boolean => (
-	human.mood === 'flee' && human.startle === 0 && !human.winded && human.ran > Tuning.winded.after - Tuning.winded.fade
+	human.mood === 'flee' && human.startle === 0 && !human.winded && !human.down && human.ran > Tuning.winded.after - Tuning.winded.fade
 );
 
 /** Metres a second on the run: the first dash eases into a jog, and near the end of the breath into a stagger */
@@ -525,6 +545,11 @@ function stepHuman(
 
 	human.winded = Math.max(0, (human.winded ?? 0) - seconds);
 
+	if (human.down) {
+		stepDown(human, world, seconds);
+		return;
+	}
+
 	if (human.think <= 0) {
 		human.think = ThinkEvery * (0.8 + random() * 0.4);
 
@@ -532,7 +557,7 @@ function stepHuman(
 			lookAway(human, world);
 		}
 
-		const seen = threats.filter(threat => distance(human, threat) <= Rules.sight * world.scale)
+		const seen = threats.filter(threat => distance(human, threat) <= Math.max(Rules.sight, threat.engine ?? 0) * world.scale)
 			.sort((a, b) => distance(human, a) - distance(human, b)).slice(0, 4)
 			.filter(threat => notices(human, threat, world));
 
@@ -656,6 +681,63 @@ function stepHuman(
 	}
 
 	human.phase = (human.phase + seconds * (human.walking ? (human.mood === 'flee' ? Rules.flee / 3 : Rules.stroll) / Stride : 0.25)) % 1;
+}
+
+/** Thrown aside, lies, and is up and running again (#813) */
+function stepDown(human: Human, world: InfectionWorld, seconds: number): void {
+	const {down} = human;
+	const far = distance(human, down.to);
+	const share = far > 0 ? Math.min(1, Rules.knockSpeed * world.scale * seconds / far) : 0;
+	human.x += (down.to.x - human.x) * share;
+	human.z += (down.to.z - human.z) * share;
+	human.walking = false;
+	human.safe = 0;
+	down.left -= seconds;
+
+	if (down.left <= 0) {
+		// it lay with the face to where the vehicle came by: off the other way
+		human.way = human.heading + Math.PI;
+		human.pace = Rules.flee;
+		human.think = 0;
+		human.down = undefined;
+	}
+}
+
+/**
+ * A vehicle runs into one of the living (#813): thrown clear to the side, so that nothing rolls over whoever lies there,
+ * and up again after a moment. Never a bite. False for one who is down already or in a hiding place
+ * @param halfWidth of the vehicle, metres
+ */
+export function knockDown(
+	game: Infection, human: Human, vehicle: Point & {heading: number}, halfWidth: number, world: InfectionWorld
+): boolean {
+	if (human.held || human.down) {
+		return false;
+	}
+
+	const {scale} = world;
+	const [ax, az] = [Math.cos(vehicle.heading), -Math.sin(vehicle.heading)];
+	const beside = (at: Point): number => ((at.x - vehicle.x) * ax + (at.z - vehicle.z) * az) / scale;
+	const off = beside(human);
+	const clear = halfWidth + Rules.knockClear;
+	// to the side it was hit on; with a wall there, to the other
+	const [to, side] = [Math.sign(off) || 1, -Math.sign(off) || -1].map(side => {
+		const far = (side * clear - off) * side > 0 ? (side * clear - off) * scale : 0;
+
+		return [world.push(human, human.x + ax * far, human.z + az * far, Body * scale), side] as const;
+	}).sort(([a, one], [b, two]) => beside(b) * two - beside(a) * one)[0];
+
+	scare(human);
+	human.startle = 0;
+	human.walking = false;
+	// whatever door one ran for is thought of again once up
+	human.refuge = null;
+	human.heading = Math.atan2(-ax * side, -az * side);
+	human.down = {left: Rules.knockedFor, to: {x: to.x, z: to.z}};
+	human.cried = true;
+	scream(game, human, scale);
+
+	return true;
 }
 
 /** One of the dead, down for `rising` seconds yet */
@@ -1039,6 +1121,12 @@ function stepTurned(
 	}
 }
 
+/** May one of the others, with somebody in reach, bite in this step (#878) */
+function helps(companions: Infection['companions'], seconds: number, random: () => number): boolean {
+	return !companions || companions.spare >= 1 &&
+		(companions.rate === Infinity || random() < 1 - Math.exp(-companions.rate * seconds));
+}
+
 /** One step of everybody. Those who were bitten in it */
 export function updateInfection(
 	game: Infection, me: Hunter | null, world: InfectionWorld, seconds: number, random: () => number = Math.random
@@ -1080,7 +1168,11 @@ export function updateInfection(
 			// the last bite is the player's (#855)
 			!(me && distance(me, human) < Tuning.game.packLeaveBite * scale && isSameStorey(me, human, scale)) && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 
-		if (caught) {
+		if (caught && helps(game.companions, seconds, random)) {
+			if (game.companions) {
+				game.companions.spare--;
+			}
+
 			one.wait = BitePause;
 			bitten.push(turnOver(game, caught, world, random));
 		}

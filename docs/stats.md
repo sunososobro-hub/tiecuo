@@ -49,6 +49,8 @@ SELECT label 步驟, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='step' GROUP BY label;
 ```
 
+其中 `mopup` 不是步驟，是時間長度：當殭屍收尾（同伴停手到全島感染）花多久，只記預設設定的局；上面查詢的 `平均秒` 就是平均收尾秒數。
+
 首頁沒按開始就離開或切走的人，停了多久（#871；一次造訪只記第一次，之後又回來按開始的也算在內；首頁出現前就走的看上面的步驟）：
 
 ```sql

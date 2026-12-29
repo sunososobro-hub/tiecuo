@@ -302,6 +302,7 @@
 	"tuning": {
 		"firstBite": {"ahead": 14, "walk": 0.5, "notice": 2, "startle": 1.2, "run": 2.2, "near": 8},
 		"winded": {"after": 14, "fade": 5, "bent": 3.5, "stagger": 0.9, "ease": 2},
+		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},

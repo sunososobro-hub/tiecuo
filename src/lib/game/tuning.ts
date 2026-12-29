@@ -195,6 +195,12 @@ const Ranges = {
 		flankFrom: [4, 0, 20],
 		flankSpeed: [5.5, 2, 7]
 	},
+	// how much the others of the dead help (#878): percent of the settings' slider, and how many of the last living they
+	// leave to the player. A game with other values is off the list
+	help: {
+		percent: [90, 0, 100],
+		leaveMe: [20, 0, 200]
+	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {
 		shade: [0, 0, 0.9],

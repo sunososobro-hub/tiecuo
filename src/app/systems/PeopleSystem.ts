@@ -85,7 +85,7 @@ import ThreatEdge from "../world/story/ThreatEdge";
 import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
-import InfectionGame from "../world/infection/InfectionGame";
+import InfectionGame, {InfectionPlace} from "../world/infection/InfectionGame";
 import type {HuntSight} from "../world/infection/HunterEye";
 import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
@@ -280,7 +280,11 @@ export default class PeopleSystem extends System {
 		const spots: HidingSpot[] = [];
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight, door} of tile.interiors) {
+			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
+				const home = {
+					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
+					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight
+				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
 
@@ -288,7 +292,7 @@ export default class PeopleSystem extends System {
 					const kind = SpotModels[model];
 
 					if (kind) {
-						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way});
+						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way, home});
 					}
 				}
 			}
@@ -412,7 +416,7 @@ export default class PeopleSystem extends System {
 	/** Where blood has just flown (three/blood.ts takes them) */
 	public readonly bleeding: Bleed[] = [];
 	/** What the hunter's eye shows (#811), for `three/footprints.ts` */
-	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: []};
+	public readonly hunting: HuntSight = {scale: 1, prints: [], scents: [], houses: [], shine: 0, isListening: false};
 
 	/** ?debug: hunger and wounds end nothing */
 	private immortal: boolean = false;
@@ -702,6 +706,11 @@ export default class PeopleSystem extends System {
 						const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, ride.scale);
 
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
+					},
+					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
+						const owned = this.systemManager.getSystem(RideSystem).driven;
+
+						return owned && {type: owned.vehicle.type, pose: owned.pose, spec: owned.spec};
 					},
 					bleeding: this.bleeding,
 					hunting: this.hunting,

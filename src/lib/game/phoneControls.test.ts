@@ -6,6 +6,8 @@ const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
 	// one of the dead at a shut door with a wall to climb (#810)
 	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search', 'jump'],
+	// the ears (#864): where there is no piece to search, they are beside the eye
+	ears: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'ear', 'jump'],
 	driving: ['wheel', 'leave', 'brake', 'gas'],
 	// one of the dead with somebody in reach of the tongue (#788), at a door with a wall to climb
 	tongue: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'search', 'jump']
@@ -49,6 +51,13 @@ it('a door in reach keeps the place beside the trigger for one of the dead at a 
 	const shown = ['fire', 'G', 'E'];
 	expect(shown.map(key => getOwnPlace(key, true))).toEqual(['fire', 'leave', null]);
 	expect(pickNear(shown.filter(key => !getOwnPlace(key, true)), ['E', 'J'])).toBe('E');
+});
+
+it('one of the dead has the eye and the ears by their own places', () => {
+	expect(['R', 'Y'].map(key => getOwnPlace(key, true))).toEqual(['eye', 'ear']);
+	expect(getOwnPlace('Y', false)).toBe(null);
+	// 翻找 stands where the ears would
+	expect(getOwnPlace('Y', true, true)).toBe(null);
 });
 
 it('a run is kept only when the thumb went far ahead', () => {

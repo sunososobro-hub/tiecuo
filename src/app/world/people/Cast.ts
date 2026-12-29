@@ -57,7 +57,7 @@ interface Role extends PartmoorRole {
 	jerk?: number;
 }
 
-export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | 'winded' | 'stagger' | null;
+export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | 'knocked' | 'winded' | 'stagger' | null;
 
 /** Metres of the face above the bone of the head, and its size on the body at rest */
 const Face = {up: 0.09, long: 0.15, around: 0.17, lift: 0.004};
@@ -66,7 +66,7 @@ const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: n
 	// out of breath (#860): hands on the knees; on the run only the upper half
 	winded: ['Winded', {}], stagger: ['Stagger', {legs: false}],
 	hide: ['Cower', {}], pant: ['Fear', {}], duck: ['CowerFlat', {}], kneel: ['CowerLow', {}], press: ['Press', {}], lie: ['Turn', {from: 0.29, to: 0.3}],
-	shield: ['Shield', {}], scoot: ['Scoot', {}]
+	shield: ['Shield', {}], scoot: ['Scoot', {}], knocked: ['Turn', {from: 0.05, to: 0.3}]
 };
 
 /** One of the dead under or behind a vehicle */

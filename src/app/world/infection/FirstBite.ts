@@ -127,7 +127,7 @@ export default class FirstBite {
 		for (const human of [...game.humans].sort((a, b) => far(a) - far(b))) {
 			const isStanding = isPanting(human);
 
-			if (human.held || !(isStanding || isStaggering(human)) || far(human) > PantReach * scale) {
+			if (human.held || human.down || !(isStanding || isStaggering(human)) || far(human) > PantReach * scale) {
 				this.puffs.delete(human);
 				continue;
 			}

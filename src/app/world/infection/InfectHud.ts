@@ -78,10 +78,10 @@ export default class InfectHud {
 	}
 
 	/** @param smell where the nearest of the living is: radians to the right of straight ahead, and metres; null for nobody */
-	public show(game: Infection, smell: {turn: number; far: number} | null, seconds: number): void {
+	public show(game: Infection, isReady: boolean, smell: {turn: number; far: number} | null, seconds: number): void {
 		document.documentElement.classList.add('is-infect');
 		this.sayLeft -= seconds;
-		this.top.hidden = false;
+		this.top.hidden = !isReady;
 		this.line.hidden = this.sayLeft <= 0 || game.isOver;
 		write(this.bitten, String(game.turned.length));
 		write(this.total, ` / ${game.total}`);

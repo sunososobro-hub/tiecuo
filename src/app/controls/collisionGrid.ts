@@ -50,6 +50,48 @@ function push<T>(map: Map<number, T[]>, key: number, item: T): void {
 	}
 }
 
+/** Of every chunk that starts at this corner and those after it: minX, minZ, maxX, maxZ. The corners of a mesh never change */
+const knownBoxes: WeakMap<ArrayLike<number> & object, Map<number, Float32Array>> = new WeakMap();
+
+/** The boxes around the chunks of these vertices. Worked out once: going through a whole town tile takes a phone 20 to 40 ms (#711) */
+export function getChunkBoxes(positions: ArrayLike<number> & object, start: number, end: number): Float32Array {
+	let known = knownBoxes.get(positions);
+
+	if (!known) {
+		knownBoxes.set(positions, known = new Map());
+	}
+
+	const count = Math.ceil(Math.max(0, Math.floor((end - start) / 3)) / ChunkTriangles);
+	const old = known.get(start);
+
+	if (old?.length === count * 4) {
+		return old;
+	}
+
+	const boxes = new Float32Array(count * 4);
+
+	for (let chunk = 0; chunk < count; chunk++) {
+		const from = (start + chunk * ChunkTriangles * 3) * 3;
+		const to = Math.min(from + ChunkTriangles * 9, end * 3);
+		let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+
+		for (let i = from; i < to; i += 3) {
+			const x = positions[i], z = positions[i + 2];
+
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (z < minZ) minZ = z;
+			if (z > maxZ) maxZ = z;
+		}
+
+		boxes.set([minX, minZ, maxX, maxZ], chunk * 4);
+	}
+
+	known.set(start, boxes);
+
+	return boxes;
+}
+
 export const toCell = (at: number): number => Math.floor(at / CellSize);
 
 export default class CollisionGrid {
@@ -161,21 +203,14 @@ export default class CollisionGrid {
 	}
 
 	/** The triangles of these vertices, three numbers each, a few at a time */
-	public addTrianglesLater(positions: ArrayLike<number>, start: number, end: number, owner?: number): void {
-		for (let from = start * 3; from + 9 <= end * 3; from += ChunkTriangles * 9) {
+	public addTrianglesLater(positions: ArrayLike<number> & object, start: number, end: number, owner?: number): void {
+		const boxes = getChunkBoxes(positions, start, end);
+
+		for (let box = 0; box < boxes.length; box += 4) {
+			const from = (start + box / 4 * ChunkTriangles * 3) * 3;
 			const to = Math.min(from + ChunkTriangles * 9, end * 3);
-			let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
 
-			for (let i = from; i < to; i += 3) {
-				const x = positions[i], z = positions[i + 2];
-
-				if (x < minX) minX = x;
-				if (x > maxX) maxX = x;
-				if (z < minZ) minZ = z;
-				if (z > maxZ) maxZ = z;
-			}
-
-			this.addLater(minX, minZ, maxX, maxZ, () => {
+			this.addLater(boxes[box], boxes[box + 1], boxes[box + 2], boxes[box + 3], () => {
 				for (let i = from; i + 9 <= to; i += 9) {
 					this.addTriangle(positions, i, owner);
 				}

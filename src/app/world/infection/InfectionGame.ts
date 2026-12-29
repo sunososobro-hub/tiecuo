@@ -5,7 +5,7 @@ import type Cast from "../people/Cast";
 import type WalkCollision from "~/app/controls/WalkCollision";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
-import {BitePause, createDead, Dead} from "../../../lib/game/dead";
+import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
 	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, populate, Rules, settle, Turned, updateInfection
@@ -43,7 +43,7 @@ const PlayerLook = 0;
 export default class InfectionGame {
 	private game: Infection = null;
 	private gather: number = 0;
-	private readonly me: Dead = createDead(0, 0, PlayerLook);
+	private readonly me: Dead = createDead(0, 0, PlayerLook, 0, {tint: SickTint});
 	private last: {x: number; z: number} = null;
 	private speed: number = 0;
 	private readonly voices = createDeadVoices();
@@ -115,7 +115,7 @@ export default class InfectionGame {
 			this.gather = 0;
 			// people are looked for ahead, not on the ground
 			controls.turnView(0, StartPitch - controls.walkPitch);
-			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人，按「咬」。他們跑得比你快，從背後來或堵在角落' :
+			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。他們跑得比你快，從背後來' :
 				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬。活人跑得比你快，從背後來或堵在角落', 12);
 		}
 
@@ -166,7 +166,8 @@ export default class InfectionGame {
 		dock.show('fire', game.isOver ? null : '咬', () => {}, false, this.hold);
 
 		const near = findNearest(game, {x, z});
-		this.hud.show(game, near && {
+		// how many there are is only known once everybody is there
+		this.hud.show(game, isReady, near && {
 			turn: Math.atan2(near.z - z, near.x - x) - controls.walkYaw, far: Math.hypot(near.x - x, near.z - z) / scale
 		}, seconds);
 	}

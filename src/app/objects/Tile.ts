@@ -76,6 +76,48 @@ function packVertices(vertices: Vertex[]): PackedVertices {
 	return packed;
 }
 
+/** One mesh of all these buildings. Null without any */
+function joinInteriors(parts: Vertex[][]): TileExtrudedMesh | null {
+	const count = parts.reduce((sum, vertices) => sum + vertices.length, 0);
+
+	if (count === 0) {
+		return null;
+	}
+
+	// Again for every house that opens while one walks (#617): each is only read once (#711)
+	const packed = parts.filter(vertices => vertices.length > 0).map(packVertices);
+	const join = <T extends Float32Array | Uint8Array | Uint32Array>(all: T, pick: (part: PackedVertices) => T): T => {
+		let at = 0;
+
+		for (const part of packed) {
+			all.set(pick(part), at);
+			at += pick(part).length;
+		}
+
+		return all;
+	};
+
+	return new TileExtrudedMesh({
+		positionBuffer: join(new Float32Array(count * 3), part => part.positionBuffer),
+		uvBuffer: join(new Float32Array(count * 2), part => part.uvBuffer),
+		normalBuffer: join(new Float32Array(count * 3), part => part.normalBuffer),
+		colorBuffer: join(new Uint8Array(count * 3), part => part.colorBuffer),
+		textureIdBuffer: join(new Uint8Array(count), part => part.textureIdBuffer),
+		localIdBuffer: join(new Uint32Array(count), part => part.localIdBuffer),
+		idBuffer: new Uint32Array(0),
+		noHomeBuffer: new Uint8Array(0),
+		offsetBuffer: new Uint32Array(0),
+		boundingBox: {
+			minX: Math.min(...packed.map(({min}) => min[0])),
+			minY: Math.min(...packed.map(({min}) => min[1])),
+			minZ: Math.min(...packed.map(({min}) => min[2])),
+			maxX: Math.max(...packed.map(({max}) => max[0])),
+			maxY: Math.max(...packed.map(({max}) => max[1])),
+			maxZ: Math.max(...packed.map(({max}) => max[2]))
+		}
+	});
+}
+
 export default class Tile extends Object3D {
 	private static counter = 0;
 
@@ -118,6 +160,7 @@ export default class Tile extends Object3D {
 	public readonly interiors: OpenedBuilding[] = [];
 	private readonly openedBuildings: Set<number> = new Set();
 	private isChangingInteriors: boolean = false;
+	private preparedInteriors: {parts: Vertex[][]; mesh: TileExtrudedMesh} | null = null;
 	/** What is left of the buildings that have a shop in them (#243), three vertices per triangle. Drawn with the interiors */
 	public readonly cutBuildings: Map<number, Vertex[]> = new Map();
 	/** The shops, for walking into them: nine numbers per triangle, in tile coordinates */
@@ -288,9 +331,15 @@ export default class Tile extends Object3D {
 		}
 	}
 
-	/** Ahead of `addInterior`, in another frame */
-	public prepareInterior({vertices}: OpenedBuilding): void {
+	/** Ahead of `addInterior`, in frames before that one: the new mesh of all that is open here, ready to be put in */
+	public *prepareInterior({vertices}: OpenedBuilding): Generator<void> {
 		packVertices(vertices);
+		yield;
+
+		const parts = [...this.interiors.map(i => i.vertices), vertices, ...this.cutBuildings.values()];
+
+		this.preparedInteriors = {parts, mesh: joinInteriors(parts)};
+		yield;
 	}
 
 	/** Swaps one solid building for its hollow self */
@@ -394,7 +443,9 @@ export default class Tile extends Object3D {
 		}
 
 		const parts = [...this.interiors.map(i => i.vertices), ...this.cutBuildings.values()];
-		const count = parts.reduce((sum, vertices) => sum + vertices.length, 0);
+		const prepared = this.preparedInteriors;
+
+		this.preparedInteriors = null;
 
 		if (this.interiorMesh) {
 			this.remove(this.interiorMesh);
@@ -402,42 +453,15 @@ export default class Tile extends Object3D {
 			this.interiorMesh = null;
 		}
 
-		if (count === 0) {
+		// something else may have changed since it was prepared
+		const isPrepared = prepared?.parts.length === parts.length && prepared.parts.every((part, i) => part === parts[i]);
+
+		this.interiorMesh = isPrepared ? prepared.mesh : joinInteriors(parts);
+
+		if (!this.interiorMesh) {
 			return;
 		}
 
-		// Again for every house that opens while one walks (#617): each is only read once (#711)
-		const packed = parts.filter(vertices => vertices.length > 0).map(packVertices);
-		const join = <T extends Float32Array | Uint8Array | Uint32Array>(all: T, pick: (part: PackedVertices) => T): T => {
-			let at = 0;
-
-			for (const part of packed) {
-				all.set(pick(part), at);
-				at += pick(part).length;
-			}
-
-			return all;
-		};
-
-		this.interiorMesh = new TileExtrudedMesh({
-			positionBuffer: join(new Float32Array(count * 3), part => part.positionBuffer),
-			uvBuffer: join(new Float32Array(count * 2), part => part.uvBuffer),
-			normalBuffer: join(new Float32Array(count * 3), part => part.normalBuffer),
-			colorBuffer: join(new Uint8Array(count * 3), part => part.colorBuffer),
-			textureIdBuffer: join(new Uint8Array(count), part => part.textureIdBuffer),
-			localIdBuffer: join(new Uint32Array(count), part => part.localIdBuffer),
-			idBuffer: new Uint32Array(0),
-			noHomeBuffer: new Uint8Array(0),
-			offsetBuffer: new Uint32Array(0),
-			boundingBox: {
-				minX: Math.min(...packed.map(({min}) => min[0])),
-				minY: Math.min(...packed.map(({min}) => min[1])),
-				minZ: Math.min(...packed.map(({min}) => min[2])),
-				maxX: Math.max(...packed.map(({max}) => max[0])),
-				maxY: Math.max(...packed.map(({max}) => max[1])),
-				maxZ: Math.max(...packed.map(({max}) => max[2]))
-			}
-		});
 		this.add(this.interiorMesh);
 		this.interiorMesh.updateMatrix();
 		this.interiorMesh.updateMatrixWorld();

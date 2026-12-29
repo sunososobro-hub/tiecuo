@@ -2190,6 +2190,11 @@ export default class PeopleSystem extends System {
 		instances.set(object, list);
 	}
 
+	/** The people's files have come */
+	public get isLoaded(): boolean {
+		return this.crowd !== null && this.crowd !== undefined;
+	}
+
 	public update(deltaTime: number): void {
 		// nothing of the game happens behind the home page, and which game it is, is chosen there
 		if (Menu.open) {
@@ -2217,6 +2222,11 @@ export default class PeopleSystem extends System {
 
 		if (visible && !this.loading) {
 			this.load();
+		}
+
+		// behind the cover with the progress bar no time passes and nobody comes for the player (#734)
+		if (Menu.isEntering) {
+			return;
 		}
 
 		if (!this.crowd) {

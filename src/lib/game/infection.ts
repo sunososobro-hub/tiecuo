@@ -1,7 +1,7 @@
 // The rules of playing the first of the dead (#728): the living flee and hide, the bitten turn and join the hunt.
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
 // 自己寫 infection：partmoor 沒有逃跑、躲藏、圍捕的零件；規則只有這個模式用
-import {BitePause, createDead, Dead, DeadTints, separate} from "./dead";
+import {BitePause, createDead, Dead, separate, SickTint} from "./dead";
 
 interface Point {
 	x: number;
@@ -385,7 +385,7 @@ function turnOver(game: Infection, human: Human, scale: number, random: () => nu
 	game.humans.splice(game.humans.indexOf(human), 1);
 	const turned: Turned = {
 		...createDead(human.x, human.z, human.look, human.heading, {
-			phase: random(), pace: 0.92 + random() * 0.16, tint: Math.floor(random() * DeadTints), drift: 0, runner: true
+			phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true
 		}),
 		walking: false, rising: Rules.rise, think: 0, detour: 0, pace: 1
 	};

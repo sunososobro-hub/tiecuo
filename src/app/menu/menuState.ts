@@ -3,7 +3,7 @@
 import {Who} from "../../lib/game/who";
 import {isDebugAddress} from "../../lib/game/debug";
 import {GameMode, StartPlaces} from "../../lib/game/mode";
-import {rollPlayer} from "../../lib/game/who";
+import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {getGameStorage} from "../debug";
 
@@ -66,6 +66,8 @@ class Menu {
 	public started: boolean = false;
 	/** Who was just chosen, for a game that has nothing saved yet */
 	public who: Who = null;
+	/** A game was just chosen and the cover with the progress bar is up, or about to be (#734, `entering.ts`) */
+	public isEntering: boolean = false;
 	/** What is being played; a link straight to the map is the zombie game */
 	public mode: GameMode = 'zombie';
 	private readonly loaded: Record<string, number> = {textures: 0, engine: 0, people: 0};
@@ -92,7 +94,7 @@ class Menu {
 
 		if (again) {
 			const mode = again.mode ?? 'zombie';
-			this.close({who: again.who ?? rollPlayer(), place: StartPlaces[mode], mode});
+			this.close({who: again.who ?? defaultPlayer(), place: StartPlaces[mode], mode});
 		}
 
 		this.started = !this.open;
@@ -138,6 +140,7 @@ class Menu {
 	public close(start: Start): void {
 		this.open = false;
 		this.started = true;
+		this.isEntering = true;
 		this.who = start.who ?? null;
 		this.mode = start.mode ?? 'zombie';
 		this.start = start;

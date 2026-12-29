@@ -5,6 +5,7 @@ import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import sitOnScooter from "./riderSeat";
 import {Hurt} from "~/lib/game/inspect";
+import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 
@@ -89,7 +90,7 @@ const SlopeReach = 0.4;
 /** Clothes tints of the dead (#406), multiplied into the vertex colours: muted, dirty, none the same twice in a group */
 const DeadTintColors: [number, number, number][] = [
 	[1, 1, 1], [0.55, 0.62, 0.85], [0.85, 0.55, 0.5], [0.55, 0.75, 0.55],
-	[0.9, 0.8, 0.5], [0.65, 0.55, 0.8], [0.5, 0.7, 0.75], [0.8, 0.65, 0.55]
+	[0.9, 0.8, 0.5], [0.65, 0.55, 0.8], [0.5, 0.7, 0.75], [0.8, 0.65, 0.55], SickColor
 ];
 
 /**

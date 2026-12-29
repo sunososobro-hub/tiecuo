@@ -30,6 +30,8 @@ const DoorRooms = [1.6, 0.9];
 const DoorShift = 0.45;
 /** So many corners of the tile are looked at in one step */
 const CornersAtOnce = 6144;
+/** And so many where each may be cut by the doorway */
+const VerticesAtOnce = 192;
 const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, color & 0xff];
 const TempleRidge = rgb(TempleRidgeColor);
 const Pillar = rgb(PillarColor);
@@ -320,6 +322,10 @@ export function *openBuildingInSteps(
 	const source: Vertex[] = [];
 
 	for (let i = start; i < start + size; i++) {
+		if (source.length % CornersAtOnce === CornersAtOnce - 1) {
+			yield;
+		}
+
 		source.push(readVertex(buffers, i));
 	}
 
@@ -517,6 +523,10 @@ export function *openBuildingInSteps(
 
 	// The outside as it was, with the doorway cut out
 	for (let i = 0; i + 3 <= source.length; i += 3) {
+		if (i % VerticesAtOnce === 0) {
+			yield;
+		}
+
 		const triangle = source.slice(i, i + 3);
 		const inDoorWall = isUpright(cross(triangle[0].position, triangle[1].position, triangle[2].position)) &&
 			triangle.every(v => Math.abs((v.position[0] - ax) * dz - (v.position[2] - az) * dx) < 0.08);
@@ -563,6 +573,8 @@ export function *openBuildingInSteps(
 	const wallColor = [222, 214, 196];
 
 	for (const edge of edges) {
+		yield;
+
 		const [x0, z0, x1, z1] = edge;
 		const [nx, nz] = inward(edge);
 		const onDoorLine = [[x0, z0], [x1, z1]].every(([x, z]) => Math.abs((x - ax) * dz - (z - az) * dx) < 0.08);

@@ -301,10 +301,10 @@ const Minimap: React.FC = () => {
 			context.strokeStyle = '#222';
 			context.lineWidth = 3;
 			context.beginPath();
-			context.moveTo(Size / 2, Size / 2 - 17);
-			context.lineTo(Size / 2 + 12, Size / 2 + 12);
-			context.lineTo(Size / 2, Size / 2 + 5);
-			context.lineTo(Size / 2 - 12, Size / 2 + 12);
+			context.moveTo(Size / 2, Size / 2 - 24);
+			context.lineTo(Size / 2 + 14, Size / 2 + 17);
+			context.lineTo(Size / 2, Size / 2 + 7);
+			context.lineTo(Size / 2 - 14, Size / 2 + 17);
 			context.closePath();
 			context.stroke();
 			context.fill();

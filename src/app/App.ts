@@ -39,6 +39,7 @@ import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
+import {step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 
@@ -99,6 +100,13 @@ class App {
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
 		ModelLibrary.connect();
+		// 「按下開局」 and the minutes played (#839)
+		Menu.listen(() => {
+			if (Menu.started) {
+				step('press');
+			}
+		});
+		watchPlaying(() => Menu.started && !Menu.open && !gameHud.isPaused);
 		// behind the home page everything is fetched, the people too
 		if (Menu.open) {
 			loadPeopleFiles((share: number) => Menu.report('people', share))
@@ -210,6 +218,10 @@ class App {
 		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
 			startRecord.reach('遊戲中');
 			startRecord.play(deltaTime);
+
+			if (this.systemManager.getSystem(ControlsSystem)?.walkState === 'walking' && !Menu.isEntering) {
+				step('in');
+			}
 			lossRecord.play(startRecord.seconds);
 		}
 

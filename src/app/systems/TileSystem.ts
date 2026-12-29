@@ -233,6 +233,22 @@ export default class TileSystem extends System {
 		this.updateTilesDistancesToCamera(camera);
 	}
 
+	/** Of the tiles wanted in the nine around (x, y), how far they are by `done`, 0 to 1; 0 before the one there is known */
+	public countAround(x: number, y: number, done: (tile: Tile) => number): number {
+		const isNear = (tx: number, ty: number): boolean => Math.abs(tx - x) <= 1 && Math.abs(ty - y) <= 1;
+		let wanted = this.queue.filter(({position}) => isNear(position.x, position.y)).length;
+		let ready = 0;
+
+		for (const tile of this.tiles.values()) {
+			if (isNear(tile.x, tile.y)) {
+				wanted++;
+				ready += done(tile);
+			}
+		}
+
+		return this.getTile(x, y) ? ready / wanted : 0;
+	}
+
 	public getNextTileToLoad(): QueueItem {
 		return this.queue.shift();
 	}

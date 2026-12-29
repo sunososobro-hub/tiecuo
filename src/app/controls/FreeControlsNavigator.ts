@@ -171,6 +171,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private floorLift: number = 0;
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
+	/** Share of the usual speed on foot: the dead are slow (#728) */
+	public pace: number = 1;
 	/** 0 at the hip, 1 along the sights: the view is nearer, turning and walking are slower */
 	public aim: number = 0;
 	private isAimSwitched: boolean = false;
@@ -1291,7 +1293,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			getWalkSpeed(forwardInput, rightInput, (isFast || this.isStickRunning()) && this.aim < 0.5, this.isCrouching()) * getAimWalk(this.aim) :
+			getWalkSpeed(forwardInput, rightInput, (isFast || this.isStickRunning()) && this.aim < 0.5, this.isCrouching()) * getAimWalk(this.aim) * this.pace :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);

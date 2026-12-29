@@ -75,6 +75,11 @@ const RunSpread = 0.5;
 /** How many clothes tints the dead are handed out in (#406) */
 export const DeadTints = 8;
 
+/** And one more, green all over: where the living run beside them, the dead are told apart from afar (#728) */
+export const SickTint = DeadTints;
+/** What that multiplies the colours by, linear */
+export const SickColor: [number, number, number] = [0.42, 0.68, 0.34];
+
 export interface DeadVariety {
 	phase?: number;
 	pace?: number;

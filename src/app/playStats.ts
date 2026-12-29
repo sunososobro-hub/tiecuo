@@ -2,7 +2,9 @@
 // and nothing happens until `attach` has handed it partmoor's counter (partmoorBootstrap.ts)
 
 /** The places a visit goes through; functions/api/ev.js accepts these names and no others */
-export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again'] as const;
+export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again',
+	// what came before 'broken' (#786): counted with it, never where a visit was left
+	'lost-load', 'lost-play', 'lost-away', 'fail-gpu', 'fail-slow', 'fail-other'] as const;
 export type Step = typeof Steps[number];
 
 export interface Counter {
@@ -30,6 +32,28 @@ export function step(name: Step): void {
 	reached.add(name);
 	counter.event('step', name, Math.round(performance.now()));
 	counter.flush();
+}
+
+/** Why the picture is about to stop (#786). Not sent by itself: it goes out with the `step('broken')` that follows, which so stays the last one */
+export function noteBroken(kind: Extract<Step, `lost-${string}` | `fail-${string}`>): void {
+	if (!counter || reached.has(kind)) {
+		return;
+	}
+
+	reached.add(kind);
+	counter.event('step', kind, Math.round(performance.now()));
+}
+
+/** The graphics card was taken away: behind another page, in the game, or on the way there */
+export function noteLost(hidden: boolean): void {
+	noteBroken(hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load');
+}
+
+/** The game could not go on for another reason */
+export function noteFailed(error: unknown): void {
+	const text = String((error as any)?.message ?? error);
+
+	noteBroken(text === 'it does not start' ? 'fail-slow' : /webgl|webgpu|context|adapter|device/i.test(text) ? 'fail-gpu' : 'fail-other');
 }
 
 /** `isOn` says whether the game is going on in front of the player: only that time is play time */

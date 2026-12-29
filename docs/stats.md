@@ -33,6 +33,15 @@ FROM pm_last l JOIN pm_visit v ON v.game=l.game AND v.id=l.id
 WHERE l.game='tiecuo' AND v.dev=0 GROUP BY 1 ORDER BY 1;
 ```
 
+「畫面斷掉」不等於玩到一半斷掉：進場前起不來也算（手機自動改省電模式重載的那次也算一次）。分哪一種（#786；這版之前的沒有）：
+
+```sql
+SELECT label 種類, dev, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
+FROM pm_event WHERE game='tiecuo' AND name='step' AND (label LIKE 'lost-%' OR label LIKE 'fail-%') GROUP BY 1,2 ORDER BY 2,3 DESC;
+```
+
+`lost-play` 玩到一半繪圖裝置沒了、`lost-load` 進場前沒了、`lost-away` 頁面在背景時沒了；`fail-gpu` 拿不到繪圖功能、`fail-slow` 等太久起不來、`fail-other` 其他（看錯誤訊息裡的字分的，只是粗分）。只有 `broken`、沒有這些的：舊版，或「連續幾次都沒能進到遊戲」那一頁。
+
 每一步有多少次造訪走到過，`平均秒` 是開頁後多久走到：
 
 ```sql

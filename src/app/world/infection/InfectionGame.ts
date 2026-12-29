@@ -26,6 +26,7 @@ import {
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
+import {radarLiving, setRadar, tally} from "../../../lib/game/radar";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
 /** What the game asks of the map around it, handed in by PeopleSystem */
@@ -81,7 +82,7 @@ export default class InfectionGame {
 	private last: {x: number; z: number} = null;
 	private speed: number = 0;
 	private readonly voices = createDeadVoices();
-	private readonly hud = new InfectHud(() => this.restart(), () => location.reload(), () => this.map.toggle());
+	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
 	private readonly map = new IslandMap(() => this.restart());
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
@@ -181,8 +182,8 @@ export default class InfectionGame {
 		this.near = new Near(this.game, this.island, this.looks);
 		// people are looked for ahead, not on the ground
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
-		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把全島 4,315 人都感染。靠近按「咬」，關著的門可撞開，靠牆按住「爬」' :
-			'把全島 4,315 人都感染。左鍵咬、撞門和破窗、按住 G 爬牆、E 上車、M 大地圖', 12);
+		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，關著的門可撞開，靠牆按住「爬」' :
+			'把島上的 2,000 人都感染。左鍵咬、撞門和破窗、按住 G 爬牆、E 上車、M 大地圖', 12);
 	}
 
 	private save(): void {
@@ -270,6 +271,7 @@ export default class InfectionGame {
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			setRadar(null);
 			this.moves.hide();
 			this.unstuck.hide();
 			this.map.close();
@@ -393,11 +395,15 @@ export default class InfectionGame {
 		dock.show('fire', game.isOver || isRiding ? null : label, () => {}, false, this.hold);
 
 		const nose = this.smell(x, z);
-		const left = countLive(island) + game.humans.length;
-		this.hud.show(game, left, nose && {
+		const count = tally(island, game);
+		this.hud.show(game, count, nose && {
 			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
 		}, this.result, seconds);
-		this.map.draw(island, game, {x, z}, left);
+		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
+
+		if (this.map.isOpen) {
+			this.map.draw(this.near.count(), {x, z}, count);
+		}
 	}
 
 	/** A door was hit or gave way (#810): whoever is inside hears it and runs */
@@ -409,6 +415,8 @@ export default class InfectionGame {
 			this.hud.say('門撞開了！', 2);
 		}
 	}
+
+	private readonly openMap = (): void => this.map.toggle();
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {
 		const {controls, bleeding, getHeight} = this.place;
@@ -514,6 +522,7 @@ export default class InfectionGame {
 		this.hiders.hide();
 		this.eye.hide();
 		this.hud.hide();
+		setRadar(null);
 		this.map.close();
 		getActionDock().hide('fire');
 	}

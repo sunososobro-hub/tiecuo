@@ -4,6 +4,7 @@ import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import {isOnFloor, OpenedBuilding} from "../world/interiors/openBuilding";
 import loadFurniture, {FurniturePart} from "../world/interiors/loadFurniture";
+import {extraOf, frameName, Frames, hasLid, splitByLid} from "../world/interiors/openingFrames";
 import MathUtils from "~/lib/math/MathUtils";
 import {spotKey} from "~/lib/game/hiding";
 import ControlsSystem from "./ControlsSystem";
@@ -29,13 +30,15 @@ export default class FurnitureSystem extends System {
 			const parts: FurniturePart[] = await loadFurniture(model);
 			const scene = this.systemManager.getSystem(SceneSystem);
 
-			this.objects.set(model, parts.map(({buffers, picture}, i) => {
-				const object = new GenericInstancedObject(buffers);
-				object.picture = picture;
-				scene.addInstancedObject(`furniture_${model}_${i}`, object);
+			for (const [name, own] of splitByLid(model, parts)) {
+				this.objects.set(name, own.map(({buffers, picture}, i) => {
+					const object = new GenericInstancedObject(buffers);
+					object.picture = picture;
+					scene.addInstancedObject(`furniture_${name}_${i}`, object);
 
-				return object;
-			}));
+					return object;
+				}));
+			}
 		} catch (e) {
 			console.warn(`No ${model}: the model library is not available`, e);
 		}
@@ -54,8 +57,8 @@ export default class FurnitureSystem extends System {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const originX = Math.round(camera.position.x);
 		const originZ = Math.round(camera.position.z);
-		// somebody inside makes a piece tremble (#773)
-		const {shaking} = this.systemManager.getSystem(ControlsSystem);
+		// somebody inside makes a piece tremble (#773), a searched one stands open (#815)
+		const {shaking, opened} = this.systemManager.getSystem(ControlsSystem);
 		const instances: Map<string, number[]> = new Map();
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
@@ -63,22 +66,40 @@ export default class FurnitureSystem extends System {
 				for (const {model, x, z, heading} of furniture) {
 					const worldX = x + tile.position.x, worldZ = z + tile.position.z;
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(worldX, worldZ).lat);
-					const list = instances.get(model) ?? [];
+					const extra = extraOf.get(model);
+					const names = extra ? [model, extra] : [model];
 
-					instances.set(model, list);
+					for (const name of names) {
+						instances.set(name, instances.get(name) ?? []);
+					}
 
 					if (Math.hypot(worldX - originX, worldZ - originZ) > this.reach * scale) {
 						continue;
 					}
 
-					list.push(worldX - originX, floorHeight, worldZ - originZ, scale,
-						shaking.size > 0 ? heading + (shaking.get(spotKey({x: worldX, z: worldZ})) ?? 0) : heading);
+					const key = shaking.size > 0 || opened.size > 0 ? spotKey({x: worldX, z: worldZ}) : null;
+					const open = opened.get(key);
+					const place = [
+						worldX - originX, floorHeight, worldZ - originZ, scale, heading + (shaking.get(key) ?? 0)
+					];
+
+					for (const name of names) {
+						instances.get(name).push(...place);
+
+						if (hasLid(name)) {
+							const frame = frameName(name, Math.round((open?.share ?? 0) * Frames), open?.side ?? 1);
+
+							instances.set(frame, instances.get(frame) ?? []);
+							instances.get(frame).push(...place);
+						}
+					}
 				}
 			}
 		}
 
 		for (const model of instances.keys()) {
-			if (!this.objects.has(model)) {
+			// the steps of opening come with their model
+			if (!model.includes('@') && !this.objects.has(model)) {
 				this.load(model);
 			}
 		}

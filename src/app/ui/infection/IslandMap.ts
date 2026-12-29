@@ -1,7 +1,6 @@
 // The big map of 綠島 while playing the first of the dead (#768): where people are still alive, and the way the dead have gone.
 // 自己寫 island map：Minimap 只畫身邊 180 公尺
-import {Infection} from "../../../lib/game/infection";
-import {Island, IslandState} from "../../../lib/game/island";
+import {Island} from "../../../lib/game/island";
 import MathUtils from "~/lib/math/MathUtils";
 
 /** Canvas pixels for a square of `Island.land` */
@@ -13,7 +12,7 @@ const Style = `
 box-sizing:border-box;padding:max(10px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px));background:rgba(9,20,28,.94);color:#f3ead8;font:600 15px/1.6 system-ui,sans-serif;touch-action:manipulation}
 .infect-island canvas{max-width:min(92vw,620px);max-height:92vh;max-height:92dvh;object-fit:contain}
 .infect-island div{display:flex;flex-direction:column;align-items:center;gap:10px}
-.infect-island i{display:inline-block;width:12px;height:12px;margin-right:6px}
+.infect-island i{display:inline-block;box-sizing:border-box;width:13px;height:13px;margin-right:6px;border-radius:50%}
 .infect-island button{min-height:48px;min-width:150px;border-radius:12px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 16px system-ui,sans-serif}
 .infect-island[hidden]{display:none}
 `;
@@ -21,7 +20,8 @@ box-sizing:border-box;padding:max(10px,env(safe-area-inset-top,0px)) 10px max(10
 export default class IslandMap {
 	private root: HTMLElement = null;
 	private canvas: HTMLCanvasElement = null;
-	private left: HTMLElement = null;
+	private living: HTMLElement = null;
+	private kin: HTMLElement = null;
 	private readonly ground: HTMLCanvasElement = document.createElement('canvas');
 	private again: HTMLButtonElement = null;
 
@@ -45,9 +45,9 @@ export default class IslandMap {
 		this.canvas.width = this.ground.width = Island.land[0].length * Dot;
 		this.canvas.height = this.ground.height = Island.land.length * Dot;
 		const side = document.createElement('div');
-		this.left = document.createElement('b');
 		const legend = document.createElement('span');
-		legend.innerHTML = '<i style="background:#5ee07a"></i>活人　<i style="background:#ff4b3a"></i>殭屍　<i style="background:#ffd23a"></i>你';
+		legend.innerHTML = '<i style="background:#5ee07a"></i>活人 <b></b>　<i style="background:#ff4b3a;border:2px solid #000;outline:1px solid #f3ead8"></i>同伴 <b></b>　<i style="background:#ffd23a"></i>你';
+		[this.living, this.kin] = Array.from(legend.querySelectorAll('b'));
 		const close = document.createElement('button');
 		close.textContent = '回遊戲';
 		close.addEventListener('click', () => this.close());
@@ -60,7 +60,7 @@ export default class IslandMap {
 				this.onRestart();
 			}
 		});
-		side.append(this.left, legend, close, this.again);
+		side.append(legend, close, this.again);
 		this.root.append(this.canvas, side);
 		document.body.append(this.root);
 
@@ -89,6 +89,10 @@ export default class IslandMap {
 		document.exitPointerLock?.();
 	}
 
+	public get isOpen(): boolean {
+		return Boolean(this.root) && !this.root.hidden;
+	}
+
 	public close(): void {
 		if (this.root) {
 			this.root.hidden = true;
@@ -103,8 +107,24 @@ export default class IslandMap {
 		];
 	}
 
-	public draw(island: IslandState, game: Infection, me: {x: number; z: number}, left: number): void {
-		if (!this.root || this.root.hidden) {
+	private dot(x: number, y: number, radius: number, color: string, isDead: boolean): void {
+		const draw = this.canvas.getContext('2d');
+		draw.fillStyle = color;
+		draw.beginPath();
+		draw.arc(x, y, radius, 0, Math.PI * 2);
+		draw.fill();
+
+		// the dead are ringed in dark, for eyes that cannot tell red from green
+		if (isDead) {
+			draw.strokeStyle = '#000';
+			draw.lineWidth = 2.5;
+			draw.stroke();
+		}
+	}
+
+	/** `cells`: the living and the dead of each, `count`: of all of them */
+	public draw(cells: {live: number[]; dead: number[]}, me: {x: number; z: number}, count: {live: number; dead: number}): void {
+		if (!this.isOpen) {
 			return;
 		}
 
@@ -114,19 +134,19 @@ export default class IslandMap {
 		draw.drawImage(this.ground, 0, 0);
 
 		Island.cells.forEach(([c, r], i) => {
-			const [live, dead] = [island.live[i], island.dead[i]];
+			const [live, dead] = [cells.live[i], cells.dead[i]];
 			const [x, y] = [(c + 0.5) * size, (r + 0.5) * size];
-
-			if (dead > 0) {
-				draw.fillStyle = `rgba(255,75,58,${Math.min(0.75, 0.25 + dead / 60)})`;
-				draw.fillRect(c * size, r * size, size, size);
-			}
+			// with both in one cell they stand side by side and stay small
+			const isShared = live > 0 && dead > 0;
+			const shift = isShared ? size / 4 : 0;
+			const radius = (n: number): number => Math.min(isShared ? size / 4 : size / 2, 3 + Math.sqrt(n));
 
 			if (live > 0) {
-				draw.fillStyle = '#5ee07a';
-				draw.beginPath();
-				draw.arc(x, y, Math.min(size / 2, 3 + Math.sqrt(live)), 0, Math.PI * 2);
-				draw.fill();
+				this.dot(x - shift, y, radius(live), '#5ee07a', false);
+			}
+
+			if (dead > 0) {
+				this.dot(x + shift, y, radius(dead), '#ff4b3a', true);
 			}
 		});
 
@@ -139,10 +159,12 @@ export default class IslandMap {
 		draw.stroke();
 		draw.fill();
 
-		const text = `剩 ${left.toLocaleString('en-US')} 人`;
+		for (const [to, n] of [[this.living, count.live], [this.kin, count.dead]] as const) {
+			const text = n.toLocaleString('en-US');
 
-		if (this.left.textContent !== text) {
-			this.left.textContent = text;
+			if (to.textContent !== text) {
+				to.textContent = text;
+			}
 		}
 	}
 }

@@ -17,10 +17,10 @@ const env = {BOARD: {prepare: statement, batch: async list => list.forEach(s => 
 config.perMinute = 1000;
 
 const post = async (body) => {
-	const r = await onRequest({env, request: new Request('https://t.test/api/board', {method: 'POST', body: JSON.stringify({game: 'tiecuo-infect', ...body})})});
+	const r = await onRequest({env, request: new Request('https://t.test/api/board', {method: 'POST', body: JSON.stringify({game: 'tiecuo-infect-2000', ...body})})});
 	return {status: r.status, ...await r.json()};
 };
-const list = async () => (await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-infect')})).json();
+const list = async () => (await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-infect-2000')})).json();
 const player = n => String(n).repeat(32);
 /** A round begun so many seconds ago */
 const begun = async (ago) => {
@@ -32,8 +32,8 @@ const send = (run, n, infected, seconds, more = {}) => post({do: 'score', run, p
 
 assert.deepEqual(await list(), {top: [], total: 0});
 assert.equal((await send(await begun(10), 1, 50, 600)).status, 409, 'less time has passed than it says');
-assert.equal((await send(await begun(1e4), 1, 4316, 600)).status, 400, 'more than the island holds');
-assert.equal((await send(await begun(1e4), 1, 4315, 60)).status, 400, 'faster than it can be');
+assert.equal((await send(await begun(1e4), 1, 2001, 600)).status, 400, 'more than the island holds');
+assert.equal((await send(await begun(1e4), 1, 2000, 60)).status, 400, 'faster than it can be');
 const once = await begun(1e4);
 assert.equal((await send(once, 1, 100, 600)).rank, 1);
 assert.equal((await send(once, 1, 200, 600)).status, 409, 'sent twice');
@@ -42,10 +42,10 @@ assert.equal((await send(await begun(1e4), 3, 100, 500)).rank, 2, 'a tie: the ea
 // taken up again days later
 const saved = await begun(3 * 86400);
 assert.equal((await send(saved, 4, 10, 100, {keep: true})).status, 200);
-assert.equal((await send(saved, 5, 4000, 900, {keep: true})).status, 409, 'the round is of one player');
+assert.equal((await send(saved, 5, 1800, 900, {keep: true})).status, 409, 'the round is of one player');
 assert.equal((await send(saved, 4, 900, 800)).rank, 1);
 assert.equal((await list()).total, 4, 'one line a device');
 assert.equal((await post({do: 'name', player: player(4), name: '<img src=x>'})).me.name, '<img src=x', 'kept as text, cut at 10');
 assert.equal((await post({do: 'name', player: player(4), name: 'fuck'})).status, 400);
-assert.equal((await onRequest({env: {}, request: new Request('https://t.test/api/board?game=tiecuo-infect')})).status, 503, 'no database');
+assert.equal((await onRequest({env: {}, request: new Request('https://t.test/api/board?game=tiecuo-infect-2000')})).status, 503, 'no database');
 console.log('board server: ok');

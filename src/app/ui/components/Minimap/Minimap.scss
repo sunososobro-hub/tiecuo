@@ -64,3 +64,22 @@
 		height: 184px;
 	}
 }
+
+// Playing the first of the dead (#807): at the upper left, clear of the stick, the bite and the row of numbers. Said twice over
+// so that none of the places above wins
+:global(body) .minimap.hunt.hunt {
+	top: calc(env(safe-area-inset-top, 0px) + 88px);
+	left: calc(env(safe-area-inset-left, 0px) + 10px);
+	right: auto;
+	bottom: auto;
+	width: 124px;
+	height: 124px;
+	touch-action: manipulation;
+}
+
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	:global(body) .minimap.hunt.hunt {
+		width: 184px;
+		height: 184px;
+	}
+}

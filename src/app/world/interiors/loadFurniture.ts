@@ -12,13 +12,19 @@ import Vec3 from "~/lib/math/Vec3";
 
 const Shelf = 'styles/modern/realistic/';
 /** What is not on that shelf's index */
-const Elsewhere: Record<string, string> = {altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb'};
+const Elsewhere: Record<string, string> = {
+	altar_table: 'styles/taiwan/realistic/furniture/altar_table.glb',
+	bed_skirt: 'styles/modern/realistic/furniture/cabin/bed_skirt_mid.glb'
+};
 /** A picture repeating over a surface cannot be drawn by the instance shader: its middle color is used */
 const PlainSize = 4;
 
 export interface FurniturePart {
 	buffers: ModelSourceBuffers;
 	picture: ImageBitmap;
+	/** Of the node it hangs on, and where that sits: for what opens (#815) */
+	node?: string;
+	pivot?: number[];
 }
 
 let index: Promise<Record<string, {file: string}>> = null;
@@ -75,7 +81,7 @@ export default async function loadFurniture(model: string): Promise<FurniturePar
 	const color = geometry.color.map(toSRGB);
 	const boundingBox = new AABB3D(new Vec3(-2, 0, -2), new Vec3(2, 3, 2));
 
-	return Promise.all(geometry.parts.map(async ({start, count, image, imageURI}: GLBPart) => {
+	return Promise.all(geometry.parts.map(async ({start, count, image, imageURI, node, pivot}: GLBPart) => {
 		const indices = geometry.indices.slice(start, start + count);
 		let picture = await white;
 		let uv = geometry.uv;
@@ -105,6 +111,6 @@ export default async function loadFurniture(model: string): Promise<FurniturePar
 			}
 		}
 
-		return {buffers: {position: geometry.position, normal: geometry.normal, uv, color, indices, boundingBox}, picture};
+		return {buffers: {position: geometry.position, normal: geometry.normal, uv, color, indices, boundingBox}, picture, node, pivot};
 	}));
 }

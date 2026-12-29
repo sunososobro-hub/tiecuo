@@ -222,6 +222,7 @@
 		"indoorWall": "base/textures/surface/plaster_1024_c.webp",
 		"indoorWood": "base/textures/surface/wood_strips_1024_c.webp",
 		"indoorTile": "base/textures/surface/floor_tile_1024_c.webp",
+		"tex_damask_red": "styles/modern/realistic/tex/damask_red_c.jpg",
 		"tex_teak": "styles/modern/realistic/tex/teak_c.jpg",
 		"tex_mahogany": "styles/modern/realistic/tex/mahogany_c.jpg",
 		"tex_linen": "styles/modern/realistic/tex/linen_c.jpg",

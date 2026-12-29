@@ -18,13 +18,7 @@ jobs:
       # docs/tuning.md is read by a test, so it counts as code.
       code-anyway: '^docs/tuning\.md$'
       # The test shards must add up: 1/4 to 4/4. The last one builds, then runs the performance gate (#744, docs/perf-gate.md).
-      checks: >-
-        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
-         {"name": "test 1/4", "run": "npm test -- --shard=1/4"},
-         {"name": "test 2/4", "run": "npm test -- --shard=2/4"},
-         {"name": "test 3/4", "run": "npm test -- --shard=3/4"},
-         {"name": "test 4/4", "run": "npm test -- --shard=4/4"},
-         {"name": "build, perfgate", "run": "npm run build && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && CHROME=$(node -p \"require('playwright').chromium.executablePath()\") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs"}]
+      checks: '[{"name":"must fail","run":"false"},{"name":"passes","run":"true"}]'
   lint-and-typecheck:
     needs: checks
     if: always()

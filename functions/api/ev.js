@@ -4,15 +4,40 @@
 // How to read the numbers: docs/stats.md, docs/funnel.md
 import {collect} from '../_lib/partmoor-stats.js';
 import {keepPath} from '../_lib/visit-path.js';
-import {Steps} from '../../src/app/playStats';
+import {Buttons, Steps} from '../../src/app/playStats';
+
+const buttons = new Set(Buttons);
+// partmoor keeps so many names for an event a day and lumps the rest together
+const labels = Math.max(50, Buttons.length);
+
+// partmoor checks the names of events, not of buttons (#909): made-up ones are taken out before it sees them
+async function knownOnly(request) {
+	const raw = await request.text();
+	let text = raw;
+
+	try {
+		const body = JSON.parse(raw);
+
+		if (Array.isArray(body?.ev)) {
+			body.ev = body.ev.filter(one => !Array.isArray(one) || one[0] !== 'btn' || buttons.has(one[1]));
+			text = JSON.stringify(body);
+		}
+	} catch {
+		// not JSON: partmoor drops it
+	}
+
+	return {method: request.method, headers: request.headers, cf: request.cf, text: async () => text};
+}
 
 const games = ['tiecuo'];
 
 export async function onRequest({request, env}) {
 	// the copy is taken first: a body can be read only once
+	const path = keepPath(request.clone(), env.BOARD, games);
 	const [, answer] = await Promise.all([
-		keepPath(request.clone(), env.BOARD, games),
-		collect(request, env.BOARD, {games, events: ['step', 'stay', 'fail', 'recovered'], steps: [...Steps]})
+		path,
+		knownOnly(request).then(known => collect(known, env.BOARD,
+			{games, events: ['step', 'stay', 'fail', 'recovered', 'btn'], steps: [...Steps], labels}))
 	]);
 
 	return answer;

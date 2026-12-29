@@ -1,8 +1,10 @@
 // The big map of 綠島 while playing the first of the dead (#768): where people are still alive, and the way the dead have gone.
 // 自己寫 island map：Minimap 只畫身邊 180 公尺
 import {Island} from "../../../lib/game/island";
+import {placeOfTap, shareOfTap} from "../../../lib/game/airDrop";
 import MathUtils from "~/lib/math/MathUtils";
 import {covers} from "~/app/framePace";
+import {pressed} from '~/app/playStats';
 
 /** Canvas pixels for a square of `Island.land` */
 const Dot = 4;
@@ -11,7 +13,7 @@ const Step = 40;
 const Style = `
 .infect-island{position:fixed;z-index:44;inset:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:12px;
 box-sizing:border-box;padding:max(10px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px));background:rgba(9,20,28,.94);color:#f3ead8;font:600 15px/1.6 system-ui,sans-serif;touch-action:manipulation}
-.infect-island canvas{max-width:min(92vw,620px);max-height:92vh;max-height:92dvh;object-fit:contain}
+.infect-island canvas{max-width:min(92vw,620px);max-height:92vh;max-height:92dvh;object-fit:contain;cursor:crosshair;-webkit-tap-highlight-color:transparent}
 .infect-island div{display:flex;flex-direction:column;align-items:center;gap:10px}
 .infect-island i{display:inline-block;box-sizing:border-box;width:13px;height:13px;margin-right:6px;border-radius:50%}
 .infect-island button{min-height:48px;min-width:150px;border-radius:12px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 16px system-ui,sans-serif}
@@ -26,9 +28,10 @@ export default class IslandMap {
 	private readonly ground: HTMLCanvasElement = document.createElement('canvas');
 	private again: HTMLButtonElement = null;
 
-	public constructor(private readonly onRestart: () => void) {
+	public constructor(private readonly onRestart: () => void, private readonly onDrop: (lat: number, lon: number) => void) {
 		window.addEventListener('keydown', e => {
 			if (e.code === 'KeyM' && !e.repeat && document.documentElement.classList.contains('is-infect')) {
+				pressed('minimap');
 				this.toggle();
 			}
 		});
@@ -45,14 +48,26 @@ export default class IslandMap {
 		this.canvas = document.createElement('canvas');
 		this.canvas.width = this.ground.width = Island.land[0].length * Dot;
 		this.canvas.height = this.ground.height = Island.land.length * Dot;
+		// a tap on the island drops the player there from the air (#904)
+		this.canvas.addEventListener('click', e => {
+			const share = shareOfTap(e.clientX, e.clientY, this.canvas.getBoundingClientRect(), this.canvas.width, this.canvas.height);
+			const place = placeOfTap(...share);
+
+			if (place) {
+				this.close();
+				this.onDrop(place.lat, place.lon);
+			}
+		});
 		const side = document.createElement('div');
 		const legend = document.createElement('span');
-		legend.innerHTML = '<i style="background:#5ee07a"></i>活人 <b></b>　<i style="background:#ff4b3a;border:2px solid #000;outline:1px solid #f3ead8"></i>同伴 <b></b>　<i style="background:#ffd23a"></i>你';
+		legend.innerHTML = '點地圖空降<br><i style="background:#5ee07a"></i>活人 <b></b>　<i style="background:#ff4b3a;border:2px solid #000;outline:1px solid #f3ead8"></i>同伴 <b></b>　<i style="background:#ffd23a"></i>你';
 		[this.living, this.kin] = Array.from(legend.querySelectorAll('b'));
 		const close = document.createElement('button');
 		close.textContent = '回遊戲';
+		close.dataset.stat = 'island-close';
 		close.addEventListener('click', () => this.close());
 		this.again = document.createElement('button');
+		this.again.dataset.stat = 'island-restart';
 		// a second tap says yes
 		this.again.addEventListener('click', () => {
 			if (this.again.textContent === '重新開始') {

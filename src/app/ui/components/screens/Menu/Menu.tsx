@@ -197,11 +197,11 @@ const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 				</div>
 			</>}
 			<div className={classes.actions}>
-				<button className={classes.pick} onClick={(): void => onChoose(who)}>
+				<button data-stat='choose-ok' className={classes.pick} onClick={(): void => onChoose(who)}>
 					▶&#xFE0E; {FullPeople ? `就是${who.sex === 'male' ? '他' : '她'}了` : '就穿這樣'}
 				</button>
-				<button onClick={(): void => setWho(roll())}>重骰</button>
-				<button onClick={onBack}>返回</button>
+				<button data-stat='choose-reroll' onClick={(): void => setWho(roll())}>重骰</button>
+				<button data-stat='choose-back' onClick={onBack}>返回</button>
 			</div>
 		</div>
 	</div>;
@@ -386,18 +386,18 @@ const MenuScreen: React.FC = () => {
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
-				<button className={classes.main} onClick={(): void => {
+				<button data-stat='home-infect' className={classes.main} onClick={(): void => {
 					sideways.start();
 					play('infect');
 				}}>當殭屍<small>▶&#xFE0E; 點這裡開始</small></button>
 				<div className={classes.words}>
-					{Menu.started && <button className={classes.word} onClick={(): void => {
+					{Menu.started && <button data-stat='home-resume' className={classes.word} onClick={(): void => {
 						sideways.start();
 						Menu.back();
 					}}>繼續</button>}
 					{MoreModes && <>
-						<button className={classes.word} onClick={(): void => play('race')}>飆車</button>
-						<button className={classes.word} onClick={(): void => play('relax')}>療育</button>
+						<button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>
+						<button data-stat='home-relax' className={classes.word} onClick={(): void => play('relax')}>療育</button>
 					</>}
 					{hasDuel && <button className={classes.word} onClick={(): void => {
 						// a game is going on in this page: a room starts from a fresh load
@@ -407,8 +407,8 @@ const MenuScreen: React.FC = () => {
 							setDuel(true);
 						}
 					}}>雙人連線</button>}
-					<button className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
-					<button className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
+					<button data-stat='home-board' className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
+					<button data-stat='home-settings' className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
 				</div>
 			</div>
 			<Progress/>
@@ -420,26 +420,26 @@ const MenuScreen: React.FC = () => {
 			<span className={classes.notice}>純屬虛構</span>
 		</>}
 		{/* small, in the far corner: still being made (#804) */}
-		{page === 'home' && survival !== 'hidden' && <button className={classes.survival} onClick={(): void => {
+		{page === 'home' && survival !== 'hidden' && <button data-stat='home-survival' className={classes.survival} onClick={(): void => {
 			if (!hasKept) {
 				startSurvival(false);
 			} else {
 				setAsking(true);
 			}
 		}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>}
-		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
+		{page === 'home' && <a data-stat='home-market' className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>
 				{games.map(({index, game}) => {
 					const life = game.who && describeLife(game.who);
 
-					return <button key={index} onClick={(): void => goOn(index)}>
+					return <button data-stat='continue-game' key={index} onClick={(): void => goOn(index)}>
 						<strong>{life ? `${life.name}（${game.who.county}${life.town[0]}）` : '原來那個人'}</strong>
 						<small>{describeSurvivor(game.survivor, DAY)}</small>
 					</button>;
 				})}
-				<button onClick={(): void => setPage('home')}>返回</button>
+				<button data-stat='continue-back' onClick={(): void => setPage('home')}>返回</button>
 			</div>
 		</div>}
 		{page === 'choose' && <Choose
@@ -449,18 +449,18 @@ const MenuScreen: React.FC = () => {
 		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
 				<p>這個模式還在做，會有 bug，先玩玩看。</p>
-				<button className={classes.pick} onClick={(): void => {
+				<button data-stat='trial-yes' className={classes.pick} onClick={(): void => {
 					rememberTried();
 					setWarning(false);
 					playSurvival(hasKept);
 				}}>試玩</button>
-				<button onClick={(): void => setWarning(false)}>取消</button>
+				<button data-stat='trial-cancel' onClick={(): void => setWarning(false)}>取消</button>
 			</div>
 		</div>}
 		{asking && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
 				<p>打殭屍的進度還在。</p>
-				<button className={classes.pick} onClick={(): void => {
+				<button data-stat='survival-resume' className={classes.pick} onClick={(): void => {
 					setAsking(false);
 					sideways.start();
 
@@ -472,18 +472,18 @@ const MenuScreen: React.FC = () => {
 						setPage('continue');
 					}
 				}}>繼續</button>
-				<button onClick={(): void => {
+				<button data-stat='survival-restart' onClick={(): void => {
 					setAsking(false);
 					startSurvival(true);
 				}}>重新開始</button>
-				<button onClick={(): void => setAsking(false)}>取消</button>
+				<button data-stat='survival-cancel' onClick={(): void => setAsking(false)}>取消</button>
 			</div>
 		</div>}
 		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
 				<p>已經有一個人在過日子了。<br/>換成新的？</p>
-				<button className={classes.pick} onClick={(): void => begin(replacing)}>換掉，重新開始</button>
-				<button onClick={(): void => setReplacing(null)}>取消</button>
+				<button data-stat='replace-yes' className={classes.pick} onClick={(): void => begin(replacing)}>換掉，重新開始</button>
+				<button data-stat='replace-cancel' onClick={(): void => setReplacing(null)}>取消</button>
 			</div>
 		</div>}
 		{board && page === 'home' && <ZombieBoard onClose={(): void => setBoard(false)}/>}

@@ -122,7 +122,8 @@ export default class InfectionGame {
 	private readonly pounce = createPounce();
 	private readonly voices = createDeadVoices();
 	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
-	private readonly map = new IslandMap(() => this.restart());
+	private readonly map = new IslandMap(() => this.restart(), (lat, lon) => this.airDrop(lat, lon));
+	private isDropping: boolean = false;
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
 	/** The page is about to be loaded anew: nothing more is played or kept (#802) */
@@ -249,6 +250,29 @@ export default class InfectionGame {
 
 		playInfectNext();
 		location.reload();
+	}
+
+	/** A tap on the big map (#904): there from the air. Whoever was around stays behind, as with a jump (#849) */
+	private async airDrop(lat: number, lon: number): Promise<void> {
+		if (this.isDropping || !this.near) {
+			return;
+		}
+
+		this.isDropping = true;
+		this.warp.cancel();
+		this.moves.reset();
+		const problem = await this.place.controls.goToLatLon(lat, lon, true);
+		this.isDropping = false;
+		// the game may have been given up meanwhile
+		this.near?.clear();
+
+		if (this.game) {
+			this.game.crumbs = [];
+		}
+
+		if (problem) {
+			this.hud.say(problem, 4);
+		}
 	}
 
 	private start(x: number, z: number): void {
@@ -416,6 +440,11 @@ export default class InfectionGame {
 		const world = createWorld(this.place.controls.collision, this.place.getHeight, scale);
 		game.centre = {x, z};
 		this.age += seconds;
+
+		// on the way down from the big map (#904): a drop is not a step
+		if (this.isDropping) {
+			this.last = null;
+		}
 
 		const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) / scale : 0;
 		this.last = {x, z};

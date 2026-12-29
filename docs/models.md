@@ -177,6 +177,8 @@
 | `hands_glove_work_trigger` | 第一人稱的手套（扣扳機） | `styles/modern/realistic/characters/hands_glove_work_trigger.glb` |
 | `hands_glove_work_support` | 第一人稱的手套（托槍管） | `styles/modern/realistic/characters/hands_glove_work_support.glb` |
 
+路燈的燈頭位置也寫在模型裡（`extras.sockets.head`）。
+
 ## 武器（5）
 
 握點、槍口、拋殼口、準星、彈匣跟著模型走（#525）：寫在 GLB 第一個節點的 `extras.sockets`（meshmoor `tools/sockets.py`，產生器重做模型後要再跑一次），格式同 `sockets`。`config.json` 那一行寫成物件帶 `sockets` 時以它為準。粗糙度用模型自己的材質。

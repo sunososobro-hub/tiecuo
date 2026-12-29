@@ -19,7 +19,7 @@ export default class Unstuck implements InfectionPart {
 	}
 
 	public look({game, world: {scale}, seconds, isRiding}: InfectionStep): void {
-		const isOnFoot = !game.isOver && !isRiding && this.kit.moves.isOnFoot;
+		const isOnFoot = !game.isOver && !isRiding && this.kit.body.isOnFoot();
 		const {x, z} = this.controls.personPosition;
 		const isStuck = stepStuck(this.stuck, x, z, isOnFoot && this.controls.isPushing, seconds, scale);
 

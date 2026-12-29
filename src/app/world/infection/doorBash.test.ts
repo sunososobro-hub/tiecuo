@@ -61,8 +61,8 @@ describe('the dead at a shut door (#810)', () => {
 		game.turned.push(walking, far);
 		far.goal = {x: 0, z: -40, left: 3};
 
-		expect(bash.follow(game, 1)).toEqual([]);
+		expect(bash.helped(game, 1)).toEqual([]);
 		game.turned.push(held);
-		expect(bash.follow(game, 1)).toEqual([{x: 0, z: 0, isBroken: true}]);
+		expect(bash.helped(game, 1)).toEqual([{x: 0, z: 0, isBroken: true}]);
 	});
 });

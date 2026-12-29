@@ -1,5 +1,5 @@
 import getActionDock from "../story/ActionDock";
-import type ControlsSystem from "~/app/systems/ControlsSystem";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import {
 	blocksOnRoof, ClimbWorld, createClimber, findDrop, findWall, getRoofFloor, letDown, Person, Spot, stepClimb, vaultThrough, Window
 } from "../../../lib/game/climb";
@@ -7,7 +7,6 @@ import {alarm, Infection, InfectionWorld, offTrail} from "../../../lib/game/infe
 import {glassBursts} from "../../../lib/game/glassBursts";
 import createLandingGround from "./createLandingGround";
 import {findLanding, findOpenYaw} from "../../../lib/game/windowLanding";
-import type {Hole} from "../../../lib/game/tongue";
 
 /** The others come after from this far, when they can see where it begins, metres */
 const FollowFrom = 30;
@@ -16,7 +15,8 @@ const TrailStep = 0.4;
 const TrailMost = 800;
 
 /** Walls and windows for the player who is one of the dead, and for those who come after (#770) */
-export default class ZombieMoves {
+export default class ZombieMoves implements InfectionPart {
+	public readonly help = {keys: '按住 G 爬牆', touch: '靠牆按住「爬」'};
 	private readonly climber = createClimber();
 	private isHeld: boolean = false;
 	private trail: Spot[] = null;
@@ -26,15 +26,33 @@ export default class ZombieMoves {
 	/** Who has been up this trail: not to be sent along it again */
 	private readonly followed: WeakMap<object, Spot[]> = new WeakMap();
 	private isVaulting: boolean = false;
-	/** The broken windows as holes the tongue goes through (#788) */
-	public readonly holes: Hole[] = [];
 	/** The window in reach in this step, or null */
-	public opening: Window | null = null;
+	private opening: Window | null = null;
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.isHeld = isDown;
 	}};
 
-	public constructor(private readonly controls: ControlsSystem, private readonly getHeight: (x: number, z: number) => number | null) {
+	private readonly controls: InfectionKit['place']['controls'];
+	private readonly getHeight: InfectionKit['place']['getHeight'];
+
+	public constructor(private readonly kit: InfectionKit) {
+		this.controls = kit.place.controls;
+		this.getHeight = kit.place.getHeight;
+		const {climber} = this;
+		Object.assign(kit.body, {
+			isOnFoot: () => climber.mode === 'foot',
+			isClimbing: () => climber.mode !== 'foot' && climber.mode !== 'roof',
+			window: () => this.opening && {
+				label: this.getLabel(this.opening),
+				go: ({game, world: {scale}}: InfectionStep): void => {
+					const hole = this.goThrough(game, this.opening, scale);
+
+					if (hole) {
+						kit.body.flush(hole, scale);
+					}
+				}
+			}
+		});
 	}
 
 	private createWorld(scale: number): ClimbWorld {
@@ -47,8 +65,16 @@ export default class ZombieMoves {
 		};
 	}
 
+	public look({game, world, isRiding}: InfectionStep): void {
+		this.opening = game.isOver || isRiding ? null : this.step(game, world, world.scale);
+
+		if (isRiding) {
+			this.hide();
+		}
+	}
+
 	/** Each frame of play. The window in reach, if any */
-	public update(game: Infection, world: InfectionWorld, scale: number): Window | null {
+	private step(game: Infection, world: InfectionWorld, scale: number): Window | null {
 		const {controls, climber} = this;
 		const climbing = this.createWorld(scale);
 		controls.setMover({
@@ -105,17 +131,12 @@ export default class ZombieMoves {
 		return to && {...window, to};
 	}
 
-	/** On a wall or half way through a window: no hands, or tongue, free */
-	public get isBusy(): boolean {
-		return this.climber.mode !== 'foot' && this.climber.mode !== 'roof';
-	}
-
-	public getLabel({id}: Window): string {
+	private getLabel({id}: Window): string {
 		return this.broken.has(id) ? '翻窗' : '破窗';
 	}
 
 	/** Breaks it the first time, then over the sill. Where the glass broke, if it did */
-	public goThrough(game: Infection, window: Window, scale: number): {x: number; z: number} | null {
+	private goThrough(game: Infection, window: Window, scale: number): {x: number; z: number} | null {
 		let hole: Window['hole'] = null;
 		const {controls} = this;
 		const {x, z} = controls.personPosition;
@@ -131,7 +152,7 @@ export default class ZombieMoves {
 				dz: (to.z - hole.z) / (Math.hypot(to.x - hole.x, to.z - hole.z) || 1), scale
 			});
 			alarm(game, hole, scale);
-			this.holes.push({a: {x, z, feet: controls.feetHeight}, hole, b: to});
+			this.kit.body.holes.push({a: {x, z, feet: controls.feetHeight}, hole, b: to});
 		}
 
 		vaultThrough(this.climber, {x, z, feet: controls.feetHeight}, window);
@@ -182,13 +203,8 @@ export default class ZombieMoves {
 		}
 	}
 
-	/** Not on a wall, on a roof or half way through a window */
-	public get isOnFoot(): boolean {
-		return this.climber.mode === 'foot';
-	}
-
 	/** Taken elsewhere (#904): off the wall or the roof, the trail behind ends */
-	public reset(): void {
+	public leave(): void {
 		Object.assign(this.climber, createClimber());
 		this.trail = null;
 		this.isVaulting = false;

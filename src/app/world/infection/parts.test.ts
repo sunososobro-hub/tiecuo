@@ -1,6 +1,6 @@
 // Who takes the bite button, from the top of the list down (#869)
 import {describe, expect, it, jest} from "@jest/globals";
-import {getHelp, getLabel, InfectionPart, InfectionParts, InfectionStep, press} from "./parts";
+import {createBody, getHelp, getLabel, InfectionPart, InfectionParts, InfectionStep, press} from "./parts";
 import {createHuman, createInfection} from "../../../lib/game/infection";
 
 // what brings in styles and pictures, which jest does not read
@@ -13,12 +13,8 @@ const create = (has: {rival?: boolean; prey?: boolean; door?: boolean; window?: 
 	const done: string[] = [];
 	const handle = {x: 0, z: 1, isShutter: true, door: {}};
 	const kit = {
-		me: {heading: 0},
-		moves: {opening: has.window ? {} : null, getLabel: () => '破窗', goThrough: (): null => {
-			done.push('破窗');
-			return null;
-		}},
-		say: (): void => {}, flush: (): void => {}, struck: () => done.push('咬'),
+		me: {heading: 0}, body: createBody(),
+		say: (): void => {}, struck: () => done.push('咬'),
 		place: {getHeight: () => 0, biteRival: () => has.rival && done.push('咬對手') > 0, controls: {
 			personPosition: {x: 0, y: 0, z: 0}, feetHeight: 0, playDoorSound: () => done.push('撞門'), playCue: (): void => {},
 			playFight: ([name]: string[]) => name === 'swing' && done.push('揮空'),
@@ -36,6 +32,7 @@ const create = (has: {rival?: boolean; prey?: boolean; door?: boolean; window?: 
 		world: {scale: 1, canSee: () => true, allows: () => true, floor: (): undefined => undefined, push: (_: object, x: number, z: number) => ({x, z})}
 	} as unknown as InfectionStep;
 	const parts = InfectionParts.map(([, Part]) => new Part(kit as any));
+	kit.body.window = (): ReturnType<typeof kit.body.window> => has.window ? {label: '破窗', go: (): unknown => done.push('破窗')} : null;
 	// only the door looks for something here
 	parts[InfectionParts.findIndex(([name]) => name === '撞門')].look(step);
 
@@ -82,6 +79,6 @@ it('the list has one of each name, and its words come in its order', () => {
 	const {parts} = create({});
 
 	expect(new Set(names).size).toBe(names.length);
-	expect(getHelp(parts, false)).toEqual(['左鍵咬、撞門和破窗', 'T 吐舌頭']);
-	expect(getHelp(parts, true)).toEqual(['靠近按「咬」', '遠一點按「舌頭」', '關著的門可撞開']);
+	expect(getHelp(parts, false)).toEqual(['左鍵咬、撞門和破窗', 'T 吐舌頭', '按住 G 爬牆']);
+	expect(getHelp(parts, true)).toEqual(['靠近按「咬」', '遠一點按「舌頭」', '關著的門可撞開', '靠牆按住「爬」']);
 });

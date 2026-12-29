@@ -5,25 +5,14 @@ export default class WindowBreak implements InfectionPart {
 	public constructor(private readonly kit: InfectionKit) {
 	}
 
-	public press({game, world: {scale}}: InfectionStep): boolean {
-		const {moves, flush} = this.kit;
+	public press(step: InfectionStep): boolean {
+		const window = this.kit.body.window();
+		window?.go(step);
 
-		if (!moves.opening) {
-			return false;
-		}
-
-		const hole = moves.goThrough(game, moves.opening, scale);
-
-		if (hole) {
-			flush(hole, scale);
-		}
-
-		return true;
+		return window !== null;
 	}
 
 	public label(): string | null {
-		const {moves} = this.kit;
-
-		return moves.opening && moves.getLabel(moves.opening);
+		return this.kit.body.window()?.label ?? null;
 	}
 }

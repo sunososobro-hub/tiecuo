@@ -7,6 +7,9 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import FrameMeter from "~/app/FrameMeter";
 import timing, {describeTiming} from "~/app/three/timing";
 import lossRecord from "~/app/lossRecord";
+import startRecord from "~/app/startRecord";
+import {getCard} from "~/lib/perf/perfRecord";
+import {describeAgent} from "~/lib/report/reportFields";
 import Menu from "~/app/menu/menuState";
 import type {GameMode} from "~/lib/game/mode";
 import {isGun} from "~/lib/game/fight";
@@ -68,5 +71,17 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 	};
 
 	FrameMeter.describe(getQuality);
-	lossRecord.describe(() => [ModeNames[Menu.mode], getAction(), getQuality()].filter(Boolean), () => timing.text());
+	lossRecord.describe(() => [ModeNames[Menu.mode], getAction(), getQuality()].filter(Boolean), () => timing.text(), () => {
+		const {frames, fps, longest, hitches, longHitches} = timing.stats();
+
+		return {
+			version: `${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`,
+			mode: ModeNames[Menu.mode],
+			quality: (getEngine() as Engine)?.quality?.label,
+			...(frames ? {fps, longestMs: longest, hitches, longHitches} : {}),
+			gpu: timing.renderer ? getCard(timing.renderer) : undefined,
+			errors: [startRecord.note],
+			...describeAgent(navigator.userAgent)
+		};
+	});
 }

@@ -1,6 +1,6 @@
-# 鐵皮末日 tiecuo
+# 屍戰鬼島 tiecuo
 
-這是殭屍遊戲《鐵皮末日》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tiecuo.pages.dev
+這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tiecuo.pages.dev
 
 Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
 
@@ -8,7 +8,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
-- 網址不帶 `#` 打開時先到首頁，背景同時載入；按「打殭屍」不選角，用預設主角直接進場（#734；`src/app/menu`、`lib/game/who.ts`）；房子和路蓋好前蓋著一張進度條（`menu/entering.ts`）。舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
+- 網址不帶 `#` 打開時先到首頁，背景同時載入；按「當殭屍」直接進場：你是第一個殭屍，把附近的活人都咬成同伴就贏（#728）。打殭屍（生存）的入口先藏起來（#775），網址加 `?survival` 才看得到「打殭屍」和舊存檔的「繼續」；它不選角，用預設主角直接進場（#734；`src/app/menu`、`lib/game/who.ts`）；房子和路蓋好前蓋著一張進度條（`menu/entering.ts`）。`?survival` 下舊存檔按「繼續」，開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
 - 手機一律畫成橫的（#574、#607）：按開始會試著全螢幕並鎖橫向；網頁還是直的（鎖直向、App 內建瀏覽器），就把 `<body>` 轉 90 度，從首頁就是橫的。只有 `src/app/sideways/turn.ts` 知道這件事：`innerWidth`、`clientX`、`getBoundingClientRect`、`matchMedia` 在手機上問到的都已經是橫的，照平常寫就好；樣式的 `vw`、`vh`、`env(safe-area-inset-*)` 照平常寫，打包時由 `tools/turn-loader.js` 換成變數（不要寫 `${n}vw` 這種拼出來的，換不到）。要自己貼到 `<html>` 上的東西不會跟著轉，一律放進 `<body>`。平板、電腦不管。觸控檢查：`tools/phone-touch.play.js`（怎麼跑寫在檔頭）
 - 手機的按鈕（#573）：位置和大小只在 `src/lib/game/phoneControls.ts` 那張表，樣子在 `world/story/PhoneHud.scss`，接線在 `systems/PhoneHudSystem.ts`。新的動作照舊用 `getActionDock().show()`：要出現在「射」旁邊就把鍵名加進 `NearKeys`，沒加的自動收進「⋯」。`?fly`、`?debug` 用舊的排法。開車：油門按住才走，拇指可以滑到煞車再滑回（#613；`Pedals`，觸控檢查 `tools/phone-drive.play.js`）
 - 起床的屋子門沒鎖，第三人稱走路，V 切第一人稱；帶 `#` 的網址，距離 100 公尺內的直接站在那一點第三人稱走路（重新整理回到同一點），更遠的照舊是飛行模式；`?fly#…` 一律飛行。飛行操作跟城下之戰一樣；按 F 切到地圖模式

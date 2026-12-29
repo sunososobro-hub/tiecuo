@@ -12,6 +12,7 @@ import createHands from "~/app/three/hands";
 import createHeldGun from "~/app/three/heldGun";
 import createCars from "~/app/three/cars";
 import createCockpit from "~/app/three/cockpit";
+import createScooterCockpit from "~/app/three/scooterCockpit";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
 import createStreetLights from "~/app/three/streetLights";
@@ -96,6 +97,7 @@ export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
 	createHeldGun,
 	createCars,
 	createCockpit,
+	createScooterCockpit,
 	createTiltedScooters,
 	createInteriors,
 	createShutters,

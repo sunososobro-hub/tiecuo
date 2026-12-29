@@ -53,6 +53,10 @@ export interface Human extends Point {
 	mind: number;
 	/** Metres a second it really moved lately: against a wall this falls */
 	pace: number;
+	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
+	held?: 'hidden' | 'out';
+	/** Who screamed since last asked, for the sound */
+	cried?: boolean;
 }
 
 /** One of the turned */
@@ -96,11 +100,11 @@ export const Rules = {
 	flee: 4.7,
 	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
 	breath: 3,
-	tired: 3.2,
+	tired: 3,
 	/** Chased for so long one has to stand and pant, seconds */
 	spent: 14,
 	pant: 3.5,
-	turnedHunt: 3.5,
+	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
 	turnedSmell: 2.1,
 	/** They come from all sides, this far beside the one they smell */
@@ -151,7 +155,7 @@ export const createInfection = (centre: Point): Infection => ({
 	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
 });
 
-const createHuman = (at: Point, look: number, random: () => number): Human => ({
+export const createHuman = (at: Point, look: number, random: () => number): Human => ({
 	x: at.x, z: at.z, look, heading: random() * Math.PI * 2, walking: random() < 0.5, phase: random(), mood: 'calm',
 	startle: 0, think: random() * ThinkEvery, safe: 0, ran: 0, goal: null, mind: 1 + random() * 4, pace: 1
 });
@@ -222,7 +226,7 @@ const scare = (human: Human): void => {
 /** Whoever is near enough to hear it runs too */
 const scream = (game: Infection, from: Point, scale: number): void => {
 	for (const other of game.humans) {
-		if ((other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
+		if (!other.held && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
 			scare(other);
 		}
 	}
@@ -349,6 +353,7 @@ function stepHuman(
 			scare(human);
 
 			if (wasCalm) {
+				human.cried = true;
 				scream(game, human, world.scale);
 			}
 
@@ -429,15 +434,16 @@ function stepHuman(
 	human.phase = (human.phase + seconds * (human.walking ? (human.mood === 'flee' ? Rules.flee / 3 : Rules.stroll) / Stride : 0.25)) % 1;
 }
 
+/** One of the dead, down for `rising` seconds yet */
+export const createTurned = (at: Point, look: number, heading: number, rising: number, random: () => number): Turned => ({
+	...createDead(at.x, at.z, look, heading, {phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true}),
+	walking: false, rising, think: 0, detour: 0, pace: 1
+});
+
 /** Bitten: off the list of the living, and up again as one of the dead */
 function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
-	const turned: Turned = {
-		...createDead(human.x, human.z, human.look, human.heading, {
-			phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true
-		}),
-		walking: false, rising: Rules.rise, think: 0, detour: 0, pace: 1
-	};
+	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
 	game.turned.push(turned);
 	scream(game, human, scale);
 
@@ -455,7 +461,7 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 	const reached = game.humans.filter(human => {
 		const far = distance(me, human) / world.scale;
 
-		return far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
+		return human.held !== 'hidden' && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
 			world.canSee(me, human);
 	}).sort((a, b) => distance(me, a) - distance(me, b));
 
@@ -463,10 +469,14 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 }
 
 /** Nearest of the living, for the nose of the dead */
-export function findNearest(game: Infection, from: Point): Human | null {
+export function findNearest(game: Infection, from: Point, isSeenOnly: boolean = false): Human | null {
 	let best: Human = null;
 
 	for (const human of game.humans) {
+		if (isSeenOnly && human.held === 'hidden') {
+			continue;
+		}
+
 		if (!best || distance(human, from) < distance(best, from)) {
 			best = human;
 		}
@@ -511,7 +521,7 @@ function followTrail(one: Turned, scale: number, seconds: number): void {
 /** Glass breaks: whoever of the living is near gets out of there */
 export function alarm(game: Infection, at: Point, scale: number): void {
 	for (const human of game.humans) {
-		if (distance(human, at) <= Rules.alarm * scale) {
+		if (!human.held && distance(human, at) <= Rules.alarm * scale) {
 			scare(human);
 			human.way = toward(at, human);
 		}
@@ -538,7 +548,7 @@ function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds
 
 	if (one.think <= 0) {
 		one.think = ThinkEvery * (0.8 + random() * 0.4);
-		const near = game.humans.filter(human => distance(human, one) <= Rules.sight * scale)
+		const near = game.humans.filter(human => human.held !== 'hidden' && distance(human, one) <= Rules.sight * scale)
 			.sort((a, b) => distance(a, one) - distance(b, one)).slice(0, 3)
 			// one who hides is walked past
 			.find(human => distance(human, one) <= (human.mood === 'hide' ? Rules.hiddenSight : Rules.sight) * scale && world.canSee(one, human));
@@ -548,7 +558,7 @@ function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds
 			one.detour = 0;
 		} else if (!one.goal) {
 			// nobody in sight: after the nose, each from another side, so that the way out is cut off
-			const smelled = findNearest(game, one);
+			const smelled = findNearest(game, one, true);
 
 			if (smelled) {
 				const angle = game.turned.indexOf(one) * 2.4;
@@ -597,7 +607,7 @@ export function updateInfection(
 		threats.push(me);
 	}
 
-	for (const human of [...game.humans]) {
+	for (const human of game.humans.filter(one => !one.held)) {
 		stepHuman(game, human, threats, world, seconds, random);
 	}
 
@@ -608,7 +618,7 @@ export function updateInfection(
 			continue;
 		}
 
-		const caught = game.humans.find(human => distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
+		const caught = game.humans.find(human => human.held !== 'hidden' && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 
 		if (caught) {
 			one.wait = BitePause;

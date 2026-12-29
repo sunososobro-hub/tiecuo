@@ -524,6 +524,9 @@ export default class ControlsSystem extends System {
 		this.walkSounds.cock();
 	}
 
+	/** Furniture that trembles right now, by `spotKey`: radians it is turned (#773) */
+	public readonly shaking: Map<string, number> = new Map();
+
 	public playVoices(calls: VoiceCall[], scale: number): void {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
 	}

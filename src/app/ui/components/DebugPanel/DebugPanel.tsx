@@ -58,7 +58,8 @@ const DebugPanel: React.FC = () => {
 		>
 			測試模式 {isOpen ? '▴' : '▾'}
 		</button>
-		<GroundPick/>
+		{/* its button only with the panel open: closed it covered the walking buttons (#772) */}
+		<GroundPick isShown={isOpen}/>
 		{isOpen && <div className={styles.panel}>
 			<div>
 				{DebugDays.map(n => button(`第${DayNames[n - 1]}天`, tools => tools.setTime(n, n > 1 && night), day === n))}

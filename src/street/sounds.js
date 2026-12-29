@@ -56,6 +56,9 @@ const RECORDED = {
 	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle'],
 	fight: ['zombie_snarl', 'zombie_fall', 'casing_ring', 'rifle_cock', 'rifle_indoor', 'rifle_indoor_burst', 'bullet_head', 'body_drop_concrete'],
 	doors: ['door_creak', 'glass_break'],
+	scream: [   // of the living (#773), which one is lib/game/screams.ts
+		'found_f_1', 'found_f_2', 'found_m_1', 'found_m_2', 'chase_f_1', 'chase_f_2', 'chase_m_1', 'chase_m_2', 'bitten_f_1', 'bitten_f_2', 'bitten_m_1', 'bitten_m_2'
+	],
 	ambience: ['mask_breath'],   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
 	engine: ['car_start', 'car_idle_loop', 'car_drive_loop', 'car_stop'], // loaded on first use by DriveSounds
 	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
@@ -68,7 +71,7 @@ const RECORDED = {
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
 	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
-	death_rattle: .6, body_drop: .8, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9,
+	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9,
 	smg: .6, bullet_body: .7, bullet_head: .9, body_drop_concrete: 1
 };
 
@@ -78,6 +81,9 @@ const GROUPS = {
 	zombie: [...['groan', 'moan', 'horde'], ...RECORDED.zombie, 'zombie_snarl', 'zombie_fall', 'body_drop_concrete']
 };
 const groupOf = bank => Object.keys(GROUPS).find(group => GROUPS[group].includes(bank));
+
+/** The river at the bank, as a share of its file: the file is some 24 dB louder than the wind's */
+const RIVER = .25;
 
 // The player's own volume knobs (#500), 0 to 1, kept on this machine
 const VOLUME_KEY = 'street.volume', MASTER = .8;      // partmoor's own level: a knob at the top is as loud as before
@@ -135,7 +141,7 @@ export function soundFiles() {
 		...Object.entries(RECORDED).flatMap(([folder, names]) => names.map(name => [folder, name])),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
 		...Object.keys(DOORS).map(name => ['doors', name]),
-		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
+		...['wind_loop', 'air_loop', 'wind_gust', 'river_loop'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
 }
 
@@ -247,7 +253,7 @@ export function createStreetSounds(load) {
 	// a burst alone is eleven shots a second, and each may hit something
 	const sound = Partmoor.createSound({maxPerSecond: 40});
 	const mic = createMic(sound);
-	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
+	let walked = 0, wind = null, air = null, inside = null, stream = null, streamAt = 0, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
 	const turn = () => { sound.setVolume(MASTER * volumes.all); for (const group in GROUPS) sound.setGroup(group, volumes[group]); };
@@ -268,7 +274,14 @@ export function createStreetSounds(load) {
 		get graph() { return sound.out ? {context: sound.context, out: sound.out, direct: sound.direct, muffle: k => sound.muffle(k), quiet} : null; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
-		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
+		stop() { wind?.handle.stop(); air?.handle.stop(); stream?.stop(); wind = air = stream = null; streamAt = walked = 0; },
+		/** running water nearby: 0 none, 1 right beside it (lib/game/riverSound.ts). Only the recorded file, nothing is made up without it */
+		river(amount) {
+			if (!sound.on || !sound.has('river_loop')) return;
+			const volume = amount * RIVER;
+			if (!stream && volume) { stream = sound.loop('river_loop', {volume: 0}); streamAt = 0; }
+			if (stream && volume !== streamAt) { streamAt = volume; stream.set({volume}, 1); }
+		},
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`, takeOf(name)); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** one round of a burst, and what it went into: 'head', 'body' or null */

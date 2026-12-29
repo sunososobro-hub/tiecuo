@@ -4,6 +4,8 @@
 	"ground": {},
 	"models": {
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
+		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
+		"cockpitScooter": "styles/modern/realistic/vehicles/moto_cockpit.glb",
 		"adColumn": "styles/taiwan/lowpoly/street/ad_pillar.glb",
 		"transmissionTower": "styles/taiwan/lowpoly/street/transmission_tower.glb",
 		"utilityPole": "styles/taiwan/lowpoly/street/utility_pole.glb",
@@ -383,7 +385,7 @@
 		"wire": {"roughness": 1},
 		"car": {"roughness": 1, "metalness": 1, "normal": 1},
 		"glass": {"roughness": 1},
-		"person": {"roughness": 1, "normal": 1},
+		"person": {"roughness": 1, "normal": 1, "light": 1},
 		"hands": {"roughness": 1}
 	},
 	"sounds": {
@@ -464,7 +466,19 @@
 		"bullet_head": {"file": "base/sfx/fight/bullet_head.wav", "zh": "子彈爆頭", "group": "音效", "sub": "槍"},
 		"body_drop_concrete": {"file": "base/sfx/fight/body_drop_concrete.wav", "zh": "倒在水泥地", "group": "音效", "sub": "殭屍"},
 		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"},
-		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"}
+		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"},
+		"found_f_1": {"file": "base/sfx/scream/found_f_1.wav", "zh": "尖叫・被找到・女 1", "group": "音效", "sub": "活人"},
+		"found_f_2": {"file": "base/sfx/scream/found_f_2.wav", "zh": "尖叫・被找到・女 2", "group": "音效", "sub": "活人"},
+		"found_m_1": {"file": "base/sfx/scream/found_m_1.wav", "zh": "尖叫・被找到・男 1", "group": "音效", "sub": "活人"},
+		"found_m_2": {"file": "base/sfx/scream/found_m_2.wav", "zh": "尖叫・被找到・男 2", "group": "音效", "sub": "活人"},
+		"chase_f_1": {"file": "base/sfx/scream/chase_f_1.wav", "zh": "尖叫・被追・女 1", "group": "音效", "sub": "活人"},
+		"chase_f_2": {"file": "base/sfx/scream/chase_f_2.wav", "zh": "尖叫・被追・女 2", "group": "音效", "sub": "活人"},
+		"chase_m_1": {"file": "base/sfx/scream/chase_m_1.wav", "zh": "尖叫・被追・男 1", "group": "音效", "sub": "活人"},
+		"chase_m_2": {"file": "base/sfx/scream/chase_m_2.wav", "zh": "尖叫・被追・男 2", "group": "音效", "sub": "活人"},
+		"bitten_f_1": {"file": "base/sfx/scream/bitten_f_1.wav", "zh": "尖叫・被咬・女 1", "group": "音效", "sub": "活人"},
+		"bitten_f_2": {"file": "base/sfx/scream/bitten_f_2.wav", "zh": "尖叫・被咬・女 2", "group": "音效", "sub": "活人"},
+		"bitten_m_1": {"file": "base/sfx/scream/bitten_m_1.wav", "zh": "尖叫・被咬・男 1", "group": "音效", "sub": "活人"},
+		"bitten_m_2": {"file": "base/sfx/scream/bitten_m_2.wav", "zh": "尖叫・被咬・男 2", "group": "音效", "sub": "活人"}
 	},
 	"assets": {
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
@@ -681,6 +695,7 @@
 		"treeBanyanNormal": {"file": "styles/modern/realistic/billboards/banyan_n.webp", "zh": "遠樹榕樹・法線", "group": "貼圖", "sub": "樹與植物"},
 		"peoplePicture": {"file": "styles/taiwan/realistic/characters/people/people.webp", "zh": "路人外觀（共用一張）", "group": "貼圖", "sub": "人物"},
 		"wounds": {"file": "base/textures/skin/wounds.webp", "zh": "傷口（咬、割、抓、繃帶）", "group": "貼圖", "sub": "人物"},
+		"scared": {"file": "base/textures/skin/scared.webp", "zh": "驚恐的臉", "group": "貼圖", "sub": "人物"},
 		"handsSkin": {"file": "styles/modern/realistic/tex/hands_human_c.jpg", "zh": "雙手皮膚", "group": "貼圖", "sub": "人物"},
 		"furnitureIndex": {"file": "styles/modern/realistic/index.json", "zh": "家具目錄（資料檔）", "group": "介面與字型", "sub": "資料檔"},
 		"forestLeavesNormal": {"file": "styles/modern/realistic/nature/forest/tex/forest_n.webp", "zh": "森林植物葉片・法線", "group": "貼圖", "sub": "樹與植物"},
@@ -727,7 +742,7 @@
 		"studentManDead": {"file": "styles/taiwan/realistic/characters/people/student_man_dead.webp", "zh": "年輕男的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"grandpaDead": {"file": "styles/taiwan/realistic/characters/people/grandpa_dead.webp", "zh": "阿公的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
-		"titleSign": {"file": "tin_sign_title.webp", "zh": "《鐵皮末日》招牌", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"titleSign": {"file": "tin_sign_title.webp", "zh": "《屍戰鬼島》招牌", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

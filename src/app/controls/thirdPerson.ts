@@ -56,7 +56,9 @@ export function getBoom(
 	previous: number,
 	deltaTime: number,
 	/** How steeply the floor goes up ahead: 1 is as far up as forward, 0 is level or down */
-	climb: number = 0
+	climb: number = 0,
+	/** Tells whether a point of the line from the eyes to the camera is in something: a thin check, as the eyes may be near a wall */
+	isCut: ((x: number, y: number, z: number) => boolean) | null = null
 ): Boom {
 	const reach = Math.min(wanted, previous + EaseOut * deltaTime);
 	const forward = [Math.cos(pitch) * Math.cos(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)];
@@ -67,6 +69,17 @@ export function getBoom(
 		right[1] * side - forward[2] * distance
 	];
 	const isFree = ([x, y, z]: number[]): boolean => !isBlocked(eye.x + x, eye.y + y, eye.z + z);
+	const isSeen = ([x, y, z]: number[]): boolean => {
+		const steps = Math.ceil(Math.hypot(x, y, z) / Step);
+
+		for (let i = 1; i < steps; i++) {
+			if (isCut(eye.x + x * i / steps, eye.y + y * i / steps, eye.z + z * i / steps)) {
+				return false;
+			}
+		}
+
+		return true;
+	};
 	const getDistance = (side: number): number => {
 		let distance = 0;
 
@@ -78,6 +91,11 @@ export function getBoom(
 			}
 
 			distance = next;
+		}
+
+		// an open door leaf may stand between the eyes and a camera that is itself in the clear (#772)
+		while (isCut && distance > 0 && !isSeen(at(distance, side))) {
+			distance = Math.max(0, distance - Step);
 		}
 
 		return distance;

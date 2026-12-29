@@ -31,7 +31,7 @@ async function createPicture(image: GLBImage, isColor: boolean): Promise<any> {
 	return picture;
 }
 
-async function createMesh(model: GLBGeometry, {start, count, image, material, node}: GLBPart): Promise<any> {
+export async function createMesh(model: GLBGeometry, {start, count, image, material, node}: GLBPart): Promise<any> {
 	const geometry = new THREE.BufferGeometry();
 	const indices = model.indices.slice(start, start + count);
 

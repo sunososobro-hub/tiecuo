@@ -74,3 +74,13 @@ describe('the shoulder offset at the end of the glide', () => {
 		expect(Math.abs(nearer.z)).toBeLessThan(Math.abs(near.z));
 	});
 });
+
+test('a thin leaf between the eyes and the camera draws it in (#772)', () => {
+	// a leaf beside the person, short of the shoulder: the camera's own line passes it by
+	const leaf = (x: number, _y: number, z: number): boolean => x < -0.5 && x > -0.7 && z < 2;
+	const open = getBoom({x: 0, y: 1.6, z: 0}, 0, 0, () => false, BoomOutdoors, BoomOutdoors, 0.1);
+	const cut = getBoom({x: 0, y: 1.6, z: 0}, 0, 0, () => false, BoomOutdoors, BoomOutdoors, 0.1, 0, leaf);
+
+	expect(open.distance).toBeCloseTo(BoomOutdoors);
+	expect(cut.x).toBeGreaterThanOrEqual(-0.6);
+});

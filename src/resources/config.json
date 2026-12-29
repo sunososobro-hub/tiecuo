@@ -280,6 +280,18 @@
 		"arm_bandage",
 		"shell_plain"
 	],
+	"look": "default",
+	"looks": {
+		"default": {},
+		"bodycam": {
+			"light": {
+				"exposure": 1.08,
+				"haze": 1.5,
+				"film": {"saturation": 0.68, "curve": 0.42, "shadows": [0.93, 1.01, 1.0], "highlights": [1.04, 1.01, 0.93]}
+			},
+			"materials": {"road": {"roughness": 0.8}, "terrain": {"grime": 1.5}, "ground": {"grime": 1.5}, "house": {"grime": 1.6}}
+		}
+	},
 	"tuning": {
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
@@ -348,7 +360,8 @@
 			"glassGlow": 0.7,
 			"streetLampPower": 90,
 			"streetPoolStrength": 0.28,
-			"carFirePower": 60
+			"carFirePower": 60,
+			"film": {"saturation": 1.04, "curve": 0.2, "shadows": [0.985, 0.995, 1.03], "highlights": [1.03, 1, 0.965]}
 		},
 		"fuji": {"snowLine": 2700, "snowEdge": 350},
 		"choose": {"shade": 0, "standX": 0, "standBottom": 4.5, "standSize": 1, "personX": 0, "personY": 0, "personSize": 1, "panelWidth": 42, "panelDark": 0.92}

@@ -206,7 +206,7 @@ export default class HandsSystem extends System {
 
 		if (this.swings !== people.swings) {
 			this.swings = people.swings;
-			this.pose.throwPunch();
+			this.pose.throwPunch(Menu.mode === 'infect');
 		}
 
 		const arms = this.pose.update(step, speed, controls.walkPitch, objects.camera.aspect);

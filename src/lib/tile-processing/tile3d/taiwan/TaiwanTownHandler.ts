@@ -24,6 +24,8 @@ import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import getHarbourScooters from "~/lib/tile-processing/tile3d/taiwan/harbourScooters";
+import type {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
 import {isInsidePolygon, segmentTouchesBox} from "~/lib/tile-processing/tile3d/taiwan/geometry";
@@ -159,7 +161,9 @@ export default class TaiwanTownHandler implements Handler {
 		private readonly mappedLots: MappedLot[] = [],
 		/** Nothing stands on it */
 		private readonly roadShape: RoadShape = null,
-		private readonly getKerbLines: () => [number, number][][] = (): [number, number][][] => []
+		private readonly getKerbLines: () => [number, number][][] = (): [number, number][][] => [],
+		/** Water and harbours, for the scooters along them (harbourScooters.ts) */
+		private readonly shore: ShoreOnTile = null
 	) {
 	}
 
@@ -305,6 +309,7 @@ export default class TaiwanTownHandler implements Handler {
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		this.houses = this.createHouses().concat(this.createMappedHouses());
 		this.parkBeforeShops();
+		this.parkAtHarbour();
 
 		if (this.houses.length === 0 && this.poles.length === 0 && this.scooters.length === 0) {
 			return null;
@@ -472,6 +477,40 @@ export default class TaiwanTownHandler implements Handler {
 					color: free.length > 0 ? free[pick % free.length] : pick % ScooterColors.length
 				});
 			}
+		}
+	}
+
+	/** Rows of scooters along the streets of a harbour (#905) */
+	private parkAtHarbour(): void {
+		if (!this.shore || this.shore.basins.length + this.shore.ports.length === 0) {
+			return;
+		}
+
+		const {mercatorScale: scale} = this;
+		const toPoints = (points: {x: number; y: number}[]): [number, number][] => points.map(n => [n.x / scale, n.y / scale]);
+		const toOutlines = (outlines: ShoreOnTile['water']): [number, number][][] => outlines.flat()
+			.map(({points}) => points.map(([x, z]): [number, number] => [x / scale, z / scale]));
+		const rows = getHarbourScooters({
+			roads: this.collection.polylines
+				.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')
+				.map(({descriptor, nodes}) => (
+					{points: toPoints(nodes), halfWidth: (descriptor.width || 6) / 2, roadClass: descriptor.roadClass}
+				)),
+			harbours: toOutlines([...this.shore.basins, ...this.shore.ports]),
+			water: toOutlines(this.shore.water),
+			walls: this.collection.areas.filter(({descriptor}) => descriptor.type === 'building')
+				.flatMap(({rings}) => rings.map(({nodes}) => toPoints(nodes))),
+			taken: [...this.scooters, ...this.poles],
+			size: TileSize / scale
+		});
+
+		for (const {x, z, rotation, across: [ax, az], along: [dx, dz], isShared} of rows) {
+			const pick = Math.floor(Math.abs(x * 7 + z * 13));
+			const near = this.scooters.filter(other => Math.hypot(other.x - x, other.z - z) < ScooterRowColorReach).map(o => o.color);
+			const free = ScooterColors.map((_, c) => c).filter(c => !near.includes(c));
+
+			this.paintBay((across, along) => [x + ax * across + dx * along, z + az * across + dz * along], isShared);
+			this.scooters.push({x, z, y: 0, rotation, color: free.length > 0 ? free[pick % free.length] : pick % ScooterColors.length});
 		}
 	}
 

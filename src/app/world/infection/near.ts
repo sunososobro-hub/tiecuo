@@ -33,6 +33,8 @@ export default class Near {
 	/** The cell each was taken from */
 	private readonly homes: Map<Human | Turned, number> = new Map();
 	private wait: number = 0;
+	/** After a jump to the living (#849): none of them appears within `radius` of where one came down */
+	public quiet: {x: number; z: number; radius: number} | null = null;
 
 	public constructor(
 		private readonly game: Infection,
@@ -74,15 +76,18 @@ export default class Near {
 	private putBack(me: Point, scale: number): void {
 		const isGone = (one: Point): boolean => Math.hypot(one.x - me.x, one.z - me.z) > NearRules.leave * scale;
 
-		for (const one of this.game.humans.filter(isGone)) {
-			this.island.live[this.homes.get(one) ?? this.cellOf(one)]++;
-			this.homes.delete(one);
-			this.game.humans.splice(this.game.humans.indexOf(one), 1);
-		}
+		this.game.humans.filter(isGone).forEach(one => this.takeBack(one));
 
 		for (const one of this.game.turned.filter(isGone)) {
 			this.release(one);
 		}
+	}
+
+	/** One of the living is a number again */
+	public takeBack(one: Human): void {
+		this.island.live[this.homes.get(one) ?? this.cellOf(one)]++;
+		this.homes.delete(one);
+		this.game.humans.splice(this.game.humans.indexOf(one), 1);
 	}
 
 	private release(one: Turned): void {
@@ -108,6 +113,23 @@ export default class Near {
 		return Math.hypot(free.x - at.x, free.z - at.z) > 0.05 * scale ? null : {at, cell};
 	}
 
+	/** One of the living at just this place (#860), out of the counts as any other; its cell may be empty, then another one gives */
+	public place(at: Point, look: number): Human | null {
+		const here = this.cellAt(at);
+		const from = here >= 0 && this.island.live[here] > 0 ? here : this.island.live.findIndex(n => n > 0);
+
+		if (here < 0 || from < 0) {
+			return null;
+		}
+
+		const one = createHuman(at, look, this.random);
+		this.island.live[from]--;
+		this.homes.set(one, here);
+		this.game.humans.push(one);
+
+		return one;
+	}
+
 	/** Room for one more of the living: the farthest of the dead goes back into the counts */
 	private makeRoom(me: Point, scale: number): boolean {
 		const {humans, turned} = this.game;
@@ -128,6 +150,39 @@ export default class Near {
 		return true;
 	}
 
+	/** Everybody back into the counts: the player jumps elsewhere (#849) */
+	public clear(): void {
+		const {humans, turned} = this.game;
+		humans.forEach(one => this.island.live[this.homes.get(one) ?? this.cellOf(one)]++);
+		turned.forEach(one => this.island.dead[this.cellOf(one)]++);
+		humans.length = turned.length = 0;
+		this.homes.clear();
+		this.quiet = null;
+	}
+
+	/** A chase in view after a jump (#849): one quarry out of `cell` and one of the dead after it, if the counts have them */
+	public stage(cell: number, preyAt: Point, chaserAt: Point): void {
+		const {game, island} = this;
+		const look = (): number => Math.floor(this.random() * this.looks) % this.looks;
+
+		if (island.live[cell] > 0) {
+			const prey = createHuman(preyAt, look(), this.random);
+			island.live[cell]--;
+			this.homes.set(prey, cell);
+			game.humans.push(prey);
+		}
+
+		if (island.dead[cell] > 0) {
+			const heading = Math.atan2(preyAt.x - chaserAt.x, preyAt.z - chaserAt.z);
+			const one = createTurned(chaserAt, look(), heading, 0, this.random);
+			island.dead[cell]--;
+			this.homes.set(one, cell);
+			game.turned.push(one);
+		}
+
+		game.total = game.humans.length + game.turned.length;
+	}
+
 	public update(me: Point, world: InfectionWorld, seconds: number): void {
 		const {game, island} = this;
 		this.wait -= seconds;
@@ -144,7 +199,10 @@ export default class Near {
 		for (let i = 0; i < 16 && game.humans.length < NearRules.living; i++) {
 			const found = this.find(me, world);
 
-			if (found && island.live[found.cell] > 0 && this.makeRoom(me, world.scale)) {
+			const isQuiet = found && this.quiet &&
+				Math.hypot(found.at.x - this.quiet.x, found.at.z - this.quiet.z) < this.quiet.radius;
+
+			if (found && !isQuiet && island.live[found.cell] > 0 && this.makeRoom(me, world.scale)) {
 				const one = createHuman(found.at, look(), this.random);
 				island.live[found.cell]--;
 				this.homes.set(one, found.cell);

@@ -1,8 +1,8 @@
 name: docker-image
+# Left over from upstream and tags an image under their name. dev is now the test line (#887): by hand only,
+# so it does not put a red mark on every dev commit.
 on:
-  push:
-    branches:
-      - dev
+  workflow_dispatch:
 jobs:
   build-and-publish-docker-image:
     runs-on: ubuntu-latest

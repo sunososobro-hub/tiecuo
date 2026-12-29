@@ -11,6 +11,7 @@ import {getRadar, onRadar, Point} from "~/lib/game/radar";
 import {isHudHidden} from "~/app/firstVersion";
 import MathUtils from "~/lib/math/MathUtils";
 import styles from './Minimap.scss';
+import {pressed} from '~/app/playStats';
 
 const proto = require('~/lib/tile-processing/vector/providers/pbf/vector_tile.js').Tile;
 
@@ -102,6 +103,7 @@ const Minimap: React.FC = () => {
 			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
 			if (e.code === 'KeyN' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
 				setShown(value => !value);
+				pressed('minimap');
 			}
 		};
 		window.addEventListener('keydown', toggle);
@@ -325,6 +327,7 @@ const Minimap: React.FC = () => {
 		width={Size}
 		height={Size}
 		role='button'
+		data-stat='minimap'
 		aria-label={isHunt ? '全島地圖' : '回正北'}
 		title={isHunt ? '全島地圖（M）' : '回正北'}
 		onClick={isHunt ? (): void => getRadar()?.open() : actions.lookAtNorth}

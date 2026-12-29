@@ -20,7 +20,7 @@ const FullscreenButton: React.FC = () => {
 
 	useEffect(() => Menu.listen(() => setHome(Menu.open)), []);
 
-	return isMissing && <button
+	return isMissing && <button data-stat='fullscreen'
 		className={isHome ? `${styles.full} ${styles.home}` : styles.full}
 		aria-label={'全螢幕'}
 		onClick={(): void => sideways.enter()}

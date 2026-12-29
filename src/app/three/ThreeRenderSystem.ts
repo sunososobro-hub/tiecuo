@@ -49,7 +49,9 @@ import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
 import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, Views} from "~/app/three/views";
 import {installDrawParts} from "~/app/three/drawParts";
+import findSeenLand from "~/app/three/landBlocks";
 import {allowAlike, installDrawAlike} from "~/app/three/drawAlike";
+import {setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
@@ -66,6 +68,7 @@ import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
 import {device, DeviceNames} from "~/app/device";
+import {covers, gamePace, isPaced} from "~/app/framePace";
 import startRecord from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {setHighlight} from "~/app/three/materialPick";
@@ -120,12 +123,17 @@ const LeastPixels = 0.75;
 const LeastHousePixels = 2;
 const RoofDepth = 12;
 
+/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there. Meters */
+const SparseFrom: Record<string, number> = {betelPalm: 100};
+
 /** Cars and scooters, and who rides them: they lean with the road */
 const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 
 /** For what need not be there at once: milliseconds in each frame, and at the most in a slow one */
 const WorkTime = 4;
 const WorkTimeMost = 40;
+/** With fewer frames each does a bit more, so that the town is there as soon as before (#843) */
+const WorkTimePaced = 6;
 const PartNames = ThreeParts.map(([name]) => `零件・${name}`);
 
 /** Long enough to tell whether the page or the graphics card is slow */
@@ -238,6 +246,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly shadowViews: ShadowViews = new ShadowViews();
 	private housePages: TilePages = null;
 	private readonly viewVolume: any = new THREE.Frustum();
+	/** The ground around the camera, see `createRingGeometry` */
+	private landMesh: any = null;
 	private readonly viewMatrix: any = new THREE.Matrix4();
 	/** Pixels of the page, kept from the last `resize` */
 	private screenHeight: number = window.innerHeight;
@@ -317,6 +327,7 @@ export default class ThreeRenderSystem extends System {
 		});
 		// Asks for WebGPU and takes WebGL2 when there is none
 		await this.renderer.init();
+		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
 		installDrawAlike(this.renderer);
@@ -603,6 +614,21 @@ export default class ThreeRenderSystem extends System {
 		// after what hides it
 		mesh.renderOrder = 1;
 		this.scene.add(mesh);
+		this.landMesh = mesh;
+	}
+
+	/** Of the ground only what is in front of the camera (#843) */
+	private chooseLand(): void {
+		if (!this.hasParts) {
+			return;
+		}
+
+		const {userData} = this.landMesh.geometry;
+
+		(userData.parts ??= {}).ranges = findSeenLand(
+			userData.blocks, this.view.ringOrigins.array.map(({x, y}: any) => ({x, z: y})), this.heights.cellSizes,
+			this.viewVolume.planes.slice(0, 4).map(({normal, constant}: any) => [normal.x, normal.y, normal.z, constant])
+		);
 	}
 
 	private listenToSettings(): void {
@@ -693,7 +719,11 @@ export default class ThreeRenderSystem extends System {
 	private draw(deltaTime: number): void {
 		const now = performance.now();
 
-		this.quality.tick(now, this.work.size > 0 || this.warmup.busy);
+		// Behind the home page nothing is drawn: at its few frames there is nothing to learn (#843)
+		if (!isPaced || !Menu.open) {
+			this.quality.tick(now, this.work.size > 0 || this.warmup.busy, isPaced ? gamePace : null);
+		}
+
 		this.updatePivot();
 
 		if (this.shadowTuning !== Tuning.light) {
@@ -720,15 +750,21 @@ export default class ThreeRenderSystem extends System {
 			}
 		}
 
-		measure('補東西', () => this.work.run(Math.max(WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
+		measure('補東西', () => this.work.run(Math.max(isPaced ? WorkTimePaced : WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));
 		measure('零件', () => this.parts.forEach((part, i) => part.update && measure(PartNames[i], () => part.update(deltaTime))));
 
+		this.renderer.info.reset();
+
+		// On a phone what lies under a panel is drawn seldom or not at all, the canvas keeps its last picture (#843)
+		if (isPaced && !covers.wantsPicture()) {
+			return;
+		}
+
 		this.castSampleShadows();
 		this.updateShadows();
-		this.renderer.info.reset();
 		this.gpuClock.around(now, () => measure('畫圖', () => this.drawPicture()));
 	}
 
@@ -923,6 +959,7 @@ export default class ThreeRenderSystem extends System {
 			this.viewMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
 			this.camera.coordinateSystem, this.camera.reversedDepth
 		);
+		this.chooseLand();
 
 		for (const [tile, meshes] of this.tiles) {
 			const {owner, ground, box, houseOwner, houseBox, interior} = meshes;
@@ -1321,7 +1358,7 @@ export default class ThreeRenderSystem extends System {
 
 		// The camera has moved: others are in the picture
 		if (entry.instances !== object.instances || this.hasParts && entry.choice !== this.choice) {
-			const sorted = measure('排實例', () => this.sortInstances(object, entry.structure));
+			const sorted = measure('排實例', () => this.sortInstances(name, object, entry.structure));
 
 			entry.sorted = sorted;
 			this.fillInstances(entry.mesh, object.model, entry.structure, sorted.instances);
@@ -1433,7 +1470,7 @@ export default class ThreeRenderSystem extends System {
 		};
 	}
 
-	private sortInstances(object: InstancedObject, structure: InstanceStructure): SortedInstances {
+	private sortInstances(name: string, object: InstancedObject, structure: InstanceStructure): SortedInstances {
 		const {min, max} = object.model.boundingBox;
 		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 		const {position} = object;
@@ -1465,6 +1502,7 @@ export default class ThreeRenderSystem extends System {
 			]),
 			step: ChooseMeters,
 			turn: ChooseTurn,
+			sparseFrom: this.coarse > 1 && name in SparseFrom ? SparseFrom[name] : 0,
 			texels: this.shadowViews.maps.map(({texel}) => texel),
 			getMaps: (px, py, pz, r) => this.shadowViews.getMaps(px + left, py + position.y, pz + top, r, ChooseTurn)
 		});

@@ -4,7 +4,7 @@
 
 | 要做什麼 | 怎麼做 |
 |---|---|
-| 更新資料、換範圍 | 改 `tools/map/area.json`，推到 `main`，GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
+| 更新資料、換範圍 | 改 `tools/map/area.json`，PR 直接開到 `main`（這個資料夾不走 `dev`，合完把 `main` 併回 `dev`），GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
 | 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
 | 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
 | 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |
@@ -18,6 +18,7 @@
 4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
 
 - R2 桶是 `tiecuo-tiles`。網站直接讀桶的網域 `map.jovenven.com`（不算 Worker 次數；CORS 設在桶上）。寫入走 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署），只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
+- `map.jovenven.com` 沒有設快取規則，Cloudflare 不會快取圖磚檔，每次下載都算一次 R2 讀取（一個月 1,000 萬次免費，超過收錢）。所以抓過的留在瀏覽器裡（`KeptSource.ts`，最多約 3,000 片，#893），要讀這些檔一律用它，不要直接用 pmtiles 的 `FetchSource`
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
 

@@ -5,7 +5,12 @@ interface Lap {
 	targets: number;
 }
 
-const {compare, findGrowth}: {compare(base: object, now: object): string[]; findGrowth(laps: Lap[]): string | null} = require('../../tools/perfgate-compare.js');
+const {compare, findGrowth, findOverCap, MostMemory}: {
+	compare(base: object, now: object): string[];
+	findGrowth(laps: Lap[]): string | null;
+	findOverCap(where: 'bundled' | 'online', kinds: Lap): string | null;
+	MostMemory: {bundled: number; online: number};
+} = require('../../tools/perfgate-compare.js');
 
 const base = {street: {draws: 100, triangles: 1000}};
 
@@ -36,4 +41,14 @@ test('memory that grows with nearly every lap is named', () => {
 		'memory keeps growing on the same ground: +12.0 MB in 6 laps, more in 6 of them (textures 181 -> 193, geometry 20 -> 20, targets 20 -> 20)'
 	);
 	expect(findGrowth(walk(181, 183, 183, 185, 187, 187, 189))).toContain('+8.0 MB');
+});
+
+test('memory over the most is named, with no slack (#883)', () => {
+	const at = (mb: number): Lap => ({textures: mb - 40, geometry: 20, targets: 20});
+
+	expect(findOverCap('online', at(MostMemory.online))).toBeNull();
+	expect(findOverCap('online', at(MostMemory.online + 1))).toBe(
+		`memory with online models: ${MostMemory.online + 1} MB, over the most of ${MostMemory.online} MB (textures ${MostMemory.online - 39}, geometry 20, targets 20)`
+	);
+	expect(findOverCap('bundled', at(MostMemory.bundled + 0.5))).toContain('with bundled models');
 });

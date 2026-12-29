@@ -16,7 +16,7 @@ export const combine = (a: VersionState, b: VersionState): VersionState => {
 
 const Status: React.FC<{state: VersionState}> = ({state}) => {
 	if (state === 'stale') {
-		return <button
+		return <button data-stat='about-update'
 			className={`${styles.status} ${styles['status--stale']}`}
 			title='重新整理'
 			onClick={(e): void => {

@@ -1,5 +1,5 @@
 import {
-	alarm, bite, createInfection, findNearest, formatSeconds, Hunter, Infection, InfectionWorld, populate, Rules, settle, updateInfection
+	alarm, bite, createInfection, findNearest, formatSeconds, Hunter, Infection, InfectionWorld, knockDown, populate, Rules, settle, updateInfection
 } from "./infection";
 
 const createRandom = (seed: number) => (): number => {
@@ -297,4 +297,60 @@ test('breaking glass sends those near away from it, and a companion goes up afte
 test('time is written like on a watch', () => {
 	expect(formatSeconds(0)).toBe('0:00');
 	expect(formatSeconds(65.9)).toBe('1:05');
+});
+
+describe('a vehicle among the living (#813)', () => {
+	const open = createWorld([]);
+	// driving along +z
+	const vehicle = {x: 0, z: 0, heading: 0};
+	const run = (game: Infection, me: Hunter | null, seconds: number, random: () => number): void => {
+		for (let t = 0; t < seconds; t += 0.05) {
+			updateInfection(game, me, open, 0.05, random);
+		}
+	};
+
+	test('knocks down, never infects, and one is up and running after a moment', () => {
+		const random = createRandom(1);
+		const game = createInfection({x: 0, z: 0});
+		human(game, 0.3, 2);
+		const [one] = game.humans;
+
+		expect(knockDown(game, one, vehicle, 0.9, open)).toBe(true);
+		expect(knockDown(game, one, vehicle, 0.9, open)).toBe(false);
+		run(game, null, 1, random);
+		// clear of the side of the car
+		expect(one.x).toBeGreaterThan(0.9 + Rules.knockClear - 0.05);
+		expect(one.down).toBeDefined();
+		run(game, null, Rules.knockedFor, random);
+		expect(one.down).toBeUndefined();
+		expect(one.mood).toBe('flee');
+		expect(game.humans.length).toBe(1);
+		expect(game.turned.length).toBe(0);
+	});
+
+	test('goes to the other side when there is a wall', () => {
+		const walled = createWorld([{x: 4, z: 2, w: 6, d: 4}]);
+		const game = createInfection({x: 0, z: 0});
+		human(game, 0.5, 2);
+		knockDown(game, game.humans[0], vehicle, 0.9, walled);
+
+		expect(game.humans[0].down.to.x).toBeLessThan(-0.9);
+	});
+
+	test('the car is heard before the scooter, and the scooter before steps', () => {
+		const heard = (far: number, engine: number): boolean => {
+			const random = createRandom(2);
+			const game = createInfection({x: 0, z: 0});
+			// back turned: nothing is seen
+			human(game, 0, far, 0);
+			run(game, {x: 0, z: 0, yaw: 0, speed: 8, engine}, 0.1, random);
+
+			return game.humans[0].mood === 'flee';
+		};
+
+		expect(heard(25, Rules.carHeard)).toBe(true);
+		expect(heard(25, Rules.scooterHeard)).toBe(false);
+		expect(heard(12, Rules.scooterHeard)).toBe(true);
+		expect(heard(12, 0)).toBe(false);
+	});
 });

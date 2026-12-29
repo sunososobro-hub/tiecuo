@@ -1412,6 +1412,34 @@
 				0.9354000091552734,
 				0.8798999786376953
 			]
+		},
+		"bollard": {
+			"path": "styles/modern/realistic/street/bollard.glb",
+			"local": "/models/bollard.glb",
+			"min": [
+				-0.20999999344348907,
+				0,
+				-0.20469999313354492
+			],
+			"max": [
+				0.20999999344348907,
+				0.49000000953674316,
+				0.20469999313354492
+			]
+		},
+		"tyreFender": {
+			"path": "styles/modern/realistic/street/tyre_fender.glb",
+			"local": "/models/tyre_fender.glb",
+			"min": [
+				-0.41359999775886536,
+				0,
+				0
+			],
+			"max": [
+				0.41359999775886536,
+				1.0950000286102295,
+				0.22550000250339508
+			]
 		}
 	},
 	"images": {

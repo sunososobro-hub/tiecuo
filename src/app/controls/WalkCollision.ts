@@ -18,7 +18,7 @@ import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
-import {readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
@@ -60,6 +60,8 @@ const MaxSearchRadius = 80;
 const OpenRadius = 25;
 /** How near the middle of a doorway is under its lintel */
 const DoorwayDepth = 0.6;
+/** This share of the body may be taken by a wall on the other side: slits from about 0.7 m for the player */
+const SlitSlack = 0.125;
 /** What is farther away throws no shadow that matters here, in meters */
 const ShadeReach = 150;
 /** Under an arcade or in a room the ceiling is about this far above the point, in meters */
@@ -1445,13 +1447,16 @@ export default class WalkCollision {
 
 	/** Too deep to stand in or to drive through: the one rule for all that moves on the ground, see `lib/game/water.ts` */
 	public isDeep(x: number, z: number): boolean {
-		return this.isWet(x, z) &&
-			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+		// `isWet` finds the tile
+		return this.isWet(x, z) && (
+			readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
+			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat))
+		);
 	}
 
 	/** Like `push` for somebody on foot who comes from `from`: deep water stops them too, unless they are on a floor over it */
 	public pushOnFoot(from: Place, x: number, z: number, feet: number, radius: number): Place {
-		const pushed = this.push(x, z, feet, radius);
+		const pushed = this.keepOutOfSlits(from, this.push(x, z, feet, radius), feet, radius);
 
 		if (!this.isDeep(pushed.x, pushed.z) || this.getFloorHeight(pushed.x, pushed.z, feet) !== null) {
 			return pushed;
@@ -1460,6 +1465,52 @@ export default class WalkCollision {
 		const along = stepByWater(from, pushed, (px, pz) => this.isDeep(px, pz));
 
 		return along.x === from.x && along.z === from.z ? along : this.push(along.x, along.z, feet, radius);
+	}
+
+	/**
+	 * A slit between two houses narrower than the body is not gone into (#910): the walls only push sideways there, so
+	 * a step along it was free. Who is in one already walks as before, to get out
+	 */
+	private keepOutOfSlits(from: Place, to: Place, feet: number, radius: number): Place {
+		if (!this.isSqueezed(to, feet, radius) || this.isSqueezed(from, feet, radius)) {
+			return to;
+		}
+
+		// along the front of the houses, past the mouth of the slit
+		for (const [x, z] of [[to.x, from.z], [from.x, to.z]]) {
+			const slid = this.push(x, z, feet, radius);
+
+			if (!this.isSqueezed(slid, feet, radius)) {
+				return slid;
+			}
+		}
+
+		return {x: from.x, z: from.z};
+	}
+
+	/** Whether a wall is still this much inside the circle, under the open sky: indoors the tight spots are left alone */
+	private isSqueezed({x, z}: Place, feet: number, radius: number): boolean {
+		let isSqueezed = false;
+		const least = radius - radius * SlitSlack;
+
+		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ, tile) => {
+			const row = this.findRow(tile, localX, localZ);
+
+			for (const wall of getWallsAround(grid, localX, localZ, radius)) {
+				if (isSqueezed || isWallAway(wall, localX, localZ, least) || isPassed(wall, feet) || !isWallThere(grid, wall)) {
+					continue;
+				}
+
+				const {ax, az, bx, bz} = wall;
+				const [dx, dz] = [bx - ax, bz - az];
+				const t = Math.max(0, Math.min(1, ((localX - ax) * dx + (localZ - az) * dz) / (dx * dx + dz * dz || 1)));
+
+				isSqueezed = Math.hypot(localX - ax - dx * t, localZ - az - dz * t) < least &&
+					!isNextDoor(wall, row, ax + dx * t, az + dz * t);
+			}
+		});
+
+		return isSqueezed && this.getRoofHeight(x, z) === null;
 	}
 
 	/** Moves a circle standing at this height out of the walls it touches */

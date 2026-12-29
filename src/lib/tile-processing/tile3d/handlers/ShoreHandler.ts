@@ -146,7 +146,7 @@ function cutSheet(position: number[], distance: number[]): {position: number[]; 
 		const [cellX, cellZ] = [0, 1].map(axis => Math.floor((corners[0][axis] + corners[1][axis] + corners[2][axis]) / 3 / CellSize));
 
 		if (isCellChanged(cellX, cellZ)) {
-			cutInCell(corners, cellX, cellZ, true, out);
+			cutInCell(corners, cellX, cellZ, true, out, true);
 			continue;
 		}
 

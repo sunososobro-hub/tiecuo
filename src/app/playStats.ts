@@ -2,8 +2,33 @@
 // and nothing happens until `attach` has handed it partmoor's counter (partmoorBootstrap.ts)
 
 /** The places a visit goes through; functions/api/ev.js accepts these names and no others */
-export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again'] as const;
+export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again', 'mopup'] as const;
 export type Step = typeof Steps[number];
+
+/**
+ * The buttons that are counted (#909): how many visits pressed each. functions/api/ev.js accepts these names and no
+ * others. A button says which it is with `data-stat`; what is wired by hand (a key, a finger held down) calls `pressed`.
+ * Only the name goes out. docs/stats.md says what each one is
+ */
+export const Buttons = [
+	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
+	'choose-ok', 'choose-reroll', 'choose-back', 'continue-game', 'continue-back', 'trial-yes', 'trial-cancel',
+	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
+	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
+	'frame-meter', 'copy-perf', 'perf-box-close', 'goto-go', 'goto-place', 'here-copy', 'here-street-view', 'here-link',
+	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
+	'setting-quality', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
+	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
+	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
+	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',
+	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
+	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
+	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',
+	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
+	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q',
+	'phone-view', 'phone-more', 'phone-gas', 'phone-brake'
+] as const;
+export type Button = typeof Buttons[number];
 
 export interface Counter {
 	event(name: string, label?: string, value?: number): void;
@@ -14,11 +39,60 @@ export interface Counter {
 /** Nobody has touched anything for this long: not playing */
 export const IdleMs = 30000;
 
+/** Why the picture went: it never started, it failed so often that the page asks first, or the graphics card was taken away */
+export type Why = 'start' | 'repeat' | 'lost';
+
+/** Seconds of play that are left out before the frames are counted (everything is still being built), and that are counted */
+const FpsAfter = 5;
+const FpsDuring = 15;
+
 let counter: Counter = null;
 const reached: Set<Step> = new Set();
+let current: Step = null;
+let isGone: boolean = false;
+let played: number = 0;
+let frames: number = 0;
+let counted: number = 0;
+let homeAt = 0;
+let isStayTold = false;
+const told: Set<string> = new Set();
 
 export function attach(to: Counter): void {
 	counter = to;
+
+	if (typeof document !== 'undefined') {
+		document.addEventListener('visibilitychange', () => document.hidden ? leave() : isGone = false);
+		window.addEventListener('pagehide', leave);
+		// before the button's own handler: that one may stop the event or reload the page
+		window.addEventListener('click', event => {
+			const name = (event.target as Element)?.closest?.('[data-stat]')?.getAttribute('data-stat');
+
+			if (name) {
+				pressed(name);
+			}
+		}, true);
+	}
+}
+
+/** A button or its key. Told once a visit, so a day's count is the visits that pressed it; sent with whatever goes next */
+export function pressed(name: string): void {
+	if (!counter || told.has(name)) {
+		return;
+	}
+
+	told.add(name);
+	counter.event('btn', name);
+}
+
+/** Gone while waiting, for the game to load or for the street to be built (#872): without this nobody knows how long they waited */
+export function leave(): void {
+	if (!counter || isGone || (current !== 'load' && current !== 'press')) {
+		return;
+	}
+
+	isGone = true;
+	counter.event('gone', current, Math.round(performance.now()));
+	counter.flush();
 }
 
 /** Once a page each; sent at once, a phone may close the page without a word */
@@ -28,8 +102,138 @@ export function step(name: Step): void {
 	}
 
 	reached.add(name);
+	current = name;
+
+	if (name === 'home') {
+		homeAt = performance.now();
+	}
+
 	counter.event('step', name, Math.round(performance.now()));
+
+	if (name === 'in') {
+		tellRecovered();
+	}
+
 	counter.flush();
+}
+
+/**
+ * A length of time, ms, under a name of `Steps`: sent with them, so that the server's route stays as it is. Being short,
+ * it never counts as the step a visit was left at
+ */
+export function measure(name: Step, ms: number): void {
+	counter?.event('step', name, Math.round(ms));
+}
+
+/** The picture is gone; only the first reason counts, the next is a consequence of it */
+export function broken(why: Why): void {
+	if (counter && !reached.has('broken')) {
+		counter.event('broke', why);
+	}
+
+	step('broken');
+}
+
+/** What draws, known once the graphics card has answered */
+let drawsWith: 'webgpu' | 'webgl' | 'none' = 'none';
+/** Kept for the tab over a reload, to tell whether the next try got into the game (#786) */
+const FailKey = 'tiecuo-failed';
+
+export function setDrawsWith(gpu: 'webgpu' | 'webgl'): void {
+	drawsWith = gpu;
+}
+
+/** A few words of an error, the same for the same trouble: a code if there is one, no addresses and no numbers */
+export function shortReason(error: unknown): string {
+	const text = String((error as any)?.message ?? error);
+	const code = /VK_ERROR_[A-Z_]+|DXGI_ERROR_[A-Z_]+/.exec(text)?.[0];
+
+	return code ?? (text.replace(/[a-z]+:\/\/\S+/gi, '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 30) || '?');
+}
+
+/** The browser that another app opens inside itself */
+export const isAppBrowser = (userAgent: string): boolean => /Line\/|FBAN|FBAV|Instagram|Barcelona|MicroMessenger|; wv\)/.test(userAgent);
+
+/** Why the picture is about to stop (#786): which kind, what drew, whose browser and why, in one label. It goes out with the `step('broken')` that follows */
+export function failed(kind: 'start' | 'lost', hidden: boolean, error: unknown): void {
+	if (!counter || reached.has('broken')) {
+		return;
+	}
+
+	const when = kind === 'start' ? 'start' : hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load';
+	const where = typeof navigator !== 'undefined' && isAppBrowser(navigator.userAgent) ? 'app' : 'web';
+
+	counter.event('fail', `${when} ${drawsWith} ${where} ${shortReason(error)}`.slice(0, 60));
+
+	try {
+		sessionStorage.setItem(FailKey, when);
+	} catch (e) {
+		// not allowed: then nobody knows about the next try
+	}
+}
+
+/** In the game after a failure in this tab: the next try worked */
+function tellRecovered(): void {
+	try {
+		const before = sessionStorage.getItem(FailKey);
+
+		if (before) {
+			sessionStorage.removeItem(FailKey);
+			counter.event('recovered', before);
+		}
+	} catch (e) {
+		// not allowed
+	}
+}
+
+/** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */
+export function frame(seconds: number): void {
+	// a page that comes back from behind has one very long frame
+	if (!counter || counted >= FpsDuring || !(seconds > 0 && seconds < 5)) {
+		return;
+	}
+
+	played += seconds;
+
+	if (played <= FpsAfter) {
+		return;
+	}
+
+	frames++;
+	counted += seconds;
+
+	if (counted >= FpsDuring) {
+		counter.event('fps', '', Math.round(frames / counted));
+	}
+}
+
+/** How long, in ranges: the counts keep only a sum for a name, an average would hide who left at once */
+export function stayRange(ms: number): string {
+	const found = ([[3, '0-3s'], [10, '3-10s'], [30, '10-30s'], [60, '30-60s'], [180, '1-3m']] as const)
+		.find(([seconds]) => ms < seconds * 1000);
+
+	return found ? found[1] : '3m+';
+}
+
+/** The home page was left or put away with nothing started: how long it was up, told once a page (#871) */
+export function leaveHome(): void {
+	if (!counter || isStayTold || !reached.has('home') || reached.has('press')) {
+		return;
+	}
+
+	isStayTold = true;
+	const ms = Math.round(performance.now() - homeAt);
+	counter.event('stay', stayRange(ms), ms);
+	counter.flush();
+}
+
+export function watchHomeStay(): void {
+	window.addEventListener('pagehide', leaveHome);
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) {
+			leaveHome();
+		}
+	});
 }
 
 /** `isOn` says whether the game is going on in front of the player: only that time is play time */

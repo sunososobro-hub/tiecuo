@@ -7,6 +7,7 @@
 - `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、網址有 `?debug`）。
 - `act` 是實際遊玩秒數：人在遊戲裡、沒暫停、30 秒內有操作。
 - 2026-12-29 上線後的第一段時間，tin.jovenven.com 來的玩家誤標成 `dev=1`，那天的 `dev=0` 偏少。
+- 每次造訪走到各步的時間、斷掉的種類、每秒張數在 `pm_path`（`functions/_lib/visit-path.js`，#872）；漏斗、目標和查詢看 [funnel.md](funnel.md)。
 - `day` 是 UTC 日期。`?nostats=1` 的裝置完全不送（`?nostats=0` 恢復）。
 
 每天的造訪、手機、新訪客、實際遊玩分鐘：
@@ -53,9 +54,46 @@ FROM pm_last l JOIN pm_visit v ON v.game=l.game AND v.id=l.id
 WHERE l.game='tiecuo' AND v.dev=0 GROUP BY 1 ORDER BY 1;
 ```
 
+「畫面斷掉」的原因（#786）：標籤是「哪一種 繪圖方式 瀏覽器 短原因」。`start` 起不來、`lost-load` 進場前顯卡被收走、`lost-play` 玩到一半、`lost-away` 在背景時；`webgpu`／`webgl`／`none`（還沒拿到）；`app` 是別的 app 裡開的網頁（看 user agent，只是粗分）。`recovered` 是同一分頁失敗後又進到遊戲。
+
+```sql
+SELECT name, label 種類, dev, sum(n) 次數 FROM pm_event WHERE game='tiecuo' AND name IN ('fail','recovered') GROUP BY 1,2,3 ORDER BY 3,4 DESC;
+```
+
+2026-12-29 的舊資料裡，電腦那幾筆斷掉（en-US、無來源、零操作、幾秒內、接在部署後）推測是自動化檢查被算成玩家，看百分比時分開看。
+
 每一步有多少次造訪走到過，`平均秒` 是開頁後多久走到：
 
 ```sql
 SELECT label 步驟, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='step' GROUP BY label;
 ```
+
+其中 `mopup` 不是步驟，是時間長度：當殭屍收尾（同伴停手到全島感染）花多久，只記預設設定的局；上面查詢的 `平均秒` 就是平均收尾秒數。
+
+首頁沒按開始就離開或切走的人，停了多久（#871；一次造訪只記第一次，之後又回來按開始的也算在內；首頁出現前就走的看上面的步驟）：
+
+```sql
+SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
+FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='stay' GROUP BY label;
+```
+
+## 按鈕：每顆有多少造訪按過（#909）
+
+按鈕和它的快捷鍵送 `btn` 事件，只有名稱（名單在 `src/app/playStats.ts` 的 `Buttons`，`ev.js` 不收名單外的），不記座標、輸入的字、存檔或店名地名。**同一次造訪同一顆只送一次**，所以 `n` 就是「按過的造訪數」，不是按了幾下。加按鈕：寫 `data-stat='名稱'`（按住型或快捷鍵呼叫 `pressed('名稱')`），名稱加進名單。
+
+「按過的造訪 %」，只算真人（`dev=0`，開發、`?debug`、自動操作的瀏覽器都不算）。`佔造訪` 的分母是全部造訪；遊戲裡的按鈕看 `佔進場`（分母是進到遊戲的造訪）。日期從這功能上線的隔天起（改 `'2026-12-31'`）：
+
+```sql
+WITH d AS (SELECT '2026-12-31' AS since),
+v AS (SELECT count(*) n FROM pm_visit, d WHERE game='tiecuo' AND dev=0 AND day>=since),
+i AS (SELECT sum(n) n FROM pm_event, d WHERE game='tiecuo' AND dev=0 AND name='step' AND label='in' AND day>=since)
+SELECT label 按鈕, round(100.0*sum(e.n)/(SELECT n FROM v),1) 佔造訪, round(100.0*sum(e.n)/(SELECT n FROM i),1) 佔進場
+FROM pm_event e, d WHERE e.game='tiecuo' AND e.dev=0 AND e.name='btn' AND e.day>=d.since GROUP BY label ORDER BY 2 DESC;
+```
+
+名單裡沒出現在結果的就是 0%。名稱大多照字面（`home-infect` 首頁「當殭屍」、`infect-again`「再玩一次」、`phone-gas` 油門）。要注意的：
+
+- `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（點、M、N）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
+- `act-X` 是右下角那排動作鈕裡鍵盤 X 的那顆，做什麼看當下（`act-fire` 是左鍵那顆；`act-T` 是舌頭或開關電台）。
+- 不算：走路和開車方向的鍵（WASD、空白、Q）、滑桿、拖曳、點地圖、版權出處的文字連結、`?dev`／`?debug` 才有的工具。

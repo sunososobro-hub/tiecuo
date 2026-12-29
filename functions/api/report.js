@@ -2,8 +2,13 @@
 // own (pm_report). The rules are partmoor's (/partmoor/server/report.js); what may be stored is in reportFields.
 // Nothing can be read back from here: `node tools/reports.mjs` (docs/report.md).
 import {report} from '../../partmoor/server/report.js';
+import {guard} from '../_lib/partmoor-guard.js';
 import {cleanReport} from '../../src/lib/report/reportFields';
 
-export function onRequest({request, env}) {
-	return report(request, env.BOARD, {game: 'tiecuo', clean: cleanReport});
+export async function onRequest({request, env}) {
+	const no = await guard(request, env.BOARD, {game: 'tiecuo', what: 'report', perMinute: 30, perDay: 1000});
+
+	if (no) return no;
+
+	return report(request, env.BOARD, {game: 'tiecuo', clean: cleanReport, shotBytes: 150000});
 }

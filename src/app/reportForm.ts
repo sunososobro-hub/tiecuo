@@ -44,6 +44,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 	};
 
 	send.type = 'button';
+	send.dataset.stat = 'report-send';
 	note.type = 'text';
 	note.maxLength = NoteLength;
 	note.placeholder = '想多說一句（選填）';
@@ -62,7 +63,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 		said.textContent = '送出中…';
 
 		const kept = cleanReport(getData(), note.value);
-		const answer = kept ? await Partmoor.createReport().send(kept.data, kept.note) : {error: 'off'};
+		const answer = kept ? await Partmoor.createReport({perDay: 10}).send(kept.data, kept.note) : {error: 'off'};
 
 		if ('code' in answer) {
 			said.textContent = `送出了，編號 ${answer.code}`;
@@ -79,6 +80,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 
 			copy.type = 'button';
 			copy.dataset.copy = '';
+			copy.dataset.stat = 'report-copy';
 			copy.addEventListener('click', async () => {
 				const text = getText();
 

@@ -3,16 +3,17 @@
 import '../../partmoor/share.js';
 import startRecord, {describe} from "~/app/startRecord";
 import {Loss, readLoss} from "~/app/lossRecord";
-import {step} from "~/app/playStats";
+import {broken, Button, step, Why} from "~/app/playStats";
 import {createReportForm} from "~/app/reportForm";
 
 const Font = "font:16px/1.6 system-ui,'PingFang TC','Noto Sans TC',sans-serif;color:#f3ead8;";
 const ButtonStyle = 'font:inherit;color:#1b1712;background:#e0b252;border:0;border-radius:8px;padding:10px 22px;min-height:44px;cursor:pointer;white-space:nowrap;';
 
-function button(text: string, onClick: () => void): HTMLButtonElement {
+function button(stat: Button, text: string, onClick: () => void): HTMLButtonElement {
 	const element = document.createElement('button');
 
 	element.type = 'button';
+	element.dataset.stat = stat;
 	element.textContent = text;
 	element.style.cssText = ButtonStyle;
 	element.addEventListener('click', onClick);
@@ -22,7 +23,7 @@ function button(text: string, onClick: () => void): HTMLButtonElement {
 
 /** Puts the record into the clipboard; where the browser refuses, it stands below to be copied by hand */
 function copyButton({text}: Loss, below: HTMLElement): HTMLButtonElement {
-	const copy = button('複製紀錄', async () => {
+	const copy = button('loss-copy', '複製紀錄', async () => {
 		if (await Partmoor.copyText(text)) {
 			copy.textContent = '複製好了，貼給我們';
 
@@ -47,12 +48,12 @@ function copyButton({text}: Loss, below: HTMLElement): HTMLButtonElement {
 }
 
 /** Over everything, until the button is pressed. Only the first one: a second failure is a consequence of it */
-export function showStop(text: string, label: string, onPress: () => void, loss: Loss = null): void {
+export function showStop(text: string, label: string, onPress: () => void, why: Why, loss: Loss = null): void {
 	if (document.getElementById('start-stop')) {
 		return;
 	}
 
-	step('broken');
+	broken(why);
 
 	const cover = document.createElement('div');
 	const line = document.createElement('p');
@@ -64,7 +65,7 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 		'overflow-y:auto;touch-action:pan-y;';
 	line.textContent = text;
 	line.style.cssText = 'margin:0;max-width:22em;';
-	cover.append(line, button(label, () => {
+	cover.append(line, button('stop-action', label, () => {
 		cover.remove();
 		step('again');
 		onPress();
@@ -87,8 +88,8 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 	document.body.appendChild(cover);
 }
 
-export function showRestart(text: string, loss?: Loss): void {
-	showStop(text, '重新開始', () => location.reload(), loss);
+export function showRestart(text: string, why: Why, loss?: Loss): void {
+	showStop(text, '重新開始', () => location.reload(), why, loss);
 }
 
 /** One sentence at the start in the light picture, with the way back */
@@ -101,7 +102,7 @@ export function showLightNotice(): void {
 		'z-index:99999;display:flex;align-items:center;gap:10px;width:max-content;max-width:92vw;box-sizing:border-box;padding:8px 12px;' +
 		'border-radius:10px;background:rgba(16,14,11,.88);';
 	line.textContent = '前幾次沒能順利進到遊戲，先用省電模式。';
-	box.append(line, button('改回一般', () => {
+	box.append(line, button('light-off', '改回一般', () => {
 		const url = new URL(location.href);
 
 		startRecord.forget();

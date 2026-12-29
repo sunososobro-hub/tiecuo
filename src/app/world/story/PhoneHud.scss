@@ -214,9 +214,24 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
+	// jumping to the chase (#849)
+	button[data-place='jump'] {
+		@include spot;
+		@include glass;
+		padding: 0 4px;
+		border-color: #ff6a55;
+		font-size: 14px;
+		line-height: 1.2;
+
+		kbd {
+			display: none;
+		}
+	}
+
 	// pushing them off (#743)
-	// the hunter's eye (#811)
-	button[data-place='eye'] {
+	// the hunter's eye (#811) and ears (#864)
+	button[data-place='eye'],
+	button[data-place='ear'] {
 		@include spot;
 		@include glass;
 		padding: 0 4px;
@@ -229,7 +244,14 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
-	button[data-place='push'] {
+	button[data-place='ear'] {
+		border-color: #35e0ff;
+	}
+
+	// pushing them off (#743), the tongue (#788) and the leap (#858)
+	button[data-place='leap'],
+	button[data-place='push'],
+	button[data-place='tongue'] {
 		@include spot;
 		@include glass;
 		padding: 0;

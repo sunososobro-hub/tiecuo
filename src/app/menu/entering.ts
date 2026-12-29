@@ -9,6 +9,7 @@ import TileSystem from "../systems/TileSystem";
 import PeopleSystem from "../systems/PeopleSystem";
 import MathUtils from "../../lib/math/MathUtils";
 import Menu from "./menuState";
+import {GameName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
 
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
@@ -28,7 +29,7 @@ const hold = (e: Event): void => e.stopImmediatePropagation();
 function show(now: number): void {
 	const steps: any = {now: {at: 0, next: 0.08, sec: 20, msg: '準備中…'}};
 	const loading = Partmoor.createLoading({
-		title: '屍戰鬼島', steps, first: 'now',
+		title: GameName, steps, first: 'now',
 		text: {slow: '載入比較久，請再等一下…', fail: '載入出了問題，可能是連線斷了', reload: '重新整理'}, slowMs: 45000
 	});
 	const element = document.body.lastElementChild as HTMLElement;

@@ -10,8 +10,10 @@ import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import sideways from "~/app/sideways/sideways";
+import ZombieBoard from "./ZombieBoard";
 import ComputerHint, {dropComputerHint} from "./ComputerHint";
-import {findArt, Probe} from "./reservedArt";
+import TitleSign from './TitleSign';
+import useArt from './useArt';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
@@ -32,16 +34,6 @@ const roll = (): Who => FullPeople ? {
 } : defaultPlayer();
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
-
-// null until it is known where the picture comes from
-const useArt = (file: string, shipped?: string): string => {
-	const [url, setUrl] = useState<string>(null);
-
-	useEffect(() => file ? findArt(file, setUrl, () => new Image() as unknown as Probe, shipped) : undefined,
-		[file, shipped]);
-
-	return url;
-};
 
 /** 「試玩」 was once said yes to: the warning is not shown again */
 const TriedKey = 'tiecuo-trial';
@@ -226,7 +218,6 @@ const MenuScreen: React.FC = () => {
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
 	const scene = useArt('home-bg.jpg');
-	const sign = useArt('tin_sign_title.webp');
 	// asked for with the home page, so that they are there when the page is opened (#427)
 	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
 	const choosePlate = useArt(FullPeople ? 'choose-panel.webp' : null, null);
@@ -366,13 +357,13 @@ const MenuScreen: React.FC = () => {
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
-		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328, #424) */}
+		{/* the key visual is reserved, not MIT: src/resources/reserved (#328, #424) */}
 		{page !== 'choose' && <>
 			<div className={classes.art}>
 				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
 			</div>
 			{page === 'home' && <div className={classes.shade}/>}
-			{sign && <img className={classes.sign} src={sign} alt={'屍戰鬼島'} draggable={false}/>}
+			<TitleSign className={classes.sign}/>
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
@@ -418,6 +409,7 @@ const MenuScreen: React.FC = () => {
 			</div>}
 			<CreditLine/>
 		</div>}
+		{page === 'home' && <ZombieBoard/>}
 		{/* the age rating and the notice (#817): in the free corner, over nothing that is pressed */}
 		{page === 'home' && <div className={classes.notice}>
 			<span>純屬虛構</span>

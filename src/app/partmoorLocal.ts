@@ -2,6 +2,7 @@
 // before the online selection. The bundle is always available without an external CDN.
 import '../../partmoor/share.js';
 import '../../partmoor/loading.js';
+import '../../partmoor/titlesign.js';
 import '../street/partmoor/sound.js';
 import '../../partmoor/screen.js';
 import '../../partmoor/buttons.js';

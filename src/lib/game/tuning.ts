@@ -141,6 +141,21 @@ const Ranges = {
 		snowLine: [2700, 0, 5000],
 		snowEdge: [350, 10, 1500]
 	},
+	// playing one of the dead, the chase (#851): the player's dash (how long, the rest after it, metres a second, from how far
+	// to how far, half of what counts as ahead, radians) and those of the others who go round to cut the way off (their
+	// share, how far ahead of the one who runs they make for, how near they go straight at him, metres a second)
+	chase: {
+		pounceSeconds: [3, 0, 10],
+		pounceRest: [8, 0, 60],
+		pounceSpeed: [6, 4, 8],
+		pounceFrom: [3, 0, 10],
+		pounceReach: [18, 5, 40],
+		pounceHalf: [0.5, 0.1, 1.5],
+		flankShare: [0.4, 0, 1],
+		flankAhead: [9, 0, 30],
+		flankFrom: [4, 0, 20],
+		flankSpeed: [5.5, 2, 7]
+	},
 	// the page where one chooses (#427): x, y and bottom are percent of the stage, size is times the usual
 	choose: {
 		shade: [0, 0, 0.9],

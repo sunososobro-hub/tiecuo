@@ -115,6 +115,7 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 模擬一局約 11～14 分鐘（`island.test.ts`，`SHOW=1 npx jest lib/game/island`）。擴散主要靠自己滾，玩家勤快只快一點圖 `docs/shots/infection-768.jpg`
 
 ## 當殭屍：獵人眼（#811，2026-12-29；數字都是估的）
+- 追殺（#851）：跑或走向前方看得到的活人時自動爆衝 3 秒（比逃的人快），冷卻 8 秒（`lib/game/pounce.ts`）；四成同伴不跟在屁股後面，繞到逃的人前方堵（`infection.ts` 的 `cutOff`）。數字在 `tuning.chase`
 - 「獵人眼」鈕（電腦 R，手機在扳機上方）：7 秒內 45 公尺裡活人的足跡發亮（越新越亮，留 30 秒），箭頭和氣味光柱指出最近 8 個人，屋裡躲的也算，穿牆看得到；之後冷卻 18 秒。`lib/game/hunterEye.ts`、`app/world/infection/HunterEye.ts`、`app/three/footprints.ts`（舊引擎只有箭頭）
 - 咬到人後 60 秒內，全島同伴咬和移動快一倍（`island.ts` 的 `Spread.driven`）。模擬：認真找 11:02 全島感染，咬完第一村就不動 15:59，快 31%
 - 同伴咬到人會嘶吼，聽得出方向

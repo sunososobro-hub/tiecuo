@@ -126,7 +126,7 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
   - 同伴不咬人，也不追好抓的那個；他也不怕同伴
   - 20 秒沒咬到、離 25 公尺以上、3 秒看不到、走了 5 秒沒更近，就在前方畫面外（沒有就遠一點）再放一個；舊的變回普通人，沒人看的時候放回格子，總人數不變
   - 咬得到 3 公尺、左右各約 90 度；咬到之後全部照原本規則。玩過的人只有新局的那一個，不補
-  - `firstBite.play.test.ts`：只照箭頭走、提示才按的玩家，在隨機街道的不同位置開局都咬得到
+  - `firstBite.play.test.ts`：只照箭頭走、提示才按的玩家，在隨機街道的不同位置開局都咬得到。圖 `docs/shots/first-bite-918.jpg`（假地圖）
 - 一局第一個感染跳「First Blood」，聲音暫用庫裡的現成檔
 - 活人跑累（`tuning.winded`）：衝刺漸漸變慢成小跑，累到底前 5 秒踉蹌彎腰，接著扶膝喘 3.5 秒、頭上冒一句；之後只小跑（3 m/s，玩家跑 3.9 追得上）。喘氣聲暫用 `mask_breath`
 - 規則 `lib/game/firstBite.ts`、`infection.ts` 的 `fleeSpeed`；畫面 `world/infection/FirstBite.ts`、`world/people/windedPose.ts`

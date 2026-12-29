@@ -5,7 +5,7 @@ import {Land} from "~/app/three/landCover";
 type Height = (x: number, z: number) => number;
 
 /** From one patch of rock to the next. They are up to 14 m wide and 8 m deep and overlap. Meters */
-const Spacing = 6.4;
+const Spacing = 4.8;
 /** Rock looks out of the ground from the first slope on, and is all there is from the second. Rise per meter */
 const Steep = [0.92, 1.3];
 /** Half the width of a patch, how far it goes up and down the slope, and how deep its rim lies under the slope, at scale 1. Meters */
@@ -91,7 +91,7 @@ export default class BankFaces {
 		}
 
 		const room = this.land.getBuiltDistance(x, z) - Beside;
-		let scale = Math.min(0.55 + 0.6 * random(4), room / Wide);
+		let scale = Math.min(0.75 + 0.6 * random(4), room / Wide);
 
 		// A bend in the land would leave the rim in the air: smaller, or none at all
 		while (scale >= Smallest && !this.isLying(x, z, sx, sz, scale)) {

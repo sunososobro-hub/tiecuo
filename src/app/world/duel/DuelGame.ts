@@ -296,7 +296,7 @@ export default class DuelGame {
 		if (this.overFor === 0) {
 			const isTimeUp = round.winner === 'survivor' && round.shots < Duel.shots;
 			session.send(['won', round.winner]);
-			this.hud.end(round.winner === round.role, round.winner === 'zombie' ? '倖存者倒下了' : isTimeUp ? '時間到，倖存者撐住了' : '殭屍被打倒了');
+			this.hud.end(round.winner === round.role, round.winner === 'zombie' ? round.bites >= Duel.bites ? `咬到 ${Duel.bites} 次，倖存者倒下了` : '倖存者被屍群咬倒了' : isTimeUp ? '時間到，倖存者撐住了' : '殭屍被打倒了');
 			this.sendGuestOut();
 		}
 

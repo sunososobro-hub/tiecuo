@@ -903,7 +903,7 @@ export default class PeopleSystem extends System {
 
 		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
 
-		this.outbreak.gather(around, startRecord.isLight ? Math.ceil(out / 2) : out);
+		this.outbreak.gather(around, startRecord.isLight || this.duel ? Math.ceil(out / 2) : out);
 
 		this.outbreak.update(around);
 		this.updateRunOver(x, z, step);

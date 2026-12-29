@@ -1,4 +1,5 @@
-import config from '../../resources/config.json';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
 	applyDuel, createRound, Duel, DuelDefaults, isOpen, listenDuel, passRound, readMessage, takeBite, takeShots, timeLeft
 } from "./duel";
@@ -76,6 +77,7 @@ test('settings: off without an address or without a yes, odd numbers fall back',
 });
 
 test('config.json: everything in it is taken as it is written', () => {
+	const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/config.json'), 'utf8'));
 	applyDuel(config.duel);
 	expect(Duel).toEqual({...DuelDefaults, ...config.duel});
 });

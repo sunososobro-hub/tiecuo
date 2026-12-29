@@ -267,7 +267,37 @@ interface PartmoorAlpineProfile {
 	brightnessMix: number;
 }
 
+interface PartmoorSoilProfile {
+	damp: [number, number, number];
+	dry: [number, number, number];
+	leaf: [number, number, number];
+	straw: [number, number, number];
+	gravel: [number, number, number];
+	paving: [number, number, number];
+	soilSize: number;
+	soilLayer: number;
+	coarseSize: number;
+	coarseLayer: number;
+	bladeSize: number;
+	bladeLayer: number;
+	stoneSize: number;
+	stoneLayer: number;
+	slabSize: number;
+	slabLayer: number;
+	soilNormal: number;
+	grassNormal: number;
+	grassSize: number;
+	cover: number;
+	stoneMix: number;
+	earthMix: number;
+	coarseMix: number;
+	grime: any;
+}
+
 declare const Partmoor: {
+	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; groundGrime: (at: any, strength: any) => any},
+		profile: PartmoorSoilProfile, kit: {groundNoise: any; groundTexture: any; groundYard: any}):
+		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};
 	groundAlpineShare(input: {at: [number, number]; height: number; slope: number; distance: number; usage: number; enabled?: number},

@@ -161,14 +161,22 @@ const Ranges = {
 	},
 	// the first bite of the game of the first of the dead (#860): the easy one is this far ahead and walks this slowly
 	// (metres a second), notices only one this near, needs so long to get going and then runs this slowly; the coach says
-	// 「靠近」 from this far
+	// 「靠近」 from this far. Until the very first bite (#918) another is set out after `patience` seconds, `lost` metres away,
+	// `blind` seconds out of sight or `stall` seconds of walking without coming nearer; the teeth reach `reach` metres then,
+	// `reachHalf` radians to either side
 	firstBite: {
 		ahead: [14, 6, 40],
 		walk: [0.5, 0, 1.5],
 		notice: [2, 0, 10],
 		startle: [1.2, 0, 5],
 		run: [2.2, 0.5, 3.5],
-		near: [8, 3, 20]
+		near: [8, 3, 20],
+		patience: [20, 5, 120],
+		lost: [25, 10, 80],
+		blind: [3, 0.5, 30],
+		stall: [5, 1, 60],
+		reach: [3, 1.9, 5],
+		reachHalf: [1.6, 0.5, 3.15]
 	},
 	// the living who run out of breath (#860): after so many seconds of running one bends over for so long; over the
 	// last `fade` seconds before it they stagger down to `stagger` metres a second; `ease`: seconds from the first dash to the jog

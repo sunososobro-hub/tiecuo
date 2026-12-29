@@ -1,4 +1,5 @@
 import getActionDock from "../story/ActionDock";
+import {Curtain, dropCurtain} from "../../ui/infection/Curtain";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import MathUtils from "~/lib/math/MathUtils";
 import {alarm, Infection, InfectionWorld} from "../../../lib/game/infection";
@@ -13,8 +14,11 @@ const HousesFirst = 1.5;
 const GiveUp = 8;
 /** How far down one looks on arriving, radians: whoever is 30 m off stays clear of the bars at the top */
 const Pitch = 0.06;
-/** Longer than this without arriving and the jump is forgotten, seconds on foot */
-const Lost = 20;
+/** 估: so long the map at the other end has to have been in the picture before the curtain goes up, seconds */
+const Settle = 0.5;
+/** Longer than this without arriving and one is taken back; the way back gets `BackMost`. Seconds by the clock */
+const Lost = 45;
+const BackMost = 15;
 const Key = 'B';
 
 const toPoint = (cell: number): Point => {
@@ -27,8 +31,18 @@ const toPoint = (cell: number): Point => {
 /** The button that takes the player to where the chase is (#849): the rules are in `lib/game/warp` */
 export default class Warp {
 	private readonly rest = new Rest();
-	/** On the way: first the map there has to load, then everybody is set out */
-	private going: {target: WarpTarget; from: Point; waited: number; away: number} = null;
+	/** On the way, behind the curtain: first the map there has to load, then everybody is set out */
+	private going: {
+		target: WarpTarget; from: Point;
+		/** Null once it is up */
+		curtain: Curtain; waited: number; built: number;
+		/** The player stands at the other end */
+		there: boolean;
+		/** It could not be reached: on the way back to `from` */
+		isBack: boolean;
+	} = null;
+	/** By the clock: no frame of the game is played while the map loads, and the curtain must not stay for good */
+	private timer: ReturnType<typeof setTimeout> = null;
 	private wants: boolean = false;
 	/** With nobody chasing: whom the arrow leads to until one is near, or null */
 	public lead: Point | null = null;
@@ -36,7 +50,8 @@ export default class Warp {
 	public constructor(
 		private readonly controls: ControlsSystem,
 		private readonly getLanes: () => readonly Lane[],
-		private readonly say: (text: string, seconds: number) => void
+		private readonly say: (text: string, seconds: number) => void,
+		private readonly isMapBuilt: () => boolean = (): boolean => true
 	) {
 	}
 
@@ -75,10 +90,46 @@ export default class Warp {
 		this.lead = null;
 		game.crumbs = [];
 		this.rest.start();
-		this.going = {target, from: {x: me.x, z: me.z}, waited: 0, away: 0};
+		const curtain = dropCurtain(target.isChase ? '前往追逐現場' : '前往有活人的地方', '載入地圖…');
+		this.going = {target, from: {x: me.x, z: me.z}, curtain, waited: 0, built: 0, there: false, isBack: false};
+		this.wait(Lost, () => this.overdue());
 		const to = target.isChase ? target.at :
 			towards(me, target.at, (Tuning.game.jumpNear + Tuning.game.jumpFar) / 2, scale);
 		this.controls.teleport(to.x, to.z);
+	}
+
+	private wait(seconds: number, then: () => void): void {
+		clearTimeout(this.timer);
+		this.timer = setTimeout(then, seconds * 1000);
+	}
+
+	/** The curtain goes up, however the jump went */
+	private finish(reason: string = null): void {
+		clearTimeout(this.timer);
+		this.going?.curtain?.lift();
+		this.going = null;
+
+		if (reason) {
+			this.say(reason, 5);
+		}
+	}
+
+	private overdue(): void {
+		const {going} = this;
+
+		if (going.there) {
+			// there, but the frames crawl: the curtain goes up, and everybody is still set out when it is time
+			going.curtain.lift();
+			going.curtain = null;
+
+			return;
+		}
+
+		going.isBack = true;
+		going.curtain?.step(0.5, 0.95, BackMost, '那裡的地圖載不下來，送你回原地…');
+		this.rest.clear();
+		this.controls.teleport(going.from.x, going.from.z);
+		this.wait(BackMost, () => this.finish('那裡的地圖載不下來，等一下再試'));
 	}
 
 	/** At the other end, the map loaded: the player, the quarry and the chaser to their places. True when done */
@@ -87,17 +138,25 @@ export default class Warp {
 		const {scale} = world;
 		const {target} = going;
 
-		// still where one set out from: the other end is not there yet
-		if (Math.hypot(me.x - target.at.x, me.z - target.at.z) > (Tuning.game.jumpFar + 150) * scale) {
-			going.away += seconds;
-			this.going = going.away > Lost ? null : going;
+		if (going.isBack) {
+			if (Math.hypot(me.x - going.from.x, me.z - going.from.z) < 150 * scale) {
+				this.finish('那裡的地圖載不下來，等一下再試');
+			}
 
 			return;
 		}
 
-		going.waited += seconds;
+		// still where one set out from: the other end is not there yet
+		if (Math.hypot(me.x - target.at.x, me.z - target.at.z) > (Tuning.game.jumpFar + 150) * scale) {
+			return;
+		}
 
-		if (going.waited < HousesFirst) {
+		going.there = true;
+		going.waited += seconds;
+		going.built += this.isMapBuilt() ? seconds : 0;
+
+		// nobody is set out before the street can be seen: they would run off behind the curtain
+		if (going.waited < HousesFirst || going.built < Settle && going.waited < GiveUp) {
 			return;
 		}
 
@@ -132,14 +191,18 @@ export default class Warp {
 			this.say('沒有人在追。活人在前面，順著箭頭找', 5);
 		}
 
+		if (target.isChase && !stage) {
+			this.say('那裡擺不開，追逐沒接上。附近找找', 5);
+		}
+
 		const way = Math.atan2(look.z - from.z, look.x - from.x) - this.controls.walkYaw;
 		this.controls.turnView(Math.atan2(Math.sin(way), Math.cos(way)), Pitch - this.controls.walkPitch);
-		this.going = null;
+		this.finish();
 	}
 
 	/** The player is taken elsewhere some other way (#904) */
 	public cancel(): void {
-		this.going = null;
+		this.finish();
 		this.lead = null;
 	}
 
@@ -165,13 +228,20 @@ export default class Warp {
 			this.arrive(game, near, me, world, seconds);
 		} else if (this.wants && isUsable && this.rest.left === 0) {
 			this.jump(game, near, me, world.scale);
+		} else if (this.wants && isUsable) {
+			// on a computer the button is not on screen (#796): the key says why nothing happens
+			this.say(`冷卻中，還要 ${Math.ceil(this.rest.left)} 秒`, 2);
 		}
 
 		this.wants = false;
-		const label = this.rest.left > 0 ? `跳 ${Math.ceil(this.rest.left)}` : '跳過去';
+		const label = this.rest.left > 0 ? `冷卻 ${Math.ceil(this.rest.left)} 秒` : '去追人';
 		getActionDock().show(Key, isUsable ? label : null, () => {
 			this.wants = true;
 		});
+
+		if (isUsable) {
+			getActionDock().rest(Key, this.rest.left > 0);
+		}
 	}
 
 	public hide(): void {

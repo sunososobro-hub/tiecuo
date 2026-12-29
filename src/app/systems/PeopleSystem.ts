@@ -86,6 +86,7 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame, {InfectionPlace} from "../world/infection/InfectionGame";
+import {isStreetBuilt} from "../menu/entering";
 import DuelGame from "../world/duel/DuelGame";
 import session from "../duel/session";
 import type {HuntSight} from "../world/infection/HunterEye";
@@ -725,6 +726,7 @@ export default class PeopleSystem extends System {
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,
+					isMapBuilt: isStreetBuilt,
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
 					biteRival: this.duel?.bite,
 					project: (px, py, pz): {x: number; y: number} | null => {

@@ -126,6 +126,18 @@ describe("A harbour of the real map", () => {
 		expect(off.filter(value => value > 0.05).length / off.length).toBeLessThan(0.02);
 	});
 
+	it("should have bollards on its quays and tyres on their walls", () => {
+		for (const [type, height] of [["bollard", QuayTop], ["tyreFender", QuayTop - 1.25]] as [string, number][]) {
+			const off = known.flatMap(({tile}) => {
+				return tile.instances.filter(({instanceType}) => instanceType === type).map(({y}) => Math.abs(y / scale - height));
+			});
+
+			console.log(type, off.length, off.filter(value => value > 0.05).length);
+			expect(off.length).toBeGreaterThan(20);
+			expect(off.filter(value => value > 0.05).length / off.length).toBeLessThan(0.05);
+		}
+	});
+
 	it("should have no step between the tiles", () => {
 		const [west, east] = known;
 

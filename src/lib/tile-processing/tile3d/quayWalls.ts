@@ -78,7 +78,7 @@ export default function getQuayWalls(coast: Coast, size: number, scale: number):
 	};
 }
 
-function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
+export function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
 	let [from, to] = [0, 1];
 
 	for (const k of [0, 1]) {

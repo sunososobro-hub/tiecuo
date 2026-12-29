@@ -36,8 +36,13 @@ export interface PictureLevel {
 	furnitureReach: number;
 }
 
-/** What only the graphics card works for. With a fast card and a slow processor these stay one level better, and the other way round (#598) */
+/** What only the graphics card works for: these stay one level better with a fast card and a slow processor (#598) */
 const OfTheCard = ['pixels', 'shadowDivider', 'grass', 'coarse'] as const;
+/**
+ * What is hardly any work but for the page itself: this stays one level better with a fast processor and a slow card. How many triangles are
+ * drawn does not belong here: with that left as it was, the lightest picture took the card as long as the one before (#843)
+ */
+const OfTheCode = ['people'] as const;
 
 /** Milliseconds a frame takes the page itself and the graphics card, null where the browser does not tell */
 export interface Load {
@@ -205,8 +210,8 @@ export default class PictureQuality {
 			return level;
 		}
 
-		const [ofCard, ofCode] = this.spared === 'card' ? [better, level] : [level, better];
+		const kept: readonly (keyof PictureLevel)[] = this.spared === 'card' ? OfTheCard : OfTheCode;
 
-		return {...ofCode, ...Object.fromEntries(OfTheCard.map(key => [key, ofCard[key]])), name: level.name};
+		return {...level, ...Object.fromEntries(kept.map(key => [key, better[key]]))};
 	}
 }

@@ -70,6 +70,14 @@ describe('WalkCollision', () => {
 		expect(walk(1100, 2105, 0, -0.25, 100).z).toBeCloseTo(2097.2, 3);
 	});
 
+	it('keeps out of the two columns of the arcade, and walks along behind them', () => {
+		for (const x of [1097.91, 1102.09]) {
+			expect(collision.push(x, 2100.25, 0, 0.4).z).toBeCloseTo(2100.4, 3);
+		}
+
+		expect(walk(1095, 2098.5, 0.25, 0, 40).x).toBeCloseTo(1105, 3);
+	});
+
 	it('stops at a wall of a mapped building and slides along it', () => {
 		const end = walk(1195, 2105, 0.2, 0.1, 40);
 

@@ -20,6 +20,9 @@ const [RoomSide, RoomFront, RoomBack] = [2.15, -ArcadeDepth - 0.2, -HouseDepth +
 /** What the model of the room (`ground_floor/room.glb`) has on its floor: the stairs, a table with stools and boxes, and shelves. x, z of two corners */
 const Fixed = [[-RoomSide, -10.52, -1.26, -6.87], [1.02, -8.6, RoomSide, -6.32], [1.8, -10.36, RoomSide, -9.14]];
 
+/** The two columns of the arcade on the front line, as in ground_floor/arcade.glb: 0.32 wide, 0.5 deep */
+const Pillars = [-1, 1].map(side => [side * HouseWidth / 2, -0.5, side * (HouseWidth / 2 - 0.32), 0]);
+
 const rectangleOf = ([x0, z0, x1, z1]: number[]): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 type Place = (x: number, z: number) => [number, number];
@@ -46,7 +49,7 @@ export function getPartHouseWalls(x: number, z: number, scale: number, rotation:
 		[-RoomSide, RoomFront, left, RoomFront], [right, RoomFront, RoomSide, RoomFront],
 		[RoomSide, RoomFront, RoomSide, RoomBack], [RoomSide, RoomBack, -RoomSide, RoomBack], [-RoomSide, RoomBack, -RoomSide, RoomFront],
 		[left, -ArcadeDepth, left, RoomFront], [right, -ArcadeDepth, right, RoomFront],
-		...(isBare ? [] : Fixed).flatMap(box => rectangleOf(box).map((corner, i, all) => [...corner, ...all[(i + 1) % 4]]))
+		...[...Pillars, ...(isBare ? [] : Fixed)].flatMap(box => rectangleOf(box).map((corner, i, all) => [...corner, ...all[(i + 1) % 4]]))
 	];
 
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);

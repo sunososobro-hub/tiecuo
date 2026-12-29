@@ -2,7 +2,6 @@ import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
-import {GameName} from "../../title";
 import {getGameStorage, isDebugMode} from "../../debug";
 
 // 自己寫 name dialog：partmoor 的 board 只管送和收，不畫畫面

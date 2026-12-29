@@ -8,7 +8,7 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, populate, Rules, settle, Turned, updateInfection
+	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, populate, Rules, settle, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
@@ -122,8 +122,8 @@ export default class InfectionGame {
 			this.gather = 0;
 			// people are looked for ahead, not on the ground
 			controls.turnView(0, StartPitch - controls.walkPitch);
-			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。他們跑得比你快，從背後來' :
-				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬。活人跑得比你快，從背後來或堵在角落', 12);
+			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。他們起跑快，喘了就追得上' :
+				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬。活人起跑快，喘了就追得上', 12);
 		}
 
 		const {game, me} = this;
@@ -211,7 +211,8 @@ export default class InfectionGame {
 			}
 
 			if (cast) {
-				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale}, human.mood === 'hide');
+				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
+					human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null);
 			} else {
 				putStill('living', human.look, human.walking, human.phase, human.x, y, human.z, human.heading, 1);
 			}

@@ -10,6 +10,7 @@ import MathUtils from "../../lib/math/MathUtils";
 import Menu from "./menuState";
 import {GameName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
+import {getEnterLine} from "./enterTip";
 
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
 const SettleMs = 1200;
@@ -26,7 +27,7 @@ let cover: {curtain: Curtain; share: number; began: number; changed: number; rea
 let seen: {systemManager: SystemManager; renderer: {new(): System}} = null;
 
 function show(now: number): void {
-	cover = {curtain: dropCurtain(GameName, '準備中…'), share: 0, began: now, changed: now, ready: 0};
+	cover = {curtain: dropCurtain(GameName, getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
 }
 
 function lift(): void {
@@ -79,7 +80,7 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	if (share > cover.share) {
 		cover.share = share;
 		cover.changed = now;
-		cover.curtain.step(share, Math.min(share + 0.15, 0.99), 40, state.standing ? '蓋房子、鋪路…' : state.engine ? '走到街上…' : '準備中…');
+		cover.curtain.step(share, Math.min(share + 0.15, 0.99), 40, getEnterLine(state.standing ? '蓋房子、鋪路…' : state.engine ? '走到街上…' : '準備中…', Menu.mode));
 	}
 
 	cover.ready = share >= 1 ? cover.ready || now : 0;

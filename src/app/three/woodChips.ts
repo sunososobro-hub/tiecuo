@@ -23,36 +23,45 @@ interface Piece {
 }
 
 export default function createWoodChips({world}: ThreeContext): ThreePart {
-	const material = new THREE.MeshStandardNodeMaterial({color: 0xa9773f, roughness: 0.85, metalness: 0});
 	const matrix = new THREE.Matrix4();
 	const turn = new THREE.Quaternion();
 	const axis = new THREE.Vector3(1, 0.3, 0.6).normalize();
-	// three corners in one spot until the model has come: nothing is seen, and the shader is the same
-	const blank = new THREE.BufferGeometry();
-
-	for (const name of ['position', 'normal']) {
-		blank.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
-	}
-
-	const mesh = new THREE.InstancedMesh(blank, material, Most);
-	mesh.frustumCulled = false;
-	mesh.count = 0;
-	world.add(mesh);
+	// built at the first door bashed in: before that nobody pays for its shader (perfgate)
+	let mesh: any = null;
 	let pieces: Piece[] = [];
 	let floor = 0;
 
-	ModelLibrary.loadRemote(Model).then(data => {
-		const {position, normal, indices} = parseGLB(data);
-		const geometry = new THREE.BufferGeometry();
+	const build = (): void => {
+		const material = new THREE.MeshStandardNodeMaterial({color: 0xa9773f, roughness: 0.85, metalness: 0});
+		// three corners in one spot until the model has come: nothing is seen, and the shader is the same
+		const blank = new THREE.BufferGeometry();
 
-		geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-		geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-		mesh.geometry.dispose();
-		mesh.geometry = geometry;
-	}).catch(e => console.error('No wood chips', e));
+		for (const name of ['position', 'normal']) {
+			blank.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+		}
+
+		mesh = new THREE.InstancedMesh(blank, material, Most);
+		mesh.frustumCulled = false;
+		mesh.count = 0;
+		world.add(mesh);
+
+		ModelLibrary.loadRemote(Model).then(data => {
+			const {position, normal, indices} = parseGLB(data);
+			const geometry = new THREE.BufferGeometry();
+
+			geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+			geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+			geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+			mesh.geometry.dispose();
+			mesh.geometry = geometry;
+		}).catch(e => console.error('No wood chips', e));
+	};
 
 	const throwOut = ({x, y, z, floor: down, dx, dz, scale}: WoodBurst): void => {
+		if (!mesh) {
+			build();
+		}
+
 		// the mesh stands at the door: the numbers of the map are too big for those of an instance
 		mesh.position.set(x, y, z);
 		floor = down - y;

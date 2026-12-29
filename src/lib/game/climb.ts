@@ -54,6 +54,8 @@ export const Climbing = {
 	step: 0.8,
 	/** Over the edge onto the roof */
 	over: 0.5,
+	/** A top narrower than about this is a wall or a ledge: nowhere to stand (#827) */
+	wide: 0.6,
 	vault: 0.8,
 	/** How deep an arcade may be */
 	arcade: 3.8
@@ -71,6 +73,18 @@ const isTall = (world: ClimbWorld, x: number, z: number, feet: number): boolean 
 
 	return roof !== null && roof > feet + Climbing.step * world.scale;
 };
+
+/** Is there room to stand up here: more of it farther on, and to one side at least. A garden wall has neither or only one */
+function isRoomy(world: ClimbWorld, {x, z, yaw}: Person, height: number): boolean {
+	const far = Climbing.wide * world.scale;
+	const isLevel = (turn: number): boolean => {
+		const roof = world.roof(x + Math.cos(yaw + turn) * far, z + Math.sin(yaw + turn) * far);
+
+		return roof !== null && Math.abs(roof - height) < 2 * Climbing.step * world.scale;
+	};
+
+	return isLevel(0) && (isLevel(Math.PI / 2) || isLevel(-Math.PI / 2));
+}
 
 /** The wall ahead that can be gone up from here: where to hang on to it, and where one gets up to */
 export function findWall(at: Person, world: ClimbWorld): {base: Spot; top: Spot} | null {
@@ -92,7 +106,8 @@ export function findWall(at: Person, world: ClimbWorld): {base: Spot; top: Spot}
 		const top = ahead(at, far + Climbing.over, scale);
 		const height = world.roof(top.x, top.z);
 
-		return height === null ? null : {base: {...base, feet: at.feet}, top: {...top, feet: height}};
+		return height !== null && isRoomy(world, {...top, yaw: at.yaw, feet: height}, height) ?
+			{base: {...base, feet: at.feet}, top: {...top, feet: height}} : null;
 	}
 
 	return null;
@@ -114,7 +129,9 @@ function findArcadeFront(at: Person, world: ClimbWorld): {base: Spot; top: Spot}
 		const height = world.roof(top.x, top.z);
 
 		// a wall between: that was a room
-		return height !== null && world.isClear?.(at, base) ? {base, top: {...top, feet: height}} : null;
+		const isUp = height !== null && isRoomy(world, {...top, yaw: at.yaw, feet: height}, height);
+
+		return isUp && world.isClear?.(at, base) ? {base, top: {...top, feet: height}} : null;
 	}
 
 	return null;

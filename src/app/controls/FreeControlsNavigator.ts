@@ -17,7 +17,7 @@ import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -1245,6 +1245,21 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return this.walkingTouch !== null;
 	}
 
+	/** The walking keys or the thumb ask to go somewhere */
+	public get isPushing(): boolean {
+		const [x, y] = this.getStick();
+
+		return x !== 0 || y !== 0 || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(code => this.pressedKeys.has(code));
+	}
+
+	/** Onto a place a step or two away on the same floor, just as it is given: out of a tight spot (#810) */
+	public nudgeTo(x: number, z: number): void {
+		this.removeBoom();
+		this.camera.position.x = x;
+		this.camera.position.z = z;
+		this.velocity.set(0, 0, 0);
+	}
+
 	private getStick(): [number, number] {
 		const touch = this.walkingTouch;
 
@@ -1443,6 +1458,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			MathUtils.toRad(Config.MinFreeCameraPitch),
 			MathUtils.toRad(Config.MaxFreeCameraPitch)
 		);
+
+		// a finger sliding down went on to straight above the head (#827)
+		if (this.walkState === 'walking') {
+			const blend = this.ride ? Number(this.isThirdPerson) : this.viewBlend;
+			this.pitch = limitPitch(this.pitch, blend, MathUtils.toRad(Config.MaxFreeCameraPitch));
+		}
+
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.isFootfall = false;

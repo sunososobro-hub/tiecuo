@@ -104,7 +104,14 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 - 可以騎機車、開車：開局腳邊一台機車、身後一台汽車，路上和路邊的車也能上。坐在車上不能咬
 - 畫面上是剩幾人和時間；「地圖」鈕（電腦按 M）看全島哪裡還有活人，「重新開始」在那裡。全部感染才結算，記最快紀錄（`tiecuo-infect-best`）
 - 每 3 秒和離開頁面時存在瀏覽器（`tiecuo-infect`），再按「當殭屍」接著玩
-- 模擬一局約 13～14 分鐘（`island.test.ts`，`SHOW=1 npx jest lib/game/island`）。擴散主要靠自己滾，玩家勤快只快一點圖 `docs/shots/infection-768.jpg`
+- 模擬一局約 11～14 分鐘（`island.test.ts`，`SHOW=1 npx jest lib/game/island`）。擴散主要靠自己滾，玩家勤快只快一點圖 `docs/shots/infection-768.jpg`
+
+## 當殭屍：獵人眼（#811，2026-12-29；數字都是估的）
+- 「獵人眼」鈕（電腦 R，手機在扳機上方）：7 秒內 45 公尺裡活人的足跡發亮（越新越亮，留 30 秒），箭頭和氣味光柱指出最近 8 個人，屋裡躲的也算，穿牆看得到；之後冷卻 18 秒。`lib/game/hunterEye.ts`、`app/world/infection/HunterEye.ts`、`app/three/footprints.ts`（舊引擎只有箭頭）
+- 咬到人後 60 秒內，全島同伴咬和移動快一倍（`island.ts` 的 `Spread.driven`）。模擬：認真找 11:02 全島感染，咬完第一村就不動 15:59，快 31%
+- 同伴咬到人會嘶吼，聽得出方向
+- 還沒做（等 #807 的地圖點和小地圖）：大地圖熱區、剩約 50 人越標越準、嘶吼在地圖上亮
+- 圖 `docs/shots/hunter-eye-811.jpg`（中間那格的足跡是拍圖時擺的假足跡）
 
 ## 打鬥和槍（#37，2026-12-26；數字都是估的）
 - 第一版只給一把衝鋒槍（#571）：按住連發，打完自己換彈，備彈無限；沒有換武器，也撿不到別的。開關是 `src/lib/game/onlyGun.ts` 的 `OnlyGun`，改成 `null` 刀、棍、別的槍和 X 鍵就全部回來。連發節奏、上飄、散布在 `lib/game/autofire.ts`，數字在 `tuning.game` 的 `smg…`。手機按住「射」拖動可以轉頭

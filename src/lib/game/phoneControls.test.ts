@@ -7,10 +7,10 @@ const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 43
 const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
 	// one of the dead at a shut door with a wall to climb (#810)
-	dead: ['stick', 'near', 'fire', 'push', 'leave'],
+	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye'],
 	driving: ['left', 'right', 'leave', 'brake', 'gas'],
 	// one of the dead with somebody in reach of the tongue (#788), at a door with a wall to climb
-	tongue: ['stick', 'near', 'fire', 'tongue', 'leave']
+	tongue: ['stick', 'near', 'fire', 'tongue', 'leave', 'eye']
 };
 
 const gap = (a: Box, b: Box): number => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);

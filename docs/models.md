@@ -169,6 +169,7 @@
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
+| `hands_zombie` | 第一人稱的手（當殭屍，張開） | `styles/modern/realistic/characters/hands_zombie.glb` |
 | `hands_human_grip` | 第一人稱的手（握拳拿東西） | `styles/modern/realistic/characters/hands_human_grip.glb` |
 | `hands_human_trigger` | 第一人稱的手（食指扣扳機） | `styles/modern/realistic/characters/hands_human_trigger.glb` |
 | `hands_human_support` | 第一人稱的手（托著槍管前段） | `styles/modern/realistic/characters/hands_human_support.glb` |

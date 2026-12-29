@@ -1,4 +1,5 @@
-import {FetchSource, PMTiles} from 'pmtiles';
+import {PMTiles} from 'pmtiles';
+import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
 import TerrariumElevationFetcher from "~/app/terrain/TerrariumElevationFetcher";
 
@@ -12,7 +13,7 @@ const Timeout = 15000;
 let archive: PMTiles = null;
 
 async function fetchOwn(x: number, y: number, zoom: number): Promise<Float32Array> {
-	archive ??= new PMTiles(new FetchSource(`${Config.OwnMapEndpoint}/${Config.OwnHeightFile}`));
+	archive ??= new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${Config.OwnHeightFile}`));
 
 	const tile = await Promise.race([
 		archive.getZxy(zoom, x, y),

@@ -38,6 +38,7 @@ import timing, {measure} from "~/app/three/timing";
 import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
+import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
@@ -223,6 +224,10 @@ class App {
 				step('in');
 			}
 			lossRecord.play(startRecord.seconds);
+		}
+
+		if (!isPaused) {
+			takeShot();
 		}
 
 		updateEntering(this.systemManager, this.renderSystem);

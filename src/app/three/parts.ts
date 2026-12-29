@@ -85,30 +85,30 @@ export interface ThreePart {
 	removeTile?(tile: Tile, group: any): void;
 }
 
-/** One line for each */
-export const ThreeParts: ((context: ThreeContext) => ThreePart)[] = [
-	createForest,
-	createBank,
-	createGrass,
-	createFlatMap,
-	createPeople,
-	createBlood,
-	createHands,
-	createHeldGun,
-	createCars,
-	createCockpit,
-	createScooterCockpit,
-	createTiltedScooters,
-	createInteriors,
-	createShutters,
-	createStreetLights,
-	createFlashlight,
-	createCarFires,
-	createLandmarks,
-	createMist,
-	createSnow,
-	createDriveEffects,
-	createGlass,
+/** One line for each: the name its time has in the performance record (#598), and what makes it */
+export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
+	['樹林', createForest],
+	['土坡', createBank],
+	['草', createGrass],
+	['平面地圖', createFlatMap],
+	['人', createPeople],
+	['血', createBlood],
+	['手', createHands],
+	['槍', createHeldGun],
+	['車', createCars],
+	['車內', createCockpit],
+	['機車龍頭', createScooterCockpit],
+	['倒車', createTiltedScooters],
+	['房間', createInteriors],
+	['鐵捲門', createShutters],
+	['路燈', createStreetLights],
+	['手電筒', createFlashlight],
+	['燒車', createCarFires],
+	['地標', createLandmarks],
+	['霧', createMist],
+	['雪', createSnow],
+	['行車效果', createDriveEffects],
+	['玻璃', createGlass],
 	// last: it bends all that was drawn before
-	createBodycam
+	['密錄器', createBodycam]
 ];

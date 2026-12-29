@@ -298,7 +298,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 天然岩壁 | 坡度 92% 開始露、130% 以上整片；離路和房子遠到放得下才放（水泥護坡歸 #283），不壓到路、房子、田；地面彎得太多、邊會懸空的地方縮小或不放。離鏡頭約 250 公尺內，再遠是地面的顏色 |
 | 落石 | 上方是岩壁、腳下變緩的地方，石頭最多是平常的 5 倍（路邊 40 公尺內） |
 
-擺放的規則在 partmoor `forest` 的 `bankRules`（草木多密、多高、石頭聚在哪）；能長的地方在 `src/app/three/bankGrowth.ts`；離路多遠、多陡在 `landCover.ts`（每塊圖磚 0.6 公尺一格，鏡頭 260 公尺內才算）；底色在 `bankGround.ts`。岩壁在 `bankFaces.ts`。模型是 meshmoor `modern/realistic/nature/bank`；`bank_face_*` 存的是「比坡面高多少」，畫的時候加上當地的坡度，所以貼著坡不會浮起來。人走上去不會被岩壁擋住。岩壁和起伏：`docs/shots/rock-297.jpg`。改前改後：`docs/shots/bank-297.jpg`（左改前、右改後；上到下：北海岸、觀霧用假陡坡、陽明山）。
+擺放的規則在 partmoor `forest` 的 `bankRules`（草木多密、多高、石頭聚在哪）；能長的地方在 `src/app/three/bankGrowth.ts`；離路多遠、多陡在 `landCover.ts`（每塊圖磚 0.6 公尺一格，鏡頭 260 公尺內才算）；底色在 `bankGround.ts`。岩壁在 `bankFaces.ts`。模型是 meshmoor `modern/realistic/nature/bank`；`bank_face_*` 存的是「比坡面高多少」，畫的時候加上當地的坡度，所以貼著坡不會浮起來。人走上去不會被岩壁擋住。岩壁和起伏：`docs/shots/rock-297.jpg`（左改前、右改後；上到下：太魯閣、北海岸、蘇花，真地圖真高度）。改前改後：`docs/shots/bank-297.jpg`（左改前、右改後；上到下：北海岸、觀霧用假陡坡、陽明山）。
 
 ## 檳榔園和香蕉園
 

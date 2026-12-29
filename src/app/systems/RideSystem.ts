@@ -130,6 +130,14 @@ export default class RideSystem extends System {
 		return owned;
 	}
 
+	/** A vehicle put there to be got into (#768) */
+	public leave(type: 'scooter' | 'car', pose: Pose): void {
+		const vehicle: Vehicle = type === 'car' ? createOwnCar(1) :
+			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length, s: 0, forward: true, left: true, askew: 0};
+
+		this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
+	}
+
 	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
 	private *getAround(x: number, z: number, scale: number): Generator<Candidate> {
 		for (const owned of this.owned) {
@@ -598,7 +606,7 @@ export default class RideSystem extends System {
 
 		let found: Candidate = null;
 
-		if (controls.walkState === 'walking' && !controls.thrown && Menu.mode !== 'infect') {
+		if (controls.walkState === 'walking' && !controls.thrown) {
 			const {x, z} = controls.personPosition;
 			const scale = getScale(x, z);
 

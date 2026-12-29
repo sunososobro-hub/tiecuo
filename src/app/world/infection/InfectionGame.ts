@@ -1,5 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import IslandMap from "../../ui/infection/IslandMap";
+import Near from "./near";
 import gameHud from "~/app/gameHud";
 import type Cast from "../people/Cast";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -8,16 +10,22 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, populate, Rules, settle, Turned, updateInfection
+	bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
+import {
+	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, readHunt, restoreIsland, stepIsland
+} from "../../../lib/game/island";
+import {playInfectNext} from "../../menu/menuState";
+import {getGameStorage} from "../../debug";
+import MathUtils from "~/lib/math/MathUtils";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
 /** What the game asks of the map around it, handed in by PeopleSystem */
 export interface InfectionPlace {
 	controls: ControlsSystem;
 	getHeight(x: number, z: number): number | null;
-	/** Near the houses: where people are to be met */
-	isInTown(x: number, z: number): boolean;
+	/** Leaves a scooter or a car to be got into */
+	park(type: 'scooter' | 'car', x: number, z: number, heading: number): void;
 	bleeding: Bleed[];
 }
 
@@ -26,30 +34,39 @@ export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean,
 
 /** How high above the ground one looks and is seen, metres */
 const EyeLine = 1.4;
-/** Seconds the houses may take, and those for finding everybody; only near the houses at first */
-const TownFirst = 4;
-const GatherFor = 10;
+/** Seconds the houses get before anybody is put among them */
+const HousesFirst = 4;
+/** Seconds between two writings of the game into the browser */
+const SaveEvery = 3;
+/** Metres from the player and radians from straight ahead: the scooter in view, the car behind, where a phone does not draw it at once */
+const Vehicles: ['scooter' | 'car', number, number][] = [['scooter', 1.8, Math.PI / 4], ['car', 9, Math.PI]];
 /** How far down one looks at first, radians */
 const StartPitch = 0.06;
 /** What the sky shows, minutes of the clock */
 const Afternoon = 15 * 60;
 /** The player's own clothes among the dead */
 const PlayerLook = 0;
-/** Metres from the hunting ground at which the player has gone somewhere else: the hunt starts again there */
-const LeftBehind = 600;
-
 /**
  * Playing the first of the dead (#728) on the real map: the rules are in `lib/game/infection`, here they meet the ground,
- * the walls, the keys and the picture. Nothing of it is kept in the browser
+ * the walls, the keys and the picture. The whole island (#768) is counted in `lib/game/island`; `near.ts` brings some of them
+ * to life round the player. The game is kept in the browser and taken up again
  */
 export default class InfectionGame {
 	private game: Infection = null;
-	private gather: number = 0;
+	private island: IslandState = null;
+	private near: Near = null;
+	/** Seconds on foot in this page */
+	private age: number = 0;
+	private tick: number = 0;
+	private saveWait: number = SaveEvery;
+	private result: {best: number; isNew: boolean} = null;
+	private readonly parked: Set<string> = new Set();
 	private readonly me: Dead = createDead(0, 0, PlayerLook, 0, {tint: SickTint});
 	private last: {x: number; z: number} = null;
 	private speed: number = 0;
 	private readonly voices = createDeadVoices();
-	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
+	private readonly hud = new InfectHud(() => this.restart(), () => location.reload(), () => this.map.toggle());
+	private readonly map = new IslandMap(() => this.restart());
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
 	private readonly fresh: Set<Turned> = new Set();
@@ -62,6 +79,9 @@ export default class InfectionGame {
 		gameHud.minutes = Afternoon;
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
+		window.addEventListener('pagehide', () => this.save());
+		document.addEventListener('visibilitychange', () => document.hidden && this.save());
+
 		window.addEventListener('mousedown', e => {
 			if (e.button === 0 && document.pointerLockElement) {
 				this.wantsBite = true;
@@ -69,11 +89,113 @@ export default class InfectionGame {
 		});
 	}
 
-	/** On the same street, with new people */
+	/** A new game from the harbour */
 	private restart(): void {
+		this.island = null;
 		this.game = null;
-		this.last = null;
-		this.fresh.clear();
+
+		try {
+			getGameStorage().removeItem(HuntKey);
+		} catch (e) {
+			console.warn('The kept game cannot be dropped', e);
+		}
+
+		playInfectNext();
+		location.reload();
+	}
+
+	private start(x: number, z: number): void {
+		let saved = null;
+
+		try {
+			saved = readHunt(getGameStorage().getItem(HuntKey));
+		} catch (e) {
+			console.warn('No kept game', e);
+		}
+
+		this.island = saved ? restoreIsland(saved) : createIsland();
+		this.game = createInfection({x, z});
+		this.near = new Near(this.game, this.island, this.looks);
+		// people are looked for ahead, not on the ground
+		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
+		this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把全島 4,315 人都感染。靠近按「咬」，車旁可以上車' :
+			'把全島 4,315 人都感染。WASD 走、Shift 跑、左鍵咬、E 上車、M 大地圖', 12);
+	}
+
+	private save(): void {
+		if (!this.near || !this.last || this.game.isOver) {
+			return;
+		}
+
+		const {lat, lon} = MathUtils.meters2degrees(this.last.x, this.last.z);
+
+		// out at sea there is nowhere to come back to: the last writing stays
+		if (findCell(lat, lon) < 0) {
+			return;
+		}
+
+		try {
+			getGameStorage().setItem(HuntKey, JSON.stringify({version: 1, ...this.near.count(), time: this.island.time, lat, lon}));
+		} catch (e) {
+			console.warn('The game cannot be kept', e);
+		}
+	}
+
+	private end(): void {
+		this.game.isOver = true;
+		this.result = {best: this.island.time, isNew: false};
+
+		try {
+			const storage = getGameStorage();
+			this.result = keepBest(storage.getItem(BestKey), this.island.time);
+			storage.setItem(BestKey, String(this.result.best));
+			storage.removeItem(HuntKey);
+		} catch (e) {
+			console.warn('The record cannot be kept', e);
+		}
+	}
+
+	/** A scooter and a car beside the player, on free ground */
+	private parkVehicles(x: number, z: number, world: InfectionWorld): void {
+		for (const [type, far, turn] of Vehicles) {
+			for (let i = 0; i < 16 && !this.parked.has(type); i++) {
+				const angle = this.place.controls.walkYaw + turn + i / 16 * Math.PI * 2;
+				const at = {x: x + Math.cos(angle) * far * world.scale, z: z + Math.sin(angle) * far * world.scale};
+				const free = world.push(at, at.x, at.z, world.scale);
+
+				if (world.allows(at.x, at.z) && world.canSee({x, z}, at) && Math.hypot(free.x - at.x, free.z - at.z) < 0.05 * world.scale) {
+					this.parked.add(type);
+					this.place.park(type, at.x, at.z, Math.PI / 2 - this.place.controls.walkYaw);
+				}
+			}
+		}
+	}
+
+	/** Where the nearest of the living is: in person, else the nearest cell with any */
+	private smell(x: number, z: number): {x: number; z: number} | null {
+		const near = findNearest(this.game, {x, z});
+
+		if (near) {
+			return near;
+		}
+
+		let best: {x: number; z: number} = null;
+
+		this.island.live.forEach((n, i) => {
+			if (n === 0) {
+				return;
+			}
+
+			const {lat, lon} = getCentre(i);
+			const at = MathUtils.degrees2meters(lat, lon);
+			const there = {x: at.x, z: at.y};
+
+			if (!best || Math.hypot(there.x - x, there.z - z) < Math.hypot(best.x - x, best.z - z)) {
+				best = there;
+			}
+		});
+
+		return best;
 	}
 
 	private createWorld(scale: number): InfectionWorld {
@@ -86,8 +208,7 @@ export default class InfectionGame {
 			allows: (x, z): boolean => {
 				const ground = getHeight(x, z);
 
-				return ground !== null && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground) &&
-					(this.gather >= TownFirst || this.place.isInTown(x, z));
+				return ground !== null && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground);
 			},
 			push: (from, x, z, radius): {x: number; z: number} => {
 				const ground = getHeight(x, z);
@@ -106,48 +227,36 @@ export default class InfectionGame {
 
 		if (!isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			this.map.close();
 			dock.hide('fire');
 			this.wantsBite = false;
 
 			return;
 		}
 
-		// after 「去別的地方」 the people are still where the hunt began, on tiles that are gone
-		if (this.game && Math.hypot(x - this.game.centre.x, z - this.game.centre.z) > LeftBehind * scale) {
-			this.restart();
-		}
-
 		if (!this.game) {
-			this.game = createInfection({x, z});
-			this.gather = 0;
-			// people are looked for ahead, not on the ground
-			controls.turnView(0, StartPitch - controls.walkPitch);
-			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。他們起跑快，喘了就追得上' :
-				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬。活人起跑快，喘了就追得上', 12);
+			this.start(x, z);
 		}
 
-		const {game, me} = this;
+		const {game, island, me} = this;
 		const world = this.createWorld(scale);
+		game.centre = {x, z};
+		this.age += seconds;
 
-		// the houses and the street come bit by bit: the clock starts once everybody is there
-		if (this.gather < GatherFor || game.total === 0) {
-			this.gather += seconds;
-
-			if (populate(game, world, this.looks) === 0) {
-				this.gather = GatherFor;
-			}
-		}
-
-		const isReady = this.gather >= GatherFor && game.total > 0;
 		const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) / scale : 0;
 		this.last = {x, z};
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
+		const isRiding = Boolean(controls.ride);
 
-		if (isReady && !game.isOver) {
-			if (this.wantsBite && game.wait === 0) {
+		if (this.age >= HousesFirst && !game.isOver) {
+			this.parkVehicles(x, z, world);
+			this.near.update({x, z}, world, seconds);
+
+			// no teeth from a seat
+			if (this.wantsBite && !isRiding && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
 				const turned = isAbove ? null : bite(game, hunter, world);
@@ -167,18 +276,36 @@ export default class InfectionGame {
 				this.struck(turned, scale, false);
 			}
 
-			settle(game);
+			this.tick += seconds;
+
+			if (this.tick >= 1) {
+				stepIsland(island, this.tick, this.near.dead());
+				this.tick = 0;
+			}
+
+			game.time = island.time + this.tick;
+			this.saveWait -= seconds;
+
+			if (this.saveWait <= 0) {
+				this.saveWait = SaveEvery;
+				this.save();
+			}
+
+			if (countLive(island) + game.humans.length === 0 && game.turned.every(one => one.rising <= 0)) {
+				this.end();
+			}
 		}
 
 		this.wantsBite = false;
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
-		dock.show('fire', game.isOver ? null : '咬', () => {}, false, this.hold);
+		dock.show('fire', game.isOver || isRiding ? null : '咬', () => {}, false, this.hold);
 
-		const near = findNearest(game, {x, z});
-		// how many there are is only known once everybody is there
-		this.hud.show(game, isReady, near && {
-			turn: Math.atan2(near.z - z, near.x - x) - controls.walkYaw, far: Math.hypot(near.x - x, near.z - z) / scale
-		}, seconds);
+		const nose = this.smell(x, z);
+		const left = countLive(island) + game.humans.length;
+		this.hud.show(game, left, nose && {
+			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
+		}, this.result, seconds);
+		this.map.draw(island, game, {x, z}, left);
 	}
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {
@@ -193,8 +320,8 @@ export default class InfectionGame {
 
 		if (isMine) {
 			controls.playFight(['bitten']);
-			this.hud.say(this.game.humans.length > 0 ? '咬到了！他等一下會站起來，跟你一起追。' : '咬到了！', 4);
-		} else if (this.game.humans.length > 0) {
+			this.hud.say('咬到了！他等一下會站起來，跟你一起追。', 4);
+		} else {
 			this.hud.say('同伴咬到一個。', 3);
 		}
 	}
@@ -264,6 +391,7 @@ export default class InfectionGame {
 	/** The camera is up in the air, or the page is somewhere else */
 	public hide(): void {
 		this.hud.hide();
+		this.map.close();
 		getActionDock().hide('fire');
 	}
 }

@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu, {playInfectNext, playZombieNext} from "~/app/menu/menuState";
+import Menu, {playInfectNext, playZombieNext, getStartPlace} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
@@ -300,7 +300,7 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		Menu.close({who: roll(), place: StartPlaces[mode], mode});
+		Menu.close({who: roll(), place: getStartPlace(mode), mode});
 		close();
 	};
 

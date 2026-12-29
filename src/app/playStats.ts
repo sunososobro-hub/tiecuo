@@ -16,6 +16,8 @@ export const IdleMs = 30000;
 
 let counter: Counter = null;
 const reached: Set<Step> = new Set();
+let homeAt = 0;
+let isStayTold = false;
 
 export function attach(to: Counter): void {
 	counter = to;
@@ -28,8 +30,42 @@ export function step(name: Step): void {
 	}
 
 	reached.add(name);
+
+	if (name === 'home') {
+		homeAt = performance.now();
+	}
+
 	counter.event('step', name, Math.round(performance.now()));
 	counter.flush();
+}
+
+/** How long, in ranges: the counts keep only a sum for a name, an average would hide who left at once */
+export function stayRange(ms: number): string {
+	const found = ([[3, '0-3s'], [10, '3-10s'], [30, '10-30s'], [60, '30-60s'], [180, '1-3m']] as const)
+		.find(([seconds]) => ms < seconds * 1000);
+
+	return found ? found[1] : '3m+';
+}
+
+/** The home page was left or put away with nothing started: how long it was up, told once a page (#871) */
+export function leaveHome(): void {
+	if (!counter || isStayTold || !reached.has('home') || reached.has('press')) {
+		return;
+	}
+
+	isStayTold = true;
+	const ms = Math.round(performance.now() - homeAt);
+	counter.event('stay', stayRange(ms), ms);
+	counter.flush();
+}
+
+export function watchHomeStay(): void {
+	window.addEventListener('pagehide', leaveHome);
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) {
+			leaveHome();
+		}
+	});
 }
 
 /** `isOn` says whether the game is going on in front of the player: only that time is play time */

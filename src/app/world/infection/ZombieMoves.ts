@@ -146,6 +146,11 @@ export default class ZombieMoves {
 		}
 	}
 
+	/** Not on a wall, on a roof or half way through a window */
+	public get isOnFoot(): boolean {
+		return this.climber.mode === 'foot';
+	}
+
 	/** Not playing just now */
 	public hide(): void {
 		this.isHeld = false;

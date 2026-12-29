@@ -100,3 +100,10 @@ test('a window is gone through both ways, a door is not', () => {
 
 	expect(at.z).toBeCloseTo(way.to.z);
 });
+
+test('a garden wall is not climbed to stand on, from the side or from its end (#827)', () => {
+	const wall: ClimbWorld = {scale: 1, ground: () => 0, roof: (x, z) => x >= 2 && x <= 2.3 && Math.abs(z) < 5 ? 2 : null};
+
+	expect(findWall(east(1.2), wall)).toBeNull();
+	expect(findWall({x: 2.1, z: -5.8, feet: 0, yaw: Math.PI / 2}, wall)).toBeNull();
+});

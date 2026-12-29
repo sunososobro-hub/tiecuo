@@ -3,7 +3,7 @@ import '../../../../partmoor/screen.js';
 import styles from './Hud.scss';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['fire', 'Q', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N'];
+const Order = ['fire', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
 
 interface Action {
 	button: HTMLButtonElement;

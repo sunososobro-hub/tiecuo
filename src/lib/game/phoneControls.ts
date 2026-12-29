@@ -23,8 +23,8 @@ export const PhoneLayout = {
 	brake: {x: 0.755, y: 0.82, size: 0.16, min: 56, max: 80},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
-	/** The tongue of the one who plays the dead (#788): above the bite, only while somebody is in reach */
-	tongue: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The tongue of the one who plays the dead (#788): below and beside the bite, only while somebody is in reach */
+	tongue: {x: 0.745, y: 0.91, size: 0.135, min: 48, max: 64},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
 	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
@@ -66,7 +66,7 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
 export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'tongue' | 'push' | 'leave' | 'eye' | null => (
-	key === 'fire' ? 'fire' : key === 'Q' ? 'tongue' : key === 'K' || isDead && key === 'Z' ? 'push' :
+	key === 'fire' ? 'fire' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
 		isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
 );
 

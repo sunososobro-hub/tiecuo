@@ -10,7 +10,7 @@ const States: Record<string, PhoneButton[]> = {
 	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search'],
 	driving: ['left', 'right', 'leave', 'brake', 'gas'],
 	// one of the dead with somebody in reach of the tongue (#788), at a door with a wall to climb
-	tongue: ['stick', 'near', 'fire', 'tongue', 'leave', 'eye', 'search']
+	tongue: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'search']
 };
 
 const gap = (a: Box, b: Box): number => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);

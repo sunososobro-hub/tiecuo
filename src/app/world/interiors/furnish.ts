@@ -2,6 +2,7 @@ import {finish} from "~/lib/steps";
 import {isOnFloor, OpenedBuilding, RoomWall, WallThickness} from "./openBuilding";
 // The sample street's room types and sizes, with what a home on the map has besides (#195)
 import {createRandom, ROOMS, SIZES} from "../../../street/interior";
+import createShutInMeter from "./wayOut";
 
 // What stands on an opened ground floor: a room type and furniture against the walls, decided by the building's seed.
 // Pure data in the tile's map units, so it can be tested without a renderer
@@ -132,6 +133,8 @@ export function *furnishInSteps(
 	const {door} = interior;
 	const entrance = door && rectangle(door.x, door.z, door.inX, door.inZ, EntranceHalfWidth * scale, EntranceDepth * scale);
 	const items: Furniture[] = [];
+	const getShutIn = createShutInMeter(interior, scale);
+	let shutIn = getShutIn(interior.taken ?? []);
 	const total = interior.walls.reduce((sum, wall) => sum + wallLength(wall), 0);
 	const headroom = interior.ceilingHeight - interior.floorHeight;
 
@@ -151,6 +154,14 @@ export function *furnishInSteps(
 				return false;
 			}
 
+			// nor where it would shut somebody into a part of the room (#810)
+			const after = getShutIn([...items.map(o => o.corners), ...interior.taken ?? [], corners]);
+
+			if (after > shutIn) {
+				return false;
+			}
+
+			shutIn = after;
 			items.push({
 				model,
 				room,

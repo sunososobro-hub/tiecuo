@@ -71,6 +71,10 @@ export interface Turned extends Dead {
 	pace: number;
 	/** Its goal is of its own wandering: given up for another at a wall (#820) */
 	roams?: boolean;
+	/** What it does on one spot between two walks (#820): looks round, sniffs the air, bangs on the wall */
+	act?: {kind: 'look' | 'sniff' | 'bang'; left: number; way: number};
+	/** Times it has walked into a wall on the way to somebody */
+	stuck?: number;
 	/** Height of the feet while off the ground (#770) */
 	y?: number;
 	/** The way up a wall or in at a window that it goes after the player, and the next point of it */
@@ -90,6 +94,8 @@ export interface Infection {
 	wait: number;
 	/** Where the next of the living are, when none is there in person (#820) */
 	scent?: Point | null;
+	/** Where the player has been lately, oldest first: the way round the houses for those left behind (#820) */
+	crumbs?: Point[];
 	isOver: boolean;
 }
 
@@ -116,6 +122,11 @@ export const Rules = {
 	/** With none of the living there to go for, this far of the player at the most and the least, metres */
 	roam: 28,
 	roamNear: 4,
+	/** Those with nobody to go for keep off the player this far, and off the camera behind him this far, metres */
+	keepOff: 3,
+	keepClear: 8,
+	/** Between two of the turned on their feet, middle to middle, metres */
+	turnedApart: 0.95,
 	/** They come from all sides, this far beside the one they smell */
 	surround: 14,
 	/** Share of the usual walk and run of the player: 3.9 m/s at a run */
@@ -488,7 +499,9 @@ function stepHuman(
 
 /** One of the dead, down for `rising` seconds yet */
 export const createTurned = (at: Point, look: number, heading: number, rising: number, random: () => number): Turned => ({
-	...createDead(at.x, at.z, look, heading, {phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true}),
+	...createDead(at.x, at.z, look, heading, {
+		phase: random(), pace: 0.92 + random() * 0.16, tall: 0.92 + random() * 0.14, tint: SickTint, drift: 0, runner: true
+	}),
 	walking: false, rising, think: 0, detour: 0, pace: 1
 });
 
@@ -570,12 +583,20 @@ function followTrail(one: Turned, scale: number, seconds: number): void {
 	one.phase = (one.phase + seconds * TrailSpeed / 3) % 1;
 }
 
+/** Right by the player, or between him and the camera */
+const isInTheWay = (at: Point, me: Hunter, scale: number): boolean => {
+	const far = distance(at, me) / scale;
+
+	return far < Rules.keepOff || (far < Rules.keepClear && between(toward(me, at), Math.PI / 2 - me.yaw) > 2.4);
+};
+
 /** Nobody to go for (#820): on to the next place with the living, each its own way, and never far from the player */
 function roam(
 	game: Infection, one: Turned, me: Hunter | null, world: InfectionWorld, random: () => number, isStuck: boolean = false
 ): Turned['goal'] {
 	const {scale} = world;
-	const from = me ?? one;
+	// out of a corner from where it stands, else round the player
+	const from = isStuck || !me ? one : me;
 	// its own side of the way: they fan out instead of forming a row
 	const side = ((game.turned.indexOf(one) * 0.618) % 1 - 0.5) * 2.4;
 	let best: Point = null;
@@ -587,13 +608,54 @@ function roam(
 		const far = (Rules.roamNear + random() * (Rules.roam - Rules.roamNear)) * scale;
 		const at = {x: from.x + Math.sin(way) * far, z: from.z + Math.cos(way) * far};
 
-		if (world.allows(at.x, at.z) && distance(at, one) > 3 * scale && (i === 5 || world.canSee(one, at))) {
+		if (world.allows(at.x, at.z) && distance(at, one) > 3 * scale && (i === 5 || world.canSee(one, at)) && !(me && isInTheWay(at, me, scale))) {
 			best = at;
 			break;
 		}
 	}
 
 	return best && {x: best.x, z: best.z, left: 3 + random() * 5};
+}
+
+/** A moment on one spot: short, so that nobody seems to have fallen asleep */
+function startAct(one: Turned, world: InfectionWorld, random: () => number): void {
+	const reach = 1.1 * world.scale;
+	const wall = [0, 1, -1, 2, -2].map(i => one.heading + i * 0.6).find(way => (
+		!world.canSee(one, {x: one.x + Math.sin(way) * reach, z: one.z + Math.cos(way) * reach})
+	));
+	const pick = random();
+	const kind = wall !== undefined && pick < 0.5 ? 'bang' : pick < 0.75 ? 'look' : 'sniff';
+	one.act = {kind, left: 1 + random() * 1.4, way: kind === 'bang' ? wall ?? one.heading : one.heading};
+}
+
+/** The player went on, or is where one stands: after him, or out of his way */
+function keepWith(game: Infection, one: Turned, me: Hunter, world: InfectionWorld, random: () => number): void {
+	const far = distance(one, me) / world.scale;
+	const isBehind = far > Rules.roam + 4;
+
+	// finding its way round something first
+	if (one.detour > 0 || (!isBehind && !isInTheWay(one, me, world.scale))) {
+		return;
+	}
+
+	const {goal} = one;
+
+	// left behind and the player out of sight: the way he came
+	const crumb = isBehind && !world.canSee(one, me) ? [...(game.crumbs ?? [])].reverse().find(at => (
+		distance(at, one) > 2 * world.scale && world.canSee(one, at)
+	)) : undefined;
+
+	if (crumb) {
+		one.goal = {x: crumb.x, z: crumb.z, left: 3};
+		one.act = undefined;
+	} else if (!goal || distance(goal, me) > (Rules.roam + 4) * world.scale || isInTheWay(goal, me, world.scale)) {
+		one.goal = roam(game, one, me, world, random);
+		one.act = undefined;
+	}
+
+	if (one.goal && isBehind) {
+		one.goal.run = true;
+	}
 }
 
 /** Glass breaks: whoever of the living is near gets out of there */
@@ -637,10 +699,23 @@ function stepTurned(
 			one.goal = {x: near.x, z: near.z, left: 4, run: true};
 			one.detour = 0;
 			one.roams = false;
+			one.act = undefined;
+		} else if (one.roams && me) {
+			keepWith(game, one, me, world, random);
+		}
+
+		if (near) {
+			one.stuck = 0;
 		} else if (one.goal && one.roams && one.pace < Stuck) {
 			one.goal = roam(game, one, me, world, random, true);
 			one.pace = Rules.stroll;
-		} else if (!one.goal) {
+			[one.detour, one.drift] = [1.5, 0];
+		} else if (one.goal && !one.roams && one.pace < Stuck && (one.stuck = (one.stuck ?? 0) + 1) > 1) {
+			// no way through to the one it smells: elsewhere for a while
+			one.goal = roam(game, one, me, world, random, true);
+			one.roams = true;
+			one.stuck = 0;
+		} else if (!one.goal && !one.act) {
 			// nobody in sight: after the nose, each from another side, so that the way out is cut off
 			const smelled = findNearest(game, one, true);
 			one.roams = !smelled;
@@ -662,6 +737,24 @@ function stepTurned(
 
 	one.walking = one.goal !== null;
 
+	if (one.act) {
+		const {act} = one;
+		act.left -= seconds;
+		turnTo(one, act.kind === 'look' ? act.way + Math.sin(act.left * 3) * 1.3 : act.way, seconds * 0.5);
+
+		// the lunge of a bite, at the wall or the door
+		if (act.kind === 'bang' && one.wait === 0 && act.left > 0.5) {
+			one.wait = BitePause;
+		}
+
+		one.phase = (one.phase + seconds / 4) % 1;
+
+		if (act.left <= 0) {
+			one.act = undefined;
+			one.goal = roam(game, one, me, world, random);
+		}
+	}
+
 	if (one.goal) {
 		one.goal.left -= seconds;
 		turnTo(one, toward(one, one.goal) + (one.detour > 0 ? one.drift : 0), seconds);
@@ -672,6 +765,10 @@ function stepTurned(
 
 		if (one.goal.left <= 0 || distance(one, one.goal) < 0.4 * scale) {
 			one.goal = null;
+
+			if (one.roams && random() < 0.7) {
+				startAct(one, world, random);
+			}
 		}
 	}
 }
@@ -692,6 +789,12 @@ export function updateInfection(
 
 	if (me) {
 		threats.push(me);
+		const crumbs = game.crumbs ??= [];
+
+		if (crumbs.length === 0 || distance(crumbs[crumbs.length - 1], me) > 3 * scale) {
+			crumbs.push({x: me.x, z: me.z});
+			crumbs.splice(0, crumbs.length - 40);
+		}
 	}
 
 	for (const human of game.humans.filter(one => !one.held)) {
@@ -715,7 +818,7 @@ export function updateInfection(
 
 	const standing = game.turned.filter(one => one.rising <= 0 && !one.trail);
 	const before = standing.map(({x, z}) => ({x, z}));
-	separate(standing, me, scale);
+	separate(standing, me, scale, Rules.turnedApart);
 	standing.forEach((one, i) => {
 		if (one.x !== before[i].x || one.z !== before[i].z) {
 			const to = world.push(before[i], one.x, one.z, Body * scale);

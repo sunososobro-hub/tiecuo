@@ -1,4 +1,4 @@
-import {getPictureBeside, isOnLandmarkSite, Landmarks, standAsDrawn} from "~/app/world/landmarks/list";
+import {getPictureBeside, isOnLandmarkSite, Landmarks, standAsDrawn, turnRight} from "~/app/world/landmarks/list";
 import MathUtils from "~/lib/math/MathUtils";
 
 // Made-up shapes only: the real models are never in a test
@@ -28,4 +28,10 @@ it('knows every site, and only there', () => {
 		expect(at(center.lat, center.lon)).toBe(true);
 		expect(at(center.lat + 0.002, center.lon)).toBe(false);
 	}
+});
+
+it('turns a model to the right: its north side looks east', () => {
+	const {position} = turnRight({position: new Float32Array([10, 3, 0]), normal: new Float32Array(3)}, 90);
+
+	expect(Array.from(position).map(v => Math.round(v) + 0)).toEqual([0, 3, 10]);
 });

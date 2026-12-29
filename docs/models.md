@@ -18,6 +18,8 @@
 
 模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。清單（位置、基地範圍）在 `src/app/world/landmarks/list.ts`，101 的在 `taipei101.ts`。101 以外的檔案照地圖方向畫：原點在地面正中、+X 東、+Z 南；貼圖用相對路徑 `tex/<名字>.webp`（加密存 `landmarks-enc/tex/`）。明文檔絕不放進任何倉庫、單子或附件。
 
+地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
+
 ## 地圖上的東西、店面、公共建築（78）
 
 | 代號 | 是什麼 | 接哪個檔 |

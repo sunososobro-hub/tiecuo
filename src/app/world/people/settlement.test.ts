@@ -155,3 +155,14 @@ test('a townhouse made of parts is a home too, the same one after the tile was l
 	expect(homes[0].halfX).toBeCloseTo(6);
 	expect(homes[0].halfZ).toBeCloseTo(2.25);
 });
+
+test('a tile is built over several frames when there is a budget (#927)', () => {
+	const slow = new Settlement(() => [tile], 600, 20, 1, 0);
+
+	// nothing may be spent: the tile stays as good as not loaded
+	expect(slow.allows(25, 5)).toBe(false);
+
+	const later = new Settlement(() => [tile], 600, 20, 1, 1000);
+	later.startFrame();
+	expect(later.allows(25, 5)).toBe(true);
+});

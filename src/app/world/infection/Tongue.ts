@@ -16,17 +16,17 @@ export default class Tongue implements InfectionPart {
 
 	public update({game, world, seconds, isRiding, isReady: isBegun}: InfectionStep): void {
 		const {tongue} = this;
-		const {moves, me: body, place: {controls, getHeight}} = this.kit;
+		const {body, me: self, place: {controls, getHeight}} = this.kit;
 		const {scale} = world;
 		const {x, z} = controls.personPosition;
 		const feet = controls.feetHeight;
 		const me: Tongued = {x, z, feet, yaw: controls.walkYaw};
 		const reach: TongueWorld = {
-			scale, ground: getHeight, holes: moves.holes, street: world,
+			scale, ground: getHeight, holes: body.holes, street: world,
 			isClear: (from, to): boolean => controls.collision.isClear({x: from.x, y: from.feet, z: from.z}, {x: to.x, y: to.feet, z: to.z}),
 			isFloorBetween: (from, to): boolean => controls.collision.isFloorBetween(from.x, from.z, from.feet, to.x, to.z)
 		};
-		const isUsable = isBegun && !game.isOver && !isRiding && !this.kit.isCaught() && feet !== null && !moves.isBusy;
+		const isUsable = isBegun && !game.isOver && !isRiding && !body.isGoing() && !body.isLeaping() && feet !== null && !body.isClimbing();
 
 		if (!isUsable && tongue.phase !== 'idle') {
 			letGo(tongue);
@@ -38,7 +38,7 @@ export default class Tongue implements InfectionPart {
 			if (prey) {
 				controls.pushFightFov();
 				controls.playCue('tongue_out');
-				this.kit.cry('found', prey, scale);
+				body.cry('found', prey, scale);
 			}
 		}
 
@@ -50,13 +50,13 @@ export default class Tongue implements InfectionPart {
 		} else if (event?.kind === 'pull') {
 			controls.playCue('tongue_back');
 		} else if (event?.kind === 'bitten') {
-			body.wait = BitePause;
+			self.wait = BitePause;
 			this.kit.struck(event.turned, scale, true);
 		}
 
 		// the body turns to where it shoots
 		if (tongue.tip && tongue.phase !== 'idle') {
-			body.heading = Math.atan2(tongue.tip.x - x, tongue.tip.z - z);
+			self.heading = Math.atan2(tongue.tip.x - x, tongue.tip.z - z);
 		}
 
 		const isLit = isUsable && isReady(tongue) && findPrey(game, me, reach) !== null;

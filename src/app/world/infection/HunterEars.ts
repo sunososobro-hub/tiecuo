@@ -1,33 +1,32 @@
 import getActionDock from "../story/ActionDock";
 import type {HuntSight} from "./HunterEye";
-import type {Home} from "../../../lib/game/hiding";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import {createHunterEars, earLabel, earShine, listen, updateEars} from "../../../lib/game/hunterEars";
 
 /** So many of the houses are heard breathing at a press */
 const Heard = 3;
 
 /** The button of the hunter's ears (#864) and what of it is to be drawn (`three/houseMarks.ts`) */
-export default class HunterEarsView {
+export default class HunterEarsView implements InfectionPart {
 	private readonly ears = createHunterEars();
 	private wants: boolean = false;
 
-	public constructor(
-		private readonly sight: HuntSight,
-		private readonly find: (at: {x: number; z: number}, scale: number) => Home[],
-		private readonly say: (text: string, seconds: number) => void,
-		private readonly play: (voices: {name: string; x: number; z: number; volume: number}[], scale: number) => void
-	) {
+	private readonly sight: HuntSight;
+
+	public constructor(private readonly kit: InfectionKit) {
+		this.sight = kit.place.hunting;
 	}
 
-	public update(me: {x: number; z: number}, scale: number, seconds: number, isHunting: boolean): void {
+	public update({game, hunter: me, world: {scale}, seconds, isReady}: InfectionStep): void {
+		const isHunting = isReady && !game.isOver;
 		updateEars(this.ears, seconds);
 		this.sight.isListening = true;
 
-		if (this.wants && isHunting && listen(this.ears, () => this.find(me, scale))) {
+		if (this.wants && isHunting && listen(this.ears, () => this.kit.body.heard(me, scale))) {
 			const {houses} = this.ears;
-			this.say(houses.length ? '屋裡有人！' : '附近的屋裡沒有聲音。', 2);
+			this.kit.say(houses.length ? '屋裡有人！' : '附近的屋裡沒有聲音。', 2);
 			// each from the middle of its house, so one hears which way
-			this.play(houses.slice(0, Heard).map(({walls, x, z}) => ({
+			this.kit.place.controls.playVoices(houses.slice(0, Heard).map(({walls, x, z}) => ({
 				name: 'mask_breath',
 				x: x + walls.reduce((sum, wall) => sum + wall.ax, 0) / walls.length,
 				z: z + walls.reduce((sum, wall) => sum + wall.az, 0) / walls.length,

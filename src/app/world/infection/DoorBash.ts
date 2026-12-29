@@ -46,8 +46,8 @@ export default class DoorBash implements InfectionPart {
 		return this.door && '撞門';
 	}
 
-	public act({game, world}: InfectionStep): void {
-		for (const at of this.follow(game, world.scale)) {
+	public others({game, world}: InfectionStep): void {
+		for (const at of this.helped(game, world.scale)) {
 			this.bang(game, at, world.scale);
 		}
 	}
@@ -55,7 +55,7 @@ export default class DoorBash implements InfectionPart {
 	/** A door was hit or gave way: whoever is inside hears it and runs */
 	private bang(game: Infection, {x, z, isBroken}: Bang, scale: number): void {
 		alarm(game, {x, z}, scale);
-		this.kit.flush({x, z}, scale);
+		this.kit.body.flush({x, z}, scale);
 
 		if (isBroken) {
 			this.kit.say('門撞開了！', 2);
@@ -102,7 +102,7 @@ export default class DoorBash implements InfectionPart {
 	}
 
 	/** Those of one's own that a shut door holds up hit it on their own */
-	public follow(game: Infection, scale: number): Bang[] {
+	public helped(game: Infection, scale: number): Bang[] {
 		const bangs: Bang[] = [];
 
 		for (const one of game.turned) {

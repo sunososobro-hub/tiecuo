@@ -1,4 +1,5 @@
 import Earthworks, {Reach, Strip} from "./Earthworks";
+import createBumps, {CalmLand} from "./bumps";
 import EarthworksMap, {getFirstCell} from "./EarthworksMap";
 import {CellSize, TileCells} from "./grid";
 import LandHeights from "./landHeights";
@@ -197,4 +198,55 @@ test('the fine rings go over into each other and into the land', () => {
 			expect(at(2, x, z, 1)).toBeCloseTo(landAt((32 - 64 + x) / 4, (32 - 64 + z) / 4), 3);
 		}
 	}
+});
+
+describe('humps on the bank beside a road (#297)', () => {
+	const road: RoadLine = {points: [[300, -50], [300, 660]], halfWidth: 3};
+	const buildUneven = (land: Height, calm: Partial<CalmLand> = {}, origin: number = 0): Earthworks => new Earthworks(
+		getRoadStrips([road], TileSize, land), land, createBumps(2.8e6, 1.35e7 + origin, {areas: [], lines: [], ...calm})
+	);
+	const plain = build([road], hillside);
+
+	test('the bank has them, the road and the hill behind do not', () => {
+		const works = buildUneven(hillside);
+		const added: number[] = [];
+
+		for (let z = 5; z < 600; z += 2.3) {
+			for (const x of [-Reach - 6, -3, -1, 0, 2, 3, Reach + 6]) {
+				expect(works.getChange(300 + x, z)).toBeCloseTo(plain.getChange(300 + x, z), 5);
+			}
+
+			added.push(works.getChange(311, z) - plain.getChange(311, z));
+		}
+
+		expect(Math.max(...added)).toBeGreaterThan(0.25);
+		expect(Math.min(...added)).toBeLessThan(-0.25);
+		expect(Math.max(...added.map(Math.abs))).toBeLessThan(0.85);
+	});
+
+	test('level land has none', () => {
+		expect(buildUneven((x, z) => 150 + x * 0.02 + z * 0.02).isEmpty).toBe(true);
+	});
+
+	test('houses and streams stay where they are', () => {
+		const works = buildUneven(hillside, {
+			areas: [[[[306, 100], [318, 100], [318, 130], [306, 130]]]], lines: [{points: [[320, 200], [280, 200]], halfWidth: 1}]
+		});
+
+		for (let x = 306; x <= 318; x += 1.5) {
+			for (const z of [100, 107, 115, 130, 200]) {
+				expect(works.getChange(x, z)).toBeCloseTo(plain.getChange(x, z), 1);
+			}
+		}
+	});
+
+	test('two tiles agree on them', () => {
+		const [west, east] = [0, TileSize].map(origin => buildUneven(hillside, {}, origin));
+		const flat = (x: number): number => east.getChange(x, 0) - west.getChange(x, TileSize);
+
+		for (let x = 280; x < 320; x += 1.1) {
+			// the hill itself is not the same in both
+			expect(Math.abs(flat(x) - (plain.getChange(x, 0) - plain.getChange(x, TileSize)))).toBeLessThan(0.02);
+		}
+	});
 });

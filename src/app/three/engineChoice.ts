@@ -1,4 +1,5 @@
 import startRecord from "~/app/startRecord";
+import lossRecord, {describeReason} from "~/app/lossRecord";
 import {showRestart} from "~/app/startNotice";
 
 /** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
@@ -69,12 +70,12 @@ export function stopDrawing(reason: unknown): void {
 	isLeaving = true;
 
 	if (document.visibilityState === 'visible') {
-		startRecord.fail(reason);
+		startRecord.fail(describeReason(reason));
 	} else {
-		startRecord.noteError(reason);
+		startRecord.noteError(describeReason(reason));
 	}
 
-	showRestart('畫面斷掉了，進度有存。');
+	showRestart('畫面斷掉了，進度有存。', lossRecord.close(reason));
 }
 
 /** `&gpu=webgl` leaves WebGPU alone, to see what a phone without it gets */

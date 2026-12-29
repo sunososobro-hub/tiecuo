@@ -18,5 +18,10 @@
 		"codeKB": 1809,
 		"assetsKB": 105852,
 		"partmoorKB": 123
+	},
+	"memory": {
+		"texturesMB": 193,
+		"geometryMB": 20.6,
+		"targetsMB": 19.5
 	}
 }

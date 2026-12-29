@@ -111,12 +111,24 @@ export function slipAway(
 	return hider;
 }
 
-/** The piece within reach, on this floor */
-export function reachable(spots: Spot[], me: {x: number; z: number}, feet: number, scale: number): Spot | null {
-	const near = spots.filter(spot => distance(spot, me) <= Hide.reach * scale && Math.abs(spot.floor - feet) < 1.5 * scale)
-		.sort((a, b) => distance(a, me) - distance(b, me));
+/** Where one stands after being pulled out */
+const frontOf = ({kind, x, z, heading}: Spot, scale: number): {x: number; z: number} => (
+	{x: x + Math.sin(heading) * Out[kind] * scale, z: z + Math.cos(heading) * Out[kind] * scale}
+);
 
-	return near[0] ?? null;
+/**
+ * The piece within reach, on this floor and in the same room: not through a wall (#793). One already turned over is left out.
+ * A tall piece may hide its own middle, so seeing the place in front of it counts too
+ */
+export function reachable(
+	spots: Spot[], me: {x: number; z: number}, feet: number, world: InfectionWorld, searched: Set<string> = new Set()
+): Spot | null {
+	const {scale} = world;
+	const near = spots.filter(spot => (
+		distance(spot, me) <= Hide.reach * scale && Math.abs(spot.floor - feet) < 1.5 * scale && !searched.has(spotKey(spot))
+	)).sort((a, b) => distance(a, me) - distance(b, me));
+
+	return near.find(spot => world.canSee(me, spot) || world.canSee(me, frontOf(spot, scale))) ?? null;
 }
 
 /** Turns it over. The one who was in there, or null for an empty one */

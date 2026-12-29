@@ -8,6 +8,8 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import {toLinear} from "~/app/three/groundNodes";
 import {MaterialScale} from "~/app/three/materialScale";
+import getStance from "~/app/world/street/stance";
+import Menu from "~/app/menu/menuState";
 
 // The scooters somebody has ridden (#529): the street's own are upright, whatever happens. These lean into a bend, dip when
 // braked, stand along the slope, and lie on their side after a crash. The models are the ones the street has loaded
@@ -100,22 +102,20 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 		const street = systemManager.getSystem(StreetSystem);
 		const heights = systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const body = street.getModel(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`);
-		const {x, z, heading, pitch = 0, lean} = pose;
-		const reach = spec.length * 0.35 * scale;
-		const [front, rear] = [1, -1].map(way =>
-			heights.getHeightGlobalInterpolated(x + Math.sin(heading) * reach * way, z + Math.cos(heading) * reach * way, true));
+		const {x, z, heading, lean} = pose;
+		const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, scale);
 
-		if (!body || front === null || rear === null) {
+		if (!body || !stance) {
 			return;
 		}
 
 		const share = tip ? tip.share * tip.share : 0;
 
-		angles.set(pitch * (isRidden ? 1 : 0) - Math.atan2(front - rear, 2 * reach), heading, isRidden ? lean : (tip?.side ?? 0) * Lying * share);
+		angles.set(stance.pitch - (isRidden ? 0 : pose.pitch ?? 0), heading, isRidden ? lean : (tip?.side ?? 0) * Lying * share);
 		turn.setFromEuler(angles);
 
 		const at: [number, number, number, number] = [
-			x - holder.position.x, (front + rear) / 2 + LyingLift * share * scale, z - holder.position.z, scale
+			x - holder.position.x, stance.y + LyingLift * share * scale, z - holder.position.z, scale
 		];
 
 		// through the rider's own eyes only three/scooterCockpit.ts draws it
@@ -123,7 +123,8 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 			show(body, ...at);
 		}
 
-		const rider = isRidden && isSeen && street.getModel('rider0');
+		// whoever plays one of the dead is drawn with the other people (world/infection)
+		const rider = isRidden && isSeen && Menu.mode !== 'infect' && street.getModel('rider0');
 
 		if (rider) {
 			show(rider, ...at);

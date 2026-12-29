@@ -2,6 +2,7 @@ import React, {useEffect} from "react";
 import LoadingScreen from "~/app/ui/components/screens/LoadingScreen";
 import MenuScreen from "~/app/ui/components/screens/Menu";
 import MainScreen from "~/app/ui/components/screens/MainScreen";
+import FullscreenButton from "~/app/ui/components/FullscreenButton";
 import './styles/root.scss';
 
 const Root: React.FC = () => {
@@ -32,6 +33,7 @@ const Root: React.FC = () => {
 		<MainScreen/>
 		<LoadingScreen/>
 		<MenuScreen/>
+		<FullscreenButton/>
 	</>;
 }
 

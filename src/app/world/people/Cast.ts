@@ -3,7 +3,8 @@ import '../../../../partmoor/actions/actors.js';
 import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
-import sitOnScooter from "./riderSeat";
+import sitOnScooter, {sitAsRider} from "./riderSeat";
+import {getRidingPose, closeHands} from "../street/riderPose";
 import {Hurt} from "~/lib/game/inspect";
 import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
@@ -25,6 +26,12 @@ export interface ArmLook {
 	hurt: Hurt;
 	/** Holds the arm up for the player: sleeve rolled up, bandage off */
 	isShowing: boolean;
+}
+
+/** Where a ridden scooter is, and how it stands */
+export interface Saddle extends Place {
+	pitch: number;
+	lean: number;
 }
 
 /** Where somebody is right now. Map units; `turn` as atan2(dx, dz) */
@@ -126,6 +133,9 @@ export default class Cast {
 	private readonly costumes: Map<string, Costume> = new Map();
 	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
 	private readonly dolls: PartmoorRagdolls;
+	/** Those on a saddle in this frame */
+	private readonly riders: {role: Role; look: number; place: Saddle}[] = [];
+	private readonly ridingPoses: Map<number, PartmoorSitPose> = new Map();
 	private player: Role = null;
 	private playerBones: PartmoorPerson['bones'] = null;
 	/** The player's body while it falls, lies and gets up (#529) */
@@ -182,6 +192,7 @@ export default class Cast {
 	/** Starts a new frame: who is not asked for again is not there */
 	public begin(): void {
 		this.actors.begin();
+		this.riders.length = 0;
 		this.playerGunPose = null;
 		this.playerGun = null;
 	}
@@ -285,6 +296,24 @@ export default class Cast {
 		role.man.look = goal;
 	}
 
+	/** One of the dead on a scooter (#787): the same body and clothes as on foot, sat down, the fingers round the grips */
+	public putRider(who: object, look: number, place: Saddle, tint: number = 0): void {
+		const person = this.people.models[look];
+		const role = this.put(who, 'dead', person, `dead ${tint}`, look, place);
+		const key = `rider ${tint} ${look}`;
+		let costume = this.costumes.get(key);
+
+		if (!costume) {
+			costume = {...role.costume, mesh: {...role.costume.mesh, position: closeHands(person)}};
+			this.costumes.set(key, costume);
+		}
+
+		role.costume = costume;
+		role.worn = undefined;
+		role.man.look = null;
+		this.riders.push({role, look, place});
+	}
+
 	/** Somebody of the player's family, each in their own body */
 	public putKin(who: object, body: HeroBody, index: number, place: Place, eyes: Eye | null): void {
 		this.put(who, 'living', body, 'kin', index, place).man.look = eyes;
@@ -381,12 +410,33 @@ export default class Cast {
 		// writes over the motion of whoever is down
 		this.dolls.update(deltaTime);
 		this.settleRun();
+		this.seatRiders();
 
 		const man = this.player?.man;
 
 		// thrown, one holds nothing
 		if (this.playerGunPose && !this.doll && man?.ready) {
 			this.playerGun = holdGun(man, this.playerGunPose);
+		}
+	}
+
+	private seatRiders(): void {
+		for (const {role: {man}, look, place} of this.riders) {
+			if (!man.ready) {
+				continue;
+			}
+
+			const person = this.people.models[look];
+			let pose = this.ridingPoses.get(look);
+
+			if (!pose) {
+				pose = getRidingPose(person);
+				this.ridingPoses.set(look, pose);
+			}
+
+			// no step of its own: it is where the scooter is
+			Object.assign(man, {x: place.x, y: place.y, z: place.z});
+			sitAsRider(man, {bones: person.bones, tracks: pose.tracks}, place.pitch, place.lean);
 		}
 	}
 

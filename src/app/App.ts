@@ -37,6 +37,7 @@ import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
 import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
+import lossRecord from "~/app/lossRecord";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
@@ -209,6 +210,7 @@ class App {
 		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
 			startRecord.reach('遊戲中');
 			startRecord.play(deltaTime);
+			lossRecord.play(startRecord.seconds);
 		}
 
 		updateEntering(this.systemManager, this.renderSystem);

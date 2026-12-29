@@ -84,6 +84,9 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame from "../world/infection/InfectionGame";
+import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
+import {Neighbours} from "../world/people/characters";
+import {PhoneLike} from "../world/people/modelPeople";
 import {armBone} from "../world/people/armWear";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -267,6 +270,25 @@ export default class PeopleSystem extends System {
 	private kinBodies: HeroBody[] = [];
 	private kinWait: number = 0;
 	private kinSaid: number = 0;
+
+	/** The beds, wardrobes and tables of the opened houses, in world units (#773) */
+	private findHidingSpots(): HidingSpot[] {
+		const spots: HidingSpot[] = [];
+
+		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			for (const {furniture = [], floorHeight} of tile.interiors) {
+				for (const {model, x, z, heading} of furniture) {
+					const kind = SpotModels[model];
+
+					if (kind) {
+						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading});
+					}
+				}
+			}
+		}
+
+		return spots;
+	}
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
@@ -658,8 +680,10 @@ export default class PeopleSystem extends System {
 				this.infection = new InfectionGame({
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
-					isInTown: (px, pz) => settlement.allows(px, pz),
-					bleeding: this.bleeding
+					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
+					bleeding: this.bleeding,
+					findSpots: () => this.findHidingSpots(),
+					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
 				}, DeadLooks);
 			}
 			// not waited for: the streets fill while it loads

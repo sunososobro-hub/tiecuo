@@ -32,5 +32,11 @@ export function applySpawn(raw?: unknown): void {
 	Object.assign(StartPlaces.zombie, usable ? {lat, lon, yaw} : UsualSpawn);
 }
 
+/**
+ * The survival game (「打殭屍」) has no way in from the home page for now (#775): hidden, not gone, its saves are
+ * kept. `?survival` in the address brings the button and the kept games back
+ */
+export const showsSurvival = (search: string): boolean => new URLSearchParams(search).has('survival');
+
 /** Only the zombie game has dead, wounds, weapons and a save */
 export const hasDead = (mode: GameMode): boolean => mode === 'zombie';

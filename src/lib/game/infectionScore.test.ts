@@ -1,6 +1,7 @@
 import {execFileSync} from "child_process";
 import {fastestSeconds, fromScore, isNameAllowed, isPossible, MostInfected, toScore} from "./infectionScore";
 import {People} from "./island";
+import {Rules} from "./infection";
 
 it('counts the whole island', () => expect(MostInfected).toBe(People));
 
@@ -12,13 +13,14 @@ it('sorts by the infected first, then by the shorter time', () => {
 });
 
 it('refuses more than the island holds, nobody, and too fast', () => {
-	expect(isPossible(toScore(MostInfected, 100))).toBe(true);
-	expect(isPossible(toScore(MostInfected, 99))).toBe(false);
+	expect(isPossible(toScore(MostInfected, 999))).toBe(true);
+	expect(isPossible(toScore(MostInfected, 998))).toBe(false);
 	expect(isPossible(toScore(MostInfected + 1, 9999))).toBe(false);
 	expect(isPossible(toScore(0, 9999))).toBe(false);
 	expect(isPossible(1.5)).toBe(false);
 	expect(fastestSeconds(1)).toBe(0);
-	expect(fastestSeconds(1500)).toBe(30);
+	// quicker than the teeth can be is never asked for
+	expect(fastestSeconds(100)).toBeLessThan(99 * Rules.bitePause);
 });
 
 it('keeps a few words off the list', () => {

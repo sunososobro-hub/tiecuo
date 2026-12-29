@@ -5,7 +5,7 @@ import {getSlideInput} from "../../app/vehicles/driveFeel";
 const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 430]];
 /** What is on the screen together. Beside the gear, the dots and the view at the upper right, 48 pixels each */
 const States: Record<string, PhoneButton[]> = {
-	walking: ['stick', 'near', 'fire'],
+	walking: ['stick', 'near', 'fire', 'push'],
 	driving: ['left', 'right', 'leave', 'brake', 'gas']
 };
 

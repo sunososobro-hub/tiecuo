@@ -1,0 +1,37 @@
+import * as fs from "fs";
+import * as path from "path";
+import getHeldPose, {HeldFiles, getMounts, setMounts} from "./heldWeapon";
+import parseGLB from "~/app/objects/models/parseGLB";
+import {ArmKinds} from "~/lib/game/arms";
+import {isGun} from "~/lib/game/fight";
+
+const bundled = (file: string): ArrayBuffer => {
+	const data = fs.readFileSync(path.join(__dirname, '../../../resources/library', path.basename(file)));
+
+	return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+};
+
+describe('the mounts that travel inside each weapon (#525)', () => {
+	it('has a grip for every one, and a muzzle for every gun', () => {
+		for (const kind of ArmKinds) {
+			const {sockets} = parseGLB(bundled(HeldFiles[kind].file));
+
+			expect(sockets.grip).toHaveLength(1);
+			expect(Boolean(sockets.muzzle)).toBe(isGun(kind));
+		}
+	});
+
+	it('puts what the model says into the pose', () => {
+		setMounts('smg', parseGLB(bundled(HeldFiles.smg.file)).sockets);
+
+		expect(getMounts('smg').sights).toEqual({rear: [0.1285, 0.03], front: [0.1405, 0.3]});
+		expect(getMounts('smg').magazine.min).toEqual([-0.0135, -0.14, 0.06]);
+		expect(getHeldPose('smg', Infinity, [0, 0, 0], 1).port).toBeDefined();
+	});
+});
+
+it('has a mount for the light inside the street lamp (#525)', () => {
+	const data = fs.readFileSync(path.join(__dirname, '../../../resources/models/street_lamp.glb'));
+
+	expect(parseGLB(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)).sockets.head).toEqual([[0, 7.85, 1.95]]);
+});

@@ -1,3 +1,4 @@
+jest.mock('~/app/three/nightDepth', () => ({__esModule: true, default: (): any => ({node: null, night: {value: 0}})}));
 import '../../../partmoor/outdoor.js';
 import MapLight from './light';
 import {getShadowFar, getShadowSize, setShadowBias} from './shadowTuning';
@@ -9,6 +10,8 @@ jest.mock('three/tsl', () => ({}), {virtual: true});
 jest.mock('three/addons/tsl/display/GTAONode.js', () => ({ao: null}), {virtual: true});
 jest.mock('three/addons/tsl/display/BloomNode.js', () => ({bloom: null}), {virtual: true});
 jest.mock('~/app/SystemManager', () => ({}));
+// the shaders' numbers of the colour grade, as plain ones
+jest.mock('~/app/three/film', () => ({createFilm: (): any => ({film: {}, update: (): void => {}})}));
 jest.mock('~/app/systems/MapTimeSystem', () => ({default: 'time'}));
 jest.mock('~/app/systems/SceneSystem', () => ({default: 'scene'}));
 jest.mock('~/app/systems/TerrainSystem', () => ({default: 'terrain'}));

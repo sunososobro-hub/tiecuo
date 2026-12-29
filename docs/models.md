@@ -1,4 +1,4 @@
-# 鐵皮末日 模型對照表
+# 屍戰鬼島 模型對照表
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
@@ -61,6 +61,8 @@
 | `scooter` | 機車 | `styles/taiwan/lowpoly/vehicles/scooter.glb` |
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
 | `cockpitCar` | 汽車駕駛座內裝 | `styles/modern/realistic/vehicles/offroad_cockpit.glb` |
+| `handsRide` | 騎車的手（第一人稱） | `styles/modern/realistic/characters/hands_glove_ride.glb` |
+| `cockpitScooter` | 機車車頭（第一人稱） | `styles/modern/realistic/vehicles/moto_cockpit.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
 | `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |
@@ -175,7 +177,11 @@
 | `hands_glove_work_trigger` | 第一人稱的手套（扣扳機） | `styles/modern/realistic/characters/hands_glove_work_trigger.glb` |
 | `hands_glove_work_support` | 第一人稱的手套（托槍管） | `styles/modern/realistic/characters/hands_glove_work_support.glb` |
 
+路燈的燈頭位置也寫在模型裡（`extras.sockets.head`）。
+
 ## 武器（5）
+
+握點、槍口、拋殼口、準星、彈匣跟著模型走（#525）：寫在 GLB 第一個節點的 `extras.sockets`（meshmoor `tools/sockets.py`，產生器重做模型後要再跑一次），格式同 `sockets`。`config.json` 那一行寫成物件帶 `sockets` 時以它為準。粗糙度用模型自己的材質。
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|

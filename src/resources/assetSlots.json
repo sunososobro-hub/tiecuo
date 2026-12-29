@@ -1,5 +1,6 @@
 {
 	"assets": {
+		"litterDebrisDiffuse": "styles/modern/realistic/tex/debris_c.jpg",
 		"roofGeneric1Diffuse": "base/textures/roof/generic1_c.webp",
 		"roofGeneric1Normal": "base/textures/roof/generic1_n.webp",
 		"roofGeneric2Diffuse": "base/textures/roof/generic2_c.webp",

@@ -12,7 +12,7 @@ concurrency:
 jobs:
   lint-and-typecheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       # Only text and pictures changed: the job still passes (main asks for it) but the steps are skipped.
       # docs/tuning.md is read by a test, so it counts as code. If the list cannot be read, everything runs.
@@ -39,4 +39,9 @@ jobs:
       - run: npm test
         if: steps.changed.outputs.code == 'true'
       - run: npm run build
+        if: steps.changed.outputs.code == 'true'
+      # Performance gate (#744, docs/perf-gate.md). Needs the build above.
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        if: steps.changed.outputs.code == 'true'
+      - run: CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs
         if: steps.changed.outputs.code == 'true'

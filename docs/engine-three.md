@@ -177,6 +177,7 @@
 - 模型在 meshmoor `styles/taiwan/realistic/characters/people/<名>.glb`，由那邊的 `tools/people` 做（加人、改衣服改 `people.py` 再跑）。清單在 `src/app/world/people/characters.ts`。
 - 一個檔有近、中、遠三級同一個人和三張貼圖（底色、法線、遮蔽＋粗糙）。`readPerson.ts` 讀檔，`three/personMaterial.ts` 上材質，`three/people.ts` 的 `LevelFrom` 是換級的距離（公尺）。
 - 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
+- **皮膚、布、頭髮各自受光**（#234）：`readPerson.ts` 照檔案的 `parts` 記每個點是什麼（`Stuff`），跟頂點色放同一個緩衝區；`personMaterial.ts` 交給 partmoor 的 `bodylight`，還是一個材質、一次畫完。手機不做。整個調強弱或關掉：`config.json` 的 `materials.person.light`（0 是關）。新衣服的名字要加進 `StuffOf`，沒加就是一般的光。
 - 舊引擎不用這些，照舊畫以前的人。
 
 ## 跟舊引擎不一樣的地方

@@ -25,7 +25,8 @@ export interface Hunter extends Point {
 	speed: number;
 }
 
-export type Mood = 'calm' | 'flee' | 'hide';
+/** `hide`: down behind cover. `rest`: on the feet in the open, looking round */
+export type Mood = 'calm' | 'flee' | 'hide' | 'rest';
 
 /** One of the living */
 export interface Human extends Point {
@@ -87,15 +88,15 @@ export const Rules = {
 	spawnApart: 5,
 	ground: 65,
 	stroll: 1.2,
-	/** Always more than the dead: they are cut off, not run down */
+	/** The first dash, faster than the dead */
 	flee: 4.7,
-	/** After running this long, seconds, one is out of breath: slower, still faster than the dead */
-	breath: 7,
-	tired: 4.1,
+	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
+	breath: 3,
+	tired: 3,
 	/** Chased for so long one has to stand and pant, seconds */
-	spent: 20,
+	spent: 14,
 	pant: 3.5,
-	turnedHunt: 3.5,
+	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
 	turnedSmell: 2.1,
 	/** They come from all sides, this far beside the one they smell */
@@ -120,7 +121,11 @@ export const Rules = {
 	rise: 2.6,
 	/** So long out of sight before one looks for a place to hide */
 	hideAfter: 3,
-	hideReach: 22
+	hideReach: 22,
+	/** A wall or other cover this near is one to get down behind */
+	coverNear: 1.5,
+	/** Out in the open one stands and looks round for so long, seconds, before the day goes on */
+	lookout: 8
 };
 
 const Body = 0.3;
@@ -140,7 +145,7 @@ export const createInfection = (centre: Point): Infection => ({
 	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
 });
 
-const createHuman = (at: Point, look: number, random: () => number): Human => ({
+export const createHuman = (at: Point, look: number, random: () => number): Human => ({
 	x: at.x, z: at.z, look, heading: random() * Math.PI * 2, walking: random() < 0.5, phase: random(), mood: 'calm',
 	startle: 0, think: random() * ThinkEvery, safe: 0, ran: 0, goal: null, mind: 1 + random() * 4, pace: 1
 });
@@ -211,7 +216,7 @@ const scare = (human: Human): void => {
 /** Whoever is near enough to hear it runs too */
 const scream = (game: Infection, from: Point, scale: number): void => {
 	for (const other of game.humans) {
-		if (other.mood === 'calm' && distance(other, from) <= Rules.scream * scale) {
+		if ((other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
 			scare(other);
 		}
 	}
@@ -253,14 +258,43 @@ function pickWay(game: Infection, human: Human, threats: Threat[], world: Infect
 	return best;
 }
 
-/** Somewhere near that none of the dead can see */
+/** Is there something to get behind, right here */
+const isByCover = (at: Point, world: InfectionWorld): boolean => {
+	for (let i = 0; i < 8; i++) {
+		const angle = i / 8 * Math.PI * 2;
+		const far = Rules.coverNear * world.scale;
+
+		if (!world.canSee(at, {x: at.x + Math.sin(angle) * far, z: at.z + Math.cos(angle) * far})) {
+			return true;
+		}
+	}
+
+	return false;
+};
+
+/** Out of the running: down when something is between oneself and the dead, else on the feet */
+function stop(human: Human, threats: Threat[], world: InfectionWorld): void {
+	const isCovered = isByCover(human, world) && threats.every(threat => !world.canSee(human, threat));
+
+	human.goal = null;
+	human.walking = false;
+	human.mood = isCovered ? 'hide' : 'rest';
+	human.mind = Rules.lookout;
+}
+
+/** Out of breath, standing */
+export const isPanting = (human: Human): boolean => (
+	human.mood === 'rest' ? human.mind > Rules.lookout - Rules.pant : human.startle > 0 && human.ran >= Rules.breath
+);
+
+/** Somewhere near, by a wall, that none of the dead can see */
 function findCover(game: Infection, human: Human, threats: Threat[], world: InfectionWorld, random: () => number): Point | null {
-	for (let i = 0; i < 10; i++) {
+	for (let i = 0; i < 24; i++) {
 		const angle = random() * Math.PI * 2;
 		const far = (4 + random() * (Rules.hideReach - 4)) * world.scale;
 		const spot = {x: human.x + Math.sin(angle) * far, z: human.z + Math.cos(angle) * far};
 
-		if (isOpen(game, human, spot, world) && threats.every(threat => (
+		if (isByCover(spot, world) && isOpen(game, human, spot, world) && threats.every(threat => (
 			!world.canSee(spot, threat) && distance(spot, threat) > 8 * world.scale
 		))) {
 			return spot;
@@ -316,9 +350,9 @@ function stepHuman(
 		} else if (human.mood === 'flee' && human.safe > Rules.hideAfter && !human.goal) {
 			human.goal = findCover(game, human, threats, world, random);
 
-			// nowhere to go: down where one stands
+			// nowhere to go: stop where one is
 			if (!human.goal && human.safe > Rules.hideAfter * 2) {
-				human.mood = 'hide';
+				stop(human, threats, world);
 			}
 		} else if (human.mood === 'flee' && !human.goal && human.pace < Stuck && human.startle === 0) {
 			human.way = random() * Math.PI * 2;
@@ -343,9 +377,7 @@ function stepHuman(
 
 	if (human.mood === 'flee') {
 		if (human.goal && (distance(human, human.goal) < 0.6 * world.scale || human.pace < Stuck)) {
-			human.goal = null;
-			human.mood = 'hide';
-			human.walking = false;
+			stop(human, threats, world);
 			return;
 		}
 
@@ -373,6 +405,17 @@ function stepHuman(
 			turnTo(human, human.way ?? human.heading, seconds * 0.4);
 			step(human, Rules.stroll, world, seconds);
 		}
+	} else if (human.mood === 'rest') {
+		human.walking = false;
+		human.mind -= seconds;
+
+		if (human.mind <= 0) {
+			human.mood = 'calm';
+		} else if (!isPanting(human)) {
+			// over one shoulder, then the other
+			human.way = human.way ?? human.heading;
+			turnTo(human, human.way + Math.sin(human.mind * 2) * 1.4, seconds * 0.3);
+		}
 	} else {
 		human.walking = false;
 	}
@@ -380,15 +423,16 @@ function stepHuman(
 	human.phase = (human.phase + seconds * (human.walking ? (human.mood === 'flee' ? Rules.flee / 3 : Rules.stroll) / Stride : 0.25)) % 1;
 }
 
+/** One of the dead, down for `rising` seconds yet */
+export const createTurned = (at: Point, look: number, heading: number, rising: number, random: () => number): Turned => ({
+	...createDead(at.x, at.z, look, heading, {phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true}),
+	walking: false, rising, think: 0, detour: 0, pace: 1
+});
+
 /** Bitten: off the list of the living, and up again as one of the dead */
 function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
-	const turned: Turned = {
-		...createDead(human.x, human.z, human.look, human.heading, {
-			phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true
-		}),
-		walking: false, rising: Rules.rise, think: 0, detour: 0, pace: 1
-	};
+	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
 	game.turned.push(turned);
 	scream(game, human, scale);
 

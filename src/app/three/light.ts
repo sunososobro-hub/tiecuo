@@ -11,8 +11,10 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isPhone} from "~/app/three/engineChoice";
 import type {Outdoor} from "~/app/three/outdoor";
 import createLightTable, {LightTable} from "~/app/three/lightTable";
+import {createFilm} from "~/app/three/film";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
+import withNightDepth from "~/app/three/nightDepth";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
@@ -43,6 +45,8 @@ export default class MapLight {
 	private readonly table: LightTable;
 	/** The numbers `table` was made with: new ones are a new object */
 	private tuned: object = null;
+	/** The colour grade (#520), read by the shader of the picture */
+	private readonly grade = createFilm();
 	private readonly toSun: any = new THREE.Vector3();
 	private readonly toMoon: any = new THREE.Vector3();
 	private groundHeight: number = NaN;
@@ -53,6 +57,8 @@ export default class MapLight {
 	private hasGlare: boolean = true;
 
 	private readonly finish: any;
+	/** 0 by day, 1 in the dark */
+	private readonly night: {value: number};
 
 	public constructor(renderer: any, scene: any, camera: any, {createOutdoorLight, OUTDOOR_KEYS}: Outdoor) {
 		this.table = createLightTable(OUTDOOR_KEYS);
@@ -60,12 +66,14 @@ export default class MapLight {
 		const params = new URLSearchParams(location.search);
 		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
-			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0',
+			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film,
 			naturalStars: params.get('naturalstars') !== '0'
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		scene.backgroundNode = this.outdoor.skyNode;
-		scene.fogNode = this.outdoor.airNode;
+		const depth = withNightDepth(this.outdoor);
+		this.night = depth.night;
+		scene.fogNode = depth.node;
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;
@@ -82,6 +90,7 @@ export default class MapLight {
 		if (this.tuned !== Tuning.light) {
 			this.tuned = Tuning.light;
 			this.table.set(LightKeys, Tuning.light.moon);
+			this.grade.update();
 		}
 	}
 
@@ -148,6 +157,7 @@ export default class MapLight {
 			fillPower: Tuning.light.fill
 		});
 
+		this.night.value = THREE.MathUtils.smoothstep(-sunHeight, -2, 8);
 		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
 
 		// the usual values of the moment, times what the config asks for

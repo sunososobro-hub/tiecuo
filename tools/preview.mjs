@@ -10,7 +10,7 @@
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|療育, NAME=<file name>.
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|療育, NAME=<file name>. 打殭屍 (the default) is hidden on the home page (#775): ?survival is added for it.
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
@@ -139,6 +139,8 @@ if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
 await c.route(/^https:/,r=>{const u=r.request().url();
+ // PARTMOOR=<checkout> answers for partmoor as released: PARTMOOR_SHA is what its versions.json names, the parts come from dist/ of the checkout (issue #744)
+ if(process.env.PARTMOOR){if(u.startsWith('https://raw.githubusercontent.com/sunososobro-hub/partmoor/'))return r.fulfill({json:{tiecuo:process.env.PARTMOOR_SHA},headers:h});if(u.startsWith('https://cdn.jsdelivr.net/combine/')){const files=u.slice(33).split(',').map(f=>path.join(process.env.PARTMOOR,f.slice(f.indexOf('/dist/')+1)));return files.every(f=>fs.existsSync(f))?r.fulfill({body:files.map(f=>fs.readFileSync(f,'utf8')).join('\n'),contentType:'text/javascript',headers:h}):r.fulfill({status:404,headers:h})}}
  // REAL=1 reads our own map over the network instead (roads and houses as they are; the hills stay made up, so use FLAT_LAND=1)
  if(process.env.REAL&&u.startsWith('https://map.jovenven.com/')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
@@ -150,7 +152,8 @@ await c.route(/^https:/,r=>{const u=r.request().url();
 const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=${process.env.ENGINE}`,process.env.GPU&&`gpu=${process.env.GPU}`,process.env.STORES&&'stores',process.env.QUERY].filter(Boolean).join('&');
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
- await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
+ const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
+ await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

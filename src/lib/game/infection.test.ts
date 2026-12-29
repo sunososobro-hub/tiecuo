@@ -76,9 +76,45 @@ test('it begins with the player as the only one of the dead', () => {
 	}
 });
 
-test('the dead are slower than the living, the player too', () => {
+test('the living dash faster than the dead, and then slower than the player', () => {
 	expect(6.5 * Rules.playerShare).toBeLessThan(Rules.flee);
 	expect(Rules.turnedHunt).toBeLessThan(Rules.flee);
+	expect(Rules.tired).toBeLessThan(6.5 * Rules.playerShare);
+});
+
+test('alone, in a straight line, the player runs one down', () => {
+	const world = createWorld([]);
+	const game = createInfection({x: 0, z: 0});
+	human(game, 0, 14, Math.PI);
+	const me = still(0, 0, Math.PI / 2, 3.9);
+
+	while (game.time < 40 && !bite(game, me, world)) {
+		me.yaw = Math.atan2(game.humans[0].z - me.z, game.humans[0].x - me.x);
+		me.x += Math.cos(me.yaw) * 3.9 / 20;
+		me.z += Math.sin(me.yaw) * 3.9 / 20;
+		// they run straight on
+		game.centre = {x: me.x, z: me.z};
+		updateInfection(game, me, world, 1 / 20, () => 0.5);
+	}
+
+	expect(game.humans).toHaveLength(0);
+	expect(game.time).toBeLessThan(30);
+});
+
+test('out in the open they stop on their feet, never down', () => {
+	const world = createWorld([]);
+	const game = createInfection({x: 0, z: 0});
+	human(game, 0, 8, Math.PI);
+	const moods = new Set<string>();
+
+	for (let i = 0; i < 900; i++) {
+		// seen once, then the dead one is far away
+		updateInfection(game, still(0, i < 20 ? 0 : -500), world, 1 / 30, () => 0.5);
+		moods.add(game.humans[0].mood);
+	}
+
+	expect(moods).toContain('rest');
+	expect(moods).not.toContain('hide');
 });
 
 test('one who sees the player runs away, one with the back turned does not notice a quiet one', () => {
@@ -107,19 +143,31 @@ test('a wall hides the player from them', () => {
 	expect(game.humans[0].mood).toBe('calm');
 });
 
-test('out of sight they hide where none of the dead can see them', () => {
+test('they get down only by a wall that is between them and the dead', () => {
 	const world = createWorld();
-	const random = createRandom(4);
-	const game = createInfection({x: 0, z: 0});
-	human(game, 0, 8, Math.PI);
+	const me = still(0, 0);
+	let hidden = 0;
 
-	for (let i = 0; i < 1200 && game.humans[0].mood !== 'hide'; i++) {
-		updateInfection(game, still(0, 0), world, 1 / 30, random);
+	for (let seed = 1; seed <= 30; seed++) {
+		const random = createRandom(seed);
+		const game = createInfection({x: 0, z: 0});
+		human(game, 0, 8, Math.PI);
+		const [one] = game.humans;
+
+		for (let i = 0; i < 900 && one.mood !== 'hide'; i++) {
+			updateInfection(game, me, world, 1 / 30, random);
+		}
+
+		if (one.mood === 'hide') {
+			hidden++;
+			expect(world.canSee(one, me)).toBe(false);
+			expect([0, 1, 2, 3, 4, 5, 6, 7].some(i => !world.canSee(one, {
+				x: one.x + Math.sin(i * Math.PI / 4) * Rules.coverNear, z: one.z + Math.cos(i * Math.PI / 4) * Rules.coverNear
+			}))).toBe(true);
+		}
 	}
 
-	expect(game.humans[0].mood).toBe('hide');
-	const [hidden] = game.humans;
-	expect(world.canSee(hidden, {x: 0, z: 0}) && Math.hypot(hidden.x, hidden.z) < Rules.sight).toBe(false);
+	expect(hidden).toBeGreaterThan(0);
 });
 
 test('the bitten one lies down, gets up as one of the dead and bites the next', () => {
@@ -211,9 +259,12 @@ test('a whole game can be won, neither at once nor never', () => {
 
 	for (const {left, seconds} of games) {
 		expect(left).toBe(0);
-		expect(seconds).toBeGreaterThan(20);
-		expect(seconds).toBeLessThan(600);
+		expect(seconds).toBeGreaterThan(45);
+		expect(seconds).toBeLessThan(300);
 	}
+
+	const middle = (values: number[]): number => values.sort((a, b) => a - b)[values.length >> 1];
+	expect(middle(games.map(game => game.firstBite))).toBeLessThan(30);
 });
 
 test('the size of a metre on the map changes nothing', () => {

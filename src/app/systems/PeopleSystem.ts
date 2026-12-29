@@ -52,11 +52,13 @@ import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
+import Householder from "../world/people/Householder";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
 import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
 import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
+import {pushOff, pushTargets} from "../../lib/game/push";
 import {
 	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
 } from "../../lib/game/grapple";
@@ -115,6 +117,8 @@ const GunKickSeconds = 0.09;
 const GunStance = 0.5;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
+/** The middle of the house one is in is no farther than this, metres */
+const HouseSearch = 80;
 
 /** A neighbour this close says something, metres; and is quiet for a while after it */
 const TalkDistance = 4;
@@ -314,6 +318,8 @@ export default class PeopleSystem extends System {
 	/** Where the player stood a moment ago, to hear their steps */
 	private lastStep: {x: number; z: number} = null;
 	private settlement: Settlement = null;
+	/** Who is in, in the house the player walks into (#14) */
+	private readonly householder = new Householder();
 	/** The home or hardware shop one can search */
 	private beside: Site = null;
 	/** Where the player first set out from, map units */
@@ -588,6 +594,7 @@ export default class PeopleSystem extends System {
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
 			this.view.onStruggle = (): void => this.struggleNow();
+			this.view.onPush = (): void => this.pushNow();
 			this.view.onAgain = (): void => this.playAgain();
 			this.view.onSearch = (): void => {
 				if (this.post) {
@@ -651,7 +658,7 @@ export default class PeopleSystem extends System {
 				this.infection = new InfectionGame({
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
-					isInTown: (px, pz) => settlement.allows(px, pz),
+					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
 					bleeding: this.bleeding
 				}, DeadLooks);
 			}
@@ -1241,6 +1248,49 @@ export default class PeopleSystem extends System {
 		dodgeLunges(this.outbreak.herd, {x, z}, scale);
 	}
 
+	/** Seconds until one can push again */
+	private pushWait: number = 0;
+
+	/** Those a push would reach from here; none while one is held, at the wheel, dead or upstairs */
+	private getPushTargets(x: number, z: number, scale: number): Dead[] {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (controls.walkState !== 'walking' || controls.isBusy || isDead(this.survivor) || isHeld(this.grapple) ||
+			controls.collision.isUpstairs(x, z, controls.feetHeight)) {
+			return [];
+		}
+
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		return pushTargets(this.outbreak.herd, {x, z}, scale, dead => {
+			const feet = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+
+			return feet !== null &&
+				controls.collision.isClear(controls.personPosition, {x: dead.x, y: feet + ChestHeight * scale, z: dead.z});
+		});
+	}
+
+	private pushNow(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {x, z} = controls.personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const targets = this.pushWait > 0 ? [] : this.getPushTargets(x, z, scale);
+
+		if (targets.length === 0) {
+			return;
+		}
+
+		this.pushWait = Tuning.game.pushRest;
+		pushOff(targets, {x, z}, scale, (px, pz) => this.settlement.allows(px, pz) && !controls.collision.isDeep(px, pz));
+		controls.playFight(['swing']);
+		this.view.showPush(false);
+	}
+
+	private updatePush(x: number, z: number, scale: number, seconds: number): void {
+		this.pushWait = Math.max(0, this.pushWait - seconds);
+		this.view.showPush(this.pushWait === 0 && this.getPushTargets(x, z, scale).length > 0);
+	}
+
 	/** Red at the edge towards those one cannot see (#712) */
 	private updateThreatEdge(x: number, z: number, scale: number, seconds: number): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
@@ -1679,8 +1729,8 @@ export default class PeopleSystem extends System {
 	}
 
 	/** With bones the bags hang in the hands, wherever those are */
-	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null): void {
-		const carry = {L: wary ? 1 : 0, R: wary || walker.look % 6 === 0 ? 1 : 0};
+	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null, hasBags: boolean = true): void {
+		const carry = {L: hasBags && wary ? 1 : 0, R: hasBags && (wary || walker.look % 6 === 0) ? 1 : 0};
 		const arms = walker.resident && {hurt: this.armsOf(walker), isShowing: walker.showing > 0};
 		const raised = arms?.isShowing ? armBone(arms.hurt) : null;
 
@@ -1959,6 +2009,40 @@ export default class PeopleSystem extends System {
 		});
 	}
 
+	/** Whoever is at home does not put up with strangers (#14) */
+	private updateHouseholder(x: number, z: number, scale: number, seconds: number): void {
+		if (nobodyAlive()) {
+			this.householder.clear();
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {collision} = controls;
+		const reaction = this.householder.update({
+			x, z, feet: controls.feetHeight, scale, seconds,
+			isFree: !controls.isBusy && !isDead(this.survivor) && !isHeld(this.grapple)
+		}, {
+			collision,
+			getHome: id => this.settlement.getHomes(x, z, HouseSearch * scale).find(home => home.id === id) ?? null,
+			isEmpty: ({building}) => isEmptyHome(building),
+			isAway: id => this.outbreak.gone.has(id) || Boolean(this.page) && fateOf(this.page, id) === 'dead' ||
+				this.crowd.walkers.some(walker => !walker.hidden && walker.resident?.id === id),
+			isOwn: id => Boolean(this.home) && collision.findRoom(this.home.x, this.home.z)?.houseId === id,
+			isCareful: look => this.suspected || isCareful(look),
+			lookOf: id => this.crowd.lookOf(id),
+			say: (line, walker): void => {
+				this.view.say(line, this.nameOf(walker));
+				this.talkWait = TalkPause;
+			},
+			putOut: (px, pz): void => controls.stepTo(px, pz),
+			playDoor: (isShutter): void => controls.playDoorSound(isShutter ? 'shutter_roll' : 'door_creak')
+		});
+
+		if (reaction === 'out') {
+			this.view.showNews('被趕出來了', '這家有人在，門也鎖上了。', '');
+		}
+	}
+
 	/** Medicine onto the wound */
 	private updateMedicine(): void {
 		this.view.showAction('U', !isDead(this.survivor) && canTreat(this.health) ? '上藥' : null, () => {
@@ -2013,6 +2097,26 @@ export default class PeopleSystem extends System {
 
 			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});
 		}
+	}
+
+	private drawHouseholder(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number, eyes: Eye): void {
+		const {shown} = this.householder;
+
+		if (!shown) {
+			return;
+		}
+
+		const {walker, y} = shown;
+
+		if (this.cast) {
+			this.carryInHands(walker, false, {x: walker.x, y, z: walker.z, turn: walker.heading, scale}, eyes, false);
+			return;
+		}
+
+		const object = this.objects[walker.look].Idle[Math.floor(walker.phase * Frames.Idle)];
+		const list = instances.get(object) ?? [];
+		list.push(walker.x - originX, y, walker.z - originZ, scale * this.tall[walker.look], walker.heading);
+		instances.set(object, list);
 	}
 
 	private drawKin(x: number, y: number, z: number, scale: number): void {
@@ -2296,6 +2400,7 @@ export default class PeopleSystem extends System {
 				this.updateVoices(x, z, scale, step);
 				this.updateAim(step);
 				this.updateDodge(x, z, scale, step);
+				this.updatePush(x, z, scale, step);
 				this.updateAutoTurn(x, z, scale, step);
 				this.updateBurst(x, z, scale, step);
 				this.updateThreatEdge(x, z, scale, step);
@@ -2307,6 +2412,7 @@ export default class PeopleSystem extends System {
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
 				this.updateNight(x, z, scale);
+				this.updateHouseholder(x, z, scale, step);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了（#24）
@@ -2329,6 +2435,7 @@ export default class PeopleSystem extends System {
 				letGo(this.trigger);
 				this.updateAim(step);
 				this.view.hideStatus();
+				this.householder.clear();
 				this.lesson?.hud.hide();
 				this.view.showNight(false, false);
 				this.offer = null;
@@ -2371,6 +2478,7 @@ export default class PeopleSystem extends System {
 				instances.set(object, list);
 			}
 
+			this.drawHouseholder(instances, originX, originZ, scale, {x, y, z});
 			this.drawDead(instances, originX, originZ, scale);
 
 			if (this.infection) {

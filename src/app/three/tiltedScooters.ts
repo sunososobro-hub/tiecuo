@@ -118,7 +118,10 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 			x - holder.position.x, (front + rear) / 2 + LyingLift * share * scale, z - holder.position.z, scale
 		];
 
-		show(body, ...at);
+		// through the rider's own eyes only three/scooterCockpit.ts draws it
+		if (!isRidden || isSeen) {
+			show(body, ...at);
+		}
 
 		const rider = isRidden && isSeen && street.getModel('rider0');
 

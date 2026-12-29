@@ -23,17 +23,17 @@ interface Pose {
 	turn: Vector;
 }
 
-interface HeldWeapon {
-	file: string;
-	/** The middle of the fist, in the weapon's own metres */
+/** Mounts in the model's own metres, as the config and the file in the library write them (#525) */
+export type Sockets = Record<string, number[][]>;
+
+interface Mounts {
+	/** The middle of the fist */
 	grip: Vector;
-	/** How shiny: 0 a mirror, 1 chalk */
-	roughness: number;
 	/** The muzzle, for the flash */
 	muzzle?: Vector;
 	/** Where the empty cases come out */
 	port?: Vector;
-	/** For a gun that is aimed: the dot in its window and the tip of the front post, height and distance along it */
+	/** For a gun that is aimed: the dot in its window and the tip of the front post */
 	sights?: Sights;
 	/** The magazine is the part of the model wholly inside this box: it comes out while being changed (#588) */
 	magazine?: {min: Vector; max: Vector};
@@ -42,19 +42,38 @@ interface HeldWeapon {
 const Weapons = 'styles/modern/lowpoly/weapons/';
 const Guns = 'styles/modern/realistic/weapons/';
 
-export const HeldFiles: Record<ArmKind, HeldWeapon> = {
-	billhook: {file: 'styles/taiwan/realistic/weapons/billhook.glb', grip: [0, 0.075, 0], roughness: 0.55},
-	knife: {file: `${Weapons}cleaver.glb`, grip: [0, 0.055, 0], roughness: 0.45},
-	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', grip: [0, 0.09, 0], roughness: 0.6},
-	tool: {file: `${Weapons}stick.glb`, grip: [0, 0.11, 0], roughness: 0.8},
-	pistol: {file: `${Guns}service_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.15]},
-	rifle: {file: `${Guns}service_rifle.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.58]},
-	worn_pistol: {file: `${Guns}worn_pistol.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.0605, 0.158]},
-	worn_carbine: {file: `${Guns}worn_carbine.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.568]},
-	smg: {file: `${Guns}compact_smg.glb`, grip: [0, 0, 0], roughness: 0.42, muzzle: [0, 0.078, 0.356], port: [-0.02, 0.085, 0.06],
-		magazine: {min: [-0.0135, -0.14, 0.06], max: [0.0135, 0.012, 0.12]},
-		sights: {rear: [0.1285, 0.03], front: [0.1405, 0.3]}}
+/** The model of each, and its code name in the config */
+export const HeldFiles: Record<ArmKind, {file: string; code: string}> = {
+	billhook: {file: 'styles/taiwan/realistic/weapons/billhook.glb', code: 'billhook'},
+	knife: {file: `${Weapons}cleaver.glb`, code: 'cleaver'},
+	bat: {file: 'styles/modern/lowpoly/sports_gear/bat.glb', code: 'bat'},
+	tool: {file: `${Weapons}stick.glb`, code: 'stick'},
+	pistol: {file: `${Guns}service_pistol.glb`, code: 'service_pistol'},
+	rifle: {file: `${Guns}service_rifle.glb`, code: 'service_rifle'},
+	worn_pistol: {file: `${Guns}worn_pistol.glb`, code: 'worn_pistol'},
+	worn_carbine: {file: `${Guns}worn_carbine.glb`, code: 'worn_carbine'},
+	smg: {file: `${Guns}compact_smg.glb`, code: 'compact_smg'}
 };
+
+/** Until the model has come, and for a model that says nothing */
+const Bare: Mounts = {grip: [0, 0, 0]};
+const mounts: Partial<Record<ArmKind, Mounts>> = {};
+
+export const getMounts = (kind: ArmKind): Mounts => mounts[kind] ?? Bare;
+
+/** What came with the model (or with its line in the config) */
+export function setMounts(kind: ArmKind, {grip, muzzle, port, sights, magazine}: Sockets): void {
+	const point = (list: number[][], i: number = 0): Vector => <Vector>list[i];
+
+	mounts[kind] = {
+		grip: grip ? point(grip) : Bare.grip,
+		...(muzzle ? {muzzle: point(muzzle)} : {}),
+		...(port ? {port: point(port)} : {}),
+		// sights are read along the gun: height and distance
+		...(sights ? {sights: {rear: [sights[0][1], sights[0][2]], front: [sights[1][1], sights[1][2]]}} : {}),
+		...(magazine ? {magazine: {min: point(magazine), max: point(magazine, 1)}} : {})
+	};
+}
 
 /** The middle of a closed fist, from the wrist */
 const Fist: Vector = [0, -0.038, -0.088];
@@ -181,12 +200,12 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const kick = gun.kick * getAimKick(aim), rise = gun.rise * getAimKick(aim);
 		// back at once, and home again
 		const back = t < 0.12 ? t / 0.12 : 1 - ease((t - 0.12) / 0.88);
-		const {sights} = HeldFiles[kind];
+		const {sights, muzzle, port, magazine} = getMounts(kind);
 		const hip = shift(gun.rest);
 		const {y, z, tip} = sights ? alignSights(sights, SightDistance) : {y: 0, z: 0, tip: 0};
 		const {at, turn} = sights && aim > 0 ? mix(hip, {at: [sway[0], y + sway[1], z + sway[2]], turn: [tip, 0, 0]}, aim) : hip;
 		// turned over and brought in, so that the hand at the magazine is seen
-		const move = reload === null || !HeldFiles[kind].magazine ? null : getReloadMove(reload);
+		const move = reload === null || !magazine ? null : getReloadMove(reload);
 		const over = move?.tilt ?? 0;
 		const jolt = (move?.rack ?? 0) * 0.02;
 		const weapon = Mat4.multiply(place({
@@ -212,15 +231,15 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		return {
 			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' ? 'support' : 'grip'},
 			flash: since < FlashSeconds ? 1 - since / FlashSeconds : 0,
-			muzzle: Mat4.translate(weapon, ...HeldFiles[kind].muzzle),
-			...(HeldFiles[kind].magazine ? {magazine: move && !move.magazine ? null : Mat4.translate(weapon, ...(move?.magazine ?? [0, 0, 0]))} : {}),
-			...(HeldFiles[kind].port ? {port: Mat4.translate(weapon, ...HeldFiles[kind].port)} : {})
+			muzzle: Mat4.translate(weapon, ...(muzzle ?? Bare.grip)),
+			...(magazine ? {magazine: move && !move.magazine ? null : Mat4.translate(weapon, ...(move?.magazine ?? [0, 0, 0]))} : {}),
+			...(port ? {port: Mat4.translate(weapon, ...port)} : {})
 		};
 	}
 
 	const {pose, lean} = stroke(Strokes[<'knife'>kind], t);
 	const right = Mat4.multiply(place(shift(pose)), Upright);
-	const [gx, gy, gz] = HeldFiles[kind].grip;
+	const [gx, gy, gz] = getMounts(kind).grip;
 	const weapon = Mat4.translate(Mat4.xRotate(Mat4.multiply(Mat4.translate(right, ...Fist), InFist), lean), -gx, -gy, -gz);
 
 	return {weapon, right: {matrix: right, shape: 'grip'}, left: null, flash: 0, muzzle: null};

@@ -1,4 +1,5 @@
-import {FetchSource, PMTiles} from 'pmtiles';
+import {PMTiles} from 'pmtiles';
+import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
 import {isFujiTile} from "~/lib/tile-processing/vector/providers/fuji";
 
@@ -39,7 +40,7 @@ async function openOwnMap(): Promise<OwnMap> {
 
 	const info: OwnMapInfo = await response.json();
 
-	return {info, archive: new PMTiles(new FetchSource(`${Config.OwnMapEndpoint}/${info.file}`))};
+	return {info, archive: new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${info.file}`))};
 }
 
 async function getOwnMap(): Promise<OwnMap> {
@@ -77,7 +78,7 @@ let fujiMap: PMTiles = null;
 
 /** Its own file and its own errors: a failure there must not leave Taiwan alone for a while */
 async function askFujiMap(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
-	fujiMap ??= new PMTiles(new FetchSource(`${Config.OwnMapEndpoint}/${Config.FujiMapFile}`));
+	fujiMap ??= new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${Config.FujiMapFile}`));
 
 	try {
 		const own = await withTimeout(fujiMap.getZxy(zoom, x, y));

@@ -176,7 +176,7 @@ export default class PhoneHudSystem extends System {
 		const isSearching = isDead && near === 'E' && dock.shown.includes('J');
 
 		for (const key of dock.shown) {
-			const own = getOwnPlace(key, isDead, isSearching) ?? (isSearching && key === 'J' ? 'search' : null);
+			const own = (ride && key === 'X' ? null : getOwnPlace(key, isDead, isSearching)) ?? (isSearching && key === 'J' ? 'search' : null);
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
 		}

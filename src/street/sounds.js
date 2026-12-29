@@ -290,8 +290,8 @@ export function createStreetSounds(load) {
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`, takeOf(name)); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** one round of a burst, and what it went into: 'head', 'body' or null */
-		burst(hit) {
-			if (sound.has('smg')) sound.play('smg', {pitch: .04, volume: .9 + Math.random() * .1}); else this.fight('rifle');
+		burst(hit, isHeard = true) {
+			if (!isHeard) { /* too soon after the last one */ } else if (sound.has('smg')) sound.play('smg', {pitch: .04, volume: .9 + Math.random() * .1}); else this.fight('rifle');
 			if (hit) sound.play(hit === 'head' ? 'bullet_head' : 'bullet_body', {pitch: .08});
 		},
 		/** one of DOORS, or a recorded door */

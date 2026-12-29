@@ -73,7 +73,7 @@ export default class HandPose {
 		}
 
 		const size = this.swingSize * getAimSway(this.aim);
-		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * (this.held === 'smg' ? 0 : ReloadDepth);
+		const below = Math.max(0, 1 - this.sinceDrawn / DrawSeconds) ** 2 * DrawDepth + this.lowered * (this.held === 'smg' || this.held === 'mg3' ? 0 : ReloadDepth);
 
 		return getHeldPose(this.held, this.sinceBlow, [
 			Math.sin(this.swing / 2) * size * 0.012,

@@ -37,7 +37,11 @@ export interface VectorAreaDescriptor {
 	label?: string;
 	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
-		'buildingConstruction' | 'shrubbery' | 'roadwayArea';
+		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
+		/** As the map has it, and the ground made from it: `quays.ts` */
+		'harbour' | 'quay';
+	/** Water with boats, or land: a port, a breakwater */
+	harbourKind?: 'basin' | 'land';
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
 	/** The surface tag as the map has it, see `groundMaterials.ts` */
 	surface?: string;

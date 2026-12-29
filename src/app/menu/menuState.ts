@@ -3,7 +3,7 @@
 import {Who} from "../../lib/game/who";
 import {isDebugAddress} from "../../lib/game/debug";
 import {GameMode, StartPlaces} from "../../lib/game/mode";
-import {rollPlayer} from "../../lib/game/who";
+import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {getGameStorage} from "../debug";
 
@@ -28,6 +28,15 @@ const wantsMenu = (): boolean => {
 
 const AgainKey = 'tiecuo-again';
 
+/** The next load goes straight into the game of the first of the dead (#728) */
+export function playInfectNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'infect');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
 /** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
 export function playZombieNext(who?: Who): void {
 	try {
@@ -38,12 +47,12 @@ export function playZombieNext(who?: Who): void {
 }
 
 // null: not asked for; {}: somebody new; {who}: the one chosen before the reload
-const takeAgain = (): {who?: Who} | null => {
+const takeAgain = (): {who?: Who; mode?: GameMode} | null => {
 	try {
 		const again = sessionStorage.getItem(AgainKey);
 		sessionStorage.removeItem(AgainKey);
 
-		return again === null ? null : again === '1' ? {} : {who: JSON.parse(again)};
+		return again === null ? null : again === '1' ? {} : again === 'infect' ? {mode: 'infect'} : {who: JSON.parse(again)};
 	} catch (e) {
 		return null;
 	}
@@ -57,6 +66,8 @@ class Menu {
 	public started: boolean = false;
 	/** Who was just chosen, for a game that has nothing saved yet */
 	public who: Who = null;
+	/** A game was just chosen and the cover with the progress bar is up, or about to be (#734, `entering.ts`) */
+	public isEntering: boolean = false;
 	/** What is being played; a link straight to the map is the zombie game */
 	public mode: GameMode = 'zombie';
 	private readonly loaded: Record<string, number> = {textures: 0, engine: 0, people: 0};
@@ -82,7 +93,8 @@ class Menu {
 		}
 
 		if (again) {
-			this.close({who: again.who ?? rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+			const mode = again.mode ?? 'zombie';
+			this.close({who: again.who ?? defaultPlayer(), place: StartPlaces[mode], mode});
 		}
 
 		this.started = !this.open;
@@ -128,6 +140,7 @@ class Menu {
 	public close(start: Start): void {
 		this.open = false;
 		this.started = true;
+		this.isEntering = true;
 		this.who = start.who ?? null;
 		this.mode = start.mode ?? 'zombie';
 		this.start = start;

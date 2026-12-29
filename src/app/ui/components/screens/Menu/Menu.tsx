@@ -1,10 +1,10 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu, {playZombieNext} from "~/app/menu/menuState";
+import Menu, {playInfectNext, playZombieNext} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
-import {AgeBands, TransportLabels, describeLife, GearColors, GearLabels, GearParts, rollPlayer, Sex, Who} from "../../../../../lib/game/who";
+import {AgeBands, TransportLabels, describeLife, GearColors, GearLabels, GearParts, defaultPlayer, Sex, Who} from "../../../../../lib/game/who";
 import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
@@ -20,7 +20,7 @@ const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
 /**
- * The first version has one person (#499): the choice of county, age and sex, their background and the list of
+ * There is one person (#499) and nothing is chosen (#734): the page where one chose, the background and the list of
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
@@ -29,7 +29,7 @@ const MoreModes: boolean = false;
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
-} : rollPlayer();
+} : defaultPlayer();
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
 
@@ -37,7 +37,8 @@ const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : wei
 const useArt = (file: string, shipped?: string): string => {
 	const [url, setUrl] = useState<string>(null);
 
-	useEffect(() => findArt(file, setUrl, () => new Image() as unknown as Probe, shipped), [file, shipped]);
+	useEffect(() => file ? findArt(file, setUrl, () => new Image() as unknown as Probe, shipped) : undefined,
+		[file, shipped]);
 
 	return url;
 };
@@ -204,8 +205,8 @@ const MenuScreen: React.FC = () => {
 	const scene = useArt('home-bg.jpg');
 	const sign = useArt('tin_sign_title.webp');
 	// asked for with the home page, so that they are there when the page is opened (#427)
-	const chooseScene = useArt('choose-bg.jpg', null);
-	const choosePlate = useArt('choose-panel.webp', null);
+	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
+	const choosePlate = useArt(FullPeople ? 'choose-panel.webp' : null, null);
 	// the entry with the triangle before it: the one last pointed at, at first the first one
 	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
@@ -287,8 +288,18 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
+	/** With somebody already there, a yes first */
+	const choose = (who: Who): void => !FullPeople && (Menu.started || games.length > 0) ? setReplacing(who) : begin(who);
+
 	/** Driving and strolling keep nothing: the kept game is left as it is */
 	const play = (mode: GameMode): void => {
+		// a game is going on in this page
+		if (mode === 'infect' && Menu.started) {
+			playInfectNext();
+			location.reload();
+			return;
+		}
+
 		Menu.close({who: roll(), place: StartPlaces[mode], mode});
 		close();
 	};
@@ -336,8 +347,17 @@ const MenuScreen: React.FC = () => {
 				<button {...entry('zombie')} onClick={(): void => {
 					// the browser allows it only during a tap: here, so that the next page is sideways already
 					sideways.start();
-					setPage('choose');
+
+					if (FullPeople) {
+						setPage('choose');
+					} else {
+						choose(roll());
+					}
 				}}>打殭屍</button>
+				<button {...entry('infect')} onClick={(): void => {
+					sideways.start();
+					play('infect');
+				}}>當殭屍</button>
 				{MoreModes && <>
 					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
 					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
@@ -365,7 +385,7 @@ const MenuScreen: React.FC = () => {
 		</div>}
 		{page === 'choose' && <Choose
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
-			onChoose={(who): void => !FullPeople && (Menu.started || games.length > 0) ? setReplacing(who) : begin(who)}
+			onChoose={choose}
 		/>}
 		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>

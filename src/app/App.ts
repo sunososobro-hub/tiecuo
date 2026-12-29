@@ -39,6 +39,7 @@ import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {isDebugMode} from "~/app/debug";
+import {updateEntering} from "./menu/entering";
 
 /** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
 const SystemNames: [new () => System, string][] = [
@@ -209,6 +210,8 @@ class App {
 			startRecord.reach('遊戲中');
 			startRecord.play(deltaTime);
 		}
+
+		updateEntering(this.systemManager, this.renderSystem);
 
 		FrameMeter.update(frameStart);
 

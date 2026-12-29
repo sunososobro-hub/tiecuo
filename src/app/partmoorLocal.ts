@@ -1,6 +1,7 @@
 // These same modules are imported by their consumers and tests. Webpack evaluates each only once,
 // before the online selection. The bundle is always available without an external CDN.
 import '../../partmoor/share.js';
+import '../../partmoor/loading.js';
 import '../street/partmoor/sound.js';
 import '../../partmoor/screen.js';
 import '../../partmoor/buttons.js';

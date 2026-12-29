@@ -39,7 +39,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
 		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
-		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
+		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', '港口的碼頭、防波堤（圖磚的 harbour 層，quays.ts）', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
 	},
 	{
 		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],

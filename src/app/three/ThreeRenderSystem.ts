@@ -372,6 +372,17 @@ export default class ThreeRenderSystem extends System {
 		return !this.isReady || this.work.size > 0 || this.warmup.busy;
 	}
 
+	/** How far a loaded tile is on its way into the picture, 1 when its houses and ground are there (#734) */
+	public shownShare(tile: Tile): number {
+		const meshes = this.tiles.get(tile);
+
+		if (!meshes) {
+			return 0.4;
+		}
+
+		return meshes.group.children.length === 0 || meshes.group.parent === this.scene ? 1 : 0.7;
+	}
+
 	/** ?debug (#458): the material of the ground seen at a point of the screen, and all ground of it lights up */
 	public pickGround(clientX: number, clientY: number): GroundInfo | null {
 		const controls = this.systemManager.getSystem(ControlsSystem);

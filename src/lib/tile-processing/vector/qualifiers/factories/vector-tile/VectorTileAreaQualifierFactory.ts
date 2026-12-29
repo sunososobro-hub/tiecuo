@@ -218,6 +218,16 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 			}];
 		}
 
+		if (tags.type === 'harbourBasin' || tags.type === 'harbourLand') {
+			return [{
+				type: QualifierType.Descriptor,
+				data: {
+					type: 'harbour',
+					harbourKind: tags.type === 'harbourBasin' ? 'basin' : 'land'
+				}
+			}];
+		}
+
 		if (tags.type === 'pier') {
 			return [{
 				type: QualifierType.Descriptor,

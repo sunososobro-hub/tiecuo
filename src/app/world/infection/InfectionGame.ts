@@ -24,6 +24,7 @@ import {
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
+import {radarLiving, setRadar, tally} from "../../../lib/game/radar";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
 /** What the game asks of the map around it, handed in by PeopleSystem */
@@ -93,7 +94,7 @@ export default class InfectionGame {
 	private last: {x: number; z: number} = null;
 	private speed: number = 0;
 	private readonly voices = createDeadVoices();
-	private readonly hud = new InfectHud(() => this.restart(), () => location.reload(), () => this.map.toggle());
+	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
 	private readonly map = new IslandMap(() => this.restart());
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
@@ -278,6 +279,7 @@ export default class InfectionGame {
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			setRadar(null);
 			this.moves.hide();
 			this.map.close();
 			dock.hide('fire');
@@ -386,12 +388,18 @@ export default class InfectionGame {
 		dock.show('fire', game.isOver || isRiding ? null : opening && !isPrey ? this.moves.getLabel(opening) : '咬', () => {}, false, this.hold);
 
 		const nose = this.smell(x, z);
-		const left = countLive(island) + game.humans.length;
-		this.hud.show(game, left, nose && {
+		const count = tally(island, game);
+		this.hud.show(game, count, nose && {
 			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
 		}, this.result, seconds);
-		this.map.draw(island, game, {x, z}, left);
+		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
+
+		if (this.map.isOpen) {
+			this.map.draw(this.near.count(), {x, z}, count);
+		}
 	}
+
+	private readonly openMap = (): void => this.map.toggle();
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {
 		const {controls, bleeding, getHeight} = this.place;
@@ -496,6 +504,7 @@ export default class InfectionGame {
 		this.hiders.hide();
 		this.eye.hide();
 		this.hud.hide();
+		setRadar(null);
 		this.map.close();
 		getActionDock().hide('fire');
 	}

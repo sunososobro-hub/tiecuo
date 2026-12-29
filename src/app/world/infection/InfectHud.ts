@@ -5,9 +5,13 @@ import {formatSeconds, Infection} from "../../../lib/game/infection";
 const Style = `
 .infect-top{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;
 box-sizing:border-box;padding:6px 16px;border-radius:12px;background:rgba(16,14,11,.78);color:#f3ead8;font:700 17px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
-.infect-top b{color:#ff6a55;font-size:21px}
+.infect-top b{font-size:21px;display:inline-block;transform-origin:50% 60%}
+.infect-live{color:#5ee07a}
+.infect-kin{color:#ff6a55}
+.infect-kin b.is-up{animation:infect-up .5s ease-out}
+@keyframes infect-up{35%{transform:scale(1.7)}}
 .infect-nose{display:flex;align-items:center;gap:6px;font-size:14px}
-.infect-map{pointer-events:auto;min-height:44px;margin:-4px -10px -4px 0;padding:0 14px;border-radius:10px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 15px system-ui,sans-serif;touch-action:manipulation}
+@media (max-width:700px){.infect-top{gap:9px;padding:6px 10px}}
 .infect-nose i{display:inline-block;width:0;height:0;border:7px solid transparent;border-top-width:0;border-bottom:14px solid #ffd23a}
 .infect-say{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);width:max-content;max-width:min(720px, 70vw);
 box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,11,.72);color:#f3ead8;font:600 15px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none}
@@ -40,8 +44,12 @@ const write = (to: HTMLElement, text: string): void => {
 /** What one sees while playing the first of the dead (#728): how many are left, the time, where it smells of people, and the end */
 export default class InfectHud {
 	private readonly top = element('div', 'infect-top');
-	private readonly count = element('span', '', this.top);
-	private readonly left = element('b', '', this.count);
+	private readonly living = element('span', 'infect-live', this.top);
+	private readonly left = element('b', '', this.living);
+	private readonly kin = element('span', 'infect-kin', this.top);
+	private readonly dead = element('b', '', this.kin);
+	/** The others of the dead at the last look; null before the first */
+	private had: number = null;
 	private readonly clock = element('span', '', this.top);
 	private readonly nose = element('span', 'infect-nose', this.top);
 	private readonly arrow = element('i', '', this.nose);
@@ -52,16 +60,12 @@ export default class InfectHud {
 	private readonly result = element('p', '', this.end);
 	private sayLeft: number = 0;
 
-	public constructor(onAgain: () => void, onHome: () => void, onMap: () => void) {
+	public constructor(onAgain: () => void, onHome: () => void) {
 		const style = document.createElement('style');
 		style.textContent = Style;
 		document.head.append(style);
-		this.count.prepend('剩 ');
-		this.count.append(' 人');
-		const map = element('button', 'infect-map', this.top) as HTMLButtonElement;
-		map.type = 'button';
-		map.textContent = '地圖';
-		map.addEventListener('click', onMap);
+		this.living.prepend('活人 ');
+		this.kin.prepend('同伴 ');
 		this.line.setAttribute('role', 'status');
 		this.end.setAttribute('role', 'dialog');
 		const buttons = element('div', '', this.end);
@@ -83,18 +87,28 @@ export default class InfectHud {
 	}
 
 	/**
-	 * @param left the living of the whole island
+	 * @param count the living and the other dead of the whole island
 	 * @param smell where the nearest of them is: radians to the right of straight ahead, and metres; null for nobody
 	 */
 	public show(
-		game: Infection, left: number, smell: {turn: number; far: number} | null, result: {best: number; isNew: boolean} | null,
+		game: Infection, count: {live: number; dead: number}, smell: {turn: number; far: number} | null, result: {best: number; isNew: boolean} | null,
 		seconds: number
 	): void {
 		document.documentElement.classList.add('is-infect');
 		this.sayLeft -= seconds;
 		this.top.hidden = false;
 		this.line.hidden = this.sayLeft <= 0 || game.isOver;
-		write(this.left, left.toLocaleString('en-US'));
+		write(this.left, count.live.toLocaleString('en-US'));
+		write(this.dead, count.dead.toLocaleString('en-US'));
+
+		if (this.had !== null && count.dead > this.had) {
+			// taken off and put on again, so that it jumps each time
+			this.dead.classList.remove('is-up');
+			void this.dead.offsetWidth;
+			this.dead.classList.add('is-up');
+		}
+
+		this.had = count.dead;
 		write(this.clock, formatSeconds(game.time));
 		this.nose.hidden = smell === null;
 

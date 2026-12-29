@@ -225,6 +225,7 @@
 | `tv_cabinet` | 電視櫃加電視 | `styles/modern/realistic/furniture/home/tv_cabinet.glb` |
 | `fridge` | 冰箱 | `styles/modern/realistic/furniture/home/fridge.glb` |
 | `altar_table` | 神明廳神桌 | `styles/taiwan/realistic/furniture/altar_table.glb` |
+| `bed_skirt` | 床裙（遮住床底，翻找時掀起來） | `styles/modern/realistic/furniture/cabin/bed_skirt_mid.glb` |
 
 ## 植物（另有中、遠兩級）（25）
 

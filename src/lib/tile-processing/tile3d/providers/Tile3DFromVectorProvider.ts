@@ -55,6 +55,7 @@ import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import RoadSpace from "~/lib/game/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
+import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -66,6 +67,8 @@ import {getRoadRank} from "~/lib/game/cars";
 const TileSize = 611.4962158203125;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
+/** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
+const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
 const WaterOfTiles: Map<string, Promise<WaterOnTile>> = new Map();
 const MaxWaterOfTiles = 100;
@@ -212,7 +215,18 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				points: nodes.map((node): [number, number] => [node.x, node.y]),
 				halfWidth: (descriptor.width || 6) / 2 * scale * (descriptor.pathType === 'roadway' ? 1 : 2)
 			}));
-		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getNatural), getNatural);
+		const offset = MathUtils.tile2meters(x, y + 1, zoom);
+		const getBump = createBumps(offset.x, offset.y, {
+			areas: collection.areas
+				.filter(({descriptor}) => !WildLand.includes(descriptor.type))
+				.map(({rings}) => rings.map(({nodes}) => nodes.map((node): [number, number] => [node.x, node.y]))),
+			lines: collection.polylines
+				.filter(({descriptor}) => descriptor.type !== 'powerLine' && !(descriptor.type === 'path' && BuiltPaths.includes(descriptor.pathType)))
+				.map(({descriptor, nodes}) => ({
+					points: nodes.map((node): [number, number] => [node.x, node.y]), halfWidth: (descriptor.width || 1) / 2 * scale
+				}))
+		});
+		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getNatural), getNatural, getBump);
 
 		return earthworks.isEmpty ? null : earthworks;
 	}

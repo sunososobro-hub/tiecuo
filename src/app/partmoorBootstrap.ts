@@ -2,6 +2,8 @@
 // any consumer evaluates; never swap functions while a player is driving or a frame is being drawn.
 import './sideways/turn';
 import './partmoorLocal';
+import {createStats} from '../../partmoor/net/stats.js';
+import {attach, isTestTraffic, step} from './playStats';
 import {choosePartmoor, PartmoorBundle, Pin} from './partmoorRelease';
 
 // Identical transform to webpack's bundled parts: safe-area and viewport units must follow the
@@ -34,6 +36,14 @@ export function evaluateParts(sources: string[]): Promise<PartmoorBundle> {
 }
 
 async function start(): Promise<void> {
+	// before anything large is fetched: who leaves while it loads is counted too (#839)
+	try {
+		attach(createStats({game: 'tiecuo', dev: isTestTraffic(location.hostname, location.search, navigator.webdriver)}));
+		step('load');
+	} catch (e) {
+		console.warn('No counting', e);
+	}
+
 	const local = host.Partmoor;
 	const skip = new URLSearchParams(location.search).get('partmoor') === 'local';
 	// An immutable URL previously validated by this game can be fetched immediately; the

@@ -94,6 +94,10 @@ const SettingsModalPanel: React.FC<{
 					{/* the home page has no credit line of its own (#532): it is here */}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>純屬虛構</p>
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						有收匿名統計：造訪、手機或電腦、新舊訪客、遊玩時間、走到哪一步、來源網站、語言、國家。
+						不記 IP 和暱稱，不用 cookie。網址加 ?nostats=1 可關。
+					</p>
 					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
 					</p>}

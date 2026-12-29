@@ -1,0 +1,71 @@
+// The looks of drivepad.ts. The game gives place and size, and may change the colours: --pad-glass, --pad-line,
+// --pad-ink, --pad-lit
+
+.wheel,
+.pedal {
+	box-sizing: border-box;
+	border: 1.5px solid var(--pad-line, rgba(255, 255, 255, 0.45));
+	background: var(--pad-glass, rgba(12, 12, 14, 0.42));
+	color: var(--pad-ink, rgba(255, 255, 255, 0.92));
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	cursor: pointer;
+}
+
+.wheel {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 8px;
+	border-radius: 999px;
+
+	svg {
+		width: 24px;
+		height: 24px;
+		opacity: 0.75;
+	}
+}
+
+.knob {
+	position: absolute;
+	top: 4px;
+	bottom: 4px;
+	aspect-ratio: 1;
+	// -1 at the left end, 1 at the right one
+	left: calc(50% + var(--steer, 0) * (50% - 50cqh));
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.78);
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.wheel {
+	container-type: size;
+}
+
+.pedal {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 0 0 14px;
+	border-radius: 16px;
+	font: 700 16px/1.2 sans-serif;
+	// the ribs of a pedal
+	background-image: repeating-linear-gradient(transparent 0 14px, rgba(255, 255, 255, 0.14) 14px 18px);
+	background-clip: padding-box;
+	// pressed it gets shorter towards its foot
+	transform-origin: 50% 100%;
+
+	&.pressed {
+		border-color: #fff;
+		background-color: var(--pad-lit, rgba(226, 60, 46, 0.88));
+		scale: 1 0.9;
+	}
+}
+
+.gas,
+.brake {
+	font-weight: 700;
+}

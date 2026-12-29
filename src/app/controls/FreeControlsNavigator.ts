@@ -17,7 +17,7 @@ import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch} from "~/app/controls/thirdPerson";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -1458,6 +1458,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			MathUtils.toRad(Config.MinFreeCameraPitch),
 			MathUtils.toRad(Config.MaxFreeCameraPitch)
 		);
+
+		// a finger sliding down went on to straight above the head (#827)
+		if (this.walkState === 'walking') {
+			const blend = this.ride ? Number(this.isThirdPerson) : this.viewBlend;
+			this.pitch = limitPitch(this.pitch, blend, MathUtils.toRad(Config.MaxFreeCameraPitch));
+		}
+
 		this.yaw = MathUtils.normalizeAngle(this.yaw);
 
 		this.isFootfall = false;

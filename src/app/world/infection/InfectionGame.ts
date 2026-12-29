@@ -12,6 +12,7 @@ import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
 import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
+import {step} from "~/app/playStats";
 import type {default as Cast, Saddle} from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
@@ -63,6 +64,20 @@ const StartPitch = 0.06;
 const Afternoon = 15 * 60;
 /** The player's own clothes among the dead */
 const PlayerLook = 0;
+/** Where the head is turned: to the goal, or about while it stands (#820), low down when it sniffs */
+function getEyes(dead: Dead & Partial<Turned>, y: number, scale: number): {x: number; y: number; z: number} | null {
+	const {act, goal} = dead;
+
+	if (!act) {
+		return goal && {x: goal.x, y: y + EyeLine * scale, z: goal.z};
+	}
+
+	const way = dead.heading + Math.sin(act.left * 5) * (act.kind === 'bang' ? 0 : 0.9);
+	const high = act.kind === 'sniff' ? 0.5 + Math.abs(Math.sin(act.left * 4)) * 1.4 : EyeLine;
+
+	return {x: dead.x + Math.sin(way) * 2 * scale, y: y + high * scale, z: dead.z + Math.cos(way) * 2 * scale};
+}
+
 /**
  * Playing the first of the dead (#728) on the real map: the rules are in `lib/game/infection`, here they meet the ground,
  * the walls, the keys and the picture. The whole island (#768) is counted in `lib/game/island`; `near.ts` brings some of them
@@ -148,6 +163,7 @@ export default class InfectionGame {
 		}
 
 		this.isLeaving = true;
+		step('again');
 
 		if (this.game && !this.game.isOver) {
 			this.map.close();
@@ -207,6 +223,7 @@ export default class InfectionGame {
 
 	private end(): void {
 		this.game.isOver = true;
+		step('end');
 		this.result = {best: this.island.time, isNew: false};
 		this.board.submit(this.score(), false);
 
@@ -430,6 +447,7 @@ export default class InfectionGame {
 		}
 
 		if (isMine) {
+			step('bite');
 			this.cried = this.island.time;
 			// a shove of the view and a jolt, both over before they are in the way
 			controls.playFight(['bitten']);
@@ -509,7 +527,7 @@ export default class InfectionGame {
 	private putDead(cast: Cast | null, dead: Dead, y: number, scale: number, putStill: PutStill): void {
 		if (cast) {
 			cast.putDead(dead, dead.look, {x: dead.x, y, z: dead.z, turn: dead.heading, scale: scale * dead.tall}, dead.wait, dead.hits,
-				dead.goal && {x: dead.goal.x, y: y + EyeLine * scale, z: dead.goal.z}, dead.tint);
+				getEyes(dead, y, scale), dead.tint);
 		} else {
 			putStill('dead', dead.look, dead.walking, dead.phase, dead.x, y, dead.z, dead.heading, dead.tall);
 		}

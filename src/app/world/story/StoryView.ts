@@ -71,6 +71,8 @@ export default class StoryView {
 	public onReload: () => void = () => {};
 	/** One push against those that have hold: the big button or the space bar (#543) */
 	public onStruggle: () => void = () => {};
+	/** The button or K: push off all those close by (#743) */
+	public onPush: () => void = () => {};
 	/** The button after one has died */
 	public onAgain: () => void = () => {};
 	private grip: {box: HTMLDivElement; done: HTMLDivElement} = null;
@@ -233,12 +235,17 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　E 互動　C 蹲　V 視角${isOnlyGun ? '' : '　X 換'}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${isOnlyGun ? '' : '　X 換'}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('fire', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, false, this.trigger);
 		this.showAction('R', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
 		this.showAction('X', isAlive && hasChoice && (isNear || this.isOpen) ? '換武器' : null, () => this.onSwitch(), isAlive && !isOnlyGun);
+	}
+
+	/** There only while one of the dead is close and a push is ready */
+	public showPush(isShown: boolean): void {
+		this.showAction('K', isShown ? '推' : null, () => this.onPush());
 	}
 
 	/** Health and what is left of the raincoat, in the lower left corner; null when there is none to show */

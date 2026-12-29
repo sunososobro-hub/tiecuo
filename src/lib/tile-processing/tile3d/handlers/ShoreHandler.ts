@@ -8,6 +8,7 @@ import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getRiverTriangles, getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
+import {getQuayEdges} from "~/lib/tile-processing/tile3d/quays";
 import WaterFlow from "~/lib/tile-processing/tile3d/flow";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
@@ -91,7 +92,8 @@ export default class ShoreHandler implements Handler {
 		const town = getTownMap(
 			this.collection.areas
 				.filter(({descriptor}) => descriptor.type === 'building')
-				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y]))),
+				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y])))
+				.concat(getQuayEdges(this.collection.areas, this.mercatorScale)),
 			Config.TileSize,
 			this.mercatorScale
 		);

@@ -68,8 +68,8 @@ export interface Human extends Point {
 	round?: number;
 	/** Run into by a vehicle (#813): seconds still on the ground, and where the tumble ends. Alive, never bitten by it */
 	down?: {left: number; to: Point};
-	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'enter' | 'tongue';
+	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. 'down': under the player's leap (`leap.ts`). Nobody finds a hidden one but the player's search */
+	held?: 'hidden' | 'out' | 'enter' | 'tongue' | 'down';
 	/** Height of the feet while dragged by the tongue (#788) */
 	y?: number;
 	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
@@ -234,7 +234,7 @@ export function stand(one: Point, world: InfectionWorld): void {
 	}
 }
 
-const isSameStorey = (a: Point, b: Point, scale: number): boolean => (
+export const isSameStorey = (a: Point, b: Point, scale: number): boolean => (
 	a.stands === undefined || b.stands === undefined || Math.abs(a.stands - b.stands) < Storey * scale
 );
 
@@ -345,7 +345,7 @@ const scare = (human: Human): void => {
 };
 
 /** Whoever is near enough to hear it runs too */
-const scream = (game: Infection, from: Point, scale: number): void => {
+export const scream = (game: Infection, from: Point, scale: number): void => {
 	for (const other of game.humans) {
 		if (!other.held && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
 			scare(other);
@@ -724,7 +724,7 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 	const reached = game.humans.filter(human => {
 		const far = distance(me, human) / world.scale;
 
-		return human.held !== 'hidden' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
+		return human.held !== 'hidden' && human.held !== 'down' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
 			world.canSee(me, human);
 	}).sort((a, b) => distance(me, a) - distance(me, b));
 
@@ -1112,7 +1112,7 @@ export function updateInfection(
 			continue;
 		}
 
-		const caught = game.humans.find(human => human.held !== 'hidden' &&
+		const caught = game.humans.find(human => human.held !== 'hidden' && human.held !== 'down' &&
 			// the last bite is the player's (#855)
 			!(me && distance(me, human) < Tuning.game.packLeaveBite * scale && isSameStorey(me, human, scale)) && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 

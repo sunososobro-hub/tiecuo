@@ -5,6 +5,7 @@ import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
 import {createTongue, findPrey, isReady, letGo, shoot, Tongued, TongueWorld, updateTongue} from "../../../lib/game/tongue";
 import {tongueLine} from "../../../lib/game/tongueLine";
+import LeapView from "./Leap";
 import DoorBash, {Bang} from "./DoorBash";
 import Unstuck from "./Unstuck";
 import Warp from "./Warp";
@@ -124,6 +125,7 @@ export default class InfectionGame {
 	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly moves: ZombieMoves;
+	private readonly leap: LeapView;
 	private readonly doors: DoorBash;
 	private readonly unstuck: Unstuck;
 	private readonly warp: Warp;
@@ -153,6 +155,7 @@ export default class InfectionGame {
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
 		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds));
+		this.leap = new LeapView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
 		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
@@ -371,7 +374,8 @@ export default class InfectionGame {
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
 		const dock = getActionDock();
-		controls.setPace(paceOf(this.pounce, Rules.playerShare));
+		// the legs are not one's own in a leap (#858)
+		controls.setPace(this.leap.isBusy ? 0 : paceOf(this.pounce, Rules.playerShare));
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
@@ -385,6 +389,7 @@ export default class InfectionGame {
 			this.eye.hide();
 			this.ears.hide();
 			this.warp.hide();
+			this.leap.hide();
 			this.wantsBite = false;
 			this.wantsTongue = false;
 
@@ -438,7 +443,7 @@ export default class InfectionGame {
 			}
 
 			// no teeth from a seat
-			if (this.wantsBite && !isRiding && game.wait === 0) {
+			if (this.wantsBite && !isRiding && !this.leap.isBusy && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
 				const turned = isAbove ? null : bite(game, hunter, world);
@@ -452,7 +457,7 @@ export default class InfectionGame {
 				if (turned) {
 					this.struck(turned, scale, true);
 				} else if (isBash) {
-					this.bang(this.doors.hit(game, door, scale), scale);
+					this.bang(this.doors.hit(door), scale);
 				} else if (opening) {
 					const hole = this.moves.goThrough(game, opening, scale);
 
@@ -464,13 +469,20 @@ export default class InfectionGame {
 				}
 			}
 
+			const leapt = this.leap.update(game, world, !game.isOver && !isRiding && this.moves.isOnFoot, seconds);
+
+			if (leapt) {
+				me.wait = BitePause;
+				this.struck(leapt, scale, true, false);
+			}
+
 			if (driven) {
 				this.runInto(driven, world);
 			}
 
 			// somebody seen ahead: after him by itself (#851)
 			const view = Math.PI / 2 - controls.walkYaw;
-			const isSeen = !isRiding && this.pounce.wait === 0 && game.humans.some(one => (
+			const isSeen = !isRiding && !this.leap.isBusy && this.pounce.wait === 0 && game.humans.some(one => (
 				!isUnfound(one) && isPouncePrey(hunter, view, one, scale) && world.canSee(hunter, one)
 			));
 
@@ -523,7 +535,7 @@ export default class InfectionGame {
 
 		if (this.age >= HousesFirst) {
 			const wasGoing = this.warp.isGoing;
-			this.warp.update(game, this.near, {x, z}, world, seconds, !game.isOver && !isRiding && this.moves.isOnFoot);
+			this.warp.update(game, this.near, {x, z}, world, seconds, !game.isOver && !isRiding && this.moves.isOnFoot && !this.leap.isBusy);
 
 			// a jump is not a step
 			if (wasGoing !== this.warp.isGoing) {
@@ -532,7 +544,7 @@ export default class InfectionGame {
 			}
 		}
 
-		this.useTongue(world, this.age >= HousesFirst && !game.isOver && !isRiding && !this.warp.isGoing, seconds);
+		this.useTongue(world, this.age >= HousesFirst && !game.isOver && !isRiding && !this.warp.isGoing && !this.leap.isBusy, seconds);
 		this.eye.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver);
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
 		// after the hiders: who has just left a house is not heard in it
@@ -646,13 +658,13 @@ export default class InfectionGame {
 		Object.assign(tongueLine, {points, scale, thick: isSeen ? 1 : 0.4});
 	}
 
-	private struck(turned: Turned, scale: number, isMine: boolean): void {
+	private struck(turned: Turned, scale: number, isMine: boolean, isBloody: boolean = true): void {
 		const {controls, bleeding, getHeight} = this.place;
 		const ground = turned.stands ?? getHeight(turned.x, turned.z);
 		this.fresh.add(turned);
 		this.hiders.cry('bitten', turned, scale);
 
-		if (ground !== null && bleeding.length < 8) {
+		if (isBloody && ground !== null && bleeding.length < 8) {
 			const angle = this.me.heading;
 			bleeding.push({x: turned.x, y: ground + EyeLine * scale, z: turned.z, dx: Math.sin(angle), dz: Math.cos(angle), scale});
 		}
@@ -685,7 +697,7 @@ export default class InfectionGame {
 
 			const y = human.y ?? human.stands ?? getHeight(human.x, human.z);
 
-			if (y === null) {
+			if (y === null || cast && this.leap.draw(cast, human, y, scale)) {
 				continue;
 			}
 
@@ -734,6 +746,7 @@ export default class InfectionGame {
 
 		this.drawnAt = {x: body.x, z: body.z};
 		Object.assign(me, {x: body.x, z: body.z});
+
 		me.phase = (me.phase + (me.walking ? 0.02 : 0.004)) % 1;
 		this.putDead(cast, me, body.y, scale, putStill);
 	}
@@ -756,6 +769,7 @@ export default class InfectionGame {
 		this.hiders.hide();
 		this.eye.hide();
 		this.ears.hide();
+		this.leap.hide();
 		this.warp.hide();
 		this.hud.hide();
 		setRadar(null);

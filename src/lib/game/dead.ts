@@ -327,7 +327,7 @@ export const DeadApart = 0.6;
 export const PlayerApart = 0.75;
 
 /** Bodies are solid (#532): the dead make way for each other, and for whoever walks into them */
-export function separate(herd: Dead[], me: {x: number; z: number} | null, scale: number): void {
+export function separate(herd: Dead[], me: {x: number; z: number} | null, scale: number, between: number = DeadApart): void {
 	const apart = (one: Dead, x: number, z: number, least: number, share: number, other?: Dead): void => {
 		const dx = one.x - x;
 		const dz = one.z - z;
@@ -351,7 +351,7 @@ export function separate(herd: Dead[], me: {x: number; z: number} | null, scale:
 
 	for (let i = 0; i < herd.length; i++) {
 		for (let j = i + 1; j < herd.length; j++) {
-			apart(herd[i], herd[j].x, herd[j].z, DeadApart, 0.5, herd[j]);
+			apart(herd[i], herd[j].x, herd[j].z, between, 0.5, herd[j]);
 		}
 
 		if (me) {

@@ -96,3 +96,13 @@ test('an old release without alpine APIs cannot replace the vendored ground part
 	expect(complete(fallback, outdated)).toBe(false);
 	expect(complete(fallback, {...fallback, parts: {ground: 'new'}})).toBe(true);
 });
+
+test('soil uses the online ground API or keeps the complete local release', async () => {
+	const fallback: PartmoorBundle = {parts: {ground: 'local'}, groundSoil: (): number => 1};
+	const request = (async (): Promise<Response> => response({tiecuo: sha})) as typeof fetch;
+	const current = {parts: {ground: 'remote'}, groundSoil: (): number => 2};
+	const old = {parts: {ground: 'remote'}, groundAlpine: (): number => 3};
+
+	expect(await choosePartmoor(fallback, request, async () => current)).toEqual({bundle: current, source: sha});
+	expect(await choosePartmoor(fallback, request, async () => old)).toEqual({bundle: fallback, source: 'local'});
+});

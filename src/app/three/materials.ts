@@ -1,3 +1,4 @@
+import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
 	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
@@ -317,59 +318,18 @@ export default class MapMaterials {
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
 
-			// Damp earth, dry dust and embedded stones use the existing soil samples.
-			// Keep the coverage mask in sync with grassLand: only the color weights change.
-			const luminance = (picture: any): any => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
-			// Sampled through noise, so the pictures do not lie in a grid
-			const bent = at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5)).toVar();
-			const bentGround = {...ground, at: vec2(bent.y, bent.x), dx: ground.dx.yx, dy: ground.dy.yx};
-			const near = smoothstep(0.08, 0.6, ground.pixel).oneMinus().toVar();
-
-			const grain = mix(1, luminance(groundTexture(land.texture, 2, ground, 2.7)).div(0.35), near.mul(0.7).add(0.15));
-			const coarse = luminance(groundTexture(land.texture, 2, bentGround, 14)).div(0.35).toVar();
-			const light = grain.mul(mix(1, coarse, 0.46)).toVar();
-			const patchy = groundNoise(bent.div(11)).mul(0.55).add(groundNoise(bent.div(3.7).add(40)).mul(0.3))
-				.add(groundNoise(at.div(1.1).add(80)).mul(0.15));
-			const straw = smoothstep(0.25, 0.75, groundNoise(bent.div(29).add(17)));
-			const trodden = smoothstep(
-				0.35, 0.8, groundNoise(bent.div(16).add(61)).mul(0.7).add(groundNoise(at.div(2.3).add(12)).mul(0.3))
-			).toVar();
-			const blade = mix(1, luminance(groundTexture(land.texture, 4, ground, 2)).div(0.3), near.mul(0.55));
-			const earth = mix(vec3(0.39, 0.30, 0.215), vec3(0.53, 0.44, 0.33), trodden).mul(light).toVar();
-			const green = mix(vec3(0.32, 0.37, 0.215), vec3(0.47, 0.435, 0.27), straw).mul(blade).mul(mix(1, coarse, 0.3));
-			const cover = smoothstep(0.25, 0.75, patchy).mul(trodden.mul(-0.6).add(1)).mul(0.85).toVar();
-
-			const color = mix(earth, green, cover).mul(groundNoise(bent.div(43).add(5)).mul(0.2).add(0.9)).toVar();
-			// Once each: nobody sees bumps repeat
-			const soilBump = texture(land.texture, at.div(2.7)).depth(3).xyz;
-			const bump = mix(soilBump, texture(grass.texture, at.div(4)).depth(1).xyz, cover).toVar();
-
-			// For the highlight of ?debug
-			const reached = float(0).toVar();
-
-			// Around houses and beside roads: concrete, then a wide way through bare earth and gravel to the land
-			If(usage.greaterThan(0), () => {
-				const ragged = groundNoise(at.div(2.9).add(23)).sub(0.5).mul(0.3).add(groundNoise(at.div(0.8).add(70)).sub(0.5).mul(0.14));
-				const reach = usage.add(ragged.mul(smoothstep(0.85, 1, usage).oneMinus())).toVar();
-				const stony = smoothstep(0.02, 0.55, reach)
-					.mul(smoothstep(0.3, 0.75, groundNoise(at.div(1.7).add(33)).mul(0.6).add(reach.mul(0.4))));
-				const gravel = vec3(0.46, 0.43, 0.37).mul(mix(1, luminance(groundTexture(land.texture, 6, ground, 2.2)).div(0.38), near));
-
-				reached.assign(reach);
-				color.assign(mix(color, earth, smoothstep(0.04, 0.46, reach).mul(0.82)));
-				color.assign(mix(color, gravel, stony.mul(0.58)));
-
-				// Stains and joints between the slabs, weeds in them
-				const yard = groundYard(at, float(0.5), ground.pixel);
-				const slab = vec3(luminance(groundTexture(land.texture, 0, ground, 3)));
-				const concrete = mix(vec3(0.53, 0.5, 0.43), slab, 0.25).mul(mix(1, yard.z, 0.6))
-					.mul(groundNoise(bent.div(6)).mul(0.14).add(0.93));
-				const laid = smoothstep(0.45, 0.8, reach).toVar();
-
-				color.assign(mix(color, concrete, laid));
-				color.mulAssign(groundGrime(at, laid.mul(MaterialScale.terrain.grime)));
-				bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
-			});
+			// Share the existing named noise function with the other terrain layers.
+			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
+				ground, land: land.texture, grass: grass.texture, usage, groundGrime
+			}, {
+				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
+				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
+				gravel: [0.46, 0.43, 0.37], paving: [0.53, 0.5, 0.43],
+				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
+				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
+				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
+				cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+			}, {groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
 

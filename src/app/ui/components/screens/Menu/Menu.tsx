@@ -14,7 +14,7 @@ import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import {findArt, Probe} from "./reservedArt";
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
-import {GameMode, StartPlaces} from "../../../../../lib/game/mode";
+import {GameMode, showsSurvival, StartPlaces} from "../../../../../lib/game/mode";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
 const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -200,6 +200,7 @@ type Entry = 'continue' | GameMode | 'settings';
 
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
+	const [survival] = useState(() => showsSurvival(location.search));
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
 	const scene = useArt('home-bg.jpg');
@@ -260,8 +261,12 @@ const MenuScreen: React.FC = () => {
 		setOpen(false);
 	};
 
+	// without the survival game only the one in play can be gone on with: kept games are its games (#775)
+	const canContinue = Menu.started || survival && games.length > 0;
+	const usual: Entry = canContinue ? 'continue' : survival ? 'zombie' : 'infect';
+
 	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
-		className: (selected ?? (Menu.started || games.length > 0 ? 'continue' : 'zombie')) === name
+		className: (selected ?? usual) === name
 			? `${classes.item} ${classes.selected}` : classes.item,
 		onPointerEnter: (): void => setSelected(name),
 		onFocus: (): void => setSelected(name)
@@ -327,7 +332,7 @@ const MenuScreen: React.FC = () => {
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
-				{(Menu.started || games.length > 0) && <button
+				{canContinue && <button
 					{...entry('continue')}
 					// the one in play comes first; without one the latest put aside
 					onClick={(): void => {
@@ -344,7 +349,7 @@ const MenuScreen: React.FC = () => {
 				>
 					繼續
 				</button>}
-				<button {...entry('zombie')} onClick={(): void => {
+				{survival && <button {...entry('zombie')} onClick={(): void => {
 					// the browser allows it only during a tap: here, so that the next page is sideways already
 					sideways.start();
 
@@ -353,7 +358,7 @@ const MenuScreen: React.FC = () => {
 					} else {
 						choose(roll());
 					}
-				}}>打殭屍</button>
+				}}>打殭屍</button>}
 				<button {...entry('infect')} onClick={(): void => {
 					sideways.start();
 					play('infect');

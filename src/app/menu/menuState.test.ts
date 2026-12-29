@@ -1,5 +1,5 @@
 import Menu from './menuState';
-import {hasDead, StartPlaces} from '../../lib/game/mode';
+import {hasDead, showsSurvival, StartPlaces} from '../../lib/game/mode';
 
 test('back to the home page stands the game still, going on takes it up again (#560)', () => {
 	Menu.close({});
@@ -32,4 +32,11 @@ test('chosen in the middle of another game it begins after a fresh load (#728)',
 	});
 	expect(kept.size).toBe(0);
 	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
+});
+
+test('the survival game is hidden unless the address asks for it (#775)', () => {
+	expect(showsSurvival('')).toBe(false);
+	expect(showsSurvival('?engine=old')).toBe(false);
+	expect(showsSurvival('?survival')).toBe(true);
+	expect(showsSurvival('?menu=1&survival=1')).toBe(true);
 });

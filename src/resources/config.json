@@ -781,7 +781,6 @@
 		"tex_plush": {"file": "styles/modern/realistic/tex/plush_c.jpg", "zh": "家具材質・長毛絨", "group": "貼圖", "sub": "家具材質"},
 		"forestLeaves": {"file": "styles/modern/realistic/nature/forest/tex/forest_c.webp", "zh": "森林植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"bankStone": {"file": "styles/modern/realistic/nature/bank/tex/bank_stone_c.webp", "zh": "邊坡石頭・顏色", "group": "貼圖", "sub": "樹與植物"},
-		"bankStoneRough": {"file": "styles/modern/realistic/nature/bank/tex/bank_stone_orm.webp", "zh": "邊坡石頭・粗糙度", "group": "貼圖", "sub": "樹與植物"},
 		"bankFace": {"file": "styles/modern/realistic/nature/bank/tex/bank_face_c.webp", "zh": "貼坡岩壁・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"forestLeavesFar": {"file": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp", "zh": "森林植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"potsPicture": {"file": "styles/modern/realistic/nature/pots/tex/pots_c.webp", "zh": "盆栽・顏色", "group": "貼圖", "sub": "樹與植物"},

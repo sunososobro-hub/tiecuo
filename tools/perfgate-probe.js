@@ -4,6 +4,14 @@
 	let seed = 744;
 	Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
+	// A phone with little memory, whatever machine this runs on (src/app/device.ts)
+	Object.defineProperty(navigator, 'deviceMemory', {configurable: true, get: () => 4});
+	// For PERFGATE_LEAK (tools/memorygate.play.js)
+	if (window.GPUAdapter) {
+		const {requestDevice} = GPUAdapter.prototype;
+		GPUAdapter.prototype.requestDevice = async function (...args) { return window.gameDevice = await requestDevice.apply(this, args); };
+	}
+
 	const now = {draws: 0, triangles: 0};
 	let programs = 0, last = null;
 	const count = (mode, vertices, instances) => {

@@ -1,6 +1,7 @@
 import startRecord from "~/app/startRecord";
 import lossRecord, {describeReason} from "~/app/lossRecord";
 import {showRestart} from "~/app/startNotice";
+import {step} from "~/app/playStats";
 
 /** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
 export function isThreeEngine(search: string): boolean {
@@ -53,6 +54,8 @@ export function giveUp(error: unknown): void {
 	startRecord.fail(error);
 
 	const next = getNextTry(location.href, isPhone(), startRecord.isLight);
+
+	step('broken');
 
 	if (next) {
 		location.replace(next);

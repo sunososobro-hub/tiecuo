@@ -3,6 +3,7 @@
 import '../../partmoor/share.js';
 import startRecord, {describe} from "~/app/startRecord";
 import {Loss, readLoss} from "~/app/lossRecord";
+import {step} from "~/app/playStats";
 import {createReportForm} from "~/app/reportForm";
 
 const Font = "font:16px/1.6 system-ui,'PingFang TC','Noto Sans TC',sans-serif;color:#f3ead8;";
@@ -51,6 +52,8 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 		return;
 	}
 
+	step('broken');
+
 	const cover = document.createElement('div');
 	const line = document.createElement('p');
 
@@ -63,6 +66,7 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 	line.style.cssText = 'margin:0;max-width:22em;';
 	cover.append(line, button(label, () => {
 		cover.remove();
+		step('again');
 		onPress();
 	}));
 

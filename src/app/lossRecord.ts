@@ -17,6 +17,7 @@ interface Shader {
 }
 
 import type {Report} from "~/lib/report/reportFields";
+import {getCard} from "~/lib/perf/perfRecord";
 
 export interface Loss {
 	at: number;
@@ -61,6 +62,8 @@ const say = ({textures, textureMB, geometries, geometryMB}: Memory): string =>
 
 export class LossRecord {
 	private renderer: any = null;
+	/** Read while it is there: a card that has been taken away does not say its name */
+	private card: string = '';
 	private seconds: number = 0;
 	private rowAt: number = 0;
 	private readonly rows: {at: number; memory: Memory}[] = [];
@@ -87,6 +90,7 @@ export class LossRecord {
 	/** Once the renderer is there. Only looks on: which shaders came last is the best trace a crash of the driver leaves */
 	public watch(renderer: any): void {
 		this.renderer = renderer;
+		this.card = getCard(renderer);
 		const {backend} = renderer;
 		const create = backend?.createRenderPipeline;
 
@@ -150,6 +154,7 @@ export class LossRecord {
 
 		return {
 			...known,
+			gpu: known.gpu || this.card || undefined,
 			second: this.seconds,
 			memory: readMemory(this.renderer) ?? undefined,
 			peak: this.peak ? {...this.peak.memory, second: this.peak.at} : undefined,

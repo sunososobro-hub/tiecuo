@@ -16,6 +16,9 @@ const [FadeStraight, FadeDiagonal] = [128, 180];
 /** Triangles filled in one go. The time for one path grows with the square of what is in it: the 13,000 of a tile in
  * Taipei took half a second at once and 10 ms like this (#365) */
 const TrianglesPerFill = 32;
+/** The browser only notes what is to be drawn, and draws it all when the picture is read: 40 to 80 ms at once on a
+ * slow processor. Reading one pixel every so many fills has it draw those, to the same picture (#285) */
+const FillsPerStep = 16;
 
 /** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer */
 export default class BuiltUpLand {
@@ -26,14 +29,10 @@ export default class BuiltUpLand {
 	public readonly uvOffset: number = Padding / Size;
 	private readonly slots: Tile[] = new Array(Slots).fill(null);
 	private readonly slotOf: Map<Tile, number> = new Map();
-	private readonly context: CanvasRenderingContext2D;
+	/** Canvases nobody is drawing on: a tile takes one for itself, since others are drawn between its steps */
+	private readonly spare: CanvasRenderingContext2D[] = [];
 
 	public constructor() {
-		const canvas = document.createElement('canvas');
-
-		canvas.width = canvas.height = Size;
-		this.context = canvas.getContext('2d', {willReadFrequently: true});
-
 		this.texture = new THREE.DataArrayTexture(new Uint8Array(Size * Size * Slots * 2), Size, Size, Slots);
 		this.texture.format = THREE.RGFormat;
 		this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter;
@@ -46,9 +45,17 @@ export default class BuiltUpLand {
 		this.map.needsUpdate = true;
 	}
 
-	/** In two steps of some milliseconds each. The canvas is shared, so it is filled and read within the first */
+	/** In steps of some milliseconds each */
 	public *add(tile: Tile): Generator<void> {
-		const pixels = this.fill(tile.terrainMaskMesh.vertices);
+		const context = this.spare.pop() ?? createContext();
+		let pixels: Uint8ClampedArray;
+
+		// also when the tile goes while it is being drawn: `work.drop` ends the steps
+		try {
+			pixels = yield* this.fill(context, tile.terrainMaskMesh.vertices);
+		} finally {
+			this.spare.push(context);
+		}
 
 		yield;
 
@@ -120,8 +127,7 @@ export default class BuiltUpLand {
 	}
 
 	/** @param vertices triangles of x (north) and z (east), 0 to 1 */
-	private fill(vertices: Float32Array): Uint8ClampedArray {
-		const {context} = this;
+	private *fill(context: CanvasRenderingContext2D, vertices: Float32Array): Generator<void, Uint8ClampedArray> {
 		const scale = Size - Padding * 2;
 
 		context.setTransform(1, 0, 0, 1, 0, 0);
@@ -147,6 +153,11 @@ export default class BuiltUpLand {
 			if ((i / 6 + 1) % TrianglesPerFill === 0) {
 				context.fill();
 				context.beginPath();
+
+				if ((i / 6 + 1) % (TrianglesPerFill * FillsPerStep) === 0) {
+					context.getImageData(0, 0, 1, 1);
+					yield;
+				}
 			}
 		}
 
@@ -196,4 +207,12 @@ export default class BuiltUpLand {
 		this.texture.addLayerUpdate(slot);
 		this.texture.needsUpdate = true;
 	}
+}
+
+function createContext(): CanvasRenderingContext2D {
+	const canvas = document.createElement('canvas');
+
+	canvas.width = canvas.height = Size;
+
+	return canvas.getContext('2d', {willReadFrequently: true});
 }

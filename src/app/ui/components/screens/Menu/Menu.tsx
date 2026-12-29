@@ -323,7 +323,7 @@ const MenuScreen: React.FC = () => {
 				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
 			</div>
 			{page === 'home' && <div className={classes.shade}/>}
-			{sign && <img className={classes.sign} src={sign} alt={'鐵皮末日'} draggable={false}/>}
+			{sign && <img className={classes.sign} src={sign} alt={'屍戰鬼島'} draggable={false}/>}
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>

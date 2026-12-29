@@ -7,13 +7,11 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {Tuning} from "~/lib/game/tuning";
+import ModelLibrary from "~/app/world/ModelLibrary";
 
 /** For the story: the power is cut, no street lamp burns */
 export const StreetPower = {isOn: false};
 
-/** Where the light leaves the model (street_lamp.glb): meters up, and out along the arm */
-const HeadHeight = 7.85;
-const HeadOut = 1.95;
 /** Of the light on the ground. Meters */
 const PoolRadius = 7;
 /** Over the sidewalk, which lies a little above the ground */
@@ -35,6 +33,8 @@ const JoinEvery = 1;
 
 interface Lamps {
 	tile: Tile;
+	/** The posts of the tile: x, y, z, scale and turn each */
+	posts: Float32Array;
 	/** Heads in tile coordinates: x, y, z per lamp */
 	heads: Float32Array;
 	/** The patches of light on the ground, in tile coordinates too: `PoolCorners` for each lamp */
@@ -221,6 +221,41 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 		});
 	};
 
+	/** Where the light leaves the model, in its own metres: it comes with the model (#525). Until then nothing burns */
+	let head: number[] = null;
+
+	const setLamps = (tile: Tile, posts: Float32Array): void => {
+		// x, y, z, scale and turn per post
+		const count = posts.length / 5;
+		const heads = new Float32Array(count * 3);
+		const feet: number[] = [];
+		const [side, up, out] = head ?? [0, 0, 0];
+
+		for (let i = 0; i < count; i++) {
+			const [x, y, z, scale, turn] = posts.subarray(i * 5, i * 5 + 5);
+			const [sin, cos] = [Math.sin(turn) * scale, Math.cos(turn) * scale];
+
+			heads.set([x + side * cos + out * sin, y + up * scale, z + out * cos - side * sin], i * 3);
+			feet.push(y);
+		}
+
+		tiles.set(tile, {tile, posts, heads: head ? heads : new Float32Array(0), pools: head ? getPools(tile, heads, feet) : new Float32Array(0)});
+		isJoined = false;
+	};
+
+	ModelLibrary.loadModel('streetLamp').then(model => {
+		// its line in the config can say otherwise
+		head = (ModelLibrary.getSockets('streetLamp').head ?? model.sockets?.head)?.[0] ?? null;
+
+		if (!head) {
+			console.warn('The street lamp has no mount for its light');
+		}
+
+		for (const {tile, posts} of Array.from(tiles.values())) {
+			setLamps(tile, posts);
+		}
+	}).catch(e => console.warn('No street lamp, no light', e));
+
 	return {
 		update(deltaTime: number): void {
 			// The sun sinks below the horizon: the lamps come on over the next four degrees
@@ -242,7 +277,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 
 			sinceJoin += deltaTime;
 
-			if (night > 0 && !isJoined && (sinceJoin >= JoinEvery || tiles.size === 0)) {
+			if (head && night > 0 && !isJoined && (sinceJoin >= JoinEvery || tiles.size === 0)) {
 				isJoined = true;
 				sinceJoin = 0;
 				joinLamps();
@@ -259,20 +294,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			// x, y, z, scale and turn per post
-			const count = instances.length / 5;
-			const heads = new Float32Array(count * 3);
-			const feet: number[] = [];
-
-			for (let i = 0; i < count; i++) {
-				const [x, y, z, scale, turn] = instances.subarray(i * 5, i * 5 + 5);
-
-				heads.set([x + Math.sin(turn) * HeadOut * scale, y + HeadHeight * scale, z + Math.cos(turn) * HeadOut * scale], i * 3);
-				feet.push(y);
-			}
-
-			tiles.set(tile, {tile, heads, pools: getPools(tile, heads, feet)});
-			isJoined = false;
+			setLamps(tile, instances.slice());
 		},
 		removeTile(tile: Tile): void {
 			isJoined = !tiles.delete(tile) && isJoined;

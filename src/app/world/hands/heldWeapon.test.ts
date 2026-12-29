@@ -29,3 +29,9 @@ describe('the mounts that travel inside each weapon (#525)', () => {
 		expect(getHeldPose('smg', Infinity, [0, 0, 0], 1).port).toBeDefined();
 	});
 });
+
+it('has a mount for the light inside the street lamp (#525)', () => {
+	const data = fs.readFileSync(path.join(__dirname, '../../../resources/models/street_lamp.glb'));
+
+	expect(parseGLB(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)).sockets.head).toEqual([[0, 7.85, 1.95]]);
+});

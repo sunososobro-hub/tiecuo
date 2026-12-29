@@ -397,6 +397,18 @@ const isNextDoor = ({outside, owner}: Wall, row: House | null, x: number, z: num
 	row !== null && (owner !== undefined || outside !== undefined && outside !== row.key) && isInFootprint(row, x, z)
 );
 
+/** An opened ground floor with its front door */
+export interface Room {
+	floorHeight: number;
+	/** The middle of the doorway and the way into the house */
+	door: {x: number; z: number; inX: number; inZ: number};
+	/** What moves in the doorway, in the coordinates of its tile */
+	leaf: Door;
+	houseId: number;
+	/** Whether one can stand there: not on or under the stairs, unless they are asked for too */
+	isFloor: (px: number, pz: number, withStairs?: boolean) => boolean;
+}
+
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, CollisionGrid> = new WeakMap();
@@ -469,7 +481,7 @@ export default class WalkCollision {
 				const state = this.getDoorState(id, true);
 				const shutter = this.getShutterState(id, +recipe);
 
-				doors.push(createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, true, shutter));
+				doors.push({...createDoor('part', getPartHouseRoom(x, y, z, scale, rotation), scale, state, true, shutter), houseId: id});
 			}
 		}
 
@@ -877,7 +889,7 @@ export default class WalkCollision {
 		}
 
 		// The doorway of a map building is measured in map units
-		const door = createDoor('map', interior, 1, this.getDoorState(building.id, true), true);
+		const door = {...createDoor('map', interior, 1, this.getDoorState(building.id, true), true), houseId: building.id};
 		const grid = this.getGrid(tile);
 
 		this.getDoors(tile).push(door);
@@ -1144,11 +1156,7 @@ export default class WalkCollision {
 	}
 
 	/** The opened room the point is in, with its front door, for those who live there (#292). Null outside */
-	public findRoom(x: number, z: number): {
-		floorHeight: number;
-		door: {x: number; z: number; inX: number; inZ: number};
-		isFloor: (px: number, pz: number) => boolean;
-	} | null {
+	public findRoom(x: number, z: number): Room | null {
 		for (const tile of this.getTiles()) {
 			const {x: tileX, z: tileZ} = tile.position;
 
@@ -1156,11 +1164,16 @@ export default class WalkCollision {
 				const stairs = house?.storeys[1]?.hole;
 
 				if (isOnFloor(x - tileX, z - tileZ, floor)) {
+					const leaf = this.getDoors(tile).find(d => d.x === door.x && d.z === door.z);
+
 					return {
 						floorHeight,
+						leaf,
+						houseId: leaf?.houseId,
 						door: {x: door.x + tileX, z: door.z + tileZ, inX: door.inX, inZ: door.inZ},
 						// nobody stands on or under the stairs
-						isFloor: (px, pz): boolean => isOnFloor(px - tileX, pz - tileZ, floor) && !(stairs && isInRing(px - tileX, pz - tileZ, stairs))
+						isFloor: (px, pz, withStairs = false): boolean => isOnFloor(px - tileX, pz - tileZ, floor) &&
+							(withStairs || !(stairs && isInRing(px - tileX, pz - tileZ, stairs)))
 					};
 				}
 			}

@@ -28,6 +28,15 @@ const wantsMenu = (): boolean => {
 
 const AgainKey = 'tiecuo-again';
 
+/** The next load goes straight into the game of the first of the dead (#728) */
+export function playInfectNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'infect');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
 /** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
 export function playZombieNext(who?: Who): void {
 	try {
@@ -38,12 +47,12 @@ export function playZombieNext(who?: Who): void {
 }
 
 // null: not asked for; {}: somebody new; {who}: the one chosen before the reload
-const takeAgain = (): {who?: Who} | null => {
+const takeAgain = (): {who?: Who; mode?: GameMode} | null => {
 	try {
 		const again = sessionStorage.getItem(AgainKey);
 		sessionStorage.removeItem(AgainKey);
 
-		return again === null ? null : again === '1' ? {} : {who: JSON.parse(again)};
+		return again === null ? null : again === '1' ? {} : again === 'infect' ? {mode: 'infect'} : {who: JSON.parse(again)};
 	} catch (e) {
 		return null;
 	}
@@ -82,7 +91,8 @@ class Menu {
 		}
 
 		if (again) {
-			this.close({who: again.who ?? rollPlayer(), place: StartPlaces.zombie, mode: 'zombie'});
+			const mode = again.mode ?? 'zombie';
+			this.close({who: again.who ?? rollPlayer(), place: StartPlaces[mode], mode});
 		}
 
 		this.started = !this.open;

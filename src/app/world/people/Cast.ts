@@ -184,6 +184,18 @@ export default class Cast {
 		return man;
 	}
 
+	/** One of the living in the game of the first of the dead (#728); in hiding they cower */
+	public putSurvivor(who: object, look: number, place: Place, isHiding: boolean): void {
+		const role = this.put(who, 'living', this.people.models[look], 'plain', look, place);
+
+		this.actors.hold(role, isHiding, this.people.motions.CowerLow ? 'CowerLow' : null, {hold: true, fade: 0.3}, 0.3);
+	}
+
+	/** Goes down and gets up again as one of the dead, after `putDead` of the same frame */
+	public playTurning(who: object): void {
+		this.deadRoles.get(who)?.man.play('Turn', {fade: 0.12});
+	}
+
 	private showArm(role: Role, arms?: ArmLook): void {
 		const isShowing = Boolean(arms?.isShowing);
 		const motion = isShowing ? `ShowArm${armBone(arms.hurt)}` : null;

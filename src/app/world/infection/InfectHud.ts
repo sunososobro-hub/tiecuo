@@ -1,0 +1,109 @@
+import '../../../../partmoor/buttons.js';
+import {formatSeconds, Infection} from "../../../lib/game/infection";
+
+// 自己寫 infect HUD：只有這個模式用的計數、方向和結束畫面
+const Style = `
+.infect-top{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;
+box-sizing:border-box;padding:6px 16px;border-radius:12px;background:rgba(16,14,11,.78);color:#f3ead8;font:700 17px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.infect-top b{color:#ff6a55;font-size:21px}
+.infect-nose{display:flex;align-items:center;gap:6px;font-size:14px}
+.infect-nose i{display:inline-block;width:0;height:0;border:7px solid transparent;border-top-width:0;border-bottom:14px solid #ffd23a}
+.infect-say{position:fixed;z-index:22;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);width:max-content;max-width:min(720px, 70vw);
+box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,11,.72);color:#f3ead8;font:600 15px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none}
+.infect-end{position:fixed;z-index:45;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(20,6,4,.72);color:#fff;font:600 18px/1.5 system-ui,sans-serif;text-align:center}
+.infect-end h2{margin:0;font-size:clamp(28px, 8vh, 48px);color:#ff6a55}
+.infect-end p{margin:0}
+.infect-end div{display:flex;gap:12px;margin-top:8px}
+.infect-end button{min-height:52px;padding:0 26px;border-radius:12px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.infect-end button + button{background:transparent}
+.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-nose[hidden]{display:none}
+html.phone-hud.is-infect [data-dock] button[data-place='fire']{font-size:24px;font-weight:700}
+html.phone-hud.is-infect [data-dock] button[data-place='fire']::after{display:none}
+`;
+
+const element = (tag: string, className: string, parent: HTMLElement = document.body): HTMLElement => {
+	const made = document.createElement(tag);
+	made.className = className;
+	parent.append(made);
+
+	return made;
+};
+
+/** Asked every frame, so only a change touches the page */
+const write = (to: HTMLElement, text: string): void => {
+	if (to.textContent !== text) {
+		to.textContent = text;
+	}
+};
+
+/** What one sees while playing the first of the dead (#728): how many have turned, the time, where it smells of people, and the end */
+export default class InfectHud {
+	private readonly top = element('div', 'infect-top');
+	private readonly count = element('span', '', this.top);
+	private readonly bitten = element('b', '', this.count);
+	private readonly total = element('span', '', this.count);
+	private readonly clock = element('span', '', this.top);
+	private readonly nose = element('span', 'infect-nose', this.top);
+	private readonly arrow = element('i', '', this.nose);
+	private readonly far = element('span', '', this.nose);
+	private readonly line = element('div', 'infect-say');
+	private readonly end = element('div', 'infect-end');
+	private readonly title = element('h2', '', this.end);
+	private readonly result = element('p', '', this.end);
+	private sayLeft: number = 0;
+
+	public constructor(onAgain: () => void, onHome: () => void) {
+		const style = document.createElement('style');
+		style.textContent = Style;
+		document.head.append(style);
+		this.count.prepend('已感染 ');
+		this.line.setAttribute('role', 'status');
+		this.end.setAttribute('role', 'dialog');
+		const buttons = element('div', '', this.end);
+
+		for (const [label, run] of [['再玩一次', onAgain], ['回首頁', onHome]] as const) {
+			const button = element('button', '', buttons) as HTMLButtonElement;
+			button.type = 'button';
+			button.textContent = label;
+			button.addEventListener('click', run);
+		}
+
+		this.hide();
+	}
+
+	/** One line under the numbers, for so many seconds */
+	public say(text: string, seconds: number): void {
+		write(this.line, text);
+		this.sayLeft = seconds;
+	}
+
+	/** @param smell where the nearest of the living is: radians to the right of straight ahead, and metres; null for nobody */
+	public show(game: Infection, smell: {turn: number; far: number} | null, seconds: number): void {
+		document.documentElement.classList.add('is-infect');
+		this.sayLeft -= seconds;
+		this.top.hidden = false;
+		this.line.hidden = this.sayLeft <= 0 || game.isOver;
+		write(this.bitten, String(game.turned.length));
+		write(this.total, ` / ${game.total}`);
+		write(this.clock, formatSeconds(game.time));
+		this.nose.hidden = smell === null;
+
+		if (smell) {
+			this.arrow.style.transform = `rotate(${smell.turn}rad)`;
+			write(this.far, `${Math.round(smell.far)} 公尺`);
+		}
+
+		if (game.isOver && this.end.hidden) {
+			this.title.textContent = '附近沒有活人了';
+			this.result.textContent = `感染 ${game.turned.length} 人，花了 ${formatSeconds(game.time)}`;
+			document.exitPointerLock?.();
+		}
+
+		this.end.hidden = !game.isOver;
+	}
+
+	public hide(): void {
+		document.documentElement.classList.remove('is-infect');
+		this.top.hidden = this.line.hidden = this.end.hidden = true;
+	}
+}

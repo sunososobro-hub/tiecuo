@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu, {playZombieNext} from "~/app/menu/menuState";
+import Menu, {playInfectNext, playZombieNext} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
@@ -289,6 +289,13 @@ const MenuScreen: React.FC = () => {
 
 	/** Driving and strolling keep nothing: the kept game is left as it is */
 	const play = (mode: GameMode): void => {
+		// a game is going on in this page
+		if (mode === 'infect' && Menu.started) {
+			playInfectNext();
+			location.reload();
+			return;
+		}
+
 		Menu.close({who: roll(), place: StartPlaces[mode], mode});
 		close();
 	};
@@ -338,6 +345,10 @@ const MenuScreen: React.FC = () => {
 					sideways.start();
 					setPage('choose');
 				}}>打殭屍</button>
+				<button {...entry('infect')} onClick={(): void => {
+					sideways.start();
+					play('infect');
+				}}>當殭屍</button>
 				{MoreModes && <>
 					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
 					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>

@@ -222,6 +222,8 @@ export interface SavedHunt {
 	live: number[];
 	dead: number[];
 	time: number;
+	/** The player's own count (#868); not in games kept before it */
+	mine?: number;
 	/** Where the player stood */
 	lat: number;
 	lon: number;
@@ -238,6 +240,7 @@ export function readHunt(text: string | null): SavedHunt | null {
 			values.every(n => Number.isInteger(n) && n >= 0);
 
 		return saved?.version === 1 && isCount(saved.live) && isCount(saved.dead) && Number.isFinite(saved.time) &&
+			(saved.mine === undefined || Number.isInteger(saved.mine) && saved.mine >= 0) &&
 			findCell(saved.lat, saved.lon) >= 0 && countLive(saved) > 0 ? saved : null;
 	} catch (e) {
 		return null;

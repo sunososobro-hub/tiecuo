@@ -315,6 +315,9 @@ export default class InfectionGame {
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
+		// indoors the floor counts: nobody is bitten through it (#821)
+		const feet = controls.feetHeight;
+		hunter.stands = feet !== null && controls.collision.getFloorHeight(x, z, feet) !== null ? feet : undefined;
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 		const isRiding = Boolean(controls.ride);
 
@@ -437,7 +440,7 @@ export default class InfectionGame {
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {
 		const {controls, bleeding, getHeight} = this.place;
-		const ground = getHeight(turned.x, turned.z);
+		const ground = turned.stands ?? getHeight(turned.x, turned.z);
 		this.fresh.add(turned);
 		this.hiders.cry('bitten', turned, scale);
 
@@ -469,7 +472,7 @@ export default class InfectionGame {
 				continue;
 			}
 
-			const y = getHeight(human.x, human.z);
+			const y = human.stands ?? getHeight(human.x, human.z);
 
 			if (y === null) {
 				continue;
@@ -484,7 +487,7 @@ export default class InfectionGame {
 		}
 
 		for (const one of this.game?.turned ?? []) {
-			const y = one.y ?? getHeight(one.x, one.z);
+			const y = one.y ?? one.stands ?? getHeight(one.x, one.z);
 
 			if (y !== null) {
 				this.putDead(cast, one, y, scale, putStill);

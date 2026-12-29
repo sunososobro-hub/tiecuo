@@ -279,12 +279,15 @@ export default class PeopleSystem extends System {
 		const spots: HidingSpot[] = [];
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight} of tile.interiors) {
+			for (const {furniture = [], floorHeight, door} of tile.interiors) {
+				// an inside room has no door of its own: nobody runs in there from the street
+				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
+
 				for (const {model, x, z, heading} of furniture) {
 					const kind = SpotModels[model];
 
 					if (kind) {
-						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading});
+						spots.push({kind, x: x + tile.position.x, z: z + tile.position.z, floor: floorHeight, heading, door: way});
 					}
 				}
 			}

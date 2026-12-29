@@ -3,7 +3,7 @@ import type ControlsSystem from "~/app/systems/ControlsSystem";
 import {
 	blocksOnRoof, ClimbWorld, createClimber, findDrop, findWall, getRoofFloor, letDown, Person, Spot, stepClimb, vaultThrough, Window
 } from "../../../lib/game/climb";
-import {alarm, Infection, InfectionWorld} from "../../../lib/game/infection";
+import {alarm, Infection, InfectionWorld, offTrail} from "../../../lib/game/infection";
 import {glassBursts} from "../../../lib/game/glassBursts";
 
 /** The others come after from this far, when they can see where it begins, metres */
@@ -131,8 +131,7 @@ export default class ZombieMoves {
 		for (const one of game.turned) {
 			// at the end of a trail that is over, and down: on its own again
 			if (one.trail && one.trail.points !== this.trail && one.trail.next >= one.trail.points.length) {
-				delete one.trail;
-				delete one.y;
+				offTrail(one, world);
 			}
 		}
 	}

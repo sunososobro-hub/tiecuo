@@ -155,7 +155,8 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	}
 
 	button[data-place='near'],
-	button[data-place='leave'] {
+	button[data-place='leave'],
+	button[data-place='search'] {
 		@include spot;
 		width: auto;
 		min-width: var(--min);

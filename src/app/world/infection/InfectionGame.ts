@@ -19,7 +19,7 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, Rules, Turned, updateInfection
+	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, knockDown, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
 	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
@@ -27,6 +27,8 @@ import {
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
+import {findRunOver, getRunSpeed} from "../../vehicles/runOver";
+import type {DriveState, VehicleSpec} from "../../vehicles/drive";
 import {radarLiving, setRadar, tally} from "../../../lib/game/radar";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
@@ -38,6 +40,8 @@ export interface InfectionPlace {
 	park(type: 'scooter' | 'car', x: number, z: number, heading: number): void;
 	/** The saddle the player is seen on from behind, or null */
 	getSaddle(): Saddle | null;
+	/** The scooter or car the player is driving, or null (#813) */
+	getDriven(): {type: 'scooter' | 'car'; pose: DriveState; spec: VehicleSpec} | null;
 	bleeding: Bleed[];
 	/** What the hunter's eye shows (#811) */
 	hunting: HuntSight;
@@ -54,6 +58,8 @@ export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean,
 
 /** Seconds the houses get before anybody is put among them */
 const HousesFirst = 4;
+/** The last of the time on the ground is spent getting up, seconds */
+const GetUp = 0.9;
 /** Seconds between two writings of the game into the browser */
 const SaveEvery = 3;
 /** Metres from the player and radians from straight ahead: the scooter in view, the car behind, where a phone does not draw it at once */
@@ -280,6 +286,19 @@ export default class InfectionGame {
 		return best;
 	}
 
+	/** Whoever is driven into goes down and gets up again (#813): no blood, no slow moment, no bite */
+	private runInto({pose, spec}: {pose: DriveState; spec: VehicleSpec}, world: InfectionWorld): void {
+		const standing = this.game.humans.filter(human => !human.held && !human.down);
+		const hits = findRunOver(standing, pose, spec, world.scale)
+			.filter(({target}) => knockDown(this.game, target, pose, spec.width / 2, world));
+
+		if (hits.length > 0) {
+			pose.speed *= getRunSpeed(hits.length);
+			this.place.controls.playCue('body_drop_concrete');
+			this.place.controls.jolt(0.3);
+		}
+	}
+
 	/** One step of the game. `isPlaying`: the player is on foot; without it everything waits */
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
@@ -315,6 +334,10 @@ export default class InfectionGame {
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
+		const driven = controls.ride && !controls.ride.isStalled ? this.place.getDriven() : null;
+		// standing with it, nothing is heard
+		hunter.engine = driven && Math.abs(driven.pose.speed) > 0.3 ?
+			driven.type === 'car' ? Rules.carHeard : Rules.scooterHeard : 0;
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 		const isRiding = Boolean(controls.ride);
 
@@ -361,6 +384,10 @@ export default class InfectionGame {
 				} else {
 					controls.playFight(['swing']);
 				}
+			}
+
+			if (driven) {
+				this.runInto(driven, world);
 			}
 
 			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
@@ -477,7 +504,8 @@ export default class InfectionGame {
 
 			if (cast) {
 				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
-					human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null, human.mood === 'flee');
+					human.down ? (human.down.left > GetUp ? 'knocked' : 'kneel') : human.mood === 'hide' ? 'hide' : isPanting(human) ? 'pant' : null,
+					human.mood === 'flee');
 			} else {
 				putStill('living', human.look, human.walking, human.phase, human.x, y, human.z, human.heading, 1);
 			}

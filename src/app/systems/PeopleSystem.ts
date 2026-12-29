@@ -84,7 +84,7 @@ import ThreatEdge from "../world/story/ThreatEdge";
 import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
-import InfectionGame from "../world/infection/InfectionGame";
+import InfectionGame, {InfectionPlace} from "../world/infection/InfectionGame";
 import type {HuntSight} from "../world/infection/HunterEye";
 import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
@@ -701,6 +701,11 @@ export default class PeopleSystem extends System {
 						const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, ride.scale);
 
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
+					},
+					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
+						const owned = this.systemManager.getSystem(RideSystem).driven;
+
+						return owned && {type: owned.vehicle.type, pose: owned.pose, spec: owned.spec};
 					},
 					bleeding: this.bleeding,
 					hunting: this.hunting,

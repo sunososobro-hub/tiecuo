@@ -13,7 +13,7 @@ concurrency:
 jobs:
   checks:
     # Pinned to a commit: a change in partmoor reaches this repo only when this line is changed.
-    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@28d8658ce777c450effecf4dc7199d9686c8c4fb
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
     with:
       # docs/tuning.md is read by a test, so it counts as code.
       code-anyway: '^docs/tuning\.md$'

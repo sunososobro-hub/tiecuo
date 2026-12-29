@@ -468,7 +468,7 @@ export default class PerfRecord {
 	}
 }
 
-function getCard(renderer: any): string {
+export function getCard(renderer: any): string {
 	const adapter = renderer?.backend?.device?.adapterInfo;
 
 	if (adapter) {

@@ -39,6 +39,7 @@ interface One {
 	stands?: number;
 	held?: string;
 	rising?: number;
+	act?: {kind: string};
 }
 
 export default function playIndoors(place: Place, seed: number): Counts {
@@ -123,8 +124,9 @@ export default function playIndoors(place: Place, seed: number): Counts {
 
 				return isInWall(to.x, to.z, feet) || !collision.isClear({x: one.x, y: chest, z: one.z}, {x: to.x, y: chest, z: to.z});
 			};
-			// face to a wall, with another way to look
-			const isFacing = floor !== null && !one.walking && !one.held && !(one.rising > 0) && isBlocked(one.heading) &&
+			// face to a wall, with another way to look. Banging on it is something to do (#820)
+			const isFacing = floor !== null && !one.walking && !one.held && !(one.rising > 0) && one.act?.kind !== 'bang' &&
+				isBlocked(one.heading) &&
 				Array.from({length: 12}, (_, i) => one.heading + i / 12 * Math.PI * 2).some(angle => !isBlocked(angle));
 			const facing = isFacing ? track.facing + Step : 0;
 

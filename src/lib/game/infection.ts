@@ -755,7 +755,10 @@ function startAct(one: Turned, world: InfectionWorld, random: () => number): voi
 	));
 	const pick = random();
 	const kind = wall !== undefined && pick < 0.5 ? 'bang' : pick < 0.75 ? 'look' : 'sniff';
-	one.act = {kind, left: 1 + random() * 1.4, way: kind === 'bang' ? wall ?? one.heading : one.heading};
+	// looking and sniffing indoors is not done with the nose to a wall (#821)
+	delete one.open;
+	lookAway(one, world);
+	one.act = {kind, left: 1 + random() * 1.4, way: kind === 'bang' ? wall ?? one.heading : one.open ?? one.heading};
 }
 
 /** The player went on, or is where one stands: after him, or out of his way */

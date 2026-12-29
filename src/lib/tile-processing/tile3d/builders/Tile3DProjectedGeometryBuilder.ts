@@ -22,6 +22,8 @@ const SoftGrounds: number[] = [
 ];
 
 /** Plants, soil and water end where a road is cut into the land; what is paved goes on */
+const isWater = (textureId: number): boolean => textureId === ProjectedTextures.Water || textureId === ProjectedTextures.Shore;
+
 const isSoftGround = (textureId: number): boolean =>
 	SoftGrounds.includes(textureId) || SoftGrounds.includes(textureId - FringeTextureFlag);
 
@@ -276,7 +278,7 @@ export default class Tile3DProjectedGeometryBuilder {
 			isSoft?: boolean;
 		}
 	): void {
-		const projected = projectGeometryOnTerrain({position, uv, height, isSoft});
+		const projected = projectGeometryOnTerrain({position, uv, height, isSoft, isWater: isWater(textureId)});
 
 		appendArrayInPlace(this.arrays.position, projected.position);
 		appendArrayInPlace(this.arrays.uv, projected.uv);

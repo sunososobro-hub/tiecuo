@@ -68,14 +68,18 @@ export interface Human extends Point {
 	round?: number;
 	/** Run into by a vehicle (#813): seconds still on the ground, and where the tumble ends. Alive, never bitten by it */
 	down?: {left: number; to: Point};
-	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'enter' | 'tongue';
+	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. 'down': under the player's leap (`leap.ts`). Nobody finds a hidden one but the player's search */
+	held?: 'hidden' | 'out' | 'enter' | 'tongue' | 'down';
 	/** Height of the feet while dragged by the tongue (#788) */
 	y?: number;
 	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
 	refuge?: Point | null;
 	/** Who screamed since last asked, for the sound */
 	cried?: boolean;
+	/** The one of the first bite (#860): strolls off with the back turned and notices late */
+	easy?: boolean;
+	/** Seconds still bent over, out of breath */
+	winded?: number;
 }
 
 /** One of the turned */
@@ -143,8 +147,7 @@ export const Rules = {
 	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
 	breath: 3,
 	tired: 3,
-	/** Chased for so long one has to stand and pant, seconds */
-	spent: 14,
+	/** One who has stopped to look round pants for so long first, seconds */
 	pant: 3.5,
 	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
@@ -234,7 +237,7 @@ export function stand(one: Point, world: InfectionWorld): void {
 	}
 }
 
-const isSameStorey = (a: Point, b: Point, scale: number): boolean => (
+export const isSameStorey = (a: Point, b: Point, scale: number): boolean => (
 	a.stands === undefined || b.stands === undefined || Math.abs(a.stands - b.stands) < Storey * scale
 );
 
@@ -315,6 +318,11 @@ const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean =
 
 	const isHiding = human.mood === 'hide';
 
+	// its mind is elsewhere until somebody is right by it
+	if (human.easy && human.mood !== 'flee') {
+		return far <= Tuning.firstBite.notice && world.canSee(human, threat);
+	}
+
 	// whoever hides already stays down and lets it pass
 	if (!isHiding && far <= (threat.engine ?? 0)) {
 		return true;
@@ -334,7 +342,7 @@ const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean =
 
 const scare = (human: Human): void => {
 	if (human.mood !== 'flee') {
-		human.startle = human.mood === 'hide' ? Rules.hiddenStartle : Rules.startle;
+		human.startle = human.easy ? Tuning.firstBite.startle : human.mood === 'hide' ? Rules.hiddenStartle : Rules.startle;
 		human.mood = 'flee';
 		human.think = 0;
 		human.round = 0;
@@ -345,9 +353,9 @@ const scare = (human: Human): void => {
 };
 
 /** Whoever is near enough to hear it runs too */
-const scream = (game: Infection, from: Point, scale: number): void => {
+export const scream = (game: Infection, from: Point, scale: number): void => {
 	for (const other of game.humans) {
-		if (!other.held && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
+		if (!other.held && !other.easy && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
 			scare(other);
 		}
 	}
@@ -436,10 +444,42 @@ function stop(human: Human, threats: Threat[], world: InfectionWorld, hasHomes: 
 	human.mind = Rules.lookout;
 }
 
-/** Out of breath, standing */
+/** Indoors one does not bend over with the head in a wall or a cupboard (#821): a way that is open to the eye too */
+function turnToRoom(one: Human, world: InfectionWorld): void {
+	const reach = 0.7 * world.scale;
+	const isOpenTo = (way: number): boolean => {
+		const to = {x: one.x + Math.sin(way) * reach, z: one.z + Math.cos(way) * reach, stands: one.stands};
+
+		return isClearAt(to, world) && world.canSee(one, to);
+	};
+
+	if (one.stands !== undefined && !isOpenTo(one.open ?? one.heading)) {
+		one.open = Array.from({length: Ways}, (_, i) => one.heading + i / Ways * Math.PI * 2).find(isOpenTo) ?? one.open;
+	}
+}
+
+/** Out of breath, standing bent over */
 export const isPanting = (human: Human): boolean => (
-	human.mood === 'rest' ? human.mind > Rules.lookout - Rules.pant : human.startle > 0 && human.ran >= Rules.breath
+	(human.winded ?? 0) > 0 || (human.mood === 'rest' && human.mind > Rules.lookout - Rules.pant)
 );
+
+/** Still on the run, the legs giving out */
+export const isStaggering = (human: Human): boolean => (
+	human.mood === 'flee' && human.startle === 0 && !human.winded && !human.down && human.ran > Tuning.winded.after - Tuning.winded.fade
+);
+
+/** Metres a second on the run: the first dash eases into a jog, and near the end of the breath into a stagger */
+export function fleeSpeed(human: Human): number {
+	if (human.easy) {
+		return Tuning.firstBite.run;
+	}
+
+	const {after, fade, stagger, ease} = Tuning.winded;
+	const share = (from: number, long: number): number => Math.min(1, Math.max(0, (human.ran - from) / Math.max(long, 0.01)));
+	const jog = Rules.flee + (Rules.tired - Rules.flee) * share(Rules.breath, ease);
+
+	return jog + (stagger - jog) * share(after - fade, fade);
+}
 
 /** Somewhere near, by a wall, that none of the dead can see */
 function findCover(game: Infection, human: Human, threats: Threat[], world: InfectionWorld, random: () => number): Point | null {
@@ -498,7 +538,12 @@ function stepHuman(
 	human.think -= seconds;
 	human.safe += seconds;
 	human.round = Math.max(0, (human.round ?? 0) - seconds);
-	human.ran = Math.max(0, human.ran + (human.mood === 'flee' && human.startle === 0 ? seconds : -seconds));
+	// bent over they win back no sprint: only the jog, until they have long been left alone
+	if (!human.winded) {
+		human.ran = Math.max(0, human.ran + (human.mood === 'flee' && human.startle === 0 ? seconds : -seconds));
+	}
+
+	human.winded = Math.max(0, (human.winded ?? 0) - seconds);
 
 	if (human.down) {
 		stepDown(human, world, seconds);
@@ -560,12 +605,16 @@ function stepHuman(
 		return;
 	}
 
-	if (human.ran > Rules.spent) {
-		human.ran = Rules.breath;
-		human.startle = Rules.pant;
+	if (human.ran > Tuning.winded.after) {
+		// after the rest one jogs again, never sprints
+		human.ran = Rules.breath + Tuning.winded.ease;
+		human.winded = Tuning.winded.bent;
 	}
 
-	if (human.mood === 'flee') {
+	if (human.winded > 0) {
+		human.walking = false;
+		turnToRoom(human, world);
+	} else if (human.mood === 'flee') {
 		if (human.goal && (distance(human, human.goal) < 0.6 * world.scale || human.pace < Stuck)) {
 			stop(human, threats, world, game.homes);
 			return;
@@ -579,11 +628,14 @@ function stepHuman(
 		const aim = human.refuge ?? human.goal;
 		turnTo(human, aim ? toward(human, aim) : human.way ?? human.heading, seconds);
 		human.walking = true;
-		step(human, human.ran > Rules.breath ? Rules.tired : Rules.flee, world, seconds);
+		step(human, fleeSpeed(human), world, seconds);
 	} else if (human.mood === 'calm') {
 		human.mind -= seconds;
 
-		if (human.mind <= 0) {
+		if (human.easy) {
+			// straight on, away from where the player began
+			human.walking = true;
+		} else if (human.mind <= 0) {
 			human.mind = 2 + random() * 5;
 			human.walking = random() < 0.5;
 			human.way = random() * Math.PI * 2;
@@ -605,7 +657,7 @@ function stepHuman(
 			}
 
 			turnTo(human, human.way ?? human.heading, seconds * 0.4);
-			step(human, Rules.stroll, world, seconds);
+			step(human, human.easy ? Tuning.firstBite.walk : Rules.stroll, world, seconds);
 		}
 	} else if (human.mood === 'rest') {
 		human.walking = false;
@@ -724,7 +776,7 @@ export function bite(game: Infection, me: Hunter, world: InfectionWorld, random:
 	const reached = game.humans.filter(human => {
 		const far = distance(me, human) / world.scale;
 
-		return human.held !== 'hidden' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
+		return human.held !== 'hidden' && human.held !== 'down' && isSameStorey(me, human, world.scale) && far <= Rules.bite && (far <= Rules.biteAnyway || between(toward(me, human), heading) <= Rules.biteHalf) &&
 			world.canSee(me, human);
 	}).sort((a, b) => distance(me, a) - distance(me, b));
 
@@ -1112,7 +1164,7 @@ export function updateInfection(
 			continue;
 		}
 
-		const caught = game.humans.find(human => human.held !== 'hidden' &&
+		const caught = game.humans.find(human => human.held !== 'hidden' && human.held !== 'down' &&
 			// the last bite is the player's (#855)
 			!(me && distance(me, human) < Tuning.game.packLeaveBite * scale && isSameStorey(me, human, scale)) && isSameStorey(one, human, scale) && distance(human, one) <= Rules.turnedBite * scale && world.canSee(one, human));
 

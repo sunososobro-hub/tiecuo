@@ -14,6 +14,7 @@ import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
+import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundGrime, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
@@ -150,16 +151,38 @@ export class GroundShape {
 	}
 
 	/** x, z in meters from the pivot, then the height */
-	public getCorner(corner: any, ring: any): {xz: any; shape: any} {
+	public getCorner(corner: any, ring: any): {xz: any; shape: any; morph: any} {
 		const cell = this.cells.element(ring);
 		const xz = this.view.ringOrigins.element(ring).add(vec2(corner).mul(cell)).toVar();
 		const texel = textureLoad(this.heights.texture, corner).depth(ring).toVar();
 		// Towards the edge a ring takes the shape of the next one, so there is no step between them
 		const away = xz.sub(this.view.camera).abs();
 		const part = max(away.x, away.y).div(cell.mul(RingCells / 2)).mul(2).sub(1);
-		const morph = smoothstep(0, 1, part.sub(0.1).mul(1.25));
+		const morph = smoothstep(0, 1, part.sub(0.1).mul(1.25)).toVar();
 
-		return {xz, shape: vec3(mix(texel.x, texel.y, morph), texel.zw).toVar()};
+		return {xz, shape: vec3(mix(texel.x, texel.y, morph), texel.zw).toVar(), morph};
+	}
+
+	/** The ground itself: beside the wall of a quay its corners are drawn up to it, see `fillWalls` */
+	public getGroundCorner(corner: any, ring: any): {xz: any; shape: any} {
+		const {xz, shape, morph} = this.getCorner(corner, ring);
+
+		If(ring.lessThan(FineRings), () => {
+			const wall = textureLoad(this.heights.texture, corner).depth(ring.add(this.heights.origins.length)).toVar();
+
+			xz.addAssign(wall.xy);
+			shape.x.addAssign(mix(wall.z, wall.w, morph));
+		});
+
+		return {xz, shape};
+	}
+
+	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
+	public getSeaHeight(level: any, xz: any, ground: any): any {
+		const away = xz.sub(this.view.camera).abs();
+		const part = max(away.x, away.y).div(this.cells.element(FineRings - 1).mul(RingCells / 2)).mul(2).sub(1);
+
+		return mix(level, ground, smoothstep(0, 1, part.sub(0.1).mul(1.25)));
 	}
 
 	/** Height and slope between the corners, on the very triangles the ground is drawn with */
@@ -295,7 +318,7 @@ export default class MapMaterials {
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
-			const {xz, shape} = this.shape.getCorner(ivec2(corner.xz), int(corner.y));
+			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
 
 			vSlope.assign(shape.yz);
 			vPlace.assign(xz);
@@ -504,7 +527,14 @@ export default class MapMaterials {
 
 				vSlope.assign(shape.yz);
 				vPlace.assign(xz);
-				position.assign(vec3(positionGeometry.x, positionGeometry.y.add(shape.x), positionGeometry.z));
+
+				const onGround = positionGeometry.y.add(shape.x);
+				const height = kind === 'water' ? select(
+					positionGeometry.y.greaterThan(SeaLevelFlag / 2),
+					this.shape.getSeaHeight(positionGeometry.y.sub(SeaLevelFlag), xz, shape.x), onGround
+				) : onGround;
+
+				position.assign(vec3(positionGeometry.x, height, positionGeometry.z));
 			});
 
 			return position;

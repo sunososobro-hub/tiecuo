@@ -1,4 +1,5 @@
 import {CellSize, LevelCount, LevelOffsets, LevelSquares} from "~/lib/earthworks/grid";
+import {WallUnit} from "~/lib/earthworks/coast";
 
 /**
  * The ground as rings of squares around the camera, each ring twice as coarse as the one inside (the first one with
@@ -271,4 +272,59 @@ function addBlock(block: ReturnType<GetBlock>, level: number, startX: number, st
 			shares[at] = block.data[from + 1];
 		}
 	}
+}
+
+/** Where the walls of quays are in a cell, see `WallBuffers` */
+type GetWall = (cellX: number, cellZ: number) => {data: Int16Array; at: number} | undefined;
+
+const drops = new Float32Array(Side * Side);
+
+/**
+ * How far each corner of a fine ring is moved aside to a wall, x and z, and how far down, and then how far down in the
+ * shape of the next ring, which it takes towards its edge. @returns whether there is any wall
+ */
+export function fillWalls(out: Float32Array, offset: number, level: number, originX: number, originZ: number, getWall: GetWall): boolean {
+	const squares = LevelSquares[level];
+	const hasNext = level + 1 < LevelCount;
+	let hasWall = false;
+
+	out.fill(0, offset, offset + RingCorners ** 2 * 4);
+	drops.fill(0);
+
+	for (let cellZ = Math.floor((originZ - 1) / squares); cellZ * squares <= originZ + RingCorners; cellZ++) {
+		for (let cellX = Math.floor((originX - 1) / squares); cellX * squares <= originX + RingCorners; cellX++) {
+			const wall = getWall(cellX, cellZ);
+
+			if (!wall) {
+				continue;
+			}
+
+			hasWall = true;
+
+			for (let i = 0; i < squares * squares; i++) {
+				const [u, v] = [i % squares, Math.floor(i / squares)];
+				const [x, z] = [cellX * squares + u - originX, cellZ * squares + v - originZ];
+
+				if (x < -1 || z < -1 || x > RingCorners || z > RingCorners) {
+					continue;
+				}
+
+				if (hasNext && u % 2 === 0 && v % 2 === 0) {
+					drops[(z + 1) * Side + x + 1] = wall.data[wall.at + (LevelOffsets[level + 1] + v / 2 * squares / 2 + u / 2) * 3 + 2] / WallUnit;
+				}
+
+				for (let k = 0; k < 3 && x >= 0 && z >= 0 && x < RingCorners && z < RingCorners; k++) {
+					out[offset + (z * RingCorners + x) * 4 + k] = wall.data[wall.at + (LevelOffsets[level] + i) * 3 + k] / WallUnit;
+				}
+			}
+		}
+	}
+
+	for (let z = 0; hasWall && hasNext && z < RingCorners; z++) {
+		for (let x = 0; x < RingCorners; x++) {
+			out[offset + (z * RingCorners + x) * 4 + 3] = getCoarse(drops, (z + 1) * Side + x + 1, Side, originX + x, originZ + z);
+		}
+	}
+
+	return hasWall;
 }

@@ -248,7 +248,8 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		border-color: #35e0ff;
 	}
 
-	// pushing them off (#743), and the tongue (#788)
+	// pushing them off (#743), the tongue (#788) and the leap (#858)
+	button[data-place='leap'],
 	button[data-place='push'],
 	button[data-place='tongue'] {
 		@include spot;

@@ -6,6 +6,7 @@ import type {Cry} from "../../../lib/game/screams";
 import Bite from "./Bite";
 import DoorBash from "./DoorBash";
 import HunterEyeView from "./HunterEye";
+import RivalBite from "./RivalBite";
 import Swing from "./Swing";
 import Tongue from "./Tongue";
 import Unstuck from "./Unstuck";
@@ -67,6 +68,7 @@ export interface InfectionPart {
  * The order counts: who has `press` is asked from the top down (held fast in `parts.test.ts`)
  */
 export const InfectionParts: [string, new (kit: InfectionKit) => InfectionPart][] = [
+	['咬對手', RivalBite],
 	['咬', Bite],
 	['舌頭', Tongue],
 	['撞門', DoorBash],

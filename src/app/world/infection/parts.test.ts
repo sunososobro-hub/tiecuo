@@ -6,10 +6,10 @@ import {createHuman, createInfection} from "../../../lib/game/infection";
 // what brings in styles and pictures, which jest does not read
 jest.mock("../story/ActionDock", () => ({}));
 jest.mock("./HunterEye", () => ({__esModule: true, default: class {}}));
-jest.mock("../interiors/doors", () => ({canBash: () => true, bashDoor: () => true}));
+jest.mock("../interiors/doors", () => ({canBash: (): boolean => true, bashDoor: (): boolean => true}));
 
 /** Everything the button can be for at once, or some of it */
-const create = (has: {prey?: boolean; door?: boolean; window?: boolean; upstairs?: boolean}): {parts: InfectionPart[]; step: InfectionStep; done: string[]} => {
+const create = (has: {rival?: boolean; prey?: boolean; door?: boolean; window?: boolean; upstairs?: boolean}): {parts: InfectionPart[]; step: InfectionStep; done: string[]} => {
 	const done: string[] = [];
 	const handle = {x: 0, z: 1, isShutter: true, door: {}};
 	const kit = {
@@ -19,7 +19,7 @@ const create = (has: {prey?: boolean; door?: boolean; window?: boolean; upstairs
 			return null;
 		}},
 		say: (): void => {}, flush: (): void => {}, struck: () => done.push('咬'),
-		place: {getHeight: () => 0, controls: {
+		place: {getHeight: () => 0, biteRival: () => has.rival && done.push('咬對手') > 0, controls: {
 			personPosition: {x: 0, y: 0, z: 0}, feetHeight: 0, playDoorSound: () => done.push('撞門'), playCue: (): void => {},
 			playFight: ([name]: string[]) => name === 'swing' && done.push('揮空'),
 			collision: {isUpstairs: () => Boolean(has.upstairs), findHandle: () => has.door ? handle : null}
@@ -46,7 +46,7 @@ describe('the bite button', () => {
 	it('is asked for by these, in this order', () => {
 		const {parts} = create({});
 
-		expect(InfectionParts.filter((_, i) => parts[i].press).map(([name]) => name)).toEqual(['咬', '撞門', '破窗', '揮空']);
+		expect(InfectionParts.filter((_, i) => parts[i].press).map(([name]) => name)).toEqual(['咬對手', '咬', '撞門', '破窗', '揮空']);
 	});
 
 	it.each([
@@ -60,6 +60,13 @@ describe('the bite button', () => {
 		expect(getLabel(parts, step)).toBe(label);
 		press(parts, step);
 		expect(done).toEqual([taken]);
+	});
+
+	it('goes to the other player before anybody else', () => {
+		const {parts, step, done} = create({rival: true, prey: true, door: true});
+		press(parts, step);
+
+		expect(done).toEqual(['咬對手']);
 	});
 
 	it('goes to the door when the one in reach is on another floor', () => {

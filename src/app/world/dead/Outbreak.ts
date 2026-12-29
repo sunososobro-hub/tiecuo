@@ -79,6 +79,8 @@ export default class Outbreak {
 	/** Where the last shot was heard */
 	private callFrom: {x: number; z: number} = null;
 	public herd: Dead[] = [];
+	/** Another player among the dead (#890): seen, aimed at and hit like the rest, but it goes where he goes */
+	private guest: {dead: Dead; onStruck: (isHeadShot: boolean) => void} = null;
 	/** Bitten neighbours, and the seconds they still have */
 	public readonly sick: Map<string, number> = new Map();
 	/** Neighbours who are dead or walking dead: they do not come out of their homes again */
@@ -90,10 +92,32 @@ export default class Outbreak {
 	public constructor(private readonly looks: number, private readonly random: () => number = Math.random) {
 	}
 
+	/** null: he is gone */
+	public setGuest(guest: Outbreak['guest']): void {
+		this.sendOut();
+		this.guest = guest;
+
+		if (guest) {
+			this.herd.push(guest.dead);
+		}
+	}
+
+	public isGuest(dead: Dead): boolean {
+		return this.guest?.dead === dead;
+	}
+
+	/** What moves the herd leaves him alone */
+	private sendOut(): void {
+		if (this.guest) {
+			this.herd = this.herd.filter(dead => dead !== this.guest.dead);
+		}
+	}
+
 	/** Fills the streets around the point, a group at a time and few at first, out of sight and more of them from behind */
 	public gather(around: Around, usual: number): void {
 		// without a view (tests) all of them come at once
 		const isPaced = around.yaw !== undefined;
+		this.sendOut();
 		const size = this.isQuiet ? 0 : isPaced ? Math.min(usual, FirstFew + Math.floor(this.time / OneMoreEvery)) : usual;
 		const {x, z, scale} = around;
 		this.herd = this.herd.filter(dead => Math.hypot(dead.x - x, dead.z - z) <= Lost * scale);
@@ -228,6 +252,7 @@ export default class Outbreak {
 	/** One step; who takes hold of the player is left in `grabbed` */
 	public update(around: Around): void {
 		const {x, z, scale, seconds, crowd, player} = around;
+		this.sendOut();
 		this.struckAgo += seconds;
 		this.time += player ? seconds : 0;
 		this.sinceGroup += seconds;
@@ -262,6 +287,10 @@ export default class Outbreak {
 
 		this.flee(neighbours, scale);
 		this.turn(around);
+
+		if (this.guest) {
+			this.herd.push(this.guest.dead);
+		}
 	}
 
 	private flee(neighbours: Walker[], scale: number): void {
@@ -313,6 +342,14 @@ export default class Outbreak {
 
 	/** A blow landing on one of the herd. True when it is down */
 	public strike(target: Dead, weapon: Weapon, x: number, z: number, scale: number, isHeadShot: boolean = false): boolean {
+		if (this.isGuest(target)) {
+			target.hits++;
+			this.guest.onStruck(isHeadShot);
+
+			// it is he who knows when it is enough
+			return false;
+		}
+
 		return strikeDead(this.herd, target, weapon, x, z, scale, isHeadShot);
 	}
 }

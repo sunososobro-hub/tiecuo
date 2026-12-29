@@ -60,6 +60,8 @@ export interface InfectionPlace {
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
 	isFemale(look: number): boolean;
+	/** Playing against somebody (#890): the teeth of the player, true when they met him */
+	biteRival?(hunter: Hunter, world: InfectionWorld): boolean;
 	/** The arm seen through one's own eyes strikes (#895) */
 	swing(): void;
 	/** Where a point of the map is on the screen, pixels; null behind the camera */
@@ -295,7 +297,7 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
-		this.first = new FirstBite(this.place, this.hud, !saved);
+		this.first = new FirstBite(this.place, this.hud, !saved && !this.place.biteRival);
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
 		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground

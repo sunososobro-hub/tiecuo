@@ -83,6 +83,17 @@ const Ranges = {
 		grabSafe: [1, 0, 10],
 		regenDelay: [20, 0, 600],
 		regenSeconds: [100, 5, 3600],
+		// pushing them off before they take hold (#743): how near they must be, metres; up to this many it works in full,
+		// from this many on only a little; how far each is driven then, metres, and how long it reels, seconds; the rest
+		// before the next push
+		pushReach: [1.5, 0.5, 4],
+		pushFew: [2, 1, 20],
+		pushCrowd: [5, 1, 40],
+		pushDistance: [1.6, 0, 5],
+		pushCrowdDistance: [0.5, 0, 5],
+		pushStagger: [1, 0, 5],
+		pushCrowdStagger: [0.4, 0, 5],
+		pushRest: [3, 0, 30],
 		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
 		crashSpeed: [7, 2, 30],
 		crashDamage: [0.15, 0, 1]

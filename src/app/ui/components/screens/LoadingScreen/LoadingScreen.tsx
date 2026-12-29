@@ -27,7 +27,7 @@ const LoadingScreen: React.FC = () => {
 		onTransitionEnd={(): void => setShowSelf(false)}
 	>
 		<div className={classes.loadingScreen}>
-			<div className={classes.loadingScreen__title}>鐵皮末日</div>
+			<div className={classes.loadingScreen__title}>屍戰鬼島</div>
 			<div className={classes.loadingScreen__progressBar}>
 				<div className={classes.loadingScreen__progressBar__inner} style={{width: `${loadingProgress * 100}%`}}/>
 			</div>

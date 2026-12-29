@@ -10,7 +10,7 @@
 
 下面這些版權所有、保留一切權利。`LICENSE` 的 MIT 不包括它們；沒有書面同意，不能複製、改作、散布，也不能用在別的遊戲或產品：
 
-- 名稱《鐵皮末日》與 logo
+- 名稱《屍戰鬼島》（舊名《鐵皮末日》同樣保留）與 logo
 - 劇情文字
 - 招牌角色
 - 音樂
@@ -37,11 +37,11 @@
 | 劇情文字 | `src/lib/game/hunger.ts` | 結局的句子 |
 | 劇情文字 | `src/app/systems/PeopleSystem.ts` | 遊戲中跳出的事件訊息 |
 | 劇情文字 | `src/street/street.js` | 樣品街的敘事句子（不含按鈕和操作說明） |
-| 名稱 | README、網頁標題、載入畫面等處的《鐵皮末日》 | 名稱本身 |
+| 名稱 | README、網頁標題、載入畫面等處的《屍戰鬼島》 | 名稱本身 |
 | logo | `src/resources/images/favicon.png` | 網站小圖（Gemini 生成，so 哥選定） |
 
 | 主視覺 | `src/resources/reserved/home-bg.jpg` | 整張圖（首頁底圖，Gemini 生成） |
-| logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《鐵皮末日》招牌） |
+| logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《屍戰鬼島》招牌） |
 
 音樂：車上電台的 23 首歌不在倉庫裡，在 R2；可以怎麼用見 [`src/resources/reserved/README.md`](src/resources/reserved/README.md)。
 
@@ -52,6 +52,6 @@
 # License notice (English)
 
 - **Code** stays under the MIT License in [`LICENSE`](LICENSE), including the Streets GL copyright notice.
-- **All rights reserved** (not covered by the MIT License): the name 《鐵皮末日》 and its logo, story text, signature characters, music and key visuals. The files concerned are listed in the table above; the code around that text remains MIT.
+- **All rights reserved** (not covered by the MIT License): the name 《屍戰鬼島》 (and the former name 《鐵皮末日》) and its logo, story text, signature characters, music and key visuals. The files concerned are listed in the table above; the code around that text remains MIT.
 - **Assets** keep their own licenses: meshmoor is CC0, OpenStreetMap data is ODbL, others are listed in [`docs/licenses.md`](docs/licenses.md).
 - **Effective** from the commit that adds this file (its parent is `8161c22b`). Versions already published under MIT or CC0 are not revoked.

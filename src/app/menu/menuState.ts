@@ -38,14 +38,6 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
 	}
 }
 
-/**
- * Where the camera waits while nobody stands anywhere yet (#874): behind the home page, and before a game of the dead asked
- * for by a reload, the street the main button leads to is fetched and built already. Null: the usual way
- */
-export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
-	return open || mode === 'infect' ? getStartPlace('infect') : null;
-}
-
 const AgainKey = 'tiecuo-again';
 
 /** The next load goes straight into the game of the first of the dead (#728) */

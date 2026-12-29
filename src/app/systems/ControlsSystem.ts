@@ -17,6 +17,7 @@ import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
+import type {Mover} from "~/app/controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -498,6 +499,12 @@ export default class ControlsSystem extends System {
 	public setPace(share: number): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.pace = share;
+		}
+	}
+
+	public setMover(mover: Mover | null): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.mover = mover;
 		}
 	}
 

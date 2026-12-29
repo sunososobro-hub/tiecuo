@@ -13,6 +13,8 @@ import {
 import {House, isInRing} from "~/app/world/interiors/housePlan";
 import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
 import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
+import {findHouseWindow} from "~/app/world/interiors/windows";
+import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
@@ -1009,6 +1011,39 @@ export default class WalkCollision {
 		const reached = heights.filter(h => h < feet + StepUp);
 
 		return reached.length ? Math.max(...reached) : Math.min(...heights);
+	}
+
+	/** A window to get in or out through from here (#770), in map coordinates */
+	public findWindow(x: number, z: number, feet: number): Window | null {
+		let best: {window: Window; far: number} = null;
+		let origin: {x: number; z: number} = null;
+
+		for (const tile of this.getTiles()) {
+			const [localX, localZ] = [x - tile.position.x, z - tile.position.z];
+
+			for (const {house} of tile.interiors ?? []) {
+				// within 8 m of the house
+				if (!house || localX < house.bounds[0] - 8 * house.unit || localX > house.bounds[1] + 8 * house.unit ||
+					localZ < house.bounds[2] - 8 * house.unit || localZ > house.bounds[3] + 8 * house.unit) {
+					continue;
+				}
+
+				const found = findHouseWindow(house, localX, localZ, feet);
+
+				if (found && (!best || found.far < best.far)) {
+					[best, origin] = [found, tile.position];
+				}
+			}
+		}
+
+		if (!best) {
+			return null;
+		}
+
+		const {id, hole, to, isWayOut} = best.window;
+		const move = (spot: typeof hole): typeof hole => ({x: spot.x + origin.x, z: spot.z + origin.z, feet: spot.feet});
+
+		return {id: `${Math.round(origin.x)}:${Math.round(origin.z)}:${id}`, hole: move(hole), to: move(to), isWayOut};
 	}
 
 	/** The house with rooms that the point is in, at this height, with its tile */

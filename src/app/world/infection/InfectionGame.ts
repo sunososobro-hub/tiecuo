@@ -1,5 +1,6 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import ZombieMoves from "./ZombieMoves";
 import gameHud from "~/app/gameHud";
 import type Cast from "../people/Cast";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -53,6 +54,7 @@ export default class InfectionGame {
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
 	private readonly fresh: Set<Turned> = new Set();
+	private readonly moves: ZombieMoves;
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
 	}};
@@ -60,6 +62,7 @@ export default class InfectionGame {
 	public constructor(private readonly place: InfectionPlace, private readonly looks: number) {
 		// in daylight whatever the real clock says: the living have to be told from the dead at a glance
 		gameHud.minutes = Afternoon;
+		this.moves = new ZombieMoves(place.controls, place.getHeight);
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
 		window.addEventListener('mousedown', e => {
@@ -74,6 +77,7 @@ export default class InfectionGame {
 		this.game = null;
 		this.last = null;
 		this.fresh.clear();
+		this.moves.reset();
 	}
 
 	private createWorld(scale: number): InfectionWorld {
@@ -106,6 +110,7 @@ export default class InfectionGame {
 
 		if (!isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			this.moves.hide();
 			dock.hide('fire');
 			this.wantsBite = false;
 
@@ -122,8 +127,8 @@ export default class InfectionGame {
 			this.gather = 0;
 			// people are looked for ahead, not on the ground
 			controls.turnView(0, StartPitch - controls.walkPitch);
-			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。他們起跑快，喘了就追得上' :
-				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬。活人起跑快，喘了就追得上', 12);
+			this.hud.say(this.isTouch ? '你是第一個殭屍：靠近活人按「咬」。靠牆按住「爬」上樓，窗邊按一下破窗' :
+				'你是第一個殭屍：WASD 走、Shift 跑、左鍵咬和破窗。靠牆按住 J 爬上樓', 12);
 		}
 
 		const {game, me} = this;
@@ -146,6 +151,8 @@ export default class InfectionGame {
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 
+		const opening = game.isOver ? null : this.moves.update(game, world, scale);
+
 		if (isReady && !game.isOver) {
 			if (this.wantsBite && game.wait === 0) {
 				// not through the floor from upstairs
@@ -158,6 +165,8 @@ export default class InfectionGame {
 
 				if (turned) {
 					this.struck(turned, scale, true);
+				} else if (opening) {
+					this.moves.goThrough(game, opening, scale);
 				} else {
 					controls.playFight(['swing']);
 				}
@@ -172,9 +181,10 @@ export default class InfectionGame {
 
 		this.wantsBite = false;
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
-		dock.show('fire', game.isOver ? null : '咬', () => {}, false, this.hold);
-
 		const near = findNearest(game, {x, z});
+		const isPrey = near && Math.hypot(near.x - x, near.z - z) < Rules.bite * scale;
+		dock.show('fire', game.isOver ? null : opening && !isPrey ? this.moves.getLabel(opening) : '咬', () => {}, false, this.hold);
+
 		// how many there are is only known once everybody is there
 		this.hud.show(game, isReady, near && {
 			turn: Math.atan2(near.z - z, near.x - x) - controls.walkYaw, far: Math.hypot(near.x - x, near.z - z) / scale
@@ -219,7 +229,7 @@ export default class InfectionGame {
 		}
 
 		for (const one of this.game?.turned ?? []) {
-			const y = getHeight(one.x, one.z);
+			const y = one.y ?? getHeight(one.x, one.z);
 
 			if (y !== null) {
 				this.putDead(cast, one, y, scale, putStill);
@@ -263,6 +273,7 @@ export default class InfectionGame {
 
 	/** The camera is up in the air, or the page is somewhere else */
 	public hide(): void {
+		this.moves.hide();
 		this.hud.hide();
 		getActionDock().hide('fire');
 	}

@@ -463,7 +463,8 @@
 		"bullet_body_2": {"file": "base/sfx/fight/bullet_body_2.wav", "zh": "子彈打中身體 2", "group": "音效", "sub": "槍"},
 		"bullet_head": {"file": "base/sfx/fight/bullet_head.wav", "zh": "子彈爆頭", "group": "音效", "sub": "槍"},
 		"body_drop_concrete": {"file": "base/sfx/fight/body_drop_concrete.wav", "zh": "倒在水泥地", "group": "音效", "sub": "殭屍"},
-		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"}
+		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"},
+		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"}
 	},
 	"assets": {
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},

@@ -1,0 +1,151 @@
+import getActionDock from "../story/ActionDock";
+import type ControlsSystem from "~/app/systems/ControlsSystem";
+import {
+	blocksOnRoof, ClimbWorld, createClimber, findDrop, findWall, getRoofFloor, letDown, Person, Spot, stepClimb, vaultThrough, Window
+} from "../../../lib/game/climb";
+import {alarm, Infection, InfectionWorld} from "../../../lib/game/infection";
+import {glassBursts} from "../../../lib/game/glassBursts";
+
+/** The others come after from this far, when they can see where it begins, metres */
+const FollowFrom = 30;
+/** A point of the trail for so many metres */
+const TrailStep = 0.4;
+const TrailMost = 800;
+
+/** Walls and windows for the player who is one of the dead, and for those who come after (#770) */
+export default class ZombieMoves {
+	private readonly climber = createClimber();
+	private isHeld: boolean = false;
+	private trail: Spot[] = null;
+	private readonly broken: Set<string> = new Set();
+	private readonly hold = {press: (isDown: boolean): void => {
+		this.isHeld = isDown;
+	}};
+
+	public constructor(private readonly controls: ControlsSystem, private readonly getHeight: (x: number, z: number) => number | null) {
+	}
+
+	private createWorld(scale: number): ClimbWorld {
+		const {collision} = this.controls;
+		const chest = ({x, z, feet}: Spot): {x: number; y: number; z: number} => ({x, y: feet + 1.2 * scale, z});
+
+		return {
+			scale, ground: this.getHeight, roof: (x, z): number => collision.getRoofHeight(x, z),
+			isClear: (from, to): boolean => collision.isClear(chest(from), chest(to))
+		};
+	}
+
+	/** Each frame of play. The window in reach, if any */
+	public update(game: Infection, world: InfectionWorld, scale: number): Window | null {
+		const {controls, climber} = this;
+		const climbing = this.createWorld(scale);
+		controls.setMover({
+			move: (at, seconds) => stepClimb(climber, at, this.isHeld, climbing, seconds),
+			floor: (x, z, feet) => getRoofFloor(climber, x, z, feet, climbing),
+			blocks: (x, z, feet) => blocksOnRoof(climber, x, z, feet, climbing)
+		});
+
+		const {x, z} = controls.personPosition;
+		const feet = controls.feetHeight;
+
+		if (feet === null) {
+			return null;
+		}
+
+		const at: Person = {x, z, feet, yaw: controls.walkYaw};
+		this.follow(game, world, at, climbing);
+
+		const dock = getActionDock();
+		const isFree = climber.mode === 'foot' || climber.mode === 'roof';
+		const canDrop = climber.mode === 'roof' && !findWall(at, climbing) && findDrop(at, climbing) !== null;
+		const label = climber.mode === 'wall' || isFree && findWall(at, climbing) ? '爬' : canDrop ? '爬下' : null;
+		// a button that goes away while held would never be let go
+		dock.show('J', label ?? (this.isHeld ? '爬' : null), () => {}, false, this.hold);
+		dock.show('G', climber.mode === 'wall' ? '下來' : null, () => letDown(climber));
+
+		return climber.mode === 'vault' || climber.mode === 'down' ? null : controls.collision.findWindow(x, z, feet);
+	}
+
+	public getLabel({id}: Window): string {
+		return this.broken.has(id) ? '翻窗' : '破窗';
+	}
+
+	/** Breaks it the first time, then over the sill */
+	public goThrough(game: Infection, window: Window, scale: number): void {
+		const {controls} = this;
+		const {x, z} = controls.personPosition;
+
+		if (!this.broken.has(window.id)) {
+			this.broken.add(window.id);
+			controls.playCue('glass_break');
+			const {hole, to} = window;
+			glassBursts.push({
+				x: hole.x, y: hole.feet + 0.6 * scale, z: hole.z, floor: window.isWayOut ? this.getHeight(to.x, to.z) ?? to.feet : to.feet,
+				dx: (to.x - hole.x) / (Math.hypot(to.x - hole.x, to.z - hole.z) || 1),
+				dz: (to.z - hole.z) / (Math.hypot(to.x - hole.x, to.z - hole.z) || 1), scale
+			});
+			alarm(game, hole, scale);
+		}
+
+		vaultThrough(this.climber, {x, z, feet: controls.feetHeight}, window);
+	}
+
+	/** Where the player goes off the street is remembered, and the others who see it go the same way */
+	private follow(game: Infection, world: InfectionWorld, at: Person, climbing: ClimbWorld): void {
+		const {scale} = climbing;
+		const ground = this.getHeight(at.x, at.z) ?? at.feet;
+		const roof = climbing.roof(at.x, at.z);
+		const isOff = this.climber.mode !== 'foot' || at.feet - ground > 0.6 * scale || roof !== null && roof > at.feet + scale;
+		const spot: Spot = {x: at.x, z: at.z, feet: at.feet};
+
+		if (this.trail) {
+			const last = this.trail[this.trail.length - 1];
+
+			if (this.trail.length < TrailMost && (!isOff || Math.hypot(spot.x - last.x, spot.feet - last.feet, spot.z - last.z) > TrailStep * scale)) {
+				this.trail.push(spot);
+			}
+		} else if (isOff && this.climber.mode !== 'foot') {
+			const {mode, base} = this.climber;
+			this.trail = [mode === 'wall' && base ? {...base} : spot];
+		}
+
+		if (!this.trail) {
+			return;
+		}
+
+		for (const one of game.turned) {
+			if (!one.trail && one.y === undefined && one.rising <= 0 &&
+				Math.hypot(one.x - this.trail[0].x, one.z - this.trail[0].z) < FollowFrom * scale && world.canSee(one, this.trail[0])) {
+				one.trail = {points: this.trail, next: 0};
+			}
+		}
+
+		if (!isOff) {
+			this.trail = null;
+		}
+
+		for (const one of game.turned) {
+			// at the end of a trail that is over, and down: on its own again
+			if (one.trail && one.trail.points !== this.trail && one.trail.next >= one.trail.points.length) {
+				delete one.trail;
+				delete one.y;
+			}
+		}
+	}
+
+	public reset(): void {
+		Object.assign(this.climber, createClimber());
+		this.trail = null;
+		this.isHeld = false;
+		this.broken.clear();
+	}
+
+	/** Not playing just now */
+	public hide(): void {
+		this.isHeld = false;
+		this.controls.setMover(null);
+		const dock = getActionDock();
+		dock.hide('J');
+		dock.hide('G');
+	}
+}

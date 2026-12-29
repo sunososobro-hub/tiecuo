@@ -38,6 +38,7 @@ import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
 import {Strain} from "~/lib/game/breathing";
 import type {SoundGraph} from "../controls/DriveSounds";
+import {pressed} from '~/app/playStats';
 
 export interface ControlsState {
 	x: number;
@@ -729,6 +730,11 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
+
+			// a key that does nothing on the live site is no press
+			if (canFly) {
+				pressed('flight-mode');
+			}
 
 			// On foot F does what the button says: back up into the air (#300)
 			if (e.code === 'KeyF' && this.walkState === 'walking') {

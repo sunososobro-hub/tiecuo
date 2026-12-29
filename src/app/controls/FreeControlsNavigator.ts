@@ -28,6 +28,7 @@ import {
 	stepDrive, stepDriveCamera, VehicleSpec
 } from "~/app/vehicles/drive";
 import {Framing, getLaunchSpec, getSlideInput, stepFraming} from "~/app/vehicles/driveFeel";
+import {pressed} from '~/app/playStats';
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -258,6 +259,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
 			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
+				if (this.isEnabled && this.walkState === 'walking') {
+					pressed('view');
+				}
+
 				this.toggleThirdPerson();
 			}
 		});
@@ -1059,6 +1064,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			} else {
 				this.lastTap = {code: e.code, at: now};
 			}
+		}
+
+		if (e.code === 'KeyC' && this.walkState === 'walking') {
+			pressed('crouch');
 		}
 
 		this.pressedKeys.add(e.code);

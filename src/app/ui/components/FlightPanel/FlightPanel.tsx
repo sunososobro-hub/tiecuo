@@ -6,6 +6,7 @@ import devTools from "~/app/ui/devTools";
 import {isHudHidden} from "~/app/firstVersion";
 import FoldingHint from "./FoldingHint";
 import {IoAirplane, IoCamera} from "react-icons/io5";
+import {pressed} from '~/app/playStats';
 
 const SpeedPresets: number[] = [10, 40, 120, 400, 1200];
 
@@ -13,11 +14,12 @@ const VerticalButton: React.FC<{text: string; label: string; direction: number}>
 	const actions = useContext(ActionsContext);
 	const stop = (): void => actions.setFlightVerticalInput(0);
 
-	return <button
+	return <button data-stat={'flight-' + (direction > 0 ? 'up' : 'down')}
 		className={styles.button + ' ' + styles['button--touch']}
 		aria-label={label}
 		onPointerDown={(e): void => {
 			e.currentTarget.setPointerCapture(e.pointerId);
+			pressed(direction > 0 ? 'flight-up' : 'flight-down');
 			actions.setFlightVerticalInput(direction);
 		}}
 		onPointerUp={stop}
@@ -31,7 +33,7 @@ const CrouchButton: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const [isCrouching, setCrouching] = useState(false);
 
-	return <button
+	return <button data-stat='crouch'
 		className={styles.button + ' ' + styles.touchOnly}
 		data-crouch
 		aria-pressed={isCrouching}
@@ -71,7 +73,7 @@ const FlightPanel: React.FC = () => {
 		<div className={styles.flightPanel}>
 			{devTools && isFlying && walkState === 'off' && <button className={styles.button} onClick={nextSpeed}>速度 {speed}</button>}
 			{/* one button for the map mode and the little person (#180): in the air it opens the map, where a click stands you on the spot (#63) */}
-			<button className={styles.button} onClick={(): void => {
+			<button data-stat='flight-mode' className={styles.button} onClick={(): void => {
 				if (isFlying && walkState !== 'off') {
 					actions.toggleWalk();
 				} else {
@@ -84,7 +86,7 @@ const FlightPanel: React.FC = () => {
 				</>}
 			</button>
 			{walkState === 'walking' && <CrouchButton/>}
-			{walkState === 'walking' && <button
+			{walkState === 'walking' && <button data-stat='view'
 				className={styles.button}
 				onClick={(e): void => {
 					// Keep the keys for walking: a focused button would take Space and Enter

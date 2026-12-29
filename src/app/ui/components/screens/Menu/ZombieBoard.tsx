@@ -28,7 +28,7 @@ const ZombieBoard: React.FC<{onClose: () => void}> = ({onClose}) => {
 				<span>{i + 1}. {line.name || '匿名'}</span>
 				<small>{describeScore(line.score, '')}</small>
 			</li>)}</ol>}
-			<button onClick={onClose}>關閉</button>
+			<button data-stat='board-close' onClick={onClose}>關閉</button>
 		</section>
 	</div>;
 };

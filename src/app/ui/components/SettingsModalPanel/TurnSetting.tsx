@@ -11,7 +11,7 @@ const TurnSetting: React.FC = () => {
 
 	return isShown && <Setting name={'畫面上下顛倒'}>
 		<div className={styles.selectButtons}>
-			<button className={styles.selectButtons__button} onClick={turnRound}>轉過來</button>
+			<button data-stat='setting-turn' className={styles.selectButtons__button} onClick={turnRound}>轉過來</button>
 		</div>
 	</Setting>;
 };

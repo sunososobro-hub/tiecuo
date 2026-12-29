@@ -2,13 +2,16 @@ name: pr-validate
 # The job name is the check that main asks for before a merge: do not rename it.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  push:
+    branches: [dev]
 permissions:
   contents: read
   pull-requests: read
 concurrency:
   group: pr-validate-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   lint-and-typecheck:
     runs-on: ubuntu-latest
@@ -45,3 +48,17 @@ jobs:
         if: steps.changed.outputs.code == 'true'
       - run: CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs
         if: steps.changed.outputs.code == 'true'
+  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check and that are green.
+  test-site:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+  promote:
+    needs: [lint-and-typecheck, test-site]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote.yml
+    with:
+      passed: ${{ needs.lint-and-typecheck.result == 'success' && needs.test-site.result == 'success' }}
+    secrets: inherit

@@ -292,11 +292,11 @@ interface PartmoorSoilProfile {
 	earthMix: number;
 	coarseMix: number;
 	grime: any;
+	block?: number;
 }
 
 declare const Partmoor: {
-	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; groundGrime: (at: any, strength: any) => any},
-		profile: PartmoorSoilProfile, kit: {groundNoise: any; groundTexture: any; groundYard: any}):
+	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};

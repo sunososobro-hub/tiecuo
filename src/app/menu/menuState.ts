@@ -49,6 +49,15 @@ export function playInfectNext(): void {
 	}
 }
 
+/** The next load shows the home page, whatever the address says (#756) */
+export function playHomeNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'home');
+	} catch (e) {
+		// not allowed: an address without a place shows the home page anyway
+	}
+}
+
 /** The next load goes straight into a new zombie game (#543). With `who`, the one chosen on the home page (#560) */
 export function playZombieNext(who?: Who): void {
 	try {
@@ -59,10 +68,14 @@ export function playZombieNext(who?: Who): void {
 }
 
 // null: not asked for; {}: somebody new; {who}: the one chosen before the reload
-const takeAgain = (): {who?: Who; mode?: GameMode} | null => {
+const takeAgain = (): {who?: Who; mode?: GameMode; home?: true} | null => {
 	try {
 		const again = sessionStorage.getItem(AgainKey);
 		sessionStorage.removeItem(AgainKey);
+
+		if (again === 'home') {
+			return {home: true};
+		}
 
 		return again === null ? null : again === '1' ? {} : again === 'infect' ? {mode: 'infect'} : {who: JSON.parse(again)};
 	} catch (e) {
@@ -104,7 +117,9 @@ class Menu {
 			}
 		}
 
-		if (again) {
+		if (again?.home) {
+			this.open = true;
+		} else if (again) {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
 		}

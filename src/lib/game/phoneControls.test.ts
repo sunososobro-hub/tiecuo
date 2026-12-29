@@ -5,7 +5,7 @@ const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 43
 const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
 	// one of the dead at a shut door with a wall to climb (#810)
-	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search'],
+	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'ear', 'search'],
 	driving: ['wheel', 'leave', 'brake', 'gas']
 };
 
@@ -47,6 +47,11 @@ it('a door in reach keeps the place beside the trigger for one of the dead at a 
 	const shown = ['fire', 'G', 'E'];
 	expect(shown.map(key => getOwnPlace(key, true))).toEqual(['fire', 'leave', null]);
 	expect(pickNear(shown.filter(key => !getOwnPlace(key, true)), ['E', 'J'])).toBe('E');
+});
+
+it('one of the dead has the eye and the ears by their own places', () => {
+	expect(['R', 'Y'].map(key => getOwnPlace(key, true))).toEqual(['eye', 'ear']);
+	expect(getOwnPlace('Y', false)).toBe(null);
 });
 
 it('a run is kept only when the thumb went far ahead', () => {

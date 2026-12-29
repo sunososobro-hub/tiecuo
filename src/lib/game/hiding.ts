@@ -33,6 +33,17 @@ export interface Spot {
 	heading: number;
 	/** The front door of its house and the way in (#812). Without one nobody runs there */
 	door?: {x: number; z: number; inX: number; inZ: number};
+	/** Its house, for the hunter's ears (#864) */
+	home?: Home;
+}
+
+/** The outline of a house: walls as its tile has them, `x` and `z` where the tile lies; `floor` to `top` in height */
+export interface Home {
+	walls: {ax: number; az: number; bx: number; bz: number}[];
+	x: number;
+	z: number;
+	floor: number;
+	top: number;
 }
 
 /** Running indoors (#812). Metres and seconds */

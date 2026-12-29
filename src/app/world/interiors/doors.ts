@@ -53,6 +53,8 @@ export interface Door {
 	scale: number;
 	/** The roll-up shutter it sits in */
 	shutter?: ShutterState;
+	/** Whose door it is, as the book of households knows the building (Settlement) */
+	houseId?: number;
 }
 
 /** What a hand can be put to: the small door or the shutter around it. How far it is, in meters */

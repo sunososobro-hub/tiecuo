@@ -80,7 +80,7 @@ it('has a place in the library for every flat texture', () => {
 });
 
 // all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
-const Reserved = ['/reserved/home-bg.jpg', '/reserved/tin_sign_title.webp'];
+const Reserved = ['/reserved/home-bg.jpg'];
 
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);

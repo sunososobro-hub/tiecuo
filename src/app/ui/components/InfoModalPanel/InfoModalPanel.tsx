@@ -11,6 +11,7 @@ import VersionTree from "./VersionTree";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 import {canFly} from "~/app/firstVersion";
 import Menu from "~/app/menu/menuState";
+import {GameName} from '~/app/title';
 
 const RepositoryURL = 'https://github.com/sunososobro-hub/tiecuo';
 const OriginalURL = 'https://github.com/StrandedKitty/streets-gl';
@@ -79,7 +80,7 @@ const InfoModalPanel: React.FC<{
 	return <ModalPanel title={'說明'} onClose={onClose}>
 		<ModalCategoryContainer>
 			<ModalCategory>
-				<ModalPar isSmall={true}>屍戰鬼島　更新日期 {BUILD_DATE.slice(0, 10)}</ModalPar>
+				<ModalPar isSmall={true}>{GameName}　更新日期 {BUILD_DATE.slice(0, 10)}</ModalPar>
 				<VersionTree repositoryURL={RepositoryURL}/>
 				<ModalPar>
 					<div className={styles.links}>

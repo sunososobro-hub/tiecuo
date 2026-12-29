@@ -2,7 +2,7 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, Out, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, Places, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
 import {createScreams, Cry} from "../../../lib/game/screams";
 
 /** How far the feet of one under a bed stick out beyond its foot, metres from the middle of the bed */
@@ -76,8 +76,8 @@ export default class Hiders {
 			slipAway(this.hiding, game, this.spots, me, world, seconds);
 		}
 
-		const spot = isHunting ? reachable(this.spots, me, feet, scale) : null;
-		getActionDock().show('J', spot ? '翻找' : null, () => {
+		const spot = isHunting ? reachable(this.spots, me, feet, world, this.hiding.searched) : null;
+		getActionDock().show('J', spot ? Places[spot.kind].ask : null, () => {
 			this.wantsSearch = true;
 		});
 
@@ -117,7 +117,7 @@ export default class Hiders {
 	/** The fright of finding somebody: the view swings on to them, and they scream */
 	private startle({human, spot}: Hider, me: {x: number; z: number; yaw: number}, scale: number): void {
 		// where they end up, in front of the piece
-		const x = spot.x + Math.sin(spot.heading) * Out[spot.kind] * scale, z = spot.z + Math.cos(spot.heading) * Out[spot.kind] * scale;
+		const x = spot.x + Math.sin(spot.heading) * Places[spot.kind].out * scale, z = spot.z + Math.cos(spot.heading) * Places[spot.kind].out * scale;
 		const turn = Math.atan2(z - me.z, x - me.x) - me.yaw;
 		this.controls.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)), 0);
 		this.controls.jolt(1);

@@ -2,7 +2,7 @@
 export type PartmoorBundle = Record<string, unknown> & {parts: Record<string, string>};
 type Fetcher = typeof fetch;
 
-export const Pin = '9cce97b6311bd3f572779d4bab7c3733eee39db2';
+export const Pin = '6a031ceb278ed1f74cf0bc8e71266a12a44513cc';
 const Versions = 'https://raw.githubusercontent.com/sunososobro-hub/partmoor/main/versions.json';
 const CDN = 'https://cdn.jsdelivr.net/combine/';
 const PartPath = 'gh/sunososobro-hub/partmoor@';

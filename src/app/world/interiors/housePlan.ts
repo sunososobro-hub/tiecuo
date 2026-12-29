@@ -446,6 +446,8 @@ function *divideFloor(
 			const range = getCorners(room).map(([x, z]) => x * n[0] + z * n[1]);
 			const [low, high] = [Math.min(...range), Math.max(...range)];
 
+			yield;
+
 			for (let c = low + MinRoomDepth * unit; c <= high - MinRoomDepth * unit; c += SearchStep / 2 * unit) {
 				const cut = crossRoom(room, n[0], n[1], c);
 				const width = cut && Math.hypot(cut.b.x - cut.a.x, cut.b.z - cut.a.z);

@@ -8,6 +8,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import Upstairs, {setRoom} from "~/app/three/upstairs";
 import getStoreyShells from "~/app/world/interiors/houseShells";
 import buildRoom, {joinSurfaces, RoomModels, PackedRoom, Surface, SurfaceName} from "~/app/three/roomMesh";
+import planChunks, {Chunk} from "~/app/three/roomChunks";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import type {House} from "~/app/world/interiors/housePlan";
@@ -34,12 +35,28 @@ const ModelFiles: Record<keyof RoomModels, string> = {
 };
 /** A library that did not answer is asked again after this long */
 const RetrySeconds = 30;
-/** All rooms of a tile are one mesh for each material, and a street of doors opens at once: milliseconds between two times that they are put together */
+/** Many rooms are one mesh for each material, and a street of doors opens at once: milliseconds between two times that they are put together */
 const ShowEvery = 700;
+/** Meters. Of a room farther away one sees a doorway a few pixels wide, and that still shows the plain walls of the opened house */
+const SeenFrom = 80;
+
+interface RoomChunk extends Chunk<RoomShell> {
+	meshes: any[];
+	/** Around its floors, in the coordinates of the tile */
+	circle: {x: number; z: number; radius: number};
+}
+
+function getCircle(rooms: RoomShell[]): RoomChunk['circle'] {
+	const points = rooms.flatMap(({floor}) => floor.flat());
+	const [xs, zs] = [points.map(p => p[0]), points.map(p => p[1])];
+	const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+
+	return {x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, radius: Math.hypot(maxX - minX, maxZ - minZ) / 2};
+}
 
 interface Rooms {
 	group: any;
-	meshes: any[];
+	chunks: RoomChunk[];
 	/** What the meshes show */
 	shells: RoomShell[];
 	isBuilding: boolean;
@@ -134,13 +151,11 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		samples.children.forEach(letGo);
 	}
 
-	function clear(entry: Pick<Rooms, 'group' | 'meshes'>): void {
-		for (const mesh of entry.meshes) {
-			entry.group.remove(mesh);
+	function clear(group: any, meshes: any[]): void {
+		for (const mesh of meshes) {
+			group.remove(mesh);
 			letGo(mesh);
 		}
-
-		entry.meshes = [];
 	}
 
 	/** Asked in every frame, and the same house has to give the same shells */
@@ -189,10 +204,40 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 		return meshes;
 	}
 
-	function show(entry: Rooms, shells: RoomShell[]): void {
-		clear(entry);
+	const countCorners = (shell: RoomShell): number => (
+		Object.values(built.get(shell)).reduce((sum, {position}) => sum + position.length / 3, 0)
+	);
+
+	/** A chunk at a time. The old ones go when all of their rooms are in new ones, so that no room is missing for a frame */
+	function *show(entry: Rooms, shells: RoomShell[]): Generator<void> {
+		const {gone, made} = planChunks(entry.chunks, shells, countCorners);
+
 		entry.shells = shells;
-		entry.meshes = addRooms(entry.group, shells.map(shell => built.get(shell)));
+
+		for (const [i, chunk] of made.entries()) {
+			if (i > 0) {
+				yield;
+			}
+
+			entry.chunks.push({
+				...chunk,
+				circle: getCircle(chunk.rooms),
+				meshes: addRooms(entry.group, chunk.rooms.map(shell => built.get(shell)))
+			});
+		}
+
+		gone.forEach(({meshes}) => clear(entry.group, meshes));
+		entry.chunks = entry.chunks.filter(chunk => !gone.includes(chunk));
+	}
+
+	function hideFar(x: number, z: number): void {
+		for (const [{position}, {chunks}] of groups) {
+			for (const {circle, meshes} of chunks) {
+				const isSeen = Math.hypot(position.x + circle.x - x, position.z + circle.z - z) < circle.radius + SeenFrom;
+
+				meshes.forEach(mesh => mesh.visible = isSeen);
+			}
+		}
 	}
 
 	/** Among the work of the frames, one room after the other. More doors may open meanwhile */
@@ -203,14 +248,16 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			built.set(shell, yield* buildRoom(shell, library.models));
 
 			if (performance.now() - shownAt > ShowEvery) {
-				show(entry, getShells(tile).filter(s => built.has(s)));
+				yield;
+				yield* show(entry, getShells(tile).filter(s => built.has(s)));
 				shownAt = performance.now();
 			}
 
 			yield;
 		}
 
-		show(entry, getShells(tile));
+		// a door may have opened during the last step
+		yield* show(entry, getShells(tile).filter(s => built.has(s)));
 		entry.isBuilding = false;
 	}
 
@@ -227,12 +274,12 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			done(addRooms(groups.get(tile).group, rooms));
 		}, {key}),
 		drop: key => context.work.drop(key),
-		remove: (tile, meshes) => clear({group: groups.get(tile).group, meshes})
+		remove: (tile, meshes) => clear(groups.get(tile).group, meshes)
 	});
 
 	return {
 		addTile(tile: Tile, group: any): void {
-			groups.set(tile, {group, meshes: [], shells: [], isBuilding: false});
+			groups.set(tile, {group, chunks: [], shells: [], isBuilding: false});
 		},
 		removeTile(tile: Tile): void {
 			const entry = groups.get(tile);
@@ -240,7 +287,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 			if (entry) {
 				upstairs.removeTile(tile);
 				context.work.drop(entry);
-				clear(entry);
+				entry.chunks.forEach(({meshes}) => clear(entry.group, meshes));
 				groups.delete(tile);
 			}
 		},
@@ -279,6 +326,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 
 				upstairs.update(objects.tiles.filter(tile => groups.has(tile)), position.x, position.z);
 				setRoom(view.room, objects.tiles, position, context.pivot);
+				hideFar(position.x, position.z);
 			}
 		}
 	};

@@ -494,6 +494,13 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	/** How fast one walks and runs, beside the usual (#728) */
+	public setPace(share: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.pace = share;
+		}
+	}
+
 	public get isRunKeyDown(): boolean {
 		return this.freeNavigator?.isRunKeyDown ?? false;
 	}

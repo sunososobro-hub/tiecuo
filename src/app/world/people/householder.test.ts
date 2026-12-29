@@ -31,7 +31,7 @@ function makeStreet({collision}: Town, over: Partial<Neighbourhood> = {}): Log &
 		lookOf: () => 0,
 		say: line => void log.said.push(line),
 		putOut: (x, z) => void log.out.push({x, z}),
-		playDoor: () => {},
+		playDoor: (): void => {},
 		...over
 	}};
 }

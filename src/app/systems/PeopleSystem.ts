@@ -721,6 +721,7 @@ export default class PeopleSystem extends System {
 						return owned && {type: owned.vehicle.type, pose: owned.pose, spec: owned.spec};
 					},
 					bleeding: this.bleeding,
+					swing: () => this.swings++,
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,

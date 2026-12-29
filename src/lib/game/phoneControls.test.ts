@@ -7,7 +7,7 @@ const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 43
 const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
 	// one of the dead at a shut door with a wall to climb (#810)
-	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye'],
+	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search'],
 	driving: ['left', 'right', 'leave', 'brake', 'gas']
 };
 

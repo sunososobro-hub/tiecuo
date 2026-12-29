@@ -7,6 +7,9 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import FrameMeter from "~/app/FrameMeter";
 import timing, {describeTiming} from "~/app/three/timing";
 import lossRecord from "~/app/lossRecord";
+import startRecord from "~/app/startRecord";
+import {getCard} from "~/lib/perf/perfRecord";
+import {describeAgent} from "~/lib/report/reportFields";
 import Menu from "~/app/menu/menuState";
 import type {GameMode} from "~/lib/game/mode";
 import {isGun} from "~/lib/game/fight";
@@ -46,8 +49,11 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 		return controls.ride ? '開車' : now - shotAt < ShootingTime * 1000 ? '開槍' : '走路';
 	};
 
+	// asked while it still draws: a card that has been taken away does not say its name
+	let card = '';
+
 	describeTiming(() => [
-		getAction(),
+		(card ||= timing.renderer ? getCard(timing.renderer) : '', getAction()),
 		// it points down from the sun
 		systems.getSystem(MapTimeSystem)?.sunDirection?.y > 0 ? '晚上' : '白天',
 		(getEngine() as Engine)?.isBuilding ? '補地圖中' : '地圖補完',
@@ -68,5 +74,17 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 	};
 
 	FrameMeter.describe(getQuality);
-	lossRecord.describe(() => [ModeNames[Menu.mode], getAction(), getQuality()].filter(Boolean), () => timing.text());
+	lossRecord.describe(() => [ModeNames[Menu.mode], getAction(), getQuality()].filter(Boolean), () => timing.text(), () => {
+		const {frames, fps, longest, hitches, longHitches} = timing.stats();
+
+		return {
+			version: `${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`,
+			mode: ModeNames[Menu.mode],
+			quality: (getEngine() as Engine)?.quality?.label,
+			...(frames ? {fps, longestMs: longest, hitches, longHitches} : {}),
+			gpu: card || undefined,
+			errors: [startRecord.note],
+			...describeAgent(navigator.userAgent)
+		};
+	});
 }

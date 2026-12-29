@@ -1,4 +1,4 @@
-import {Box, getBox, locksRun, Pedals, PhoneButton, pickNear, slidePedal} from "./phoneControls";
+import {Box, getBox, getOwnPlace, locksRun, Pedals, PhoneButton, pickNear, slidePedal} from "./phoneControls";
 import {createDriveState, stepDrive, VehicleSpec} from "../../app/vehicles/drive";
 import {getSlideInput} from "../../app/vehicles/driveFeel";
 
@@ -6,6 +6,8 @@ const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 43
 /** What is on the screen together. Beside the gear, the dots and the view at the upper right, 48 pixels each */
 const States: Record<string, PhoneButton[]> = {
 	walking: ['stick', 'near', 'fire', 'push'],
+	// one of the dead at a shut door with a wall to climb (#810)
+	dead: ['stick', 'near', 'fire', 'push', 'leave'],
 	driving: ['left', 'right', 'leave', 'brake', 'gas']
 };
 
@@ -37,6 +39,12 @@ describe('the places of the buttons', () => {
 it('one thing at a time stands beside the trigger', () => {
 	expect(pickNear(['L', 'Q', 'E'], ['E', 'Q'])).toBe('E');
 	expect(pickNear(['L'], ['E', 'Q'])).toBe(null);
+});
+
+it('a door in reach keeps the place beside the trigger for one of the dead at a wall', () => {
+	const shown = ['fire', 'G', 'E'];
+	expect(shown.map(key => getOwnPlace(key, true))).toEqual(['fire', 'leave', null]);
+	expect(pickNear(shown.filter(key => !getOwnPlace(key, true)), ['E', 'J'])).toBe('E');
 });
 
 it('a run is kept only when the thumb went far ahead', () => {

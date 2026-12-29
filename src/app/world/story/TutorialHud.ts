@@ -1,5 +1,6 @@
 import '../../../../partmoor/buttons.js';
 import {describeTutorial, Tutorial} from "../../../lib/game/tutorial";
+import {pressed} from '~/app/playStats';
 
 // 自己寫 tutorial：caption 是定時字幕；這裡要停到做到為止、有跳過鈕、要按的那顆亮一圈
 const Style = `
@@ -19,6 +20,7 @@ export default class TutorialHud {
 	private readonly onKey = (e: KeyboardEvent): void => {
 		if (e.code === 'Enter' && !e.repeat && !this.box.hidden) {
 			e.preventDefault();
+			pressed('tutorial-skip');
 			this.onSkip();
 		}
 	};
@@ -32,7 +34,10 @@ export default class TutorialHud {
 		skip.type = 'button';
 		skip.textContent = this.isTouch ? '跳過' : '跳過（Enter）';
 		Partmoor.guardTouch([skip], {during: 'walking'});
-		Partmoor.press(skip, {up: () => this.onSkip()});
+		Partmoor.press(skip, {up: () => {
+			pressed('tutorial-skip');
+			this.onSkip();
+		}});
 		window.addEventListener('keydown', this.onKey);
 		this.box.append(this.line, skip);
 		document.head.append(this.style);

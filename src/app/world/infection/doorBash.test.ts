@@ -19,7 +19,7 @@ const create = (at: DoorHandle): {bash: DoorBash; sounds: jest.Mock} => {
 		collision: {findHandle: () => at}, personPosition: {x: 0, y: 0, z: -1}, feetHeight: 0, playDoorSound: sounds, playFight: jest.fn(), playCue: jest.fn()
 	};
 
-	return {bash: new DoorBash(controls as any, () => 0), sounds};
+	return {bash: new DoorBash({place: {controls, getHeight: () => 0}} as any), sounds};
 };
 
 const one = (z: number): ReturnType<typeof createTurned> => createTurned({x: 0, z}, 0, 0, 0, () => 0.5);
@@ -61,8 +61,8 @@ describe('the dead at a shut door (#810)', () => {
 		game.turned.push(walking, far);
 		far.goal = {x: 0, z: -40, left: 3};
 
-		expect(bash.follow(game, 1)).toEqual([]);
+		expect(bash.helped(game, 1)).toEqual([]);
 		game.turned.push(held);
-		expect(bash.follow(game, 1)).toEqual([{x: 0, z: 0, isBroken: true}]);
+		expect(bash.helped(game, 1)).toEqual([{x: 0, z: 0, isBroken: true}]);
 	});
 });

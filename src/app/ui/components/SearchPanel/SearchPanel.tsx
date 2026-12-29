@@ -69,7 +69,7 @@ const SearchPanel: React.FC = () => {
 
 	return (
 		<div className={styles.search + (isOpen ? ' ' + styles['search--open'] : '')}>
-			<button className={styles.search__button} aria-label='搜尋地點' onClick={(): void => setIsOpen(true)}><IoSearch size={22}/></button>
+			<button data-stat='search-open' className={styles.search__button} aria-label='搜尋地點' onClick={(): void => setIsOpen(true)}><IoSearch size={22}/></button>
 			<SearchBar search={searchCallback} reset={resetCallback}/>
 			{currentResults.length > 0 && <SearchResults list={currentResults} onSelect={resetCallback}/>}
 		</div>

@@ -1,6 +1,7 @@
 // The zombie list (#801): Cloudflare Pages Function on D1 (binding BOARD). The rules of a list are partmoor's
 // (_lib/partmoor-board.js, a copy of partmoor server/board.js: do not edit it here)
 import {board} from '../_lib/partmoor-board.js';
+import {guard} from '../_lib/partmoor-guard.js';
 import {BoardGame, fromScore, isNameAllowed, isPossible, MostInfected, toScore} from '../../src/lib/game/infectionScore';
 
 export const config = {
@@ -20,6 +21,11 @@ export const config = {
 };
 
 export async function onRequest({request, env}) {
+	// the day's lid on the free quota, shared by every game of the account (partmoor docs/quota.md)
+	const no = await guard(request, env.BOARD, {game: 'tiecuo', what: 'board', perMinute: 60, perDay: 5000});
+
+	if (no) return no;
+
 	if (request.method === 'POST') {
 		const body = await request.clone().json().catch(() => null);
 

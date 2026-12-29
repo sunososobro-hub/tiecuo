@@ -1,7 +1,6 @@
-// Between the home page and the game (#734): a cover with a progress bar until the street one stands in is built.
-// The bar is partmoor's `loading`, which keeps creeping while the page is busy.
+// Between the home page and the game (#734): the curtain stays until the street one stands in is built.
 
-import '../../../partmoor/loading.js';
+import {Curtain, dropCurtain} from "../ui/infection/Curtain";
 import type SystemManager from "../SystemManager";
 import type System from "../System";
 import ControlsSystem from "../systems/ControlsSystem";
@@ -22,32 +21,16 @@ interface Renderer extends System {
 	shownShare?(tile: unknown): number;
 }
 
-let cover: {loading: ReturnType<typeof Partmoor.createLoading>; element: HTMLElement; steps: any; share: number; began: number; changed: number; ready: number} = null;
-
-const hold = (e: Event): void => e.stopImmediatePropagation();
+let cover: {curtain: Curtain; share: number; began: number; changed: number; ready: number} = null;
+/** As of the last frame, for whoever asks how far the map is */
+let seen: {systemManager: SystemManager; renderer: {new(): System}} = null;
 
 function show(now: number): void {
-	const steps: any = {now: {at: 0, next: 0.08, sec: 20, msg: '準備中…'}};
-	const loading = Partmoor.createLoading({
-		title: GameName, steps, first: 'now',
-		text: {slow: '載入比較久，請再等一下…', fail: '載入出了問題，可能是連線斷了', reload: '重新整理'}, slowMs: 45000
-	});
-	const element = document.body.lastElementChild as HTMLElement;
-
-	// over the buttons of the game
-	element.style.zIndex = '950';
-	// nothing of the game is touched through the cover
-	for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel']) {
-		element.addEventListener(type, e => e.stopPropagation());
-	}
-	window.addEventListener('keydown', hold, true);
-
-	cover = {loading, element, steps, share: 0, began: now, changed: now, ready: 0};
+	cover = {curtain: dropCurtain(GameName, '準備中…'), share: 0, began: now, changed: now, ready: 0};
 }
 
 function lift(): void {
-	cover.loading.done();
-	window.removeEventListener('keydown', hold, true);
+	cover.curtain.lift();
 	cover = null;
 	Menu.isEntering = false;
 }
@@ -77,6 +60,8 @@ function look(systemManager: SystemManager, renderer: Renderer): Parameters<type
 
 /** Once in every frame */
 export function updateEntering(systemManager: SystemManager, renderer: {new(): System}): void {
+	seen = {systemManager, renderer};
+
 	if (!Menu.isEntering || Menu.open) {
 		return;
 	}
@@ -94,11 +79,7 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	if (share > cover.share) {
 		cover.share = share;
 		cover.changed = now;
-		cover.steps.now = {
-			at: share, next: Math.min(share + 0.15, 0.99), sec: 40,
-			msg: state.standing ? '蓋房子、鋪路…' : state.engine ? '走到街上…' : '準備中…'
-		};
-		cover.loading.step('now');
+		cover.curtain.step(share, Math.min(share + 0.15, 0.99), 40, state.standing ? '蓋房子、鋪路…' : state.engine ? '走到街上…' : '準備中…');
 	}
 
 	cover.ready = share >= 1 ? cover.ready || now : 0;
@@ -106,4 +87,15 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	if (cover.ready && now - cover.ready >= SettleMs || isStuck(now - cover.began, now - cover.changed, state.standing && !drawing?.isBuilding)) {
 		lift();
 	}
+}
+
+/** Whether the street around the person is all in the picture (#908) */
+export function isStreetBuilt(): boolean {
+	if (!seen) {
+		return true;
+	}
+
+	const {standing, tiles} = look(seen.systemManager, seen.systemManager.getSystem(seen.renderer) as Renderer);
+
+	return standing && tiles >= 1;
 }

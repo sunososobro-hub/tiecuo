@@ -5,6 +5,31 @@
 export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again', 'mopup'] as const;
 export type Step = typeof Steps[number];
 
+/**
+ * The buttons that are counted (#909): how many visits pressed each. functions/api/ev.js accepts these names and no
+ * others. A button says which it is with `data-stat`; what is wired by hand (a key, a finger held down) calls `pressed`.
+ * Only the name goes out. docs/stats.md says what each one is
+ */
+export const Buttons = [
+	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
+	'choose-ok', 'choose-reroll', 'choose-back', 'continue-game', 'continue-back', 'trial-yes', 'trial-cancel',
+	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
+	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
+	'frame-meter', 'copy-perf', 'perf-box-close', 'goto-go', 'goto-place', 'here-copy', 'here-street-view', 'here-link',
+	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
+	'setting-quality', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
+	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
+	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
+	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',
+	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
+	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
+	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',
+	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
+	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q',
+	'phone-view', 'phone-more', 'phone-gas', 'phone-brake'
+] as const;
+export type Button = typeof Buttons[number];
+
 export interface Counter {
 	event(name: string, label?: string, value?: number): void;
 	playing(on: boolean): void;
@@ -30,6 +55,7 @@ let frames: number = 0;
 let counted: number = 0;
 let homeAt = 0;
 let isStayTold = false;
+const told: Set<string> = new Set();
 
 export function attach(to: Counter): void {
 	counter = to;
@@ -37,7 +63,25 @@ export function attach(to: Counter): void {
 	if (typeof document !== 'undefined') {
 		document.addEventListener('visibilitychange', () => document.hidden ? leave() : isGone = false);
 		window.addEventListener('pagehide', leave);
+		// before the button's own handler: that one may stop the event or reload the page
+		window.addEventListener('click', event => {
+			const name = (event.target as Element)?.closest?.('[data-stat]')?.getAttribute('data-stat');
+
+			if (name) {
+				pressed(name);
+			}
+		}, true);
 	}
+}
+
+/** A button or its key. Told once a visit, so a day's count is the visits that pressed it; sent with whatever goes next */
+export function pressed(name: string): void {
+	if (!counter || told.has(name)) {
+		return;
+	}
+
+	told.add(name);
+	counter.event('btn', name);
 }
 
 /** Gone while waiting, for the game to load or for the street to be built (#872): without this nobody knows how long they waited */

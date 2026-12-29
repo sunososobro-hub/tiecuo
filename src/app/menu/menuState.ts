@@ -18,13 +18,13 @@ export interface Start {
 
 /** A link with a place in it, ?fly or ?menu=0 goes straight to the map as before; ?debug too, unless ?menu=1 is asked for */
 const wantsMenu = (): boolean => {
-	if (typeof location === 'undefined' || location.hash) {
+	if (typeof location === 'undefined' || location.hash && !new URLSearchParams(location.search).has('room')) {
 		return false;
 	}
 
 	const query = new URLSearchParams(location.search);
 
-	return !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
+	return query.has('room') || !query.has('fly') && query.get('menu') !== '0' && (!isDebugAddress(location.search) || query.get('menu') === '1');
 };
 
 /** Where a game of this mode begins: that of the island is taken up where it was left (#768) */

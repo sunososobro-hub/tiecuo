@@ -57,3 +57,23 @@ FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='step' GROUP BY label;
 SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='stay' GROUP BY label;
 ```
+
+## 按鈕：每顆有多少造訪按過（#909）
+
+按鈕和它的快捷鍵送 `btn` 事件，只有名稱（名單在 `src/app/playStats.ts` 的 `Buttons`，`ev.js` 不收名單外的），不記座標、輸入的字、存檔或店名地名。**同一次造訪同一顆只送一次**，所以 `n` 就是「按過的造訪數」，不是按了幾下。加按鈕：寫 `data-stat='名稱'`（按住型或快捷鍵呼叫 `pressed('名稱')`），名稱加進名單。
+
+「按過的造訪 %」，只算真人（`dev=0`，開發、`?debug`、自動操作的瀏覽器都不算）。`佔造訪` 的分母是全部造訪；遊戲裡的按鈕看 `佔進場`（分母是進到遊戲的造訪）。日期從這功能上線的隔天起（改 `'2026-12-31'`）：
+
+```sql
+WITH d AS (SELECT '2026-12-31' AS since),
+v AS (SELECT count(*) n FROM pm_visit, d WHERE game='tiecuo' AND dev=0 AND day>=since),
+i AS (SELECT sum(n) n FROM pm_event, d WHERE game='tiecuo' AND dev=0 AND name='step' AND label='in' AND day>=since)
+SELECT label 按鈕, round(100.0*sum(e.n)/(SELECT n FROM v),1) 佔造訪, round(100.0*sum(e.n)/(SELECT n FROM i),1) 佔進場
+FROM pm_event e, d WHERE e.game='tiecuo' AND e.dev=0 AND e.name='btn' AND e.day>=d.since GROUP BY label ORDER BY 2 DESC;
+```
+
+名單裡沒出現在結果的就是 0%。名稱大多照字面（`home-infect` 首頁「當殭屍」、`infect-again`「再玩一次」、`phone-gas` 油門）。要注意的：
+
+- `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（點、M、N）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
+- `act-X` 是右下角那排動作鈕裡鍵盤 X 的那顆，做什麼看當下（`act-fire` 是左鍵那顆；`act-T` 是舌頭或開關電台）。
+- 不算：走路和開車方向的鍵（WASD、空白、Q）、滑桿、拖曳、點地圖、版權出處的文字連結、`?dev`／`?debug` 才有的工具。

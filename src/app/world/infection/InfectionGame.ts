@@ -1,5 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import InfectKeys from "./InfectKeys";
+import createBiteClick from "./biteClick";
 import ZombieMoves from "./ZombieMoves";
 import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
@@ -61,6 +63,8 @@ export interface InfectionPlace {
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
 	isFemale(look: number): boolean;
+	/** The arm seen through one's own eyes strikes (#895) */
+	swing(): void;
 	/** Where a point of the map is on the screen, pixels; null behind the camera */
 	project(x: number, y: number, z: number): {x: number; y: number} | null;
 }
@@ -124,6 +128,7 @@ export default class InfectionGame {
 	private isDropping: boolean = false;
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
+	private readonly keys: InfectKeys;
 	/** The page is about to be loaded anew: nothing more is played or kept (#802) */
 	private isLeaving: boolean = false;
 	private readonly hiders: Hiders;
@@ -187,6 +192,10 @@ export default class InfectionGame {
 				this.wantsBite = true;
 			}
 		});
+		const click = createBiteClick(() => this.wantsBite = true);
+		window.addEventListener('pointerdown', e => click.down(e, !document.pointerLockElement && (e.target as HTMLElement).id === 'canvas'));
+		window.addEventListener('pointerup', e => click.up(e));
+		this.keys = new InfectKeys(this.isTouch);
 	}
 
 	private scale: number = 1;
@@ -411,6 +420,7 @@ export default class InfectionGame {
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			this.keys.hide();
 			setRadar(null);
 			this.moves.hide();
 			this.unstuck.hide();
@@ -492,6 +502,7 @@ export default class InfectionGame {
 				me.wait = BitePause;
 				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;
 				controls.pushFightFov();
+				this.place.swing();
 
 				if (turned) {
 					this.struck(turned, scale, true);
@@ -598,6 +609,12 @@ export default class InfectionGame {
 
 		const nose = this.smell(x, z);
 		const count = tally(island, game);
+		if (game.isOver) {
+			this.keys.hide();
+		} else {
+			this.keys.show();
+		}
+
 		this.hud.show(game, count, nose && {
 			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
 		}, this.result, seconds, this.isCustom);

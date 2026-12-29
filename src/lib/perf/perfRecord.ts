@@ -17,6 +17,8 @@ const Asleep = 60000;
 const SmoothFrame = 1000 / 55;
 const FewLongHitches = 0.5;
 const Mostly = 0.6;
+/** So close to its own limit a game does what it should */
+const AtLimit = 0.93;
 
 export interface PerfOptions {
 	title: string;
@@ -26,6 +28,8 @@ export interface PerfOptions {
 	stateNames?: string[];
 	/** More lines for the top: version, picture quality */
 	extra?: () => string[];
+	/** Frames a second the game does not go beyond on purpose, null without such a limit */
+	limit?: number | null;
 	now?: () => number;
 }
 
@@ -359,7 +363,11 @@ export default class PerfRecord {
 		const said: string[] = [];
 		const longPerMinute = this.total.longHitches / Math.max(1, minutes);
 
-		if (frame > SmoothFrame) {
+		const {limit} = this.options;
+
+		if (limit && fps >= limit * AtLimit) {
+			said.push(`鎖在 ${limit} 幀，有做到${gpu === null ? '' : `（一幀 ${one(frame)} ms，程式 ${one(code)}、顯卡 ${one(gpu)}，其餘在休息）`}`);
+		} else if (frame > SmoothFrame) {
 			const [slowest] = Object.entries(parts).sort((a, b) => b[1] - a[1])[0] ?? ['?'];
 			const isCard = gpu !== null && gpu > frame * Mostly;
 			const isCode = code > frame * Mostly;
@@ -409,6 +417,8 @@ export default class PerfRecord {
 		} catch (e) {
 			// the record matters more
 		}
+
+		out.push(options.limit ? `鎖幀：最多 ${options.limit} 幀` : '鎖幀：沒有');
 
 		if (!all.frames) {
 			return [...out, '還沒有資料，玩幾秒再複製。'].join('\n');

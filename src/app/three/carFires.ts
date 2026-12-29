@@ -76,6 +76,27 @@ export default function createCarFires(context: ThreeContext): ThreePart {
 		context.world.add(mesh);
 	});
 
+	// The air around the fire glows (#740): one soft round sheet for each tongue, turned to the camera
+	const glow = new THREE.MeshBasicNodeMaterial();
+	glow.transparent = true;
+	glow.depthWrite = false;
+	glow.blending = THREE.AdditiveBlending;
+	glow.fog = false;
+	glow.vertexNode = cameraProjectionMatrix.mul(foot.add(up.mul(size.y.mul(0.5)))
+		.add(vec4(positionGeometry.x, positionGeometry.y.sub(0.5), 0, 0).mul(vec4(size.y.mul(3.2), size.y.mul(3.2), 0, 0))));
+	glow.colorNode = vec3(1, 0.34, 0.08);
+	glow.opacityNode = uv().sub(0.5).length().mul(2).oneMinus().max(0).pow(2.5).mul(0.11).mul(strength);
+
+	const halo = new THREE.Mesh(geometry, glow);
+	halo.name = 'carFireGlow';
+	halo.frustumCulled = false;
+	halo.visible = false;
+	let isHaloReady = false;
+	context.warmup.prepare(halo).then(() => {
+		isHaloReady = true;
+		context.world.add(halo);
+	});
+
 	const lights: any[] = [];
 
 	for (let i = 0; i < (isPhone() ? RealLightsOnPhone : RealLights); i++) {
@@ -100,6 +121,7 @@ export default function createCarFires(context: ThreeContext): ThreePart {
 			.slice(0, Most);
 
 		mesh.position.set(x, 0, z);
+		halo.position.set(x, 0, z);
 		let count = 0;
 
 		for (const car of burning) {
@@ -144,6 +166,7 @@ export default function createCarFires(context: ThreeContext): ThreePart {
 			}
 
 			mesh.visible = isReady && night > 0 && burning.length > 0;
+			halo.visible = isHaloReady && night > 0 && burning.length > 0;
 
 			for (const light of lights) {
 				const {seed} = light.userData;

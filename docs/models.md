@@ -1,4 +1,4 @@
-# 鐵皮末日 模型對照表
+# 屍戰鬼島 模型對照表
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
@@ -61,6 +61,8 @@
 | `scooter` | 機車 | `styles/taiwan/lowpoly/vehicles/scooter.glb` |
 | `helmet` | 安全帽 | `styles/taiwan/lowpoly/handheld/helmet.glb` |
 | `cockpitCar` | 汽車駕駛座內裝 | `styles/modern/realistic/vehicles/offroad_cockpit.glb` |
+| `handsRide` | 騎車的手（第一人稱） | `styles/modern/realistic/characters/hands_glove_ride.glb` |
+| `cockpitScooter` | 機車車頭（第一人稱） | `styles/modern/realistic/vehicles/moto_cockpit.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
 | `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |

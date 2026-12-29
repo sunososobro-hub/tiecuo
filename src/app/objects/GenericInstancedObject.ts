@@ -17,6 +17,8 @@ export default class GenericInstancedObject extends InstancedObject {
 	public foliage: 0 | 1 | 2 = 0;
 	/** Small things do without a shadow in the new engine */
 	public castsShadow: boolean = true;
+	/** New engine: not drawn when its radius over its distance is less than this, whatever the picture quality */
+	public smallestSeen: number = 0;
 	/** Fewer triangles that throw the shadow in the new engine, in the place of the model itself */
 	public shadowModel: ModelSourceBuffers = null;
 

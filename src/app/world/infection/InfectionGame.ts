@@ -77,6 +77,8 @@ export default class InfectionGame {
 	private readonly map = new IslandMap(() => this.restart());
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
+	/** The page is about to be loaded anew: nothing more is played or kept (#802) */
+	private isLeaving: boolean = false;
 	private readonly hiders: Hiders;
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly moves: ZombieMoves;
@@ -103,6 +105,7 @@ export default class InfectionGame {
 
 	/** A new game from the harbour */
 	private restart(): void {
+		this.isLeaving = true;
 		this.island = null;
 		this.game = null;
 
@@ -135,7 +138,7 @@ export default class InfectionGame {
 	}
 
 	private save(): void {
-		if (!this.near || !this.last || this.game.isOver) {
+		if (this.isLeaving || !this.near || !this.last || this.game.isOver) {
 			return;
 		}
 
@@ -237,7 +240,7 @@ export default class InfectionGame {
 		const dock = getActionDock();
 		controls.setPace(Rules.playerShare);
 
-		if (!isPlaying || !controls.collision?.isLoaded(x, z)) {
+		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
 			this.moves.hide();
 			this.map.close();
@@ -264,6 +267,11 @@ export default class InfectionGame {
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 		const isRiding = Boolean(controls.ride);
+
+		// the usual line about it is among what the first version hides (#796)
+		if (controls.ride?.isStalled) {
+			this.hud.say(this.isTouch ? '泡水熄火了，按「下車」' : '泡水熄火了，按 E 下車', 0.5);
+		}
 
 		const opening = game.isOver || isRiding ? null : this.moves.update(game, world, scale);
 

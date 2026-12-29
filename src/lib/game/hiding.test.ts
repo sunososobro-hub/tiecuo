@@ -35,7 +35,9 @@ describe('hiding', () => {
 		expect(bite(game, {x: 39.5, z: 0, yaw: 0, speed: 0}, world)).toBeNull();
 
 		const me = {x: 40, z: 1};
-		expect(reachable([spot], me, 0, 1)).toBe(spot);
+		expect(reachable([spot], me, 0, world)).toBe(spot);
+		// not from the other side of a wall (#793)
+		expect(reachable([spot], me, 0, {...world, canSee: () => false})).toBeNull();
 		expect(search(hiding, spot)).toBe(hider);
 		const events: string[] = [];
 
@@ -47,6 +49,13 @@ describe('hiding', () => {
 		expect(hider.human.held).toBeUndefined();
 		expect(hider.human.mood).toBe('flee');
 		expect(search(hiding, spot)).toBeNull();
+		expect(reachable([spot], me, 0, world, hiding.searched)).toBeNull();
+	});
+
+	test('reaches a piece that hides its own middle from the front of it', () => {
+		const inPiece: InfectionWorld = {...world, canSee: (_, to) => to.z !== 0};
+
+		expect(reachable([{...spot, kind: 'wardrobe'}], {x: 40, z: 1}, 0, inPiece)).not.toBeNull();
 	});
 
 	test('never takes somebody near the player, and no more than the most', () => {

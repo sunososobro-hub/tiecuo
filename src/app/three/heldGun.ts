@@ -3,7 +3,7 @@ import {uniform} from 'three/tsl';
 import HandsSystem, {HandPart} from "~/app/systems/HandsSystem";
 import PeopleSystem from "~/app/systems/PeopleSystem";
 import {createFlash, createHandMesh} from "~/app/three/hands";
-import {HeldFiles} from "~/app/world/hands/heldWeapon";
+import {getMounts} from "~/app/world/hands/heldWeapon";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import Vec3 from "~/lib/math/Vec3";
 
@@ -74,7 +74,7 @@ export default function createHeldGun(context: ThreeContext): ThreePart {
 			}
 
 			if (parts.length > 0 && sinceShot < FlashSeconds) {
-				const [x, y, z] = HeldFiles[people.held].muzzle ?? [0, 0, 0];
+				const [x, y, z] = getMounts(people.held).muzzle ?? [0, 0, 0];
 				const at = Vec3.applyMatrix4(new Vec3(x, y, z + FlashAhead), gun.weapon);
 				// towards the camera, as the one before the eyes is
 				flash.position.set(at.x, at.y, at.z);

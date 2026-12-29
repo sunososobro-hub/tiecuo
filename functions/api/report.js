@@ -5,5 +5,5 @@ import {report} from '../../partmoor/server/report.js';
 import {cleanReport} from '../../src/lib/report/reportFields';
 
 export function onRequest({request, env}) {
-	return report(request, env.BOARD, {game: 'tiecuo', clean: cleanReport});
+	return report(request, env.BOARD, {game: 'tiecuo', clean: cleanReport, shotBytes: 150000});
 }

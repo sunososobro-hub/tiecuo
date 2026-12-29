@@ -28,6 +28,8 @@ import {
 	stepDrive, stepDriveCamera, VehicleSpec
 } from "~/app/vehicles/drive";
 import {Framing, getLaunchSpec, getSlideInput, stepFraming} from "~/app/vehicles/driveFeel";
+import {pressed} from '~/app/playStats';
+import {Drop, Falling, startFall, stepFall} from "~/lib/game/airDrop";
 
 const MouseSensitivity = 0.0025;
 const TouchSensitivity = 0.005;
@@ -77,6 +79,8 @@ const MaxWalkStep = 0.25;
 // Going straight to a place: where the camera waits for the map to load, and for how long at most (seconds)
 const LandingPitch = MathUtils.toRad(60);
 const LandingDistance = 150;
+/** How much farther down one looks at the start of a fall from the air */
+const FallPitch = MathUtils.toRad(45);
 const MaxLandingWait = 15;
 // Height and pitch after leaving the street, so that the way around can be seen
 const LeaveHeight = 60;
@@ -204,12 +208,17 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
 	private landing: {
+		/** Comes down from the air once standing (#904) */
+		isFromSky?: boolean;
 		x: number; z: number; waited: number; atHome: boolean; maxWait: number; ready: number; tries: number; isChecking?: boolean; giveUpAfter?: number;
 		/** Looks for a place to stand */
 		search?: Generator<void, {x: number; z: number} | null>;
 	} = null;
 	/** Whether the last landing somebody waited for was given up, as the ground never came */
 	public isGroundMissing: boolean = false;
+	/** Coming down from the air (#904), or null. Its height is on top of `camera.position.y` between frames */
+	private falling: Falling = null;
+	private fallShown: number = 0;
 	/** Told once when the landing is over: whether the person stands there */
 	private onLanded: (isStanding: boolean) => void = null;
 	/** Water around the landing by the raw map, for the tiles that are not loaded yet */
@@ -258,6 +267,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
 			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
+				if (this.isEnabled && this.walkState === 'walking') {
+					pressed('view');
+				}
+
 				this.toggleThirdPerson();
 			}
 		});
@@ -302,6 +315,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.endLanding(false);
 		this.stopBobbing();
 		this.endRide();
+		this.endFall();
 
 		if (this.walkState === 'walking') {
 			this.camera.near = NearPlane;
@@ -324,6 +338,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// going elsewhere before having landed: that one is over
 		this.endLanding(true);
 		this.endRide();
+		this.endFall();
 		this.boom.set(0, 0, 0);
 		this.velocity.set(0, 0, 0);
 		this.syncWithState({x, z, pitch: LandingPitch, yaw, distance: LandingDistance});
@@ -338,6 +353,32 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isGroundMissing = false;
 
 		return new Promise(resolve => this.onLanded = resolve);
+	}
+
+	/** After walkTo or walkToLink: once there is ground to stand on, comes down to it from the air (#904) */
+	public landFromSky(): void {
+		this.landing.isFromSky = !this.isMotionReduced;
+	}
+
+	private endFall(): void {
+		this.camera.position.y -= this.fallShown;
+		this.fallShown = 0;
+		this.falling = null;
+	}
+
+	/** Looks down at first and levels out; the knees give on touching the ground */
+	private updateFall(seconds: number): void {
+		const isDown = stepFall(this.falling, seconds);
+		const share = this.falling.height / Drop.height;
+		this.pitch = (this.isThirdPerson ? StandPitch : 0) + share * FallPitch;
+		this.fallShown = this.falling.height;
+		this.camera.position.y += this.fallShown;
+
+		if (isDown) {
+			this.falling = null;
+			this.eyeHeight = StandingEyeHeight - Drop.dip;
+			this.isFootfall = true;
+		}
 	}
 
 	private endLanding(isStanding: boolean): void {
@@ -831,7 +872,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		// Nowhere to stand: the player picks the spot
+		const {isFromSky} = this.landing;
 		const isStanding = this.standAt(x, z, found.value);
+
+		if (isStanding && isFromSky) {
+			this.falling = startFall();
+		}
 
 		if (!isStanding) {
 			this.walkState = 'placing';
@@ -1059,6 +1105,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			} else {
 				this.lastTap = {code: e.code, at: now};
 			}
+		}
+
+		if (e.code === 'KeyC' && this.walkState === 'walking') {
+			pressed('crouch');
 		}
 
 		this.pressedKeys.add(e.code);
@@ -1493,8 +1543,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.updateStickRing();
 
 		this.removeBoom();
-		this.camera.position.y -= this.bobOffset;
+		this.camera.position.y -= this.bobOffset + this.fallShown;
 		this.bobOffset = 0;
+		this.fallShown = 0;
+
+		// nobody walks in the air
+		if (this.falling) {
+			this.velocity.set(0, 0, 0);
+		}
 
 		if (this.walkState === 'landing') {
 			this.velocity.set(0, 0, 0);
@@ -1536,6 +1592,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.camera.position.y += this.bobOffset;
+
+		if (this.falling) {
+			this.updateFall(deltaTime);
+		}
+
 		this.addBoom(deltaTime);
 		this.finishUpdate(frameTime);
 	}

@@ -12,6 +12,7 @@ import {
 import {formatArms, formatFood, gameSupplies, getTaiwanSupplies} from "~/lib/game/supplies";
 import readPlaces from "~/lib/game/ownPlaces";
 import styles from './SurvivalDash.scss';
+import {pressed} from '~/app/playStats';
 
 /** Places are asked for this far around the player, and again after going `RefetchDistance` from there */
 const SearchRadius = 1500;
@@ -46,6 +47,7 @@ const SurvivalDash: React.FC = () => {
 		// folded to its title until touched (SurvivalDash.scss)
 		const toggle = (): void => {
 			document.body.classList.toggle('dash-open');
+			pressed('dash-fold');
 		};
 		container.current.querySelector('[data-key="title"]').addEventListener('click', toggle);
 

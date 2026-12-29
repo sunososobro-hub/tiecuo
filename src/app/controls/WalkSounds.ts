@@ -10,6 +10,7 @@ import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 import MathUtils from "~/lib/math/MathUtils";
 import {getNearestWater, getRiverVolume} from "~/lib/game/riverSound";
 import type {SoundGraph} from "./DriveSounds";
+import {pressed} from '~/app/playStats';
 
 // Footsteps and wind for the walking person. Same sounds as /street/
 
@@ -44,6 +45,7 @@ export default class WalkSounds {
 			'padding:8px 16px;border:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;';
 		// its place is in SurvivalDash.scss, clear of the panels
 		this.button.className = 'walk-mute';
+		this.button.dataset.stat = 'mute';
 		this.button.hidden = true;
 		this.button.addEventListener('click', () => {
 			this.button.blur();
@@ -56,6 +58,7 @@ export default class WalkSounds {
 			const isTyping = document.activeElement instanceof HTMLInputElement;
 
 			if (e.code === 'KeyM' && !this.button.hidden && !isTyping && !e.repeat && !e.ctrlKey && !e.metaKey) {
+				pressed('mute');
 				this.toggle();
 			}
 		});

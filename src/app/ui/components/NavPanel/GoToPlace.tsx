@@ -137,13 +137,13 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 						}
 					}}
 				/>
-				<button type='submit' disabled={isBusy}>{isGoing ? '過去中…' : isSearching ? '查詢中…' : '過去'}</button>
+				<button data-stat='goto-go' type='submit' disabled={isBusy}>{isGoing ? '過去中…' : isSearching ? '查詢中…' : '過去'}</button>
 			</div>
 			<div role='status' className={styles.goto__error}>{isGoing && isSlow ? '地圖還在載，請再等一下…' : error}</div>
 			{places.length > 0 && <div className={styles.goto__places}>
 				<small>地名資料 © OpenStreetMap</small>
 				{places.map(({id, lat, lon, name}) => (
-					<button key={id} type='button' onClick={(): void => {
+					<button data-stat='goto-place' key={id} type='button' onClick={(): void => {
 						travel(lat, lon);
 					}}>{name}</button>
 				))}

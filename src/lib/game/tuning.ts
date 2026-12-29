@@ -122,6 +122,13 @@ const Ranges = {
 		mountainSpacing: [300, 15, 5000],
 		scooterShare: [0.55, 0, 1]
 	},
+	// the tongue of the one who plays the dead (#788): how far it reaches, metres; seconds until it can be shot again; half of
+	// what counts as in front, radians
+	tongue: {
+		range: [9, 4, 15],
+		rest: [4, 1, 30],
+		half: [0.45, 0.1, 1.5]
+	},
 	light: {
 		exposure: [1, 0.5, 1.8],
 		haze: [1, 0, 5],

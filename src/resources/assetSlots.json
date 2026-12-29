@@ -216,6 +216,7 @@
 		"wounds": "base/textures/skin/wounds.webp",
 		"scared": "base/textures/skin/scared.webp",
 		"handsSkin": "styles/modern/realistic/tex/hands_human_c.jpg",
+		"handsZombieSkin": "styles/modern/realistic/tex/hands_zombie_c.jpg",
 		"furnitureIndex": "styles/modern/realistic/index.json",
 		"forestLeavesNormal": "styles/modern/realistic/nature/forest/tex/forest_n.webp",
 		"indoorWall": "base/textures/surface/plaster_1024_c.webp",

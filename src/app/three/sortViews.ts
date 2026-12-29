@@ -34,18 +34,24 @@ export interface Viewer {
 	/** How far the camera may move until this is asked again, meters, and how far things may shift in the picture for each meter they are away */
 	step: number;
 	turn: number;
+	/** Beyond so many meters some are left out, by their own turn: from there on fewer and fewer, at three times as far one in three is left. 0 for all */
+	sparseFrom?: number;
 	/** Meters of a pixel of each shadow map */
 	texels: number[];
 	/** Which shadow maps a ball may throw a shadow into, `Views` */
 	getMaps: (x: number, y: number, z: number, radius: number) => Views;
 }
 
+/** 0 to 1, from the turn of a plant, which is as good as drawn by lot */
+const getLot = (turn: number): number => Math.abs(turn * 97.13) % 1;
+const getShare = (far: number): number => Math.max(1 / 3, 1 - (far - 1) / 3);
+
 /**
  * Who sees which instances. A person in the street sees a quarter of what is around them, and each shadow map covers another part of the town:
  * so everybody gets their own instances, and what is behind the camera is there only for the shadow it throws.
  */
 export default function sortViews(instances: Float32Array, {stride, radius, reach, isStretched}: InstanceShape, viewer: Viewer): SortedInstances {
-	const {eye, planes, smallest, step, turn, texels, getMaps} = viewer;
+	const {eye, planes, smallest, step, turn, texels, getMaps, sparseFrom = 0} = viewer;
 	const {x: eyeX, y: eyeY, z: eyeZ} = eye;
 	// A small instance cannot cast into any map, so do not project it into light space at all.
 	const shadowLimits = texels.map(texel => texel * LeastShadow);
@@ -67,6 +73,11 @@ export default function sortViews(instances: Float32Array, {stride, radius, reac
 		const size = radius * scale;
 
 		if (size < distance * smallest) {
+			continue;
+		}
+
+		// the same ones every time: each has its own distance at which it comes
+		if (sparseFrom > 0 && distance > sparseFrom && getLot(instances[at + 4]) > getShare(distance / sparseFrom)) {
 			continue;
 		}
 

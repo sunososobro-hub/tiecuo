@@ -43,6 +43,7 @@ import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
 import {frame, step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
+import {gamePace, getRate, isPaced} from "./framePace";
 
 /** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
 const SystemNames: [new () => System, string][] = [
@@ -190,8 +191,27 @@ class App {
 		this.hushed = paused;
 	}
 
+	/** On a phone, how many frames a second are wanted just now (#843) */
+	private get rate(): number | null {
+		if (!isPaced) {
+			return null;
+		}
+
+		// only the new engine tells; until it does, it is still loading
+		const engine = this.systemManager.getSystem(this.renderSystem) as System & {isBuilding?: boolean};
+
+		return getRate({
+			isPhone: true, isHome: Menu.open, isPaused: Menu.paused || gameHud.isPaused, isEntering: Menu.isEntering, isBuilding: engine?.isBuilding ?? true
+		});
+	}
+
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
+
+		// Left out: the time stays where it was, and the next frame gets all of it
+		if (!gamePace.take(rafTime, this.rate)) {
+			return;
+		}
 
 		const frameStart = performance.now();
 		// a crash slows the time for a moment (#529)

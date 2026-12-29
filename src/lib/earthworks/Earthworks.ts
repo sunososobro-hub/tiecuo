@@ -2,6 +2,8 @@ import {
 	BlockCorners, CellSize, getCornerWeights, LevelCount, LevelOffsets, LevelSquares, TileCells
 } from "~/lib/earthworks/grid";
 import type {GetBump} from "~/lib/earthworks/bumps";
+import type Coast from "~/lib/earthworks/coast";
+import {CoastShare, WallBuffers, WallUnit} from "~/lib/earthworks/coast";
 
 /**
  * A line that something runs along at a height of its own: the land is brought to that height as far as the thing is
@@ -20,7 +22,7 @@ export interface Strip {
 }
 
 /** What the worker hands to the main thread, for all levels of `grid` */
-export interface EarthworksBuffers {
+export interface EarthworksBuffers extends Partial<WallBuffers> {
 	/** For each cell from one before the tile to one behind it: which block it is, or -1. x runs fastest */
 	index: Int16Array;
 	/** Meters up or down, and how much of the land is made ground (0..1): BlockCorners pairs for each block */
@@ -64,18 +66,34 @@ export default class Earthworks {
 	/** `Lie` of every square that was asked for: a town has many things lying on the same ones */
 	private lies: Uint8Array = null;
 
+	private readonly wallIndex: Int16Array = null;
+	private walls: Int16Array = null;
+
 	/**
 	 * @param getNatural height of the untouched land
 	 * @param getBump makes the banks uneven, see `bumps`
+	 * @param coast where the tile has a shore, what that makes of the land. The strips go by it
 	 */
-	public constructor(strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null) {
+	public constructor(
+		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, private readonly coast: Coast = null
+	) {
 		this.markCells(strips);
+
+		if (coast) {
+			this.markCoast(coast);
+			getNatural = (x, z): number => coast.getHeight(x, z);
+		}
 
 		if (this.blockCount > 0) {
 			this.blocks = new Float32Array(this.blockCount * BlockCorners * 2);
 
 			for (let level = 0; level < LevelCount; level++) {
 				this.fillLevel(level, strips, getNatural, getBump);
+			}
+
+			if (coast) {
+				this.wallIndex = new Int16Array(IndexSide ** 2).fill(-1);
+				this.addCoast(coast);
 			}
 		}
 	}
@@ -84,8 +102,19 @@ export default class Earthworks {
 		return this.blockCount === 0;
 	}
 
+	/** Call it last: beyond its edge a tile does not know every shore, so there the next tile has the say (`EarthworksMap`) */
 	public getBuffers(): EarthworksBuffers {
-		return {index: this.index, blocks: this.blocks};
+		this.index.forEach((block, i) => {
+			const [cellX, cellZ] = [i % IndexSide - 1, Math.floor(i / IndexSide) - 1];
+
+			if (block !== -1 && (Math.min(cellX, cellZ) < 0 || Math.max(cellX, cellZ) >= TileCells)) {
+				for (let k = 0; k < BlockCorners; k++) {
+					this.blocks[(block * BlockCorners + k) * 2 + 1] /= 2;
+				}
+			}
+		});
+
+		return {index: this.index, blocks: this.blocks, ...(this.walls && {wallIndex: this.wallIndex, walls: this.walls})};
 	}
 
 	/** Is any of the land in this cell changed */
@@ -147,6 +176,11 @@ export default class Earthworks {
 		return true;
 	}
 
+	/** Does all the water here belong to the sea, which has a height of its own */
+	public isSea(x: number, z: number): boolean {
+		return this.coast !== null && this.coast.getSea(x, z) === 1;
+	}
+
 	/** What to add to the height of the untouched land */
 	public getChange(x: number, z: number): number {
 		return this.interpolate(x, z, 0);
@@ -196,6 +230,54 @@ export default class Earthworks {
 					});
 				}
 			}
+		}
+	}
+
+	private markCoast(coast: Coast): void {
+		for (let cellZ = -1; cellZ <= TileCells; cellZ++) {
+			for (let cellX = -1; cellX <= TileCells; cellX++) {
+				const at = getIndex(cellX, cellZ);
+
+				if (this.index[at] === -1 && coast.hasCell(cellX, cellZ)) {
+					this.index[at] = this.blockCount++;
+				}
+			}
+		}
+	}
+
+	/** The strips are laid on the shore. The sea is where the map has it, whatever is built beside it */
+	private addCoast(coast: Coast): void {
+		const walls: number[][] = [];
+
+		for (let cellZ = -1; cellZ <= TileCells; cellZ++) {
+			for (let cellX = -1; cellX <= TileCells; cellX++) {
+				const block = this.getBlock(cellX, cellZ);
+
+				if (block === -1 || !coast.hasCell(cellX, cellZ)) {
+					continue;
+				}
+
+				const wall: number[] = [];
+
+				for (let level = 0; level < LevelCount; level++) {
+					coast.getLevel(cellX, cellZ, level).forEach(({change, isSea, toWall, drop}, i) => {
+						const out = (block * BlockCorners + LevelOffsets[level] + i) * 2;
+
+						this.blocks[out] = isSea ? change : this.blocks[out] + change;
+						this.blocks[out + 1] = isSea ? CoastShare : Math.max(CoastShare, this.blocks[out + 1]);
+						wall.push(...[...toWall, drop].map(v => Math.round(v * WallUnit)));
+					});
+				}
+
+				if (wall.some(v => v !== 0)) {
+					this.wallIndex[getIndex(cellX, cellZ)] = walls.length;
+					walls.push(wall);
+				}
+			}
+		}
+
+		if (walls.length > 0) {
+			this.walls = Int16Array.from(walls.flat());
 		}
 	}
 

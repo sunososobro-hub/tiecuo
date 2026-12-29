@@ -159,6 +159,26 @@ const Ranges = {
 		shadowFar: [1, 0.25, 3],
 		shadowSize: [1, 0.25, 2]
 	},
+	// the first bite of the game of the first of the dead (#860): the easy one is this far ahead and walks this slowly
+	// (metres a second), notices only one this near, needs so long to get going and then runs this slowly; the coach says
+	// 「靠近」 from this far
+	firstBite: {
+		ahead: [14, 6, 40],
+		walk: [0.5, 0, 1.5],
+		notice: [2, 0, 10],
+		startle: [1.2, 0, 5],
+		run: [2.2, 0.5, 3.5],
+		near: [8, 3, 20]
+	},
+	// the living who run out of breath (#860): after so many seconds of running one bends over for so long; over the
+	// last `fade` seconds before it they stagger down to `stagger` metres a second; `ease`: seconds from the first dash to the jog
+	winded: {
+		after: [14, 6, 40],
+		fade: [5, 1, 10],
+		bent: [3.5, 1, 15],
+		stagger: [0.9, 0.5, 3],
+		ease: [2, 0, 6]
+	},
 	// snow on Mount Fuji (#694): from this height on, and half the height of its ragged edge. Meters above the sea
 	fuji: {
 		snowLine: [2700, 0, 5000],

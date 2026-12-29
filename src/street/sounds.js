@@ -79,6 +79,9 @@ const GROUPS = {
 };
 const groupOf = bank => Object.keys(GROUPS).find(group => GROUPS[group].includes(bank));
 
+/** The river at the bank, as a share of its file: the file is some 24 dB louder than the wind's */
+const RIVER = .25;
+
 // The player's own volume knobs (#500), 0 to 1, kept on this machine
 const VOLUME_KEY = 'street.volume', MASTER = .8;      // partmoor's own level: a knob at the top is as loud as before
 const volumes = {all: 1, breath: 1, zombie: 1};
@@ -135,7 +138,7 @@ export function soundFiles() {
 		...Object.entries(RECORDED).flatMap(([folder, names]) => names.map(name => [folder, name])),
 		...Object.keys(FIGHT).map(name => ['fight', `fight_${name}`]),
 		...Object.keys(DOORS).map(name => ['doors', name]),
-		...['wind_loop', 'air_loop', 'wind_gust'].map(name => ['ambience', name])
+		...['wind_loop', 'air_loop', 'wind_gust', 'river_loop'].map(name => ['ambience', name])
 	].map(([folder, name]) => [name, {file: `base/sfx/${folder}/${name}.wav`}]));
 }
 
@@ -247,7 +250,7 @@ export function createStreetSounds(load) {
 	// a burst alone is eleven shots a second, and each may hit something
 	const sound = Partmoor.createSound({maxPerSecond: 40});
 	const mic = createMic(sound);
-	let walked = 0, wind = null, air = null, inside = null, quiet = false, gust = 4, asked = false;
+	let walked = 0, wind = null, air = null, inside = null, stream = null, streamAt = 0, quiet = false, gust = 4, asked = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
 	const turn = () => { sound.setVolume(MASTER * volumes.all); for (const group in GROUPS) sound.setGroup(group, volumes[group]); };
@@ -268,7 +271,14 @@ export function createStreetSounds(load) {
 		get graph() { return sound.out ? {context: sound.context, out: sound.out, direct: sound.direct, muffle: k => sound.muffle(k), quiet} : null; },
 		toggle() { quiet = !quiet; sound.mute(quiet); try { localStorage.setItem('street.muted', quiet ? '1' : '0'); } catch {} return quiet; },
 		/** silences the wind until the next update */
-		stop() { wind?.handle.stop(); air?.handle.stop(); wind = air = null; walked = 0; },
+		stop() { wind?.handle.stop(); air?.handle.stop(); stream?.stop(); wind = air = stream = null; streamAt = walked = 0; },
+		/** running water nearby: 0 none, 1 right beside it (lib/game/riverSound.ts). Only the recorded file, nothing is made up without it */
+		river(amount) {
+			if (!sound.on || !sound.has('river_loop')) return;
+			const volume = amount * RIVER;
+			if (!stream && volume) { stream = sound.loop('river_loop', {volume: 0}); streamAt = 0; }
+			if (stream && volume !== streamAt) { streamAt = volume; stream.set({volume}, 1); }
+		},
 		/** one of FIGHT, at the player's own hands */
 		fight(name) { if (sound.has(`fight_${name}`)) sound.play(`fight_${name}`, takeOf(name)); else if (!load) for (const [make, numbers] of FIGHT[name]) sound[make](numbers); },
 		/** one round of a burst, and what it went into: 'head', 'body' or null */

@@ -5,7 +5,7 @@
 All rights reserved. Not covered by the MIT License and not CC0.
 
 - `home-bg.jpg`：首頁主視覺（AI 生成，so 哥提供，2026-12-26 換新）
-- `tin_sign_title.webp`：《鐵皮末日》招牌
+- `tin_sign_title.webp`：《屍戰鬼島》招牌
 
 ## 線上的圖從哪來（#424）
 

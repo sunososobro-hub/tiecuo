@@ -12,6 +12,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {StripeMark} from "~/lib/tile-processing/tile3d/quayWalls";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
@@ -576,8 +577,18 @@ export default class MapMaterials {
 			);
 
 			if (isFence) {
+				const curb = picture.color.rgb.toVar();
+
+				// The curb of a quay beside a road (quayWalls.ts): yellow and black, slanted, a metre from one yellow to the next
+				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
+					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
+					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
+
+					curb.assign(mix(vec3(0.035, 0.033, 0.03), vec3(0.72, 0.47, 0.025), yellow).mul(wear));
+				});
+
 				return light({
-					color: picture.color.rgb,
+					color: curb,
 					roughness: picture.mask.x,
 					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
 				});

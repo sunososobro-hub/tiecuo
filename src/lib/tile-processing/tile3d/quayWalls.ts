@@ -14,16 +14,21 @@ const Depth = QuayTop + 0.8;
 /** One picture of concrete is so wide */
 const PictureSize = 4;
 
+/** A road runs so near: the curb is painted in yellow and black, so that nobody drives off (#905) */
+const StripeReach = 12;
+/** Added to the V of the top of such a curb. Whole pictures, so the concrete looks the same; materials.ts paints it */
+export const StripeMark = 64;
+
 type Point = [number, number];
 
 /** @param size of the tile: what lies in the next one is built there */
-export default function getQuayWalls(coast: Coast, size: number, scale: number): Tile3DHuggingGeometry | null {
+export default function getQuayWalls(coast: Coast, size: number, scale: number, roads: Point[][] = []): Tile3DHuggingGeometry | null {
 	const position: number[] = [];
 	const normal: number[] = [];
 	const uv: number[] = [];
 	const boundingBox = new AABB3D();
 
-	const addQuad = (a: Point, b: Point, heightA: number, c: Point, d: Point, heightB: number, [nx, ny, nz]: number[], along: number, height: number): void => {
+	const addQuad = (a: Point, b: Point, heightA: number, c: Point, d: Point, heightB: number, [nx, ny, nz]: number[], along: number, height: number, mark: number = 0): void => {
 		const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / scale;
 		const corners: [Point, number, number, number][] = [
 			[a, heightA, 0, 0], [b, heightA, length, 0], [c, heightB, 0, height],
@@ -33,7 +38,7 @@ export default function getQuayWalls(coast: Coast, size: number, scale: number):
 		for (const [[x, z], y, u, v] of corners) {
 			position.push(x, y * scale, z);
 			normal.push(nx, ny, nz);
-			uv.push((along + u) / PictureSize, v / PictureSize);
+			uv.push((along + u) / PictureSize, v / PictureSize + mark);
 			boundingBox.includePoint(new Vec3(x, y * scale, z));
 		}
 	};
@@ -63,7 +68,11 @@ export default function getQuayWalls(coast: Coast, size: number, scale: number):
 		const [innerA, innerB] = [inside(a), inside(b)];
 
 		addQuad(a, b, -Depth, a, b, CurbHeight, [nx, 0, nz], along, Depth + CurbHeight);
-		addQuad(a, b, CurbHeight, innerA, innerB, CurbHeight, [0, 1, 0], along, CurbWidth);
+		const [atX, atZ] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+		const mark = roads.some(road => road.some((p, i) => i > 0 && getGap(atX, atZ, road[i - 1], p) < StripeReach * scale)) ?
+			StripeMark : 0;
+
+		addQuad(a, b, CurbHeight, innerA, innerB, CurbHeight, [0, 1, 0], along, CurbWidth, mark);
 		addQuad(innerB, innerA, 0, innerB, innerA, CurbHeight, [-nx, 0, -nz], along, CurbHeight);
 		along = (along + length / scale) % PictureSize;
 	}
@@ -78,7 +87,14 @@ export default function getQuayWalls(coast: Coast, size: number, scale: number):
 	};
 }
 
-function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
+function getGap(x: number, z: number, [ax, az]: Point, [bx, bz]: Point): number {
+	const [dx, dz] = [bx - ax, bz - az];
+	const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+
+	return Math.hypot(ax + dx * t - x, az + dz * t - z);
+}
+
+export function clipToTile({a, b}: Edge, size: number): [Point, Point] | null {
 	let [from, to] = [0, 1];
 
 	for (const k of [0, 1]) {

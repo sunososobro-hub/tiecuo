@@ -10,6 +10,7 @@ import {HearRange, VoiceCall} from "~/lib/game/deadVoices";
 import MathUtils from "~/lib/math/MathUtils";
 import {getNearestWater, getRiverVolume} from "~/lib/game/riverSound";
 import type {SoundGraph} from "./DriveSounds";
+import {createAmbience, SeaRange} from "~/lib/game/ambience";
 import {pressed} from '~/app/playStats';
 
 // Footsteps and wind for the walking person. Same sounds as /street/
@@ -31,6 +32,8 @@ export default class WalkSounds {
 	private rounds: number = 0;
 	private riverWait: number = 0;
 	private riverVolume: number = 0;
+	private isBySea: boolean = false;
+	private readonly ambience = createAmbience();
 	private readonly breathing = createBreathing();
 	/** What weighs on the player besides running; null for one who breathes no more */
 	private strain: Strain = {chased: false, hurt: false, tired: false, low: false};
@@ -102,9 +105,15 @@ export default class WalkSounds {
 		this.sounds.cue(name);
 	}
 
+	private heardAt: number = 0;
+
 	/** One round of a burst; every third case is heard on the ground, all of them would be a rattle */
 	public burst(hit: 'head' | 'body' | null): void {
-		this.sounds.burst(hit);
+		// at the MG3's rate (#842) only every other shot is played: more of them would pile up on a phone
+		const now = performance.now();
+		const isHeard = now - this.heardAt > 70;
+		this.heardAt = isHeard ? now : this.heardAt;
+		this.sounds.burst(hit, isHeard);
 
 		if (this.rounds++ % 3 === 0) {
 			setTimeout(() => this.sounds.cue('casing_ring'), 550);
@@ -179,6 +188,11 @@ export default class WalkSounds {
 		this.sounds.update(deltaTime, moved < MaxStep ? moved : 0, isIndoors ? 'tile' : 'road', isIndoors, isFootfall,
 			isCrouching ? CrouchStepLoudness : 1);
 		this.updateRiver(deltaTime, x, z, isIndoors);
+		const around = !isIndoors && this.ambience(deltaTime, this.isBySea);
+
+		if (around) {
+			this.sounds.cue(around);
+		}
 
 		const speed = deltaTime > 0 && moved < MaxStep && !isRiding ? moved / deltaTime : 0;
 		const breath = this.strain && this.breathing.update(deltaTime,
@@ -202,6 +216,13 @@ export default class WalkSounds {
 					this.terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true) > SeaHeight,
 				x, z, scale
 			));
+			// the other water, low as the sea is (#781)
+			const sea = getNearestWater(
+				(px, pz) => this.collision.isWet(px, pz) &&
+					this.terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true) <= SeaHeight,
+				x, z, scale
+			);
+			this.isBySea = sea !== null && sea <= SeaRange;
 		}
 
 		this.sounds.river(isIndoors ? this.riverVolume * IndoorRiver : this.riverVolume);

@@ -1,8 +1,9 @@
 import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
+import {createOnline} from '../../../../partmoor/net/online.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
-import {getGameStorage, isDebugMode} from "../../debug";
+import {getGameStorage, isApart, isDebugMode} from "../../debug";
 
 // 自己寫 name dialog：partmoor 的 board 只管送和收，不畫畫面
 
@@ -17,11 +18,14 @@ export interface Board {
 	resume(id: string | null): void;
 }
 
-export const createZombieBoard = (): Board =>
-	createBoard({game: BoardGame}) as Board;
+// one for every list of the page: a full or silent server is remembered, and the game goes on without a list
+const online = createOnline();
 
-/** Test games and driven browsers stay off the list */
-export const isListed = (): boolean => !isDebugMode && !navigator.webdriver;
+export const createZombieBoard = (): Board =>
+	createBoard({game: BoardGame, online}) as Board;
+
+/** Test games, games of two and driven browsers stay off the list */
+export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;
 
 /** @param who whose count it is: the player's own (#868), nothing on the lines of the list */
 export const describeScore = (score: number, who: string = '你'): string => {

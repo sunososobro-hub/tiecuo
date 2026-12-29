@@ -264,6 +264,9 @@ export const BlowsToFell = {
 	},
 	get smg(): number {
 		return Tuning.game.smgBody;
+	},
+	get mg3(): number {
+		return Tuning.game.mg3Body;
 	}
 };
 export type Weapon = keyof typeof BlowsToFell;
@@ -414,7 +417,7 @@ export function strikeDead(
 	const away = Math.atan2(target.x - x, target.z - z);
 
 	// eleven a second: each one only a step back, but it gets no nearer (#712)
-	const isBurst = weapon === 'smg';
+	const isBurst = weapon === 'smg' || weapon === 'mg3';
 	const push = isBurst ? Tuning.game.hitPush : BlowPush;
 
 	target.x += Math.sin(away) * push * scale;

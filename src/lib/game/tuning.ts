@@ -78,6 +78,12 @@ const Ranges = {
 		smgBloom: [0.035, 0, 0.3],
 		smgClimb: [0.05, 0, 0.5],
 		smgSettle: [0.4, 0.05, 5],
+		// the MG3 (#842): rounds a second, on a belt, into a body that fell one, how far the muzzle climbs, seconds to change the belt
+		mg3Rate: [19, 1, 25],
+		mg3Mag: [100, 1, 250],
+		mg3Body: [3, 1, 40],
+		mg3Climb: [0.09, 0, 0.5],
+		mg3ReloadSeconds: [4.5, 0.5, 15],
 		// looking along the sights (#567): how fast it is reached (1/s); of the usual, the view's height, turning and
 		// walking; radians a round is still off
 		aimRate: [10, 1, 60],
@@ -161,14 +167,22 @@ const Ranges = {
 	},
 	// the first bite of the game of the first of the dead (#860): the easy one is this far ahead and walks this slowly
 	// (metres a second), notices only one this near, needs so long to get going and then runs this slowly; the coach says
-	// 「靠近」 from this far
+	// 「靠近」 from this far. Until the very first bite (#918) another is set out after `patience` seconds, `lost` metres away,
+	// `blind` seconds out of sight or `stall` seconds of walking without coming nearer; the teeth reach `reach` metres then,
+	// `reachHalf` radians to either side
 	firstBite: {
 		ahead: [14, 6, 40],
 		walk: [0.5, 0, 1.5],
 		notice: [2, 0, 10],
 		startle: [1.2, 0, 5],
 		run: [2.2, 0.5, 3.5],
-		near: [8, 3, 20]
+		near: [8, 3, 20],
+		patience: [20, 5, 120],
+		lost: [25, 10, 80],
+		blind: [3, 0.5, 30],
+		stall: [5, 1, 60],
+		reach: [3, 1.9, 5],
+		reachHalf: [1.6, 0.5, 3.15]
 	},
 	// the living who run out of breath (#860): after so many seconds of running one bends over for so long; over the
 	// last `fade` seconds before it they stagger down to `stagger` metres a second; `ease`: seconds from the first dash to the jog

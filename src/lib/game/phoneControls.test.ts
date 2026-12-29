@@ -3,7 +3,7 @@ import {Box, getBox, getOwnPlace, locksRun, PhoneButton, pickNear} from "./phone
 const Phones: [number, number][] = [[640, 360], [740, 360], [844, 390], [932, 430]];
 /** What is on the screen together. Beside the gear, the dots and the view at the upper right, 48 pixels each */
 const States: Record<string, PhoneButton[]> = {
-	walking: ['stick', 'near', 'fire', 'push'],
+	walking: ['stick', 'near', 'fire', 'push', 'leave'],
 	// one of the dead at a shut door with a wall to climb (#810)
 	dead: ['stick', 'near', 'fire', 'push', 'leave', 'eye', 'search', 'jump', 'leap'],
 	// the ears (#864): where there is no piece to search, they are beside the eye
@@ -58,6 +58,11 @@ it('one of the dead has the eye and the ears by their own places', () => {
 	expect(getOwnPlace('Y', false)).toBe(null);
 	// 翻找 stands where the ears would
 	expect(getOwnPlace('Y', true, true)).toBe(null);
+});
+
+it('the living change guns with a button of its own (#842)', () => {
+	expect(getOwnPlace('X', false)).toBe('leave');
+	expect(getOwnPlace('X', true)).toBe(null);
 });
 
 it('a run is kept only when the thumb went far ahead', () => {

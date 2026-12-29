@@ -17,11 +17,15 @@
 	"download": {
 		"codeKB": 1809,
 		"assetsKB": 105852,
-		"partmoorKB": 123
+		"partmoorKB": 134
 	},
 	"memory": {
 		"texturesMB": 193,
 		"geometryMB": 20.6,
 		"targetsMB": 19.5
+	},
+	"hitch": {
+		"pipelinesInFrame": 0,
+		"standKBPerFrame": 158
 	}
 }

@@ -58,7 +58,7 @@ import Householder from "../world/people/Householder";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
-import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
+import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, getReloadSeconds, startReload, stepReload} from "../../lib/game/fight";
 import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
 import {pushOff, pushTargets} from "../../lib/game/push";
 import {
@@ -78,7 +78,7 @@ import {
 } from "../../lib/game/inspect";
 import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../lib/game/autofire";
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
-import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
+import {holdOnlyGuns, nextOnlyGun, OnlyGuns} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {getFireOnly} from "../phoneChoice";
 import ThreatEdge from "../world/story/ThreatEdge";
@@ -86,6 +86,9 @@ import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
 import InfectionGame, {InfectionPlace} from "../world/infection/InfectionGame";
+import {isStreetBuilt} from "../menu/entering";
+import DuelGame from "../world/duel/DuelGame";
+import session from "../duel/session";
 import type {HuntSight} from "../world/infection/HunterEye";
 import getStance from "../world/street/stance";
 import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
@@ -124,6 +127,8 @@ const GunKickSeconds = 0.09;
 const GunStance = 0.5;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
+/** Milliseconds a frame may spend getting to know a newly loaded tile (#927) */
+const TownBuildMs = 4;
 /** The middle of the house one is in is no farther than this, metres */
 const HouseSearch = 80;
 
@@ -341,6 +346,8 @@ export default class PeopleSystem extends System {
 
 	/** Playing the first of the dead (#728); null in the other modes */
 	private infection: InfectionGame = null;
+	/** Against somebody else (#890); null in every game alone */
+	private duel: DuelGame = null;
 	private readonly streak = new RunStreak();
 	/** ?debug&clock= */
 	private askedClock: number = null;
@@ -621,12 +628,11 @@ export default class PeopleSystem extends System {
 			};
 			this.view.onDrag = (dx, dy): void => this.systemManager.getSystem(ControlsSystem).dragView(dx, dy);
 			this.view.onSwitch = (): void => {
-				if (!OnlyGun) {
-					this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
-				}
+				const held = getHeld(this.arms, this.choice);
+				this.choice = OnlyGuns ? nextOnlyGun(held, OnlyGuns) : nextHeld(this.arms, held);
 			};
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms, this.homeArms);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGuns ? {} : this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
 			this.view.onStruggle = (): void => this.struggleNow();
 			this.view.onPush = (): void => this.pushNow();
@@ -634,7 +640,7 @@ export default class PeopleSystem extends System {
 			this.view.onSearch = (): void => {
 				if (this.post) {
 					this.takeFromPost();
-				} else if (this.beside && !OnlyGun) {
+				} else if (this.beside && !OnlyGuns) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
@@ -648,18 +654,18 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
-			if (!this.saved && hasDead(Menu.mode) && getGameStorage().getItem(LessonKey) === null) {
+			if (!this.saved && hasDead(Menu.mode) && !session.round && getGameStorage().getItem(LessonKey) === null) {
 				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};
 			}
 
-			if (!this.saved && hasDead(Menu.mode) && !OnlyGun) {
+			if (!this.saved && hasDead(Menu.mode) && !OnlyGuns) {
 				armNewcomer(this.arms, this.rounds);
 				// the zombie game opens with the gun in the hand (#532)
 				this.choice = this.arms.worn_pistol && this.rounds.worn_pistol ? 'worn_pistol' : this.choice;
 			}
 
 			if (hasDead(Menu.mode)) {
-				this.choice = holdOnlyGun(this.arms, this.homeArms, this.rounds) ?? this.choice;
+				this.choice = holdOnlyGuns(this.arms, this.homeArms, this.rounds) ?? this.choice;
 			}
 
 			if (isDebugMode) {
@@ -675,7 +681,7 @@ export default class PeopleSystem extends System {
 			const tiles = this.systemManager.getSystem(TileSystem);
 			const {x, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale);
+			const settlement = new Settlement(() => tiles.tiles.values(), MathUtils.getTileSizeInMeters(16), HouseReach * scale, scale, TownBuildMs);
 			this.settlement = settlement;
 			// everybody has a home: there are no passers-by
 			const town: Town = {
@@ -687,6 +693,10 @@ export default class PeopleSystem extends System {
 				isHomesOnly: () => true
 			};
 			this.crowd = new Crowd(looks, Math.random, town);
+
+			if (session.round) {
+				this.duel = this.createDuel();
+			}
 
 			if (Menu.mode === 'infect') {
 				const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -717,7 +727,9 @@ export default class PeopleSystem extends System {
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
 					getLanes: () => this.systemManager.getSystem(StreetSystem).nearLanes,
+					isMapBuilt: isStreetBuilt,
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
+					biteRival: this.duel?.bite,
 					project: (px, py, pz): {x: number; y: number} | null => {
 						const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
 						// the scene is moved so that the camera stays near the middle
@@ -732,6 +744,25 @@ export default class PeopleSystem extends System {
 		} catch (e) {
 			console.warn('No people: the model library is not available', e);
 		}
+	}
+
+	private createDuel(): DuelGame {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		return new DuelGame({
+			controls, outbreak: this.outbreak,
+			getHeight: (x, z): number | null => heights.getHeightGlobalInterpolated(x, z, true),
+			isDead: (): boolean => isDead(this.survivor),
+			onBitten: (share): void => {
+				// how many it takes is up to the round, not to the health
+				this.grapple.body.hp = Math.max(0.05, this.grapple.body.hp - share);
+				this.grapple.calm = 0;
+				this.showGrapple();
+				controls.playFight(['bitten']);
+				controls.jolt(0.6);
+			}
+		});
 	}
 
 	/** @returns how many different people there are */
@@ -889,7 +920,7 @@ export default class PeopleSystem extends System {
 
 		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
 
-		this.outbreak.gather(around, startRecord.isLight ? Math.ceil(out / 2) : out);
+		this.outbreak.gather(around, startRecord.isLight || this.duel ? Math.ceil(out / 2) : out);
 
 		this.outbreak.update(around);
 		this.updateRunOver(x, z, step);
@@ -931,7 +962,7 @@ export default class PeopleSystem extends System {
 		}
 
 		const {scale} = ride;
-		const hits = findRunOver(this.outbreak.herd, owned.pose, owned.spec, scale);
+		const hits = findRunOver(this.outbreak.herd.filter(dead => !this.outbreak.isGuest(dead)), owned.pose, owned.spec, scale);
 
 		if (hits.length === 0) {
 			return;
@@ -1202,7 +1233,7 @@ export default class PeopleSystem extends System {
 		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).isBusy ? null :
 			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
-			isNear: true, isOnlyGun: Boolean(OnlyGun), canAim: canAimWith(this.held), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
+			isNear: true, isOnlyGun: Boolean(OnlyGuns), canAim: canAimWith(this.held), hasChoice: Boolean(OnlyGuns) || nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
 	}
@@ -1245,7 +1276,7 @@ export default class PeopleSystem extends System {
 
 	/** How far the magazine being changed has got, 0 to 1; null when there is none */
 	public get reloadShare(): number | null {
-		return this.reload ? Math.min(1, Math.max(0, 1 - this.reload.left / Tuning.game.reloadSeconds)) : null;
+		return this.reload ? Math.min(1, Math.max(0, 1 - this.reload.left / getReloadSeconds(this.reload.gun))) : null;
 	}
 
 	public get isReloading(): boolean {
@@ -1403,12 +1434,13 @@ export default class PeopleSystem extends System {
 
 		const rounds = canShoot && isGun(this.held) && !this.reload ? this.rounds[this.held] ?? 0 : 0;
 
-		for (let shots = stepTrigger(this.trigger, seconds, rounds); shots > 0; shots--) {
+		for (let shots = stepTrigger(this.trigger, seconds, rounds,
+			this.held === 'mg3' ? Tuning.game.mg3Rate : Tuning.game.smgRate); shots > 0; shots--) {
 			this.shootNow(x, z, scale);
 		}
 
 		// the view goes up with the gun and comes down again by just as much
-		const climb = getClimb(this.trigger) * getAimClimb(this.aim);
+		const climb = getClimb(this.trigger, this.held === 'mg3' ? Tuning.game.mg3Climb : Tuning.game.smgClimb) * getAimClimb(this.aim);
 		controls.liftView(climb - this.climb);
 		this.climb = climb;
 
@@ -1962,12 +1994,12 @@ export default class PeopleSystem extends System {
 			this.boarded = true;
 			this.save();
 		});
-		const stored = atHome && !OnlyGun ? findStored(this.arms, this.homeArms, this.survivor) : null;
+		const stored = atHome && !OnlyGuns ? findStored(this.arms, this.homeArms, this.survivor) : null;
 
 		this.view.showAction('Z', stored && `拿出${ArmLabels[stored]}`, () => {
 			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
 		});
-		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGuns ? {} : this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
 		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
 			held: getHeldLabel(this.held, this.rounds, this.reload !== null), stamina: this.fighter.stamina, isFighting: this.isFighting,
@@ -2045,14 +2077,14 @@ export default class PeopleSystem extends System {
 		const reach = SearchRange * scale;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		// nothing to be had there but weapons
-		this.post = OnlyGun ? null : findPost(getPlaces(), lat, lon);
+		this.post = OnlyGuns ? null : findPost(getPlaces(), lat, lon);
 		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
 		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
 			Math.hypot(Math.max(0, Math.abs(x - home.x) - home.halfX), Math.max(0, Math.abs(z - home.z) - home.halfZ)) <= reach
 		));
 		this.beside = hardware || (home ? {building: home.building} : null);
-		const found = this.beside && !OnlyGun && findArm(this.arms, this.survivor, gameSupplies, this.beside);
+		const found = this.beside && !OnlyGuns && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
 		if (this.post) {
 			this.updatePost();
@@ -2352,7 +2384,7 @@ export default class PeopleSystem extends System {
 			this.cast.playerGunPose = isArmed ? {
 				turn: heading, yaw: look, pitch: this.systemManager.getSystem(ControlsSystem).walkPitch - StandPitch,
 				raise: this.gunRaise, kick: Math.max(0, 1 - this.sinceShot / GunKickSeconds),
-				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol'
+				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol', isBelt: this.held === 'mg3'
 			} : null;
 			return;
 		}
@@ -2413,6 +2445,7 @@ export default class PeopleSystem extends System {
 		const instances: Map<GenericInstancedObject, number[]> = new Map();
 
 		if (visible) {
+			this.settlement?.startFrame();
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
 			const careful = (walker: Walker): boolean => isCareful(walker.look);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
@@ -2462,7 +2495,7 @@ export default class PeopleSystem extends System {
 
 				this.held = getHeld(this.arms, this.choice);
 
-				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine' || this.held === 'smg')) {
+				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine' || this.held === 'smg' || this.held === 'mg3')) {
 					this.systemManager.getSystem(ControlsSystem).playRifleCock();
 				}
 
@@ -2563,6 +2596,9 @@ export default class PeopleSystem extends System {
 			} else {
 				this.drawPlayer(instances, originX, originZ, scale, step);
 			}
+
+			this.duel?.update(x, z, scale, step, onFoot);
+			this.duel?.draw(this.cast, scale);
 
 			if (this.cast) {
 				this.drawKin(x, y, z, scale);

@@ -146,6 +146,15 @@ export class ActionDock {
 		}
 	}
 
+	/** Dimmed while it cannot be used yet (#908) */
+	public rest(key: string, isResting: boolean): void {
+		const button = this.actions.get(key)?.button;
+
+		if (button && (button.dataset.resting === 'true') !== isResting) {
+			button.dataset.resting = String(isResting);
+		}
+	}
+
 	/** The keys of the buttons that are there now */
 	public get shown(): string[] {
 		return [...this.actions].filter(([, action]) => action.isShown).map(([key]) => key);

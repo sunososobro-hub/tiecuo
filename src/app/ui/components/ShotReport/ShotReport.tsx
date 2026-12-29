@@ -1,5 +1,6 @@
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import '../../../../../partmoor/report.js';
+import {ShotEvent} from "../NavPanel/HudTools";
 import styles from './ShotReport.scss';
 import lossRecord from "~/app/lossRecord";
 import {askShot} from "~/app/screenshot";
@@ -8,7 +9,7 @@ import {cleanReport} from "~/lib/report/reportFields";
 /** How long the answer stays */
 const Shown = 5000;
 
-/** One press while playing sends what is on the screen and the record (#826). Nothing to type, nothing to confirm */
+/** One press in the gear's menu sends what is on the screen and the record (#826, #903). Nothing to type, nothing to confirm */
 const ShotReport: React.FC = () => {
 	const [said, setSaid] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -28,23 +29,19 @@ const ShotReport: React.FC = () => {
 		}, Shown);
 	};
 
-	return (
-		<button data-stat='shot-report'
-			type='button'
-			className={styles.shot}
-			disabled={busy}
-			title='按一下就送出目前的遊戲畫面截圖和紀錄（不含名字、存檔、位置）'
-			aria-label='截圖回報：送出目前的遊戲畫面和紀錄'
-			// a press here is not a look around or a shot
-			onPointerDown={(e): void => e.stopPropagation()}
-			onClick={(e): void => {
-				e.currentTarget.blur();
+	// asked for from the gear's menu (#903); one at a time
+	useEffect(() => {
+		const ask = (): void => {
+			if (!busy) {
 				press();
-			}}
-		>
-			{said || '截圖回報'}
-		</button>
-	);
+			}
+		};
+		window.addEventListener(ShotEvent, ask);
+
+		return () => window.removeEventListener(ShotEvent, ask);
+	}, [busy]);
+
+	return said ? <div className={styles.shot} role='status'>{said}</div> : null;
 };
 
 export default React.memo(ShotReport);

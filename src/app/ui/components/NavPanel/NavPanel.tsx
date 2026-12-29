@@ -5,6 +5,7 @@ import gameHud from "~/app/gameHud";
 import GoToPlace from "./GoToPlace";
 import FullscreenItem from "./FullscreenItem";
 import HereItem from "./HereItem";
+import HudTools from "./HudTools";
 import FrameMeter from "~/app/FrameMeter";
 import devTools from "~/app/ui/devTools";
 import Menu from "~/app/menu/menuState";
@@ -93,6 +94,7 @@ const NavPanel: React.FC<{
 						setIsOpen(false);
 						Menu.reopen();
 					}}>回主選單</button>
+					<HudTools onDone={(): void => setIsOpen(false)}/>
 					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
 					<HereItem onStreetView={(): void => {
 						gameHud.isPaused = true;

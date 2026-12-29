@@ -20,7 +20,6 @@ const icon = (path: string): string => (
 	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
 );
 const Icons = {
-	view: icon('<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>'),
 	more: icon('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>')
 };
 
@@ -32,6 +31,7 @@ const Icons = {
 export default class PhoneHudSystem extends System {
 	private readonly root = document.createElement('div');
 	private pad: DrivePad = null;
+	private more: HTMLButtonElement = null;
 	private readonly bar = document.createElement('div');
 	/** Metres driven since getting in */
 	private driven: number = 0;
@@ -49,8 +49,7 @@ export default class PhoneHudSystem extends System {
 		document.documentElement.style.setProperty('--near-width', String(NearWidth));
 
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		this.create('view', '換視角', {up: () => controls.toggleThirdPerson()});
-		this.create('more', '更多', {up: () => this.openMore(!this.isMoreOpen)});
+		this.more = this.create('more', '更多', {up: () => this.openMore(!this.isMoreOpen)});
 
 		// the pad names its parts after it has wired them: the name is read at the press
 		const press: typeof Partmoor.press = (element, on) => Partmoor.press(element, {...on, down: at => {
@@ -115,7 +114,7 @@ export default class PhoneHudSystem extends System {
 		// not `click`: phones send none for a second finger
 		Partmoor.press(button, {down: () => {
 			// the same action as the key V: the same name
-			pressed(name === 'view' ? 'view' : 'phone-' + name);
+			pressed('phone-' + name);
 			on.down?.();
 		}, up: () => on.up?.()});
 		this.root.append(button);
@@ -175,17 +174,26 @@ export default class PhoneHudSystem extends System {
 		// a door and something to search: neither is put away (#815)
 		const isSearching = isDead && near === 'E' && dock.shown.includes('J');
 
+		let hasMore = false;
+
 		for (const key of dock.shown) {
 			const own = (ride && key === 'X' ? null : getOwnPlace(key, isDead, isSearching)) ?? (isSearching && key === 'J' ? 'search' : null);
-			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
+			const place = own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more');
+			hasMore ||= place === 'more';
+			dock.place(key, place,
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
+		}
+
+		if (this.more.hidden === hasMore) {
+			this.more.hidden = !hasMore;
+			this.openMore(false);
 		}
 	}
 
 	private showBar(isStalled: boolean): void {
 		const far = this.driven < 1000 ? `${Math.round(this.driven)} m` : `${(this.driven / 1000).toFixed(1)} km`;
-		const html = `<b>${Math.round(Math.abs(this.speed) * 3.6)}</b><small>km/h</small><span>里程 ${far}</span>` +
-			(isStalled ? '<em>泡水熄火</em>' : '<span>車況正常</span>');
+		const html = `<b>${Math.round(Math.abs(this.speed) * 3.6)}</b><small>km/h</small><span>${far}</span>` +
+			(isStalled ? '<em>泡水熄火</em>' : '');
 
 		if (this.bar.innerHTML !== html) {
 			this.bar.innerHTML = html;

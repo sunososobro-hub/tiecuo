@@ -69,7 +69,7 @@ export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), wai
 export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
 
 /** How far in front of the middle of the piece one stands after being pulled out, metres */
-const Out: Record<SpotKind, number> = {bed: 1.5, wardrobe: 1.0, table: 1.1};
+export const Out: Record<SpotKind, number> = {bed: 1.5, wardrobe: 1.0, table: 1.1};
 
 const distance = (a: {x: number; z: number}, b: {x: number; z: number}): number => Math.hypot(a.x - b.x, a.z - b.z);
 

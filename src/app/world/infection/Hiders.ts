@@ -2,11 +2,11 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, Out, reachable, search, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
 import {createScreams, Cry} from "../../../lib/game/screams";
 
 /** How far the feet of one under a bed stick out beyond its foot, metres from the middle of the bed */
-const FeetOut = 1.2;
+const FeetOut = 1.45;
 /** How often the furniture is looked through, seconds */
 const LookEvery = 0.5;
 
@@ -107,8 +107,10 @@ export default class Hiders {
 
 	/** The fright of finding somebody: the view swings on to them, and they scream */
 	private startle({human, spot}: Hider, me: {x: number; z: number; yaw: number}, scale: number): void {
-		const turn = Math.atan2(spot.z - me.z, spot.x - me.x) - me.yaw;
-		this.controls.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.7, 0);
+		// where they end up, in front of the piece
+		const x = spot.x + Math.sin(spot.heading) * Out[spot.kind] * scale, z = spot.z + Math.cos(spot.heading) * Out[spot.kind] * scale;
+		const turn = Math.atan2(z - me.z, x - me.x) - me.yaw;
+		this.controls.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)), 0);
 		this.controls.jolt(1);
 		this.cry('found', human, scale);
 		this.say('找到一個！', 2);

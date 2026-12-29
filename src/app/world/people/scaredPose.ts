@@ -30,8 +30,8 @@ function armsUp(clip: Clip, name: string): Clip {
 		...clip, name,
 		turn: {
 			...clip.turn,
-			'UpperArm.L': still(clip, -1.35, -0.25), 'Forearm.L': still(clip, -1.5, -0.35),
-			'UpperArm.R': still(clip, -1.15, 0.25), 'Forearm.R': still(clip, -1.7, 0.35)
+			'UpperArm.L': still(clip, -1.55, 0.3), 'Forearm.L': still(clip, -1.6, 0.55),
+			'UpperArm.R': still(clip, -1.35, -0.3), 'Forearm.R': still(clip, -1.8, -0.55)
 		}
 	};
 }

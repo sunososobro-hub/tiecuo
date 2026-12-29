@@ -38,6 +38,8 @@ const once = await begun(1e4);
 assert.equal((await send(once, 1, 100, 600)).rank, 1);
 assert.equal((await send(once, 1, 200, 600)).status, 409, 'sent twice');
 assert.equal((await send(await begun(1e4), 2, 100, 500)).rank, 1, 'same number, shorter time first');
+// who came first is told apart by the millisecond: two sent within one share the place
+await new Promise(done => setTimeout(done, 5));
 assert.equal((await send(await begun(1e4), 3, 100, 500)).rank, 2, 'a tie: the earlier one stays ahead');
 // taken up again days later
 const saved = await begun(3 * 86400);

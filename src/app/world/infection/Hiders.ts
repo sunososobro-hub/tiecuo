@@ -76,7 +76,7 @@ export default class Hiders {
 			slipAway(this.hiding, game, this.spots, me, world, seconds);
 		}
 
-		const spot = isHunting ? reachable(this.spots, me, feet, scale) : null;
+		const spot = isHunting ? reachable(this.spots, me, feet, world, this.hiding.searched) : null;
 		getActionDock().show('J', spot ? '翻找' : null, () => {
 			this.wantsSearch = true;
 		});

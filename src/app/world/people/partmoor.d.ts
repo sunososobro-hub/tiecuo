@@ -317,6 +317,9 @@ declare const Partmoor: {
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
+	createLoading(options: {
+		title: string; steps: object; first: string; text: {slow: string; fail: string; reload: string}; slowMs: number;
+	}): {step(name: string): void; done(): void};
 	readMotions(file: ArrayBuffer): Record<string, PartmoorMotionClip>;
 	createMotion(options: {
 		motions: Record<string, PartmoorMotionClip>;

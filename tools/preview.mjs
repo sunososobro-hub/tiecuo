@@ -152,8 +152,8 @@ if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
  await p.goto(`http://127.0.0.1:${s.address().port}/${query.replace(/fly&?/,'')}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
  await button(mode);
- if(mode==='打殭屍'){await p.getByText('左右拖曳可以轉著看').waitFor({timeout:300000});await button('就穿這樣');if(await p.getByRole('dialog').count())await button(/換掉/)}
- await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));
+ if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
+ await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));
  // PLAY='code of a file': what is done in the game, with p, shot and out
  if(process.env.PLAY)await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','shot','out',fs.readFileSync(process.env.PLAY,'utf8')))(p,shot,out);
  console.log('map requests',tiles,'kept',await p.evaluate(()=>localStorage.getItem('survival')?.slice(0,120)));await b.close();s.close();process.exit(0)}

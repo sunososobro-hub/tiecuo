@@ -42,6 +42,9 @@ export function rollPlayer(random: () => number = Math.random): Who {
 	return {seed: 499, sex: 'male', age: 'young', county: '台北市', gear: {helmet: pick('helmet'), coat: pick('coat'), boots: pick('boots')}};
 }
 
+/** Nobody is chosen (#734): the game begins with this one */
+export const defaultPlayer = (): Who => rollPlayer(() => 0);
+
 export interface Life {
 	name: string;
 	years: number;

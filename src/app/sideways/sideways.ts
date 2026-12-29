@@ -1,4 +1,6 @@
-import {goSideways} from "~/lib/game/sideways";
+import {
+	canFullscreen, goSideways, isFullscreenMissing, isTapToEnter, leaveFullscreen
+} from "~/lib/game/sideways";
 import {IsPhone, isTurned} from "./turn";
 import styles from './sideways.scss';
 
@@ -9,15 +11,55 @@ const HintTime = 1900;
 class Sideways {
 	public readonly isPhone: boolean = IsPhone;
 
+	/** The player left the full screen by its button: not pulled back before the page is loaded anew */
+	private hasLeft: boolean = false;
+
 	public constructor() {
 		if (isTurned()) {
 			Sideways.showHint();
 		}
+
+		// pointerup: the browser counts a finger as a tap when it is lifted, not when it lands
+		window.addEventListener('pointerup', e => {
+			const isLink = Boolean((e.target as Element).closest?.('a'));
+
+			if (isTapToEnter(document, {
+				isPhone: this.isPhone, isInstalled: this.isInstalled(), hasLeft: this.hasLeft, isLink
+			})) {
+				this.start();
+			}
+		}, true);
+	}
+
+	/** Opened from the phone's home screen it has no address bar to begin with. In the full screen this is true too */
+	public isInstalled(): boolean {
+		return window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	}
+
+	/** Whether the button into the full screen is shown */
+	public isMissing(): boolean {
+		return isFullscreenMissing(document, this.isPhone, this.isInstalled());
+	}
+
+	/** A phone whose browser has no full screen for pages (Safari on an iPhone), and still shows its bar */
+	public isRefused(): boolean {
+		return this.isPhone && !canFullscreen(document) && !this.isInstalled();
+	}
+
+	/** By a button that says full screen */
+	public enter(): void {
+		this.hasLeft = false;
+		this.start();
+	}
+
+	public leave(): void {
+		this.hasLeft = true;
+		leaveFullscreen(document);
 	}
 
 	/** During the tap that starts the game. Tablets and computers are left as they are */
 	public start(): void {
-		if (this.isPhone) {
+		if (this.isPhone && !this.hasLeft) {
 			goSideways(document, window.screen as Parameters<typeof goSideways>[1]);
 		}
 	}

@@ -7,6 +7,8 @@ import Unstuck from "./Unstuck";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
+import InfectBoard from "./InfectBoard";
+import {toScore} from "../../../lib/game/infectionScore";
 import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
 import type {default as Cast, Saddle} from "../people/Cast";
@@ -18,9 +20,9 @@ import {
 	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
-	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, readHunt, restoreIsland, stepIsland
+	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, stepIsland
 } from "../../../lib/game/island";
-import {playInfectNext} from "../../menu/menuState";
+import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
 import {HideBodyDistance} from "../../controls/thirdPerson";
@@ -84,6 +86,8 @@ export default class InfectionGame {
 	private readonly moves: ZombieMoves;
 	private readonly doors: DoorBash;
 	private readonly unstuck: Unstuck;
+	private readonly board = new InfectBoard();
+	/** Waiting on the list before the page is left for a new game */
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
 	}};
@@ -100,6 +104,16 @@ export default class InfectionGame {
 		window.addEventListener('pagehide', () => this.save());
 		document.addEventListener('visibilitychange', () => document.hidden && this.save());
 
+		// back to the home page in the middle of a game (#801): what has been done so far goes on the list
+		let wasPaused = false;
+		Menu.listen(() => {
+			if (Menu.paused && !wasPaused && this.game && !this.game.isOver && !this.isLeaving) {
+				this.board.submit(this.score(), true);
+			}
+
+			wasPaused = Menu.paused;
+		});
+
 		window.addEventListener('mousedown', e => {
 			if (e.button === 0 && document.pointerLockElement) {
 				this.wantsBite = true;
@@ -107,9 +121,23 @@ export default class InfectionGame {
 		});
 	}
 
+	private score(): number {
+		return toScore(People - countLive(this.island) - this.game.humans.length, this.game.time);
+	}
+
 	/** A new game from the harbour */
-	private restart(): void {
+	private async restart(): Promise<void> {
+		if (this.isLeaving) {
+			return;
+		}
+
 		this.isLeaving = true;
+
+		if (this.game && !this.game.isOver) {
+			this.map.close();
+			await this.board.submit(this.score(), false);
+		}
+
 		this.island = null;
 		this.game = null;
 
@@ -132,6 +160,7 @@ export default class InfectionGame {
 			console.warn('No kept game', e);
 		}
 
+		this.board.begin(Boolean(saved));
 		this.island = saved ? restoreIsland(saved) : createIsland();
 		this.game = createInfection({x, z});
 		this.near = new Near(this.game, this.island, this.looks);
@@ -163,6 +192,7 @@ export default class InfectionGame {
 	private end(): void {
 		this.game.isOver = true;
 		this.result = {best: this.island.time, isNew: false};
+		this.board.submit(this.score(), false);
 
 		try {
 			const storage = getGameStorage();

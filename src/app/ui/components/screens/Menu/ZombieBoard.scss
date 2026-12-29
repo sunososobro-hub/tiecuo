@@ -1,0 +1,50 @@
+// under VenGame, on the side of the picture
+.board {
+	position: absolute;
+	top: calc(62px + env(safe-area-inset-top));
+	right: calc(10px + env(safe-area-inset-right));
+	max-height: calc(100% - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+	width: clamp(200px, 30vw, 290px);
+	box-sizing: border-box;
+	overflow-y: auto;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: rgba(16, 14, 11, 0.74);
+	color: #f3ead8;
+	font: 600 14px/1.4 system-ui, sans-serif;
+
+	h3 {
+		margin: 0 0 4px;
+		font-size: 15px;
+		color: #ff6a55;
+	}
+
+	p, ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		column-gap: 8px;
+		padding: 2px 0;
+		border-top: 1px solid rgba(243, 234, 216, 0.16);
+	}
+
+	small {
+		margin-left: auto;
+		font-size: 12px;
+		opacity: 0.85;
+	}
+}
+
+@media (orientation: portrait) {
+	.board {
+		top: 24vh;
+		max-height: 30vh;
+		width: min(220px, 54vw);
+	}
+}

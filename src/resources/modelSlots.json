@@ -180,6 +180,8 @@
 		"bank_boulder": "styles/modern/realistic/nature/bank/bank_boulder.glb",
 		"bank_slab": "styles/modern/realistic/nature/bank/bank_slab.glb",
 		"bank_shard": "styles/modern/realistic/nature/bank/bank_shard.glb",
+		"bank_face_a": "styles/modern/realistic/nature/bank/bank_face_a.glb",
+		"bank_face_b": "styles/modern/realistic/nature/bank/bank_face_b.glb",
 		"shrub_wild": "styles/modern/realistic/nature/forest/shrub_wild.glb",
 		"weed_flower": "styles/modern/realistic/nature/forest/weed_flower.glb",
 		"fern_clump": "styles/modern/realistic/nature/forest/fern_clump.glb",
@@ -261,7 +263,9 @@
 		"bank_sweep": "styles/modern/realistic/nature/bank/bank_sweep.glb",
 		"bank_boulder": "styles/modern/realistic/nature/bank/bank_boulder.glb",
 		"bank_slab": "styles/modern/realistic/nature/bank/bank_slab.glb",
-		"bank_shard": "styles/modern/realistic/nature/bank/bank_shard.glb"
+		"bank_shard": "styles/modern/realistic/nature/bank/bank_shard.glb",
+		"bank_face_a": "styles/modern/realistic/nature/bank/bank_face_a.glb",
+		"bank_face_b": "styles/modern/realistic/nature/bank/bank_face_b.glb"
 	},
 	"notWired": [
 		"scooter_fallen",

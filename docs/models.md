@@ -242,6 +242,8 @@
 | `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
 | `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
 | `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
+| `bank_face_a` | 貼坡岩壁 | `styles/modern/realistic/nature/bank/bank_face_a.glb` |
+| `bank_face_b` | 貼坡岩壁（鏡像） | `styles/modern/realistic/nature/bank/bank_face_b.glb` |
 | `shrub_wild` | 野生灌木 | `styles/modern/realistic/nature/forest/shrub_wild.glb` |
 | `weed_flower` | 野花雜草 | `styles/modern/realistic/nature/forest/weed_flower.glb` |
 | `fern_clump` | 蕨叢 | `styles/modern/realistic/nature/forest/fern_clump.glb` |
@@ -338,6 +340,8 @@
 | `bank_boulder` | 半埋大石 | `styles/modern/realistic/nature/bank/bank_boulder.glb` |
 | `bank_slab` | 半埋石板 | `styles/modern/realistic/nature/bank/bank_slab.glb` |
 | `bank_shard` | 碎石 | `styles/modern/realistic/nature/bank/bank_shard.glb` |
+| `bank_face_a` | 貼坡岩壁 | `styles/modern/realistic/nature/bank/bank_face_a.glb` |
+| `bank_face_b` | 貼坡岩壁（鏡像） | `styles/modern/realistic/nature/bank/bank_face_b.glb` |
 
 ## 貼圖、介面圖、字型（#467）
 

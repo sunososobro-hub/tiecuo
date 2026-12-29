@@ -20,6 +20,8 @@ export default {
 	/** What covers the slopes beside roads (three/bank.ts), by its names in partmoor's `bankRules`. All but shrubs, ferns and silvergrass lie in bank/ */
 	bank: {
 		plants: ['bank_grass_a', 'bank_grass_b', 'bank_grass_c', 'bank_sweep', 'shrub_wild', 'fern_clump', 'weed_flower', 'silvergrass'],
-		stones: ['bank_boulder', 'bank_slab', 'bank_shard']
+		stones: ['bank_boulder', 'bank_slab', 'bank_shard'],
+		/** Rock that lies on the slope like a cloth, where it is too steep for the others (three/bankFaces.ts) */
+		faces: ['bank_face_a', 'bank_face_b']
 	}
 };

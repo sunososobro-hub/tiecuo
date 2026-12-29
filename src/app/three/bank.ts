@@ -3,6 +3,7 @@ import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import plants from "~/app/objects/models/plantList";
+import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
@@ -18,8 +19,13 @@ const LandReach = 260;
 /** A shadow map this wide shows no blade of grass. Meters */
 const WidestShadow = 260;
 const RetryAfter = 20000;
+/** What is known of the foot of the rocks is worked out again after so long. Milliseconds */
+const KeepFor = 1500;
 
-/** The slopes beside roads (#297): long grass over the kerb, shrubs and stones that lie half in the earth. Three draw calls */
+/**
+ * The slopes beside roads (#297): long grass over the kerb, shrubs and stones that lie half in the earth; bare rock where it is
+ * too steep for them. Four draw calls
+ */
 export default function createBank(context: ThreeContext): ThreePart {
 	const {scene, pivot, sun, quality, warmup, work, heights} = context;
 	const {TileSize} = Config;
@@ -38,6 +44,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 		return false;
 	});
+	const faces = new BankFaces(land, height);
 	const groves: AroundForest[] = [];
 	const rules = ForestParts.bankRules({
 		seed: 297,
@@ -47,7 +54,8 @@ export default function createBank(context: ThreeContext): ThreePart {
 		height,
 		cover: (x, z) => isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z),
 		edge: (x, z) => land.getRoadDistance(x, z),
-		dry: (_x, _z, y) => growth.getDryness(y)
+		dry: (_x, _z, y) => growth.getDryness(y),
+		stony: (x, z) => faces.getStones(x, z)
 	});
 
 	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>): Promise<void> => {
@@ -103,6 +111,17 @@ export default function createBank(context: ThreeContext): ThreePart {
 		solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]
 	});
 
+	const getLandState = (x0: number, z0: number, x1: number, z1: number): string | false =>
+		land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now());
+
+	tryToAdd(plants.bank.faces, {big: (...square) => faces.grow(...square), under: () => []}, {
+		solid: true, sway: 0, levels: reach(36, 90, 230), underLevels: [1, 2, 3], most: [9000],
+		// Level land need not be measured to know that there is no rock on it
+		ready: (x0: number, z0: number, x1: number, z1: number) => heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
+			(faces.hasSteepLand(x0, z0, x1, z1) ? getLandState(x0, z0, x1, z1) : 'level')
+	});
+	let forgotten = 0;
+
 	/** The land of the tiles around the camera, one after the other in spare time */
 	const updateLand = (): void => {
 		const {x, z} = context.camera.position;
@@ -139,6 +158,12 @@ export default function createBank(context: ThreeContext): ThreePart {
 		},
 		update: (deltaTime): void => {
 			updateLand();
+
+			if (performance.now() - forgotten > KeepFor) {
+				forgotten = performance.now();
+				faces.forget();
+			}
+
 			growth.setPattern(pivot, context.view.patternOffset.value);
 
 			for (const grove of groves) {

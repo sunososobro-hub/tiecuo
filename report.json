@@ -1,0 +1,225 @@
+{
+	"street-own": {
+		"own": 88,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"[.WebGL-0x3afc064b6000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): Running out of reserved outsideRenderPass queueSerial. ending renderPass now.",
+			"[.WebGL-0x3afc064b6000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): Running out of reserved outsideRenderPass queueSerial. ending renderPass now. (this message will no longer repeat)",
+			"Couldn't sample height",
+			"Our own map is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562",
+			"Our own heights are not available, using Terrain Tiles Error: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:863578"
+		],
+		"seconds": 184
+	},
+	"street-original": {
+		"own": 0,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"Failed to load resource: net::ERR_FAILED",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246704\n    at u (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246894)\n    at p (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246967)\n    at m (http://loc",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"Our own heights are not available, using Terrain Tiles TypeError: Failed to fetch\n    at FetchSource.<anonymous> (http://localhost:44555/js/index.997bb89de1f04d894778.js:2:24764)\n    at Generator.next (<anonymous>)\n    at http://localhost:44555/js/index.997bb89de1f04d894778.js:2:18570\n    at new Pro",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:49909\n    at Jt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50103)\n    at Kt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50180)\n    at te (http://loc",
+			"Error: Failed to fetch tile: 16/54821/28081\n    at re.fetchTile (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52456)\n    at async re.getCollection (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52131)"
+		],
+		"seconds": 167
+	},
+	"air-own": {
+		"own": 85,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"Couldn't sample height",
+			"Our own map is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562",
+			"No shops for this part of the map Error: 連不上\n    at k (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:181275)",
+			"Our own heights are not available, using Terrain Tiles Error: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:863578"
+		],
+		"seconds": 128
+	},
+	"air-original": {
+		"own": 0,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"Failed to load resource: net::ERR_FAILED",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246704\n    at u (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246894)\n    at p (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246967)\n    at m (http://loc",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"Our own heights are not available, using Terrain Tiles TypeError: Failed to fetch\n    at FetchSource.<anonymous> (http://localhost:44555/js/index.997bb89de1f04d894778.js:2:24764)\n    at Generator.next (<anonymous>)\n    at http://localhost:44555/js/index.997bb89de1f04d894778.js:2:18570\n    at new Pro",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:49909\n    at Jt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50103)\n    at Kt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50180)\n    at te (http://loc",
+			"Error: Failed to fetch tile: 16/54821/28082\n    at re.fetchTile (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52456)\n    at async re.getCollection (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52131)"
+		],
+		"seconds": 144
+	},
+	"town-own": {
+		"own": 158,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"Our own map is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562",
+			"AbortError: The user aborted a request.",
+			"Our own heights are not available, using Terrain Tiles Error: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:863578"
+		],
+		"seconds": 151
+	},
+	"town-original": {
+		"own": 0,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"Failed to load resource: net::ERR_FAILED",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246704\n    at u (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246894)\n    at p (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246967)\n    at m (http://loc",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"Our own heights are not available, using Terrain Tiles TypeError: Failed to fetch\n    at FetchSource.<anonymous> (http://localhost:44555/js/index.997bb89de1f04d894778.js:2:24764)\n    at Generator.next (<anonymous>)\n    at http://localhost:44555/js/index.997bb89de1f04d894778.js:2:18570\n    at new Pro",
+			"Our own map is not available TypeError: Failed to fetch\n    at http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:49909\n    at Jt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50103)\n    at Kt (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:50180)\n    at te (http://loc",
+			"Error: Failed to fetch tile: 16/54820/28083\n    at re.fetchTile (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52456)\n    at async re.getCollection (http://localhost:44555/js/index.17b1c3abc045a3db76d6.js:1:52131)"
+		],
+		"seconds": 135
+	},
+	"fuji-south-own": {
+		"own": 104,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"No shops for this part of the map Error: 連不上\n    at k (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:181275)",
+			"The map around Mount Fuji is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562"
+		],
+		"seconds": 166
+	},
+	"fuji-near-own": {
+		"own": 83,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"The map around Mount Fuji is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562"
+		],
+		"seconds": 159
+	},
+	"fuji-near-north-own": {
+		"own": 91,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+			"No shops for this part of the map Error: 連不上\n    at k (http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:181275)",
+			"AbortError: The user aborted a request.",
+			"The map around Mount Fuji is not available c: Timeout\n    at http://localhost:44555/js/index.1f4806093dc5d07fa4d6.js:1:246562"
+		],
+		"seconds": 176
+	},
+	"fuji-town-own": {
+		"own": 100,
+		"original": 0,
+		"originalTiles": [],
+		"failed": [
+			"404 http://localhost:44555/api/ev",
+			"404 http://localhost:44555/api/ev",
+			"404 https://cdn.jsdelivr.net/combine/gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/share.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/report.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/loading.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/titlesign.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sound.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/screen.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/buttons.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/budget.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/quality.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/warmup.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sendless.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/keepshaders.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/pictures.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/forest.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ground.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/grass.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/outdoor.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/dash.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/drive.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/motion.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/actors.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/ragdoll.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/people.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/stills.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/wear.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/random.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/sit.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/engine.js,gh/sunososobro-hub/partmoor@4ceb75dfb4962d2b51e7411e5ab3a00f109f315a/dist/bodylight.js",
+			"404 http://localhost:44555/api/ev"
+		],
+		"errors": [
+			"Failed to load resource: the server responded with a status of 404 (Not Found)",
+			"Failed to load resource: the server responded with a status of 404 ()",
+			"Partmoor online unavailable; using bundled copy Error: partmoor: release unavailable\n    at i (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:189815)\n    at async u (http://localhost:44555/js/index.4bb0a8939d1619945567.js:1:190028)\n    at async l (http://localhost:44555/js/index.4bb0a8939",
+			"No available adapters.",
+			"THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend."
+		],
+		"seconds": 188
+	}
+}

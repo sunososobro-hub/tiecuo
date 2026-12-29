@@ -3,6 +3,21 @@
 改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `main` 自動上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
 讀不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建的預設值（`src/lib/game/tuning.ts`）。改內建預設值時，`config.json` 那邊要一起改。
 
+## 當殭屍的追殺 `tuning.chase`
+
+| 名字 | 做什麼 | 預設 | 範圍 |
+|---|---|---|---|
+| `pounceSeconds` | 看到前方活人時自動爆衝幾秒 | 3 | 0～10 |
+| `pounceRest` | 爆衝完冷卻幾秒 | 8 | 0～60 |
+| `pounceSpeed` | 爆衝速度，公尺/秒（活人逃跑 4.7） | 6 | 4～8 |
+| `pounceFrom` | 近於這麼多公尺不爆衝 | 3 | 0～10 |
+| `pounceReach` | 多遠內的活人會引發爆衝，公尺 | 18 | 5～40 |
+| `pounceHalf` | 正前方左右幾弧度算「前面」 | 0.5 | 0.1～1.5 |
+| `flankShare` | 同伴裡繞到前面堵的佔幾成 | 0.4 | 0～1 |
+| `flankAhead` | 堵在逃的人前方幾公尺 | 9 | 0～30 |
+| `flankFrom` | 近於這麼多公尺就直接撲，不繞 | 4 | 0～20 |
+| `flankSpeed` | 繞前時的速度，公尺/秒 | 5.5 | 2～7 |
+
 ## 遊戲數值 `tuning.game`
 
 | 名字 | 做什麼 | 預設 | 範圍 |

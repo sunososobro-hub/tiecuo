@@ -1,4 +1,5 @@
 import Menu from './menuState';
+import {hasDead, StartPlaces} from '../../lib/game/mode';
 
 test('back to the home page stands the game still, going on takes it up again (#560)', () => {
 	Menu.close({});
@@ -12,4 +13,23 @@ test('back to the home page stands the game still, going on takes it up again (#
 	Menu.back();
 	expect(Menu.paused).toBe(false);
 	expect(Menu.takeStart()).toBeNull();
+});
+
+test('the first of the dead begins where the zombie game does, wherever that is moved to (#728)', () => {
+	expect(StartPlaces.infect).toBe(StartPlaces.zombie);
+	expect(hasDead('infect')).toBe(false);
+});
+
+test('chosen in the middle of another game it begins after a fresh load (#728)', () => {
+	const kept = new Map([['tiecuo-again', 'infect']]);
+	Object.assign(globalThis, {sessionStorage: {getItem: (key: string) => kept.get(key) ?? null, removeItem: (key: string) => kept.delete(key)}});
+	jest.isolateModules(() => {
+		const {default: again} = require('./menuState');
+
+		expect(again.mode).toBe('infect');
+		expect(again.open).toBe(false);
+		expect(again.takeStart().place).toEqual(StartPlaces.zombie);
+	});
+	expect(kept.size).toBe(0);
+	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
 });

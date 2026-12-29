@@ -1,7 +1,7 @@
 {
 	"street": {
 		"draws": 279,
-		"triangles": 1860969,
+		"triangles": 1857514,
 		"programs": 57
 	},
 	"air": {
@@ -11,12 +11,12 @@
 	},
 	"far": {
 		"draws": 74,
-		"triangles": 825672,
+		"triangles": 825680,
 		"programs": 36
 	},
 	"download": {
-		"codeKB": 1804,
+		"codeKB": 1809,
 		"assetsKB": 105852,
-		"partmoorKB": 122
+		"partmoorKB": 123
 	}
 }

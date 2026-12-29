@@ -4,7 +4,8 @@ set -euo pipefail
 R=repos/sunososobro-hub/tin-apocalypse
 SWITCH=495 NOTE=551 MAX=4 STALE=1500   # 同時最多 4 個工人；25 分鐘沒動靜算卡住
 issues=$(for p in 1 2 3; do gh api "$R/issues?state=open&per_page=100&page=$p" --jq '[.[]|{number,title,updated_at,draft,labels:[.labels[]|{name}],user:{login:.user.login},pull_request:(.pull_request!=null),body:(if .number==495 or .number==551 then .body else "" end)}]'; done | jq -s 'add')
-runs=$(gh api "$R/actions/workflows/deploy.yml/runs?branch=main&per_page=10" --jq '{workflow_runs:[.workflow_runs[]|{status,conclusion,html_url}]}')
+# 上線有兩條路：dev 全綠自動升（部署算在 dev 推送的 pr-validate 裡），和直達 main 的 deploy。併起來，新的在前
+runs=$(for q in 'pr-validate.yml/runs?branch=dev&event=push' 'deploy.yml/runs?branch=main'; do gh api "$R/actions/workflows/$q&per_page=10" --jq '.workflow_runs[]|{status,conclusion,html_url,created_at}'; done | jq -s '{workflow_runs:(sort_by(.created_at)|reverse)}')
 level=$(jq -r --argjson n $SWITCH '.[]|select(.number==$n and .user.login=="sunososobro-hub").body' <<<"$issues" | head -1 | tr -d '\r' | sed -nE 's/^level: *([0-3]) *$/\1/p')
 [ -n "$level" ] || { echo "STOP 讀不到總開關 #$SWITCH"; exit 0; }
 [ "$level" != 0 ] || { echo "STOP level 0"; exit 0; }
@@ -33,7 +34,7 @@ if [ "$hour" -lt 8 ]; then
 fi
 [ "$used" -lt $DAY_CAP ] || brake="24 小時已開工 $used 個，到上限 $DAY_CAP"
 fails=$(jq '[.workflow_runs[]|select(.status=="completed" and .conclusion!="cancelled")][:3]|map(select(.conclusion!="success"))|length' <<<"$runs")
-[ "$fails" -lt 3 ] || brake="部署連三次失敗，先修再派"
+[ "$fails" -lt 3 ] || brake="連三次沒上線（dev 沒過關或部署失敗），先修再派"
 # 技術、行銷、法律每天各一張：早上 9 點後，今天還沒開、上一張也關了，才提醒
 daily=""
 if [ "$hour" -ge 9 ]; then
@@ -53,7 +54,7 @@ out=$(jq -rn --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" -
   | ($m|map(select(.pull_request and (.draft|not) and age>=$stale and age<86400))) as $pr
   | ([$q[] as $n|$m[]|select(.number==$n and (has("claimed")|not) and (has("needs-owner")|not) and (has("needs-opus")|not) and (has("外包")|not))]) as $next
   | ($d.workflow_runs|map(select(.status=="completed" and .conclusion!="cancelled"))|first) as $last
-  | (if $last and $last.conclusion!="success" then ["部署失敗：\($last.html_url)"] else [] end) as $bad
+  | (if $last and $last.conclusion!="success" then ["沒上線（dev 沒過關或部署失敗）：\($last.html_url)"] else [] end) as $bad
   | (if $brake=="" then ([$max-($run|length),1]|min) else 0 end) as $room
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready

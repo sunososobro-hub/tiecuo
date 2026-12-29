@@ -108,3 +108,28 @@ describe('never stuck looking straight down (#827)', () => {
 		expect(limitPitch(own, 0, own)).toBe(own);
 	});
 });
+
+describe('a slit between two houses (#910)', () => {
+	// looking along x, walls half a meter to each side, less the camera's room
+	const slit = (x: number, _y: number, z: number): boolean => Math.abs(z) > 0.3;
+
+	it('keeps the camera right behind, not over a shoulder', () => {
+		const boom = getBoom(eye, 0, 0, slit, BoomOutdoors, BoomOutdoors, 0.1);
+
+		expect(boom.distance).toBeCloseTo(BoomOutdoors);
+		expect(boom.z).toBeCloseTo(0);
+	});
+
+	it('lets no corner between the person and the camera', () => {
+		// a piece of wall across the line, and free room behind it
+		const boom = getBoom(eye, 0, 0, (x, _y, z) => Math.abs(z) > 0.3 || x < -1 && x > -1.3, BoomOutdoors, BoomOutdoors, 0.1);
+
+		expect(boom.x).toBeGreaterThanOrEqual(-1);
+	});
+
+	it('leaves a lane as it was', () => {
+		const boom = getBoom(eye, 0, 0, (_x, _y, z) => Math.abs(z) > 1, BoomOutdoors, BoomOutdoors, 0.1);
+
+		expect(boom.distance).toBeCloseTo(BoomOutdoors);
+	});
+});

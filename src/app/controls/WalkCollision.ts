@@ -18,7 +18,7 @@ import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
-import {readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
@@ -1445,8 +1445,11 @@ export default class WalkCollision {
 
 	/** Too deep to stand in or to drive through: the one rule for all that moves on the ground, see `lib/game/water.ts` */
 	public isDeep(x: number, z: number): boolean {
-		return this.isWet(x, z) &&
-			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+		// `isWet` finds the tile
+		return this.isWet(x, z) && (
+			readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
+			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat))
+		);
 	}
 
 	/** Like `push` for somebody on foot who comes from `from`: deep water stops them too, unless they are on a floor over it */

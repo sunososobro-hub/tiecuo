@@ -106,6 +106,10 @@ const Ranges = {
 		pushStagger: [1, 0, 5],
 		pushCrowdStagger: [0.4, 0, 5],
 		pushRest: [3, 0, 30],
+		// the leap of the one who plays the dead (#858): how far it reaches, metres; seconds before the next, and on the ground
+		leapReach: [6, 2, 12],
+		leapRest: [12, 0, 60],
+		leapPin: [1.2, 0.3, 4],
 		// thrown off a scooter (#529): the hit that does it, m/s, and the share of the health it costs then
 		crashSpeed: [7, 2, 30],
 		crashDamage: [0.15, 0, 1]
@@ -154,6 +158,26 @@ const Ranges = {
 		shadowNormalBias: [0.05, 0, 1],
 		shadowFar: [1, 0.25, 3],
 		shadowSize: [1, 0.25, 2]
+	},
+	// the first bite of the game of the first of the dead (#860): the easy one is this far ahead and walks this slowly
+	// (metres a second), notices only one this near, needs so long to get going and then runs this slowly; the coach says
+	// 「靠近」 from this far
+	firstBite: {
+		ahead: [14, 6, 40],
+		walk: [0.5, 0, 1.5],
+		notice: [2, 0, 10],
+		startle: [1.2, 0, 5],
+		run: [2.2, 0.5, 3.5],
+		near: [8, 3, 20]
+	},
+	// the living who run out of breath (#860): after so many seconds of running one bends over for so long; over the
+	// last `fade` seconds before it they stagger down to `stagger` metres a second; `ease`: seconds from the first dash to the jog
+	winded: {
+		after: [14, 6, 40],
+		fade: [5, 1, 10],
+		bent: [3.5, 1, 15],
+		stagger: [0.9, 0.5, 3],
+		ease: [2, 0, 6]
 	},
 	// snow on Mount Fuji (#694): from this height on, and half the height of its ragged edge. Meters above the sea
 	fuji: {

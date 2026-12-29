@@ -15,7 +15,8 @@ const createWorld = (isWalled: boolean = false, holes: Hole[] = []): TongueWorld
 		return from.feet + (to.feet - from.feet) * (4 - from.x) / (to.x - from.x) > 3;
 	},
 	isFloorBetween: () => false,
-	holes
+	holes,
+	street: {scale: 1, allows: () => true, push: (from, x, z) => ({x, z}), canSee: () => true}
 });
 
 const window: Hole = {a: {x: 3, z: 0, feet: 0}, hole: {x: 4, z: 0, feet: 0.9}, b: {x: 5, z: 0, feet: 0}};

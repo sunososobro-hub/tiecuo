@@ -2,7 +2,7 @@
 // Pure numbers: no drawing, no sound. Map units; `feet` is a height in map units, `scale` is map units per metre.
 // How far and how often: `tuning.tongue` of config.json. Every other number is 估.
 // 自己寫 tongue：partmoor 沒有舌頭、繩索拉人的零件；要接這個模式的咬和牆
-import {Human, Infection, Turned, turnOver} from "./infection";
+import {Human, Infection, InfectionWorld, Turned, turnOver} from "./infection";
 import type {Spot} from "./climb";
 import {Tuning} from "./tuning";
 
@@ -26,6 +26,8 @@ export interface TongueWorld {
 	/** Under the same roof with a floor in between */
 	isFloorBetween(from: Spot, to: {x: number; z: number}): boolean;
 	holes: readonly Hole[];
+	/** The ground the bitten one gets up on */
+	street: InfectionWorld;
 }
 
 export interface Tongue {
@@ -70,7 +72,7 @@ const angle = (a: number): number => Math.abs(Math.atan2(Math.sin(a), Math.cos(a
 export const getMouth = (me: Tongued, scale: number): Spot => ({x: me.x, z: me.z, feet: me.feet + TongueRules.mouth * scale});
 
 const getChest = (human: Human, world: TongueWorld): Spot => (
-	{x: human.x, z: human.z, feet: (human.y ?? world.ground(human.x, human.z) ?? 0) + TongueRules.chest * world.scale}
+	{x: human.x, z: human.z, feet: (human.y ?? human.stands ?? world.ground(human.x, human.z) ?? 0) + TongueRules.chest * world.scale}
 );
 
 /** The way to the chest: straight (an empty list), through a broken window, or null when walls are in the way */
@@ -145,7 +147,7 @@ export function shoot(tongue: Tongue, game: Infection, me: Tongued, world: Tongu
 	}
 
 	const {human, via} = prey;
-	const feet = world.ground(human.x, human.z) ?? me.feet;
+	const feet = human.stands ?? world.ground(human.x, human.z) ?? me.feet;
 	// stands frozen from now on
 	Object.assign(human, {held: 'tongue', walking: false, goal: null, refuge: null, heading: Math.atan2(me.x - human.x, me.z - human.z), y: feet});
 	Object.assign(tongue, {
@@ -268,7 +270,8 @@ export function updateTongue(
 	const {from} = tongue;
 	delete human.y;
 	delete human.held;
-	const turned = turnOver(game, human, scale, random);
+	delete human.stands;
+	const turned = turnOver(game, human, world.street, random);
 	game.wait = TongueRules.retract;
 
 	// up on a roof: the new one comes down once it stands, back out over where it stood

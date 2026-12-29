@@ -6,7 +6,7 @@ import Vec2 from "~/lib/math/Vec2";
 import {readGame, SaveKey, Spot} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
-import Menu from "../menu/menuState";
+import Menu, {getWaitingPlace} from "../menu/menuState";
 import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
@@ -157,10 +157,13 @@ export default class ControlsSystem extends System {
 			this.openLink(newState);
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
-			const start = MathUtils.degrees2meters(lat, lon);
+			// behind the home page the street the main button leads to is fetched and built already, not some other town (#874)
+			const waiting = getWaitingPlace(Menu.open, Menu.mode);
+			const place = waiting ?? {lat, lon};
+			const start = MathUtils.degrees2meters(place.lat, place.lon);
 			// a game kept from before goes on where it was left (#612), or wakes up at its own home (#259)
 			const saved = savedPlaces();
-			const home = saved && (saved.at ?? saved.home);
+			const home = !waiting && saved && (saved.at ?? saved.home);
 			const startPosition = home ? new Vec2(home.x, home.z) : start;
 
 			this.state = {
@@ -174,7 +177,7 @@ export default class ControlsSystem extends System {
 			this.updatePositionFromState(this.state);
 
 			// the game of the dead asked for before a reload (#802) begins at its own place, chosen like on the home page
-			if (Menu.open || Menu.mode === 'infect') {
+			if (waiting) {
 				this.awaiting = true;
 			} else {
 				this.goOnFrom(saved, startPosition.x, startPosition.y);

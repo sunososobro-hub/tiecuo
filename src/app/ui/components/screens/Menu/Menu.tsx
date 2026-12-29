@@ -10,8 +10,10 @@ import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import sideways from "~/app/sideways/sideways";
+import ZombieBoard from "./ZombieBoard";
 import ComputerHint, {dropComputerHint} from "./ComputerHint";
-import {findArt, Probe} from "./reservedArt";
+import TitleSign from './TitleSign';
+import useArt from './useArt';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
@@ -32,16 +34,6 @@ const roll = (): Who => FullPeople ? {
 } : defaultPlayer();
 
 const describeBuild = (weight: number): string => weight < -0.3 ? '偏瘦' : weight > 0.3 ? '壯碩' : '中等身材';
-
-// null until it is known where the picture comes from
-const useArt = (file: string, shipped?: string): string => {
-	const [url, setUrl] = useState<string>(null);
-
-	useEffect(() => file ? findArt(file, setUrl, () => new Image() as unknown as Probe, shipped) : undefined,
-		[file, shipped]);
-
-	return url;
-};
 
 /** 「試玩」 was once said yes to: the warning is not shown again */
 const TriedKey = 'tiecuo-trial';
@@ -213,8 +205,6 @@ const Choose: React.FC<ChooseProps> = ({scene, plate, onBack, onChoose}) => {
 	</div>;
 };
 
-type Entry = 'continue' | GameMode | 'settings';
-
 const MenuScreen: React.FC = () => {
 	const [open, setOpen] = useState(Menu.open);
 	const [set, setSet] = useState<Survival>('hidden');
@@ -223,15 +213,15 @@ const MenuScreen: React.FC = () => {
 
 	const survival = survivalEntry(location.search, set);
 	const [warning, setWarning] = useState(false);
+	/** 「打殭屍」 pressed with a game of it kept or going on: go on with it, or anew (#804) */
+	const [asking, setAsking] = useState(false);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
+	const [board, setBoard] = useState(false);
 	const scene = useArt('home-bg.jpg');
-	const sign = useArt('tin_sign_title.webp');
 	// asked for with the home page, so that they are there when the page is opened (#427)
 	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
 	const choosePlate = useArt(FullPeople ? 'choose-panel.webp' : null, null);
-	// the entry with the triangle before it: the one last pointed at, at first the first one
-	const [selected, setSelected] = useState<Entry>(null);
 	const [games] = useState(() => {
 		try {
 			return listGames(getGameStorage());
@@ -248,9 +238,10 @@ const MenuScreen: React.FC = () => {
 		if (Menu.paused) {
 			setPage('home');
 			setSettings(false);
+			setBoard(false);
 			setReplacing(null);
 			setWarning(false);
-			setSelected(null);
+			setAsking(false);
 		}
 
 		setOpen(Menu.open);
@@ -265,8 +256,10 @@ const MenuScreen: React.FC = () => {
 		const hold = (e: KeyboardEvent): void => {
 			if (e.code === 'Escape') {
 				setSettings(false);
+				setBoard(false);
 				setReplacing(null);
 				setWarning(false);
+				setAsking(false);
 			}
 
 			e.stopImmediatePropagation();
@@ -284,17 +277,6 @@ const MenuScreen: React.FC = () => {
 		dropComputerHint();
 		setOpen(false);
 	};
-
-	// the one in play comes first. Kept games are those of the survival game: below it, never the main button (#792)
-	const keptGame = !Menu.started && survival !== 'hidden' && games.length > 0;
-	const usual: Entry = Menu.started ? 'continue' : 'infect';
-
-	const entry = (name: Entry): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
-		className: (selected ?? usual) === name
-			? `${classes.item} ${classes.selected}` : classes.item,
-		onPointerEnter: (): void => setSelected(name),
-		onFocus: (): void => setSelected(name)
-	});
 
 	const begin = (who: Who): void => {
 		// a game is going on in this page: the new one starts from a fresh load
@@ -333,7 +315,12 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
-	const playSurvival = (): void => {
+	/** The game of the dead is going on in this page, behind the menu */
+	const isPlaying = Menu.started && Menu.mode === 'zombie';
+	const hasKept = isPlaying || games.length > 0;
+
+	/** `anew`: 「重新開始」 was chosen, nothing more is asked */
+	const playSurvival = (anew: boolean): void => {
 		// the browser allows it only during a tap: here, so that the next page is sideways already
 		sideways.start();
 
@@ -348,8 +335,18 @@ const MenuScreen: React.FC = () => {
 			}
 		} else if (FullPeople) {
 			setPage('choose');
+		} else if (anew) {
+			begin(roll());
 		} else {
 			choose(roll());
+		}
+	};
+
+	const startSurvival = (anew: boolean): void => {
+		if (survival === 'trial' && !hasTried()) {
+			setWarning(true);
+		} else {
+			playSurvival(anew);
 		}
 	};
 
@@ -366,58 +363,45 @@ const MenuScreen: React.FC = () => {
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
-		{/* the key visual and the sign are reserved, not MIT: src/resources/reserved (#328, #424) */}
+		{/* the key visual is reserved, not MIT: src/resources/reserved (#328, #424) */}
 		{page !== 'choose' && <>
 			<div className={classes.art}>
 				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
 			</div>
 			{page === 'home' && <div className={classes.shade}/>}
-			{sign && <img className={classes.sign} src={sign} alt={'屍戰鬼島'} draggable={false}/>}
+			<TitleSign className={classes.sign}/>
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
-				{Menu.started && <button
-					{...entry('continue')}
-					onClick={(): void => {
-						sideways.start();
-						Menu.back();
-					}}
-				>
-					繼續
-				</button>}
-				<button {...entry('infect')} onClick={(): void => {
+				<button className={classes.main} onClick={(): void => {
 					sideways.start();
 					play('infect');
 				}}>當殭屍</button>
-				{MoreModes && <>
-					<button {...entry('race')} onClick={(): void => play('race')}>飆車</button>
-					<button {...entry('relax')} onClick={(): void => play('relax')}>療育</button>
-				</>}
-				<button {...entry('settings')} onClick={(): void => setSettings(true)}>設定</button>
+				<div className={classes.words}>
+					{Menu.started && <button className={classes.word} onClick={(): void => {
+						sideways.start();
+						Menu.back();
+					}}>繼續</button>}
+					{MoreModes && <>
+						<button className={classes.word} onClick={(): void => play('race')}>飆車</button>
+						<button className={classes.word} onClick={(): void => play('relax')}>療育</button>
+					</>}
+					<button className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
+					<button className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
+				</div>
 			</div>
 			<Progress/>
 			<ComputerHint/>
-			{/* over the credit, which stays at the foot: config.json coming late moves nothing else (#792) */}
-			{survival !== 'hidden' && <div className={`${classes.survival} ${classes[`survival--${survival}`]}`}>
-				<button {...entry('zombie')} onClick={(): void => {
-					if (survival === 'trial' && !hasTried()) {
-						setWarning(true);
-					} else {
-						playSurvival();
-					}
-				}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>
-				{keptGame && <button {...entry('continue')} onClick={(): void => {
-					sideways.start();
-
-					if (!FullPeople || games.length === 1) {
-						goOn(games[0].index);
-					} else {
-						setPage('continue');
-					}
-				}}>繼續<small>打殭屍的進度</small></button>}
-			</div>}
 			<CreditLine/>
 		</div>}
+		{/* small, in the far corner: still being made (#804) */}
+		{page === 'home' && survival !== 'hidden' && <button className={classes.survival} onClick={(): void => {
+			if (!hasKept) {
+				startSurvival(false);
+			} else {
+				setAsking(true);
+			}
+		}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
@@ -443,9 +427,31 @@ const MenuScreen: React.FC = () => {
 				<button className={classes.pick} onClick={(): void => {
 					rememberTried();
 					setWarning(false);
-					playSurvival();
+					playSurvival(hasKept);
 				}}>試玩</button>
 				<button onClick={(): void => setWarning(false)}>取消</button>
+			</div>
+		</div>}
+		{asking && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
+			<div>
+				<p>打殭屍的進度還在。</p>
+				<button className={classes.pick} onClick={(): void => {
+					setAsking(false);
+					sideways.start();
+
+					if (isPlaying) {
+						Menu.back();
+					} else if (!FullPeople || games.length === 1) {
+						goOn(games[0].index);
+					} else {
+						setPage('continue');
+					}
+				}}>繼續</button>
+				<button onClick={(): void => {
+					setAsking(false);
+					startSurvival(true);
+				}}>重新開始</button>
+				<button onClick={(): void => setAsking(false)}>取消</button>
 			</div>
 		</div>}
 		{replacing && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
@@ -455,6 +461,7 @@ const MenuScreen: React.FC = () => {
 				<button onClick={(): void => setReplacing(null)}>取消</button>
 			</div>
 		</div>}
+		{board && page === 'home' && <ZombieBoard onClose={(): void => setBoard(false)}/>}
 		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
 	</div>;
 };

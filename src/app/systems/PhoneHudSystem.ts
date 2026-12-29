@@ -5,13 +5,11 @@ import ControlsSystem from "./ControlsSystem";
 import Menu from "../menu/menuState";
 import {isHudHidden} from "../firstVersion";
 import getActionDock from "../world/story/ActionDock";
-import {NearWidth, Pedal, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
+import {getOwnPlace, NearWidth, Pedal, Pedals, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
 import styles from '../world/story/PhoneHud.scss';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
 const NearKeys = ['E', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
-/** One of the dead (#770): the wall comes before the rest, and the way down has the push button's place */
-const DeadNearKeys = ['G', ...NearKeys];
 /** One gets out of a car slower than this, metres per second */
 const LeaveSpeed = 3;
 
@@ -167,11 +165,10 @@ export default class PhoneHudSystem extends System {
 		dock.show('C', ride ? null : controls.isCrouchToggled ? '站起來' : '蹲下', () => controls.setCrouchToggled(!controls.isCrouchToggled));
 
 		const isDead = document.documentElement.classList.contains('is-infect');
-		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, isDead ? DeadNearKeys : NearKeys);
+		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, NearKeys);
 
 		for (const key of dock.shown) {
-			// the trigger and the push (#743) have places of their own
-			const own = key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : null;
+			const own = getOwnPlace(key, isDead);
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
 		}

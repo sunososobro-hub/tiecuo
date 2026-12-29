@@ -598,7 +598,7 @@ export default class RideSystem extends System {
 
 		let found: Candidate = null;
 
-		if (controls.walkState === 'walking' && !controls.thrown) {
+		if (controls.walkState === 'walking' && !controls.thrown && Menu.mode !== 'infect') {
 			const {x, z} = controls.personPosition;
 			const scale = getScale(x, z);
 

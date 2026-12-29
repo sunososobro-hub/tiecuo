@@ -179,6 +179,8 @@
 
 ## 武器（5）
 
+握點、槍口、拋殼口、準星、彈匣跟著模型走（#525）：寫在 GLB 第一個節點的 `extras.sockets`（meshmoor `tools/sockets.py`，產生器重做模型後要再跑一次），格式同 `sockets`。`config.json` 那一行寫成物件帶 `sockets` 時以它為準。粗糙度用模型自己的材質。
+
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `cleaver` | 菜刀 | `styles/modern/lowpoly/weapons/cleaver.glb` |

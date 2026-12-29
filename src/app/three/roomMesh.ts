@@ -13,10 +13,7 @@ export interface Surface {
 	color: number[];
 }
 
-/** What a room is drawn with, one surface for each material */
-export type RoomSurfaces = Record<SurfaceName, Surface>;
-
-/** The same, ready to be put together with others: a hundred times as fast as from plain lists (#598) */
+/** What a room is drawn with, one surface for each material, ready to be put together with others (#598) */
 export type PackedRoom = Record<SurfaceName, Record<keyof Surface, Float32Array>>;
 
 export interface RoomModels extends Record<FittingName, GLBGeometry> {
@@ -142,7 +139,94 @@ export function cutWall(length: number, bottom: number, top: number, holes: {fro
 	return pieces;
 }
 
-function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels): Generator<void> {
+/** Numbers of one kind, in memory that is used again for the next room */
+class Growing {
+	private data = new Float32Array(3072);
+	private length = 0;
+
+	/** Makes space for so many more and says where they go: `values` may be another array after this */
+	public take(count: number): number {
+		const at = this.length;
+
+		this.length += count;
+
+		if (this.length > this.data.length) {
+			const larger = new Float32Array(Math.max(this.length, this.data.length * 2));
+
+			larger.set(this.data);
+			this.data = larger;
+		}
+
+		return at;
+	}
+
+	public get values(): Float32Array {
+		return this.data;
+	}
+
+	public finish(): Float32Array {
+		const values = this.data.slice(0, this.length);
+
+		this.length = 0;
+
+		return values;
+	}
+}
+
+type GrowingRoom = Record<SurfaceName, Record<keyof Surface, Growing>>;
+
+const SurfaceNames: SurfaceName[] = ['wall', 'wood', 'tile', 'plain', 'glass', 'bright'];
+
+const createGrowing = (): GrowingRoom => Object.fromEntries(SurfaceNames.map(name => (
+	[name, {position: new Growing(), uv: new Growing(), color: new Growing()}]
+))) as GrowingRoom;
+
+/** Of the last finished room. Two rooms may be under way at once: then the second makes its own */
+let spare: GrowingRoom = null;
+
+// The up to four corners that are being worked out. A room has ten thousands of them, and a small list for each made the
+// browser stop to clean up (#598). Never kept over a `yield`: another room may go on there
+const cornerAt = new Float64Array(4 * 3);
+const cornerUV = new Float64Array(4 * 2);
+const cornerColor = new Float64Array(4 * 3);
+
+function setCorner(corner: number, x: number, y: number, z: number, u: number, v: number): void {
+	cornerAt[corner * 3] = x;
+	cornerAt[corner * 3 + 1] = y;
+	cornerAt[corner * 3 + 2] = z;
+	cornerUV[corner * 2] = u;
+	cornerUV[corner * 2 + 1] = v;
+}
+
+function setColor(corner: number, r: number, g: number, b: number): void {
+	cornerColor[corner * 3] = r;
+	cornerColor[corner * 3 + 1] = g;
+	cornerColor[corner * 3 + 2] = b;
+}
+
+/** One triangle of the corners, turned so that its front is where the normal points */
+function addTriangle(surface: GrowingRoom[SurfaceName], a: number, b: number, c: number, nx: number, ny: number, nz: number): void {
+	const p = cornerAt;
+	const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2];
+	const vx = p[c * 3] - p[a * 3], vy = p[c * 3 + 1] - p[a * 3 + 1], vz = p[c * 3 + 2] - p[a * 3 + 2];
+	const isBack = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz < 0;
+	const positionAt = surface.position.take(9), uvAt = surface.uv.take(6), colorAt = surface.color.take(9);
+	const position = surface.position.values, uv = surface.uv.values, color = surface.color.values;
+
+	for (let i = 0; i < 3; i++) {
+		const corner = i === 0 ? a : (i === 1) === isBack ? c : b;
+
+		for (let k = 0; k < 3; k++) {
+			position[positionAt + i * 3 + k] = cornerAt[corner * 3 + k];
+			color[colorAt + i * 3 + k] = cornerColor[corner * 3 + k];
+		}
+
+		uv[uvAt + i * 2] = cornerUV[corner * 2];
+		uv[uvAt + i * 2 + 1] = cornerUV[corner * 2 + 1];
+	}
+}
+
+function *addRoom(surfaces: GrowingRoom, shell: RoomShell, models: RoomModels): Generator<void> {
 	const {walls, floor, ceiling, floorHeight, ceilingHeight, openings, unit} = shell;
 	const colors = getRoomColors(shell.seed);
 	const lamps = getLamps(floor, unit);
@@ -150,30 +234,18 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 	/** Brighter near a lamp, darker where surfaces meet */
 	const light = (x: number, y: number, z: number, corner: number): number => {
-		const lamp = Math.min(1, lamps.reduce((sum, [lx, lz]) => (
-			sum + 1 / (1 + (Math.hypot(x - lx, z - lz) / (2.4 * unit)) ** 2)
-		), 0));
+		let sum = 0;
+
+		for (let i = 0; i < lamps.length; i++) {
+			sum += 1 / (1 + (Math.hypot(x - lamps[i][0], z - lamps[i][1]) / (2.4 * unit)) ** 2);
+		}
+
+		const lamp = Math.min(1, sum);
 		const meet = 0.62 + 0.38 * Math.min(1, corner / (0.8 * unit));
 		const low = 0.82 + 0.18 * Math.min(1, Math.max(0, (y - floorHeight) / height));
 
 		return (0.42 + 0.5 * lamp) * meet * low;
 	};
-
-	/** One triangle, turned so that its front is where the normal points */
-	function triangle(name: SurfaceName, points: number[][], uv: number[][], color: number[][], normal: number[]): void {
-		const [a, b, c] = points;
-		const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-		const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-		const front = (u[1] * v[2] - u[2] * v[1]) * normal[0] + (u[2] * v[0] - u[0] * v[2]) * normal[1] +
-			(u[0] * v[1] - u[1] * v[0]) * normal[2];
-		const surface = surfaces[name];
-
-		for (const i of front < 0 ? [0, 2, 1] : [0, 1, 2]) {
-			surface.position.push(...points[i]);
-			surface.uv.push(...uv[i]);
-			surface.color.push(...color[i]);
-		}
-	}
 
 	const alongOf = ({ax, az, bx, bz, inX, inZ}: ShellWall): {length: number; at: (s: number, y: number, out: number) => number[]} => {
 		const length = Math.hypot(bx - ax, bz - az);
@@ -182,6 +254,16 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 		return {length, at: (s, y, out): number[] => [ax + dx * s + inX * out, y, az + dz * s + inZ * out]};
 	};
 
+	/** A rectangle of one color */
+	function addPanel(corners: number[][], [r, g, b]: number[], [nx, ny, nz]: number[]): void {
+		corners.forEach(([x, y, z], i) => {
+			setCorner(i, x, y, z, 0, 0);
+			setColor(i, r, g, b);
+		});
+		addTriangle(surfaces.plain, 0, 1, 2, nx, ny, nz);
+		addTriangle(surfaces.plain, 0, 2, 3, nx, ny, nz);
+	}
+
 	/**
 	 * A model standing on a wall: x along it, y up, z out into the room. `color` replaces the color of tinted parts
 	 */
@@ -189,7 +271,9 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 		model: GLBGeometry, origin: number[], right: number[], forward: number[], scale: number[], color: number, shade: number,
 		skipped: string = null
 	): void {
+		const {indices, position, normal, color: ownColor, tint: isTinted} = model;
 		const tint = rgb(color);
+		const sky = rgb(SkyColor);
 
 		for (const {start, count, name} of model.parts) {
 			if (name === skipped) {
@@ -199,31 +283,36 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 			const target: SurfaceName = name === 'glass' ? 'glass' : name === 'Tube' ? 'bright' : 'plain';
 
 			for (let i = start; i < start + count; i += 3) {
-				const points: number[][] = [], colors: number[][] = [];
-				const normal = [0, 0, 0];
+				let sumX = 0, sumY = 0, sumZ = 0;
 
-				for (const index of model.indices.slice(i, i + 3)) {
-					const [x, y, z] = [0, 1, 2].map(k => model.position[index * 3 + k] * scale[k]);
-					const [nx, ny, nz] = model.normal.slice(index * 3, index * 3 + 3);
-					const n = [right[0] * nx + forward[0] * nz, ny, right[1] * nx + forward[1] * nz];
-					// faces looking down or away are a little darker, so the shape reads without any sun
-					const facing = shade * (0.86 + 0.1 * n[1] + 0.04 * Math.abs(nz));
+				for (let corner = 0; corner < 3; corner++) {
+					const index = indices[i + corner];
+					const at = index * 3;
+					const x = position[at] * scale[0], y = position[at + 1] * scale[1], z = position[at + 2] * scale[2];
+					const nx = normal[at], ny = normal[at + 1], nz = normal[at + 2];
 
-					points.push([origin[0] + right[0] * x + forward[0] * z, origin[1] + y, origin[2] + right[1] * x + forward[1] * z]);
-					n.forEach((v, k) => normal[k] += v);
+					sumX += right[0] * nx + forward[0] * nz;
+					sumY += ny;
+					sumZ += right[1] * nx + forward[1] * nz;
+					setCorner(corner, origin[0] + right[0] * x + forward[0] * z, origin[1] + y, origin[2] + right[1] * x + forward[1] * z, 0, 0);
 
 					if (target === 'glass') {
-						colors.push(rgb(SkyColor));
+						setColor(corner, sky[0], sky[1], sky[2]);
 					} else if (target === 'bright') {
-						colors.push([1.15, 1.1, 1.0]);
+						setColor(corner, 1.15, 1.1, 1.0);
 					} else {
-						const base = model.tint[index] ? tint : [0, 1, 2].map(k => model.color[index * 3 + k]);
+						// faces looking down or away are a little darker, so the shape reads without any sun
+						const facing = shade * (0.86 + 0.1 * ny + 0.04 * Math.abs(nz));
 
-						colors.push(base.map(c => c * facing));
+						if (isTinted[index]) {
+							setColor(corner, tint[0] * facing, tint[1] * facing, tint[2] * facing);
+						} else {
+							setColor(corner, ownColor[at] * facing, ownColor[at + 1] * facing, ownColor[at + 2] * facing);
+						}
 					}
 				}
 
-				triangle(target, points, [[0, 0], [0, 0], [0, 0]], colors, normal);
+				addTriangle(surfaces[target], 0, 1, 2, sumX, sumY, sumZ);
 			}
 		}
 	}
@@ -235,9 +324,12 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 			continue;
 		}
 
+		const {ax, az, inX, inZ} = wall;
 		const holes = openings.filter(o => o.wall === index);
-		const tint = rgb(colors.wall);
+		const [tintR, tintG, tintB] = rgb(colors.wall);
 		const meter = PictureMeters.wall * unit;
+		const right = [(wall.bx - wall.ax) / length, (wall.bz - wall.az) / length];
+		const out = 0.008 * unit;
 
 		// Windows stand in front of the paint
 		for (const [s0, s1, y0, y1] of cutWall(length, floorHeight, ceilingHeight, holes.filter(h => h.kind !== 'window'))) {
@@ -246,30 +338,27 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 			for (let i = 0; i < columns; i++) {
 				for (let j = 0; j < rows; j++) {
-					const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([c, r]) => (
-						[s0 + (s1 - s0) * c / columns, y0 + (y1 - y0) * r / rows]
-					));
-					const points = corners.map(([s, y]) => at(s, y, 0.008 * unit));
-					const uv = corners.map(([s, y]) => [s / meter, (ceilingHeight - y) / meter]);
-					const shaded = corners.map(([s, y], k) => {
-						const [x, , z] = points[k];
+					for (let corner = 0; corner < 4; corner++) {
+						const s = s0 + (s1 - s0) * (corner === 1 || corner === 2 ? i + 1 : i) / columns;
+						const y = y0 + (y1 - y0) * (corner > 1 ? j + 1 : j) / rows;
+						const x = ax + right[0] * s + inX * out, z = az + right[1] * s + inZ * out;
 						const meets = Math.min(s, length - s, Math.min(y - floorHeight, ceilingHeight - y) + 0.25 * unit);
-
+						const lit = light(x, y, z, meets + 0.15 * unit);
 						const grime = 0.72 + 0.28 * Math.min(1, (y - floorHeight) / (0.9 * unit)) + 0.05 * Math.sin(s * 12.9898 + y * 78.233);
-						return tint.map(v => v * light(x, y, z, meets + 0.15 * unit) * grime);
-					});
 
-					for (const corner of [[0, 1, 2], [0, 2, 3]]) {
-						triangle('wall', corner.map(k => points[k]), corner.map(k => uv[k]), corner.map(k => shaded[k]), [wall.inX, 0, wall.inZ]);
+						setCorner(corner, x, y, z, s / meter, (ceilingHeight - y) / meter);
+						setColor(corner, tintR * lit * grime, tintG * lit * grime, tintB * lit * grime);
 					}
+
+					addTriangle(surfaces.wall, 0, 1, 2, inX, 0, inZ);
+					addTriangle(surfaces.wall, 0, 2, 3, inX, 0, inZ);
 				}
 
 				yield;
 			}
 		}
 
-		const right = [(wall.bx - wall.ax) / length, (wall.bz - wall.az) / length];
-		const inward = [wall.inX, wall.inZ];
+		const inward = [inX, inZ];
 		const shadeAt = (s: number, y: number): number => {
 			const [x, , z] = at(s, y, 0);
 
@@ -304,11 +393,7 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 					[[to, floorHeight], [to, top], [-right[0], 0, -right[1]]],
 					[[from, top], [to, top], [0, -1, 0]]
 				]) {
-					const points = [at(p[0], p[1], front), at(q[0], q[1], front), at(q[0], q[1], back), at(p[0], p[1], back)];
-
-					for (const corner of [[0, 1, 2], [0, 2, 3]]) {
-						triangle('plain', corner.map(k => points[k]), [[0, 0], [0, 0], [0, 0]], [trim, trim, trim], normal);
-					}
+					addPanel([at(p[0], p[1], front), at(q[0], q[1], front), at(q[0], q[1], back), at(p[0], p[1], back)], trim, normal);
 				}
 			}
 
@@ -336,35 +421,52 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 	// The floor and the ceiling, cut small
 	function *cover(triangles: number[][][], y: number, up: number, name: SurfaceName, color: number, meters: number): Generator<void> {
-		const tint = rgb(color);
-		const waiting = [...triangles];
+		const [r, g, b] = rgb(color);
+		const lightHeight = up > 0 ? floorHeight + height * 0.7 : ceilingHeight;
+		/** Six numbers for each triangle, the next one last */
+		const waiting = triangles.flat(2);
+
+		const addCorner = (corner: number, x: number, z: number): void => {
+			let nearest = Infinity;
+
+			for (let i = 0; i < walls.length; i++) {
+				nearest = Math.min(nearest, distanceToWall(x, z, walls[i]));
+			}
+
+			const value = light(x, lightHeight, z, nearest + 0.15 * unit);
+
+			setCorner(corner, x, y, z, x / (meters * unit), z / (meters * unit));
+			setColor(corner, r * value, g * value, b * value);
+		};
 
 		for (let done = 0; waiting.length > 0;) {
-			const [a, b, c] = waiting.pop();
-			const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]].reduce((long, side) => (
-				Math.hypot(side[1][0] - side[0][0], side[1][1] - side[0][1]) >
-				Math.hypot(long[1][0] - long[0][0], long[1][1] - long[0][1]) ? side : long
-			));
+			const cz = waiting.pop(), cx = waiting.pop(), bz = waiting.pop(), bx = waiting.pop(), az = waiting.pop(), ax = waiting.pop();
+			const ab = Math.hypot(bx - ax, bz - az), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(ax - cx, az - cz);
+			const longest = Math.max(ab, bc, ca);
 
-			if (Math.hypot(q[0] - p[0], q[1] - p[1]) > Cell * 1.5 * unit) {
-				const middle = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+			// In two at the middle of its longest side
+			if (longest > Cell * 1.5 * unit) {
+				if (ab === longest) {
+					const x = (ax + bx) / 2, z = (az + bz) / 2;
 
-				waiting.push([p, middle, r], [middle, q, r]);
+					waiting.push(ax, az, x, z, cx, cz, x, z, bx, bz, cx, cz);
+				} else if (bc === longest) {
+					const x = (bx + cx) / 2, z = (bz + cz) / 2;
+
+					waiting.push(bx, bz, x, z, ax, az, x, z, cx, cz, ax, az);
+				} else {
+					const x = (cx + ax) / 2, z = (cz + az) / 2;
+
+					waiting.push(cx, cz, x, z, bx, bz, x, z, ax, az, bx, bz);
+				}
+
 				continue;
 			}
 
-			const corners = [a, b, c];
-			const shaded = corners.map(([x, z]) => {
-				const meets = Math.min(...walls.map(wall => distanceToWall(x, z, wall))) + 0.15 * unit;
-				const value = light(x, up > 0 ? floorHeight + height * 0.7 : ceilingHeight, z, meets);
-
-				return tint.map(v => v * value);
-			});
-
-			triangle(
-				name, corners.map(([x, z]) => [x, y, z]), corners.map(([x, z]) => [x / (meters * unit), z / (meters * unit)]),
-				shaded, [0, up, 0]
-			);
+			addCorner(0, ax, az);
+			addCorner(1, bx, bz);
+			addCorner(2, cx, cz);
+			addTriangle(surfaces[name], 0, 1, 2, 0, up, 0);
 
 			if (++done % TrianglesPerStep === 0) {
 				yield;
@@ -383,11 +485,7 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 	}
 
 	for (const {corners, normal} of shell.panels ?? []) {
-		const shade = rgb(CeilingColor).map(v => v * 0.55);
-
-		for (const corner of [[0, 1, 2], [0, 2, 3]]) {
-			triangle('plain', corner.map(k => corners[k]), [[0, 0], [0, 0], [0, 0]], [shade, shade, shade], normal);
-		}
+		addPanel(corners, rgb(CeilingColor).map(v => v * 0.55), normal);
 	}
 
 	if (shell.hasLamps) {
@@ -400,19 +498,22 @@ function *addRoom(surfaces: RoomSurfaces, shell: RoomShell, models: RoomModels):
 
 /** One room, in steps of a millisecond or so: that of a big shop takes a few hundred of them (#365) */
 export default function *buildRoom(shell: RoomShell, models: RoomModels): Generator<void, PackedRoom> {
-	const names: SurfaceName[] = ['wall', 'wood', 'tile', 'plain', 'glass', 'bright'];
-	const surfaces = Object.fromEntries(names.map(name => [name, {position: [], uv: [], color: []}])) as unknown as RoomSurfaces;
+	const surfaces = spare ?? createGrowing();
+
+	spare = null;
 
 	yield* addRoom(surfaces, shell, models);
 
 	const packed = {} as PackedRoom;
 
-	for (const name of names) {
+	for (const name of SurfaceNames) {
 		const {position, uv, color} = surfaces[name];
 
-		packed[name] = {position: Float32Array.from(position), uv: Float32Array.from(uv), color: Float32Array.from(color)};
+		packed[name] = {position: position.finish(), uv: uv.finish(), color: color.finish()};
 		yield;
 	}
+
+	spare = surfaces;
 
 	return packed;
 }

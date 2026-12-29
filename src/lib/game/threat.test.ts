@@ -1,6 +1,7 @@
 import {describe, expect, it} from "@jest/globals";
 import {createDead, dodgeLunges, strikeDead, updateDead} from "./dead";
 import {findCues, pickThreat, turnStep} from "./threat";
+import {Tuning} from "./tuning";
 
 const me = {x: 0, z: 0};
 const all = (): boolean => true;
@@ -39,6 +40,13 @@ describe('the dead behind (#712)', () => {
 		expect(cues[0].strength).toBeGreaterThan(cues[2].strength);
 		expect(findCues([createDead(-15, 0, 0)], me, 0, 1, 0.7, () => false)).toEqual([]);
 		expect(findCues([createDead(-15, 0, 0)], me, 0, 1, 0.7, () => true).length).toBe(1);
+	});
+
+	it('points at nobody when the count is set to none', () => {
+		const {cueCount} = Tuning.game;
+		Tuning.game.cueCount = 0;
+		expect(findCues([createDead(-3, 0, 0)], me, 0, 1, 0.7, () => false)).toEqual([]);
+		Tuning.game.cueCount = cueCount;
 	});
 
 	it('is knocked back by a round, seen but not thrown', () => {

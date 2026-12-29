@@ -4,7 +4,7 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import {Costume, PeopleDetail} from "~/app/world/people/Cast";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {toLinear} from "~/app/three/groundNodes";
-import dressPerson, {openCostume} from "~/app/three/personMaterial";
+import dressPerson, {openCostume, withStuff} from "~/app/three/personMaterial";
 import {MaterialScale} from "~/app/three/materialScale";
 import {ownPicture} from "~/app/three/ownPicture";
 
@@ -158,7 +158,8 @@ export default function createPeople(context: ThreeContext): ThreePart {
 		geometry.setAttribute('position', new THREE.BufferAttribute(source.position, 3));
 		geometry.setAttribute('normal', new THREE.BufferAttribute(source.normal, 3));
 		geometry.setAttribute('uv', new THREE.BufferAttribute(source.uv, 2));
-		geometry.setAttribute('color', new THREE.BufferAttribute(color ?? source.color, 3));
+		geometry.setAttribute('color', relief ?
+			new THREE.BufferAttribute(withStuff(color ?? source.color, source.stuff), 4) : new THREE.BufferAttribute(color ?? source.color, 3));
 		geometry.setAttribute('joints', new THREE.BufferAttribute(source.joints, 4, true));
 		geometry.setAttribute('weights', new THREE.BufferAttribute(source.weights, 4, true));
 		geometry.setAttribute('row', rows);

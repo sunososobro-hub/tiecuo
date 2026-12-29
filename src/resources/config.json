@@ -265,11 +265,7 @@
 		"scooter_fallen",
 		"scooter_burnt",
 		"sedan_wrecked",
-		"litter_bricks",
-		"litter_glass",
-		"litter_paper",
 		"dumpster",
-		"trash_bags",
 		"sign_fallen",
 		"pole_fallen",
 		"footbridge",
@@ -282,6 +278,18 @@
 		"arm_bandage",
 		"shell_plain"
 	],
+	"look": "default",
+	"looks": {
+		"default": {},
+		"bodycam": {
+			"light": {
+				"exposure": 1.08,
+				"haze": 1.5,
+				"film": {"saturation": 0.68, "curve": 0.42, "shadows": [0.93, 1.01, 1.0], "highlights": [1.04, 1.01, 0.93]}
+			},
+			"materials": {"road": {"roughness": 0.8}, "terrain": {"grime": 1.5}, "ground": {"grime": 1.5}, "house": {"grime": 1.6}}
+		}
+	},
 	"tuning": {
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
@@ -337,6 +345,14 @@
 			"biteDamage": 0.25,
 			"shoveStagger": 2,
 			"grabSafe": 1,
+			"pushReach": 1.5,
+			"pushFew": 2,
+			"pushCrowd": 5,
+			"pushDistance": 1.6,
+			"pushCrowdDistance": 0.5,
+			"pushStagger": 1,
+			"pushCrowdStagger": 0.4,
+			"pushRest": 3,
 			"regenDelay": 20,
 			"regenSeconds": 100,
 			"crashSpeed": 7,
@@ -350,7 +366,8 @@
 			"glassGlow": 0.7,
 			"streetLampPower": 90,
 			"streetPoolStrength": 0.28,
-			"carFirePower": 60
+			"carFirePower": 60,
+			"film": {"saturation": 1.04, "curve": 0.2, "shadows": [0.985, 0.995, 1.03], "highlights": [1.03, 1, 0.965]}
 		},
 		"fuji": {"snowLine": 2700, "snowEdge": 350},
 		"choose": {"shade": 0, "standX": 0, "standBottom": 4.5, "standSize": 1, "personX": 0, "personY": 0, "personSize": 1, "panelWidth": 42, "panelDark": 0.92}
@@ -368,7 +385,7 @@
 		"wire": {"roughness": 1},
 		"car": {"roughness": 1, "metalness": 1, "normal": 1},
 		"glass": {"roughness": 1},
-		"person": {"roughness": 1, "normal": 1},
+		"person": {"roughness": 1, "normal": 1, "light": 1},
 		"hands": {"roughness": 1}
 	},
 	"sounds": {
@@ -451,6 +468,7 @@
 		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"}
 	},
 	"assets": {
+		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric2Diffuse": {"file": "base/textures/roof/generic2_c.webp", "zh": "一般二屋頂・顏色", "group": "貼圖", "sub": "屋頂"},

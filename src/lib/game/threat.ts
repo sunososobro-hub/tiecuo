@@ -85,5 +85,6 @@ export function findCues(
 		}
 	}
 
-	return cues;
+	// the loop looks only after a push: with `cueCount` 0 one would be left
+	return cues.slice(0, cueCount);
 }

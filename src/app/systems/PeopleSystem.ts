@@ -57,6 +57,7 @@ import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
 import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
 import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
+import {pushOff, pushTargets} from "../../lib/game/push";
 import {
 	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
 } from "../../lib/game/grapple";
@@ -81,6 +82,7 @@ import ThreatEdge from "../world/story/ThreatEdge";
 import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
+import InfectionGame from "../world/infection/InfectionGame";
 import {armBone} from "../world/people/armWear";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -301,6 +303,8 @@ export default class PeopleSystem extends System {
 		return hasDead(Menu.mode) ? this.outbreak?.herd.length ?? null : 0;
 	}
 
+	/** Playing the first of the dead (#728); null in the other modes */
+	private infection: InfectionGame = null;
 	private readonly streak = new RunStreak();
 	/** ?debug&clock= */
 	private askedClock: number = null;
@@ -585,6 +589,7 @@ export default class PeopleSystem extends System {
 			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
 			this.view.onStruggle = (): void => this.struggleNow();
+			this.view.onPush = (): void => this.pushNow();
 			this.view.onAgain = (): void => this.playAgain();
 			this.view.onSearch = (): void => {
 				if (this.post) {
@@ -642,6 +647,16 @@ export default class PeopleSystem extends System {
 				isHomesOnly: () => true
 			};
 			this.crowd = new Crowd(looks, Math.random, town);
+
+			if (Menu.mode === 'infect') {
+				const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+				this.infection = new InfectionGame({
+					controls: this.systemManager.getSystem(ControlsSystem),
+					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
+					isInTown: (px, pz) => settlement.allows(px, pz),
+					bleeding: this.bleeding
+				}, DeadLooks);
+			}
 			// not waited for: the streets fill while it loads
 			this.addHero().catch(e => console.warn('The player keeps the look of a passer-by', e));
 		} catch (e) {
@@ -1226,6 +1241,49 @@ export default class PeopleSystem extends System {
 		this.dodgeWait = dodgeSeconds + dodgeRest;
 		controls.dodge(side, dodgeDistance, dodgeSeconds);
 		dodgeLunges(this.outbreak.herd, {x, z}, scale);
+	}
+
+	/** Seconds until one can push again */
+	private pushWait: number = 0;
+
+	/** Those a push would reach from here; none while one is held, at the wheel, dead or upstairs */
+	private getPushTargets(x: number, z: number, scale: number): Dead[] {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (controls.walkState !== 'walking' || controls.isBusy || isDead(this.survivor) || isHeld(this.grapple) ||
+			controls.collision.isUpstairs(x, z, controls.feetHeight)) {
+			return [];
+		}
+
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		return pushTargets(this.outbreak.herd, {x, z}, scale, dead => {
+			const feet = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+
+			return feet !== null &&
+				controls.collision.isClear(controls.personPosition, {x: dead.x, y: feet + ChestHeight * scale, z: dead.z});
+		});
+	}
+
+	private pushNow(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {x, z} = controls.personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const targets = this.pushWait > 0 ? [] : this.getPushTargets(x, z, scale);
+
+		if (targets.length === 0) {
+			return;
+		}
+
+		this.pushWait = Tuning.game.pushRest;
+		pushOff(targets, {x, z}, scale, (px, pz) => this.settlement.allows(px, pz) && !controls.collision.isDeep(px, pz));
+		controls.playFight(['swing']);
+		this.view.showPush(false);
+	}
+
+	private updatePush(x: number, z: number, scale: number, seconds: number): void {
+		this.pushWait = Math.max(0, this.pushWait - seconds);
+		this.view.showPush(this.pushWait === 0 && this.getPushTargets(x, z, scale).length > 0);
 	}
 
 	/** Red at the edge towards those one cannot see (#712) */
@@ -2283,6 +2341,7 @@ export default class PeopleSystem extends System {
 				this.updateVoices(x, z, scale, step);
 				this.updateAim(step);
 				this.updateDodge(x, z, scale, step);
+				this.updatePush(x, z, scale, step);
 				this.updateAutoTurn(x, z, scale, step);
 				this.updateBurst(x, z, scale, step);
 				this.updateThreatEdge(x, z, scale, step);
@@ -2359,7 +2418,19 @@ export default class PeopleSystem extends System {
 			}
 
 			this.drawDead(instances, originX, originZ, scale);
-			this.drawPlayer(instances, originX, originZ, scale, step);
+
+			if (this.infection) {
+				this.infection.update(x, z, scale, step, onFoot);
+				this.infection.draw(this.cast, scale, (kind, look, walking, phase, px, py, pz, heading, tall) => {
+					const frames = kind === 'dead' ? this.deadObjects[look] : this.objects[look][walking ? 'Walk' : 'Idle'];
+					const object = frames[Math.floor(phase * frames.length)];
+					const list = instances.get(object) ?? [];
+					list.push(px - originX, py, pz - originZ, scale * this.tall[look] * tall, heading);
+					instances.set(object, list);
+				});
+			} else {
+				this.drawPlayer(instances, originX, originZ, scale, step);
+			}
 
 			if (this.cast) {
 				this.drawKin(x, y, z, scale);
@@ -2374,6 +2445,7 @@ export default class PeopleSystem extends System {
 		} else {
 			this.cast?.begin();
 			this.offer = null;
+			this.infection?.hide();
 			this.view.hide();
 			this.lesson?.hud.hide();
 			this.threatEdge.show([]);

@@ -4,7 +4,8 @@ import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 // What stands on the sidewalks (#222): street lamps, transformer cabinets, post boxes, and cones that keep a space free before a
 // house. Only on paved ground (sidewalks.ts), never on a road. All sizes are in meters
 
-export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'trafficCone';
+export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'trafficCone'
+	| 'litter_bricks' | 'litter_glass' | 'litter_paper' | 'trash_bags';
 
 interface Kind {
 	type: RoadsideType;
@@ -21,6 +22,8 @@ interface Kind {
 	isOnLanes: boolean;
 	/** Faces the road, or the people on the sidewalk */
 	facesRoad: boolean;
+	/** Litter: of the model's size, and turned any way */
+	scale?: number;
 }
 
 /** The first ones choose their places first */
@@ -28,7 +31,12 @@ const Kinds: Kind[] = [
 	{type: 'streetLamp', spacing: 32, share: 1, offset: 0.55, clearance: 2.2, size: [0.2, 0.2], isOnLanes: false, facesRoad: true},
 	{type: 'transformerBox', spacing: 58, share: 0.45, offset: 0.85, clearance: 1.6, size: [0.9, 0.5], isOnLanes: false, facesRoad: false},
 	{type: 'mailboxPair', spacing: 170, share: 0.35, offset: 0.75, clearance: 1.3, size: [0.65, 0.3], isOnLanes: false, facesRoad: false},
-	{type: 'trafficCone', spacing: 21, share: 0.3, offset: 0.5, clearance: 0.9, size: [0.2, 0.2], isOnLanes: true, facesRoad: true}
+	{type: 'trafficCone', spacing: 21, share: 0.3, offset: 0.5, clearance: 0.9, size: [0.2, 0.2], isOnLanes: true, facesRoad: true},
+	// 自己寫 scatter：貼著本遊戲圖磚的路和鋪面資料放。Litter (#740), last, so that all else keeps its place
+	{type: 'trash_bags', spacing: 37, share: 0.4, offset: 0.65, clearance: 1.4, size: [0.75, 0.5], isOnLanes: true, facesRoad: false, scale: 0.7},
+	{type: 'litter_paper', spacing: 9, share: 0.55, offset: 0.7, clearance: 0.8, size: [0.6, 0.6], isOnLanes: true, facesRoad: false, scale: 0.55},
+	{type: 'litter_bricks', spacing: 23, share: 0.4, offset: 0.75, clearance: 0.9, size: [0.65, 0.65], isOnLanes: true, facesRoad: false, scale: 0.6},
+	{type: 'litter_glass', spacing: 17, share: 0.4, offset: 0.7, clearance: 0.8, size: [0.55, 0.55], isOnLanes: true, facesRoad: false, scale: 0.5}
 ];
 const MainRoads = ['primary', 'secondary', 'tertiary'];
 const CornerClearance = 7;
@@ -48,6 +56,7 @@ export interface RoadsideThing {
 	x: number;
 	z: number;
 	rotation: number;
+	scale?: number;
 }
 
 /** 0 to 1, the same for the same place every time */
@@ -90,7 +99,7 @@ export default function getRoadside(
 			outline.slice(1).some((b, i) => getGap(x, z, outline[i], b) < WallClearance));
 
 	for (const [salt, kind] of Kinds.entries()) {
-		const {type, spacing, share, clearance, size: [along, across], facesRoad} = kind;
+		const {type, spacing, share, clearance, size: [along, across], facesRoad, scale} = kind;
 
 		for (const road of roads) {
 			if (road.roadClass === null || !kind.isOnLanes && !MainRoads.includes(road.roadClass)) {
@@ -122,7 +131,8 @@ export default function getRoadside(
 						continue;
 					}
 
-					const thing = {type, x, z, rotation: facesRoad ? Math.atan2(-nx, -nz) : Math.atan2(nx, nz)};
+					const rotation = facesRoad ? Math.atan2(-nx, -nz) : Math.atan2(nx, nz);
+					const thing = scale ? {type, x, z, scale, rotation: getChance(x, z, salt + 11) * Math.PI * 2} : {type, x, z, rotation};
 
 					things.push(thing);
 					standing.add(thing, x, z, x, z);

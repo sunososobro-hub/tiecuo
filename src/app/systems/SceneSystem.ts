@@ -47,6 +47,8 @@ interface SceneObjects {
 	hands: HandPart[];
 }
 
+import loadLitter, {LitterNames} from "~/app/world/street/loadLitter";
+
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
 	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'rice', 'riceFar', 'acacia', 'acaciaFar', 'riverRocks', 'riverRocksFar', 'giantTaro', 'giantTaroFar', 'flowerPot',
@@ -132,6 +134,19 @@ export default class SceneSystem extends System {
 		for (let i = 0; i < ScooterColors.length; i++) {
 			for (const name of [`scooter${i}`, `scooter${i}Far`]) {
 				this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel('scooter')));
+			}
+		}
+
+		// Litter brings its own picture (loadLitter.ts). The old engine gets the empty model: nothing to see, but the tiles know the name
+		for (const name of LitterNames) {
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
+
+			// flat on the ground: only the bags throw a shadow
+			object.castsShadow = name === 'trash_bags';
+			this.objects.instancedObjects.set(name, object);
+
+			if (this.isThree) {
+				this.waitingModels.set(name, () => loadLitter(name, object).catch(e => console.error(e)));
 			}
 		}
 

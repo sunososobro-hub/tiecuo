@@ -6,6 +6,8 @@ export const ZIndexMap = {
 	Water: 0,
 	/** Over the big triangles of a river, under what lies in it */
 	River: 0.5,
+	/** Under all the map draws on land */
+	Quay: 0.7,
 	Grass: 1,
 	Sand: 2,
 	Rock: 3,

@@ -35,8 +35,17 @@ test('nothing without paving, on another road, in a house or in a pole', () => {
 	expect(getRoadside([main], walks, [], [pole], 600)).not.toContainEqual(first);
 });
 
+test('litter lies on the paving, turned any way, the same every time', () => {
+	const litter = getRoadside([main], walks, [], [], 600).filter(t => t.type.startsWith('litter'));
+
+	expect(litter.length).toBeGreaterThan(10);
+	expect(litter.every(t => t.scale < 1)).toBe(true);
+	expect(new Set(litter.map(t => t.rotation.toFixed(2))).size).toBeGreaterThan(5);
+	expect(getRoadside([main], walks, [], [], 600).filter(t => t.type.startsWith('litter'))).toEqual(litter);
+});
+
 test('lanes get no lamps or cabinets', () => {
 	const lane = {...main, roadClass: 'residential'};
 
-	expect(new Set(getRoadside([lane], walks, [], [], 600).map(t => t.type))).toEqual(new Set(['trafficCone']));
+	expect(new Set(getRoadside([lane], walks, [], [], 600).map(t => t.type))).toEqual(new Set(['trafficCone', 'litter_bricks', 'litter_glass', 'litter_paper', 'trash_bags']));
 });

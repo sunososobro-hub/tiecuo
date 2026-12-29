@@ -6,6 +6,26 @@
 
 	// A phone with little memory, whatever machine this runs on (src/app/device.ts)
 	Object.defineProperty(navigator, 'deviceMemory', {configurable: true, get: () => 4});
+	// For the walk to people (tools/memorygate-online.play.js): the running game as window.__qa, as docs/qa/probe.js does
+	Object.defineProperty(Object.prototype, 'wantsBite', {configurable: true, set(v) {
+		window.__qa = this;
+		Object.defineProperty(this, 'wantsBite', {value: v, writable: true, configurable: true, enumerable: true});
+	}});
+	// and what of the online model library came, or did not
+	window.libraryFiles = {came: 0, failed: []};
+	const plainFetch = window.fetch;
+	window.fetch = async function (...args) {
+		const url = String(args[0]?.url ?? args[0]);
+		if (!url.startsWith('https://models.jovenven.com/o/')) return plainFetch.apply(this, args);
+		try {
+			const response = await plainFetch.apply(this, args);
+			response.ok ? window.libraryFiles.came++ : window.libraryFiles.failed.push(url);
+			return response;
+		} catch (e) {
+			window.libraryFiles.failed.push(url);
+			throw e;
+		}
+	};
 	// For PERFGATE_LEAK (tools/memorygate.play.js)
 	if (window.GPUAdapter) {
 		const {requestDevice} = GPUAdapter.prototype;

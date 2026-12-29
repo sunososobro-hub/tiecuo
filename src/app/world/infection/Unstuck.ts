@@ -1,5 +1,5 @@
 import getActionDock from "../story/ActionDock";
-import type ControlsSystem from "~/app/systems/ControlsSystem";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import {Cooldown, createStuck, findWayOut, stepStuck} from "../../../lib/game/unstuck";
 
 /** Waist high: under a shut door and a railing, over a chair or a suitcase, metres */
@@ -9,13 +9,17 @@ const BodyRadius = 0.4;
 const Inside = 1.2;
 
 /** The button that gets the player out of a tight spot (#810) */
-export default class Unstuck {
+export default class Unstuck implements InfectionPart {
 	private readonly stuck = createStuck();
 
-	public constructor(private readonly controls: ControlsSystem) {
+	private readonly controls: InfectionKit['place']['controls'];
+
+	public constructor(private readonly kit: InfectionKit) {
+		this.controls = kit.place.controls;
 	}
 
-	public update(seconds: number, scale: number, isOnFoot: boolean): void {
+	public look({game, world: {scale}, seconds, isRiding}: InfectionStep): void {
+		const isOnFoot = !game.isOver && !isRiding && this.kit.body.isOnFoot();
 		const {x, z} = this.controls.personPosition;
 		const isStuck = stepStuck(this.stuck, x, z, isOnFoot && this.controls.isPushing, seconds, scale);
 

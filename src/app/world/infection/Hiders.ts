@@ -1,18 +1,21 @@
 import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
-import type ControlsSystem from "~/app/systems/ControlsSystem";
-import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, openShare, Places, reachable, search, sideOf, slipAway, Spot, spotKey, updateHiding} from "../../../lib/game/hiding";
+import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
+import type {Human} from "../../../lib/game/infection";
+import {createHiding, Hider, openShare, Places, reachable, runHome, search, sideOf, slipAway, Spot, spotKey, stepRunners, updateHiding} from "../../../lib/game/hiding";
 import {Lids} from "../../../lib/game/lids";
 import {createScreams, Cry} from "../../../lib/game/screams";
+import {heard} from "../../../lib/game/hunterEars";
 
 /** A window this near to a hiding place is one of its house, metres */
 const InTheHouse = 12;
 /** How often the furniture is looked through, seconds */
 const LookEvery = 0.5;
+/** A door that somebody ran in at stands open so long, seconds */
+const DoorOpen = 2;
 
 /** The living in the furniture (#773): who hides where, the search button, the clues, the screams and how they are drawn */
-export default class Hiders {
+export default class Hiders implements InfectionPart {
 	private readonly hiding = createHiding();
 	private readonly screams = createScreams();
 	private spots: Spot[] = [];
@@ -21,13 +24,40 @@ export default class Hiders {
 	/** Places opened by the fright of breaking glass, not by the player */
 	private readonly flushed: Set<string> = new Set();
 	private time: number = 0;
+	private readonly doors: {state: {isOpen: boolean}; left: number}[] = [];
 
-	public constructor(
-		private readonly controls: ControlsSystem,
-		private readonly findSpots: () => Spot[],
-		private readonly isFemale: (look: number) => boolean,
-		private readonly say: (text: string, seconds: number) => void
-	) {
+	private readonly controls: InfectionKit['place']['controls'];
+
+	public constructor(private readonly kit: InfectionKit) {
+		this.controls = kit.place.controls;
+		Object.assign(kit.body, {
+			flush: (at, scale) => this.flush(at, scale),
+			cry: (cry, at, scale) => this.cry(cry, at, scale),
+			// for the hunter's ears (#864)
+			heard: (at, scale) => heard(this.hiding, at, scale)
+		} as Partial<InfectionKit['body']>);
+	}
+
+	/** The door gone in at swings open, and shut again behind. Its lock stays: the player bashes it in (#810) */
+	private open({x, z}: {x: number; z: number}): void {
+		const door = this.controls.collision?.findDoor(x, z);
+
+		if (door && !door.state.isOpen) {
+			door.state.isOpen = true;
+			this.doors.push({state: door.state, left: DoorOpen});
+		}
+	}
+
+	private shutDoors(seconds: number): void {
+		for (let i = this.doors.length - 1; i >= 0; i--) {
+			const one = this.doors[i];
+			one.left -= seconds;
+
+			if (one.left <= 0) {
+				one.state.isOpen = false;
+				this.doors.splice(i, 1);
+			}
+		}
 	}
 
 	public hide(): void {
@@ -35,7 +65,7 @@ export default class Hiders {
 	}
 
 	/** Glass breaks (#770): whoever hides near it does not stay to be found */
-	public flush(at: {x: number; z: number}, scale: number): void {
+	private flush(at: {x: number; z: number}, scale: number): void {
 		for (const {spot, phase} of this.hiding.hiders) {
 			const key = spotKey(spot);
 
@@ -46,8 +76,8 @@ export default class Hiders {
 		}
 	}
 
-	public cry(cry: Cry, at: {x: number; z: number; look: number}, scale: number): void {
-		const name = this.screams(cry, this.isFemale(at.look), this.time);
+	private cry(cry: Cry, at: {x: number; z: number; look: number}, scale: number): void {
+		const name = this.screams(cry, this.kit.place.isFemale(at.look), this.time);
 
 		if (name) {
 			this.play(name, at, scale, 1);
@@ -58,20 +88,26 @@ export default class Hiders {
 		this.controls.playVoices([{name, x, z, volume}], scale);
 	}
 
-	public update(
-		game: Infection, me: {x: number; z: number; yaw: number}, world: InfectionWorld, seconds: number, isHunting: boolean
-	): void {
+	public update({game, hunter: me, world, seconds, isRiding, isReady}: InfectionStep): void {
+		const isHunting = isReady && !game.isOver && !isRiding;
 		const {scale} = world;
 		const feet = this.controls.feetHeight;
 		this.time += seconds;
 		this.wait -= seconds;
+		this.shutDoors(seconds);
 
 		if (this.wait <= 0) {
 			this.wait = LookEvery;
-			this.spots = this.findSpots();
+			this.spots = this.kit.place.findSpots();
 		}
 
 		if (isHunting) {
+			runHome(this.hiding, game, this.spots, me, world);
+
+			for (const {door} of stepRunners(this.hiding, me, world, seconds)) {
+				this.open(door);
+			}
+
 			slipAway(this.hiding, game, this.spots, me, world, seconds);
 		}
 
@@ -117,10 +153,10 @@ export default class Hiders {
 
 	private opened(found: Hider | null, me: {x: number; z: number; yaw: number}, scale: number): void {
 		if (!found) {
-			this.say('裡面是空的。', 1.5);
+			this.kit.say('裡面是空的。', 1.5);
 		} else if (this.flushed.has(spotKey(found.spot))) {
 			this.cry('found', found.human, scale);
-			this.say('屋裡有人嚇得往外逃！', 2);
+			this.kit.say('屋裡有人嚇得往外逃！', 2);
 		} else {
 			this.startle(found, me, scale);
 		}
@@ -134,11 +170,21 @@ export default class Hiders {
 		this.controls.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)), 0);
 		this.controls.jolt(1);
 		this.cry('found', human, scale);
-		this.say('找到一個！', 2);
+		this.kit.say('找到一個！', 2);
 	}
 
 	/** Draws one of the living who is held by a hiding place; false for anybody else */
-	public draw(cast: Cast, human: Human, scale: number): boolean {
+	public drawHuman(cast: Cast, human: Human, _: number | null, scale: number): boolean {
+		if (human.held === 'enter') {
+			const runner = this.hiding.runners.find(one => one.human === human);
+
+			if (runner) {
+				cast.putSurvivor(human, human.look, {x: human.x, y: runner.spot.floor, z: human.z, turn: human.heading, scale}, null, true);
+
+				return true;
+			}
+		}
+
 		const hider = human.held && this.hiding.hiders.find(one => one.human === human);
 
 		if (!hider) {

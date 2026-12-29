@@ -9,6 +9,8 @@ import Endpoints from "~/app/ui/components/ModalPanel/Endpoints";
 import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/SettingsModalPanel/SettingGroup";
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
+import HelpSetting from "~/app/ui/components/SettingsModalPanel/HelpSetting";
+import {setHelp} from "~/app/helpChoice";
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
@@ -70,6 +72,7 @@ const SettingsModalPanel: React.FC<{
 							return <SettingGroup key={group.parent} group={group}/>
 						})
 					}
+					<HelpSetting key={`help${volumeResets}`}/>
 					<TurnSetting/>
 					{sideways.isRefused() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						加入主畫面就沒有網址列
@@ -94,11 +97,15 @@ const SettingsModalPanel: React.FC<{
 					{/* the home page has no credit line of its own (#532): it is here */}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}><Credits/></p>
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>純屬虛構</p>
+					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+						有收匿名統計：造訪、手機或電腦、新舊訪客、遊玩時間、走到哪一步和花多久、按過哪些按鈕、畫面順不順、來源網站、語言、國家。
+						不記 IP 和暱稱，不用 cookie。網址加 ?nostats=1 可關。
+					</p>
 					{getContact() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
 					</p>}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
-						隱私：遊戲不會自己傳紀錄。按「回報問題」才送出列出的欄位和你打的那句話，不公開、不存 IP，保存 60 天後刪除。
+						隱私：遊戲不會自己傳紀錄。按「回報問題」才送出列出的欄位和你打的那句話，遊戲中右上方的「截圖回報」按一下會另外送出當下的遊戲畫面（只有畫面，不含按鈕；遊戲不讀手機位置）。都不公開、不存 IP，保存 60 天後刪除。
 					</p>
 				</ModalCategory>
 				<ModalButtonRow
@@ -110,6 +117,7 @@ const SettingsModalPanel: React.FC<{
 							resetVolumes();
 							resetRadioVolume();
 							setFireOnly(false);
+							setHelp(null);
 							setVolumeResets(volumeResets + 1);
 						}
 					]}

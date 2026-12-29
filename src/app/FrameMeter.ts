@@ -2,6 +2,7 @@ import '../../partmoor/share.js';
 import timing from "~/app/three/timing";
 import Menu from "~/app/menu/menuState";
 import styles from './FrameMeter.scss';
+import {pressed} from '~/app/playStats';
 
 const Every = 1000;
 const NoticeTime = 2500;
@@ -26,6 +27,7 @@ class FrameMeter {
 		this.element = document.createElement('button');
 		this.element.type = 'button';
 		this.element.id = 'frame-meter';
+		this.element.dataset.stat = 'frame-meter';
 		this.element.className = styles.meter;
 		this.element.title = '每秒幾幀和畫質。點一下或按 P 收起來，按 O 複製效能紀錄';
 		// the game keeps the keys: Enter and space would press it again
@@ -40,8 +42,10 @@ class FrameMeter {
 			}
 
 			if (e.code === 'KeyP') {
+				pressed('frame-meter');
 				this.toggle();
 			} else if (e.code === 'KeyO') {
+				pressed('copy-perf');
 				this.copy();
 			}
 		});
@@ -110,6 +114,7 @@ class FrameMeter {
 		area.value = text;
 		close.type = 'button';
 		close.textContent = '關閉';
+		close.dataset.stat = 'perf-box-close';
 		close.addEventListener('click', () => box.remove());
 		// neither the keys nor the fingers go on to the game
 		for (const name of ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel']) {

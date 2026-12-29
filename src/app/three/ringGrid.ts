@@ -1,4 +1,5 @@
 import {CellSize, LevelCount, LevelOffsets, LevelSquares} from "~/lib/earthworks/grid";
+import {WallUnit} from "~/lib/earthworks/coast";
 
 /**
  * The ground as rings of squares around the camera, each ring twice as coarse as the one inside (the first one with
@@ -34,10 +35,24 @@ function getHole(ring: number, fineRings: number): [from: number, to: number] {
 	return [from, RingCells - from];
 }
 
-/** Position attribute (corner x, ring, corner z) and index of all rings as one mesh */
-export function createRingGeometry(ringCount: number, fineRings: number = 0): {position: Float32Array; index: Uint32Array} {
+/** Squares along one side of a block: each is drawn only where it can be seen (#843) */
+const BlockCells = 16;
+
+/** A block of a ring: its squares, and where its corners are in the index */
+export interface RingBlock {
+	ring: number;
+	x: number;
+	z: number;
+	size: number;
+	start: number;
+	count: number;
+}
+
+/** Position attribute (corner x, ring, corner z) and index of all rings as one mesh, block after block */
+export function createRingGeometry(ringCount: number, fineRings: number = 0): {position: Float32Array; index: Uint32Array; blocks: RingBlock[]} {
 	const position = new Float32Array(ringCount * RingCorners ** 2 * 3);
 	const index: number[] = [];
+	const blocks: RingBlock[] = [];
 
 	for (let ring = 0, i = 0; ring < ringCount; ring++) {
 		const first = ring * RingCorners ** 2;
@@ -51,25 +66,36 @@ export function createRingGeometry(ringCount: number, fineRings: number = 0): {p
 			}
 		}
 
-		for (let z = 0; z < RingCells; z++) {
-			for (let x = 0; x < RingCells; x++) {
-				if (x >= holeFrom && x < holeTo && z >= holeFrom && z < holeTo) {
-					continue;
-				}
+		for (let block = 0; block < (RingCells / BlockCells) ** 2; block++) {
+			const blockX = block % (RingCells / BlockCells) * BlockCells;
+			const blockZ = Math.floor(block / (RingCells / BlockCells)) * BlockCells;
+			const start = index.length;
 
-				const a = first + z * RingCorners + x;
-				const [b, c, d] = [a + 1, a + RingCorners, a + RingCorners + 1];
+			for (let z = blockZ; z < blockZ + BlockCells; z++) {
+				for (let x = blockX; x < blockX + BlockCells; x++) {
+					if (x >= holeFrom && x < holeTo && z >= holeFrom && z < holeTo) {
+						continue;
+					}
 
-				if ((x + z) % 2 === 0) {
-					index.push(a, d, b, a, c, d);
-				} else {
-					index.push(a, c, b, b, c, d);
+					const a = first + z * RingCorners + x;
+					const [b, c, d] = [a + 1, a + RingCorners, a + RingCorners + 1];
+
+					if ((x + z) % 2 === 0) {
+						index.push(a, d, b, a, c, d);
+					} else {
+						index.push(a, c, b, b, c, d);
+					}
 				}
+			}
+
+			// some lie in the hole altogether
+			if (index.length > start) {
+				blocks.push({ring, x: blockX, z: blockZ, size: BlockCells, start, count: index.length - start});
 			}
 		}
 	}
 
-	return {position, index: new Uint32Array(index)};
+	return {position, index: new Uint32Array(index), blocks};
 }
 
 /** The height of a ring twice as coarse at a corner of this one; only its own corners are looked at in `heights` */
@@ -246,4 +272,59 @@ function addBlock(block: ReturnType<GetBlock>, level: number, startX: number, st
 			shares[at] = block.data[from + 1];
 		}
 	}
+}
+
+/** Where the walls of quays are in a cell, see `WallBuffers` */
+type GetWall = (cellX: number, cellZ: number) => {data: Int16Array; at: number} | undefined;
+
+const drops = new Float32Array(Side * Side);
+
+/**
+ * How far each corner of a fine ring is moved aside to a wall, x and z, and how far down, and then how far down in the
+ * shape of the next ring, which it takes towards its edge. @returns whether there is any wall
+ */
+export function fillWalls(out: Float32Array, offset: number, level: number, originX: number, originZ: number, getWall: GetWall): boolean {
+	const squares = LevelSquares[level];
+	const hasNext = level + 1 < LevelCount;
+	let hasWall = false;
+
+	out.fill(0, offset, offset + RingCorners ** 2 * 4);
+	drops.fill(0);
+
+	for (let cellZ = Math.floor((originZ - 1) / squares); cellZ * squares <= originZ + RingCorners; cellZ++) {
+		for (let cellX = Math.floor((originX - 1) / squares); cellX * squares <= originX + RingCorners; cellX++) {
+			const wall = getWall(cellX, cellZ);
+
+			if (!wall) {
+				continue;
+			}
+
+			hasWall = true;
+
+			for (let i = 0; i < squares * squares; i++) {
+				const [u, v] = [i % squares, Math.floor(i / squares)];
+				const [x, z] = [cellX * squares + u - originX, cellZ * squares + v - originZ];
+
+				if (x < -1 || z < -1 || x > RingCorners || z > RingCorners) {
+					continue;
+				}
+
+				if (hasNext && u % 2 === 0 && v % 2 === 0) {
+					drops[(z + 1) * Side + x + 1] = wall.data[wall.at + (LevelOffsets[level + 1] + v / 2 * squares / 2 + u / 2) * 3 + 2] / WallUnit;
+				}
+
+				for (let k = 0; k < 3 && x >= 0 && z >= 0 && x < RingCorners && z < RingCorners; k++) {
+					out[offset + (z * RingCorners + x) * 4 + k] = wall.data[wall.at + (LevelOffsets[level] + i) * 3 + k] / WallUnit;
+				}
+			}
+		}
+	}
+
+	for (let z = 0; hasWall && hasNext && z < RingCorners; z++) {
+		for (let x = 0; x < RingCorners; x++) {
+			out[offset + (z * RingCorners + x) * 4 + 3] = getCoarse(drops, (z + 1) * Side + x + 1, Side, originX + x, originZ + z);
+		}
+	}
+
+	return hasWall;
 }

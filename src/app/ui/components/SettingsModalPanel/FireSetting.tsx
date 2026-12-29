@@ -13,7 +13,7 @@ const FireSetting: React.FC = () => {
 
 	return <Setting name={'按住射'}>
 		<div className={styles.selectButtons}>
-			{[false, true].map(value => <button
+			{[false, true].map(value => <button data-stat='setting-fire'
 				className={styles.selectButtons__button + (isFireOnly === value ? ' ' + styles['selectButtons__button--disabled'] : '')}
 				key={String(value)}
 				aria-pressed={isFireOnly === value}

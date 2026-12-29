@@ -10,6 +10,7 @@ import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
+import windedPose from "./windedPose";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -56,14 +57,16 @@ interface Role extends PartmoorRole {
 	jerk?: number;
 }
 
-export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | null;
+export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | 'knocked' | 'winded' | 'stagger' | null;
 
 /** Metres of the face above the bone of the head, and its size on the body at rest */
 const Face = {up: 0.09, long: 0.15, around: 0.17, lift: 0.004};
 /** The motion of each pose. 'hide': not `CowerLow`, that one is down on the knees (#760). 'lie': the fall of `Turn`, on the back */
-const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: number}]> = {
+const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: number; legs?: boolean}]> = {
+	// out of breath (#860): hands on the knees; on the run only the upper half
+	winded: ['Winded', {}], stagger: ['Stagger', {legs: false}],
 	hide: ['Cower', {}], pant: ['Fear', {}], duck: ['CowerFlat', {}], kneel: ['CowerLow', {}], press: ['Press', {}], lie: ['Turn', {from: 0.29, to: 0.3}],
-	shield: ['Shield', {}], scoot: ['Scoot', {}]
+	shield: ['Shield', {}], scoot: ['Scoot', {}], knocked: ['Turn', {from: 0.05, to: 0.3}]
 };
 
 /** One of the dead under or behind a vehicle */
@@ -153,7 +156,7 @@ export default class Cast {
 		getHeight: (x: number, z: number) => number | null,
 		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
-		const motions = scaredPose(deadPose(people.motions));
+		const motions = windedPose(scaredPose(deadPose(people.motions)));
 		this.motions = motions;
 		// asphalt; nobody lies on a roof, so the ground is the ground
 		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});

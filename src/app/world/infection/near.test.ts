@@ -47,3 +47,27 @@ test('never more bodies than the street had, and the far dead make room', () => 
 	expect(game.humans.length).toBe(7);
 	expect(countDead(island) + game.turned.length).toBe(NearRules.bodies);
 });
+
+test('a jump (#849): everybody back into the counts, then one quarry and one after it, nobody appears too near', () => {
+	const {game, island, near} = create();
+	island.dead[0] = 5;
+	near.update({x: 0, z: 0}, open, 1);
+	near.clear();
+	expect(game.humans.length + game.turned.length).toBe(0);
+	expect(countLive(island)).toBe(People + 500);
+	expect(countDead(island)).toBe(5);
+
+	near.stage(0, {x: 32, z: 0}, {x: 20, z: 0});
+	expect([game.humans.length, game.turned.length]).toEqual([1, 1]);
+	expect(countLive(near.count())).toBe(People + 500);
+
+	near.quiet = {x: 0, z: 0, radius: 30};
+
+	for (let i = 0; i < 20; i++) {
+		near.update({x: 0, z: 0}, open, 1);
+	}
+
+	for (const one of game.humans) {
+		expect(Math.hypot(one.x, one.z)).toBeGreaterThanOrEqual(30);
+	}
+});

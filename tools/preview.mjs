@@ -6,6 +6,7 @@
 // River country (issue #121) is at 24.72438,121.29181; views in docs/map-rules.md
 // FRAMES=1 prints how long a frame takes (software drawing: only good for before and after) and how many triangles it has, shadows too, BUILD=folder takes another build
 // REAL=1 uses the real map (needs curl and the network; what came once is kept in /tmp/tiecuo-map-cache), CHROME=path picks the browser
+// SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
 // ENGINE=three draws with the new engine on WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
@@ -14,6 +15,7 @@
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
+// LIBRARY=1 takes models and textures from the online library instead of the bundled copies (needs the network)
 // MEMORY=1 counts what the page asks memory for (memory-probe.js); with MENU and PLAY, or EVAL='JSON.stringify(memoryTable())', prints it (#593)
 // PACE=1 reads what frames spend their time on while it stands still for PACEMS=20000 ms, then goes on with W held down for as long (over new tiles from the air, on foot with WALK; PACE=stand does not). QUERY=a&b=c adds to the address
 // THROTTLE=4 makes the processor so many times slower for PACE, as on a phone; SLOW_START=1 already while it loads; PROFILE=1 keeps a CPU profile of each part in the out folder (open it in the browser's Performance tab); PROBE=file.js runs in the page before the game does (tools/pipeline-probe.js: which shaders are built when) (#598)
@@ -98,7 +100,7 @@ const posts=[[24.91338,121.14587,{amenity:'police'}],[24.91338,121.14700,{landus
 // RIDGE=lat,lon is a steep hillside there, rising to the north, bent: with REAL=1 it fills in what our own heights lack for 9 km around (Guanwu and other restricted mountains, really from Terrain Tiles)
 const ridge=process.env.RIDGE?.split(',').map(Number),ridgeAt=ridge&&[(ridge[1]-121.1457)*111320*Math.cos(lat),(ridge[0]-24.9137)*111320];
 const range=(e,n)=>[[2100,300,500],[3600,620,900],[6200,950,1500],[9500,1250,2300]].reduce((h,[at,top,wide],i)=>Math.max(h,top*Math.exp(-(((e-at-260*Math.sin(n/(700+i*330)+i))/wide)**2))*(.72+.2*Math.sin(n/(410+i*170)+i*2)+.08*Math.sin(n/(97+i*31))+.04*Math.sin((n+e)/43))),0);
-const height=(e,n)=>ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
+const height=(e,n)=>ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.SEA_LEVEL?0:process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 // Height by the meters from the summit, read off the contour lines, with gullies
 const FujiSides=[[0,3560],[250,3600],[380,3740],[600,3520],[1000,3180],[2000,2560],[3000,2130],[5000,1540],[8000,1110],[12000,880],[20000,700],[40000,500]];
@@ -145,6 +147,8 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  if(process.env.REAL&&u.startsWith('https://map.jovenven.com/')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
+ // LIBRARY=1 reads the model library as it is online (issue #883: the memory the models of the live site take). Fetched here, so CORS is no matter
+ if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/'))return r.fetch({timeout:60000}).then(a=>r.fulfill({response:a,headers:{...a.headers(),...h}}),()=>r.abort());
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
  if(u.startsWith('https://tile.openstreetmap.org/'))return r.fulfill({body:flatTile(),headers:h});
  if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});

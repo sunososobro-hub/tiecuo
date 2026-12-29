@@ -32,4 +32,19 @@ function findGrowth(laps) {
 	return `memory keeps growing on the same ground: +${more.toFixed(1)} MB in ${steps.length} laps, more in ${grew} of them (${kinds})`;
 }
 
-module.exports = {compare, findGrowth, Allowed};
+// The most a phone is asked for, textures, geometry and off-screen pictures together, in MB (issue #883). Unlike the base it has no tenth of
+// slack and --update does not move it: raising it is a change to this line, with the reason in docs/perf-gate.md
+const MostMemory = {bundled: 265, online: 400};
+
+/** `where` is which models were measured: the copies bundled with the game, or those of the online library */
+function findOverCap(where, kinds) {
+	const sum = +total(kinds).toFixed(1);
+
+	if (sum <= MostMemory[where]) return null;
+
+	const parts = Object.entries(kinds).map(([kind, mb]) => `${kind} ${mb}`).join(', ');
+
+	return `memory with ${where} models: ${sum} MB, over the most of ${MostMemory[where]} MB (${parts})`;
+}
+
+module.exports = {compare, findGrowth, findOverCap, Allowed, MostMemory};

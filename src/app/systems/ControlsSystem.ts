@@ -11,7 +11,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
-import type {DriveInput} from "~/lib/game/phoneControls";
+import type {DriveInput} from "~/lib/drivepad/drivepad";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
@@ -38,6 +38,7 @@ import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
 import {Strain} from "~/lib/game/breathing";
 import type {SoundGraph} from "../controls/DriveSounds";
+import {pressed} from '~/app/playStats';
 
 export interface ControlsState {
 	x: number;
@@ -583,8 +584,11 @@ export default class ControlsSystem extends System {
 		this.freeNavigator.walkTo(position.x, position.y);
 	}
 
-	/** To coordinates somebody typed (#542). Null once they stand there, or a sentence why not: then they are where they were */
-	public async goToLatLon(lat: number, lon: number): Promise<string | null> {
+	/**
+	 * To coordinates somebody typed (#542). Null once they stand there, or a sentence why not: then they are where they were.
+	 * `isFromSky`: they come down there from the air (#904)
+	 */
+	public async goToLatLon(lat: number, lon: number, isFromSky: boolean = false): Promise<string | null> {
 		const landing = await findLanding(lat, lon);
 
 		if (typeof landing === 'string') {
@@ -597,6 +601,10 @@ export default class ControlsSystem extends System {
 		this.teleport(landing.x, landing.z);
 		// a link opened before is not where one is any more
 		this.walkingFromLink = false;
+
+		if (isFromSky) {
+			this.freeNavigator.landFromSky();
+		}
 
 		if (await this.freeNavigator.waitForLanding(landing.isWater, GoTimeout)) {
 			return null;
@@ -729,6 +737,11 @@ export default class ControlsSystem extends System {
 
 		if (e.code === 'Tab' || (e.code === 'KeyF' && !isTyping && !e.ctrlKey && !e.metaKey && !e.repeat)) {
 			e.preventDefault();
+
+			// a key that does nothing on the live site is no press
+			if (canFly) {
+				pressed('flight-mode');
+			}
 
 			// On foot F does what the button says: back up into the air (#300)
 			if (e.code === 'KeyF' && this.walkState === 'walking') {

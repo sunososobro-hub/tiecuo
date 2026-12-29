@@ -1,9 +1,13 @@
 import '../../../../partmoor/buttons.js';
 import '../../../../partmoor/screen.js';
 import styles from './Hud.scss';
+import {pressed} from '~/app/playStats';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
 const Order = ['fire', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
+
+/** The name a button of the dock is counted under; C is the crouching that other buttons and the key do too */
+const statOf = (key: string): string => key === 'C' ? 'crouch' : 'act-' + key;
 
 interface Action {
 	button: HTMLButtonElement;
@@ -51,6 +55,7 @@ export class ActionDock {
 			const action = this.actions.get(e.code.replace(/^Key/, ''));
 
 			if (action && (action.isShown || action.isKeyFree)) {
+				pressed(statOf(action.button.dataset.action));
 				if (action.hold) {
 					(action.hold.key ?? action.hold.press)(true);
 				} else {
@@ -79,7 +84,10 @@ export class ActionDock {
 
 		// not `click`: phones send none for a second finger while the first one holds the stick
 		Partmoor.press(button, {
-			down: () => action.hold?.press(true),
+			down: () => {
+				pressed(statOf(key));
+				action.hold?.press(true);
+			},
 			move: (dx, dy) => action.hold?.drag?.(dx, dy),
 			up: ({x, y, cancelled}) => {
 				if (action.hold) {
@@ -97,6 +105,7 @@ export class ActionDock {
 		// Enter on a button, or a screen reader
 		button.addEventListener('click', e => {
 			if (e.detail === 0) {
+				pressed(statOf(key));
 				action.hold?.press(true);
 				action.hold?.press(false);
 				action.run();
@@ -137,13 +146,22 @@ export class ActionDock {
 		}
 	}
 
+	/** Dimmed while it cannot be used yet (#908) */
+	public rest(key: string, isResting: boolean): void {
+		const button = this.actions.get(key)?.button;
+
+		if (button && (button.dataset.resting === 'true') !== isResting) {
+			button.dataset.resting = String(isResting);
+		}
+	}
+
 	/** The keys of the buttons that are there now */
 	public get shown(): string[] {
 		return [...this.actions].filter(([, action]) => action.isShown).map(([key]) => key);
 	}
 
 	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
-	public place(key: string, place: 'fire' | 'push' | 'eye' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+	public place(key: string, place: 'fire' | 'leap' | 'tongue' | 'push' | 'eye' | 'ear' | 'jump' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
 		const {button} = this.actions.get(key);
 
 		if (button.dataset.place !== place) {

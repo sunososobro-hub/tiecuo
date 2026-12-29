@@ -38,9 +38,12 @@ import timing, {measure} from "~/app/three/timing";
 import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
+import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
+import {frame, step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
+import {gamePace, getRate, isPaced} from "./framePace";
 
 /** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
 const SystemNames: [new () => System, string][] = [
@@ -80,7 +83,7 @@ class App {
 
 		// The light picture did not help either: no more trying without being asked
 		if (startRecord.fails >= AskAfter) {
-			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init());
+			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init(), 'repeat');
 		} else {
 			this.init();
 		}
@@ -99,6 +102,13 @@ class App {
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
 		ModelLibrary.connect();
+		// 「按下開局」 and the minutes played (#839)
+		Menu.listen(() => {
+			if (Menu.started) {
+				step('press');
+			}
+		});
+		watchPlaying(() => Menu.started && !Menu.open && !gameHud.isPaused);
 		// behind the home page everything is fetched, the people too
 		if (Menu.open) {
 			loadPeopleFiles((share: number) => Menu.report('people', share))
@@ -181,8 +191,27 @@ class App {
 		this.hushed = paused;
 	}
 
+	/** On a phone, how many frames a second are wanted just now (#843) */
+	private get rate(): number | null {
+		if (!isPaced) {
+			return null;
+		}
+
+		// only the new engine tells; until it does, it is still loading
+		const engine = this.systemManager.getSystem(this.renderSystem) as System & {isBuilding?: boolean};
+
+		return getRate({
+			isPhone: true, isHome: Menu.open, isPaused: Menu.paused || gameHud.isPaused, isEntering: Menu.isEntering, isBuilding: engine?.isBuilding ?? true
+		});
+	}
+
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
+
+		// Left out: the time stays where it was, and the next frame gets all of it
+		if (!gamePace.take(rafTime, this.rate)) {
+			return;
+		}
 
 		const frameStart = performance.now();
 		// a crash slows the time for a moment (#529)
@@ -210,7 +239,20 @@ class App {
 		if (!Menu.open && this.systemManager.getSystem(this.renderSystem)) {
 			startRecord.reach('遊戲中');
 			startRecord.play(deltaTime);
+
+			if (this.systemManager.getSystem(ControlsSystem)?.walkState === 'walking' && !Menu.isEntering) {
+				step('in');
+
+				// the real time between two frames, not the slowed one of a crash
+				if (!isPaused) {
+					frame(seconds);
+				}
+			}
 			lossRecord.play(startRecord.seconds);
+		}
+
+		if (!isPaused) {
+			takeShot();
 		}
 
 		updateEntering(this.systemManager, this.renderSystem);

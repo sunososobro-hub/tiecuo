@@ -10,7 +10,10 @@ const Folder = 'styles/modern/realistic/street/';
 /** The paving lies a little above the ground the data gives. Metres */
 const Lift = 0.12;
 
-export default async function loadLitter(name: string, object: GenericInstancedObject): Promise<void> {
+/** Fixed to the edge of quays (#915, quayFittings.ts): from the same folder, with the same picture */
+export const QuayFittingNames = ['bollard', 'tyreFender'];
+
+export default async function loadLitter(name: string, object: GenericInstancedObject, lift: number = Lift): Promise<void> {
 	const {position, normal, color, uv, indices, parts} = await ModelLibrary.loadModel(name);
 	// one picture for all of them, in a file beside the models
 	const {imageURI} = parts.find(part => part.imageURI);
@@ -20,7 +23,7 @@ export default async function loadLitter(name: string, object: GenericInstancedO
 	object.smallestSeen = 0.014;
 	object.picture = await openPicture(new Blob([await ModelLibrary.loadRemote(file)]), {premultiplyAlpha: 'none'}, 1024);
 	object.setModel({
-		position: position.map((value, i) => i % 3 === 1 ? value + Lift : value),
+		position: position.map((value, i) => i % 3 === 1 ? value + lift : value),
 		normal,
 		uv,
 		color: color.map(linearToSRGB),

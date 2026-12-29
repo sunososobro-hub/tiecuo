@@ -299,7 +299,7 @@ interface PartmoorSoilProfile {
 
 declare const Partmoor: {
 	/** partmoor's `report` (server side: partmoor/server/report.js) */
-	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
+	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
 	groundNodes(tsl: any): Record<'groundHash' | 'groundNoise' | 'groundBlend' | 'groundPlace' | 'groundTexture' | 'groundYard' | 'paintLine', (...args: any[]) => any>;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
@@ -412,7 +412,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
-	press(element: HTMLElement, on: {down?(): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
+	press(element: HTMLElement, on: {down?(info: {x: number; y: number}): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
 		readonly kind: 'computer' | 'upright' | 'sideways';
 		destroy(): void;

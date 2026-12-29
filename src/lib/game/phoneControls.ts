@@ -1,5 +1,5 @@
 // The controls of a shooting game on a phone held sideways (#573): where every button is, which of the things one can do
-// gets the one free place beside the trigger, a run that goes on by itself, and the pedals of a car. Numbers only: no
+// gets the one free place beside the trigger, a run that goes on by itself, and where the controls of a car are (they are in lib/drivepad). Numbers only: no
 // drawing, nothing of this game's rules.
 // 自己寫 phoneControls：這次排程拿不到 partmoor 倉庫，之後搬成 partmoor 零件（疊在 `buttons`、`input` 上）
 
@@ -17,21 +17,32 @@ export const PhoneLayout = {
 	stick: {x: 0.115, y: 0.72, size: 0.22, min: 72, max: 120},
 	fire: {x: 0.885, y: 0.74, size: 0.2, min: 64, max: 104},
 	near: {x: 0.815, y: 0.74, size: 0.16, min: 56, max: 72},
-	left: {x: 0.08, y: 0.76, size: 0.2, min: 64, max: 96},
-	right: {x: 0.215, y: 0.76, size: 0.2, min: 64, max: 96},
-	gas: {x: 0.885, y: 0.74, size: 0.22, min: 72, max: 110},
-	brake: {x: 0.755, y: 0.82, size: 0.16, min: 56, max: 80},
+	/** Driving (#840): the slider that steers, `size` high and three times as wide, and the two tall pedals */
+	wheel: {x: 0.17, y: 0.8, size: 0.17, min: 60, max: 80},
+	gas: {x: 0.9, y: 0.77, size: 0.36, min: 128, max: 176},
+	brake: {x: 0.77, y: 0.79, size: 0.32, min: 112, max: 156},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The tongue of the one who plays the dead (#788): below and beside the bite, only while somebody is in reach */
+	tongue: {x: 0.745, y: 0.91, size: 0.135, min: 48, max: 64},
+	/** The leap of one of the dead on to somebody (#858): under the trigger */
+	leap: {x: 0.885, y: 0.93, size: 0.135, min: 48, max: 64},
 	/** The hunter's eye of the dead (#811): high above the trigger */
 	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
+	/** The hunter's ears (#864): beside the eye; while 翻找 stands there they wait behind the three dots */
+	ear: {x: 0.775, y: 0.28, size: 0.16, min: 56, max: 72},
 	/** One of the dead at a door and a piece to search (#815): the second one stands above the wall's button */
 	search: {x: 0.815, y: 0.26, size: 0.16, min: 56, max: 72},
+	/** The dead jumping to where the chase is (#849): on the left above the stick, beside the round map, away from bite and the eye */
+	jump: {x: 0.27, y: 0.46, size: 0.15, min: 52, max: 68},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;
 
 export type PhoneButton = keyof typeof PhoneLayout;
+
+/** Width over height of what is not round; PhoneHud.scss draws them so */
+export const PhoneAspect: Partial<Record<string, number>> = {wheel: 3, gas: 0.6, brake: 0.6};
 
 /** The widest `near` may get, as a part of the width: the middle of the picture stays free */
 export const NearWidth = 0.15;
@@ -47,7 +58,7 @@ export function getBox(name: PhoneButton, width: number, height: number): Box {
 	const {x, y, size, min, max} = PhoneLayout[name];
 	const across = Math.min(max, Math.max(min, size * height));
 	const isPill = name === 'near' || name === 'leave' || name === 'search';
-	const wide = isPill ? Math.max(across, NearWidth * width) : across;
+	const wide = isPill ? Math.max(across, NearWidth * width) : across * (PhoneAspect[name] ?? 1);
 	const left = x * width - (isPill ? wide : wide / 2);
 	const top = y * height - across / 2;
 
@@ -60,117 +71,15 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
 );
 
 /**
- * The buttons with a place of their own: the trigger, the push (#743), and for one of the dead the way down and the
+ * The buttons with a place of their own: the trigger, the tongue (#788), the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | 'eye' | null => (
-	key === 'fire' ? 'fire' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' : isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : null
+export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false): 'fire' | 'leap' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | null => (
+	key === 'fire' ? 'fire' : isDead && key === 'H' ? 'leap' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
+		isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : isDead && key === 'Y' && !isSearching ? 'ear' : isDead && key === 'B' ? 'jump' : null
 );
 
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */
 export const locksRun = (dx: number, dy: number, radius: number): boolean => (
 	-dy >= radius * 2.1 && Math.abs(dx) <= -dy * 0.5
 );
-
-/** A tap turns the wheel this far at once, and holding it goes all the way in so many seconds */
-const FirstSteer = 0.4;
-const FullSteerAfter = 0.7;
-/** Slower than this is standing, metres per second */
-const Standing = 0.4;
-
-export interface DriveInput {
-	throttle: number;
-	steer: number;
-	handbrake: boolean;
-}
-
-export type Pedal = 'gas' | 'brake';
-
-/**
- * Which pedal a thumb is on that came down on `from` and slid to `x` (#613): it goes left to the brake and back without
- * being lifted. Only sideways counts, a thumb moves in a bow; between the two it stays on the one it had
- */
-export const slidePedal = (from: Pedal, x: number, gas: {left: number}, brake: {right: number}): Pedal => (
-	x <= brake.right ? 'brake' : x >= gas.left ? 'gas' : from
-);
-
-/** The car goes while the gas is held (#613); one tap on the brake and it stops. Pressed after that it goes backwards */
-export class Pedals {
-	/** By the button a finger came down on: the pedal it is on now */
-	private readonly fingers = new Map<Pedal, Pedal>();
-	private brake: 'off' | 'stopping' | 'reverse' = 'off';
-	private readonly held = {left: false, right: false};
-	private turning: number = 0;
-	private turnedFor: number = 0;
-
-	public isHeld(pedal: Pedal): boolean {
-		return [...this.fingers.values()].includes(pedal);
-	}
-
-	/** @param finger the button it came down on, @param speed metres per second */
-	public press(finger: Pedal, speed: number): void {
-		this.put(finger, finger, speed);
-	}
-
-	/** The finger slid. One that was let go of meanwhile (`release`) has to come down again */
-	public slide(finger: Pedal, x: number, gas: {left: number}, brake: {right: number}, speed: number): void {
-		const on = this.fingers.get(finger);
-
-		if (on) {
-			this.put(finger, slidePedal(on, x, gas, brake), speed);
-		}
-	}
-
-	public lift(finger: Pedal): void {
-		this.put(finger, null, 0);
-	}
-
-	private put(finger: Pedal, pedal: Pedal | null, speed: number): void {
-		const wasBraking = this.isHeld('brake');
-
-		if (pedal) {
-			this.fingers.set(finger, pedal);
-		} else {
-			this.fingers.delete(finger);
-		}
-
-		const isBraking = this.isHeld('brake');
-
-		if (isBraking && !wasBraking) {
-			this.brake = speed > Standing ? 'stopping' : 'reverse';
-		} else if (!isBraking && (this.brake === 'reverse' || this.isHeld('gas'))) {
-			this.brake = 'off';
-		}
-	}
-
-	public pressSteer(side: 'left' | 'right', isDown: boolean): void {
-		this.held[side] = isDown;
-	}
-
-	public release(): void {
-		this.fingers.clear();
-		this.held.left = this.held.right = false;
-		this.brake = 'off';
-	}
-
-	/** @param speed metres per second, negative backwards */
-	public step(seconds: number, speed: number): DriveInput {
-		const turning = Number(this.held.right) - Number(this.held.left);
-		this.turnedFor = turning !== 0 && turning === this.turning ? this.turnedFor + seconds : 0;
-		this.turning = turning;
-
-		if (this.brake === 'stopping' && speed <= Standing) {
-			this.brake = 'off';
-		}
-
-		const isBraking = this.isHeld('brake');
-
-		return {
-			// both held: the brake, and standing still after it
-			throttle: this.brake !== 'off' ? -1 : this.isHeld('gas') && !isBraking ? 1 : 0,
-			steer: turning * Math.min(1, FirstSteer + (1 - FirstSteer) * this.turnedFor / FullSteerAfter),
-			// braking in a bend slides the car round
-			handbrake: isBraking && this.brake === 'stopping' && turning !== 0
-		};
-	}
-}

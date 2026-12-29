@@ -4,8 +4,11 @@ import createFlatMap from "~/app/three/flatMap";
 import createPeople from "~/app/three/people";
 import createBlood from "~/app/three/blood";
 import createFootprints from "~/app/three/footprints";
+import createHouseMarks from "~/app/three/houseMarks";
 import createDriveEffects from "~/app/three/driveEffects";
 import createGlass from "~/app/three/glass";
+import createTongue from "~/app/three/tongue";
+import createWoodChips from "~/app/three/woodChips";
 import createTiltedScooters from "~/app/three/tiltedScooters";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
@@ -95,6 +98,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['人', createPeople],
 	['血', createBlood],
 	['腳印', createFootprints],
+	['獵人耳', createHouseMarks],
 	['手', createHands],
 	['槍', createHeldGun],
 	['車', createCars],
@@ -111,6 +115,8 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['雪', createSnow],
 	['行車效果', createDriveEffects],
 	['玻璃', createGlass],
+	['舌頭', createTongue],
+	['木屑', createWoodChips],
 	// last: it bends all that was drawn before
 	['密錄器', createBodycam]
 ];

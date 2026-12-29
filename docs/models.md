@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 234 項；另有 19 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 236 項；另有 19 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `main` 自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -20,7 +20,7 @@
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
 
-## 地圖上的東西、店面、公共建築（78）
+## 地圖上的東西、店面、公共建築（80）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -196,6 +196,9 @@
 | `worn_carbine` | 舊卡賓槍 | `styles/modern/realistic/weapons/worn_carbine.glb` |
 | `compact_smg` | 衝鋒槍（#581） | `styles/modern/realistic/weapons/compact_smg.glb` |
 | `pistol_casing` | 開槍跳出來的彈殼（#581） | `styles/modern/realistic/weapons/pistol_casing.glb` |
+| `zombie_tongue` | 當殭屍吐的長舌（#788） | `styles/modern/realistic/weapons/zombie_tongue.glb` |
+| `zombie_tongue_tip` | 舌尖（#788） | `styles/modern/realistic/weapons/zombie_tongue_tip.glb` |
+| `wood_chip` | 門被撞開時飛的木屑（#858，用遠景版 `driftwood_far` 縮小） | `styles/modern/realistic/nature/driftwood.glb` |
 
 ## 家具（附備份的）（24）
 
@@ -320,6 +323,8 @@
 | `scooter_fallen` | 倒地機車 | `styles/modern/realistic/vehicles/wrecks/scooter_fallen.glb` |
 | `scooter_burnt` | 燒毀機車 | `styles/modern/realistic/vehicles/wrecks/scooter_burnt.glb` |
 | `sedan_wrecked` | 撞毀轎車 | `styles/modern/realistic/vehicles/wrecks/sedan_wrecked.glb` |
+| `bollard` | 港邊繫船柱 | `styles/modern/realistic/street/bollard.glb` |
+| `tyreFender` | 輪胎護舷 | `styles/modern/realistic/street/tyre_fender.glb` |
 | `litter_bricks` | 碎磚碎石 | `styles/modern/realistic/street/litter_bricks.glb` |
 | `litter_glass` | 碎玻璃 | `styles/modern/realistic/street/litter_glass.glb` |
 | `litter_paper` | 紙屑紙板 | `styles/modern/realistic/street/litter_paper.glb` |

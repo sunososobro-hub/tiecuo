@@ -34,6 +34,8 @@ export default class HandPose {
 	private punch: number = 0;
 	/** How far into the blow the right hand is, 0 at rest and 1 stretched out */
 	public jab: number = 0;
+	/** Both hands go up and out, as the dead grab: a fist alone is hardly seen at the bottom edge (#895) */
+	private isLunge: boolean = false;
 
 	private held: ArmKind = null;
 	private sinceBlow: number = Infinity;
@@ -41,7 +43,8 @@ export default class HandPose {
 	private isNewBlow: boolean = false;
 	private sinceDrawn: number = Infinity;
 
-	public throwPunch(): void {
+	public throwPunch(isLunge: boolean = false): void {
+		this.isLunge = isLunge;
 		this.punch = 1;
 		this.isNewBlow = true;
 	}
@@ -115,8 +118,9 @@ export default class HandPose {
 		const width = isUpright ? Math.min(0.115, 0.19 * aspect) : 0.215;
 		const swing = Math.sin(this.swing + (side > 0 ? 0 : Math.PI)) * swingSize;
 		const x = side * (width * 1.2 - raise * (isUpright ? 0.02 : 0.08));
-		const y = -0.31 + raise * 0.13 + Math.abs(Math.cos(this.swing)) * swingSize * 0.012;
-		const z = -0.52 + swing * 0.05 - raise * 0.02 - this.jab * (side > 0 ? 0.2 : 0.08);
+		const reach = this.isLunge ? this.jab : 0;
+		const y = -0.31 + reach * 0.14 + raise * 0.13 + Math.abs(Math.cos(this.swing)) * swingSize * 0.012;
+		const z = -0.52 + swing * 0.05 - raise * 0.02 - this.jab * (side > 0 || this.isLunge ? 0.2 : 0.08);
 
 		let matrix = Mat4.translation(x, y, z);
 		matrix = Mat4.xRotate(matrix, 0.32 + raise * 0.5 + swing * 0.1);

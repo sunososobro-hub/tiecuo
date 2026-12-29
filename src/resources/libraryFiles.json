@@ -130,6 +130,8 @@
 	"styles/modern/realistic/weapons/worn_carbine.glb": "/library/worn_carbine.glb",
 	"styles/modern/realistic/weapons/compact_smg.glb": "/library/compact_smg.glb",
 	"styles/modern/realistic/weapons/pistol_casing.glb": "/library/pistol_casing.glb",
+	"styles/modern/realistic/nature/driftwood_far.glb": "/library/driftwood_far.glb",
+	"base/sfx/steps/floor_collapse.wav": "/library/floor_collapse.wav",
 	"styles/modern/realistic/street/litter_glass.glb": "/library/litter_glass.glb",
 	"base/sfx/fight/fight_rifle.wav": "/library/fight_rifle.wav",
 	"base/sfx/fight/fight_hit_body.wav": "/library/fight_hit_body.wav",
@@ -320,5 +322,10 @@
 	"styles/modern/realistic/nature/bank/bank_face_a_far.glb": "/library/plants/bank/bank_face_a_far.glb",
 	"styles/modern/realistic/nature/bank/bank_face_b.glb": "/library/plants/bank/bank_face_b.glb",
 	"styles/modern/realistic/nature/bank/bank_face_b_mid.glb": "/library/plants/bank/bank_face_b_mid.glb",
-	"styles/modern/realistic/nature/bank/bank_face_b_far.glb": "/library/plants/bank/bank_face_b_far.glb"
+	"styles/modern/realistic/nature/bank/bank_face_b_far.glb": "/library/plants/bank/bank_face_b_far.glb",
+	"base/sfx/zombie/tongue_out.wav": "/library/tongue_out.wav",
+	"base/sfx/zombie/tongue_stick.wav": "/library/tongue_stick.wav",
+	"base/sfx/zombie/tongue_back.wav": "/library/tongue_back.wav",
+	"styles/modern/realistic/weapons/zombie_tongue.glb": "/library/zombie_tongue.glb",
+	"styles/modern/realistic/weapons/zombie_tongue_tip.glb": "/library/zombie_tongue_tip.glb"
 }

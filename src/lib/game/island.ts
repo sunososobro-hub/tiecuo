@@ -169,9 +169,12 @@ function findWays(live: number[]): number[] {
 
 /**
  * One second or less of what goes on where nobody looks. `near`: the dead that are there in person, by cell; they spread
- * the illness to those of their cell who are only numbers. `isDriven`: the player has lately found somebody
+ * the illness to those of their cell who are only numbers. `isDriven`: the player has lately found somebody. `spare`: how many
+ * of the living the dead may still take by themselves (`help.ts`)
  */
-export function stepIsland(island: IslandState, seconds: number, near: Map<number, number> = new Map(), isDriven: boolean = false): void {
+export function stepIsland(
+	island: IslandState, seconds: number, near: Map<number, number> = new Map(), isDriven: boolean = false, spare: number = Infinity
+): void {
 	const drive = isDriven ? Spread.driven : 1;
 	const {live, dead, biting, moving} = island;
 	island.time += seconds;
@@ -181,8 +184,11 @@ export function stepIsland(island: IslandState, seconds: number, near: Map<numbe
 
 		if (live[i] > 0 && biters > 0) {
 			biting[i] += Spread.bite * drive * biters * live[i] / (live[i] + biters) * seconds;
-			const bitten = Math.min(live[i], Math.floor(biting[i]));
-			biting[i] -= bitten;
+			const whole = Math.floor(biting[i]);
+			// what is left for the player is not bitten later either (#878)
+			const bitten = Math.min(live[i], whole, spare);
+			spare -= bitten;
+			biting[i] -= whole;
 			live[i] -= bitten;
 			dead[i] += bitten;
 		}
@@ -222,6 +228,12 @@ export interface SavedHunt {
 	live: number[];
 	dead: number[];
 	time: number;
+	/** Played with other than the usual help of the others (#878): off the list */
+	custom?: boolean;
+	/** Bitten before the others' help was measured by the player's own count (#878); not in games kept from before */
+	before?: number;
+	/** The player's own count (#868); not in games kept before it */
+	mine?: number;
 	/** Where the player stood */
 	lat: number;
 	lon: number;
@@ -238,6 +250,7 @@ export function readHunt(text: string | null): SavedHunt | null {
 			values.every(n => Number.isInteger(n) && n >= 0);
 
 		return saved?.version === 1 && isCount(saved.live) && isCount(saved.dead) && Number.isFinite(saved.time) &&
+			(saved.mine === undefined || Number.isInteger(saved.mine) && saved.mine >= 0) &&
 			findCell(saved.lat, saved.lon) >= 0 && countLive(saved) > 0 ? saved : null;
 	} catch (e) {
 		return null;

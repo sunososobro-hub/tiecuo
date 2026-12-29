@@ -1,4 +1,4 @@
-import {BoomOutdoors, easeViewBlend, getBoom, getSwitchedPitch, StandPitch, stepViewBlend, ViewSwitchSeconds} from "~/app/controls/thirdPerson";
+import {BoomOutdoors, easeViewBlend, getBoom, getSwitchedPitch, StandPitch, stepViewBlend, ViewSwitchSeconds, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
 
 const eye = {x: 0, y: 1.6, z: 0};
 
@@ -83,4 +83,28 @@ test('a thin leaf between the eyes and the camera draws it in (#772)', () => {
 
 	expect(open.distance).toBeCloseTo(BoomOutdoors);
 	expect(cut.x).toBeGreaterThanOrEqual(-0.6);
+});
+
+describe('never stuck looking straight down (#827)', () => {
+	const own = 86 * Math.PI / 180;
+	const places: [string, (x: number, y: number, z: number) => boolean][] = [
+		['on a wall one climbs', (x): boolean => x > 0.4],
+		['backed against a wall', (x): boolean => x < -0.4],
+		['on a roof', (_x, y): boolean => y < 0.3],
+		['in a room', (x, y, z): boolean => y > 2.4 || Math.abs(x) > 1.5 || Math.abs(z) > 1.5]
+	];
+
+	it.each(places)('looks ahead %s, however far the finger slid', (_name, isBlocked) => {
+		const pitch = limitPitch(own, 1, own);
+		const boom = getBoom(eye, 0, pitch, isBlocked, BoomOutdoors, BoomOutdoors, 0.1);
+
+		expect(pitch).toBeCloseTo(MaxBoomPitch);
+		// the camera is never straight above the person
+		expect(Math.atan2(boom.y, Math.hypot(boom.x, boom.z))).toBeLessThan(65 * Math.PI / 180);
+	});
+
+	it('still looks up, and down at the feet through the own eyes', () => {
+		expect(limitPitch(-1, 1, own)).toBe(-1);
+		expect(limitPitch(own, 0, own)).toBe(own);
+	});
 });

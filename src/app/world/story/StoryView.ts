@@ -4,6 +4,7 @@ import getActionDock, {Hold} from "./ActionDock";
 import DeskHud, {DeskStatus} from "./DeskHud";
 import {countdownText, formatTime} from "./trialArea";
 import styles from "./Hud.scss";
+import {pressed} from '~/app/playStats';
 
 const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
 
@@ -93,7 +94,10 @@ export default class StoryView {
 		this.ammo.className = 'story-ammo';
 		// on a phone a tap on the rounds changes the magazine (#573); elsewhere the box lets everything through
 		Partmoor.guardTouch([this.ammo], {during: 'walking'});
-		Partmoor.press(this.ammo, {up: () => this.onReload()});
+		Partmoor.press(this.ammo, {up: () => {
+			pressed('story-ammo');
+			this.onReload();
+		}});
 		this.aim.className = 'story-aim';
 		this.hitMark.className = 'story-hit';
 		this.news.className = 'story-news';
@@ -105,6 +109,7 @@ export default class StoryView {
 		this.status.append(this.line, this.warning, this.note, this.shopNote);
 		this.status.addEventListener('click', () => {
 			this.status.blur();
+			pressed('story-status');
 			this.isOpen = !this.isOpen;
 			this.status.setAttribute('aria-expanded', String(this.isOpen));
 			this.details.hidden = !this.isOpen;
@@ -304,12 +309,16 @@ export default class StoryView {
 			bar.append(fill);
 			box.append('被抓住了！連按掙脫', document.createElement('br'), button, bar);
 			Partmoor.guardTouch([button], {during: 'walking'});
-			Partmoor.press(button, {down: () => this.onStruggle()});
+			Partmoor.press(button, {down: () => {
+				pressed('story-struggle');
+				this.onStruggle();
+			}});
 			window.addEventListener('keydown', e => {
 				if (e.code === 'Space' && box.style.display !== 'none') {
 					e.preventDefault();
 
 					if (!e.repeat) {
+						pressed('story-struggle');
 						this.onStruggle();
 					}
 				}
@@ -330,6 +339,7 @@ export default class StoryView {
 			this.again = document.createElement('button');
 			this.again.className = 'story-again';
 			this.again.textContent = '重來一局';
+			this.again.dataset.stat = 'story-again';
 			this.again.style.cssText = 'position:fixed;z-index:40;left:50%;top:60%;transform:translateX(-50%);padding:16px 34px;border-radius:14px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 20px sans-serif;cursor:pointer';
 			this.again.addEventListener('click', () => this.onAgain());
 			document.body.appendChild(this.again);

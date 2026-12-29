@@ -1,6 +1,7 @@
 import {device, Limits} from "~/app/device";
 import {savesMemory} from "~/app/three/engineChoice";
 import openPicture from "~/app/world/openPicture";
+import createSharedPictures from "~/app/world/interiors/sharePictures";
 import ModelLibrary from "../ModelLibrary";
 import parseGLB, {GLBPart} from "~/app/objects/models/parseGLB";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -28,6 +29,7 @@ export interface FurniturePart {
 
 let index: Promise<Record<string, {file: string}>> = null;
 let white: Promise<ImageBitmap> = null;
+const share = createSharedPictures<ImageBitmap>();
 
 async function readIndex(): Promise<Record<string, {file: string}>> {
 	const text = new TextDecoder().decode(await ModelLibrary.loadRemote(`${Shelf}index.json`));
@@ -85,17 +87,26 @@ export default async function loadFurniture(model: string): Promise<FurniturePar
 		let uv = geometry.uv;
 
 		// The picture is in the file, or beside it
-		const blob = image ? new Blob([image.bytes], {type: image.type}) :
-			imageURI ? new Blob([await ModelLibrary.loadRemote(new URL(imageURI, `file:///${path}`).pathname.slice(1))]) : null;
+		const file = imageURI ? new URL(imageURI, `file:///${path}`).pathname.slice(1) : null;
+		const key = image ? `${path}@${image.bytes.byteOffset}` : file;
 
-		if (blob) {
-			const bitmap = await openPicture(blob, {premultiplyAlpha: 'none'}, Limits[savesMemory ? device : 'computer'].modelPicture);
+		if (key) {
+			const open = async (): Promise<ImageBitmap> => {
+				const blob = image ? new Blob([image.bytes], {type: image.type}) : new Blob([await ModelLibrary.loadRemote(file)]);
+
+				return openPicture(blob, {premultiplyAlpha: 'none'}, Limits[savesMemory ? device : 'computer'].modelPicture);
+			};
 
 			if (indices.every(i => uv[i * 2] > -0.01 && uv[i * 2] < 1.01 && uv[i * 2 + 1] > -0.01 && uv[i * 2 + 1] < 1.01)) {
-				picture = bitmap;
+				picture = await share(key, open);
 			} else {
-				picture = await plainPicture(bitmap);
-				bitmap.close();
+				picture = await share(`plain:${key}`, async () => {
+					const bitmap = await open();
+					const plain = await plainPicture(bitmap);
+					bitmap.close();
+
+					return plain;
+				});
 				uv = new Float32Array(uv.length);
 			}
 		}

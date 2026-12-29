@@ -5,7 +5,8 @@
 All rights reserved. Not covered by the MIT License and not CC0.
 
 - `home-bg.jpg`：首頁主視覺（AI 生成，so 哥提供，2026-12-26 換新）
-- `tin_sign_title.webp`：《屍戰鬼島》招牌
+
+首頁招牌不再是圖（#767）：遊戲名寫在 [`../config.json`](../config.json) 的 `title`，打包時用字型畫成招牌。想換成特製招牌圖時，把檔名寫進 `title.image`，圖放這裡和 `tiecuo-art`。名字和字樣仍保留權利。
 
 ## 線上的圖從哪來（#424）
 

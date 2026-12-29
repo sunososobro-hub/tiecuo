@@ -353,6 +353,9 @@ declare const Partmoor: {
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
+	createTitleSign(options: {
+		text: string; glyphs?: Record<string, {d: string}>; fill?: string; edge?: string; line?: string; slash?: string; parent?: Element;
+	}): SVGSVGElement;
 	createLoading(options: {
 		title: string; steps: object; first: string; text: {slow: string; fail: string; reload: string}; slowMs: number;
 	}): {step(name: string): void; done(): void};

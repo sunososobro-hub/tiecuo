@@ -67,6 +67,10 @@ export interface Turned extends Dead {
 	think: number;
 	detour: number;
 	pace: number;
+	/** Height of the feet while off the ground (#770) */
+	y?: number;
+	/** The way up a wall or in at a window that it goes after the player, and the next point of it */
+	trail?: {points: {x: number; z: number; feet: number}[]; next: number};
 }
 
 export interface Infection {
@@ -116,6 +120,8 @@ export const Rules = {
 	hiddenStartle: 0.9,
 	/** A scream is heard this far */
 	scream: 9,
+	/** A window that breaks, farther */
+	alarm: 14,
 	bite: 1.9,
 	/** One this near is bitten wherever the player looks */
 	biteAnyway: 1.1,
@@ -479,6 +485,49 @@ export function findNearest(game: Infection, from: Point, isSeenOnly: boolean = 
 	return best;
 }
 
+/** Metres a second on somebody's trail: up walls and through windows */
+const TrailSpeed = 3;
+
+/** Point by point where the player went; at the end of it, on the ground, on its own again */
+function followTrail(one: Turned, scale: number, seconds: number): void {
+	const {points} = one.trail;
+	let left = TrailSpeed * scale * seconds;
+	one.walking = one.trail.next < points.length;
+	one.goal = null;
+
+	while (left > 0 && one.trail.next < points.length) {
+		const to = points[one.trail.next];
+		const y = one.y ?? points[0].feet;
+		const far = Math.hypot(to.x - one.x, to.feet - y, to.z - one.z);
+		const share = far <= left ? 1 : left / far;
+
+		if (distance(one, to) > 0.05 * scale) {
+			one.heading = toward(one, to);
+		}
+
+		one.x += (to.x - one.x) * share;
+		one.z += (to.z - one.z) * share;
+		one.y = y + (to.feet - y) * share;
+		left -= far;
+
+		if (share === 1) {
+			one.trail.next++;
+		}
+	}
+
+	one.phase = (one.phase + seconds * TrailSpeed / 3) % 1;
+}
+
+/** Glass breaks: whoever of the living is near gets out of there */
+export function alarm(game: Infection, at: Point, scale: number): void {
+	for (const human of game.humans) {
+		if (!human.held && distance(human, at) <= Rules.alarm * scale) {
+			scare(human);
+			human.way = toward(at, human);
+		}
+	}
+}
+
 function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds: number, random: () => number): void {
 	const {scale} = world;
 	one.wait = Math.max(0, one.wait - seconds);
@@ -486,6 +535,11 @@ function stepTurned(game: Infection, one: Turned, world: InfectionWorld, seconds
 	if (one.rising > 0) {
 		one.rising = Math.max(0, one.rising - seconds);
 		one.walking = false;
+		return;
+	}
+
+	if (one.trail) {
+		followTrail(one, scale, seconds);
 		return;
 	}
 
@@ -560,7 +614,7 @@ export function updateInfection(
 	for (const one of [...game.turned]) {
 		stepTurned(game, one, world, seconds, random);
 
-		if (one.rising > 0 || one.wait > 0) {
+		if (one.rising > 0 || one.wait > 0 || one.y !== undefined) {
 			continue;
 		}
 
@@ -572,7 +626,7 @@ export function updateInfection(
 		}
 	}
 
-	const standing = game.turned.filter(one => one.rising <= 0);
+	const standing = game.turned.filter(one => one.rising <= 0 && !one.trail);
 	const before = standing.map(({x, z}) => ({x, z}));
 	separate(standing, me, scale);
 	standing.forEach((one, i) => {

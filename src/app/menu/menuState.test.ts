@@ -1,5 +1,5 @@
 import Menu from './menuState';
-import {hasDead, showsSurvival, StartPlaces} from '../../lib/game/mode';
+import {applySurvival, hasDead, listenSurvival, StartPlaces, survivalEntry} from '../../lib/game/mode';
 
 test('back to the home page stands the game still, going on takes it up again (#560)', () => {
 	Menu.close({});
@@ -34,11 +34,26 @@ test('chosen in the middle of another game it begins after a fresh load (#728)',
 	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
 });
 
-test('the survival game is hidden unless the address asks for it (#775)', () => {
-	expect(showsSurvival('')).toBe(false);
-	expect(showsSurvival('?engine=old')).toBe(false);
-	expect(showsSurvival('?survival')).toBe(true);
-	expect(showsSurvival('?menu=1&survival=1')).toBe(true);
+test('"survival" of config.json: three values, anything else is hidden (#792)', () => {
+	const heard: string[] = [];
+	const stop = listenSurvival(value => heard.push(value));
+
+	for (const raw of ['trial', 'full', 'hidden', 'trial', 'on', 1, undefined]) {
+		applySurvival(raw);
+	}
+
+	stop();
+	applySurvival('full');
+	// the first is what is known before config.json has come
+	expect(heard).toEqual(['hidden', 'trial', 'full', 'hidden', 'trial', 'hidden', 'hidden', 'hidden']);
+	applySurvival();
+});
+
+test('?survival brings the survival game in full whatever is set (#775)', () => {
+	expect(survivalEntry('')).toBe('hidden');
+	expect(survivalEntry('?engine=old', 'trial')).toBe('trial');
+	expect(survivalEntry('?survival')).toBe('full');
+	expect(survivalEntry('?menu=1&survival=1', 'hidden')).toBe('full');
 });
 
 test('the home page is asked for after a reload, also with a place in the address (#756)', () => {

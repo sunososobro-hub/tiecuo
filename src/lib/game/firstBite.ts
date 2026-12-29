@@ -55,7 +55,7 @@ export interface Lure {
 	nearest: number;
 	/** Seconds until the next look for a place */
 	wait: number;
-	/** Given up for another: off the street once nobody looks */
+	/** Given up for another: as easy as before, and off the street once nobody looks */
 	leaving: Human[];
 }
 
@@ -205,15 +205,18 @@ export function stepLure(
 
 	lure.wait = LookEvery;
 
+	// a later one wears what the one given up wore: a new look each time would fill the memory of a phone with pictures
+	const look = lure.easy?.look ?? Math.floor(random() * looks) % looks;
+
 	for (const at of spots(me, world, lure.easy !== null, isInView)) {
-		const one = street.place(at, Math.floor(random() * looks) % looks);
+		const one = street.place(at, look);
 
 		if (!one) {
 			continue;
 		}
 
 		if (lure.easy && game.humans.includes(lure.easy)) {
-			delete lure.easy.easy;
+			// still easy until off the street: fleeing he would scream, and scatter all the others
 			lure.leaving.push(lure.easy);
 		}
 

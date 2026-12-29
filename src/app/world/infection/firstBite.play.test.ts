@@ -200,7 +200,9 @@ test('one who comes to nothing is made good, and the count stays right', () => {
 		// looked on for longer than `patience`
 		play(one, 25, true);
 		expect(one.lure.easy).not.toBe(easy);
-		expect(one.game.humans.filter(human => human.easy)).toHaveLength(1);
+		// no look that has to be loaded first
+		expect(one.lure.easy.look).toBe(easy.look);
+		expect(one.game.humans.filter(human => human.easy && !one.lure.leaving.includes(human))).toEqual([one.lure.easy]);
 		expect(everybody(one)).toBe(People);
 		expect(play(one, 30)).not.toBeNull();
 		expect(one.game.humans.some(human => human.easy)).toBe(false);

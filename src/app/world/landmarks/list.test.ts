@@ -35,3 +35,12 @@ it('turns a model to the right: its north side looks east', () => {
 
 	expect(Array.from(position).map(v => Math.round(v) + 0)).toEqual([0, 3, 10]);
 });
+
+it('makes the map\'s own memorial halls give way (#729)', () => {
+	// the middles of the outlines on the map: the CKS hall itself, its base, and the Sun Yat-sen hall
+	for (const [lat, lon] of [[25.034638, 121.521821], [25.034637, 121.521817], [25.040004, 121.560292]]) {
+		const {x, y} = MathUtils.degrees2meters(lat, lon);
+
+		expect(isOnLandmarkSite(x, y)).toBe(true);
+	}
+});

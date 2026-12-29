@@ -359,6 +359,50 @@ $start: clamp(270px, 40vw, 440px);
 	border-color: #e0564c;
 }
 
+.menu .confirm .duel {
+	width: min(420px, 90vw);
+	max-height: 96%;
+	overflow: auto;
+	box-sizing: border-box;
+
+	> div, form {
+		display: flex;
+		gap: 10px;
+
+		> * {
+			flex: 1;
+			min-width: 0;
+		}
+	}
+
+	strong {
+		display: block;
+		font-size: 34px;
+		letter-spacing: 8px;
+		text-indent: 8px;
+		user-select: text;
+		-webkit-user-select: text;
+	}
+
+	p {
+		overflow-wrap: anywhere;
+	}
+
+	input {
+		box-sizing: border-box;
+		min-height: 44px;
+		padding: 0 12px;
+		font-size: 18px;
+		letter-spacing: 3px;
+		color: $paper;
+		background: #000;
+		border: 1px solid #6d5a4c;
+		border-radius: 4px;
+		user-select: text;
+		-webkit-user-select: text;
+	}
+}
+
 .progress {
 	display: flex;
 	align-items: center;

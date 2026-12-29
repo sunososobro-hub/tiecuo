@@ -3,6 +3,7 @@
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
+	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "biteRest": 5, "bites": 3, "shots": 40, "head": 3, "pace": 1.15, "shotPace": 0.5},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
 	"models": {

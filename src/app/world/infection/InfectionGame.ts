@@ -1,5 +1,7 @@
 import getActionDock from "../story/ActionDock";
 import InfectHud from "./InfectHud";
+import InfectKeys from "./InfectKeys";
+import createBiteClick from "./biteClick";
 import ZombieMoves from "./ZombieMoves";
 import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
@@ -60,7 +62,13 @@ export interface InfectionPlace {
 	findSpots(): Spot[];
 	/** The roads around, to come down on after a jump (#849) */
 	getLanes(): readonly Lane[];
+	/** The street around the person is all in the picture (#908) */
+	isMapBuilt(): boolean;
 	isFemale(look: number): boolean;
+	/** Playing against somebody (#890): the teeth of the player, true when they met him */
+	biteRival?(hunter: Hunter, world: InfectionWorld): boolean;
+	/** The arm seen through one's own eyes strikes (#895) */
+	swing(): void;
 	/** Where a point of the map is on the screen, pixels; null behind the camera */
 	project(x: number, y: number, z: number): {x: number; y: number} | null;
 }
@@ -120,9 +128,11 @@ export default class InfectionGame {
 	private readonly pounce = createPounce();
 	private readonly voices = createDeadVoices();
 	private readonly hud = new InfectHud(() => this.restart(), () => location.reload());
-	private readonly map = new IslandMap(() => this.restart());
+	private readonly map = new IslandMap(() => this.restart(), (lat, lon) => this.airDrop(lat, lon));
+	private isDropping: boolean = false;
 	private readonly isTouch: boolean = window.matchMedia('(pointer: coarse)').matches;
 	private wantsBite: boolean = false;
+	private readonly keys: InfectKeys;
 	/** The page is about to be loaded anew: nothing more is played or kept (#802) */
 	private isLeaving: boolean = false;
 	private readonly hiders: Hiders;
@@ -158,7 +168,7 @@ export default class InfectionGame {
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
-		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds));
+		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds), place.isMapBuilt);
 		this.leap = new LeapView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
@@ -186,6 +196,10 @@ export default class InfectionGame {
 				this.wantsBite = true;
 			}
 		});
+		const click = createBiteClick(() => this.wantsBite = true);
+		window.addEventListener('pointerdown', e => click.down(e, !document.pointerLockElement && (e.target as HTMLElement).id === 'canvas'));
+		window.addEventListener('pointerup', e => click.up(e));
+		this.keys = new InfectKeys(this.isTouch);
 	}
 
 	private scale: number = 1;
@@ -249,6 +263,29 @@ export default class InfectionGame {
 		location.reload();
 	}
 
+	/** A tap on the big map (#904): there from the air. Whoever was around stays behind, as with a jump (#849) */
+	private async airDrop(lat: number, lon: number): Promise<void> {
+		if (this.isDropping || !this.near) {
+			return;
+		}
+
+		this.isDropping = true;
+		this.warp.cancel();
+		this.moves.reset();
+		const problem = await this.place.controls.goToLatLon(lat, lon, true);
+		this.isDropping = false;
+		// the game may have been given up meanwhile
+		this.near?.clear();
+
+		if (this.game) {
+			this.game.crumbs = [];
+		}
+
+		if (problem) {
+			this.hud.say(problem, 4);
+		}
+	}
+
 	private start(x: number, z: number): void {
 		let saved = null;
 
@@ -263,7 +300,7 @@ export default class InfectionGame {
 		this.game = createInfection({x, z});
 		this.game.mine = saved?.mine ?? 0;
 		this.near = new Near(this.game, this.island, this.looks);
-		this.first = new FirstBite(this.place, this.hud, !saved);
+		this.first = new FirstBite(this.place, this.hud, !saved && !this.place.biteRival);
 		this.isCustom = Boolean(saved?.custom) || !isUsualHelp(getHelp());
 		this.before = saved ? saved.before ?? beforeOf(getHelp(), People - countLive(this.island), this.game.mine) : 0;
 		// people are looked for ahead, not on the ground
@@ -387,6 +424,7 @@ export default class InfectionGame {
 
 		if (this.isLeaving || !isPlaying || !controls.collision?.isLoaded(x, z)) {
 			this.hud.hide();
+			this.keys.hide();
 			setRadar(null);
 			this.moves.hide();
 			this.unstuck.hide();
@@ -414,6 +452,11 @@ export default class InfectionGame {
 		const world = createWorld(this.place.controls.collision, this.place.getHeight, scale);
 		game.centre = {x, z};
 		this.age += seconds;
+
+		// on the way down from the big map (#904): a drop is not a step
+		if (this.isDropping) {
+			this.last = null;
+		}
 
 		const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) / scale : 0;
 		this.last = {x, z};
@@ -456,15 +499,20 @@ export default class InfectionGame {
 			if (this.wantsBite && !isRiding && !this.leap.isBusy && game.wait === 0) {
 				// not through the floor from upstairs
 				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
-				const turned = isAbove ? null : bite(game, hunter, world);
+				const isRival = !isAbove && Boolean(this.place.biteRival?.(hunter, world));
+				const turned = isAbove || isRival ? null : bite(game, hunter, world);
 				// whoever is bitten comes first, then a shut door
-				const isBash = !turned && door !== null;
+				const isBash = !turned && !isRival && door !== null;
 				// the snap is seen whether it lands or not
 				me.wait = BitePause;
 				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;
 				controls.pushFightFov();
+				this.place.swing();
 
-				if (turned) {
+				if (isRival) {
+					game.wait = Rules.bitePause;
+					controls.playFight(['bitten']);
+				} else if (turned) {
 					this.struck(turned, scale, true);
 				} else if (isBash) {
 					this.bang(this.doors.hit(door), scale);
@@ -569,6 +617,12 @@ export default class InfectionGame {
 
 		const nose = this.smell(x, z);
 		const count = tally(island, game);
+		if (game.isOver) {
+			this.keys.hide();
+		} else {
+			this.keys.show();
+		}
+
 		this.hud.show(game, count, nose && {
 			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
 		}, this.result, seconds, this.isCustom);

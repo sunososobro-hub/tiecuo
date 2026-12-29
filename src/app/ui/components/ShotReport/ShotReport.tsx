@@ -29,7 +29,7 @@ const ShotReport: React.FC = () => {
 	};
 
 	return (
-		<button
+		<button data-stat='shot-report'
 			type='button'
 			className={styles.shot}
 			disabled={busy}

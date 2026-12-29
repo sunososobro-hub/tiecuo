@@ -2,7 +2,7 @@ import {GameName} from '../../title';
 import {createBoard} from '../../../../partmoor/net/board.js';
 import {BoardGame, fromScore, isNameAllowed} from "../../../lib/game/infectionScore";
 import {formatSeconds} from "../../../lib/game/infection";
-import {getGameStorage, isDebugMode} from "../../debug";
+import {getGameStorage, isApart, isDebugMode} from "../../debug";
 
 // 自己寫 name dialog：partmoor 的 board 只管送和收，不畫畫面
 
@@ -20,8 +20,8 @@ export interface Board {
 export const createZombieBoard = (): Board =>
 	createBoard({game: BoardGame}) as Board;
 
-/** Test games and driven browsers stay off the list */
-export const isListed = (): boolean => !isDebugMode && !navigator.webdriver;
+/** Test games, games of two and driven browsers stay off the list */
+export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;
 
 /** @param who whose count it is: the player's own (#868), nothing on the lines of the list */
 export const describeScore = (score: number, who: string = '你'): string => {
@@ -123,8 +123,8 @@ export default class InfectBoard {
 			root.setAttribute('role', 'dialog');
 			root.innerHTML = '<form><p data-mine></p><p data-rank role="status">送出中…</p>' +
 				'<p data-ask hidden>要留名字嗎？不留就是匿名</p><input maxlength="10" placeholder="最多 10 個字" hidden>' +
-				'<div><button type="submit" hidden>留名字</button><button type="button" data-skip>跳過</button></div>' +
-				'<div><button type="button" data-copy>複製成績</button></div></form>';
+				'<div><button type="submit" data-stat="board-name" hidden>留名字</button><button type="button" data-stat="board-skip" data-skip>跳過</button></div>' +
+				'<div><button type="button" data-stat="board-copy" data-copy>複製成績</button></div></form>';
 			const find = <T extends HTMLElement>(what: string): T => root.querySelector<T>(what);
 			const [rank, input, ok, skip, copy] = [find('[data-rank]'), find<HTMLInputElement>('input'),
 				find('[type=submit]'), find('[data-skip]'), find('[data-copy]')];

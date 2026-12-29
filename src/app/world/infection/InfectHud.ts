@@ -1,6 +1,7 @@
 import '../../../../partmoor/buttons.js';
 import {formatSeconds, Infection} from "../../../lib/game/infection";
 import {covers} from "../../framePace";
+import {pressed} from '~/app/playStats';
 
 // 自己寫 infect HUD：只有這個模式用的計數、方向和結束畫面
 const Style = `
@@ -89,10 +90,11 @@ export default class InfectHud {
 		this.end.setAttribute('role', 'dialog');
 		const buttons = element('div', '', this.end);
 
-		for (const [label, run] of [['再玩一次', onAgain], ['回首頁', onHome]] as const) {
+		for (const [label, run, stat] of [['再玩一次', onAgain, 'infect-again'], ['回首頁', onHome, 'infect-home']] as const) {
 			const button = element('button', '', buttons) as HTMLButtonElement;
 			button.type = 'button';
 			button.textContent = label;
+			button.dataset.stat = stat;
 			button.addEventListener('click', run);
 		}
 
@@ -100,9 +102,13 @@ export default class InfectHud {
 		skip.type = 'button';
 		skip.textContent = window.matchMedia('(pointer: coarse)').matches ? '略過' : '略過（Enter）';
 		Partmoor.guardTouch([skip], {during: 'walking'});
-		Partmoor.press(skip, {up: () => this.onSkip?.()});
+		Partmoor.press(skip, {up: () => {
+			pressed('coach-skip');
+			this.onSkip?.();
+		}});
 		window.addEventListener('keydown', e => {
 			if (e.code === 'Enter' && !e.repeat && !this.lesson.hidden) {
+				pressed('coach-skip');
 				this.onSkip?.();
 			}
 		});

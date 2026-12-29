@@ -2,7 +2,7 @@ import {BollardSpacing, FenderSpacing, getFittingPlaces} from "~/lib/tile-proces
 
 // A straight quay along x, land to the north (z < 100), water to the south; its edge comes in pieces of 7 m
 const edges = Array.from({length: 20}, (_, i) => ({a: [i * 7, 100] as [number, number], b: [i * 7 + 7, 100] as [number, number], isQuay: true}));
-const coast = {getQuayEdges: () => edges, isWater: (_: number, z: number): boolean => z > 100};
+const coast = {getQuayEdges: (): typeof edges => edges, isWater: (_: number, z: number): boolean => z > 100};
 
 describe('The edge of a quay', () => {
 	const places = getFittingPlaces(coast, 600, 1);

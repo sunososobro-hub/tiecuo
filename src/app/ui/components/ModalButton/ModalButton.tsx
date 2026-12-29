@@ -23,7 +23,7 @@ const ModalButton: React.FC<{
 		buttonClassNames += ' ' + styles['button--disabled'];
 	}
 
-	return <button
+	return <button data-stat='settings-reset'
 		className={buttonClassNames}
 		onClick={(): void => {
 			if (onClick) {

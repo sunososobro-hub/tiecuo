@@ -206,3 +206,8 @@
 		bottom: 160px !important;
 	}
 }
+
+// waiting before it can be used again (#908)
+.action[data-resting='true'] {
+	opacity: .5;
+}

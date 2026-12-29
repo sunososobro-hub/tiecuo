@@ -177,7 +177,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded}, flow);
 
 		if (roadSurface) {
-			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines()));
+			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines(), shore));
 		}
 
 		if (isInTaiwan(lat, lon)) {
@@ -209,7 +209,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
 
 		if (coast) {
-			const walls = getQuayWalls(coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+			const roads = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')
+				.map(({nodes}) => nodes.map((n): [number, number] => [n.x, n.y]));
+			const walls = getQuayWalls(coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), roads);
 
 			levelSea(collection.projected, coast);
 			collection.hugging.push(...(walls ? [walls] : []));

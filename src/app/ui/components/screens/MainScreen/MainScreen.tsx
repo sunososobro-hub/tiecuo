@@ -16,6 +16,7 @@ import FlightPanel from "~/app/ui/components/FlightPanel";
 import DataTimestamp from "~/app/ui/components/DataTimestamp";
 import SurvivalDash from "~/app/ui/components/SurvivalDash";
 import Minimap from "~/app/ui/components/Minimap";
+import ShotReport from "~/app/ui/components/ShotReport";
 import devTools from "~/app/ui/devTools";
 import DebugPanel from "~/app/ui/components/DebugPanel";
 import {isDebugMode} from "~/app/debug";
@@ -87,6 +88,7 @@ const MainScreen: React.FC = () => {
 			{isDebugMode && <DebugPanel/>}
 			{/* it puts itself away: the first version has no small map but while playing the first of the dead (#807) */}
 			<Minimap/>
+			<ShotReport/>
 			{
 				isRenderGraphVisible && (
 					<RenderGraphViewer

@@ -4,6 +4,8 @@ import ZombieMoves from "./ZombieMoves";
 import Hiders from "./Hiders";
 import DoorBash, {Bang} from "./DoorBash";
 import Unstuck from "./Unstuck";
+import Warp from "./Warp";
+import type {Lane} from "../../../lib/game/traffic";
 import HunterEyeView, {HuntSight} from "./HunterEye";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
@@ -43,6 +45,8 @@ export interface InfectionPlace {
 	hunting: HuntSight;
 	/** The furniture somebody fits in or under, in the houses that are open (#773) */
 	findSpots(): Spot[];
+	/** The roads around, to come down on after a jump (#849) */
+	getLanes(): readonly Lane[];
 	isFemale(look: number): boolean;
 }
 
@@ -108,6 +112,7 @@ export default class InfectionGame {
 	private readonly moves: ZombieMoves;
 	private readonly doors: DoorBash;
 	private readonly unstuck: Unstuck;
+	private readonly warp: Warp;
 	private readonly eye: HunterEyeView;
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
@@ -124,6 +129,7 @@ export default class InfectionGame {
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
 		this.doors = new DoorBash(place.controls, place.getHeight);
 		this.unstuck = new Unstuck(place.controls);
+		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds));
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
 		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
@@ -261,6 +267,11 @@ export default class InfectionGame {
 			return near;
 		}
 
+		// after a jump to somebody: that one, not whoever is nearest by the numbers (#849)
+		if (this.warp.lead) {
+			return this.warp.lead;
+		}
+
 		let best: {x: number; z: number} = null;
 
 		this.island.live.forEach((n, i) => {
@@ -295,6 +306,7 @@ export default class InfectionGame {
 			dock.hide('fire');
 			this.hiders.hide();
 			this.eye.hide();
+			this.warp.hide();
 			this.wantsBite = false;
 
 			return;
@@ -315,6 +327,9 @@ export default class InfectionGame {
 		// a jump is not a step
 		this.speed = seconds > 0 ? Math.min(moved / seconds, 8) : this.speed;
 		const hunter: Hunter = {x, z, yaw: controls.walkYaw, speed: this.speed};
+		// indoors the floor counts: nobody is bitten through it (#821)
+		const feet = controls.feetHeight;
+		hunter.stands = feet !== null && controls.collision.getFloorHeight(x, z, feet) !== null ? feet : undefined;
 		Object.assign(me, {x, z, wait: Math.max(0, me.wait - seconds), walking: this.speed > 0.3});
 		const isRiding = Boolean(controls.ride);
 
@@ -334,7 +349,10 @@ export default class InfectionGame {
 
 		if (this.age >= HousesFirst && !game.isOver) {
 			this.parkVehicles(x, z, world);
-			this.near.update({x, z}, world, seconds);
+			// nobody is set out at the other end of a jump until the player stands there
+			if (!this.warp.isGoing) {
+				this.near.update({x, z}, world, seconds);
+			}
 
 			// no teeth from a seat
 			if (this.wantsBite && !isRiding && game.wait === 0) {
@@ -401,6 +419,18 @@ export default class InfectionGame {
 		}
 
 		this.wantsBite = false;
+
+		if (this.age >= HousesFirst) {
+			const wasGoing = this.warp.isGoing;
+			this.warp.update(game, this.near, {x, z}, world, seconds, !game.isOver && !isRiding && this.moves.isOnFoot);
+
+			// a jump is not a step
+			if (wasGoing !== this.warp.isGoing) {
+				this.last = null;
+				this.speed = 0;
+			}
+		}
+
 		this.eye.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver);
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
@@ -437,7 +467,7 @@ export default class InfectionGame {
 
 	private struck(turned: Turned, scale: number, isMine: boolean): void {
 		const {controls, bleeding, getHeight} = this.place;
-		const ground = getHeight(turned.x, turned.z);
+		const ground = turned.stands ?? getHeight(turned.x, turned.z);
 		this.fresh.add(turned);
 		this.hiders.cry('bitten', turned, scale);
 
@@ -449,6 +479,7 @@ export default class InfectionGame {
 		if (isMine) {
 			step('bite');
 			this.cried = this.island.time;
+			this.warp.found();
 			// a shove of the view and a jolt, both over before they are in the way
 			controls.playFight(['bitten']);
 			controls.jolt(0.5);
@@ -469,7 +500,7 @@ export default class InfectionGame {
 				continue;
 			}
 
-			const y = getHeight(human.x, human.z);
+			const y = human.stands ?? getHeight(human.x, human.z);
 
 			if (y === null) {
 				continue;
@@ -484,7 +515,7 @@ export default class InfectionGame {
 		}
 
 		for (const one of this.game?.turned ?? []) {
-			const y = one.y ?? getHeight(one.x, one.z);
+			const y = one.y ?? one.stands ?? getHeight(one.x, one.z);
 
 			if (y !== null) {
 				this.putDead(cast, one, y, scale, putStill);
@@ -539,6 +570,7 @@ export default class InfectionGame {
 		this.unstuck.hide();
 		this.hiders.hide();
 		this.eye.hide();
+		this.warp.hide();
 		this.hud.hide();
 		setRadar(null);
 		this.map.close();

@@ -46,7 +46,10 @@ export function watchPlaying(isOn: () => boolean): void {
 	setInterval(() => counter?.playing(reached.has('in') && !reached.has('broken') && performance.now() - touched < IdleMs && isOn()), 1000);
 }
 
+/** The addresses players come to */
+const PublicHosts = ['tiecuo.pages.dev', 'tin.jovenven.com'];
+
 /** Only the public site counts as players: not a local or preview build, a driven browser or `?debug` */
 export function isTestTraffic(hostname: string, search: string, isDriven: boolean): boolean {
-	return hostname !== 'tiecuo.pages.dev' || isDriven || new URLSearchParams(search).has('debug');
+	return !PublicHosts.includes(hostname) || isDriven || new URLSearchParams(search).has('debug');
 }

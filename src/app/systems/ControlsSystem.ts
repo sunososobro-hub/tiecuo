@@ -675,6 +675,14 @@ export default class ControlsSystem extends System {
 		return this.freeNavigator?.isStickUsed ?? false;
 	}
 
+	public get isPushing(): boolean {
+		return this.freeNavigator?.isPushing ?? false;
+	}
+
+	public nudgeTo(x: number, z: number): void {
+		this.freeNavigator?.nudgeTo(x, z);
+	}
+
 	public get isCrouchToggled(): boolean {
 		return this.freeNavigator?.isCrouchToggled ?? false;
 	}

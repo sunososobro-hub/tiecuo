@@ -60,7 +60,7 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
 export const getOwnPlace = (key: string, isDead: boolean): 'fire' | 'push' | 'leave' | null => (
-	key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : isDead && key === 'G' ? 'leave' : null
+	key === 'fire' ? 'fire' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' : isDead && key === 'G' ? 'leave' : null
 );
 
 /** Pushed far ahead and let go there: the run goes on without the thumb. Pixels, y is down */

@@ -12,7 +12,7 @@ const LookEvery = 0.5;
 
 /** The living in the furniture (#773): who hides where, the search button, the clues, the screams and how they are drawn */
 export default class Hiders {
-	private hiding = createHiding();
+	private readonly hiding = createHiding();
 	private readonly screams = createScreams();
 	private spots: Spot[] = [];
 	private wait: number = 0;
@@ -25,13 +25,6 @@ export default class Hiders {
 		private readonly isFemale: (look: number) => boolean,
 		private readonly say: (text: string, seconds: number) => void
 	) {
-	}
-
-	public restart(): void {
-		this.hiding = createHiding();
-		this.controls.shaking.clear();
-		this.wantsSearch = false;
-		getActionDock().hide('J');
 	}
 
 	public hide(): void {

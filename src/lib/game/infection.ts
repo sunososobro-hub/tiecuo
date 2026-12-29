@@ -96,11 +96,11 @@ export const Rules = {
 	flee: 4.7,
 	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
 	breath: 3,
-	tired: 3.2,
+	tired: 3,
 	/** Chased for so long one has to stand and pant, seconds */
 	spent: 14,
 	pant: 3.5,
-	turnedHunt: 3.5,
+	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
 	turnedSmell: 2.1,
 	/** They come from all sides, this far beside the one they smell */
@@ -149,7 +149,7 @@ export const createInfection = (centre: Point): Infection => ({
 	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
 });
 
-const createHuman = (at: Point, look: number, random: () => number): Human => ({
+export const createHuman = (at: Point, look: number, random: () => number): Human => ({
 	x: at.x, z: at.z, look, heading: random() * Math.PI * 2, walking: random() < 0.5, phase: random(), mood: 'calm',
 	startle: 0, think: random() * ThinkEvery, safe: 0, ran: 0, goal: null, mind: 1 + random() * 4, pace: 1
 });
@@ -428,15 +428,16 @@ function stepHuman(
 	human.phase = (human.phase + seconds * (human.walking ? (human.mood === 'flee' ? Rules.flee / 3 : Rules.stroll) / Stride : 0.25)) % 1;
 }
 
+/** One of the dead, down for `rising` seconds yet */
+export const createTurned = (at: Point, look: number, heading: number, rising: number, random: () => number): Turned => ({
+	...createDead(at.x, at.z, look, heading, {phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true}),
+	walking: false, rising, think: 0, detour: 0, pace: 1
+});
+
 /** Bitten: off the list of the living, and up again as one of the dead */
 function turnOver(game: Infection, human: Human, scale: number, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
-	const turned: Turned = {
-		...createDead(human.x, human.z, human.look, human.heading, {
-			phase: random(), pace: 0.92 + random() * 0.16, tint: SickTint, drift: 0, runner: true
-		}),
-		walking: false, rising: Rules.rise, think: 0, detour: 0, pace: 1
-	};
+	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
 	game.turned.push(turned);
 	scream(game, human, scale);
 

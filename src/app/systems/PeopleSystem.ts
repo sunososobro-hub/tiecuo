@@ -52,6 +52,7 @@ import {Walker} from "../world/people/Crowd";
 import TileSystem from "./TileSystem";
 import StreetSystem from "./StreetSystem";
 import Settlement from "../world/people/Settlement";
+import Householder from "../world/people/Householder";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
@@ -119,6 +120,8 @@ const GunKickSeconds = 0.09;
 const GunStance = 0.5;
 /** How far from a building people still go, metres */
 const HouseReach = 20;
+/** The middle of the house one is in is no farther than this, metres */
+const HouseSearch = 80;
 
 /** A neighbour this close says something, metres; and is quiet for a while after it */
 const TalkDistance = 4;
@@ -337,6 +340,8 @@ export default class PeopleSystem extends System {
 	/** Where the player stood a moment ago, to hear their steps */
 	private lastStep: {x: number; z: number} = null;
 	private settlement: Settlement = null;
+	/** Who is in, in the house the player walks into (#14) */
+	private readonly householder = new Householder();
 	/** The home or hardware shop one can search */
 	private beside: Site = null;
 	/** Where the player first set out from, map units */
@@ -675,7 +680,7 @@ export default class PeopleSystem extends System {
 				this.infection = new InfectionGame({
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
-					isInTown: (px, pz) => settlement.allows(px, pz),
+					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
 					bleeding: this.bleeding,
 					findSpots: () => this.findHidingSpots(),
 					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
@@ -1748,8 +1753,8 @@ export default class PeopleSystem extends System {
 	}
 
 	/** With bones the bags hang in the hands, wherever those are */
-	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null): void {
-		const carry = {L: wary ? 1 : 0, R: wary || walker.look % 6 === 0 ? 1 : 0};
+	private carryInHands(walker: Walker, wary: boolean, place: Place, eyes: Eye | null, hasBags: boolean = true): void {
+		const carry = {L: hasBags && wary ? 1 : 0, R: hasBags && (wary || walker.look % 6 === 0) ? 1 : 0};
 		const arms = walker.resident && {hurt: this.armsOf(walker), isShowing: walker.showing > 0};
 		const raised = arms?.isShowing ? armBone(arms.hurt) : null;
 
@@ -2028,6 +2033,40 @@ export default class PeopleSystem extends System {
 		});
 	}
 
+	/** Whoever is at home does not put up with strangers (#14) */
+	private updateHouseholder(x: number, z: number, scale: number, seconds: number): void {
+		if (nobodyAlive()) {
+			this.householder.clear();
+			return;
+		}
+
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {collision} = controls;
+		const reaction = this.householder.update({
+			x, z, feet: controls.feetHeight, scale, seconds,
+			isFree: !controls.isBusy && !isDead(this.survivor) && !isHeld(this.grapple)
+		}, {
+			collision,
+			getHome: id => this.settlement.getHomes(x, z, HouseSearch * scale).find(home => home.id === id) ?? null,
+			isEmpty: ({building}) => isEmptyHome(building),
+			isAway: id => this.outbreak.gone.has(id) || Boolean(this.page) && fateOf(this.page, id) === 'dead' ||
+				this.crowd.walkers.some(walker => !walker.hidden && walker.resident?.id === id),
+			isOwn: id => Boolean(this.home) && collision.findRoom(this.home.x, this.home.z)?.houseId === id,
+			isCareful: look => this.suspected || isCareful(look),
+			lookOf: id => this.crowd.lookOf(id),
+			say: (line, walker): void => {
+				this.view.say(line, this.nameOf(walker));
+				this.talkWait = TalkPause;
+			},
+			putOut: (px, pz): void => controls.stepTo(px, pz),
+			playDoor: (isShutter): void => controls.playDoorSound(isShutter ? 'shutter_roll' : 'door_creak')
+		});
+
+		if (reaction === 'out') {
+			this.view.showNews('被趕出來了', '這家有人在，門也鎖上了。', '');
+		}
+	}
+
 	/** Medicine onto the wound */
 	private updateMedicine(): void {
 		this.view.showAction('U', !isDead(this.survivor) && canTreat(this.health) ? '上藥' : null, () => {
@@ -2082,6 +2121,26 @@ export default class PeopleSystem extends System {
 
 			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});
 		}
+	}
+
+	private drawHouseholder(instances: Map<GenericInstancedObject, number[]>, originX: number, originZ: number, scale: number, eyes: Eye): void {
+		const {shown} = this.householder;
+
+		if (!shown) {
+			return;
+		}
+
+		const {walker, y} = shown;
+
+		if (this.cast) {
+			this.carryInHands(walker, false, {x: walker.x, y, z: walker.z, turn: walker.heading, scale}, eyes, false);
+			return;
+		}
+
+		const object = this.objects[walker.look].Idle[Math.floor(walker.phase * Frames.Idle)];
+		const list = instances.get(object) ?? [];
+		list.push(walker.x - originX, y, walker.z - originZ, scale * this.tall[walker.look], walker.heading);
+		instances.set(object, list);
 	}
 
 	private drawKin(x: number, y: number, z: number, scale: number): void {
@@ -2377,6 +2436,7 @@ export default class PeopleSystem extends System {
 				this.updateSearch(x, z, scale);
 				this.updateInspect(x, z, scale);
 				this.updateNight(x, z, scale);
+				this.updateHouseholder(x, z, scale, step);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了（#24）
@@ -2399,6 +2459,7 @@ export default class PeopleSystem extends System {
 				letGo(this.trigger);
 				this.updateAim(step);
 				this.view.hideStatus();
+				this.householder.clear();
 				this.lesson?.hud.hide();
 				this.view.showNight(false, false);
 				this.offer = null;
@@ -2441,6 +2502,7 @@ export default class PeopleSystem extends System {
 				instances.set(object, list);
 			}
 
+			this.drawHouseholder(instances, originX, originZ, scale, {x, y, z});
 			this.drawDead(instances, originX, originZ, scale);
 
 			if (this.infection) {

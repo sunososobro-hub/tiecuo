@@ -69,4 +69,6 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 收費前要做完：補給點換自己的 R2，再看一次各家條款。
 
+首頁招牌的字：Yuji Boku（SIL OFL 1.1，Copyright 2021 The Yuji Project Authors），打包時由 `tools/title.js` 抽出 `title` 用到的字的外框。
+
 招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。

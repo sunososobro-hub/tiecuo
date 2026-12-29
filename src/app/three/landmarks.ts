@@ -60,7 +60,7 @@ function createLandmark(
 		return textures.get(file);
 	};
 	const build = async (glb: GLBGeometry): Promise<Model> => {
-		const standing = landmark.stand(glb.position, glb.normal);
+		const standing = landmark.stand(glb.position, glb.normal, glb.indices);
 		const position = standing.position.map(v => v * scale);
 		const shared = {
 			position: new THREE.BufferAttribute(position, 3),

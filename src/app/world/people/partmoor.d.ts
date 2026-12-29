@@ -15,6 +15,8 @@ interface PartmoorPerson {
 		joints: Uint8Array;
 		weights: Uint8Array;
 		indices: Uint32Array;
+		/** What each point is made of (readPerson.ts, `Stuff`); only the models have it */
+		stuff?: Uint8Array;
 	};
 	bones: {name: string; parent: number; at: number[]; position: number[]}[];
 }
@@ -296,6 +298,8 @@ interface PartmoorSoilProfile {
 }
 
 declare const Partmoor: {
+	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
+	groundNodes(tsl: any): Record<'groundHash' | 'groundNoise' | 'groundBlend' | 'groundPlace' | 'groundTexture' | 'groundYard' | 'paintLine', (...args: any[]) => any>;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
@@ -344,6 +348,8 @@ declare const Partmoor: {
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */
 	OUTDOOR_KEYS: {el: number; fill: number[]}[];
+	/** Skin, cloth and hair in the light, on top of what the material does */
+	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;

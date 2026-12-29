@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import readPerson, {join, paint, pickDyes} from "./readPerson";
+import readPerson, {join, paint, pickDyes, Stuff} from "./readPerson";
 import {Heroes, Neighbours} from "./characters";
 import createNeighbour from "./neighbour";
 
@@ -35,6 +35,24 @@ test.each([...Heroes, ...Neighbours].map(({path}) => path))('%s fits the motions
 	// every piece that can be dyed is there at every distance
 	for (const name of Object.keys(dyes)) {
 		expect(parts.every(part => part[name][1] > part[name][0])).toBe(true);
+	}
+});
+
+test('skin, cloth and hair are told apart at every distance, also after a mask and sleeves are put on', () => {
+	const person = readPerson(open(Neighbours[0].path));
+	const {farther, mesh} = createNeighbour({person, bitmaps: []}, null, Neighbours[0], 3).dress('careful sleeved');
+
+	person.levels.forEach(({stuff}, i) => {
+		const of = (name: string): number[] => [...new Set(stuff.slice(...person.parts[i][name]))];
+
+		expect(['head', 'hand', 'tee', 'jeans', 'hair', 'shoe'].map(of)).toEqual(
+			[[Stuff.skin], [Stuff.skin], [Stuff.cloth], [Stuff.cloth], [Stuff.hair], [Stuff.plain]]
+		);
+	});
+
+	for (const {stuff, position} of [mesh, ...farther]) {
+		expect(stuff.length).toBe(position.length / 3);
+		expect(stuff[stuff.length - 1]).toBe(Stuff.cloth);
 	}
 });
 

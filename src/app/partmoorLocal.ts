@@ -26,3 +26,4 @@ import '../../partmoor/wear.js';
 import '../../partmoor/random.js';
 import '../../partmoor/actions/sit.js';
 import '../../partmoor/engine/engine.js';
+import '../../partmoor/look/bodylight.js';

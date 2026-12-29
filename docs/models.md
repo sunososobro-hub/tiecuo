@@ -198,6 +198,7 @@
 | `pistol_casing` | 開槍跳出來的彈殼（#581） | `styles/modern/realistic/weapons/pistol_casing.glb` |
 | `zombie_tongue` | 當殭屍吐的長舌（#788） | `styles/modern/realistic/weapons/zombie_tongue.glb` |
 | `zombie_tongue_tip` | 舌尖（#788） | `styles/modern/realistic/weapons/zombie_tongue_tip.glb` |
+| `wood_chip` | 門被撞開時飛的木屑（#858，用遠景版 `driftwood_far` 縮小） | `styles/modern/realistic/nature/driftwood.glb` |
 
 ## 家具（附備份的）（24）
 

@@ -14,6 +14,7 @@
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
+// LIBRARY=1 takes models and textures from the online library instead of the bundled copies (needs the network)
 // MEMORY=1 counts what the page asks memory for (memory-probe.js); with MENU and PLAY, or EVAL='JSON.stringify(memoryTable())', prints it (#593)
 // PACE=1 reads what frames spend their time on while it stands still for PACEMS=20000 ms, then goes on with W held down for as long (over new tiles from the air, on foot with WALK; PACE=stand does not). QUERY=a&b=c adds to the address
 // THROTTLE=4 makes the processor so many times slower for PACE, as on a phone; SLOW_START=1 already while it loads; PROFILE=1 keeps a CPU profile of each part in the out folder (open it in the browser's Performance tab); PROBE=file.js runs in the page before the game does (tools/pipeline-probe.js: which shaders are built when) (#598)
@@ -145,6 +146,8 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  if(process.env.REAL&&u.startsWith('https://map.jovenven.com/')){const range=r.request().headers().range;const kept=path.join(process.env.REAL_CACHE||'/tmp/tiecuo-map-cache',encodeURIComponent(u.slice(8)+(range||'')));if(!fs.existsSync(kept)){fs.mkdirSync(path.dirname(kept),{recursive:true});execFileSync('curl',['-sSf','--retry','3','-o',kept+'.part',...(range?['-H','range: '+range]:[]),u]);fs.renameSync(kept+'.part',kept)}const body=fs.readFileSync(kept);tiles++;return r.fulfill({status:range?206:200,body,headers:{...h,'access-control-allow-headers':'*'}})}
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
+ // LIBRARY=1 reads the model library as it is online (issue #883: the memory the models of the live site take). Fetched here, so CORS is no matter
+ if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/'))return r.fetch({timeout:60000}).then(a=>r.fulfill({response:a,headers:{...a.headers(),...h}}),()=>r.abort());
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
  if(u.startsWith('https://tile.openstreetmap.org/'))return r.fulfill({body:flatTile(),headers:h});
  if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});

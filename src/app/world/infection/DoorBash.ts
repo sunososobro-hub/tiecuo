@@ -1,6 +1,7 @@
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import {bashDoor, canBash, DoorHandle} from "../interiors/doors";
 import type {Infection, Turned} from "../../../lib/game/infection";
+import {woodBursts} from "../../../lib/game/woodBursts";
 
 /** One of one's own this near to a door that is hit throws itself against it too, metres */
 const JoinWithin = 2.5;
@@ -16,10 +17,10 @@ export interface Bang {
 	isBroken: boolean;
 }
 
-/** The front doors against the dead (#810): the player hits them, and so do those that come along */
+/** The front doors against the dead (#810): the player bursts them, and one's own hit at them */
 export default class DoorBash {
 	public constructor(
-		private readonly controls: Pick<ControlsSystem, 'collision' | 'personPosition' | 'feetHeight' | 'playDoorSound' | 'playFight'>,
+		private readonly controls: Pick<ControlsSystem, 'collision' | 'personPosition' | 'feetHeight' | 'playDoorSound' | 'playFight' | 'playCue'>,
 		private readonly getHeight: (x: number, z: number) => number | null
 	) {
 	}
@@ -37,31 +38,26 @@ export default class DoorBash {
 		return this.findAt(x, z, this.controls.feetHeight);
 	}
 
-	private strike(handle: DoorHandle): Bang {
-		const isBroken = bashDoor(handle);
+	private strike(handle: DoorHandle, isForced: boolean = false): Bang {
+		const isBroken = bashDoor(handle, isForced);
 
 		if (handle.isShutter) {
 			this.controls.playDoorSound(isBroken ? 'shutter_roll' : 'shutter_rattle');
 		} else if (isBroken) {
-			this.controls.playDoorSound('door_creak');
+			this.controls.playCue('floor_collapse');
+			// the door's own place is within its tile: the handle's is that of the map
+			const {x, z, door: {floorHeight, inX, inZ, scale}} = handle;
+			woodBursts.push({x, y: floorHeight + scale, z, floor: floorHeight, dx: inX, dz: inZ, scale});
 		}
 
 		return {x: handle.x, z: handle.z, isBroken};
 	}
 
-	/** The player's blow; those of one's own who stand by the door join in */
-	public hit(game: Infection, handle: DoorHandle, scale: number): Bang {
+	/** The player's blow: the door is open at once (#858) */
+	public hit(handle: DoorHandle): Bang {
 		this.controls.playFight(['thud']);
-		let bang = this.strike(handle);
 
-		for (const one of game.turned) {
-			if (!bang.isBroken && this.isReady(one) && Math.hypot(one.x - bang.x, one.z - bang.z) < JoinWithin * scale) {
-				one.wait = CompanionPause;
-				bang = this.strike(handle);
-			}
-		}
-
-		return bang;
+		return this.strike(handle, true);
 	}
 
 	private isReady({rising, wait, trail, y}: Turned): boolean {

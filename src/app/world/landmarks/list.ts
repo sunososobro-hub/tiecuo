@@ -90,11 +90,11 @@ export const Landmarks: Landmark[] = [
 			return name ? getTextureFile(name as 'glass') : null;
 		}
 	},
-	// The first two: centers from public coordinates, not on a road, not yet laid over the building outlines.
-	// 中正紀念堂 (楊卓成), front west: the middle of the model is a little west of the hall because of its stairs
-	drawn('cks_memorial_hall', 25.03444, 121.52160, 130, 115),
-	// 國父紀念館 (王大閎), front south
-	drawn('sun_yat_sen_memorial_hall', 25.04001, 121.56022, 103, 103),
+	// The first two: middle and turn measured on their outlines on the map (#729)
+	// 中正紀念堂 (楊卓成), front west-northwest, to the arch: OSM way 1052759757, the hall with its stairs
+	drawn('cks_memorial_hall', 25.03469, 121.52172, 147, 124, 28.3),
+	// 國父紀念館 (王大閎), front south: OSM way 189788192
+	drawn('sun_yat_sen_memorial_hall', 25.04000, 121.56029, 112, 112, 1.9),
 	// 圓山大飯店 (楊卓成), front south-southwest: over its outline on the map (OSM way 25202548), it stood on the roads
 	// 140 m south of there (#509)
 	drawn('grand_hotel', 25.07865, 121.5263, 124, 80, 21.7)

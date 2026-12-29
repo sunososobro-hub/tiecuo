@@ -194,6 +194,41 @@ describe('picture quality', () => {
 		expect(seen).toEqual([0]);
 	});
 
+	describe('with thirty frames as the limit (#843)', () => {
+		const run = (saved: number): {quality: PictureQuality; play: (seconds: number, gap: number, code: number, card: number | null) => string} => {
+			const load = {code: 0, card: null as number | null};
+			const storage = {getItem: (): string => JSON.stringify({level: saved, at: Date.now(), version: ''}), setItem: (): void => undefined, removeItem: (): void => undefined};
+			const quality = new PictureQuality(new SettingsContainer({quality: {statusValue: 'auto'}}), storage as unknown as Storage, () => load);
+			let now = 0;
+
+			return {quality, play: (seconds, gap, code, card): string => {
+				Object.assign(load, {code, card});
+
+				for (let i = 0; i < seconds * 1000 / gap; i++) {
+					quality.tick(now += gap, false, {gap});
+				}
+
+				return quality.level.name;
+			}};
+		};
+
+		test('thirty steady frames are not slow, whatever the clocks say', () => {
+			expect(run(1).play(300, 1000 / 30, 18, 30)).toBe('高');
+			expect(run(1).play(50, 1000 / 30, 18, 22)).toBe('高');
+		});
+
+		test('less than thirty is', () => {
+			expect(run(1).play(12, 50, 18, 45)).toBe('中');
+			expect(run(1).play(12, 50, 18, null)).toBe('中');
+		});
+
+		test('there is a way back up, with as much time to spare as before', () => {
+			expect(run(3).play(30, 1000 / 30, 8, 10)).toBe('中');
+			expect(run(3).play(30, 1000 / 30, 8, null)).toBe('中');
+			expect(run(3).play(300, 1000 / 30, 18, 22)).toBe('低');
+		});
+	});
+
 	test('what the player has chosen stays', () => {
 		const {seen, frames, settings} = run('2');
 

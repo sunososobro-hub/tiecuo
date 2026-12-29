@@ -9,11 +9,12 @@ import {createRingGeometry, FineRings} from "~/app/three/ringGrid";
 const SpareInstances = 1.5;
 
 export function createTerrainGeometry(ringCount: number): any {
-	const {position, index} = createRingGeometry(ringCount, FineRings);
+	const {position, index, blocks} = createRingGeometry(ringCount, FineRings);
 	const geometry = new THREE.BufferGeometry();
 
 	geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
 	geometry.setIndex(new THREE.BufferAttribute(index, 1));
+	geometry.userData.blocks = blocks;
 
 	return geometry;
 }

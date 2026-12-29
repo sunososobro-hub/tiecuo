@@ -171,7 +171,7 @@ export default class PhoneHudSystem extends System {
 
 		for (const key of dock.shown) {
 			// the trigger and the push (#743) have places of their own
-			const own = key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : null;
+			const own = key === 'fire' ? 'fire' : key === 'K' || isDead && key === 'Z' ? 'push' : isDead && key === 'R' ? 'eye' : null;
 			dock.place(key, own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more'),
 				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
 		}

@@ -23,6 +23,8 @@ export const PhoneLayout = {
 	brake: {x: 0.755, y: 0.82, size: 0.16, min: 56, max: 80},
 	/** Pushing the dead off (#743): above the trigger, only while one is close */
 	push: {x: 0.885, y: 0.5, size: 0.16, min: 56, max: 72},
+	/** The hunter's eye of the dead (#811): high above the trigger */
+	eye: {x: 0.885, y: 0.28, size: 0.16, min: 56, max: 72},
 	/** Out of a car that has slowed down */
 	leave: {x: 0.815, y: 0.5, size: 0.16, min: 56, max: 72}
 } satisfies Record<string, Spot>;

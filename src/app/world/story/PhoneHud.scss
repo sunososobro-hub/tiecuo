@@ -229,8 +229,9 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	}
 
 	// pushing them off (#743)
-	// the hunter's eye (#811)
-	button[data-place='eye'] {
+	// the hunter's eye (#811) and ears (#864)
+	button[data-place='eye'],
+	button[data-place='ear'] {
 		@include spot;
 		@include glass;
 		padding: 0 4px;
@@ -241,6 +242,10 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		kbd {
 			display: none;
 		}
+	}
+
+	button[data-place='ear'] {
+		border-color: #35e0ff;
 	}
 
 	// pushing them off (#743), and the tongue (#788)

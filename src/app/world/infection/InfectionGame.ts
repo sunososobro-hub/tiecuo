@@ -10,6 +10,7 @@ import Unstuck from "./Unstuck";
 import Warp from "./Warp";
 import type {Lane} from "../../../lib/game/traffic";
 import HunterEyeView, {HuntSight} from "./HunterEye";
+import HunterEarsView from "./HunterEars";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
@@ -121,6 +122,7 @@ export default class InfectionGame {
 	private readonly unstuck: Unstuck;
 	private readonly warp: Warp;
 	private readonly eye: HunterEyeView;
+	private readonly ears: HunterEarsView;
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
 	private finds: number = 0;
@@ -149,6 +151,8 @@ export default class InfectionGame {
 
 		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
 			[{name: 'gurgle', x: this.me.x, z: this.me.z, volume: 1}], this.scale));
+		this.ears = new HunterEarsView(place.hunting, (at, scale) => this.hiders.heard(at, scale),
+			(text, seconds) => this.hud.say(text, seconds), (voices, scale) => place.controls.playVoices(voices, scale));
 
 		// with the mouse caught by the game its left button bites, as it hits in the other one
 		window.addEventListener('pagehide', () => this.save());
@@ -360,6 +364,7 @@ export default class InfectionGame {
 			dock.hide('T');
 			this.hiders.hide();
 			this.eye.hide();
+			this.ears.hide();
 			this.warp.hide();
 			this.wantsBite = false;
 			this.wantsTongue = false;
@@ -503,6 +508,8 @@ export default class InfectionGame {
 		this.useTongue(world, this.age >= HousesFirst && !game.isOver && !isRiding && !this.warp.isGoing, seconds);
 		this.eye.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver);
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
+		// after the hiders: who has just left a house is not heard in it
+		this.ears.update(hunter, scale, seconds, this.age >= HousesFirst && !game.isOver);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
 		const prey = opening && findNearest(game, {x, z});
 		const isPrey = prey && Math.hypot(prey.x - x, prey.z - z) < Rules.bite * scale;
@@ -720,6 +727,7 @@ export default class InfectionGame {
 		this.unstuck.hide();
 		this.hiders.hide();
 		this.eye.hide();
+		this.ears.hide();
 		this.warp.hide();
 		this.hud.hide();
 		setRadar(null);

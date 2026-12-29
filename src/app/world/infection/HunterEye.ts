@@ -1,12 +1,18 @@
 import getActionDock from "../story/ActionDock";
 import type {Infection, InfectionWorld} from "../../../lib/game/infection";
+import type {Home} from "../../../lib/game/hiding";
 import {createHunterEye, eyeLabel, openEye, seenPrints, smelled, updateEye} from "../../../lib/game/hunterEye";
 
-/** What the open eye sees, for the picture (`three/footprints.ts`): map units, empty while it is shut */
+/** What the open eye sees and the ears hear (#864, `three/houseMarks.ts`), for the picture (`three/footprints.ts`): map units, empty while it is shut */
 export interface HuntSight {
 	scale: number;
 	prints: {x: number; y: number; z: number; heading: number; side: number; fresh: number}[];
 	scents: {x: number; y: number; z: number}[];
+	/** The houses somebody was heard in, and how bright they still are, 0 to 1 */
+	houses: Home[];
+	shine: number;
+	/** Somebody is playing the first of the dead: get ready to draw the houses */
+	isListening: boolean;
 }
 
 // 自己寫 hunter eye HUD：只有這個模式用的方向圈

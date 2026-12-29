@@ -13,6 +13,8 @@ export interface ReloadMove {
 	magazine: Point | null;
 	/** The bolt drawn back, 0 to 1 */
 	rack: number;
+	/** How far the left hand is turned to reach in from the side, 0 to 1: over the feed of a belt */
+	across: number;
 }
 
 /** Share of the whole at which each part ends; the sounds are heard at these too (street/sounds.js, reloadSounds) */
@@ -32,9 +34,9 @@ const Magazine: Places = {
 	// on the upright grip
 	rest: [0, 0.005, 0.261], seated: [0, -0.095, 0.095], bolt: [0.035, 0.11, 0.035], boltBack: [0.035, 0.11, -0.055]
 };
-/** A belt (#842): its box hangs on the left and comes off with it; last the cover over the feed is pressed shut */
+/** A belt (#842): its box hangs on the left and comes off with it; last the belt is pressed into the feed */
 const BeltBox: Places = {
-	rest: [0, 0.025, 0.25], seated: [0.063, -0.1, 0.09], bolt: [0.02, 0.165, 0.09], boltBack: [0.015, 0.135, 0.06]
+	rest: [0, 0.02, 0.3], seated: [0.063, -0.1, 0.09], bolt: [0.04, 0.165, 0.1], boltBack: [0.03, 0.13, 0.08]
 };
 /** What the left hand holds at rest */
 export const getRest = (isBelt: boolean): Point => (isBelt ? BeltBox : Magazine).rest;
@@ -58,29 +60,30 @@ export default function getReloadMove(t: number, isBelt: boolean = false): Reloa
 	const fromSeat = (hand: Point): Point => <Point>hand.map((v, i) => v - Seated[i]);
 	const {reach, out, fetch, in: seated, toBolt, rack} = ReloadParts;
 	const tilt = smooth(t / reach) * (1 - smooth(span(t, rack, 1)));
+	const across = isBelt ? smooth(span(t, seated, toBolt)) * (1 - smooth(span(t, rack, 1))) : 0;
 
 	if (t < reach) {
-		return {tilt, hand: between(Foregrip, Seated, t / reach), magazine: [0, 0, 0], rack: 0};
+		return {tilt, hand: between(Foregrip, Seated, t / reach), magazine: [0, 0, 0], rack: 0, across};
 	}
 
 	if (t < out) {
 		const hand = between(Seated, Belt, span(t, reach, out));
 
-		return {tilt, hand, magazine: fromSeat(hand), rack: 0};
+		return {tilt, hand, magazine: fromSeat(hand), rack: 0, across};
 	}
 
 	if (t < fetch) {
-		return {tilt, hand: [...Belt], magazine: null, rack: 0};
+		return {tilt, hand: [...Belt], magazine: null, rack: 0, across};
 	}
 
 	if (t < seated) {
 		const hand = between(Belt, Seated, span(t, fetch, seated));
 
-		return {tilt, hand, magazine: fromSeat(hand), rack: 0};
+		return {tilt, hand, magazine: fromSeat(hand), rack: 0, across};
 	}
 
 	if (t < toBolt) {
-		return {tilt, hand: between(Seated, Bolt, span(t, seated, toBolt)), magazine: [0, 0, 0], rack: 0};
+		return {tilt, hand: between(Seated, Bolt, span(t, seated, toBolt)), magazine: [0, 0, 0], rack: 0, across};
 	}
 
 	if (t < rack) {
@@ -88,8 +91,8 @@ export default function getReloadMove(t: number, isBelt: boolean = false): Reloa
 		const k = span(t, toBolt, rack);
 		const drawn = k < 0.66 ? smooth(k / 0.66) : 1 - smooth((k - 0.66) / 0.2);
 
-		return {tilt, hand: between(Bolt, BoltBack, k / 0.66), magazine: [0, 0, 0], rack: drawn};
+		return {tilt, hand: between(Bolt, BoltBack, k / 0.66), magazine: [0, 0, 0], rack: drawn, across};
 	}
 
-	return {tilt, hand: between(BoltBack, Foregrip, span(t, rack, 1)), magazine: [0, 0, 0], rack: 0};
+	return {tilt, hand: between(BoltBack, Foregrip, span(t, rack, 1)), magazine: [0, 0, 0], rack: 0, across};
 }

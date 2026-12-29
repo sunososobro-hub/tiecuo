@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import getHeldPose, {HeldFiles, getHandFile, getMounts, setMounts} from "./heldWeapon";
+import getHeldPose, {HeldFiles, HeldPose, getHandFile, getMounts, setMounts} from "./heldWeapon";
 import parseGLB from "~/app/objects/models/parseGLB";
 import {ArmKinds} from "~/lib/game/arms";
 import {isGun} from "~/lib/game/fight";
@@ -31,7 +31,7 @@ describe('the mounts that travel inside each weapon (#525)', () => {
 
 	it('takes the belt box off the MG3 and puts the hand back under the front (#842)', () => {
 		setMounts('mg3', parseGLB(bundled(HeldFiles.mg3.file)).sockets);
-		const during = (reload: number | null) => getHeldPose('mg3', Infinity, [0, 0, 0], 1, 0, reload);
+		const during = (reload: number | null): HeldPose => getHeldPose('mg3', Infinity, [0, 0, 0], 1, 0, reload);
 
 		expect(during(null).left.shape).toBe('support');
 		expect(during(0.3).left.shape).toBe('grip');

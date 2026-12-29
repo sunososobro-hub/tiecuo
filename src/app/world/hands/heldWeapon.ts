@@ -1,4 +1,5 @@
 import Mat4 from "~/lib/math/Mat4";
+import Vec3 from "~/lib/math/Vec3";
 import {ArmKind} from "~/lib/game/arms";
 import {isGun} from "~/lib/game/fight";
 import {alignSights, getAimKick, Sights} from "~/lib/game/aim";
@@ -164,6 +165,16 @@ const ease = (t: number): number => t * t * (3 - 2 * t);
 
 /** The columns are where x, y and z of the one go in the other */
 const basis = (x: Vector, y: Vector, z: Vector): Mat4 => new Mat4(new Float64Array([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]));
+/** The left hand at a magazine: the arm comes from behind (0), or from the left with the back of the hand up (1) */
+function reachIn(across: number): Mat4 {
+	const arm = Vec3.normalize(new Vec3(0.75 * across, -0.5 * across, -1 + 0.55 * across));
+	const back = new Vec3(1 - across, across, 0);
+	const side = Vec3.normalize(Vec3.cross(back, arm));
+	const up = Vec3.cross(arm, side);
+
+	return basis([side.x, side.y, side.z], [up.x, up.y, up.z], [arm.x, arm.y, arm.z]);
+}
+
 /** From a weapon to the fist around it: up is towards the thumb, forward away from the arm */
 const InFist = basis([0, -1, 0], [-1, 0, 0], [0, 0, -1]);
 /** Standing up in the right hand: the thumb on top, the palm to the left */
@@ -227,7 +238,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 		const right = hold([0, -0.008, 0], Mat4.multiply(Mat4.xRotation(-0.1), Mat4.inverse(InFist)));
 		const isShort = kind === 'pistol' || kind === 'worn_pistol';
 		const left = move ?
-			hold(move.hand, basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
+			hold(move.hand, reachIn(move.across)) :
 			isShort ?
 			// around the fingers of the other hand
 			hold([0.03, -0.014, 0.026], Mat4.multiply(Mat4.multiply(Mat4.yRotation(-0.5), Mat4.xRotation(-0.25)), basis([0, 1, 0], [1, 0, 0], [0, 0, -1]))) :
@@ -235,7 +246,7 @@ export default function getHeldPose(kind: ArmKind, since: number, sway: Vector, 
 				// around the upright grip under the front
 				hold([0, 0.005, kind === 'smg' ? 0.212 : 0.261], basis([0, 1, 0], [1, 0, 0], [0, 0, -1])) :
 				// under the front, thumb along it
-				hold([0, 0.067, 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
+				hold([0, kind === 'mg3' ? 0.035 : 0.067, kind === 'mg3' ? 0.3 : 0.25], Mat4.multiply(Mat4.multiply(Mat4.zRotation(-0.75), Mat4.yRotation(-0.5)), basis([0, 0, 1], [0, -1, 0], [1, 0, 0])));
 
 		return {
 			weapon, right: {matrix: right, shape: 'trigger'}, left: {matrix: left, shape: kind === 'rifle' || (kind === 'mg3' && !move) ? 'support' : 'grip'},

@@ -8,6 +8,7 @@ import {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFe
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 import {getPlaces, Place} from "~/lib/game/survival";
 import {getRadar, onRadar, Point} from "~/lib/game/radar";
+import {isHudHidden} from "~/app/firstVersion";
 import MathUtils from "~/lib/math/MathUtils";
 import styles from './Minimap.scss';
 
@@ -92,7 +93,7 @@ const Minimap: React.FC = () => {
 	const [asked, setShown] = useState<boolean>(false);
 	// #807: while playing the first of the dead it is always there, with everybody near on it
 	const [isHunt, setHunt] = useState<boolean>(false);
-	const shown = asked || isHunt;
+	const shown = asked && !isHudHidden || isHunt;
 
 	useEffect(() => onRadar(setHunt), []);
 
@@ -251,9 +252,9 @@ const Minimap: React.FC = () => {
 
 					context.fillStyle = color;
 					context.strokeStyle = isDead ? '#000' : 'rgba(0, 0, 0, 0.35)';
-					context.lineWidth = isDead ? 5 : 2;
+					context.lineWidth = isDead ? 4 : 2;
 					context.beginPath();
-					context.arc(Size / 2 + dx, Size / 2 + dy, 9, 0, Math.PI * 2);
+					context.arc(Size / 2 + dx, Size / 2 + dy, 7, 0, Math.PI * 2);
 					context.stroke();
 					context.fill();
 				};

@@ -5,9 +5,9 @@ import Hiders from "./Hiders";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
 import Near from "./near";
+import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
 import type Cast from "../people/Cast";
-import type WalkCollision from "~/app/controls/WalkCollision";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
@@ -38,8 +38,6 @@ export interface InfectionPlace {
 /** A still picture instead of a body with bones, for the old engine */
 export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean, phase: number, x: number, y: number, z: number, heading: number, tall: number) => void;
 
-/** How high above the ground one looks and is seen, metres */
-const EyeLine = 1.4;
 /** Seconds the houses get before anybody is put among them */
 const HousesFirst = 4;
 /** Seconds between two writings of the game into the browser */
@@ -208,27 +206,6 @@ export default class InfectionGame {
 		return best;
 	}
 
-	private createWorld(scale: number): InfectionWorld {
-		const {getHeight} = this.place;
-		const collision: WalkCollision = this.place.controls.collision;
-		const eye = (at: {x: number; z: number}): {x: number; y: number; z: number} => ({x: at.x, y: (getHeight(at.x, at.z) ?? 0) + EyeLine * scale, z: at.z});
-
-		return {
-			scale,
-			allows: (x, z): boolean => {
-				const ground = getHeight(x, z);
-
-				return ground !== null && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground);
-			},
-			push: (from, x, z, radius): {x: number; z: number} => {
-				const ground = getHeight(x, z);
-
-				return ground === null ? {x: from.x, z: from.z} : collision.pushOnFoot(from, x, z, ground, radius);
-			},
-			canSee: (from, to) => collision.isClear(eye(from), eye(to))
-		};
-	}
-
 	/** One step of the game. `isPlaying`: the player is on foot; without it everything waits */
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
@@ -251,7 +228,7 @@ export default class InfectionGame {
 		}
 
 		const {game, island, me} = this;
-		const world = this.createWorld(scale);
+		const world = createWorld(this.place.controls.collision, this.place.getHeight, scale);
 		game.centre = {x, z};
 		this.age += seconds;
 

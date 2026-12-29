@@ -262,6 +262,39 @@ $steel: rgba(30, 32, 36, 0.86);
 	}
 }
 
+.notice {
+	position: absolute;
+	right: calc(10px + env(safe-area-inset-right));
+	bottom: calc(8px + env(safe-area-inset-bottom));
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	font-size: 12px;
+	text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000;
+	pointer-events: none;
+}
+
+.rating {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	font-size: 12px;
+	font-weight: 900;
+	line-height: 1;
+	color: #fff;
+	background: #d9621e;
+	border: 2px solid #fff;
+	border-radius: 5px;
+	text-shadow: none;
+
+	b {
+		font-size: 15px;
+	}
+}
+
 .swatch {
 	display: inline-block;
 	width: 14px;

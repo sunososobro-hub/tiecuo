@@ -47,7 +47,7 @@ function playOut(busy: boolean): number {
 }
 
 test('the island holds the registered people, most of them in the villages', () => {
-	expect(People).toBe(4315);
+	expect(People).toBe(2000);
 	const big = createIsland().live.sort((a, b) => b - a);
 	expect(big.slice(0, 30).reduce((a, b) => a + b)).toBeGreaterThan(People * 0.5);
 	expect(big.filter(n => n > 0).length).toBeGreaterThan(150);
@@ -118,6 +118,17 @@ test('a game is taken up where it was left, and a broken one is not', () => {
 	expect(readHunt(null)).toBeNull();
 	expect(readHunt('{')).toBeNull();
 	expect(readHunt(text.replace('"version":1', '"version":9'))).toBeNull();
+});
+
+test('a game kept from the larger island is made smaller', () => {
+	const live = createIsland().live.map(n => n * 2);
+	const dead = live.map(() => 0);
+	dead[Harbour] = live[Harbour];
+	live[Harbour] = 0;
+	const back = restoreIsland({version: 1, live, dead, time: 5, lat: 0, lon: 0});
+
+	expect(countLive(back) + countDead(back)).toBe(People);
+	expect(countDead(back)).toBeGreaterThan(0);
 });
 
 test('only a faster time is the new record', () => {

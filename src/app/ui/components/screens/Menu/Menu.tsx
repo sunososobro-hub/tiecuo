@@ -418,6 +418,11 @@ const MenuScreen: React.FC = () => {
 			</div>}
 			<CreditLine/>
 		</div>}
+		{/* the age rating and the notice (#817): in the free corner, over nothing that is pressed */}
+		{page === 'home' && <div className={classes.notice}>
+			<span>純屬虛構</span>
+			<span className={classes.rating} role={'img'} aria-label={'輔15 級'}>輔<b>15</b></span>
+		</div>}
 		{page === 'home' && <a className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>

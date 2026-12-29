@@ -28,7 +28,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, t
  * @param getText the long record to copy where sending does not work; none where the page already has that button
  */
 export function createReportForm(getData: () => unknown, buttonStyle: string, getText?: () => string): HTMLElement {
-	const form = element('div', 'display:flex;flex-direction:column;align-items:center;gap:8px;width:min(100%,440px);');
+	const form = element('div', 'display:flex;flex-direction:column;align-items:center;gap:6px;width:min(100%,440px);flex-shrink:0;');
 	const send = element('button', buttonStyle, '回報問題');
 	const note = element('input', 'font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:8px 10px;min-height:40px;' +
 		'border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;user-select:text;');

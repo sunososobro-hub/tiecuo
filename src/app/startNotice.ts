@@ -57,7 +57,7 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 	cover.id = 'start-stop';
 	cover.setAttribute('role', 'alertdialog');
 	cover.style.cssText = `${Font}position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;` +
-		'justify-content:safe center;gap:12px;padding:16px 24px;box-sizing:border-box;text-align:center;background:rgba(16,14,11,.94);' +
+		'justify-content:safe center;gap:8px;padding:10px 24px;box-sizing:border-box;text-align:center;background:rgba(16,14,11,.94);' +
 		'overflow-y:auto;touch-action:pan-y;';
 	line.textContent = text;
 	line.style.cssText = 'margin:0;max-width:22em;';
@@ -74,7 +74,7 @@ export function showStop(text: string, label: string, onPress: () => void, loss:
 		small.textContent = loss.short;
 		small.style.cssText = 'margin:0;max-width:34em;font-size:13px;opacity:.75;overflow-wrap:anywhere;user-select:text;';
 		if (loss.facts) {
-			cover.append(createReportForm(() => loss.facts, `${ButtonStyle}font-size:20px;min-height:52px;padding:12px 40px;`));
+			cover.append(createReportForm(() => loss.facts, `${ButtonStyle}font-size:19px;min-height:48px;padding:8px 40px;`));
 		}
 
 		cover.append(copyButton(loss, cover), small);

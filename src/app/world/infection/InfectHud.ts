@@ -21,7 +21,17 @@ box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,
 .infect-end div{display:flex;gap:12px;margin-top:8px}
 .infect-end button{min-height:52px;padding:0 26px;border-radius:12px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .infect-end button + button{background:transparent}
-.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-nose[hidden]{display:none}
+.infect-coach{position:fixed;z-index:35;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+width:max-content;max-width:min(520px, 70vw);box-sizing:border-box;padding:6px 8px 6px 14px;border-radius:12px;background:rgba(16,14,11,.86);color:#f3ead8;font:700 18px/1.45 system-ui,sans-serif;pointer-events:none}
+.infect-coach i{display:block;width:40px;height:40px;background:#ffd23a;clip-path:polygon(50% 0,92% 48%,66% 48%,66% 100%,34% 100%,34% 48%,8% 48%)}
+.infect-coach button{pointer-events:auto;touch-action:none;white-space:nowrap;min-height:40px;padding:0 12px;border:1px solid #fff7;border-radius:8px;background:transparent;color:inherit;font:600 13px system-ui,sans-serif;cursor:pointer}
+html[data-coach='bite'] [data-dock] button[data-action='fire']{animation:infect-ring 1s ease-in-out infinite alternate}
+@keyframes infect-ring{from{box-shadow:0 0 0 2px #ffd23a}to{box-shadow:0 0 0 9px #ffd23a55}}
+.infect-first{position:fixed;z-index:36;left:50%;top:34%;transform:translate(-50%,-50%);color:#ff4a36;font:900 clamp(40px, 15vh, 96px)/1 system-ui,sans-serif;font-style:italic;white-space:nowrap;
+text-shadow:0 3px 0 #2a0500,0 0 24px #000a;pointer-events:none;animation:infect-first 2.4s ease-out forwards}
+@keyframes infect-first{0%{transform:translate(-50%,-50%) scale(2.4);opacity:0}10%{transform:translate(-50%,-50%) scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
+.infect-puff{position:fixed;z-index:21;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 10px;border-radius:12px;background:#fffdf5;color:#221a12;font:700 14px/1.4 system-ui,sans-serif;pointer-events:none}
+.infect-coach[hidden],.infect-puff[hidden],.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-nose[hidden]{display:none}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']{font-size:24px;font-weight:700}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']::after{display:none}
 `;
@@ -59,6 +69,12 @@ export default class InfectHud {
 	private readonly title = element('h2', '', this.end);
 	private readonly result = element('p', '', this.end);
 	private sayLeft: number = 0;
+	private readonly lesson = element('div', 'infect-coach');
+	private readonly pointer = element('i', '', this.lesson);
+	private readonly step = element('span', '', this.lesson);
+	private readonly puffs: HTMLElement[] = [];
+	/** Called when the lessons are waved off */
+	public onSkip: () => void = null;
 
 	public constructor(onAgain: () => void, onHome: () => void) {
 		const style = document.createElement('style');
@@ -77,7 +93,60 @@ export default class InfectHud {
 			button.addEventListener('click', run);
 		}
 
+		const skip = element('button', '', this.lesson) as HTMLButtonElement;
+		skip.type = 'button';
+		skip.textContent = window.matchMedia('(pointer: coarse)').matches ? '略過' : '略過（Enter）';
+		Partmoor.guardTouch([skip], {during: 'walking'});
+		Partmoor.press(skip, {up: () => this.onSkip?.()});
+		window.addEventListener('keydown', e => {
+			if (e.code === 'Enter' && !e.repeat && !this.lesson.hidden) {
+				this.onSkip?.();
+			}
+		});
 		this.hide();
+	}
+
+	/** One thing to do, with an arrow to where when `turn` is given (radians to the right of straight ahead); null takes it away */
+	public coach(step: string | null, text: string = '', turn: number | null = null): void {
+		this.lesson.hidden = step === null;
+		this.pointer.hidden = turn === null;
+
+		if (step === null) {
+			delete document.documentElement.dataset.coach;
+			return;
+		}
+
+		document.documentElement.dataset.coach = step;
+		write(this.step, text);
+
+		if (turn !== null) {
+			this.pointer.style.transform = `rotate(${turn}rad)`;
+		}
+	}
+
+	/** The words across the screen at the first one caught */
+	public firstBlood(): void {
+		const words = element('div', 'infect-first');
+		words.textContent = 'First Blood';
+		setTimeout(() => words.remove(), 2400);
+	}
+
+	/** What those out of breath say, over their heads */
+	public bubbles(all: {x: number; y: number; text: string}[]): void {
+		while (this.puffs.length < all.length) {
+			this.puffs.push(element('div', 'infect-puff'));
+		}
+
+		this.puffs.forEach((puff, i) => {
+			const one = all[i];
+			puff.hidden = !one;
+
+			if (one) {
+				write(puff, one.text);
+				puff.style.left = `${one.x}px`;
+				puff.style.top = `${one.y}px`;
+			}
+		});
 	}
 
 	/** One line under the numbers, for so many seconds */
@@ -130,5 +199,7 @@ export default class InfectHud {
 	public hide(): void {
 		document.documentElement.classList.remove('is-infect');
 		this.top.hidden = this.line.hidden = this.end.hidden = true;
+		this.coach(null);
+		this.bubbles([]);
 	}
 }

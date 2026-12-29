@@ -2,6 +2,7 @@ import System from "../System";
 import {step} from "~/app/playStats";
 import startRecord from "~/app/startRecord";
 import SceneSystem from "./SceneSystem";
+import Vec3 from "~/lib/math/Vec3";
 import TerrainSystem from "./TerrainSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
@@ -702,7 +703,12 @@ export default class PeopleSystem extends System {
 					bleeding: this.bleeding,
 					hunting: this.hunting,
 					findSpots: () => this.findHidingSpots(),
-					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female'
+					isFemale: look => Neighbours[look % (PhoneLike ? 4 : Neighbours.length)].sex === 'female',
+					project: (px, py, pz): {x: number; y: number} | null => {
+						const at = Vec3.project(new Vec3(px, py, pz), this.systemManager.getSystem(SceneSystem).objects.camera);
+
+						return at.z > 1 ? null : {x: (at.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - at.y * 0.5) * window.innerHeight};
+					}
 				}, DeadLooks);
 			}
 			// not waited for: the streets fill while it loads

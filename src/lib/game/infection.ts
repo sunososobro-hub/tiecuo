@@ -2,6 +2,7 @@
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
 // 自己寫 infection：partmoor 沒有逃跑、躲藏、圍捕的零件；規則只有這個模式用
 import {BitePause, createDead, Dead, separate, SickTint} from "./dead";
+import {Tuning} from "./tuning";
 
 interface Point {
 	x: number;
@@ -59,6 +60,10 @@ export interface Human extends Point {
 	held?: 'hidden' | 'out';
 	/** Who screamed since last asked, for the sound */
 	cried?: boolean;
+	/** The one of the first bite (#860): strolls off with the back turned and notices late */
+	easy?: boolean;
+	/** Seconds still bent over, out of breath */
+	winded?: number;
 }
 
 /** One of the turned */
@@ -113,8 +118,7 @@ export const Rules = {
 	/** After running this long, seconds, one is out of breath: slower than the player, who runs one down */
 	breath: 3,
 	tired: 3,
-	/** Chased for so long one has to stand and pant, seconds */
-	spent: 14,
+	/** One who has stopped to look round pants for so long first, seconds */
 	pant: 3.5,
 	turnedHunt: 3.3,
 	/** With nobody in sight; the fewer are left, the nearer to `turnedHunt` */
@@ -226,6 +230,11 @@ const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean =
 
 	const isHiding = human.mood === 'hide';
 
+	// its mind is elsewhere until somebody is right by it
+	if (human.easy && human.mood !== 'flee') {
+		return far <= Tuning.firstBite.notice && world.canSee(human, threat);
+	}
+
 	// one's own breath is loud in a hiding place
 	if (far <= loudness(threat.speed) * (isHiding ? 0.4 : 1)) {
 		return true;
@@ -240,7 +249,7 @@ const notices = (human: Human, threat: Threat, world: InfectionWorld): boolean =
 
 const scare = (human: Human): void => {
 	if (human.mood !== 'flee') {
-		human.startle = human.mood === 'hide' ? Rules.hiddenStartle : Rules.startle;
+		human.startle = human.easy ? Tuning.firstBite.startle : human.mood === 'hide' ? Rules.hiddenStartle : Rules.startle;
 		human.mood = 'flee';
 		human.think = 0;
 		human.round = 0;
@@ -253,7 +262,7 @@ const scare = (human: Human): void => {
 /** Whoever is near enough to hear it runs too */
 const scream = (game: Infection, from: Point, scale: number): void => {
 	for (const other of game.humans) {
-		if (!other.held && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
+		if (!other.held && !other.easy && (other.mood === 'calm' || other.mood === 'rest') && distance(other, from) <= Rules.scream * scale) {
 			scare(other);
 		}
 	}
@@ -341,10 +350,28 @@ function stop(human: Human, threats: Threat[], world: InfectionWorld): void {
 	human.mind = Rules.lookout;
 }
 
-/** Out of breath, standing */
+/** Out of breath, standing bent over */
 export const isPanting = (human: Human): boolean => (
-	human.mood === 'rest' ? human.mind > Rules.lookout - Rules.pant : human.startle > 0 && human.ran >= Rules.breath
+	(human.winded ?? 0) > 0 || (human.mood === 'rest' && human.mind > Rules.lookout - Rules.pant)
 );
+
+/** Still on the run, the legs giving out */
+export const isStaggering = (human: Human): boolean => (
+	human.mood === 'flee' && human.startle === 0 && !human.winded && human.ran > Tuning.winded.after - Tuning.winded.fade
+);
+
+/** Metres a second on the run: the first dash eases into a jog, and near the end of the breath into a stagger */
+export function fleeSpeed(human: Human): number {
+	if (human.easy) {
+		return Tuning.firstBite.run;
+	}
+
+	const {after, fade, stagger, ease} = Tuning.winded;
+	const share = (from: number, long: number): number => Math.min(1, Math.max(0, (human.ran - from) / Math.max(long, 0.01)));
+	const jog = Rules.flee + (Rules.tired - Rules.flee) * share(Rules.breath, ease);
+
+	return jog + (stagger - jog) * share(after - fade, fade);
+}
 
 /** Somewhere near, by a wall, that none of the dead can see */
 function findCover(game: Infection, human: Human, threats: Threat[], world: InfectionWorld, random: () => number): Point | null {
@@ -390,7 +417,12 @@ function stepHuman(
 	human.think -= seconds;
 	human.safe += seconds;
 	human.round = Math.max(0, (human.round ?? 0) - seconds);
-	human.ran = Math.max(0, human.ran + (human.mood === 'flee' && human.startle === 0 ? seconds : -seconds));
+	// bent over they win back no sprint: only the jog, until they have long been left alone
+	if (!human.winded) {
+		human.ran = Math.max(0, human.ran + (human.mood === 'flee' && human.startle === 0 ? seconds : -seconds));
+	}
+
+	human.winded = Math.max(0, (human.winded ?? 0) - seconds);
 
 	if (human.think <= 0) {
 		human.think = ThinkEvery * (0.8 + random() * 0.4);
@@ -438,12 +470,15 @@ function stepHuman(
 		return;
 	}
 
-	if (human.ran > Rules.spent) {
-		human.ran = Rules.breath;
-		human.startle = Rules.pant;
+	if (human.ran > Tuning.winded.after) {
+		// after the rest one jogs again, never sprints
+		human.ran = Rules.breath + Tuning.winded.ease;
+		human.winded = Tuning.winded.rest;
 	}
 
-	if (human.mood === 'flee') {
+	if (human.winded > 0) {
+		human.walking = false;
+	} else if (human.mood === 'flee') {
 		if (human.goal && (distance(human, human.goal) < 0.6 * world.scale || human.pace < Stuck)) {
 			stop(human, threats, world);
 			return;
@@ -451,11 +486,14 @@ function stepHuman(
 
 		turnTo(human, human.goal ? toward(human, human.goal) : human.way ?? human.heading, seconds);
 		human.walking = true;
-		step(human, human.ran > Rules.breath ? Rules.tired : Rules.flee, world, seconds);
+		step(human, fleeSpeed(human), world, seconds);
 	} else if (human.mood === 'calm') {
 		human.mind -= seconds;
 
-		if (human.mind <= 0) {
+		if (human.easy) {
+			// straight on, away from where the player began
+			human.walking = true;
+		} else if (human.mind <= 0) {
 			human.mind = 2 + random() * 5;
 			human.walking = random() < 0.5;
 			human.way = random() * Math.PI * 2;
@@ -477,7 +515,7 @@ function stepHuman(
 			}
 
 			turnTo(human, human.way ?? human.heading, seconds * 0.4);
-			step(human, Rules.stroll, world, seconds);
+			step(human, human.easy ? Tuning.firstBite.walk : Rules.stroll, world, seconds);
 		}
 	} else if (human.mood === 'rest') {
 		human.walking = false;

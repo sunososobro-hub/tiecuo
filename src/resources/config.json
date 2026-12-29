@@ -298,6 +298,8 @@
 		}
 	},
 	"tuning": {
+		"firstBite": {"ahead": 14, "walk": 0.5, "notice": 2, "startle": 1.2, "run": 2.2, "near": 8},
+		"winded": {"after": 14, "fade": 5, "rest": 3.5, "stagger": 0.9, "ease": 2},
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
 		"game": {

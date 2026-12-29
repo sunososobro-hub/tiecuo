@@ -14,11 +14,39 @@ export interface Counter {
 /** Nobody has touched anything for this long: not playing */
 export const IdleMs = 30000;
 
+/** Why the picture went: it never started, it failed so often that the page asks first, or the graphics card was taken away */
+export type Why = 'start' | 'repeat' | 'lost';
+
+/** Seconds of play that are left out before the frames are counted (everything is still being built), and that are counted */
+const FpsAfter = 5;
+const FpsDuring = 15;
+
 let counter: Counter = null;
 const reached: Set<Step> = new Set();
+let current: Step = null;
+let isGone: boolean = false;
+let played: number = 0;
+let frames: number = 0;
+let counted: number = 0;
 
 export function attach(to: Counter): void {
 	counter = to;
+
+	if (typeof document !== 'undefined') {
+		document.addEventListener('visibilitychange', () => document.hidden ? leave() : isGone = false);
+		window.addEventListener('pagehide', leave);
+	}
+}
+
+/** Gone while waiting, for the game to load or for the street to be built (#872): without this nobody knows how long they waited */
+export function leave(): void {
+	if (!counter || isGone || (current !== 'load' && current !== 'press')) {
+		return;
+	}
+
+	isGone = true;
+	counter.event('gone', current, Math.round(performance.now()));
+	counter.flush();
 }
 
 /** Once a page each; sent at once, a phone may close the page without a word */
@@ -28,8 +56,39 @@ export function step(name: Step): void {
 	}
 
 	reached.add(name);
+	current = name;
 	counter.event('step', name, Math.round(performance.now()));
 	counter.flush();
+}
+
+/** The picture is gone; only the first reason counts, the next is a consequence of it */
+export function broken(why: Why): void {
+	if (counter && !reached.has('broken')) {
+		counter.event('broke', why);
+	}
+
+	step('broken');
+}
+
+/** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */
+export function frame(seconds: number): void {
+	// a page that comes back from behind has one very long frame
+	if (!counter || counted >= FpsDuring || !(seconds > 0 && seconds < 5)) {
+		return;
+	}
+
+	played += seconds;
+
+	if (played <= FpsAfter) {
+		return;
+	}
+
+	frames++;
+	counted += seconds;
+
+	if (counted >= FpsDuring) {
+		counter.event('fps', '', Math.round(frames / counted));
+	}
 }
 
 /** `isOn` says whether the game is going on in front of the player: only that time is play time */

@@ -2,7 +2,7 @@
 // more is loaded, then walks to and fro over the same ground. One line `MEMORY {…}`: megabytes by kind, standing and after each lap.
 const kinds = (leak = 0) => p.evaluate(leak => {
 	// PERFGATE_LEAK: so many megabytes that nobody lets go of, in every lap, to see the gate turn red
-	if (leak) (window.leaked ??= []).push(gameDevice.createTexture({size: [512, 512 * leak], format: 'rgba8unorm', usage: 4}));
+	if (leak) (window.leaked ??= []).push(gameDevice.createTexture({size: [512, 512 * leak], format: 'rgba8unorm', usage: 4}), gameDevice.createBuffer({size: leak * 1048576, usage: GPUBufferUsage.VERTEX}));
 	const {kinds: k} = memoryTable(0);
 	return {textures: k['貼圖'] ?? 0, geometry: k['幾何和緩衝'] ?? 0, targets: k['離屏圖'] ?? 0};
 }, leak);
@@ -28,11 +28,34 @@ if (process.env.PERFGATE_HITCH) await p.evaluate(kb => {
 await hitches();
 await p.waitForTimeout(10000);
 const standing = await hitches();
+// Where the player is: the game's own actions, found through React, as tools/phone-drive.play.js does
+const where = () => p.evaluate(() => {
+	if (!window.gameActions) for (const e of document.querySelectorAll('*')) {
+		const k = Object.keys(e).find(k => k.startsWith('__reactContainer$')), todo = k ? [e[k]] : [];
+		while (todo.length && !window.gameActions) {
+			const f = todo.pop(); if (!f) continue;
+			const v = f.memoizedProps?.value; if (v && typeof v.getControlsStateHash === 'function') window.gameActions = v;
+			todo.push(f.sibling, f.child);
+		}
+	}
+	return gameActions.getControlsStateHash().replace('#', '').split(',').slice(0, 2).map(Number);
+});
+const Metres = +(process.env.METRES || 8), origin = await where();
+const gone = async () => { const [lat, lon] = await where(); return Math.hypot((lat - origin[0]) * 111320, (lon - origin[1]) * 101000); };
 for (let lap = 0; lap < +(process.env.LAPS || 7); lap++) {
-	for (const key of ['KeyW', 'KeyS']) {
+	// A fixed distance, not a fixed time (issue #937): a faster machine got farther in the same time and saw more
+	for (const [key, to] of [['KeyW', Metres], ['KeyS', 0]]) {
 		await p.keyboard.down(key);
-		await p.waitForTimeout(5000);
+		const until = Date.now() + 40000;
+		let gap = Math.abs(await gone() - to), best = gap;
+		// stops on getting there, on passing it, or after a while against a wall
+		while (gap > 0.3 && gap <= best + 0.3 && Date.now() < until) {
+			await p.waitForTimeout(100);
+			best = Math.min(best, gap);
+			gap = Math.abs(await gone() - to);
+		}
 		await p.keyboard.up(key);
+		console.log(`WALKED ${lap} ${key} ${(await gone()).toFixed(1)} m`);
 	}
 	laps.push(await kinds(+(process.env.PERFGATE_LEAK || 0)));
 }

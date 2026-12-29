@@ -2,9 +2,10 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Human, Infection, InfectionWorld} from "../../../lib/game/infection";
-import {createHiding, Hider, openShare, Places, reachable, runHome, search, sideOf, slipAway, Spot, spotKey, stepRunners, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, openShare, Places, reachable, runHome, search, sideOf, slipAway, Home, Spot, spotKey, stepRunners, updateHiding} from "../../../lib/game/hiding";
 import {Lids} from "../../../lib/game/lids";
 import {createScreams, Cry} from "../../../lib/game/screams";
+import {heard} from "../../../lib/game/hunterEars";
 
 /** A window this near to a hiding place is one of its house, metres */
 const InTheHouse = 12;
@@ -53,6 +54,11 @@ export default class Hiders {
 				this.doors.splice(i, 1);
 			}
 		}
+	}
+
+	/** The houses near by with somebody in them, for the hunter's ears (#864) */
+	public heard(me: {x: number; z: number}, scale: number): Home[] {
+		return heard(this.hiding, me, scale);
 	}
 
 	public hide(): void {

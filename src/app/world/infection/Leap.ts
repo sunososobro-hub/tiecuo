@@ -82,7 +82,7 @@ export default class LeapView {
 
 		this.lookBack();
 		this.shake(seconds);
-		getActionDock().show('Y', isUsable && !this.isBusy && leap.rest === 0 && findPrey(game, me, world) ? '飛撲' : null, () => {
+		getActionDock().show('H', isUsable && !this.isBusy && leap.rest === 0 && findPrey(game, me, world) ? '飛撲' : null, () => {
 			this.wants = true;
 		});
 
@@ -130,6 +130,6 @@ export default class LeapView {
 		this.wants = false;
 		this.lookBack();
 		this.shake(1);
-		getActionDock().hide('Y');
+		getActionDock().hide('H');
 	}
 }

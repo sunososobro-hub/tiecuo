@@ -51,6 +51,7 @@ import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, 
 import {installDrawParts} from "~/app/three/drawParts";
 import findSeenLand from "~/app/three/landBlocks";
 import {allowAlike, installDrawAlike} from "~/app/three/drawAlike";
+import {setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
@@ -326,6 +327,7 @@ export default class ThreeRenderSystem extends System {
 		});
 		// Asks for WebGPU and takes WebGL2 when there is none
 		await this.renderer.init();
+		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
 		installDrawAlike(this.renderer);

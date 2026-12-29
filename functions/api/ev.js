@@ -12,7 +12,7 @@ export async function onRequest({request, env}) {
 	// the copy is taken first: a body can be read only once
 	const [, answer] = await Promise.all([
 		keepPath(request.clone(), env.BOARD, games),
-		collect(request, env.BOARD, {games, events: ['step', 'stay'], steps: [...Steps]})
+		collect(request, env.BOARD, {games, events: ['step', 'stay', 'fail', 'recovered'], steps: [...Steps]})
 	]);
 
 	return answer;

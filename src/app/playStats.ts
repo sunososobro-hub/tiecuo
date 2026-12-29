@@ -2,7 +2,7 @@
 // and nothing happens until `attach` has handed it partmoor's counter (partmoorBootstrap.ts)
 
 /** The places a visit goes through; functions/api/ev.js accepts these names and no others */
-export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again'] as const;
+export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again', 'mopup'] as const;
 export type Step = typeof Steps[number];
 
 export interface Counter {
@@ -65,7 +65,20 @@ export function step(name: Step): void {
 	}
 
 	counter.event('step', name, Math.round(performance.now()));
+
+	if (name === 'in') {
+		tellRecovered();
+	}
+
 	counter.flush();
+}
+
+/**
+ * A length of time, ms, under a name of `Steps`: sent with them, so that the server's route stays as it is. Being short,
+ * it never counts as the step a visit was left at
+ */
+export function measure(name: Step, ms: number): void {
+	counter?.event('step', name, Math.round(ms));
 }
 
 /** The picture is gone; only the first reason counts, the next is a consequence of it */
@@ -75,6 +88,58 @@ export function broken(why: Why): void {
 	}
 
 	step('broken');
+}
+
+/** What draws, known once the graphics card has answered */
+let drawsWith: 'webgpu' | 'webgl' | 'none' = 'none';
+/** Kept for the tab over a reload, to tell whether the next try got into the game (#786) */
+const FailKey = 'tiecuo-failed';
+
+export function setDrawsWith(gpu: 'webgpu' | 'webgl'): void {
+	drawsWith = gpu;
+}
+
+/** A few words of an error, the same for the same trouble: a code if there is one, no addresses and no numbers */
+export function shortReason(error: unknown): string {
+	const text = String((error as any)?.message ?? error);
+	const code = /VK_ERROR_[A-Z_]+|DXGI_ERROR_[A-Z_]+/.exec(text)?.[0];
+
+	return code ?? (text.replace(/[a-z]+:\/\/\S+/gi, '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 30) || '?');
+}
+
+/** The browser that another app opens inside itself */
+export const isAppBrowser = (userAgent: string): boolean => /Line\/|FBAN|FBAV|Instagram|Barcelona|MicroMessenger|; wv\)/.test(userAgent);
+
+/** Why the picture is about to stop (#786): which kind, what drew, whose browser and why, in one label. It goes out with the `step('broken')` that follows */
+export function failed(kind: 'start' | 'lost', hidden: boolean, error: unknown): void {
+	if (!counter || reached.has('broken')) {
+		return;
+	}
+
+	const when = kind === 'start' ? 'start' : hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load';
+	const where = typeof navigator !== 'undefined' && isAppBrowser(navigator.userAgent) ? 'app' : 'web';
+
+	counter.event('fail', `${when} ${drawsWith} ${where} ${shortReason(error)}`.slice(0, 60));
+
+	try {
+		sessionStorage.setItem(FailKey, when);
+	} catch (e) {
+		// not allowed: then nobody knows about the next try
+	}
+}
+
+/** In the game after a failure in this tab: the next try worked */
+function tellRecovered(): void {
+	try {
+		const before = sessionStorage.getItem(FailKey);
+
+		if (before) {
+			sessionStorage.removeItem(FailKey);
+			counter.event('recovered', before);
+		}
+	} catch (e) {
+		// not allowed
+	}
 }
 
 /** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */

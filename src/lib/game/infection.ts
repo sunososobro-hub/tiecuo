@@ -62,7 +62,9 @@ export interface Human extends Point {
 	/** Seconds left of going round what one walked into */
 	round?: number;
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'enter';
+	held?: 'hidden' | 'out' | 'enter' | 'tongue';
+	/** Height of the feet while dragged by the tongue (#788) */
+	y?: number;
 	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
 	refuge?: Point | null;
 	/** Who screamed since last asked, for the sound */
@@ -607,7 +609,7 @@ export const createTurned = (at: Point, look: number, heading: number, rising: n
 });
 
 /** Bitten: off the list of the living, and up again as one of the dead */
-function turnOver(game: Infection, human: Human, world: InfectionWorld, random: () => number): Turned {
+export function turnOver(game: Infection, human: Human, world: InfectionWorld, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
 	const {scale} = world;
 	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);

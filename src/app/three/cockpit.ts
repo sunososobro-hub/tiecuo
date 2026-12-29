@@ -20,7 +20,7 @@ const CarSeat = 0.38;
 /** There is a roof over it: this much of the sun comes in. 估 */
 const SunInside = 0.5;
 
-async function createPicture(image: GLBImage, isColor: boolean): Promise<any> {
+export async function createPicture(image: GLBImage, isColor: boolean): Promise<any> {
 	const picture = new THREE.Texture(await createImageBitmap(new Blob([image.bytes], {type: image.type})));
 
 	picture.flipY = false;

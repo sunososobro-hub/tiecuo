@@ -3,14 +3,15 @@ import {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
-import {createMesh} from "~/app/three/cockpit";
+import Menu from "~/app/menu/menuState";
+import {createMesh, createPicture} from "~/app/three/cockpit";
 
 // The front of the scooter and the rider's hands, seen through one's own eyes (#321): two library models, hung around the eyes
 
-const Files = [
-	'styles/modern/realistic/vehicles/moto_cockpit.glb',
-	'styles/modern/realistic/characters/hands_glove_ride.glb'
-];
+const Front = 'styles/modern/realistic/vehicles/moto_cockpit.glb';
+const Hands = 'styles/modern/realistic/characters/hands_glove_ride.glb';
+/** The hands of one of the dead (#794), in the same place */
+const DeadHands = 'styles/modern/realistic/characters/hands_zombie_ride.glb';
 /** What turns with the handlebar. Each turns about its own origin, on the steering axis */
 const Steered = ['handlebar', 'hand_l', 'hand_r'];
 /** The origin of all of those in the models, metres */
@@ -57,8 +58,21 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const load = async (file: string): Promise<void> => {
 		const model = parseGLB(await ModelLibrary.loadRemote(file));
 
+		const skins: Map<string, any> = new Map();
+
 		for (const part of model.parts) {
 			const mesh = await createMesh(model, part);
+
+			// the skin of the dead is a file beside the model in the library, one for both hands
+			if (!part.image && part.imageURI) {
+				const path = new URL(part.imageURI, `file:///${file}`).pathname.slice(1);
+
+				if (!skins.has(path)) {
+					skins.set(path, await createPicture({bytes: new Uint8Array(await ModelLibrary.loadRemote(path)), type: 'image/jpeg'}, true));
+				}
+
+				mesh.material.map = skins.get(path);
+			}
 
 			if (!Steered.includes(part.node)) {
 				inside.add(mesh);
@@ -94,7 +108,7 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 
 			if (!isAsked) {
 				isAsked = true;
-				Files.forEach(file => load(file).catch(e => console.warn('No front for the scooter', e)));
+				[Front, Menu.mode === 'infect' ? DeadHands : Hands].forEach(file => load(file).catch(e => console.warn('No front for the scooter', e)));
 			}
 
 			const {state} = ride;

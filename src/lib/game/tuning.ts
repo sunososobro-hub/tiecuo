@@ -166,7 +166,7 @@ const MaterialRanges = {
 	wire: Rough,
 	car: Metal,
 	glass: Rough,
-	person: Bumpy,
+	person: {...Bumpy, light: Scale},
 	hands: Rough
 };
 

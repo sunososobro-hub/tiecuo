@@ -154,7 +154,7 @@
 | `wire` | 電線 | `roughness` | 寫死 0.8 |
 | `car` | 車身 | `roughness` `metalness` `normal` | 貼圖；沒貼圖的用模型檔裡的數值 |
 | `glass` | 車窗、燈罩 | `roughness` | 寫死 0.08（金屬度 0） |
-| `person` | 人和殭屍 | `roughness` `normal` | 有貼圖的用貼圖；其他寫死 0.8（血 0.45），沒有法線貼圖 |
+| `person` | 人和殭屍 | `roughness` `normal` `light` | 有貼圖的用貼圖；其他寫死 0.8（血 0.45），沒有法線貼圖。`light`：皮膚、布、頭髮各自的受光，0 是關掉（只有寫實的人有，手機不做） |
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。

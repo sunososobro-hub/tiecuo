@@ -3,4 +3,4 @@ partmoor 0.24.0
 board
 https://github.com/sunososobro-hub/partmoor (board.js is the module src/net/board.js, imported as a module so that the release picked at start never swaps it; do not edit)
 stats.js: src/net/stats.js of 9fa5f077a387740bea93af47fce4886a349e272f, a module like board.js
-room.js, follow.js: src/net/ of cd220073c401576a2219f39bd98f2c13968db371 (0.26.1), modules like board.js; ../server/room.js and ../server/gate.js: server/ of the same, for tools/duel
+room.js, follow.js: src/net/ of cd220073c401576a2219f39bd98f2c13968db371 (0.26.1), modules like board.js; the server parts of the same are in tools/duel/partmoor (players never load them)

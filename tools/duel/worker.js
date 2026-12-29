@@ -1,8 +1,8 @@
 // The server of the two-player game (#890): passes messages on between two browsers, and keeps within a share of the free plan.
 // It knows nothing of the game. How it is put online, and what a round costs: docs/multiplayer.md
 import {DurableObject} from 'cloudflare:workers';
-import {enterRoom, roomClass} from '../../partmoor/server/room.js';
-import {gateClass, readUsage} from '../../partmoor/server/gate.js';
+import {enterRoom, roomClass} from './partmoor/room.js';
+import {gateClass, readUsage} from './partmoor/gate.js';
 
 const Origins = ['https://tiecuo.pages.dev', 'https://dev.tiecuo.pages.dev', 'https://tin.jovenven.com'];
 

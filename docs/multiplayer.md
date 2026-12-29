@@ -44,7 +44,7 @@
 最壞（兩人一直亂轉、一直開槍）約 130 個。每天 15,000 個大約是 **200 局**，最壞約 115 局；佔整個帳號免費額度的 15%。實測過的是：位置每秒幾則（partmoor `test/follow.test.js`）、開房到收房的帳對得起來（本機 workerd 和上架後各試過）。有人玩了以後看 `/usage` 的 `msgs ÷ rooms` 改這張表。
 
 ### 上架房間伺服器
-改了 `tools/duel/` 或 `partmoor/server/room.js`、`gate.js` 才要，合併不會自動上架：`npx wrangler deploy -c tools/duel/wrangler.jsonc`（要 Cloudflare 登入）。訊息或規則有改，`src/lib/game/duel.ts` 的 `DuelVersion` 加 1。
+改了 `tools/duel/` 或 `tools/duel/partmoor/`（複製品，要改去 partmoor 改）才要，合併不會自動上架：`npx wrangler deploy -c tools/duel/wrangler.jsonc`（要 Cloudflare 登入）。訊息或規則有改，`src/lib/game/duel.ts` 的 `DuelVersion` 加 1。
 在自己電腦用兩個分頁對打：看 `tools/duel.play.js` 開頭。
 
 ---

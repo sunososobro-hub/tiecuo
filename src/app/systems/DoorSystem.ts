@@ -87,6 +87,8 @@ export default class DoorSystem extends System {
 
 			if (handle.door.state.isOpen && !wasOpen) {
 				this.systemManager.getSystem(ControlsSystem).playDoorSound('door_creak');
+			} else if (!handle.door.state.isOpen && wasOpen) {
+				this.systemManager.getSystem(ControlsSystem).playDoorSound('door_slam');
 			}
 		}
 	}

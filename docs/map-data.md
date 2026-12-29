@@ -4,7 +4,7 @@
 
 | 要做什麼 | 怎麼做 |
 |---|---|
-| 更新資料、換範圍 | 改 `tools/map/area.json`，推到 `main`，GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
+| 更新資料、換範圍 | 改 `tools/map/area.json`，PR 直接開到 `main`（這個資料夾不走 `dev`，合完把 `main` 併回 `dev`），GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
 | 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
 | 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
 | 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |

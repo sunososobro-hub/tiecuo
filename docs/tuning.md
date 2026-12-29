@@ -1,6 +1,6 @@
 # 常調參數（#416）
 
-改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `main` 自動上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
+改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `dev`、過關自動上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
 讀不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建的預設值（`src/lib/game/tuning.ts`）。改內建預設值時，`config.json` 那邊要一起改。
 
 ## 當殭屍的第一口 `tuning.firstBite`（`ahead`～`near`）和活人跑累 `tuning.winded`（`after`～`ease`）（#860）

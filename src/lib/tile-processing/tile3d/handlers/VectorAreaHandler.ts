@@ -23,7 +23,7 @@ import {
 	getForestTextureIdFromType,
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
-import {ExtrudedTextures, PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
+import {ExtrudedTextures, PavementSize, ProjectedTextures, SlabSize} from "~/lib/tile-processing/tile3d/textures";
 import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
@@ -539,6 +539,15 @@ export default class VectorAreaHandler implements Handler {
 					isOriented: false,
 					zIndex: ZIndexMap.FootwayArea,
 					uvScale: PavementSize * this.mercatorScale,
+				});
+			}
+			case 'quay': {
+				return this.handleGenericSurface({
+					textureId: ProjectedTextures.Concrete,
+					isOriented: false,
+					zIndex: ZIndexMap.Quay,
+					uvScale: SlabSize * this.mercatorScale,
+					addUsageMask: true,
 				});
 			}
 			case 'helipad': {

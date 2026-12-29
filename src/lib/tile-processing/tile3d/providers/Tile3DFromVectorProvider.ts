@@ -28,6 +28,7 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import layQuays from "~/lib/tile-processing/tile3d/quays";
 import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
@@ -95,6 +96,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const vectorTile = await this.vectorProvider.getCollection({x, y, zoom});
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
+
+		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {isForestDense} = this.params;

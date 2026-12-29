@@ -5,6 +5,8 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import {isOnFloor, OpenedBuilding} from "../world/interiors/openBuilding";
 import loadFurniture, {FurniturePart} from "../world/interiors/loadFurniture";
 import MathUtils from "~/lib/math/MathUtils";
+import {spotKey} from "~/lib/game/hiding";
+import ControlsSystem from "./ControlsSystem";
 
 /** From the front door, in map units */
 const UpstairsReach = 16;
@@ -52,6 +54,8 @@ export default class FurnitureSystem extends System {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
 		const originX = Math.round(camera.position.x);
 		const originZ = Math.round(camera.position.z);
+		// somebody inside makes a piece tremble (#773)
+		const {shaking} = this.systemManager.getSystem(ControlsSystem);
 		const instances: Map<string, number[]> = new Map();
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
@@ -67,7 +71,8 @@ export default class FurnitureSystem extends System {
 						continue;
 					}
 
-					list.push(worldX - originX, floorHeight, worldZ - originZ, scale, heading);
+					list.push(worldX - originX, floorHeight, worldZ - originZ, scale,
+						shaking.size > 0 ? heading + (shaking.get(spotKey({x: worldX, z: worldZ})) ?? 0) : heading);
 				}
 			}
 		}

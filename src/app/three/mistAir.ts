@@ -3,14 +3,16 @@
 export const DistanceMist = '4';
 const DistanceAir = 0.25;
 
-export type AirUniforms = {air: {value: number}; mist: {value: number}};
+export type AirUniforms = {air: {value: number}; mist: {value: number}; beams: {value: number}};
 
 /** Called after MapLight resets the weather each frame. Preserve the explicitly
- * fog-free mode (#694 / #704) and the existing gameplay fog levels. */
+ * fog-free mode (#694 / #704) and the existing gameplay fog levels. Fog-free also
+ * takes the light in the air: with a low sun it brightens the distance like haze (#757). */
 export function applyMistAir(sky: AirUniforms, value: string, levelHaze: number | null, share: number): void {
 	if (Number(value) === 0) {
 		sky.air.value = 0;
 		sky.mist.value = 0;
+		sky.beams.value = 0;
 	} else if (value === DistanceMist) {
 		sky.air.value *= DistanceAir;
 		sky.mist.value = 0;

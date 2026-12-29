@@ -20,6 +20,7 @@ const Clips = 'styles/modern/realistic/characters/people_clips.glb';
 const Moves = 'styles/modern/realistic/characters/people_moves.glb';
 /** Bite, cut, scratch and bandage on one picture (`armWear.ts`) */
 const Wounds = 'base/textures/skin/wounds.webp';
+const Scared = 'base/textures/skin/scared.webp';
 /** The same picture with masks / dead skin, made by meshmoor tools/people/skins.py (#330) */
 const Masked = Data + 'people_masked.webp';
 const Dead = Data + 'people_dead.webp';
@@ -100,6 +101,8 @@ export interface PeopleBodies {
 	picture: ImageBitmap;
 	/** Wounds and bandages; null when the library does not have them */
 	wounds?: ImageBitmap;
+	/** Eyes and a mouth wide open, to lie over a face (#773) */
+	scared?: ImageBitmap;
 	motions: Record<string, PartmoorMotionClip>;
 }
 
@@ -173,6 +176,18 @@ export async function loadSkinPictures(picture: ImageBitmap): Promise<{masked: I
 	return {masked, dead};
 }
 
+async function loadScared(): Promise<ImageBitmap | null> {
+	try {
+		const file = await ModelLibrary.loadRemote(Scared);
+
+		return await createImageBitmap(new Blob([file], {type: 'image/webp'}), {premultiplyAlpha: 'none'});
+	} catch (e) {
+		console.warn('Faces stay as they are', e);
+
+		return null;
+	}
+}
+
 async function loadWounds(): Promise<ImageBitmap | null> {
 	try {
 		const file = await ModelLibrary.loadRemote(Wounds);
@@ -187,9 +202,11 @@ async function loadWounds(): Promise<ImageBitmap | null> {
 
 /** For the new engine: the bodies as they are, and the motions. Nothing is worked out beforehand */
 export async function loadBodies(): Promise<PeopleBodies> {
-	const [{picture}, wounds, motions, neighbours] = await Promise.all([loadPeopleFiles(), loadWounds(), loadMotions(), loadNeighbours(Looks, DeadLooks)]);
+	const [{picture}, wounds, scared, motions, neighbours] = await Promise.all([
+		loadPeopleFiles(), loadWounds(), loadScared(), loadMotions(), loadNeighbours(Looks, DeadLooks)
+	]);
 
-	return {models: neighbours ?? await makeNeighbours(), picture, wounds, motions};
+	return {models: neighbours ?? await makeNeighbours(), picture, wounds, scared, motions};
 }
 
 /** The simpler people of before, when the models cannot be had */

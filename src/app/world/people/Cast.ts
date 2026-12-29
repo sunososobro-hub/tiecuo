@@ -8,6 +8,7 @@ import {Hurt} from "~/lib/game/inspect";
 import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
+import scaredPose from "./scaredPose";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -42,9 +43,21 @@ interface Role extends PartmoorRole {
 	worn?: Costume;
 	wait?: number;
 	hits?: number;
+	/** Which pose of the game of the first of the dead it holds */
+	posed?: SurvivorPose;
 	/** When one of the dead jerks again, ms */
 	jerk?: number;
 }
+
+export type SurvivorPose = 'hide' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | null;
+
+/** Metres of the face above the bone of the head, and its size on the body at rest */
+const Face = {up: 0.09, long: 0.15, around: 0.17, lift: 0.004};
+/** The motion of each pose. 'hide': not `CowerLow`, that one is down on the knees (#760). 'lie': the fall of `Turn`, on the back */
+const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: number}]> = {
+	hide: ['Cower', {}], pant: ['Fear', {}], duck: ['CowerFlat', {}], lie: ['Turn', {from: 0.29, to: 0.3}],
+	shield: ['Shield', {}], scoot: ['Scoot', {}]
+};
 
 /** One of the dead under or behind a vehicle */
 interface Run {
@@ -130,7 +143,8 @@ export default class Cast {
 		getHeight: (x: number, z: number) => number | null,
 		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
-		const motions = deadPose(people.motions);
+		const motions = scaredPose(deadPose(people.motions));
+		this.motions = motions;
 		// asphalt; nobody lies on a roof, so the ground is the ground
 		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});
 
@@ -152,6 +166,8 @@ export default class Cast {
 			getHeight, forget: Forget, slopeReach: SlopeReach, lie: LieSeconds, sink: SinkSeconds, sinkDepth: SinkDepth
 		});
 	}
+
+	private readonly motions: Record<string, PartmoorMotionClip>;
 
 	/** Those run over, until they are up again or gone (#546) */
 	private readonly run: Run[] = [];
@@ -186,12 +202,50 @@ export default class Cast {
 	}
 
 	/** One of the living in the game of the first of the dead (#728): in hiding they squat, out of breath they bend */
-	public putSurvivor(who: object, look: number, place: Place, pose: 'hide' | 'pant' | null): void {
+	public putSurvivor(who: object, look: number, place: Place, pose: SurvivorPose, isScared: boolean = false): void {
 		const role = this.put(who, 'living', this.people.models[look], 'plain', look, place);
-		// not `CowerLow`: that one is down on the knees (#760)
-		const motion = pose === 'pant' ? 'Fear' : 'Cower';
+		const [motion, part] = pose ? Poses[pose] : [null, {}];
 
-		this.actors.hold(role, pose !== null, this.people.motions[motion] ? motion : null, {hold: true, fade: 0.3}, 0.3);
+		// eyes and mouth wide open (#773)
+		role.worn = isScared ? this.getFace(look) : undefined;
+
+		// from one pose straight into the next
+		if (role.posed !== pose) {
+			role.posed = pose;
+			role.holding = false;
+
+			if (pose === null) {
+				role.man.stop(0.3);
+			}
+		}
+
+		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
+	}
+
+	private getFace(look: number): Costume | undefined {
+		if (!this.people.scared) {
+			return undefined;
+		}
+
+		const key = `face ${look}`;
+		let costume = this.costumes.get(key);
+
+		if (!costume) {
+			const person = this.people.models[look];
+			const height = (name: string): number => (person.bones.find(bone => bone.name === name) as unknown as {at: number[]}).at[1];
+
+			costume = {
+				mesh: Partmoor.wearOn(person, {
+					from: 'Chest', to: 'Head', at: 1 + Face.up / (height('Head') - height('Chest')),
+					long: Face.long, around: Face.around, facing: [0, 0, 1], lift: Face.lift, picture: [0, 1, 1, 0]
+				}),
+				picture: this.people.scared,
+				isOnSkin: true
+			};
+			this.costumes.set(key, costume);
+		}
+
+		return costume;
 	}
 
 	/** Goes down and gets up again as one of the dead, after `putDead` of the same frame */

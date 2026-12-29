@@ -9,7 +9,7 @@ const Choices = {object: '這個物件自己指定的（config）', surface: 'su
 const Slop = 8;
 
 /** ?debug (#458): click or tap the ground to see its material, and all ground of it lights up */
-const GroundPick: React.FC = () => {
+const GroundPick: React.FC<{isShown: boolean}> = ({isShown}) => {
 	const actions = useContext(ActionsContext);
 	const [info, setInfo] = useState<GroundInfo>(null);
 	const [isOn, setIsOn] = useState(true);
@@ -59,18 +59,18 @@ const GroundPick: React.FC = () => {
 	};
 
 	return <>
-		<button
-			className={isOn ? styles.on : ''}
-			aria-pressed={isOn}
-			onClick={(e): void => {
-				e.currentTarget.blur();
-				actions.setGroundPicking(!isOn);
-				setIsOn(!isOn);
-				close();
-			}}
-		>
-			點地面看材質：{isOn ? '開' : '關'}
-		</button>
+		{isShown && <button
+				className={isOn ? styles.on : ''}
+				aria-pressed={isOn}
+				onClick={(e): void => {
+					e.currentTarget.blur();
+					actions.setGroundPicking(!isOn);
+					setIsOn(!isOn);
+					close();
+				}}
+			>
+				點地面看材質：{isOn ? '開' : '關'}
+			</button>}
 		{info && <div className={styles.pick} role="status">
 			<button onClick={close} aria-label="關閉">✕</button>
 			<strong>{info.name}</strong>

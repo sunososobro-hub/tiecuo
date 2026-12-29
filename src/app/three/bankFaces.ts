@@ -112,7 +112,7 @@ export default class BankFaces {
 			yaw: Math.atan2(-sx, -sz) + (random(6) - 0.5) * 0.4,
 			stretch: 0.8 + 0.35 * random(7),
 			hue: 0,
-			bright: 0.7 + 0.22 * random(8),
+			bright: 0.58 + 0.2 * random(8),
 			sx,
 			sz
 		};

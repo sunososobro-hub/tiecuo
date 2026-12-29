@@ -27,6 +27,7 @@
 - **不要習慣性併 `main`**：main 不要求追上最新版。只在 PR 顯示衝突，或需要 main 上的新東西時才併。
 - 紅了看是哪個工作（`checks / test 2/4` 這種），本機只重跑那一項。
 - 最常撞的檔：`src/resources/config.json`、`src/app/world/infection/InfectionGame.ts`、`docs/zombie-town.md`、`src/lib/game/infection.ts`、`Menu.tsx`、`PeopleSystem.ts`、`tools/library-list.json`、`src/resources/libraryFiles.json`。
+  - 當殭屍的新招式：在 `infection/parts.ts` 插一行、寫一個新檔，不改 `InfectionGame.ts`（#869，`docs/zombie-town.md`「招式掛接表」）。
   - 新東西寫新檔，大檔只加接上去的那幾行；設定和文件加在自己那一段，不重排、不重新格式化別人的行。
   - `library-list.json`、`libraryFiles.json` 是產生的：衝突時取 main 的版本，再跑 `node tools/library.mjs ../meshmoor` 重產。
 - PR 檢查的分批數在 `pr-validate.yml`，共用流程在 partmoor `web-game-pr-check.yml`。
@@ -46,7 +47,6 @@
 - 工人和部署後的檢查開正式站（tiecuo.pages.dev、tin.jovenven.com）時，網址帶 `?nostats=1`，不然會被算成玩家（#786）。
 
 ## 畫面單一次一個（#492，怕撞檔）
-- **暫停中（定案 12-29，#869 做完就由它刪掉這一條）：先讓 #869 拆總控。** #869 關單前，不派、不認領新的畫面單，也不派會改 `InfectionGame.ts` 的新單；開單照常，標 `blocked` 並寫「等 #869」。已經認領的照做、照合。線上壞掉的 P0 不受限。#869 不受下面「一次一個」限制：改 `InfectionGame.ts` 的開著 PR 剩 1 個以下就開工。
 - 改到畫面的單（`src/app/three/`、shader、看得到的東西）都算畫面單。認領時加 `claimed` 和 `畫面` 兩個標籤。
 - 加之前先查：已經有別張開著的單同時掛 `claimed`＋`畫面`、一小時內有動靜，就不接畫面單，換別張。
 - 加完再查一次：撞到了，認領留言較晚的那個拿掉自己的 `claimed`，換單。

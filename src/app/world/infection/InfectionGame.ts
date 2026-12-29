@@ -5,14 +5,11 @@ import createBiteClick from "./biteClick";
 import ZombieMoves from "./ZombieMoves";
 import isBeforeCamera from "./isBeforeCamera";
 import Hiders from "./Hiders";
-import {createTongue, findPrey, isReady, letGo, shoot, Tongued, TongueWorld, updateTongue} from "../../../lib/game/tongue";
-import {tongueLine} from "../../../lib/game/tongueLine";
 import LeapView from "./Leap";
-import DoorBash, {Bang} from "./DoorBash";
-import Unstuck from "./Unstuck";
+import {getHelp as getMovesHelp, getLabel, InfectionKit, InfectionPart, InfectionParts, InfectionStep, press} from "./parts";
 import Warp from "./Warp";
 import type {Lane} from "../../../lib/game/traffic";
-import HunterEyeView, {HuntSight} from "./HunterEye";
+import type {HuntSight} from "./HunterEye";
 import HunterEarsView from "./HunterEars";
 import type {Spot} from "../../../lib/game/hiding";
 import IslandMap from "../../ui/infection/IslandMap";
@@ -32,7 +29,7 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	alarm, bite, createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, isStaggering, knockDown, Rules, Turned, updateInfection
+	createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, isStaggering, knockDown, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
 	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
@@ -139,10 +136,9 @@ export default class InfectionGame {
 	private readonly fresh: Set<Turned> = new Set();
 	private readonly moves: ZombieMoves;
 	private readonly leap: LeapView;
-	private readonly doors: DoorBash;
-	private readonly unstuck: Unstuck;
+	/** The moves of the list in `parts.ts`, in its order */
+	private readonly parts: InfectionPart[];
 	private readonly warp: Warp;
-	private readonly eye: HunterEyeView;
 	private readonly ears: HunterEarsView;
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
@@ -159,21 +155,24 @@ export default class InfectionGame {
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.wantsBite = this.wantsBite || isDown;
 	}};
-	private readonly tongue = createTongue();
-	private wantsTongue: boolean = false;
 
 	public constructor(private readonly place: InfectionPlace, private readonly looks: number) {
 		// in daylight whatever the real clock says: the living have to be told from the dead at a glance
 		gameHud.minutes = Afternoon;
 		this.moves = new ZombieMoves(place.controls, place.getHeight);
-		this.doors = new DoorBash(place.controls, place.getHeight);
-		this.unstuck = new Unstuck(place.controls);
 		this.warp = new Warp(place.controls, place.getLanes, (text, seconds) => this.hud.say(text, seconds), place.isMapBuilt);
 		this.leap = new LeapView(place.controls);
 		this.hiders = new Hiders(place.controls, place.findSpots, place.isFemale, (text, seconds) => this.hud.say(text, seconds));
 
-		this.eye = new HunterEyeView(place.hunting, place.getHeight, () => place.controls.playVoices(
-			[{name: 'gurgle', x: this.me.x, z: this.me.z, volume: 1}], this.scale));
+		const kit: InfectionKit = {
+			place, me: this.me, moves: this.moves,
+			say: (text, seconds) => this.hud.say(text, seconds),
+			flush: (at, scale) => this.hiders.flush(at, scale),
+			cry: (cry, at, scale) => this.hiders.cry(cry, at, scale),
+			struck: (turned, scale, isMine, isBloody) => this.struck(turned, scale, isMine, isBloody),
+			isCaught: () => this.warp.isGoing || this.leap.isBusy
+		};
+		this.parts = InfectionParts.map(([, Part]) => new Part(kit));
 		this.ears = new HunterEarsView(place.hunting, (at, scale) => this.hiders.heard(at, scale),
 			(text, seconds) => this.hud.say(text, seconds), (voices, scale) => place.controls.playVoices(voices, scale));
 
@@ -307,9 +306,16 @@ export default class InfectionGame {
 		this.place.controls.turnView(0, StartPitch - this.place.controls.walkPitch);
 		// one who is new to it is told one thing at a time
 		if (!this.first.isCoaching) {
-			this.hud.say(saved ? '接著上次的玩' : this.isTouch ? '把島上的 2,000 人都感染。靠近按「咬」，遠一點按「舌頭」，關著的門可撞開，靠牆按住「爬」' :
-				'把島上的 2,000 人都感染。左鍵咬、撞門和破窗、T 吐舌頭、按住 G 爬牆、E 上車、M 大地圖', 12);
+			this.hud.say(saved ? '接著上次的玩' : this.opening(), 12);
 		}
+	}
+
+	/** What there is to do, and how: each move of the list has its own words */
+	private opening(): string {
+		const help = getMovesHelp(this.parts, this.isTouch);
+
+		return '把島上的 2,000 人都感染。' + (this.isTouch ? [...help, '靠牆按住「爬」'].join('，') :
+			[...help, '按住 G 爬牆', 'E 上車', 'M 大地圖'].join('、'));
 	}
 
 	private save(): void {
@@ -427,18 +433,15 @@ export default class InfectionGame {
 			this.keys.hide();
 			setRadar(null);
 			this.moves.hide();
-			this.unstuck.hide();
+			this.parts.forEach(part => part.hide?.());
 			this.map.close();
 			dock.hide('fire');
-			dock.hide('T');
 			this.hiders.hide();
-			this.eye.hide();
 			this.first?.hide();
 			this.ears.hide();
 			this.warp.hide();
 			this.leap.hide();
 			this.wantsBite = false;
-			this.wantsTongue = false;
 
 			return;
 		}
@@ -478,14 +481,14 @@ export default class InfectionGame {
 			this.hud.say(this.isTouch ? '泡水熄火了，按「下車」' : '泡水熄火了，按 E 下車', 0.5);
 		}
 
-		const opening = game.isOver || isRiding ? null : this.moves.update(game, world, scale);
+		this.moves.opening = game.isOver || isRiding ? null : this.moves.update(game, world, scale);
 
 		if (isRiding) {
 			this.moves.hide();
 		}
 
-		const door = game.isOver || isRiding ? null : this.doors.find();
-		this.unstuck.update(seconds, scale, !game.isOver && !isRiding && this.moves.isOnFoot);
+		const now: InfectionStep = {game, hunter, world, seconds, isRiding, isReady: this.age >= HousesFirst};
+		this.parts.forEach(part => part.look?.(now));
 
 		if (this.age >= HousesFirst && !game.isOver) {
 			this.parkVehicles(x, z, world);
@@ -497,34 +500,12 @@ export default class InfectionGame {
 
 			// no teeth from a seat
 			if (this.wantsBite && !isRiding && !this.leap.isBusy && game.wait === 0) {
-				// not through the floor from upstairs
-				const isAbove = controls.collision.isUpstairs(x, z, controls.feetHeight);
-				const isRival = !isAbove && Boolean(this.place.biteRival?.(hunter, world));
-				const turned = isAbove || isRival ? null : bite(game, hunter, world);
-				// whoever is bitten comes first, then a shut door
-				const isBash = !turned && !isRival && door !== null;
 				// the snap is seen whether it lands or not
 				me.wait = BitePause;
-				me.heading = turned ? Math.atan2(turned.x - x, turned.z - z) : Math.PI / 2 - controls.walkYaw;
+				me.heading = Math.PI / 2 - controls.walkYaw;
 				controls.pushFightFov();
 				this.place.swing();
-
-				if (isRival) {
-					game.wait = Rules.bitePause;
-					controls.playFight(['bitten']);
-				} else if (turned) {
-					this.struck(turned, scale, true);
-				} else if (isBash) {
-					this.bang(this.doors.hit(door), scale);
-				} else if (opening) {
-					const hole = this.moves.goThrough(game, opening, scale);
-
-					if (hole) {
-						this.hiders.flush(hole, scale);
-					}
-				} else {
-					controls.playFight(['swing']);
-				}
+				press(this.parts, now);
 			}
 
 			const leapt = this.leap.update(game, world, !game.isOver && !isRiding && this.moves.isOnFoot, seconds);
@@ -551,9 +532,7 @@ export default class InfectionGame {
 
 			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
 
-			for (const at of this.doors.follow(game, scale)) {
-				this.bang(at, scale);
-			}
+			this.parts.forEach(part => part.act?.(now));
 
 			this.watchHelp();
 			game.companions = this.helpOfOthers();
@@ -602,18 +581,12 @@ export default class InfectionGame {
 			}
 		}
 
-		this.useTongue(world, this.age >= HousesFirst && !game.isOver && !isRiding && !this.warp.isGoing && !this.leap.isBusy, seconds);
-		this.eye.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver);
+		this.parts.forEach(part => part.update?.(now));
 		this.hiders.update(game, hunter, world, seconds, this.age >= HousesFirst && !game.isOver && !isRiding);
 		// after the hiders: who has just left a house is not heard in it
 		this.ears.update(hunter, scale, seconds, this.age >= HousesFirst && !game.isOver);
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
-		const prey = opening && findNearest(game, {x, z});
-		const isPrey = prey && Math.hypot(prey.x - x, prey.z - z) < Rules.bite * scale;
-		const isByPrey = findNearest(game, {x, z});
-		const isBiting = isByPrey && Math.hypot(isByPrey.x - x, isByPrey.z - z) < Rules.bite * scale;
-		const label = door && !isBiting ? '撞門' : opening && !isPrey ? this.moves.getLabel(opening) : '咬';
-		dock.show('fire', game.isOver || isRiding ? null : label, () => {}, false, this.hold);
+		dock.show('fire', game.isOver || isRiding ? null : getLabel(this.parts, now), () => {}, false, this.hold);
 
 		const nose = this.smell(x, z);
 		const count = tally(island, game);
@@ -635,94 +608,7 @@ export default class InfectionGame {
 		}
 	}
 
-	/** A door was hit or gave way (#810): whoever is inside hears it and runs */
-	private bang({x, z, isBroken}: Bang, scale: number): void {
-		alarm(this.game, {x, z}, scale);
-		this.hiders.flush({x, z}, scale);
-
-		if (isBroken) {
-			this.hud.say('門撞開了！', 2);
-		}
-	}
-
 	private readonly openMap = (): void => this.map.toggle();
-
-	/** The tongue (#788): the button when somebody is in reach, and what it does in this step */
-	private useTongue(world: InfectionWorld, isFree: boolean, seconds: number): void {
-		const {controls} = this.place;
-		const {game, tongue, moves} = this;
-		const {scale} = world;
-		const {x, z} = controls.personPosition;
-		const feet = controls.feetHeight;
-		const me: Tongued = {x, z, feet, yaw: controls.walkYaw};
-		const reach: TongueWorld = {
-			scale, ground: this.place.getHeight, holes: moves.holes, street: world,
-			isClear: (from, to): boolean => controls.collision.isClear({x: from.x, y: from.feet, z: from.z}, {x: to.x, y: to.feet, z: to.z}),
-			isFloorBetween: (from, to): boolean => controls.collision.isFloorBetween(from.x, from.z, from.feet, to.x, to.z)
-		};
-		const isUsable = isFree && feet !== null && !moves.isBusy;
-
-		if (!isUsable && tongue.phase !== 'idle') {
-			letGo(tongue);
-		}
-
-		if (this.wantsTongue && isUsable) {
-			const prey = shoot(tongue, game, me, reach);
-
-			if (prey) {
-				controls.pushFightFov();
-				controls.playCue('tongue_out');
-				this.hiders.cry('found', prey, scale);
-			}
-		}
-
-		this.wantsTongue = false;
-		const event = feet === null ? null : updateTongue(tongue, game, me, reach, seconds);
-
-		if (event?.kind === 'stick') {
-			controls.playCue('tongue_stick');
-		} else if (event?.kind === 'pull') {
-			controls.playCue('tongue_back');
-		} else if (event?.kind === 'bitten') {
-			this.me.wait = BitePause;
-			this.struck(event.turned, scale, true);
-		}
-
-		// the body turns to where it shoots
-		if (tongue.tip && tongue.phase !== 'idle') {
-			this.me.heading = Math.atan2(tongue.tip.x - x, tongue.tip.z - z);
-		}
-
-		const isLit = isUsable && isReady(tongue) && findPrey(game, me, reach) !== null;
-		getActionDock().show('T', isLit ? '舌頭' : null, () => {
-			this.wantsTongue = true;
-		});
-	}
-
-	/** From the mouth, or from just under the eyes when one looks through them */
-	private drawTongue(scale: number): void {
-		const {controls} = this.place;
-		const {tip, via, phase} = this.tongue;
-		tongueLine.points = [];
-
-		if (phase === 'idle' || !tip || controls.feetHeight === null) {
-			return;
-		}
-
-		const {body} = controls;
-		const isSeen = body && body.cameraDistance >= HideBodyDistance;
-		const eye = controls.personPosition;
-		const yaw = controls.walkYaw;
-		const at = isSeen ? {x: body.x, y: body.y + 1.36 * scale, z: body.z} : {x: eye.x, y: eye.y - 0.32 * scale, z: eye.z};
-		const out = (isSeen ? 0.26 : 0.3) * scale;
-		const points = [{x: at.x + Math.cos(yaw) * out, y: at.y, z: at.z + Math.sin(yaw) * out}];
-
-		for (const spot of [...via, tip]) {
-			points.push({x: spot.x, y: spot.feet, z: spot.z});
-		}
-
-		Object.assign(tongueLine, {points, scale, thick: isSeen ? 1 : 0.4});
-	}
 
 	private struck(turned: Turned, scale: number, isMine: boolean, isBloody: boolean = true): void {
 		const {controls, bleeding, getHeight} = this.place;
@@ -759,7 +645,7 @@ export default class InfectionGame {
 	/** Everybody of this frame, the player too when seen from behind */
 	public draw(cast: Cast | null, scale: number, putStill: PutStill): void {
 		const {getHeight, controls} = this.place;
-		this.drawTongue(scale);
+		this.parts.forEach(part => part.draw?.(scale));
 
 		for (const human of this.game?.humans ?? []) {
 			if (cast && this.hiders.draw(cast, human, scale)) {
@@ -836,9 +722,8 @@ export default class InfectionGame {
 	/** The camera is up in the air, or the page is somewhere else */
 	public hide(): void {
 		this.moves.hide();
-		this.unstuck.hide();
+		this.parts.forEach(part => part.hide?.());
 		this.hiders.hide();
-		this.eye.hide();
 		this.first?.hide();
 		this.ears.hide();
 		this.leap.hide();
@@ -847,7 +732,5 @@ export default class InfectionGame {
 		setRadar(null);
 		this.map.close();
 		getActionDock().hide('fire');
-		getActionDock().hide('T');
-		tongueLine.points = [];
 	}
 }

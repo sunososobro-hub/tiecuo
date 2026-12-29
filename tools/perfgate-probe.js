@@ -92,7 +92,7 @@
 (() => {
 	if (!window.GPUDevice) return;
 	const n = {pipelines: 0, textures: 0, bytes: 0, frames: 0, mostBytes: 0};
-	let inFrame = 0;
+	let inFrame = 0, drawn = false;
 	const wrap = (C, name, before) => {
 		const old = C.prototype[name];
 		C.prototype[name] = function (...args) { before(args); return old.apply(this, args); };
@@ -106,8 +106,11 @@
 	});
 	wrap(GPUQueue, 'writeTexture', ([, data]) => { n.textures++; inFrame += data.byteLength; });
 	wrap(GPUQueue, 'copyExternalImageToTexture', ([{source}]) => { n.textures++; inFrame += source.width * source.height * 4; });
+	// The game keeps to 30 frames a second while the page is asked for more: only the frames that send work to the graphics card are its own
+	wrap(GPUQueue, 'submit', () => { drawn = true; });
 	const frame = () => {
-		n.frames++;
+		if (drawn) n.frames++;
+		drawn = false;
 		n.bytes += inFrame;
 		n.mostBytes = Math.max(n.mostBytes, inFrame);
 		inFrame = 0;

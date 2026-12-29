@@ -93,10 +93,10 @@ const {standing, walking} = memory;
 if (!standing?.frames || !walking?.frames) throw new Error('memory: the stutter counts were not taken');
 now.hitch = {
 	pipelinesInFrame: standing.pipelines + walking.pipelines,
-	standKBPerFrame: Math.round(standing.bytes / standing.frames / 1024),
-	walkKBPerFrame: Math.round(walking.bytes / walking.frames / 1024),
-	mostFrameKB: Math.round(walking.mostBytes / 1024)
+	standKBPerFrame: Math.round(standing.bytes / standing.frames / 1024)
 };
+// Told only: how much a walking frame writes grows as the machine gets slower, so these differ by more than a tenth from run to run
+console.log(`walking: ${Math.round(walking.bytes / walking.frames / 1024)} KB a frame, ${Math.round(walking.mostBytes / 1024)} KB in the fullest`);
 
 console.log(JSON.stringify(now, null, '\t'));
 if (process.argv.includes('--update')) {

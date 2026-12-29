@@ -26,8 +26,6 @@
 	},
 	"hitch": {
 		"pipelinesInFrame": 0,
-		"standKBPerFrame": 108,
-		"walkKBPerFrame": 199,
-		"mostFrameKB": 5230
+		"standKBPerFrame": 158
 	}
 }

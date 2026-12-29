@@ -53,8 +53,10 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			.add(groundNoise(vec2(at.x.add(at.y).div(17), height.div(5))).mul(0.4))).toVar();
 		const earth = vec3(0.49, 0.4, 0.29);
 		const rock = vec3(0.45, 0.43, 0.39);
+		// Too steep for earth to stay: there lie the rocks of bankFaces.ts, and what looks out between them is the same stone
+		const bare = smoothstep(0.85, 1.25, steepness);
 
-		color.assign(mix(earth, rock, rocky).mul(stone));
+		color.assign(mix(earth, rock, rocky.max(bare)).mul(stone).mul(bare.mul(0.12).oneMinus()));
 
 		// Beside roads and houses it is Taiwan's concrete and no natural cliff: a lattice with plants in it, or sprayed concrete
 		const beside = smoothstep(0.03, 0.2, usage.add(groundNoise(at.div(6).add(91)).sub(0.5).mul(0.08))).toVar();

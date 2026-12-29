@@ -11,7 +11,7 @@ import Config from "~/app/Config";
 import {applyCredit} from "~/lib/game/credit";
 import {applyMaterials, applyTuning} from "~/lib/game/tuning";
 import {withLook} from "~/lib/game/look";
-import {applySpawn} from "~/lib/game/mode";
+import {applySpawn, applySurvival} from "~/lib/game/mode";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
@@ -266,12 +266,13 @@ export default new class ModelLibrary {
 	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
 		const config = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
-		const {models, sounds, assets, ground, credit, spawn} = config;
+		const {models, sounds, assets, ground, credit, spawn, survival} = config;
 		const {tuning, materials} = withLook(config);
 
 		applyTuning(tuning);
 		applyCredit(credit);
 		applySpawn(spawn);
+		applySurvival(survival);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

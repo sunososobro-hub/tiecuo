@@ -1,6 +1,7 @@
 {
 	"credit": {"name": "@alonsohsu", "url": "https://www.threads.com/@alonsohsu"},
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
+	"survival": "trial",
 	"ground": {},
 	"models": {
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
@@ -199,6 +200,8 @@
 		"bank_boulder": "styles/modern/realistic/nature/bank/bank_boulder.glb",
 		"bank_slab": "styles/modern/realistic/nature/bank/bank_slab.glb",
 		"bank_shard": "styles/modern/realistic/nature/bank/bank_shard.glb",
+		"bank_face_a": "styles/modern/realistic/nature/bank/bank_face_a.glb",
+		"bank_face_b": "styles/modern/realistic/nature/bank/bank_face_b.glb",
 		"shrub_wild": "styles/modern/realistic/nature/forest/shrub_wild.glb",
 		"weed_flower": "styles/modern/realistic/nature/forest/weed_flower.glb",
 		"fern_clump": "styles/modern/realistic/nature/forest/fern_clump.glb",
@@ -730,6 +733,7 @@
 		"tex_plush": {"file": "styles/modern/realistic/tex/plush_c.jpg", "zh": "家具材質・長毛絨", "group": "貼圖", "sub": "家具材質"},
 		"forestLeaves": {"file": "styles/modern/realistic/nature/forest/tex/forest_c.webp", "zh": "森林植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"bankStone": {"file": "styles/modern/realistic/nature/bank/tex/bank_stone_c.webp", "zh": "邊坡石頭・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"bankFace": {"file": "styles/modern/realistic/nature/bank/tex/bank_face_c.webp", "zh": "貼坡岩壁・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"forestLeavesFar": {"file": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp", "zh": "森林植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"potsPicture": {"file": "styles/modern/realistic/nature/pots/tex/pots_c.webp", "zh": "盆栽・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peopleMasked": {"file": "styles/taiwan/realistic/characters/people/people_masked.webp", "zh": "路人戴口罩版", "group": "貼圖", "sub": "人物"},

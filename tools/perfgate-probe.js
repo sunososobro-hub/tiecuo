@@ -87,3 +87,37 @@
 		return 'PERF ' + JSON.stringify({...value, stable: same >= 4, partmoor: window.partmoorSource});
 	};
 })();
+
+// What makes a phone stutter, counted (issue #901; tools/memorygate.play.js): milliseconds mean nothing on a test machine, counts do
+(() => {
+	if (!window.GPUDevice) return;
+	const n = {pipelines: 0, textures: 0, bytes: 0, frames: 0, mostBytes: 0};
+	let inFrame = 0;
+	const wrap = (C, name, before) => {
+		const old = C.prototype[name];
+		C.prototype[name] = function (...args) { before(args); return old.apply(this, args); };
+	};
+	// built at once, not beside the game: the frame waits for it
+	for (const name of ['createRenderPipeline', 'createComputePipeline']) wrap(GPUDevice, name, () => n.pipelines++);
+	// offset and size are in elements of a typed array, in bytes of an ArrayBuffer
+	wrap(GPUQueue, 'writeBuffer', ([, , data, offset = 0, size]) => {
+		const each = data.BYTES_PER_ELEMENT ?? 1;
+		inFrame += size === undefined ? data.byteLength - offset * each : size * each;
+	});
+	wrap(GPUQueue, 'writeTexture', ([, data]) => { n.textures++; inFrame += data.byteLength; });
+	wrap(GPUQueue, 'copyExternalImageToTexture', ([{source}]) => { n.textures++; inFrame += source.width * source.height * 4; });
+	const frame = () => {
+		n.frames++;
+		n.bytes += inFrame;
+		n.mostBytes = Math.max(n.mostBytes, inFrame);
+		inFrame = 0;
+		requestAnimationFrame(frame);
+	};
+	requestAnimationFrame(frame);
+	// what was counted since the last call
+	window.hitches = () => {
+		const told = {...n};
+		for (const key in n) n[key] = 0;
+		return told;
+	};
+})();

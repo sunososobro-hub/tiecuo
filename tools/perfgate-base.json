@@ -23,5 +23,11 @@
 		"texturesMB": 193,
 		"geometryMB": 20.6,
 		"targetsMB": 19.5
+	},
+	"hitch": {
+		"pipelinesInFrame": 0,
+		"standKBPerFrame": 81,
+		"walkKBPerFrame": 142,
+		"mostFrameKB": 3708
 	}
 }

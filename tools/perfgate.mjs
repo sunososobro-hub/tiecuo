@@ -3,6 +3,7 @@
 //   npm run build && node tools/perfgate.mjs [--update]     Needs playwright and Chrome (PLAYWRIGHT=, CHROME= as for preview.mjs). No graphics card: nothing is drawn, only counted.
 // PARTMOOR=<checkout> PARTMOOR_SHA=<commit> measures that release of partmoor instead of the bundled copy (partmoor's workflow "perf").
 // PERFGATE_EXTRA=500 adds so many draws to each frame, PERFGATE_LEAK=2 leaves so many megabytes behind in each lap, to see it turn red.
+// PERFGATE_HITCH=64 writes so many KB more in every frame and builds a program inside one, to see the stutter counts turn red.
 // BUILD=<folder> measures another build. ONLY=memory measures nothing else (not with --update).
 // --update writes the base; take the numbers of CI and say in the PR why they went up.
 import {execFileSync} from 'node:child_process';
@@ -87,12 +88,22 @@ const online = playPhone('memorygate-online.play.js', {LIBRARY: '1', ...(process
 // Nothing from the library, or a file of it missing, would measure the bundled copies and pass
 if (!online.came || online.failed.length || !online.visits) throw new Error(`memory: the online models were not measured: ${JSON.stringify(online)}`);
 
+// Stutters (issue #901): counts, per frame where the number of frames depends on the machine
+const {standing, walking} = memory;
+if (!standing?.frames || !walking?.frames) throw new Error('memory: the stutter counts were not taken');
+now.hitch = {
+	pipelinesInFrame: standing.pipelines + walking.pipelines,
+	standKBPerFrame: Math.round(standing.bytes / standing.frames / 1024),
+	walkKBPerFrame: Math.round(walking.bytes / walking.frames / 1024),
+	mostFrameKB: Math.round(walking.mostBytes / 1024)
+};
+
 console.log(JSON.stringify(now, null, '\t'));
 if (process.argv.includes('--update')) {
 	fs.writeFileSync(baseFile, JSON.stringify(now, null, '\t') + '\n');
 } else {
 	const base = JSON.parse(fs.readFileSync(baseFile, 'utf8'));
-	const worse = compare(onlyMemory ? {memory: base.memory} : base, now);
+	const worse = compare(onlyMemory ? {memory: base.memory, hitch: base.hitch} : base, now);
 	const growth = findGrowth(memory.laps);
 	if (growth) worse.push(growth);
 	const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);

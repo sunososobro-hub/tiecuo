@@ -1,6 +1,6 @@
 {
-	"name": "屍戰鬼島",
-	"short_name": "屍戰鬼島",
+	"name": "__GAME_NAME__",
+	"short_name": "__GAME_NAME__",
 	"lang": "zh-Hant",
 	"start_url": "/",
 	"scope": "/",

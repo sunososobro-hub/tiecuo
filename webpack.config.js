@@ -7,6 +7,7 @@ const ESLintPlugin = require('eslint-webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
 
 const childProcess = require('child_process');
+const {readTitle} = require('./tools/title');
 const {DefinePlugin} = require("webpack");
 const COMMIT_SHA = process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || childProcess.execSync('git rev-parse HEAD').toString().trim();
 const COMMIT_BRANCH = process.env.COOLIFY_BRANCH || process.env.GITHUB_REF_NAME || childProcess.execSync("git rev-parse --abbrev-ref HEAD").toString().trim();
@@ -15,6 +16,11 @@ const VERSION = require('./package.json').version;
 const COMMIT_DAY = new Date(childProcess.execSync('git log -1 --format=%ct').toString() * 1000 + 8 * 3600e3).toISOString().slice(5, 10);
 // when this build was made, Taiwan time: 關於 shows it
 const BUILD_DATE = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+// the name of the game (#767): written into the pages and scripts that are copied as they are
+const Title = readTitle();
+const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
+	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -68,6 +74,7 @@ module.exports = (env, argv) => ([{
 		new HtmlWebpackPlugin({
 			filename: 'index.html',
 			template: './src/index.html',
+			gameTitle: Title.full,
 			minify: argv.mode === 'production'
 		}),
 		new MiniCssExtractPlugin(),
@@ -83,14 +90,14 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street')},
-				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest')},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},
 				// which parts the game uses and its numbers, read by the game and models.html
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
-				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html')},
-				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html')},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
+				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)
 				{from: './package.json', to: path.resolve(__dirname, 'build/version.json'), transform: () => JSON.stringify({commit: COMMIT_SHA, date: BUILD_DATE})},
@@ -109,6 +116,8 @@ module.exports = (env, argv) => ([{
 			COMMIT_BRANCH: JSON.stringify(COMMIT_BRANCH),
 			VERSION: JSON.stringify(VERSION),
 			BUILD_DATE: JSON.stringify(BUILD_DATE),
+			GAME_NAME: JSON.stringify(Title.name),
+			TITLE_SIGN: `(${JSON.stringify(Title.sign)})`,
 			LANDMARK_KEY: JSON.stringify(LANDMARK_KEY)
 		})
 	],

@@ -3,6 +3,7 @@ import classes from './LoadingScreen.scss';
 import {AtomsContext} from "~/app/ui/UI";
 import {useRecoilValue} from "recoil";
 import Menu from "~/app/menu/menuState";
+import {GameName} from '~/app/title';
 
 const IssuesURL = 'https://github.com/sunososobro-hub/tiecuo/issues';
 
@@ -27,7 +28,7 @@ const LoadingScreen: React.FC = () => {
 		onTransitionEnd={(): void => setShowSelf(false)}
 	>
 		<div className={classes.loadingScreen}>
-			<div className={classes.loadingScreen__title}>屍戰鬼島</div>
+			<div className={classes.loadingScreen__title}>{GameName}</div>
 			<div className={classes.loadingScreen__progressBar}>
 				<div className={classes.loadingScreen__progressBar__inner} style={{width: `${loadingProgress * 100}%`}}/>
 			</div>

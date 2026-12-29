@@ -24,7 +24,7 @@ export interface Dead {
 	/** Blows taken */
 	hits: number;
 	/** Where it is going, and for how many more seconds it keeps at it */
-	goal: {x: number; z: number; left: number; run?: boolean} | null;
+	goal: {x: number; z: number; left: number; run?: boolean; flank?: boolean} | null;
 	/** Seconds until it can bite again */
 	wait: number;
 	/** Seconds it still reels from a blow: it does not walk (#532) */

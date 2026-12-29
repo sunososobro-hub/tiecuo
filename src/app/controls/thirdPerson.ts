@@ -23,6 +23,14 @@ export function getSwitchedPitch(pitch: number, isThirdPerson: boolean): number 
 	return pitch + (isThirdPerson ? StandPitch : -StandPitch);
 }
 
+/** Steeper than this from behind the shoulder and the screen is nothing but ground, with no way ahead (#827) */
+export const MaxBoomPitch = 30 * Math.PI / 180;
+
+/** Holds the look down of the camera behind the person. Blend as for `stepViewBlend`: through the eyes, `own` is all of it */
+export function limitPitch(pitch: number, blend: number, own: number): number {
+	return Math.min(pitch, own + (MaxBoomPitch - own) * easeViewBlend(blend));
+}
+
 /** Seconds for the camera to glide between behind the shoulder and the person's own eyes, instead of jumping */
 export const ViewSwitchSeconds = 0.4;
 

@@ -1245,6 +1245,21 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		return this.walkingTouch !== null;
 	}
 
+	/** The walking keys or the thumb ask to go somewhere */
+	public get isPushing(): boolean {
+		const [x, y] = this.getStick();
+
+		return x !== 0 || y !== 0 || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(code => this.pressedKeys.has(code));
+	}
+
+	/** Onto a place a step or two away on the same floor, just as it is given: out of a tight spot (#810) */
+	public nudgeTo(x: number, z: number): void {
+		this.removeBoom();
+		this.camera.position.x = x;
+		this.camera.position.z = z;
+		this.velocity.set(0, 0, 0);
+	}
+
 	private getStick(): [number, number] {
 		const touch = this.walkingTouch;
 

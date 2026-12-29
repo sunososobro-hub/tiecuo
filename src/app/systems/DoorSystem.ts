@@ -168,7 +168,8 @@ export default class DoorSystem extends System {
 
 		this.oldShutters?.update(this.curtains);
 
-		const handle = this.findHandle();
+		// the dead have no hand for a handle: they throw themselves against it (#810, world/infection/DoorBash.ts)
+		const handle = document.documentElement.classList.contains('is-infect') ? null : this.findHandle();
 		const label = handle && (handle.isShutter ? describeShutter(handle.door.shutter, handle.door.state) : describeDoor(handle.door.state));
 
 		const controls = this.systemManager.getSystem(ControlsSystem);

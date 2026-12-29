@@ -23,7 +23,7 @@ const strike = (storage: Storage, ...what: [Parameters<typeof countStrike>[1], b
 describe('records (#545)', () => {
 	it('counts each weapon by itself, bare hands too', () => {
 		expect(RecordWeapons.map(getWeaponLabel)).toEqual(
-			['柴刀', '菜刀', '球棒', '棍子', '手槍', '步槍', '舊手槍', '舊卡賓槍', '衝鋒槍', '空手']
+			['柴刀', '菜刀', '球棒', '棍子', '手槍', '步槍', '舊手槍', '舊卡賓槍', '衝鋒槍', 'MG3', '空手']
 		);
 
 		const records = createRecords();

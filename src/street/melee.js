@@ -8,7 +8,7 @@ const PISTOL = weapon({cost: 0, rest: .6, reach: 15, arc: .12, falls: 1, push: .
 const RIFLE = weapon({cost: 0, rest: 1.4, reach: 40, arc: .08, falls: 1, push: .6, noise: 80, shot: true}), RIFLE_ROUNDS = 5;
 /** The map's only gun in the first version (#571): fires on while the trigger is held; when, and how far off, is lib/game/autofire.ts */
 const SMG = weapon({cost: 0, rest: .09, reach: 35, arc: .1, falls: 5, push: .1, noise: 50, shot: true});
-export const WEAPONS = {球棒: weapon({cost: 28, rest: .8, reach: 2, push: .7, falls: 2, noise: 18}), 棍子: weapon({cost: 24, rest: .65, reach: 2.1, push: .8}), 菜刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 柴刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 手槍: PISTOL, 步槍: RIFLE, 舊手槍: PISTOL, 舊卡賓槍: RIFLE, 衝鋒槍: SMG};
+export const WEAPONS = {球棒: weapon({cost: 28, rest: .8, reach: 2, push: .7, falls: 2, noise: 18}), 棍子: weapon({cost: 24, rest: .65, reach: 2.1, push: .8}), 菜刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 柴刀: weapon({cost: 14, rest: .4, reach: 1.2, push: .25, falls: 2, noise: 8}), 手槍: PISTOL, 步槍: RIFLE, 舊手槍: PISTOL, 舊卡賓槍: RIFLE, 衝鋒槍: SMG, MG3: SMG};
 
 /** Puts what a house holds into its rooms (`room.weapon`). There is only what is put here: nothing comes back */
 export function stash(rooms, seed) {

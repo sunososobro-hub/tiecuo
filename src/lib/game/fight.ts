@@ -25,10 +25,15 @@ export const getBlow = (held: Held): typeof BLOW => held ? WEAPONS[ArmLabels[hel
 export const isGun = (held: Held): held is GunKind => (GunKinds as readonly string[]).includes(held);
 
 /** Has sights to look along (#567): their place is in world/hands/heldWeapon.ts */
-export const canAimWith = (held: Held): boolean => held === 'smg';
+export const canAimWith = (held: Held): boolean => held === 'smg' || held === 'mg3';
 
 /** Goes on firing while the trigger is held */
-export const isAutomatic = (held: Held): boolean => held === 'smg';
+export const isAutomatic = (held: Held): boolean => held === 'smg' || held === 'mg3';
+
+/** A belt takes longer to lay in than a magazine to push in (#842) */
+export const getReloadSeconds = (held: Held): number => (
+	held === 'mg3' ? Tuning.game.mg3ReloadSeconds : Tuning.game.reloadSeconds
+);
 
 export const getHeldLabel = (held: Held, rounds: Rounds = {}, isReloading: boolean = false): string => (
 	held ? `${ArmLabels[held]}${isGun(held) ? isReloading ? ' 換彈中' : ` ${rounds[held] ?? 0} 發` : ''}` : '空手'
@@ -43,7 +48,7 @@ export interface Reload {
 
 /** null when there is nothing to change: no gun in the hands, or a full one */
 export function startReload(held: Held, rounds: Rounds): Reload | null {
-	return isGun(held) && (rounds[held] ?? 0) < MaxRounds[held] ? {gun: held, left: Tuning.game.reloadSeconds} : null;
+	return isGun(held) && (rounds[held] ?? 0) < MaxRounds[held] ? {gun: held, left: getReloadSeconds(held)} : null;
 }
 
 /** What is left of it: null once the magazine is in, or when the gun was put away, which gives nothing */

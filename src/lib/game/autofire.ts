@@ -34,10 +34,11 @@ export function letGo(trigger: Trigger): void {
 /**
  * One frame
  * @param rounds what is left in the magazine; 0 while it is being changed
+ * @param rate rounds a second of the gun in the hands
  * @returns how many rounds leave now
  */
-export function stepTrigger(trigger: Trigger, seconds: number, rounds: number): number {
-	const pause = 1 / Tuning.game.smgRate;
+export function stepTrigger(trigger: Trigger, seconds: number, rounds: number, rate: number = Tuning.game.smgRate): number {
+	const pause = 1 / rate;
 	let shots = 0;
 
 	trigger.wait -= seconds;
@@ -65,7 +66,7 @@ export function stepTrigger(trigger: Trigger, seconds: number, rounds: number): 
 }
 
 /** How far the muzzle has climbed, radians; how far a round is off is aim.ts */
-export const getClimb = ({heat}: Trigger): number => heat * Tuning.game.smgClimb;
+export const getClimb = ({heat}: Trigger, most: number = Tuning.game.smgClimb): number => heat * most;
 
 /** Where in that circle this one goes: more of them near the middle */
 export function scatter(spread: number, random: () => number = Math.random): {yaw: number; pitch: number} {

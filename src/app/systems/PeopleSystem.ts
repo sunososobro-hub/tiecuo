@@ -58,7 +58,7 @@ import Householder from "../world/people/Householder";
 import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods, takeLeft} from "../../lib/game/foraging";
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
-import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, startReload, stepReload} from "../../lib/game/fight";
+import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, getReloadSeconds, startReload, stepReload} from "../../lib/game/fight";
 import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
 import {pushOff, pushTargets} from "../../lib/game/push";
 import {
@@ -78,7 +78,7 @@ import {
 } from "../../lib/game/inspect";
 import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../lib/game/autofire";
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
-import {holdOnlyGun, OnlyGun} from "../../lib/game/onlyGun";
+import {holdOnlyGuns, nextOnlyGun, OnlyGuns} from "../../lib/game/onlyGun";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {getFireOnly} from "../phoneChoice";
 import ThreatEdge from "../world/story/ThreatEdge";
@@ -628,12 +628,11 @@ export default class PeopleSystem extends System {
 			};
 			this.view.onDrag = (dx, dy): void => this.systemManager.getSystem(ControlsSystem).dragView(dx, dy);
 			this.view.onSwitch = (): void => {
-				if (!OnlyGun) {
-					this.choice = nextHeld(this.arms, getHeld(this.arms, this.choice));
-				}
+				const held = getHeld(this.arms, this.choice);
+				this.choice = OnlyGuns ? nextOnlyGun(held, OnlyGuns) : nextHeld(this.arms, held);
 			};
 			this.view.onEat = (): boolean => eat(this.survivor);
-			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms, this.homeArms);
+			this.view.onHome = (): void => useHomeWithArms(this.stash, this.survivor, this.health, OnlyGuns ? {} : this.arms, this.homeArms);
 			this.view.onReload = (): void => this.reloadNow();
 			this.view.onStruggle = (): void => this.struggleNow();
 			this.view.onPush = (): void => this.pushNow();
@@ -641,7 +640,7 @@ export default class PeopleSystem extends System {
 			this.view.onSearch = (): void => {
 				if (this.post) {
 					this.takeFromPost();
-				} else if (this.beside && !OnlyGun) {
+				} else if (this.beside && !OnlyGuns) {
 					takeArm(this.arms, this.survivor, gameSupplies, this.beside);
 				}
 			};
@@ -659,14 +658,14 @@ export default class PeopleSystem extends System {
 				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};
 			}
 
-			if (!this.saved && hasDead(Menu.mode) && !OnlyGun) {
+			if (!this.saved && hasDead(Menu.mode) && !OnlyGuns) {
 				armNewcomer(this.arms, this.rounds);
 				// the zombie game opens with the gun in the hand (#532)
 				this.choice = this.arms.worn_pistol && this.rounds.worn_pistol ? 'worn_pistol' : this.choice;
 			}
 
 			if (hasDead(Menu.mode)) {
-				this.choice = holdOnlyGun(this.arms, this.homeArms, this.rounds) ?? this.choice;
+				this.choice = holdOnlyGuns(this.arms, this.homeArms, this.rounds) ?? this.choice;
 			}
 
 			if (isDebugMode) {
@@ -1234,7 +1233,7 @@ export default class PeopleSystem extends System {
 		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).isBusy ? null :
 			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
-			isNear: true, isOnlyGun: Boolean(OnlyGun), canAim: canAimWith(this.held), hasChoice: !OnlyGun && nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
+			isNear: true, isOnlyGun: Boolean(OnlyGuns), canAim: canAimWith(this.held), hasChoice: Boolean(OnlyGuns) || nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
 	}
@@ -1277,7 +1276,7 @@ export default class PeopleSystem extends System {
 
 	/** How far the magazine being changed has got, 0 to 1; null when there is none */
 	public get reloadShare(): number | null {
-		return this.reload ? Math.min(1, Math.max(0, 1 - this.reload.left / Tuning.game.reloadSeconds)) : null;
+		return this.reload ? Math.min(1, Math.max(0, 1 - this.reload.left / getReloadSeconds(this.reload.gun))) : null;
 	}
 
 	public get isReloading(): boolean {
@@ -1435,12 +1434,13 @@ export default class PeopleSystem extends System {
 
 		const rounds = canShoot && isGun(this.held) && !this.reload ? this.rounds[this.held] ?? 0 : 0;
 
-		for (let shots = stepTrigger(this.trigger, seconds, rounds); shots > 0; shots--) {
+		for (let shots = stepTrigger(this.trigger, seconds, rounds,
+			this.held === 'mg3' ? Tuning.game.mg3Rate : Tuning.game.smgRate); shots > 0; shots--) {
 			this.shootNow(x, z, scale);
 		}
 
 		// the view goes up with the gun and comes down again by just as much
-		const climb = getClimb(this.trigger) * getAimClimb(this.aim);
+		const climb = getClimb(this.trigger, this.held === 'mg3' ? Tuning.game.mg3Climb : Tuning.game.smgClimb) * getAimClimb(this.aim);
 		controls.liftView(climb - this.climb);
 		this.climb = climb;
 
@@ -1994,12 +1994,12 @@ export default class PeopleSystem extends System {
 			this.boarded = true;
 			this.save();
 		});
-		const stored = atHome && !OnlyGun ? findStored(this.arms, this.homeArms, this.survivor) : null;
+		const stored = atHome && !OnlyGuns ? findStored(this.arms, this.homeArms, this.survivor) : null;
 
 		this.view.showAction('Z', stored && `拿出${ArmLabels[stored]}`, () => {
 			this.choice = takeStored(this.arms, this.homeArms, this.survivor) ?? this.choice;
 		});
-		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGun ? {} : this.arms) : null;
+		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGuns ? {} : this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
 		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
 			held: getHeldLabel(this.held, this.rounds, this.reload !== null), stamina: this.fighter.stamina, isFighting: this.isFighting,
@@ -2077,14 +2077,14 @@ export default class PeopleSystem extends System {
 		const reach = SearchRange * scale;
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		// nothing to be had there but weapons
-		this.post = OnlyGun ? null : findPost(getPlaces(), lat, lon);
+		this.post = OnlyGuns ? null : findPost(getPlaces(), lat, lon);
 		const hardware = findHardware(getPlaces(), gameSupplies, lat, lon, ShopReach);
 		// the middle of a big building is far from its walls
 		const home = !hardware && this.settlement.getHomes(x, z, 40 * scale).find(home => (
 			Math.hypot(Math.max(0, Math.abs(x - home.x) - home.halfX), Math.max(0, Math.abs(z - home.z) - home.halfZ)) <= reach
 		));
 		this.beside = hardware || (home ? {building: home.building} : null);
-		const found = this.beside && !OnlyGun && findArm(this.arms, this.survivor, gameSupplies, this.beside);
+		const found = this.beside && !OnlyGuns && findArm(this.arms, this.survivor, gameSupplies, this.beside);
 
 		if (this.post) {
 			this.updatePost();
@@ -2384,7 +2384,7 @@ export default class PeopleSystem extends System {
 			this.cast.playerGunPose = isArmed ? {
 				turn: heading, yaw: look, pitch: this.systemManager.getSystem(ControlsSystem).walkPitch - StandPitch,
 				raise: this.gunRaise, kick: Math.max(0, 1 - this.sinceShot / GunKickSeconds),
-				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol'
+				reload: this.reloadShare, isShort: this.held === 'pistol' || this.held === 'worn_pistol', isBelt: this.held === 'mg3'
 			} : null;
 			return;
 		}
@@ -2495,7 +2495,7 @@ export default class PeopleSystem extends System {
 
 				this.held = getHeld(this.arms, this.choice);
 
-				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine' || this.held === 'smg')) {
+				if (this.lastHeld !== undefined && this.lastHeld !== this.held && (this.held === 'rifle' || this.held === 'worn_carbine' || this.held === 'smg' || this.held === 'mg3')) {
 					this.systemManager.getSystem(ControlsSystem).playRifleCock();
 				}
 

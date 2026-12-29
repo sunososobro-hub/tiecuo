@@ -5,7 +5,7 @@ import ModalCategoryContainer from "~/app/ui/components/ModalPanel/ModalCategory
 import {getRecords} from "~/app/records";
 import gameHud from "~/app/gameHud";
 import {countKills, countTally, describeAccuracy, getWeaponLabel, RecordWeapons} from "~/lib/game/records";
-import {OnlyGun} from "~/lib/game/onlyGun";
+import {OnlyGuns} from "~/lib/game/onlyGun";
 import styles from './RecordsModalPanel.scss';
 
 /** The game goes on behind the page */
@@ -37,12 +37,15 @@ const RecordsModalPanel: React.FC<{onClose: () => void}> = ({onClose}) => {
 	</ModalCategory>;
 	const best = Math.max(records.best, countTally(tally));
 
-	if (OnlyGun) {
+	if (OnlyGuns) {
 		return <ModalPanel title={'戰績'} onClose={onClose}>
 			<ModalCategoryContainer>
 				{current}
 				<ModalCategory label={'累計'}>
 					<dl className={styles.list}>
+						{OnlyGuns.map(gun => (
+							<Row key={gun} label={`${getWeaponLabel(gun)}射死`} value={times(records.kills[gun] ?? 0, '隻')}/>
+						))}
 						<Row label={'一局最高'} value={times(best, '隻')}/>
 						<Row label={'被咬'} value={times(records.bites, '次')}/>
 					</dl>

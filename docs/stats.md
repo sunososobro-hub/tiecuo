@@ -40,3 +40,10 @@ WHERE l.game='tiecuo' AND v.dev=0 GROUP BY 1 ORDER BY 1;
 SELECT label 步驟, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='step' GROUP BY label;
 ```
+
+首頁沒按開始就離開或切走的人，停了多久（#871；一次造訪只記第一次，之後又回來按開始的也算在內；首頁出現前就走的看上面的步驟）：
+
+```sql
+SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
+FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='stay' GROUP BY label;
+```

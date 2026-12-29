@@ -6,6 +6,7 @@
 - `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、網址有 `?debug`）。
 - `act` 是實際遊玩秒數：人在遊戲裡、沒暫停、30 秒內有操作。
 - 2026-12-29 上線後的第一段時間，tin.jovenven.com 來的玩家誤標成 `dev=1`，那天的 `dev=0` 偏少。
+- 每次造訪走到各步的時間、斷掉的種類、每秒張數在 `pm_path`（`functions/_lib/visit-path.js`，#872）；漏斗、目標和查詢看 [funnel.md](funnel.md)。
 - `day` 是 UTC 日期。`?nostats=1` 的裝置完全不送（`?nostats=0` 恢復）。
 
 每天的造訪、手機、新訪客、實際遊玩分鐘：
@@ -38,4 +39,11 @@ WHERE l.game='tiecuo' AND v.dev=0 GROUP BY 1 ORDER BY 1;
 ```sql
 SELECT label 步驟, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
 FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='step' GROUP BY label;
+```
+
+首頁沒按開始就離開或切走的人，停了多久（#871；一次造訪只記第一次，之後又回來按開始的也算在內；首頁出現前就走的看上面的步驟）：
+
+```sql
+SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
+FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='stay' GROUP BY label;
 ```

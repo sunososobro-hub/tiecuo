@@ -22,10 +22,11 @@ const ZombieBoard: React.FC<{onClose: () => void}> = ({onClose}) => {
 	return <div className={classes.over} role={'dialog'} aria-modal={true} onClick={onClose}>
 		<section className={classes.board} aria-label={'感染排行榜'} onClick={(e): void => e.stopPropagation()}>
 			<h3>感染排行榜</h3>
+			<p>比「你感染 N 人」：親口咬到的才算</p>
 		{top === undefined ? <p>讀取中…</p> : top === null ? <p>讀不到排行榜</p> : top.length === 0 ? <p>還沒有人上榜</p> :
 			<ol>{top.map((line, i) => <li key={i}>
 				<span>{i + 1}. {line.name || '匿名'}</span>
-				<small>{describeScore(line.score)}</small>
+				<small>{describeScore(line.score, '')}</small>
 			</li>)}</ol>}
 			<button onClick={onClose}>關閉</button>
 		</section>

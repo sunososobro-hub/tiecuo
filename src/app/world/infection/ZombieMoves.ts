@@ -7,6 +7,7 @@ import {alarm, Infection, InfectionWorld, offTrail} from "../../../lib/game/infe
 import {glassBursts} from "../../../lib/game/glassBursts";
 import createLandingGround from "./createLandingGround";
 import {findLanding, findOpenYaw} from "../../../lib/game/windowLanding";
+import type {Hole} from "../../../lib/game/tongue";
 
 /** The others come after from this far, when they can see where it begins, metres */
 const FollowFrom = 30;
@@ -25,6 +26,8 @@ export default class ZombieMoves {
 	/** Who has been up this trail: not to be sent along it again */
 	private readonly followed: WeakMap<object, Spot[]> = new WeakMap();
 	private isVaulting: boolean = false;
+	/** The broken windows as holes the tongue goes through (#788) */
+	public readonly holes: Hole[] = [];
 	private readonly hold = {press: (isDown: boolean): void => {
 		this.isHeld = isDown;
 	}};
@@ -100,6 +103,11 @@ export default class ZombieMoves {
 		return to && {...window, to};
 	}
 
+	/** On a wall or half way through a window: no hands, or tongue, free */
+	public get isBusy(): boolean {
+		return this.climber.mode !== 'foot' && this.climber.mode !== 'roof';
+	}
+
 	public getLabel({id}: Window): string {
 		return this.broken.has(id) ? '翻窗' : '破窗';
 	}
@@ -121,6 +129,7 @@ export default class ZombieMoves {
 				dz: (to.z - hole.z) / (Math.hypot(to.x - hole.x, to.z - hole.z) || 1), scale
 			});
 			alarm(game, hole, scale);
+			this.holes.push({a: {x, z, feet: controls.feetHeight}, hole, b: to});
 		}
 
 		vaultThrough(this.climber, {x, z, feet: controls.feetHeight}, window);

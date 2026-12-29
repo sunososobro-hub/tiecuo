@@ -320,5 +320,10 @@
 	"styles/modern/realistic/nature/bank/bank_face_a_far.glb": "/library/plants/bank/bank_face_a_far.glb",
 	"styles/modern/realistic/nature/bank/bank_face_b.glb": "/library/plants/bank/bank_face_b.glb",
 	"styles/modern/realistic/nature/bank/bank_face_b_mid.glb": "/library/plants/bank/bank_face_b_mid.glb",
-	"styles/modern/realistic/nature/bank/bank_face_b_far.glb": "/library/plants/bank/bank_face_b_far.glb"
+	"styles/modern/realistic/nature/bank/bank_face_b_far.glb": "/library/plants/bank/bank_face_b_far.glb",
+	"base/sfx/zombie/tongue_out.wav": "/library/tongue_out.wav",
+	"base/sfx/zombie/tongue_stick.wav": "/library/tongue_stick.wav",
+	"base/sfx/zombie/tongue_back.wav": "/library/tongue_back.wav",
+	"styles/modern/realistic/weapons/zombie_tongue.glb": "/library/zombie_tongue.glb",
+	"styles/modern/realistic/weapons/zombie_tongue_tip.glb": "/library/zombie_tongue_tip.glb"
 }

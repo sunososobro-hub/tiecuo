@@ -65,7 +65,9 @@ export interface Human extends Point {
 	/** Seconds left of going round what one walked into */
 	round?: number;
 	/** In a hiding place, or just pulled out of it: `hiding.ts` moves it then. Nobody finds a hidden one but the player's search */
-	held?: 'hidden' | 'out' | 'enter';
+	held?: 'hidden' | 'out' | 'enter' | 'tongue';
+	/** Height of the feet while dragged by the tongue (#788) */
+	y?: number;
 	/** The front door one runs for, to hide indoors (#812). Kept through every new fright */
 	refuge?: Point | null;
 	/** Who screamed since last asked, for the sound */
@@ -90,6 +92,8 @@ export interface Turned extends Dead {
 	act?: {kind: 'look' | 'sniff' | 'bang'; left: number; way: number};
 	/** Times it has walked into a wall on the way to somebody */
 	stuck?: number;
+	/** Having walked into something on the way round (#851): straight after them until this second of the game */
+	noFlank?: number;
 	/** Height of the feet while off the ground (#770) */
 	y?: number;
 	/** The way up a wall or in at a window that it goes after the player, and the next point of it */
@@ -107,6 +111,8 @@ export interface Infection {
 	centre: Point;
 	/** Seconds until the player can bite again */
 	wait: number;
+	/** Bitten by the player's own mouth, the score of the list (#868): the others' bites are not in it */
+	mine: number;
 	/** Where the next of the living are, when none is there in person (#820) */
 	scent?: Point | null;
 	/** There are houses about to hide in (#812): then nobody gets down by a wall in the street */
@@ -246,7 +252,7 @@ const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export const createInfection = (centre: Point): Infection => ({
-	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, isOver: false
+	humans: [], turned: [], total: 0, time: 0, centre: {x: centre.x, z: centre.z}, wait: 0, mine: 0, isOver: false
 });
 
 export const createHuman = (at: Point, look: number, random: () => number): Human => ({
@@ -366,16 +372,17 @@ function pickWay(game: Infection, human: Human, threats: Threat[], world: Infect
 /** Of the ways round about, the one a short step really gets farthest in: out of a corner or a narrow place */
 function wayOut(from: Point, world: InfectionWorld, random: () => number): number {
 	const {scale} = world;
-	const first = random() * Math.PI * 2;
-	let best = first;
+	const turn = random() * Math.PI * 2;
+	let best = turn;
 	let bestGot = -Infinity;
 
 	for (let i = 0; i < Ways; i++) {
-		const heading = first + i / Ways * Math.PI * 2;
+		const heading = turn + i / Ways * Math.PI * 2;
 		const reach = DodgeReach * scale;
 		const to = world.push(from, from.x + Math.sin(heading) * reach, from.z + Math.cos(heading) * reach, Body * scale);
-		// not along a wall it was only shoved aside by
-		const got = world.allows(to.x, to.z) || !world.allows(from.x, from.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
+		const first = world.push(from, from.x + Math.sin(heading) * reach / 16, from.z + Math.cos(heading) * reach / 16, Body * scale);
+		// not along a wall it was only shoved aside by, nor over a sliver of roof one cannot take the first step on to
+		const got = (world.allows(to.x, to.z) && world.allows(first.x, first.z)) || !world.allows(from.x, from.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
 
 		if (got > bestGot + 0.05 * scale) {
 			[best, bestGot] = [heading, got];
@@ -608,7 +615,7 @@ export const createTurned = (at: Point, look: number, heading: number, rising: n
 });
 
 /** Bitten: off the list of the living, and up again as one of the dead */
-function turnOver(game: Infection, human: Human, world: InfectionWorld, random: () => number): Turned {
+export function turnOver(game: Infection, human: Human, world: InfectionWorld, random: () => number): Turned {
 	game.humans.splice(game.humans.indexOf(human), 1);
 	const {scale} = world;
 	const turned = createTurned(human, human.look, human.heading, Rules.rise, random);
@@ -826,6 +833,31 @@ function keepWith(game: Infection, one: Turned, me: Hunter, world: InfectionWorl
 	}
 }
 
+/** For some of the dead (#851) the spot ahead of one who runs, to cut the way off; null for going straight at him */
+function cutOff(game: Infection, one: Turned, prey: Human, world: InfectionWorld): Turned['goal'] {
+	const {flankShare, flankAhead, flankFrom} = Tuning.chase;
+	const {scale} = world;
+
+	if (one.goal && one.pace < Stuck) {
+		one.noFlank = game.time + 8;
+	}
+
+	if (game.time < (one.noFlank ?? 0) || prey.mood !== 'flee' || (game.turned.indexOf(one) * 0.618) % 1 >= flankShare || distance(one, prey) <= flankFrom * scale) {
+		return null;
+	}
+
+	const [sin, cos] = [Math.sin(prey.heading), Math.cos(prey.heading)];
+	// still behind: round by its own side, not through him
+	const isBehind = (one.x - prey.x) * sin + (one.z - prey.z) * cos < 0;
+	const side = !isBehind ? 0 : ((one.x - prey.x) * cos - (one.z - prey.z) * sin < 0 ? -0.6 : 0.6);
+	const ahead = {
+		x: prey.x + (sin * flankAhead + cos * side * flankAhead) * scale, z: prey.z + (cos * flankAhead - sin * side * flankAhead) * scale
+	};
+
+	return world.allows(ahead.x, ahead.z) && world.canSee(one, ahead) && world.canSee(prey, ahead) ?
+		{...ahead, left: 2, run: true, flank: true} : null;
+}
+
 /** Glass breaks: whoever of the living is near gets out of there */
 export function alarm(game: Infection, at: Point, scale: number): void {
 	for (const human of game.humans) {
@@ -876,7 +908,7 @@ function stepTurned(
 			.find(human => distance(human, one) <= (human.mood === 'hide' ? Rules.hiddenSight : Rules.sight) * scale && world.canSee(one, human));
 
 		if (near) {
-			one.goal = {x: near.x, z: near.z, left: 4, run: true};
+			one.goal = cutOff(game, one, near, world) ?? {x: near.x, z: near.z, left: 4, run: true};
 			one.detour = 0;
 			one.roams = false;
 			one.act = undefined;
@@ -938,7 +970,7 @@ function stepTurned(
 	if (one.goal) {
 		one.goal.left -= seconds;
 		turnTo(one, toward(one, one.goal) + (one.detour > 0 ? one.drift : 0), seconds);
-		const speed = (one.goal.run ? Rules.turnedHunt :
+		const speed = (one.goal.flank ? Tuning.chase.flankSpeed : one.goal.run ? Rules.turnedHunt :
 			Rules.turnedSmell + (Rules.turnedHunt - Rules.turnedSmell) * (1 - game.humans.length / game.total)) *
 			// the player is by the one it is after: he gets there first
 			(me && !one.roams && distance(me, one.goal) < Tuning.game.packNear * scale ? Tuning.game.packSlow : 1);

@@ -11,7 +11,6 @@ import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
 import sideways from "~/app/sideways/sideways";
 import ZombieBoard from "./ZombieBoard";
-import ComputerHint, {dropComputerHint} from "./ComputerHint";
 import TitleSign from './TitleSign';
 import useArt from './useArt';
 import {step} from '~/app/playStats';
@@ -281,7 +280,6 @@ const MenuScreen: React.FC = () => {
 	}
 
 	const close = (): void => {
-		dropComputerHint();
 		setOpen(false);
 	};
 
@@ -383,7 +381,7 @@ const MenuScreen: React.FC = () => {
 				<button className={classes.main} onClick={(): void => {
 					sideways.start();
 					play('infect');
-				}}>當殭屍</button>
+				}}>當殭屍<small>▶&#xFE0E; 點這裡開始</small></button>
 				<div className={classes.words}>
 					{Menu.started && <button className={classes.word} onClick={(): void => {
 						sideways.start();
@@ -398,7 +396,6 @@ const MenuScreen: React.FC = () => {
 				</div>
 			</div>
 			<Progress/>
-			<ComputerHint/>
 			<CreditLine/>
 		</div>}
 		{/* the age rating and the notice (#817): over nothing that is pressed */}

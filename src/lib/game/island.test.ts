@@ -138,3 +138,13 @@ test('only a faster time is the new record', () => {
 	expect(keepBest('650', 700)).toEqual({best: 650, isNew: false});
 	expect(keepBest('800', 700)).toEqual({best: 700, isNew: true});
 });
+
+test('the player\'s own count is kept with the game (#868)', () => {
+	const island = createIsland();
+	const kept = {version: 1, live: island.live, dead: island.dead, time: 1, lat: 22.66045, lon: 121.47445};
+
+	expect(readHunt(JSON.stringify({...kept, mine: 37})).mine).toBe(37);
+	// kept from before it was counted
+	expect(readHunt(JSON.stringify(kept)).mine).toBeUndefined();
+	expect(readHunt(JSON.stringify({...kept, mine: -1}))).toBeNull();
+});

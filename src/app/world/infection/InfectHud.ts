@@ -120,7 +120,7 @@ export default class InfectHud {
 
 		if (game.isOver && this.end.hidden) {
 			this.title.textContent = '全島感染';
-			this.result.textContent = `花了 ${formatSeconds(game.time)}` +
+			this.result.textContent = `你感染 ${game.mine.toLocaleString('en-US')} 人・花了 ${formatSeconds(game.time)}` +
 				(result ? result.isNew ? '，最快紀錄！' : `（最快 ${formatSeconds(result.best)}）` : '');
 			document.exitPointerLock?.();
 		}

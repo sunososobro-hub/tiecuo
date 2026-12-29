@@ -40,7 +40,7 @@ import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
-import {step, watchPlaying} from "~/app/playStats";
+import {frame, step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 import {gamePace, getRate, isPaced} from "./framePace";
@@ -83,7 +83,7 @@ class App {
 
 		// The light picture did not help either: no more trying without being asked
 		if (startRecord.fails >= AskAfter) {
-			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init());
+			showStop('連續幾次都沒能進到遊戲。先關掉其他分頁，再試一次。', '再試一次', () => this.init(), 'repeat');
 		} else {
 			this.init();
 		}
@@ -242,6 +242,11 @@ class App {
 
 			if (this.systemManager.getSystem(ControlsSystem)?.walkState === 'walking' && !Menu.isEntering) {
 				step('in');
+
+				// the real time between two frames, not the slowed one of a crash
+				if (!isPaused) {
+					frame(seconds);
+				}
 			}
 			lossRecord.play(startRecord.seconds);
 		}

@@ -137,6 +137,12 @@ export default class Warp {
 		this.going = null;
 	}
 
+	/** The player is taken elsewhere some other way (#904) */
+	public cancel(): void {
+		this.going = null;
+		this.lead = null;
+	}
+
 	/** One step while the player is on foot in the game */
 	public update(
 		game: Infection, near: Near, me: Point, world: InfectionWorld, seconds: number, isUsable: boolean

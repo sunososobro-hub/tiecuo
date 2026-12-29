@@ -185,6 +185,14 @@ export default class ZombieMoves {
 		return this.climber.mode === 'foot';
 	}
 
+	/** Taken elsewhere (#904): off the wall or the roof, the trail behind ends */
+	public reset(): void {
+		Object.assign(this.climber, createClimber());
+		this.trail = null;
+		this.isVaulting = false;
+		this.hide();
+	}
+
 	/** Not playing just now */
 	public hide(): void {
 		this.isHeld = false;

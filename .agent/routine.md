@@ -33,6 +33,9 @@
 - level 1 時，`needs-fix` 的 PR 是收尾，照做。
 - 排程提示範本在 `.agent/prompts/worker.md`。
 
+## 開正式站
+- 工人和部署後的檢查開正式站（tiecuo.pages.dev、tin.jovenven.com）時，網址帶 `?nostats=1`，不然會被算成玩家（#786）。
+
 ## 畫面單一次一個（#492，怕撞檔）
 - 改到畫面的單（`src/app/three/`、shader、看得到的東西）都算畫面單。認領時加 `claimed` 和 `畫面` 兩個標籤。
 - 加之前先查：已經有別張開著的單同時掛 `claimed`＋`畫面`、一小時內有動靜，就不接畫面單，換別張。

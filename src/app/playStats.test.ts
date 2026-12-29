@@ -1,4 +1,4 @@
-import {attach, isTestTraffic, noteFailed, noteLost, stayRange, step} from './playStats';
+import {attach, broken, frame, isTestTraffic, stayRange, step} from './playStats';
 
 test('leaving the home page with nothing started is told once, with how long', () => {
 	jest.isolateModules(() => {
@@ -50,16 +50,57 @@ test('only the public site, in a hand-driven browser, without ?debug, counts as 
 	expect(isTestTraffic('localhost', '', false)).toBe(true);
 });
 
-test('why the picture stopped is counted before it, in the same sending', () => {
+test('the reason of a broken picture goes with the first one only', () => {
 	const told: string[] = [];
-	attach({event: (_, label): number => told.push(label), playing: (): void => {}, flush: (): number => told.push('sent')});
-	noteLost(false);
-	step('in');
-	noteLost(false);
-	noteLost(true);
-	noteFailed('it does not start');
-	noteFailed(new Error('Error creating WebGL context.'));
-	noteFailed('something else');
-	step('broken');
-	expect(told).toEqual(['lost-load', 'in', 'sent', 'lost-play', 'lost-away', 'fail-slow', 'fail-gpu', 'fail-other', 'broken', 'sent']);
+	attach({event: (name, label): number => told.push(`${name} ${label}`), playing: (): void => {}, flush: (): void => {}});
+	broken('lost');
+	broken('start');
+	expect(told).toEqual(['broke lost', 'step broken']);
+});
+
+test('how smooth it was is told once, without the first seconds and without a request of its own', () => {
+	const told: string[] = [];
+	attach({event: (name, label, value): number => told.push(`${name} ${value}`), playing: (): void => {}, flush: (): number => told.push('sent')});
+
+	for (let i = 0; i < 100; i++) {
+		frame(1 / 20); // building the street, slow
+	}
+
+	frame(60); // back from another page
+
+	for (let i = 0; i < 2000; i++) {
+		frame(1 / 30);
+	}
+
+	expect(told).toEqual(['fps 30']);
+});
+
+test('who leaves while waiting says how long, on the home page or in the game nothing', () => {
+	jest.isolateModules(() => {
+		const fresh = require('./playStats');
+		const told: string[] = [];
+		fresh.attach({event: (name: string, label: string): number => told.push(`${name} ${label}`), playing: (): void => {}, flush: (): void => {}});
+		fresh.step('home');
+		fresh.leave();
+		fresh.step('press');
+		fresh.leave();
+		fresh.leave();
+		expect(told).toEqual(['step home', 'step press', 'gone press']);
+	});
+});
+
+test('a failure says which kind, what drew and a short reason, and the next try that gets in is told', () => {
+	jest.isolateModules(() => {
+		const kept: Record<string, string> = {};
+		(global as any).sessionStorage = {getItem: (k: string): string => kept[k] ?? null, setItem: (k: string, v: string): string => kept[k] = v, removeItem: (k: string): boolean => delete kept[k]};
+		const stats = require('./playStats');
+		const told: string[] = [];
+		stats.attach({event: (name: string, label: string): number => told.push(`${name} ${label}`), playing: (): void => {}, flush: (): void => {}});
+		stats.setDrawsWith('webgpu');
+		stats.failed('lost', false, 'vkQueueSubmit failed with VK_ERROR_DEVICE_LOST');
+		stats.step('in');
+		expect(told).toEqual(['fail lost-load webgpu web VK_ERROR_DEVICE_LOST', 'step in', 'recovered lost-load']);
+		expect(stats.shortReason(new Error('bad https://a.example/x?id=1 code 42'))).toBe('bad code #');
+		delete (global as any).sessionStorage;
+	});
 });

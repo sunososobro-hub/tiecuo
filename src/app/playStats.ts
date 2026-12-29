@@ -2,9 +2,7 @@
 // and nothing happens until `attach` has handed it partmoor's counter (partmoorBootstrap.ts)
 
 /** The places a visit goes through; functions/api/ev.js accepts these names and no others */
-export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again',
-	// what came before 'broken' (#786): counted with it, never where a visit was left
-	'lost-load', 'lost-play', 'lost-away', 'fail-gpu', 'fail-slow', 'fail-other'] as const;
+export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'again'] as const;
 export type Step = typeof Steps[number];
 
 export interface Counter {
@@ -16,13 +14,41 @@ export interface Counter {
 /** Nobody has touched anything for this long: not playing */
 export const IdleMs = 30000;
 
+/** Why the picture went: it never started, it failed so often that the page asks first, or the graphics card was taken away */
+export type Why = 'start' | 'repeat' | 'lost';
+
+/** Seconds of play that are left out before the frames are counted (everything is still being built), and that are counted */
+const FpsAfter = 5;
+const FpsDuring = 15;
+
 let counter: Counter = null;
 const reached: Set<Step> = new Set();
+let current: Step = null;
+let isGone: boolean = false;
+let played: number = 0;
+let frames: number = 0;
+let counted: number = 0;
 let homeAt = 0;
 let isStayTold = false;
 
 export function attach(to: Counter): void {
 	counter = to;
+
+	if (typeof document !== 'undefined') {
+		document.addEventListener('visibilitychange', () => document.hidden ? leave() : isGone = false);
+		window.addEventListener('pagehide', leave);
+	}
+}
+
+/** Gone while waiting, for the game to load or for the street to be built (#872): without this nobody knows how long they waited */
+export function leave(): void {
+	if (!counter || isGone || (current !== 'load' && current !== 'press')) {
+		return;
+	}
+
+	isGone = true;
+	counter.event('gone', current, Math.round(performance.now()));
+	counter.flush();
 }
 
 /** Once a page each; sent at once, a phone may close the page without a word */
@@ -32,35 +58,101 @@ export function step(name: Step): void {
 	}
 
 	reached.add(name);
+	current = name;
 
 	if (name === 'home') {
 		homeAt = performance.now();
 	}
 
 	counter.event('step', name, Math.round(performance.now()));
+
+	if (name === 'in') {
+		tellRecovered();
+	}
+
 	counter.flush();
 }
 
-/** Why the picture is about to stop (#786). Not sent by itself: it goes out with the `step('broken')` that follows, which so stays the last one */
-export function noteBroken(kind: Extract<Step, `lost-${string}` | `fail-${string}`>): void {
-	if (!counter || reached.has(kind)) {
+/** The picture is gone; only the first reason counts, the next is a consequence of it */
+export function broken(why: Why): void {
+	if (counter && !reached.has('broken')) {
+		counter.event('broke', why);
+	}
+
+	step('broken');
+}
+
+/** What draws, known once the graphics card has answered */
+let drawsWith: 'webgpu' | 'webgl' | 'none' = 'none';
+/** Kept for the tab over a reload, to tell whether the next try got into the game (#786) */
+const FailKey = 'tiecuo-failed';
+
+export function setDrawsWith(gpu: 'webgpu' | 'webgl'): void {
+	drawsWith = gpu;
+}
+
+/** A few words of an error, the same for the same trouble: a code if there is one, no addresses and no numbers */
+export function shortReason(error: unknown): string {
+	const text = String((error as any)?.message ?? error);
+	const code = /VK_ERROR_[A-Z_]+|DXGI_ERROR_[A-Z_]+/.exec(text)?.[0];
+
+	return code ?? (text.replace(/[a-z]+:\/\/\S+/gi, '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 30) || '?');
+}
+
+/** The browser that another app opens inside itself */
+export const isAppBrowser = (userAgent: string): boolean => /Line\/|FBAN|FBAV|Instagram|Barcelona|MicroMessenger|; wv\)/.test(userAgent);
+
+/** Why the picture is about to stop (#786): which kind, what drew, whose browser and why, in one label. It goes out with the `step('broken')` that follows */
+export function failed(kind: 'start' | 'lost', hidden: boolean, error: unknown): void {
+	if (!counter || reached.has('broken')) {
 		return;
 	}
 
-	reached.add(kind);
-	counter.event('step', kind, Math.round(performance.now()));
+	const when = kind === 'start' ? 'start' : hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load';
+	const where = typeof navigator !== 'undefined' && isAppBrowser(navigator.userAgent) ? 'app' : 'web';
+
+	counter.event('fail', `${when} ${drawsWith} ${where} ${shortReason(error)}`.slice(0, 60));
+
+	try {
+		sessionStorage.setItem(FailKey, when);
+	} catch (e) {
+		// not allowed: then nobody knows about the next try
+	}
 }
 
-/** The graphics card was taken away: behind another page, in the game, or on the way there */
-export function noteLost(hidden: boolean): void {
-	noteBroken(hidden ? 'lost-away' : reached.has('in') ? 'lost-play' : 'lost-load');
+/** In the game after a failure in this tab: the next try worked */
+function tellRecovered(): void {
+	try {
+		const before = sessionStorage.getItem(FailKey);
+
+		if (before) {
+			sessionStorage.removeItem(FailKey);
+			counter.event('recovered', before);
+		}
+	} catch (e) {
+		// not allowed
+	}
 }
 
-/** The game could not go on for another reason */
-export function noteFailed(error: unknown): void {
-	const text = String((error as any)?.message ?? error);
+/** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */
+export function frame(seconds: number): void {
+	// a page that comes back from behind has one very long frame
+	if (!counter || counted >= FpsDuring || !(seconds > 0 && seconds < 5)) {
+		return;
+	}
 
-	noteBroken(text === 'it does not start' ? 'fail-slow' : /webgl|webgpu|context|adapter|device/i.test(text) ? 'fail-gpu' : 'fail-other');
+	played += seconds;
+
+	if (played <= FpsAfter) {
+		return;
+	}
+
+	frames++;
+	counted += seconds;
+
+	if (counted >= FpsDuring) {
+		counter.event('fps', '', Math.round(frames / counted));
+	}
 }
 
 /** How long, in ranges: the counts keep only a sum for a name, an average would hide who left at once */

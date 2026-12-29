@@ -1,3 +1,4 @@
+import {SickColor, SickTint} from "~/lib/game/dead";
 import {ModelPerson} from "./characters";
 import {PersonBody} from "./PeopleLoader";
 import {join, paint, Person, pickDyes} from "./readPerson";
@@ -33,8 +34,13 @@ export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBi
 			if (clothes.startsWith('dead')) {
 				// the same body is not the same person twice (#406): every tint of the dead has clothes of its own
 				const tint = Number(clothes.slice(5));
-				const own = tint ? pickDyes(person, `${seed} ${tint}`) : dyes;
-				const [mesh, ...others] = person.levels.map((level, i) => paint(level, person.parts[i], own));
+				const isSick = tint === SickTint;
+				const own = tint && !isSick ? pickDyes(person, `${seed} ${tint}`) : dyes;
+				const [mesh, ...others] = person.levels.map((level, i) => {
+					const painted = paint(level, person.parts[i], own);
+
+					return isSick && painted.color ? {...painted, color: painted.color.map((value, at) => value * SickColor[at % 3])} : painted;
+				});
 
 				return {mesh, farther: others, picture: dead ?? picture, relief, surface};
 			}

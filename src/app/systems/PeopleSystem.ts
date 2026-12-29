@@ -81,6 +81,7 @@ import ThreatEdge from "../world/story/ThreatEdge";
 import {findCues, pickThreat, turnStep} from "../../lib/game/threat";
 import {hasDead} from "../../lib/game/mode";
 import {nameOf, Sex} from "../../lib/game/names";
+import InfectionGame from "../world/infection/InfectionGame";
 import {armBone} from "../world/people/armWear";
 
 /** People are only shown when the camera is this low above the ground, metres */
@@ -301,6 +302,8 @@ export default class PeopleSystem extends System {
 		return hasDead(Menu.mode) ? this.outbreak?.herd.length ?? null : 0;
 	}
 
+	/** Playing the first of the dead (#728); null in the other modes */
+	private infection: InfectionGame = null;
 	private readonly streak = new RunStreak();
 	/** ?debug&clock= */
 	private askedClock: number = null;
@@ -642,6 +645,16 @@ export default class PeopleSystem extends System {
 				isHomesOnly: () => true
 			};
 			this.crowd = new Crowd(looks, Math.random, town);
+
+			if (Menu.mode === 'infect') {
+				const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+				this.infection = new InfectionGame({
+					controls: this.systemManager.getSystem(ControlsSystem),
+					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
+					isInTown: (px, pz) => settlement.allows(px, pz),
+					bleeding: this.bleeding
+				}, DeadLooks);
+			}
 			// not waited for: the streets fill while it loads
 			this.addHero().catch(e => console.warn('The player keeps the look of a passer-by', e));
 		} catch (e) {
@@ -2359,7 +2372,19 @@ export default class PeopleSystem extends System {
 			}
 
 			this.drawDead(instances, originX, originZ, scale);
-			this.drawPlayer(instances, originX, originZ, scale, step);
+
+			if (this.infection) {
+				this.infection.update(x, z, scale, step, onFoot);
+				this.infection.draw(this.cast, scale, (kind, look, walking, phase, px, py, pz, heading, tall) => {
+					const frames = kind === 'dead' ? this.deadObjects[look] : this.objects[look][walking ? 'Walk' : 'Idle'];
+					const object = frames[Math.floor(phase * frames.length)];
+					const list = instances.get(object) ?? [];
+					list.push(px - originX, py, pz - originZ, scale * this.tall[look] * tall, heading);
+					instances.set(object, list);
+				});
+			} else {
+				this.drawPlayer(instances, originX, originZ, scale, step);
+			}
 
 			if (this.cast) {
 				this.drawKin(x, y, z, scale);
@@ -2374,6 +2399,7 @@ export default class PeopleSystem extends System {
 		} else {
 			this.cast?.begin();
 			this.offer = null;
+			this.infection?.hide();
 			this.view.hide();
 			this.lesson?.hud.hide();
 			this.threatEdge.show([]);

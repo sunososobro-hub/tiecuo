@@ -1,6 +1,8 @@
 // What the player is told when the game does not start or stops drawing (#593). Plain DOM: it has to work when nothing else does
 
+import '../../partmoor/share.js';
 import startRecord, {describe} from "~/app/startRecord";
+import {Loss, readLoss} from "~/app/lossRecord";
 
 const Font = "font:16px/1.6 system-ui,'PingFang TC','Noto Sans TC',sans-serif;color:#f3ead8;";
 const ButtonStyle = 'font:inherit;color:#1b1712;background:#e0b252;border:0;border-radius:8px;padding:10px 22px;min-height:44px;cursor:pointer;white-space:nowrap;';
@@ -16,8 +18,34 @@ function button(text: string, onClick: () => void): HTMLButtonElement {
 	return element;
 }
 
+/** Puts the record into the clipboard; where the browser refuses, it stands below to be copied by hand */
+function copyButton({text}: Loss, below: HTMLElement): HTMLButtonElement {
+	const copy = button('複製紀錄', async () => {
+		if (await Partmoor.copyText(text)) {
+			copy.textContent = '複製好了，貼給我們';
+
+			return;
+		}
+
+		copy.textContent = '請長按下面全選複製';
+
+		if (!below.querySelector('textarea')) {
+			const area = document.createElement('textarea');
+
+			area.readOnly = true;
+			area.value = text;
+			area.style.cssText = 'width:min(90vw,480px);height:30vh;font:12px/1.4 monospace;';
+			below.append(area);
+			area.focus();
+			area.select();
+		}
+	});
+
+	return copy;
+}
+
 /** Over everything, until the button is pressed. Only the first one: a second failure is a consequence of it */
-export function showStop(text: string, label: string, onPress: () => void): void {
+export function showStop(text: string, label: string, onPress: () => void, loss: Loss = null): void {
 	if (document.getElementById('start-stop')) {
 		return;
 	}
@@ -35,11 +63,22 @@ export function showStop(text: string, label: string, onPress: () => void): void
 		cover.remove();
 		onPress();
 	}));
+
+	if (loss) {
+		const small = document.createElement('p');
+
+		// on the page too: a picture of the screen tells the most of it
+		small.id = 'loss-short';
+		small.textContent = loss.short;
+		small.style.cssText = 'margin:0;max-width:34em;font-size:13px;opacity:.75;overflow-wrap:anywhere;user-select:text;';
+		cover.append(copyButton(loss, cover), small);
+	}
+
 	document.body.appendChild(cover);
 }
 
-export function showRestart(text: string): void {
-	showStop(text, '重新開始', () => location.reload());
+export function showRestart(text: string, loss?: Loss): void {
+	showStop(text, '重新開始', () => location.reload(), loss);
 }
 
 /** One sentence at the start in the light picture, with the way back */
@@ -78,4 +117,23 @@ export function showLastStart(): void {
 		'max-width:70vw;padding:3px 8px;border-radius:6px;background:rgba(16,14,11,.7);pointer-events:none;';
 	line.textContent = last ? describe(last) : '上次：沒有紀錄';
 	document.body.appendChild(line);
+
+	let loss: Loss = null;
+
+	try {
+		loss = readLoss(localStorage);
+	} catch (e) {
+		// not allowed
+	}
+
+	if (loss) {
+		const more = document.createElement('div');
+
+		more.textContent = `上次斷掉（${new Date(loss.at).toLocaleString()}）：${loss.short} `;
+		line.append(more);
+		const copy = copyButton(loss, more);
+
+		copy.style.cssText += 'pointer-events:auto;padding:4px 12px;min-height:32px;';
+		more.append(copy);
+	}
 }

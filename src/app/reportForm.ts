@@ -62,7 +62,7 @@ export function createReportForm(getData: () => unknown, buttonStyle: string, ge
 		said.textContent = '送出中…';
 
 		const kept = cleanReport(getData(), note.value);
-		const answer = kept ? await Partmoor.createReport().send(kept.data, kept.note) : {error: 'off'};
+		const answer = kept ? await Partmoor.createReport({perDay: 10}).send(kept.data, kept.note) : {error: 'off'};
 
 		if ('code' in answer) {
 			said.textContent = `送出了，編號 ${answer.code}`;

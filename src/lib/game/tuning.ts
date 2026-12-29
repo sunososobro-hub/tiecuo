@@ -16,6 +16,12 @@ const Ranges = {
 		runDrag: [0.05, 0, 0.5],
 		awaySecondsPerDay: [3600, 60, 604800],
 		shambleSpeed: [0.75, 0.1, 4],
+		// jumping to where the chase is (#849): seconds between two jumps, and with nobody chasing how far from the living
+		// one comes down, metres
+		jumpRest: [60, 0, 600],
+		jumpClosest: [30, 10, 100],
+		jumpNear: [150, 40, 400],
+		jumpFar: [200, 50, 500],
 		// the fast ones (#614): share of the dead, and metres a second once they have noticed the player
 		runnerShare: [0.3, 0, 1],
 		runSpeed: [5, 0.5, 8],

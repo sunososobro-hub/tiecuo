@@ -1,4 +1,5 @@
 import System from "../System";
+import {step} from "~/app/playStats";
 import startRecord from "~/app/startRecord";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
@@ -1006,6 +1007,10 @@ export default class PeopleSystem extends System {
 		this.view.showBody(isDead(this.survivor) ? null : body);
 		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
 		this.view.showAgain(isDead(this.survivor));
+
+		if (isDead(this.survivor)) {
+			step('end');
+		}
 	}
 
 	private struggleNow(): void {
@@ -1017,6 +1022,7 @@ export default class PeopleSystem extends System {
 
 	/** A new game at once, as the home page's button begins one */
 	private playAgain(): void {
+		step('again');
 		this.isOver = true;
 		getGameStorage().removeItem(SaveKey);
 		playZombieNext();

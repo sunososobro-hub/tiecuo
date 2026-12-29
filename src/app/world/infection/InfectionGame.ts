@@ -12,6 +12,7 @@ import InfectBoard from "./InfectBoard";
 import {toScore} from "../../../lib/game/infectionScore";
 import createWorld, {EyeLine} from "./createWorld";
 import gameHud from "~/app/gameHud";
+import {step} from "~/app/playStats";
 import type {default as Cast, Saddle} from "../people/Cast";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import type {Bleed} from "~/app/systems/PeopleSystem";
@@ -162,6 +163,7 @@ export default class InfectionGame {
 		}
 
 		this.isLeaving = true;
+		step('again');
 
 		if (this.game && !this.game.isOver) {
 			this.map.close();
@@ -221,6 +223,7 @@ export default class InfectionGame {
 
 	private end(): void {
 		this.game.isOver = true;
+		step('end');
 		this.result = {best: this.island.time, isNew: false};
 		this.board.submit(this.score(), false);
 
@@ -444,6 +447,7 @@ export default class InfectionGame {
 		}
 
 		if (isMine) {
+			step('bite');
 			this.cried = this.island.time;
 			// a shove of the view and a jolt, both over before they are in the way
 			controls.playFight(['bitten']);

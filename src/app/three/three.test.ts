@@ -182,7 +182,8 @@ describe('picture quality', () => {
 			...PictureLevels[1], pixels: PictureLevels[0].pixels, grass: PictureLevels[0].grass, shadowDivider: PictureLevels[0].shadowDivider,
 			coarse: PictureLevels[0].coarse
 		});
-		expect(drop(5, 35)).toMatchObject({name: PictureLevels[1].name, pixels: PictureLevels[1].pixels, people: PictureLevels[0].people});
+		// a slow card gets fewer triangles too, not only fewer pixels (#843)
+		expect(drop(5, 35)).toEqual({...PictureLevels[1], people: PictureLevels[0].people});
 	});
 
 	test('a map that is still being built does not count as a slow card', () => {

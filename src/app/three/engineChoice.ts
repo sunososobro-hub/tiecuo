@@ -1,7 +1,7 @@
 import startRecord from "~/app/startRecord";
 import lossRecord, {describeReason} from "~/app/lossRecord";
 import {showRestart} from "~/app/startNotice";
-import {step} from "~/app/playStats";
+import {broken} from "~/app/playStats";
 
 /** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
 export function isThreeEngine(search: string): boolean {
@@ -55,12 +55,12 @@ export function giveUp(error: unknown): void {
 
 	const next = getNextTry(location.href, isPhone(), startRecord.isLight);
 
-	step('broken');
+	broken('start');
 
 	if (next) {
 		location.replace(next);
 	} else {
-		showRestart('遊戲沒辦法開始。先關掉其他分頁，再試一次。');
+		showRestart('遊戲沒辦法開始。先關掉其他分頁，再試一次。', 'start');
 	}
 }
 
@@ -78,7 +78,7 @@ export function stopDrawing(reason: unknown): void {
 		startRecord.noteError(describeReason(reason));
 	}
 
-	showRestart('畫面斷掉了，進度有存。', lossRecord.close(reason));
+	showRestart('畫面斷掉了，進度有存。', 'lost', lossRecord.close(reason));
 }
 
 /** `&gpu=webgl` leaves WebGPU alone, to see what a phone without it gets */

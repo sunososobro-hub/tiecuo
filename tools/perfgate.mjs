@@ -47,7 +47,11 @@ now.download = {
 	codeKB: zipped(build.filter(isCode)),
 	assetsKB: Math.round(build.filter(f => !isCode(f)).reduce((sum, f) => sum + fs.statSync(f).size, 0) / 1024),
 	// the parts the game loads, gzipped: from the release when one is measured
-	partmoorKB: zipped(process.env.PARTMOOR ? parts.map(f => path.join(process.env.PARTMOOR, 'dist', path.basename(f))) : parts)
+	partmoorKB: zipped(process.env.PARTMOOR ? parts.map(f => {
+		// loader.js is not built: it lies at the root of partmoor
+		const built = path.join(process.env.PARTMOOR, 'dist', path.basename(f));
+		return fs.existsSync(built) ? built : path.join(process.env.PARTMOOR, path.basename(f));
+	}) : parts)
 };
 
 console.log(JSON.stringify(now, null, '\t'));

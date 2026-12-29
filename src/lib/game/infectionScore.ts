@@ -2,7 +2,7 @@
 // board sorts by. Used by the page and by the server (functions/api/board.js): no DOM here
 
 /** The living of the whole island, the same as `People` of island.ts (tested) */
-export const MostInfected = 4315;
+export const MostInfected = 2000;
 const Span = 1e6;
 
 export const toScore = (infected: number, seconds: number): number =>
@@ -13,10 +13,10 @@ export const fromScore = (score: number): {infected: number; seconds: number} =>
 });
 
 /**
- * [infected, seconds]: half the time `stepIsland` takes when a herd of 100 sits in the fullest cell every second (more than a
- * game can do: the run gave 100:7 500:20 1000:32 2000:55 3000:80 4000:133 4315:227). Faster than this is not taken
+ * [infected, seconds]: about half the time `stepIsland` takes, or less, when a herd of 100 sits in the fullest cell every
+ * second (more than a game can do: the run gave 100:9 500:28 1000:51 1500:79 2000:213). Faster than this is not taken
  */
-const Fastest: [number, number][] = [[1, 0], [100, 3], [500, 10], [1000, 16], [2000, 27], [3000, 40], [4000, 66], [4315, 110]];
+const Fastest: [number, number][] = [[1, 0], [100, 3], [500, 10], [1000, 16], [1500, 30], [2000, 100]];
 
 export function fastestSeconds(infected: number): number {
 	const i = Fastest.findIndex(([n]) => n >= infected);
@@ -48,4 +48,5 @@ export const isNameAllowed = (name: string): boolean => {
 	return !Rude.some(word => plain.includes(word));
 };
 
-export const BoardGame = 'tiecuo-infect';
+/** A new list since the goal became 2,000 (#817): the scores of the larger island stay in the database, unshown */
+export const BoardGame = 'tiecuo-infect-2000';

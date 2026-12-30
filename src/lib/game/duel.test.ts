@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-	applyDuel, createRound, Duel, DuelDefaults, isOpen, listenDuel, passRound, readMessage, takeBite, takeShots, timeLeft
+	applyDuel, createRound, describeClosed, Duel, DuelDefaults, isOpen, listenDuel, passRound, readMessage, takeBite, takeShots, timeLeft
 } from "./duel";
 
 beforeEach(() => applyDuel({on: true, url: 'https://x.test/room', seconds: 60, headStart: 10, biteRest: 2, bites: 2, shots: 10, head: 3}));
@@ -80,4 +80,8 @@ test('config.json: everything in it is taken as it is written', () => {
 	const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/config.json'), 'utf8'));
 	applyDuel(config.duel);
 	expect(Duel).toEqual({...DuelDefaults, ...config.duel});
+});
+
+test('full for the day says when it is back: the gate counts by the UTC day', () => {
+	expect(describeClosed('busy')).toContain('早上 8 點');
 });

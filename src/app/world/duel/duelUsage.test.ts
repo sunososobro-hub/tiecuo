@@ -25,7 +25,7 @@ jest.mock('./DuelHud', () => ({
 }));
 
 /** Most requests one round may cost. Over it: the PR is red. Set with a little room over what docs/multiplayer.md says */
-const RoundBudget = {usual: 85, worst: 145};
+const RoundBudget = {usual: 65, worst: 95};
 
 const Root = path.join(__dirname, '../../../..');
 const readText = (name: string): string => fs.readFileSync(path.join(Root, name), 'utf8');
@@ -97,6 +97,19 @@ class ServerEnd {
 
 let cloud: {env: any; fetch(request: unknown, env: unknown): Promise<any>};
 
+/** What each kind of message is for (#966). Anything not here counts as 其他, so that nothing goes unseen */
+const Kinds: Record<string, string[]> = {
+	位置: ['at'], 開槍: ['shot', 'hurt'], 咬: ['bite', 'bitten'], 對時: ['time'], 開房進房: ['role', 'yes', 'there', 'go', 'shut', 'bye']
+};
+let sent: Record<string, number>;
+
+function countSent(data: Data): void {
+	const message = JSON.parse(data);
+	const kind = message.t === 'msg' ? message.d[0] : message.t;
+	const name = Object.keys(Kinds).find(key => Kinds[key].includes(kind)) ?? '其他';
+	sent[name] = (sent[name] ?? 0) + 1;
+}
+
 class FakeSocket {
 	public readyState = 0;
 	public onmessage: (event: {data: Data}) => void = null;
@@ -132,6 +145,7 @@ class FakeSocket {
 			return;
 		}
 
+		countSent(data);
 		const {server} = this;
 		server.owner.queue(() => server.owner.object.webSocketMessage(server, data));
 	}
@@ -285,9 +299,10 @@ function createSide(settings: unknown): any {
 	return side;
 }
 
-async function playRound(walk: Walk): Promise<{requests: number; messages: number; perDay: number; seconds: number; round: any}> {
+async function playRound(walk: Walk): Promise<{requests: number; messages: number; perDay: number; seconds: number; round: any; sent: Record<string, number>}> {
 	clock.useFakeTimers({now: Date.UTC(2026, 11, 30, 3)});
 	cloud = createCloud();
+	sent = {};
 
 	const config = JSON.parse(readText('src/resources/config.json')).duel;
 	const zombie = createSide(config);
@@ -368,7 +383,7 @@ async function playRound(walk: Walk): Promise<{requests: number; messages: numbe
 	// one room with both in it, closed and accounted for
 	expect([day.rooms, day.shared, day.no, usage.open]).toEqual([1, 1, 0, 0]);
 
-	return {requests: day.used, messages: day.msgs, perDay: usage.perDay, seconds: t, round: rounds[1]};
+	return {requests: day.used, messages: day.msgs, perDay: usage.perDay, seconds: t, round: rounds[1], sent};
 }
 
 test('a round played to its end stays within its budget, and docs/multiplayer.md says what it costs', async () => {
@@ -388,8 +403,16 @@ test('a round played to its end stays within its budget, and docs/multiplayer.md
 	const rows = [
 		`| 訊息 | ${count(usual.messages)} | ${count(worst.messages)} |`,
 		`| 請求（20 則算 1 個，加開房、進房等固定的） | ${usual.requests} | ${worst.requests} |`,
-		`| 一天 ${count(usual.perDay)} 個可打 | ${rounds(usual)} 局 | ${rounds(worst)} 局 |`
+		`| 一天 ${count(usual.perDay)} 個可打 | ${rounds(usual)} 局 | ${rounds(worst)} 局 |`,
+		...[...Object.keys(Kinds), '其他'].map(name => `| ${name}（則） | ${count(usual.sent[name] ?? 0)} | ${count(worst.sent[name] ?? 0)} |`),
+		// what the gate charges for coming in, on top of the messages
+		`| 開房進房的固定請求（gate） | ${usual.requests - Math.ceil(usual.messages / 20)} | ${worst.requests - Math.ceil(worst.messages / 20)} |`
 	];
+
+	// every message the room counted is in one of the kinds
+	for (const played of [usual, worst]) {
+		expect(Object.values(played.sent).reduce((sum, n) => sum + n, 0)).toBe(played.messages);
+	}
 	process.stdout.write(`\n一局用量（一般走法｜一直亂轉）\n${rows.join('\n')}\n`);
 
 	expect(usual.requests).toBeLessThanOrEqual(RoundBudget.usual);

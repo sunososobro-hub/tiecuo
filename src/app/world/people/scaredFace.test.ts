@@ -6,7 +6,7 @@ import fitScaredFace, {trimToFace} from "./scaredFace";
 
 const files: Record<string, string> = JSON.parse(fs.readFileSync('src/resources/libraryFiles.json', 'utf8'));
 const open = (name: string): Person => {
-	const {buffer, byteOffset, byteLength} = fs.readFileSync(`src/resources${files[Neighbours.find(({path}) => path.endsWith(`/${name}.glb`)).path]}`);
+	const {buffer, byteOffset, byteLength} = fs.readFileSync(`src/resources${files[Neighbours.find(({path}) => path.endsWith(`/${name}_v3.glb`)).path]}`);
 
 	return readPerson(buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer);
 };

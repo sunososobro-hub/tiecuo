@@ -40,7 +40,8 @@ import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
-import {expectNoHome, frame, step, watchPlaying} from "~/app/playStats";
+import {expectNoHome, frame, setMode, step, watchPlaying} from "~/app/playStats";
+import session from "~/app/duel/session";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 import {gamePace, getRate, isPaced} from "./framePace";
@@ -245,6 +246,10 @@ class App {
 			startRecord.play(deltaTime);
 
 			if (this.systemManager.getSystem(ControlsSystem)?.walkState === 'walking' && !Menu.isEntering) {
+				if (Menu.mode === 'infect' || Menu.mode === 'zombie') {
+					setMode(session.round ? 'duel' : Menu.mode === 'infect' ? 'infect' : 'survival');
+				}
+
 				step('in');
 
 				// the real time between two frames, not the slowed one of a crash

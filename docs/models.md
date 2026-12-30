@@ -160,7 +160,8 @@
 | `survivor_old_woman` | 寫實主角・老年女（#322） | `styles/taiwan/realistic/characters/people/survivor_old_woman.glb` |
 | `student_man` | 路人・年輕男（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/student_man_v3.glb` |
 | `office_woman` | 路人・上班族女（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/office_woman_v3.glb` |
-| `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
+| `uncle` | 路人・中年阿伯（敞開的格子衫、汗衫、腰包；#1008 起用 `uncle_v4`，死後另有法線和遮罩兩張濕血圖） | `styles/taiwan/realistic/characters/people/uncle_v4.glb` |
+| `uncle_v1` | 路人・中年阿伯以前的樣子（#322，對照用，網址加 `?uncle=v4` 輪流出現；沒接） | `styles/taiwan/realistic/characters/people/uncle.glb` |
 | `uncle_v2` | 路人・中年阿伯的新衣服（#984，預覽用，網址加 `?uncle=v2` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
 | `office_woman_v2` | 路人・上班族女新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/office_woman_v2.glb` |
 | `worker_v2` | 路人・工人新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/worker_v2.glb` |
@@ -170,7 +171,6 @@
 | `shopkeeper_v2` | 路人・老闆娘新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/shopkeeper_v2.glb` |
 | `grandma_v2` | 路人・阿嬤新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/grandma_v2.glb` |
 | `uncle_v3` | 路人・中年阿伯的新臉、頭髮和鬍子（衣服同 `uncle_v2`；#996，預覽用，網址加 `?uncle=v3` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v3.glb` |
-| `uncle_v4` | 路人・中年阿伯 `uncle_v3` 的瘦身版，樣子一樣（#1002，預覽用，網址加 `?uncle=v4` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v4.glb` |
 | `auntie` | 路人・阿姨（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/auntie_v3.glb` |
 | `grandpa` | 路人・阿公（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/grandpa_v3.glb` |
 | `grandma` | 路人・阿嬤（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/grandma_v3.glb` |

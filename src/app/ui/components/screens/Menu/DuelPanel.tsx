@@ -53,7 +53,7 @@ const DuelPanel: React.FC<{onClose: () => void; onAlone: () => void}> = ({onClos
 
 	return <div className={classes.confirm} role={'dialog'} aria-modal={true} aria-label={'雙人連線'}>
 		{state === 'off' ? <div className={classes.duel}>
-			<p>一人當殭屍、一人當倖存者。</p>
+			<p>測試中，可能會斷線。一人當殭屍、一人當倖存者。</p>
 			{inApp && <>
 				<p>現在是 App 裡的瀏覽器，可能玩不了。建議從右上角選單改用 Safari 或 Chrome 開。</p>
 				<button onClick={(): Promise<void> => copy(cleanCode(typed), '複製好了，貼到 Safari 或 Chrome')}>複製網址</button>

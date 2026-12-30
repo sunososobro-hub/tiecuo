@@ -221,6 +221,11 @@ $start: clamp(270px, 40vw, 440px);
 	flex-wrap: wrap;
 	justify-content: flex-start;
 	gap: 0 8px;
+
+	// still being tried: the same yellow tag as 打殭屍
+	small {
+		color: $tag;
+	}
 }
 
 // the survival game: small, in the corner across from the entries, clear of notches and round corners (#804)

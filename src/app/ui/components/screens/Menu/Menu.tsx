@@ -406,7 +406,7 @@ const MenuScreen: React.FC = () => {
 						} else {
 							setDuel(true);
 						}
-					}}>雙人連線</button>}
+					}}>雙人連線<small>測試中</small></button>}
 					<button data-stat='home-board' className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
 					<button data-stat='home-settings' className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
 				</div>

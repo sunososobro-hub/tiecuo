@@ -46,7 +46,7 @@ const DuelPanel: React.FC<{onClose: () => void; onAlone: () => void}> = ({onClos
 
 	return <div className={classes.confirm} role={'dialog'} aria-modal={true} aria-label={'雙人連線'}>
 		{state === 'off' ? <div className={classes.duel}>
-			<p>一人當殭屍、一人當倖存者。</p>
+			<p>測試中，可能會斷線。一人當殭屍、一人當倖存者。</p>
 			{why && <p role={'alert'}>{describeClosed(why)}。</p>}
 			<div>
 				<button className={classes.pick} onClick={(): void => open('zombie')}>開房當殭屍</button>

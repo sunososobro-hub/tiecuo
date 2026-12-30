@@ -49,16 +49,19 @@ window.drawReach = async (test = /^ground|^houses$/, ends = [50, 100, 200, 300, 
 // For tools/perfgate.mjs: the ground in the picture alone, once it stays the same. The rest of a frame differs from run to run (who walks by)
 window.groundCost = async () => {
 	const {backend} = window.frameTiming.renderer, {draw} = backend, frames = 8;
+	// What each mesh took the last time it was drawn, summed: the game may draw more than once between two animation frames
+	// on a slow machine, and a sum over frames then counts the same meshes again (#981)
 	const count = async () => {
-		const sum = {draws: 0, triangles: 0};
+		const drawn = new Map();
 		backend.draw = function (one, info) {
 			const {drawCalls, triangles} = info.render;
 			draw.call(this, one, info);
-			if (!one.camera?.isOrthographicCamera && /^ground/.test(one.object.name)) { sum.draws += info.render.drawCalls - drawCalls; sum.triangles += info.render.triangles - triangles; }
+			if (!one.camera?.isOrthographicCamera && /^ground/.test(one.object.name)) drawn.set(one.object, {draws: info.render.drawCalls - drawCalls, triangles: info.render.triangles - triangles});
 		};
 		for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
 		backend.draw = draw;
-		return JSON.stringify({draws: Math.round(sum.draws / frames), triangles: Math.round(sum.triangles / frames)});
+		const all = [...drawn.values()];
+		return JSON.stringify({draws: all.reduce((s, r) => s + r.draws, 0), triangles: all.reduce((s, r) => s + r.triangles, 0)});
 	};
 	let last = '', same = 0;
 	for (let i = 0; i < 90 && same < 4; i++) {

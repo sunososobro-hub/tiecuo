@@ -1,5 +1,11 @@
 // The memory part of the performance gate (tools/perfgate.mjs, issue #786): PLAY= of tools/preview.mjs with MEMORY=1. Stands still until nothing
 // more is loaded, then walks to and fro over the same ground. One line `MEMORY {…}`: megabytes by kind, standing and after each lap.
+// Small sheets laid on somebody's skin while playing (#970): each takes tens of milliseconds, the faces are made before the game
+await p.evaluate(() => {
+	const {wearOn} = Partmoor;
+	window.skinSheets = 0;
+	Partmoor.wearOn = (...args) => { window.skinSheets++; return wearOn(...args); };
+});
 const kinds = (leak = 0) => p.evaluate(leak => {
 	// PERFGATE_LEAK: so many megabytes that nobody lets go of, in every lap, to see the gate turn red
 	if (leak) (window.leaked ??= []).push(gameDevice.createTexture({size: [512, 512 * leak], format: 'rgba8unorm', usage: 4}), gameDevice.createBuffer({size: leak * 1048576, usage: GPUBufferUsage.VERTEX}));
@@ -60,9 +66,10 @@ for (let lap = 0; lap < +(process.env.LAPS || 7); lap++) {
 	laps.push(await kinds(+(process.env.PERFGATE_LEAK || 0)));
 }
 const walking = await hitches();
+const skinSheets = await p.evaluate(() => window.skinSheets);
 const page = await p.evaluate(() => ({
 	engine: frameTiming.renderer?.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2', quality: document.getElementById('frame-meter')?.textContent,
 	walks: document.documentElement.classList.contains('is-infect'), lost: Boolean(document.getElementById('start-stop')), partmoor: window.partmoorSource
 }));
-console.log('MEMORY ' + JSON.stringify({settled, stand, laps, standing, walking, ...page}));
+console.log('MEMORY ' + JSON.stringify({settled, stand, laps, standing, walking, skinSheets, ...page}));
 await shot('memory');

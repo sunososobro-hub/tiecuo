@@ -236,6 +236,14 @@ export default class Cast {
 		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
 	}
 
+	/** Laying the face on the skin takes long, too long for a frame: made for every look before the game starts (#970) */
+	public async prepareFaces(pace: () => Promise<void>): Promise<void> {
+		for (let look = 0; look < this.people.models.length; look++) {
+			this.getFace(look);
+			await pace();
+		}
+	}
+
 	private getFace(look: number): Costume | undefined {
 		if (!this.people.scared) {
 			return undefined;

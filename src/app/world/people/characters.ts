@@ -1,3 +1,5 @@
+import Config from "~/app/Config";
+
 /**
  * Which model each named character is, by its path in the model library. To give one a new look, change its line here (#265)
  */
@@ -32,11 +34,14 @@ export const Heroes: ModelPerson[] = [
 	person('survivor_old_woman', 'female', 'old')
 ];
 
-/** The uncle in his newer clothes (#984): blood on them is thick and wet, and their pictures are finer. `uncle.glb` of before is still in the library */
-const Uncle: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
+const Uncle = person('uncle', 'male', 'middle');
+const UncleV2: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
+
+/** `?uncle=v1` or `?uncle=v2`: everybody is the uncle, all in his clothes of now or all in the new ones, to compare the same scene (#984). Previews only: the live site never looks */
+const compared = !Config.LibraryIsPinned && {v1: Uncle, v2: UncleV2}[new URLSearchParams(globalThis.location?.search).get('uncle')];
 
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = [
+export const Neighbours: ModelPerson[] = compared ? Array<ModelPerson>(8).fill(compared) : [
 	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),

@@ -188,6 +188,7 @@
 - 一個檔有近、中、遠三級同一個人和三張貼圖（底色、法線、遮蔽＋粗糙）。`readPerson.ts` 讀檔，`three/personMaterial.ts` 上材質，`three/people.ts` 的 `LevelFrom` 是換級的距離（公尺）。
 - 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
 - **皮膚、布、頭髮各自受光**（#234）：`readPerson.ts` 照檔案的 `parts` 記每個點是什麼（`Stuff`），跟頂點色放同一個緩衝區；`personMaterial.ts` 交給 partmoor 的 `bodylight`，還是一個材質、一次畫完。手機不做。整個調強弱或關掉：`config.json` 的 `materials.person.light`（0 是關）。新衣服的名字要加進 `StuffOf`，沒加就是一般的光。
+- **同一個身體不同的臉**（#1019，先只有阿伯）：`faces.ts` 接 partmoor `people` 的 `faceOf`／`reface`，載入時把頭彎一彎、膚色和髮色乘一乘，不多下載。同一種的第一個是原本的臉，第二個起各有自己的（電腦 2 張、手機 4 張，看同一種分到幾個 look）。驚嚇臉先貼在原本的頭上再一起彎。別的身體要用，`characters.ts` 那行加 `hasFaces`。
 - 舊引擎不用這些，照舊畫以前的人。
 
 ## 跟舊引擎不一樣的地方

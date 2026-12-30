@@ -68,6 +68,8 @@ export interface PersonBody {
 	sex: PartmoorPerson['sex'];
 	/** 0 young, 1 old */
 	age: number;
+	/** A face of its own on a model that others share (#1019): what lies on the face is fitted to the head as made and bent alike */
+	face?: {asMade: PartmoorPerson['mesh']; bend: (sheet: PartmoorPerson['mesh']) => PartmoorPerson['mesh']};
 	/** The same person in long sleeves (#286) */
 	sleeved?: Pick<PersonBody, 'mesh' | 'gloved'>;
 	/** The people of #322 know their own clothes: 'plain', 'careful', 'dead', each also with ' sleeved' */

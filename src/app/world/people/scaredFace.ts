@@ -66,3 +66,8 @@ export default function fitScaredFace({mesh, bones}: Body): Mesh {
 
 	return face;
 }
+
+/** The same for one of the neighbours: with a face of its own (#1019) the sheet is bent the way the head was */
+export function scaredFaceOf({mesh, bones, face}: Body & {face?: {asMade: Mesh; bend: (sheet: Mesh) => Mesh}}): Mesh {
+	return face ? face.bend(fitScaredFace({mesh: face.asMade, bones})) : fitScaredFace({mesh, bones});
+}

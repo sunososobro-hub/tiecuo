@@ -376,6 +376,16 @@ declare const Partmoor: {
 			sleeves?: boolean;
 		}): PartmoorPerson;
 	};
+	/** Who number `seed` looks like: face, colours of skin and hair */
+	faceOf(seed: number): {seed: number; [part: string]: number | number[]};
+	/** A copy of a mesh with that face on its head; points are given as [from, to] */
+	reface(mesh: PartmoorPerson['mesh'], face: {seed: number}, options: {
+		neck: number;
+		top?: number;
+		head?: [number, number][];
+		skin?: [number, number][];
+		hair?: [number, number][];
+	}): PartmoorPerson['mesh'];
 	/** A small sheet that lies on a limb and bends with it: a wound, a bandage */
 	wearOn(person: Pick<PartmoorPerson, 'mesh' | 'bones'>, options: {
 		from: string;

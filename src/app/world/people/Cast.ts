@@ -11,7 +11,7 @@ import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
 import windedPose from "./windedPose";
-import fitScaredFace from "./scaredFace";
+import {scaredFaceOf} from "./scaredFace";
 import {measure} from "~/app/three/timing";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
@@ -254,7 +254,7 @@ export default class Cast {
 
 		if (!costume) {
 			costume = {
-				mesh: measure('驚嚇的臉', () => fitScaredFace(this.people.models[look])),
+				mesh: measure('驚嚇的臉', () => scaredFaceOf(this.people.models[look])),
 				picture: this.people.scared,
 				isOnSkin: true
 			};

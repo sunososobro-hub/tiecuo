@@ -143,14 +143,15 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 港口的碼頭（#655）
 
-全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：`tile3d/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`。
+全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：`tile3d/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`；#1018（左改前、右改後，由上到下烏石、南寮、南方澳）：`docs/shots/1018-harbour.jpg`。
 
 | 規則 | 現在的值 |
 |---|---|
-| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 水邊 30 公尺內的陸地鋪水泥、不長草，到第一條街道為止；港內的 `service` 路不算街道 |
+| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 只有緊貼水邊的 10 公尺陸地鋪水泥、不長草，到第一條步道（`footway` 類）或街道為止；港內的 `service` 路不算街道。再往外照一般地面長（土、碎石、草）（#1018） |
 | 港區（`landuse=harbour`／`port`、`industrial=port`）、防波堤、碼頭（`man_made=breakwater`／`quay` 畫成面的） | 整塊水泥 |
 | 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
 | 岸邊 | 和鎮上一樣是直的水泥護岸，新引擎有垂直的牆，見下一節 |
+| 還沒做到（要改圖磚） | 圖磚的 `harbourLand` 分不出防波堤和港區，也沒帶 `surface`：防波堤仍整塊水泥（#1018） |
 
 ## 港邊的生活感（#905）
 

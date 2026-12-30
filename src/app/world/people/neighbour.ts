@@ -16,8 +16,11 @@ export interface Opened {
 	bitmaps: ImageBitmap[];
 }
 
-/** One of the neighbours: a body with the clothes in colours of their own, and what it looks like masked, in long sleeves or dead */
-export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBitmap | null, {sex, age}: Pick<ModelPerson, 'sex' | 'age'>, seed: number): PersonBody {
+/**
+ * One of the neighbours: a body with the clothes in colours of their own, and what it looks like masked, in long sleeves or dead
+ * @param deadSurfaces normals and occlusion/roughness of the dead, when blood on them is thick and wet (#984)
+ */
+export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBitmap | null, {sex, age}: Pick<ModelPerson, 'sex' | 'age'>, seed: number, deadSurfaces: ImageBitmap[] = []): PersonBody {
 	const dyes = pickDyes(person, seed);
 	const [near, ...farther] = person.levels.map((level, i) => paint(level, person.parts[i], dyes));
 	const [picture, relief, surface] = bitmaps;
@@ -42,7 +45,7 @@ export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBi
 					return isSick && painted.color ? {...painted, color: painted.color.map((value, at) => value * SickColor[at % 3])} : painted;
 				});
 
-				return {mesh, farther: others, picture: dead ?? picture, relief, surface};
+				return {mesh, farther: others, picture: dead ?? picture, relief: deadSurfaces[0] ?? relief, surface: deadSurfaces[1] ?? surface};
 			}
 
 			const isCareful = clothes.startsWith('careful');

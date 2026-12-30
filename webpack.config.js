@@ -96,6 +96,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},
 				// which parts the game uses and its numbers, read by the game and models.html
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
+				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
+				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},

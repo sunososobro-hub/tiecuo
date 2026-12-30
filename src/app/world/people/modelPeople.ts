@@ -1,6 +1,6 @@
 import ModelLibrary from "../ModelLibrary";
 import createPacer from "../pacer";
-import {deadPictureOf, Neighbours} from "./characters";
+import {deadPictureOf, deadSurfacesOf, Neighbours} from "./characters";
 import createNeighbour, {Opened} from "./neighbour";
 import openPicture from "~/app/world/openPicture";
 import {PersonBody} from "./PeopleLoader";
@@ -39,20 +39,26 @@ export default async function loadNeighbours(looks: number, dead: number): Promi
 	try {
 		const kinds = Neighbours.slice(0, Kinds);
 		const files = await Promise.all(kinds.map(async (kind, i) => {
-			const [body, picture] = await Promise.all([
-				openPerson(kind.path, PictureSize),
-				i >= dead ? null : ModelLibrary.loadRemote(deadPictureOf(kind)).then(file => openPicture(new Blob([file], {type: 'image/webp'}), Options, PictureSize))
+			const size = PhoneLike ? PictureSize : kind.pixels ?? PictureSize;
+			const open = (path: string, pixels: number): Promise<ImageBitmap> => (
+				ModelLibrary.loadRemote(path).then(file => openPicture(new Blob([file], {type: 'image/webp'}), Options, pixels))
+			);
+			const [body, picture, ...surfaces] = await Promise.all([
+				openPerson(kind.path, size),
+				i >= dead ? null : open(deadPictureOf(kind), size),
+				// as in the model, the last is half as large as the others
+				...(i >= dead ? [] : deadSurfacesOf(kind)).map((path, k) => open(path, k === 1 ? size / 2 : size))
 			]);
 
-			return {kind, body, picture};
+			return {kind, body, picture, surfaces};
 		}));
 		const pace = createPacer();
 		const people: PersonBody[] = [];
 
 		for (let look = 0; look < looks; look++) {
-			const {kind, body, picture} = files[look % files.length];
+			const {kind, body, picture, surfaces} = files[look % files.length];
 
-			people.push(createNeighbour(body, picture, kind, look));
+			people.push(createNeighbour(body, picture, kind, look, surfaces));
 			await pace();
 		}
 

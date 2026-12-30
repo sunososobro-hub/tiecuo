@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 236 項；另有 19 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 236 項；另有 20 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -161,6 +161,7 @@
 | `student_man` | 路人・年輕男（T 恤）（#322） | `styles/taiwan/realistic/characters/people/student_man.glb` |
 | `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
 | `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
+| `uncle_v2` | 路人・中年阿伯的新衣服（#984，預覽用，網址加 `?uncle=v2` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
 | `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |
 | `grandpa` | 路人・阿公（#322） | `styles/taiwan/realistic/characters/people/grandpa.glb` |
 | `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |

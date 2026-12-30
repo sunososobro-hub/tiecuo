@@ -128,7 +128,7 @@ export default class LeapView implements InfectionPart {
 
 		// on their feet until one is on them
 		cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
-			this.isPinning ? 'lie' : 'shield', true);
+			this.isPinning && !human.upright ? 'lie' : 'shield', true);
 
 		return true;
 	}

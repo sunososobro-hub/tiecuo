@@ -32,7 +32,10 @@ it.each(Places)('indoors: %s %s', async (tile, name) => {
 	process.stdout.write(`${name}:\n${all.map((c, i) => `  seed ${Seeds[i]} ${JSON.stringify(c)}`).join('\n')}\n`);
 
 	all.forEach(c => {
-		expect(c).toMatchObject({wall: 0, through: 0, feet: 0, facing: 0, landing: 0});
+		expect(c).toMatchObject({wall: 0, through: 0, feet: 0, facing: 0, limbs: 0, landing: 0});
 		expect(c.people).toBeGreaterThan(0);
+		expect(c.down).toBeGreaterThan(0);
+		// not by leaving everybody on the feet
+		expect(c.upright).toBeLessThan(c.down / 4);
 	});
 }, 300000);

@@ -7,7 +7,7 @@
 - `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、網址有 `?debug`）。
 - `act` 是實際遊玩秒數：人在遊戲裡、沒暫停、30 秒內有操作。
 - 2026-12-29 上線後的第一段時間，tin.jovenven.com 來的玩家誤標成 `dev=1`，那天的 `dev=0` 偏少。
-- 每次造訪走到各步的時間、斷掉的種類、每秒張數在 `pm_path`（`functions/_lib/visit-path.js`，#872）；漏斗、目標和查詢看 [funnel.md](funnel.md)。
+- 每次造訪走到各步的時間、斷掉的種類、每秒張數（含版本、沒量滿就離開的部分讀數，#902）在 `pm_path`（`functions/_lib/visit-path.js`，#872）；漏斗、目標和查詢看 [funnel.md](funnel.md)。
 - `day` 是 UTC 日期。`?nostats=1` 的裝置完全不送（`?nostats=0` 恢復）。
 
 每天的造訪、手機、新訪客、實際遊玩分鐘：

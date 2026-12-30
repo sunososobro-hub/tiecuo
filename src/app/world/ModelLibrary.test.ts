@@ -186,6 +186,22 @@ describe('ModelLibrary', () => {
 		expect(errors).not.toHaveBeenCalled();
 	});
 
+	it('checks the selected sibling without asking for a missing LOD', async () => {
+		const lamp = jest.requireActual('~/resources/models.json').models.streetLamp.path;
+		const asked = serve({
+			'v/main.json': {files: {[lamp]: 'old.glb', [lamp.replace('.glb', '_far.glb')]: 'old-far.glb',
+				'new/light.glb': 'light.glb', 'new/light_mid.glb': 'light-mid.glb'}},
+			'/config.json': {models: {lamp: 'new/light.glb'}}
+		});
+		library.connect();
+		await library.ready;
+		const count = asked.length;
+
+		expect(await library.hasModelLevel('streetLamp', 'mid')).toBe(true);
+		expect(await library.hasModelLevel('streetLamp', 'far')).toBe(false);
+		expect(asked).toHaveLength(count);
+	});
+
 	it('takes size and sockets from the swapped model entry', async () => {
 		serve({
 			'v/main.json': {files: {'y.glb': 'y.glb'}},

@@ -47,6 +47,7 @@ interface SceneObjects {
 	hands: HandPart[];
 }
 
+import {previewLevels, previewLodsEnabled} from "~/app/world/previewLods";
 import loadLitter, {LitterNames, QuayFittingNames} from "~/app/world/street/loadLitter";
 
 const GenericModels: Tile3DInstanceType[] = [
@@ -66,6 +67,8 @@ export default class SceneSystem extends System {
 	private readonly isThree: boolean = isThreeEngine(location.search);
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
+	private readonly a4Ranges = new Map<string, LODConfig>();
+	private readonly a4Preview = this.isThree && previewLodsEnabled(location);
 
 	public postInit(): void {
 		this.initScene();
@@ -198,7 +201,21 @@ export default class SceneSystem extends System {
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
 			this.waitingModels.set(name, () => ModelManager.loadModel(name)
-				.then(model => this.objects.instancedObjects.get(name).setModel(model))
+				.then(async model => {
+					this.objects.instancedObjects.get(name).setModel(model);
+
+					if (this.a4Preview) {
+						const levels = await previewLevels(name, model);
+
+						for (const level of levels) {
+							this.a4Ranges.set(level.name, level.config);
+
+							if (level.name !== name) {
+								this.addInstancedObject(level.name, new GenericInstancedObject(level.model));
+							}
+						}
+					}
+				})
 				.catch(e => console.error(e)));
 		}
 
@@ -361,6 +378,11 @@ export default class SceneSystem extends System {
 		const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
 		instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
 		this.loadIfSeen(name, mergedBuffer);
+
+		if (this.a4Ranges.has(name)) {
+			const stats = (window as any).a4Instances ??= {};
+			stats[name] = {count: instancedObject.instanceCount, triangles: instancedObject.model.indices.length / 3};
+		}
 	}
 
 	public updateInstancedObjectsBuffers(
@@ -371,7 +393,7 @@ export default class SceneSystem extends System {
 	): void {
 		for (const [name, instancedObject] of this.objects.instancedObjects.entries()) {
 			const buffers: Float32Array[] = [];
-			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
+			const config = this.a4Ranges.get(name) ?? Tile3DInstanceLODConfig[name as Tile3DInstanceType];
 
 			// Placed by its own system
 			if (!config) {

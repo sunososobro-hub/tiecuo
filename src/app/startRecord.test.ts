@@ -61,3 +61,48 @@ test('a page that cannot draw tries one other way and then stops', () => {
 	expect(follow('https://a.b/?engine=old', true)).toEqual([null]);
 	expect(getNextTry('https://a.b/', true, true)).toBeNull();
 });
+
+test('a phone whose picture was taken away early comes back in the light one (#982)', () => {
+	const kept = new Map<string, string>();
+	const page = {addEventListener: (): void => null};
+
+	Object.assign(global, {
+		window: {...page, matchMedia: () => ({matches: true}), localStorage: {
+			getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value)
+		}},
+		document: {...page, visibilityState: 'visible'},
+		location: {search: ''}
+	});
+
+	const load = (): typeof import('./startRecord').default => {
+		let record: typeof import('./startRecord').default;
+
+		jest.isolateModules(() => record = require('./startRecord').default);
+
+		return record;
+	};
+
+	try {
+		const first = load();
+
+		expect(first.isLight).toBe(false);
+		first.play(1);
+		first.lose('lost');
+		expect(load().isLight).toBe(true);
+
+		// after two minutes in the game it says nothing about the picture
+		kept.clear();
+		const long = load();
+
+		for (let i = 0; i < 121; i++) {
+			long.play(1);
+		}
+
+		long.lose('lost');
+		expect(load().isLight).toBe(false);
+	} finally {
+		for (const name of ['window', 'document', 'location']) {
+			delete (global as any)[name];
+		}
+	}
+});

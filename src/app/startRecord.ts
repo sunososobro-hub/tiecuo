@@ -13,6 +13,8 @@ export interface Start {
 	/** The light picture was on. It stays on until the player says otherwise */
 	light: boolean;
 	engine: string;
+	/** The graphics card was taken away before this start had lasted (#982): a phone comes back in the light picture */
+	lost?: boolean;
 	/** The last error, short */
 	note: string;
 	at: number;
@@ -41,7 +43,7 @@ export function countFails(last: Start | null, now: number): number {
 export function wantsLight(search: string, phone: boolean, last: Start | null, fails: number): boolean {
 	const asked = new URLSearchParams(search).get('light');
 
-	return asked === '1' || (asked !== '0' && phone && (fails >= LightAfter || !!last?.light));
+	return asked === '1' || (asked !== '0' && phone && (fails >= LightAfter || !!last?.light || !!last?.lost));
 }
 
 const isPlain = (value: any): value is Start => (
@@ -183,9 +185,15 @@ class StartRecord {
 		this.write();
 	}
 
+	/** The graphics card was taken away mid-game. Early on, the same picture would only run into the same wall (#982) */
+	public lose(reason: unknown): void {
+		this.now.lost = !this.hasLasted;
+		this.fail(reason);
+	}
+
 	/** The player wants the usual picture back */
 	public forget(): void {
-		Object.assign(this.now, {fails: 0, light: false});
+		Object.assign(this.now, {fails: 0, light: false, lost: false});
 		this.isGone = true;
 		this.write();
 	}

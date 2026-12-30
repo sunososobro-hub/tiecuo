@@ -5,6 +5,7 @@ import './partmoorLocal';
 import {createStats} from '../../partmoor/net/stats.js';
 import {attach, failed, isTestTraffic, step, watchHomeStay} from './playStats';
 import {reloadIfStale} from './staleReload';
+import {showStall, watchStall} from './stallWatch';
 import {choosePartmoor, PartmoorBundle, Pin} from './partmoorRelease';
 
 // Identical transform to webpack's bundled parts: safe-area and viewport units must follow the
@@ -46,6 +47,7 @@ async function start(): Promise<void> {
 		console.warn('No counting', e);
 	}
 
+	const stall = watchStall();
 	const local = host.Partmoor;
 	const skip = new URLSearchParams(location.search).get('partmoor') === 'local';
 	// An immutable URL previously validated by this game can be fetched immediately; the
@@ -62,11 +64,14 @@ async function start(): Promise<void> {
 	host.Partmoor = chosen.bundle;
 	host.partmoorSource = chosen.source;
 	console.info('Partmoor source:', chosen.source);
+	stall.reach('app');
 	try {
 		await import('./App');
+		stall.reach('page');
 	} catch (error) {
 		if (!reloadIfStale(error)) {
 			failed('start', false, error);
+			showStall();
 			throw error;
 		}
 	}

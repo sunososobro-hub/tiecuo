@@ -109,3 +109,11 @@ FROM pm_event e, d WHERE e.game='tiecuo' AND e.dev=0 AND e.name='btn' AND e.day>
 - `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（點、M、N）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
 - `act-X` 是右下角那排動作鈕裡鍵盤 X 的那顆，做什麼看當下（`act-fire` 是左鍵那顆；`act-T` 是舌頭或開關電台）。
 - 不算：走路和開車方向的鍵（WASD、空白、Q）、滑桿、拖曳、點地圖、版權出處的文字連結、`?dev`／`?debug` 才有的工具。
+
+## 停在載入（#967）
+
+`fail` 裡 `stall` 開頭的：開始載入 15 秒首頁還沒出現。`parts` 在等 partmoor、`app` 在等遊戲程式、`page` 程式到了但首頁沒畫出來；`app`／`web` 是不是別的 App 內建瀏覽器。主程式檔本身沒到的記不到。
+
+```sql
+SELECT day, label, dev, sum(n) 次數 FROM pm_event WHERE game='tiecuo' AND name='fail' AND label LIKE 'stall%' GROUP BY 1,2,3 ORDER BY 1 DESC;
+```

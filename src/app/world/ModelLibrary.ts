@@ -150,6 +150,15 @@ export default new class ModelLibrary {
 		return new AABB3D(new Vec3(min[0], min[1], min[2]), new Vec3(max[0], max[1], max[2]));
 	}
 
+	/** Preview: whether the selected model actually has this sibling, without downloading a fallback. */
+	public async hasModelLevel(name: string, level: 'mid' | 'far'): Promise<boolean> {
+		await this.ready;
+		const file = Models[name];
+		const path = this.swaps[file.path] ?? file.path;
+
+		return !!this.files[path.replace(/\.glb$/, `_${level}.glb`)];
+	}
+
 	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
 	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
 		const file = Models[name];

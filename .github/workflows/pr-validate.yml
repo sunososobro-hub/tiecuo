@@ -28,16 +28,58 @@ jobs:
          {"name": "test 3/4", "run": "npm test -- --shard=3/4"},
          {"name": "test 4/4", "run": "npm test -- --shard=4/4"},
          {"name": "build, perfgate", "run": "npm run build && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && CHROME=$(node -p \"require('playwright').chromium.executablePath()\") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs"}]
+  # What is about to go live against what is live, on one machine in turns (#993, docs/perf-gate.md): before main moves up to dev, and for a PR
+  # that goes straight to main. A PR to dev may be worse; it then waits on dev.
+  not-worse:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # Text, tests and workflows are not part of the game. If the list cannot be read, it is measured.
+      - name: Is the game another one than live
+        id: game
+        run: |
+          git fetch -q origin main
+          files=$(git diff --no-renames --name-only origin/main HEAD) || files=unknown
+          if [ -n "$files" ] && grep -qvE '\.md$|\.test\.tsx?$|^(docs|shots|\.agent|\.github)/' <<<"$files"; then changed=true; else changed=false; fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.game.outputs.changed == 'true'
+        with: { node-version: 22, cache: npm }
+      - name: Build both
+        if: steps.game.outputs.changed == 'true'
+        run: |
+          git worktree add -q ../live origin/main
+          for folder in . ../live; do (cd "$folder" && npm ci && npm run build); done
+      - name: Against the live version
+        if: steps.game.outputs.changed == 'true'
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
+          LIVE=../live node tools/promotegate.mjs promotegate
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.game.outputs.changed == 'true'
+        with:
+          name: against-live
+          path: promotegate
+          retention-days: 14
+          if-no-files-found: ignore
   lint-and-typecheck:
-    needs: checks
+    needs: [checks, not-worse]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # not-worse is skipped for a PR to dev, and only then
       - env:
           RESULT: ${{ needs.checks.result }}
-        run: echo "checks=$RESULT" && test "$RESULT" = success
-  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check and that are green.
+          NOT_WORSE: ${{ needs.not-worse.result }}
+          WANTED: ${{ (github.event_name == 'push' || github.base_ref == 'main') && 'success' || 'skipped' }}
+        run: echo "checks=$RESULT not-worse=$NOT_WORSE" && test "$RESULT" = success && test "$NOT_WORSE" = "$WANTED"
+  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with not-worse in it) and that are green.
   test-site:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/deploy.yml

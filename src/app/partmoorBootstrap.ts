@@ -3,7 +3,8 @@
 import './sideways/turn';
 import './partmoorLocal';
 import {createStats} from '../../partmoor/net/stats.js';
-import {attach, isTestTraffic, step, watchHomeStay} from './playStats';
+import {attach, failed, isTestTraffic, step, watchHomeStay} from './playStats';
+import {reloadIfStale} from './staleReload';
 import {choosePartmoor, PartmoorBundle, Pin} from './partmoorRelease';
 
 // Identical transform to webpack's bundled parts: safe-area and viewport units must follow the
@@ -61,7 +62,14 @@ async function start(): Promise<void> {
 	host.Partmoor = chosen.bundle;
 	host.partmoorSource = chosen.source;
 	console.info('Partmoor source:', chosen.source);
-	await import('./App');
+	try {
+		await import('./App');
+	} catch (error) {
+		if (!reloadIfStale(error)) {
+			failed('start', false, error);
+			throw error;
+		}
+	}
 }
 
 void start();

@@ -2,6 +2,7 @@ import startRecord from "~/app/startRecord";
 import lossRecord, {describeReason} from "~/app/lossRecord";
 import {showRestart} from "~/app/startNotice";
 import {broken, failed} from "~/app/playStats";
+import {reloadIfStale} from "~/app/staleReload";
 
 /** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
 export function isThreeEngine(search: string): boolean {
@@ -51,6 +52,12 @@ export function giveUp(error: unknown): void {
 
 	isLeaving = true;
 	console.error(error);
+
+	// a new version went live while this page was open: not the device's fault, so the same picture again (#929)
+	if (reloadIfStale(error)) {
+		return;
+	}
+
 	startRecord.fail(error);
 
 	const next = getNextTry(location.href, isPhone(), startRecord.isLight);

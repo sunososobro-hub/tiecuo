@@ -276,8 +276,7 @@ test('what lies on the ground is not drawn before it has its ring, its normals c
 		positionBuffer: new Float32Array(18).map((_, i) => i),
 		uvBuffer: new Float32Array(12),
 		normalBuffer: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0]),
-		textureIdBuffer: new Uint8Array([1, 1, 1, 7, 7, 7]),
-		boundingBox: null
+		textureIdBuffer: new Uint8Array([1, 1, 1, 7, 7, 7])
 	}, run);
 
 	expect(Array.from(position)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
@@ -287,7 +286,7 @@ test('what lies on the ground is not drawn before it has its ring, its normals c
 test('only water gets its flow, and still water where nothing is known', () => {
 	const data = {
 		positionBuffer: new Float32Array(9), uvBuffer: new Float32Array(6), normalBuffer: new Float32Array(9),
-		textureIdBuffer: new Uint8Array(3), boundingBox: <any>null
+		textureIdBuffer: new Uint8Array(3)
 	};
 	const flowBuffer = new Int8Array([127, -127, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0]);
 	const run = {start: 0, count: 3};
@@ -338,6 +337,31 @@ describe('the pages of the ground', () => {
 		expect(offset[0]).toBeCloseTo(2 * Config.TileSize, 3);
 		expect(findTriangle([{position, normalId, uv, offset}], 1, 3)).toEqual({id: 0, height: 1});
 		expect(findTriangle([{position, normalId, uv}], 1, 3)).toBeNull();
+	});
+
+	test('a far tile is drawn with its simple lot alone, a near one with all the cuts, and never with both (#948)', () => {
+		const {pages} = make();
+		const tiles = [owner(0, 0), owner(1, 0), owner(2, 0)];
+		const lots = tiles.map(tile => [false, true].map(isFar => pages.add(3, tile, arrays(0), undefined, isFar)));
+		const always = pages.add(3, tiles[2], arrays(0));
+		const getDrawn = (): Lot[] => {
+			const {mesh} = always.page;
+
+			pages.update();
+			mesh.onBeforeRender(null, null, null);
+
+			const {ranges} = mesh.geometry.userData.parts;
+
+			return [...lots.flat(), always].filter(({start}) =>
+				ranges.some((_: number, i: number) => i % 2 === 0 && start >= ranges[i] && start < ranges[i] + ranges[i + 1]));
+		};
+
+		tiles.forEach(tile => tile.ring = 4);
+		expect(getDrawn()).toEqual([lots[0][0], lots[1][0], lots[2][0], always]);
+		tiles[1].isFar = tiles[2].isFar = true;
+		expect(getDrawn()).toEqual([lots[0][0], lots[1][1], lots[2][1], always]);
+		tiles[1].isFar = false;
+		expect(getDrawn()).toEqual([lots[0][0], lots[1][0], lots[2][1], always]);
 	});
 
 	test('a tile that is gone leaves nothing behind, and an empty page goes too', () => {

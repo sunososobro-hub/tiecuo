@@ -1,5 +1,5 @@
 import Vec2 from "~/lib/math/Vec2";
-import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
+import Tile3DProjectedGeometry, {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DMultipolygon from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import AABB3D from "~/lib/math/AABB3D";
@@ -27,18 +27,17 @@ const isWater = (textureId: number): boolean => textureId === ProjectedTextures.
 const isSoftGround = (textureId: number): boolean =>
 	SoftGrounds.includes(textureId) || SoftGrounds.includes(textureId - FringeTextureFlag);
 
+interface GeometryArrays {
+	position: number[];
+	uv: number[];
+	normal: number[];
+	textureId: number[];
+}
+
 export default class Tile3DProjectedGeometryBuilder {
-	private readonly arrays: {
-		position: number[];
-		uv: number[];
-		normal: number[];
-		textureId: number[];
-	} = {
-		position: [],
-		uv: [],
-		normal: [],
-		textureId: []
-	};
+	private readonly arrays: GeometryArrays = {position: [], uv: [], normal: [], textureId: []};
+	/** As it looks in the distance, see `FarGeometry`. Null as long as that is the same */
+	private far: GeometryArrays = null;
 	private readonly terrainMaskPositions: number[] = [];
 	private readonly boundingBox: AABB3D = new AABB3D();
 	private readonly multipolygon: Tile3DMultipolygon = new Tile3DMultipolygon();
@@ -190,24 +189,41 @@ export default class Tile3DProjectedGeometryBuilder {
 		}
 	): void {
 		const ring = this.multipolygon.rings[0];
-		const projectedPolylines = projectLineOnTerrain(ring.nodes);
 
-		for (const polyline of projectedPolylines) {
-			const fence = FenceBuilder.build({
-				vertices: polyline.vertices,
-				minHeight: minHeight,
-				height: height,
-				uvWidth: width,
-				uvHeight: 1,
-				uvHorizontalOffset: polyline.startProgress
-			});
+		this.addFenceAlong(ring.nodes, {
+			minHeight: minHeight,
+			height: height,
+			uvWidth: width,
+			uvHeight: 1
+		}, textureId);
+	}
 
-			this.addGeometry({
-				position: fence.position,
-				normal: fence.normal,
-				uv: fence.uv,
-				textureId: textureId,
-			});
+	private addFenceAlong(
+		nodes: Vec2[],
+		size: {minHeight: number; height: number; uvWidth: number; uvHeight: number},
+		textureId: number
+	): void {
+		const build = (isFar: boolean): Pick<GeometryArrays, 'position' | 'normal' | 'uv'>[] =>
+			projectLineOnTerrain(nodes, isFar).map(({vertices, startProgress}) =>
+				FenceBuilder.build({vertices, ...size, uvHorizontalOffset: startProgress})
+			);
+		const count = (fences: {position: number[]}[]): number => fences.reduce((sum, {position}) => sum + position.length, 0);
+		const near = build(false);
+		const far = build(true);
+
+		if (count(far) !== count(near)) {
+			this.startFar();
+		}
+
+		for (const {position, normal, uv} of near) {
+			appendVertices(this.arrays, position, normal, uv, textureId);
+			this.addVerticesToBoundingBox(position);
+		}
+
+		if (this.far) {
+			for (const {position, normal, uv} of far) {
+				appendVertices(this.far, position, normal, uv, textureId);
+			}
 		}
 	}
 
@@ -242,25 +258,12 @@ export default class Tile3DProjectedGeometryBuilder {
 			height: height
 		});
 
-		const projectedPolylines = projectLineOnTerrain(road.border);
-
-		for (const polyline of projectedPolylines) {
-			const fence = FenceBuilder.build({
-				vertices: polyline.vertices,
-				minHeight: 0,
-				height: height,
-				uvWidth: textureScaleX,
-				uvHeight: height / textureScaleY,
-				uvHorizontalOffset: polyline.startProgress
-			});
-
-			this.addGeometry({
-				position: fence.position,
-				normal: fence.normal,
-				uv: fence.uv,
-				textureId: textureId,
-			});
-		}
+		this.addFenceAlong(road.border, {
+			minHeight: 0,
+			height: height,
+			uvWidth: textureScaleX,
+			uvHeight: height / textureScaleY
+		}, textureId);
 	}
 
 	private projectAndAddGeometry(
@@ -280,42 +283,26 @@ export default class Tile3DProjectedGeometryBuilder {
 	): void {
 		const projected = projectGeometryOnTerrain({position, uv, height, isSoft, isWater: isWater(textureId)});
 
-		appendArrayInPlace(this.arrays.position, projected.position);
-		appendArrayInPlace(this.arrays.uv, projected.uv);
+		if (projected.far) {
+			this.startFar();
+		}
+
+		// x: how much of the ground is made here (earthworksCutter); what grows on the land ends there
+		appendVertices(this.arrays, projected.position, projected.share.flatMap(share => [share, 1, 0]), projected.uv, textureId);
 		this.addVerticesToBoundingBox(projected.position);
 
-		const vertexCount = projected.position.length / 3;
+		if (this.far) {
+			const {position: farPosition, uv: farUV} = projected.far ?? projected;
 
-		for (let i = 0; i < vertexCount; i++) {
-			// x: how much of the ground is made here (earthworksCutter); what grows on the land ends there
-			this.arrays.normal.push(projected.share[i], 1, 0);
-			this.arrays.textureId.push(textureId);
+			appendVertices(this.far, farPosition, new Array(farPosition.length / 3).fill([0, 1, 0]).flat(), farUV, textureId);
 		}
 	}
 
-	private addGeometry(
-		{
-			position,
-			normal,
-			uv,
-			textureId
-		}: {
-			position: number[];
-			normal: number[];
-			uv: number[];
-			textureId: number;
-		}
-	): void {
-		appendArrayInPlace(this.arrays.position, position);
-		appendArrayInPlace(this.arrays.normal, normal);
-		appendArrayInPlace(this.arrays.uv, uv);
-		this.addVerticesToBoundingBox(position);
+	/** From here on the distance is another picture; up to here it was the same */
+	private startFar(): void {
+		const {position, uv, normal, textureId} = this.arrays;
 
-		const vertexCount = position.length / 3;
-
-		for (let i = 0; i < vertexCount; i++) {
-			this.arrays.textureId.push(textureId);
-		}
+		this.far ??= {position: [...position], uv: [...uv], normal: [...normal], textureId: [...textureId]};
 	}
 
 	private addMaskGeometry(position: number[]): void {
@@ -338,10 +325,8 @@ export default class Tile3DProjectedGeometryBuilder {
 			type: 'projected',
 			zIndex: this.zIndex,
 			boundingBox: this.boundingBox,
-			positionBuffer: new Float32Array(this.arrays.position),
-			normalBuffer: new Float32Array(this.arrays.normal),
-			uvBuffer: new Float32Array(this.arrays.uv),
-			textureIdBuffer: new Uint8Array(this.arrays.textureId)
+			...toBuffers(this.arrays),
+			...(this.far && {far: toBuffers(this.far)})
 		};
 	}
 
@@ -351,4 +336,20 @@ export default class Tile3DProjectedGeometryBuilder {
 			positionBuffer: new Float32Array(this.terrainMaskPositions)
 		};
 	}
+}
+
+function appendVertices({position, normal, uv, textureId}: GeometryArrays, newPosition: number[], newNormal: number[], newUV: number[], id: number): void {
+	appendArrayInPlace(position, newPosition);
+	appendArrayInPlace(normal, newNormal);
+	appendArrayInPlace(uv, newUV);
+	appendArrayInPlace(textureId, new Array(newPosition.length / 3).fill(id));
+}
+
+function toBuffers({position, normal, uv, textureId}: GeometryArrays): FarGeometry {
+	return {
+		positionBuffer: new Float32Array(position),
+		normalBuffer: new Float32Array(normal),
+		uvBuffer: new Float32Array(uv),
+		textureIdBuffer: new Uint8Array(textureId)
+	};
 }

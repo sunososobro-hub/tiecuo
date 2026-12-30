@@ -180,8 +180,11 @@ export class Shores {
 	}
 }
 
-/** Triangles along every bank, with the distance at each corner. `position` has x, 0, z */
-export function getShoreTriangles(shores: Shores): {position: number[]; distance: number[]} {
+/**
+ * Triangles along every bank, with the distance at each corner. `position` has x, 0, z
+ * @param coarser squares so many times as long and wide, 1, 2 or 4: for a tile in the distance (#948)
+ */
+export function getShoreTriangles(shores: Shores, coarser: number = 1): {position: number[]; distance: number[]} {
 	const position: number[] = [];
 	const distance: number[] = [];
 	const terrainCell = shores.size / TerrainCells;
@@ -195,7 +198,7 @@ export function getShoreTriangles(shores: Shores): {position: number[]; distance
 			}
 
 			const detail = edges.reduce((max, edge) => Math.max(max, edge.detail), 1);
-			const count = CellsPerTerrainCell * detail;
+			const count = CellsPerTerrainCell * detail / coarser;
 			const step = terrainCell / count;
 			const known = new Float64Array((count + 1) ** 2);
 

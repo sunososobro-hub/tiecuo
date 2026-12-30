@@ -1,0 +1,71 @@
+// Which kinds of things the draws and triangles of a frame are, the picture and the shadow maps apart (#948). WebGPU, with PACE:
+//   PHONE=1 SIZE=932x381 DPR=2.6 WALK=link REAL=1 FLAT_LAND=1 NODRAW=1 PACE=stand PACEMS=3000 ENGINE=three PROBE=tools/draw-cost.js EVAL='drawCost()' node tools/preview.mjs <folder> town=25.0805,121.4801,4.9,306,20
+window.drawCost = async (frames = 24) => {
+	const {renderer} = window.frameTiming, {backend} = renderer, {draw} = backend, rows = new Map();
+	const kindOf = one => (one.object.name || `${one.object.parent?.name || one.material.name || one.material.type} without a name, ${one.geometry.type} ${Object.keys(one.geometry.attributes).join()}`)
+		.replace(/^(?!ground)(.*)$/, name => name.replace(/\d+/g, '#'));
+	backend.draw = function (one, info) {
+		const {drawCalls, triangles} = info.render;
+		draw.call(this, one, info);
+		const name = `${one.camera?.isOrthographicCamera ? 'shadow ' : 'picture'} ${kindOf(one)}`;
+		const row = rows.get(name) ?? {draws: 0, triangles: 0};
+		row.draws += info.render.drawCalls - drawCalls;
+		row.triangles += info.render.triangles - triangles;
+		rows.set(name, row);
+	};
+	for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
+	const last = renderer.info.render.frame ?? 0;
+	backend.draw = draw;
+	const list = [...rows].sort((a, b) => b[1].triangles - a[1].triangles);
+	const sum = what => ['picture', 'shadow '].map(who => Math.round(list.filter(([n]) => n.startsWith(who)).reduce((s, [, r]) => s + r[what], 0) / frames));
+	return `per animation frame (${frames}): draws picture/shadow ${sum('draws')}, triangles ${sum('triangles')}, quality ${document.getElementById('frame-meter')?.textContent}\n` +
+		list.map(([name, r]) => `${String(Math.round(r.triangles / frames)).padStart(9)} ${(r.draws / frames).toFixed(1).padStart(6)}  ${name}`).join('\n');
+};
+
+// How far away the triangles of the meshes that hold many tiles are: `ground` and `houses` by name
+window.drawReach = async (test = /^ground|^houses$/, ends = [50, 100, 200, 300, 500, 800, 1200, 2000, Infinity]) => {
+	const {renderer} = window.frameTiming, {backend} = renderer, {draw} = backend, rows = new Map();
+	backend.draw = function (one, info) {
+		draw.call(this, one, info);
+		const {object, geometry, camera} = one, who = object ?? one.leader?.object;
+		if (camera.isOrthographicCamera || !test.test(who.name) || rows.has(who)) return;
+		const {array} = geometry.attributes.position, {elements: m} = who.matrixWorld, {elements: c} = camera.matrixWorld, ranges = geometry.userData.parts?.ranges ?? [0, array.length / 3];
+		const row = ends.map(() => [0, 0]);
+		for (let r = 0; r < ranges.length; r += 2) for (let i = ranges[r]; i < ranges[r] + ranges[r + 1]; i += 3) {
+			const p = k => [array[(i + k) * 3] + m[12] - c[12], array[(i + k) * 3 + 2] + m[14] - c[14]];
+			const [a, b, d] = [p(0), p(1), p(2)], far = Math.hypot(a[0] + b[0] + d[0], a[1] + b[1] + d[1]) / 3;
+			const bin = row[ends.findIndex(end => far < end)];
+			bin[0]++; bin[1] += Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) / 2;
+		}
+		rows.set(who, row);
+	};
+	for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+	backend.draw = draw;
+	const kinds = new Map();
+	for (const [{name}, row] of rows) kinds.set(name, (kinds.get(name) ?? ends.map(() => [0, 0])).map((bin, i) => bin.map((v, k) => v + row[i][k])));
+	return `triangles (mean square meters) within ${ends.join(' / ')} m\n` + [...kinds].sort().map(([name, row]) => `${name}: ${row.map(([n, area]) => `${n} (${n ? (area / n).toFixed(1) : '-'})`).join('  ')}`).join('\n');
+};
+
+// For tools/perfgate.mjs: the ground in the picture alone, once it stays the same. The rest of a frame differs from run to run (who walks by)
+window.groundCost = async () => {
+	const {backend} = window.frameTiming.renderer, {draw} = backend, frames = 8;
+	const count = async () => {
+		const sum = {draws: 0, triangles: 0};
+		backend.draw = function (one, info) {
+			const {drawCalls, triangles} = info.render;
+			draw.call(this, one, info);
+			if (!one.camera?.isOrthographicCamera && /^ground/.test(one.object.name)) { sum.draws += info.render.drawCalls - drawCalls; sum.triangles += info.render.triangles - triangles; }
+		};
+		for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
+		backend.draw = draw;
+		return JSON.stringify({draws: Math.round(sum.draws / frames), triangles: Math.round(sum.triangles / frames)});
+	};
+	let last = '', same = 0;
+	for (let i = 0; i < 90 && same < 4; i++) {
+		const now = await count();
+		same = now === last && !now.includes('"triangles":0') ? same + 1 : 0;
+		last = now;
+		await new Promise(done => setTimeout(done, 3000));
+	}
+	return `GROUND ${JSON.stringify({...JSON.parse(last), stable: same >= 4, webgpu: !!backend.isWebGPUBackend})}`;
+};

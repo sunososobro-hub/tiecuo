@@ -1,4 +1,5 @@
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
+import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import AABB3D from "~/lib/math/AABB3D";
 
 export default interface Tile3DHuggingGeometry extends Tile3DFeature {
@@ -8,4 +9,6 @@ export default interface Tile3DHuggingGeometry extends Tile3DFeature {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
+	/** Only where it differs */
+	far?: FarGeometry;
 }

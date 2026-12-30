@@ -232,21 +232,28 @@ const WindowTextures: number[] = [
 /** The window in its picture, as a part of one repetition of it, the same both ways */
 const PaneFrom = 0.26;
 const PaneTo = 0.74;
+/** The window with its lintel and sill, as parts of one repetition of the picture: the widest of the pictures (#943) */
+const FrameAcross = [0.22, 0.78];
+const FrameUp = [0.19, 0.81];
 
-/**
- * The windows that the outside shows on this wall between floor and ceiling, one row of them: in meters from the
- * first end of the wall and in height. Taken from the uv of the outer walls, so inside and outside agree
- */
-function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: number): WindowPlace[] {
+/** One triangle of a wall with windows: where it is along the edge and in height, and its uv as straight lines of those */
+interface WindowWall {
+	s: number[];
+	y: number[];
+	across: [number, number];
+	up: [number, number];
+}
+
+function readWindowWalls(source: Vertex[], edge: number[], textures: number[]): WindowWall[] {
 	const [x0, z0, x1, z1] = edge;
 	const l = Math.hypot(x1 - x0, z1 - z0);
 	const [dx, dz] = [(x1 - x0) / l, (z1 - z0) / l];
-	const found: WindowPlace[] = [];
+	const found: WindowWall[] = [];
 
 	for (let i = 0; i + 3 <= source.length; i += 3) {
 		const triangle = source.slice(i, i + 3);
 
-		if (!WindowTextures.includes(triangle[0].textureId) ||
+		if (!textures.includes(triangle[0].textureId) ||
 			triangle.some(v => Math.abs((v.position[0] - x0) * dz - (v.position[2] - z0) * dx) > 0.08)) {
 			continue;
 		}
@@ -263,24 +270,64 @@ function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: n
 		const across = line(s, triangle.map(v => v.uv[0]));
 		const up = line(y, triangle.map(v => v.uv[1]));
 
-		if (!across || !up) {
-			continue;
+		if (across && up) {
+			found.push({s, y, across, up});
 		}
+	}
 
-		const cells = (from: number, to: number, [zero, slope]: [number, number]): number[][] => {
-			const [a, b] = [zero + slope * from, zero + slope * to].sort((p, q) => p - q);
-			const result: number[][] = [];
+	return found;
+}
 
-			for (let n = Math.floor(a); n < b && result.length < 40; n++) {
-				result.push([(n + PaneFrom - zero) / slope, (n + PaneTo - zero) / slope].sort((p, q) => p - q));
-			}
+/** This part of every repetition of the picture that a stretch of the wall runs over, in the units of the stretch */
+function cells(at: number[], [zero, slope]: [number, number], [start, end]: number[]): number[][] {
+	const [a, b] = [zero + slope * Math.min(...at), zero + slope * Math.max(...at)].sort((p, q) => p - q);
+	const result: number[][] = [];
 
-			return result;
-		};
+	for (let n = Math.floor(a); n < b && result.length < 40; n++) {
+		result.push([(n + start - zero) / slope, (n + end - zero) / slope].sort((p, q) => p - q));
+	}
 
-		for (const [from, to] of cells(Math.min(...s), Math.max(...s), across)) {
+	return result;
+}
+
+/** A rectangle on a wall: from the first end of the wall, and in height */
+interface Pane {
+	from: number;
+	to: number;
+	bottom: number;
+	top: number;
+}
+
+/** The painted windows of this wall which reach into these heights. Glass fronts are left out: a door belongs in them */
+function findFrames(source: Vertex[], edge: number[], low: number, high: number): Pane[] {
+	const textures = WindowTextures.filter(t => t !== ExtrudedTextures.FacadeGlass);
+
+	return readWindowWalls(source, edge, textures).flatMap(({s, y, across, up}) => {
+		const rows = cells(y, up, FrameUp).filter(([a, b]) => a < high && b > low &&
+			a < Math.max(...y) && b > Math.min(...y));
+
+		return cells(s, across, FrameAcross)
+			.filter(([a, b]) => a < Math.max(...s) && b > Math.min(...s))
+			.flatMap(([from, to]) => rows.map(([bottom, top]) => ({from, to, bottom, top})));
+	});
+}
+
+const coversDoor = (frames: Pane[], from: number): boolean => (
+	frames.some(w => w.from < from + DoorWidth && w.to > from)
+);
+
+/**
+ * The windows that the outside shows on this wall between floor and ceiling, one row of them: in meters from the
+ * first end of the wall and in height. Taken from the uv of the outer walls, so inside and outside agree
+ */
+function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: number): WindowPlace[] {
+	const l = Math.hypot(edge[2] - edge[0], edge[3] - edge[1]);
+	const found: WindowPlace[] = [];
+
+	for (const {s, y, across, up} of readWindowWalls(source, edge, WindowTextures)) {
+		for (const [from, to] of cells(s, across, [PaneFrom, PaneTo])) {
 			// the lowest row that one can see from inside
-			const row = cells(Math.min(...y), Math.max(...y), up).sort((a, b) => a[0] - b[0])
+			const row = cells(y, up, [PaneFrom, PaneTo]).sort((a, b) => a[0] - b[0])
 				.map(([a, b]) => [Math.max(a, floor + 0.7), Math.min(b, ceiling - 0.15)])
 				.find(([a, b]) => b - a > 0.5);
 
@@ -292,6 +339,29 @@ function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: n
 	}
 
 	return found;
+}
+
+/** The wall drawn without these windows: their places get the picture of the plain wall, which goes before its window one */
+function paintOver(pieces: Vertex[][], frames: Pane[], along: (v: Vertex) => number): Vertex[][] {
+	return frames.reduce((result, {from, to, bottom, top}) => result.flatMap(piece => {
+		const sides: ((v: Vertex) => number)[] = [
+			(v): number => along(v) - from, (v): number => to - along(v),
+			(v): number => v.position[1] - bottom, (v): number => top - v.position[1]
+		];
+		const outside: Vertex[][] = [];
+		let inside = piece;
+
+		for (const side of sides) {
+			outside.push(clip(inside, v => -side(v)));
+			inside = clip(inside, side);
+		}
+
+		const isWindow = inside.length > 2 && WindowTextures.includes(inside[0].textureId);
+
+		return isWindow ?
+			[...outside, inside.map(v => ({...v, textureId: v.textureId - 1}))].filter(p => p.length > 2) :
+			[piece];
+	}), pieces);
 }
 
 /**
@@ -476,24 +546,52 @@ export function *openBuildingInSteps(
 	const doorHeight = Math.min(DoorHeight, height - 0.1);
 
 	const roofs = yield* readRoofs();
-	// The longest wall which is wide enough and has room in front of it, and the place nearest to its middle
+	// The longest wall which is wide enough and has room in front of it, and the place nearest to its middle. Places
+	// where the door covers no window come first; if there is none with that much room, the window is painted over
 	let doorEdge: number[] = null;
 	let from = 0;
+	let covered: Pane[] = [];
+	const walls4door = edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a));
+	const framesOf = new Map<number[], Pane[]>();
 
 	for (const depth of DoorRooms) {
-		for (const edge of edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a))) {
-			const space = (length(edge) - DoorWidth) / 2;
-			const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
+		for (const clear of [true, false]) {
+			for (const edge of walls4door) {
+				if (!framesOf.has(edge)) {
+					yield;
+					framesOf.set(edge, findFrames(source, edge, level, level + doorHeight));
+				}
 
-			for (let i = 0; !doorEdge && Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
-				yield;
+				const frames = framesOf.get(edge);
+				const space = (length(edge) - DoorWidth) / 2;
+				const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
+				const places: number[] = [];
 
-				const place = space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1);
-				const middle = place + DoorWidth / 2;
+				for (let i = 0; Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
+					places.push(space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1));
+				}
 
-				if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
-					doorEdge = edge;
-					from = place;
+				// Right beside a window, where the steps above may jump over a narrow gap
+				if (clear) {
+					places.push(...frames.flatMap(w => [w.from - DoorWidth - 0.01, w.to + 0.01])
+						.filter(p => p >= 0.1 && p <= 2 * space - 0.1));
+					places.sort((p, q) => Math.abs(p - space) - Math.abs(q - space));
+				}
+
+				for (const place of places) {
+					if (doorEdge || clear && coversDoor(frames, place)) {
+						continue;
+					}
+
+					yield;
+
+					const middle = place + DoorWidth / 2;
+
+					if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
+						doorEdge = edge;
+						from = place;
+						covered = frames.filter(w => w.from < place + DoorWidth && w.to > place);
+					}
 				}
 			}
 		}
@@ -537,13 +635,14 @@ export function *openBuildingInSteps(
 		}
 
 		const middle = clip(clip(triangle, v => along(v) - from), v => to - along(v));
+		const pieces = [
+			clip(triangle, v => from - along(v)),
+			clip(triangle, v => along(v) - to),
+			clip(middle, v => v.position[1] - level - doorHeight),
+			clip(middle, v => level - v.position[1])
+		];
 
-		vertices.push(
-			...fan(clip(triangle, v => from - along(v))),
-			...fan(clip(triangle, v => along(v) - to)),
-			...fan(clip(middle, v => v.position[1] - level - doorHeight)),
-			...fan(clip(middle, v => level - v.position[1]))
-		);
+		vertices.push(...paintOver(pieces, covered, along).flatMap(fan));
 	}
 
 	const localId = source[0].localId;

@@ -265,6 +265,7 @@
 		"uncle": "styles/taiwan/realistic/characters/people/uncle.glb",
 		"uncle_v2": "styles/taiwan/realistic/characters/people/uncle_v2.glb",
 		"uncle_v3": "styles/taiwan/realistic/characters/people/uncle_v3.glb",
+		"uncle_v4": "styles/taiwan/realistic/characters/people/uncle_v4.glb",
 		"auntie": "styles/taiwan/realistic/characters/people/auntie.glb",
 		"grandpa": "styles/taiwan/realistic/characters/people/grandpa.glb",
 		"grandma": "styles/taiwan/realistic/characters/people/grandma.glb",
@@ -297,6 +298,7 @@
 		"arm_bandage",
 		"shell_plain",
 		"uncle_v2",
-		"uncle_v3"
+		"uncle_v3",
+		"uncle_v4"
 	]
 }

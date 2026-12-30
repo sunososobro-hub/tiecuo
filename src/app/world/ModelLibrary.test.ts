@@ -1,6 +1,12 @@
 import {readFileSync} from 'fs';
 import {join} from 'path';
 
+// The Node test environment has no deployed URL. Exercise the real host policy with an explicit host.
+let mockHostname = 'dev.tiecuo.pages.dev';
+jest.mock('~/app/world/libraryVersion', () => ({
+	libraryIsPinned: (): boolean => jest.requireActual('~/app/world/libraryVersion').libraryIsPinned(mockHostname)
+}));
+
 // webpack gives JSON a default export, the tests' compiler does not
 jest.mock('~/resources/models.json', () => ({default: jest.requireActual('~/resources/models.json')}));
 jest.mock('~/resources/houseParts.json', () => ({default: {}}));
@@ -44,6 +50,7 @@ describe('ModelLibrary', () => {
 	let errors: jest.SpyInstance;
 
 	beforeEach(() => {
+		mockHostname = 'dev.tiecuo.pages.dev';
 		jest.resetModules();
 		// eslint-disable-next-line @typescript-eslint/no-var-requires
 		library = require('~/app/world/ModelLibrary').default;
@@ -76,6 +83,41 @@ describe('ModelLibrary', () => {
 		expect(asked).toEqual([`${URL}v/main.json`, '/config.json', `${URL}o/1.glb`, `${URL}o/2.bin`]);
 		expect(await library.getTextureURLs('/textures/a.webp')).toEqual([`${URL}o/3.webp`, '/textures/a.webp']);
 		expect(errors).not.toHaveBeenCalled();
+	});
+
+	it.each(['tiecuo.pages.dev', 'tin.jovenven.com'])('uses only the release list on %s', async host => {
+		mockHostname = host;
+		jest.resetModules();
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		library = require('~/app/world/ModelLibrary').default;
+
+		const asked = serve({
+			'v/main.json': {ref: 'b'.repeat(40), files: {[file]: 'new.glb'}},
+			'v/tiecuo/version.json': {ref: Ref},
+			[`r/${Ref}.json`]: {files: {[file]: 'release.glb'}}
+		});
+
+		library.connect();
+		await library.loadModel('trafficLight');
+		expect(asked).toContain(`${URL}v/tiecuo/version.json`);
+		expect(asked).toContain(`${URL}r/${Ref}.json`);
+		expect(asked).toContain(`${URL}o/release.glb`);
+		expect(await library.fetchNewest()).toEqual({ref: Ref});
+		expect(asked).not.toContain(`${URL}v/main.json`);
+		expect(asked).not.toContain(`${URL}o/new.glb`);
+	});
+
+	it('does not fall forward to the newest list when the release pointer is unavailable', async () => {
+		mockHostname = 'tin.jovenven.com';
+		jest.resetModules();
+		// eslint-disable-next-line @typescript-eslint/no-var-requires
+		library = require('~/app/world/ModelLibrary').default;
+
+		const asked = serve({'v/main.json': {files: {[file]: 'new.glb'}}});
+		library.connect();
+		await library.loadModel('trafficLight');
+		expect(asked).toContain(local);
+		expect(asked).not.toContain(`${URL}v/main.json`);
 	});
 
 	it('says so when a file is not in the list, and uses the bundled copy', async () => {

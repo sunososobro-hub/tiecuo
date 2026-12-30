@@ -28,7 +28,9 @@ export const Buttons = [
 	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q',
 	'phone-view', 'phone-more', 'phone-gas', 'phone-brake',
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
-	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape'
+	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',
+	// not buttons: which game a visit got into, got its first bite in, and played a minute of (#968)
+	'in-infect', 'in-survival', 'in-duel', 'bite-infect', 'minute-infect', 'minute-survival', 'minute-duel'
 ] as const;
 export type Button = typeof Buttons[number];
 
@@ -119,6 +121,24 @@ function held(): typeof homeHeld {
 	return clientHeight > clientWidth ? 'portrait' : 'landscape';
 }
 
+/** 當殭屍, 打殭屍 and 雙人 */
+export type Played = 'infect' | 'survival' | 'duel';
+
+let mode: Played = null;
+let playedSeconds = 0;
+
+/** Said before `step('in')` (#968): the funnel of one game must not count the visits of another */
+export function setMode(played: Played): void {
+	mode = played;
+}
+
+/** Once a second that counts as playing */
+function countMinute(): void {
+	if (mode && ++playedSeconds === 60) {
+		pressed(`minute-${mode}`);
+	}
+}
+
 /** Once a page each; sent at once, a phone may close the page without a word */
 export function step(name: Step): void {
 	// even when nothing counts: the loading notice must not cover a game that is running (#967)
@@ -139,6 +159,11 @@ export function step(name: Step): void {
 	// counted as at the home page both times, so that one can be taken from the other; a restart never shows that page
 	if ((name === 'home' || name === 'press') && homeHeld) {
 		pressed(`${name}-${homeHeld}`);
+	}
+
+	// a bite of 雙人 is another game's: only 當殭屍 has this step of the funnel
+	if (mode && (name === 'in' || (name === 'bite' && mode === 'infect'))) {
+		pressed(`${name}-${mode}`);
 	}
 
 	counter.event('step', name, Math.round(performance.now()));
@@ -347,7 +372,15 @@ export function watchPlaying(isOn: () => boolean): void {
 		window.addEventListener(type, touch, {capture: true, passive: true});
 	}
 
-	setInterval(() => counter?.playing(reached.has('in') && !reached.has('broken') && performance.now() - touched < IdleMs && isOn()), 1000);
+	setInterval(() => {
+		const isPlaying = reached.has('in') && !reached.has('broken') && performance.now() - touched < IdleMs && isOn();
+
+		counter?.playing(isPlaying);
+
+		if (isPlaying && !document.hidden) {
+			countMinute();
+		}
+	}, 1000);
 }
 
 /** The addresses players come to */

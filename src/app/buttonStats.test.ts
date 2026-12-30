@@ -102,3 +102,22 @@ test('every setting with a row of buttons is on the list', () => {
 
 	expect(rows.filter(name => !(Buttons as readonly string[]).includes(name))).toEqual([]);
 });
+
+test('a visit says which game it got into, and only 當殭屍 counts a first bite', () => {
+	const run = (mode: 'infect' | 'duel'): string[] => {
+		const told: string[] = [];
+
+		jest.isolateModules(() => {
+			const stats = require('./playStats');
+			stats.attach({event: (name: string, label: string) => name === 'btn' && told.push(label), playing: (): void => {}, flush: (): void => {}});
+			stats.setMode(mode);
+			stats.step('in');
+			stats.step('bite');
+		});
+
+		return told;
+	};
+
+	expect(run('infect')).toEqual(['in-infect', 'bite-infect']);
+	expect(run('duel')).toEqual(['in-duel']);
+});

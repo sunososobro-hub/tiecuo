@@ -55,6 +55,11 @@ let isGone: boolean = false;
 let played: number = 0;
 let frames: number = 0;
 let counted: number = 0;
+let warmFrames: number = 0;
+let warmed: number = 0;
+/** The longest part reading told so far, seconds */
+let toldPart = 0;
+let toldWarm = 0;
 let homeAt = 0;
 let homeHeld: 'portrait' | 'landscape' = null;
 let isStayTold = false;
@@ -66,6 +71,8 @@ export function attach(to: Counter): void {
 	if (typeof document !== 'undefined') {
 		document.addEventListener('visibilitychange', () => document.hidden ? leave() : isGone = false);
 		window.addEventListener('pagehide', leave);
+		document.addEventListener('visibilitychange', () => document.hidden && leaveEarly());
+		window.addEventListener('pagehide', leaveEarly);
 		// before the button's own handler: that one may stop the event or reload the page
 		window.addEventListener('click', event => {
 			const name = (event.target as Element)?.closest?.('[data-stat]')?.getAttribute('data-stat');
@@ -209,6 +216,42 @@ function tellRecovered(): void {
 	}
 }
 
+/** The commit this page was built from, so that the frame rate can be told apart by version (#902); empty outside a build */
+const version = (): string => typeof COMMIT_SHA === 'string' ? COMMIT_SHA.slice(0, 7) : '';
+
+/**
+ * Left or put away before the frames were fully counted (#902): what there is so far, with the whole seconds it covers, under
+ * names of its own, so that it is never taken for a full reading. `fps_part` is counted like `fps`; `fps_warm` is for who
+ * left before that counting had a second to go on, and is the average of the seconds that are otherwise left out.
+ * Told again only when it covers more
+ */
+export function leaveEarly(): void {
+	if (!counter || counted >= FpsDuring) {
+		return;
+	}
+
+	const part = Math.floor(counted);
+	const warm = Math.floor(warmed);
+
+	if (part >= 1) {
+		if (part <= toldPart) {
+			return;
+		}
+
+		toldPart = part;
+		counter.event('fps_part', `${part} ${version()}`, Math.round(frames / counted));
+	} else {
+		if (warm < 1 || warm <= toldWarm) {
+			return;
+		}
+
+		toldWarm = warm;
+		counter.event('fps_warm', `${warm} ${version()}`, Math.round(warmFrames / warmed));
+	}
+
+	counter.flush();
+}
+
 /** Once in every frame of the game. How smooth it was goes out once, with whatever is sent next: no request of its own */
 export function frame(seconds: number): void {
 	// a page that comes back from behind has one very long frame
@@ -219,6 +262,8 @@ export function frame(seconds: number): void {
 	played += seconds;
 
 	if (played <= FpsAfter) {
+		warmFrames++;
+		warmed += seconds;
 		return;
 	}
 
@@ -226,7 +271,7 @@ export function frame(seconds: number): void {
 	counted += seconds;
 
 	if (counted >= FpsDuring) {
-		counter.event('fps', '', Math.round(frames / counted));
+		counter.event('fps', version(), Math.round(frames / counted));
 	}
 }
 

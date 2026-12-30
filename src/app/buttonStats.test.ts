@@ -3,6 +3,7 @@ import * as path from 'path';
 import Config from './Config';
 import {Buttons} from './playStats';
 import {onRequest} from '../../functions/api/ev.js';
+import {createStats} from '../../partmoor/net/stats.js';
 
 const {DatabaseSync} = (process as any).getBuiltinModule('node:sqlite');
 
@@ -43,6 +44,40 @@ test('a button is told once a visit', () => {
 		stats.pressed('mute');
 		expect(told).toEqual(['btn home-infect', 'btn mute']);
 	});
+});
+
+test('the counter lets the early readings out, and with ?nostats=1 nothing at all', () => {
+	const run = (search: string): string[] => {
+		const sent: string[] = [];
+		const kept: Record<string, string> = {};
+		const globals: Record<string, unknown> = {
+			document: {hidden: false, referrer: '', addEventListener: (): void => {}},
+			location: {protocol: 'https:', hostname: 'tiecuo.pages.dev', search},
+			localStorage: {getItem: (k: string): string => kept[k] ?? null, setItem: (k: string, v: string): string => kept[k] = v},
+			navigator: {language: 'zh-TW', sendBeacon: (): boolean => true},
+			matchMedia: (): object => ({matches: true}),
+			addEventListener: (): void => {},
+			Blob: class { public constructor(parts: string[]) { sent.push(parts[0]); } }
+		};
+		const before = Object.keys(globals).map(name => [name, Object.getOwnPropertyDescriptor(global, name)] as const);
+		Object.entries(globals).forEach(([name, value]) => Object.defineProperty(global, name, {value, configurable: true, writable: true}));
+		jest.useFakeTimers();
+
+		try {
+			const counter = createStats({game: 'tiecuo'});
+			counter.event('fps_part', '7 abc1234', 20);
+			counter.event('fps_warm', '3 abc1234', 12);
+			counter.flush();
+		} finally {
+			jest.useRealTimers();
+			before.forEach(([name, was]) => was ? Object.defineProperty(global, name, was) : delete (global as any)[name]);
+		}
+
+		return sent;
+	};
+
+	expect(run('').join('')).toContain('["fps_part","7 abc1234",20],["fps_warm","3 abc1234",12]');
+	expect(run('?nostats=1')).toEqual([]);
 });
 
 const sources = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {

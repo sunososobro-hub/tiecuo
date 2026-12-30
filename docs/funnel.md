@@ -66,10 +66,13 @@
 | `home` `press` `enter` `bite` `over` `broken` `again` | 第一次走到：首頁、按下開始、進到遊戲、第一口、一局結束、畫面斷掉、按重新開始 |
 | `gone` | 還在載入、或按了還沒進場時，關掉或切走的時間。首頁停留是每天加總的 `stay`（#871，查詢在 stats.md） |
 | `why` | 斷掉的種類：`start` 起不來、`repeat` 連續失敗多次所以先問、`lost` 玩到一半顯卡被收走 |
-| `fps` | 進場 5 秒後，15 秒內的平均每秒張數；沒玩滿 20 秒就沒有 |
+| `fps` | 進場 5 秒後，15 秒內的平均每秒張數（完整讀數）；沒玩滿 20 秒就沒有 |
+| `ver` | 送出每秒張數的那個頁面的版本（commit 前 7 碼）；舊頁面是空的（#902） |
+| `fps_part` `fps_part_secs` | 沒量滿就離開（關掉或切走）：進場 5 秒後到當時的平均，和涵蓋的整秒數（1～14） |
+| `fps_warm` `fps_warm_secs` | 量不到 1 秒就離開：開頭那幾秒的平均，和涵蓋的整秒數（1～5）；開頭本來就慢，不和上面兩種比 |
 
 - 不含個資：只有這次開頁的亂數代號和時間。`?nostats=1` 一樣完全不送。
-- 寫入額度：每走到一步多寫 1 列（最多 7 列），一般造訪 3～4 列；每秒張數搭下一次送出的便車。「開始載入」不寫。等待時切走多寫 2～3 列。
+- 寫入額度：每走到一步多寫 1 列（最多 7 列），一般造訪 3～4 列；完整的每秒張數搭下一次送出的便車；沒量滿就離開的多送一次、多寫幾列。「開始載入」不寫。等待時切走多寫 2～3 列。
 - 2026-12-29 20:54（台北）上線，之前的造訪沒有這張表的資料，不回補；那一刻前後幾分鐘的造訪可能缺幾格。
 - 按「重新開始」後會跳過首頁直接進場：`home` 是空的，`press` 有值。算「首頁 → 按下」只看 `home` 有值的（上面「現況」那張表當時分不出來，照走到後面就算走過首頁）。
 - 還缺：分得出幾個人和真正的次日回訪（#859）、卡在哪裡走掉（走多遠、看到幾個活人），等第 1 項改完還是低再加。
@@ -132,4 +135,23 @@ FROM pm_path p JOIN pm_visit v USING(game,id) WHERE game='tiecuo' AND v.dev=0 AN
 ```sql
 SELECT CASE WHEN p.fps<15 THEN '1 不到 15' WHEN p.fps<25 THEN '2 15～24' ELSE '3 25 以上' END 每秒張數, count(*) 造訪, count(p.bite) 第一口, round(avg(v.act)/60.0,1) 平均分鐘
 FROM pm_path p JOIN pm_visit v USING(game,id) WHERE game='tiecuo' AND v.dev=0 AND p.fps IS NOT NULL GROUP BY 1 ORDER BY 1;
+```
+
+每個版本的每秒張數，分手機／電腦（只算完整讀數）：
+
+```sql
+WITH r AS (SELECT p.ver, v.mob, p.fps, v.t0, row_number() OVER (PARTITION BY p.ver, v.mob ORDER BY p.fps) i, count(*) OVER (PARTITION BY p.ver, v.mob) c
+  FROM pm_path p JOIN pm_visit v USING(game,id) WHERE game='tiecuo' AND v.dev=0 AND p.fps IS NOT NULL)
+SELECT coalesce(ver,'舊頁面') 版本, mob 手機, max(c) 次數, max(CASE WHEN i=(c+1)/2 THEN fps END) 中位數, round(avg(fps),1) 平均
+FROM r GROUP BY ver, mob ORDER BY min(t0) DESC, mob;
+```
+
+每個版本沒量滿就走的人（部分讀數；之後有回來量滿的不算，和完整的分開看）：
+
+```sql
+SELECT coalesce(p.ver,'沒版本') 版本, v.mob 手機,
+  CASE WHEN p.fps_part IS NULL THEN '1 開頭就走' ELSE '2 量到一半' END 哪一種, count(*) 造訪,
+  round(avg(coalesce(p.fps_part,p.fps_warm)),1) 平均張數, round(avg(coalesce(p.fps_part_secs,p.fps_warm_secs)),1) 平均涵蓋秒
+FROM pm_path p JOIN pm_visit v USING(game,id) WHERE game='tiecuo' AND v.dev=0 AND p.fps IS NULL AND coalesce(p.fps_part,p.fps_warm) IS NOT NULL
+GROUP BY 1,2,3 ORDER BY max(v.t0) DESC, 2, 3;
 ```

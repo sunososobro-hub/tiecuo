@@ -17,7 +17,7 @@ export const Buttons = [
 	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
 	'frame-meter', 'copy-perf', 'perf-box-close', 'goto-go', 'goto-place', 'here-copy', 'here-street-view', 'here-link',
 	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
-	'setting-quality', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
+	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
 	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',

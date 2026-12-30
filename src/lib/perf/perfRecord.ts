@@ -28,8 +28,10 @@ export interface PerfOptions {
 	stateNames?: string[];
 	/** More lines for the top: version, picture quality */
 	extra?: () => string[];
-	/** Frames a second the game does not go beyond on purpose, null without such a limit */
-	limit?: number | null;
+	/** Frames a second the game does not go beyond on purpose, null without such a limit. A function where it changes; asked in every frame */
+	limit?: number | null | (() => number | null);
+	/** What else there is to say about it */
+	limitNote?: () => string;
 	now?: () => number;
 }
 
@@ -119,6 +121,8 @@ export default class PerfRecord {
 	private begun: number = null;
 	private second: number = -1;
 	private total: Sum;
+	/** Frames there would be if the limit had always been reached */
+	private allowed: number = 0;
 	private seconds: {at: number; sum: Sum; states: string}[];
 	private byState: Map<string, Sum>[];
 	private hitches: HitchFrame[];
@@ -145,6 +149,7 @@ export default class PerfRecord {
 		this.last = this.begun = null;
 		this.second = -1;
 		this.total = createSum();
+		this.allowed = 0;
 		this.seconds = [];
 		this.byState = [];
 		this.hitches = [];
@@ -200,6 +205,7 @@ export default class PerfRecord {
 			}
 		}
 
+		this.allowed += gap * (this.limit ?? 0) / 1000;
 		this.count(this.total, gap, shaders);
 		this.count(this.seconds[this.seconds.length - 1].sum, gap, shaders);
 
@@ -291,6 +297,12 @@ export default class PerfRecord {
 		return this.ownFrames ? this.ownMs / this.ownFrames : 0;
 	}
 
+	private get limit(): number | null {
+		const {limit} = this.options;
+
+		return (typeof limit === 'function' ? limit() : limit) ?? null;
+	}
+
 	public stats(): PerfStats {
 		return this.describe(this.total);
 	}
@@ -363,9 +375,9 @@ export default class PerfRecord {
 		const said: string[] = [];
 		const longPerMinute = this.total.longHitches / Math.max(1, minutes);
 
-		const {limit} = this.options;
+		const {limit} = this;
 
-		if (limit && fps >= limit * AtLimit) {
+		if (limit && frames >= this.allowed * AtLimit) {
 			said.push(`鎖在 ${limit} 幀，有做到${gpu === null ? '' : `（一幀 ${one(frame)} ms，程式 ${one(code)}、顯卡 ${one(gpu)}，其餘在休息）`}`);
 		} else if (frame > SmoothFrame) {
 			const [slowest] = Object.entries(parts).sort((a, b) => b[1] - a[1])[0] ?? ['?'];
@@ -418,7 +430,9 @@ export default class PerfRecord {
 			// the record matters more
 		}
 
-		out.push(options.limit ? `鎖幀：最多 ${options.limit} 幀` : '鎖幀：沒有');
+		const note = options.limitNote?.();
+
+		out.push((this.limit ? `鎖幀：最多 ${this.limit} 幀` : '鎖幀：沒有') + (note ? `（${note}）` : ''));
 
 		if (!all.frames) {
 			return [...out, '還沒有資料，玩幾秒再複製。'].join('\n');

@@ -4,6 +4,12 @@
 
 /** Frames a second in the game */
 export const PhoneRate = 30;
+/** Milliseconds from one of them to the next */
+export const Beat = 1000 / PhoneRate;
+/** The same where the player wants it smoother and the phone can (#1006, smoothRate.ts) */
+export const SmoothRate = 60;
+/** Two frames of a 120 Hz screen are far enough apart for that (16.7 ms), two of 144 Hz are not (13.9 ms) */
+export const ShortestSmoothGap = 1000 / SmoothRate - 1.4;
 /** Where nothing of the town is drawn (home page, pause): enough for what goes on behind it */
 export const IdleRate = 10;
 /** Under a panel only one of so many pictures is drawn, the game goes on at its own pace */
@@ -18,6 +24,8 @@ export class FramePace {
 	private last: number = -Infinity;
 	/** Milliseconds between the last two that were drawn, by the clock of the browser's frames */
 	public gap: number = 0;
+	/** Milliseconds there are for a frame of the game */
+	public beat: number = Beat;
 
 	/**
 	 * @param time of the browser's frame, milliseconds
@@ -30,6 +38,10 @@ export class FramePace {
 			return this.draw(time);
 		}
 
+		if (rate === SmoothRate) {
+			return this.takeSmooth(time);
+		}
+
 		const every = 1000 / rate;
 
 		// `due` far ahead: the rate has just gone up, or the clock was set back
@@ -39,6 +51,22 @@ export class FramePace {
 
 		// On time it stays on the beat, so that the average is right on any screen. Late, it starts anew instead of hurrying after
 		this.due = Math.abs(time - this.due) <= Slack ? this.due + every : time + every;
+
+		return this.draw(time);
+	}
+
+	/**
+	 * At sixty a screen has few frames to choose from. On the beat of a clock 90 Hz would come after one, two, one, two of them; so it is
+	 * always the first one that is far enough from the last: every second, or every third
+	 */
+	private takeSmooth(time: number): boolean {
+		const gap = time - this.last;
+
+		if (gap >= 0 && gap < ShortestSmoothGap) {
+			return false;
+		}
+
+		this.due = time;
 
 		return this.draw(time);
 	}
@@ -61,10 +89,12 @@ export interface PaceFacts {
 	isEntering: boolean;
 	/** Tiles and shaders are being made */
 	isBuilding: boolean;
+	/** Sixty frames are wanted, and the phone keeps up */
+	isSmooth?: boolean;
 }
 
 /** Frames a second, null for as many as the screen has */
-export function getRate({isPhone, isHome, isPaused, isEntering, isBuilding}: PaceFacts): number | null {
+export function getRate({isPhone, isHome, isPaused, isEntering, isBuilding, isSmooth}: PaceFacts): number | null {
 	if (!isPhone) {
 		return null;
 	}
@@ -78,7 +108,7 @@ export function getRate({isPhone, isHome, isPaused, isEntering, isBuilding}: Pac
 		return null;
 	}
 
-	return isHome ? IdleRate : PhoneRate;
+	return isHome ? IdleRate : isSmooth ? SmoothRate : PhoneRate;
 }
 
 /** From 55 frames on the picture may get richer, under 40 lighter (partmoor `quality`). This many: it stays as it is */
@@ -90,13 +120,16 @@ const EasyWork = 1000 / 55;
  * On the beat it is never slow. It is fast with as much time to spare as before the limit, and no sooner: a richer picture is also a warmer phone
  * @param gap since the frame before
  * @param load of the last seconds, `card` null where the browser does not tell
+ * @param beat milliseconds there are for a frame. With half of them (#1006) everything counts twice: late is as late, and time to spare as much of the whole
  */
-export function getFreeTime(gap: number, load: {code: number; card: number | null}): number {
-	if (gap > 1000 / PhoneRate + Slack) {
-		return gap;
+export function getFreeTime(gap: number, load: {code: number; card: number | null}, beat: number = Beat): number {
+	const times = Beat / beat;
+
+	if (gap > beat + Slack) {
+		return gap * times;
 	}
 
-	const work = Math.max(load.code, load.card ?? 0, 1);
+	const work = Math.max(load.code, load.card ?? 0, 1) * times;
 
 	return work <= EasyWork ? work : Neither;
 }

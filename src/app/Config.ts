@@ -75,6 +75,14 @@ const Config = {
 			statusDefault: 'auto',
 			category: 'graphics'
 		},
+		// Phones only (#1006), a computer has no limit
+		smooth: {
+			label: '流暢 60（比較耗電、會燙）',
+			status: ['off', 'on'],
+			statusLabels: ['關', '開'],
+			statusDefault: 'off',
+			category: 'graphics'
+		},
 		mist: {
 			label: '霧',
 			status: ['0', '4', '1', '2', '3'],

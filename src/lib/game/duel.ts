@@ -165,6 +165,6 @@ export function readMessage(raw: unknown): Message | null {
 /** What is said when it does not work out; the game alone is always there */
 export const describeClosed = (why: string): string => ({
 	none: '找不到這間房，可能已經關了', full: '這間房已經滿了', shut: '這間房已經開打了', taken: '房號剛好被用走了，再開一次',
-	old: '遊戲有新版，重新整理再試', version: '你們兩個的版本不一樣，都重新整理再試', busy: '連線的名額滿了，晚點再試',
+	old: '遊戲有新版，重新整理再試', version: '你們兩個的版本不一樣，都重新整理再試', busy: '連線的名額滿了：房間太多的話晚點再試，今天的用完了要等台灣時間早上 8 點恢復',
 	idle: '太久沒動靜，房間關了', flood: '連線出了問題，已經斷開', moved: '你在別的分頁開了這間房', lost: '連不上'
 } as Record<string, string>)[why] ?? '連線斷了';

@@ -169,3 +169,31 @@ it('follows the player without getting onto his back, and leaves him the last bi
 	updateInfection(game, me, world, 1 / 30, () => 0.5);
 	expect(game.humans).toHaveLength(1);
 });
+
+it('bangs on a door in reach and does not stay standing in the doorway (#820)', () => {
+	const door = {x: 8, z: 0};
+	const withDoor: InfectionWorld = {
+		scale: 1, allows: () => true, canSee: () => true, push: (from, x, z) => ({x, z}),
+		door: ({x, z}) => (Math.hypot(x - door.x, z - door.z) < 1.9 ? door : null)
+	};
+	// a stroll that ends just here: one is left standing there, or walks on
+	const endsAt = (x: number): Infection['turned'][number] => {
+		const game = createInfection({x: 0, z: 0});
+		const one = createTurned({x, z: 0}, 0, 0, 0, () => 0);
+		Object.assign(one, {roams: true, goal: {x, z: 0, left: 1}, think: 1e9});
+		game.turned.push(one);
+		game.total = 2;
+		updateInfection(game, {x: -30, z: 0, yaw: 0, speed: 0}, withDoor, 1 / 30, () => 0.2);
+
+		return one;
+	};
+
+	const before = endsAt(door.x - 1.6);
+	expect(before.act?.kind).toBe('bang');
+	// towards the door: atan2(dx, dz)
+	expect(before.act.way).toBeCloseTo(Math.PI / 2, 0);
+
+	const inIt = endsAt(door.x - 0.5);
+	expect(inIt.act).toBeUndefined();
+	expect(Math.hypot(inIt.goal.x - door.x, inIt.goal.z - door.z)).toBeGreaterThan(Rules.doorway);
+});

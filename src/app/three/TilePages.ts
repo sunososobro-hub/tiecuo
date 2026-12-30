@@ -42,6 +42,8 @@ export interface Ground {
 	isFlat: boolean;
 	/** Meters. Lower houses are lost in the distance */
 	leastHeight: number;
+	/** All of it lies beyond the fine rings of the ground: its simple lots are drawn, near the camera those with all the cuts (#948) */
+	isFar?: boolean;
 }
 
 /** A house in a lot, `start` counts from that of the lot */
@@ -73,6 +75,25 @@ export interface Lot {
 	views: Views;
 	leastHeight: number;
 	pieces?: Piece[];
+	/** Drawn only while its tile is far, or only while it is not. Without it always */
+	isFar?: boolean;
+	/** Its tile is drawn with the other one */
+	isSwapped: boolean;
+}
+
+/** Small gaps between two lots are drawn with them, which does no harm but where a tile would be there twice, near and far */
+function splitAtSwapped(lots: Lot[]): Lot[][] {
+	const parts: Lot[][] = [[]];
+
+	for (const lot of lots) {
+		if (lot.isSwapped) {
+			parts.push([]);
+		} else {
+			parts[parts.length - 1].push(lot);
+		}
+	}
+
+	return parts.filter(part => part.length > 0);
 }
 
 /**
@@ -89,7 +110,7 @@ export default class TilePages {
 	}
 
 	/** Positions are in the coordinates of the tile, and the byte of the ring is filled in here */
-	public add(count: number, owner: Ground, arrays: VertexArrays, pieces?: Piece[]): Lot {
+	public add(count: number, owner: Ground, arrays: VertexArrays, pieces?: Piece[], isFar?: boolean): Lot {
 		const [x, z] = [owner.x, owner.z].map(v => Math.floor(v / BlockSize + 1e-6) * BlockSize);
 		const near = this.pages.filter(({origin}) => origin.x === x && origin.z === z);
 		let page = near.find(({places}) => places.size >= count && (places.end + count <= places.size));
@@ -106,7 +127,7 @@ export default class TilePages {
 			start = page.places.take(count);
 		}
 
-		const lot: Lot = {page, start, count, owner, views: 0, leastHeight: 0, pieces};
+		const lot: Lot = {page, start, count, owner, views: 0, leastHeight: 0, pieces, isFar, isSwapped: false};
 
 		for (const [name, size] of Object.entries(this.options.layout)) {
 			page.mesh.geometry.attributes[name].array.set(arrays[name], start * size);
@@ -197,11 +218,13 @@ export default class TilePages {
 
 			for (const lot of page.sorted) {
 				const {ring, distance, isFlat, leastHeight} = lot.owner;
-				const seen = this.options.ring && ring < 0 || distance > reach || liesOnGround && isFlat ? 0 : lot.owner.views;
+				const isSwapped = lot.isFar !== undefined && lot.isFar !== !!lot.owner.isFar;
+				const seen = isSwapped || this.options.ring && ring < 0 || distance > reach || liesOnGround && isFlat ? 0 : lot.owner.views;
 
-				if (lot.views !== seen || lot.pieces && lot.leastHeight !== leastHeight) {
+				if (lot.views !== seen || lot.isSwapped !== isSwapped || lot.pieces && lot.leastHeight !== leastHeight) {
 					lot.views = seen;
 					lot.leastHeight = leastHeight;
+					lot.isSwapped = isSwapped;
 					page.ranges.clear();
 				}
 
@@ -224,12 +247,12 @@ export default class TilePages {
 		let ranges = page.ranges.get(view);
 
 		if (!ranges) {
-			ranges = joinRanges(page.sorted
+			ranges = splitAtSwapped(page.sorted).flatMap(lots => joinRanges(lots
 				.filter(({views}) => (views & view) > 0)
 				.flatMap(lot => lot.pieces && lot.leastHeight > 0 ?
 					lot.pieces.filter(({height}) => height >= lot.leastHeight).map(({start, count}) => ({start: lot.start + start, count})) :
 					[lot])
-			);
+			));
 			page.ranges.set(view, ranges);
 		}
 

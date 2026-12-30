@@ -37,6 +37,13 @@ const LeaveAfter = 4;
 /** Which of the neighbours the survivor looks like to the zombie */
 const RivalLook = 1;
 const WalkStride = 1.5;
+/**
+ * When one's place is told again (#966): after longer on a straight line and only a bigger mistake than partmoor's own
+ * numbers. `minMs` stays: with fewer words in a hurry the teeth miss. docs/multiplayer.md says what it costs
+ */
+const Telling = {maxMs: 1900, off: 0.9, turn: 1.2};
+/** How long the other one is carried on without news: more than `maxMs` and a late line, or he stops between two words */
+const CarriedFor = 2500;
 /** Seconds the zombie looks for a place to start before it starts where it stands, and between two looks */
 const PlaceWithin = 3;
 const PlaceEvery = 0.5;
@@ -46,8 +53,8 @@ const PlaceEvery = 0.5;
  * living and the cars are those of each page. Everything else is the game alone, zombie or survivor, as it always was
  */
 export default class DuelGame {
-	private readonly sender = createSender();
-	private readonly follower = createFollower();
+	private readonly sender = createSender(Telling);
+	private readonly follower = createFollower({aheadMs: CarriedFor});
 	private readonly hud = new DuelHud(() => this.leavePage('duel'), () => this.leavePage(null));
 	private readonly origin: {x: number; z: number; scale: number};
 	/** The other one, in map units */

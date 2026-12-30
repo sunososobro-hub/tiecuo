@@ -979,6 +979,7 @@ export default class ThreeRenderSystem extends System {
 
 			owner.distance = distance;
 			owner.isFlat = distance > 0 && this.isLine(land, distance);
+			owner.isFar = this.heights.isBeyondFine(tile.position.x + middle, tile.position.z + middle, Config.TileSize);
 
 			reaches.forEach((reach, i) => {
 				if (distance < reach) {
@@ -1059,8 +1060,8 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	/** Things on the ground lie on top of each other: `layer` 0 is drawn first, and all tiles share its pages */
-	private getGroundPages(kind: GroundKind | 'fence', layer: number): TilePages {
-		const key = `${kind},${layer}`;
+	private getGroundPages(kind: GroundKind | 'fence', layer: number, isFar: boolean = false): TilePages {
+		const key = `${kind},${layer}${isFar ? ',far' : ''}`;
 
 		if (!this.groundPages.has(key)) {
 			const material = kind === 'fence' ? this.materials.fence : {
@@ -1141,15 +1142,17 @@ export default class ThreeRenderSystem extends System {
 			yield;
 		}
 
-		const add = function *(pages: TilePages, data: Parameters<typeof packGround>[0], run: GroundRun): Generator<void> {
+		const add = function *(pages: TilePages, data: Parameters<typeof packGround>[0], run: GroundRun, isFar?: boolean): Generator<void> {
 			const packed = packGround(data, run);
 
 			yield;
-			meshes.ground.push({pages, lot: pages.add(run.count, owner, packed)});
+			meshes.ground.push({pages, lot: pages.add(run.count, owner, packed, undefined, isFar)});
 		};
+		// WebGL2 draws whole pages, where the two would lie in each other
+		const [farGround, farFences] = [tile.projectedMesh, tile.huggingMesh].map(({data}) => this.hasParts && data.far || null);
 
 		for (const [layer, run] of getGroundRuns(tile.projectedMesh.data.textureIdBuffer).entries()) {
-			yield* add(this.getGroundPages(run.kind, layer), tile.projectedMesh.data, run);
+			yield* add(this.getGroundPages(run.kind, layer), tile.projectedMesh.data, run, farGround ? false : undefined);
 			yield;
 		}
 
@@ -1158,7 +1161,17 @@ export default class ThreeRenderSystem extends System {
 		const fences = tile.huggingMesh.data.textureIdBuffer.length;
 
 		if (fences > 0) {
-			yield* add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences});
+			yield* add(this.getGroundPages('fence', 0), tile.huggingMesh.data, {kind: GroundKind.Surface, start: 0, count: fences}, farFences ? false : undefined);
+			yield;
+		}
+
+		for (const [layer, run] of farGround ? getGroundRuns(farGround.textureIdBuffer).entries() : []) {
+			yield* add(this.getGroundPages(run.kind, layer, true), farGround, run, true);
+			yield;
+		}
+
+		if (farFences?.textureIdBuffer.length > 0) {
+			yield* add(this.getGroundPages('fence', 0, true), farFences, {kind: GroundKind.Surface, start: 0, count: farFences.textureIdBuffer.length}, true);
 			yield;
 		}
 

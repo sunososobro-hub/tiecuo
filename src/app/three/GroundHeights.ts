@@ -169,6 +169,14 @@ export default class GroundHeights {
 		return -1;
 	}
 
+	/** Whether all of a tile lies outside the fine rings: there the ground has large squares only, and nothing on it need be cut finer (#948) */
+	public isBeyondFine(centerX: number, centerZ: number, tileSize: number): boolean {
+		const {x, z} = this.origins[FineRings - 1];
+		const half = this.cellSizes[FineRings - 1] * RingCells / 2;
+
+		return Math.max(Math.abs(centerX - x - half), Math.abs(centerZ - z - half)) > half + tileSize / 2;
+	}
+
 	/** Whether the height at this place is the real one, not zero or that of the coarse map. Mercator meters */
 	public isKnown(x: number, z: number): boolean {
 		const column = Math.floor(z / CellSize) + HalfWorld;

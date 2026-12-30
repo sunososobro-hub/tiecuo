@@ -218,6 +218,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			const walls = getQuayWalls(coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), roads);
 
 			levelSea(collection.projected, coast);
+			// The sea and its quays have heights of their own: a tile of the coast looks the same from everywhere (#948)
+			collection.projected.forEach(feature => delete feature.far);
 			collection.hugging.push(...(walls ? [walls] : []));
 			collection.instances.push(...await getQuayFittings(
 				coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise, isClearOfRoads

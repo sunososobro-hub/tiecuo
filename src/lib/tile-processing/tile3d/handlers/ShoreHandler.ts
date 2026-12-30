@@ -2,7 +2,7 @@ import {CellSize} from "~/lib/earthworks/grid";
 import {Corner, CutGeometry, cutInCell, isCellChanged} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
-import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
+import Tile3DProjectedGeometry, {FarGeometry, ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
@@ -14,6 +14,14 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+
+/** From 600 m on a square of the bank is 2 to 10 m wide instead of 1 to 5 (#948) */
+const FarCoarser = 2;
+
+interface Sheet {
+	position: number[];
+	distance: number[];
+}
 
 /** Streams, and the edge of all water on the tile with its bank: U is the distance to the water's edge, V how much of a town it is */
 export default class ShoreHandler implements Handler {
@@ -69,26 +77,36 @@ export default class ShoreHandler implements Handler {
 		});
 
 		const geometry = builder.getGeometry();
-		const {positionBuffer, uvBuffer} = geometry;
 
-		// The middle of a stream; a line drawn inside a river must not show on it
-		for (let i = 0; i < uvBuffer.length / 2; i++) {
-			const distance = shores.getDistance(positionBuffer[i * 3], positionBuffer[i * 3 + 2]);
-			uvBuffer[i * 2 + 1] = 0;
-			uvBuffer[i * 2] = Math.max(halfWidth, shores.minLineDepth, distance) / this.mercatorScale;
+		for (const part of [geometry, geometry.far]) {
+			if (!part) {
+				continue;
+			}
+
+			const {positionBuffer, uvBuffer} = part;
+
+			// The middle of a stream; a line drawn inside a river must not show on it
+			for (let i = 0; i < uvBuffer.length / 2; i++) {
+				const distance = shores.getDistance(positionBuffer[i * 3], positionBuffer[i * 3 + 2]);
+				uvBuffer[i * 2 + 1] = 0;
+				uvBuffer[i * 2] = Math.max(halfWidth, shores.minLineDepth, distance) / this.mercatorScale;
+			}
+
+			if (this.flow) {
+				part.flowBuffer = this.flow.getBuffer(positionBuffer);
+			}
 		}
 
-		return this.flow ? {...geometry, flowBuffer: this.flow.getBuffer(positionBuffer)} : geometry;
+		return geometry;
 	}
 
 	private getRiver(shores: Shores): Tile3DProjectedGeometry {
 		const {position, distance} = getRiverTriangles(shores, (x, z) => this.flow.getAt(x, z).some(v => v !== 0));
 
-		return this.createSheet(ZIndexMap.River, position, distance, () => 0);
+		return this.createSheet(ZIndexMap.River, {position, distance}, {position, distance}, () => 0);
 	}
 
 	private getShore(shores: Shores): Tile3DProjectedGeometry {
-		const {position, distance} = getShoreTriangles(shores);
 		const town = getTownMap(
 			this.collection.areas
 				.filter(({descriptor}) => descriptor.type === 'building')
@@ -98,29 +116,21 @@ export default class ShoreHandler implements Handler {
 			this.mercatorScale
 		);
 
-		return this.createSheet(ZIndexMap.Shore, position, distance, town);
+		return this.createSheet(ZIndexMap.Shore, getShoreTriangles(shores), getShoreTriangles(shores, FarCoarser), town);
 	}
 
 	private createSheet(
 		zIndex: number,
-		flatPosition: number[],
-		flatDistance: number[],
+		sheet: Sheet,
+		farSheet: Sheet,
 		town: (x: number, z: number) => number
 	): Tile3DProjectedGeometry {
-		const {position, distance, share} = cutSheet(flatPosition, flatDistance);
-		const count = distance.length;
-		const normalBuffer = new Float32Array(count * 3);
-		const uvBuffer = new Float32Array(count * 2);
+		const cut = cutSheet(sheet);
 		const boundingBox = new AABB3D();
 		const point = new Vec3();
 
-		for (let i = 0; i < count; i++) {
-			// x: the bank of a road that reaches into the water, see earthworksCutter
-			normalBuffer[i * 3] = share[i];
-			normalBuffer[i * 3 + 1] = 1;
-			uvBuffer[i * 2] = distance[i] / this.mercatorScale;
-			uvBuffer[i * 2 + 1] = town(position[i * 3], position[i * 3 + 2]);
-			point.set(position[i * 3], 0, position[i * 3 + 2]);
+		for (let i = 0; i < cut.position.length; i += 3) {
+			point.set(cut.position[i], 0, cut.position[i + 2]);
 			boundingBox.includePoint(point);
 		}
 
@@ -128,6 +138,28 @@ export default class ShoreHandler implements Handler {
 			type: 'projected',
 			zIndex,
 			boundingBox,
+			...this.getSheetBuffers(cut, town),
+			// whole triangles
+			...(cut.distance.length !== farSheet.distance.length && {
+				far: this.getSheetBuffers({...farSheet, share: farSheet.distance.map(() => 0)}, town)
+			})
+		};
+	}
+
+	private getSheetBuffers({position, distance, share}: ReturnType<typeof cutSheet>, town: (x: number, z: number) => number): FarGeometry {
+		const count = distance.length;
+		const normalBuffer = new Float32Array(count * 3);
+		const uvBuffer = new Float32Array(count * 2);
+
+		for (let i = 0; i < count; i++) {
+			// x: the bank of a road that reaches into the water, see earthworksCutter
+			normalBuffer[i * 3] = share[i];
+			normalBuffer[i * 3 + 1] = 1;
+			uvBuffer[i * 2] = distance[i] / this.mercatorScale;
+			uvBuffer[i * 2 + 1] = town(position[i * 3], position[i * 3 + 2]);
+		}
+
+		return {
 			positionBuffer: new Float32Array(position),
 			normalBuffer,
 			uvBuffer,
@@ -138,7 +170,7 @@ export default class ShoreHandler implements Handler {
 }
 
 /** The triangles of water lie in the cells of the land already; where a road changes the land they are cut finer */
-function cutSheet(position: number[], distance: number[]): {position: number[]; distance: number[]; share: number[]} {
+function cutSheet({position, distance}: Sheet): Sheet & {share: number[]} {
 	const out: CutGeometry = {position: [], uv: [], share: []};
 
 	for (let i = 0; i < distance.length; i += 3) {

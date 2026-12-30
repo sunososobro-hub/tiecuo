@@ -52,6 +52,18 @@ describe('Banks of rivers and ponds', () => {
 		}
 	});
 
+	it('has fewer and larger triangles for the distance, along the same bank (#948)', () => {
+		const shores = new Shores([[box(-9, 100, 300, 300)]], [{points: [[400, 50], [400, 500]], halfWidth: 2}], Size, 1);
+		const [near, far] = [1, 2].map(coarser => getShoreTriangles(shores, coarser));
+
+		expect(far.distance.length).toBeLessThan(near.distance.length / 2.5);
+		expect(far.distance.length).toBeGreaterThan(0);
+
+		far.distance.forEach((distance, i) => {
+			expect(distance).toBeCloseTo(shores.getDistance(far.position[i * 3], far.position[i * 3 + 2]), 3);
+		});
+	});
+
 	it('is a town near houses only', () => {
 		const town = getTownMap([box(100, 100, 110, 110)], Size, 1);
 

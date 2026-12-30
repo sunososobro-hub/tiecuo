@@ -45,6 +45,8 @@ export function projectGeometryOnTerrain(
 	uv: number[];
 	/** How much of the ground is made, for each vertex; only for what is soft */
 	share: number[];
+	/** As it is in the distance, where the land is not changed. Null where that is the same */
+	far: {position: number[]; uv: number[]} | null;
 } {
 	const projectorSegmentCount = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 	const tileSize = Config.TileSize;
@@ -52,6 +54,7 @@ export function projectGeometryOnTerrain(
 	const projectedPositions: number[] = [];
 	const projectedUVs: number[] = [];
 	const projectedShares: number[] = [];
+	let far: {position: number[]; uv: number[]} = null;
 
 	for (let i = 0, j = 0; i < position.length; i += 9, j += 6) {
 		const trianglePositions: [number, number][] = [
@@ -85,7 +88,29 @@ export function projectGeometryOnTerrain(
 
 			projectedPositions.push(...newPositions);
 			projectedUVs.push(...newUVs);
+
+			if (far) {
+				appendArrayInPlace(far.position, newPositions);
+				appendArrayInPlace(far.uv, newUVs);
+			}
+
 			projectedShares.push(...new Array(newUVs.length / 2).fill(0));
+		}
+
+		if (changed.length > 0) {
+			far ??= {position: [...projectedPositions], uv: [...projectedUVs]};
+
+			const plain = GeometryGroundProjector.project({
+				triangle: trianglePositions,
+				attributes: {uv: triangleUVs},
+				tileSize,
+				segmentCount: projectorSegmentCount,
+				height,
+				onCell: (x, z) => !isCellChanged(x, z)
+			});
+
+			appendArrayInPlace(far.position, Array.from(plain.position));
+			appendArrayInPlace(far.uv, Array.from(plain.attributes.uv));
 		}
 
 		for (const [x, z] of changed) {
@@ -106,13 +131,15 @@ export function projectGeometryOnTerrain(
 	return {
 		position: projectedPositions,
 		uv: projectedUVs,
-		share: projectedShares
+		share: projectedShares,
+		far
 	};
 }
 
 type ProjectedPolyline = {vertices: Vec2[]; startProgress: number};
 
-export function projectLineOnTerrain(vertices: Vec2[]): ProjectedPolyline[] {
+/** @param isFar cut as in the distance, where the land is not changed */
+export function projectLineOnTerrain(vertices: Vec2[], isFar: boolean = false): ProjectedPolyline[] {
 	const projectorSegmentCount = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 	const projectedPolylines: ProjectedPolyline[] = [];
 	let lineProgress: number = 0;
@@ -122,7 +149,7 @@ export function projectLineOnTerrain(vertices: Vec2[]): ProjectedPolyline[] {
 		const end = vertices[i + 1];
 		const segmentLength = Vec2.distance(start, end);
 
-		const isOnChangedLand = MathUtils.getTilesIntersectingLine(
+		const isOnChangedLand = !isFar && MathUtils.getTilesIntersectingLine(
 			Vec2.multiplyScalar(start, 1 / CellSize), Vec2.multiplyScalar(end, 1 / CellSize)
 		).some(({x, y}) => isCellChanged(x, y));
 		const projected = GeometryGroundProjector.projectLineSegment({

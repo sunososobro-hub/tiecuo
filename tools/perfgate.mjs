@@ -47,6 +47,19 @@ if (!onlyMemory) {
 		now[view] = {draws, triangles, programs};
 	}
 
+	// The ground on WebGPU, as phones draw it: far tiles have a simpler one there (issue #948), which WebGL2 has not
+	const told = preview({
+		ENGINE: 'three', PROBE: path.join(root, 'tools/draw-cost.js'), PHONE: '1', SIZE: '932x381', WAIT: '20000', QUERY: 'fps',
+		// a town on a hillside: where the land is flat roads are not cut into it
+		RIDGE: '24.9137,121.1457',
+		EVAL: 'groundCost()', STORE: '{"quality":{"statusValue":"0"}}'
+	}, ['ground=24.912131,121.144318,8,45,900']).split('\n').find(l => l.startsWith('ground GROUND '));
+	if (!told) throw new Error('ground: nothing measured');
+	const {stable, webgpu, ...ground} = JSON.parse(told.slice(14));
+	if (!webgpu) throw new Error('ground: not drawn on WebGPU');
+	if (!stable) console.log('ground: still changing when time ran out');
+	now.ground = ground;
+
 	const files = dir => fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 	const zipped = list => Math.round(list.reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(f)).length, 0) / 1024);
 	const build = files(process.env.BUILD || path.join(root, 'build'));

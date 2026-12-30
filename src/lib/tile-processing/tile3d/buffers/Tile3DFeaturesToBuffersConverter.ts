@@ -10,7 +10,7 @@ import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3
 import Utils from "~/app/Utils";
 import AABB3D from "~/lib/math/AABB3D";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
-import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
+import Tile3DProjectedGeometry, {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DHuggingGeometry from "~/lib/tile-processing/tile3d/features/Tile3DHuggingGeometry";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import Vec3 from "~/lib/math/Vec3";
@@ -216,6 +216,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			textureIdBuffer: textureIdBufferMerged,
 			flowBuffer,
 			sources,
+			far: this.getFarBuffers(sortedFeatures),
 			boundingBox: this.boundingBoxToFlatObject(boundingBox)
 		};
 	}
@@ -247,7 +248,29 @@ export class Tile3DFeaturesToBuffersConverter {
 			normalBuffer: normalBufferMerged,
 			uvBuffer: uvBufferMerged,
 			textureIdBuffer: textureIdBufferMerged,
+			far: this.getFarBuffers(features),
 			boundingBox: this.boundingBoxToFlatObject(boundingBox)
+		};
+	}
+
+	/** The same features in the same order as they look in the distance. Null where none of them looks different there */
+	private static getFarBuffers(features: (FarGeometry & {far?: FarGeometry})[]): FarGeometry | null {
+		if (!features.some(({far}) => far)) {
+			return null;
+		}
+
+		const parts = features.map((feature): FarGeometry => feature.far ?? feature);
+
+		return {
+			positionBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.positionBuffer)),
+			normalBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.normalBuffer)),
+			uvBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.uvBuffer)),
+			textureIdBuffer: Utils.mergeTypedArrays(Uint8Array, parts.map(part => part.textureIdBuffer)),
+			...(parts.some(part => part.flowBuffer) && {
+				flowBuffer: Utils.mergeTypedArrays(
+					Int8Array, parts.map(part => part.flowBuffer ?? new Int8Array(part.textureIdBuffer.length * 4))
+				)
+			})
 		};
 	}
 

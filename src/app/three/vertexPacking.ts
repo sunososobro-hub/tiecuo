@@ -1,4 +1,5 @@
-import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import {GroundKind, GroundRun} from "~/app/three/projectedRuns";
 
 /** In the byte for that: not drawn */
@@ -69,9 +70,7 @@ export const GroundRing: [string, number] = ['normalId', 1];
 /** Water also has where it runs to, see `Tile3DProjectedGeometry.flowBuffer`; 128 stands for 0 */
 export const WaterLayout = {...GroundLayout, flow: 4};
 
-type GroundData = Omit<Tile3DBuffersProjected, 'flowBuffer'> & {flowBuffer?: Int8Array};
-
-export function packGround(data: GroundData, {kind, start, count}: GroundRun): VertexArrays {
+export function packGround(data: FarGeometry, {kind, start, count}: GroundRun): VertexArrays {
 	const end = start + count;
 	const normalId = packNormalId(data.normalBuffer.subarray(start * 3, end * 3), data.textureIdBuffer.subarray(start, end));
 

@@ -741,3 +741,37 @@ $start: clamp(270px, 40vw, 440px);
 		background: linear-gradient(transparent 45%, $shade 58%);
 	}
 }
+
+// said only where a phone is held upright (#973): data-turned=no is a phone's page that is not turned
+.tagline {
+	display: none;
+}
+
+@media (orientation: portrait) {
+	// one thing under the other, in the middle, where a thumb is; the foot is left to 打殭屍 and the notice
+	:global(html[data-turned=no]) .column {
+		left: 0;
+		width: 100%;
+		box-sizing: border-box;
+		align-items: center;
+		padding-bottom: calc(66px + env(safe-area-inset-bottom));
+	}
+
+	:global(html[data-turned=no]) .entries {
+		width: min(340px, 100%);
+	}
+
+	:global(html[data-turned=no]) .words {
+		justify-content: center;
+	}
+
+	:global(html[data-turned=no]) .tagline {
+		display: block;
+		margin: 0;
+		text-align: center;
+		font-size: 16px;
+		font-weight: bold;
+		color: #fff;
+		text-shadow: 0 0 3px #000, 0 2px 6px #000;
+	}
+}

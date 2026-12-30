@@ -40,6 +40,9 @@ export const isTurnNeeded = (
 	isTyping && before && before.width === now.width ? before.isTurned : now.height > now.width
 );
 
+/** Whether the picture is turned now: not while the page that is up wants to be seen upright (#973), whichever its name */
+export const isTurnedNow = (isNeeded: boolean, isKeptUpright: boolean): boolean => isNeeded && !isKeptUpright;
+
 /** Width and height, upright and sideways change places in the condition of a style */
 export const swapMedia = (condition: string): string => condition.replace(
 	/\b(width|height|portrait|landscape)\b/g,

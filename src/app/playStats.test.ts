@@ -107,6 +107,33 @@ test('how smooth it was is told once, without the first seconds and without a re
 	expect(told).toEqual(['fps 30']);
 });
 
+test('who leaves before the frames are counted says what there is, with the seconds it covers', () => {
+	jest.isolateModules(() => {
+		(global as any).COMMIT_SHA = 'abc1234def';
+		const stats = require('./playStats');
+		const told: string[] = [];
+		stats.attach({event: (name: string, label: string, value: number): number => told.push(`${name} ${label} ${value}`), playing: (): void => {}, flush: (): void => {}});
+		const play = (seconds: number, fps: number): void => {
+			for (let i = 0; i < seconds * fps; i++) {
+				stats.frame(1 / fps);
+			}
+		};
+
+		stats.leaveEarly(); // nothing drawn yet
+		play(3.5, 10);
+		stats.leaveEarly();
+		stats.leaveEarly(); // the same again is not told twice
+		play(9.5, 20);
+		stats.leaveEarly();
+		play(20, 20);
+		stats.leaveEarly(); // fully counted: only the full reading
+		expect(told.map(one => one.replace(/ \d+$/, ''))).toEqual(['fps_warm 3 abc1234', 'fps_part 7 abc1234', 'fps abc1234']);
+		expect(told[0]).toBe('fps_warm 3 abc1234 10');
+		expect(told[2]).toBe('fps abc1234 20');
+		delete (global as any).COMMIT_SHA;
+	});
+});
+
 test('who leaves while waiting says how long, on the home page or in the game nothing', () => {
 	jest.isolateModules(() => {
 		const fresh = require('./playStats');

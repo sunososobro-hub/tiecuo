@@ -10,6 +10,10 @@ const Table = `CREATE TABLE IF NOT EXISTS pm_path(game TEXT NOT NULL,id TEXT NOT
 const MaxBody = 16384;
 const MaxEvents = 60;
 const MaxMs = 864e5;
+// columns added after the table first existed: added to an old table in place, its rows stay (NULL there). `ver` is the build of
+// the page; fps_part and fps_warm are readings of who left early, each with the seconds it covers (#902)
+const Added = ['ver TEXT', 'fps_part INTEGER', 'fps_part_secs INTEGER', 'fps_warm INTEGER', 'fps_warm_secs INTEGER'];
+const Version = /^[0-9a-f]{7}$/;
 const ready = new WeakSet();
 
 /** What a request says about the way of its visit; null when there is nothing to keep, and then nothing is written */
@@ -30,7 +34,21 @@ export function readPath(body, games) {
 
 		if (name === 'step' && Object.hasOwn(Columns, label)) path[Columns[label]] ??= number;
 		if (name === 'gone') path.gone = number;
-		if (name === 'fps') path.fps ??= Math.min(number, 240);
+		if (name === 'fps') {
+			path.fps ??= Math.min(number, 240);
+			// old pages send no version
+			if (Version.test(label)) path.ver ??= label;
+		}
+
+		if (name === 'fps_part' || name === 'fps_warm') {
+			const [secs, ver] = String(label).split(' ');
+
+			if (!/^[1-9][0-9]?$/.test(secs)) continue;
+
+			path[name] = Math.min(number, 240);
+			path[`${name}_secs`] = Number(secs);
+			if (Version.test(ver)) path.ver ??= ver;
+		}
 	}
 
 	return Object.keys(path).length > 0 ? {game: body.game, id: body.id, path} : null;
@@ -48,13 +66,29 @@ export async function keepPath(request, db, games) {
 
 		if (!ready.has(db)) {
 			await db.prepare(Table).run();
+
+			for (const column of Added) {
+				try {
+					await db.prepare(`ALTER TABLE pm_path ADD COLUMN ${column}`).run();
+				} catch (e) {
+					if (!/duplicate column/i.test(String(e?.message))) throw e;
+				}
+			}
 			ready.add(db);
 		}
 
 		// the names come from the lists above, never from the request
 		const names = Object.keys(found.path);
 		// a step is reached once; whoever comes back and goes again has gone at the later time
-		const updates = names.map(name => name === 'gone' ? 'gone=max(coalesce(gone,0),excluded.gone)' : `${name}=coalesce(${name},excluded.${name})`);
+		const updates = names.map(name => {
+			if (name === 'gone') return 'gone=max(coalesce(gone,0),excluded.gone)';
+
+			// of two early readings the one that covers more stays, whichever comes first
+			const early = /^fps_(part|warm)/.exec(name)?.[0];
+
+			return early ? `${name}=CASE WHEN ${early}_secs IS NULL OR excluded.${early}_secs>${early}_secs THEN excluded.${name} ELSE ${name} END`
+				: `${name}=coalesce(${name},excluded.${name})`;
+		});
 
 		await db.prepare(`INSERT INTO pm_path(game,id,${names.join(',')}) VALUES(?,?${',?'.repeat(names.length)}) ON CONFLICT(game,id) DO UPDATE SET ${updates.join(',')}`)
 			.bind(found.game, found.id, ...Object.values(found.path)).run();

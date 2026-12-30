@@ -1,6 +1,7 @@
 // The living who hide in the furniture of the houses (#773, #815): under a bed, in a wardrobe, behind a shower curtain
 // (`Places`). Whoever is the first of the dead walks in and turns it over. Pure numbers: no drawing, no sound card. Every number is 估
 // 自己寫 hiding：partmoor 沒有躲藏和翻找的零件；規則只有這個模式用
+import {turnToFit} from "./reach";
 import {freeNear, Human, Infection, InfectionWorld, stand} from "./infection";
 import {openness, OpenTime} from "./lids";
 
@@ -340,7 +341,9 @@ function outTo(spot: Spot, me: {x: number; z: number; stands?: number}, world: I
 				x: spot.x + Math.sin(spot.heading + turn) * far, z: spot.z + Math.cos(spot.heading + turn) * far, stands: spot.floor
 			};
 
-			if (distance(world.push(to, to.x, to.z, 0.3 * scale), to) < 0.01 * scale && world.canSee(to, {...me, stands: spot.floor})) {
+			if (distance(world.push(to, to.x, to.z, 0.3 * scale), to) < 0.01 * scale && world.canSee(to, {...me, stands: spot.floor}) &&
+				// and for the legs, sat on the floor a moment later
+				turnToFit(to, Math.atan2(me.x - to.x, me.z - to.z), 'sitting', world).count === 0) {
 				return to;
 			}
 		}
@@ -457,11 +460,18 @@ export function updateHiding(
 
 			if (share === 1) {
 				Object.assign(hider, {phase: 'shock', time: 0});
+				human.upright = false;
 				events.push({kind: 'out', hider});
 			}
 		} else {
-			// face to whoever found them
 			human.heading = Math.atan2(me.x - human.x, me.z - human.z);
+
+			// sat on the floor: as near to that as the legs have room, or else backing away on the feet (#821)
+			if (hider.phase === 'crawl' && human.stands !== undefined && !human.upright) {
+				const fit = turnToFit(human, human.heading, 'sitting', world);
+				human.heading = fit.heading;
+				human.upright = fit.count > 0;
+			}
 
 			if (hider.phase === 'shock' && hider.time >= Hide.shock) {
 				Object.assign(hider, {phase: 'crawl', time: 0});

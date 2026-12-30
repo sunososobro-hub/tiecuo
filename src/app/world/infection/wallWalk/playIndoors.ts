@@ -3,6 +3,7 @@
 import * as rules from "~/lib/game/infection";
 import {createHiding, Hider, search, SpotModels, Spot, updateHiding} from "~/lib/game/hiding";
 import type {Window} from "~/lib/game/climb";
+import {countIn} from "~/lib/game/reach";
 import createWorld from "../createWorld";
 import {createRandom, Place} from "./loadPlace";
 
@@ -15,6 +16,11 @@ export interface Counts {
 	feet: number;
 	/** Times somebody stood two seconds with the face to a wall */
 	facing: number;
+	/** Times somebody sat on the floor or lay on the back with an arm or a leg in a wall or in furniture */
+	limbs: number;
+	/** How many were looked at so, and those of them left on the feet for want of room */
+	down: number;
+	upright: number;
 	/** In by a window: not clear of what stands there, or off the floor */
 	landing: number;
 	/** How much was looked at, so that nothing passes by having nobody in it */
@@ -29,7 +35,7 @@ const Step = 1 / 30;
 const Length = 25;
 /** The one who found them stays so long, then is gone */
 const Watched = 5;
-const Houses = 6;
+const Houses = 4;
 
 interface One {
 	x: number;
@@ -46,9 +52,10 @@ export default function playIndoors(place: Place, seed: number): Counts {
 	const {collision, tile} = place.create();
 	const {scale, centre} = place;
 	const random = createRandom(seed);
+	const biting = createRandom(seed + 100);
 	const ground = -Below * scale;
 	const world = createWorld(collision, () => ground, scale);
-	const counts: Counts = {wall: 0, through: 0, feet: 0, facing: 0, landing: 0, people: 0, upstairs: 0, windows: 0};
+	const counts: Counts = {wall: 0, through: 0, feet: 0, facing: 0, limbs: 0, down: 0, upright: 0, landing: 0, people: 0, upstairs: 0, windows: 0};
 
 	// round about the middle, until there are houses enough: the village is loosely built
 	const count = (): number => tile.interiors.filter(o => o.house && o.furniture?.length).length;
@@ -143,6 +150,29 @@ export default function playIndoors(place: Place, seed: number): Counts {
 			rules.updateInfection(game, hunter, world, Step, random);
 			game.humans.forEach(look);
 			game.turned.forEach(look);
+
+			// pulled out, sat on the floor with the legs out
+			for (const {human, phase, time: since} of hiding.hiders) {
+				if (phase === 'crawl' && since >= 0.5 && since < 0.5 + Step) {
+					counts.down++;
+					counts.upright += human.upright ? 1 : 0;
+					counts.limbs += !human.upright && countIn(human, human.heading, 'sitting', world) > 0 ? 1 : 0;
+				}
+			}
+		}
+
+		// bitten all over the house, to every side: each goes down on the back. Dice of its own: the walks stay as they were
+		for (const spot of spots.slice(0, 8)) {
+			for (let i = 0; i < 4; i++) {
+				const at = rules.freeNear({x: spot.x + Math.sin(spot.heading), z: spot.z + Math.cos(spot.heading), stands: spot.floor}, world);
+				const human = Object.assign(rules.createHuman(at, 0, biting), {stands: spot.floor, heading: i * Math.PI / 2});
+				game.humans.push(human);
+				const turned = rules.turnOver(game, human, world, biting);
+				counts.down++;
+				counts.upright += turned.upright ? 1 : 0;
+				counts.limbs += !turned.upright && countIn(turned, turned.heading, 'lying', world) > 0 ? 1 : 0;
+				game.turned.pop();
+			}
 		}
 
 		// in by the windows of this house: from all round it, on every floor

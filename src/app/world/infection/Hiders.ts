@@ -202,7 +202,7 @@ export default class Hiders implements InfectionPart {
 
 		if (phase !== 'hidden') {
 			// dragged out on the back, then the arms go up, then away on the seat
-			const pose = phase === 'dragged' ? 'lie' : phase === 'shock' ? 'shield' : 'scoot';
+			const pose = phase === 'dragged' ? 'lie' : phase === 'shock' || human.upright ? 'shield' : 'scoot';
 			cast.putSurvivor(human, human.look, place, pose, true);
 		} else if (share > 0 || spot.kind === 'bed') {
 			// seen once it opens; of one under a bed the feet stick out before

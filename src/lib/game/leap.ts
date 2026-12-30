@@ -2,6 +2,7 @@
 // bite. Pure numbers, map units. Nobody in this mode is a child (every body of `characters.ts` is grown up).
 // 自己寫 leap：partmoor 沒有撲人的零件；規則只有這個模式用
 import {Human, Infection, InfectionWorld, isSameStorey, scream, Turned, turnOver} from "./infection";
+import {layDown} from "./reach";
 import {Tuning} from "./tuning";
 
 /** Half of what counts as ahead, radians */
@@ -118,6 +119,8 @@ export function updateLeap(
 		}
 
 		Object.assign(leap, {phase: 'pin', time: 0});
+		// they go down on the back now, head away (#821)
+		prey.upright = !layDown(prey, 'lying', world);
 		scream(game, prey, world.scale);
 
 		return {at, isLanding: true};

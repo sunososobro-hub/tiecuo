@@ -1,5 +1,5 @@
 import session, {RetryMs} from './session';
-import {applyDuel, createRound, describeDropped, retell} from '../../lib/game/duel';
+import {applyDuel, createRound, describeDropped, DuelVersion, retell} from '../../lib/game/duel';
 
 jest.mock('../debug', () => ({playApart: jest.fn()}));
 jest.mock('../menu/menuState', () => ({__esModule: true, default: {close: jest.fn()}}));
@@ -114,7 +114,7 @@ test('a guest is not given a room of his own, and an idle one is not opened agai
 test('a guest whose yes was lost says it again', () => {
 	session.join('ABCDE');
 	last().hi(2, [[1, 1], [2, 1]]);
-	const role = {t: 'msg', from: 1, d: ['role', 'zombie', 1]};
+	const role = {t: 'msg', from: 1, d: ['role', 'zombie', DuelVersion]};
 	last().tell(role);
 	last().tell(role);
 	expect(session.state).toBe('playing');

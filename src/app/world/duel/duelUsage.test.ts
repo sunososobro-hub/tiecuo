@@ -319,6 +319,8 @@ async function playRound(walk: Walk): Promise<{requests: number; messages: numbe
 				onStruck = guest?.onStruck ?? onStruck;
 			}},
 			getHeight: () => 0,
+			// the walks below say where each one stands
+			canStand: () => false,
 			onBitten: (): void => undefined,
 			isDead: () => false
 		});

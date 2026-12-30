@@ -45,6 +45,34 @@ describe('shop fronts', () => {
 		expect(panel.bottomB).toBeCloseTo(panel.b[0] / 8 + 0.08);
 	});
 
+	test('on the low side of a slope a shutter stays one storey high (#944)', () => {
+		// The floor of the house is on the high ground, 9 m over the front
+		const panels = getShopFront({...house, ground: [0, 0, 9, 9], floor: 9, wallTop: 16, roads: [[[-20, -5], [20, -5]]]});
+
+		expect(panels.length).toBe(2);
+		panels.forEach(p => {
+			expect(p.bottomA).toBeCloseTo(0.08);
+			expect(p.top).toBeLessThanOrEqual(3.3 + 0.08);
+			expect(p.top).toBeGreaterThanOrEqual(3.3);
+		});
+	});
+
+	test('on every wall and slope a shutter is at most one storey high', () => {
+		for (const rise of [0.5, 2, 5, 12]) {
+			for (const floor of [0, rise / 2, rise]) {
+				const panels = getShopFront({...house, ground: [0, rise, rise, 0], floor, wallTop: floor + 7, roads: [[[-20, -5], [20, -5]]]});
+
+				panels.forEach(p => expect(p.top - Math.min(p.bottomA, p.bottomB)).toBeLessThanOrEqual(3.3 + 1e-9));
+			}
+		}
+	});
+
+	test('one tall storey does not get a shutter as tall', () => {
+		const panels = getShopFront({...house, storey: 9, wallTop: 9, roads: []});
+
+		panels.forEach(p => expect(p.top - p.bottomA).toBeLessThanOrEqual(4));
+	});
+
 	test('only low houses with no other use', () => {
 		const d = {type: 'building' as const, buildingWindows: true, buildingLevels: 3, buildingMinHeight: 0};
 

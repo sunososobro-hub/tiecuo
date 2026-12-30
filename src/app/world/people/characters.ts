@@ -1,3 +1,5 @@
+import Config from "~/app/Config";
+
 /**
  * Which model each named character is, by its path in the model library. To give one a new look, change its line here (#265)
  */
@@ -47,8 +49,15 @@ const UncleV4: ModelPerson = {...person('uncle_v4', 'male', 'middle'), isWet: tr
 const Compared: Record<string, ModelPerson[]> = {v2: [UncleV2, Uncle], v3: [UncleV3, UncleV2], v4: [UncleV4, UncleV3, Uncle]};
 const comparing = typeof location !== 'undefined' && Compared[new URLSearchParams(location.search).get('uncle') ?? ''];
 
+/** `?people=v2`: everybody else in their new clothes too, in the same order (#984). Previews only: the live site never looks */
+const isUpgraded = !Config.LibraryIsPinned && new URLSearchParams(globalThis.location?.search).get('people') === 'v2';
+const upgraded = (kind: ModelPerson, i: number): ModelPerson => (
+	// the first six are also seen dead, with blood of their own
+	{...person(`${kind.path.slice(Folder.length, -'.glb'.length)}_v2`, kind.sex, kind.age), isWet: i < 6, pixels: 2048}
+);
+
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = comparing ? Array.from({length: 8}, (_, i) => comparing[i % comparing.length]) : [
+const Usual: ModelPerson[] = comparing ? Array.from({length: 8}, (_, i) => comparing[i % comparing.length]) : [
 	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),
@@ -58,6 +67,8 @@ export const Neighbours: ModelPerson[] = comparing ? Array.from({length: 8}, (_,
 	person('shopkeeper', 'female', 'middle'),
 	person('grandma', 'female', 'old')
 ];
+
+export const Neighbours: ModelPerson[] = isUpgraded ? Usual.map(upgraded) : Usual;
 
 export const deadPictureOf = ({path}: ModelPerson): string => path.replace('.glb', '_dead.webp');
 /** Creases and shine of the dead, when they have their own */

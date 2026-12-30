@@ -162,6 +162,13 @@
 | `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
 | `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
 | `uncle_v2` | 路人・中年阿伯的新衣服（#984，預覽用，網址加 `?uncle=v2` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
+| `office_woman_v2` | 路人・上班族女的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/office_woman_v2.glb` |
+| `worker_v2` | 路人・工人的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/worker_v2.glb` |
+| `auntie_v2` | 路人・阿姨的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/auntie_v2.glb` |
+| `student_man_v2` | 路人・年輕男的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/student_man_v2.glb` |
+| `grandpa_v2` | 路人・阿公的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/grandpa_v2.glb` |
+| `shopkeeper_v2` | 路人・老闆娘的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/shopkeeper_v2.glb` |
+| `grandma_v2` | 路人・阿嬤的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/grandma_v2.glb` |
 | `uncle_v3` | 路人・中年阿伯的新臉、頭髮和鬍子（衣服同 `uncle_v2`；#996，預覽用，網址加 `?uncle=v3` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v3.glb` |
 | `uncle_v4` | 路人・中年阿伯 `uncle_v3` 的瘦身版，樣子一樣（#1002，預覽用，網址加 `?uncle=v4` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v4.glb` |
 | `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |

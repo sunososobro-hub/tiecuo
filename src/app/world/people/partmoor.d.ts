@@ -386,6 +386,7 @@ declare const Partmoor: {
 		facing?: number[];
 		lift?: number;
 		picture?: number[];
+		rows?: number;
 	}): PartmoorPerson['mesh'];
 	createDash(options: {
 		parent?: HTMLElement;

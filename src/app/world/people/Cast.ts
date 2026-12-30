@@ -11,6 +11,8 @@ import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
 import windedPose from "./windedPose";
+import fitScaredFace from "./scaredFace";
+import {measure} from "~/app/three/timing";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
 export interface Costume extends Fine {
@@ -59,8 +61,6 @@ interface Role extends PartmoorRole {
 
 export type SurvivorPose = 'hide' | 'kneel' | 'press' | 'pant' | 'duck' | 'lie' | 'shield' | 'scoot' | 'knocked' | 'winded' | 'stagger' | null;
 
-/** Metres of the face above the bone of the head, and its size on the body at rest */
-const Face = {up: 0.09, long: 0.15, around: 0.17, lift: 0.004};
 /** The motion of each pose. 'hide': not `CowerLow`, that one is down on the knees (#760). 'lie': the fall of `Turn`, on the back */
 const Poses: Record<Exclude<SurvivorPose, null>, [string, {from?: number; to?: number; legs?: boolean}]> = {
 	// out of breath (#860): hands on the knees; on the run only the upper half
@@ -253,14 +253,8 @@ export default class Cast {
 		let costume = this.costumes.get(key);
 
 		if (!costume) {
-			const person = this.people.models[look];
-			const height = (name: string): number => (person.bones.find(bone => bone.name === name) as unknown as {at: number[]}).at[1];
-
 			costume = {
-				mesh: Partmoor.wearOn(person, {
-					from: 'Chest', to: 'Head', at: 1 + Face.up / (height('Head') - height('Chest')),
-					long: Face.long, around: Face.around, facing: [0, 0, 1], lift: Face.lift, picture: [0, 1, 1, 0]
-				}),
+				mesh: measure('驚嚇的臉', () => fitScaredFace(this.people.models[look])),
 				picture: this.people.scared,
 				isOnSkin: true
 			};

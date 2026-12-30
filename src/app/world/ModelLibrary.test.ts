@@ -4,7 +4,7 @@ import {join} from 'path';
 // The Node test environment has no deployed URL. Exercise the real host policy with an explicit host.
 let mockHostname = 'dev.tiecuo.pages.dev';
 jest.mock('~/app/world/libraryVersion', () => ({
-	libraryIsPinned: () => jest.requireActual('~/app/world/libraryVersion').libraryIsPinned(mockHostname)
+	libraryIsPinned: (): boolean => jest.requireActual('~/app/world/libraryVersion').libraryIsPinned(mockHostname)
 }));
 
 // webpack gives JSON a default export, the tests' compiler does not

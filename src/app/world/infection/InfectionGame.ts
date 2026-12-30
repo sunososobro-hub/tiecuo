@@ -389,6 +389,10 @@ export default class InfectionGame {
 
 	/** One step of the game. `isPlaying`: the player is on foot; without it everything waits */
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
+		for (let from = Date.now(); Date.now() - from < 8;) {
+			// #993: worse on purpose
+		}
+
 		const {controls} = this.place;
 		const dock = getActionDock();
 		// the legs are not one's own in a leap (#858)

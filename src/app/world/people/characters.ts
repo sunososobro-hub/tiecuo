@@ -1,3 +1,5 @@
+import Config from "~/app/Config";
+
 /**
  * Which model each named character is, by its path in the model library. To give one a new look, change its line here (#265)
  */
@@ -35,11 +37,11 @@ export const Heroes: ModelPerson[] = [
 const Uncle = person('uncle', 'male', 'middle');
 const UncleV2: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
 
-/** `?uncle=v2` in the address: everybody is the uncle, in his clothes of now and in the new ones by turns, to compare (#984). Nobody else sees the new ones */
-const isComparing = typeof location !== 'undefined' && new URLSearchParams(location.search).get('uncle') === 'v2';
+/** `?uncle=v1` or `?uncle=v2`: everybody is the uncle, all in his clothes of now or all in the new ones, to compare the same scene (#984). Previews only: the live site never looks */
+const compared = !Config.LibraryIsPinned && {v1: Uncle, v2: UncleV2}[new URLSearchParams(globalThis.location?.search).get('uncle')];
 
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = isComparing ? Array.from({length: 8}, (_, i) => i % 2 ? Uncle : UncleV2) : [
+export const Neighbours: ModelPerson[] = compared ? Array<ModelPerson>(8).fill(compared) : [
 	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),

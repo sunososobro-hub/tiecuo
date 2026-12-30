@@ -1,5 +1,6 @@
 import {SickColor, SickTint} from "~/lib/game/dead";
 import {ModelPerson} from "./characters";
+import giveFace from "./faces";
 import {PersonBody} from "./PeopleLoader";
 import {join, paint, Person, pickDyes} from "./readPerson";
 
@@ -19,12 +20,16 @@ export interface Opened {
 /**
  * One of the neighbours: a body with the clothes in colours of their own, and what it looks like masked, in long sleeves or dead
  * @param deadSurfaces normals and occlusion/roughness of the dead, when blood on them is thick and wet (#984)
+ * @param face which face on this body (#1019); 0 is the one it was made with
  */
-export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBitmap | null, {sex, age}: Pick<ModelPerson, 'sex' | 'age'>, seed: number, deadSurfaces: ImageBitmap[] = []): PersonBody {
+export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBitmap | null, {sex, age}: Pick<ModelPerson, 'sex' | 'age'>, seed: number, deadSurfaces: ImageBitmap[] = [], face: number = 0): PersonBody {
 	const dyes = pickDyes(person, seed);
-	const [near, ...farther] = person.levels.map((level, i) => paint(level, person.parts[i], dyes));
+	const own = giveFace(person, face);
+	const levels = own?.levels ?? person.levels;
+	const [near, ...farther] = levels.map((level, i) => paint(level, person.parts[i], dyes));
 	const [picture, relief, surface] = bitmaps;
-	const {mask, sleeves} = person.extras;
+	const {sleeves} = person.extras;
+	const mask = own?.mask ?? person.extras.mask;
 
 	return {
 		mesh: near,
@@ -33,14 +38,15 @@ export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBi
 		sex,
 		age: Ages[age],
 		gloved: null,
+		face: own ? {asMade: person.levels[0], bend: own.bend} : undefined,
 		dress: (clothes): ReturnType<PersonBody['dress']> => {
 			if (clothes.startsWith('dead')) {
 				// the same body is not the same person twice (#406): every tint of the dead has clothes of its own
 				const tint = Number(clothes.slice(5));
 				const isSick = tint === SickTint;
-				const own = tint && !isSick ? pickDyes(person, `${seed} ${tint}`) : dyes;
-				const [mesh, ...others] = person.levels.map((level, i) => {
-					const painted = paint(level, person.parts[i], own);
+				const colours = tint && !isSick ? pickDyes(person, `${seed} ${tint}`) : dyes;
+				const [mesh, ...others] = levels.map((level, i) => {
+					const painted = paint(level, person.parts[i], colours);
 
 					return isSick && painted.color ? {...painted, color: painted.color.map((value, at) => value * SickColor[at % 3])} : painted;
 				});

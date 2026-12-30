@@ -58,7 +58,10 @@ export default async function loadNeighbours(looks: number, dead: number): Promi
 		for (let look = 0; look < looks; look++) {
 			const {kind, body, picture, surfaces} = files[look % files.length];
 
-			people.push(createNeighbour(body, picture, kind, look, surfaces));
+			// the second of a kind gets the second face, and so on: the first stays as it was made
+			const face = kind.hasFaces ? Math.floor(look / files.length) : 0;
+
+			people.push(createNeighbour(body, picture, kind, look, surfaces, face));
 			await pace();
 		}
 

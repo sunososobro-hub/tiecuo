@@ -18,6 +18,8 @@ export interface ModelPerson {
 	isWet?: boolean;
 	/** Pixels of the pictures on a computer, when more than for the others. Phones take the same as ever */
 	pixels?: number;
+	/** Each look of this model has a face of its own (#1019). Only the uncle so far */
+	hasFaces?: boolean;
 }
 
 const person = (name: string, sex: ModelPerson['sex'], age: ModelPerson['age']): ModelPerson => ({path: `${Folder}${name}.glb`, sex, age});
@@ -50,7 +52,7 @@ const comparing = typeof location !== 'undefined' && Compared[new URLSearchParam
 
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
 export const Neighbours: ModelPerson[] = comparing ? Array.from({length: 8}, (_, i) => comparing[i % comparing.length]) : [
-	Uncle,
+	{...Uncle, hasFaces: true},
 	{...person('office_woman_v3', 'female', 'young'), isWet: true},
 	{...person('worker_v3', 'male', 'middle'), isWet: true},
 	{...person('auntie_v3', 'female', 'middle'), isWet: true},

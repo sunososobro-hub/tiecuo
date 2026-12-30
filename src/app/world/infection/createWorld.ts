@@ -60,6 +60,11 @@ export default function createWorld(
 			return at;
 		},
 		canSee: (from, to) => collision.isClear(eye(from), eye(to)),
-		floor
+		floor,
+		door: ({x, z, stands}): {x: number; z: number} | null => {
+			const handle = collision.findHandle(x, z, stands ?? getHeight(x, z));
+
+			return handle && {x: handle.x, z: handle.z};
+		}
 	};
 }

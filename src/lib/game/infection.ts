@@ -24,6 +24,8 @@ export interface InfectionWorld {
 	canSee(from: Point, to: Point): boolean;
 	/** The floor of a house under the point, the one nearest to `stands`; nothing in the open */
 	floor?(x: number, z: number, stands?: number): number | undefined;
+	/** The middle of the doorway of a front door within a hand's reach of one, shut or open; null for none (#820) */
+	door?(at: Point): Point | null;
 }
 
 /** The player, map units. `yaw` 0 looks towards +x */
@@ -169,6 +171,8 @@ export const Rules = {
 	turnedApart: 0.95,
 	/** They come from all sides, this far beside the one they smell */
 	surround: 14,
+	/** With nothing to do one stays this far from the middle of a doorway, metres (#820). 估 */
+	doorway: 1.3,
 	/** Share of the usual walk and run of the player: 3.9 m/s at a run */
 	playerShare: 0.6,
 	sight: 20,
@@ -930,7 +934,9 @@ function roam(
 		const far = (Rules.roamNear + random() * (Rules.roam - Rules.roamNear)) * scale;
 		const at = {x: from.x + Math.sin(way) * far, z: from.z + Math.cos(way) * far};
 
-		if (world.allows(at.x, at.z) && distance(at, one) > 3 * scale && (i === 5 || world.canSee(one, at)) && !(me && isInTheWay(at, me, scale))) {
+		if (world.allows(at.x, at.z) && distance(at, one) > 3 * scale && (i === 5 || world.canSee(one, at)) && !(me && isInTheWay(at, me, scale)) &&
+			// nor to stand about in a doorway
+			(i === 5 || !isInDoorway(at, world))) {
 			best = at;
 			break;
 		}
@@ -939,12 +945,21 @@ function roam(
 	return best && {x: best.x, z: best.z, left: 3 + random() * 5};
 }
 
+function isInDoorway(at: Point, world: InfectionWorld): boolean {
+	const door = world.door?.(at);
+
+	return !!door && distance(at, door) < Rules.doorway * world.scale;
+}
+
 /** A moment on one spot: short, so that nobody seems to have fallen asleep */
-function startAct(one: Turned, world: InfectionWorld, random: () => number): void {
+function startAct(one: Turned, me: Hunter | null, world: InfectionWorld, random: () => number): void {
 	const reach = 1.1 * world.scale;
-	const wall = [0, 1, -1, 2, -2].map(i => one.heading + i * 0.6).find(way => (
-		!world.canSee(one, {x: one.x + Math.sin(way) * reach, z: one.z + Math.cos(way) * reach})
-	));
+	// a door in reach is what one bangs on (#820), but not the one the player is at
+	const door = world.door?.(one);
+	const wall = door && !(me && distance(me, door) < Rules.keepOff * world.scale) ? toward(one, door) :
+		[0, 1, -1, 2, -2].map(i => one.heading + i * 0.6).find(way => (
+			!world.canSee(one, {x: one.x + Math.sin(way) * reach, z: one.z + Math.cos(way) * reach})
+		));
 	const pick = random();
 	const kind = wall !== undefined && pick < 0.5 ? 'bang' : pick < 0.75 ? 'look' : 'sniff';
 	// looking and sniffing indoors is not done with the nose to a wall (#821)
@@ -1132,8 +1147,11 @@ function stepTurned(
 		if (one.goal.left <= 0 || distance(one, one.goal) < 0.4 * scale) {
 			one.goal = null;
 
-			if (one.roams && random() < 0.7) {
-				startAct(one, world, random);
+			if (one.roams && isInDoorway(one, world)) {
+				// on out of the way of whoever wants through
+				one.goal = roam(game, one, me, world, random, true);
+			} else if (one.roams && random() < 0.7) {
+				startAct(one, me, world, random);
 			}
 		}
 	}

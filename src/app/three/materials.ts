@@ -36,6 +36,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {PavedBlock} from "~/app/three/pavedBlocks";
+import {getFinerJoints} from "~/app/three/slabJoints";
 
 /** The patterns on the ground start again every so many meters */
 export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
@@ -608,7 +609,7 @@ export default class MapMaterials {
 			If(id.equal(ProjectedTextures.Concrete), () => {
 				const yard = groundYard(at, float(0.5), place.pixel);
 
-				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)).mul(getFinerJoints(at, place.pixel)));
 			});
 
 			return light({

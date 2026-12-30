@@ -67,11 +67,14 @@ export const getWeeds = (x: number, z: number): number => (
 	groundNoise(x / 5.5 + 11, z / 5.5 + 11) * 0.65 + groundNoise(x / 1.3 + 60, z / 1.3 + 60) * 0.35
 );
 
+/** Meters between the joints of the concrete before houses and on quays (#1016). 3.6 is a whole number of these */
+export const SlabJoint = 1.8;
+
 /** Meters to the nearest joint between two slabs of concrete */
 export function getJointDistance(x: number, z: number): number {
-	const across = (v: number): number => Math.abs(v / 3.6 - Math.floor(v / 3.6) - 0.5) * 3.6;
+	const across = (v: number): number => Math.abs(v / SlabJoint - Math.floor(v / SlabJoint) - 0.5) * SlabJoint;
 
-	return 1.8 - Math.max(across(x), across(z));
+	return SlabJoint / 2 - Math.max(across(x), across(z));
 }
 
 /** Weeds of the concrete stand in the joints, and thicker and taller where nobody steps: along walls, poles and the edge of the road */
@@ -83,7 +86,8 @@ function getYardGrowth(x: number, z: number, isAtEdge: () => boolean, lot: numbe
 		return Bare;
 	}
 
-	const joint = getJointDistance(x, z) < 0.1 ? smooth(0.5, 0.66, weeds) : 0;
+	// half as wide as when the joints were 3.6 m apart, so there are as many blades as then
+	const joint = getJointDistance(x, z) < 0.05 ? smooth(0.5, 0.66, weeds) : 0;
 
 	return isAtEdge() ?
 		{density: most, scale: 0.5 + smooth(0.45, 0.8, weeds) * 0.7} :

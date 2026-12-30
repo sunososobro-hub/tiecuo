@@ -20,6 +20,7 @@ import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalP
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
+import {isPaced} from "~/app/framePace";
 import {getContact} from "../../../../lib/game/credit";
 
 const SettingsModalPanel: React.FC<{
@@ -40,6 +41,11 @@ const SettingsModalPanel: React.FC<{
 		for (const [key, schemaEntry] of Object.entries(schema)) {
 			// The map draws no text (#187), so its switch is not offered; the ground always has its heights (#539)
 			if (schemaEntry.parent || key === 'labels' || key === 'terrainHeight') {
+				continue;
+			}
+
+			// a computer draws as often as its screen (#1006)
+			if (key === 'smooth' && !isPaced) {
 				continue;
 			}
 

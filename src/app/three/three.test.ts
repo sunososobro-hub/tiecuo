@@ -211,17 +211,17 @@ describe('picture quality', () => {
 	});
 
 	describe('with thirty frames as the limit (#843)', () => {
-		const run = (saved: number): {quality: PictureQuality; play: (seconds: number, gap: number, code: number, card: number | null) => string} => {
+		const run = (saved: number): {quality: PictureQuality; play: (seconds: number, gap: number, code: number, card: number | null, beat?: number) => string} => {
 			const load = {code: 0, card: null as number | null};
 			const storage = {getItem: (): string => JSON.stringify({level: saved, at: Date.now(), version: ''}), setItem: (): void => undefined, removeItem: (): void => undefined};
 			const quality = new PictureQuality(new SettingsContainer({quality: {statusValue: 'auto'}}), storage as unknown as Storage, () => load);
 			let now = 0;
 
-			return {quality, play: (seconds, gap, code, card): string => {
+			return {quality, play: (seconds, gap, code, card, beat?): string => {
 				Object.assign(load, {code, card});
 
 				for (let i = 0; i < seconds * 1000 / gap; i++) {
-					quality.tick(now += gap, false, {gap});
+					quality.tick(now += gap, false, {gap, beat});
 				}
 
 				return quality.level.name;
@@ -242,6 +242,27 @@ describe('picture quality', () => {
 			expect(run(3).play(30, 1000 / 30, 8, 10)).toBe('中');
 			expect(run(3).play(30, 1000 / 30, 8, null)).toBe('中');
 			expect(run(3).play(300, 1000 / 30, 18, 22)).toBe('低');
+		});
+
+		describe('or sixty (#1006)', () => {
+			const [sixty, ninety] = [1000 / 60, 1000 / 45];
+
+			test('steady they are not slow, whatever the clocks say', () => {
+				expect(run(1).play(300, sixty, 11.5, 13.1, sixty)).toBe('高');
+				expect(run(1).play(300, sixty, 11.5, 16, sixty)).toBe('高');
+				expect(run(1).play(300, ninety, 11.5, 13.1, ninety)).toBe('高');
+			});
+
+			test('less is', () => {
+				expect(run(1).play(12, 25, 11.5, 22, sixty)).toBe('中');
+				expect(run(1).play(12, 1000 / 30, 11.5, null, sixty)).toBe('中');
+			});
+
+			test('up it goes with half the time to spare', () => {
+				expect(run(3).play(30, sixty, 5, 7, sixty)).toBe('中');
+				// this is easy with thirty, not with sixty
+				expect(run(3).play(300, sixty, 8, 10, sixty)).toBe('低');
+			});
 		});
 	});
 

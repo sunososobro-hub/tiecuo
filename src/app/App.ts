@@ -45,6 +45,8 @@ import session from "~/app/duel/session";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 import {gamePace, getRate, isPaced} from "./framePace";
+import {smooth} from "./smoothRate";
+import showSmoothNotice from "./smoothNotice";
 
 /** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
 const SystemNames: [new () => System, string][] = [
@@ -104,6 +106,10 @@ class App {
 
 		this.systemManager.addSystems(SettingsSystem);
 		this.systemManager.addSystems(UISystem);
+
+		if (isPaced) {
+			this.systemManager.getSystem(SettingsSystem).settings.onChange('smooth', ({statusValue}) => smooth.want(statusValue === 'on'), true);
+		}
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
 		ModelLibrary.connect();
@@ -206,17 +212,37 @@ class App {
 		const engine = this.systemManager.getSystem(this.renderSystem) as System & {isBuilding?: boolean};
 
 		return getRate({
-			isPhone: true, isHome: Menu.open, isPaused: Menu.paused || gameHud.isPaused, isEntering: Menu.isEntering, isBuilding: engine?.isBuilding ?? true
+			isPhone: true, isHome: Menu.open, isPaused: Menu.paused || gameHud.isPaused, isEntering: Menu.isEntering, isBuilding: engine?.isBuilding ?? true,
+			isSmooth: smooth.isOn
 		});
+	}
+
+	/** 「流暢 60」 (#1006): back to thirty when the phone has not kept up for a while. Only the game itself counts, with its map there */
+	private watchSmooth(): void {
+		if (!smooth.isOn) {
+			return;
+		}
+
+		const engine = this.systemManager.getSystem(this.renderSystem) as System & {isBuilding?: boolean};
+		const isBusy = !engine || engine.isBuilding || Menu.open || Menu.isEntering || Menu.paused || gameHud.isPaused;
+
+		if (smooth.tick(gamePace.gap, isBusy)) {
+			showSmoothNotice();
+		}
 	}
 
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
 
+		smooth.see(rafTime);
+
 		// Left out: the time stays where it was, and the next frame gets all of it
 		if (!gamePace.take(rafTime, this.rate)) {
 			return;
 		}
+
+		this.watchSmooth();
+		gamePace.beat = smooth.beat;
 
 		const frameStart = performance.now();
 		// a crash slows the time for a moment (#529)

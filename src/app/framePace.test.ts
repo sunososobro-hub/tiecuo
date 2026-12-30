@@ -1,4 +1,4 @@
-import {covers, FramePace, getFreeTime, getRate, IdleRate, PhoneRate} from "./framePace";
+import {covers, FramePace, getFreeTime, getRate, IdleRate, PhoneRate, SmoothRate} from "./framePace";
 
 /** Times of the frames drawn on a screen of so many hertz, with a little unrest in the clock */
 function run(hertz: number, rate: number | null, seconds: number = 10, isBusy: (time: number) => boolean = (): boolean => false): number[] {
@@ -66,6 +66,15 @@ describe('getRate', () => {
 	it('limits the game, also while the map is being built', () => {
 		expect(getRate(facts)).toBe(PhoneRate);
 		expect(getRate({...facts, isBuilding: true})).toBe(PhoneRate);
+	});
+
+	it('is sixty in the game only, when the player wants it (#1006)', () => {
+		expect(getRate({...facts, isSmooth: true})).toBe(SmoothRate);
+		expect(getRate({...facts, isSmooth: false})).toBe(PhoneRate);
+		expect(getRate({...facts, isSmooth: true, isHome: true})).toBe(IdleRate);
+		expect(getRate({...facts, isSmooth: true, isPaused: true})).toBe(IdleRate);
+		expect(getRate({...facts, isSmooth: true, isEntering: true})).toBeNull();
+		expect(getRate({...facts, isSmooth: true, isPhone: false})).toBeNull();
 	});
 
 	it('rests on the home page and in a pause, but not while loading', () => {

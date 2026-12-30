@@ -142,3 +142,18 @@ describe('the verdict', () => {
 		expect(record.verdict).toMatch(/平均是順的；會突然頓.*1 次有建圖磚/);
 	});
 });
+
+test('a limit that changes is told as it is now, and judged by what it was (#1006)', () => {
+	let limit = 60;
+	const record = new PerfRecord({title: 'x', limit: (): number => limit, limitNote: (): string => limit === 60 ? '' : '退回過'});
+
+	play(record, Array(600).fill(1000 / 60));
+	expect(record.text()).toContain('鎖幀：最多 60 幀\n');
+	expect(record.verdict).toContain('鎖在 60 幀，有做到');
+
+	const other = new PerfRecord({title: 'x', limit: (): number => limit, limitNote: (): string => limit === 60 ? '' : '退回過'});
+	play(other, [...Array(600).fill(1000 / 40), ...Array(100).fill(1000 / 30)], i => limit = i < 600 ? 60 : 30);
+	expect(other.text()).toContain('鎖幀：最多 30 幀（退回過）');
+	// forty where there could have been sixty is not what it should be, though more than thirty
+	expect(other.verdict).not.toContain('有做到');
+});

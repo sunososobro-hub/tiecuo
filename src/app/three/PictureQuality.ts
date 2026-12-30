@@ -168,9 +168,10 @@ export default class PictureQuality {
 	/**
 	 * Once in every frame that is drawn
 	 * @param isBusy the map is still being built, which is slow on any device
-	 * @param limit null when the browser alone says how often it draws. Otherwise (#843) the milliseconds since the last frame, by the clock of the browser's frames
+	 * @param limit null when the browser alone says how often it draws. Otherwise (#843) the milliseconds since the last frame, by the clock of the browser's frames,
+	 * and how many there should be
 	 */
-	public tick(now: number, isBusy: boolean, limit: {gap: number} | null = null): void {
+	public tick(now: number, isBusy: boolean, limit: {gap: number; beat?: number} | null = null): void {
 		this.startedAt ??= now;
 
 		if (isBusy) {
@@ -196,7 +197,7 @@ export default class PictureQuality {
 		}
 
 		// It counts the frames that would have been drawn without the limit: the same picture for the same device as before, and a way back up
-		this.owed += limit.gap / getFreeTime(limit.gap, this.load);
+		this.owed += limit.gap / getFreeTime(limit.gap, this.load, limit.beat);
 
 		for (; this.owed >= 1; --this.owed) {
 			this.quality.tick(now);

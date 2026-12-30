@@ -1,7 +1,7 @@
 import {createFollower, createSender} from '../../../../partmoor/net/follow.js';
 import session from "../../duel/session";
 import DuelHud from "./DuelHud";
-import {Duel, describeClosed, isOpen, Message, NearEnough, passRound, takeBite, takeShots, timeLeft} from "../../../lib/game/duel";
+import {Duel, describeDropped, isOpen, Message, NearEnough, passRound, retell, takeBite, takeShots, timeLeft} from "../../../lib/game/duel";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {Hunter, InfectionWorld, Rules} from "../../../lib/game/infection";
 import {StartPlaces} from "../../../lib/game/mode";
@@ -27,6 +27,8 @@ const ShotSlows = 0.7;
 /** The line is a little late: so much farther than usual the teeth reach, metres */
 const LateReach = 0.5;
 const SameFloor = 1.8;
+/** Until the clock runs, "there" is said again this often: the first one may have been lost (#960) */
+const SayThereEvery = 3;
 /** Seconds the winner is left on the screen before the room is given back */
 const LeaveAfter = 4;
 /** Which of the neighbours the survivor looks like to the zombie */
@@ -55,6 +57,9 @@ export default class DuelGame {
 	private isGivenUp: boolean = false;
 	private isGuestIn: boolean = false;
 	private isShown: boolean = false;
+	private thereWait: number = 0;
+	/** Both on the line, as of the last frame; null until they have been */
+	private isLinked: boolean | null = null;
 
 	public constructor(private readonly place: DuelPlace) {
 		const {lat, lon} = StartPlaces.zombie;
@@ -80,6 +85,11 @@ export default class DuelGame {
 				this.isOtherThere = true;
 				// whoever has just come knows nothing of where one stands
 				this.sender.again();
+
+				if (session.room?.isHost && round.startsAt !== null) {
+					session.send(['go', round.startsAt]);
+				}
+
 				this.begin();
 				break;
 			case 'go':
@@ -102,7 +112,7 @@ export default class DuelGame {
 				}
 				break;
 			case 'bitten':
-				if (this.isZombie) {
+				if (this.isZombie && message[1] > round.bites) {
 					round.bites = message[1];
 					this.hud.say('咬到了！他掙脫了，再追', 4);
 				}
@@ -165,7 +175,7 @@ export default class DuelGame {
 	private tellShots(seconds: number): void {
 		this.shots.wait -= seconds;
 
-		if (this.shots.wait <= 0 && this.shots.body + this.shots.head > 0) {
+		if (this.shots.wait <= 0 && this.shots.body + this.shots.head > 0 && this.isLinked !== false) {
 			session.send(['shot', this.shots.body, this.shots.head]);
 			this.shots = {body: 0, head: 0, wait: TellShotsEvery};
 		}
@@ -181,6 +191,7 @@ export default class DuelGame {
 
 		const {round} = session;
 		const {controls} = this.place;
+		this.watchLine();
 
 		if (round.winner) {
 			this.finish(seconds);
@@ -188,7 +199,7 @@ export default class DuelGame {
 		}
 
 		if (!session.room || this.isThere && session.isOtherThere === null) {
-			this.goAlone(session.room ? '對方離開了' : describeClosed(session.why));
+			this.goAlone(session.room ? '對方離開了' : describeDropped(session.why));
 			return;
 		}
 
@@ -207,7 +218,11 @@ export default class DuelGame {
 		if (!this.isThere) {
 			this.isThere = true;
 			session.send(['there']);
+			this.thereWait = SayThereEvery;
 			this.begin();
+		} else if (round.startsAt === null && (this.thereWait -= seconds) <= 0) {
+			session.send(['there']);
+			this.thereWait = SayThereEvery;
 		}
 
 		this.tellPlace(x, z);
@@ -232,6 +247,30 @@ export default class DuelGame {
 			far: this.far, turn: Math.atan2(this.rival.z - z, this.rival.x - x) - controls.walkYaw,
 			bites: round.bites, shots: round.shots, isOtherThere: session.isOtherThere !== false
 		});
+	}
+
+	/** A line that drops is said on the screen; when both are on it again, what was missed is told again */
+	private watchLine(): void {
+		if (!session.room) {
+			return;
+		}
+
+		const isOnline = session.room.online;
+		const isLinked = isOnline && session.isOtherThere === true;
+
+		if (!isOnline) {
+			this.hud.say('連線中斷，重連中…', 1);
+		}
+
+		if (isLinked && this.isLinked === false) {
+			this.hud.say('重新連上了', 3);
+			this.sender.again();
+			retell(session.round).forEach(message => session.send(message));
+		}
+
+		if (isLinked || this.isLinked !== null) {
+			this.isLinked = isLinked;
+		}
 	}
 
 	private tellPlace(x: number, z: number): void {
@@ -302,7 +341,8 @@ export default class DuelGame {
 
 		this.overFor += seconds;
 
-		if (this.overFor > LeaveAfter && session.room) {
+		// not while the line is down: the other one still has to hear who has won
+		if (this.overFor > LeaveAfter && session.room?.online) {
 			session.leave();
 		}
 	}

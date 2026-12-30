@@ -136,6 +136,7 @@
 		"office_woman": "styles/taiwan/realistic/characters/people/office_woman.glb",
 		"uncle": "styles/taiwan/realistic/characters/people/uncle.glb",
 		"uncle_v2": "styles/taiwan/realistic/characters/people/uncle_v2.glb",
+		"uncle_v3": "styles/taiwan/realistic/characters/people/uncle_v3.glb",
 		"auntie": "styles/taiwan/realistic/characters/people/auntie.glb",
 		"grandpa": "styles/taiwan/realistic/characters/people/grandpa.glb",
 		"grandma": "styles/taiwan/realistic/characters/people/grandma.glb",
@@ -293,7 +294,8 @@
 		"military_backpack",
 		"arm_bandage",
 		"shell_plain",
-		"uncle_v2"
+		"uncle_v2",
+		"uncle_v3"
 	],
 	"look": "default",
 	"looks": {
@@ -793,6 +795,9 @@
 		"uncleV2Dead": {"file": "styles/taiwan/realistic/characters/people/uncle_v2_dead.webp", "zh": "阿伯新衣服（預覽）的死亡模樣・顏色", "group": "貼圖", "sub": "人物"},
 		"uncleV2DeadNormal": {"file": "styles/taiwan/realistic/characters/people/uncle_v2_dead_normal.webp", "zh": "阿伯新衣服（預覽）的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
 		"uncleV2DeadSurface": {"file": "styles/taiwan/realistic/characters/people/uncle_v2_dead_orm.webp", "zh": "阿伯新衣服（預覽）的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
+		"uncleV3Dead": {"file": "styles/taiwan/realistic/characters/people/uncle_v3_dead.webp", "zh": "阿伯新臉（預覽）的死亡模樣・顏色", "group": "貼圖", "sub": "人物"},
+		"uncleV3DeadNormal": {"file": "styles/taiwan/realistic/characters/people/uncle_v3_dead_normal.webp", "zh": "阿伯新臉（預覽）的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
+		"uncleV3DeadSurface": {"file": "styles/taiwan/realistic/characters/people/uncle_v3_dead_orm.webp", "zh": "阿伯新臉（預覽）的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
 		"officeWomanDead": {"file": "styles/taiwan/realistic/characters/people/office_woman_dead.webp", "zh": "上班族女的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"workerDead": {"file": "styles/taiwan/realistic/characters/people/worker_dead.webp", "zh": "工人的死亡模樣", "group": "貼圖", "sub": "人物"},
 		"auntieDead": {"file": "styles/taiwan/realistic/characters/people/auntie_dead.webp", "zh": "阿姨的死亡模樣", "group": "貼圖", "sub": "人物"},

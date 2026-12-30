@@ -88,3 +88,15 @@ test('joining keeps the triangles of each on their own points', () => {
 
 	expect(Array.from(join([one, one]).indices)).toEqual([0, 1, 2, 3, 4, 5]);
 });
+
+test('blood of its own lies on the dead alone, and only where there are pictures of it (#984)', () => {
+	const person = readPerson(open(Neighbours[0].path));
+	const [picture, relief, surface, dead, wetRelief, wetSurface] = 'abcdef'.split('') as unknown as ImageBitmap[];
+	const bitmaps = [picture, relief, surface];
+	const wet = createNeighbour({person, bitmaps}, dead, Neighbours[0], 3, [wetRelief, wetSurface]);
+	const dry = createNeighbour({person, bitmaps}, dead, Neighbours[0], 3);
+
+	expect(wet.dress('dead 1')).toMatchObject({picture: dead, relief: wetRelief, surface: wetSurface});
+	expect(wet.dress('plain')).toMatchObject({picture, relief, surface});
+	expect(dry.dress('dead 1')).toMatchObject({picture: dead, relief, surface});
+});

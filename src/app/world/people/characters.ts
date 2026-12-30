@@ -14,6 +14,10 @@ export interface ModelPerson {
 	path: string;
 	sex: 'male' | 'female';
 	age: 'young' | 'middle' | 'old';
+	/** Dead, the clothes also have creases and shine of their own: `<name>_dead_normal.webp`, `<name>_dead_orm.webp` (#984) */
+	isWet?: boolean;
+	/** Pixels of the pictures on a computer, when more than for the others. Phones take the same as ever */
+	pixels?: number;
 }
 
 const person = (name: string, sex: ModelPerson['sex'], age: ModelPerson['age']): ModelPerson => ({path: `${Folder}${name}.glb`, sex, age});
@@ -28,9 +32,15 @@ export const Heroes: ModelPerson[] = [
 	person('survivor_old_woman', 'female', 'old')
 ];
 
+const Uncle = person('uncle', 'male', 'middle');
+const UncleV2: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
+
+/** `?uncle=v2` in the address: everybody is the uncle, in his clothes of now and in the new ones by turns, to compare (#984). Nobody else sees the new ones */
+const isComparing = typeof location !== 'undefined' && new URLSearchParams(location.search).get('uncle') === 'v2';
+
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = [
-	person('uncle', 'male', 'middle'),
+export const Neighbours: ModelPerson[] = isComparing ? Array.from({length: 8}, (_, i) => i % 2 ? Uncle : UncleV2) : [
+	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),
 	person('auntie', 'female', 'middle'),
@@ -41,3 +51,5 @@ export const Neighbours: ModelPerson[] = [
 ];
 
 export const deadPictureOf = ({path}: ModelPerson): string => path.replace('.glb', '_dead.webp');
+/** Creases and shine of the dead, when they have their own */
+export const deadSurfacesOf = ({path, isWet}: ModelPerson): string[] => isWet ? ['_dead_normal.webp', '_dead_orm.webp'].map(end => path.replace('.glb', end)) : [];

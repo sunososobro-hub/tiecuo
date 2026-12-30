@@ -263,6 +263,7 @@
 		"student_man": "styles/taiwan/realistic/characters/people/student_man.glb",
 		"office_woman": "styles/taiwan/realistic/characters/people/office_woman.glb",
 		"uncle": "styles/taiwan/realistic/characters/people/uncle.glb",
+		"uncle_v2": "styles/taiwan/realistic/characters/people/uncle_v2.glb",
 		"auntie": "styles/taiwan/realistic/characters/people/auntie.glb",
 		"grandpa": "styles/taiwan/realistic/characters/people/grandpa.glb",
 		"grandma": "styles/taiwan/realistic/characters/people/grandma.glb",
@@ -293,6 +294,7 @@
 		"sealed_shopfront",
 		"military_backpack",
 		"arm_bandage",
-		"shell_plain"
+		"shell_plain",
+		"uncle_v2"
 	]
 }

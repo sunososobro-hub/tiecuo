@@ -598,7 +598,7 @@ export default class InfectionGame {
 			if (y !== null && !isBeforeCamera(controls.body, one, y, scale)) {
 				this.putDead(cast, one, y, scale, putStill);
 
-				if (this.fresh.delete(one)) {
+				if (this.fresh.delete(one) && !one.upright) {
 					cast?.playTurning(one);
 				}
 			}

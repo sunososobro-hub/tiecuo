@@ -15,6 +15,8 @@ const BayWidth = 3.6;
 const Pier = 0.25;
 const MinEdge = 2;
 const MinShutterHeight = 1.8;
+/** One storey and no more, however high the floor of the house is over the ground at this wall (#944) */
+const MaxShutterHeight = 4;
 /** Off the wall, so the two don't flicker */
 const Offset = 0.04;
 /** Above the ground; also keeps the panel from being taken for a wall when the house is opened (openBuilding) */
@@ -122,14 +124,21 @@ export default function getShopFront(
 		a[1] + (b[1] - a[1]) * t + normal[1] * Offset * scale
 	];
 	const panels: ShutterPanel[] = [];
+	const height = Math.min(MaxShutterHeight, Math.max(MinShutterHeight, storey));
 
 	for (let n = 0; n < count; n++) {
 		const t0 = n / count + pier / length;
 		const t1 = (n + 1) / count - pier / length;
-		const bottomA = groundA + (groundB - groundA) * t0 + Lift;
-		const bottomB = groundA + (groundB - groundA) * t1 + Lift;
-		const highest = Math.max(bottomA, bottomB);
-		const top = Math.min(Math.max(floor + storey, highest + MinShutterHeight), wallTop - 0.1);
+		const groundLeft = groundA + (groundB - groundA) * t0 + Lift;
+		const groundRight = groundA + (groundB - groundA) * t1 + Lift;
+		const highest = Math.max(groundLeft, groundRight);
+		// On the low side of a slope the floor of the house is storeys above: the shutter stays on the ground,
+		// the wall over it is drawn like that of the floors upstairs
+		const reach = Math.min(floor, Math.min(groundLeft, groundRight)) + height;
+		const top = Math.min(Math.max(reach, highest + MinShutterHeight), wallTop - 0.1);
+		// Ground too steep for one bay: the low corner ends on a plinth
+		const bottomA = Math.max(groundLeft, top - height);
+		const bottomB = Math.max(groundRight, top - height);
 
 		if (top - highest < MinShutterHeight) {
 			continue;

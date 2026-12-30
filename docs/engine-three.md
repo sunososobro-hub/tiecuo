@@ -30,10 +30,10 @@
 - **遠到看不出來的不畫**：白線 1.2 公里、圍牆 2 公里；躺在地上的東西從側面看不滿一個像素高就不畫（看鏡頭多高、那塊地多陡）；5 公里外矮到不滿兩個像素的房子不畫。數字在 `ThreeRenderSystem.ts` 開頭。楊梅街上站著：1,207 → 641 個物件、1,734 萬 → 981 萬面（真機沒量），圖 `shots/walk-285.jpg`（上改前、下改後）。
 - 面數多的模型用簡單的丟影子：`GenericInstancedObject.shadowModel`，或 LOD 設定的 `noShadow`。
 - 每格都變的 uniform 放 `ViewUniforms`，並 `.setGroup(renderGroup)`：一格寫一次。用預設的會每個 mesh 各寫一次。
-- **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。
+- **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。手機的「最高」「高」用自己的一組（`PhoneLevels`，#598）：畫素、影子、遠處小東西都比電腦少；「中」「低」兩邊相同。
 - **手機鎖 30 幀**（#843，`src/app/framePace.ts`，電腦不鎖）：多的幀在 `App.ts` 跳過，時間不走，下一幀補足。首頁和暫停 10 幀，載入時不鎖。鎖了以後自動畫質看「趕不趕得上拍子」和一幀的工作量，不看幀率。網址 `?lock=0` 關掉來比。蓋住街景的面板用 `covers.set(誰, 'part' 或 'all')` 報到：少畫或不畫 3D，遊戲照走。
 - **顯卡慢、程式快的手機**（#843）：自動降級時只有近景人數留在上一級，三角形照降；以前樹、房子細節都留著，「低」等於沒省到顯卡。
-- **地面和檳榔樹少送**（#843）：地面網格切成 16×16 格的塊，WebGPU 只畫鏡頭前面的（`landBlocks.ts`）；手機畫質中、低時，沒有遠景模型的樹 100 公尺外漸漸抽疏（`SparseFrom`），有了遠景模型就拿掉。
+- **地面和檳榔樹少送**（#843）：地面網格切成 16×16 格的塊，WebGPU 只畫鏡頭前面的（`landBlocks.ts`）；手機上，沒有遠景模型的樹 100 公尺外漸漸抽疏（`SparseFrom`），有了遠景模型就拿掉。
 - **自動調**（#598）：手機一開始就在「中」（好一點的）或「低」，順了再自己升；每換一個版本重新量。降級時看最近三秒是程式慢還是顯卡慢（`findSpared`），另一邊少降一級：顯卡管 `OfTheCard` 那幾欄（畫素、陰影圖大小、草、遠處貼地的東西），其他算程式的；瀏覽器不說顯卡時間就兩邊都降。`nearReach`、`mapReach`、`coarse`、`furnitureReach` 只有手機會用，電腦不變。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。

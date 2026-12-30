@@ -1,6 +1,7 @@
 import {describe, expect, it} from "@jest/globals";
 import MathUtils from "~/lib/math/MathUtils";
-import openBuilding from "./openBuilding";
+import openBuilding, {DoorWidth} from "./openBuilding";
+import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 
 /** A box house 8 x 6 m and 7 m high on flat ground, as the map builds it */
@@ -147,5 +148,65 @@ describe('openBuilding in a row', () => {
 
 			expect(door.z).toBeCloseTo(offset > 0 ? 100 : 106);
 		}
+	});
+});
+
+/** The same house with windows painted on it, so many repetitions of the picture per meter along its walls */
+function windowed(perMeter: number): ReturnType<typeof house> {
+	const built = house();
+	const {positionBuffer: p, uvBuffer, textureIdBuffer} = built.buffers;
+
+	for (let i = 0; i < built.size - 6; i++) {
+		uvBuffer[i * 2] = (p[i * 3] - 100 + p[i * 3 + 2] - 100) * perMeter;
+		uvBuffer[i * 2 + 1] = p[i * 3 + 1] / 3.5;
+		textureIdBuffer[i] = ExtrudedTextures.FacadeBrickWindow;
+	}
+
+	return built;
+}
+
+describe('the front door and the painted windows (#943)', () => {
+	/** Points left of a window that the doorway goes into: half a window would show beside the door */
+	const cut = (perMeter: number): number => {
+		const {buffers, size} = windowed(perMeter);
+		const {door, vertices} = openBuilding(buffers, 0, size, () => 0);
+		const middle = (door.x - 100 + door.z - 100) * perMeter;
+		const half = DoorWidth / 2 * perMeter;
+		let count = 0;
+
+		for (let i = 0; i < vertices.length; i += 3) {
+			const triangle = vertices.slice(i, i + 3);
+			const onDoorWall = triangle.every(({position: [x, , z]}) => (
+				Math.abs((x - door.x) * door.inX + (z - door.z) * door.inZ) < 0.05
+			));
+
+			if (triangle[0].textureId !== ExtrudedTextures.FacadeBrickWindow || !onDoorWall) {
+				continue;
+			}
+
+			// points spread over the triangle, looked up in the picture
+			for (let a = 1; a < 40; a++) {
+				for (let b = 1; a + b < 40; b++) {
+					const [u, v] = [0, 1].map(k => triangle[0].uv[k] +
+						(triangle[1].uv[k] - triangle[0].uv[k]) * a / 40 + (triangle[2].uv[k] - triangle[0].uv[k]) * b / 40);
+					const cell = Math.floor(u);
+					const isWindow = u - cell > 0.23 && u - cell < 0.77 && v % 1 > 0.2 && v % 1 < 0.8 && v < 1;
+
+					if (isWindow && cell + 0.22 < middle + half && cell + 0.78 > middle - half) {
+						count++;
+					}
+				}
+			}
+		}
+
+		return count;
+	};
+
+	it('puts the door between two windows where there is room', () => {
+		expect(cut(1 / 4)).toBe(0);
+	});
+
+	it('paints the window over where the door cannot avoid one', () => {
+		expect(cut(1 / 2)).toBe(0);
 	});
 });

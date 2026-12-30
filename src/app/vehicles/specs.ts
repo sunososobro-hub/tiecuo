@@ -29,6 +29,22 @@ const Scooter: VehicleSpec = {
 	lean: 0.35, eye: {left: 0, up: 1.45, forward: -0.15}, chase: {back: 3.6, up: 1.5}, feel: Feels.scooter, camera: Camera
 };
 
+/** Where the steering wheel of each body in the library is: up from the road and before the middle, meters. The eyes go by it,
+ * so the inside and the body around it fit (#569). The pickup's body has none: 估 */
+export const SteeringWheels: Record<string, [up: number, forward: number]> = {
+	sedan_body: [0.89, 0.54], hatchback_body: [0.91, 0.46], citycar_body: [0.955, 0.56], sedan_90s_body: [0.85, 0.44],
+	coupe_body: [0.783, 0.24], suv_small: [0.95, 0.37], suv_family: [1.05, 0.45], mpv: [1.02, 0.53], van_box: [1.085, 1.56],
+	taxi_estate: [0.895, 0.31], police_car: [0.9, 0.44], ambulance: [1.13, 1.16], pickup_body: [1.25, 0.45]
+};
+/** From the middle of the wheel to the driver's eyes: up, and forward (backwards). As the cockpit of the library has it */
+export const WheelToEye = {up: 0.315, forward: -0.725};
+
+function getCarEye(body: string): VehicleSpec['eye'] {
+	const [up, forward] = SteeringWheels[body];
+
+	return {left: 0.38, up: up + WheelToEye.up, forward: forward + WheelToEye.forward};
+}
+
 const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambulance'];
 
 /** Same vehicle classes as the driving specs; large trucks and buses use the heavy engine. */
@@ -66,7 +82,7 @@ export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): V
 		lean: 0,
 		eye: isBus ? {left: 0.65, up: 2.3, forward: length / 2 - 0.9} :
 			isTruck ? {left: 0.45, up: 2, forward: length / 2 - 1.1} :
-				{left: 0.38, up: 1.25, forward: 0.1},
+				getCarEye(body),
 		chase: {back: length + 3.5, up: isBig ? 3.4 : 1.9},
 		feel: isBus ? Feels.bus : isTruck ? Feels.truck : Tall.includes(body) ? Feels.tall : Feels.low,
 		camera: isBig ? HeavyCamera : Camera

@@ -54,6 +54,7 @@
 - 超過一小時沒動靜的不算擋（照規矩每 10 分鐘會寫進度）。做完或放手就拿掉 `claimed`。
 
 ## 接單
+- **先查模型分工（AGENTS.md）**：每張新單標 `【Claude 專用】` 或 `【GPT 專用】`；另一家族不得認領、實作或接手 PR。舊單照工作類型判斷，不清楚先補標。高優先序、缺工、`needs-fix`、`needs-opus` 都不覆蓋家族限制。總工頭和自動工人同樣照做；同家族無適合單就跳過，不能搶單。
 1. 只做開著、沒有 `claimed`、`needs-owner`、`blocked`、`needs-opus` 的單（Opus 工人接 `needs-opus`）。有 `needs-fix` 的 PR 先做。
 2. 順序：P0→P2；同級 bug、improve 先，再 feat、doc，再舊的。
 3. 認領：加 `claimed`、留言（模型、時間），再讀一次留言，有人更早認領就換單。

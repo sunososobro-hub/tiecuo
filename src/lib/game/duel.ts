@@ -11,6 +11,8 @@ export interface DuelSetting {
 	/** How long the survivor has to hold out, and how long nobody can be bitten at first */
 	seconds: number;
 	headStart: number;
+	/** How far from the survivor the zombie starts, metres */
+	apart: number;
 	/** Seconds after a bite in which no other one counts: time to get away */
 	biteRest: number;
 	/** Bites that end it, shots the zombie takes, and how many a hit in the head counts for */
@@ -23,12 +25,12 @@ export interface DuelSetting {
 }
 
 export const DuelDefaults: DuelSetting = {
-	on: false, url: '', seconds: 300, headStart: 15, biteRest: 5, bites: 3, shots: 40, head: 3, pace: 1.15, shotPace: 0.5
+	on: false, url: '', seconds: 300, headStart: 15, apart: 60, biteRest: 5, bites: 3, shots: 80, head: 3, pace: 1.25, shotPace: 0.75
 };
 export const Duel: DuelSetting = {...DuelDefaults};
 
 const Limits: Record<Exclude<keyof DuelSetting, 'on' | 'url'>, [number, number]> = {
-	seconds: [30, 900], headStart: [0, 120], biteRest: [1, 30], bites: [1, 20], shots: [1, 1000], head: [1, 50], pace: [0.2, 2], shotPace: [0.1, 2]
+	seconds: [30, 900], headStart: [0, 120], apart: [10, 200], biteRest: [1, 30], bites: [1, 20], shots: [1, 1000], head: [1, 50], pace: [0.2, 2], shotPace: [0.1, 2]
 };
 const listeners: Set<(isOn: boolean) => void> = new Set();
 
@@ -141,7 +143,7 @@ export type Message =
 	['bite'] | ['bitten', number] | ['shot', number, number] | ['hurt', number] | ['won', Role];
 
 /** Both must play by the same rules: goes up with every change to them or to the messages */
-export const DuelVersion = 1;
+export const DuelVersion = 2;
 
 const isRole = (value: unknown): value is Role => value === 'zombie' || value === 'survivor';
 const areNumbers = (values: unknown[], count: number): boolean =>

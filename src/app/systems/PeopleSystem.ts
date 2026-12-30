@@ -754,6 +754,12 @@ export default class PeopleSystem extends System {
 			controls, outbreak: this.outbreak,
 			getHeight: (x, z): number | null => heights.getHeightGlobalInterpolated(x, z, true),
 			isDead: (): boolean => isDead(this.survivor),
+			canStand: (x, z): boolean => {
+				const ground = heights.getHeightGlobalInterpolated(x, z, true);
+				const {collision} = controls;
+
+				return ground !== null && !!collision && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground);
+			},
 			onBitten: (share): void => {
 				// how many it takes is up to the round, not to the health
 				this.grapple.body.hp = Math.max(0.05, this.grapple.body.hp - share);
@@ -920,7 +926,7 @@ export default class PeopleSystem extends System {
 
 		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
 
-		this.outbreak.gather(around, startRecord.isLight || this.duel ? Math.ceil(out / 2) : out);
+		this.outbreak.gather(around, this.duel?.isCalm ? 0 : startRecord.isLight || this.duel ? Math.ceil(out / 2) : out);
 
 		this.outbreak.update(around);
 		this.updateRunOver(x, z, step);

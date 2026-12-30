@@ -4,6 +4,7 @@ import DuelHud from "./DuelHud";
 import {Duel, describeClosed, isOpen, Message, NearEnough, passRound, takeBite, takeShots, timeLeft} from "../../../lib/game/duel";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {Hunter, InfectionWorld, Rules} from "../../../lib/game/infection";
+import {findApart} from "../../../lib/game/duelStart";
 import {StartPlaces} from "../../../lib/game/mode";
 import MathUtils from "../../../lib/math/MathUtils";
 import type Cast from "../people/Cast";
@@ -14,6 +15,8 @@ export interface DuelPlace {
 	controls: ControlsSystem;
 	outbreak: Outbreak;
 	getHeight(x: number, z: number): number | null;
+	/** Dry and under open sky: the zombie may start here */
+	canStand(x: number, z: number): boolean;
 	/** The teeth of the other one: what the player feels of it */
 	onBitten(share: number): void;
 	/** Killed by one of the dead that are only here */
@@ -32,6 +35,9 @@ const LeaveAfter = 4;
 /** Which of the neighbours the survivor looks like to the zombie */
 const RivalLook = 1;
 const WalkStride = 1.5;
+/** Seconds the zombie looks for a place to start before it starts where it stands, and between two looks */
+const PlaceWithin = 3;
+const PlaceEvery = 0.5;
 
 /**
  * The other player in the street (#890). Over the line go only his place and what the two do to each other; the dead, the
@@ -55,6 +61,7 @@ export default class DuelGame {
 	private isGivenUp: boolean = false;
 	private isGuestIn: boolean = false;
 	private isShown: boolean = false;
+	private placing = {isDone: false, seconds: 0, wait: 0};
 
 	public constructor(private readonly place: DuelPlace) {
 		const {lat, lon} = StartPlaces.zombie;
@@ -69,6 +76,42 @@ export default class DuelGame {
 
 	private now(): number {
 		return session.room?.now() ?? Date.now();
+	}
+
+	/** No dead of one's own come at the survivor before the head start is over (#965) */
+	public get isCalm(): boolean {
+		const {round} = session;
+
+		return !this.isGivenUp && !this.isZombie && (round.startsAt === null || this.now() < round.startsAt + Duel.headStart * 1000);
+	}
+
+	/** The zombie does not start where the survivor does (#965). False while still looking */
+	private standApart(x: number, z: number, scale: number, seconds: number): boolean {
+		const {placing, place} = this;
+
+		if (!this.isZombie || placing.isDone) {
+			return true;
+		}
+
+		placing.seconds += seconds;
+		placing.wait -= seconds;
+
+		if (placing.wait > 0) {
+			return false;
+		}
+
+		placing.wait = PlaceEvery;
+		// behind the back of the survivor, who looks the same way at the start
+		const spot = findApart(place, {x, z}, Duel.apart, place.controls.walkYaw + Math.PI, scale);
+
+		if (spot) {
+			place.controls.stepTo(spot.x, spot.z);
+		}
+
+		// after a step the new place is told from the next frame on
+		placing.isDone = Boolean(spot) || placing.seconds >= PlaceWithin;
+
+		return false;
 	}
 
 	private take(message: Message): void {
@@ -202,6 +245,10 @@ export default class DuelGame {
 			this.isShown = true;
 			this.hud.say(this.isZombie ? `你是殭屍：${formatMinutes(Duel.seconds)}內咬到倖存者 ${Duel.bites} 次就贏` :
 				`你是倖存者：撐過 ${formatMinutes(Duel.seconds)}，或把殭屍打倒就贏`, 10);
+		}
+
+		if (!this.standApart(x, z, scale, seconds)) {
+			return;
 		}
 
 		if (!this.isThere) {

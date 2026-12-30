@@ -262,7 +262,8 @@
 		"survivor_old_woman": "styles/taiwan/realistic/characters/people/survivor_old_woman.glb",
 		"student_man": "styles/taiwan/realistic/characters/people/student_man.glb",
 		"office_woman": "styles/taiwan/realistic/characters/people/office_woman.glb",
-		"uncle": "styles/taiwan/realistic/characters/people/uncle.glb",
+		"uncle": "styles/taiwan/realistic/characters/people/uncle_v4.glb",
+		"uncle_v1": "styles/taiwan/realistic/characters/people/uncle.glb",
 		"uncle_v2": "styles/taiwan/realistic/characters/people/uncle_v2.glb",
 		"office_woman_v2": "styles/taiwan/realistic/characters/people/office_woman_v2.glb",
 		"worker_v2": "styles/taiwan/realistic/characters/people/worker_v2.glb",
@@ -272,7 +273,6 @@
 		"shopkeeper_v2": "styles/taiwan/realistic/characters/people/shopkeeper_v2.glb",
 		"grandma_v2": "styles/taiwan/realistic/characters/people/grandma_v2.glb",
 		"uncle_v3": "styles/taiwan/realistic/characters/people/uncle_v3.glb",
-		"uncle_v4": "styles/taiwan/realistic/characters/people/uncle_v4.glb",
 		"auntie": "styles/taiwan/realistic/characters/people/auntie.glb",
 		"grandpa": "styles/taiwan/realistic/characters/people/grandpa.glb",
 		"grandma": "styles/taiwan/realistic/characters/people/grandma.glb",
@@ -313,6 +313,6 @@
 		"shopkeeper_v2",
 		"grandma_v2",
 		"uncle_v3",
-		"uncle_v4"
+		"uncle_v1"
 	]
 }

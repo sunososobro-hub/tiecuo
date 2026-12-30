@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
+import RideSystem from "~/app/systems/RideSystem";
+import CarShell from "~/app/three/carShell";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBImage, GLBPart, GLBGeometry} from "~/app/objects/models/parseGLB";
 
-// The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes
+// The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes,
+// and the car's own body around it
 
 const File = 'styles/modern/realistic/vehicles/offroad_cockpit.glb';
 /** Where the driver's eyes are in the model, metres: left, up, forward. Far enough back and low enough that the dials and the wheel
@@ -78,17 +81,18 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const holder = new THREE.Group();
 	const inside = new THREE.Group();
 	const wheel = new THREE.Group();
+	const shell = new CarShell();
 	let isAsked = false;
 	// its own picture over the town's, as the hands have: nearer than the town's camera sees, and nothing goes through it
 	const scene = new THREE.Scene();
-	const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 6);
+	const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 8);
 	const sun = new THREE.DirectionalLight();
 	const skyLight = new THREE.HemisphereLight();
 
 	// the wheel turns about its own middle
 	wheel.position.copy(Wheel);
 	inside.add(wheel);
-	holder.add(inside);
+	holder.add(inside, shell.group);
 	holder.visible = false;
 	scene.add(sun, sun.target, skyLight, holder);
 
@@ -124,6 +128,14 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 			}
 
 			const {state, spec} = ride;
+			const driven = context.systemManager.getSystem(RideSystem).driven;
+
+			if (driven) {
+				shell.show(driven.vehicle.kind, driven.vehicle.paint);
+			}
+
+			// the eyes are where the seat is: the body stands around that
+			shell.group.position.set(-spec.eye.left, -spec.eye.up, -spec.eye.forward);
 			const across = spec.width / MadeFor;
 
 			holder.rotation.y = state.heading;

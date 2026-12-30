@@ -19,7 +19,7 @@
 ## 不准碰（別的視窗正在做）
 - `npc`、`fix/ghost-houses`、`dem-data` 分支；地形高度、走路（小黃人）。
 - `.github/workflows/`、`tools/map/`、`functions/`：推上去會直接動 R2 或線上。需要改就標 `needs-owner`，寫一句原因。
-- **合進 `dev` 先上測試站**（https://dev.tiecuo.pages.dev ），檢查和部署全綠就自動升到 `main`、上線（定案 12-29，#887）。任何一項紅就停在 `dev`，玩家不受影響。不用、也不要手動跑 `deploy.yml`，不要自己推 `main`、`dev`。
+- **合進 `dev` 先上測試站**（https://dev.tiecuo.pages.dev ），檢查和部署全綠就自動升到 `main`、上線（定案 12-29，#887）。任何一項紅就停在 `dev`，玩家不受影響。比現在的線上版差也算紅（#993，`docs/perf-gate.md` 最下面）；`tools/promotegate-accept.json` 的放行要 owner 在單上同意才能加。不用、也不要手動跑 `deploy.yml`，不要自己推 `main`、`dev`。
 - commit 訊息開頭一律加 `[CF-Pages-Skip]`。
 - 不把倉庫名或內容寫進任何公開倉庫（meshmoor 的單和 commit 只寫零件本身）。
 

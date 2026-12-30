@@ -81,7 +81,7 @@ export function stopDrawing(reason: unknown): void {
 	isLeaving = true;
 
 	if (document.visibilityState === 'visible') {
-		startRecord.fail(describeReason(reason));
+		startRecord.lose(describeReason(reason));
 	} else {
 		startRecord.noteError(describeReason(reason));
 	}

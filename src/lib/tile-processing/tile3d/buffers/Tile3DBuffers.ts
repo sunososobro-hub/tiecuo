@@ -1,5 +1,6 @@
 import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 
 export interface BoundingBox {
 	minX: number;
@@ -33,6 +34,8 @@ export interface Tile3DBuffersProjected {
 	flowBuffer: Int8Array;
 	/** Which vertices come from which map object. The rest the game laid itself */
 	sources?: (GroundSource & {start: number; count: number})[];
+	/** All of it once more for the distance, null where that would be the same */
+	far?: FarGeometry | null;
 	boundingBox: BoundingBox;
 }
 
@@ -41,6 +44,8 @@ export interface Tile3DBuffersHugging {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
+	/** See `Tile3DBuffersProjected` */
+	far?: FarGeometry | null;
 	boundingBox: BoundingBox;
 }
 

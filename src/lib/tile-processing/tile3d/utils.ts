@@ -83,6 +83,16 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.projected.flowBuffer.buffer);
 	}
 
+	for (const far of [buffers.projected.far, buffers.hugging.far]) {
+		if (far) {
+			transferables.push(far.positionBuffer.buffer, far.normalBuffer.buffer, far.uvBuffer.buffer, far.textureIdBuffer.buffer);
+
+			if (far.flowBuffer) {
+				transferables.push(far.flowBuffer.buffer);
+			}
+		}
+	}
+
 	if (buffers.forestRoom) {
 		transferables.push(buffers.forestRoom.buffer);
 	}

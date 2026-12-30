@@ -46,6 +46,18 @@ export const ZIndexMap = {
 	RoadPaint: 31,
 } as const satisfies Record<string, number>;
 
+/**
+ * The same ground for a tile in the distance (#948). Near the camera what lies on made ground is cut along squares of 2.4 m; beyond the fine
+ * rings (`app/three/ringGrid`) the land itself has only squares of 38 m, and this is cut along those alone
+ */
+export interface FarGeometry {
+	positionBuffer: Float32Array;
+	normalBuffer: Float32Array;
+	uvBuffer: Float32Array;
+	textureIdBuffer: Uint8Array;
+	flowBuffer?: Int8Array;
+}
+
 export default interface Tile3DProjectedGeometry extends Tile3DFeature {
 	type: 'projected';
 	zIndex: number;
@@ -58,4 +70,6 @@ export default interface Tile3DProjectedGeometry extends Tile3DFeature {
 	flowBuffer?: Int8Array;
 	/** Ground laid for a map object */
 	ground?: GroundSource;
+	/** Only where it differs */
+	far?: FarGeometry;
 }

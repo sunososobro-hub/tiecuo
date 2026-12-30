@@ -35,6 +35,7 @@ export default class TileProjectedMesh extends RenderableObject3D {
 			normalBuffer: new Float32Array(0),
 			uvBuffer: new Float32Array(0),
 			textureIdBuffer: new Uint8Array(0),
+			far: null,
 			flowBuffer: null
 		};
 	}

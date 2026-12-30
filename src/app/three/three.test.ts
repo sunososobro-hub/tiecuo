@@ -9,7 +9,7 @@ import Places, {getPageSize} from "./Places";
 import {GroundLayout, GroundRing, Nobody, packGround} from "./vertexPacking";
 import TilePages, {Ground, Lot} from "./TilePages";
 import {findTriangle} from "./groundSample";
-import PictureQuality, {findSpared, PictureLevels} from "./PictureQuality";
+import PictureQuality, {findSpared, getLevels, PhoneLevels, PictureLevels} from "./PictureQuality";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -128,14 +128,14 @@ describe('picture quality', () => {
 		delete (global as any).localStorage;
 	});
 
-	test('every level draws less than the one before, and has a name in the settings', () => {
+	test.each([['computer', PictureLevels], ['phone', PhoneLevels]])('every level of a %s draws less than the one before, and has a name in the settings', (_, levels) => {
 		const {status, statusLabels} = Config.SettingsSchema.quality;
 
-		expect(statusLabels.slice(1)).toEqual(PictureLevels.map(({name}) => name));
-		expect(status.slice(1)).toEqual(PictureLevels.map((_, i) => String(i)));
+		expect(statusLabels.slice(1)).toEqual(levels.map(({name}) => name));
+		expect(status.slice(1)).toEqual(levels.map((_, i) => String(i)));
 
-		PictureLevels.slice(1).forEach((level, i) => {
-			const better = PictureLevels[i];
+		levels.slice(1).forEach((level, i) => {
+			const better = levels[i];
 
 			expect(level.pixels).toBeLessThan(better.pixels);
 			expect(level.shadowReach).toBeLessThan(better.shadowReach);
@@ -145,6 +145,21 @@ describe('picture quality', () => {
 			expect(level.furnitureReach).toBeLessThan(better.furnitureReach);
 			expect(level.mapReach).toBeLessThanOrEqual(better.mapReach);
 			expect(level.coarse).toBeGreaterThanOrEqual(better.coarse);
+		});
+	});
+
+	test('a phone draws less at its best than a computer, and as before at the two lightest (#598)', () => {
+		expect(getLevels('computer')).toBe(PictureLevels);
+		expect(getLevels('weak')).toBe(PhoneLevels);
+		expect(getLevels('medium')).toBe(PhoneLevels);
+		expect(PhoneLevels.slice(2)).toEqual(PictureLevels.slice(2));
+
+		PhoneLevels.slice(0, 2).forEach((level, i) => {
+			expect(level.pixels).toBeLessThan(PictureLevels[i].pixels);
+			expect(level.shadowReach).toBeLessThan(PictureLevels[i].shadowReach);
+			expect(level.smallestThing).toBeGreaterThan(PictureLevels[i].smallestThing);
+			// never two shadow maps in one frame, but for the nearest
+			expect(Number.isInteger(level.shadowEvery)).toBe(true);
 		});
 	});
 

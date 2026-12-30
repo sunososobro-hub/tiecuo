@@ -121,6 +121,9 @@ function held(): typeof homeHeld {
 
 /** Once a page each; sent at once, a phone may close the page without a word */
 export function step(name: Step): void {
+	// even when nothing counts: the loading notice must not cover a game that is running (#967)
+	isPast ||= name !== 'load';
+
 	if (!counter || reached.has(name)) {
 		return;
 	}
@@ -221,7 +224,14 @@ export function stalled(stage: 'parts' | 'app' | 'page'): boolean {
 
 /** Past the loading: the home page, the game or a notice of its own is showing */
 export function isPastLoading(): boolean {
-	return ['home', 'press', 'in', 'broken'].some(name => reached.has(name as Step));
+	return isPast;
+}
+
+let isPast = false;
+
+/** A link that goes straight to the map: no home page is coming, so there is nothing to wait for */
+export function expectNoHome(): void {
+	isPast = true;
 }
 
 /** In the game after a failure in this tab: the next try worked */

@@ -1,4 +1,4 @@
-import {attach, step} from './playStats';
+import {attach, expectNoHome, isPastLoading, step} from './playStats';
 import {showStall, StallMs, watchStall} from './stallWatch';
 
 const event = jest.fn();
@@ -50,4 +50,9 @@ test('a file that never answers: told once with where it stopped, and taken away
 	jest.advanceTimersByTime(1000);
 	expect(notice()).toBeUndefined();
 	jest.useRealTimers();
+});
+
+test('a link straight to the map has no home page to wait for', () => {
+	expectNoHome();
+	expect(isPastLoading()).toBe(true);
 });

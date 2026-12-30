@@ -1,14 +1,17 @@
 // The rules of playing the first of the dead (#728): the living flee and hide, the bitten turn and join the hunt.
 // Pure numbers: no drawing. Positions are map units, `scale` is map units per metre. Every number is 估.
 // 自己寫 infection：partmoor 沒有逃跑、躲藏、圍捕的零件；規則只有這個模式用
+import {layDown} from "./reach";
 import {BitePause, createDead, Dead, separate, SickTint} from "./dead";
 import {Tuning} from "./tuning";
 
-interface Point {
+export interface Point {
 	x: number;
 	z: number;
 	/** Height of the floor one stands on, map units, when indoors; without it the ground (#821) */
 	stands?: number;
+	/** No room to lie or sit here (#821): drawn on the feet instead */
+	upright?: boolean;
 }
 
 export interface InfectionWorld {
@@ -84,6 +87,8 @@ export interface Human extends Point {
 
 /** One of the turned */
 export interface Turned extends Dead {
+	/** As `Point.upright` */
+	upright?: boolean;
 	/** Seconds until it is on its feet */
 	rising: number;
 	/** Seconds until the next look around, and those it still goes round something */
@@ -761,6 +766,9 @@ export function turnOver(game: Infection, human: Human, world: InfectionWorld, r
 	if (turned.stands !== undefined && !isClearAt(turned, world)) {
 		Object.assign(turned, freeNear(turned, world));
 	}
+
+	// down on the back before getting up: head and arms need their room (#821)
+	turned.upright = !layDown(turned, 'lying', world);
 	game.turned.push(turned);
 	scream(game, human, scale);
 
@@ -1201,6 +1209,11 @@ export function updateInfection(
 				!isSqueezed(before[i], to, world) && (before[i].stands === undefined || distance(before[i], to) < 0.1 * scale);
 			Object.assign(one, isShoved ? to : before[i]);
 			stand(one, world);
+
+			// shoved a step up or down, the walls there may be in the way: better on the spot (#821)
+			if (one.stands !== before[i].stands && !isClearAt(one, world)) {
+				Object.assign(one, before[i]);
+			}
 		}
 	});
 

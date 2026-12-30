@@ -121,6 +121,9 @@ function held(): typeof homeHeld {
 
 /** Once a page each; sent at once, a phone may close the page without a word */
 export function step(name: Step): void {
+	// even when nothing counts: the loading notice must not cover a game that is running (#967)
+	isPast ||= name !== 'load';
+
 	if (!counter || reached.has(name)) {
 		return;
 	}
@@ -200,6 +203,35 @@ export function failed(kind: 'start' | 'lost', hidden: boolean, error: unknown):
 	} catch (e) {
 		// not allowed: then nobody knows about the next try
 	}
+}
+
+/**
+ * No home page long after the page started (#967): where it was waiting, under `fail`, sent at once since the page is
+ * likely to be closed. False when there is nothing to wait for any more
+ */
+export function stalled(stage: 'parts' | 'app' | 'page'): boolean {
+	if (isPastLoading()) {
+		return false;
+	}
+
+	const where = typeof navigator !== 'undefined' && isAppBrowser(navigator.userAgent) ? 'app' : 'web';
+
+	counter?.event('fail', `stall ${stage} ${where}`);
+	counter?.flush();
+
+	return true;
+}
+
+/** Past the loading: the home page, the game or a notice of its own is showing */
+export function isPastLoading(): boolean {
+	return isPast;
+}
+
+let isPast = false;
+
+/** A link that goes straight to the map: no home page is coming, so there is nothing to wait for */
+export function expectNoHome(): void {
+	isPast = true;
 }
 
 /** In the game after a failure in this tab: the next try worked */

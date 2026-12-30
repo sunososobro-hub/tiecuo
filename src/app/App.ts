@@ -40,7 +40,7 @@ import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
-import {frame, step, watchPlaying} from "~/app/playStats";
+import {expectNoHome, frame, step, watchPlaying} from "~/app/playStats";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 import {gamePace, getRate, isPaced} from "./framePace";
@@ -77,6 +77,10 @@ class App {
 	private renderSystem: {new(): System} = RenderSystem;
 
 	public constructor() {
+		if (!Menu.open) {
+			expectNoHome();
+		}
+
 		if (isDebugMode) {
 			showLastStart();
 		}

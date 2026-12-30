@@ -802,6 +802,11 @@ export default class PeopleSystem extends System {
 			}
 		);
 
+		// only the game of the first of the dead frightens anybody
+		if (Menu.mode === 'infect') {
+			await this.cast.prepareFaces(pace);
+		}
+
 		return bodies.models.length;
 	}
 

@@ -26,6 +26,7 @@
 	},
 	"hitch": {
 		"pipelinesInFrame": 0,
-		"standKBPerFrame": 158
+		"standKBPerFrame": 158,
+		"skinSheetsInPlay": 0
 	}
 }

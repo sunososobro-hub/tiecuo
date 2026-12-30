@@ -129,6 +129,29 @@ export function passRound(round: Round, now: number): void {
 	}
 }
 
+/** What the other may have missed while the line was down, on either side: told again, and twice does no harm (#960) */
+export function retell(round: Round): Message[] {
+	const told: Message[] = [];
+
+	if (round.role === 'survivor' && round.bites > 0) {
+		told.push(['bitten', round.bites]);
+	}
+
+	if (round.role === 'zombie' && round.shots > 0) {
+		told.push(['hurt', round.shots]);
+	}
+
+	if (round.winner) {
+		told.push(['won', round.winner]);
+	}
+
+	return told;
+}
+
+/** Why the game goes on alone when the line closed in the middle of a round */
+export const describeDropped = (why: string): string =>
+	why === 'none' || why === 'shut' ? '離開太久，房間已經收掉了' : describeClosed(why);
+
 /** Within this the other's steps are worth sending as they are taken, metres */
 export const NearEnough = 120;
 

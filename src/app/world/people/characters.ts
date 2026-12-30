@@ -32,14 +32,11 @@ export const Heroes: ModelPerson[] = [
 	person('survivor_old_woman', 'female', 'old')
 ];
 
-const Uncle = person('uncle', 'male', 'middle');
-const UncleV2: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
-
-/** `?uncle=v2` in the address: everybody is the uncle, in his clothes of now and in the new ones by turns, to compare (#984). Nobody else sees the new ones */
-const isComparing = typeof location !== 'undefined' && new URLSearchParams(location.search).get('uncle') === 'v2';
+/** The uncle in his newer clothes (#984): blood on them is thick and wet, and their pictures are finer. `uncle.glb` of before is still in the library */
+const Uncle: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
 
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = isComparing ? Array.from({length: 8}, (_, i) => i % 2 ? Uncle : UncleV2) : [
+export const Neighbours: ModelPerson[] = [
 	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),

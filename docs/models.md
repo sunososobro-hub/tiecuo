@@ -160,8 +160,8 @@
 | `survivor_old_woman` | 寫實主角・老年女（#322） | `styles/taiwan/realistic/characters/people/survivor_old_woman.glb` |
 | `student_man` | 路人・年輕男（T 恤）（#322） | `styles/taiwan/realistic/characters/people/student_man.glb` |
 | `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
-| `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
-| `uncle_v2` | 路人・中年阿伯的新衣服（#984，預覽用，網址加 `?uncle=v2` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
+| `uncle` | 路人・中年阿伯的舊衣服（#322；#984 換成 `uncle_v2` 後沒在用，檔案留著） | `styles/taiwan/realistic/characters/people/uncle.glb` |
+| `uncle_v2` | 路人・中年阿伯（敞開的格子衫、汗衫、腰包；死後的血會反光）（#984） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
 | `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |
 | `grandpa` | 路人・阿公（#322） | `styles/taiwan/realistic/characters/people/grandpa.glb` |
 | `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |

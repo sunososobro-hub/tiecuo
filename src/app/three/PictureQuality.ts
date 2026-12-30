@@ -1,5 +1,5 @@
 import '../../../partmoor/smooth/quality.js';
-import {device, Limits} from "~/app/device";
+import {device, DeviceClass, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {setTimingQuality} from "~/app/three/timing";
@@ -77,6 +77,19 @@ export const PictureLevels: PictureLevel[] = [
 	{name: '低', pixels: 0.6, shadowDivider: 2, shadowEvery: 4, shadowReach: 0.2, smallestThing: 0.009, houseReach: 0.35, nearReach: 0.6, people: 2, forest: 0.45, grass: 0.3, coarse: 4, mapReach: 0.65, furnitureReach: 16}
 ];
 
+/**
+ * The same four on a phone (#598). With those of a computer the best two took a fast phone 57 ms of its graphics card and 46 ms of its processor for a
+ * frame, and there are 33. What is given up is hard to see on so small a screen: scooters a few pixels high, shadows from 180 m on, every other
+ * picture of the shadows, some of the pixels. The lighter two, where phones begin, are as they were
+ */
+export const PhoneLevels: PictureLevel[] = [
+	{name: '最高', pixels: 0.85, shadowDivider: 1, shadowEvery: 2, shadowReach: 0.45, smallestThing: 0.004, houseReach: 0.7, nearReach: 0.85, people: 5, forest: 0.75, grass: 0.7, coarse: 1.5, mapReach: 1, furnitureReach: 40},
+	{name: '高', pixels: 0.8, shadowDivider: 1.5, shadowEvery: 2, shadowReach: 0.42, smallestThing: 0.0045, houseReach: 0.6, nearReach: 0.8, people: 5, forest: 0.7, grass: 0.6, coarse: 2, mapReach: 0.9, furnitureReach: 34},
+	...PictureLevels.slice(2)
+];
+
+export const getLevels = (of: DeviceClass): PictureLevel[] => of === 'computer' ? PictureLevels : PhoneLevels;
+
 /** The start is slow everywhere: nothing is decided until the map has been quiet for so long, or at the latest after `StartTime`. Milliseconds */
 const QuietTime = 3000;
 const StartTime = 30000;
@@ -91,7 +104,8 @@ export default class PictureQuality {
 	private readonly listeners: Listener[] = [];
 	private readonly quality: ReturnType<typeof Partmoor.createQuality>;
 	private index: number = 0;
-	private current: PictureLevel = PictureLevels[0];
+	private readonly levels: PictureLevel[] = getLevels(device);
+	private current: PictureLevel = this.levels[0];
 	private spared: Spared = null;
 	private startedAt: number = null;
 	private busyAt: number = 0;
@@ -104,7 +118,7 @@ export default class PictureQuality {
 	/** @param getLoad of the last seconds: tells whether the page or the graphics card is slow */
 	public constructor(settings: SettingsContainer, storage?: Storage, private readonly getLoad: () => Load = (): Load => ({code: 0, card: null})) {
 		this.quality = Partmoor.createQuality({
-			maxLevel: PictureLevels.length - 1,
+			maxLevel: this.levels.length - 1,
 			start: Limits[device].firstQuality,
 			storageKey: forgetOthers(StorageKey, storage),
 			// a new version may be faster or slower: found out anew (#598)
@@ -116,7 +130,7 @@ export default class PictureQuality {
 
 		// after starts that never got into the game (#593) the setting has to wait
 		if (startRecord.isLight) {
-			this.quality.force(PictureLevels.length - 1);
+			this.quality.force(this.levels.length - 1);
 
 			return;
 		}
@@ -203,8 +217,8 @@ export default class PictureQuality {
 
 	/** Of the level, with what need not be spared from the one above */
 	private mix(): PictureLevel {
-		const level = PictureLevels[this.index];
-		const better = PictureLevels[Math.max(0, this.index - 1)];
+		const level = this.levels[this.index];
+		const better = this.levels[Math.max(0, this.index - 1)];
 
 		if (!this.spared) {
 			return level;

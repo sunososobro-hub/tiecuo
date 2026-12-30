@@ -35,15 +35,25 @@ describe('Quays', () => {
 		const areas = layQuays({areas: [water, basin], polylines: []}, 1);
 
 		expect(areas.some(({descriptor}) => descriptor.type === 'harbour')).toBe(false);
-		expect([[325, 250], [175, 250], [250, 325]].map(([x, z]) => isQuay(areas, x, z))).toEqual([true, true, true]);
-		expect([[250, 250], [335, 250]].map(([x, z]) => isQuay(areas, x, z))).toEqual([false, false]);
+		expect([[308, 250], [192, 250], [250, 308]].map(([x, z]) => isQuay(areas, x, z))).toEqual([true, true, true]);
+		expect([[250, 250], [315, 250]].map(([x, z]) => isQuay(areas, x, z))).toEqual([false, false]);
 	});
 
 	it('should end at a street but go on across a service road', () => {
 		const at = (roadClass: string): boolean =>
-			isQuay(layQuays({areas: [water, basin], polylines: [street(roadClass, 315)]}, 1), 325, 250);
+			isQuay(layQuays({areas: [water, basin], polylines: [street(roadClass, 304)]}, 1), 308.5, 250);
 
 		expect([at('tertiary'), at('service')]).toEqual([false, true]);
+	});
+
+	it('should end at a walk, and keep the concrete between it and the water', () => {
+		const walk = {
+			type: 'polyline', osmReference: null, descriptor: {type: 'path', pathType: 'footway'},
+			nodes: [node(305, -100), node(305, 700)]
+		} as VectorPolyline;
+		const areas = layQuays({areas: [water, basin], polylines: [walk]}, 1);
+
+		expect([302, 308].map(x => isQuay(areas, x, 250))).toEqual([true, false]);
 	});
 
 	it('should keep woods and the sea, and pave a breakwater all over', () => {
@@ -52,7 +62,7 @@ describe('Quays', () => {
 			box({type: 'harbour', harbourKind: 'land'}, [400, 400, 500, 450]), box({type: 'water'}, [470, 380, 600, 600])
 		], polylines: []}, 1);
 
-		expect([[310, 250], [430, 425], [490, 425]].map(([x, z]) => isQuay(areas, x, z))).toEqual([false, true, false]);
+		expect([[305, 250], [430, 425], [490, 425]].map(([x, z]) => isQuay(areas, x, z))).toEqual([false, true, false]);
 	});
 
 	it('should stay on the tile, and measure in meters', () => {
@@ -60,8 +70,8 @@ describe('Quays', () => {
 		const xs = areas.flatMap(({rings}) => rings.flatMap(({nodes}) => nodes.map(({x}) => x)));
 
 		expect(Math.min(...xs)).toBeCloseTo(0);
-		// 30 m of two units each, from 5 units outside
-		expect(Math.max(...xs)).toBeCloseTo(55, 0);
+		// 10 m of two units each, from 5 units outside
+		expect(Math.max(...xs)).toBeCloseTo(15, 0);
 		expect(getQuayEdges(areas, 2).flat().length).toBeGreaterThan(10);
 	});
 

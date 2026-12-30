@@ -43,7 +43,7 @@ describe('the bite button', () => {
 	it('is asked for by these, in this order', () => {
 		const {parts} = create({});
 
-		expect(InfectionParts.filter((_, i) => parts[i].press).map(([name]) => name)).toEqual(['咬對手', '咬', '撞門', '破窗', '揮空']);
+		expect(InfectionParts.filter((_, i) => parts[i].press).map(([name]) => name)).toEqual(['咬對手', '咬', '撞門', '破窗', '指路', '揮空']);
 	});
 
 	it.each([

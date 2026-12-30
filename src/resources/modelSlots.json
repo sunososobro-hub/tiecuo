@@ -264,6 +264,7 @@
 		"office_woman": "styles/taiwan/realistic/characters/people/office_woman.glb",
 		"uncle": "styles/taiwan/realistic/characters/people/uncle.glb",
 		"uncle_v2": "styles/taiwan/realistic/characters/people/uncle_v2.glb",
+		"uncle_v3": "styles/taiwan/realistic/characters/people/uncle_v3.glb",
 		"auntie": "styles/taiwan/realistic/characters/people/auntie.glb",
 		"grandpa": "styles/taiwan/realistic/characters/people/grandpa.glb",
 		"grandma": "styles/taiwan/realistic/characters/people/grandma.glb",
@@ -295,6 +296,7 @@
 		"military_backpack",
 		"arm_bandage",
 		"shell_plain",
-		"uncle_v2"
+		"uncle_v2",
+		"uncle_v3"
 	]
 }

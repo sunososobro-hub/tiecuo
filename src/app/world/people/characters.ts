@@ -34,12 +34,18 @@ export const Heroes: ModelPerson[] = [
 
 const Uncle = person('uncle', 'male', 'middle');
 const UncleV2: ModelPerson = {...person('uncle_v2', 'male', 'middle'), isWet: true, pixels: 2048};
+/** The same clothes, a new face, hair and beard (#996) */
+const UncleV3: ModelPerson = {...person('uncle_v3', 'male', 'middle'), isWet: true, pixels: 2048};
 
-/** `?uncle=v2` in the address: everybody is the uncle, in his clothes of now and in the new ones by turns, to compare (#984). Nobody else sees the new ones */
-const isComparing = typeof location !== 'undefined' && new URLSearchParams(location.search).get('uncle') === 'v2';
+/**
+ * `?uncle=` in the address: everybody is the uncle, before and after by turns, to compare. Nobody else sees the new ones.
+ * `v2`: the clothes of now and the new ones (#984). `v3`: the new clothes with the old head and with the new one (#996)
+ */
+const Compared: Record<string, ModelPerson[]> = {v2: [UncleV2, Uncle], v3: [UncleV3, UncleV2]};
+const comparing = typeof location !== 'undefined' && Compared[new URLSearchParams(location.search).get('uncle') ?? ''];
 
 /** Whom one meets, in short sleeves. The first few are also the dead: beside each lies `<name>_dead.webp` */
-export const Neighbours: ModelPerson[] = isComparing ? Array.from({length: 8}, (_, i) => i % 2 ? Uncle : UncleV2) : [
+export const Neighbours: ModelPerson[] = comparing ? Array.from({length: 8}, (_, i) => comparing[i % 2]) : [
 	Uncle,
 	person('office_woman', 'female', 'young'),
 	person('worker', 'male', 'middle'),

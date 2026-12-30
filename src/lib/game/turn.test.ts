@@ -1,4 +1,4 @@
-import {createSideFinder, getMatrix, isAboutShape, isTurnNeeded, Side, swapMedia, toPage, toPicture, toPictureMove, Turn} from "./turn";
+import {createSideFinder, getMatrix, isAboutShape, isTurnedNow, isTurnNeeded, Side, swapMedia, toPage, toPicture, toPictureMove, Turn} from "./turn";
 
 const turn = (side: Side, shift: number = 0): Turn => ({width: 390, height: 844, side, shift});
 
@@ -59,4 +59,10 @@ it('finds the side the phone lies on, once it is sure', () => {
 	expect(hold(-9.5, 1, 20)).toBe('right');
 	// lying on a table
 	expect(hold(0.3, 0.2, 50)).toBe(null);
+});
+
+it('leaves a page that is to be seen upright as the phone holds it (#973)', () => {
+	expect(isTurnedNow(true, false)).toBe(true);
+	expect(isTurnedNow(true, true)).toBe(false);
+	expect(isTurnedNow(false, false)).toBe(false);
 });

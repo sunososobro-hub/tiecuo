@@ -1,5 +1,5 @@
 import {
-	createSideFinder, getMatrix, isAboutShape, isTurnNeeded, Point, Side, swapMedia, toPicture, toPictureMove, Turn
+	createSideFinder, getMatrix, isAboutShape, isTurnedNow, isTurnNeeded, Point, Side, swapMedia, toPicture, toPictureMove, Turn
 } from "~/lib/game/turn";
 import {isPhone} from "~/lib/game/sideways";
 
@@ -31,6 +31,7 @@ let turn: Turn = null;
 let page: {width: number; height: number; isTurned: boolean} = null;
 let isSideChosen = false;
 let side: Side = 'left';
+let isKeptUpright = false;
 
 /** The getter the browser has, to be asked behind the one put over it */
 const getterOf = <T>(target: object, name: string): (self: T) => number => {
@@ -134,20 +135,20 @@ function clearKeyboard(): void {
 }
 
 /** @param isTold whether everybody else hears of the new size from the browser too */
-function look(isTold: boolean): void {
+function look(isTold: boolean, isForced: boolean = false): void {
 	const now = {width: pageWidth(window), height: pageHeight(window)};
 	const isTurned = isTurnNeeded(now, page, isTyping());
 
 	// while typing the page only loses what the keyboard takes: the game is not drawn anew for that
 	const isHeld = page && isTurned === page.isTurned && isTyping();
 
-	if (page && now.width === page.width && (isHeld || now.height === page.height) && (turn?.side ?? side) === side) {
+	if (!isForced && page && now.width === page.width && (isHeld || now.height === page.height) && (turn?.side ?? side) === side) {
 		clearKeyboard();
 		return;
 	}
 
 	page = {...now, isTurned};
-	turn = isTurned ? {...now, side, shift: 0} : null;
+	turn = isTurnedNow(isTurned, isKeptUpright) ? {...now, side, shift: 0} : null;
 	turnAllStyles();
 	lay();
 	clearKeyboard();
@@ -476,6 +477,20 @@ export function turnRound(): void {
 		localStorage.setItem(SideKey, side);
 	} catch (e) {
 		// not kept: it holds until the page is closed
+	}
+}
+
+/**
+ * The page that is up is to be seen as the phone is held (#973). The game says which ones: nothing here knows them.
+ * A computer and a tablet are never turned either way
+ */
+export function keepUpright(value: boolean): void {
+	if (value !== isKeptUpright) {
+		isKeptUpright = value;
+
+		if (page) {
+			look(false, true);
+		}
 	}
 }
 

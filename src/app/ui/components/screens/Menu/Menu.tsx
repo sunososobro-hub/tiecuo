@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {playHomeNext, playInfectNext, playZombieNext, getStartPlace} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
@@ -277,6 +277,9 @@ const MenuScreen: React.FC = () => {
 		return () => window.removeEventListener('keydown', hold, true);
 	}, [open]);
 
+	// the home page is seen as the phone is held, everything after it sideways (#973)
+	useLayoutEffect(() => sideways.holdUpright(open && page === 'home'), [open, page]);
+
 	useEffect(() => {
 		if (open && page === 'home') {
 			step('home');
@@ -386,6 +389,7 @@ const MenuScreen: React.FC = () => {
 		</>}
 		{page === 'home' && <div className={classes.column}>
 			<div className={classes.entries}>
+				<p className={classes.tagline}>當第一個殭屍，把附近的人都咬成同伴</p>
 				<button data-stat='home-infect' className={classes.main} onClick={(): void => {
 					sideways.start();
 					play('infect');

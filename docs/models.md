@@ -158,24 +158,24 @@
 | `survivor_middle_woman` | 寫實主角・中年女（#322） | `styles/taiwan/realistic/characters/people/survivor_middle_woman.glb` |
 | `survivor_old_man` | 寫實主角・老年男（#322） | `styles/taiwan/realistic/characters/people/survivor_old_man.glb` |
 | `survivor_old_woman` | 寫實主角・老年女（#322） | `styles/taiwan/realistic/characters/people/survivor_old_woman.glb` |
-| `student_man` | 路人・年輕男（T 恤）（#322） | `styles/taiwan/realistic/characters/people/student_man.glb` |
-| `office_woman` | 路人・上班族女（襯衫）（#322） | `styles/taiwan/realistic/characters/people/office_woman.glb` |
+| `student_man` | 路人・年輕男（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/student_man_v3.glb` |
+| `office_woman` | 路人・上班族女（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/office_woman_v3.glb` |
 | `uncle` | 路人・中年阿伯（格子衫）（#322） | `styles/taiwan/realistic/characters/people/uncle.glb` |
 | `uncle_v2` | 路人・中年阿伯的新衣服（#984，預覽用，網址加 `?uncle=v2` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v2.glb` |
-| `office_woman_v2` | 路人・上班族女的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/office_woman_v2.glb` |
-| `worker_v2` | 路人・工人的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/worker_v2.glb` |
-| `auntie_v2` | 路人・阿姨的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/auntie_v2.glb` |
-| `student_man_v2` | 路人・年輕男的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/student_man_v2.glb` |
-| `grandpa_v2` | 路人・阿公的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/grandpa_v2.glb` |
-| `shopkeeper_v2` | 路人・老闆娘的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/shopkeeper_v2.glb` |
-| `grandma_v2` | 路人・阿嬤的新衣服（#984，預覽用，網址加 `?people=v2`；還沒接） | `styles/taiwan/realistic/characters/people/grandma_v2.glb` |
+| `office_woman_v2` | 路人・上班族女新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/office_woman_v2.glb` |
+| `worker_v2` | 路人・工人新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/worker_v2.glb` |
+| `auntie_v2` | 路人・阿姨新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/auntie_v2.glb` |
+| `student_man_v2` | 路人・年輕男新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/student_man_v2.glb` |
+| `grandpa_v2` | 路人・阿公新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/grandpa_v2.glb` |
+| `shopkeeper_v2` | 路人・老闆娘新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/shopkeeper_v2.glb` |
+| `grandma_v2` | 路人・阿嬤新衣服的高解析版（#984；沒有接，線上用的是它的瘦身版） | `styles/taiwan/realistic/characters/people/grandma_v2.glb` |
 | `uncle_v3` | 路人・中年阿伯的新臉、頭髮和鬍子（衣服同 `uncle_v2`；#996，預覽用，網址加 `?uncle=v3` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v3.glb` |
 | `uncle_v4` | 路人・中年阿伯 `uncle_v3` 的瘦身版，樣子一樣（#1002，預覽用，網址加 `?uncle=v4` 才看得到；還沒接） | `styles/taiwan/realistic/characters/people/uncle_v4.glb` |
-| `auntie` | 路人・阿姨（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/auntie.glb` |
-| `grandpa` | 路人・阿公（#322） | `styles/taiwan/realistic/characters/people/grandpa.glb` |
-| `grandma` | 路人・阿嬤（花襯衫）（#322） | `styles/taiwan/realistic/characters/people/grandma.glb` |
-| `worker` | 路人・工人（條紋 T 恤）（#322） | `styles/taiwan/realistic/characters/people/worker.glb` |
-| `shopkeeper` | 路人・老闆娘（#322） | `styles/taiwan/realistic/characters/people/shopkeeper.glb` |
+| `auntie` | 路人・阿姨（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/auntie_v3.glb` |
+| `grandpa` | 路人・阿公（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/grandpa_v3.glb` |
+| `grandma` | 路人・阿嬤（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/grandma_v3.glb` |
+| `worker` | 路人・工人（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/worker_v3.glb` |
+| `shopkeeper` | 路人・老闆娘（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/shopkeeper_v3.glb` |
 | `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |

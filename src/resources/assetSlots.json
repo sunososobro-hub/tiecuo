@@ -282,10 +282,20 @@
 		"uncleV4Dead": "styles/taiwan/realistic/characters/people/uncle_v4_dead.webp",
 		"uncleV4DeadNormal": "styles/taiwan/realistic/characters/people/uncle_v4_dead_normal.webp",
 		"uncleV4DeadSurface": "styles/taiwan/realistic/characters/people/uncle_v4_dead_orm.webp",
-		"officeWomanDead": "styles/taiwan/realistic/characters/people/office_woman_dead.webp",
-		"workerDead": "styles/taiwan/realistic/characters/people/worker_dead.webp",
-		"auntieDead": "styles/taiwan/realistic/characters/people/auntie_dead.webp",
-		"studentManDead": "styles/taiwan/realistic/characters/people/student_man_dead.webp",
-		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_dead.webp"
+		"officeWomanDead": "styles/taiwan/realistic/characters/people/office_woman_v3_dead.webp",
+		"officeWomanDeadNormal": "styles/taiwan/realistic/characters/people/office_woman_v3_dead_normal.webp",
+		"officeWomanDeadSurface": "styles/taiwan/realistic/characters/people/office_woman_v3_dead_orm.webp",
+		"workerDead": "styles/taiwan/realistic/characters/people/worker_v3_dead.webp",
+		"workerDeadNormal": "styles/taiwan/realistic/characters/people/worker_v3_dead_normal.webp",
+		"workerDeadSurface": "styles/taiwan/realistic/characters/people/worker_v3_dead_orm.webp",
+		"auntieDead": "styles/taiwan/realistic/characters/people/auntie_v3_dead.webp",
+		"auntieDeadNormal": "styles/taiwan/realistic/characters/people/auntie_v3_dead_normal.webp",
+		"auntieDeadSurface": "styles/taiwan/realistic/characters/people/auntie_v3_dead_orm.webp",
+		"studentManDead": "styles/taiwan/realistic/characters/people/student_man_v3_dead.webp",
+		"studentManDeadNormal": "styles/taiwan/realistic/characters/people/student_man_v3_dead_normal.webp",
+		"studentManDeadSurface": "styles/taiwan/realistic/characters/people/student_man_v3_dead_orm.webp",
+		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_v3_dead.webp",
+		"grandpaDeadNormal": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp",
+		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp"
 	}
 }

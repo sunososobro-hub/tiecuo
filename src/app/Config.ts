@@ -1,4 +1,5 @@
 import {SettingsSchema, SettingsSchemaRangeScale} from "~/app/settings/SettingsSchema";
+import {libraryIsPinned} from "~/app/world/libraryVersion";
 
 const Config = {
 	TileSize: /*40075016.68 / (1 << 16)*/ 611.4962158203125,
@@ -155,9 +156,8 @@ const Config = {
 	],
 	// Set to false to stop asking Nominatim (search and saved-place names) without touching code (#80)
 	NominatimEnabled: true,
-	// false while the game is being made: the newest models, textures and sounds of meshmoor (`v/main.json`).
-	// true for the release: only what meshmoor's games/tiecuo/version.json names (README)
-	LibraryIsPinned: false,
+	// Preview follows v/main.json; release domains use games/tiecuo/version.json (README).
+	LibraryIsPinned: libraryIsPinned(globalThis.location?.hostname ?? ''),
 	OwnMapEndpoint: 'https://map.jovenven.com',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"

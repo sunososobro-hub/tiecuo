@@ -20,6 +20,7 @@ import Swing from "./Swing";
 import Tongue from "./Tongue";
 import Unstuck from "./Unstuck";
 import Warp from "./Warp";
+import WayIn from "./WayIn";
 import WindowBreak from "./WindowBreak";
 import ZombieMoves from "./ZombieMoves";
 
@@ -125,6 +126,7 @@ export const InfectionParts: [string, new (kit: InfectionKit) => InfectionPart][
 	['撞門', DoorBash],
 	['爬牆', ZombieMoves],
 	['破窗', WindowBreak],
+	['指路', WayIn],
 	// takes whatever is left
 	['揮空', Swing],
 	['脫困', Unstuck],

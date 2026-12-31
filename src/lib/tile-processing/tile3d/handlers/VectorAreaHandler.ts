@@ -10,13 +10,12 @@ import Tile3DExtrudedGeometryBuilder, {
 } from "~/lib/tile-processing/tile3d/builders/Tile3DExtrudedGeometryBuilder";
 import Vec2 from "~/lib/math/Vec2";
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
-import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
+import Tile3DProjectedGeometryBuilder, {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DMultipolygon, {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Vec3 from "~/lib/math/Vec3";
 import SeededRandom from "~/lib/math/SeededRandom";
-import RoadGraph from "~/lib/road-graph/RoadGraph";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {
 	getTreeHeightRangeFromTextureId,
@@ -31,7 +30,6 @@ import * as Simplify from "simplify-js";
 import {planSite, Site, SitePoint, SiteRoad} from "~/lib/tile-processing/tile3d/taiwan/constructionSite";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
 import MathUtils from "~/lib/math/MathUtils";
-import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
@@ -109,10 +107,6 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		this.multipolygon = null;
-	}
-
-	public setRoadGraph(graph: RoadGraph): void {
-
 	}
 
 	public setMercatorScale(scale: number): void {

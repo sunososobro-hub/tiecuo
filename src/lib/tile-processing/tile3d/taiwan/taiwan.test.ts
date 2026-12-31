@@ -1,5 +1,5 @@
 import getTaiwanBuildingStyle from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
-import isInTaiwan from "~/lib/tile-processing/tile3d/taiwan/region";
+import getMapmoor from "~/lib/mapmoor";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 
 const untagged: VectorAreaDescriptor = {
@@ -88,11 +88,11 @@ describe('Taiwan building style', () => {
 
 describe('Taiwan region', () => {
 	it('should cover Taiwan only', () => {
-		expect(isInTaiwan(24.9137, 121.1457)).toBe(true); // Yangmei
-		expect(isInTaiwan(23.57, 119.58)).toBe(true); // Penghu
-		expect(isInTaiwan(24.43, 118.32)).toBe(true); // Kinmen
-		expect(isInTaiwan(24.48, 118.09)).toBe(false); // Xiamen
-		expect(isInTaiwan(40.76, -73.97)).toBe(false); // New York
+		expect(getMapmoor().isInTaiwan(24.9137, 121.1457)).toBe(true); // Yangmei
+		expect(getMapmoor().isInTaiwan(23.57, 119.58)).toBe(true); // Penghu
+		expect(getMapmoor().isInTaiwan(24.43, 118.32)).toBe(true); // Kinmen
+		expect(getMapmoor().isInTaiwan(24.48, 118.09)).toBe(false); // Xiamen
+		expect(getMapmoor().isInTaiwan(40.76, -73.97)).toBe(false); // New York
 	});
 
 	it('should turn a temple into red walls and a tiled roof', () => {

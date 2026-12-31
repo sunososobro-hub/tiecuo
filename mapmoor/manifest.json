@@ -1,6 +1,6 @@
 {
-  "version": "0.3.2",
-  "build": "20674311b24e106b",
+  "version": "0.4.0",
+  "build": "319ff05c1d36809b",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -9,20 +9,29 @@
     "convertCommandsToLineString",
     "convertCommandsToPoints",
     "convertCommandsToPolygon",
+    "createBanks",
     "createBumps",
     "createCoast",
     "createEarthworks",
     "createEarthworksMap",
     "createExtraLand",
+    "createGroundBuilder",
     "createHeightLoader",
     "createHeightProvider",
     "createHeightSource",
     "createKeptSource",
+    "createMapObjects",
+    "createMapRoadSpace",
     "createMapboxReader",
     "createOverpassReader",
+    "createPowerlines",
+    "createRoadSpace",
+    "createRoadSurface",
+    "createStreet",
     "createTerrariumSource",
     "createVectorTileReader",
     "createVectorTileSource",
+    "cutInCell",
     "decodeHeightTile",
     "decodeTerrarium",
     "decodeVectorTile",
@@ -32,27 +41,34 @@
     "getCornerWeights",
     "getFirstCell",
     "getGroundGrid",
+    "getGroundMaterials",
     "getPathParams",
     "getPathParamsFromTags",
+    "getPolygonTools",
     "getRoadStrips",
+    "isCellChanged",
+    "isInTaiwan",
+    "keepOffRoads",
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
+    "movePolesOffRoads",
     "parseGroundChoices",
     "readVectorTileLayers",
+    "useEarthworks",
     "vectorTileTagTypes",
     "version"
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 143788,
-      "gzip": 48989,
-      "sha256": "618dc4195433540bac6de356751d07f1a37cc7f71bec33dcf2fb2fe46515a5d0"
+      "bytes": 376022,
+      "gzip": 121690,
+      "sha256": "8b8c2236c07e2506744a1c5114e596e8c263cb7b6f12d8975da79794cdff1b89"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "7f0bd4bdeb283fc7fbc0469d43379e34702dd3f2e0678779a59ea4ec1d7ed30a"
+      "sha256": "db6c3f1eebac65b963fcd3f759fe38651f5ff2e2e9bab97803c345395b838cca"
     },
     "vector.d.ts": {
       "bytes": 7706,
@@ -69,10 +85,15 @@
       "gzip": 2045,
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
+    "roads.d.ts": {
+      "bytes": 14068,
+      "gzip": 4902,
+      "sha256": "43fd2b4132f270057318cc11816fb5b5d3f89f02f92d53bf9a18a73b4ecc94b9"
+    },
     "mapmoor.d.ts": {
-      "bytes": 482,
-      "gzip": 247,
-      "sha256": "56cba88abeabedad8021b750f6f87841d6fde5c36bd8f54b4004b1f3eddf8871"
+      "bytes": 510,
+      "gzip": 251,
+      "sha256": "f0e3a2e7f68cd85223400f008b20494ea9273fbb8cf44a80139a4d4ec5c716db"
     },
     "loader.d.ts": {
       "bytes": 3503,

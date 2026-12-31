@@ -72,3 +72,20 @@ describe("armourOnTile", () => {
 		expect(pieces.filter(({x, z}) => z < 120 && Math.abs(x - 100) > 15)).toEqual([]);
 	});
 });
+
+describe("getArmourFootprint", () => {
+	it("should reach as far as the models do, at their size", async () => {
+		const {getArmourFootprint} = await import("~/lib/tile-processing/tile3d/armourOnTile");
+		const pieces = await place();
+		const tetrapod = pieces.find(({instanceType}) => instanceType === 'tetrapod');
+		const rock = pieces.find(({instanceType}) => instanceType === 'seaRock');
+
+		expect(getArmourFootprint(tetrapod)).toEqual({x: tetrapod.x, z: tetrapod.z, radius: 0.71 * tetrapod.scale});
+		expect(getArmourFootprint(rock).radius).toBeCloseTo(3.24 * rock.scale);
+		// a tetrapod of 2 to 3 meters takes about 1 to 1.5 m around it
+		pieces.filter(({instanceType}) => instanceType === 'tetrapod').forEach(piece => {
+			expect(getArmourFootprint(piece).radius).toBeGreaterThan(1);
+			expect(getArmourFootprint(piece).radius).toBeLessThan(1.5);
+		});
+	});
+});

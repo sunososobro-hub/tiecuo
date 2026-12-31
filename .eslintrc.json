@@ -55,6 +55,19 @@
 				"@typescript-eslint/no-var-requires": "off",
 				"prefer-spread": "off"
 			}
+		},
+		{
+			"files": ["src/lib/tile-processing/**/*.ts", "src/lib/earthworks/**/*.ts", "src/lib/road-graph/**/*.ts"],
+			"excludedFiles": ["src/lib/tile-processing/vector/**"],
+			"rules": {
+				"no-restricted-syntax": [
+					"error",
+					{
+						"selector": "Literal[value=/^(~|\\.\\.?)\\x2F(.*\\x2F)?(app|game)\\x2F/]",
+						"message": "Map code knows nothing of the game (#1044): have it passed in, see tile3d/hooks.ts and app/world/worker/gameHooks.ts"
+					}
+				]
+			}
 		}
 	]
 }

@@ -15,7 +15,7 @@
 	},
 	"train": {
 		"on": false,
-		"start": {"lat": 25.125586, "lon": 121.467024, "yaw": 150},
+		"start": {"lat": 25.125586, "lon": 121.467024, "yaw": -147},
 		"maxSpeed": 16.7, "acceleration": 1.2, "braking": 1.8, "drag": 0.1,
 		"cars": 2, "car": "bus_city", "length": 12, "width": 2.6, "spacing": 7.2, "wheelbase": 1.8, "coupling": 0.8,
 		"lift": 0.5, "portal": 40,

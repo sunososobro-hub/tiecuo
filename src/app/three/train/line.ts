@@ -303,7 +303,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			return toMap(spot.x, spot.z);
 		},
 		get words(): string {
-			const hint = window.matchMedia('(pointer: coarse)').matches ? '油門＝開' : 'W 開・S 倒車・空白煞車';
+			const hint = window.matchMedia('(pointer: coarse)').matches ? '油門＝開，煞車＝停、再按倒車' : 'W 開・S 煞車、倒車・空白煞車';
 			const station = train.station;
 
 			return `${station ? station + '　' : ''}${Math.round(Math.abs(train.state.speed) * 3.6)} km/h　${hint}`;

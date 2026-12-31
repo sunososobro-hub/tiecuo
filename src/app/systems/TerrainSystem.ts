@@ -15,6 +15,8 @@ import HeightTileSourceFactory from "~/app/terrain/tile-source/factory/HeightTil
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import {savesMemory} from "~/app/three/engineChoice";
+import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
+import {addIsland} from "~/app/terrain/islandLand";
 import showTerrainNotice from "~/app/terrain/TerrainNotice";
 
 export interface TerrainAreaLoaders {
@@ -25,9 +27,14 @@ export interface TerrainAreaLoaders {
 }
 
 export default class TerrainSystem extends System {
+	private readonly elevation = new OwnElevationFetcher(`${Config.OwnMapEndpoint}/${Config.OwnHeightFile}`, addIsland);
 	public maskOrigin: Vec2 = new Vec2();
 	public areaLoaders: Readonly<TerrainAreaLoaders>;
-	public readonly terrainHeightProvider: TerrainHeightProvider = new TerrainHeightProvider(12, 13);
+	public readonly terrainHeightProvider: TerrainHeightProvider = new TerrainHeightProvider(12, 13, {
+		fetchHeights: this.elevation.fetch,
+		// only the ground of the old engine is drawn from the full size
+		keepsFullSize: !savesMemory
+	});
 	private loadTerrainHeight: boolean = true;
 
 	public postInit(): void {
@@ -66,7 +73,7 @@ export default class TerrainSystem extends System {
 				maxConcurrentRequests: 1
 			}),
 			height1: new TileAreaLoader({
-				sourceFactory: new HeightTileSourceFactory(),
+				sourceFactory: new HeightTileSourceFactory(this.elevation.fetch),
 				zoom: 9,
 				maxStoredTiles: heightTiles,
 				viewportSize: 4,

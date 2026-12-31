@@ -4,7 +4,7 @@ import styles from './Hud.scss';
 import {pressed} from '~/app/playStats';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['fire', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
+const Order = ['fire', 'Space', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
 
 /** The name a button of the dock is counted under; C is the crouching that other buttons and the key do too */
 const statOf = (key: string): string => key === 'C' ? 'crouch' : 'act-' + key;

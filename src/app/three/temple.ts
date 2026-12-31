@@ -6,6 +6,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Config from "~/app/Config";
+import createWorship from "~/app/three/templeWorship";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isIslandShown} from "~/lib/scenery/island";
 import {getTempleCenter, getTempleStep, getTempleWalls, TempleConfig, TempleScale} from "~/lib/scenery/temple";
@@ -122,9 +123,10 @@ export default function createTemple(context: ThreeContext): ThreePart {
 	let loaded = false;
 	let hasWalls = false;
 	let wait = 0;
+	let worship: ReturnType<typeof createWorship> = null;
 
+	const kept: Map<string, Promise<any>> = new Map();
 	const load = async (): Promise<void> => {
-		const kept: Map<string, Promise<any>> = new Map();
 		const getModel = (name: string): Promise<any> => {
 			const {file, slot, type, size} = TempleConfig.files[name];
 
@@ -168,6 +170,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 		context.world.add(group);
 		group.visible = false;
 		loaded = true;
+		worship = createWorship(context, group, center, getModel);
 	};
 	/** Walls and floor, once the ground under it is known */
 	const addWalls = (ground: number): void => {
@@ -226,6 +229,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 
 			group.position.set(center.x, ground, center.z);
 			addWalls(ground);
+			worship.update(deltaTime);
 
 			for (const {mesh, x, z} of standees) {
 				const yaw = Math.atan2(

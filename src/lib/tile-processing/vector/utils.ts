@@ -28,6 +28,11 @@ export function getCollectionFromVectorFeatures(features: VectorFeature[]): Vect
 	};
 
 	for (const feature of features) {
+		if (feature.type !== 'node' && feature.descriptor.type === 'seaBarrier') {
+			(collection.seaBarriers ??= []).push(feature);
+			continue;
+		}
+
 		switch (feature.type) {
 			case "node":
 				collection.nodes.push(feature);

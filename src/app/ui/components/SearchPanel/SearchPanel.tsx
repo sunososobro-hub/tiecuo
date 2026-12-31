@@ -6,7 +6,7 @@ import Config from "~/app/Config";
 import SearchBar from "~/app/ui/components/SearchPanel/SearchBar";
 import SearchResults from "~/app/ui/components/SearchPanel/SearchResults";
 import styles from './SearchPanel.scss';
-import parseLatLon from "~/app/ui/components/SearchPanel/parseLatLon";
+import findLatLon from "~/app/ui/components/SearchPanel/findLatLon";
 import searchPlaces, {Place} from "~/app/ui/components/SearchPanel/searchPlaces";
 
 async function searchByText(text: string): Promise<Place[]> {
@@ -18,7 +18,8 @@ async function searchByText(text: string): Promise<Place[]> {
 		return results;
 	}
 
-	const latLonMatch = parseLatLon(text);
+	// pasted as Google Maps shows them too, which the box in the gear's menu took (#1084)
+	const latLonMatch = findLatLon(text);
 
 	if (latLonMatch) {
 		const [lat, lon] = latLonMatch;

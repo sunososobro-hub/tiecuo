@@ -1,7 +1,5 @@
 import {PMTiles} from 'pmtiles';
 import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
-import Config from "~/app/Config";
-import {addIsland} from "~/app/terrain/islandLand";
 import TerrariumElevationFetcher from "~/app/terrain/TerrariumElevationFetcher";
 
 // Heights of Taiwan from the government's 20 m DTM, cut by tools/dem/build.py and kept in our R2.
@@ -11,11 +9,10 @@ const Offset = 500;
 const Steps = 4;
 const Timeout = 15000;
 
-let archive: PMTiles = null;
+/** Heights of a tile, 512 x 512 in meters */
+export type FetchHeights = (x: number, y: number, zoom: number) => Promise<Float32Array>;
 
-async function fetchOwn(x: number, y: number, zoom: number): Promise<Float32Array> {
-	archive ??= new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${Config.OwnHeightFile}`));
-
+async function fetchOwn(archive: PMTiles, x: number, y: number, zoom: number): Promise<Float32Array> {
 	const tile = await Promise.race([
 		archive.getZxy(zoom, x, y),
 		new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Timeout')), Timeout))
@@ -41,12 +38,24 @@ async function fetchOwn(x: number, y: number, zoom: number): Promise<Float32Arra
 }
 
 export default class OwnElevationFetcher {
-	public static async fetch(x: number, y: number, zoom: number): Promise<Float32Array> {
-		return addIsland(await OwnElevationFetcher.fetchLand(x, y, zoom), x, y, zoom);
+	private archive: PMTiles = null;
+
+	/**
+	 * @param url of the file with our own heights
+	 * @param addOwn puts what the game has of its own into a tile that came
+	 */
+	public constructor(
+		private readonly url: string,
+		private readonly addOwn: (heights: Float32Array, x: number, y: number, zoom: number) => Promise<Float32Array>
+	) {
 	}
 
-	private static async fetchLand(x: number, y: number, zoom: number): Promise<Float32Array> {
-		const own = await fetchOwn(x, y, zoom).catch((error): Float32Array => {
+	public readonly fetch: FetchHeights = async (x, y, zoom) => this.addOwn(await this.fetchLand(x, y, zoom), x, y, zoom);
+
+	private async fetchLand(x: number, y: number, zoom: number): Promise<Float32Array> {
+		this.archive ??= new PMTiles(new KeptSource(this.url));
+
+		const own = await fetchOwn(this.archive, x, y, zoom).catch((error): Float32Array => {
 			console.warn('Our own heights are not available, using Terrain Tiles', error);
 			return null;
 		});

@@ -3,6 +3,7 @@ import System from "../System";
 import Config from "../Config";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import {getIslandLand} from "~/app/terrain/islandLand";
+import {measure} from "~/app/three/timing";
 import loadMapCode from "~/app/world/worker/mapmoorLoad";
 
 export default class MapWorkerSystem extends System {
@@ -39,7 +40,7 @@ export default class MapWorkerSystem extends System {
 		};
 
 		for (let i = 0; i < Config.WorkersCount; i++) {
-			this.workers.push(new MapWorker(getTerrainHeight));
+			this.workers.push(new MapWorker((positions, isFine) => measure('算高度', () => getTerrainHeight(positions, isFine))));
 		}
 
 		this.ready = loadMapCode(this.workers);

@@ -3,6 +3,8 @@ import Vec3 from "~/lib/math/Vec3";
 
 type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' | 'linden' | 'oak';
 
+export type SeaBarrierKind = 'breakwater' | 'groyne' | 'seawall';
+
 export interface VectorNodeDescriptor {
 	type?: 'tree' | 'rock' | 'hydrant' | 'transmissionTower' | 'utilityPole' | 'artwork' | 'adColumn' | 'windTurbine' |
 	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture' | 'trafficSignals';
@@ -13,7 +15,9 @@ export interface VectorNodeDescriptor {
 }
 
 export interface VectorPolylineDescriptor {
-	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway';
+	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway' | 'seaBarrier';
+	barrierKind?: SeaBarrierKind;
+	material?: string;
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
 	wallType?: 'stone' | 'concrete' | 'hedge';
 	/** OSM highway value of a roadway */
@@ -39,7 +43,13 @@ export interface VectorAreaDescriptor {
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
 		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
 		/** As the map has it, and the ground made from it: `quays.ts` */
-		'harbour' | 'quay';
+		'harbour' | 'quay' |
+		/** A wall against the sea, kept apart from the ground: `VectorFeatureCollection.seaBarriers` */
+		'seaBarrier';
+	barrierKind?: SeaBarrierKind;
+	material?: string;
+	/** Meters, of a sea barrier */
+	width?: number;
 	/** Water with boats, or land: a port, a breakwater */
 	harbourKind?: 'basin' | 'land';
 	/** Which land of a harbour it is. Tiles cut before #1018 do not say */

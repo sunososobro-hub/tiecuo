@@ -192,7 +192,11 @@ export default function createGarden(context: ThreeContext): ThreePart {
 			}
 
 			dive(isUnder, door?.isOpen ?? false);
-			notice.update(isUnder, door?.status ?? idle, deltaTime);
+
+			const status = door?.status ?? idle;
+
+			// how far it is, the cover says
+			notice.update(isUnder && status.state === 'failed', status, deltaTime);
 		}
 	};
 }

@@ -76,15 +76,24 @@ module.exports = function patchMain(original) {
 	let text = original;
 
 	text = swap(text, "const ctx = canvas.getContext('webgpu')", "onClose(() => device.destroy());\nconst ctx = canvas.getContext('webgpu')");
-	text = swap(text, '  loaded = to;\n', '  loaded = to; mark(m);\n');
+	text = swap(text, '  loaded = to;\n', '  mark(m, loaded); loaded = to;\n');
 
-	// the shaders are made ready beside the drawing, those of the scene all at once
-	const pipes = [...text.matchAll(/\b(p\w+) = (?:scene|shadow|blit)Pipe\(/g)].map(([, name]) => name);
+	// the shaders are made ready beside the drawing, all at once and while the world grows: the first to need them is the bake
+	const pipes = [...text.matchAll(/\b(p\w+) = (?:scene|shadow|blit)Pipe\(/g)].map(([, name]) => name).concat('pWater', 'pRB', 'pRays', 'pPost');
+	const waterGroup = cut(text, 'const bgWater = ', 'const waterViews = ');
 
 	text = swapAll(text, /^const (?=p\w+ = (?:scene|shadow|blit)Pipe\()/gm, 'let ', 15);
 	text = swapAll(text, /=> device\.createRenderPipeline\(/g, '=> device.createRenderPipelineAsync(', 3);
-	text = swapAll(text, / = device\.create(Render|Compute)Pipeline\(/g, ' = await device.create$1PipelineAsync(', 6);
-	text = swap(text, 'const mWater = mod(W_WATER);', `[${pipes}] = await Promise.all([${pipes}]);\nconst mWater = mod(W_WATER);`);
+	text = swapAll(text, /^const (p(?:Water|RB|Rays|Post)) = device\.createRenderPipeline\(/gm, 'let $1 = device.createRenderPipelineAsync(', 4);
+	text = swapAll(text, / = device\.create(Render|Compute)Pipeline\(/g, ' = await device.create$1PipelineAsync(', 2);
+	text = swap(text, waterGroup, '');
+	text = swap(text, '// ---------------------------------------------------------------- sun + shadow matrix', `const piped = Promise.all([${pipes}]);
+piped.then(() => mark('shaders ready'), () => 0);
+growModels(LV);
+// ---------------------------------------------------------------- sun + shadow matrix`);
+	text = swap(text, '// ---------------------------------------------------------------- one-time bakes', `mark('Waiting for the shaders…');
+[${pipes}] = await piped;
+${waterGroup}// ---------------------------------------------------------------- one-time bakes`);
 
 	text = swap(text, 'mod(W_DENS)', `mod(${inSlices})`);
 	text = swap(text, cut(text, '  const size = NX * NY * NZ * 4;', Near), Seabed);

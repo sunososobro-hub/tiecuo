@@ -46,6 +46,7 @@ import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
 import {createWaterPicture} from "~/app/three/waterSurface";
+import {setWaterQuality, setWaterRenderer} from "~/app/three/waterExtras";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
@@ -351,6 +352,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.listenToSettings(this.systemManager);
 		this.light.getShadows = (): any[] => this.shadows?.lights.map(({shadow}: any) => shadow) ?? [];
 		this.createTerrain();
+		setWaterRenderer(this.renderer);
 		this.scene.add(this.world);
 		this.listenToSettings();
 		this.resize();
@@ -646,6 +648,7 @@ export default class ThreeRenderSystem extends System {
 		});
 		this.quality.onChange((_, index) => {
 			this.light.setQuality(index);
+			setWaterQuality(index);
 			this.applyQuality();
 		});
 	}

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/water.js';
+import {getWaterExtras} from "~/app/three/waterExtras";
 import type {WaterBank} from "~/app/three/waterBank";
 import type {SkyUniforms} from "~/app/three/parts";
 
@@ -40,13 +41,15 @@ export function createWaterPicture(): any {
 
 let nodes: ReturnType<typeof Partmoor.clearWaterNodes>;
 
-const draw = (input: any, look: any): Water => {
+const draw = (input: any, look: any, hasExtras: boolean = false): Water => {
 	nodes ??= Partmoor.clearWaterNodes(TSL);
 
-	return nodes.surface({...input, toEye: cameraPosition.sub(positionWorld), clip: false}, {...Look, ...look});
+	const extras = hasExtras ? getWaterExtras(nodes) : null;
+
+	return nodes.surface({...input, ...extras?.input, toEye: cameraPosition.sub(positionWorld), clip: false}, {...Look, ...extras?.look, ...look});
 };
 
-/** `getWaterSurface` far from any shore, where nothing flows: goes on without a seam where that ends */
+/** `getWaterSurface` far from any shore, where nothing flows: goes on without a seam where that ends. The land draws it, before anything it could mirror */
 export function getOpenSea(picture: any, at: any, time: any, strength: any, sky: SkyUniforms): Water {
 	return draw({picture, at, time, strength, sky}, {bank: 0});
 }
@@ -63,7 +66,8 @@ export function getWaterSurface(
 	const shore = mix(bank.line, distance, isSea).toVar();
 	const water = draw(
 		{picture, at, time, strength, sky, shore, flow: vec2(flow.x, flow.y), slope: flow.z},
-		{bank: mix(float(BankHeight), 0, isSea)}
+		{bank: mix(float(BankHeight), 0, isSea)},
+		true
 	);
 	const isLand = shore.lessThan(0).toVar();
 

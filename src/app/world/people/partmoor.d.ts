@@ -301,7 +301,10 @@ declare const Partmoor: {
 	/** partmoor's `report` (server side: partmoor/server/report.js) */
 	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
 	/** TSL water of rivers, ponds and the sea (`water`), see three/waterSurface.ts */
-	clearWaterNodes(tsl: any): {surface(input: any, look?: any): {color: any; light: any; roughness: any; normal: any; foam: any}};
+	clearWaterNodes(tsl: any): {
+		surface(input: any, look?: any): {color: any; light: any; roughness: any; normal: any; foam: any};
+		drawnBefore(three: any, renderer: any, options?: {float?: boolean; stencil?: boolean}): {depth: any; behind: any};
+	};
 	/** The picture it reads: size x size x 4 bytes */
 	rippleNoise(size?: number): Uint8Array;
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */

@@ -191,6 +191,7 @@
 		"genericTerrainNormal": "base/textures/terrain/generic_terrain_n.webp",
 		"noise": "base/textures/data/noise.webp",
 		"waterNormal": "base/textures/field/water_n.webp",
+		"windowPanes": "base/textures/facade/window_pane_variants_c.webp",
 		"blue_noise_rgba": "base/textures/data/blue_noise_rgba.webp",
 		"starmap0": "base/textures/sky/stars_px.webp",
 		"starmap1": "base/textures/sky/stars_nx.webp",

@@ -22,6 +22,7 @@ import {
 } from "~/app/three/groundNodes";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
+import {createWindowPanes} from "~/app/three/windowPanes";
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
@@ -431,6 +432,9 @@ export default class MapMaterials {
 		const mask = seen(layers.z, close.z).toVar();
 		// Glass is dark, and mirrors what `getGlassLight` says instead of one even sky
 		const glass = getGlassShare(mask).toVar();
+		const panes = createWindowPanes();
+		// How much of the usual reflection a window gives back, see windowPanes.ts
+		const gloss = property('float');
 
 		// A building that is drawn open stands somewhere else: its solid self shrinks to a point
 		// The mesh of the tile says where it stands, not a table: in merged pages houses of far tiles
@@ -439,9 +443,13 @@ export default class MapMaterials {
 		material.colorNode = Fn(() => {
 			Discard(isNextDoor);
 
-			const color = seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z));
+			const color = seen(layers.x, close.x).rgb.mul(mix(vec3(1), varying(paint.xyz), mask.z)).toVar();
+			const dim = float(0.4).toVar();
 
-			return vec4(toLinear(color.mul(getWallGrime(place, glass))).mul(mix(1, 0.4, glass)), 1);
+			gloss.assign(1);
+			panes({id: int(varying(packed.w).mul(255).round()), place, glass, paint: varying(paint.xyz), color, dim, gloss});
+
+			return vec4(toLinear(color.mul(getWallGrime(place, glass))).mul(mix(float(1), dim, glass)), 1);
 		})();
 		material.roughnessNode = mix(mask.x.mul(MaterialScale.house.roughness).min(1), 0.7, glass);
 		material.metalnessNode = mask.y.mul(MaterialScale.house.metalness).min(1).mul(glass.oneMinus());
@@ -456,7 +464,7 @@ export default class MapMaterials {
 			If(glass.greaterThan(0.01), () => {
 				mirrored.assign(getGlassLight({
 					sky: this.getSky(), place, offset: view.patternOffset, isCurtain, pixel: max(dx.length(), dy.length())
-				}).mul(glass));
+				}).mul(glass).mul(gloss));
 			});
 
 			If(view.windowLight.greaterThan(0), () => {

@@ -624,6 +624,7 @@
 		"facadePebbleWindowNormal": {"file": "base/textures/facade/pebble_window_n.webp", "zh": "洗石子牆窗・法線", "group": "貼圖", "sub": "外牆"},
 		"facadePebbleWindowMask": {"file": "base/textures/facade/pebble_window_mask.webp", "zh": "洗石子牆窗・遮罩", "group": "貼圖", "sub": "外牆"},
 		"window0Glow": {"file": "base/textures/facade/window0_glow.webp", "zh": "窗燈夜光一", "group": "貼圖", "sub": "外牆"},
+		"windowPanes": {"file": "base/textures/facade/window_pane_variants_c.webp", "zh": "窗格樣式", "group": "貼圖", "sub": "外牆"},
 		"facadeStoneWallDiffuse": {"file": "base/textures/facade/stone_wall_c.webp", "zh": "石牆・顏色", "group": "貼圖", "sub": "外牆"},
 		"facadeStoneWallNormal": {"file": "base/textures/facade/stone_wall_n.webp", "zh": "石牆・法線", "group": "貼圖", "sub": "外牆"},
 		"facadeStoneWallMask": {"file": "base/textures/facade/stone_wall_mask.webp", "zh": "石牆・遮罩", "group": "貼圖", "sub": "外牆"},

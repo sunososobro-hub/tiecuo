@@ -31,6 +31,7 @@ import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolyg
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import layQuays from "~/lib/tile-processing/tile3d/quays";
+import layShoreGravel from "~/lib/tile-processing/tile3d/shoreGravel";
 import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
@@ -177,6 +178,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
+
+		if (coast) {
+			// Shingle where the map says nothing between a road and the sea (#780)
+			extruded = extruded.concat(layShoreGravel(vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast,
+				MathUtils.getMercatorScaleFactorForTile(x, y, zoom)));
+		}
 
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {

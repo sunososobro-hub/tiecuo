@@ -42,6 +42,19 @@
 	}
 }
 
+// A computer: the walking buttons reach to where the title was, so under the gear instead (#1084)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.debug {
+		left: auto;
+		right: calc(16px + env(safe-area-inset-right));
+		align-items: flex-end;
+
+		button.title {
+			margin-left: 0;
+		}
+	}
+}
+
 .panel {
 	display: flex;
 	flex-direction: column;

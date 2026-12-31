@@ -12,3 +12,12 @@
 	white-space: nowrap;
 	pointer-events: none;
 }
+
+// The first of the dead has its numbers across the top, the map upper left and the moves on the right: low in the middle is free (#826)
+:global(html.is-infect) .shot {
+	top: auto;
+	bottom: calc(52px + env(safe-area-inset-bottom));
+	right: auto;
+	left: 50%;
+	transform: translateX(-50%);
+}

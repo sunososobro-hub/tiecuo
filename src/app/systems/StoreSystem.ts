@@ -11,7 +11,7 @@ import ModelPalette from "../objects/models/ModelPalette";
 import {EntranceHalf, EntranceSteps, isStepTriangle} from "../../lib/game/entranceSteps";
 import ModelLibrary from "../world/ModelLibrary";
 import {
-	CutHouse, cutHouse, cutTile, getFootprints, getLining, getShopsIn, HouseCorner, isEmptyCut, isOutdated, PlacedShop, putCut, TileCut
+	CutHouse, cutHouse, cutTile, getCornerSize, getFootprints, getLining, getShopsIn, HouseCorner, isEmptyCut, isOutdated, PlacedShop, putCut, TileCut
 } from "../world/stores/cutTown";
 import Config from "~/app/Config";
 import AABB3D from "~/lib/math/AABB3D";
@@ -597,18 +597,20 @@ export default class StoreSystem extends System {
 	/** The townhouses with a shop in them and the linings of the holes, all in one: each is cut differently. Null without any */
 	private *joinHouses(houses: {house: CutHouse; model: string}[], shops: Shop[]): Generator<void, ModelSourceBuffers | null> {
 		const white = ModelPalette.getUVs(new Float32Array([1, 1, 1]));
-		const pieces: {x: number; y: number; z: number; corners: Float32Array}[] = [];
+		const pieces: {x: number; y: number; z: number; corners: Float32Array; size: number}[] = [];
 
 		for (const {house, model} of houses) {
-			pieces.push({x: house.x, y: house.y, z: house.z, corners: yield* cutHouse(house, this.getHouseModel(model))});
+			const buffers = this.getHouseModel(model);
+
+			pieces.push({x: house.x, y: house.y, z: house.z, corners: yield* cutHouse(house, buffers), size: getCornerSize(buffers)});
 		}
 
 		for (const shop of shops) {
-			pieces.push({x: shop.x + shop.tile.x, y: shop.y, z: shop.z + shop.tile.z, corners: getLining(shop, white)});
+			pieces.push({x: shop.x + shop.tile.x, y: shop.y, z: shop.z + shop.tile.z, corners: getLining(shop, white), size: HouseCorner});
 			yield;
 		}
 
-		const count = pieces.reduce((sum, piece) => sum + piece.corners.length, 0) / HouseCorner;
+		const count = pieces.reduce((sum, piece) => sum + piece.corners.length / piece.size, 0);
 
 		if (count === 0) {
 			return null;
@@ -626,14 +628,18 @@ export default class StoreSystem extends System {
 		const indices = new Uint32Array(count);
 		yield;
 		const model: ModelSourceBuffers = {position, normal, color, uv, indices, boundingBox: new AABB3D()};
+
+		if (pieces.some(({size}) => size > HouseCorner)) {
+			model.surface = {uv: new Float32Array(count * 2), mask: new Float32Array(count)};
+		}
 		let at = 0;
 
-		for (const {corners: piece, x, y, z} of pieces) {
+		for (const {corners: piece, size, x, y, z} of pieces) {
 			const [offsetX, offsetZ] = [x - this.origin.x, z - this.origin.z];
 
 			model.boundingBox.includePoint(new Vec3(offsetX, y, offsetZ));
 
-			for (let from = 0; from < piece.length; from += HouseCorner, at++) {
+			for (let from = 0; from < piece.length; from += size, at++) {
 				const to = at * 3;
 
 				position[to] = piece[from] + offsetX;
@@ -648,6 +654,12 @@ export default class StoreSystem extends System {
 				uv[at * 2] = piece[from + 9];
 				uv[at * 2 + 1] = piece[from + 10];
 				indices[at] = at;
+
+				if (size > HouseCorner) {
+					model.surface.uv[at * 2] = piece[from + 11];
+					model.surface.uv[at * 2 + 1] = piece[from + 12];
+					model.surface.mask[at] = piece[from + 13];
+				}
 
 				if (at % CopyAtOnce === 0) {
 					yield;

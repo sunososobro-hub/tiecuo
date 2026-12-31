@@ -1,0 +1,48 @@
+{
+	"events": [
+		{"id": "firstAttack", "name": "機場有人攻擊人，第一支影片", "by": "W2", "from": "calm", "to": "panic", "when": {"cases": 1}},
+		{"id": "viralVideo", "name": "影片瘋傳", "by": "W2", "from": "calm", "to": "panic", "when": {"cases": 2}},
+		{"id": "fakeOrReal", "name": "留言吵是不是 AI 做的", "by": "W2", "from": "calm", "to": "calm", "when": {"after": ["viralVideo", 0.1]}},
+		{"id": "fullShelves", "name": "超市全滿，沒人搶", "by": "W3", "from": "calm", "to": "calm"},
+		{"id": "breakfastOpen", "name": "早餐店開著", "by": "W6", "from": "calm", "to": "panic"},
+		{"id": "garbageTruck", "name": "垃圾車照常來", "by": "W6", "from": "calm", "to": "panic"},
+
+		{"id": "moreAngles", "name": "更多角度的影片，確定會攻擊人", "by": "W2", "from": "panic", "to": "rush"},
+		{"id": "sawColleague", "name": "有人在影片裡認出同事", "by": "W2", "from": "panic", "to": "rush", "when": {"after": ["moreAngles", 0.15]}},
+		{"id": "officialDenial", "name": "政府說是治安事件", "by": "W2", "from": "panic", "to": "panic", "when": {"after": ["moreAngles", 0.3]}},
+		{"id": "streetTalk", "name": "路人議論", "by": "W2", "from": "calm", "to": "rush", "when": {"believers": 0.15}},
+		{"id": "ambulances", "name": "救護車變多", "by": "W6", "from": "panic", "to": "rush", "when": {"after": ["moreAngles", 0.4]}},
+		{"id": "hoarding", "name": "開始囤貨", "by": "W3", "from": "panic", "to": "rush", "when": {"believers": 0.3}},
+
+		{"id": "panicBuying", "name": "搶購，貨架看得出變少", "by": "W3", "from": "panic", "to": "lawless", "when": {"orderBelow": 70}, "cost": 2},
+		{"id": "rationing", "name": "限購", "by": "W3", "from": "rush", "to": "rush", "when": {"orderBelow": 70}},
+		{"id": "queueFights", "name": "插隊、口角", "by": "W3", "from": "rush", "to": "rush", "when": {"orderBelow": 60}, "cost": 2},
+		{"id": "fuelQueue", "name": "加油站排隊", "by": "W3", "from": "rush", "to": "rush"},
+		{"id": "fuelGone", "name": "油用完", "by": "W3", "from": "rush", "to": "firstNight", "when": {"after": ["fuelQueue", 1.2]}, "cost": 2},
+		{"id": "exodus", "name": "逃難車流塞住", "by": "W6", "from": "rush", "to": "lawless", "when": {"after": ["fuelQueue", 0.2]}, "cost": 2},
+		{"id": "railStops", "name": "高鐵停駛", "by": "W6", "from": "rush", "to": "firstNight", "when": {"after": ["fuelQueue", 0.4]}},
+		{"id": "carTheft", "name": "搶車", "by": "W6", "from": "rush", "to": "lawless", "when": {"orderBelow": 40}, "cost": 2},
+		{"id": "outageNotice", "name": "收音機預告兩天後停電", "by": "W6", "from": "rush", "to": "lawless", "when": {"after": ["fuelQueue", 0.1]}},
+		{"id": "closedToday", "name": "店家貼今日公休", "by": "W6", "from": "rush", "to": "rush", "when": {"after": ["fuelQueue", 0.5]}},
+		{"id": "deliveryStops", "name": "外送停了", "by": "W6", "from": "rush", "to": "firstNight", "when": {"after": ["fuelQueue", 0.6]}},
+		{"id": "garbageStops", "name": "垃圾車沒來", "by": "W6", "from": "rush", "to": "firstNight", "when": {"after": ["deliveryStops", 0.4]}},
+		{"id": "firstKnocks", "name": "有人敲門求助", "by": "W4", "from": "rush", "to": "rush", "when": {"day": 2.6}, "perDay": 1},
+		{"id": "bittenStrays", "name": "晚上街上出現被咬後逃來才變的人", "by": "W5", "from": "rush", "to": "lawless", "when": {"cases": 100}, "night": true, "perDay": 1},
+		{"id": "patrolForms", "name": "巡守隊組成，幫忙搬水巡邏", "by": "W7", "from": "rush", "to": "firstNight", "when": {"day": 3}},
+
+		{"id": "policeGone", "name": "報警沒人來", "by": "W6", "from": "lawless", "to": "firstNight"},
+		{"id": "shopsPried", "name": "店家鐵門被撬", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"orderBelow": 30}, "cost": 2},
+		{"id": "noSignal", "name": "手機沒訊號", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["policeGone", 0.3]}},
+		{"id": "blackout", "name": "停電", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["outageNotice", 2]}, "cost": 3},
+		{"id": "waterStops", "name": "停水", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["blackout", 0.4]}, "cost": 2},
+		{"id": "moreKnocks", "name": "敲門求助的人變多", "by": "W4", "from": "lawless", "to": "lawless", "perDay": 3},
+		{"id": "patrolLedger", "name": "巡守隊拿本子登記每家物資", "by": "W7", "from": "lawless", "to": "lawless", "when": {"after": ["patrolForms", 1.2]}},
+		{"id": "roadblocks", "name": "路障盤查", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"orderBelow": 15}},
+		{"id": "burntShops", "name": "有店被燒黑", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["shopsPried", 1.2]}},
+		{"id": "onlyDogs", "name": "街上只剩狗叫", "by": "W6", "from": "lawless", "to": "lawless", "when": {"after": ["waterStops", 0.6]}},
+
+		{"id": "silence", "name": "整條街安靜下來", "by": "W6", "from": "firstNight", "to": "firstNight"},
+		{"id": "firstHorde", "name": "第一批殭屍到，會衝、聽力更好", "by": "W5", "from": "firstNight", "to": "firstNight", "when": {"day": 5.7}, "night": true},
+		{"id": "holdUntilDawn", "name": "撐到天亮就過關", "by": "W7", "from": "firstNight", "to": "firstNight"}
+	]
+}

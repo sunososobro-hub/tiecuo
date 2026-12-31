@@ -1,0 +1,9 @@
+{
+	"stages": [
+		{"id": "calm", "name": "平靜", "until": {"believers": 0.5}, "latest": 1.5, "order": 95, "shelves": 1, "police": 1},
+		{"id": "panic", "name": "崩潰", "until": {"emptyShop": 0}, "latest": 2.5, "order": 60, "shelves": 0.5, "police": 0.9},
+		{"id": "rush", "name": "瘋搶", "until": {"policeBelow": 0.1}, "latest": 4, "order": 30, "shelves": 0.1, "police": 0},
+		{"id": "lawless", "name": "失序", "until": {"nightOf": 5}, "latest": 6, "order": 10, "shelves": 0, "police": 0},
+		{"id": "firstNight", "name": "第一夜", "until": {"day": 6}, "latest": 6.5, "order": 5, "shelves": 0, "police": 0}
+	]
+}

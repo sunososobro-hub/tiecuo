@@ -1,0 +1,263 @@
+// Types of the roads of a tile and what stands along them. Tiles are of zoom 16. Places in a tile are Mercator meters, x to the north
+// and z to the east from its south-west corner; `scale` is how many of them a meter has there. Sizes are meters, if nothing else is said.
+//
+// `map` is a tile as a `VectorReader` gives it, but with its nodes moved to such places: x = size - y, y = x. In it `y` is what is z here.
+import type {ChoiceName} from './materials.js';
+import type {Earthworks, GetHeights, GroundPoint} from './earthworks.js';
+import type {OMBBResult, VectorFeatureCollection, VectorNode, VectorPolyline} from './vector.js';
+
+/** What lies on the ground, or stands on it as a fence, a hedge or a wall. Which picture that is stays with the game */
+export type GroundMaterial = 'water' | 'paving_stones' | 'asphalt' | 'cobblestone' | 'football_pitch' | 'basketball_pitch' | 'tennis_court' |
+	'manicured_grass' | 'cycleway' | 'railway' | 'rock' | 'sand' | 'hedge' | 'wood_fence' | 'concrete_fence' |
+	/** With its lanes: U tells how many there are */
+	'asphalt_road' | 'asphalt_unmarked_road' | 'concrete_road' | 'concrete_unmarked_road' |
+	'concrete_intersection' | 'wood_road' | 'helipad' | 'garden' | 'soil' | 'grass' | 'forest_floor' | 'chain_link_fence' | 'metal_fence' |
+	'stone_wall' | 'concrete_wall' | 'farmland_1' | 'farmland_2' | 'farmland_3' | 'gravel' | 'dirt_road' | 'sand_road' |
+	/** Over the bed of the rails: what lies between them, and the rails */
+	'railway_top' | 'rail' |
+	'generic_pitch' | 'concrete' | 'drain_grate' | 'manhole' | 'road_paint' | 'red_paint' |
+	/** Water whose U is the distance to the bank in meters */
+	'shore';
+/**
+ * The number each material gets in `textureIdBuffer`: 0 to 127, or up to 255 for one that never has a fringe. A material that is used and
+ * has none throws; a table from before a name was added keeps working as long as that is not used
+ */
+export type GroundMaterialNumbers = Readonly<Record<GroundMaterial, number>>;
+export interface GroundSettings {
+	materialNumbers: GroundMaterialNumbers;
+	/** The material of single objects, as `parseGroundChoices` gives it */
+	choices?: Readonly<Record<string, ChoiceName>>;
+}
+
+export interface Box {
+	min: {x: number; y: number; z: number};
+	max: {x: number; y: number; z: number};
+}
+/** The same ground for a tile in the distance, where the land has large squares only */
+export interface FarGround {
+	positionBuffer: Float32Array;
+	normalBuffer: Float32Array;
+	uvBuffer: Float32Array;
+	textureIdBuffer: Uint8Array;
+}
+/** Triangles that lie on the ground: y is the height above it */
+export interface GroundPiece extends FarGround {
+	type: 'projected';
+	/** What lies on what: the higher one is seen. A street is 20, painted lines are 31, land is below 10 */
+	zIndex: number;
+	boundingBox: Box;
+	/** Which map object it comes from ("way/123") and what picked its material; only where it comes from one */
+	ground?: {object: string | null; choice: 'object' | 'surface' | 'default'};
+	/** Only where it differs */
+	far?: FarGround;
+}
+/** Triangles that stand on the ground and follow it: kerbs, fences, hedges */
+export interface StandingPiece extends FarGround {
+	type: 'hugging';
+	boundingBox: Box;
+	far?: FarGround;
+}
+/** Triangles (x, z) of where the land is built on */
+export interface GroundMask {
+	type: 'mask';
+	positionBuffer: Float32Array;
+}
+/** Something that stands at a place. Which model it is and how far it is seen is up to the game */
+export interface Thing {
+	type: 'instance';
+	/** 'tree', 'utilityPole', 'streetLamp'...: more kinds can come. `scooter0` and so on are the paints of the game */
+	instanceType: string;
+	x: number;
+	/** Height above the sea, Mercator meters */
+	y: number;
+	z: number;
+	scale?: number;
+	/** Radians */
+	rotation?: number;
+	scaleX?: number;
+	scaleY?: number;
+	scaleZ?: number;
+	rotationX?: number;
+	rotationY?: number;
+	rotationZ?: number;
+	/** Of a tree: which kind, 0 to 7 */
+	textureId?: number;
+	seed?: number;
+}
+export type TileFeature = GroundPiece | StandingPiece | GroundMask | Thing;
+
+/** A part of a tile. Ask for the positions first, call back with their heights (meters), then ask for the features, once */
+export interface TilePart<Feature extends TileFeature = TileFeature> {
+	/** x, z pairs; null if it needs none */
+	getRequestedHeightPositions(): {positions: Float64Array; callback(heights: Float64Array): void} | null;
+	/** To be called within `useEarthworks` where the land of the tile is changed */
+	getFeatures(): Feature[];
+}
+
+export interface MapObjects {
+	/** What the map has as single points: trees, benches, bus stops... turned to the nearest path */
+	points: TilePart<Thing>;
+	/** Roads, paths, rails, fences and walls */
+	lines: TilePart<GroundPiece | StandingPiece | GroundMask>;
+	/** Closed outlines to pave where three or more roads meet; none with a road surface, which does that itself */
+	junctions: {material: 'asphalt' | 'concrete' | 'cobblestone'; points: GroundPoint[]}[];
+}
+
+/** The roads of a tile as one surface. It keeps `map` and reads it again when it is asked for kerbs */
+export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | GroundMask> {
+	readonly shape: {
+		/** Closed outlines of what is paved beside the roads: corners and the middle of divided roads. Meters */
+		readonly fills: GroundPoint[][];
+		/** From the edge of the paved surface, negative beside it, not further than 3 either way. All in meters */
+		getDepth(x: number, z: number): number;
+	};
+	/** Tracks that run along a road for long lie on a bridge above it; the map does not say so */
+	isViaduct(line: VectorPolyline): boolean;
+	/** In meters */
+	getKerbLines(): GroundPoint[][];
+}
+
+/** A house at a street: the middle of its front and the way that faces, in meters */
+export interface StreetLot {
+	x: number;
+	z: number;
+	fx: number;
+	fz: number;
+	/** Room between the front and the road, in a row of shops: scooters stand there */
+	strip?: number;
+}
+type Outlines = {points: GroundPoint[]}[][];
+export interface StreetOptions {
+	map: VectorFeatureCollection;
+	/** Of the tile */
+	x: number;
+	y: number;
+	scale: number;
+	ground: GroundSettings;
+	/** How many paints the scooters of the game have */
+	scooterColors: number;
+	/** Of the house on a lot */
+	houseWidth: number;
+	lots?: StreetLot[];
+	/** Nothing stands on it */
+	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> | null;
+	/** Water and harbours, for the scooters along them; in the units of the tile */
+	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
+}
+
+/** Where the carriageways are, for everything that stands on the ground. In meters */
+export interface RoadSpace {
+	/** To the nearest edge of a road, below zero on one; may be Infinity from a few meters on */
+	gap(x: number, z: number): number;
+	/** Where a thing of `radius` meant for a place stands: there, beside the road, or nowhere */
+	place(x: number, z: number, radius: number): GroundPoint | null;
+	/** On the middle of the nearest road */
+	nearest(x: number, z: number): GroundPoint | null;
+}
+
+/** Lays things on the ground, cut along the squares of the land. Places and sizes are Mercator meters */
+export interface GroundBuilder {
+	/** The area within the rings. `uvScale`: size of one repeat. `isPlanted`: grass that does not end where the ground is made */
+	addPolygon(params: {
+		material: GroundMaterial; height?: number; uvScale?: number; isOriented?: boolean; stretch?: boolean; isAcross?: boolean;
+		addUsageMask?: boolean; isPlanted?: boolean;
+	}): void;
+	/** A strip along every ring to be drawn in ragged patches; 128 is added to its number */
+	addFringe(params: {width: number; material: GroundMaterial}): void;
+	/** A strip along the first ring. `before` and `after`: where the line goes on, for the angle of its ends */
+	addPath(params: {
+		material: GroundMaterial; width: number; uvFollowRoad: boolean; uvScale?: number; uvScaleY?: number; uvMinX?: number; uvMaxX?: number;
+		height?: number; side?: 'both' | 'left' | 'right'; before?: GroundPoint | null; after?: GroundPoint | null;
+	}): void;
+	/** Upright along the first ring. `width`: of one repeat */
+	addFence(params: {minHeight: number; height: number; width: number; material: GroundMaterial}): void;
+	/** A wall with a top along the first ring */
+	addExtrudedPath(params: {width: number; height: number; material: GroundMaterial; textureScaleX: number; textureScaleY: number}): void;
+	getGeometry(): GroundPiece;
+	getTerrainMaskGeometry(): GroundMask;
+}
+
+/** Place in the tile and what the picture has there */
+export type CutCorner = [x: number, z: number, u: number, v: number];
+export interface CutTriangles {
+	position: number[];
+	uv: number[];
+	/** Of made ground, 0..1; always 0 for what is not soft */
+	share: number[];
+}
+
+/** Rings: outer ones and holes lie together, told apart by the way they turn. Whole numbers: millimeters */
+export type PolygonArea = {X: number; Y: number}[][];
+/** Adding, cutting and growing areas on the ground. Points are meters */
+export interface PolygonTools {
+	/** Outlines in any order and direction, over each other or not */
+	getArea(outlines: GroundPoint[][]): PolygonArea;
+	unite(...areas: PolygonArea[]): PolygonArea;
+	subtract(area: PolygonArea, other: PolygonArea): PolygonArea;
+	intersect(area: PolygonArea, other: PolygonArea): PolygonArea;
+	/** Grown by `distance`, or shrunk when it is negative. Corners that move outwards become round, if `isRound` is not false */
+	grow(area: PolygonArea, distance: number, isRound?: boolean): PolygonArea;
+	/** Inner corners get this radius, and gaps narrower than twice that are closed */
+	close(area: PolygonArea, radius: number): PolygonArea;
+	/** Outer corners get this radius, and what is narrower than twice that goes */
+	round(area: PolygonArea, radius: number): PolygonArea;
+	/** A strip along a line, half to each side */
+	getStrip(line: GroundPoint[], width: number): PolygonArea;
+	getDisc(middle: GroundPoint, radius: number): PolygonArea;
+	/** All rings as closed lines, the first point again at the end */
+	getRings(area: PolygonArea): GroundPoint[][];
+	/** Each piece with its holes, not closed. Slivers below `minSize` square meters (0.05) are left out */
+	getPieces(area: PolygonArea, minSize?: number): {outer: GroundPoint[]; holes: GroundPoint[][]}[];
+}
+
+/** Every material code there is. Codes are only ever added, never renamed or removed */
+export declare function getGroundMaterials(): GroundMaterial[];
+/** `hasRoadSurface`: `createRoadSurface` paves the junctions, and the roads run on below it */
+export declare function createMapObjects(options: {
+	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>; scale: number; ground: GroundSettings; hasRoadSurface?: boolean;
+}): MapObjects;
+/** Poles, towers and the wires between them, from the map */
+export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;
+/** Boulders and giant taro along the waterways, clear of houses */
+export declare function createBanks(options: {map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>; scale: number}): TilePart<Thing>;
+/** Corners, junctions, painted lines, dividers and kerbs of the roads of a town */
+export declare function createRoadSurface(options: {map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers}): RoadSurface;
+/** What a town in Taiwan has along its roads: sidewalks, red lines, drains, poles, lights, trees, pots, weeds and parked scooters */
+export declare function createStreet(options: StreetOptions): TilePart<GroundPiece | GroundMask | Thing>;
+
+/** `surfaces`: closed outlines of road surface, `walls`: of what nothing is pushed into. All in meters */
+export declare function createRoadSpace(options: {
+	roads: {points: GroundPoint[]; halfWidth: number}[]; surfaces?: GroundPoint[][]; walls?: GroundPoint[][];
+}): RoadSpace;
+/** The same from a map. `fills`: `RoadSurface.shape.fills` */
+export declare function createMapRoadSpace(options: {
+	map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>; scale: number; fills?: GroundPoint[][];
+}): RoadSpace;
+/** Changes `map`: its poles and towers step off the roads, with the ends of their lines; one without room is taken out */
+export declare function movePolesOffRoads(options: {
+	map: {nodes: VectorNode[]; polylines: VectorPolyline[]}; space: Pick<RoadSpace, 'place'>; scale: number;
+}): void;
+/** The things that stay. Those that stood on a road are moved beside it, and changed */
+export declare function keepOffRoads<Kind extends Thing>(options: {
+	things: Kind[]; space: RoadSpace; scale: number; getHeights: GetHeights;
+}): Promise<Kind[]>;
+
+/** `ombb`: the smallest box around the rings, where the map has it already. Rings of areas are closed: the first point is there twice */
+export declare function createGroundBuilder(options: {
+	rings: {points: GroundPoint[]; isHole?: boolean}[]; materialNumbers: GroundMaterialNumbers; zIndex?: number; ombb?: OMBBResult | null;
+}): GroundBuilder;
+/**
+ * Everything laid on the ground while `build` runs is cut to these earthworks. There is one place for this, here: whoever lays ground on
+ * the same tile has to do it through this function. Not across an `await`. null: the land is as it was
+ */
+export declare function useEarthworks<Result>(earthworks: Earthworks | null, build: () => Result): Result;
+/** For ground a game cuts itself, within `useEarthworks` */
+export declare function isCellChanged(cellX: number, cellZ: number): boolean;
+/** The part of a triangle in one changed cell. `isSoft`: plants and water, which end where the ground is made */
+export declare function cutInCell(corners: CutCorner[], cellX: number, cellZ: number, isSoft: boolean, out: CutTriangles, isWater?: boolean): void;
+
+/** Made with Clipper, which is large: a game that needs the same should ask here and not bring its own */
+export declare function getPolygonTools(): PolygonTools;
+
+/** Rough boxes around the islands: which tiles get what only Taiwan has */
+export declare function isInTaiwan(lat: number, lon: number): boolean;

@@ -26,7 +26,7 @@ import {
 import {ExtrudedTextures, PavementSize, ProjectedTextures, SlabSize} from "~/lib/tile-processing/tile3d/textures";
 import {chooseGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
-import {NonHomeKinds} from "~/lib/game/households";
+import type {TileHooks} from "~/lib/tile-processing/tile3d/hooks";
 import * as Simplify from "simplify-js";
 import {planSite, Site, SitePoint, SiteRoad} from "~/lib/tile-processing/tile3d/taiwan/constructionSite";
 import getTaiwanBuildingStyle, {IronRoof} from "~/lib/tile-processing/tile3d/taiwan/buildingStyle";
@@ -80,7 +80,11 @@ export default class VectorAreaHandler implements Handler {
 	private schoolCorridors: boolean = false;
 
 	/** @param smoothNormalsAngle see `Tile3DProviderParams` */
-	public constructor(feature: VectorArea, private readonly smoothNormalsAngle?: number) {
+	public constructor(
+		feature: VectorArea,
+		private readonly smoothNormalsAngle?: number,
+		private readonly flagBuilding?: TileHooks['flagBuilding']
+	) {
 		this.osmReference = feature.osmReference;
 		this.descriptor = feature.descriptor;
 		this.rings = feature.rings;
@@ -767,7 +771,7 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		const geometry = builder.getGeometry();
-		geometry.noHome = NonHomeKinds.includes(this.descriptor.buildingKind);
+		geometry.isFlagged = this.flagBuilding?.(this.descriptor.buildingKind);
 
 		const features: Tile3DFeature[] = [
 			geometry,

@@ -12,7 +12,7 @@ import loadRiders, {Riders} from "../world/street/riders";
 import {isThreeEngine} from "../three/engineChoice";
 import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
-import RoadSpace from "../../lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import {
 	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle

@@ -1,4 +1,4 @@
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import keepOffRoads from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 

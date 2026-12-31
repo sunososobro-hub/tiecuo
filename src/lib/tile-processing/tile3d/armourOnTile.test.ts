@@ -8,9 +8,10 @@ const outline = (x0: number, z0: number, x1: number, z1: number): ShoreOnTile['p
 const breakwater = outline(300, 100, 310, 300);
 const shore: ShoreOnTile = {water: [], basins: [outline(200, 100, 300, 260)], ports: [breakwater], breakwaters: [breakwater]};
 const isOn = (x: number, z: number): boolean => x >= 300 && x <= 310 && z >= 100 && z <= 300;
-const coast = {isWater: (x: number, z: number): boolean => z > 100 && !isOn(x, z), getSurface: (): number => 0};
-const place = (heights?: (at: Float64Array) => Promise<Float64Array>): ReturnType<typeof getArmourOnTile> =>
-	getArmourOnTile(shore, [], coast, heights, undefined, 0, 0, 600, 1);
+const coast = {isWater: (x: number, z: number): boolean => z > 100 && !isOn(x, z), getSurface: (): number => 0, getHeight: (x: number, z: number): number => 2};
+const place = (
+	heights?: (at: Float64Array) => Promise<Float64Array>, drawn: typeof coast['getHeight'] = coast.getHeight
+): ReturnType<typeof getArmourOnTile> => getArmourOnTile(shore, [], {...coast, getHeight: drawn}, heights, undefined, 0, 0, 600, 1);
 
 describe("armourOnTile", () => {
 	it("should give tetrapods and rocks as instances of the tile", async () => {
@@ -34,5 +35,16 @@ describe("armourOnTile", () => {
 			expect(piece.z < 200 || piece.y === low[i].y).toBe(true);
 			expect(piece.y).toBeLessThan(2);
 		});
+	});
+
+	it("should leave out what would lie in the ground as it is drawn, not what lies by a quay", async () => {
+		const all = await place();
+		// the water of the map over land the heights have high: an island they know nothing of, or a lake
+		const high = await place(undefined, (x: number, z: number) => z > 200 ? 150 : 2);
+
+		expect(all.some(({z}) => z > 200)).toBe(true);
+		expect(high).toEqual(all.filter(({z}) => z <= 200));
+		// the drawn ground at the foot of the wall is as high as the quay: they all stay
+		expect(await place(undefined, () => 2.4)).toEqual(all);
 	});
 });

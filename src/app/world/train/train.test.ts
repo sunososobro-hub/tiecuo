@@ -54,6 +54,27 @@ describe('the scenery train (#1163)', () => {
 		expect(bytes).toBe(line.vertices * 8);
 	});
 
+	// on the viaduct before 淡水 the ballast and the slab were both there, centimetres apart: dark and light by turns
+	test('where a slab lies, no ballast is drawn with it', () => {
+		const file = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz')));
+		const rows = new Int16Array(file.buffer, file.byteOffset, file.length / 2);
+		const ballast = line.materials.findIndex(m => m.key === 'ballast');
+		let [viaduct, before] = [0, 0];
+
+		for (const chunk of line.chunks) {
+			for (const [key, first, count] of chunk.groups) {
+				for (let i = first; key === ballast && i < first + count; i++) {
+					const d = line.from + (rows[i * 4 + 3] & 0xffff) / 4;
+					viaduct += d > 18800 && d < 19150 ? 1 : 0;
+					before += d > 18300 && d < 18600 ? 1 : 0;
+				}
+			}
+		}
+
+		expect(viaduct).toBeLessThan(100);
+		expect(before).toBeGreaterThan(1000);
+	});
+
 	test('the buildings of the map give way at the stations only', () => {
 		const at = (lat: number, lon: number): boolean => {
 			const {x, y} = MathUtils.degrees2meters(lat, lon);

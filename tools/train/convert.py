@@ -30,6 +30,10 @@ WORLD = 20037508.34
 CHUNK = 200.0
 NEAR = 120.0
 PIECE = 20.0
+# the track's ballast and a concrete slab this close in height are one face drawn twice: the slab stays
+LAYERED = 0.15
+# metres: ballast is cut no finer to follow the edge of a slab
+EDGE = 1.5
 
 
 def mercator(lat, lon):
@@ -51,6 +55,61 @@ def shorten(triangles):
         m = (a + b) / 2
         todo += [np.array([a, m, c]), np.array([m, b, c])]
     return np.concatenate(done)
+
+
+def under_slabs(ballast, slabs):
+    """The ballast (lists of (vertices, d), three by three) without what a slab covers. Both are of the reference, at the
+    same height on the viaduct before 淡水: drawn together they show dark and light by turns, and flicker from afar."""
+    cell, grid = 8.0, {}
+    for v, _ in slabs:
+        for t in v.reshape(-1, 3, 3):
+            x, z = t[:, 0], t[:, 2]
+            for i in range(int(x.min() // cell), int(x.max() // cell) + 1):
+                for j in range(int(z.min() // cell), int(z.max() // cell) + 1):
+                    grid.setdefault((i, j), []).append(t)
+    grid = {k: np.array(v) for k, v in grid.items()}
+
+    def covered(p):
+        t = grid.get((int(p[0] // cell), int(p[2] // cell)))
+        if t is None:
+            return False
+        a, b, c = t[:, 0], t[:, 1], t[:, 2]
+        ux, uz = b[:, 0] - a[:, 0], b[:, 2] - a[:, 2]
+        vx, vz = c[:, 0] - a[:, 0], c[:, 2] - a[:, 2]
+        den = ux * vz - vx * uz
+        flat = np.abs(den) > 1e-6
+        den = np.where(flat, den, 1)
+        px, pz = p[0] - a[:, 0], p[2] - a[:, 2]
+        s = (px * vz - vx * pz) / den
+        r = (ux * pz - px * uz) / den
+        y = a[:, 1] + s * (b[:, 1] - a[:, 1]) + r * (c[:, 1] - a[:, 1])
+        return bool(np.any(flat & (s >= -1e-4) & (r >= -1e-4) & (s + r <= 1.0001) & (np.abs(y - p[1]) <= LAYERED)))
+
+    kept = []
+    for v, d in ballast:
+        todo = [(v[i:i + 3], d[i:i + 3]) for i in range(0, len(v), 3)]
+        left_v, left_d = [], []
+        while todo:
+            t, td = todo.pop()
+            centre = t.mean(axis=0)
+            # a little inside the corners, so that a shared edge does not count
+            hits = [covered(p) for p in [*(t * 0.97 + centre * 0.03), *((t + t[[1, 2, 0]]) / 2 * 0.97 + centre * 0.03), centre]]
+            if all(hits):
+                continue
+            # a slab that only touches an edge of it changes nothing that is seen: the piece stays whole
+            sides = [np.linalg.norm(t[(k + 1) % 3] - t[k]) for k in range(3)]
+            k = int(np.argmax(sides))
+            if sum(hits) < 3 or sides[k] <= EDGE:
+                if not hits[-1]:
+                    left_v.append(t)
+                    left_d.append(td)
+                continue
+            a, b, c = k, (k + 1) % 3, (k + 2) % 3
+            m, md = (t[a] + t[b]) / 2, (td[a] + td[b]) / 2
+            todo += [(np.array([t[a], m, t[c]]), np.array([td[a], md, td[c]])), (np.array([m, t[b], t[c]]), np.array([md, td[b], td[c]]))]
+        if left_v:
+            kept.append((np.concatenate(left_v), np.concatenate(left_d)))
+    return kept
 
 
 def main(ref, out):
@@ -109,6 +168,7 @@ def main(ref, out):
     named = {name: i for i, m in enumerate(materials) for name in m['from']}
     plain = [m['key'] for m in materials].index('plain')
     chunks, counts, unmapped, platforms, tunnel = {}, {}, {}, [], []
+    slabs = []
 
     for attr, world_vertices, file_index, _ in web_export.OBJECT_SPECS:
         for line_id, data in getattr(scene, attr):
@@ -134,6 +194,8 @@ def main(ref, out):
             counts[source] = counts.get(source, 0) + 1
             chunk = chunk_of(cd)
             chunk['shapes'].setdefault(key, []).append((ours, d))
+            if picture in rules['slabs']:
+                slabs.append((ours, d))
             if picture == '月台地板':
                 top = ours[ours[:, 1] > ours[:, 1].max() - 0.02][:, [0, 2]]
                 top = np.unique(top.round(2), axis=0)
@@ -173,6 +235,12 @@ def main(ref, out):
                     chunk_of(d[i])['lines'].append((ours[i:i + 2], d[i:i + 2]))
                     kept = True
         pieces += kept
+
+    for chunk in chunks.values():
+        if ballast in chunk['shapes']:
+            chunk['shapes'][ballast] = under_slabs(chunk['shapes'][ballast], slabs)
+            if not chunk['shapes'][ballast]:
+                del chunk['shapes'][ballast]
 
     blob, listed, vertices = io.BytesIO(), [], 0
 

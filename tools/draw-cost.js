@@ -75,7 +75,7 @@ window.groundCost = async () => {
 
 // How much of the picture each kind of thing really paints, 1 = every pixel once: what passes depth and marks, counted by the graphics card (#948).
 // Triangles and draws do not tell what a pixel costs. Works with software drawing too, unlike milliseconds: SwiftShader also paints what is hidden.
-// Needs the frames to be drawn (no NODRAW). ?seenonce=0 against nothing shows what is saved on the land. EVAL='paintedShare()'
+// Needs the frames to be drawn (no NODRAW). On a phone ?seenonce=1 against nothing shows what is saved on the land. EVAL='paintedShare()'
 window.paintedShare = async () => {
 	const {renderer} = window.frameTiming, {backend} = renderer, {device, draw} = backend, {beginRenderPass} = GPUCommandEncoder.prototype;
 	const most = 4000, occlusionQuerySet = device.createQuerySet({type: 'occlusion', count: most}), names = [];

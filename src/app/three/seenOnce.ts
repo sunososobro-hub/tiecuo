@@ -15,10 +15,11 @@ const Covered = 1;
 /** The land has to pass the depth it has itself drawn, even if the two shaders round differently. Smallest steps of the depth */
 const LandLift = -4;
 
-/** WebGPU on phones, where the town is drawn straight to the screen. Computers have an own target for the dark corners, without marks. `?seenonce=0` for a comparison on the same spot */
+/** WebGPU on phones, where the town is drawn straight to the screen. Computers have an own target for the dark corners, without marks.
+ * Only asked for with `?seenonce=1` until a real phone has shown that it is faster: the marks take 5 MB (#948) */
 export function canMark(renderer: any): boolean {
 	return !!renderer.backend.isWebGPUBackend && isPhone() && renderer.reversedDepthBuffer && renderer.hasFeature('depth32float-stencil8') &&
-		new URLSearchParams(location.search).get('seenonce') !== '0';
+		new URLSearchParams(location.search).get('seenonce') === '1';
 }
 
 /** What lies on the land leaves a mark. Before the first shader is built */

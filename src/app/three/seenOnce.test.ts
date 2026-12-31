@@ -17,7 +17,7 @@ const createRenderer = (more: object = {}): any => ({
 
 beforeEach(() => {
 	engine.isPhone = true;
-	(global as any).location = {search: ''};
+	(global as any).location = {search: '?seenonce=1'};
 });
 
 test('only where the town is drawn straight to a screen that can hold marks', () => {
@@ -26,10 +26,10 @@ test('only where the town is drawn straight to a screen that can hold marks', ()
 	expect(canMark(createRenderer({hasFeature: () => false}))).toBe(false);
 	expect(canMark(createRenderer({reversedDepthBuffer: false}))).toBe(false);
 
-	(global as any).location.search = '?seenonce=0';
+	(global as any).location.search = '';
 	expect(canMark(createRenderer())).toBe(false);
 
-	(global as any).location.search = '';
+	(global as any).location.search = '?seenonce=1';
 	engine.isPhone = false;
 	expect(canMark(createRenderer())).toBe(false);
 });

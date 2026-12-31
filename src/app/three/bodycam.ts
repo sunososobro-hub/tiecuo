@@ -117,8 +117,15 @@ class LensPass {
 	private isCatching = false;
 
 	public constructor(private readonly renderer: any, private readonly picture: ViewPicture) {
+		const depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
+
+		// the same as the screen has, or every shader would be built again for the lens
+		if (renderer.stencil) {
+			depthTexture.format = THREE.DepthStencilFormat;
+		}
+
 		this.target = new THREE.RenderTarget(1, 1, {
-			type: THREE.HalfFloatType, samples: renderer.samples, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType)
+			type: THREE.HalfFloatType, samples: renderer.samples, stencilBuffer: renderer.stencil, depthTexture
 		});
 		this.quad = new THREE.QuadMesh(createLens(this.target.texture, picture, this.uniforms));
 	}

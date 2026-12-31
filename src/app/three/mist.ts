@@ -4,6 +4,7 @@ import * as TSL from 'three/tsl';
 import SceneSystem from "~/app/systems/SceneSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
+import {isIslandShown} from "~/lib/scenery/island";
 import {applyMistAir} from "~/app/three/mistAir";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
@@ -105,7 +106,8 @@ export default function createMist(context: ThreeContext): ThreePart {
 	if (asked.has('mist')) {
 		choose(asked.get('mist'));
 	} else {
-		context.systemManager.getSystem(SettingsSystem).settings.onChange('mist', ({statusValue}) => choose(statusValue), true);
+		// the scenery mode (#1031) opens clear, whatever is kept from the other games; chosen anew on the island it counts
+		context.systemManager.getSystem(SettingsSystem).settings.onChange('mist', ({statusValue}) => choose(statusValue), !isIslandShown());
 	}
 
 	return {

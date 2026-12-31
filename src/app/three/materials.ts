@@ -27,6 +27,7 @@ import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
+import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
@@ -318,7 +319,7 @@ export default class MapMaterials {
 	}
 
 	private createTerrain(): any {
-		const {view, pictures: {land, grass}, builtUp} = this;
+		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
@@ -409,10 +410,19 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
+			const normal = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
+			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal);
+
+			if (!sea) {
+				return {color, roughness: float(0.9), normal, forest};
+			}
+
+			forest.amount = forest.amount.mul(sea.amount.oneMinus());
+
 			return {
-				color,
-				roughness: float(0.9),
-				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)),
+				color: mix(color, sea.color, sea.amount),
+				roughness: mix(float(0.9), sea.roughness, sea.amount),
+				normal: mix(normal, sea.normal, sea.amount).normalize(),
 				forest
 			};
 		}, MaterialScale.terrain);

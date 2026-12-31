@@ -81,3 +81,11 @@ test('the config of the site: default changes nothing, and every look is in rang
 		}
 	}
 });
+
+it('gives the scenery mode its own style, before the one in use and after the one asked for (#1031)', () => {
+	const styles = {tuning: {light: {haze: 1}}, look: 'night', looks: {night: {light: {haze: 3}}, scenery: {light: {haze: 0.15}}}};
+
+	expect(withLook(styles, null, 'scenery').tuning.light.haze).toBe(0.15);
+	expect(withLook(styles, 'night', 'scenery').tuning.light.haze).toBe(3);
+	expect(withLook(styles, null).tuning.light.haze).toBe(3);
+});

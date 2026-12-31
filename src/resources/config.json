@@ -3,6 +3,7 @@
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
+	"scenery": {"tag": "實驗中"},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
@@ -316,6 +317,9 @@
 	"look": "default",
 	"looks": {
 		"default": {},
+		"scenery": {
+			"light": {"haze": 0.15, "mist": 0.15}
+		},
 		"bodycam": {
 			"light": {
 				"exposure": 1.08,

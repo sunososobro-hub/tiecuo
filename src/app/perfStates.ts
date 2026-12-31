@@ -19,7 +19,7 @@ import {zombieLoad} from "~/lib/game/zombieLoad";
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
 
-const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '療育'};
+const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '風景'};
 
 /** What the new engine tells; the old one has none of it */
 interface Engine extends System {

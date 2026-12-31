@@ -18,11 +18,11 @@ function lay(base: unknown, over: unknown): Record<string, any> {
 	return result;
 }
 
-/** `tuning` and `materials` of config.json with the chosen look laid on them. A name that is not there gives `default` */
-export function withLook(config: unknown, asked: string | null = Asked): {tuning: Record<string, any>; materials: Record<string, any>} {
+/** `tuning` and `materials` of config.json with the chosen look laid on them. A name that is not there gives `default`. `usual` goes before `look`: the scenery mode has a style of its own (#1031) */
+export function withLook(config: unknown, asked: string | null = Asked, usual: string | null = null): {tuning: Record<string, any>; materials: Record<string, any>} {
 	const {tuning, materials, look, looks} = object(config);
 	const all = object(looks);
-	const name = asked ?? look;
+	const name = asked ?? usual ?? look;
 	const chosen = object(all[typeof name === 'string' && Object.prototype.hasOwnProperty.call(all, name) ? name : 'default']);
 
 	return {

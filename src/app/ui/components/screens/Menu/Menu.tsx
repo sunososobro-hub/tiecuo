@@ -1,6 +1,8 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
-import Menu, {playHomeNext, playInfectNext, playZombieNext, getStartPlace} from "~/app/menu/menuState";
+import Menu, {
+	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+} from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
 import type {Body, Preview} from "~/app/menu/preview";
@@ -17,7 +19,8 @@ import useArt from './useArt';
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
-import {GameMode, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
+import {GameMode, listenSceneryTag, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
+import {isIslandShown, offIslandSearch} from "../../../../../lib/scenery/island";
 import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -28,8 +31,8 @@ const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * li
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
-/** Driving and strolling are hidden for now, not gone (#562). True brings their two entries back */
-const MoreModes: boolean = false;
+/** Driving is hidden for now, not gone (#562). True brings its entry back */
+const HasRace: boolean = false;
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
@@ -213,6 +216,10 @@ const MenuScreen: React.FC = () => {
 
 	useEffect(() => listenSurvival(setSet), []);
 
+	const [sceneryTag, setSceneryTag] = useState('');
+
+	useEffect(() => listenSceneryTag(setSceneryTag), []);
+
 	const survival = survivalEntry(location.search, set);
 	const [warning, setWarning] = useState(false);
 	/** 「打殭屍」 pressed with a game of it kept or going on: go on with it, or anew (#804) */
@@ -298,7 +305,7 @@ const MenuScreen: React.FC = () => {
 		// a game is going on in this page: the new one starts from a fresh load
 		if (Menu.started) {
 			playZombieNext(who);
-			location.reload();
+			reloadOffIsland();
 			return;
 		}
 
@@ -318,12 +325,19 @@ const MenuScreen: React.FC = () => {
 	/** With somebody already there, a yes first */
 	const choose = (who: Who): void => !FullPeople && (Menu.started || games.length > 0) ? setReplacing(who) : begin(who);
 
-	/** Driving and strolling keep nothing: the kept game is left as it is */
+	/** Driving keeps nothing: the kept game is left as it is */
 	const play = (mode: GameMode): void => {
 		// a game is going on in this page
 		if (mode === 'infect' && Menu.started) {
 			playInfectNext();
-			location.reload();
+			reloadOffIsland();
+			return;
+		}
+
+		// the island does not go away without a fresh load
+		if (isIslandShown()) {
+			playRaceNext();
+			reloadOffIsland();
 			return;
 		}
 
@@ -345,7 +359,7 @@ const MenuScreen: React.FC = () => {
 			if (games.length > 0) {
 				playHomeNext();
 				// without the place in the address, the next load is not taken straight to the map
-				location.assign(location.pathname + location.search);
+				location.assign(location.pathname + offIslandSearch(location.search));
 			} else {
 				begin(roll());
 			}
@@ -399,10 +413,8 @@ const MenuScreen: React.FC = () => {
 						sideways.start();
 						Menu.back();
 					}}>繼續</button>}
-					{MoreModes && <>
-						<button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>
-						<button data-stat='home-relax' className={classes.word} onClick={(): void => play('relax')}>療育</button>
-					</>}
+					{HasRace && <button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>}
+					<button data-stat='home-relax' className={classes.word} onClick={goToIsland}>風景{sceneryTag && <small>{sceneryTag}</small>}</button>
 					{hasDuel && <button className={classes.word} onClick={(): void => {
 						// a game is going on in this page: a room starts from a fresh load
 						if (Menu.started) {

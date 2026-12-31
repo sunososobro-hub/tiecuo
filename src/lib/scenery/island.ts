@@ -27,6 +27,9 @@ export function toDegrees(x: number, z: number): {lat: number; lon: number} {
 	return {lat: Math.atan(Math.sinh(at.x / World * Math.PI * 2)) / Rad, lon: at.z / World * 360};
 }
 
+/** What the cover says instead of the name of the game: whoever comes by a link to the island sees nothing of the dead */
+export const IslandName = '雲蓮島';
+
 /** On the quay at its south end, looking out over the harbor */
 export const IslandStart = {...toDegrees(72.5, 108), yaw: 90};
 
@@ -56,3 +59,23 @@ export const isIslandShown = (): boolean => shown;
 
 /** `?mode=relax` in the address: straight to the island, past the home page */
 export const wantsIsland = (search: string): boolean => new URLSearchParams(search).get('mode') === 'relax';
+
+/** The address of the island, with whatever else was asked for in this one */
+export function islandSearch(search: string): string {
+	const query = new URLSearchParams(search);
+
+	query.set('mode', 'relax');
+	return `?${query}`;
+}
+
+/** The address of the other games. One that does not ask for the island is left letter for letter */
+export function offIslandSearch(search: string): string {
+	if (!wantsIsland(search)) {
+		return search;
+	}
+
+	const query = new URLSearchParams(search);
+
+	query.delete('mode');
+	return String(query) && `?${query}`;
+}

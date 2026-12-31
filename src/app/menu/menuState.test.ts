@@ -1,5 +1,5 @@
 import Menu from './menuState';
-import {applySurvival, hasDead, listenSurvival, StartPlaces, survivalEntry} from '../../lib/game/mode';
+import {applyScenery, applySurvival, hasDead, listenSceneryTag, listenSurvival, StartPlaces, survivalEntry} from '../../lib/game/mode';
 
 test('back to the home page stands the game still, going on takes it up again (#560)', () => {
 	Menu.close({});
@@ -77,5 +77,57 @@ test('the home page is asked for after a reload, also with a place in the addres
 	});
 
 	expect(kept.size).toBe(0);
+	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
+});
+
+test('"scenery.tag" of config.json: the words under 「風景」, nothing without (#1031)', () => {
+	const heard: string[] = [];
+	const stop = listenSceneryTag(tag => heard.push(tag));
+
+	for (const raw of [{tag: '實驗中'}, {tag: ''}, {tag: 3}, null, undefined]) {
+		applyScenery(raw);
+	}
+
+	stop();
+	expect(heard).toEqual(['', '實驗中', '', '', '', '']);
+});
+
+test('the island by its address, and gone from it when another game is asked for (#1031)', () => {
+	const gone: string[] = [];
+	const kept = new Map<string, string>();
+	const at = {pathname: '/', search: '?nostats=1', hash: '', assign: (to: string): void => void gone.push(to), reload: (): void => void gone.push('again')};
+	Object.assign(globalThis, {location: at, sessionStorage: {
+		getItem: (key: string): string => kept.get(key) ?? null,
+		setItem: (key: string, value: string): void => void kept.set(key, value),
+		removeItem: (key: string): void => void kept.delete(key)
+	}});
+
+	const load = (): {menu: typeof Menu; pages: typeof import('./menuState'); island: boolean} => {
+		let result: ReturnType<typeof load> = null;
+		jest.isolateModules(() => {
+			const pages = require('./menuState');
+			result = {menu: pages.default, pages, island: require('../../lib/scenery/island').isIslandShown()};
+		});
+		return result;
+	};
+
+	const home = load();
+	expect([home.menu.open, home.island]).toEqual([true, false]);
+	home.pages.reloadOffIsland();
+	home.pages.goToIsland();
+	expect(gone).toEqual(['again', '/?nostats=1&mode=relax']);
+
+	at.search = '?nostats=1&mode=relax';
+	const there = load();
+	expect([there.menu.open, there.menu.mode, there.island]).toEqual([false, 'relax', true]);
+	there.pages.playInfectNext();
+	there.pages.reloadOffIsland();
+	expect(gone[2]).toBe('/?nostats=1');
+
+	at.search = '?nostats=1';
+	const dead = load();
+	expect([dead.menu.open, dead.menu.mode, dead.island]).toEqual([false, 'infect', false]);
+
+	delete (globalThis as {location?: unknown}).location;
 	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
 });

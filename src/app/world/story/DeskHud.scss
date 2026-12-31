@@ -55,6 +55,11 @@
 	}
 }
 
+// over the grid above, or `hidden` does nothing (#1084)
+.me[hidden] {
+	display: none !important;
+}
+
 .hands {
 	min-width: 230px;
 	gap: 0 !important;

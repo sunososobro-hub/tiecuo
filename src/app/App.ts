@@ -40,10 +40,9 @@ import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
-import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
+import {showLightNotice, showStop} from "~/app/startNotice";
 import {expectNoHome, frame, part, setMode, step, watchPlaying} from "~/app/playStats";
 import session from "~/app/duel/session";
-import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
 import {gamePace, getRate, isPaced} from "./framePace";
 import {smooth} from "./smoothRate";
@@ -88,10 +87,6 @@ class App {
 		// the tab too: whoever comes by a link to the island came for the island (#1031)
 		if (isIslandShown()) {
 			document.title = IslandName;
-		}
-
-		if (isDebugMode) {
-			showLastStart();
 		}
 
 		// The light picture did not help either: no more trying without being asked

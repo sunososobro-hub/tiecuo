@@ -43,7 +43,7 @@
 
 - PR 現在最久的是 `build, smoke`（80～120 秒：打包 25、開起來 30～65，看機器快慢），再拆測試已經沒用。
 - `dev` 最久的是 `not-worse game`（7～13 分，看機器快慢），大半是真的在畫（`docs/perf-gate.md` 最下面）。
-- Playwright 的 Chromium 沒做快取：下載加解開約 10 秒，還原快取也要好幾秒。smoke 用機器內建的 Chrome，不用下載。
+- Playwright 的 Chromium 沒做快取：下載加解開 6～10 秒，還原快取也要好幾秒。smoke 用機器內建的 Chrome，不用下載。
 
 ## 直達正式（開 PR 到 `main`，合併即上線）
 只有下面兩種可以用。分支從 `main` 開，檢查照樣要綠（也會跟線上版比），PR 寫明為什麼不走 `dev`。

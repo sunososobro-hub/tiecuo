@@ -42,12 +42,30 @@ export default function createShutInMeter(room: OpenedBuilding, scale: number): 
 	const middle = (i: number, k: number): [number, number] => [x0 + (i + 0.5) * cell, z0 + (k + 0.5) * cell];
 	const floor = new Uint8Array(wide * deep);
 
+	/** Nobody stands near the ring: only the places around it are looked at, a town's biggest house has a hundred thousand (#1104) */
+	const block = (places: Uint8Array, ring: number[][]): void => {
+		const rx = ring.map(c => c[0]), rz = ring.map(c => c[1]);
+		const firstK = Math.max(0, Math.floor((Math.min(...rz) - body - z0) / cell));
+		const lastI = Math.min(wide - 1, Math.ceil((Math.max(...rx) + body - x0) / cell));
+		const lastK = Math.min(deep - 1, Math.ceil((Math.max(...rz) + body - z0) / cell));
+
+		for (let i = Math.max(0, Math.floor((Math.min(...rx) - body - x0) / cell)); i <= lastI; i++) {
+			for (let k = firstK; k <= lastK; k++) {
+				if (places[i * deep + k] && isNear(...middle(i, k), ring, body)) {
+					places[i * deep + k] = 0;
+				}
+			}
+		}
+	};
+
 	for (let i = 0; i < wide; i++) {
 		for (let k = 0; k < deep; k++) {
-			const [x, z] = middle(i, k);
-			const isWall = room.walls.some(({ax, az, bx, bz}) => isNear(x, z, [[ax, az], [bx, bz]], body));
-			floor[i * deep + k] = isOnFloor(x, z, room.floor) && !isWall ? 1 : 0;
+			floor[i * deep + k] = isOnFloor(...middle(i, k), room.floor) ? 1 : 0;
 		}
+	}
+
+	for (const {ax, az, bx, bz} of room.walls) {
+		block(floor, [[ax, az], [bx, bz]]);
 	}
 
 	const {door} = room;
@@ -61,17 +79,7 @@ export default function createShutInMeter(room: OpenedBuilding, scale: number): 
 		const free = floor.slice();
 
 		for (const box of boxes) {
-			const bx = box.map(c => c[0]), bz = box.map(c => c[1]);
-			const lastI = Math.min(wide - 1, Math.ceil((Math.max(...bx) + body - x0) / cell));
-			const lastK = Math.min(deep - 1, Math.ceil((Math.max(...bz) + body - z0) / cell));
-
-			for (let i = Math.max(0, Math.floor((Math.min(...bx) - body - x0) / cell)); i <= lastI; i++) {
-				for (let k = Math.max(0, Math.floor((Math.min(...bz) - body - z0) / cell)); k <= lastK; k++) {
-					if (free[i * deep + k] && isNear(...middle(i, k), box, body)) {
-						free[i * deep + k] = 0;
-					}
-				}
-			}
+			block(free, box);
 		}
 
 		let shut = 0;

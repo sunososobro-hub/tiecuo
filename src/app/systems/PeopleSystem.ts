@@ -71,6 +71,7 @@ import {canTreat, createHealth, hurt, passWound, treat} from "../../lib/game/hea
 import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
+import {groundExits} from "../world/interiors/windows";
 import {isNight} from "../../lib/game/night";
 import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
@@ -287,9 +288,13 @@ export default class PeopleSystem extends System {
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
+				const moved = ({x, z}: {x: number; z: number}): {x: number; z: number} => ({x: x + tile.position.x, z: z + tile.position.z});
 				const home = {
 					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
-					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight
+					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight,
+					// only of the floor they are on (#812)
+					exits: house && Math.abs(house.storeys[0].floorHeight - floorHeight) < 0.5 * house.unit ?
+						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : []
 				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};

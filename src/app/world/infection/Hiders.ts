@@ -2,7 +2,7 @@ import getActionDock from "../story/ActionDock";
 import type Cast from "../people/Cast";
 import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
 import type {Human} from "../../../lib/game/infection";
-import {createHiding, Hider, openShare, Places, reachable, runHome, search, sideOf, slipAway, Spot, spotKey, stepRunners, updateHiding} from "../../../lib/game/hiding";
+import {createHiding, Hider, openShare, Places, reachable, runHome, search, sideOf, slipAway, Spot, spotKey, stepRunners, updateHiding, vaultHeight} from "../../../lib/game/hiding";
 import {Lids} from "../../../lib/game/lids";
 import {createScreams, Cry} from "../../../lib/game/screams";
 import {heard} from "../../../lib/game/hunterEars";
@@ -188,6 +188,15 @@ export default class Hiders implements InfectionPart {
 
 				return true;
 			}
+		}
+
+		const bolter = human.held === 'enter' && this.hiding.bolting.find(one => one.human === human);
+
+		if (bolter) {
+			const y = bolter.spot.floor + vaultHeight(bolter);
+			cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale}, null, true);
+
+			return true;
 		}
 
 		const hider = human.held && this.hiding.hiders.find(one => one.human === human);

@@ -18,8 +18,9 @@ import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
-	getGroundPlace, groundGrime, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {groundGrime, wallGrime} from "~/app/three/grime";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
@@ -262,21 +263,13 @@ export interface MapPictures {
 }
 
 /**
- * Dirt on the walls (#503), multiplies their color: splashed mud along the foot, streaks the rain has drawn downwards,
- * stains. place: uv of a wall, x in window widths, y in floors from the foot. Glass stays cleaner, roofs are left alone
+ * Which wall gets the dirt (#503, grime.ts): glass stays cleaner, roofs are left alone. Multiplies the colour.
+ * The colour is still in sRGB there: a little goes a long way
  */
 function getWallGrime(place: any, glass: any): any {
 	const upright = smoothstep(0.7, 0.4, normalWorld.y.abs());
-	const ragged = groundNoise(place.mul(vec2(5, 4))).sub(0.5).mul(0.3);
-	const foot = smoothstep(0.02, 0.32, place.y.add(ragged)).oneMinus().mul(0.9);
-	// narrow across, long downwards, and only under some floors
-	const streak = smoothstep(0.55, 0.85, groundNoise(place.mul(vec2(11, 0.9)).add(31)))
-		.mul(smoothstep(0.3, 0.7, groundNoise(place.mul(vec2(1.3, 0.5)).add(57)))).mul(0.5);
-	const stain = smoothstep(0.55, 0.9, groundNoise(place.mul(vec2(0.9, 1.4)).add(113))).mul(0.3);
-	const amount = foot.add(streak).add(stain).mul(upright).mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime);
 
-	// the color is still in sRGB here: a little goes a long way
-	return mix(vec3(1), vec3(0.68, 0.64, 0.57), amount.min(1));
+	return wallGrime(place, upright.mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime));
 }
 
 export default class MapMaterials {

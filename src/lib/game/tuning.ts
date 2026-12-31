@@ -256,7 +256,15 @@ const MaterialRanges = {
 	car: Metal,
 	glass: Rough,
 	person: {...Bumpy, light: Scale},
-	hands: Rough
+	hands: Rough,
+	// how the dirt of `grime` looks, not multipliers: these are the numbers themselves (partmoor `grime`, #522)
+	wallGrime: {
+		red: [0.68, 0, 1], green: [0.64, 0, 1], blue: [0.57, 0, 1], size: [1, 0.1, 10],
+		footHeight: [0.32, 0.01, 2], footRagged: [0.9375, 0, 2], foot: [0.9, 0, 3], streak: [0.5, 0, 3], stain: [0.3, 0, 3]
+	},
+	groundGrime: {
+		red: [0.74, 0, 1], green: [0.72, 0, 1], blue: [0.67, 0, 1], size: [1, 0.1, 10], patch: [0.7, 0, 3], spot: [0.45, 0, 3]
+	}
 };
 
 const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount'];

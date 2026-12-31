@@ -302,6 +302,12 @@ declare const Partmoor: {
 	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
 	groundNodes(tsl: any): Record<'groundHash' | 'groundNoise' | 'groundBlend' | 'groundPlace' | 'groundTexture' | 'groundYard' | 'paintLine', (...args: any[]) => any>;
+	/** Dirt on walls and paved ground (`grime`). Forwarded by three/grime.ts */
+	grimeNodes(tsl: any, noise: {groundNoise: (p: any) => any}): {
+		wallGrime(place: any, strength: any, look?: Record<string, any>): any;
+		groundGrime(at: any, strength: any, look?: Record<string, any>): any;
+	};
+	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},

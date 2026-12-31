@@ -1,5 +1,5 @@
 import * as TSL from 'three/tsl';
-import {Discard, float, If, mix, smoothstep, sRGBTransferEOTF, vec3, vec4} from 'three/tsl';
+import {Discard, If, sRGBTransferEOTF, vec4} from 'three/tsl';
 
 /**
  * The ground functions of the whole map are those of partmoor `ground` (TSL form of its GROUND_GLSL), from the release the game chose.
@@ -40,11 +40,3 @@ export const paintLine = (distance: any, halfWidth: number, pixelSize: any): any
 export const toLinear = (color: any): any => sRGBTransferEOTF(color);
 
 export {Discard, If, vec4};
-
-/** Big dark and damp patches on paved ground (#503). Multiplies its color; strength 0 leaves it clean */
-export function groundGrime(at: any, strength: any): any {
-	const big = smoothstep(0.45, 0.8, groundNoise(at.div(5.3).add(91)).mul(0.65).add(groundNoise(at.div(1.6).add(7)).mul(0.35)));
-	const spot = smoothstep(0.66, 0.82, groundNoise(at.div(0.55).add(143)));
-
-	return mix(vec3(1), vec3(0.74, 0.72, 0.67), big.mul(0.7).add(spot.mul(0.45)).mul(strength).min(1));
-}

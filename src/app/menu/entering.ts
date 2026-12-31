@@ -8,7 +8,7 @@ import TileSystem from "../systems/TileSystem";
 import PeopleSystem from "../systems/PeopleSystem";
 import MathUtils from "../../lib/math/MathUtils";
 import Menu from "./menuState";
-import {GameName} from "../title";
+import {getCoverName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
 import {getEnterLine} from "./enterTip";
 
@@ -27,7 +27,7 @@ let cover: {curtain: Curtain; share: number; began: number; changed: number; rea
 let seen: {systemManager: SystemManager; renderer: {new(): System}} = null;
 
 function show(now: number): void {
-	cover = {curtain: dropCurtain(GameName, getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
+	cover = {curtain: dropCurtain(getCoverName(), getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
 }
 
 /** How long the last way in took, from the press to the cover going (#1053) */

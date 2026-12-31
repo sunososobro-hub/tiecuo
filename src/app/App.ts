@@ -1,4 +1,5 @@
 // first: everything after it asks how big the screen is
+import {IslandName, isIslandShown} from "~/lib/scenery/island";
 import "./sideways/turn";
 import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
@@ -82,6 +83,11 @@ class App {
 	public constructor() {
 		if (!Menu.open) {
 			expectNoHome();
+		}
+
+		// the tab too: whoever comes by a link to the island came for the island (#1031)
+		if (isIslandShown()) {
+			document.title = IslandName;
 		}
 
 		if (isDebugMode) {

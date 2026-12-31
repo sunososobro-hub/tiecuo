@@ -11,7 +11,7 @@
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|療育, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|風景, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)

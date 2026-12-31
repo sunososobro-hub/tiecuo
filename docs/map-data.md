@@ -73,7 +73,7 @@
 - **身體**：partmoor `swim`（眼睛高度）。可調的數字填在 `scenery.snorkel.swim`，開著 `hold`（#1122）：水下放開就停在原深度，不限時間。看哪裡游哪裡（水面上要低頭超過約 20 度才潛下去）；「上升」「下潛」鈕（鍵盤 E 上、Q 或 Space 下）。到水面回到漂浮，不穿海底
 - **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`
-- **水下世界**（#1118）：有 WebGPU 的電腦和手機，往水邊走近就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游，備好再換；浮到水面回原地，離水遠了才放掉；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
+- **水下世界**（#1118）：有 WebGPU 的電腦和手機，站在水邊（上島的碼頭就是）就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游（畫面上寫進度），備好再換；浮到水面回原地，離水遠了才放掉；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
 - **水下畫面和生物**（`three/reef/`，風景模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
 - **夜裡的手電筒**：光隨距離變強，貼著石頭會照成死白。在水下（`lib/game/flashlightBeam.ts`）燈源退到眼睛後方 1.5 公尺、亮度剩三成
 - **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜）：現在是佔位模型 `greenTurtle`（meshmoor#466，CC0；手機用 `_far`），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。進到 #1118 的水下世界時看不到它（WebGL2、退回時才看得到）

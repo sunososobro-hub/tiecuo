@@ -1,5 +1,6 @@
 import getMapmoor from "~/lib/mapmoor";
 import type Earthworks from "~/lib/earthworks/Earthworks";
+import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
@@ -27,8 +28,8 @@ export default function digTrenches(
 		return;
 	}
 
-	const {digDitches, useEarthworks} = getMapmoor();
-	const {ground, concrete, opening, cutGround} = useEarthworks(<Parameters<typeof useEarthworks>[0]>earthworks, () => digDitches({
+	const {digDitches} = getMapmoor();
+	const {ground, concrete, opening, cutGround} = useEarthworks(earthworks, () => digDitches({
 		lines: <Parameters<typeof digDitches>[0]['lines']>ditches, others: <Parameters<typeof digDitches>[0]['lines']>others, flow, scale, sizes: {depth: TrenchDepth},
 		materialNumbers: {shore: ProjectedTextures.Shore, concrete: ProjectedTextures.Concrete}
 	}));

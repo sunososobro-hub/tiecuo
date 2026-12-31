@@ -17,8 +17,11 @@ export const MapmoorNeeds = [
 	'loadFineLand', 'getCornerWeights',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium',
-	// what lies along the water (lib/tile-processing/tile3d)
-	'useEarthworks', 'digDitches', 'getShoreMarks'
+	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
+	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
+	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// ditches (tile3d/trenches.ts)
+	'digDitches', 'getShoreMarks'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

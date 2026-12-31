@@ -57,7 +57,7 @@
 			}
 		},
 		{
-			"files": ["src/lib/tile-processing/**/*.ts", "src/lib/earthworks/**/*.ts", "src/lib/road-graph/**/*.ts"],
+			"files": ["src/lib/tile-processing/**/*.ts", "src/lib/earthworks/**/*.ts"],
 			"excludedFiles": ["src/lib/tile-processing/vector/**"],
 			"rules": {
 				"no-restricted-syntax": [

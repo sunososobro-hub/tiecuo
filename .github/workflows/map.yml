@@ -4,9 +4,9 @@ name: map
 on:
   push:
     branches: [main]
-    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, tools/map/profile.py, .github/workflows/map.yml]
+    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, tools/map/profile.py, tools/map/seawalls.py, .github/workflows/map.yml]
   pull_request:                                 # builds and cuts a made-up corner only, nothing is uploaded
-    paths: [tools/map/profile.py, tools/map/try.py, .github/workflows/map.yml]
+    paths: [tools/map/profile.py, tools/map/try.py, tools/map/seawalls.py, tools/map/seawalls_test.py, .github/workflows/map.yml]
   workflow_dispatch:
     inputs:
       live: {description: 'Only go back to an older cut: the v/map.json it had, {"file":"t/….pmtiles","area":"taiwan","timestamp":"…"}', required: false}
@@ -61,10 +61,13 @@ jobs:
       - name: Try the profile on a made-up corner
         if: github.event_name == 'pull_request'
         run: |
+          python3 tools/map/seawalls_test.py
           python3 tools/map/try.py write try.osm
           sudo apt-get update -qq && sudo apt-get install -qq -y osmium-tool >/dev/null
+          pip install -q osmium
+          python3 tools/map/seawalls.py try.osm try-seawalls.txt
           osmium cat try.osm -o try.osm.pbf   # planetiler reads PBF only
-          java -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile --osm_path=try.osm.pbf --water_path=water/water_polygons.shp \
+          java -Dtiecuo.seawalls=try-seawalls.txt -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile --osm_path=try.osm.pbf --water_path=water/water_polygons.shp \
             --bounds=121.0,25.0,121.01,25.01 --minzoom=9 --maxzoom=16 --output=try.mbtiles --force
           python3 tools/map/try.py read try.mbtiles
       - name: OpenStreetMap data of Taiwan
@@ -84,10 +87,17 @@ jobs:
           time=$(osmium fileinfo -g header.option.osmosis_replication_timestamp taiwan-latest.osm.pbf)
           osmium merge taiwan-latest.osm.pbf extra.osm.pbf --output-header="osmosis_replication_timestamp=$time" -o merged.osm.pbf
           rm drawn.* extra.osm.pbf
+      - name: Which walls face the sea
+        if: github.event_name != 'pull_request'
+        run: |
+          osmium tags-filter taiwan-latest.osm.pbf w/natural=coastline w/man_made=dyke,embankment w/barrier=retaining_wall -o shore.osm.pbf
+          python3 tools/map/seawalls.py shore.osm.pbf seawalls.txt
+          test -s seawalls.txt
+          rm shore.osm.pbf
       - name: Cut
         if: github.event_name != 'pull_request'
         run: |
-          java -Xmx5g -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile \
+          java -Xmx5g -Dtiecuo.seawalls=seawalls.txt -cp planetiler.jar com.onthegomap.planetiler.examples.StreetsProfile \
             --osm_path=merged.osm.pbf --water_path=water/water_polygons.shp \
             --bounds="$(jq -r .bounds tools/map/area.json)" --minzoom=9 --maxzoom=16 --output=map.mbtiles --force
       - name: One PMTiles file

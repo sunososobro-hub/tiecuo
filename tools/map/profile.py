@@ -3,6 +3,8 @@
   supplies (#80)         layer supply, one point per shop, hospital, ... (the centre of an area), zoom 14
   harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port, quay or breakwater (harbourType says which, with its surface tag), zoom 16
   shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
+  sea barriers (#1081)   layer seaBarrier, zoom 16: seaBreakwater (lines), seaGroyne (lines and areas), seaWall (lines, only the ways
+                         listed in the file of -Dtiecuo.seawalls, which seawalls.py writes)
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
 
@@ -19,6 +21,7 @@ SIGNALS = '''    if (sourceFeature.hasTag("highway", "traffic_signals")) {
 CALL = '''    processSupply(sourceFeature, features);
     processShops(sourceFeature, features);
     processHarbour(sourceFeature, features);
+    processSeaBarrier(sourceFeature, features);
 
     if (StreetsUtils.isUnderground(sourceFeature)) {'''
 
@@ -89,6 +92,58 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
 
     setCommonFeatureParams(feature, sourceFeature);
     // 76 m: the quay of a basin on the next tile reaches over here
+    feature.setBufferPixels(32);
+  }
+
+  private static final java.util.Set<Long> SEA_WALLS = readSeaWalls();
+
+  private static java.util.Set<Long> readSeaWalls() {
+    var path = System.getProperty("tiecuo.seawalls");
+    if (path == null) {
+      return java.util.Set.of();
+    }
+    try (var lines = java.nio.file.Files.lines(Path.of(path))) {
+      return lines.map(Long::parseLong).collect(java.util.stream.Collectors.toSet());
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  // Walls against the sea, mostly drawn as lines. A layer and types of their own: a game that does not know them passes over them
+  private static void processSeaBarrier(SourceFeature sourceFeature, FeatureCollector features) {
+    if (!(sourceFeature instanceof OsmSourceFeature osmFeature)) {
+      return;
+    }
+
+    boolean isArea = sourceFeature.canBePolygon();
+    String type;
+
+    if (sourceFeature.hasTag("man_made", "breakwater")) {
+      if (isArea) {
+        return;   // in layer harbour already: not twice
+      }
+      type = "seaBreakwater";
+    } else if (sourceFeature.hasTag("man_made", "groyne")) {
+      type = "seaGroyne";
+    } else if (osmFeature.originalElement() instanceof OsmElement.Way && SEA_WALLS.contains(sourceFeature.id())) {
+      type = "seaWall";
+      isArea = false;
+    } else {
+      return;
+    }
+
+    if (!isArea && !sourceFeature.canBeLine()) {
+      return;
+    }
+
+    var feature = (isArea ? features.polygon("seaBarrier") : features.line("seaBarrier"))
+      .setAttr("type", type)
+      .setAttr("width", StreetsUtils.getWidth(sourceFeature))
+      .setAttr("surface", sourceFeature.getTag("surface"))
+      .setAttr("material", sourceFeature.getTag("material"));
+
+    setCommonFeatureParams(feature, sourceFeature);
+    // 76 m, as the harbour: what stands along it reaches over to the next tile
     feature.setBufferPixels(32);
   }
 

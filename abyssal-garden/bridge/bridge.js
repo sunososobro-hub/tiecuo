@@ -3,7 +3,9 @@
 // ============================================================================
 // Runs after main.js in the same function, as his own dev.js does.
 //   ?from=x,y,z,tx,ty,tz   where one comes in, and the point looked at
-//   tells the game         'ready' once it can be entered, 'surface' when one has come up, 'failed' when the graphics card is gone
+//   tells the game         'step' on the way there, 'ready' once it can be entered, 'surface' when one has come up, 'failed' and
+//                          why when the graphics card is gone or it is no fun at this pace
+//   hurryGarden()          (before.js) somebody waits for it
 //   enterGarden()          from the start again; nothing is drawn before
 //   parkGarden()           stands still and is silent until it is entered again
 //   closeGarden()          (before.js) lets go of the graphics card and the sound at once, before the game takes the page away
@@ -43,7 +45,7 @@
     if (gone < 1e3) return;
     slowFor = gone / count > SLOW ? slowFor + gone / 1e3 : 0;
     since = now; count = 0;
-    if (slowFor > PATIENCE) { slowFor = 0; tellGame('failed'); }
+    if (slowFor > PATIENCE) { slowFor = 0; tellGame('failed', { why: 'slow' }); }
   };
 
   // his `go` without the full screen: on a phone the game has it already, and has laid the page on its side
@@ -76,9 +78,9 @@
   document.addEventListener('pointerlockchange', () => { if (!isIn) ui(false); });
   document.addEventListener('visibilitychange', () => { if (!isIn && AC) AC.suspend(); });
 
-  device.lost.then((l) => { if (l.reason !== 'destroyed') tellGame('failed'); });
+  device.lost.then((l) => { if (l.reason !== 'destroyed') tellGame('failed', { why: 'lost ' + l.message }); });
   onClose(() => { render = () => 0; keep('abyssalLoad', ''); if (AC) AC.close(); });
 
-  mark('ready');
+  mark('ready', 1);
   tellGame('ready');
 }

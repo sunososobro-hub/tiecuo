@@ -103,7 +103,18 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 		const heights = systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const body = street.getModel(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`);
 		const {x, z, heading, lean} = pose;
-		const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, scale);
+		const {collision} = systemManager.getSystem(ControlsSystem);
+		const ground = heights.getHeightGlobalInterpolated(x, z, true);
+		// on a bridge it came up to (#686)
+		const under = ground === null ? null : collision.followDeck(pose, x, z, ground);
+		const stance = getStance(
+			(px, pz) => {
+				const land = heights.getHeightGlobalInterpolated(px, pz, true);
+
+				return under === null ? land : collision.getWheelHeight(px, pz, under, land);
+			},
+			pose, spec.length, scale
+		);
 
 		if (!body || !stance) {
 			return;

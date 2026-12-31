@@ -714,7 +714,12 @@ export default class PeopleSystem extends System {
 						}
 
 						const {pose, spec} = owned;
-						const stance = getStance((px, pz) => heights.getHeightGlobalInterpolated(px, pz, true), pose, spec.length, ride.scale);
+						const {collision} = this.systemManager.getSystem(ControlsSystem);
+						const under = collision.followDeck(pose, pose.x, pose.z, heights.getHeightGlobalInterpolated(pose.x, pose.z, true) ?? 0);
+						const stance = getStance(
+							(px, pz) => collision.getWheelHeight(px, pz, under, heights.getHeightGlobalInterpolated(px, pz, true)),
+							pose, spec.length, ride.scale
+						);
 
 						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
 					},
@@ -888,6 +893,29 @@ export default class PeopleSystem extends System {
 	}
 
 	/** The dead near the player, and what comes of meeting them (#4) */
+	/** The height one of the living or the dead stands at: a deck of a bridge they walked up to, or the ground (#686) */
+	private getFeet(one: {x: number; z: number}): number | null {
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(one.x, one.z, true);
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		return ground === null || !collision ? ground : collision.followDeck(one, one.x, one.z, ground);
+	}
+
+	/** One of them up on a bridge and the player (or their car) under it, or the other way round: out of each other's reach (#686) */
+	private isApart(one: {x: number; z: number}, x: number, z: number, height: number, scale: number): boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		if (!collision?.decks.length) {
+			return false;
+		}
+
+		const theirs = this.getFeet(one);
+		const isOnBridge = collision.getDeckHeight(x, z, height) !== null ||
+			theirs !== null && collision.getDeckHeight(one.x, one.z, theirs) !== null;
+
+		return isOnBridge && theirs !== null && Math.abs(theirs - height) > 2 * scale;
+	}
+
 	private updateDead(x: number, z: number, scale: number, step: number): void {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -923,8 +951,10 @@ export default class PeopleSystem extends System {
 			crowd: this.crowd,
 			isOut: walker => !(isCareful(walker.look) && this.story.time >= DAY),
 			allows: (px, pz) => this.settlement.allows(px, pz) && !collision.isDeep(px, pz),
-			push: (px, pz, radius, from) => {
-				const feet = heights.getHeightGlobalInterpolated(px, pz, true);
+			push: (px, pz, radius, from, who) => {
+				const ground = heights.getHeightGlobalInterpolated(px, pz, true);
+				// parapets hold those on a bridge, and what is built below does not (#686)
+				const feet = ground === null || !who ? ground : collision.followDeck(who, px, pz, ground);
 
 				return feet === null ? {x: px, z: pz} : collision.pushOnFoot(from, px, pz, feet, radius);
 			}
@@ -977,7 +1007,10 @@ export default class PeopleSystem extends System {
 		}
 
 		const {scale} = ride;
-		const hits = findRunOver(this.outbreak.herd.filter(dead => !this.outbreak.isGuest(dead)), owned.pose, owned.spec, scale);
+		const {x: carX, z: carZ} = owned.pose;
+		const under = this.getFeet(owned.pose) ?? 0;
+		const hits = findRunOver(this.outbreak.herd.filter(dead => !this.outbreak.isGuest(dead) && !this.isApart(dead, carX, carZ, under, scale)),
+			owned.pose, owned.spec, scale);
 
 		if (hits.length === 0) {
 			return;
@@ -1036,7 +1069,9 @@ export default class PeopleSystem extends System {
 			release(this.grapple, me, scale);
 		} else {
 			for (const dead of this.outbreak.grabbed) {
-				grab(this.grapple, dead);
+				if (!this.isApart(dead, x, z, controls.feetHeight, scale)) {
+					grab(this.grapple, dead);
+				}
 			}
 		}
 
@@ -1320,7 +1355,7 @@ export default class PeopleSystem extends System {
 		const eye = controls.personPosition;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const chestOf = (dead: Dead): number => {
-			const feet = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+			const feet = this.getFeet(dead);
 
 			return feet === null ? null : feet + ChestHeight * scale;
 		};
@@ -1379,9 +1414,9 @@ export default class PeopleSystem extends System {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 
 		return pushTargets(this.outbreak.herd, {x, z}, scale, dead => {
-			const feet = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+			const feet = this.getFeet(dead);
 
-			return feet !== null &&
+			return feet !== null && !this.isApart(dead, x, z, controls.feetHeight, scale) &&
 				controls.collision.isClear(controls.personPosition, {x: dead.x, y: feet + ChestHeight * scale, z: dead.z});
 		});
 	}
@@ -1561,8 +1596,7 @@ export default class PeopleSystem extends System {
 	private isInLine(target: {x: number; z: number; tall?: number}, yaw: number, pitch: number, scale: number): boolean {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const eye = controls.personPosition;
-		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
-			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const feet = this.getFeet(target);
 		const slack = this.isTouch ? TouchSlack * (1 - this.aim * 0.6) : undefined;
 
 		// from behind the shoulder the view looks down on them: only the side counts
@@ -1609,8 +1643,7 @@ export default class PeopleSystem extends System {
 	/** Whether that one is in the sights: looked at, high and low too, and no wall between */
 	private isInSights(target: {x: number; z: number}, x: number, z: number, scale: number): boolean {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
-			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const feet = this.getFeet(target);
 
 		if (feet === null) {
 			return false;
@@ -1704,8 +1737,7 @@ export default class PeopleSystem extends System {
 		yaw: number = this.systemManager.getSystem(ControlsSystem).walkYaw, pitch: number = this.systemManager.getSystem(ControlsSystem).walkPitch
 	): boolean {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
-			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const feet = this.getFeet(target);
 
 		return feet !== null &&
 			aimsAtHead(controls.personPosition, yaw, pitch, target, feet, scale);
@@ -1713,8 +1745,7 @@ export default class PeopleSystem extends System {
 
 	/** Before the blow drives it back */
 	private bleed(target: {x: number; z: number}, x: number, z: number, scale: number): void {
-		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider
-			.getHeightGlobalInterpolated(target.x, target.z, true);
+		const ground = this.getFeet(target);
 		const distance = Math.hypot(target.x - x, target.z - z);
 
 		// nobody takes them in the old engine: a few are kept
@@ -1730,7 +1761,7 @@ export default class PeopleSystem extends System {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 
 		for (const dead of this.outbreak.herd) {
-			const height = heights.getHeightGlobalInterpolated(dead.x, dead.z, true);
+			const height = this.getFeet(dead);
 
 			if (height === null) {
 				continue;
@@ -2571,7 +2602,7 @@ export default class PeopleSystem extends System {
 			const onFoot = this.systemManager.getSystem(ControlsSystem).walkState === 'walking';
 
 			for (const walker of this.crowd.walkers) {
-				const height = heights.getHeightGlobalInterpolated(walker.x, walker.z, true);
+				const height = this.getFeet(walker);
 
 				const wary = careful(walker);
 

@@ -62,8 +62,9 @@ export function eat(survivor: Survivor): boolean {
 export const wantsFood = (survivor: Survivor): boolean =>
 	!isDead(survivor) && survivor.meals >= 1 && survivor.food <= 1 - Tuning.game.mealValue;
 
-export function describeSurvivor(survivor: Survivor, day: number): string {
-	const days = Math.floor(survivor.lived / day) + 1;
+/** @param today the number of the day where the game has its own (#1148); else it is the days lived, from 1 */
+export function describeSurvivor(survivor: Survivor, day: number, today?: number): string {
+	const days = today ?? Math.floor(survivor.lived / day) + 1;
 
 	const end = {turned: '你變成殭屍了', fever: '傷口惡化，你沒撐過去', bitten: '你被咬死了', crashed: '你摔車死了'}[survivor.cause] ?? '你餓死了';
 

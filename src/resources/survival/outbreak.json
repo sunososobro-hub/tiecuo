@@ -11,7 +11,11 @@
 	],
 	"spread": {"bitesPerDay": 4, "killedPerBite": 0.2, "fledShare": 0.03, "runKmh": 10, "runHours": 8},
 	"news": {"convincedPerCase": 0.01, "spreadPerDay": 4.5},
-	"shops": {"buyPerDay": 0.48, "busiest": 2.5},
+	"shops": {"buyPerDay": 0.48, "busiest": 2.5, "calmest": 1.9},
+	"goods": {"water": 1, "food": 0.9, "medicine": 0.6},
+	"ration": {"water": 2, "food": 2, "medicine": 1},
+	"queue": {"people": 8, "phonePeople": 5, "cars": 7, "phoneCars": 5},
+	"fuel": {"start": 0.5, "tankKm": 12, "fillSeconds": 3, "waitSeconds": 15},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},
 	"areas": {

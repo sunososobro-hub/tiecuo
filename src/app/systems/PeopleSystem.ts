@@ -13,6 +13,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
+import StoreSystem from "./StoreSystem";
 import {Thrown} from "../controls/FreeControlsNavigator";
 import {getCrashDamage} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
@@ -473,9 +474,26 @@ export default class PeopleSystem extends System {
 		this.restoreGame();
 
 		if (isStoryMode && hasDead(Menu.mode)) {
-			this.survival = new SurvivalGame(this.saved?.survival);
+			this.survival = new SurvivalGame(this.createSurvivalPlace(), this.saved?.survival);
 			this.daySettled = true;
 		}
+	}
+
+	/** What the shops and the filling station of the survival story (#1148) ask of the town */
+	private createSurvivalPlace(): ConstructorParameters<typeof SurvivalGame>[0] {
+		const stores = this.systemManager.getSystem(StoreSystem);
+		const street = this.systemManager.getSystem(StreetSystem);
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		return {
+			getFronts: (x, z, reach) => stores.getFronts(x, z, reach),
+			isFree: (x, z) => Boolean(this.settlement?.allows(x, z)) && !controls.collision?.isDeep(x, z) && !street.isOnRoad(x, z),
+			getHeading: () => Math.PI / 2 - controls.walkYaw,
+			lookOf: id => this.crowd.lookOf(id),
+			findStation: (x, z, reach) => stores.findNearSite('gasStation', x, z, reach),
+			getLanes: () => street.nearLanes,
+			getOwned: () => this.systemManager.getSystem(RideSystem).owned
+		};
 	}
 
 	private restoreGame(): void {
@@ -586,7 +604,7 @@ export default class PeopleSystem extends System {
 			...(this.life?.family.length ? {familyOwed: this.table.owed} : {}),
 			boarded: this.boarded,
 			story: this.story.time,
-			...(this.survival ? {survival: this.survival.write()} : {}),
+			...(this.survival ? {survival: this.survival.write(this.systemManager.getSystem(RideSystem).driven)} : {}),
 			tally: gameHud.tally,
 			savedAt: Date.now()
 		});
@@ -1842,6 +1860,11 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
+		if (this.survival?.overhear(x, z, scale)) {
+			this.talkWait = TalkPause;
+			return;
+		}
+
 		const walker = this.findNear(x, z, TalkDistance * scale);
 
 		if (!walker) {
@@ -2091,7 +2114,7 @@ export default class PeopleSystem extends System {
 		});
 		const move = atHome ? homeMove(this.stash, this.survivor, this.health, OnlyGuns ? {} : this.arms) : null;
 		const {survivor, health, stash, arms, homeArms, boarded, lit} = this;
-		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY,
+		this.view.showStatus(describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day: DAY, today: this.survival?.getToday(this.story.time),
 			held: getHeldLabel(this.held, this.rounds, this.reload !== null), stamina: this.fighter.stamina, isFighting: this.isFighting,
 			family: this.life?.family.length ? `${this.life.family.length} 人${isHungry(this.table, this.stash) ? '，在挨餓' : ''}` : undefined
 		}));
@@ -2099,7 +2122,7 @@ export default class PeopleSystem extends System {
 			this.view.showDesk(null);
 		} else {
 			this.view.showDesk({
-				day: this.survival ? Number(this.story.clock().split(' ')[1]) : Math.floor(survivor.lived / DAY) + 1,
+				day: this.survival ? this.survival.getToday(this.story.time) : Math.floor(survivor.lived / DAY) + 1,
 				time: this.story.clock().slice(-5),
 				food: Math.ceil(survivor.food * 100),
 				stamina: Math.floor(this.fighter.stamina),
@@ -2288,6 +2311,25 @@ export default class PeopleSystem extends System {
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 
 			this.parked = this.leftCar ?? (spot && {kind: transport, color: this.who.seed % 97, ...spot});
+		}
+	}
+
+	/** Those before a shop in the survival story (#1148), in the places of as many of the crowd */
+	private drawShopLine(scale: number, eyes: Eye | null): void {
+		const line = this.survival && this.cast ? this.survival.line : [];
+
+		for (const one of line) {
+			const y = this.getFeet(one);
+
+			if (y !== null) {
+				const isNear = eyes && Math.hypot(one.x - eyes.x, one.z - eyes.z) < GlanceFrom * scale;
+				const isCareful = one.hasBags || this.survival.isCareful(one.id);
+
+				this.carryInHands(
+					one, isCareful, {x: one.x, y, z: one.z, turn: one.heading, scale}, isNear ? eyes : null,
+					one.hasBags
+				);
+			}
 		}
 	}
 
@@ -2548,6 +2590,10 @@ export default class PeopleSystem extends System {
 			);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
 
+			if (this.survival) {
+				this.crowd.reserve(this.survival.line.length, x, z);
+			}
+
 			// nobody alive: nobody is put on the street at all
 			if (nobodyAlive()) {
 				this.crowd.walkers = [];
@@ -2621,13 +2667,17 @@ export default class PeopleSystem extends System {
 
 				this.updateHouseholder(x, z, scale, step);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
-				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
+				this.offer = isDead(this.survivor) || this.survival ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了（#24）
-				if (this.offer && !this.survival && this.story.time >= SoldOutAfterDays * DAY) {
+				if (this.offer && this.story.time >= SoldOutAfterDays * DAY) {
 					this.offer = {...this.offer, from: {}};
 				}
 
 				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor, this.health, this.shopsOpen()));
+				this.survival?.visit({
+					x, z, lat, lon, scale, seconds: step, survivor: this.survivor, health: this.health,
+					driven: this.systemManager.getSystem(RideSystem).driven
+				});
 				this.updateMedicine();
 				this.saveWait -= step;
 
@@ -2685,6 +2735,7 @@ export default class PeopleSystem extends System {
 				instances.set(object, list);
 			}
 
+			this.drawShopLine(scale, onFoot ? {x, y, z} : null);
 			this.drawHouseholder(instances, originX, originZ, scale, {x, y, z});
 			this.drawDead(instances, originX, originZ, scale);
 

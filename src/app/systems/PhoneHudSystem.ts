@@ -152,7 +152,7 @@ export default class PhoneHudSystem extends System {
 			// state.speed is metres per second
 			this.driven += Math.abs(this.speed) * seconds;
 			controls.setPads(this.pad.step(this.speed, padStyles.pressed));
-			this.showBar(!!ride.isStalled);
+			this.showBar(ride.isStalled ? ride.stall ?? '泡水熄火' : '');
 		} else {
 			this.driven = 0;
 			this.pad?.release();
@@ -190,10 +190,10 @@ export default class PhoneHudSystem extends System {
 		}
 	}
 
-	private showBar(isStalled: boolean): void {
+	private showBar(stall: string): void {
 		const far = this.driven < 1000 ? `${Math.round(this.driven)} m` : `${(this.driven / 1000).toFixed(1)} km`;
 		const html = `<b>${Math.round(Math.abs(this.speed) * 3.6)}</b><small>km/h</small><span>${far}</span>` +
-			(isStalled ? '<em>泡水熄火</em>' : '');
+			(stall && `<em>${stall}</em>`);
 
 		if (this.bar.innerHTML !== html) {
 			this.bar.innerHTML = html;

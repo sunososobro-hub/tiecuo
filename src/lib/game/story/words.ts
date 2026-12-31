@@ -2,7 +2,9 @@
 // src/resources/survival/words.json, here is only when which of them is there. No drawing.
 import * as raw from "~/resources/survival/words.json";
 import {getBelievers, Story} from "./progress";
+import type {Goods} from "../foraging";
 import type {Scenario} from "./scenario";
+import type {Level} from "./shopping";
 
 /** How somebody takes it: has heard nothing, does not know what to think, believes it, is beside themselves */
 export type Mood = 'unheard' | 'unsure' | 'believes' | 'panics';
@@ -27,6 +29,40 @@ export interface Post {
 	comments?: Comment[];
 }
 
+/** What is to be read and heard at a shop or a filling station (W3) */
+export interface ShopWords {
+	/** What each shelf looks like, after the name of what stands on it */
+	levels: Record<Level, string>;
+	goods: Record<Goods, string>;
+	bag: string;
+	take: string;
+	allGone: string;
+	/** Before the list of how many of each one may take, and after the name of what one has had one's share of */
+	rationed: string;
+	hadYours: string;
+	/** What those in line say, from the event of that name on */
+	line: Record<LineEvent, string[]>;
+	/** Those two say these one after the other */
+	quarrels: {who: string; text: string}[][];
+}
+
+export interface FuelWords {
+	name: string;
+	/** The gauge, and what is to be read when it is empty */
+	tank: string;
+	dry: string;
+	fill: string;
+	/** `{n}` is a number */
+	ahead: string;
+	filling: string;
+	open: string;
+	queue: string;
+	gone: string;
+}
+
+export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
+export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
+
 export interface Words {
 	/** What each app is called; `social` has names of people, the others are one sender */
 	apps: Record<string, string>;
@@ -34,6 +70,8 @@ export interface Words {
 	videos: Record<string, string>;
 	posts: Post[];
 	talk: Record<Mood, string[]>;
+	shop: ShopWords;
+	fuel: FuelWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -69,6 +107,21 @@ export function getLine(words: Words, id: string, mood: Mood, time: number): str
 
 	return lines[(Math.floor(getShare(`${id} says`) * lines.length) + time) % lines.length];
 }
+
+/** The next thing to be heard at a shop: of the latest that has begun, or a line of a quarrel. `time` counts from 0 */
+export function getLineTalk({shop}: Words, events: string[], time: number): {who: string; text: string} | null {
+	if (events.includes('queueFights')) {
+		const all = shop.quarrels.flat();
+
+		return all[time % all.length];
+	}
+
+	const event = [...LineEvents].reverse().find(name => events.includes(name));
+
+	return event ? {who: '', text: shop.line[event][time % shop.line[event].length]} : null;
+}
+
+export const fillIn = (text: string, n: number): string => text.replace('{n}', String(n));
 
 /** A post as it is now: only the comments that have been written, and the day it came */
 export interface Shown extends Post {
@@ -123,7 +176,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk}: Words, {events}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel}: Words, {events}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -150,6 +203,21 @@ export function findWordMistakes({apps, videos, posts, talk}: Words, {events}: S
 	for (const mood of Moods) {
 		need(talk[mood]?.length > 1 && talk[mood].every(Boolean), `talk ${mood}：至少要兩句`);
 	}
+
+	for (const [where, part, names] of [
+		['shop.levels', shop?.levels, ['full', 'less', 'few', 'none']], ['shop.goods', shop?.goods, ['food', 'water', 'medicine']],
+		['shop', shop, ['bag', 'take', 'allGone', 'rationed', 'hadYours']],
+		['fuel', fuel, ['name', 'tank', 'dry', 'fill', 'ahead', 'filling', 'open', 'queue', 'gone']]
+	] as [string, Record<string, unknown>, string[]][]) {
+		names.forEach(name => need(typeof part?.[name] === 'string' && part[name], `${where} ${name}：沒有字`));
+	}
+
+	for (const event of LineEvents) {
+		need(shop?.line?.[event]?.length > 1 && shop.line[event].every(Boolean), `shop.line ${event}：至少要兩句`);
+	}
+
+	need(shop?.quarrels?.length > 0 && shop.quarrels.every(lines => lines.length > 1 && lines.every(({who, text}) => who && text)),
+		'shop.quarrels：至少一段，每段兩句以上，要有誰說的');
 
 	return mistakes;
 }

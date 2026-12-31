@@ -172,8 +172,10 @@ export default class RideSystem extends System {
 		yield {
 			pose: parked, spec, take: (): Owned => {
 				people.parked = null;
+				const owned = this.keep(vehicle, parked, spec);
+				people.survival?.station.adopt(owned);
 
-				return this.keep(vehicle, parked, spec);
+				return owned;
 			}
 		};
 	}
@@ -565,6 +567,13 @@ export default class RideSystem extends System {
 		for (const {pose, spec} of [...this.getTraffic(x, z, scale), ...this.owned.filter(other => other !== this.current)]) {
 			this.obstacles.push(...getFootprint(pose, spec, scale));
 		}
+
+		// those in line before a filling station (#1148)
+		for (const {vehicle, ...pose} of this.systemManager.getSystem(PeopleSystem).survival?.station.waiting ?? []) {
+			if (Math.hypot(pose.x - x, pose.z - z) < Around * scale) {
+				this.obstacles.push(...getFootprint(pose, getVehicleSpec(vehicle.type, vehicle.kind), scale));
+			}
+		}
 	}
 
 	private updateReadout(): void {
@@ -589,12 +598,35 @@ export default class RideSystem extends System {
 		}
 
 		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
-		const text = this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
+		const text = this.ride.isStalled ? `${this.ride.stall ?? '泡水熄火'}了，下車吧` : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
 		this.readout.hidden = false;
 
 		if (this.readout.textContent !== text) {
 			this.readout.textContent = text;
+		}
+	}
+
+	/** An empty tank stops the engine, a filled one starts it again. Only in the survival story (#1148) */
+	private updateTank(): void {
+		const station = this.systemManager.getSystem(PeopleSystem).survival?.station;
+
+		if (!station) {
+			return;
+		}
+
+		const {ride, current} = this;
+		const isDry = station.drive(current);
+
+		if (isDry && !ride.isStalled) {
+			ride.isStalled = true;
+			ride.stall = '沒油';
+			this.sounds.slide(false);
+			this.sounds.stop(true);
+		} else if (!isDry && ride.isStalled && ride.stall) {
+			ride.isStalled = false;
+			ride.stall = undefined;
+			this.sounds.start(getVehicleEngineKind(current.vehicle.type, current.vehicle.kind));
 		}
 	}
 
@@ -634,6 +666,8 @@ export default class RideSystem extends System {
 				this.sounds.slide(false);
 				this.sounds.stop(true);
 			}
+
+			this.updateTank();
 
 			this.findObstacles();
 			this.knockLightThings(deltaTime || 0);

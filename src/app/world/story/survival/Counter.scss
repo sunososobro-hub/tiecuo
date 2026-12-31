@@ -1,0 +1,224 @@
+// What one sees from the door of a shop or beside a filling station in the survival story (#1148, W3), and the tank
+
+.card {
+	position: fixed;
+	z-index: 23;
+	left: 50%;
+	bottom: calc(60px + env(safe-area-inset-bottom));
+	width: max-content;
+	max-width: min(440px, calc(100vw - 24px));
+	box-sizing: border-box;
+	padding: 10px 14px;
+	border-radius: 14px;
+	background: rgba(16, 16, 18, 0.8);
+	color: #fff;
+	font: 14px/1.45 sans-serif;
+	transform: translateX(-50%);
+	pointer-events: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	header {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		font-weight: 700;
+
+		span {
+			font-weight: 400;
+			opacity: 0.85;
+		}
+	}
+
+	p {
+		margin: 4px 0 0;
+
+		&:empty {
+			display: none;
+		}
+	}
+}
+
+.shelves {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+
+	&:empty {
+		display: none;
+	}
+}
+
+// one kind of goods: how full its shelf is, and to buy it
+.shelf {
+	flex: 1 1 auto;
+	min-width: 96px;
+	min-height: 48px;
+	margin: 8px 0 0;
+	padding: 4px 12px;
+	box-sizing: border-box;
+	border: 1px solid rgba(255, 255, 255, 0.3);
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.1);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	touch-action: none;
+	pointer-events: auto;
+
+	&:active:not(:disabled) {
+		background: rgba(255, 255, 255, 0.3);
+	}
+
+	&:disabled {
+		border-color: rgba(255, 255, 255, 0.12);
+		background: none;
+		cursor: default;
+	}
+
+	b {
+		display: block;
+		white-space: nowrap;
+	}
+
+	small {
+		font-size: 13px;
+		white-space: nowrap;
+	}
+
+	kbd {
+		margin-left: 8px;
+		padding: 0 5px;
+		border: 1px solid rgba(255, 255, 255, 0.5);
+		border-radius: 4px;
+		font: 12px/1.4 sans-serif;
+	}
+
+	&[data-level='full'] small {
+		color: #8fe39b;
+	}
+
+	&[data-level='less'] small {
+		color: #ffd27a;
+	}
+
+	&[data-level='few'] small {
+		color: #ff9a6b;
+	}
+
+	&[data-level='none'] small {
+		color: #c9ccd0;
+	}
+}
+
+// a finger needs no names of keys
+@media (pointer: coarse) {
+	.shelf kbd {
+		display: none;
+	}
+}
+
+.tank {
+	position: fixed;
+	z-index: 22;
+	left: 50%;
+	bottom: calc(20px + env(safe-area-inset-bottom));
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 12px;
+	border-radius: 12px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #e8e0d0;
+	font: 14px/1.3 sans-serif;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	i {
+		position: relative;
+		width: 84px;
+		height: 8px;
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.22);
+		overflow: hidden;
+
+		&::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			width: calc(var(--tank) * 100%);
+			border-radius: 4px;
+			background: #e8e0d0;
+		}
+	}
+
+	&[data-low='true'] {
+		color: #ffb08c;
+
+		i::after {
+			background: #ff6a3d;
+		}
+	}
+}
+
+// what is said stands above the card
+:global(body.at-counter .pm-cap) {
+	bottom: calc(196px + env(safe-area-inset-bottom)) !important;
+}
+
+// A phone: the speed is at the top, the tank under it; the thumbs have the lower corners
+:global(html.phone-hud) {
+	.tank {
+		top: calc(46px + env(safe-area-inset-top));
+		bottom: auto;
+		font-size: 13px;
+	}
+
+	.card {
+		bottom: calc(8px + env(safe-area-inset-bottom));
+	}
+}
+
+// held sideways: between the stick and the button beside the trigger
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(html.phone-hud) .card {
+		left: calc(50% - 52px);
+		max-width: 46vw;
+		padding: 6px 12px 8px;
+	}
+
+	:global(html.phone-hud) .shelf {
+		min-width: 0;
+		padding: 3px 10px;
+	}
+
+	:global(body.at-counter .pm-cap) {
+		bottom: calc(150px + env(safe-area-inset-bottom)) !important;
+	}
+}
+
+// held upright: under the thumbs
+@media (max-width: 480px) and (orientation: portrait) {
+	:global(html.phone-hud) .card {
+		width: calc(100vw - 24px);
+		padding: 6px 12px 8px;
+	}
+
+	:global(html.phone-hud) .shelf {
+		min-width: 0;
+		flex: 1 1 0;
+		padding: 3px 8px;
+	}
+
+	:global(body.at-counter .pm-cap) {
+		bottom: calc(150px + env(safe-area-inset-bottom)) !important;
+	}
+}

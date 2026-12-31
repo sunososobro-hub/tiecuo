@@ -122,6 +122,8 @@ export interface Ride {
 	depth: Depth;
 	/** The engine is full of water (#699): it rolls out, and there is nothing left but to get out */
 	isStalled?: boolean;
+	/** Why it is stalled, when that is not water (#1148) */
+	stall?: string;
 }
 
 // The camera comes back behind the vehicle this long after it was last turned, and this fast

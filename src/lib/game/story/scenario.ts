@@ -2,6 +2,8 @@
 // every mistake in them. docs/survival-story.md says what each number does. Nothing here draws or keeps time.
 // 自己寫 劇本設定：partmoor 沒有劇情階段的零件；看得出別款也能用再抽過去
 
+import type {Goods} from "../foraging";
+
 /** [least, most] */
 type Range = [number, number];
 
@@ -66,7 +68,16 @@ export interface Outbreak {
 	bites: {where: string; name: string; share: number}[];
 	spread: {bitesPerDay: number; killedPerBite: number; fledShare: number; runKmh: number; runHours: number};
 	news: {convincedPerCase: number; spreadPerDay: number};
-	shops: {buyPerDay: number; busiest: number};
+	/** How much faster than the average (1) the first shop is bought out, and the last one */
+	shops: {buyPerDay: number; busiest: number; calmest: number};
+	/** How much of that rush each kind of goods feels: 1 all of it, 0 only what `shelves` says */
+	goods: Record<Goods, number>;
+	/** Portions of each a shop gives one person in a day while things are rationed */
+	ration: Record<Goods, number>;
+	/** At most so many people before a shop and vehicles before a filling station */
+	queue: {people: number; phonePeople: number; cars: number; phoneCars: number};
+	/** Share of the tank at the beginning, how far a full one goes, seconds to fill it, and to wait while others queue */
+	fuel: {start: number; tankKm: number; fillSeconds: number; waitSeconds: number};
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -98,7 +109,11 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
 	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share, runKmh: [0, 40], runHours: [0, 24]},
 	news: {convincedPerCase: [0.0001, 1], spreadPerDay: [0.5, 50]},
-	shops: {buyPerDay: [0, 20], busiest: [1, 20]},
+	shops: {buyPerDay: [0, 20], busiest: [1, 20], calmest: [1, 20]},
+	goods: {water: Share, food: Share, medicine: Share},
+	ration: {water: [1, 6], food: [1, 6], medicine: [1, 6]},
+	queue: {people: [0, 12], phonePeople: [0, 8], cars: [0, 12], phoneCars: [0, 8]},
+	fuel: {start: Share, tankKm: [0.5, 1000], fillSeconds: [0, 120], waitSeconds: [0, 600]},
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
@@ -190,6 +205,16 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 
 	if (!(lightSeconds + darkSeconds >= 200 && lightSeconds + darkSeconds <= 7200 && darkSeconds <= 0.65 * (lightSeconds + darkSeconds))) {
 		found.push('outbreak.time：一天要 200～7200 秒，晚上最多占 0.65');
+	}
+
+	if (outbreak?.shops?.calmest > outbreak?.shops?.busiest) {
+		found.push('outbreak.shops：calmest 不能比 busiest 大');
+	}
+
+	for (const kind of Object.keys(OutbreakRanges.ration)) {
+		if (outbreak?.ration?.[kind] % 1) {
+			found.push(`outbreak.ration.${kind}：要是整數`);
+		}
 	}
 
 	const {least, mean, most} = outbreak?.incubation ?? {};

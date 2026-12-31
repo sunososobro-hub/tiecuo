@@ -65,6 +65,8 @@ export interface SupplyLedger {
 	taken: Record<string, Partial<Supplies>>;
 	/** Days people have been sheltering at home, parts of a day too; a book saved before this has none */
 	days?: number;
+	/** Share of what a shop began with that others have bought by now (#1148); without it nobody else buys. Not kept */
+	sold?: (shop: string, kind: SupplyKind) => number;
 }
 
 export function createSupplyLedger(worldSeed: number = 0): SupplyLedger {
@@ -170,6 +172,12 @@ function eatFrom(supplies: Supplies, portions: number): void {
 export function getSupplies(ledger: SupplyLedger, site: Site): Supplies {
 	const supplies = getInitialSupplies(site, ledger.worldSeed);
 	const taken = ledger.taken[siteKey(site)] ?? {};
+
+	if ('shop' in site && ledger.sold) {
+		for (const kind of SupplyKinds) {
+			supplies[kind] -= Math.ceil(supplies[kind] * Math.min(1, Math.max(0, ledger.sold(siteKey(site), kind))));
+		}
+	}
 
 	for (const kind of SupplyKinds) {
 		supplies[kind] = Math.max(0, supplies[kind] - (taken[kind] ?? 0));

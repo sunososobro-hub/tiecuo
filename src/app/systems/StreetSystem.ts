@@ -303,6 +303,20 @@ export default class StreetSystem extends System {
 			return !vehicle.hidden;
 		};
 
+		// before a filling station in the survival story (#1148): they stand, the traffic waits behind them
+		for (const {vehicle, ...at} of visible ? people.survival?.station.waiting ?? [] : []) {
+			this.shown.push({vehicle, ...getFootprint(vehicle, at)});
+
+			if (vehicle.type === 'car') {
+				this.addCar(vehicle, at, scale);
+			} else if (this.ridersReady) {
+				const isNear = Math.hypot(at.x - camera.position.x, at.z - camera.position.z) < RiderNearDistance * scale;
+
+				put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
+				put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
+			}
+		}
+
 		for (const lane of visible ? this.near : []) {
 			if (!broken) {
 				const isUp = !!lane.road.isBridge;

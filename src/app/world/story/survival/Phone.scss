@@ -236,3 +236,16 @@
 		width: min(300px, 40vw);
 	}
 }
+
+// the row of PhoneHud.scss: the gear, the three dots, then this one, never on top of them
+@media (max-height: 480px) and (orientation: landscape) {
+	:global(html.phone-hud) .button {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(124px + env(safe-area-inset-right));
+	}
+
+	:global(html.phone-hud) .notice {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(180px + env(safe-area-inset-right));
+	}
+}

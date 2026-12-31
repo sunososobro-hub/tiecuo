@@ -89,7 +89,7 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
-				// the world under water, a page of its own (#1118); nothing asks for it before the first dive on a computer
+				// the world under water, a page of its own (#1118); asked for as one comes down to the water, on a computer
 				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => makeGardenPage()},
 				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key

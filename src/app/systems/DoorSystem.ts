@@ -10,6 +10,7 @@ import {
 } from "../world/interiors/doors";
 import {describeShutter, getShownLift, isMoving, moveShutter, useShutter} from "../world/interiors/shutters";
 import loadShutterModel, {ShutterModel} from "../objects/models/shutterModel";
+import loadDoorFrame, {emptyDoorFrame} from "../objects/models/doorFrameModel";
 import {toLinear} from "../objects/models/HouseModels";
 import OldShutters from "../world/interiors/oldShutters";
 import {isThreeEngine} from "../three/engineChoice";
@@ -39,6 +40,8 @@ export interface CurtainSet {
 /** Draws the front doors, and lets the walking person use the one in front of them */
 export default class DoorSystem extends System {
 	private readonly objects: Map<DoorKind, GenericInstancedObject> = new Map();
+	/** Around the doors of the buildings of the map; stands still while the leaf swings */
+	private readonly frames: GenericInstancedObject = new GenericInstancedObject(emptyDoorFrame());
 	/** Drawn by `three/shutters.ts` or, with the old engine, `oldShutters.ts`. Those with a small door in them, then the others; places from the origin, map meters */
 	public readonly curtains: {origin: {x: number; z: number}; sets: CurtainSet[]} = {
 		origin: {x: 0, z: 0}, sets: [{model: null, rows: []}, {model: null, rows: []}]
@@ -63,6 +66,11 @@ export default class DoorSystem extends System {
 			scene.addInstancedObject(`door_${kind}`, object);
 			this.objects.set(kind, object);
 		}
+
+		// Thin and against the wall: it does without a shadow
+		this.frames.castsShadow = false;
+		loadDoorFrame().then(model => this.frames.setModel(model)).catch(e => console.error(e));
+		scene.addInstancedObject('door_frame', this.frames);
 
 		this.curtains.sets.forEach((set, i) => this.loadCurtain(set, i === 0));
 	}
@@ -126,6 +134,7 @@ export default class DoorSystem extends System {
 		const originZ = Math.round(z);
 		const reach = DrawDistance * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 		const instances: Record<DoorKind, number[]> = {part: [], map: []};
+		const frames: number[] = [];
 		const {origin, sets} = this.curtains;
 
 		Object.assign(origin, {x: Math.round(x / OriginStep) * OriginStep, z: Math.round(z / OriginStep) * OriginStep});
@@ -151,21 +160,34 @@ export default class DoorSystem extends System {
 					}
 				}
 
+				if (door.kind === 'map') {
+					// In the middle of the doorway, on the face of the wall
+					frames.push(
+						door.x + tileX - originX, door.floorHeight, door.z + tileZ - originZ, door.scale,
+						Math.atan2(-door.inX, -door.inZ)
+					);
+				}
+
 				instances[door.kind].push(
 					door.hingeX + tileX - originX, door.floorHeight, door.hingeZ + tileZ - originZ, door.scale, getDoorRotation(door)
 				);
 			}
 		}
 
-		for (const [kind, object] of this.objects) {
-			if (instances[kind].length === 0 && object.instanceCount === 0) {
+		const placed: [GenericInstancedObject, number[]][] = [
+			...[...this.objects].map(([kind, object]): [GenericInstancedObject, number[]] => [object, instances[kind]]),
+			[this.frames, frames]
+		];
+
+		for (const [object, rows] of placed) {
+			if (rows.length === 0 && object.instanceCount === 0) {
 				continue;
 			}
 
 			object.position.set(originX, 0, originZ);
 			object.updateMatrix();
 			object.updateMatrixWorld();
-			object.placeInstances(instances[kind]);
+			object.placeInstances(rows);
 		}
 
 		this.oldShutters?.update(this.curtains);

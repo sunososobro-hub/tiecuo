@@ -15,6 +15,8 @@ export const WallThickness = 0.2;
 export const RoomHeight = 3.4;
 export const DoorWidth = 1.4;
 export const DoorHeight = 2.4;
+/** The frame around the doorway (`door_frame` of the library, #988) covers so much of the wall beside and above it */
+export const FrameWidth = 0.09;
 const FloorLift = 0.06;
 const GroundSamples = 6;
 /** From a ceiling to the floor above it, and from floor to floor above the ground floor */
@@ -312,9 +314,22 @@ function findFrames(source: Vertex[], edge: number[], low: number, high: number)
 	});
 }
 
+/** Does this window reach under a door there, or under the frame around it */
+const isUnderDoor = (window: Pane, from: number): boolean => (
+	window.from < from + DoorWidth + FrameWidth && window.to > from - FrameWidth
+);
 const coversDoor = (frames: Pane[], from: number): boolean => (
 	frames.some(w => w.from < from + DoorWidth && w.to > from)
 );
+
+/** A door found clear of the windows steps aside a little where its frame would reach over one. `last`: the furthest place on the wall */
+function makeRoomForFrame(frames: Pane[], from: number, last: number): number {
+	const clear = FrameWidth + 0.005;
+
+	return frames.flatMap(w => [w.from - DoorWidth - clear, w.to + clear])
+		.find(p => Math.abs(p - from) <= 2 * FrameWidth && p >= FrameWidth && p <= last - FrameWidth &&
+			!frames.some(w => isUnderDoor(w, p))) ?? from;
+}
 
 /**
  * The windows that the outside shows on this wall between floor and ceiling, one row of them: in meters from the
@@ -559,7 +574,7 @@ export function *openBuildingInSteps(
 			for (const edge of walls4door) {
 				if (!framesOf.has(edge)) {
 					yield;
-					framesOf.set(edge, findFrames(source, edge, level, level + doorHeight));
+					framesOf.set(edge, findFrames(source, edge, level, level + doorHeight + FrameWidth));
 				}
 
 				const frames = framesOf.get(edge);
@@ -589,8 +604,10 @@ export function *openBuildingInSteps(
 
 					if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
 						doorEdge = edge;
-						from = place;
-						covered = frames.filter(w => w.from < place + DoorWidth && w.to > place);
+						from = !coversDoor(frames, place) && frames.some(w => isUnderDoor(w, place)) ?
+							makeRoomForFrame(frames, place, 2 * space) : place;
+						// what is still under the door or its frame is painted over
+						covered = frames.filter(w => isUnderDoor(w, from));
 					}
 				}
 			}

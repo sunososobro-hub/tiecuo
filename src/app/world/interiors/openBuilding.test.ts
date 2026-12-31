@@ -1,6 +1,6 @@
 import {describe, expect, it} from "@jest/globals";
 import MathUtils from "~/lib/math/MathUtils";
-import openBuilding, {DoorWidth} from "./openBuilding";
+import openBuilding, {DoorWidth, FrameWidth} from "./openBuilding";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 
@@ -171,7 +171,7 @@ describe('the front door and the painted windows (#943)', () => {
 		const {buffers, size} = windowed(perMeter);
 		const {door, vertices} = openBuilding(buffers, 0, size, () => 0);
 		const middle = (door.x - 100 + door.z - 100) * perMeter;
-		const half = DoorWidth / 2 * perMeter;
+		const half = (DoorWidth / 2 + FrameWidth) * perMeter;
 		let count = 0;
 
 		for (let i = 0; i < vertices.length; i += 3) {

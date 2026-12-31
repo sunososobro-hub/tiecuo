@@ -8,6 +8,7 @@ const TerserPlugin = require('terser-webpack-plugin');
 
 const childProcess = require('child_process');
 const {readTitle} = require('./tools/title');
+const makeGardenPage = require('./abyssal-garden/bridge/page');
 const {DefinePlugin} = require("webpack");
 const COMMIT_SHA = process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || childProcess.execSync('git rev-parse HEAD').toString().trim();
 const COMMIT_BRANCH = process.env.COOLIFY_BRANCH || process.env.GITHUB_REF_NAME || childProcess.execSync("git rev-parse --abbrev-ref HEAD").toString().trim();
@@ -88,6 +89,9 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
+				// the world under water, a page of its own (#1118); nothing asks for it before the first dive on a computer
+				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => makeGardenPage()},
+				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},

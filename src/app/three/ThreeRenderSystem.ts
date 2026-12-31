@@ -44,6 +44,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
+import {createWaterPicture} from "~/app/three/waterSurface";
 import PictureQuality from "~/app/three/PictureQuality";
 import thinOut from "~/app/three/thinOut";
 import sortViews, {InstanceShape, SortedInstances} from "~/app/three/sortViews";
@@ -500,16 +501,7 @@ export default class ThreeRenderSystem extends System {
 		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
 		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false, this.work);
-		const water = new THREE.Texture(ResourceLoader.get('waterNormal'));
-
-		water.wrapS = water.wrapT = THREE.RepeatWrapping;
-		water.needsUpdate = true;
-		ResourceLoader.onImageLoad('waterNormal', image => {
-			// another size needs another texture
-			water.dispose();
-			water.image = image;
-			water.needsUpdate = true;
-		});
+		const water = createWaterPicture();
 
 		const {data, size: side} = ModelPalette.image;
 		this.palette = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);

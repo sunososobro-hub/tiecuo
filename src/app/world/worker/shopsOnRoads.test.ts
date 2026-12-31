@@ -1,7 +1,6 @@
 // Shops on the real tiles of the road scan (tile3d/roadScan), as the game places them. Tiles: © OpenStreetMap contributors (ODbL)
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {buildFromPolygon: (): null => null}}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

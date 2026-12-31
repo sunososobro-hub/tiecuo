@@ -4,7 +4,6 @@ import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
-import {SkeletonBuilder} from 'straight-skeleton';
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
@@ -18,8 +17,6 @@ const mapCode: Promise<void> = receiveMapmoor({needs: MapmoorNeeds}).then(({api}
 class WorkerInstance {
 	private static TileZoom: number = 16;
 	private requestTerrainHeight: boolean = true;
-	// shared by all messages, so the wasm is fetched once per worker
-	private straightSkeletonReady: Promise<void> = null;
 
 	public constructor(private readonly ctx: Worker) {
 		this.addEventListeners();
@@ -27,8 +24,7 @@ class WorkerInstance {
 
 	private addEventListeners(): void {
 		ctx.addEventListener('message', async event => {
-			this.straightSkeletonReady ??= SkeletonBuilder.init();
-			await Promise.all([this.straightSkeletonReady, mapCode]);
+			await mapCode;
 
 			const data = event.data as WorkerMessage.ToWorker;
 			const x = data.tile[0];

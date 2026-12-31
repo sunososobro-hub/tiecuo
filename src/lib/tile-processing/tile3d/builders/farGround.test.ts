@@ -8,9 +8,6 @@ import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import Vec2 from "~/lib/math/Vec2";
 
-// straight-skeleton is loaded for roofs, which are not looked at here
-jest.mock('straight-skeleton', () => ({}));
-
 const hillside = (x: number, z: number): number => x * 0.6 + z * 0.05;
 const build = (roads: RoadLine[], land: typeof hillside): Earthworks => new Earthworks(getRoadStrips(roads, CellSize * TileCells, land), land);
 

@@ -5,9 +5,8 @@ import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Til
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
-// Not modules jest can read; only roofs and rotated surfaces need them
+// Not a module jest can read; only roofs and rotated surfaces need it
 jest.mock('~/lib/math/OMBB', () => ({}));
-jest.mock('straight-skeleton', () => ({}));
 
 const Size = 611;
 const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));

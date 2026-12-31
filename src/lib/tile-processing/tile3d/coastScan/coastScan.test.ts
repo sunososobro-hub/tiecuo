@@ -3,7 +3,6 @@
 // buildings also from Overture (CC BY 4.0). Heights: 內政部 20 m DTM, 21 x 21 corners from two cells south-west of the tile
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {buildFromPolygon: (): null => null}}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

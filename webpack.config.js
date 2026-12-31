@@ -126,10 +126,6 @@ module.exports = (env, argv) => ([{
 	module: {
 		rules: [
 			{
-				test: /straight-skeleton[\\/]dist[\\/]index\.js$/,
-				loader: path.resolve(__dirname, 'tools/wasm-loader.js'),
-				enforce: 'pre' // on the package as published, before esbuild rewrites it
-			}, {
 				// styles written in the code: the same change as in the style sheets
 				test: /\.[jt]sx?$/,
 				include: [path.resolve(__dirname, 'src/app'), path.resolve(__dirname, 'partmoor')],

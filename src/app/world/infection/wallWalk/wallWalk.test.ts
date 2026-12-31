@@ -1,10 +1,9 @@
 // Nobody walks through a wall (#789): 90 seconds of the game without pictures, on real tiles with fixed seeds, and after every step of
 // every body it is asked whether its middle went through a wall, or stands inside a building or in deep water.
 // Tiles: our own map of 2026-12-26 and 2026-12-28, © OpenStreetMap contributors (ODbL), buildings also from Overture (CC BY 4.0).
-// The ground is flat here (no height data), and hip roofs are left out (straight skeleton), so "inside" is counted low
+// The ground is flat here (no height data), so "inside" is counted low
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {buildFromPolygon: (): null => null}}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

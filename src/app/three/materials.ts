@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, faceDirection, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -775,7 +775,8 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	private placeInstance(material: any, isOnWheels: boolean = false): void {
+	/** @returns turns a direction of the model as the instance is turned */
+	private placeInstance(material: any, isOnWheels: boolean = false): (v: any) => any {
 		const place = attribute('place', 'vec4');
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
@@ -790,6 +791,8 @@ export default class MapMaterials {
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
 		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+
+		return rotate;
 	}
 
 	private toFacingView(normal: any): any {
@@ -864,6 +867,25 @@ export default class MapMaterials {
 		} else {
 			material.maskNode = alpha.greaterThan(0.4);
 		}
+
+		return material;
+	}
+
+	/** Whole plants a few pixels high, on two crossed planes (objects/models/flatPlants.ts): color and normal of the tree itself, as seen from the front of the plane */
+	public createFlatPlant(): any {
+		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
+		const color = ownPicture('picture', uv());
+		const rotate = this.placeInstance(material);
+		const front = attribute('normal', 'vec3');
+		const right = vec3(front.z, 0, front.x.negate());
+		const bump = ownPicture('normals', uv()).xyz.mul(2).sub(1);
+		// Behind the plane stands the same tree: what looked at the viewer in front looks at the viewer there too
+		const facing = varying(rotate(right)).mul(bump.x).add(vec3(0, bump.y, 0)).add(varying(rotate(front)).mul(bump.z.mul(faceDirection)));
+
+		material.normalNode = this.toFacingView(facing);
+		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
+		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+		material.maskNode = color.a.greaterThan(0.45);
 
 		return material;
 	}

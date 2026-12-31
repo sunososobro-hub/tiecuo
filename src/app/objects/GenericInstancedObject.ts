@@ -12,9 +12,14 @@ export default class GenericInstancedObject extends InstancedObject {
 	public picture: ImageBitmap = null;
 	/**
 	 * 1: cut-out leaves, seen from both sides, lit by their own normals, and not thinned out by distance.
-	 * 2: whole plants as flat pictures, which also fade when seen from their edge
+	 * 2: whole plants as flat pictures, which also fade when seen from their edge.
+	 * 3: whole plants on two crossed planes, lit by `normals` (models/flatPlants.ts). New engine only
 	 */
-	public foliage: 0 | 1 | 2 = 0;
+	public foliage: 0 | 1 | 2 | 3 = 0;
+	/** Normal map that goes with the picture of `foliage` 3 */
+	public normals: ImageBitmap = null;
+	/** New engine: called when its model is on the screen, with everything it needs sent to the graphics card */
+	public onShown: () => void = null;
 	/** Small things do without a shadow in the new engine */
 	public castsShadow: boolean = true;
 	/** New engine: not drawn when its radius over its distance is less than this, whatever the picture quality */

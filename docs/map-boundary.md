@@ -1,6 +1,6 @@
 # 地圖程式和遊戲的分界（#1044）
 
-地圖程式（`src/lib/tile-processing`、`earthworks`、`road-graph`）不認識遊戲：不引用 `src/app`、`src/lib/game`。引用了 `npm run lint` 會紅（`.eslintrc.json` 最後一段）。`tile-processing/vector` 先排除，等 sunososobro-hub/mapmoor#4 做完再納入。
+地圖程式（`src/lib/tile-processing`、`earthworks`）不認識遊戲：不引用 `src/app`、`src/lib/game`。引用了 `npm run lint` 會紅（`.eslintrc.json` 最後一段）。`tile-processing/vector` 先排除，等 sunososobro-hub/mapmoor#4 做完再納入。
 
 ## 遊戲怎麼把東西掛上去
 - 掛接點定義在 `tile3d/hooks.ts`，遊戲的內容在 `src/app/world/worker/gameHooks.ts`，由圖磚 Worker 傳入。不給就只是一張地圖。
@@ -15,6 +15,8 @@
 - 地形：高度檔網址、自製島疊上去的函式、要不要留全尺寸高度，都由 `TerrainSystem` 傳給 `src/app/terrain`。抓取和解碼是 mapmoor 的（mapmoor#6）。`islandLand.ts` 是這款遊戲的島：用 mapmoor 通用的「外加一塊地」（`createExtraLand`），島的數字留在 Tin。
 
 ## `tile3d/taiwan` 逐檔歸屬
+寫「D1」的都已經在 mapmoor（`docs/mapmoor-release.md`），這裡只剩轉呼叫的 `polygons`，和房子還在用的 `orchard`、`geometry`（D3 接完一起刪）。
+
 「歸 Mapmoor」是搬遷時整檔過去；「拆」是規則歸 Mapmoor，括號裡的東西留在 Tin、改成傳入；「留 Tin」不搬。測試檔跟著本體走。
 
 | 檔案 | 做什麼 | 歸屬 | 搬的單 |

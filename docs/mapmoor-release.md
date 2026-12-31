@@ -11,6 +11,12 @@
 - `grid.ts`、`coast.ts`、`Earthworks.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
+## 道路和路邊的東西（D1，mapmoor#5）
+程式在 mapmoor `src/tile3d/`、`src/road-graph/`，說明在那邊的 `docs/geometry.md`。要改路面、標線、人行道、路邊擺設的規則改 mapmoor，再照下面換版。
+- 留在 Tin：材質代號對哪張貼圖（`tile3d/materialNumbers.ts`）、哪種東西用哪個模型和看多遠（`features/Tile3DInstance.ts`）、零件屋和招牌（`taiwan/TaiwanTownHandler.ts`），以及 `Tile3DFromVectorProvider` 的組裝順序。
+- 房子和岸邊的地面還在 Tin 組，但鋪地一律經過 mapmoor（`builders/Tile3DProjectedGeometryBuilder.ts`、`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
+- 面的聯集、外擴（`taiwan/polygons.ts`）也轉呼叫：Clipper 只由 mapmoor 帶一份。
+
 ## 看鄰居判定（mapmoor#43）
 小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
 

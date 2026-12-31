@@ -459,9 +459,9 @@ export default class ThreeRenderSystem extends System {
 			const arrays = ground.map(({pages, lot}) => pages.getPiece(lot));
 			const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 			const height = (dx: number, dz: number): number => heights.getHeightGlobalInterpolated(x + dx, z + dz, true) ?? 0;
-			// The ragged edge of an area is there only in its middle, see `isOutsideFringe`
+			// The ragged edge of an area is there only in its middle, see `isOutsideFringe`; a shore only on the water side of its bank
 			const hit = findTriangle(arrays, x - tile.position.x, z - tile.position.z,
-				(id, u) => id < FringeFlag || id === ProjectedTextures.Shore || Math.abs(u * 2 - 1) < 0.5, height(0, 0));
+				(id, u) => id === ProjectedTextures.Shore ? u > 0 : id < FringeFlag || Math.abs(u * 2 - 1) < 0.5, height(0, 0));
 
 			if (hit) {
 				// What stands above the ground (kerbs, dividers) is laid by the game

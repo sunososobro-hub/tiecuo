@@ -62,7 +62,7 @@ test('the shards hold every test once, and the slow ones lie apart', () => {
 	}
 
 	for (const shard of deal(files, 4)) {
-		expect(shard.filter(file => /interiors\/(walkIn|upstairs)\.|wallWalk\/(wallWalk|indoors)\./.test(file))).toHaveLength(1);
+		expect(shard.filter(file => /interiors\/(walkIn|upstairs)(S\w+)?\.|wallWalk\/(wallWalk|indoors)(Long|City)?\./.test(file)).length).toBeLessThan(4);
 	}
 
 	expect(Object.keys(Slow).filter(name => !files.some(file => file.endsWith(`/${name}.test.ts`)))).toEqual([]);

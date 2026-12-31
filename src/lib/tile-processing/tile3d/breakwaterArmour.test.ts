@@ -66,8 +66,41 @@ describe("breakwaterArmour", () => {
 		expect(mean(wall)).toBeGreaterThan(mean(out) + 1);
 	});
 
-	it("should not armour a breakwater without a basin near", () => {
-		expect(stackArmour({...getInput([-200, -200], [400, 400]), basins: []}, ArmourOfTaiwan)).toEqual([]);
+	it("should tell the inside by the land around where no basin is drawn", () => {
+		// Taipei harbour and Budai: the breakwaters are there, the water inside them is not a basin
+		const pieces = stackArmour({...getInput([-200, -200], [400, 400]), basins: []}, ArmourOfTaiwan);
+
+		// round the head; the side along the shore has the land too near to tell
+		expect(pieces.filter(({x, z}) => x > 100 && z > 70).length).toBeGreaterThan(5);
+		expect(pieces.filter(({x, z}) => z > 70 && x > 30 && x < 100).length).toBeGreaterThan(40);
+		// the water behind them has the shore near, whichever way one looks
+		expect(pieces.filter(({x, z}) => x < 100 && z < 60).length).toBe(0);
+	});
+
+	it("should armour both sides of a breakwater with open sea on both", () => {
+		const mole = rect(0, -100, 10, 100);
+		const pieces = stackArmour({
+			...getInput([-300, -300], [300, 300]),
+			breakwaters: [mole],
+			basins: [],
+			isWater: (x, z) => !inside(mole, x, z)
+		}, ArmourOfTaiwan);
+
+		expect(pieces.filter(({x}) => x < 0).length).toBeGreaterThan(40);
+		expect(pieces.filter(({x}) => x > 10).length).toBeGreaterThan(40);
+	});
+
+	it("should not armour what it cannot tell, where land is near on every side", () => {
+		const mole = rect(0, -100, 10, 100);
+		const pieces = stackArmour({
+			...getInput([-300, -300], [300, 300]),
+			breakwaters: [mole],
+			basins: [],
+			// a channel 60 m wide
+			isWater: (x, z) => x > -25 && x < 35 && !inside(mole, x, z)
+		}, ArmourOfTaiwan);
+
+		expect(pieces).toEqual([]);
 	});
 
 	it("should keep out of the way of roads and paths", () => {

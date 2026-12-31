@@ -230,8 +230,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise, isClearOfRoads
 			));
 			// Tetrapods on the side of the sea of breakwaters (#1069)
-			collection.instances.push(...getArmourOnTile(
-				shore, await this.getShoreAround(x, y, zoom), (px, pz) => coast.isWater(px, pz), isClearOfRoads,
+			collection.instances.push(...await getArmourOnTile(
+				shore, await this.getShoreAround(x, y, zoom), coast, heightPromise, isClearOfRoads,
 				x, y, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 			));
 		}

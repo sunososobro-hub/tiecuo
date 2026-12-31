@@ -31,13 +31,21 @@ export interface ArmourRules {
 	rockHeight: number;
 	/** The share of pieces that are rocks */
 	rockShare: number;
-	/** A breakwater is only armoured with a basin this near: else what is the harbour side cannot be told. Meters */
+	/** With a basin this near, the side of the harbour is where the basin is. Meters */
 	basinNear: number;
 	/** No piece this near to a basin: the inside of the harbour and its mouth stay clear. Meters */
 	basinClear: number;
 	/** Straight out from the wall there is open water this far, or it is not the side of the sea. Meters */
 	openReach: number;
 	openStep: number;
+	/** A breakwater with no basin drawn near: the sea side is where every way out in `fan` stays on open water for
+	 * `openFar` meters; the side where one of them soon meets land or another breakwater is the inside. Open on both
+	 * sides, both are armoured. `fan`: degrees from straight out */
+	openFar: number;
+	openFarStep: number;
+	fan: number[];
+	/** Places of the water are asked on a grid of this many meters: the same answer for what lies so near */
+	probeGrid: number;
 }
 
 export interface ArmourInput {
@@ -128,9 +136,9 @@ function isInside({rings, box}: Prepared, x: number, z: number): boolean {
 	return inside;
 }
 
-/** The nearest point of the outlines, and how far it is */
-function getNearest(shapes: Prepared[], x: number, z: number, reach: number): {distance: number; at: ArmourPoint} {
-	let best = {distance: Infinity, at: <ArmourPoint>[x, z]};
+/** The nearest point of the outlines, how far it is, and of which of them */
+function getNearest(shapes: Prepared[], x: number, z: number, reach: number): {distance: number; at: ArmourPoint; shape: Prepared | null} {
+	let best = {distance: Infinity, at: <ArmourPoint>[x, z], shape: <Prepared | null>null};
 
 	for (const shape of shapes) {
 		if (!isNearBox(shape, x, z, reach)) {
@@ -144,7 +152,7 @@ function getNearest(shapes: Prepared[], x: number, z: number, reach: number): {d
 			const distance = Math.hypot(x - px, z - pz);
 
 			if (distance < best.distance) {
-				best = {distance, at: [px, pz]};
+				best = {distance, at: [px, pz], shape};
 			}
 		}
 	}
@@ -187,13 +195,30 @@ export function getCellRandom(i: number, j: number, k: number): number {
 }
 
 export default function stackArmour(input: ArmourInput, rules: ArmourRules): ArmourPiece[] {
-	const {from, to, origin, unit, grid, isWater, isClear = (): boolean => true} = input;
+	const {from, to, origin, unit, grid, isClear = (): boolean => true} = input;
+	// Asked many times along the ways out: on a grid, so that most answers are known already
+	const probe = rules.probeGrid * unit;
+	const water = new Map<string, boolean>();
+	const isWater = (x: number, z: number): boolean => {
+		const [i, j] = [Math.round(x / probe), Math.round(z / probe)];
+		const key = `${i} ${j}`;
+		let is = water.get(key);
+
+		if (is === undefined) {
+			is = input.isWater(i * probe, j * probe);
+			water.set(key, is);
+		}
+
+		return is;
+	};
 	const breakwaters = input.breakwaters.filter(shape => shape.length > 0).map(prepare);
 	const basins = input.basins.filter(shape => shape.length > 0).map(prepare);
 	const band = rules.band * unit;
 	const near = rules.basinNear * unit;
-	// Only breakwaters of a harbour that is drawn: where the harbour lies is known, so the side of the sea is too
-	const armoured = breakwaters.filter(breakwater => basins.some(basin => getGap(breakwater, basin, near) <= near));
+	// Of a harbour that is drawn, where the harbour lies is known, so the side of the sea is too. The others go by
+	// what lies around them
+	const harboured = new Set(breakwaters.filter(breakwater => basins.some(basin => getGap(breakwater, basin, near) <= near)));
+	const armoured = breakwaters;
 	const pieces: ArmourPiece[] = [];
 
 	if (armoured.length === 0) {
@@ -201,8 +226,8 @@ export default function stackArmour(input: ArmourInput, rules: ArmourRules): Arm
 	}
 
 	const isInBasin = (x: number, z: number): boolean => basins.some(basin => isInside(basin, x, z));
-	const isOpen = (x: number, z: number, dx: number, dz: number, start: number): boolean => {
-		for (let d = start; d <= rules.openReach * unit; d += rules.openStep * unit) {
+	const isOpen = (x: number, z: number, dx: number, dz: number, start: number, reach = rules.openReach, step = rules.openStep): boolean => {
+		for (let d = start; d <= reach * unit; d += step * unit) {
 			const [px, pz] = [x + dx * d, z + dz * d];
 
 			if (!isWater(px, pz) || isInBasin(px, pz) || breakwaters.some(breakwater => isInside(breakwater, px, pz))) {
@@ -227,19 +252,23 @@ export default function stackArmour(input: ArmourInput, rules: ArmourRules): Arm
 				continue;
 			}
 
-			const {distance, at} = getNearest(armoured, x, z, band);
+			const {distance, at, shape} = getNearest(armoured, x, z, band);
 
 			if (distance > band || distance < 0.05 * unit || breakwaters.some(breakwater => isInside(breakwater, x, z))) {
 				continue;
 			}
 
-			if (!isWater(x, z) || !isClear(x, z) || isInBasin(x, z) || getNearest(basins, x, z, rules.basinClear * unit).distance < rules.basinClear * unit) {
+			if (!input.isWater(x, z) || !isClear(x, z) || isInBasin(x, z) || getNearest(basins, x, z, rules.basinClear * unit).distance < rules.basinClear * unit) {
 				continue;
 			}
 
 			const [dx, dz] = [(x - at[0]) / distance, (z - at[1]) / distance];
 
-			if (!isOpen(at[0], at[1], dx, dz, distance + rules.openStep * unit)) {
+			if (harboured.has(shape) ? !isOpen(at[0], at[1], dx, dz, distance + rules.openStep * unit) : !rules.fan.every(degrees => {
+				const [sin, cos] = [Math.sin(degrees * Math.PI / 180), Math.cos(degrees * Math.PI / 180)];
+
+				return isOpen(x, z, dx * cos - dz * sin, dx * sin + dz * cos, rules.openFarStep * unit, rules.openFar, rules.openFarStep);
+			})) {
 				continue;
 			}
 

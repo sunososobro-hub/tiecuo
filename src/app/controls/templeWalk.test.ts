@@ -1,5 +1,6 @@
 import WalkCollision from "./WalkCollision";
-import {getTempleStep, getTempleWalls} from "~/lib/scenery/temple";
+import createTempleGround from "./templeGround";
+import {getTempleStep, getTempleWalls, TempleScale} from "~/lib/scenery/temple";
 
 /** Walks in the meters of the temple (#1033), as three/temple.ts hands it to the walking person, on level ground */
 function walk(from: [number, number], to: [number, number]): {x: number; z: number; feet: number} {
@@ -46,5 +47,27 @@ describe('walking at the temple', () => {
 	it('is stopped by the side of the platform and behind the altar tables', () => {
 		expect(walk([25, 0], [10, 0]).x).toBeGreaterThan(18);
 		expect(walk([0, 24], [0, 24]).feet).toBe(0);
+	});
+});
+
+describe('the ground under the temple coming late', () => {
+	const center = {x: 1000, z: 1000};
+
+	it('keeps floor and walls at the ground as it is now, coarse first and leveled after', () => {
+		const collision = new WalkCollision(() => [], 600);
+		const place = createTempleGround(collision, center, 600);
+		// before the cushions of the hall, in the meters of the map
+		const [x, z] = [center.x, center.z - 3 * TempleScale];
+		const atTables = center.z - 9.4 * TempleScale;
+
+		place(-1);
+		expect(collision.getFloorHeight(x, z, -1)).toBeCloseTo(-1 + 0.9 * TempleScale);
+
+		place(2.6);
+		const floor = 2.6 + 0.9 * TempleScale;
+
+		expect(collision.getFloorHeight(x, z, 2.6)).toBeCloseTo(floor);
+		expect(collision.push(center.x + 7 * TempleScale, atTables, floor, 0.3).z).toBeGreaterThan(atTables + 0.2);
+		expect(collision.solids).toHaveLength(1);
 	});
 });

@@ -75,6 +75,38 @@ describe('Quays', () => {
 		expect(getQuayEdges(areas, 2).flat().length).toBeGreaterThan(10);
 	});
 
+	const typeAt = (descriptor: Partial<VectorAreaDescriptor>, x: number = 450): string[] => layQuays({areas: [
+		box({type: 'harbour', harbourKind: 'land', ...descriptor}, [400, 400, 500, 450])
+	], polylines: []}, 1).filter(({rings}) => isInsidePolygon(x, 425, rings[0].nodes.map(n => [n.x, n.y])))
+		.map(area => area.descriptor.type);
+
+	it('should tell a breakwater from a port and a quay', () => {
+		expect(['breakwater', 'port', 'quay'].map(harbourType => typeAt(<VectorAreaDescriptor>{harbourType})))
+			.toEqual([['rock'], ['quay'], ['quay']]);
+	});
+
+	it('should follow the surface tag first', () => {
+		expect(typeAt({harbourType: 'breakwater', surface: 'concrete'})).toEqual(['quay']);
+		expect(typeAt({harbourType: 'port', surface: 'sand'})).toEqual(['sand']);
+		expect(typeAt({harbourType: 'quay', surface: 'ground'})).toEqual([]);
+		// a tag we do not know leaves it to what it is
+		expect(typeAt({harbourType: 'breakwater', surface: 'wood'})).toEqual(['rock']);
+	});
+
+	it('should not lay the concrete of a basin over a breakwater, which keeps its edge', () => {
+		const breakwater = box({type: 'harbour', harbourKind: 'land', harbourType: 'breakwater'}, [300, 200, 340, 300]);
+		const areas = layQuays({areas: [water, basin, breakwater], polylines: []}, 1);
+
+		expect(isQuay(areas, 305, 250)).toBe(false);
+		expect(isQuay(areas, 195, 250)).toBe(true);
+		expect(getQuayEdges(areas.filter(({descriptor}) => descriptor.type === 'rock'), 1).flat().length).toBeGreaterThan(10);
+	});
+
+	it('should know which land our tiles mean', () => {
+		expect(new VectorTileAreaQualifierFactory().fromTags({type: 'harbourLand', harbourType: 'breakwater', surface: 'concrete'})[0])
+			.toMatchObject({data: {harbourKind: 'land', harbourType: 'breakwater', surface: 'concrete'}});
+	});
+
 	it('should know the areas of our tiles', () => {
 		const read = (type: string): unknown => new VectorTileAreaQualifierFactory().fromTags({type})[0];
 

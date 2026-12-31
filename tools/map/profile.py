@@ -1,7 +1,7 @@
 """Adds what our map needs to StreetsProfile.java before planetiler is built (run by .github/workflows/map.yml):
   traffic lights (#212)  layer point, type trafficSignals, zoom 16
   supplies (#80)         layer supply, one point per shop, hospital, ... (the centre of an area), zoom 14
-  harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port or breakwater, zoom 16
+  harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port, quay or breakwater (harbourType says which, with its surface tag), zoom 16
   shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
@@ -79,6 +79,13 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
 
     var feature = features.polygon("harbour")
       .setAttr("type", isBasin ? "harbourBasin" : "harbourLand");
+
+    // a breakwater inside a port is still a breakwater (#1018)
+    if (!isBasin) {
+      feature.setAttr("harbourType", sourceFeature.hasTag("man_made", "breakwater") ? "breakwater" :
+        sourceFeature.hasTag("man_made", "quay") ? "quay" : "port");
+      feature.setAttr("surface", sourceFeature.getTag("surface"));
+    }
 
     setCommonFeatureParams(feature, sourceFeature);
     // 76 m: the quay of a basin on the next tile reaches over here

@@ -51,7 +51,7 @@ const ShutterTextureSize = 2.4;
 const CeilingDrop = 0.02;
 
 /** Paved areas, whose surface tag picks the material. A court, a lawn or water keeps its own */
-const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection'];
+const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection', 'quay'];
 
 /** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
 const FringeWidths: Record<number, number> = Object.fromEntries([

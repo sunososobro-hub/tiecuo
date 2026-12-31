@@ -42,6 +42,10 @@ export interface VectorAreaDescriptor {
 		'harbour' | 'quay';
 	/** Water with boats, or land: a port, a breakwater */
 	harbourKind?: 'basin' | 'land';
+	/** Which land of a harbour it is. Tiles cut before #1018 do not say */
+	harbourType?: 'port' | 'quay' | 'breakwater';
+	/** Ground that is not concrete but has the edge of a quay: a breakwater keeps its wall */
+	quayEdge?: boolean;
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
 	/** The surface tag as the map has it, see `groundMaterials.ts` */
 	surface?: string;

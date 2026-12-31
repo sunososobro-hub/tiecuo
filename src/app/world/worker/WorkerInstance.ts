@@ -5,7 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
-import type {FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
@@ -42,6 +42,7 @@ class WorkerInstance {
 					data.overpassEndpoint,
 					data.hasEarthworks,
 					data.isForestDense,
+					data.roadBridges,
 					data.footbridges
 				);
 			}
@@ -54,6 +55,7 @@ class WorkerInstance {
 		overpassEndpoint: string,
 		hasEarthworks: boolean,
 		isForestDense: boolean,
+		roadBridges: BridgeRules,
 		footbridges: FootbridgeRules
 	): void {
 		const provider = new Tile3DFromVectorProvider({
@@ -61,6 +63,7 @@ class WorkerInstance {
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,
+			roadBridges,
 			footbridges,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?

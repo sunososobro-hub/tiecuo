@@ -1,9 +1,9 @@
-import {BridgeSegment, buildDecks, DeckIndex, getSides, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
+import {BridgeSegment, buildDecks, DeckIndex, getEdge, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
 import getFootbridges, {getRailSpan} from "~/lib/tile-processing/tile3d/footbridges";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import getFootbridgeRules from "~/app/world/footbridgeRules";
+import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import WalkCollision from "./WalkCollision";
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('../../resources/config.json')}));
@@ -21,7 +21,7 @@ const Street = {pathType: 'roadway', width: 8};
 const make = (raised: any[], others: any[] = [], areas: any[] = []): ReturnType<typeof getFootbridges> =>
 	getFootbridges(raised.map(l => ({...l, descriptor: {type: 'bridge', bridgeLayer: l.layer ?? 1}})), [...raised, ...others], areas, 1000, 1, Rules);
 const deck = (pieces: Float32Array, ground: (x: number) => number = (): number => 2, isLoaded = false): BridgeSegment[] =>
-	buildDecks([{x: 0, z: 0, pieces}], ground, Rules, 1, {rules: Rules, isLoaded: () => isLoaded});
+	buildDecks([{x: 0, z: 0, pieces}], ground, Rules, 1, () => isLoaded, Rules);
 const top = (segments: BridgeSegment[]): number => Math.max(...segments.map(s => Math.max(s.riseA, s.riseB)));
 
 test('a footbridge leaves both banks, clears the river and is not painted on it any more', () => {
@@ -94,8 +94,8 @@ test('the edges of a bend meet', () => {
 	const at = segments.findIndex(({bx, bz}) => bx === 140 && bz === 100);
 	const [before, after] = [segments[at], segments[at + 1]];
 
-	expect(getSides(before)[1]).toEqual(getSides(after)[0]);
-	expect(Math.hypot(...getSides(before)[1])).toBeCloseTo(1.25 * Math.SQRT2);
+	expect(getEdge(before, 1)[1]).toEqual(getEdge(after, 1)[0]);
+	expect(Math.hypot(...getEdge(before, 1)[1])).toBeCloseTo(1.25 * Math.SQRT2);
 });
 
 test('a railing begins where one would fall too deep', () => {
@@ -136,4 +136,6 @@ test('who walks over the river is on the deck and not in the water below, which 
 test('the address turns them off', () => {
 	expect(getFootbridgeRules('?footbridges=0')).toBeNull();
 	expect(getFootbridgeRules('?footbridges=1')).toMatchObject({minWidth: 2.5});
+	expect(getRoadBridgeRules('?bridges=0')).toBeNull();
+	expect(getRoadBridgeRules('')).toMatchObject({minLength: 40});
 });

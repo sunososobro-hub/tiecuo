@@ -781,6 +781,18 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
 	}
 
+	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
+	public createDeck(): any {
+		const material = new THREE.MeshStandardNodeMaterial();
+		const id = varying(attribute('road', 'float')).round();
+
+		setSurface(material, () => this.getRoad(
+			positionWorld.xz.add(this.view.patternOffset).toVar(), id, varying(attribute('normal', 'vec3')).normalize().toVar()
+		), MaterialScale.ground);
+
+		return material;
+	}
+
 	/** White paint, whole and clean (#203): only a little darker where wheels go over it */
 	private getPaint(at: any, id: any, up: any): Surface {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();

@@ -97,7 +97,7 @@ export interface CollisionTile {
 	shopTriangles?: Float32Array[];
 	shopFloors?: {floor: number[][][]; floorHeight: number}[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
-	/** Where water is seen, see `waterMap.ts` */
+	/** Where water is seen, see mapmoor's `getWaterMap` */
 	water?: Uint8Array;
 }
 

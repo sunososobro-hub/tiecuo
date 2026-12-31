@@ -142,7 +142,7 @@ export default class Tile extends Object3D {
 	public forestRoom: Uint8Array = null;
 	/** Where a ditch opens the land, see `tile3d/trenches.ts`; null without any */
 	public trenches: Float32Array = null;
-	/** Where water is seen, see `waterMap.ts`; null without any */
+	/** Where water is seen, see mapmoor's `getWaterMap`; null without any */
 	public water: Uint8Array = null;
 	/** See `tile3d/bridges.ts` */
 	public bridges: Float32Array = null;

@@ -24,7 +24,7 @@ export default interface Tile3DFeatureCollection {
 	forestRoom?: Uint8Array;
 	/** Where a ditch opens the land, see `trenches.ts`. Null without any */
 	trenches?: Float32Array;
-	/** Where water is seen, see `waterMap.ts`. Null without any */
+	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */
 	water?: Uint8Array;
 	/** The roadway bridges, see `bridges.ts` */
 	bridges?: Float32Array;

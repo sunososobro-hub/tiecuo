@@ -79,7 +79,7 @@ export default interface Tile3DBuffers {
 	forestRoom: Uint8Array | null;
 	/** See `trenches.ts` */
 	trenches: Float32Array | null;
-	/** See `waterMap.ts` */
+	/** See mapmoor's `getWaterMap` */
 	water: Uint8Array | null;
 	/** See `bridges.ts` */
 	bridges: Float32Array | null;

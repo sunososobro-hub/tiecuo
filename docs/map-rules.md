@@ -190,7 +190,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 規則 | 現在的值 |
 |---|---|
 | 成排機車 | 港池或港區 40 公尺內的街道和港內道路兩側，每 17 公尺約一半機會一排 3～8 台，直停在白線格裡；避開水、房子、路（`tile3d/taiwan/harbourScooters.ts`） |
-| 黃黑警示條 | 12 公尺內有車道的碼頭緣（`tile3d/quayWalls.ts`，顏色在 `three/materials.ts`，只有新引擎） |
+| 黃黑警示條 | 12 公尺內有車道的碼頭緣（mapmoor `src/tile3d/shore/quayWalls.ts`，顏色在 `three/materials.ts`，只有新引擎） |
 | 靠山擋土牆 | 沿用陡坡的水泥護坡（#283） |
 
 ## 海面和碼頭的高低（#780，只有新引擎）

@@ -641,7 +641,7 @@ export default class MapMaterials {
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
 
-				// The curb of a quay beside a road (quayWalls.ts): yellow and black, slanted, a metre from one yellow to the next
+				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
 				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
 					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
@@ -687,7 +687,7 @@ export default class MapMaterials {
 		return material;
 	}
 
-	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see mapmoor's `cutInCell` */
 	private isMadeGround(at: any, share: any): any {
 		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
 

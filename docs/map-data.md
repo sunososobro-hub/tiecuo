@@ -54,7 +54,7 @@
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
-  - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（`waterMap.ts` 不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
+  - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（水圖的規則不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
   - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
   - **吊橋**：`bridge:structure=suspension` 的步道橋有兩座橋塔、主纜、吊索和拉到岸上的斜纜；沒有這一欄的舊圖磚照舊畫。`simple-suspension`（沒有塔的繩橋）、`cable-stayed` 不算。圖 `docs/shots/1160-suspension.jpg`
     - 挑哪些在 `footbridges.ts`（`PieceFlags.Hung`），`tile3d/suspension.ts` 把一座橋的各段接回一條線；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的

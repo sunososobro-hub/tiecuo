@@ -96,6 +96,28 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     feature.setBufferPixels(32);
   }
 
+  // Roads and railways in the air. The road itself stays in its own layer: this one only says which ways are bridges
+  // (by osmId), so a game that does not know it passes over it
+  private static void processBridge(SourceFeature sourceFeature, FeatureCollector features) {
+    if (!(sourceFeature instanceof OsmSourceFeature) || !sourceFeature.canBeLine() || !sourceFeature.hasTag("bridge") ||
+      sourceFeature.hasTag("bridge", "no") || !(sourceFeature.hasTag("highway") || sourceFeature.hasTag("railway"))) {
+      return;
+    }
+
+    var feature = features.line("bridge")
+      .setAttr("type", "bridge")
+      .setAttr("width", StreetsUtils.getWidth(sourceFeature));
+
+    var layer = sourceFeature.getLong("layer");
+    if (layer != 0) {
+      feature.setAttr("layer", layer);
+    }
+
+    setCommonFeatureParams(feature, sourceFeature);
+    // a footbridge over a ditch is a few metres long: kept all the same
+    feature.setZoomRange(16, 16).setMinPixelSize(0).setBufferPixels(32);
+  }
+
   private static final java.util.Set<Long> BY_THE_SEA = readByTheSea();
 
   private static java.util.Set<Long> readByTheSea() {
@@ -150,27 +172,6 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     setCommonFeatureParams(feature, sourceFeature);
     // 76 m, as the harbour: what stands along it reaches over to the next tile
     feature.setBufferPixels(32);
-  }
-
-  // Roads and railways in the air. The road itself stays in its own layer: this one only says which ways are bridges
-  // (by osmId), so a game that does not know it passes over it
-  private static void processBridge(SourceFeature sourceFeature, FeatureCollector features) {
-    if (!(sourceFeature instanceof OsmSourceFeature) || !sourceFeature.canBeLine() || !sourceFeature.hasTag("bridge") ||
-      sourceFeature.hasTag("bridge", "no") || !(sourceFeature.hasTag("highway") || sourceFeature.hasTag("railway"))) {
-      return;
-    }
-
-    var feature = features.line("bridge")
-      .setAttr("type", "bridge")
-      .setAttr("bridge", sourceFeature.getTag("bridge"))
-      .setAttr("highway", sourceFeature.getTag("highway"))
-      .setAttr("railway", sourceFeature.getTag("railway"))
-      .setAttr("layer", sourceFeature.getLong("layer"))
-      .setAttr("width", StreetsUtils.getWidth(sourceFeature));
-
-    setCommonFeatureParams(feature, sourceFeature);
-    // a footbridge over a ditch is a few metres long: kept all the same
-    feature.setZoomRange(16, 16).setMinPixelSize(0).setBufferPixels(32);
   }
 
   @Override

@@ -74,7 +74,7 @@ SEA_BARRIERS = {('seaWall', 2): {202, 204}, ('seaBreakwater', 2): {206}, ('seaGr
 
 
 # layer bridge (#686): the road and the viaduct, not bridge=no (212) and not a road on the ground (213)
-BRIDGES = {210: ('primary', None, 'yes', 1), 211: (None, 'rail', 'viaduct', 0)}
+BRIDGES = {210: 1, 211: None}   # osmId: its OSM layer, left out when 0
 
 
 def fields(data):
@@ -157,7 +157,7 @@ else:
             if layer == 'bridge':
                 if zoom != 16 or kind != 2:
                     sys.exit(f'FAIL bridge at zoom {zoom}, geometry {kind}')
-                bridges[tags['osmId']] = (tags.get('highway'), tags.get('railway'), tags.get('bridge'), tags.get('layer'))
+                bridges[tags['osmId']] = tags.get('layer')
             if layer == 'seaBarrier':
                 if zoom != 16:
                     sys.exit(f'FAIL seaBarrier at zoom {zoom}')

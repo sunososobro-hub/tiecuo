@@ -40,7 +40,7 @@
 
 只在第 16 級。`highway`／`railway` 有 `bridge=*`（`no` 除外）的線，路本身照舊在原來的層，這層只是標出哪幾段是橋；舊版遊戲不認得就略過。
 
-- 欄位：`type`（`bridge`）、`bridge`（原值）、`highway` 或 `railway`、`layer`（沒標是 0）、`width`、`osmId`、`osmType`。
+- 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
 - 遊戲端還沒讀：解析在 Mapmoor（mapmoor#4 搬完後加），橋面、橋墩和走上去的高度另做。
 - 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`

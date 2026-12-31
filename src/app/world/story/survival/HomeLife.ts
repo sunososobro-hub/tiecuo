@@ -15,7 +15,7 @@ import type {CardView} from "./CounterCard";
 import HomeScene, {HomePlace, HouseBody} from "./HomeScene";
 
 /** Metres: to talk through the front door, through the inner one, to somebody in the room, and to use what is put away */
-const DoorReach = 3.6;
+const DoorReach = 4.4;
 const RoomReach = 2.4;
 const TalkReach = 1.7;
 const StashReach = 1.9;
@@ -310,13 +310,13 @@ export default class HomeLife {
 		const ask = asks[next];
 
 		return {
-			title, aside: name, note: this.getSeen(person, guest.id, story.seed),
+			title, aside: name, lead: this.getSeen(person, guest.id, story.seed), note: '',
 			buttons: [
 				{key: 'Y', title: buttons.letIn[0], note: buttons.letIn[1], run: decide('livesHere', 'letIn')},
 				{key: 'T', title: buttons.shutIn[0], note: isTaken ? this.words.full : buttons.shutIn[1], run: isTaken ? null : decide('shutIn', 'shutIn')},
 				{key: 'B', title: buttons.sendAway[0], note: buttons.sendAway[1], run: decide('sentAway', 'sendAway')},
 				{
-					key: 'J', title: ask ? ask.ask : buttons.ask[0], note: fillAll(buttons.ask[1], {n: asks.length - next}),
+					key: 'J', title: ask ? ask.ask : buttons.ask[0], note: ask ? fillAll(buttons.ask[1], {n: asks.length - next}) : '',
 					run: ask ? (): void => {
 						guest.asked++;
 						this.place.say(person.signs.includes('slip') && person.slipAt === next ? ask.slip : ask.ok, name);
@@ -337,7 +337,7 @@ export default class HomeLife {
 		const [title, note] = isTurned ? room.openTurned : room.open;
 
 		return {
-			title: room.title, aside: fillAll(room.since, {name, time}), note: isTurned ? room.banging : room.calm,
+			title: room.title, aside: fillAll(room.since, {name, time}), lead: isTurned ? room.banging : room.calm, note: '',
 			buttons: [
 				{key: 'Y', title, note, run: (): void => {
 					const isLong = isUpset(this.scenario, guest, day);

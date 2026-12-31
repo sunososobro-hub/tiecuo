@@ -1,6 +1,6 @@
 {
 	"start": {"name": "桃園機場", "lat": 25.08, "lon": 121.23},
-	"home": {"name": "苗栗竹南", "lat": 24.688023, "lon": 120.879186, "facing": 93, "lot": 3},
+	"home": {"name": "苗栗竹南", "lat": 24.68841, "lon": 120.880045, "facing": 270, "lot": 3},
 	"time": {"lightSeconds": 480, "darkSeconds": 240},
 	"people": 23197511,
 	"incubation": {"least": 3, "mean": 6, "most": 12},

@@ -169,13 +169,22 @@
 	}
 }
 
-// what E does stands above the card, and what is said above that
+// what E does stands above the card, and what is said above that. `--counter` is how high the card is
 :global(body.at-counter .interact-prompt) {
-	bottom: calc(192px + env(safe-area-inset-bottom)) !important;
+	bottom: calc(72px + var(--counter, 120px) + env(safe-area-inset-bottom)) !important;
 }
 
 :global(body.at-counter .pm-cap) {
-	bottom: calc(236px + env(safe-area-inset-bottom)) !important;
+	bottom: calc(116px + var(--counter, 120px) + env(safe-area-inset-bottom)) !important;
+}
+
+// on foot it is about oneself: under the clock, clear of the keys at the lower edge
+.tank[data-foot='true'] {
+	left: calc(16px + env(safe-area-inset-left));
+	top: calc(48px + env(safe-area-inset-top));
+	bottom: auto;
+	font-size: 13px;
+	transform: none;
 }
 
 // A phone: the speed is at the top, the tank under it; the thumbs have the lower corners
@@ -204,7 +213,11 @@
 		padding: 3px 10px;
 	}
 
+	:global(body.at-counter .interact-prompt) {
+		bottom: calc(34px + var(--counter, 120px) + env(safe-area-inset-bottom)) !important;
+	}
+
 	:global(body.at-counter .pm-cap) {
-		bottom: calc(166px + env(safe-area-inset-bottom)) !important;
+		bottom: calc(34px + var(--counter, 120px) + env(safe-area-inset-bottom)) !important;
 	}
 }

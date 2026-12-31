@@ -98,7 +98,7 @@ export default class SurvivalGame {
 		});
 		this.home = new HomeLife(this.scenario, this.words, this.area, {
 			...place,
-			findShop: () => this.findShop(),
+			findShop: (): string | null => this.findShop(),
 			say: (text, who): void => {
 				this.caption.say(text, who ? {who} : {});
 			}
@@ -183,7 +183,7 @@ export default class SurvivalGame {
 			// on foot one's own tank: in this story one does get hungry (W4)
 			const {meals, water, medicine} = here.stash;
 			this.card.showTank(isDead(survivor) ? null : survivor.food, full, this.home.isInside(x, z) ?
-				fillAll(stash, {meals: Math.floor(meals), water, medicine}) : '');
+				fillAll(stash, {meals: Math.floor(meals), water, medicine}) : '', true);
 		}
 	}
 

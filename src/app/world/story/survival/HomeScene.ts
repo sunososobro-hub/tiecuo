@@ -162,9 +162,7 @@ export default class HomeScene {
 		const isNear = Math.hypot(x - this.middle.x, z - this.middle.z) < Near * scale;
 		const felled = this.countFelled(x, z, guests);
 
-		if (collision && !collision.innerDoors.includes(this.inner)) {
-			collision.innerDoors.push(this.inner);
-		}
+		collision?.addInnerDoor(this.inner);
 
 		if (!collision || !isNear) {
 			this.room = this.layout = null;

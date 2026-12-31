@@ -19,6 +19,8 @@ export interface CardView {
 	title: string;
 	aside: string;
 	note: string;
+	/** To be read before one chooses: above the buttons (W4) */
+	lead?: string;
 	buttons: CardButton[];
 }
 
@@ -31,8 +33,11 @@ export default class CounterCard {
 	private readonly title = document.createElement('b');
 	private readonly aside = document.createElement('span');
 	private readonly shelves = document.createElement('div');
+	private readonly lead = document.createElement('p');
 	private readonly note = document.createElement('p');
 	private readonly tank = document.createElement('div');
+	/** The words the card had when it was last measured */
+	private measured: string = '';
 	private readonly buttons: Map<string, {element: HTMLButtonElement; title: Text; note: HTMLElement; run: (() => void) | null; isDocked: boolean}> = new Map();
 
 	public constructor() {
@@ -42,7 +47,7 @@ export default class CounterCard {
 		this.card.dataset.survival = 'counter';
 		this.shelves.className = styles.shelves;
 		head.append(this.title, this.aside);
-		this.card.append(head, this.shelves, this.note);
+		this.card.append(head, this.lead, this.shelves, this.note);
 		this.tank.className = styles.tank;
 		this.tank.dataset.survival = 'tank';
 		this.tank.append(document.createElement('span'), document.createElement('i'), document.createElement('span'));
@@ -116,6 +121,7 @@ export default class CounterCard {
 
 		CounterCard.write(this.title, view.title);
 		CounterCard.write(this.aside, view.aside);
+		CounterCard.write(this.lead, view.lead ?? '');
 		CounterCard.write(this.note, view.note);
 
 		for (const {key, title, note, level = '', run, isDocked = false} of view.buttons) {
@@ -136,11 +142,24 @@ export default class CounterCard {
 
 			(button.element.querySelector('kbd') as HTMLElement).hidden = run === null;
 		}
+
+		this.makeRoom();
 	}
 
-	/** @param share of the tank; null on foot */
-	public showTank(share: number | null, label: string, note: string): void {
+	/** What is said and what E does stand above the card, however high it is */
+	private makeRoom(): void {
+		const text = this.card.textContent;
+
+		if (text !== this.measured) {
+			this.measured = text;
+			document.body.style.setProperty('--counter', `${this.card.offsetHeight}px`);
+		}
+	}
+
+	/** @param share of the tank, on foot of one's own (W4); null for none. @param isOnFoot then it is under the clock */
+	public showTank(share: number | null, label: string, note: string, isOnFoot: boolean = false): void {
 		this.tank.hidden = share === null;
+		this.tank.dataset.foot = String(isOnFoot);
 
 		if (share === null) {
 			return;

@@ -452,7 +452,7 @@ export default class WalkCollision {
 	private readonly shutterStates: Map<number, ShutterState> = new Map();
 
 	/** Townhouses whose first inside wall downstairs gets a door that shuts (#1148) */
-	public readonly innerDoors: InnerDoor[] = [];
+	private readonly innerDoors: InnerDoor[] = [];
 
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
@@ -1036,15 +1036,33 @@ export default class WalkCollision {
 		addInteriorLater(grid, room);
 		tile.interiors.push(room);
 		this.noteOpened(tile, room, key);
-		this.hangInnerDoor(tile, room, grid, x, z, scale);
+		this.hangInnerDoor(tile, room, grid);
 	}
 
-	private hangInnerDoor(tile: CollisionTile, room: OpenedBuilding, grid: CollisionGrid, x: number, z: number, scale: number): void {
-		const wanted = this.innerDoors.find(one => Math.hypot(one.x - x - tile.position.x, one.z - z - tile.position.z) < 2 * scale);
-		const wall = room.house?.storeys[0].partitions[0];
+	/** Asks for one, also in a house that has been opened before */
+	public addInnerDoor(wanted: InnerDoor): void {
+		if (this.innerDoors.includes(wanted)) {
+			return;
+		}
 
-		if (wanted && wall) {
-			const door = createInnerDoor(wall, room.door, room.floorHeight, scale, wanted.state);
+		this.innerDoors.push(wanted);
+
+		for (const tile of this.getTiles()) {
+			for (const room of tile.interiors ?? []) {
+				this.hangInnerDoor(tile, room, this.getGrid(tile), wanted);
+			}
+		}
+	}
+
+	private hangInnerDoor(tile: CollisionTile, room: OpenedBuilding, grid: CollisionGrid, only: InnerDoor = null): void {
+		const {frame, storeys, unit} = room.house ?? {};
+		const wanted = frame && (only ? [only] : this.innerDoors).find(one => (
+			Math.hypot(one.x - frame.x - tile.position.x, one.z - frame.z - tile.position.z) < 2 * unit
+		));
+		const wall = storeys?.[0].partitions[0];
+
+		if (wanted && wall && grid) {
+			const door = createInnerDoor(wall, room.door, room.floorHeight, unit, wanted.state);
 
 			this.getDoors(tile).push(door);
 			addDoor(grid, door);

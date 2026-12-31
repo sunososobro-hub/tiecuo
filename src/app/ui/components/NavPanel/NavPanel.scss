@@ -28,52 +28,13 @@
 		line-height: 1.6;
 	}
 
-	&__menu {
-		position: absolute;
-		top: 56px;
-		right: 0;
-		// above the small map
-		z-index: 75;
-		display: flex;
-		flex-direction: column;
-		width: max-content;
-		// a phone held sideways has little height
-		max-height: calc(100vh - 80px);
-		// what the address bar leaves (#688)
-		max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-		overflow: hidden auto;
-		overscroll-behavior: contain;
-		touch-action: pan-y;
-		@extend %panel-bg;
-		@extend %panel-border;
-		@extend %panel-border-radius;
-
-		button, a {
-			flex: none;
-			min-height: 44px;
-			padding: 0 20px;
-			border: 0;
-			background: none;
-			font: inherit;
-			font-size: 15px;
-			text-align: left;
-			cursor: pointer;
-		}
-
-		a {
-			display: flex;
-			align-items: center;
-			color: inherit;
-			text-decoration: none;
-		}
-	}
 }
 
 .here {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding-left: 20px;
+	padding-left: 12px;
 	font-size: 13px;
 
 	&__note {
@@ -97,9 +58,26 @@
 	cursor: pointer;
 }
 
+// what React puts into the menu of the gear (partmoor `menu`, GameMenu.tsx)
+:global(.pm-menu) .pm-street {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 48px;
+	color: inherit;
+	text-decoration: none;
+}
+
+:global(.pm-menu) .here button {
+	margin: 4px;
+}
+
+:global(.pm-menu) .here ~ button {
+	width: 100%;
+}
+
 .goto {
-	width: 260px;
-	padding: 10px 12px 4px 20px;
+	padding: 8px 10px 4px;
 	font-size: 15px;
 
 	&__row {
@@ -152,13 +130,8 @@
 }
 
 @include themify($themes) {
-	.nav__icon, .nav__menu button, .nav__menu a, .nav__note, .goto, .here {
+	.nav__icon {
 		color: themed('text-color');
-	}
-
-	// solid: the small map lies under it
-	.nav__menu {
-		background-color: themed('bg-primary');
 	}
 }
 

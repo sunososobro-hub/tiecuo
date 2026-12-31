@@ -10,10 +10,11 @@ import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getRiverTriangles, getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
 import {getQuayEdges} from "~/lib/tile-processing/tile3d/quays";
 import WaterFlow from "~/lib/tile-processing/tile3d/flow";
+import roundCorners from "~/lib/tile-processing/tile3d/smoothShore";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
-import Config from "~/app/Config";
+import {TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
 
 /** From 600 m on a square of the bank is 2 to 10 m wide instead of 1 to 5 (#948) */
 const FarCoarser = 2;
@@ -43,13 +44,14 @@ export default class ShoreHandler implements Handler {
 	}
 
 	public getFeatures(): Tile3DFeature[] {
-		const areas: Point[][][] = this.collection.areas
+		const mapped: Point[][][] = this.collection.areas
 			.filter(({descriptor}) => descriptor.type === 'water')
 			.map(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y])));
+		const areas = this.round(mapped);
 		const lines: WaterLine[] = this.collection.polylines
 			.filter(({descriptor}) => descriptor.type === 'waterway')
 			.map(({nodes, descriptor}) => ({
-				points: nodes.map(({x, y}): Point => [x, y]),
+				points: roundCorners(nodes.map(({x, y}): Point => [x, y]), false, this.mercatorScale),
 				halfWidth: descriptor.width / 2 * this.mercatorScale
 			}));
 
@@ -57,13 +59,35 @@ export default class ShoreHandler implements Handler {
 			return [];
 		}
 
-		const shores = new Shores(areas, lines, Config.TileSize, this.mercatorScale);
+		const shores = new Shores(areas, lines, TileSize, this.mercatorScale);
 
 		return [
 			...lines.map(line => this.getLine(line, shores)),
 			this.getShore(shores),
 			...(this.flow ? [this.getRiver(shores)] : [])
 		];
+	}
+
+	/**
+	 * Rivers and canals without saw teeth (#1085). Still water (ponds, the sea) stays as mapped, and so does a corner that
+	 * two pieces share or that lies where the tile was cut out of the map: there would be a gap
+	 */
+	private round(areas: Point[][][]): Point[][][] {
+		if (!this.flow) {
+			return areas;
+		}
+
+		const uses = new Map<string, number>();
+		const key = ([x, z]: Point): string => `${Math.round(x * 2)},${Math.round(z * 2)}`;
+
+		for (const rings of areas) {
+			for (const corner of new Set(rings.flatMap(ring => ring.map(key)))) {
+				uses.set(corner, (uses.get(corner) ?? 0) + 1);
+			}
+		}
+
+		return areas.map(rings => rings.map(ring => roundCorners(ring, true, this.mercatorScale, corner =>
+			corner.some(v => v < 1 || v > TileSize - 1) || uses.get(key(corner)) > 1 || !this.flow.getAt(...corner).some(v => v !== 0))));
 	}
 
 	private getLine({points, halfWidth}: WaterLine, shores: Shores): Tile3DProjectedGeometry {
@@ -112,7 +136,7 @@ export default class ShoreHandler implements Handler {
 				.filter(({descriptor}) => descriptor.type === 'building')
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y])))
 				.concat(getQuayEdges(this.collection.areas, this.mercatorScale)),
-			Config.TileSize,
+			TileSize,
 			this.mercatorScale
 		);
 

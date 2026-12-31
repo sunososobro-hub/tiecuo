@@ -105,7 +105,7 @@ function joinInteriors(parts: Vertex[][]): TileExtrudedMesh | null {
 		textureIdBuffer: join(new Uint8Array(count), part => part.textureIdBuffer),
 		localIdBuffer: join(new Uint32Array(count), part => part.localIdBuffer),
 		idBuffer: new Uint32Array(0),
-		noHomeBuffer: new Uint8Array(0),
+		flagBuffer: new Uint8Array(0),
 		offsetBuffer: new Uint32Array(0),
 		boundingBox: {
 			minX: Math.min(...packed.map(({min}) => min[0])),
@@ -325,7 +325,8 @@ export default class Tile extends Object3D {
 			this.buildingOffsetMap.set(packedId, [offset, nextOffset - offset]);
 			this.buildingVisibilityMap.set(packedId, true);
 
-			if (extrudedBuffers.noHomeBuffer[i / 2]) {
+			// nobody lives there, see worker/gameHooks.ts
+			if (extrudedBuffers.flagBuffer[i / 2]) {
 				this.nonHomes.add(packedId);
 			}
 		}

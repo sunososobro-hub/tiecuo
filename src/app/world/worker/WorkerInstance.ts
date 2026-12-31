@@ -8,6 +8,7 @@ import {SkeletonBuilder} from 'straight-skeleton';
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
+import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
 
 const ctx: Worker = self as any;
@@ -57,6 +58,7 @@ class WorkerInstance {
 		isForestDense: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
+			...getGameParams(isForestDense),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

@@ -1,7 +1,6 @@
 import Vec3 from "~/lib/math/Vec3";
 import Vec2 from "~/lib/math/Vec2";
 import MathUtils from "~/lib/math/MathUtils";
-import Config from "~/app/Config";
 
 export default class FenceBuilder {
 	public static build(

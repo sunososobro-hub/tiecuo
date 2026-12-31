@@ -1,5 +1,5 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import SeededRandom from "~/lib/math/SeededRandom";
 
 // Clumps of weeds on the empty ground between town houses (#9). All sizes are in meters

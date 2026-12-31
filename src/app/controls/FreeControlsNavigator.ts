@@ -99,6 +99,16 @@ export interface Mover {
 	blocks(x: number, z: number, feet: number): boolean;
 }
 
+/** Water one may go into (#1032, controls/snorkel.ts): slower, the eyes against its surface instead of above the feet */
+export interface Swimmer {
+	/** How fast one goes now, beside walking */
+	readonly pace: number;
+	/** A step between two places: where it ends, or null where walking has its usual say */
+	step(from: {x: number; z: number}, x: number, z: number): {x: number; z: number} | null;
+	/** Once a frame: the eyes above the surface, or null on dry land */
+	update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean): number | null;
+}
+
 /** A vehicle being driven */
 export interface Ride {
 	/** Told after every frame of driving; `hit` is the speed something was run into with, m/s, or 0 */
@@ -189,6 +199,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	public mover: Mover = null;
+	public swimmer: Swimmer = null;
+	/** Whether the view was from behind when going into the water: it is from one's own eyes in there */
+	private wasThirdPerson: boolean = null;
 	/** Share of the usual speed on foot: the dead are slow (#728) */
 	public pace: number = 1;
 	/** 0 at the hip, 1 along the sights: the view is nearer, turning and walking are slower */
@@ -1397,7 +1410,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		const length = Math.hypot(direction.x, direction.y, direction.z);
 		const speed = isWalking ?
-			getWalkSpeed(forwardInput, rightInput, (isFast || this.isStickRunning()) && this.aim < 0.5, this.isCrouching()) * getAimWalk(this.aim) * this.pace :
+			getWalkSpeed(forwardInput, rightInput, (isFast || this.isStickRunning()) && this.aim < 0.5, this.isCrouching()) * getAimWalk(this.aim) * this.pace * (this.swimmer?.pace ?? 1) :
 			this.speed * (isFast ? FastMovementFactor : 1);
 		const target = Vec3.multiplyScalar(direction, length > 1 ? speed / length : speed);
 		const alpha = 1 - Math.exp(-(isWalking ? getWalkRate(forwardInput, rightInput) : Acceleration) * deltaTime);
@@ -1427,6 +1440,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.mover?.floor(x, z, feet) ?? this.collision.getFloorHeight(x, z, feet) :
 			null;
 
+		if (this.swim(x, z, height, floor !== null, deltaTime)) {
+			return;
+		}
+
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
 			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
@@ -1435,6 +1452,35 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.position.y = this.walkState === 'walking' ?
 			height + this.floorLift + this.eyeHeight :
 			Math.max(this.camera.position.y, height + Config.MinFreeCameraHeight);
+	}
+
+	/** In the water the eyes go by its surface. False on dry land */
+	private swim(x: number, z: number, height: number, isOnFloor: boolean, deltaTime: number): boolean {
+		const eye = this.walkState === 'walking' ?
+			this.swimmer?.update(x, z, this.pitch, deltaTime, isOnFloor) ?? null :
+			null;
+
+		if (eye === null) {
+			if (this.wasThirdPerson !== null) {
+				this.isThirdPerson = this.wasThirdPerson;
+				this.wasThirdPerson = null;
+			}
+
+			return false;
+		}
+
+		this.wasThirdPerson ??= this.isThirdPerson;
+		this.isThirdPerson = false;
+		this.isCrouchToggled = false;
+		this.floorLift = 0;
+		this.eyeHeight = eye;
+		this.camera.position.y = height + eye;
+		// no steps and no panting in the water
+		this.camera.position.y -= this.bobOffset;
+		this.bobOffset = 0;
+		this.isFootfall = false;
+
+		return true;
 	}
 
 	/** Moves in short steps, each stopped by the walls. Along a wall the person slides */
@@ -1454,13 +1500,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const feet = this.camera.position.y - this.eyeHeight;
 
 		for (let i = 0; i < steps; i++) {
-			const {x, z} = this.collision.pushOnFoot(
-				this.camera.position,
-				this.camera.position.x + vx * deltaTime / steps,
-				this.camera.position.z + vz * deltaTime / steps,
-				feet,
-				BodyRadius
-			);
+			const toX = this.camera.position.x + vx * deltaTime / steps;
+			const toZ = this.camera.position.z + vz * deltaTime / steps;
+			const swum = this.swimmer?.step(this.camera.position, toX, toZ);
+			const {x, z} = swum ?
+				this.collision.push(swum.x, swum.z, feet, BodyRadius) :
+				this.collision.pushOnFoot(this.camera.position, toX, toZ, feet, BodyRadius);
 
 			if (this.mover?.blocks(x, z, feet)) {
 				break;

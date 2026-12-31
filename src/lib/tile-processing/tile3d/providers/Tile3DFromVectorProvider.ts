@@ -15,8 +15,8 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import Intersection from "~/lib/road-graph/Intersection";
 import {FeatureProvider} from "~/lib/tile-processing/types";
-import Utils from "~/app/Utils";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
+import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import Road from "~/lib/road-graph/Road";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
@@ -48,14 +48,17 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
+	/** Walls that meet at less than this look round. Degrees, 30 when left out */
+	smoothNormalsAngle?: number;
+	/** What the game wants to know of a tile, and where it builds itself */
+	hooks?: TileHooks;
 }
 import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
-import {CarRoads, packRoads} from "~/lib/game/traffic";
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
@@ -67,10 +70,8 @@ import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
 import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
-import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
-import {isOnLandmarkSite} from "~/app/world/landmarks/list";
 import keepOffRoads, {getClearance} from "~/lib/tile-processing/tile3d/taiwan/keepOffRoads";
-import {getRoadRank} from "~/lib/game/cars";
+import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 
 const TileSize = 611.4962158203125;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
@@ -115,7 +116,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
-		const {isForestDense} = this.params;
+		const {isForestDense, hooks = {}} = this.params;
 		// As the map has it, with the viaducts: no tree stands where one goes over
 		const woods = {...vectorTile};
 
@@ -160,10 +161,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
 
-		// Where a landmark stands (#462, #466), only the new engine draws it. They still count as buildings for the town around
-		if (isForestDense && getLandmarkKey()) {
+		// Where the game has a building of its own. Those of the map still count as buildings for the town around
+		if (hooks.isTaken) {
 			const offset = MathUtils.tile2meters(x, y + 1, zoom);
-			const isThere = (px: number, pz: number): boolean => isOnLandmarkSite(px + offset.x, pz + offset.y);
+			const isThere = (px: number, pz: number): boolean => hooks.isTaken(px + offset.x, pz + offset.y);
 
 			extruded = extruded.filter(({descriptor, rings}) => !(
 				(descriptor.type === 'building' || descriptor.type === 'buildingPart') && isThere(
@@ -179,7 +180,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		// Replaced houses are not extruded, but still count as buildings for the town around them
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded}, flow);
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(
+			{...vectorTile, areas: extruded}, flow, this.params
+		);
 
 		if (roadSurface) {
 			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines(), shore));
@@ -236,7 +239,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			reachWalls(collection.projected, coast);
 		}
 
-		collection.roads = Tile3DFromVectorProvider.getCarRoads(vectorTile, x, y, zoom);
+		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(vectorTile, x, y, zoom));
 		collection.earthworks = earthworks?.getBuffers();
 
 		return collection;
@@ -383,18 +386,18 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		};
 	}
 
-	/** The carriageways cars drive on (#24), in the coordinates of the tile */
-	private static getCarRoads(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Float32Array {
+	/** Every carriageway of the tile, in the coordinates of the tile */
+	private static getRoads(collection: VectorFeatureCollection, x: number, y: number, zoom: number): TileRoad[] {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 
-		return packRoads(collection.polylines
-			.filter(({descriptor}) => descriptor.pathType === 'roadway' && CarRoads.includes(descriptor.roadClass))
+		return collection.polylines
+			.filter(({descriptor}) => descriptor.pathType === 'roadway')
 			.map(({descriptor, nodes}) => ({
+				roadClass: descriptor.roadClass,
 				points: nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (descriptor.width || 6) / 2 * scale,
-				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0,
-				rank: getRoadRank(descriptor.roadClass)
-			})));
+				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+			}));
 	}
 
 	/** The carriageways of a tile and what nothing is pushed into, in metres (roadSpace.ts) */
@@ -450,7 +453,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		});
 	}
 
-	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection, flow: WaterFlow): Handler[] {
+	private static createHandlersFromVectorFeatureCollection(
+		collection: VectorFeatureCollection, flow: WaterFlow, {smoothNormalsAngle, hooks}: Tile3DProviderParams
+	): Handler[] {
 		const handlers: Handler[] = [];
 
 		for (const feature of collection.nodes) {
@@ -462,7 +467,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		for (const feature of collection.areas) {
-			handlers.push(new VectorAreaHandler(feature));
+			handlers.push(new VectorAreaHandler(feature, smoothNormalsAngle, hooks?.flagBuilding));
 		}
 
 		handlers.push(new PowerlineHandler(collection));
@@ -486,6 +491,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		for (const polyline of collection.polylines) {
 			for (const node of polyline.nodes) {
 				this.transformVectorNodeToWorldSpace(node, tileSize);
+			}
+		}
+
+		for (const barrier of collection.seaBarriers ?? []) {
+			for (const {nodes} of barrier.type === 'area' ? barrier.rings : [barrier]) {
+				for (const node of nodes) {
+					this.transformVectorNodeToWorldSpace(node, tileSize);
+				}
 			}
 		}
 
@@ -866,7 +879,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			positionArrays.push(params.positions);
 		}
 
-		const mergedPositions = Utils.mergeTypedArrays(Float64Array, positionArrays);
+		const mergedPositions = mergeTypedArrays(Float64Array, positionArrays);
 		const height = await heightPromise(mergedPositions);
 		const parts = this.splitHeightArray(height, offsets);
 

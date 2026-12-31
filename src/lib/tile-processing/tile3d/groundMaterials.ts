@@ -87,7 +87,8 @@ export function chooseGround(
 ): {chosen: GroundMaterial | null; source: GroundSource} {
 	const object = getObject(reference);
 	const {material, basis} = getMapmoor().classifyGround({
-		kind, tags: {surface}, object, choices: getGroundChoices(), pathMaterial: pathMaterial ?? null, intersectionMaterial
+		// a sea barrier is no ground and never comes here: it is kept apart from the lines and areas (#1081)
+		kind: <Exclude<Ground['kind'], 'seaBarrier'>>kind, tags: {surface}, object, choices: getGroundChoices(), pathMaterial: pathMaterial ?? null, intersectionMaterial
 	});
 	// A road of asphalt or concrete has its own picture already, with the lanes
 	const isChosen = basis === 'object' || basis === 'surface' && (kind !== 'roadway' || material === 'paving_stones');

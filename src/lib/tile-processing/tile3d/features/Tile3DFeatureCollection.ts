@@ -16,7 +16,7 @@ export default interface Tile3DFeatureCollection {
 	terrainMask: Tile3DTerrainMaskGeometry[];
 	labels: Tile3DLabel[];
 	instances: Tile3DInstance[];
-	/** Where cars drive, packed by `packRoads` */
+	/** What `packRoads` of the game made of the roads (hooks.ts) */
 	roads?: Float32Array;
 	/** How roads change the land; not there where they do not */
 	earthworks?: EarthworksBuffers;

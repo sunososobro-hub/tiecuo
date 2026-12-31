@@ -1,5 +1,5 @@
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {getTreeTextureScaling} from "~/lib/tile-processing/tile3d/utils";
 

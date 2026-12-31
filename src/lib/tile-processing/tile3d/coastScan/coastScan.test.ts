@@ -24,9 +24,9 @@ import * as fs from "fs";
 import {QuayTop} from "~/lib/earthworks/coast";
 import EarthworksMap, {getFirstCell} from "~/lib/earthworks/EarthworksMap";
 import {CellSize, getCornerWeights, TileCells} from "~/lib/earthworks/grid";
-import {unpackRoads} from "~/lib/game/traffic";
 import MathUtils from "~/lib/math/MathUtils";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
+import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 
@@ -37,6 +37,8 @@ const Tiles = [54682, 54683];
 const Size = CellSize * TileCells;
 const scale = MathUtils.getMercatorScaleFactorForTile(Tiles[0], Y, 16);
 const Side = TileCells + 5;
+/** Driveways and field tracks may be as steep as they like */
+const SmallRoads = ['service', 'track'];
 
 function getLand(x: number): Height {
 	const heights: number[] = JSON.parse(fs.readFileSync(`${__dirname}/${x}_${Y}.json`, "utf8"));
@@ -51,13 +53,20 @@ function getLand(x: number): Height {
 	};
 }
 
-async function load(x: number, hasEarthworks: boolean): Promise<Tile3DFeatureCollection> {
+async function load(x: number, hasEarthworks: boolean): Promise<{tile: Tile3DFeatureCollection; roads: TileRoad[]}> {
 	const land = getLand(x);
-
-	return new Tile3DFromVectorProvider({
+	let roads: TileRoad[] = [];
+	const tile = await new Tile3DFromVectorProvider({
 		overpassEndpoint: "", hasEarthworks, isForestDense: true,
-		heightPromise: async positions => Float64Array.from({length: positions.length / 2}, (_, i) => land(positions[i * 2], positions[i * 2 + 1]))
+		heightPromise: async positions => Float64Array.from({length: positions.length / 2}, (_, i) => land(positions[i * 2], positions[i * 2 + 1])),
+		hooks: {packRoads: (all): Float32Array => {
+			roads = all.filter(({roadClass}) => !SmallRoads.includes(roadClass));
+
+			return new Float32Array(0);
+		}}
 	}).getCollection({x, y: Y, zoom: 16});
+
+	return {tile, roads};
 }
 
 /** Above the sea, meters */
@@ -75,7 +84,7 @@ const isInTile = (x: number, z: number): boolean => x > 1 && z > 1 && x < Size -
 const getLowest = (position: Float32Array, k: number): number => position.filter((_, i) => i % 3 === k).reduce((a, b) => Math.min(a, b), Infinity);
 
 describe("A harbour of the real map", () => {
-	const known: {x: number; tile: Tile3DFeatureCollection; before: Tile3DFeatureCollection; ground: Height; land: Height}[] = [];
+	const known: {x: number; roads: TileRoad[]; tile: Tile3DFeatureCollection; before: Tile3DFeatureCollection; ground: Height; land: Height}[] = [];
 
 	beforeAll(async () => {
 		// The skeleton of a roof is left out here, that is said for each one
@@ -83,9 +92,9 @@ describe("A harbour of the real map", () => {
 		jest.spyOn(console, "warn").mockImplementation(() => null);
 
 		for (const x of Tiles) {
-			const tile = await load(x, true);
+			const {tile, roads} = await load(x, true);
 
-			known.push({x, tile, before: await load(x, false), ground: getGround(x, tile), land: getLand(x)});
+			known.push({x, roads, tile, before: (await load(x, false)).tile, ground: getGround(x, tile), land: getLand(x)});
 		}
 	}, 120000);
 
@@ -147,8 +156,10 @@ describe("A harbour of the real map", () => {
 	});
 
 	it("should have roads one can drive on, down to the quay", () => {
-		for (const {tile, ground, land} of known) {
-			for (const {points} of unpackRoads(tile.roads)) {
+		expect(known.some(({roads}) => roads.length > 0)).toBe(true);
+
+		for (const {roads, ground, land} of known) {
+			for (const {points} of roads) {
 				for (let i = 1; i < points.length; i++) {
 					const [a, b] = [points[i - 1], points[i]];
 					const length = Math.hypot(b[0] - a[0], b[1] - a[1]);

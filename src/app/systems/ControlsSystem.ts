@@ -15,6 +15,8 @@ import type {DriveInput} from "~/lib/drivepad/drivepad";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
+import createSnorkel, {Snorkel} from "../controls/snorkel";
+import getActionDock from "../world/story/ActionDock";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
 import type {Mover} from "~/app/controls/FreeControlsNavigator";
@@ -89,6 +91,8 @@ export default class ControlsSystem extends System {
 	private clickedPoint: {x: number; y: number} = null;
 
 	private groundNavigator: GroundControlsNavigator;
+	/** Only with the island (#1032): null in every other game */
+	private snorkel: Snorkel = null;
 	private freeNavigator: FreeControlsNavigator;
 
 	/** How far the camera is behind the person on foot, 0 through their own eyes */
@@ -141,6 +145,8 @@ export default class ControlsSystem extends System {
 		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
+		this.snorkel = createSnorkel();
+		this.freeNavigator.swimmer = this.snorkel;
 		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 
@@ -515,6 +521,10 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	public get isSwimming(): boolean {
+		return this.snorkel?.isIn ?? false;
+	}
+
 	public get isRunKeyDown(): boolean {
 		return this.freeNavigator?.isRunKeyDown ?? false;
 	}
@@ -887,6 +897,9 @@ export default class ControlsSystem extends System {
 
 			this.camera.zoom(MathUtils.lerp(1, Config.CameraFOVZoomFactor, alpha));
 		}
+
+		this.snorkel?.showButton(getActionDock(), this.walkState === 'walking');
+		this.snorkel?.playSound(this.soundGraph);
 
 		this.walkSounds.update(deltaTime, this.walkState === 'walking', this.freeNavigator.isFootfall,
 			this.freeNavigator.isCrouching(), Boolean(this.ride), this.freeNavigator.view);

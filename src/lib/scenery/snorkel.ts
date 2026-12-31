@@ -1,0 +1,32 @@
+import * as config from "~/resources/config.json";
+import {toIsland} from "~/lib/scenery/island";
+
+// Where one may snorkel on the island (#1032): along the reef of its east side, over the shallow platform. All numbers are
+// in `scenery.snorkel` of src/resources/config.json; the reef line is in the island's own meters
+
+export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
+	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number>;
+};};}).scenery.snorkel;
+
+/** The island's own meters from the reef line */
+export function getReefDistance(x: number, z: number): number {
+	const {reef} = SnorkelConfig;
+	let least = Infinity;
+
+	for (let i = 1; i < reef.length; i++) {
+		const [ax, az] = reef[i - 1];
+		const [dx, dz] = [reef[i][0] - ax, reef[i][1] - az];
+		const share = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+
+		least = Math.min(least, Math.hypot(x - ax - dx * share, z - az - dz * share));
+	}
+
+	return least;
+}
+
+/** Mercator meters, as everything that walks */
+export function isSnorkelPlace(x: number, z: number): boolean {
+	const at = toIsland(x, z);
+
+	return getReefDistance(at.x, at.z) <= SnorkelConfig.reach;
+}

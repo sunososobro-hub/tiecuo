@@ -1,5 +1,6 @@
 import '../../../../partmoor/dash.js';
 import {isHudHidden} from "../../firstVersion";
+import {isDebugMode} from "../../debug";
 import {compassMarks} from "../../../lib/game/compass";
 import styles from './DeskHud.scss';
 
@@ -131,7 +132,9 @@ export default class DeskHud {
 		this.me.show('wound', warnings !== '');
 		this.hands.set({held, swing: isGun ? '射擊' : '揮擊'});
 		this.where.set({time: `DAY ${day} · ${time}`, home: atHome ? '🏠 在家' : `🏠 離家 ${Math.round(away)} m`});
-		this.me.hidden = this.hands.hidden = this.where.hidden = false;
+		// ?debug is for looking at the map: how the player is doing stays away (#1084)
+		this.me.hidden = isDebugMode;
+		this.hands.hidden = this.where.hidden = false;
 	}
 
 	public hide(): void {

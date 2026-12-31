@@ -117,17 +117,24 @@ interface Surface {
 	/** Points up the slope, in the world */
 	normal: any;
 	glow?: any;
+	/** Light it throws back by itself, linear: the sky in water */
+	light?: any;
 	/** Lies over it, already in linear color */
 	forest?: ForestLand;
 }
 
 /** One function gives all of a surface, so that nothing is sampled twice */
-function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}): void {
+function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}, mirrors: boolean = false): void {
 	const roughness = property('float');
 	const normal = property('vec3');
+	const light = property('vec3');
 
 	material.colorNode = Fn(() => {
 		const surface = getSurface();
+
+		if (mirrors) {
+			light.assign(surface.light ?? vec3(0));
+		}
 
 		roughness.assign(surface.roughness.mul(scale.roughness).min(1));
 		normal.assign(surface.normal);
@@ -142,6 +149,10 @@ function setSurface(material: any, getSurface: () => Surface, scale: {roughness:
 
 		return vec4(toLinear(surface.color), 1);
 	})();
+	if (mirrors) {
+		material.emissiveNode = light;
+	}
+
 	material.roughnessNode = roughness;
 	material.metalnessNode = float(0);
 	material.normalNode = cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
@@ -416,7 +427,7 @@ export default class MapMaterials {
 			}
 
 			const normal = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
-			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal);
+			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal, this.getSky);
 
 			if (!sea) {
 				return {color, roughness: float(0.9), normal, forest};
@@ -428,9 +439,10 @@ export default class MapMaterials {
 				color: mix(color, sea.color, sea.amount),
 				roughness: mix(float(0.9), sea.roughness, sea.amount),
 				normal: mix(normal, sea.normal, sea.amount).normalize(),
+				light: sea.light.mul(sea.amount),
 				forest
 			};
-		}, MaterialScale.terrain);
+		}, MaterialScale.terrain, true);
 
 		return material;
 	}
@@ -646,7 +658,7 @@ export default class MapMaterials {
 				roughness: picture.mask.x,
 				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
 			});
-		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind]);
+		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind], kind === 'water');
 
 		return material;
 	}
@@ -787,7 +799,7 @@ export default class MapMaterials {
 		// V: how much of a town it is there. Plain water has other things in its UV
 		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0));
 
-		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, isSea, up);
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, isSea, up, this.getSky());
 	}
 
 	/**

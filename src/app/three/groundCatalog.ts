@@ -49,7 +49,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('石塊路', T.Cobblestone, ['surface=sett／cobblestone 的車道，和石塊材質的路口']),
 	own('水泥路口', T.ConcreteIntersection, ['水泥材質的路口']),
 	{
-		name: '水', ids: [T.Water, T.Shore], terrain: [], textures: ['waterNormal'], places: ['河、湖、海、池塘和岸邊']
+		name: '水', ids: [T.Water, T.Shore], terrain: [], textures: [], places: ['河、湖、海、池塘和岸邊；沒有貼圖檔，波紋由 partmoor 算']
 	},
 	{name: '路面白漆', ids: [T.RoadPaint], terrain: [], textures: [], places: ['斑馬線、停止線、停車格；沒有貼圖，程式畫']},
 	{name: '路面紅漆', ids: [T.RedPaint], terrain: [], textures: [], places: ['路緣紅線；沒有貼圖，程式畫']},

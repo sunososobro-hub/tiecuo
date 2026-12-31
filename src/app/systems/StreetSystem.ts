@@ -237,17 +237,12 @@ export default class StreetSystem extends System {
 		}
 
 		// with nobody alive nobody drives: the vehicles stand where they were left (#499)
-<<<<<<< HEAD
 		// in the survival story they drive on for days (#1148)
 		const broken = !isStoryMode && people.storyTime >= DAY || nobodyAlive();
-		const onFoot = y - ground < 3 ? {x, z} : null;
-=======
-		const broken = people.storyTime >= DAY || nobodyAlive();
 		const {collision} = this.systemManager.getSystem(ControlsSystem);
 		// what the traffic stops for: who is on the same bridge, or below it as well
 		const deck = collision?.getDeckHeight(x, z, y) ?? null;
 		const onFoot = y - (deck ?? ground) < 3 ? {x, z} : null;
->>>>>>> origin/dev
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
 		const put = (name: string, px: number, pz: number, heading: number, lift: number = 0): void => {

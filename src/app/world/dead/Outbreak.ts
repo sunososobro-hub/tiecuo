@@ -217,6 +217,19 @@ export default class Outbreak {
 		}
 	}
 
+	/** On its feet or about to be: neither struck down nor left behind */
+	public isUp(dead: Dead): boolean {
+		return this.herd.includes(dead) || this.floored.has(dead);
+	}
+
+	/** Somebody the player knows turns right there (#1148): one of the herd with the same body */
+	public rise(x: number, z: number, look: number, heading: number): Dead {
+		this.add(x, z);
+		const dead = this.herd[this.herd.length - 1];
+
+		return Object.assign(dead, {look, heading, tall: 1});
+	}
+
 	/** Looks and tints still to hand out: shuffled bags, so one group never wears the same twice (#406) */
 	private lookBag: number[] = [];
 	private tintBag: number[] = [];

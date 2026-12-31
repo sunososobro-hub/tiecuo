@@ -1,0 +1,483 @@
+// Those at the door and in the player's house as bodies (#1148, W4): where they stand, how they come in and go, and how one who has
+// turned behind the shut door throws itself against it. What they are and want is in lib/game/story/knocks.ts
+import type WalkCollision from "~/app/controls/WalkCollision";
+import type {InnerDoor, Room} from "~/app/controls/WalkCollision";
+import type {Dead} from "~/lib/game/dead";
+import type {Hurt} from "~/lib/game/inspect";
+import {DoorAlong, getHouseFrame, getHouseMiddle, HouseFrame, placeAtHouse} from "~/lib/game/story/house";
+import {Guest, getArms, getPerson, getWho, isBehindDoor} from "~/lib/game/story/knocks";
+import type {Scenario} from "~/lib/game/story/scenario";
+import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
+import {ArcadeDepth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {isMoving, isRaised} from "../../interiors/shutters";
+
+const WalkSpeed = 1.2;
+const RunSpeed = 3.6;
+const StrideLength = 1.4;
+const IdleSeconds = 4;
+const TurnSpeed = 6;
+/** Metres: somebody who stands, the squares of the floor, and how near one has to come to a corner of the way */
+const Body = 0.3;
+const Cell = 0.25;
+const There = 0.1;
+/** Metres to both sides of a door where one stands before going through */
+const Clear = 0.75;
+const LookEvery = 0.5;
+/** Farther from the house than this nobody of it is there, metres */
+const Near = 60;
+/** 估：變了的人隔幾秒撞一次門 */
+const BangEvery = [1.6, 3.4];
+const Lodgers = 6;
+/** So near one turns to the player, metres */
+const Heeds = 4.5;
+
+export interface HomePlace {
+	getCollision(): WalkCollision | null;
+	getGround(x: number, z: number): number | null;
+	/** The same person always has the same looks */
+	lookOf(id: string): number;
+	/** Heard from where it is, louder nearer */
+	playAt(sound: string, x: number, z: number, volume: number): void;
+	/** One of the dead from now on, with that body */
+	rise(x: number, z: number, look: number, heading: number): Dead;
+	/** Still on its feet, or gone out of sight */
+	isUp(dead: Dead): boolean;
+}
+
+/** Drawn by PeopleSystem: a person, or one of the dead */
+export interface HouseBody {
+	id: string;
+	x: number;
+	y: number;
+	z: number;
+	heading: number;
+	look: number;
+	walking: boolean;
+	phase: number;
+	hurt: Hurt;
+	isTurned: boolean;
+	/** For one of the dead: seconds until the next blow against the door */
+	wait: number;
+}
+
+type Goal = 'door' | 'front' | 'back' | 'bang' | 'street' | 'loose';
+
+interface Corner extends Spot {
+	/** Opened when they set out for this corner, shut when they are there */
+	opens?: 'front' | 'inner';
+	shuts?: 'front' | 'inner';
+}
+
+interface Walker extends HouseBody {
+	goal: Goal;
+	way: Corner[];
+	isRunning: boolean;
+}
+
+/** Where things are in the house, map units */
+interface Layout {
+	/** Inside the front door, and to both sides of the inner one */
+	entry: Spot;
+	hall: Spot;
+	back: Spot;
+	fronts: Spot[];
+	backs: Spot[];
+	stash: Spot;
+	isFrontFree(x: number, z: number): boolean;
+	isBackFree(x: number, z: number): boolean;
+}
+
+export default class HomeScene {
+	public readonly frame: HouseFrame;
+	public readonly middle: Spot;
+	/** On the floor before the small door, and that door */
+	public readonly doorstep: Spot;
+	public readonly door: Spot;
+	private readonly inner: InnerDoor;
+	private room: Room = null;
+	private layout: Layout = null;
+	private readonly walkers: Map<string, Walker> = new Map();
+	/** Those who have turned and are out of the room: of the herd, wherever they go */
+	private readonly loose: Map<string, Dead> = new Map();
+	private wait: number = 0;
+
+	public constructor(private readonly scenario: Scenario, private readonly place: HomePlace) {
+		this.frame = getHouseFrame(scenario.outbreak.home);
+		this.middle = getHouseMiddle(this.frame);
+		this.door = placeAtHouse(this.frame, -ArcadeDepth, DoorAlong);
+		this.doorstep = placeAtHouse(this.frame, -ArcadeDepth + 0.95, DoorAlong);
+		this.inner = {x: this.frame.x, z: this.frame.z, state: {isLocked: false, isOpen: true, isTried: true, swing: 1, rattle: 0}};
+	}
+
+	public get bodies(): HouseBody[] {
+		return [...this.walkers.values()];
+	}
+
+	/** Where what is put away stands; null until the house is there */
+	public get stash(): Spot | null {
+		return this.layout?.stash ?? null;
+	}
+
+	public get innerDoor(): Spot | null {
+		return this.room && this.inner.place || null;
+	}
+
+	/** The house as the books of households and doors know it */
+	public get houseId(): number | null {
+		return this.room?.houseId ?? null;
+	}
+
+	/** Neither the small door nor the shutter stands open (W5): nobody just walks in */
+	public get isFrontShut(): boolean {
+		return this.room !== null && !this.room.leaf.state.isOpen && !(this.room.leaf.shutter && isRaised(this.room.leaf.shutter));
+	}
+
+	/** On any floor of the house, not in the arcade before it (W5) */
+	public isInside(x: number, z: number): boolean {
+		return this.room !== null && this.getDepth(x, z) > ArcadeDepth && this.room.isFloor(x, z, true);
+	}
+
+	public get floorHeight(): number | null {
+		return this.room?.floorHeight ?? null;
+	}
+
+	/** Metres behind the front */
+	private getDepth(x: number, z: number): number {
+		const {fx, fz, scale} = this.frame;
+
+		return -((x - this.frame.x) * fx + (z - this.frame.z) * fz) / scale;
+	}
+
+	public find(id: string): HouseBody | null {
+		return this.walkers.get(id) ?? null;
+	}
+
+	public clear(): void {
+		this.walkers.clear();
+		this.loose.clear();
+	}
+
+	/** Every frame, wherever the player is. Says who of the dead that were loose in the house is down */
+	public update(x: number, z: number, seconds: number, guests: Guest[], seed: number): Guest[] {
+		const {scale} = this.frame;
+		const collision = this.place.getCollision();
+		const isNear = Math.hypot(x - this.middle.x, z - this.middle.z) < Near * scale;
+		const felled = this.countFelled(x, z, guests);
+
+		collision?.addInnerDoor(this.inner);
+
+		if (!collision || !isNear) {
+			this.room = this.layout = null;
+			this.walkers.clear();
+
+			return felled;
+		}
+
+		this.wait -= seconds;
+
+		if (this.wait <= 0) {
+			this.wait = LookEvery;
+			this.look(collision);
+		}
+
+		if (!this.layout) {
+			return felled;
+		}
+
+		this.keepShut(guests.some(isBehindDoor));
+
+		for (const guest of guests) {
+			const goal = HomeScene.getGoal(guest);
+
+			if (!goal || goal === 'street' && !this.walkers.has(guest.id)) {
+				this.walkers.delete(guest.id);
+				continue;
+			}
+
+			if (goal === 'loose' && this.loose.has(guest.id) || felled.includes(guest)) {
+				continue;
+			}
+
+			const walker = this.walkers.get(guest.id) ?? this.add(guest, goal, seed);
+
+			if (goal === 'loose') {
+				this.loose.set(guest.id, this.place.rise(walker.x, walker.z, walker.look, walker.heading));
+				this.walkers.delete(guest.id);
+				continue;
+			}
+
+			if (walker.goal !== goal) {
+				walker.way = this.getWay(walker, goal, guest.state === 'fled');
+				walker.isRunning = guest.state === 'fled';
+				walker.goal = goal;
+			}
+
+			walker.isTurned = guest.state === 'turned';
+			this.move(walker, seconds, collision);
+			this.face(walker, x, z, seconds);
+
+			if (goal === 'street' && !walker.way.length) {
+				this.walkers.delete(guest.id);
+			}
+		}
+
+		return felled;
+	}
+
+	/** One of the dead out of the house is struck down, or only left behind: then it is found in the house again */
+	private countFelled(x: number, z: number, guests: Guest[]): Guest[] {
+		const felled: Guest[] = [];
+
+		for (const [id, dead] of this.loose) {
+			if (!this.place.isUp(dead)) {
+				this.loose.delete(id);
+
+				if (Math.hypot(dead.x - x, dead.z - z) < Near * this.frame.scale) {
+					felled.push(...guests.filter(guest => guest.id === id));
+				}
+			}
+		}
+
+		return felled;
+	}
+
+	/** Locked for as long as somebody is kept in there; also when the game was left with somebody inside */
+	private keepShut(isKept: boolean): void {
+		const {state} = this.inner;
+		const isUsed = [...this.walkers.values()].some(({way}) => way.some(({opens, shuts}) => opens === 'inner' || shuts === 'inner'));
+
+		state.isLocked = isKept;
+
+		if (isKept && !isUsed) {
+			state.isOpen = false;
+		}
+	}
+
+	private static getGoal(guest: Guest): Goal | null {
+		switch (guest.state) {
+			case 'waits':
+				return 'door';
+			case 'livesHere':
+				return 'front';
+			case 'shutIn':
+				return 'back';
+			case 'turned':
+				return guest.isShut ? 'bang' : 'loose';
+			case 'sentAway':
+			case 'left':
+			case 'fled':
+				return 'street';
+			default:
+				return null;
+		}
+	}
+
+	/** The house opens a moment after the street around it, and is gone again with its tile */
+	private look(collision: WalkCollision): void {
+		this.room = collision.findRoom(this.middle.x, this.middle.z);
+
+		if (!this.room || !this.inner.place) {
+			this.layout = null;
+			return;
+		}
+
+		// it is the player's own: the key is in the pocket
+		Object.assign(this.room.leaf.state, {isLocked: false, isTried: true});
+		this.layout = this.layout ?? this.measure(collision, this.room, this.inner.place);
+	}
+
+	private measure(collision: WalkCollision, room: Room, inner: InnerDoor['place']): Layout {
+		const {scale} = this.frame;
+		const isEmpty = (x: number, z: number): boolean => {
+			if (!room.isFloor(x, z)) {
+				return false;
+			}
+
+			const pushed = collision.push(x, z, room.floorHeight, Body * scale);
+
+			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
+		};
+		const getSide = (x: number, z: number): number => ((x - inner.x) * inner.inX + (z - inner.z) * inner.inZ) / scale;
+		const isFrontFree = (x: number, z: number): boolean => getSide(x, z) < -Body && this.getDepth(x, z) > ArcadeDepth + 0.2 + Body && isEmpty(x, z);
+		const isBackFree = (x: number, z: number): boolean => getSide(x, z) > Body && isEmpty(x, z);
+		const at = (side: number): Spot => ({x: inner.x + inner.inX * side * scale, z: inner.z + inner.inZ * side * scale});
+		const entry = placeAtHouse(this.frame, -ArcadeDepth - 1.1, DoorAlong);
+		const [hall, back] = [at(-Clear), at(Clear + 0.1)];
+		const fronts = listFree(this.middle, 7 * scale, isFrontFree, Cell * scale);
+		// the way from door to door stays free
+		const isAside = ({x, z}: Spot): boolean => {
+			const t = Math.max(0, Math.min(1, ((x - entry.x) * (hall.x - entry.x) + (z - entry.z) * (hall.z - entry.z)) /
+				((hall.x - entry.x) ** 2 + (hall.z - entry.z) ** 2)));
+
+			return Math.hypot(x - entry.x - (hall.x - entry.x) * t, z - entry.z - (hall.z - entry.z) * t) > 0.8 * scale;
+		};
+		const aside = fronts.filter(isAside);
+		const free = aside.length > 8 ? aside : fronts;
+		const near = free.filter(({x, z}) => Math.hypot(x - entry.x, z - entry.z) < 3.5 * scale);
+		const [stash = entry] = spreadOut(near.length ? near : free, 1, [hall, entry]);
+
+		return {
+			entry, hall, back, stash, isFrontFree, isBackFree,
+			fronts: spreadOut(free, Lodgers, [stash, entry, hall]),
+			backs: spreadOut(listFree(this.middle, 9 * scale, isBackFree, Cell * scale), Lodgers, [back])
+		};
+	}
+
+	private add(guest: Guest, goal: Goal, seed: number): Walker {
+		const look = this.place.lookOf(getWho(seed, guest.id));
+		const spot = goal === 'door' ? this.doorstep : goal === 'bang' ? this.layout.back : this.getSpot(goal);
+		const {fx, fz} = this.frame;
+		const walker: Walker = {
+			id: guest.id, ...spot, y: this.room.floorHeight, heading: goal === 'door' ? Math.atan2(-fx, -fz) : Math.atan2(fx, fz),
+			look, walking: false, phase: 0, hurt: getArms(getPerson(this.scenario, seed, guest.id), seed, guest.id), isTurned: false, wait: 1,
+			goal, way: [], isRunning: false
+		};
+
+		this.walkers.set(guest.id, walker);
+
+		return walker;
+	}
+
+	/** A place in the room that nobody has */
+	private getSpot(goal: Goal): Spot {
+		const {fronts, backs, hall, back} = this.layout;
+		const spots = goal === 'back' ? backs : fronts;
+		const isTaken = (spot: Spot): boolean => [...this.walkers.values()].some(other => {
+			const end = other.way[other.way.length - 1] ?? other;
+
+			return Math.hypot(end.x - spot.x, end.z - spot.z) < Body * this.frame.scale;
+		});
+
+		return spots.find(spot => !isTaken(spot)) ?? spots[0] ?? (goal === 'back' ? back : hall);
+	}
+
+	private getWay(walker: Walker, goal: Goal, isFleeing: boolean): Corner[] {
+		const {entry, hall, back, isFrontFree, isBackFree} = this.layout;
+		const cell = Cell * this.frame.scale;
+		const front = (from: Spot, to: Spot): Corner[] => findWay(from, to, isFrontFree, cell);
+		const behind = (from: Spot, to: Spot): Corner[] => findWay(from, to, isBackFree, cell);
+		const out = (outside: number, right: number): Corner => placeAtHouse(this.frame, outside, right);
+		const isOutside = this.getDepth(walker.x, walker.z) < ArcadeDepth;
+		const isBehind = walker.goal === 'back' || walker.goal === 'bang';
+		// from wherever they are to the hall side of the inner door, or into the room from the street
+		const toFront: Corner[] = isOutside ? [this.doorstep, {...entry, opens: 'front', shuts: 'front'}] :
+			isBehind ? [...behind(walker, back), {...hall, opens: 'inner'}] : [];
+		const from = isOutside ? entry : isBehind ? hall : walker;
+
+		switch (goal) {
+			case 'front':
+				return [...toFront, ...front(from, this.getSpot('front'))];
+			case 'back':
+				return isBehind ? behind(walker, this.getSpot('back')) :
+					[...toFront, ...front(from, hall), {...back, opens: 'inner', shuts: 'inner'}, ...behind(back, this.getSpot('back'))];
+			case 'bang':
+				return behind(walker, back);
+			default:
+				return [
+					...isOutside ? [] : [...toFront, ...front(from, entry), {...this.doorstep, opens: 'front' as const, ...(isFleeing ? {} : {shuts: 'front' as const})}],
+					out(2.6, DoorAlong), out(4.6, 9), out(5, 45)
+				];
+		}
+	}
+
+	private setDoor(which: 'front' | 'inner', isOpen: boolean): void {
+		if (which === 'inner') {
+			this.inner.state.isOpen = isOpen;
+		} else if (!this.room.leaf.shutter || !isMoving(this.room.leaf.shutter)) {
+			// a raised shutter has the small door up there with it, and is open enough
+			this.room.leaf.state.isOpen = isOpen;
+		}
+
+		const {x, z} = which === 'inner' ? this.inner.place : this.door;
+		this.place.playAt(isOpen ? 'door_creak' : 'door_slam', x, z, isOpen ? 0.7 : 0.4);
+	}
+
+	private isOpen(which: 'front' | 'inner'): boolean {
+		return which === 'inner' ? this.inner.state.isOpen : !this.isFrontShut;
+	}
+
+	private move(walker: Walker, seconds: number, collision: WalkCollision): void {
+		const {scale} = this.frame;
+		let left = (walker.isRunning ? RunSpeed : WalkSpeed) * scale * seconds;
+		let run = 0;
+
+		while (left > 0 && walker.way.length) {
+			const [next] = walker.way;
+
+			if (next.opens && !this.isOpen(next.opens)) {
+				this.setDoor(next.opens, true);
+			}
+
+			const [dx, dz] = [next.x - walker.x, next.z - walker.z];
+			const away = Math.hypot(dx, dz);
+			const step = Math.min(left, away);
+
+			if (away > 1e-6) {
+				walker.x += dx / away * step;
+				walker.z += dz / away * step;
+				walker.heading = HomeScene.turn(walker.heading, Math.atan2(dx, dz), seconds);
+			}
+
+			left -= Math.max(step, 1e-6);
+			run += step;
+
+			if (away - step < There * scale) {
+				if (next.shuts && this.isOpen(next.shuts)) {
+					this.setDoor(next.shuts, false);
+				}
+
+				walker.way.shift();
+			}
+		}
+
+		walker.walking = run > 0;
+		walker.phase = (walker.phase + (run > 0 ? run / scale / StrideLength : seconds / IdleSeconds)) % 1;
+		walker.y = collision.getFloorHeight(walker.x, walker.z, walker.y) ?? this.place.getGround(walker.x, walker.z) ?? walker.y;
+
+		if (!walker.way.length && walker.goal === 'bang') {
+			this.bang(walker, seconds);
+		}
+	}
+
+	/** One who stands turns to the player when they are near, else to the door or into the room */
+	private face(walker: Walker, x: number, z: number, seconds: number): void {
+		if (walker.way.length || walker.goal === 'bang') {
+			return;
+		}
+
+		const {fx, fz, scale} = this.frame;
+		const isNear = Math.hypot(x - walker.x, z - walker.z) < Heeds * scale;
+		const [dx, dz] = isNear ? [x - walker.x, z - walker.z] :
+			walker.goal === 'door' ? [-fx, -fz] : [this.middle.x - walker.x, this.middle.z - walker.z];
+
+		walker.heading = HomeScene.turn(walker.heading, Math.atan2(dx, dz), seconds);
+	}
+
+	/** The nearer way round, not in an instant */
+	private static turn(from: number, to: number, seconds: number): number {
+		const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+		return from + Math.sign(off) * Math.min(Math.abs(off), TurnSpeed * seconds);
+	}
+
+	/** Against the door it is shut in by: that shakes, and holds */
+	private bang(walker: Walker, seconds: number): void {
+		const {x, z, inX, inZ} = this.inner.place;
+
+		walker.heading = HomeScene.turn(walker.heading, Math.atan2(-inX, -inZ), seconds);
+		walker.wait -= seconds;
+
+		if (walker.wait <= 0) {
+			walker.wait = BangEvery[0] + Math.random() * (BangEvery[1] - BangEvery[0]);
+			this.inner.state.rattle = 0.4;
+			this.place.playAt('door_thump', x, z, 1);
+		}
+	}
+
+	/** The player lets somebody out or shuts somebody in: the door goes with it */
+	public openInner(): void {
+		if (this.inner.place && !this.inner.state.isOpen) {
+			this.setDoor('inner', true);
+		}
+	}
+}

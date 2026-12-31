@@ -2,7 +2,7 @@
 // neighbours say and at the shops. PeopleSystem has one only with `?story=survival`; the rules are in lib/game/story.
 import '../../../../../partmoor/caption.js';
 import Menu from "../../../menu/menuState";
-import type {Goods} from "../../../../lib/game/foraging";
+import {Goods, ShopNames} from "../../../../lib/game/foraging";
 import type {Health} from "../../../../lib/game/health";
 import {isDead, Survivor} from "../../../../lib/game/hunger";
 import {dayToTime, storyClock, timeToDay} from "../../../../lib/game/story/clock";
@@ -10,13 +10,16 @@ import {advanceStory, createStory, getDay, getEvents, Story} from "../../../../l
 import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
 import {getSurvival} from "../../../../lib/game/story/survival";
-import {getLine, getLineTalk, getWords, Mood, moodOf} from "../../../../lib/game/story/words";
+import {createKnocks} from "../../../../lib/game/story/knocks";
+import {fillAll, getLine, getLineTalk, getWords, Mood, moodOf, Words} from "../../../../lib/game/story/words";
 import type {Game} from "../../../../lib/game/save";
+import type {Stash} from "../../../../lib/game/stash";
 import {gameSupplies, getInitialSupplies, getSupplies, shopSite} from "../../../../lib/game/supplies";
-import {getPlaces, Place} from "../../../../lib/game/survival";
+import {distanceAndBearing, getPlaces, Place} from "../../../../lib/game/survival";
 import type {Owned} from "../../../systems/RideSystem";
 import CounterCard, {CardView} from "./CounterCard";
 import getVideo from "./getVideo";
+import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
 import ShopCrowd, {ShopCrowdPlace} from "./ShopCrowd";
@@ -37,7 +40,20 @@ export interface Here {
 	survivor: Survivor;
 	health: Health;
 	driven: Owned | null;
+	/** Height of the feet; null when not on foot */
+	feet: number | null;
+	/** 1 is whole (#543) */
+	hp: number;
+	stash: Stash;
+	/** Those in the house have missed a meal */
+	isHungry: boolean;
+	useHome(): void;
 }
+
+/** What the parts of the story ask of the town; who is what and where a shop is, is answered here */
+export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'>;
+
+const Bearings = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
@@ -54,24 +70,43 @@ export default class SurvivalGame {
 	private readonly card = new CounterCard();
 	private readonly shopCrowd: ShopCrowd;
 	private readonly keepPlaces = createPlaceKeeper();
+	/** The house, who comes there and who lives there (W4) */
+	public readonly home: HomeLife;
+	/** With what the neighbours wrote about those who came: Phone reads it anew each time */
+	private readonly phoneWords: Words;
+	private at: {lat: number; lon: number} = null;
 	private bought: Bought;
 	/** How often each neighbour has been met, and how much was heard at the shops */
 	private readonly met: Map<string, number> = new Map();
 	private heard: number = 0;
 	private step: number = -1;
+	/** The day asked for has not been reached yet (?debug) */
+	private toJump: boolean = false;
 	/** What goes on where the player lives */
 	private events: string[] = [];
 
-	public constructor(place: ShopCrowdPlace & StationPlace, saved?: Game['survival'], seed: number = Math.floor(Math.random() * 2 ** 31)) {
+	public constructor(place: SurvivalPlace, saved?: Game['survival'], seed: number = Math.floor(Math.random() * 2 ** 31)) {
 		const {outbreak} = this.scenario;
 		this.progress = saved?.progress ?? createStory(this.scenario, seed);
 		this.bought = saved?.bought ?? createBought();
 		this.read.push(...saved?.read ?? []);
+		this.phoneWords = {...this.words, posts: [...this.words.posts]};
 		this.phone = new Phone({
-			words: this.words, read: this.read,
+			words: this.phoneWords, read: this.read,
 			stamp: (day): string => storyClock(this.scenario, dayToTime(this.scenario, day)),
 			getVideo
 		});
+		this.home = new HomeLife(this.scenario, this.words, this.area, {
+			...place,
+			findShop: (): string | null => this.findShop(),
+			getSeed: (): number => this.progress.seed,
+			say: (text, who): void => {
+				this.caption.say(text, who ? {who} : {});
+			},
+			report: (text): void => {
+				this.caption.say(text, {wait: true});
+			}
+		}, saved?.knocks ?? createKnocks());
 		this.shopCrowd = new ShopCrowd(place);
 		this.station = new Station(place, outbreak.fuel, this.words.fuel, saved?.tank ?? outbreak.fuel.start);
 		gameSupplies.sold = createSold(outbreak, () => this.progress.areas[this.area].shelves);
@@ -102,9 +137,14 @@ export default class SurvivalGame {
 	}
 
 	/** Every frame one is there */
-	public update(time: number, isOnFoot: boolean): void {
+	public update(time: number, isOnFoot: boolean, {x, z, scale, survivor, stash}: Pick<Here, 'x' | 'z' | 'scale' | 'survivor' | 'stash'>): void {
 		advanceStory(this.scenario, this.progress, timeToDay(this.scenario, time));
 		this.phone.show(isOnFoot);
+
+		if (this.toJump) {
+			this.toJump = false;
+			this.home.jump(this.progress);
+		}
 
 		if (!isOnFoot) {
 			this.leaveShops();
@@ -113,8 +153,17 @@ export default class SurvivalGame {
 		if (this.step !== this.progress.step) {
 			this.step = this.progress.step;
 			this.events = getEvents(this.scenario, this.progress, this.area).map(({id}) => id);
-			this.phone.update(this.progress.areas[this.area].begun);
+			this.home.pass(this.progress, x, z, scale, survivor, stash);
+			this.ring();
 		}
+	}
+
+	/** What has begun, and what the neighbours have written about those who came to the door */
+	private ring(): void {
+		const {posts, days} = this.home.getPosts();
+
+		this.phoneWords.posts = [...this.words.posts, ...posts];
+		this.phone.update({...this.progress.areas[this.area].begun, ...days});
 	}
 
 	/** Every frame one walks or drives: the shops, those before them, and the filling station (W3) */
@@ -125,10 +174,39 @@ export default class SurvivalGame {
 		this.keepPlaces(lat, lon, seconds);
 		this.shopCrowd.update(x, z, scale, seconds, id => this.getWish(id));
 		this.station.update(x, z, scale, seconds, now, driven);
-		this.card.show(isDead(survivor) ? null : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven));
+		this.at = {lat, lon};
+		this.home.update(here, this.progress);
+		this.card.show(isDead(survivor) ? null : this.describeHere(here, now));
 
-		const tank = driven && this.station.getTank(driven);
-		this.card.showTank(tank, this.words.fuel.tank, tank === 0 ? this.words.fuel.dry : '');
+		const {full, stash} = this.words.knock.home;
+
+		if (driven) {
+			const tank = this.station.getTank(driven);
+			this.card.showTank(tank, this.words.fuel.tank, tank === 0 ? this.words.fuel.dry : '');
+		} else {
+			// on foot one's own tank: in this story one does get hungry (W4)
+			const {meals, water, medicine} = here.stash;
+			this.card.showTank(isDead(survivor) ? null : survivor.food, full, this.home.isInside(x, z) ?
+				fillAll(stash, {meals: Math.floor(meals), water, medicine}) : '', true);
+		}
+	}
+
+	private describeHere(here: Here, now: StationNow): CardView | null {
+		const {x, z, scale, driven} = here;
+		const home = driven ? null : this.home.describe(here, this.progress, id => this.moodOf(id));
+
+		// at the door of a shop one can buy what there is against hunger
+		return home && !this.home.isMinor ? home : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven) || home;
+	}
+
+	/** 「南邊 80 公尺的超市」: the nearest one known that still has something */
+	private findShop(): string | null {
+		const {lat, lon} = this.at ?? this.scenario.outbreak.home;
+		const [found] = getPlaces().filter(place => ShopNames[place.shop] && SurvivalGame.isSelling(place))
+			.map(place => ({place, ...distanceAndBearing(lat, lon, place.lat, place.lon)}))
+			.sort((a, b) => a.distance - b.distance);
+
+		return found ? `${Bearings[Math.round(found.bearing / 45) % 8]}邊 ${Math.round(found.distance / 10) * 10} 公尺的${ShopNames[found.place.shop]}` : null;
 	}
 
 	private getStationNow(): StationNow {
@@ -200,6 +278,17 @@ export default class SurvivalGame {
 		return true;
 	}
 
+	/** One of those who live in the house, when one stands before them. True when something was said */
+	public talkAtHome(x: number, z: number, scale: number, isHungry: boolean): boolean {
+		const talk = this.home.talk(x, z, scale, this.progress, isHungry);
+
+		if (talk) {
+			this.caption.say(talk.text, {who: talk.who});
+		}
+
+		return talk !== null;
+	}
+
 	private leaveShops(): void {
 		this.card.show(null);
 		this.card.showTank(null, '', '');
@@ -218,6 +307,7 @@ export default class SurvivalGame {
 	public jump(): void {
 		this.progress = createStory(this.scenario, this.progress.seed);
 		this.bought = createBought();
+		this.toJump = true;
 		this.step = -1;
 		this.phone.restart();
 		this.leaveShops();
@@ -241,10 +331,10 @@ export default class SurvivalGame {
 		const time = this.met.get(id) ?? 0;
 
 		this.met.set(id, time + 1);
-		this.caption.say(getLine(this.words, id, this.moodOf(id), time), {who: name});
+		this.caption.say(this.home.getColdLine(id, this.progress, time) ?? getLine(this.words, id, this.moodOf(id), time), {who: name});
 	}
 
 	public write(driven: Owned | null): Game['survival'] {
-		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven)};
+		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks};
 	}
 }

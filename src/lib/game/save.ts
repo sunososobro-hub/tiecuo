@@ -12,6 +12,7 @@ import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 import {Tuning} from "./tuning";
 import type {Body} from "./grapple";
 import {readStory, Story} from "./story/progress";
+import {Knocks, readKnocks} from "./story/knocks";
 import {Bought, readBought} from "./story/shopping";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
@@ -65,8 +66,8 @@ export interface Game {
 	familyOwed?: number;
 	/** Seconds into the story */
 	story: number;
-	/** Only in the survival story (#1148): how far it has come, what has been read on the phone, what was bought today, and the tank */
-	survival?: {progress: Story; read: string[]; bought?: Bought; tank?: number};
+	/** Only in the survival story (#1148): how far it has come, what has been read on the phone, what was bought today, the tank, and who came to the door */
+	survival?: {progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -181,6 +182,7 @@ export function readGame(text: string | null): Game | null {
 			progress: readStory(raw.survival.progress),
 			read: Array.isArray(raw.survival.read) ? raw.survival.read.filter((key: unknown) => typeof key === 'string') : [],
 			...(raw.survival.bought ? {bought: readBought(raw.survival.bought)} : {}),
+			...(raw.survival.knocks ? {knocks: readKnocks(raw.survival.knocks)} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {})
 		}} : {}),
 		story,

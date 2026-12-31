@@ -124,6 +124,12 @@ export interface Ride {
 	isStalled?: boolean;
 	/** Why it is stalled, when that is not water (#1148) */
 	stall?: string;
+	/** Goes its own way in the place of partmoor's `drive`: a train on its rails (#1163). It changes `state` */
+	move?: (input: DriveInput, seconds: number) => void;
+	/** With `move`: the height of what it stands on, in the place of the ground */
+	height?: () => number;
+	/** The floor one gets out onto at (x, z), or null for the ground: a platform */
+	exitFloor?: (x: number, z: number) => number | null;
 }
 
 // The camera comes back behind the vehicle this long after it was last turned, and this fast
@@ -465,7 +471,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Stands at (x, z) beside the vehicle, which stops where it is */
 	public getOut(x: number, z: number): void {
 		const {state} = this.ride;
-		const deck = this.collision.getDeckHeight(x, z, this.rideHeight);
+		const deck = this.ride.exitFloor ? this.ride.exitFloor(x, z) : this.collision.getDeckHeight(x, z, this.rideHeight);
 		this.endRide();
 		this.boom.set(0, 0, 0);
 		this.eyeHeight = StandingEyeHeight;
@@ -606,7 +612,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			return null;
 		}
 
-		this.rideHeight = this.collision.followDeck(state, state.x, state.z, land);
+		this.rideHeight = this.ride.height?.() ?? this.collision.followDeck(state, state.x, state.z, land);
 
 		return this.rideHeight;
 	}
@@ -632,10 +638,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		this.removeBoom();
 		const under = this.getRideHeight(state) ?? 0;
-		const hit = stepDrive(
-			state, input, getLaunchSpec(spec, state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
-			{ground: (x, z) => this.collision.getWheelHeight(x, z, this.rideHeight, this.getGroundHeight(x, z) ?? under)}
-		);
+		let hit = 0;
+
+		if (this.ride.move) {
+			this.ride.move(input, deltaTime);
+		} else {
+			hit = stepDrive(
+				state, input, getLaunchSpec(spec, state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
+				{ground: (x, z) => this.collision.getWheelHeight(x, z, this.rideHeight, this.getGroundHeight(x, z) ?? under)}
+			);
+		}
 		const {rideCamera, framing} = this;
 		const chase = stepFraming(framing, state, spec, deltaTime);
 

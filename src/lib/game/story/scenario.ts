@@ -3,6 +3,7 @@
 // 自己寫 劇本設定：partmoor 沒有劇情階段的零件；看得出別款也能用再抽過去
 
 import type {Goods} from "../foraging";
+import {findKnockMistakes, KnockNumbers} from "./knocks";
 
 /** [least, most] */
 type Range = [number, number];
@@ -59,7 +60,8 @@ export interface StoryEvent {
 
 export interface Outbreak {
 	start: Spot;
-	home: Spot;
+	/** The player's house: the middle of its front, the way that looks (degrees from north, clockwise), and which house it is */
+	home: Spot & {facing: number; lot: number};
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
 	/** Hours */
@@ -78,6 +80,8 @@ export interface Outbreak {
 	queue: {people: number; phonePeople: number; cars: number; phoneCars: number};
 	/** Share of the tank at the beginning, how far a full one goes, seconds to fill it, and to wait while others queue */
 	fuel: {start: number; tankKm: number; fillSeconds: number; waitSeconds: number};
+	/** Those who come to the player's door (W4) */
+	knock: KnockNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -104,7 +108,7 @@ const Spots = {lat: [21, 27] as Range, lon: [118, 123] as Range};
 
 const OutbreakRanges: Record<string, Record<string, Range>> = {
 	start: Spots,
-	home: Spots,
+	home: {...Spots, facing: [0, 360], lot: [1, 1e6]},
 	time: {lightSeconds: [60, 7200], darkSeconds: [30, 7200]},
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
 	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share, runKmh: [0, 40], runHours: [0, 24]},
@@ -117,7 +121,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -216,6 +220,8 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 			found.push(`outbreak.ration.${kind}：要是整數`);
 		}
 	}
+
+	found.push(...findKnockMistakes(outbreak?.knock));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

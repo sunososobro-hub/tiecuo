@@ -5,6 +5,7 @@ import {unpackRoads} from "~/lib/game/traffic";
 import MathUtils from "~/lib/math/MathUtils";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import {TerrainCells, TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
+import {getSurvival} from "~/lib/game/story/survival";
 import {getGameParams} from "./gameHooks";
 
 test('the game draws the land on the grid the map is cut for', () => {
@@ -28,6 +29,17 @@ describe('what the game hangs on the map', () => {
 	test('nobody lives in a school; what the map says nothing about may be a home', () => {
 		expect(flagBuilding('school')).toBe(true);
 		expect(flagBuilding(undefined)).toBe(false);
+	});
+
+	test('the house of the survival story is built only for that story, in its own tile (#1148)', () => {
+		const {home} = getSurvival().outbreak;
+		const {x, y} = MathUtils.degrees2tile(home.lat, home.lon, 16);
+		const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
+		const {getLots} = getGameParams(true, false, home).hooks;
+
+		expect(getLots(tileX, tileY)).toHaveLength(1);
+		expect(getLots(tileX - 1, tileY)).toEqual([]);
+		expect(getGameParams(true).hooks.getLots).toBeUndefined();
 	});
 
 	test('landmarks take their site only with a key, and only in the new engine', () => {

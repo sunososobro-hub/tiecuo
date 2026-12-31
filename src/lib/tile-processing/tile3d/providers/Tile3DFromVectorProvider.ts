@@ -195,6 +195,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
 		}
 
+		if (isTaiwan) {
+			mappedLots = mappedLots.concat(hooks.getLots?.(x, y) ?? []);
+		}
+
 		if (isForestDense) {
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}

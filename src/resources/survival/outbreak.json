@@ -1,6 +1,6 @@
 {
 	"start": {"name": "桃園機場", "lat": 25.08, "lon": 121.23},
-	"home": {"name": "苗栗竹南", "lat": 24.68858, "lon": 120.87931},
+	"home": {"name": "苗栗竹南", "lat": 24.68841, "lon": 120.880045, "facing": 270, "lot": 3},
 	"time": {"lightSeconds": 480, "darkSeconds": 240},
 	"people": 23197511,
 	"incubation": {"least": 3, "mean": 6, "most": 12},
@@ -16,6 +16,24 @@
 	"ration": {"water": 2, "food": 2, "medicine": 1},
 	"queue": {"people": 8, "phonePeople": 5, "cars": 7, "phoneCars": 5},
 	"fuel": {"start": 0.5, "tankKm": 12, "fillSeconds": 3, "waitSeconds": 15},
+	"knock": {
+		"spread": 0.6,
+		"waitHours": 2.5,
+		"kinds": {"bitten": 0.4, "cut": 0.2, "cold": 0.2, "fine": 0.2},
+		"signs": {
+			"cough": {"bitten": 0.45, "cut": 0.1, "cold": 0.8, "fine": 0.15},
+			"sweat": {"bitten": 0.65, "cut": 0.35, "cold": 0.5, "fine": 0.25},
+			"hideArm": {"bitten": 0.7, "cut": 0.5, "cold": 0.2, "fine": 0.2},
+			"slip": {"bitten": 0.6, "cut": 0.35, "cold": 0.3, "fine": 0.15}
+		},
+		"patienceHours": 8,
+		"restHours": {"bitten": 6, "cut": 24, "cold": 24, "fine": 6},
+		"fetchShare": 0.6,
+		"fetch": 2,
+		"fateHours": 8,
+		"fateBitten": 0.5,
+		"coldShare": 0.3
+	},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},
 	"areas": {

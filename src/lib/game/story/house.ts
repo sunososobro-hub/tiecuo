@@ -1,0 +1,61 @@
+// The player's house in the survival story (#1148, W4): one more lot for the houses made of parts, on open ground, given by
+// `home` of outbreak.json. Its rooms, shutter and stairs are those every such house has. Only where it is, no drawing
+import MathUtils from "~/lib/math/MathUtils";
+import {ArcadeDepth, HouseDepth, HouseDoorway} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import type {OwnLot} from "~/lib/tile-processing/tile3d/hooks";
+import type {Outbreak} from "./scenario";
+
+const Zoom = 16;
+/** 估：a new game begins so far before the front, metres: on the ground of the house, off the road */
+const DoorstepOut = 2.4;
+/** The middle of the small door along the front, metres to the right as seen from the street */
+export const DoorAlong = (HouseDoorway.left + HouseDoorway.right) / 2;
+
+type Home = Outbreak['home'];
+
+export interface HouseFrame {
+	/** The middle of the front, Mercator metres north and east */
+	x: number;
+	z: number;
+	/** The way it looks, one long */
+	fx: number;
+	fz: number;
+	/** Map units per metre */
+	scale: number;
+}
+
+export function getHouseFrame({lat, lon, facing}: Home): HouseFrame {
+	const {x, y} = MathUtils.degrees2meters(lat, lon);
+	const turn = MathUtils.toRad(facing);
+
+	return {x, z: y, fx: Math.cos(turn), fz: Math.sin(turn), scale: MathUtils.getMercatorScaleFactor(lat)};
+}
+
+/** @param out metres before the front, less than 0 inside. @param right as seen from the street */
+export const placeAtHouse = ({x, z, fx, fz, scale}: HouseFrame, out: number, right: number = 0): {x: number; z: number} => (
+	// as `placeIn` of interiors/partHouse.ts, with sin and cos of its turn for fx and fz
+	{x: x + (fz * right + fx * out) * scale, z: z + (-fx * right + fz * out) * scale}
+);
+
+/** The middle of the ground floor: what is `HomeRange` (stash.ts) from here is the house */
+export const getHouseMiddle = (frame: HouseFrame): {x: number; z: number} => placeAtHouse(frame, -(ArcadeDepth + HouseDepth) / 2 + 1);
+
+/** Where a new game begins: in front of the door, looking at the house */
+export function getDoorstep(home: Home): {lat: number; lon: number; yaw: number} {
+	const frame = getHouseFrame(home);
+	const {x, z} = placeAtHouse(frame, DoorstepOut, DoorAlong);
+
+	return {...MathUtils.meters2degrees(x, z), yaw: MathUtils.toDeg(Math.atan2(-frame.fz, -frame.fx))};
+}
+
+/** The house as a lot of the tile it stands in; none in all others */
+export function getHomeLots(home: Home, tileX: number, tileY: number): OwnLot[] {
+	const {x, z, fx, fz} = getHouseFrame(home);
+	// the map code measures a whole tile with one scale
+	const scale = MathUtils.getMercatorScaleFactorForTile(tileX, tileY, Zoom);
+	const offset = MathUtils.tile2meters(tileX, tileY + 1, Zoom);
+	const size = 40075016.68 / 2 ** Zoom;
+	const [px, pz] = [x - offset.x, z - offset.y];
+
+	return px >= 0 && pz >= 0 && px < size && pz < size ? [{id: home.lot, x: px / scale, z: pz / scale, fx, fz}] : [];
+}

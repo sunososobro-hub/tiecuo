@@ -86,6 +86,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library')},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
+				// the line of the scenery train (#1163): only asked for when there is a train
+				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},

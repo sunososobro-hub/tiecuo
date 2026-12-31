@@ -1,3 +1,4 @@
+import {getDoorstep} from "../../lib/game/story/house";
 import {SaveKey} from "../../lib/game/save";
 import {getSurvival} from "../../lib/game/story/survival";
 import MathUtils from "../../lib/math/MathUtils";
@@ -35,14 +36,15 @@ const game = (x: number, z: number): string => JSON.stringify({
 	version: 1, survivor: {food: 1, meals: 2, water: 0, money: 0, lived: 0}, stash: {meals: 0}, home: {x, z}, story: 700, savedAt: 1
 });
 
-test('?story=survival goes straight to the street of its home: healthy, no raincoat, everybody alive (#1148)', () => {
+test('?story=survival goes straight to the door of its home: healthy, no raincoat, everybody alive (#1148)', () => {
 	const {menu, waiting, day, start, nobodyAlive} = open('?story=survival');
 
 	expect(menu.open).toBe(false);
 	expect(menu.mode).toBe('zombie');
 	expect(menu.who.gear).toBeUndefined();
-	expect(menu.takeStart().place).toEqual(home);
-	expect(waiting).toEqual({lat: home.lat, lon: home.lon});
+	const doorstep = getDoorstep(home);
+	expect(menu.takeStart().place).toEqual(doorstep);
+	expect(waiting).toEqual({lat: doorstep.lat, lon: doorstep.lon});
 	expect(day).toBe(720);
 	expect(nobodyAlive).toBe(false);
 	expect(start.pistol + start.billhook).toBe(0);

@@ -11,12 +11,16 @@ export interface CardButton {
 	level?: string;
 	/** Null: it is only there to be read */
 	run: (() => void) | null;
+	/** The key is one of the dock (ActionDock.ts), which hears it by itself */
+	isDocked?: boolean;
 }
 
 export interface CardView {
 	title: string;
 	aside: string;
 	note: string;
+	/** To be read before one chooses: above the buttons (W4) */
+	lead?: string;
 	buttons: CardButton[];
 }
 
@@ -29,9 +33,12 @@ export default class CounterCard {
 	private readonly title = document.createElement('b');
 	private readonly aside = document.createElement('span');
 	private readonly shelves = document.createElement('div');
+	private readonly lead = document.createElement('p');
 	private readonly note = document.createElement('p');
 	private readonly tank = document.createElement('div');
-	private readonly buttons: Map<string, {element: HTMLButtonElement; title: Text; note: HTMLElement; run: (() => void) | null}> = new Map();
+	/** The words the card had when it was last measured */
+	private measured: string = '';
+	private readonly buttons: Map<string, {element: HTMLButtonElement; title: Text; note: HTMLElement; run: (() => void) | null; isDocked: boolean}> = new Map();
 
 	public constructor() {
 		const head = document.createElement('header');
@@ -40,7 +47,7 @@ export default class CounterCard {
 		this.card.dataset.survival = 'counter';
 		this.shelves.className = styles.shelves;
 		head.append(this.title, this.aside);
-		this.card.append(head, this.shelves, this.note);
+		this.card.append(head, this.lead, this.shelves, this.note);
 		this.tank.className = styles.tank;
 		this.tank.dataset.survival = 'tank';
 		this.tank.append(document.createElement('span'), document.createElement('i'), document.createElement('span'));
@@ -50,7 +57,11 @@ export default class CounterCard {
 
 		window.addEventListener('keydown', e => {
 			if (!this.card.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement)) {
-				this.buttons.get(e.code.replace(/^Key/, ''))?.run?.();
+				const button = this.buttons.get(e.code.replace(/^Key/, ''));
+
+				if (button && !button.element.hidden && !button.isDocked) {
+					button.run?.();
+				}
 			}
 		});
 	}
@@ -74,7 +85,7 @@ export default class CounterCard {
 		hint.textContent = key;
 		name.append(title, hint);
 		element.append(name, note);
-		this.buttons.set(key, {element, title, note, run: null});
+		this.buttons.set(key, {element, title, note, run: null, isDocked: false});
 
 		const run = (): void => this.buttons.get(key).run?.();
 		// not `click`: phones send none for a second finger while the first one holds the stick
@@ -110,15 +121,17 @@ export default class CounterCard {
 
 		CounterCard.write(this.title, view.title);
 		CounterCard.write(this.aside, view.aside);
+		CounterCard.write(this.lead, view.lead ?? '');
 		CounterCard.write(this.note, view.note);
 
-		for (const {key, title, note, level = '', run} of view.buttons) {
+		for (const {key, title, note, level = '', run, isDocked = false} of view.buttons) {
 			if (!this.buttons.has(key)) {
 				this.create(key);
 			}
 
 			const button = this.buttons.get(key);
 			button.run = run;
+			button.isDocked = isDocked;
 			button.element.disabled = run === null;
 			CounterCard.write(button.title, title);
 			CounterCard.write(button.note, note);
@@ -129,11 +142,24 @@ export default class CounterCard {
 
 			(button.element.querySelector('kbd') as HTMLElement).hidden = run === null;
 		}
+
+		this.makeRoom();
 	}
 
-	/** @param share of the tank; null on foot */
-	public showTank(share: number | null, label: string, note: string): void {
+	/** What is said and what E does stand above the card, however high it is */
+	private makeRoom(): void {
+		const text = this.card.textContent;
+
+		if (text !== this.measured) {
+			this.measured = text;
+			document.body.style.setProperty('--counter', `${this.card.offsetHeight}px`);
+		}
+	}
+
+	/** @param share of the tank, on foot of one's own (W4); null for none. @param isOnFoot then it is under the clock */
+	public showTank(share: number | null, label: string, note: string, isOnFoot: boolean = false): void {
 		this.tank.hidden = share === null;
+		this.tank.dataset.foot = String(isOnFoot);
 
 		if (share === null) {
 			return;

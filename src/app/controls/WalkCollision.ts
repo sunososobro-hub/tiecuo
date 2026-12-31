@@ -3,7 +3,7 @@ import {
 	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
-	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
+	createDoor, createDoorState, createInnerDoor, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
 } from "~/app/world/interiors/doors";
 import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
 import {furnishInSteps} from "~/app/world/interiors/furnish";
@@ -419,6 +419,15 @@ export interface Room {
 	isFloor: (px: number, pz: number, withStairs?: boolean) => boolean;
 }
 
+/** A door asked for between two rooms: the middle of the front of its house, map units. `place` is where it hangs, once it does */
+export interface InnerDoor {
+	x: number;
+	z: number;
+	state: DoorState;
+	/** The middle of the doorway and the way into the back room, one long */
+	place?: {x: number; z: number; inX: number; inZ: number};
+}
+
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, CollisionGrid> = new WeakMap();
@@ -441,6 +450,9 @@ export default class WalkCollision {
 	/** What was done to a door outlives its tile. By the id of the house */
 	private readonly doorStates: Map<number, DoorState> = new Map();
 	private readonly shutterStates: Map<number, ShutterState> = new Map();
+
+	/** Townhouses whose first inside wall downstairs gets a door that shuts (#1148) */
+	private readonly innerDoors: InnerDoor[] = [];
 
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
@@ -753,7 +765,7 @@ export default class WalkCollision {
 	 */
 	public rebuild(tile: CollisionTile, change: () => void): void {
 		const opened = this.opened.get(tile) ?? new Map<OpenedBuilding, number | string>();
-		const mapDoors = (this.doors.get(tile) ?? []).filter(({kind}) => kind === 'map');
+		const mapDoors = (this.doors.get(tile) ?? []).filter(({kind, isInner}) => kind === 'map' || isInner);
 
 		if (this.opening?.tile === tile) {
 			this.opening = null;
@@ -784,7 +796,7 @@ export default class WalkCollision {
 		if (mapDoors.length > 0) {
 			const left = new Set(Array.from(opened.keys(), ({door}) => `${door.x}:${door.z}`));
 
-			this.getDoors(tile).push(...mapDoors.filter(({x, z}) => left.has(`${x}:${z}`)));
+			this.getDoors(tile).push(...mapDoors.filter(({x, z, isInner}) => isInner || left.has(`${x}:${z}`)));
 		}
 
 		// what could not be opened before may have room for a door now
@@ -1024,6 +1036,40 @@ export default class WalkCollision {
 		addInteriorLater(grid, room);
 		tile.interiors.push(room);
 		this.noteOpened(tile, room, key);
+		this.hangInnerDoor(tile, room, grid);
+	}
+
+	/** Asks for one, also in a house that has been opened before */
+	public addInnerDoor(wanted: InnerDoor): void {
+		if (this.innerDoors.includes(wanted)) {
+			return;
+		}
+
+		this.innerDoors.push(wanted);
+
+		for (const tile of this.getTiles()) {
+			for (const room of tile.interiors ?? []) {
+				this.hangInnerDoor(tile, room, this.getGrid(tile), wanted);
+			}
+		}
+	}
+
+	private hangInnerDoor(tile: CollisionTile, room: OpenedBuilding, grid: CollisionGrid, only: InnerDoor = null): void {
+		const {frame, storeys, unit} = room.house ?? {};
+		const wanted = frame && (only ? [only] : this.innerDoors).find(one => (
+			Math.hypot(one.x - frame.x - tile.position.x, one.z - frame.z - tile.position.z) < 2 * unit
+		));
+		const wall = storeys?.[0].partitions[0];
+
+		if (wanted && wall && grid) {
+			const door = createInnerDoor(wall, room.door, room.floorHeight, unit, wanted.state);
+
+			this.getDoors(tile).push(door);
+			addDoor(grid, door);
+
+			const width = Math.hypot(door.inX, door.inZ);
+			wanted.place = {x: door.x + tile.position.x, z: door.z + tile.position.z, inX: door.inX / width, inZ: door.inZ / width};
+		}
 	}
 
 	/** The floor or the steps of an opened building or the pavement of a shop under the feet, or null outside */

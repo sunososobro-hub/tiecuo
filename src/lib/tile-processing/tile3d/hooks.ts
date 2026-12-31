@@ -11,6 +11,16 @@ export interface TileRoad {
 	isBridge?: boolean;
 }
 
+/** Where the game has a house of its own made of parts. Meters in the tile, x north and z east, and the way its front looks */
+export interface OwnLot {
+	/** The same number always gives the same one of the game's houses */
+	id: number;
+	x: number;
+	z: number;
+	fx: number;
+	fz: number;
+}
+
 /**
  * What a game hangs on the map code (#1044). The map asks and hands the answers on, it does not know what they are for.
  * They run where the tiles are made, in a worker: no page and no state of the game. Without them it is just the map
@@ -25,4 +35,6 @@ export interface TileHooks {
 	 * around still counts them as buildings. `x` north and `z` east, in Mercator meters of the world
 	 */
 	isTaken?: (x: number, z: number) => boolean;
+	/** Houses of the game's own on ground where the map has nothing (#1148) */
+	getLots?: (tileX: number, tileY: number) => OwnLot[];
 }

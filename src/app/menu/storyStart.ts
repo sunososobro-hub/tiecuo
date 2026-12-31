@@ -1,6 +1,7 @@
-// Where the survival story begins (#1148): at the home of outbreak.json for somebody new, else where one left it
+// Where the survival story begins (#1148): at the door of the home of outbreak.json for somebody new, else where one left it
 import MathUtils from "../../lib/math/MathUtils";
 import {readGame, SaveKey} from "../../lib/game/save";
+import {getDoorstep} from "../../lib/game/story/house";
 import {getSurvival} from "../../lib/game/story/survival";
 import {defaultPlayer} from "../../lib/game/who";
 import {getGameStorage} from "../debug";
@@ -19,7 +20,7 @@ function getKept(): {lat: number; lon: number} | null {
 }
 
 export function getStoryWaiting(): {lat: number; lon: number} {
-	const {lat, lon} = getSurvival().outbreak.home;
+	const {lat, lon} = getDoorstep(getSurvival().outbreak.home);
 
 	return getKept() ?? {lat, lon};
 }
@@ -32,5 +33,5 @@ export function createStoryStart(): Start {
 	// the clothes of every day: no helmet and no raincoat
 	const {gear, ...who} = defaultPlayer();
 
-	return {who, place: getSurvival().outbreak.home};
+	return {who, place: getDoorstep(getSurvival().outbreak.home)};
 }

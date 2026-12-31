@@ -43,15 +43,15 @@ test('the words have no mistake, and one put in is found', () => {
 	expect(broken(copy => copy.fuel.gone = '')).toHaveLength(1);
 });
 
-test.each(['W2', 'W3'])('each of the seven events of %s has something to read, and the phone tells of it when it begins', part => {
+test.each([['W2', 7], ['W3', 7], ['W4', 2]])('each of the events of %s has something to read, and the phone tells of it when it begins', (part, count) => {
 	const events = scenario.events.filter(({by}) => by === part).map(({id}) => id);
-	expect(events).toHaveLength(7);
+	expect(events).toHaveLength(count as number);
 
 	for (const event of events) {
 		expect([event, words.posts.some(post => post.event === event)]).toEqual([event, true]);
 	}
 
-	const told = new Set(getNotices(words, begunAt(3.5)).map(({post}) => post));
+	const told = new Set(getNotices(words, begunAt(4)).map(({post}) => post));
 	words.posts.filter(post => post.event).forEach(({id}) => expect(told).toContain(id));
 	// each notice at its own time, also those of new words under an older post
 	expect(getNotices(words, begunAt(2.5)).map(({key}) => key)).toEqual(expect.arrayContaining(['stockUp', 'ration', 'sale panicBuying']));

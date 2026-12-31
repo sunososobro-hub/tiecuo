@@ -9,6 +9,8 @@ import {
 	BridgeSegment, buildDecksInSteps, DeckIndex, getEdge, getParapetSpans, getPlacesBeyond, getWalk, KerbHeight, PieceFlags
 } from "~/lib/tile-processing/tile3d/bridges";
 import {getRailSpan} from "~/lib/tile-processing/tile3d/footbridges";
+import getHungDecks from "~/lib/tile-processing/tile3d/suspension";
+import hangDeck, {HungModels, HungShape, loadHungModels} from "~/app/three/suspension";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import type Tile from "~/app/objects/Tile";
 import {unpackRoads} from "~/lib/game/traffic";
@@ -45,6 +47,10 @@ const PostHalf = 0.15;
 const LowDeck = 3;
 /** Decks lie a little above the ground where the ramp begins, so that neither shows through the other */
 const Lift = 0.06;
+/** Meters: the end of a hanging bridge this near to the ground is a bank */
+const BankHeight = 0.3;
+/** Seconds before models that did not come are asked for again */
+const RetryAfter = 30;
 
 /** `size`: meters one picture covers */
 interface Shape {positions: number[]; uvs: number[]; size: number}
@@ -54,7 +60,9 @@ const Looks = {
 	walk: {picture: 'pavementDiffuse', color: 0xffffff, size: 3},
 	stone: {picture: 'concreteDiffuse', color: 0xdddddd, size: 6},
 	wood: {picture: 'woodRoadDiffuse', color: 0xb9b2a8, size: 2.4},
-	rail: {picture: 'metalFenceDiffuse', color: 0xffffff, size: 1.8}
+	rail: {picture: 'metalFenceDiffuse', color: 0xffffff, size: 1.8},
+	/** Towers and cables, which bring their own colors */
+	hung: {picture: 'concreteDiffuse', color: 0xffffff, size: 1}
 };
 type Look = keyof typeof Looks;
 const LookNames = Object.keys(Looks) as Look[];
@@ -76,7 +84,9 @@ function createMaterial(look: Look, images: Map<string, HTMLImageElement>): any 
 	map.anisotropy = 4;
 	map.needsUpdate = true;
 
-	return new THREE.MeshStandardNodeMaterial({map, color, roughness: 0.95, side: THREE.DoubleSide, alphaTest: look === 'rail' ? 0.4 : 0});
+	return new THREE.MeshStandardNodeMaterial({
+		map, color, roughness: 0.95, side: THREE.DoubleSide, alphaTest: look === 'rail' ? 0.4 : 0, vertexColors: look === 'hung'
+	});
 }
 
 /** The streets on the ground, to be asked whether one is at a place */
@@ -108,6 +118,9 @@ export default function createBridges(context: ThreeContext): ThreePart {
 	let isListening = false;
 	/** A city has too many decks for one frame */
 	let isBusy = false;
+	/** Only asked for where a bridge hangs */
+	let hungModels: HungModels = null;
+	let isAsking = false;
 
 	context.world.add(group);
 
@@ -127,8 +140,28 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		}, true);
 	}
 
+	const askForHungModels = (): void => {
+		if (isAsking) {
+			return;
+		}
+
+		isAsking = true;
+		loadHungModels().then(models => {
+			hungModels = models;
+			signature = shape = '';
+		}).catch(e => {
+			console.error('Could not load the towers of a bridge', e);
+			setTimeout(() => {
+				isAsking = false;
+				signature = shape = '';
+			}, RetryAfter * 1000);
+		});
+	};
+
 	/** @param camera beyond `Within` from there only the decks are made */
-	const build = function *(segments: BridgeSegment[], scale: number, camera: {x: number; z: number}, streets: DeckIndex): Generator<void> {
+	const build = function *(
+		segments: BridgeSegment[], scale: number, camera: {x: number; z: number}, streets: DeckIndex, getGround: (x: number, z: number) => number | null
+	): Generator<void> {
 		const collision = systemManager.getSystem(ControlsSystem).collision;
 		const decks = new DeckIndex(segments, scale);
 		const origin = {x: segments[0]?.ax ?? 0, z: segments[0]?.az ?? 0};
@@ -257,6 +290,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			const spacing = (isLow ? postEvery : pierEvery) * scale;
 
 			if (isDetailed && Math.floor(run / spacing) !== Math.floor((run + length) / spacing) && top - ground > 0.2 * scale && (isLow || !isWet) &&
+				!(flags & PieceFlags.Hung && hungModels) &&
 				!decks.getHeights(middleX, middleZ, segment).some(h => h < top - scale)) {
 				addPier(middleX, middleZ, ground, top, PostHalf * (isLow ? 1 : 2));
 			}
@@ -346,7 +380,39 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			}
 		}
 
-		const addMesh = (shape: Shape, material: any, hasShadow: boolean, kinds?: number[]): void => {
+		const hung: HungShape = {positions: shapes.hung.positions, uvs: shapes.hung.uvs, colors: []};
+		const near = getHungDecks(segments, BankHeight * scale).filter(({points}) => {
+			const [px, , pz] = points[points.length >> 1];
+
+			return isNear(px, pz);
+		});
+
+		if (near.length && !hungModels) {
+			askForHungModels();
+		}
+
+		for (const deck of hungModels ? near : []) {
+			const columns = hangDeck(deck, hungModels, hung, scale, getGround);
+
+			// the ground of its banks is still on its way: again when more of it has come
+			shape = columns ? shape : '';
+
+			for (const {x, z, bottom, top, half} of columns ?? []) {
+				const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * half, bottom, z + j * half]);
+
+				ring.forEach((corner, i) => addWall(corner, ring[(i + 1) % 4], top - bottom));
+			}
+
+			yield;
+		}
+
+		// near the origin, as all the others: the numbers of the map are too big for the graphics card
+		for (let i = 0; i < hung.positions.length; i += 3) {
+			hung.positions[i] -= origin.x;
+			hung.positions[i + 2] -= origin.z;
+		}
+
+		const addMesh = (shape: Shape, material: any, hasShadow: boolean, kinds?: number[], colors?: number[]): void => {
 			if (!shape.positions.length) {
 				return;
 			}
@@ -355,6 +421,10 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(shape.positions), 3));
 			geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(shape.uvs), 2));
+
+			if (colors) {
+				geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+			}
 
 			if (kinds) {
 				geometry.setAttribute('road', new THREE.BufferAttribute(new Float32Array(kinds), 1));
@@ -378,7 +448,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				ResourceLoader.request(Looks[look].picture);
 			}
 
-			addMesh(shapes[look], materials.get(look), look !== 'rail' && look !== 'walk');
+			addMesh(shapes[look], materials.get(look), look !== 'rail' && look !== 'walk', undefined, look === 'hung' ? hung.colors : undefined);
 			yield;
 		}
 
@@ -467,7 +537,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 					if (sum !== shape) {
 						shape = sum;
-						yield* build(segments, scale, camera, getStreets(streets));
+						yield* build(segments, scale, camera, getStreets(streets), getGround);
 					}
 				} finally {
 					isBusy = false;

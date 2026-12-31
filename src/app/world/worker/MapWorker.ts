@@ -2,6 +2,7 @@ import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {Outbreak} from "~/lib/game/story/scenario";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
@@ -12,6 +13,10 @@ export interface TileRequestParams {
 	isForestDense: boolean;
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
+	/** The scenery train is asked for: its stations take the place of the map's buildings there (#1163) */
+	hasTrain?: boolean;
+	/** The player's house in the survival story, which the map does not have (#1148) */
+	storyHome?: Outbreak['home'];
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */

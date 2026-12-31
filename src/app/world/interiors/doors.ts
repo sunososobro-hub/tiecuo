@@ -55,6 +55,8 @@ export interface Door {
 	scale: number;
 	/** The roll-up shutter it sits in */
 	shutter?: ShutterState;
+	/** Between two rooms, not the front door of anybody */
+	isInner?: boolean;
 	/** Whose door it is, as the book of households knows the building (Settlement) */
 	houseId?: number;
 }
@@ -95,6 +97,35 @@ export function createDoor(
 		kind, state, isUsable, shutter, x, z, inX, inZ, alongX, alongZ, floorHeight, scale,
 		hingeX: x - alongX / 2 + door.inX * inset,
 		hingeZ: z - alongZ / 2 + door.inZ * inset
+	};
+}
+
+/** An inside wall and its doorway: `Partition` of housePlan.ts, map units */
+export interface InnerDoorway {
+	ax: number;
+	az: number;
+	bx: number;
+	bz: number;
+	from: number;
+	to: number;
+}
+
+/** A door in the doorway of an inside wall (#1148): it opens away from the front door. Those doorways have none by themselves */
+export function createInnerDoor(
+	{ax, az, bx, bz, from, to}: InnerDoorway, front: OpenedBuilding['door'], floorHeight: number, scale: number, state: DoorState
+): Door {
+	const length = Math.hypot(bx - ax, bz - az);
+	const [dx, dz] = [(bx - ax) / length, (bz - az) / length];
+	const middle = (from + to) / 2;
+	const [x, z] = [ax + dx * middle, az + dz * middle];
+	const side = (x - front.x) * -dz + (z - front.z) * dx > 0 ? 1 : -1;
+	const width = to - from;
+	const [inX, inZ] = [-dz * side * width, dx * side * width];
+	const [alongX, alongZ] = [-inZ, inX];
+
+	return {
+		kind: 'part', isInner: true, state, isUsable: true, x, z, inX, inZ, alongX, alongZ, floorHeight, scale,
+		hingeX: x - alongX / 2, hingeZ: z - alongZ / 2
 	};
 }
 

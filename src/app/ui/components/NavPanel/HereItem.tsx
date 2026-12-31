@@ -32,7 +32,7 @@ const HereItem: React.FC<{onStreetView: () => void}> = ({onStreetView}) => {
 					copy(describeViewpoint(view));
 				}}>複製</button>
 			</div>
-			<a data-stat='here-street-view' href={streetViewUrl(view)} target='_blank' rel='noopener noreferrer' onClick={onStreetView}>看真的街景</a>
+			<a data-stat='here-street-view' className={styles['pm-street']} href={streetViewUrl(view)} target='_blank' rel='noopener noreferrer' onClick={onStreetView}>看真的街景</a>
 			<button data-stat='here-link' onClick={(): void => {
 				copy(location.origin + location.pathname + location.search + hereHash(view));
 			}}>複製這裡的連結</button>

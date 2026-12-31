@@ -4,7 +4,6 @@ import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handl
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DProjectedGeometry, {FarGeometry, ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
-import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getRiverTriangles, getShoreTriangles, getTownMap, Point, Shores, WaterLine} from "~/lib/tile-processing/tile3d/shores";
@@ -12,7 +11,6 @@ import {getQuayEdges} from "~/lib/tile-processing/tile3d/quays";
 import WaterFlow from "~/lib/tile-processing/tile3d/flow";
 import roundCorners from "~/lib/tile-processing/tile3d/smoothShore";
 import AABB3D from "~/lib/math/AABB3D";
-import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import {TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
 
@@ -88,9 +86,7 @@ export default class ShoreHandler implements Handler {
 	}
 
 	private getLine({points, halfWidth}: WaterLine, shores: Shores): Tile3DProjectedGeometry {
-		const builder = new Tile3DProjectedGeometryBuilder();
-		builder.setZIndex(ZIndexMap.Waterway);
-		builder.addRing(Tile3DRingType.Outer, points.map(([x, y]) => new Vec2(x, y)));
+		const builder = new Tile3DProjectedGeometryBuilder(points, ZIndexMap.Waterway);
 		builder.addPath({
 			width: halfWidth * 2,
 			uvFollowRoad: false,

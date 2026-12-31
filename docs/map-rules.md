@@ -1,6 +1,6 @@
 # 長房子的規則
 
-下面寫的 `taiwan/…` 程式，道路、人行道、標線、路邊擺設的已經搬到 mapmoor `src/tile3d/taiwan/`，檔名一樣；Tin 這邊沒有的就到那邊改（`mapmoor-release.md`）。
+下面寫的 `taiwan/…` 程式，除了 `houseRecipes`、`shopSigns`、`scooterColors`、`buildingValues` 都已經搬到 mapmoor `src/tile3d/taiwan/`，檔名一樣（零件屋那半是 `HouseHandler.ts`）；顏色在 Tin 的 `taiwan/buildingValues.ts`；Tin 這邊沒有的就到那邊改（`mapmoor-release.md`）。
 
 owner 2026-12-25：先照規則把台灣地圖建起來，再加殭屍。
 
@@ -19,10 +19,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 長相 | 12 種，磁磚色、鐵皮、水塔、加蓋各不同；三成五跟隔壁同一款 |
 | 不蓋的地方 | 圖上有畫的任何一塊（房子、水、田、樹林、公園、球場、停車場）、別條路、鐵路 4 公尺內、一戶之內高低差超過 3.5 公尺 |
 
-- 規則的數字：`src/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler.ts` 開頭。12 種長相：同資料夾 `houseRecipes.ts`
+- 規則的數字：mapmoor `src/tile3d/taiwan/HouseHandler.ts` 開頭。12 種長相：Tin 的 `tile3d/taiwan/houseRecipes.ts`
 - 三種精細度，每一戶照離鏡頭的距離換：70 公尺內是 meshmoor 的零件，420 公尺內是簡單版，再遠是方塊。後兩種用程式畫，在 `src/app/objects/models/HouseModels.ts`
 - meshmoor 的零件有增減或 `sockets` 改了，要重跑 `node tools/models.mjs ../meshmoor`；只改樣子不用
-- 測試：`town.test.ts`（不重疊、不壓到路、不蓋在田裡）
+- 測試：mapmoor `test/buildings/houses.test.ts`（不重疊、不壓到路、不蓋在田裡）
 
 ## 大塊切成一戶一戶
 
@@ -76,7 +76,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
 
-混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
+混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
 
 碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`（舊引擎是 `projected.frag` 的 `wearRoad`，沒有下面的舊化）。路口見「標線」。
 
@@ -116,7 +116,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 程式：`tile3d/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
 
-走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、步道、橋、碼頭畫在水上的不算水（`tile3d/waterMap.ts`）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
+走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、碼頭畫在水上的不算水（`tile3d/waterMap.ts`）；步道橋有自己的橋面，橋下照樣是水（#1160）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
 
 | 誰 | 現在的規則（數字是估的） |
 |---|---|
@@ -140,6 +140,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 只畫鏡頭附近（電腦 28 公尺、手機 18 公尺），鏡頭後面和太遠看不到的不送顯示卡；一次繪製。鏡頭離地 30 公尺以上不畫。疏密跟著畫質走（`PictureQuality.ts` 的 `grass`）。圖：`shots/grass-223.jpg`（左改前、右改後）。
 
 **小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
+
+**水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
@@ -219,7 +221,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 寬度變化 | 5 公尺收 1 公尺 |
 | 巷子接大路 | 大路的線照畫過去，只斷靠巷口那條邊線；巷口有圓角 |
 | 路緣 | 45 公尺內有房子的大路，兩側一條 15 公分高的水泥緣石，繞著圓角走。巷子沒有 |
-| 高架 | 圖磚有 `bridge` 層（#686，`docs/map-data.md`）；`?bridges` 開著時車道的橋有橋面和橋墩（預設關）。沒有共用節點就交叉的兩條路當成不同高度，不做路口；捷運、鐵路壓在路上連續超過 40 公尺當成高架，不畫軌道 |
+| 高架 | 圖磚有 `bridge` 層（#686，`docs/map-data.md`）；`?bridges` 開著時車道的橋有橋面和橋墩（預設關）；步道橋預設開（#1160）。沒有共用節點就交叉的兩條路當成不同高度，不做路口；捷運、鐵路壓在路上連續超過 40 公尺當成高架，不畫軌道 |
 
 東西要不要讓路：`RoadShape.getDepth(x, z)` 是離路緣幾公尺（路面內正、外面負，最多 3），`fills` 是道路本身以外鋪了柏油的地方（給 `RoadSpace`）。
 

@@ -379,6 +379,11 @@ export default class ThreeRenderSystem extends System {
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
 	}
 
+	/** Null where `paintLandLast` draws it in two goes, which know no openings */
+	public get openableLand(): any {
+		return canMark(this.renderer) ? null : this.landMesh;
+	}
+
 	private get backendName(): string {
 		return this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 	}

@@ -1,10 +1,10 @@
 import {describe, expect, it} from "@jest/globals";
 import openBuilding, {DoorWidth, FrameWidth, OpenedBuilding, Vertex} from "./openBuilding";
-import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
+import getMapmoor from "~/lib/mapmoor";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
-import {CementColor} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
+import {BuildingNumbers, Colors, HouseSize, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 
 // #1169: a door has its own place on the front: no shutter and no window under it, it stands on the ground, and a shop
 // has one shutter at most
@@ -19,7 +19,7 @@ function build(width: number, angle: number, id: number): {buffers: any; size: n
 
 		return {type: 'node' as const, osmReference: null as any, descriptor: null as any, x, y, rotation: 0};
 	});
-	const handler = new VectorAreaHandler({
+	const house: any = {
 		type: 'area',
 		osmReference: {type: 0, id},
 		descriptor: {
@@ -28,13 +28,18 @@ function build(width: number, angle: number, id: number): {buffers: any; size: n
 			buildingRoofMaterial: 'concrete', buildingRoofColor: 0x808080, buildingWindows: true
 		},
 		rings: [{type: VectorAreaRingType.Outer, nodes}]
+	};
+	const road: any = {
+		type: 'polyline', osmReference: {type: 1, id: 1}, descriptor: {type: 'path', pathType: 'roadway', roadClass: 'residential', width: 6},
+		nodes: [turn(-30, 6), turn(width + 30, 6)].map(([x, y]) => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0}))
+	};
+	const area = getMapmoor().createAreas({
+		map: {areas: [house], polylines: [road]}, scale: 1, ground: {materialNumbers: MaterialNumbers},
+		buildings: {materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape}
 	});
-	const road = [turn(-30, 6), turn(width + 30, 6)];
-	handler.setMercatorScale(1);
-	handler.addShopFront([road], [{points: road, halfWidth: 3}]);
-	const request = handler.getRequestedHeightPositions();
+	const request = area.getRequestedHeightPositions();
 	request.callback(new Float64Array(request.positions.length / 2));
-	const buffers = (handler.getFeatures() as any[]).find(f => f.type === 'extruded');
+	const buffers = (area.getFeatures() as any[]).find(f => f.type === 'extruded');
 	const size = buffers.positionBuffer.length / 3;
 
 	return {buffers: {...buffers, localIdBuffer: new Uint32Array(size)}, size};
@@ -61,7 +66,7 @@ function onDoorWall({vertices, door}: OpenedBuilding, is: (v: Vertex) => boolean
 
 const isMetal = (v: Vertex): boolean => v.textureId === ExtrudedTextures.RoofMetal;
 const isCement = (v: Vertex): boolean =>
-	v.color.join() === [CementColor >> 16, (CementColor >> 8) & 0xff, CementColor & 0xff].join();
+	v.color.join() === [Colors.shutterWall >> 16, (Colors.shutterWall >> 8) & 0xff, Colors.shutterWall & 0xff].join();
 
 describe('the door has its own place on the front', () => {
 	const widths = [3, 3.6, 4.5, 6, 8, 9, 12, 16, 22, 30];
@@ -86,7 +91,7 @@ describe('the door has its own place on the front', () => {
 				expect(shutters.filter(s => s.from < edge && s.to > -edge)).toEqual([]);
 				// two triangles each
 				const shops = new Set(shutters.map(s => `${s.from.toFixed(2)} ${s.to.toFixed(2)}`)).size;
-				expect(shops).toBeLessThanOrEqual(Math.max(1, Math.round(width / HouseWidth)));
+				expect(shops).toBeLessThanOrEqual(Math.max(1, Math.round(width / HouseSize.width)));
 				expect(opened.floorHeight).toBeLessThanOrEqual(0.1);
 			}
 		}

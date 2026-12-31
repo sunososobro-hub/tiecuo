@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "build": "319ff05c1d36809b",
+  "version": "0.6.0",
+  "build": "95f22e1381ce3fca",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -9,6 +9,7 @@
     "convertCommandsToLineString",
     "convertCommandsToPoints",
     "convertCommandsToPolygon",
+    "createAreas",
     "createBanks",
     "createBumps",
     "createCoast",
@@ -19,6 +20,8 @@
     "createHeightLoader",
     "createHeightProvider",
     "createHeightSource",
+    "createHouses",
+    "createJunctions",
     "createKeptSource",
     "createMapObjects",
     "createMapRoadSpace",
@@ -27,53 +30,78 @@
     "createPowerlines",
     "createRoadSpace",
     "createRoadSurface",
+    "createShoreGround",
     "createStreet",
     "createTerrariumSource",
+    "createTileCoast",
     "createVectorTileReader",
     "createVectorTileSource",
+    "createWaterFlow",
     "cutInCell",
     "decodeHeightTile",
     "decodeTerrarium",
     "decodeVectorTile",
     "decodeVectorTileLayers",
+    "extendSeaToWalls",
     "getAreaQualifiers",
+    "getBuildingMaterials",
     "getBuildingParams",
     "getCornerWeights",
     "getFirstCell",
     "getGroundGrid",
     "getGroundMaterials",
+    "getNeighbourTileTypes",
     "getPathParams",
     "getPathParamsFromTags",
     "getPolygonTools",
+    "getQuayFittings",
+    "getQuayWalls",
+    "getReach",
     "getRoadStrips",
+    "getShoreMarks",
+    "getShoreOnTile",
+    "getSurroundings",
+    "getTilesToAsk",
+    "getWaterMap",
     "isCellChanged",
     "isInTaiwan",
     "keepOffRoads",
+    "layQuays",
+    "levelSea",
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
     "movePolesOffRoads",
+    "moveShore",
+    "neighbourRules",
     "parseGroundChoices",
+    "pathRule",
+    "planTown",
     "readVectorTileLayers",
+    "readWallWater",
+    "readWaterMap",
+    "setSkeletonBuilder",
+    "typeLines",
     "useEarthworks",
     "vectorTileTagTypes",
-    "version"
+    "version",
+    "waterwayRule"
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 376022,
-      "gzip": 121690,
-      "sha256": "8b8c2236c07e2506744a1c5114e596e8c263cb7b6f12d8975da79794cdff1b89"
+      "bytes": 502218,
+      "gzip": 166846,
+      "sha256": "e060901fd13731f1815c2145ec778d5bb6650714c41b58d1ed0d94e0e0d9c44a"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "db6c3f1eebac65b963fcd3f759fe38651f5ff2e2e9bab97803c345395b838cca"
+      "sha256": "a211fb3688098fd54b600723603c72b0cc22086a601a1fd03c6f7b3b52a140a4"
     },
     "vector.d.ts": {
-      "bytes": 7706,
-      "gzip": 2568,
-      "sha256": "4fd401c7b1fd803f5cc86230e0c1e0e6bdf52275451d9aad405ac0fbe3c38a45"
+      "bytes": 8150,
+      "gzip": 2733,
+      "sha256": "ed0039ae8e13f213a1bbefad1ece0e22a156b23f206dd7352efc07dd4dd3bd98"
     },
     "earthworks.d.ts": {
       "bytes": 7554,
@@ -86,14 +114,24 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 14068,
-      "gzip": 4902,
-      "sha256": "43fd2b4132f270057318cc11816fb5b5d3f89f02f92d53bf9a18a73b4ecc94b9"
+      "bytes": 14135,
+      "gzip": 4921,
+      "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
+    },
+    "buildings.d.ts": {
+      "bytes": 8094,
+      "gzip": 3076,
+      "sha256": "c90fa60e5cbe7e191c3e60b5d613c7607f3adf1227ba0df79a2cc1859b1382c6"
+    },
+    "shore.d.ts": {
+      "bytes": 6521,
+      "gzip": 2278,
+      "sha256": "23eb067b7a733d0dfc7ca824a03478822a1f47973f64b49d75dfb32b30071e14"
     },
     "mapmoor.d.ts": {
-      "bytes": 510,
-      "gzip": 251,
-      "sha256": "f0e3a2e7f68cd85223400f008b20494ea9273fbb8cf44a80139a4d4ec5c716db"
+      "bytes": 600,
+      "gzip": 269,
+      "sha256": "2525d0f7e319b492b888a1aa844bfd142ef79b380a952e37877da104b4197696"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -104,6 +142,11 @@
       "bytes": 3586,
       "gzip": 1354,
       "sha256": "53a684b00f3e8f777ba85b5c2f60adec2e6b40f6df0c43722eb3e0747cf44aae"
+    },
+    "neighbours.d.ts": {
+      "bytes": 4549,
+      "gzip": 1801,
+      "sha256": "296dbade39a2b058b8edf6a6bfa6bcaa0eed2d6b5bc3042e56df7b9d12908960"
     }
   }
 }

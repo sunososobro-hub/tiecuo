@@ -1,6 +1,6 @@
 # 長房子的規則
 
-下面寫的 `taiwan/…` 程式，道路、人行道、標線、路邊擺設的已經搬到 mapmoor `src/tile3d/taiwan/`，檔名一樣；Tin 這邊沒有的就到那邊改（`mapmoor-release.md`）。
+下面寫的 `taiwan/…` 程式，除了 `houseRecipes`、`shopSigns`、`scooterColors`、`buildingValues` 都已經搬到 mapmoor `src/tile3d/taiwan/`，檔名一樣（零件屋那半是 `HouseHandler.ts`）；顏色在 Tin 的 `taiwan/buildingValues.ts`；Tin 這邊沒有的就到那邊改（`mapmoor-release.md`）。
 
 owner 2026-12-25：先照規則把台灣地圖建起來，再加殭屍。
 
@@ -19,7 +19,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 長相 | 12 種，磁磚色、鐵皮、水塔、加蓋各不同；三成五跟隔壁同一款 |
 | 不蓋的地方 | 圖上有畫的任何一塊（房子、水、田、樹林、公園、球場、停車場）、別條路、鐵路 4 公尺內、一戶之內高低差超過 3.5 公尺 |
 
-- 規則的數字：`src/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler.ts` 開頭。12 種長相：同資料夾 `houseRecipes.ts`
+- 規則的數字：mapmoor `src/tile3d/taiwan/HouseHandler.ts` 開頭。12 種長相：Tin 的 `tile3d/taiwan/houseRecipes.ts`
 - 三種精細度，每一戶照離鏡頭的距離換：70 公尺內是 meshmoor 的零件，420 公尺內是簡單版，再遠是方塊。後兩種用程式畫，在 `src/app/objects/models/HouseModels.ts`
 - meshmoor 的零件有增減或 `sockets` 改了，要重跑 `node tools/models.mjs ../meshmoor`；只改樣子不用
 - 測試：`town.test.ts`（不重疊、不壓到路、不蓋在田裡）
@@ -76,7 +76,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
 
-混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
+混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
 
 碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`（舊引擎是 `projected.frag` 的 `wearRoad`，沒有下面的舊化）。路口見「標線」。
 

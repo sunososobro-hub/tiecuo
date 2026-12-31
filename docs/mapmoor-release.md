@@ -13,9 +13,15 @@
 
 ## 道路和路邊的東西（D1，mapmoor#5）
 程式在 mapmoor `src/tile3d/`、`src/road-graph/`，說明在那邊的 `docs/geometry.md`。要改路面、標線、人行道、路邊擺設的規則改 mapmoor，再照下面換版。
-- 留在 Tin：材質代號對哪張貼圖（`tile3d/materialNumbers.ts`）、哪種東西用哪個模型和看多遠（`features/Tile3DInstance.ts`）、零件屋和招牌（`taiwan/TaiwanTownHandler.ts`），以及 `Tile3DFromVectorProvider` 的組裝順序。
-- 房子和岸邊的地面還在 Tin 組，但鋪地一律經過 mapmoor（`builders/Tile3DProjectedGeometryBuilder.ts`、`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
+- 留在 Tin：材質代號對哪張貼圖（`tile3d/materialNumbers.ts`）、哪種東西用哪個模型和看多遠（`features/Tile3DInstance.ts`），以及 `Tile3DFromVectorProvider` 的組裝順序。
+- 岸邊的地面還在 Tin 組，但鋪地一律經過 mapmoor（`builders/Tile3DProjectedGeometryBuilder.ts`、`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
 - 面的聯集、外擴（`taiwan/polygons.ts`）也轉呼叫：Clipper 只由 mapmoor 帶一份。
+
+## 建物和各種地面（D3，mapmoor#7）
+程式在 mapmoor `src/tile3d/`，說明在那邊的 `docs/d3.md`。要改屋頂、外牆、騎樓、店面、連棟、工地、果園的規則改 mapmoor，再照下面換版。
+- 留在 Tin（`taiwan/`）：顏色表、貼圖編號、零件屋和招牌的尺寸（`buildingValues.ts`）、零件屋怎麼拼（`houseRecipes.ts`）、招牌內容（`shopSigns.ts`），和算屋頂骨架的套件（`builders/straightSkeleton.ts`，每次做圖磚前交給 mapmoor）。
+- `buildingValues.ts` 的廟脊、騎樓柱子、騎樓天花板三個顏色，`openBuilding.ts` 靠它們認三角形：可以改，但不能跟別的部位同色。
+- 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
 
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。

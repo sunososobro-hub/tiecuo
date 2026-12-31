@@ -1,5 +1,8 @@
-import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
+import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+
+/** The smallest box around an area */
+export type OMBBResult = [Vec2, Vec2, Vec2, Vec2];
 
 type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' | 'linden' | 'oak';
 

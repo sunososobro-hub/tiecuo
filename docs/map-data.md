@@ -82,4 +82,4 @@ OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](http
 
 - 補的那包是 Shi 等人從衛星圖辨識的東亞房子，[CC BY 4.0](https://doi.org/10.5281/zenodo.8174931)，可商用，要標出處；整份地圖仍是 ODbL。畫面右下角兩個都有標，不能拿掉
 - 碰到 OpenStreetMap 已經畫的房子就不補；補的編號從 4000000000 開始（超過 2^32 網站會只剩影子）
-- 只有輪廓，沒有樓高，樓層是 `buildingStyle.ts` 猜的。太新的房子可能沒有
+- 只有輪廓，沒有樓高，樓層是 mapmoor `buildingStyle.ts` 猜的。太新的房子可能沒有

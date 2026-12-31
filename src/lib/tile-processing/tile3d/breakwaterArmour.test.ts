@@ -132,4 +132,74 @@ describe("breakwaterArmour", () => {
 
 		expect(moved).toEqual(all().map(key).sort());
 	});
+
+	describe("breakwaters drawn as lines, and groynes (no wall)", () => {
+		// The shore at z = 0, and at x = 200 up to z = 380, the sea beyond. A breakwater of 8 m width runs from the shore at x = 0
+		// out to z = 400 and bends east to x = 150: inside it, to the east and south, is a harbour with no basin drawn
+		const line: [number, number][] = [[0, -5], [0, 400], [150, 400]];
+		const toSegment = (x: number, z: number, [ax, az]: number[], [bx, bz]: number[]): number => {
+			const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+
+			return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+		};
+		const fromLine = (x: number, z: number): number => Math.min(toSegment(x, z, line[0], line[1]), toSegment(x, z, line[1], line[2])) - 4;
+		const lined = (extra: Partial<ArmourInput> = {}, from: [number, number] = [-300, -300], to: [number, number] = [600, 700]): ArmourPiece[] =>
+			stackArmour({
+				...getInput(from, to),
+				breakwaters: [],
+				basins: [],
+				mounds: [{line, halfWidth: 4}],
+				isWater: (x, z) => z > 0 && !(x >= 200 && z < 380),
+				...extra
+			}, ArmourOfTaiwan);
+
+		it("should heap the line itself and its side of the sea, not the harbour inside", () => {
+			const pieces = lined();
+			const on = pieces.filter(({x, z}) => fromLine(x, z) < 0);
+			const west = pieces.filter(({x, z}) => x < -4 && z > 250 && z < 380);
+			const north = pieces.filter(({x, z}) => z > 404 && x > 20 && x < 130);
+			const harbour = pieces.filter(({x, z}) => x > 4 && z < 396);
+
+			expect(on.length).toBeGreaterThan(200);
+			expect(west.length).toBeGreaterThan(40);
+			expect(north.length).toBeGreaterThan(40);
+			expect(harbour).toEqual([]);
+			pieces.forEach(({x, z, y, kind, scale}) => {
+				const height = (kind === 'rock' ? ArmourOfTaiwan.rockHeight : ArmourOfTaiwan.tetrapodHeight) * scale;
+
+				expect(fromLine(x, z)).toBeLessThanOrEqual(ArmourOfTaiwan.band + 1e-9);
+				expect(y + height).toBeLessThanOrEqual(ArmourOfTaiwan.top);
+			});
+		});
+
+		it("should heap both sides of a groyne, and of a breakwater with the open sea all around", () => {
+			// a short groyne straight out from the shore
+			const groyne = lined({mounds: [{line: [[0, -5], [0, 60]], halfWidth: 3, bothSides: true}]});
+			const detached = lined({mounds: [{line: [[-60, 400], [60, 400]], halfWidth: 4}]});
+
+			expect(groyne.filter(({x, z}) => x < -3 && z > 10 && z < 50).length).toBeGreaterThan(20);
+			expect(groyne.filter(({x, z}) => x > 3 && z > 10 && z < 50).length).toBeGreaterThan(20);
+			expect(detached.filter(({x, z}) => z < 396 && Math.abs(x) < 50).length).toBeGreaterThan(20);
+			expect(detached.filter(({x, z}) => z > 404 && Math.abs(x) < 50).length).toBeGreaterThan(20);
+		});
+
+		it("should heap an outline drawn for a groyne whole, and nothing on land", () => {
+			const outlined = lined({mounds: [{shape: rect(-5, -20, 5, 40), bothSides: true}]});
+
+			expect(outlined.filter(({x, z}) => Math.abs(x) <= 5 && z > 0).length).toBeGreaterThan(20);
+			expect(outlined.some(({z}) => z <= 0)).toBe(false);
+		});
+
+		it("should split the heap of a line between tiles without gaps or twice the same", () => {
+			const whole = lined().map(key).sort();
+			const split = [[-300, 2], [2, 600]].flatMap(([x0, x1]) => [[-300, 398], [398, 700]].flatMap(([z0, z1]) =>
+				lined({}, [x0, z0], [x1, z1]))).map(key).sort();
+
+			expect(split).toEqual(whole);
+		});
+
+		it("should leave the heaps of breakwaters with walls as they were", () => {
+			expect(stackArmour({...getInput([-200, -200], [400, 400]), mounds: []}, ArmourOfTaiwan)).toEqual(all());
+		});
+	});
 });

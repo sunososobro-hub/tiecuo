@@ -5,7 +5,7 @@ import loadPlace from "./loadPlace";
 import playIndoors, {Counts} from "./playIndoors";
 import {Tuning} from "~/lib/game/tuning";
 
-const Seeds = [1, 2, 3, 4, 5];
+export const Seeds = [1, 2, 3, 4, 5];
 
 beforeAll(() => {
 	// the watching player here never bites: without this the others would leave everybody to him for good (#855)
@@ -13,12 +13,12 @@ beforeAll(() => {
 	(<const>['log', 'warn', 'error', 'info']).forEach(k => jest.spyOn(console, k).mockImplementation((): void => null));
 });
 
-/** The city has a file of its own, as Jest runs files side by side but not the tests in one (#1104) */
-export default (places: [string, string][]): void => it.each(places)('indoors: %s %s', async (tile, name) => {
+/** The seeds of a place may lie in two files: Jest runs files side by side but not the tests in one (#1104) */
+export default (places: [string, string, number[]?][]): void => it.each(places)('indoors: %s %s', async (tile, name, seeds = Seeds) => {
 	const place = await loadPlace(tile);
-	const all: Counts[] = Seeds.map(seed => playIndoors(place, seed));
+	const all: Counts[] = seeds.map(seed => playIndoors(place, seed));
 
-	process.stdout.write(`${name}:\n${all.map((c, i) => `  seed ${Seeds[i]} ${JSON.stringify(c)}`).join('\n')}\n`);
+	process.stdout.write(`${name}:\n${all.map((c, i) => `  seed ${seeds[i]} ${JSON.stringify(c)}`).join('\n')}\n`);
 
 	all.forEach(c => {
 		expect(c).toMatchObject({wall: 0, through: 0, feet: 0, facing: 0, limbs: 0, landing: 0});

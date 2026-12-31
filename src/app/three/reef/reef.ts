@@ -12,7 +12,7 @@ import {toIsland, toMap} from "~/lib/scenery/island";
 import {getReefDistance, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // The water off the east reef (#1032): its colour, the light on the bottom and the surface from below are partmoor's
-// `underwaterview`, the fish and rays its `shoal`. Which model each kind of life is stands in `scenery.snorkel.life`: a name
+// `underwaterview`, the fish, rays and turtles its `shoal`. Which model each kind of life is stands in `scenery.snorkel.life`: a name
 // of `models`, or nothing for the stand-in grown by rules (reef/standIns.ts)
 
 interface Model {
@@ -20,15 +20,16 @@ interface Model {
 	material: any;
 }
 
-async function loadLife(kind: Kind, detail: Detail): Promise<Model> {
+async function loadLife(kind: Kind | 'turtle', detail: Detail): Promise<Model> {
 	const name = SnorkelConfig.life[kind];
 
-	if (!name) {
+	// there is no stand-in for a turtle: it is only asked for by name
+	if (!name && kind !== 'turtle') {
 		return buildStandIn(kind, 1, detail);
 	}
 
 	// one surface with its colours and one picture at most: what meshmoor#455 asks for
-	const glb = await ModelLibrary.loadModel(name);
+	const glb = await ModelLibrary.loadModel(name, detail === 'phone' && kind === 'turtle' ? 'far' : 'near');
 	const geometry = new THREE.BufferGeometry();
 	const image = glb.parts.find(part => part.image)?.image;
 	let map: any = null;
@@ -72,6 +73,8 @@ interface School {
 	angle: number;
 	/** Meters over the bottom */
 	height: number;
+	/** Its way goes from near the bottom up to the surface and back: a turtle takes a breath */
+	isBreathing?: boolean;
 	at: {x: number; z: number};
 }
 
@@ -122,10 +125,10 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 
 	const fish = await loadLife('fish', low ? 'phone' : 'near');
 	const ray = await loadLife('manta', low ? 'phone' : 'near');
-	const addSchool = (swimmers: Swimmers, depth: number, away: number, angle: number, height: number): void => {
+	const addSchool = (swimmers: Swimmers, depth: number, away: number, angle: number, height: number, isBreathing?: boolean): void => {
 		swimmers.object.children.forEach((mesh: any) => view.apply(mesh.material));
 		group.add(swimmers.object);
-		schools.push({swimmers, depth, away, angle, height, at: null});
+		schools.push({swimmers, depth, away, angle, height, isBreathing, at: null});
 	};
 
 	addSchool(createShoal(THREE, TSL, {
@@ -137,6 +140,18 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 	addSchool(createManta(THREE, TSL, {
 		model: ray, count: low ? 1 : 2, range: [10, 8], speed: 0.9, bob: 0.5, flee: {radius: 4}, seed: 5
 	}), 4, 18, 2.2, 1.5);
+
+	// the green turtles: the front flippers beat like a ray's wings and the shell stays still; they swim off when one comes close
+	if (SnorkelConfig.life.turtle) {
+		try {
+			addSchool(createManta(THREE, TSL, {
+				model: await loadLife('turtle', low ? 'phone' : 'near'), count: low ? 1 : 2, range: [7, 5], spread: [0, 3, 0.6],
+				speed: 0.35, beat: 0.35, flap: 0.32, rigid: 0.55, sway: 0, bank: 0.18, flee: {radius: 3, regroup: 4}, seed: 7
+			}), 2.5, 8, 0, 0, true);
+		} catch (error) {
+			console.error('turtle:', error);
+		}
+	}
 
 	/** Water over the bottom at a place of the island's own meters; 0 on land and where the heights are not there */
 	const depthAt = (x: number, z: number): number => {
@@ -217,7 +232,9 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 			const y = -depth + school.height;
 
 			school.at = {x: px, z: pz};
-			school.swimmers.set({at: [at.x - center.x, Math.min(y, -0.6), at.z - center.z], between: [-depth + 0.4, -0.3]});
+			school.swimmers.set(school.isBreathing ?
+				{at: [at.x - center.x, -depth * 0.45, at.z - center.z], bob: depth * 0.42, between: [-depth * 0.8, -0.18]} :
+				{at: [at.x - center.x, Math.min(y, -0.6), at.z - center.z], between: [-depth + 0.4, -0.3]});
 			return;
 		}
 	};

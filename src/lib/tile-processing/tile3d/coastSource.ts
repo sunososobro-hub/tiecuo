@@ -16,6 +16,18 @@ const LeastWater = 12;
 
 type Outline = {points: Point[]; isHole: boolean}[];
 
+/** Breakwaters the map has as lines, and groynes (#1081): no wall is drawn for them. Sea walls are left out */
+export interface BarrierOnTile {
+	kind: 'breakwater' | 'groyne';
+	/** Meters, where the map has it */
+	width?: number;
+	line?: Point[];
+	outline?: Outline;
+}
+
+/** The kinds of `seaBarrier` that are read for `ShoreOnTile.barriers` */
+export const BarrierTypes = ['seaBreakwater', 'seaGroyne'];
+
 /** The map of the shore on one tile, in the units of the tile in the middle */
 export interface ShoreOnTile {
 	water: Outline[];
@@ -23,6 +35,8 @@ export interface ShoreOnTile {
 	ports: Outline[];
 	/** Also among `ports`: where the tetrapods go (tile3d/breakwaterArmour.ts) */
 	breakwaters?: Outline[];
+	/** Not among the others: what the tetrapods go on where no wall is (tile3d/breakwaterArmour.ts) */
+	barriers?: BarrierOnTile[];
 }
 
 const toOutline = ({rings}: VectorArea): Outline => rings.map(({type, nodes}) => (
@@ -30,10 +44,24 @@ const toOutline = ({rings}: VectorArea): Outline => rings.map(({type, nodes}) =>
 ));
 
 /** Before `layQuays`, which takes the harbours out */
-export function getShoreOnTile({areas}: Pick<VectorFeatureCollection, 'areas'>): ShoreOnTile {
+export function getShoreOnTile({areas, seaBarriers = []}: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'>): ShoreOnTile {
 	const pick = (isWanted: (area: VectorArea) => boolean): Outline[] => areas.filter(isWanted).map(toOutline);
+	const barriers = seaBarriers.flatMap((barrier): BarrierOnTile[] => {
+		const {barrierKind: kind, width} = barrier.descriptor;
+
+		if (kind !== 'breakwater' && kind !== 'groyne') {
+			return [];
+		}
+
+		return [{
+			kind,
+			...(width > 0 ? {width} : {}),
+			...(barrier.type === 'area' ? {outline: toOutline(barrier)} : {line: barrier.nodes.map((n): Point => [n.x, n.y])})
+		}];
+	});
 
 	return {
+		...(barriers.length > 0 ? {barriers} : {}),
 		water: pick(({descriptor}) => descriptor.type === 'water'),
 		basins: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind === 'basin'),
 		ports: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind !== 'basin'),
@@ -45,7 +73,16 @@ export function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile
 	const move = (outlines: Outline[]): Outline[] => outlines.map(outline =>
 		outline.map(({points, isHole}) => ({points: points.map(([px, pz]): Point => [px + x, pz + z]), isHole})));
 
-	return {water: move(shore.water), basins: move(shore.basins), ports: move(shore.ports), breakwaters: move(shore.breakwaters ?? [])};
+	const barriers = shore.barriers?.map(barrier => ({
+		...barrier,
+		...(barrier.line ? {line: barrier.line.map(([px, pz]): Point => [px + x, pz + z])} : {}),
+		...(barrier.outline ? {outline: move([barrier.outline])[0]} : {})
+	}));
+
+	return {
+		water: move(shore.water), basins: move(shore.basins), ports: move(shore.ports), breakwaters: move(shore.breakwaters ?? []),
+		...(barriers ? {barriers} : {})
+	};
 }
 
 /** @param around the same of the eight tiles around, moved to where they lie. getNatural: Mercator meters */

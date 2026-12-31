@@ -1,6 +1,7 @@
 import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import {getPictureMaterial} from "~/app/three/pictureMaterials";
 import type {GroundPiece} from "~/app/three/grassLand";
 
 /** What the map says lies on a spot. Where the wood stands is known elsewhere, see `forestRoom.ts` */
@@ -13,13 +14,6 @@ export enum Land {
 	/** Water, fields, yards, pitches, paths, rails: nothing grows by itself */
 	Taken
 }
-
-/** Asphalt is what crossings and car parks are made of */
-const Roads: number[] = [
-	ProjectedTextures.Asphalt, ProjectedTextures.AsphaltRoad, ProjectedTextures.AsphaltUnmarkedRoad,
-	ProjectedTextures.ConcreteRoad, ProjectedTextures.ConcreteUnmarkedRoad, ProjectedTextures.ConcreteIntersection, ProjectedTextures.WoodRoad,
-	ProjectedTextures.DirtRoad, ProjectedTextures.SandRoad
-];
 
 /** Cells along each side of a tile: 0.6 m each */
 export const Cells = 1024;
@@ -41,19 +35,26 @@ const TrianglesAtOnce = 1500;
 /** The same for the lines of cells that distances are worked out along */
 const LinesAtOnce = 80;
 
+/** By the material of the picture, see `pictureMaterials.ts`. Null: what lies under it counts */
 export function getLand(textureId: number): Land {
-	// The ragged edge of an area and the paint on a road lie over something else
-	if ((textureId >= FringeFlag && textureId !== ProjectedTextures.Shore) ||
-		textureId === ProjectedTextures.RoadPaint || textureId === ProjectedTextures.RedPaint) {
+	// The ragged edge of an area lies over something else
+	if (textureId >= FringeFlag && textureId !== ProjectedTextures.Shore) {
 		return null;
 	}
 
-	if (Roads.includes(textureId)) {
+	const {material, use} = getPictureMaterial(textureId) ?? {material: null};
+
+	// So does the paint on a road
+	if (use === 'paint') {
+		return null;
+	}
+
+	if (use === 'road') {
 		return Land.Road;
 	}
 
 	// Forest floor is what scrub stands on
-	return textureId === ProjectedTextures.Grass || textureId === ProjectedTextures.ForestFloor ? Land.Open : Land.Taken;
+	return material === 'grass' || material === 'forest_floor' ? Land.Open : Land.Taken;
 }
 
 /** All cells whose middle lies in a triangle of x (north) and z (east), in cells */

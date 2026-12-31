@@ -1102,7 +1102,8 @@ export default class PeopleSystem extends System {
 		const {body, presses} = this.grapple;
 		const held = isHeld(this.grapple);
 		this.systemManager.getSystem(ControlsSystem).setHeld(held);
-		this.view.showBody(isDead(this.survivor) ? null : this.survival ? {hp: body.hp, coat: null} : body);
+		// whole and never with a raincoat: nothing to show in the survival story
+		this.view.showBody(isDead(this.survivor) || this.survival && body.hp >= 1 ? null : this.survival ? {hp: body.hp, coat: null} : body);
 		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
 		this.view.showAgain(isDead(this.survivor));
 

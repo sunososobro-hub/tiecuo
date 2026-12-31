@@ -7,6 +7,7 @@ import {advanceStory, createStory, Story} from "../../../../lib/game/story/progr
 import {getSurvival} from "../../../../lib/game/story/survival";
 import {getLine, getWords, Mood, moodOf} from "../../../../lib/game/story/words";
 import type {Game} from "../../../../lib/game/save";
+import getVideo from "./getVideo";
 import Phone from "./Phone";
 
 export default class SurvivalGame {
@@ -27,7 +28,7 @@ export default class SurvivalGame {
 		this.phone = new Phone({
 			words: this.words, read: this.read,
 			stamp: (day): string => storyClock(this.scenario, dayToTime(this.scenario, day)),
-			getVideo: (): Promise<string | null> => Promise.resolve(null)
+			getVideo
 		});
 	}
 

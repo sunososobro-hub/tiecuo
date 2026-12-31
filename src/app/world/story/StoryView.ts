@@ -4,6 +4,7 @@ import getActionDock, {Hold} from "./ActionDock";
 import DeskHud, {DeskStatus} from "./DeskHud";
 import {countdownText, formatTime} from "./trialArea";
 import styles from "./Hud.scss";
+import {isStoryMode} from "~/app/storyMode";
 import {pressed} from '~/app/playStats';
 
 const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
@@ -240,7 +241,7 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : isStoryMode && !isNear ? '　WASD 走　Shift 跑　E 互動　C 蹲　V 視角　1 手機' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
 		this.ammo.style.display = isAlive ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('fire', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, false, this.trigger);

@@ -170,10 +170,13 @@ class Menu {
 			this.open = true;
 		} else if (isStoryMode) {
 			// straight into the survival story by its address (#1148); a place in the address is stood at as it is
+			const start = createStoryStart();
 			this.open = false;
 
-			if (!location.hash) {
-				this.close(createStoryStart());
+			if (location.hash) {
+				this.who = start.who ?? null;
+			} else {
+				this.close(start);
 			}
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';

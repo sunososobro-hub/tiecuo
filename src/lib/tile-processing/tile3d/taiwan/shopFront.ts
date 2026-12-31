@@ -21,7 +21,9 @@ const MaxShutterHeight = 4;
 const Offset = 0.04;
 /** Above the ground; also keeps the panel from being taken for a wall when the house is opened (openBuilding) */
 const Lift = 0.08;
-const Colors = [0x9DA3A6, 0xC9C7BF, 0x6F8F7C, 0x5C7794, 0x8C6A55];
+export const ShutterColors = [0x9DA3A6, 0xC9C7BF, 0x6F8F7C, 0x5C7794, 0x8C6A55];
+/** The bare wall beside a shutter: the windows painted on the house do not show through there (#1169) */
+export const CementColor = 0xB9B6AE;
 
 export interface ShutterPanel {
 	a: Point;
@@ -32,6 +34,8 @@ export interface ShutterPanel {
 	/** Outward */
 	normal: Point;
 	color: number;
+	/** No shutter: bare wall */
+	isPlain?: boolean;
 }
 
 /** Signs on the wall over the shutters of a house without an arcade, one for each house width of it */
@@ -117,7 +121,8 @@ export default function getShopFront(
 	const {a, b, i, length, normal} = front;
 	const groundA = ground[i] ?? floor;
 	const groundB = ground[(i + 1) % ring.length] ?? floor;
-	const count = Math.max(1, Math.round(length / BayWidth));
+	// One shop for each house width, and one shutter for each shop (#1169)
+	const count = Math.max(1, Math.round(length / HouseWidth));
 	const pier = Math.min(Pier, length / count / 8);
 	const at = (t: number): Point => [
 		a[0] + (b[0] - a[0]) * t + normal[0] * Offset * scale,
@@ -126,9 +131,7 @@ export default function getShopFront(
 	const panels: ShutterPanel[] = [];
 	const height = Math.min(MaxShutterHeight, Math.max(MinShutterHeight, storey));
 
-	for (let n = 0; n < count; n++) {
-		const t0 = n / count + pier / length;
-		const t1 = (n + 1) / count - pier / length;
+	const add = (t0: number, t1: number, isPlain: boolean): void => {
 		const groundLeft = groundA + (groundB - groundA) * t0 + Lift;
 		const groundRight = groundA + (groundB - groundA) * t1 + Lift;
 		const highest = Math.max(groundLeft, groundRight);
@@ -141,10 +144,21 @@ export default function getShopFront(
 		const bottomB = Math.max(groundRight, top - height);
 
 		if (top - highest < MinShutterHeight) {
-			continue;
+			return;
 		}
 
-		panels.push({a: at(t0), b: at(t1), bottomA, bottomB, top, normal, color: Colors[id % Colors.length]});
+		const color = isPlain ? CementColor : ShutterColors[id % ShutterColors.length];
+
+		panels.push({a: at(t0), b: at(t1), bottomA, bottomB, top, normal, color, isPlain});
+	};
+
+	for (let n = 0; n < count; n++) {
+		const [from, to] = [n / count, (n + 1) / count];
+		const margin = Math.max(pier, (length / count - BayWidth) / 2) / length;
+
+		add(from, from + margin, true);
+		add(from + margin, to - margin, false);
+		add(to - margin, to, true);
 	}
 
 	return panels;

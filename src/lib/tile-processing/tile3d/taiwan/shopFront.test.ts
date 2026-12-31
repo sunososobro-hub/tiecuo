@@ -4,9 +4,12 @@ import getShopFront, {getWallSigns, hasShopFront, isTownKind, Point} from "~/lib
 const ring: Point[] = [[0, 0], [8, 0], [8, 10], [0, 10]];
 const house = {ring, ground: [0, 0, 0, 0], scale: 1, floor: 0, storey: 3.3, wallTop: 7, id: 1};
 
+const shutters = (args: Parameters<typeof getShopFront>[0]): ReturnType<typeof getShopFront> =>
+	getShopFront(args).filter(p => !p.isPlain);
+
 describe('shop fronts', () => {
 	test('the wall facing the road gets the shutters', () => {
-		const panels = getShopFront({...house, roads: [[[-20, -5], [20, -5]]]});
+		const panels = shutters({...house, roads: [[[-20, -5], [20, -5]]]});
 
 		expect(panels.length).toBe(2);
 		panels.forEach(p => expect(p.normal[1]).toBeCloseTo(-1));
@@ -39,7 +42,7 @@ describe('shop fronts', () => {
 	});
 
 	test('on a slope the bottom follows the ground', () => {
-		const [panel] = getShopFront({...house, ground: [0, 1, 1, 0], floor: 1, roads: [[[-20, -5], [20, -5]]]});
+		const [panel] = shutters({...house, ground: [0, 1, 1, 0], floor: 1, roads: [[[-20, -5], [20, -5]]]});
 
 		expect(panel.bottomA).toBeCloseTo(panel.a[0] / 8 + 0.08);
 		expect(panel.bottomB).toBeCloseTo(panel.b[0] / 8 + 0.08);
@@ -47,7 +50,7 @@ describe('shop fronts', () => {
 
 	test('on the low side of a slope a shutter stays one storey high (#944)', () => {
 		// The floor of the house is on the high ground, 9 m over the front
-		const panels = getShopFront({...house, ground: [0, 0, 9, 9], floor: 9, wallTop: 16, roads: [[[-20, -5], [20, -5]]]});
+		const panels = shutters({...house, ground: [0, 0, 9, 9], floor: 9, wallTop: 16, roads: [[[-20, -5], [20, -5]]]});
 
 		expect(panels.length).toBe(2);
 		panels.forEach(p => {

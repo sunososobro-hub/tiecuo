@@ -2,6 +2,7 @@ import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3D
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
+import {CementColor, ShutterColors} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {finish} from "~/lib/steps";
 import type {Furniture} from "./furnish";
 import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
@@ -18,6 +19,10 @@ export const DoorHeight = 2.4;
 /** The frame around the doorway (`door_frame` of the library, #988) covers so much of the wall beside and above it */
 export const FrameWidth = 0.09;
 const FloorLift = 0.06;
+/** A door whose bottom is no higher than this over the street needs no step */
+const FlushGap = 0.1;
+const StepRise = 0.2;
+const StepDepth = 0.25;
 const GroundSamples = 6;
 /** From a ceiling to the floor above it, and from floor to floor above the ground floor */
 const SlabThickness = 0.2;
@@ -38,6 +43,9 @@ const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, colo
 const TempleRidge = rgb(TempleRidgeColor);
 const Pillar = rgb(PillarColor);
 const RoomCeiling = rgb(RoomCeilingColor);
+const Cement = rgb(CementColor);
+const Shutters = ShutterColors.map(rgb);
+const isShutter = (v: Vertex): boolean => v.textureId === ExtrudedTextures.RoofMetal && Shutters.some(c => hasColor(v, c));
 const hasColor = (v: {color: number[]}, color: number[]): boolean => v.color.every((c, i) => c === color[i]);
 
 export interface Vertex {
@@ -82,6 +90,11 @@ export interface OpenedBuilding {
 	/** The rooms and floors, for an engine that can draw them */
 	house?: House;
 }
+
+/** A step before a door (#1169): only to be seen, the way up is walked as before */
+export const isStep = ({color, textureId}: Vertex): boolean => (
+	textureId === ExtrudedTextures.RoofConcrete && hasColor({color}, Cement)
+);
 
 /** Something that stands on the ground outside: a flower pot, a pole, a scooter */
 export interface Obstacle {
@@ -569,45 +582,48 @@ export function *openBuildingInSteps(
 	const walls4door = edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a));
 	const framesOf = new Map<number[], Pane[]>();
 
-	for (const depth of DoorRooms) {
-		for (const clear of [true, false]) {
-			for (const edge of walls4door) {
-				if (!framesOf.has(edge)) {
-					yield;
-					framesOf.set(edge, findFrames(source, edge, level, level + doorHeight + FrameWidth));
-				}
-
-				const frames = framesOf.get(edge);
-				const space = (length(edge) - DoorWidth) / 2;
-				const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
-				const places: number[] = [];
-
-				for (let i = 0; Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
-					places.push(space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1));
-				}
-
-				// Right beside a window, where the steps above may jump over a narrow gap
-				if (clear) {
-					places.push(...frames.flatMap(w => [w.from - DoorWidth - 0.01, w.to + 0.01])
-						.filter(p => p >= 0.1 && p <= 2 * space - 0.1));
-					places.sort((p, q) => Math.abs(p - space) - Math.abs(q - space));
-				}
-
-				for (const place of places) {
-					if (doorEdge || clear && coversDoor(frames, place)) {
-						continue;
+	// Where the street is as high as the floor, if there is such a place; otherwise steps lead up to the door
+	for (const flush of [true, false]) {
+		for (const depth of DoorRooms) {
+			for (const clear of [true, false]) {
+				for (const edge of walls4door) {
+					if (!framesOf.has(edge)) {
+						yield;
+						framesOf.set(edge, findFrames(source, edge, level, level + doorHeight + FrameWidth));
 					}
 
-					yield;
+					const frames = framesOf.get(edge);
+					const space = (length(edge) - DoorWidth) / 2;
+					const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
+					const places: number[] = [];
 
-					const middle = place + DoorWidth / 2;
+					for (let i = 0; Math.ceil(i / 2) * DoorShift <= space - (i ? 0.1 : 0); i++) {
+						places.push(space + Math.ceil(i / 2) * DoorShift * (i % 2 ? 1 : -1));
+					}
 
-					if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
-						doorEdge = edge;
-						from = !coversDoor(frames, place) && frames.some(w => isUnderDoor(w, place)) ?
-							makeRoomForFrame(frames, place, 2 * space) : place;
-						// what is still under the door or its frame is painted over
-						covered = frames.filter(w => isUnderDoor(w, from));
+					// Right beside a window, where the steps above may jump over a narrow gap
+					if (clear) {
+						places.push(...frames.flatMap(w => [w.from - DoorWidth - 0.01, w.to + 0.01])
+							.filter(p => p >= 0.1 && p <= 2 * space - 0.1));
+						places.sort((p, q) => Math.abs(p - space) - Math.abs(q - space));
+					}
+
+					for (const place of places) {
+						if (doorEdge || clear && coversDoor(frames, place)) {
+							continue;
+						}
+
+						yield;
+
+						const middle = place + DoorWidth / 2;
+
+						if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
+							doorEdge = edge;
+							from = !coversDoor(frames, place) && frames.some(w => isUnderDoor(w, place)) ?
+								makeRoomForFrame(frames, place, 2 * space) : place;
+							// what is still under the door or its frame is painted over
+							covered = frames.filter(w => isUnderDoor(w, from));
+						}
 					}
 				}
 			}
@@ -642,13 +658,21 @@ export function *openBuildingInSteps(
 			yield;
 		}
 
-		const triangle = source.slice(i, i + 3);
+		let triangle = source.slice(i, i + 3);
 		const inDoorWall = isUpright(cross(triangle[0].position, triangle[1].position, triangle[2].position)) &&
 			triangle.every(v => Math.abs((v.position[0] - ax) * dz - (v.position[2] - az) * dx) < 0.08);
 
 		if (!inDoorWall) {
 			vertices.push(...triangle);
 			continue;
+		}
+
+		// Where the door is there is no shutter: the whole panel turns into bare wall, down to the floor (#1169)
+		const span = triangle.map(along);
+
+		if (isShutter(triangle[0]) && Math.min(...triangle.map(v => v.position[1])) < level + doorHeight &&
+			Math.max(...span) > from - FrameWidth && Math.min(...span) < to + FrameWidth) {
+			triangle = triangle.map(v => ({...v, color: Cement, textureId: ExtrudedTextures.FacadePlasterWall}));
 		}
 
 		const middle = clip(clip(triangle, v => along(v) - from), v => to - along(v));
@@ -687,6 +711,32 @@ export function *openBuildingInSteps(
 	}
 
 	const wallColor = [222, 214, 196];
+
+	// The floor is on the highest ground under the house: where the street at the door is lower, steps up to it
+	const gap = ground === null ? 0 : level + FloorLift - ground;
+
+	if (gap > FlushGap + FloorLift) {
+		const count = Math.ceil(gap / StepRise);
+		const at = (s: number, out: number, y: number): number[] => (
+			[ax + dx * s - inX * out, y, az + dz * s - inZ * out]
+		);
+
+		for (let n = 0; n < count; n++) {
+			const y = level + FloorLift - gap * n / count;
+			const [near, far] = [n * StepDepth, (n + 1) * StepDepth];
+			const bottom = ground - StepRise;
+
+			quad([at(from, near, y), at(to, near, y), at(to, far, y), at(from, far, y)],
+				[0, 1, 0], ExtrudedTextures.RoofConcrete, Cement);
+			quad([at(from, far, bottom), at(to, far, bottom), at(to, far, y), at(from, far, y)],
+				[-inX, 0, -inZ], ExtrudedTextures.RoofConcrete, Cement);
+
+			for (const [s, side] of [[from, -1], [to, 1]]) {
+				quad([at(s, near, bottom), at(s, far, bottom), at(s, far, y), at(s, near, y)],
+					[dx * side, 0, dz * side], ExtrudedTextures.RoofConcrete, Cement);
+			}
+		}
+	}
 
 	for (const edge of edges) {
 		yield;

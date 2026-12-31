@@ -29,7 +29,7 @@ const Lint = {name: 'lint, typecheck', run: 'npm run lint && npm run typecheck'}
 const Smoke = {name: 'build, smoke', run: `npm run build && ${Browser} && PLAYWRIGHT=$PWD/node_modules/playwright node tools/smoke.mjs`};
 // Each on a machine of its own (#1104), with the build made once. Side by side on one machine they would slow each other down
 const Gates = {
-	perfgate: ['views', 'walk', 'online'].map(part => ({name: `perfgate ${part}`, run: `ONLY=${part} node tools/perfgate.mjs`})),
+	perfgate: ['views', 'walk', 'online'].map(part => ({name: `perfgate ${part}`, run: `PERFGATE_EXTRA=500 PERFGATE_LEAK=2 ONLY=${part} node tools/perfgate.mjs`})),
 	// The live version and the new one take turns inside each of these
 	'not-worse': ['files', 'game', 'enter'].map(part => ({name: `not-worse ${part}`, live: true, saves: `against-live-${part}`, run: `ONLY=${part} LIVE=live node tools/promotegate.mjs promotegate`}))
 };

@@ -39,13 +39,16 @@ export const ArmourOfTaiwan: ArmourRules = {
 /** Where the survey has ground above the water by the wall (the heap itself, often, or sand), the pieces lie on it,
  * this much of them in it */
 const IntoGround = 0.45;
+/** Where the ground as it is drawn is this much higher than the top of the breakwater, the water of the map is not the
+ * sea there (a lake, or land the heights have above it): nothing goes there, or all of it would lie in the ground. Meters */
+const OverTop = 0.5;
 
 const toShape = (outline: ShoreOnTile['ports'][number]): ArmourShape => outline.map(({points}) => points);
 
 /** `own` and `around` as for the coast: the eight tiles around moved to where they lie. Tile units. `heights` as for
  * the other instances: x, z pairs in map units, answers in meters */
 export default async function getArmourOnTile(
-	own: ShoreOnTile, around: ShoreOnTile[], coast: Pick<Coast, 'isWater' | 'getSurface'>,
+	own: ShoreOnTile, around: ShoreOnTile[], coast: Pick<Coast, 'isWater' | 'getSurface' | 'getHeight'>,
 	heights: ((positions: Float64Array) => Promise<Float64Array>) | undefined,
 	isClear: ((at: [number, number]) => boolean) | undefined, tileX: number, tileY: number, size: number, scale: number
 ): Promise<Tile3DInstance[]> {
@@ -56,7 +59,7 @@ export default async function getArmourOnTile(
 		return [];
 	}
 
-	const pieces = stackArmour({
+	const stacked = stackArmour({
 		breakwaters,
 		basins: all.flatMap(shore => shore.basins).map(toShape),
 		isWater: (x, z) => coast.isWater(x, z),
@@ -68,6 +71,8 @@ export default async function getArmourOnTile(
 		unit: scale,
 		grid: ArmourOfTaiwan.spacing * GridScale
 	}, ArmourOfTaiwan);
+	// The ground of the coast, not that of the survey: the survey has the quays and the hills around on the water too
+	const pieces = stacked.filter(({x, z}) => coast.getHeight(x, z) / scale <= ArmourOfTaiwan.top + OverTop);
 
 	// The map has water there, the survey has ground above it: else they are buried in it
 	const ground = heights && pieces.length > 0 ? await heights(new Float64Array(pieces.flatMap(({x, z}) => [x, z]))) : null;
@@ -75,7 +80,7 @@ export default async function getArmourOnTile(
 
 	return pieces.map(({kind, x, y, z, rotation, scale: size}, i): Tile3DInstance => {
 		const height = (kind === 'rock' ? RockHeight : TetrapodHeight) * size;
-		const onGround = ground && ground[i] > coast.getSurface(x, z) ? Math.min(ground[i] - height * IntoGround, highest - height) : -Infinity;
+		const onGround = ground && ground[i] > coast.getSurface(x, z) / scale ? Math.min(ground[i] - height * IntoGround, highest - height) : -Infinity;
 
 		return {
 			type: 'instance',

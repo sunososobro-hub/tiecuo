@@ -1,4 +1,4 @@
-// Which tests a pull request to dev runs, and how the shards are dealt out (#1104)
+// Which checks a change runs, which tests a pull request to dev runs, and how the shards are dealt out (#1104)
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -6,6 +6,11 @@ const {planTests, ReadsCode}: {
 	planTests(changes: string[][] | null): 'all' | string[];
 	ReadsCode: string[];
 } = require('../../tools/quick-tests-plan.js');
+const {Everything, needsOf, planChecks}: {
+	Everything: string[];
+	needsOf(file: string): string[];
+	planChecks(files: string[] | null, isQuick: boolean): Record<'checks' | 'gates', {name: string; run: string}[]> & {builds: string[]};
+} = require('../../tools/checks-plan.js');
 const {deal, Slow}: {
 	deal(files: string[], shardCount: number): string[][];
 	Slow: Record<string, number>;
@@ -17,6 +22,76 @@ const findTests = (folder: string): string[] => fs.readdirSync(folder, {withFile
 	return entry.isDirectory() ? findTests(file) : /\.test\.tsx?$/.test(entry.name) ? [file] : [];
 });
 const tests = findTests('src');
+const namesOf = (files: string[] | null, isQuick: boolean): string[] => {
+	const {checks, gates, builds} = planChecks(files, isQuick);
+
+	return [...checks, ...gates].map(({name}) => name).concat(builds);
+};
+const Tests = ['lint, typecheck', 'test 1/4', 'test 2/4', 'test 3/4', 'test 4/4'];
+const Perfgate = ['perfgate views', 'perfgate walk', 'perfgate online'];
+const NotWorse = ['not-worse files', 'not-worse game', 'not-worse enter'];
+
+test('what reaches the game, or is not known, runs every check before main moves', () => {
+	for (const files of [
+		null, [], ['src/lib/a.ts'], ['src/resources/config.json'], ['partmoor/people.js'], ['mapmoor/VERSION'], ['package-lock.json'], ['tools/preview.mjs'],
+		['tools/memory-probe.js'], ['tools/built/doorModel.ts'], ['.github/workflows/pr-validate.yml'], ['tools/checks-plan.js'], ['something/new.xyz'],
+		['README.md', 'functions/api/ev.js', 'src/lib/a.ts']
+	]) {
+		expect([files, namesOf(files, false)]).toEqual([files, [...Tests, ...Perfgate, ...NotWorse, 'next', 'live']]);
+		expect([files, namesOf(files, true)]).toEqual([files, [...Tests, 'build, smoke']]);
+	}
+});
+
+test('what surely does not reach the game runs only what it can break', () => {
+	const rows: [string, string[], string[]][] = [
+		['docs/map-rules.md', [], []], ['shots/debug.jpg', [], []], ['.agent/routine.md', [], []],
+		['docs/tuning.md', Tests, Tests], ['.agent/foreman.sh', Tests, Tests], ['src/lib/a.test.ts', Tests, Tests], ['functions/api/ev.js', Tests, Tests],
+		['tools/map/profile.py', Tests, Tests], ['.github/workflows/map.yml', Tests, Tests],
+		['tools/perfgate-base.json', [...Tests, ...Perfgate, 'next'], Tests], ['tools/promotegate-accept.json', [...Tests, ...NotWorse, 'next', 'live'], Tests],
+		['tools/smoke.play.js', [...Tests, 'build, smoke'], [...Tests, 'build, smoke']]
+	];
+
+	for (const [file, full, quick] of rows) {
+		expect([file, namesOf([file], false), namesOf([file], true)]).toEqual([file, full, quick]);
+	}
+
+	// each adds its own
+	expect(namesOf(['tools/perfgate.mjs', 'tools/promotegate.mjs', 'README.md'], false)).toEqual([...Tests, ...Perfgate, ...NotWorse, 'next', 'live']);
+});
+
+const findFiles = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => (
+	entry.isDirectory() ? findFiles(`${folder}/${entry.name}`) : [`${folder}/${entry.name}`]
+));
+/** The files outside src/ that the quoted paths in a file lead to */
+const findNamed = (file: string): string[] => [...fs.readFileSync(file, 'utf8').matchAll(/['"`]((?:\.{1,2}\/)*[\w.-]+\/[\w./-]+)['"`]/g)]
+	.flatMap(([, name]) => [path.join(path.dirname(file), name), path.normalize(name)])
+	.flatMap(name => [name, `${name}.js`, `${name}.ts`])
+	.filter(name => /^(tools|functions|docs|shots|\.agent|\.github)\//.test(name) && fs.existsSync(name) && fs.statSync(name).isFile());
+
+test('nothing that is built into the game has a row that skips checks', () => {
+	const code = findFiles('src').filter(file => /\.(tsx?|js)$/.test(file) && !/\.test\.tsx?$/.test(file));
+	const built = [...new Set(['webpack.config.js', ...code].flatMap(findNamed))];
+
+	expect(built).toEqual(expect.arrayContaining(['tools/title.js', 'tools/turn-loader.js', 'docs/shots/984-uncle.jpg']));
+	expect(built.filter(file => needsOf(file) !== Everything)).toEqual([]);
+});
+
+test('whatever a test reads runs the tests', () => {
+	const read = [...new Set(tests.filter(file => !file.endsWith('/quickTests.test.ts')).flatMap(findNamed))];
+
+	expect(read).toEqual(expect.arrayContaining(['docs/tuning.md', 'tools/map/profile.py']));
+	expect(read.filter(file => !needsOf(file).includes('tests'))).toEqual([]);
+});
+
+test('the check that main asks for waits for all of it, and passes nothing without a plan', () => {
+	const workflow = fs.readFileSync('.github/workflows/pr-validate.yml', 'utf8');
+	const last = workflow.slice(workflow.indexOf('\n  lint-and-typecheck:'), workflow.indexOf('\n  test-site:'));
+
+	expect(last).toContain('needs: [plan, check, build, gate]');
+	expect(last).toContain('RAN: ${{ needs.check.result }} ${{ needs.build.result }} ${{ needs.gate.result }}');
+	expect(last).toContain('if: always()');
+	expect(last).toContain('test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"');
+});
 
 test('a change of code runs the tests it reaches, and those that read code as text', () => {
 	expect(planTests([['M', 'src/lib/a.ts'], ['A', 'src/app/B.tsx'], ['M', 'docs/map-rules.md']])).toEqual(['src/lib/a.ts', 'src/app/B.tsx', ...ReadsCode]);
@@ -28,7 +103,7 @@ test('text alone runs none', () => {
 
 test('whatever jest cannot follow runs everything', () => {
 	for (const file of [
-		'src/resources/config.json', 'src/app/a.scss', 'src/types.d.ts', 'tools/map/profile.py', 'partmoor/people.js', 'mapmoor/VERSION', 'package-lock.json',
+		'src/resources/config.json', 'src/app/a.scss', '.agent/foreman.sh', 'functions/api/ev.js', 'src/types.d.ts', 'tools/map/profile.py', 'partmoor/people.js', 'mapmoor/VERSION', 'package-lock.json',
 		'jest.config.ts', '.github/workflows/deploy.yml', 'docs/tuning.md', 'docs/multiplayer.md', 'something/new.xyz'
 	]) {
 		expect([file, planTests([['M', 'src/lib/a.ts'], ['M', file]])]).toEqual([file, 'all']);

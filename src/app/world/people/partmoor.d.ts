@@ -300,6 +300,8 @@ interface PartmoorSoilProfile {
 declare const Partmoor: {
 	/** partmoor's `report` (server side: partmoor/server/report.js) */
 	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
+	/** TSL water with banks and current (`water`), see three/waterSurface.ts */
+	flowWaterNodes(tsl: any, options: {groundNoise: (p: any) => any}): Record<'surface' | 'openSea', (input: any) => {color: any; roughness: any; normal: any}>;
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
 	groundNodes(tsl: any): Record<'groundHash' | 'groundNoise' | 'groundBlend' | 'groundPlace' | 'groundTexture' | 'groundYard' | 'paintLine', (...args: any[]) => any>;
 	/** Dirt on walls and paved ground (`grime`). Forwarded by three/grime.ts */

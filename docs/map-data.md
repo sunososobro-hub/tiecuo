@@ -12,7 +12,7 @@
 ## 怎麼運作
 
 1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
-   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加五樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫），以及靠海的堤（`seaBarrier` 層，#1081，見下一節）。PR 上只用假的一角試切（`try.py`）
+   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加六樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫），靠海的堤（`seaBarrier` 層，#1081，見下一節），以及橋（`bridge` 層，#686，見下面「橋」）。PR 上只用假的一角試切（`try.py`）
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
 4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
@@ -35,6 +35,15 @@
 - 欄位：`type`、`width`（公尺，小數）、`surface`、`material`、`osmId`、`osmType`；沒標的欄位就沒有。
 - 靠不靠海在切圖前由 `tools/map/seawalls.py` 算：整條線至少 `NEAR_SEA_SHARE`（一半）的長度離海岸線在 `NEAR_SEA_METERS` 內才算（堤、土堤 100 公尺，擋土牆 40 公尺，突堤 500 公尺）。整條算，所以只有尾端碰到海的河堤不會收。海岸線會伸進河口，所以另外扣掉一半以上在河道中心線（`waterway=river`）`NEAR_RIVER_METERS`（150 公尺）內的。它列出 way 編號，`map` 流程用 `-Dtiecuo.seawalls=` 交給 `StreetsProfile`。規則測試：`python3 tools/map/seawalls_test.py`。
 - 遊戲端：`VectorFeatureCollection.seaBarriers`（沒有就沒這欄），每條是 `polyline` 或 `area`，`descriptor.type === 'seaBarrier'`、`barrierKind` 是 `breakwater`／`groyne`／`seawall`。刻意不放進 `polylines`、`areas`，畫地面、路、房子的程式看不到。
+
+## 橋（`bridge` 層，#686）
+
+只在第 16 級。`highway`／`railway` 有 `bridge=*`（`no` 除外）的線，路本身照舊在原來的層，這層只是標出哪幾段是橋；舊版遊戲不認得就略過。
+
+- 欄位：`type`（`bridge`）、`bridge`（原值）、`highway` 或 `railway`、`layer`（沒標是 0）、`width`、`osmId`、`osmType`。
+- 跨圖磚的橋會被切開，用 `osmId` 接回來。
+- 遊戲端還沒讀：解析在 Mapmoor（mapmoor#4 搬完後加），橋面、橋墩和走上去的高度另做。
+- 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 
 ## 日本富士山一帶（#668）
 

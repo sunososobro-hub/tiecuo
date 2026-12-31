@@ -67,6 +67,7 @@ import type Coast from "~/lib/earthworks/coast";
 import getCoast, {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
+import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
 import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -231,6 +232,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.instances.push(...await getQuayFittings(
 				coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise, isClearOfRoads
 			));
+			// Tetrapods on the side of the sea of breakwaters (#1069)
+			collection.instances.push(...await getArmourOnTile(
+				shore, await this.getShoreAround(x, y, zoom), coast, heightPromise, isClearOfRoads,
+				x, y, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+			));
 		}
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
@@ -275,11 +281,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			return null;
 		}
 
-		const around = await Promise.all(Around.map(async ([dx, dy]) =>
-			moveShore((await this.getWaterOfTile(x + dx, y + dy, zoom)).shore, -dy * TileSize, dx * TileSize)
-		));
+		const around = await this.getShoreAround(x, y, zoom);
 
 		return getCoast(collection, shore, around, getNatural, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+	}
+
+	/** The shore of the eight tiles around, moved to where they lie */
+	private getShoreAround(x: number, y: number, zoom: number): Promise<ShoreOnTile[]> {
+		return Promise.all(Around.map(async ([dx, dy]) =>
+			moveShore((await this.getWaterOfTile(x + dx, y + dy, zoom)).shore, -dy * TileSize, dx * TileSize)
+		));
 	}
 
 	/** How the roads and the shore change the land; null where it is flat enough. `getCoarse`: the land as it is drawn without them */

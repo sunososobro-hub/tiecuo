@@ -58,6 +58,9 @@ export interface CutHouse {
 
 /** Numbers of one corner in what `cutHouse` gives back */
 export const HouseCorner = 11;
+/** And of a model with a shared surface: then the pair of its UV and its mask (surfaces/surfaceRoutes.ts) */
+export const SurfaceCorner = HouseCorner + 3;
+export const getCornerSize = ({surface}: ModelSourceBuffers): number => surface ? SurfaceCorner : HouseCorner;
 /** So many triangles are cut in one step */
 const ChunkTriangles = 128;
 
@@ -385,7 +388,7 @@ export function putCut(tile: Tile, {buildings, times, gone}: TileCut): void {
 
 /**
  * What is left of a townhouse, as triangles around its own place (y is the real height). Three numbers each for place,
- * normal and color, two for the picture. Kept until its model or its shops change
+ * normal and color, two for the picture (`getCornerSize` in all). Kept until its model or its shops change
  */
 export function *cutHouse(house: CutHouse, model: ModelSourceBuffers): Generator<void, Float32Array> {
 	const known = house.left?.get(model);
@@ -395,9 +398,9 @@ export function *cutHouse(house: CutHouse, model: ModelSourceBuffers): Generator
 	}
 
 	const [fx, fz] = [Math.sin(house.rotation), Math.cos(house.rotation)];
-	const {position, normal, uv, color, indices} = model;
+	const {position, normal, uv, color, indices, surface} = model;
 	const {scale, shops} = house;
-	const corners = yield* cutInSteps(indices.length / 3, HouseCorner, (corner, into, to) => {
+	const corners = yield* cutInSteps(indices.length / 3, getCornerSize(model), (corner, into, to) => {
 		const index = indices[corner];
 		const from = index * 3;
 		const x = position[from], y = position[from + 1], z = position[from + 2];
@@ -414,6 +417,12 @@ export function *cutHouse(house: CutHouse, model: ModelSourceBuffers): Generator
 		into[to + 8] = color ? color[from + 2] : 1;
 		into[to + 9] = uv[index * 2];
 		into[to + 10] = uv[index * 2 + 1];
+
+		if (surface) {
+			into[to + 11] = surface.uv[index * 2];
+			into[to + 12] = surface.uv[index * 2 + 1];
+			into[to + 13] = surface.mask[index];
+		}
 	}, shops.map(shop => getBox({...shop, x: shop.x + shop.tile.x - house.x, z: shop.z + shop.tile.z - house.z})));
 
 	house.left ??= new Map();

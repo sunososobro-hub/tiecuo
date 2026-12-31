@@ -59,6 +59,11 @@ export function createInstanceGeometry(model: ModelSourceBuffers, structure: Ins
 		);
 	}
 
+	if (model.surface) {
+		geometry.setAttribute('spatialUv', new THREE.BufferAttribute(model.surface.uv, 2));
+		geometry.setAttribute('surfaceMask', new THREE.BufferAttribute(model.surface.mask, 1));
+	}
+
 	for (const [name, size, offset] of Layouts[structure]) {
 		geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, offset));
 	}

@@ -1,4 +1,4 @@
-import {cutHouse, CutHouse, cutTile, HouseCorner, isEmptyCut, isOnWall, isOutdated, PlacedShop, putCut} from "./cutTown";
+import {cutHouse, CutHouse, cutTile, HouseCorner, SurfaceCorner, isEmptyCut, isOnWall, isOutdated, PlacedShop, putCut} from "./cutTown";
 import Tile from "~/app/objects/Tile";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {ShopKinds} from "~/lib/game/shopKinds";
@@ -146,4 +146,25 @@ test('a townhouse cut in steps is the same as one cut at once', () => {
 		.toBeCloseTo(getArea(i => Array.from(whole.subarray(i * 3, i * 3 + 3)), whole.length / 3), 1);
 	// kept until something changes
 	expect(finish(cutHouse(house, model)).value).toBe(corners);
+});
+
+test('a townhouse with a shared surface keeps its UV and mask through the cut', () => {
+	const position = createRoof(3);
+	const count = position.length / 3;
+	// both follow the place, so that they can be checked at corners that the cut has made
+	const model = {
+		position, normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), color: null,
+		indices: Uint32Array.from({length: count}, (_, i) => i),
+		surface: {uv: Float32Array.from({length: count * 2}, (_, i) => position[Math.floor(i / 2) * 3 + (i % 2) * 2]), mask: new Float32Array(count).fill(1)}
+	} as ModelSourceBuffers;
+	const house: CutHouse = {type: 'house0', x: 0, y: 0, z: 0, scale: 1, rotation: 0, shops: [shop]};
+	const {value: corners} = finish(cutHouse(house, model));
+
+	expect(corners.length).toBeGreaterThan(0);
+
+	for (let from = 0; from < corners.length; from += SurfaceCorner) {
+		expect(corners[from + HouseCorner]).toBeCloseTo(corners[from], 3);
+		expect(corners[from + HouseCorner + 1]).toBeCloseTo(corners[from + 2], 3);
+		expect(corners[from + HouseCorner + 2]).toBeCloseTo(1, 5);
+	}
 });

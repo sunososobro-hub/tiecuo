@@ -1,6 +1,6 @@
 import EarthworksMap from "~/lib/earthworks/EarthworksMap";
 import MathUtils from "~/lib/math/MathUtils";
-import TerrainHeightLoader from "~/app/terrain/TerrainHeightLoader";
+import TerrainHeightLoader, {HeightLoaderParams} from "~/app/terrain/TerrainHeightLoader";
 import Vec2 from "~/lib/math/Vec2";
 
 export default class TerrainHeightProvider {
@@ -12,8 +12,8 @@ export default class TerrainHeightProvider {
 	private readonly fallbackValue: number = 0;
 	private fallbackEnabled: boolean = true;
 
-	public constructor(requestZoom: number, bitmapZoom: number) {
-		this.heightLoader = new TerrainHeightLoader();
+	public constructor(requestZoom: number, bitmapZoom: number, loaderParams: HeightLoaderParams) {
+		this.heightLoader = new TerrainHeightLoader(loaderParams);
 		this.requestZoom = requestZoom;
 		this.bitmapZoom = bitmapZoom;
 	}

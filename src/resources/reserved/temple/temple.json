@@ -13,13 +13,23 @@
 		"guanyin": {"file": "temple_guanyin.webp", "type": "standee", "size": [2.74, 4.0], "pixels": [438, 640]},
 		"dizang": {"file": "temple_dizang.webp", "type": "standee", "size": [2.85, 4.137], "pixels": [441, 640]},
 		"wenshu": {"file": "temple_wenshu.webp", "type": "standee", "size": [3.547, 3.928], "pixels": [578, 640]},
-		"puxian": {"file": "temple_puxian.webp", "type": "standee", "size": [4.859, 7.019], "pixels": [443, 640]},
+		"puxian": {"file": "temple_puxian.webp", "type": "standee", "size": [3.98, 5.75], "pixels": [443, 640]},
 		"censer": {"slot": "templeCenser", "height": 1.6},
 		"dragonColumnLeft": {"slot": "templeColumnLeft", "height": 11},
 		"dragonColumnRight": {"slot": "templeColumnRight", "height": 11},
 		"lionMale": {"slot": "templeLionMale", "height": 1.8},
 		"lionFemale": {"slot": "templeLionFemale", "height": 1.8},
 		"stoneLantern": {"slot": "templeLantern", "height": 2.2}
+	},
+	"worship": {
+		"deities": {"puxian": "普賢菩薩", "guanyin": "觀世音菩薩", "dizang": "地藏菩薩", "wenshu": "文殊菩薩"},
+		"near": 2.2,
+		"sounds": {
+			"bell": {"path": "base/sfx/battle/gong.mp3", "volume": 0.5, "rate": 0.72},
+			"jiao": {"path": "base/sfx/fight/crate_knock.wav", "volume": 0.6, "rate": 1.5},
+			"lot": {"path": "base/sfx/fight/crate_knock.wav", "volume": 0.35, "rate": 2.2}
+		},
+		"incenseSeconds": 45
 	},
 	"place": [
 		{"item": "hall", "at": [0, 0, 0]},
@@ -34,12 +44,14 @@
 		{"item": "cushion", "at": [-6.23, 0.9, -8.475], "deity": "guanyin"},
 		{"item": "cushion", "at": [-4.8, 0.9, -8.475], "deity": "guanyin"},
 		{"item": "cushion", "at": [-3.37, 0.9, -8.475], "deity": "guanyin"},
-		{"item": "dizang", "at": [4.8, 1.4, -12.675], "tilt": -0.03},
+		{"item": "altarTable", "at": [4.8, 1.4, -12.675], "scale": 1.035},
+		{"item": "dizang", "at": [4.8, 2.828, -12.675], "tilt": -0.03},
 		{"item": "altarTable", "at": [4.8, 0.9, -9.875]},
 		{"item": "cushion", "at": [3.37, 0.9, -8.475], "deity": "dizang"},
 		{"item": "cushion", "at": [4.8, 0.9, -8.475], "deity": "dizang"},
 		{"item": "cushion", "at": [6.23, 0.9, -8.475], "deity": "dizang"},
-		{"item": "wenshu", "at": [9.6, 1.4, -12.675], "tilt": -0.03},
+		{"item": "altarTable", "at": [9.6, 1.4, -12.675], "scale": 1.12},
+		{"item": "wenshu", "at": [9.6, 2.946, -12.675], "tilt": -0.03},
 		{"item": "altarTable", "at": [9.6, 0.9, -9.875]},
 		{"item": "cushion", "at": [8.17, 0.9, -8.475], "deity": "wenshu"},
 		{"item": "cushion", "at": [9.6, 0.9, -8.475], "deity": "wenshu"},

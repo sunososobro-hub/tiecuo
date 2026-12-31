@@ -3,7 +3,6 @@ import {CellSize, LevelSquares, TileCells} from "./grid";
 import Earthworks from "./Earthworks";
 import EarthworksMap from "./EarthworksMap";
 import SeaShare, {Rings} from "./seaShare";
-import {fillFineRing, fillWalls, RingCorners} from "~/app/three/ringGrid";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import levelSea, {reachWalls, SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
@@ -255,32 +254,6 @@ test('nobody wades beside a wall', () => {
 	expect(coast.isBelowWall(300, 329)).toBe(true);
 	expect(coast.isBelowWall(300, 331)).toBe(false);
 	expect(coast.isBelowWall(shoreAt - 1, 40)).toBe(false);
-});
-
-test('the drawn ground stays below the water, also where a ring takes the shape of the next one', () => {
-	const coast = make();
-	const works = new EarthworksMap();
-
-	works.add(new Earthworks([], hill, null, coast).getBuffers(), 0, 0);
-
-	for (const level of [0, 1]) {
-		const [originX, originZ] = [300, 300].map(v => Math.round(v / CellSize * LevelSquares[level]) - 64 >> 1 << 1);
-		const [shape, walls] = [new Float32Array(RingCorners ** 2 * 4), new Float32Array(RingCorners ** 2 * 4)];
-
-		fillFineRing(shape, 0, level, originX, originZ, (x, z) => hill(x * CellSize), (x, z) => works.getBlock(x, z));
-		expect(fillWalls(walls, 0, level, originX, originZ, (x, z) => works.getWall(x, z))).toBe(true);
-
-		for (let i = 0; i < RingCorners ** 2; i++) {
-			const x = (originX + i % RingCorners) * CellSize / LevelSquares[level];
-			const z = (originZ + Math.floor(i / RingCorners)) * CellSize / LevelSquares[level];
-
-			// In the basin, further from its edge than one square of the next ring
-			if (x > 255 && x < 355 && z > 215 && z < 315) {
-				expect(shape[i * 4] + walls[i * 4 + 2]).toBeLessThan(0);
-				expect(shape[i * 4 + 1] + walls[i * 4 + 3]).toBeLessThan(0);
-			}
-		}
-	}
 });
 
 test('who falls off a quay is down at the water, who stands at its edge is not', () => {

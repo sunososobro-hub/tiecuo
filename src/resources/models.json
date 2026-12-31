@@ -533,6 +533,48 @@
 				0.998242974281311
 			]
 		},
+		"tetrapod": {
+			"path": "styles/taiwan/lowpoly/nature/tetrapod.glb",
+			"local": "/models/tetrapod.glb",
+			"min": [
+				-0.707513153553009,
+				0.020797958597540855,
+				-0.707513153553009
+			],
+			"max": [
+				0.707513153553009,
+				1.4168020486831665,
+				0.707513153553009
+			]
+		},
+		"seaRock": {
+			"path": "styles/taiwan/lowpoly/nature/sea_rock_mid.glb",
+			"local": "/models/sea_rock_mid.glb",
+			"min": [
+				-3.24399995803833,
+				0,
+				-3.128999948501587
+			],
+			"max": [
+				3.24399995803833,
+				5.711999893188477,
+				3.128999948501587
+			]
+		},
+		"seaRockFar": {
+			"path": "styles/taiwan/lowpoly/nature/sea_rock_far.glb",
+			"local": "/models/sea_rock_far.glb",
+			"min": [
+				-3.24399995803833,
+				0,
+				-3.128999948501587
+			],
+			"max": [
+				3.24399995803833,
+				5.711999893188477,
+				3.128999948501587
+			]
+		},
 		"giantTaro": {
 			"path": "styles/taiwan/lowpoly/nature/giant_taro_mid.glb",
 			"local": "/models/giant_taro_mid.glb",

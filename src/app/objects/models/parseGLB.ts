@@ -16,6 +16,9 @@ export interface GLBMaterial {
 	normal?: GLBImage;
 	/** Occlusion, roughness and metalness in R, G and B */
 	surface?: GLBImage;
+	/** Or those two are files beside the model, like `imageURI` */
+	normalURI?: string;
+	surfaceURI?: string;
 }
 
 export interface GLBPart {
@@ -140,8 +143,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 	const uv1: number[] = [];
 	const parts: GLBPart[] = [];
 
-	const readPicture = (material: any): any => {
-		const texture = gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index];
+	const readPicture = (map: any): any => {
+		const texture = gltf.textures?.[map?.index];
 		return gltf.images?.[texture?.extensions?.EXT_texture_webp?.source ?? texture?.source];
 	};
 
@@ -157,7 +160,6 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 	const materials: GLBMaterial[] = [undefined, ...gltf.materials ?? []].map((material: any) => {
 		const look = material?.pbrMetallicRoughness ?? {};
-		const readMap = (map: any): GLBImage => readImage(gltf.images?.[gltf.textures?.[map?.index]?.source]);
 
 		return {
 			name: material?.name ?? '',
@@ -166,8 +168,10 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 			cutoff: material?.alphaMode === 'MASK' ? material.alphaCutoff ?? 0.5 : undefined,
 			roughness: look.roughnessFactor ?? 1,
 			metalness: look.metallicFactor ?? 1,
-			normal: readMap(material?.normalTexture),
-			surface: readMap(look.metallicRoughnessTexture)
+			normal: readImage(readPicture(material?.normalTexture)),
+			surface: readImage(readPicture(look.metallicRoughnessTexture)),
+			normalURI: readPicture(material?.normalTexture)?.uri,
+			surfaceURI: readPicture(look.metallicRoughnessTexture)?.uri
 		};
 	});
 
@@ -212,8 +216,9 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
 
 		parts.push({node, pivot: [m[12], m[13], m[14]], name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
-			start: indices.length, count: primitiveIndices.length, image: readImage(readPicture(gltf.materials?.[primitive.material])),
-			imageURI: readPicture(gltf.materials?.[primitive.material])?.uri});
+			start: indices.length, count: primitiveIndices.length,
+			image: readImage(readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)),
+			imageURI: readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)?.uri});
 
 		for (const index of primitiveIndices) {
 			indices.push(firstVertex + index);

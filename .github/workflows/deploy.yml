@@ -42,13 +42,19 @@ jobs:
           BRANCH: ${{ inputs.branch || github.ref_name }}
         run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$BRANCH" --commit-hash "$(git rev-parse HEAD)"
   # Tests of what is now on main, beside the deploy so they do not hold it back. A failure turns the run red.
+  # Not when pr-validate or promote calls this: that same run has already tested this commit in shards (#1104). github.workflow is the caller's name.
   test:
+    if: github.workflow == 'deploy'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.branch || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.shard }}

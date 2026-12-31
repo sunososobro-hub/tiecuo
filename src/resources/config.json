@@ -340,6 +340,19 @@
 		"scenery": {
 			"light": {"haze": 0.15, "mist": 0.15}
 		},
+		"arcade": {
+			"light": {
+				"exposure": 1.04,
+				"haze": 1.22,
+				"film": {"saturation": 0.78, "curve": 0.32, "shadows": [0.93, 0.97, 1.04], "highlights": [1, 1.01, 1.02]}
+			},
+			"materials": {
+				"house": {"normal": 1.22, "roughness": 1.08, "grime": 1.3},
+				"wallGrime": {"red": 0.59, "green": 0.54, "blue": 0.48, "footHeight": 0.25, "foot": 0.72, "streak": 0.76, "stain": 0.42, "footPatchy": 0.83},
+				"ground": {"normal": 1.12, "grime": 1.22},
+				"groundGrime": {"patch": 0.8, "spot": 0.55}
+			}
+		},
 		"bodycam": {
 			"light": {
 				"exposure": 1.08,

@@ -36,8 +36,10 @@ SOFTWARE.
 
 src/vector/ (map tile reading and OSM tag parsing, including vector/colors.json) comes from
 tin-apocalypse at e055b13a and derives from streets.gl under the MIT license above.
-src/math/, src/tile3d/ and src/road-graph/ (geometry) come from tin-apocalypse at a126801a and derive from streets.gl
+src/math/, src/tile3d/, src/road-graph/ and src/powerline-graph/ (geometry) come from tin-apocalypse at a126801a, bbac54ef, 30f20fa5 and 347a677b and derive from streets.gl
 under the MIT license above.
+
+src/tile3d/shore/ and src/tile3d/handlers/ShoreHandler.ts (banks, quays, currents, the level sea) come from tin-apocalypse at 28f85104.
 
 src/earthworks/ (roads cut into slopes, quays and shores) and src/terrain/ (heights of the land) come from tin-apocalypse at
 a126801a; src/terrain/Terrain*.ts and src/terrain/math.ts derive from streets.gl under the MIT license above.
@@ -50,8 +52,6 @@ dist/mapmoor.js bundles these packages:
 - ieee754, Copyright (c) Feross Aboukhadijeh, BSD-3-Clause (used by pbf)
 - fflate, Copyright (c) Arjun Barrett, MIT (used by pmtiles)
 - polybooljs, Copyright (c) Sean Connelly, MIT
-
-src/tile3d and src/road-graph also use these, which are bundled as soon as a public function needs them:
 - clipper-lib, Copyright (c) Angus Johnson 2010-2017, translated to JavaScript by Timo, Boost Software License 1.0
   (https://www.boost.org/LICENSE_1_0.txt); it holds parts of JSBN, Copyright (c) 2003-2005 Tom Wu, BSD
 - earcut, Copyright (c) 2016 Mapbox, ISC
@@ -59,8 +59,12 @@ src/tile3d and src/road-graph also use these, which are bundled as soon as a pub
 - tinyqueue, Copyright (c) 2017 Vladimir Agafonkin, ISC (used by polylabel)
 - rbush, Copyright (c) 2016 Vladimir Agafonkin, MIT
 - quickselect, Copyright (c) 2018 Vladimir Agafonkin, ISC (used by rbush)
-straight-skeleton (MIT, Copyright (c) 2021-2023 StrandedKitty, made from CGAL, whose straight skeletons are GPL) is used
-by the tests only and is not part of dist/.
+
+src/tile3d also uses this, which is bundled as soon as a public function needs it:
+- simplify-js, Copyright (c) 2017 Vladimir Agafonkin, BSD-2-Clause
+Straight skeletons for hipped roofs come from a function the game hands over; no package for them is installed or bundled
+here. test/fixtures/skeletons.*.json are answers of the one tin-apocalypse uses (@proc-geo/core, MIT), recorded for the tests.
+src/tile3d/arrays.ts follows stardazed (https://github.com/stardazed/stardazed), Copyright (c) 2015-present Arthur Langereis, MIT.
 
 tools/map and tools/dem come from tin-apocalypse at 70a35d5b. tools/map/profile.py holds changes to StreetsProfile.java of
 https://github.com/StrandedKitty/planetiler, a fork of planetiler, Copyright 2021 Michael Barry and Planetiler Contributors,

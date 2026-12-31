@@ -11,6 +11,12 @@
 - `grid.ts`、`coast.ts`、`Earthworks.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
+## 岸邊（D2，mapmoor#6）
+程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。`src/lib/tile-processing/tile3d/` 的 `coastSource`、`flow`、`quays`、`quayWalls`、`quayFittings`、`seaSurface`、`waterMap`、`handlers/ShoreHandler` 只剩相容層。
+- 留在 Tin：貼圖編號（`shoreNumbers.ts`）、消波塊（`breakwaterArmour`、`armourOnTile`，#1069）。
+- `SeaLevelFlag`、`StripeMark` 在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
+- mapmoor 的外框是一般物件，空的面是 `null`：用 `toBox.ts` 轉，不要當成原點上的一個點。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。

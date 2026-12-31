@@ -1,7 +1,10 @@
 export * from './materials';
+export * from './neighbours';
 export * from './vector.js';
 export * from './earthworks.js';
 export * from './terrain.js';
+export * from './roads.js';
+export * from './shore.js';
 export declare const version: string;
 export declare const build: string;
 export interface MapmoorInfo {

@@ -26,6 +26,8 @@
 		}
 	},
 	"include": [
-		"src"
+		"src",
+		"tools/foreman.test.ts",
+		"tools/jest-mapmoor.ts"
 	]
 }

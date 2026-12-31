@@ -1,0 +1,42 @@
+{
+  "version": "0.1.0",
+  "build": "ea5e35c6a3ca39d9",
+  "exports": [
+    "ChoiceNames",
+    "MaterialNames",
+    "build",
+    "classifyGround",
+    "getPathParams",
+    "getPathParamsFromTags",
+    "mapmoorInfo",
+    "parseGroundChoices",
+    "version"
+  ],
+  "files": {
+    "mapmoor.js": {
+      "bytes": 4016,
+      "gzip": 1740,
+      "sha256": "49500b69f0aa84df82bf702833144393ae329ce4147372bf76b8704b12fc2072"
+    },
+    "loader.js": {
+      "bytes": 8946,
+      "gzip": 3108,
+      "sha256": "ffec2b1fbbc246ada43ad997ffda73a0c772bafd855f1274865c04cd42a84d4e"
+    },
+    "mapmoor.d.ts": {
+      "bytes": 390,
+      "gzip": 225,
+      "sha256": "7013132055ee18c61ab9d3e4f578a82ce9fa9645c9a66c32ce3dc2a7333ba0dc"
+    },
+    "loader.d.ts": {
+      "bytes": 3503,
+      "gzip": 1312,
+      "sha256": "4229aea4f8811d82344b9bb56c9b8083a40384dae0ecb60d0d4245c453a6bf34"
+    },
+    "materials.d.ts": {
+      "bytes": 3586,
+      "gzip": 1354,
+      "sha256": "53a684b00f3e8f777ba85b5c2f60adec2e6b40f6df0c43722eb3e0747cf44aae"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Mapmoor 線上優先、本地備援
+
+路面和地面「是什麼材質」由 [mapmoor](https://github.com/sunososobro-hub/mapmoor) 決定（#1042，搬遷 B3）。Tin 留下的是：材質代號對哪張貼圖、多大一格（`src/lib/tile-processing/tile3d/groundMaterials.ts`），和 `config.json` 的 `ground` 指定表。
+
+## 怎麼載入
+- `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
+- 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。
+- 遊戲程式從 `src/lib/mapmoor.ts` 的 `getMapmoor()` 呼叫。多用一個函式就加進 `MapmoorNeeds`，沒加的型別不給呼叫；線上版缺任何一個，整局用副本。
+- 除錯：`?mapmoor=local` 強制用副本；主控台 `Mapmoor source:` 或 `window.mapmoorSource` 看這次用的 commit 或 `local`。
+- 測試（jest）一律用副本（`tools/jest-mapmoor.ts`）。
+
+## 換版
+1. 規則改在 mapmoor，不改 `mapmoor/` 的副本。那邊的 PR 合進 `main`。
+2. 從那個 commit 複製 `dist/` 的六個檔和 `LICENSE`、`NOTICE` 到 `mapmoor/`，`VERSION` 第一行寫 commit，`mapmoorLoad.ts` 的 `MapmoorPin` 改成同一版。三個對不上，`mapmoorOnline.test.ts` 會紅。
+3. 驗收過，在 mapmoor 用 `node scripts/release.mjs tiecuo <commit>` 開 PR 換 `versions.json`；遊戲不用重新部署，重開就用到。退版一樣，填舊的 commit。
+
+線上版和 pin 缺遊戲要用的函式，`mapmoorOnline.test.ts` 也會紅，所以**先換版再接新函式**。
+
+## 本機看線上那條路
+`tools/preview.mjs` 加 `MAPMOOR=<mapmoor 的 checkout>`，用那個 checkout 回答版本清單和 CDN；不加就是線上被擋掉，用副本。

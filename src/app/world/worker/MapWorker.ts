@@ -36,6 +36,11 @@ export default class MapWorker {
 		this.worker.addEventListener('message', (e: MessageEvent) => this.processMessage(e));
 	}
 
+	/** For the loader of the map code, which talks to the worker before the first tile (mapmoorLoad.ts) */
+	public postMessage(message: unknown, transfer: Transferable[]): void {
+		this.worker.postMessage(message, transfer);
+	}
+
 	public async requestTile(x: number, y: number, params: TileRequestParams): Promise<Tile3DBuffers> {
 		const promise = new Promise<Tile3DBuffers>((resolve, reject) => {
 			this.tilesInProgress.set(`${x},${y}`, {resolve, reject});

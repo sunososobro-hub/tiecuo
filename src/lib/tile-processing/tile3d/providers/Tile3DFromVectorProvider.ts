@@ -43,6 +43,8 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
+	/** Paths over a bridge get a deck of their own (`footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	footbridges?: FootbridgeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -51,7 +53,8 @@ export interface Tile3DProviderParams {
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
-import {getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import {FootbridgeRules, getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
@@ -105,9 +108,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const shore = getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
-		const bridges = getBridgePieces(
+		const roadBridges = getBridgePieces(
 			vectorTile.bridges ?? [], vectorTile.polylines, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
+		const footbridges = this.params.footbridges ? getFootbridges(
+			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas,
+			40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom), this.params.footbridges
+		) : null;
+		const bridges = footbridges ? mergeTypedArrays(Float32Array, [roadBridges, footbridges.pieces]) : roadBridges;
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const map = getMapmoor();
@@ -120,12 +128,17 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
 		}
 
-		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+		const ground = footbridges ? vectorTile.polylines.filter(line => !footbridges.isRaised(line)) : vectorTile.polylines;
+
+		vectorTile.areas = footbridges ? vectorTile.areas.filter(area => !footbridges.isOutline(area)) : vectorTile.areas;
+		vectorTile.areas = layQuays({...vectorTile, polylines: ground}, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		const {isForestDense, hooks = {}} = this.params;
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		// As the map has it, with the viaducts: no tree stands where one goes over
 		const woods = {...vectorTile};
+
+		vectorTile.polylines = ground;
 
 		let extruded = vectorTile.areas;
 		let mappedLots: HouseLot[] = [];
@@ -151,7 +164,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
 
-
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {
 			const offset = MathUtils.tile2meters(x, y + 1, zoom);
@@ -172,14 +184,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		map.setSkeletonBuilder(buildSkeleton);
 
-		const ground = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
+		const groundSettings = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
 		const drawn = {...vectorTile, areas: extruded};
-		const objects = map.createMapObjects({map: vectorTile, scale, ground, hasRoadSurface: roadSurface !== null});
+		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
 			new PartHandler(map.createAreas({
-				map: vectorTile, drawnAreas: extruded, scale, ground, isTaiwan,
+				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
 					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding
@@ -195,10 +207,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: vectorTile, x, y, scale, ground, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
+					map: vectorTile, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
 				})),
 				new PartHandler(map.createStreet({
-					map: vectorTile, x, y, scale, ground, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
+					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
 				})),
 				new PartHandler(map.createBanks({map: vectorTile, scale}))
 			);
@@ -209,7 +221,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(new ShoreGravelHandler(layShoreGravel(vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast, scale)));
 		}
 
-		handlers.push(new PartHandler(map.createJunctions({junctions: objects.junctions, ground})));
+		handlers.push(new PartHandler(map.createJunctions({junctions: objects.junctions, ground: groundSettings})));
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, heightPromise);
 

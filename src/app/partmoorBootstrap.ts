@@ -1,4 +1,3 @@
-import "./tryRed";
 // The old entry imports functions at module scope (drive, forest, grass). Select the release before
 // any consumer evaluates; never swap functions while a player is driving or a frame is being drawn.
 import './sideways/turn';

@@ -30,6 +30,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
+import {FlatBorder, FlatPlants, loadFlatPlant} from "~/app/objects/models/flatPlants";
 import Plants, {TileInstances} from "~/app/objects/Plants";
 import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 
@@ -66,6 +67,8 @@ export default class SceneSystem extends System {
 	private readonly isThree: boolean = isThreeEngine(location.search);
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
+	/** Null in the old engine, and with ?flatplants=0, to compare */
+	public readonly flat: FlatBorder = this.isThree && !/[?&]flatplants=0\b/.test(location.search) ? new FlatBorder() : null;
 
 	public postInit(): void {
 		this.initScene();
@@ -203,6 +206,27 @@ export default class SceneSystem extends System {
 		}
 
 		this.waitForPlants();
+		this.waitForFlatPlants();
+	}
+
+	private waitForFlatPlants(): void {
+		if (!this.flat) {
+			return;
+		}
+
+		for (const [source, plant] of Object.entries(FlatPlants)) {
+			const object = new GenericInstancedObject(ModelManager.getEmptyModel(source));
+
+			this.objects.instancedObjects.set(plant.flat, object);
+			this.waitingModels.set(plant.flat, () => loadFlatPlant(plant, object)
+				.then(() => {
+					object.onShown = (): void => this.flat.setShown(source);
+				})
+				.catch(e => {
+					console.warn(`${source} is never flat`, e);
+					this.flat.giveUp(source);
+				}));
+		}
 	}
 
 	/** The models of objects/models/plantList.ts. The simple ones of before stay for when the library cannot be reached */
@@ -315,17 +339,19 @@ export default class SceneSystem extends System {
 		isSeen: (box: AABB3D) => boolean
 	): void {
 		const isShadow = camera !== this.objects.camera;
-		const {x, y, z} = this.objects.camera.position;
+		const {x, y, z} = this.flat && FlatPlants[source] ? this.flat.eye : this.objects.camera.position;
 		const reach = (distance: number): number => distance * (
 			distance === HouseMidDistance ? this.houseReach : distance === HouseNearDistance ? this.nearReach : 1
 		);
-		const from = isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0]));
-		const to = reach(range[1]);
+		const usual: [number, number] = [
+			isShadow && noShadow ? Infinity : (isShadow && range[0] === HouseNearDistance ? 0 : reach(range[0])), reach(range[1])
+		];
+		const [from, to] = this.flat?.getRange(name, source, usual) ?? usual;
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
 		const buffers: Float32Array[] = [];
 
 		for (const tile of tiles) {
-			const bbox = tile.getInstancesBoundingBox(source, 0);
+			const bbox = from < to && tile.getInstancesBoundingBox(source, 0);
 
 			if (
 				!bbox || tile.distanceToCamera - tileRadius > to ||

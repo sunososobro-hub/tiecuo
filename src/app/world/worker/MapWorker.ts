@@ -10,7 +10,7 @@ export interface TileRequestParams {
 	/** Roads are cut into the land, which only the new engine draws */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
-	/** The scenery mode: there is an island off 清水斷崖 (#1031) */
+	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;

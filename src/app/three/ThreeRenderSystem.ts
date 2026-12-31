@@ -123,7 +123,7 @@ const LeastPixels = 0.75;
 const LeastHousePixels = 2;
 const RoofDepth = 12;
 
-/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there. Meters */
+/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
 /** Cars and scooters, and who rides them: they lean with the road */
@@ -1296,6 +1296,7 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		Object.assign(chosen, {x, y, z, gathered: direction, time: now, tiles: loaded});
+		sceneSystem.flat?.update(camera.position, this.camera.fov, this.renderer.domElement.height);
 		sceneSystem.updateInstancedObjectsBuffers(tiles, camera, this.pivot, (box: AABB3D) => {
 			const {min, max} = box;
 			// what may come into the picture before they are gathered again
@@ -1365,7 +1366,7 @@ export default class ThreeRenderSystem extends System {
 			if (isNew) {
 				this.showWhenReady(object, entry);
 			} else {
-				this.show(entry);
+				this.show(object, entry);
 			}
 		}
 
@@ -1453,10 +1454,10 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.ready.add(this.getReadyKey(entry.mesh));
-		this.show(entry);
+		this.show(object, entry);
 	}
 
-	private show(entry: InstanceMesh): void {
+	private show(object: InstancedObject, entry: InstanceMesh): void {
 		if (entry.previous) {
 			this.scene.remove(entry.previous);
 			letGo(entry.previous);
@@ -1464,6 +1465,10 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.scene.add(entry.mesh);
+
+		if (object instanceof GenericInstancedObject) {
+			object.onShown?.();
+		}
 	}
 
 	/** Each camera draws its own instances */
@@ -1515,7 +1520,7 @@ export default class ThreeRenderSystem extends System {
 			]),
 			step: ChooseMeters,
 			turn: ChooseTurn,
-			sparseFrom: this.coarse > 1 && name in SparseFrom ? SparseFrom[name] : 0,
+			sparseFrom: this.coarse > 1 && name in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(name) ? SparseFrom[name] : 0,
 			texels: this.shadowViews.maps.map(({texel}) => texel),
 			getMaps: (px, py, pz, r) => this.shadowViews.getMaps(px + left, py + position.y, pz + top, r, ChooseTurn)
 		});

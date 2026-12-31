@@ -14,17 +14,21 @@ import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 const BananaNearDistance = 40;
 const BananaFarDistance = 700;
 
-function inTwoLevels<N extends Tile3DInstanceType, F extends Tile3DInstanceType>(near: N, far: F, middle: number, end: number): Record<N | F, LODConfig> {
-	const level = (from: number, to: number): LODConfig => ({
-		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: end,
-		LOD1MaxDistance: 0,
-		LOD1Fraction: 0,
-		source: near,
-		range: [from, to]
-	});
+/** Groves reach far. From where on they are flat depends on the picture (objects/models/flatPlants.ts), here they are nowhere */
+const BetelPalmDistance = 1500;
+const AcaciaDistance = 900;
 
-	return <Record<N | F, LODConfig>>{[near]: level(0, middle), [far]: level(middle, end)};
+const getLevel = (source: Tile3DInstanceType, from: number, to: number): LODConfig => ({
+	structure: InstanceStructure.Generic,
+	LOD0MaxDistance: to,
+	LOD1MaxDistance: 0,
+	LOD1Fraction: 0,
+	source,
+	range: [from, to]
+});
+
+function inTwoLevels<N extends Tile3DInstanceType, F extends Tile3DInstanceType>(near: N, far: F, middle: number, end: number): Record<N | F, LODConfig> {
+	return <Record<N | F, LODConfig>>{[near]: {...getLevel(near, 0, middle), LOD0MaxDistance: end}, [far]: getLevel(near, middle, end)};
 }
 
 /** Metres from the camera: farther parked scooters are drawn with half the triangles */
@@ -33,7 +37,7 @@ const ScooterFarDistance = 600;
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | RoadsideType
 	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
@@ -254,12 +258,8 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
-	betelPalm: {
-		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: 1500,
-		LOD1MaxDistance: 0,
-		LOD1Fraction: 0,
-	},
+	betelPalm: getLevel('betelPalm', 0, BetelPalmDistance),
+	betelPalmFlat: getLevel('betelPalm', BetelPalmDistance, BetelPalmDistance),
 	// The tile only stores `banana`: each plant is drawn in one of the two by its own distance
 	banana: {
 		structure: InstanceStructure.Generic,
@@ -279,7 +279,8 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	},
 	// Like the banana: the tile stores the first of each pair, and each one is drawn in one of the two by its distance
 	...inTwoLevels('rice', 'riceFar', 25, 90),
-	...inTwoLevels('acacia', 'acaciaFar', 80, 900),
+	...inTwoLevels('acacia', 'acaciaFar', 80, AcaciaDistance),
+	acaciaFlat: getLevel('acacia', AcaciaDistance, AcaciaDistance),
 	...inTwoLevels('riverRocks', 'riverRocksFar', 60, 350),
 	...inTwoLevels('giantTaro', 'giantTaroFar', 40, 200),
 	flowerPot: {

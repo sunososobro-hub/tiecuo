@@ -11,7 +11,7 @@ import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
 import windedPose from "./windedPose";
-import {scaredFaceOf} from "./scaredFace";
+import {FitFace, fitFaceAway, scaredFaceOf} from "./scaredFace";
 import {measure} from "~/app/three/timing";
 
 /** A body in its clothes: what the graphics card keeps once, however many wear it */
@@ -236,9 +236,14 @@ export default class Cast {
 		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
 	}
 
-	/** Laying the face on the skin takes long, too long for a frame: made for every look before the game starts (#970) */
-	public async prepareFaces(pace: () => Promise<void>): Promise<void> {
+	/** Laying the face on the skin takes long, too long for a frame: made for every look before the game starts (#970), by `fit` away from the frames (#1052) */
+	public async prepareFaces(pace: () => Promise<void>, fit?: FitFace): Promise<void> {
 		for (let look = 0; look < this.people.models.length; look++) {
+			if (fit && this.people.scared) {
+				// without it the face is made here, as before
+				await fitFaceAway(this.people.models[look], fit).catch(e => console.warn('A face is made in a frame', e));
+			}
+
 			this.getFace(look);
 			await pace();
 		}

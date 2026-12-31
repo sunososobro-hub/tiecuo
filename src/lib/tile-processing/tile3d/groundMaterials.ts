@@ -78,20 +78,24 @@ export interface Ground {
 	kind: VectorAreaDescriptor['type'] | VectorPolylineDescriptor['pathType'];
 	surface?: string;
 	pathMaterial?: VectorPolylineDescriptor['pathMaterial'];
+	/** What its neighbours say it is made of (mapmoor#43): counts where neither the list nor a tag says */
+	judged?: string;
 	intersectionMaterial?: VectorAreaDescriptor['intersectionMaterial'];
 }
 
 /** `chosen` takes the place of the usual picture of this ground; null leaves it as it is */
 export function chooseGround(
-	reference: OSMReference | null, {kind, surface, pathMaterial, intersectionMaterial}: Ground, mercatorScale: number
+	reference: OSMReference | null, {kind, surface, pathMaterial, judged, intersectionMaterial}: Ground, mercatorScale: number
 ): {chosen: GroundMaterial | null; source: GroundSource} {
 	const object = getObject(reference);
-	const {material, basis} = getMapmoor().classifyGround({
+	const {material: own, basis} = getMapmoor().classifyGround({
 		// a sea barrier is no ground and never comes here: it is kept apart from the lines and areas (#1081)
 		kind: <Exclude<Ground['kind'], 'seaBarrier'>>kind, tags: {surface}, object, choices: getGroundChoices(), pathMaterial: pathMaterial ?? null, intersectionMaterial
 	});
+	const isJudged = basis === 'default' && judged !== undefined;
+	const material = isJudged ? judged : own;
 	// A road of asphalt or concrete has its own picture already, with the lanes
-	const isChosen = basis === 'object' || basis === 'surface' && (kind !== 'roadway' || material === 'paving_stones');
+	const isChosen = isJudged || basis === 'object' || basis === 'surface' && (kind !== 'roadway' || material === 'paving_stones');
 
 	return {
 		chosen: isChosen ? toMaterial(material, mercatorScale) : null,

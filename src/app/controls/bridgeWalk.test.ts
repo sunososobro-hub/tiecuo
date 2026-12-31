@@ -1,5 +1,7 @@
 import {buildDecks, DeckIndex, getBridgePieces, getParapetSpans} from "~/lib/tile-processing/tile3d/bridges";
 import WalkCollision from "~/app/controls/WalkCollision";
+import createWorld from "~/app/world/infection/createWorld";
+import {stand} from "~/lib/game/infection";
 
 const Rules = {clearance: 5, perLayer: 4, slope: 0.1, minLength: 40};
 const way = (id: number, points: number[][], layer = 1): any => ({
@@ -80,4 +82,51 @@ test('no parapet stands on the roadway of a deck that forks off', () => {
 	}
 
 	expect(checked).toBeGreaterThan(1000);
+});
+
+test('what came up the ramp stays up, what is under the bridge stays below (#686)', () => {
+	const index = deck([{x: 0, z: 0, pieces: pieces([way(1, [[100, 100], [300, 100]])])}]);
+	const collision = new WalkCollision(() => [], 1000);
+	collision.decks.push((x, z) => index.getHeights(x, z));
+	const [car, under] = [{}, {}];
+	let height = 2;
+
+	for (let x = 100; x <= 200; x += 0.5) {
+		height = collision.followDeck(car, x, 100, 2);
+	}
+
+	expect(height).toBeCloseTo(7);
+	expect(collision.followDeck(under, 200, 100, 2)).toBe(2);
+	expect(collision.followDeck(under, 201, 100, 2)).toBe(2);
+	// put somewhere else at once, they start on the ground there
+	expect(collision.followDeck(car, 250, 100, 2)).toBe(2);
+});
+
+test('with no bridges, everything stands on the ground', () => {
+	const collision = new WalkCollision(() => [], 1000);
+
+	expect(collision.followDeck({}, 5, 5, 3)).toBe(3);
+	expect(collision.getDeckHeight(5, 5, 3)).toBeNull();
+	// a wheel far below the middle on a steep road still stands on the ground
+	expect(collision.getWheelHeight(5, 5, 9, 3)).toBe(3);
+});
+
+test('the dead walk up the ramp and go on over the water, one in the street below does not (#686)', () => {
+	const index = deck([{x: 0, z: 0, pieces: pieces([way(1, [[100, 100], [300, 100]])])}]);
+	const collision = new WalkCollision(() => [], 1000);
+	collision.decks.push((x, z) => index.getHeights(x, z));
+	collision.isDeep = (x: number): boolean => x > 130 && x < 270;
+	const world = createWorld(collision, () => 2, 1);
+	const one: {x: number; z: number; stands?: number} = {x: 100, z: 100};
+
+	for (let i = 0; i < 400; i++) {
+		const to = world.push(one, one.x + 0.25, one.z, 0.3);
+		Object.assign(one, to);
+		stand(one, world);
+	}
+
+	expect(one.x).toBeCloseTo(200);
+	expect(one.stands).toBeCloseTo(7);
+	expect(world.allows(one.x, one.z, one.stands)).toBe(true);
+	expect(world.allows(200, 100)).toBe(false);
 });

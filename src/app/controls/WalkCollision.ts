@@ -37,6 +37,8 @@ const MinRoofHeight = 2;
 const FloorReach = 1.5;
 /** Steps and floors up to this much above the feet are walked onto, in meters */
 const StepUp = 0.8;
+/** Map units one gets in one look; more is a jump to another place */
+const DeckJump = 8;
 /** Upstairs is furnished for whoever is this near to the front door, or inside */
 const FurnishRadius = 10;
 // Footprints of the street things that are in the way, in meters: half width, half length, height. From their models
@@ -1046,6 +1048,60 @@ export default class WalkCollision {
 		const reached = heights.filter(h => h < feet + StepUp);
 
 		return reached.length ? Math.max(...reached) : Math.min(...heights);
+	}
+
+	/** The deck of a bridge that somebody or something with its feet (or wheels) at this height stands on, or null (#686) */
+	public getDeckHeight(x: number, z: number, feet: number): number | null {
+		let found: number = null;
+
+		for (const deck of this.decks) {
+			for (const height of deck(x, z)) {
+				if (height < feet + StepUp && feet - height < FloorReach && (found === null || height > found)) {
+					found = height;
+				}
+			}
+		}
+
+		return found;
+	}
+
+	/**
+	 * The height under a wheel of a vehicle whose middle stands at `under`: the deck there; over the side of a bridge as high
+	 * as the middle, so that the vehicle does not tip towards the street below; else what `ground` says
+	 */
+	public getWheelHeight<T extends number | null>(x: number, z: number, under: number, ground: T): number | T {
+		if (!this.decks.length) {
+			return ground;
+		}
+
+		return this.getDeckHeight(x, z, under) ?? (ground !== null && under - ground > FloorReach ? under : ground);
+	}
+
+	/** Where each one was last asked about on a deck, and how high: from there the next look goes on */
+	private readonly onDecks: WeakMap<object, {x: number; z: number; height: number}> = new WeakMap();
+
+	/**
+	 * The height under `one` here: a deck that is reached from where they were, else the ground. So a car or a walker that
+	 * came up the ramp stays up, and one under the bridge stays below. `one` is any object that is the same from frame to frame
+	 */
+	public followDeck(one: object, x: number, z: number, ground: number): number {
+		if (!this.decks.length) {
+			return ground;
+		}
+
+		const last = this.onDecks.get(one);
+		// somewhere else at once (got in elsewhere, put on another road): they start on the ground there
+		const isNear = !!last && Math.abs(x - last.x) + Math.abs(z - last.z) < DeckJump;
+		const deck = this.getDeckHeight(x, z, isNear ? last.height : ground);
+
+		if (deck !== null) {
+			this.onDecks.set(one, {x, z, height: deck});
+
+			return Math.max(deck, ground);
+		}
+
+		// kept while the decks are away for a moment, or where nothing is over it
+		return ground;
 	}
 
 	/** A window to get in or out through from here (#770), in map coordinates */

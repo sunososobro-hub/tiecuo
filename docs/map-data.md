@@ -61,7 +61,9 @@
 - **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的深水照舊擋人
 - **身體**：partmoor `swim`（眼睛高度、憋氣；沒氣自己浮上來，不扣血）。可調的數字填在 `scenery.snorkel.swim`。低頭超過約 20 度臉入水；按住「下潛」鈕（鍵盤 Space）潛下去
 - **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
-- **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`（partmoor#118）。水色和一層藍幕是暫代，等 partmoor#116；魚群零件 `shoal`（partmoor#117）等模型（meshmoor#455）再接；海龜、珊瑚、魚還沒有
+- **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`
+- **水下畫面和生物**（`three/reef/`，風景模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
+- **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（本庫自寫）。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品
 
 ## 房子
 

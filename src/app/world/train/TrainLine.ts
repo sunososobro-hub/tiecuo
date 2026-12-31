@@ -124,7 +124,7 @@ export default class TrainLine {
 		const {cutting, corridor, portal} = this.settings;
 		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
 
-		return this.line.tunnels.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
+		return this.line.mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
 			let reach = portal;
 
 			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
@@ -155,7 +155,7 @@ export default class TrainLine {
 	 */
 	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
 		// only by land that is there: a floor from a guess would take the hill away
-		const cuttings = this.line.tunnels.every(([a, b]) => this.isKnown(a - 100, b + 100)) ? this.getCuttings() : [];
+		const cuttings = this.line.mouths.every(([a, b]) => this.isKnown(a - 100, b + 100)) ? this.getCuttings() : [];
 		const boxes = cuttings.map(({box}) => box);
 		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
 

@@ -81,6 +81,8 @@ export interface LineData {
 	objects: Record<string, number>;
 	stations: {name: string; distance: number}[];
 	tunnels: number[][];
+	/** Of each tunnel, where its roof begins and ends; `tunnels` has the walls of the approaches too */
+	mouths: number[][];
 	/** d, north, east, meters above the flat land of the reference */
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];

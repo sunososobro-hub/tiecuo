@@ -32,6 +32,8 @@ NEAR = 120.0
 PIECE = 20.0
 # the track's ballast and a concrete slab this close in height are one face drawn twice: the slab stays
 LAYERED = 0.15
+# metres over the rail: what of the tunnel lies this high is its roof, and only it, not the walls of the approaches
+ROOF = 5.0
 # metres: ballast is cut no finer to follow the edge of a slab
 EDGE = 1.5
 
@@ -168,7 +170,7 @@ def main(ref, out):
     named = {name: i for i, m in enumerate(materials) for name in m['from']}
     plain = [m['key'] for m in materials].index('plain')
     chunks, counts, unmapped, platforms, tunnel = {}, {}, {}, [], []
-    slabs = []
+    slabs, roof = [], []
 
     for attr, world_vertices, file_index, _ in web_export.OBJECT_SPECS:
         for line_id, data in getattr(scene, attr):
@@ -204,6 +206,9 @@ def main(ref, out):
                     platforms.append({'d': round(float(cd), 1), 'y': round(float(ours[:, 1].max()), 2), 'corners': hull.round(2).tolist()})
             if source == rules['tunnelFile'] and picture == '混凝土長面' and gap < 8:
                 tunnel += [float(d.min()), float(d.max())]
+                for t, td in zip(ours.reshape(-1, 3, 3), d.reshape(-1, 3)):
+                    if t[:, 1].min() > ROOF:
+                        roof += [float(td.min()), float(td.max())]
 
     # the track itself, both directions: ballast triangles and the rails as line pieces
     ballast = [m['key'] for m in materials].index('ballast')
@@ -278,6 +283,8 @@ def main(ref, out):
         'plain': dict(sorted(unmapped.items())),
         'stations': stations,
         'tunnels': [[round(min(tunnel), 1), round(max(tunnel), 1)]] if tunnel else [],
+        # from the one mouth to the other, under the roof
+        'mouths': [[round(min(roof), 1), round(max(roof), 1)]] if roof else [],
         # d, metres north, metres east, metres above their flat land
         'path': [[round(float(path[i, 0]), 1), round(float(path[i, 1]), 2), round(float(path[i, 2]), 2), round(float(path[i, 3]), 2)] for i in step],
         'platforms': sorted(platforms, key=lambda p: p['d']),

@@ -55,6 +55,7 @@ describe('the scenery train (#1163)', () => {
 		expect(line.trackLength).toBeCloseTo(6304.8, 0);
 		expect(line.stations.map(s => s.name)).toEqual(['關渡站', '竹圍站', '紅樹林站', '淡水站']);
 		expect(line.tunnels).toHaveLength(1);
+		expect(line.mouths).toEqual([[13341.4, 13460.7]]);
 
 		const bytes = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz'))).length;
 		expect(bytes).toBe(line.vertices * 8);
@@ -175,7 +176,7 @@ describe('the scenery train (#1163)', () => {
 
 	// real land rises just outside the mouths, and the track that goes straight under it was buried (#1163)
 	describe('before the mouths of the tunnel', () => {
-		const [a, b] = line.tunnels[0];
+		const [a, b] = line.mouths[0];
 		/** 8 m of hill from 20 m outside each mouth on, over the tunnel too */
 		const rise = (d: number): number => 2 + 8 * Math.max(0, Math.min(1, (Math.min(d - (a - 90), b + 90 - d)) / 60));
 		/** d and the meters beside the path at a place */

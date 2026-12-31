@@ -5,7 +5,7 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
-import {BridgeSegment, buildDecks, DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
+import {BridgeSegment, buildDecks, DeckIndex, getParapetSpans} from "~/lib/tile-processing/tile3d/bridges";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
 
@@ -106,29 +106,33 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				addQuad(stone, [at(x0, ya - slab, z0), at(x1, yb - slab, z1), at(x1, yb, z1), at(x0, ya, z0)],
 					[[along[0], 0], [along[1], 0], [along[1], Slab], [along[0], Slab]]);
 
-				const middle = [(x0 + x1) / 2, (z0 + z1) / 2];
-				// none where another deck joins
-				const isOpen = index.getHeights(middle[0], middle[1], segment, 0.3 * scale)
-					.some(h => Math.abs(h - (ay + by) / 2) < 2 * scale);
-
-				if (isOpen || Math.max(riseA, riseB) < ParapetFrom * scale) {
+				if (Math.max(riseA, riseB) < ParapetFrom * scale) {
 					continue;
 				}
 
 				const top = Parapet * scale;
-				const corners = [at(x0, ya, z0), at(x1, yb, z1), at(x1, yb + top, z1), at(x0, ya + top, z0)];
-				addQuad(stone, corners, [[along[0], 0], [along[1], 0], [along[1], Parapet], [along[0], Parapet]]);
 
-				const cx = Math.floor(middle[0] / size) * size;
-				const cz = Math.floor(middle[1] / size) * size;
-				const key = `${cx} ${cz}`;
+				// none where another deck joins
+				for (const [from, to] of getParapetSpans(index, segment, side, scale)) {
+					const [px0, pz0, px1, pz1] = [x0 + (x1 - x0) * from, z0 + (z1 - z0) * from, x0 + (x1 - x0) * to, z0 + (z1 - z0) * to];
+					const [y0, y1] = [ay + (by - ay) * from, ay + (by - ay) * to];
+					const [low0, low1] = [y0 + 0.06 * scale, y1 + 0.06 * scale];
+					const corners = [at(px0, low0, pz0), at(px1, low1, pz1), at(px1, low1 + top, pz1), at(px0, low0 + top, pz0)];
+					const [u0, u1] = [along[0] + (along[1] - along[0]) * from, along[0] + (along[1] - along[0]) * to];
 
-				if (!parapets.has(key)) {
-					parapets.set(key, []);
-				}
+					addQuad(stone, corners, [[u0, 0], [u1, 0], [u1, Parapet], [u0, Parapet]]);
 
-				for (const [x, y, z] of [[x0, ay, z0], [x1, by, z1], [x1, by + top, z1], [x0, ay, z0], [x1, by + top, z1], [x0, ay + top, z0]]) {
-					parapets.get(key).push(x - cx, y, z - cz);
+					const cx = Math.floor((px0 + px1) / 2 / size) * size;
+					const cz = Math.floor((pz0 + pz1) / 2 / size) * size;
+					const key = `${cx} ${cz}`;
+
+					if (!parapets.has(key)) {
+						parapets.set(key, []);
+					}
+
+					for (const [x, y, z] of [[px0, y0, pz0], [px1, y1, pz1], [px1, y1 + top, pz1], [px0, y0, pz0], [px1, y1 + top, pz1], [px0, y0 + top, pz0]]) {
+						parapets.get(key).push(x - cx, y, z - cz);
+					}
 				}
 			}
 

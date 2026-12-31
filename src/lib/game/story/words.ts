@@ -68,10 +68,12 @@ type ButtonWords = [string, string];
 /** Who comes to the door, and what is said and written about it (W4). `{name}`, `{n}` and the like are filled in */
 export interface KnockWords {
 	heard: string;
+	/** The back room is taken */
+	full: string;
 	goSee: string;
 	title: string;
 	/** Three of the signs are to be seen or heard at once; `slip` is in the answers */
-	seen: Record<Exclude<Sign, 'slip'> | 'none', string[]>;
+	seen: Record<Exclude<Sign, 'slip'> | 'cut' | 'none', string[]>;
 	buttons: Record<'ask' | 'letIn' | 'shutIn' | 'sendAway', ButtonWords>;
 	/** What somebody says at the door, and to two questions: `slip` does not fit with the rest */
 	stories: {plea: string; asks: {ask: string; ok: string; slip: string}[]}[];
@@ -288,8 +290,8 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock}:
 		}
 	};
 
-	texts('knock', knock, ['heard', 'goSee', 'title']);
-	texts('knock.seen', knock?.seen, [...Signs.filter(sign => sign !== 'slip'), 'none'], 1);
+	texts('knock', knock, ['heard', 'full', 'goSee', 'title']);
+	texts('knock.seen', knock?.seen, [...Signs.filter(sign => sign !== 'slip'), 'cut', 'none'], 1);
 	texts('knock.buttons', knock?.buttons, ['ask', 'letIn', 'shutIn', 'sendAway'], 2);
 	texts('knock.replies', knock?.replies, ['letIn', 'shutIn', 'sendAway', 'left'], 1);
 	texts('knock.inside', knock?.inside, ['well', 'unwell', 'hungry', 'freed', 'upset'], 2);

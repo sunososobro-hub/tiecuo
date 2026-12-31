@@ -11,6 +11,8 @@ export interface CardButton {
 	level?: string;
 	/** Null: it is only there to be read */
 	run: (() => void) | null;
+	/** The key is one of the dock (ActionDock.ts), which hears it by itself */
+	isDocked?: boolean;
 }
 
 export interface CardView {
@@ -31,7 +33,7 @@ export default class CounterCard {
 	private readonly shelves = document.createElement('div');
 	private readonly note = document.createElement('p');
 	private readonly tank = document.createElement('div');
-	private readonly buttons: Map<string, {element: HTMLButtonElement; title: Text; note: HTMLElement; run: (() => void) | null}> = new Map();
+	private readonly buttons: Map<string, {element: HTMLButtonElement; title: Text; note: HTMLElement; run: (() => void) | null; isDocked: boolean}> = new Map();
 
 	public constructor() {
 		const head = document.createElement('header');
@@ -50,7 +52,11 @@ export default class CounterCard {
 
 		window.addEventListener('keydown', e => {
 			if (!this.card.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement)) {
-				this.buttons.get(e.code.replace(/^Key/, ''))?.run?.();
+				const button = this.buttons.get(e.code.replace(/^Key/, ''));
+
+				if (button && !button.element.hidden && !button.isDocked) {
+					button.run?.();
+				}
 			}
 		});
 	}
@@ -74,7 +80,7 @@ export default class CounterCard {
 		hint.textContent = key;
 		name.append(title, hint);
 		element.append(name, note);
-		this.buttons.set(key, {element, title, note, run: null});
+		this.buttons.set(key, {element, title, note, run: null, isDocked: false});
 
 		const run = (): void => this.buttons.get(key).run?.();
 		// not `click`: phones send none for a second finger while the first one holds the stick
@@ -112,13 +118,14 @@ export default class CounterCard {
 		CounterCard.write(this.aside, view.aside);
 		CounterCard.write(this.note, view.note);
 
-		for (const {key, title, note, level = '', run} of view.buttons) {
+		for (const {key, title, note, level = '', run, isDocked = false} of view.buttons) {
 			if (!this.buttons.has(key)) {
 				this.create(key);
 			}
 
 			const button = this.buttons.get(key);
 			button.run = run;
+			button.isDocked = isDocked;
 			button.element.disabled = run === null;
 			CounterCard.write(button.title, title);
 			CounterCard.write(button.note, note);

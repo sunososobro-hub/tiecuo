@@ -1,6 +1,7 @@
 // Who comes to the player's door in the survival story (#1148, W4), what can be told by looking and asking, and what becomes
 // of them after each of the three choices. The same seed gives the same people. Pure numbers: nothing is drawn or said here.
 // 自己寫 敲門：partmoor 沒有「有人來、選一個、之後有後果」的零件；規則只有這個劇本用得到
+import type {Hurt} from "../inspect";
 import {share} from "../ledger";
 import type {Stash} from "../stash";
 import {getBite} from "./outbreak";
@@ -132,6 +133,24 @@ export function getPerson({outbreak}: Scenario, seed: number, id: string): Perso
 		kind, signs: Signs.filter(sign => draw(sign) < signs[sign][kind]), draw: draw('who'),
 		turnsIn: kind === 'bitten' ? getBite(outbreak, seed, id).hours : null, slipAt: draw('answer') < 0.5 ? 0 : 1
 	};
+}
+
+/**
+ * The arms, as they are drawn and as inspect.ts knows them. Whoever hides them has a sleeve or a bandage over whatever is there; an
+ * open cut is to be seen on some of all kinds, so that it is no proof of being well either
+ */
+export function getArms({kind, signs}: Person, seed: number, id: string): Hurt {
+	const draw = (what: string): number => share(`${seed}/${id}/${what}`);
+	const place: Pick<Hurt, 'arm' | 'spot'> = {arm: draw('arm') < 0.5 ? 'left' : 'right', spot: Math.floor(draw('spot') * 3) as Hurt['spot']};
+	const under = kind === 'bitten' ? 'bite' : kind === 'cut' ? 'cut' : 'none';
+
+	if (signs.includes('hideArm')) {
+		return {...place, kind: under, cover: under !== 'none' && draw('cover') < 0.4 ? 'bandage' : 'sleeves'};
+	}
+
+	const isOpen = kind === 'cut' || draw('scratch') < (kind === 'bitten' ? 0.3 : 0.12);
+
+	return {...place, kind: isOpen ? 'cut' : 'none', cover: 'open'};
 }
 
 /** The day of the story on which the nth knock (from 0) of an event comes */

@@ -262,6 +262,8 @@
 	"base/sfx/ambience/dog_bark.wav": "/library/dog_bark.wav",
 	"base/sfx/steps/glass_crunch.wav": "/library/glass_crunch.wav",
 	"base/sfx/doors/door_slam.wav": "/library/door_slam.wav",
+	"base/sfx/doors/door_knock.wav": "/library/door_knock.wav",
+	"base/sfx/doors/door_thump.wav": "/library/door_thump.wav",
 	"base/sfx/doors/glass_break.wav": "/library/glass_break.wav",
 	"base/sfx/steps/step_road_1.wav": "/library/step_road_1.wav",
 	"base/sfx/steps/step_road_2.wav": "/library/step_road_2.wav",

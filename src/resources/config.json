@@ -566,6 +566,8 @@
 		"floor_collapse": {"file": "base/sfx/steps/floor_collapse.wav", "zh": "木板撞破", "group": "音效", "sub": "門"},
 		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"},
 		"door_slam": {"file": "base/sfx/doors/door_slam.wav", "zh": "甩門", "group": "音效", "sub": "門"},
+		"door_knock": {"file": "base/sfx/doors/door_knock.wav", "zh": "敲鐵門", "group": "音效", "sub": "門"},
+		"door_thump": {"file": "base/sfx/doors/door_thump.wav", "zh": "撞木門", "group": "音效", "sub": "門"},
 		"glass_crunch": {"file": "base/sfx/steps/glass_crunch.wav", "zh": "踩碎玻璃", "group": "音效", "sub": "腳步"},
 		"dog_bark": {"file": "base/sfx/ambience/dog_bark.wav", "zh": "狗叫", "group": "音效", "sub": "環境"},
 		"rooster": {"file": "base/sfx/ambience/rooster.wav", "zh": "雞啼", "group": "音效", "sub": "環境"},

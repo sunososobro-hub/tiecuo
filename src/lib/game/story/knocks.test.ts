@@ -1,7 +1,7 @@
 import {feedFamily, isHungry} from "../family";
 import {createStash} from "../stash";
 import {
-	bring, choose, countLodgers, countSentAway, createKnocks, findKnockMistakes, getDue, getPerson, getShutHours, getWaiting, Guest, GuestKind,
+	bring, choose, countLodgers, countSentAway, createKnocks, findKnockMistakes, getArms, getDue, getPerson, getShutHours, getWaiting, Guest, GuestKind,
 	GuestKinds, Happened, hold, isCold, isUpset, Knocks, letOut, passKnocks, readKnocks, shutIn, Signs, skipKnocks
 } from "./knocks";
 import {advanceStory, createStory, getDay, Story} from "./progress";
@@ -135,6 +135,13 @@ test('no sign settles it: each one is seen in all four kinds, and each kind may 
 	for (const kind of GuestKinds) {
 		expect(people.some(one => one.kind === kind && one.signs.length === 0)).toBe(true);
 	}
+
+	// nor does what is to be seen on the arms
+	const arms = (cover: string, hurt: string): GuestKind[] => people.map((one, i) => ({one, hurt: getArms(one, i, 'firstKnocks 0')}))
+		.filter(({hurt: {cover: over, kind}}) => over === cover && (kind === hurt || cover === 'sleeves')).map(({one}) => one.kind);
+	expect(new Set(arms('open', 'cut')).size).toBe(4);
+	expect(new Set(arms('sleeves', '')).size).toBe(4);
+	expect(arms('open', 'bite')).toEqual([]);
 
 	// all four signs together still are no proof
 	const all = people.filter(({signs}) => signs.length === Signs.length);

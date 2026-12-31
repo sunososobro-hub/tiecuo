@@ -419,6 +419,15 @@ export interface Room {
 	isFloor: (px: number, pz: number, withStairs?: boolean) => boolean;
 }
 
+/** A door asked for between two rooms: the middle of the front of its house, map units. `place` is where it hangs, once it does */
+export interface InnerDoor {
+	x: number;
+	z: number;
+	state: DoorState;
+	/** The middle of the doorway and the way into the back room, one long */
+	place?: {x: number; z: number; inX: number; inZ: number};
+}
+
 export default class WalkCollision {
 	/** Kept per tile, in tile coordinates. Built when the person first comes near */
 	private readonly grids: WeakMap<CollisionTile, CollisionGrid> = new WeakMap();
@@ -442,8 +451,8 @@ export default class WalkCollision {
 	private readonly doorStates: Map<number, DoorState> = new Map();
 	private readonly shutterStates: Map<number, ShutterState> = new Map();
 
-	/** Townhouses whose first inside wall downstairs gets a door that shuts (#1148): the middle of their front, map units */
-	public readonly innerDoors: {x: number; z: number; state: DoorState}[] = [];
+	/** Townhouses whose first inside wall downstairs gets a door that shuts (#1148) */
+	public readonly innerDoors: InnerDoor[] = [];
 
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
@@ -1039,6 +1048,9 @@ export default class WalkCollision {
 
 			this.getDoors(tile).push(door);
 			addDoor(grid, door);
+
+			const width = Math.hypot(door.inX, door.inZ);
+			wanted.place = {x: door.x + tile.position.x, z: door.z + tile.position.z, inX: door.inX / width, inZ: door.inZ / width};
 		}
 	}
 

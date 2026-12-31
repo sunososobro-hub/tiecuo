@@ -6,6 +6,8 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 授權：程式是 MIT；名稱、劇情、角色、音樂、主視覺保留權利，見 [`LICENSE-RESERVED.md`](LICENSE-RESERVED.md)。
 
+第三方程式：浮潛水下的暫代珊瑚、海綿、魚、魟魚形狀（`src/app/three/reef/standIns.ts`）移植自 [Abyssal Garden](https://github.com/Noniv/abyssal-garden)（MIT，Copyright (c) 2026 Maksymilian Dendura，全文在該檔檔頭）。
+
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
 - 網址不帶 `#` 打開時先到首頁，背景同時載入；按「當殭屍」直接進場：你是第一個殭屍，把附近的活人都咬成同伴就贏（#728）。打殭屍（生存）是下面標「開發中」的小按鈕，第一次按先提醒（#792；`config.json` 的 `survival` 可改 `hidden`、`trial`、`full`，網址加 `?survival` 一律叫出來）；它不選角，用預設主角直接進場（#734；`src/app/menu`、`lib/game/who.ts`）；房子和路蓋好前蓋著一張進度條（`menu/entering.ts`）。舊存檔按「繼續」（標「打殭屍的進度」），開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`

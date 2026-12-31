@@ -4,7 +4,7 @@ import {createManta, createShoal, Swimmers} from '../../../../partmoor/shoal/sho
 import {createUnderwaterView} from '../../../../partmoor/underwaterview/world/land/underwaterview.js';
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {isPhone} from "~/app/three/engineChoice";
-import {buildStandIn, Kind} from "~/app/three/reef/standIns";
+import {buildStandIn, Detail, Kind} from "~/app/three/reef/standIns";
 import {growClump, ReefCell, ReefKind, ReefKinds} from "~/app/three/reef/scatter";
 import type {ThreeContext} from "~/app/three/parts";
 import {getIslandFloor} from "~/app/terrain/islandLand";
@@ -20,11 +20,11 @@ interface Model {
 	material: any;
 }
 
-async function loadLife(kind: Kind): Promise<Model> {
+async function loadLife(kind: Kind, detail: Detail): Promise<Model> {
 	const name = SnorkelConfig.life[kind];
 
 	if (!name) {
-		return buildStandIn(kind);
+		return buildStandIn(kind, 1, detail);
 	}
 
 	// one surface with its colours and one picture at most: what meshmoor#455 asks for
@@ -54,6 +54,10 @@ async function loadLife(kind: Kind): Promise<Model> {
 const Most: Record<ReefKind, number> = {coral: 360, fan: 180, tube: 150, barrel: 90, grass: 240, rock: 340};
 /** Meters around the swimmer in which the reef is there: the water hides what is farther */
 const Near = 42;
+/** Meters around where the reef was laid out in which a computer draws the stand-ins with all their segments */
+const Fine = 22;
+/** The kinds of which there is a finer shape */
+const HasFine: readonly ReefKind[] = ['coral', 'fan', 'tube', 'barrel'];
 /** Meters the swimmer goes before the reef is laid out again */
 const Step = 7;
 /** Meters from the swimmer at which a school is brought back to them */
@@ -88,6 +92,7 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 
 	const group = new THREE.Group();
 	const meshes = {} as Record<ReefKind, any>;
+	const fineMeshes: Partial<Record<ReefKind, any>> = {};
 	const schools: School[] = [];
 	const matrix = new THREE.Matrix4();
 	const up = new THREE.Vector3(0, 1, 0);
@@ -96,18 +101,27 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 	let laid: {x: number; z: number} = null;
 	let isReady = false;
 
-	for (const kind of ReefKinds) {
-		const {geometry, material} = await loadLife(kind);
+	const addKind = async (kind: ReefKind, detail: Detail): Promise<any> => {
+		const {geometry, material} = await loadLife(kind, detail);
 		const mesh = new THREE.InstancedMesh(geometry, view.apply(material), low ? Math.round(Most[kind] * 0.6) : Most[kind]);
 
 		mesh.count = 0;
 		mesh.frustumCulled = false;
-		meshes[kind] = mesh;
 		group.add(mesh);
+		return mesh;
+	};
+
+	for (const kind of ReefKinds) {
+		meshes[kind] = await addKind(kind, low ? 'phone' : 'far');
+
+		// a model of the library has one shape
+		if (!low && HasFine.includes(kind) && !SnorkelConfig.life[kind]) {
+			fineMeshes[kind] = await addKind(kind, 'near');
+		}
 	}
 
-	const fish = await loadLife('fish');
-	const ray = await loadLife('manta');
+	const fish = await loadLife('fish', low ? 'phone' : 'near');
+	const ray = await loadLife('manta', low ? 'phone' : 'near');
 	const addSchool = (swimmers: Swimmers, depth: number, away: number, angle: number, height: number): void => {
 		swimmers.object.children.forEach((mesh: any) => view.apply(mesh.material));
 		group.add(swimmers.object);
@@ -133,6 +147,7 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 
 	const lay = (x: number, z: number): void => {
 		const counts = Object.fromEntries(ReefKinds.map(kind => [kind, 0])) as Record<ReefKind, number>;
+		const fineCounts = {...counts};
 		const reach = Math.ceil(Near / ReefCell);
 		const [ci, cj] = [Math.floor(x / ReefCell), Math.floor(z / ReefCell)];
 		const squares: [number, number][] = [];
@@ -150,10 +165,10 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 
 		for (const [i, j] of squares) {
 			for (const plant of growClump(ci + i, cj + j)) {
-				const mesh = meshes[plant.kind];
 				const depth = depthAt(plant.x, plant.z);
 
-				if (counts[plant.kind] >= mesh.instanceMatrix.count || depth < 0.9 || getReefDistance(plant.x, plant.z) > SnorkelConfig.reach + Near) {
+				// `Most` is for the two shapes of a kind together
+				if (counts[plant.kind] + fineCounts[plant.kind] >= meshes[plant.kind].instanceMatrix.count || depth < 0.9 || getReefDistance(plant.x, plant.z) > SnorkelConfig.reach + Near) {
 					continue;
 				}
 
@@ -166,13 +181,24 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 					turn.setFromAxisAngle(up, plant.turn),
 					new THREE.Vector3(size, size, size)
 				);
-				mesh.setMatrixAt(counts[plant.kind]++, matrix);
+				const isFine = fineMeshes[plant.kind] && Math.hypot(plant.x - x, plant.z - z) < Fine;
+
+				if (isFine) {
+					fineMeshes[plant.kind].setMatrixAt(fineCounts[plant.kind]++, matrix);
+				} else {
+					meshes[plant.kind].setMatrixAt(counts[plant.kind]++, matrix);
+				}
 			}
 		}
 
 		for (const kind of ReefKinds) {
 			meshes[kind].count = counts[kind];
 			meshes[kind].instanceMatrix.needsUpdate = true;
+
+			if (fineMeshes[kind]) {
+				fineMeshes[kind].count = fineCounts[kind];
+				fineMeshes[kind].instanceMatrix.needsUpdate = true;
+			}
 		}
 	};
 

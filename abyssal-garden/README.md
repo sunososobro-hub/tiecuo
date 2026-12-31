@@ -1,6 +1,6 @@
 # abyssal-garden（整包搬進來，#1118 第 0 段）
 
-電腦版在雲蓮島下水時進去的水下世界。
+在雲蓮島下水時（電腦和手機，要有 WebGPU）進去的水下世界。
 
 - `source/`：原樣複製自 https://github.com/Noniv/abyssal-garden commit `a596354eff400d458bc2aeb9bdf5e0a9734b2bcf`，**一個字都不改**。MIT License, Copyright (c) 2026 Maksymilian Dendura（`LICENSE`）。
 - `bridge/`：我們的。`page.js` 在打包時（`webpack.config.js`）把他的程式和下面幾個檔拼成 `build/garden/index.html`，授權全文和「有改過」放在頁首。
@@ -16,6 +16,12 @@
 2. 準備時不卡遊戲：著色器非同步編譯；海底密度切 16 片算、一片片讀回；世界在 worker 裡長；上傳和陰影分小塊，每塊之間讓遊戲畫一格。長出來的資料和原本逐位元相同。
 3. 備好就停住不畫。下潛時遊戲停格，0.4 秒淡入。還沒備好就先在 #1032 的水下游，備好了再淡入。
 4. 浮上來只是停住，馬上可以再進。離水超過 120 公尺才關掉、放掉顯示卡。
+
+## 手機
+- 固定從他的最低檔起跳，像素和看多遠由他的程式自己降（他原本的做法），選單裡的畫質鈕不顯示。
+- 操作用他的：按住往前游、滑動轉方向、多按一指加速。不另外要全螢幕；直拿時遊戲已經把整頁轉橫，iframe 跟著轉。左上有「回到島上」鈕（電腦用 Esc 選單）。
+- 記憶體：分級用遊戲現有的 `device`。`medium` 才在岸上背景準備；`weak`（含不報記憶體的 iPhone）下潛時才載，上岸就放掉；報不到 4 GB 的完全不進。
+- 開著時整頁被系統關掉、顯示卡斷線，或進去後連續 8 秒不到 10 格，就記在這支手機（`localStorage` 的 `tiecuo-garden`，30 天），之後直接走 #1032 的水下。清掉那一筆就能再試。
 
 每段花幾秒：在測試站的主控台打 `document.querySelector('iframe[src^=garden]').contentWindow.gardenTimes`，是每段開始的秒數。
 

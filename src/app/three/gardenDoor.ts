@@ -175,7 +175,7 @@ export default function createDoor(game: Game): Door {
 				start();
 				frame.style.pointerEvents = 'auto';
 				frame.style.opacity = '1';
-				hint = put('div', 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);z-index:99991;pointer-events:none;padding:8px 16px;border-radius:8px;' +
+				hint = put('div', 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);width:max-content;max-width:90%;box-sizing:border-box;z-index:99991;pointer-events:none;padding:8px 16px;border-radius:8px;' +
 					'background:#03131cb3;color:#e8fbff;font:600 15px/1.6 system-ui,sans-serif;text-align:center',
 				game.record ? '按住往前游 · 滑動轉方向 · 多按一指加速 · 往上游到水面就回島上' :
 					'點一下畫面用滑鼠看 · WASD 游 · Q 下潛 · E 上浮 · Shift 加速 · 浮到水面就回島上');

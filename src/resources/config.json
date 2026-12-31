@@ -569,6 +569,7 @@
 		"bitten_m_2": {"file": "base/sfx/scream/bitten_m_2.wav", "zh": "尖叫・被咬・男 2", "group": "音效", "sub": "活人"}
 	},
 	"assets": {
+		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},

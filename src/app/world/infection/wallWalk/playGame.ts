@@ -1,4 +1,4 @@
-// One game without pictures, see `wallWalk.test.ts`
+// One game without pictures, see `wallWalkCases.ts`
 import {bite, createInfection, findNearest, Hunter, InfectionWorld, updateInfection} from "~/lib/game/infection";
 import {createIsland} from "~/lib/game/island";
 import Near from "../near";

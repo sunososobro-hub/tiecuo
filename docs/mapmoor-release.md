@@ -2,6 +2,9 @@
 
 路面和地面「是什麼材質」由 [mapmoor](https://github.com/sunososobro-hub/mapmoor) 決定（#1042，搬遷 B3）。Tin 留下的是：材質代號對哪張貼圖、多大一格（`src/lib/tile-processing/tile3d/groundMaterials.ts`），和 `config.json` 的 `ground` 指定表。
 
+## 圖磚讀取和 OSM 解析（C1，mapmoor#4）
+程式在 mapmoor `src/vector/`。`src/lib/tile-processing/vector/` 只剩相容層、型別、列舉和 `fuji.ts`：要改解析規則改 mapmoor，再照下面換版。Tin 傳入：`Config.OwnMapEndpoint`、富士山和自製島的小圖磚檔、快取名 `tiecuo-map`。可能在 mapmoor 載完前就被呼叫的（高度、小地圖、選落點）用 `whenMapmoor()` 等。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。
@@ -12,7 +15,7 @@
 
 ## 換版
 1. 規則改在 mapmoor，不改 `mapmoor/` 的副本。那邊的 PR 合進 `main`。
-2. 從那個 commit 複製 `dist/` 的六個檔和 `LICENSE`、`NOTICE` 到 `mapmoor/`，`VERSION` 第一行寫 commit，`mapmoorLoad.ts` 的 `MapmoorPin` 改成同一版。三個對不上，`mapmoorOnline.test.ts` 會紅。
+2. 從那個 commit 複製 `dist/` 的七個檔和 `LICENSE`、`NOTICE` 到 `mapmoor/`，`VERSION` 第一行寫 commit，`mapmoorLoad.ts` 的 `MapmoorPin` 改成同一版。三個對不上，`mapmoorOnline.test.ts` 會紅。
 3. 驗收過，在 mapmoor 用 `node scripts/release.mjs tiecuo <commit>` 開 PR 換 `versions.json`；遊戲不用重新部署，重開就用到。退版一樣，填舊的 commit。
 
 線上版和 pin 缺遊戲要用的函式，`mapmoorOnline.test.ts` 也會紅，所以**先換版再接新函式**。

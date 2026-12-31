@@ -1,32 +1,51 @@
 {
   "version": "0.1.0",
-  "build": "ea5e35c6a3ca39d9",
+  "build": "b759ce898e7e9356",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
     "build",
     "classifyGround",
+    "convertCommandsToLineString",
+    "convertCommandsToPoints",
+    "convertCommandsToPolygon",
+    "createKeptSource",
+    "createMapboxReader",
+    "createOverpassReader",
+    "createVectorTileReader",
+    "createVectorTileSource",
+    "decodeVectorTile",
+    "decodeVectorTileLayers",
+    "getAreaQualifiers",
+    "getBuildingParams",
     "getPathParams",
     "getPathParamsFromTags",
     "mapmoorInfo",
     "parseGroundChoices",
+    "readVectorTileLayers",
+    "vectorTileTagTypes",
     "version"
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 4016,
-      "gzip": 1740,
-      "sha256": "49500b69f0aa84df82bf702833144393ae329ce4147372bf76b8704b12fc2072"
+      "bytes": 106978,
+      "gzip": 34514,
+      "sha256": "0643e4576dbada2d6cdc221e43ac9692f05f030118e02305bf98d07ff3da33f3"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
       "sha256": "ffec2b1fbbc246ada43ad997ffda73a0c772bafd855f1274865c04cd42a84d4e"
     },
+    "vector.d.ts": {
+      "bytes": 7644,
+      "gzip": 2549,
+      "sha256": "31b77800c43eb4a97618b4d61f2871f6b41e42c97e18988a85fc29f001c93668"
+    },
     "mapmoor.d.ts": {
-      "bytes": 390,
-      "gzip": 225,
-      "sha256": "7013132055ee18c61ab9d3e4f578a82ce9fa9645c9a66c32ce3dc2a7333ba0dc"
+      "bytes": 419,
+      "gzip": 232,
+      "sha256": "d8ad0c415eb7e2b69a7874a424f80910d20369e02e6739c7860684f5c547ea38"
     },
     "loader.d.ts": {
       "bytes": 3503,

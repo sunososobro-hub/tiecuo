@@ -42,6 +42,8 @@ import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
+	/** The same where the land is known finer (`FineLand`), NaN where it is not; only for tiles with such land */
+	finePromise?: (positions: Float64Array) => Promise<Float64Array>;
 	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
@@ -57,6 +59,7 @@ import RoadSpace from "~/lib/game/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
+import FineLand from "~/lib/earthworks/fineLand";
 import type Coast from "~/lib/earthworks/coast";
 import getCoast, {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
@@ -150,9 +153,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			Tile3DFromVectorProvider.movePowerNodes(vectorTile, roadSpace, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 		}
 
-		const land = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
+		const coarse = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
+		const land = coarse && await this.getFineLand(coarse, x, y, zoom) || coarse;
 		const coast = land && isInTaiwan(lat, lon) ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
-		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, x, y, zoom) : null;
+		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
 
@@ -246,6 +250,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		return (px, pz) => land.getAt(px, pz) * scale;
 	}
 
+	/** The same land with what is known finer; null where nothing is */
+	private async getFineLand(
+		coarse: (px: number, pz: number) => number, x: number, y: number, zoom: number
+	): Promise<(px: number, pz: number) => number> {
+		const fine = this.params.finePromise ? await FineLand.load(this.params.finePromise) : null;
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+
+		return fine && ((px, pz): number => {
+			const height = fine.getAt(px, pz);
+
+			return height === null ? coarse(px, pz) : height * scale;
+		});
+	}
+
 	/** Where the land meets the sea; null where it does not */
 	private async getCoast(
 		collection: VectorFeatureCollection, shore: ShoreOnTile, getNatural: (px: number, pz: number) => number, x: number, y: number, zoom: number
@@ -261,9 +279,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		return getCoast(collection, shore, around, getNatural, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 	}
 
-	/** How the roads and the shore change the land; null where it is flat enough */
+	/** How the roads and the shore change the land; null where it is flat enough. `getCoarse`: the land as it is drawn without them */
 	private async getEarthworks(
-		collection: VectorFeatureCollection, coast: Coast, getNatural: (px: number, pz: number) => number, x: number, y: number, zoom: number
+		collection: VectorFeatureCollection, coast: Coast, getNatural: (px: number, pz: number) => number,
+		getCoarse: (px: number, pz: number) => number, x: number, y: number, zoom: number
 	): Promise<Earthworks> {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const roads = collection.polylines
@@ -284,7 +303,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				}))
 		});
 		const getHeight = coast ? (px: number, pz: number): number => coast.getHeight(px, pz) : getNatural;
-		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getHeight, coast), getNatural, getBump, coast);
+		const earthworks = new Earthworks(getRoadStrips(roads, TileSize, getHeight, coast), getNatural, getBump, coast,
+			getNatural === getCoarse ? null : (px, pz): number => getNatural(px, pz) - getCoarse(px, pz));
 
 		return earthworks.isEmpty ? null : earthworks;
 	}

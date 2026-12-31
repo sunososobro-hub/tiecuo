@@ -1,6 +1,7 @@
 import {PMTiles} from 'pmtiles';
 import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
+import {addIsland} from "~/app/terrain/islandLand";
 import TerrariumElevationFetcher from "~/app/terrain/TerrariumElevationFetcher";
 
 // Heights of Taiwan from the government's 20 m DTM, cut by tools/dem/build.py and kept in our R2.
@@ -41,6 +42,10 @@ async function fetchOwn(x: number, y: number, zoom: number): Promise<Float32Arra
 
 export default class OwnElevationFetcher {
 	public static async fetch(x: number, y: number, zoom: number): Promise<Float32Array> {
+		return addIsland(await OwnElevationFetcher.fetchLand(x, y, zoom), x, y, zoom);
+	}
+
+	private static async fetchLand(x: number, y: number, zoom: number): Promise<Float32Array> {
 		const own = await fetchOwn(x, y, zoom).catch((error): Float32Array => {
 			console.warn('Our own heights are not available, using Terrain Tiles', error);
 			return null;

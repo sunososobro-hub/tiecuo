@@ -5,6 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {SkeletonBuilder} from 'straight-skeleton';
+import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 const ctx: Worker = self as any;
@@ -31,6 +32,7 @@ class WorkerInstance {
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
+				showIsland(data.hasIsland);
 
 				this.fetchTile(
 					x,
@@ -54,7 +56,9 @@ class WorkerInstance {
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,
-			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions)
+			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
+			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
+				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 
@@ -93,15 +97,17 @@ class WorkerInstance {
 		});
 	}
 
-	private sendHeightRequest(x: number, y: number, positions: Float64Array): void {
+	private sendHeightRequest(x: number, y: number, positions: Float64Array, isFine: boolean): void {
 		this.sendMessage({
 			type: WorkerMessage.FromWorkerType.RequestHeight,
 			tile: [x, y],
-			payload: positions
+			payload: positions,
+			isFine
 		}, [positions.buffer]);
 	}
 
-	private async getTerrainHeight(x: number, y: number, positions: Float64Array): Promise<Float64Array> {
+	/** One after the other for a tile: the answer says only which tile it is for */
+	private async getTerrainHeight(x: number, y: number, positions: Float64Array, isFine: boolean = false): Promise<Float64Array> {
 		return new Promise((resolve) => {
 			if (!this.requestTerrainHeight) {
 				const heightArray = new Float64Array(positions.length / 2);
@@ -128,7 +134,7 @@ class WorkerInstance {
 			ctx.addEventListener('message', handler);
 
 			WorkerInstance.applyTileOffsetToHeightPositions(positions, x, y);
-			this.sendHeightRequest(x, y, positions);
+			this.sendHeightRequest(x, y, positions, isFine);
 		});
 	}
 

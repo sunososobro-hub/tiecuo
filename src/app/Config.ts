@@ -171,6 +171,9 @@ const Config = {
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"
 	FujiMapFile: 't/9c16f6abc50c6920de7dc56fc3b01938f4726bd7.pmtiles',
+	// The island of the scenery mode (tools/map/island, #1031): the names the map-island workflow prints after "stored:"
+	IslandMapFile: 't/0be7c67db6bef6f92bc1719cc1f0e8b4c8b3038c.pmtiles',
+	IslandHeightFile: 't/51277b0f655a29623d562a1dbc825ad936fb204c.pmtiles',
 	SlippyEndpointTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 

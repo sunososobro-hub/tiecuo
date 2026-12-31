@@ -13,6 +13,8 @@ export namespace WorkerMessage {
 		isTerrainHeightEnabled?: boolean;
 		hasEarthworks?: boolean;
 		isForestDense?: boolean;
+		/** The island of the scenery mode is on the map (#1031) */
+		hasIsland?: boolean;
 		groundChoices?: GroundChoices;
 		height?: Float64Array;
 	}
@@ -27,5 +29,7 @@ export namespace WorkerMessage {
 		type: FromWorkerType;
 		tile: [number, number];
 		payload?: any;
+		/** Of a request for heights: the finer ones of the island, NaN where there are none */
+		isFine?: boolean;
 	}
 }

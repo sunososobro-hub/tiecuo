@@ -164,11 +164,14 @@ export default class HandsSystem extends System {
 		}
 	}
 
+	/** Down by the sides, out of the picture: while worshipping (#1033) */
+	public isAway: boolean = false;
+
 	public update(deltaTime: number): void {
 		const {objects} = this.systemManager.getSystem(SceneSystem);
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const {x, z} = objects.camera.position;
-		const isShown = controls.isFirstPerson;
+		const isShown = controls.isFirstPerson && !this.isAway;
 
 		const people = this.systemManager.getSystem(PeopleSystem);
 

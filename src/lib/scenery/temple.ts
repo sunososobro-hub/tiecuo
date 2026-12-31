@@ -19,6 +19,8 @@ export interface TemplePlace {
 	at: number[];
 	tilt?: number;
 	scale?: number;
+	/** Of a kneeling cushion: before whom it lies */
+	deity?: string;
 }
 
 export const TempleConfig = config as unknown as {
@@ -26,6 +28,13 @@ export const TempleConfig = config as unknown as {
 	floor: {y: number; x0: number; x1: number; z0: number; z1: number; steps: number; stepDepth: number};
 	files: Record<string, TempleItem>;
 	place: TemplePlace[];
+	worship: {
+		deities: Record<string, string>;
+		/** Meters from a cushion within which one can worship */
+		near: number;
+		sounds: Record<'bell' | 'jiao' | 'lot', {path: string; volume: number; rate: number}>;
+		incenseSeconds: number;
+	};
 	colliders: ({x0: number; z0: number; x1: number; z1: number} | {x: number; z: number; r: number})[];
 };
 

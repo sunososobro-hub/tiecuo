@@ -1,5 +1,6 @@
 name: pr-validate
 # The job "lint-and-typecheck" is the check that main asks for before a merge: do not rename it.
+# A PR to dev runs "quick" (#1104). A push to dev and a PR straight to main run "checks" and "not-worse": all of them, as that is what main waits for.
 # The checks run side by side in partmoor's shared workflow; that job is red unless all of them passed.
 on:
   pull_request:
@@ -14,12 +15,27 @@ concurrency:
   # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # The tests the change reaches (everything when that cannot be told: tools/quick-tests-plan.js), and does the build start (tools/smoke.mjs,
+  # in the Chrome the runner has). The rest waits on dev.
+  quick:
+    if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
+    with:
+      code-anyway: '^docs/(tuning|multiplayer)\.md$'
+      checks: >-
+        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
+         {"name": "test 1/4", "run": "node tools/quick-tests.mjs 1/4"},
+         {"name": "test 2/4", "run": "node tools/quick-tests.mjs 2/4"},
+         {"name": "test 3/4", "run": "node tools/quick-tests.mjs 3/4"},
+         {"name": "test 4/4", "run": "node tools/quick-tests.mjs 4/4"},
+         {"name": "build, smoke", "run": "npm run build && npm install --no-save playwright@1.63.0 && PLAYWRIGHT=$PWD/node_modules/playwright node tools/smoke.mjs"}]
   checks:
+    if: github.event_name == 'push' || github.base_ref == 'main'
     # Pinned to a commit: a change in partmoor reaches this repo only when this line is changed.
     uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
     with:
-      # docs/tuning.md is read by a test, so it counts as code.
-      code-anyway: '^docs/tuning\.md$'
+      # Read by tests, so they count as code.
+      code-anyway: '^docs/(tuning|multiplayer)\.md$'
       # The test shards must add up: 1/4 to 4/4. The last one builds, then runs the performance gate (#744, docs/perf-gate.md).
       checks: >-
         [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
@@ -68,17 +84,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
   lint-and-typecheck:
-    needs: [checks, not-worse]
+    needs: [quick, checks, not-worse]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # not-worse is skipped for a PR to dev, and only then
+      # What had to run must be green; what had not must be skipped, and nothing in between
       - env:
-          RESULT: ${{ needs.checks.result }}
+          QUICK: ${{ needs.quick.result }}
+          CHECKS: ${{ needs.checks.result }}
           NOT_WORSE: ${{ needs.not-worse.result }}
-          WANTED: ${{ (github.event_name == 'push' || github.base_ref == 'main') && 'success' || 'skipped' }}
-        run: echo "checks=$RESULT not-worse=$NOT_WORSE" && test "$RESULT" = success && test "$NOT_WORSE" = "$WANTED"
+          WANTED: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && 'success skipped skipped' || 'skipped success success' }}
+        run: echo "quick, checks, not-worse = $QUICK $CHECKS $NOT_WORSE, wanted $WANTED" && test "$QUICK $CHECKS $NOT_WORSE" = "$WANTED"
   # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with not-worse in it) and that are green.
   test-site:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'

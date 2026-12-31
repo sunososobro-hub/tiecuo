@@ -3,11 +3,25 @@
 定案（12-29）：工人的 PR 一律開到 `dev`；正式站只由 `dev` 過關後自動升，例外見「直達正式」。`dev` 和 `main` 都要通過 `lint-and-typecheck` 才能合併。
 
 ## 怎麼走
-1. PR 開到 `dev`，跑和 `main` 一樣的檢查（`lint-and-typecheck`）。
-2. `dev` 有推送：跑檢查，部署測試站 https://dev.tiecuo.pages.dev 。
+1. PR 開到 `dev`，只跑快的（#1104，見「PR 跑哪些」）。
+2. `dev` 有推送：跑全部（全套測試、效能關卡），部署測試站 https://dev.tiecuo.pages.dev 。
 3. `dev` 跟現在的 `main` 比一次，不能比線上版差（`not-worse`，#993，`docs/perf-gate.md` 最下面）。
 4. 檢查、比較和部署都綠：`main` 快轉到這個 commit（不 force），部署正式。
 5. 任何一項紅：`main` 不動。看 `dev` 上 `pr-validate` 那次執行的 `promote`，摘要列出卡住的 commit。修在 `dev`，下一次全綠就一起升。
+
+## PR 跑哪些（#1104）
+| | PR 到 `dev` | `dev` 推送、直接開到 `main` 的 PR |
+|---|---|---|
+| lint、typecheck | 跑 | 跑 |
+| 測試 | 改到的程式碰得到的 | 全套 |
+| 打包 | 跑，再開一次：首頁載完、進得了街上、用的是 WebGPU、沒有錯誤（`tools/smoke.mjs`） | 跑 |
+| 效能關卡 `perfgate` | 不跑 | 跑 |
+| 跟線上版比 `not-worse` | 不跑 | 跑 |
+
+- 測試怎麼挑：`tools/quick-tests-plan.js`。只改 `src/` 的 `.ts`、`.tsx` 才照 import 挑；改到 JSON、`tools/`、`partmoor/`、設定檔、刪檔，或認不得的，就跑全套。
+- 代價：效能變差和少數測試要進了 `dev` 才紅。這時 `main` 不動，玩家不受影響；誰弄紅的誰先修。
+- PR 開好後把 base 從 `dev` 改成 `main`，舊的綠燈還在，但那是快的那套：一定要再推一次，等全部跑完。
+- 測試分批照每個檔的秒數分（`tools/jest-sequencer.js`）；有檔變很慢就更新裡面的表。
 
 紅燈如果只是量測抖動（效能關卡的記憶體偶爾差一成），在 Actions 那次執行按 Re-run failed jobs，全綠會照樣升。重跑時 `main` 已經往前就會停，改成把 `main` 併進 `dev` 再推。
 

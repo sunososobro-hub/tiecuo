@@ -45,6 +45,12 @@
 - 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、護欄、橋墩並讓人走得上去。匝道分合處的護欄逐段檢查，會插進別條橋面的那段不蓋（`getParapetSpans`，圖 `docs/shots/686-parapet.jpg`）。只做車道的橋，全台同一套規則；數值在 `config.json` 的 `bridges`。
 - **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。玩家開的車、停下和留下的車、路人和殭屍沿引道上橋面（`WalkCollision.followDeck`：從上一格的高度接著走，橋下的留在橋下；圖 `docs/shots/686-ride.jpg`）。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）。還沒做：路上的車流（要道路資料帶橋的標記，同在 #5 的檔）、圖磚的路邊停車、倒地飛出去的身體、雙人對戰的對手，都還在地面。
 - 高度：兩端貼地，中間沿兩端連線的高度再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`；全長不到 `minLength` 的當涵管不抬。圖磚邊界切開、隔壁還沒載到的端點不算橋頭。
+- **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
+  - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
+  - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
+  - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（`waterMap.ts` 不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
+  - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
+  - 還分不出吊橋（圖磚沒有 `bridge:structure`），沒有橋塔和纜繩：#1160 第 2 段
 - 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 
 ## 日本富士山一帶（#668）

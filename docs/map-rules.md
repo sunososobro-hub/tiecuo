@@ -148,10 +148,13 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 規則 | 現在的值 |
 |---|---|
 | 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 只有緊貼水邊的 10 公尺陸地鋪水泥、不長草，到第一條步道（`footway` 類）或街道為止；港內的 `service` 路不算街道。再往外照一般地面長（土、碎石、草）（#1018） |
-| 港區（`landuse=harbour`／`port`、`industrial=port`）、防波堤、碼頭（`man_made=breakwater`／`quay` 畫成面的） | 整塊水泥 |
+| 港區陸地有 `surface` 標籤（最優先） | `concrete`／`asphalt`／`paving_stones` 照鋪；`rock`／`gravel` 石頭、`sand` 沙、`grass` 草；`ground`／`dirt`／`earth`／`unpaved` 照一般地面；其他值當沒標（#1018） |
+| 港區（`landuse=harbour`／`port`、`industrial=port`）、碼頭（`man_made=quay` 畫成面的） | 整塊水泥 |
+| 防波堤（`man_made=breakwater` 畫成面的，在港區裡面也算） | 石頭地面，港池邊的水泥不蓋上去；牆照舊（#1018） |
 | 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
 | 岸邊 | 和鎮上一樣是直的水泥護岸，新引擎有垂直的牆，見下一節 |
-| 還沒做到（要改圖磚） | 圖磚的 `harbourLand` 分不出防波堤和港區，也沒帶 `surface`：防波堤仍整塊水泥（#1018） |
+| 舊圖磚 | 圖磚要重切過才有 `harbourType` 和 `surface`；沒有的話防波堤仍整塊水泥 |
+| 還沒做到 | 立體消波塊（要先在 meshmoor 做素材）；路到海之間沒標示的地另鋪近海礫石；只畫成線的防波堤 |
 
 ## 港邊的生活感（#905）
 

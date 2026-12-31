@@ -1,0 +1,38 @@
+{
+	"repo": "https://github.com/pondahai/train_sim",
+	"commit": "4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd",
+	"scene": "scene.txt",
+	"from": 13000,
+	"to": 19307,
+	"tunnelFile": "山_關渡.txt",
+	"files": {
+		"路基_北投至淡水.txt": null,
+		"軌旁_北投至淡水.txt": ["道碴枕木"],
+		"近軌_民權西路至淡水_校正.txt": ["直結道床", "第三軌護蓋", "護蓋支腳", "道碴", "道碴枕木", "電纜溝蓋", "電纜架", "素面"],
+		"關渡站.txt": null,
+		"竹圍站.txt": null,
+		"竹圍站天橋.txt": null,
+		"紅樹林站.txt": null,
+		"淡水站.txt": null,
+		"道岔橋面.txt": null,
+		"山_關渡.txt": ["混凝土長面", "素面"]
+	},
+	"never": ["看板單", "告示牌", "出口牌", "往捷運", "號誌", "樹", "灌木", "草地", "泥灘", "水筆仔", "廣場磚"],
+	"materials": [
+		{"key": "ballast", "texture": "gravelDiffuse", "color": "#9a948a", "tile": 2, "from": ["道碴", "道碴枕木"]},
+		{"key": "concrete", "texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4, "from": ["混凝土長面", "直結道床", "電纜溝蓋", "高架護欄"]},
+		{"key": "platform", "texture": "pavementDiffuse", "color": "#cfcac0", "tile": 2, "from": ["月台地板"]},
+		{"key": "tile", "texture": "facadeTileWallDiffuse", "color": "#ddd6c8", "tile": 3, "from": ["磁磚", "車站磁磚牆", "車站大廳"]},
+		{"key": "wall", "texture": "facadePlasterWallDiffuse", "color": "#e4ded2", "tile": 3, "from": ["車站外牆", "車站端牆"]},
+		{"key": "brick", "texture": "facadeBrickWallDiffuse", "color": "#ffffff", "tile": 2, "from": ["紅磚", "紅磚拱門"]},
+		{"key": "roofOrange", "texture": "roofTilesDiffuse", "color": "#e08a48", "tile": 2, "from": ["橘瓦", "橘瓦屋頂"]},
+		{"key": "roofRed", "texture": "roofTilesDiffuse", "color": "#b4503c", "tile": 2, "from": ["紅瓦", "紅瓦屋頂"]},
+		{"key": "roofYellow", "texture": "roofTilesDiffuse", "color": "#d9b04a", "tile": 2, "from": ["黃瓦簷"]},
+		{"key": "roofMetal", "texture": "roofMetalDiffuse", "color": "#c4ccd4", "tile": 2, "from": ["藍灰屋頂", "竹圍_銀頂", "屋頂"]},
+		{"key": "yellow", "texture": null, "color": "#d8b21f", "from": ["月台警戒線", "止衝擋黃"]},
+		{"key": "glass", "texture": null, "color": "#6f8691", "opacity": 0.45, "from": ["月台門", "竹圍_玻璃頂", "天窗"]},
+		{"key": "cover", "texture": null, "color": "#b9b6a8", "from": ["第三軌護蓋"]},
+		{"key": "steel", "texture": null, "color": "#7b7f83", "from": ["metal", "電梯門", "護蓋支腳", "電纜架", "竹圍_天橋鋼", "竹圍_天橋桁架", "竹圍_門楣"]},
+		{"key": "plain", "texture": null, "color": "#bdb9b0", "from": []}
+	]
+}

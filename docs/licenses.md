@@ -19,6 +19,16 @@
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
 
+### 風景列車的軌道和車站（#1163）
+
+`src/resources/train/`（`line.json`、`line.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把關渡到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
+
+- 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
+- 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
+- 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的。
+- 不進 meshmoor（那裡是 CC0）。
+- `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
+
 ## npm 套件（`dependencies` 含間接）
 
 授權讀自各套件的 package.json；裡面包了別人編好的程式的（wasm 之類），還要查內容物，不能只看外層。沒有查到含 GPL 的套件，打包結果裡也沒有 wasm。

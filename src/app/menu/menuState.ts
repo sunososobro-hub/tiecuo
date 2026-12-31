@@ -7,6 +7,7 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
+import {TrainConfig} from "../../lib/scenery/train";
 import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
@@ -47,6 +48,11 @@ export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lo
 	if (!open && mode === 'relax' && isIslandShown()) {
 		// straight to the island by its address (#1031)
 		return IslandStart;
+	}
+
+	if (!open && mode === 'relax' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
+		// straight to the platform of 關渡 (#1163): waited for as the island is, so that the game does not begin elsewhere
+		return TrainConfig.start;
 	}
 
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
@@ -162,6 +168,14 @@ class Menu {
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
+		} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
+			// the scenery train (#1163), not yet on the home page: straight to the platform of 關渡, on the map of Taiwan
+			if (location.hash) {
+				this.open = false;
+				this.mode = 'relax';
+			} else {
+				this.close({who: defaultPlayer(), place: TrainConfig.start, mode: 'relax'});
+			}
 		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {
 			// a link to the scenery (#1031): before the first tile is asked for, as the island is on the map or is not
 			showIsland(true);

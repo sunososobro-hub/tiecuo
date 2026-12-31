@@ -1,4 +1,4 @@
-// Indoors (#821), without pictures, see `indoors.test.ts`: whoever is pulled out of hiding, stands on a floor upstairs, comes in
+// Indoors (#821), without pictures, see `indoorsCases.ts`: whoever is pulled out of hiding, stands on a floor upstairs, comes in
 // after the player or is bitten there keeps off walls and furniture, stands on the floor of the storey and not face to the wall
 import * as rules from "~/lib/game/infection";
 import {createHiding, Hider, search, SpotModels, Spot, updateHiding} from "~/lib/game/hiding";

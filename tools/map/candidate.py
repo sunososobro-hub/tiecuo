@@ -51,45 +51,35 @@ def harbour(name):
 
 
 def taiwan():
-    subprocess.run(['osmium', 'tags-filter', 'taiwan-latest.osm.pbf', 'w/waterway=river', 'w/man_made=breakwater,groyne',
+    subprocess.run(['osmium', 'tags-filter', 'taiwan-latest.osm.pbf', 'w/man_made=breakwater,groyne',
                     '-o', 'extra-ways.osm.pbf', '--overwrite'], check=True)
-    coastlines, walls = seawalls.read('shore.osm.pbf')
-    coast = seawalls.Coast(coastlines)
+    coastlines, rivers, walls = seawalls.read('shore.osm.pbf')
+    coast, river = seawalls.Lines(coastlines), seawalls.Lines(rivers)
     import osmium
-    rivers, drawn = [], Counter()
-    drawn_length = Counter()
+    drawn, drawn_length, inland = Counter(), Counter(), Counter()
+    print('## all of Taiwan')
     for way in osmium.FileProcessor('extra-ways.osm.pbf').with_locations():
-        if not way.is_way():
+        if not way.is_way() or way.tags.get('man_made') not in ('breakwater', 'groyne'):
             continue
         points = [(n.lon, n.lat) for n in way.nodes if n.location.valid()]
         if len(points) < 2:
             continue
-        if way.tags.get('waterway') == 'river':
-            rivers.append(points)
-        if way.tags.get('man_made') in ('breakwater', 'groyne'):
-            shape = 'closed' if way.is_closed() else 'open'
-            drawn[(way.tags.get('man_made'), shape)] += 1
-            drawn_length[(way.tags.get('man_made'), shape)] += length(points)
-    river = seawalls.Coast(rivers)
-    print('## all of Taiwan')
+        key = (way.tags.get('man_made'), 'closed' if way.is_closed() else 'open')
+        drawn[key] += 1
+        drawn_length[key] += length(points)
+        if seawalls.near_share(points, coast, 250) < 0.5:
+            inland[key] += 1
+        if key[1] == 'open' and length(points) > 1500:
+            print(f'long {key[0]} {way.id} {length(points):.0f} m at {points[0][1]:.4f},{points[0][0]:.4f} {dict(way.tags)}')
     for key, count in sorted(drawn.items()):
-        print(f'{key[0]} {key[1]}: {count} ways, {drawn_length[key] / 1000:.1f} km')
-    print(f'coastline ways {len(coastlines)}, wall candidates {len(walls)}')
-    shares = {}
-    for reach in (25, 40, 60, 100, 150, 250):
-        for way, kind, points in walls:
-            shares[(way, reach)] = seawalls.near_sea_share(points, coast, reach)
-        chosen = [(way, kind, points) for way, kind, points in walls if shares[(way, reach)] >= seawalls.NEAR_SEA_SHARE]
-        by_river = [w for w in chosen if seawalls.near_sea_share(w[2], river, 150) >= 0.5]
-        for name in seawalls.NEAR_SEA_METERS:
-            own = [w for w in chosen if w[1] == name]
-            print(f'reach {reach:3} m {name:15} {len(own):5} ways {sum(length(w[2]) for w in own) / 1000:7.1f} km, '
-                  f'along a river too: {sum(w[1] == name for w in by_river)}')
-    chosen = [(way, kind, points) for way, kind, points in walls if seawalls.is_sea_wall(points, kind, coast)]
-    print('chosen with a river within 150 m:')
-    for way, kind, points in sorted(chosen, key=lambda w: -length(w[2])):
-        if seawalls.near_sea_share(points, river, 150) >= 0.5:
-            print(f'  {way} {kind} {length(points):.0f} m at {points[0][1]:.4f},{points[0][0]:.4f}')
+        print(f'{key[0]} {key[1]}: {count} ways, {drawn_length[key] / 1000:.1f} km, {inland[key]} of them away from the coast')
+    chosen = [(way, kind, points) for way, kind, points in walls if seawalls.is_sea_wall(points, kind, coast, river)]
+    near = [(way, kind, points) for way, kind, points in walls
+            if seawalls.near_share(points, coast, seawalls.NEAR_SEA_METERS[kind]) >= seawalls.NEAR_SEA_SHARE]
+    print(f'wall candidates {len(walls)}, near the coast {len(near)}, chosen {len(chosen)} '
+          f'({sum(length(p) for _, _, p in chosen) / 1000:.1f} km), left out as river banks {len(near) - len(chosen)}')
+    for way, kind, points in sorted(chosen, key=lambda w: (w[2][0][1], w[2][0][0])):
+        print(f'  {way} {kind} {length(points):.0f} m {points[len(points) // 2][1]:.4f},{points[len(points) // 2][0]:.4f}')
 
 
 if __name__ == '__main__':

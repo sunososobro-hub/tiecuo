@@ -7,6 +7,8 @@ import math, sys
 # By the whole way: a river dike that only reaches the coast with its end stays out
 NEAR_SEA_METERS = {'dyke': 100, 'embankment': 100, 'retaining_wall': 40}
 NEAR_SEA_SHARE = 0.5
+# The coastline runs up into river mouths: a wall with that share of its length this near the middle of a river is its bank
+NEAR_RIVER_METERS = 150
 SAMPLE_METERS = 10          # how often the length of a way is looked at
 CELL_DEGREES = 0.002        # of the search grid, about 200 m: more than the furthest reach
 METERS_PER_DEGREE = 111320
@@ -21,8 +23,8 @@ def kind_of(tags):
     return None
 
 
-class Coast:
-    """Segments of the coastline, each (lon, lat) to (lon, lat), findable by place"""
+class Lines:
+    """Segments of the coastline or of rivers, each (lon, lat) to (lon, lat), findable by place"""
 
     def __init__(self, lines):
         self.cells = {}
@@ -61,43 +63,46 @@ def samples(points):
             yield (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), length / count
 
 
-def near_sea_share(points, coast, meters):
-    """How much of the length of the line is that near the coast, 0 to 1"""
+def near_share(points, lines, meters):
+    """How much of the length of the line is that near one of the lines, 0 to 1"""
     near = total = 0.0
     for point, length in samples(points):
         total += length
-        near += length if coast.is_near(point, meters) else 0.0
+        near += length if lines.is_near(point, meters) else 0.0
     return near / total if total else 0.0
 
 
-def is_sea_wall(points, kind, coast):
-    return near_sea_share(points, coast, NEAR_SEA_METERS[kind]) >= NEAR_SEA_SHARE
+def is_sea_wall(points, kind, coast, rivers):
+    return (near_share(points, coast, NEAR_SEA_METERS[kind]) >= NEAR_SEA_SHARE and
+            near_share(points, rivers, NEAR_RIVER_METERS) < NEAR_SEA_SHARE)
 
 
 def read(path):
-    """(coastlines, walls) of an OpenStreetMap file; a wall is (id, kind, points)"""
+    """(coastlines, rivers, walls) of an OpenStreetMap file; a wall is (id, kind, points)"""
     import osmium
-    coastlines, walls = [], []
+    coastlines, rivers, walls = [], [], []
     for way in osmium.FileProcessor(path).with_locations():
         if not way.is_way():
             continue
-        coastline, kind = way.tags.get('natural') == 'coastline', kind_of(way.tags)
-        if not coastline and not kind:
+        coastline, river, kind = way.tags.get('natural') == 'coastline', way.tags.get('waterway') == 'river', kind_of(way.tags)
+        if not coastline and not river and not kind:
             continue
         points = [(node.lon, node.lat) for node in way.nodes if node.location.valid()]
         if len(points) < 2:
             continue
         if coastline:
             coastlines.append(points)
-        else:
+        if river:
+            rivers.append(points)
+        if kind:
             walls.append((way.id, kind, points))
-    return coastlines, walls
+    return coastlines, rivers, walls
 
 
 def main(source, out):
-    coastlines, walls = read(source)
-    coast = Coast(coastlines)
-    chosen = [(way, kind) for way, kind, points in walls if is_sea_wall(points, kind, coast)]
+    coastlines, rivers, walls = read(source)
+    coast, river = Lines(coastlines), Lines(rivers)
+    chosen = [(way, kind) for way, kind, points in walls if is_sea_wall(points, kind, coast, river)]
     with open(out, 'w') as f:
         f.writelines(f'{way}\n' for way, _ in chosen)
     for name in NEAR_SEA_METERS:

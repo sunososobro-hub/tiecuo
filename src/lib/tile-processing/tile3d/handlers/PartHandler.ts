@@ -1,6 +1,6 @@
 import type {BuildingPiece} from "../../../../../mapmoor/buildings";
 import type {TileFeature, TilePart} from "../../../../../mapmoor/roads";
-import {toBox} from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
+import toBox from "~/lib/tile-processing/tile3d/toBox";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 

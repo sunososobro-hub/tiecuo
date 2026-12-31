@@ -1,5 +1,5 @@
 import getJudgedLines, {isDitch} from "./judgedLines";
-import DitchHandler, {DitchFlag, DitchWall, isDitchGround} from "./handlers/DitchHandler";
+import DitchHandler, {DitchFlag, isDitchGround} from "./handlers/DitchHandler";
 import {chooseGround, setGroundChoices} from "./groundMaterials";
 import {PavementSize, ProjectedTextures} from "./textures";
 import Tile3DProjectedGeometry, {ZIndexMap} from "./features/Tile3DProjectedGeometry";
@@ -9,6 +9,8 @@ import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
 import {VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 
+/** The top of the wall of a ditch on either side. Meters, as in mapmoor */
+const DitchWall = 0.3;
 const nodes = (points: [number, number][]): VectorNode[] =>
 	points.map(([x, y]) => ({type: 'node', x, y, rotation: 0, osmReference: null, descriptor: null}));
 const line = (id: number, descriptor: VectorPolylineDescriptor, points: [number, number][]): VectorFeatureCollection['polylines'][number] =>

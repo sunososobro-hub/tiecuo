@@ -17,13 +17,15 @@ export const MapmoorNeeds = [
 	'loadFineLand', 'getCornerWeights',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium',
+	// what lies along the water (lib/tile-processing/tile3d)
+	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
+	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',
+	'createDitches', 'digDitches', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// buildings and the areas of the map, and the houses made of the game's parts
-	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
-	// ditches (tile3d/trenches.ts)
-	'digDitches', 'getShoreMarks'
+	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

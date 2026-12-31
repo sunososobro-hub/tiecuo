@@ -9,7 +9,7 @@ const Concrete = 0;
 const Soil = 2;
 const Weeds = 4;
 const Gravel = 6;
-/** Meters of land along the water that the bank covers at most: LandReach of shores.ts */
+/** Meters of land along the water that the bank covers at most: LandReach of mapmoor's shores.ts */
 const Reach = 6;
 const WallWidth = 1.6;
 

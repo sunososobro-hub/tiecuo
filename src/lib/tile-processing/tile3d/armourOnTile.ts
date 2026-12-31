@@ -1,11 +1,11 @@
+import type {ArmourFootprint, ArmourMound, ArmourRules, ArmourShape} from "../../../../mapmoor/shore";
 import Coast, {QuayTop} from "~/lib/earthworks/coast";
-import {ArmourFootprint} from "~/lib/tile-processing/tile3d/armourMap";
-import stackArmour, {ArmourMound, ArmourRules, ArmourShape} from "~/lib/tile-processing/tile3d/breakwaterArmour";
+import getMapmoor from "~/lib/mapmoor";
 import {BarrierOnTile, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // The tetrapods on the breakwaters of this game (#1069): which models, how many, and how big. Where they lie is the
-// business of `breakwaterArmour`, which knows nothing of this game
+// business of mapmoor's `stackArmour` (src/tile3d/shore/breakwaterArmour.ts there), which knows nothing of this game
 
 /** Of `nature/tetrapod.glb` and `nature/sea_rock_mid.glb` in meshmoor, at size 1. Meters */
 const TetrapodHeight = 1.4;
@@ -58,7 +58,7 @@ const toMound = ({kind, width, line, outline}: BarrierOnTile, scale: number): Ar
 	bothSides: kind === 'groyne'
 });
 
-/** What a piece of `getArmourOnTile` takes of the water, for who moves on the ground (tile3d/armourMap.ts) */
+/** What a piece of `getArmourOnTile` takes of the water, for who moves on the ground (mapmoor's `stampArmour`) */
 export const getArmourFootprint = ({instanceType, x, z, scale}: Tile3DInstance): ArmourFootprint =>
 	({x, z, radius: (instanceType === 'seaRock' ? RockReach : TetrapodReach) * scale});
 
@@ -78,7 +78,7 @@ export default async function getArmourOnTile(
 		return [];
 	}
 
-	const stacked = stackArmour({
+	const stacked = getMapmoor().stackArmour({
 		breakwaters,
 		mounds,
 		basins: all.flatMap(shore => shore.basins).map(toShape),

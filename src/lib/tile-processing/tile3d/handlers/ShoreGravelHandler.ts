@@ -1,7 +1,7 @@
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
-import {toBox} from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
+import toBox from "~/lib/tile-processing/tile3d/toBox";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import getMapmoor from "~/lib/mapmoor";

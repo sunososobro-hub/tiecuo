@@ -64,11 +64,10 @@ import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
 import FineLand from "~/lib/earthworks/fineLand";
 import type Coast from "~/lib/earthworks/coast";
-import getCoast, {BarrierTypes, getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import getCoast, {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
-import stampArmour from "~/lib/tile-processing/tile3d/armourMap";
 import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -282,7 +281,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
 		// Nobody walks, wades or drives into them
-		stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
+		map.stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
 
 		if (coast) {
 			reachWalls(collection.projected, coast);
@@ -410,7 +409,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		let water = WaterOfTiles.get(key);
 
 		if (!water) {
-			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...BarrierTypes]).then(collection => {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...getMapmoor().getBarrierTypes()]).then(collection => {
 				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
 
 				return {

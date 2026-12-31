@@ -1,8 +1,10 @@
-import stampArmour from "~/lib/tile-processing/tile3d/armourMap";
+import getMapmoor from "~/lib/mapmoor";
 import getWaterMap, {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
 import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import {isDeepWater, stepByWater} from "./water";
+
+const {stampArmour} = getMapmoor();
 
 // The tetrapods keep everybody out of where they lie (#1069). A breakwater on land at x < 300, the sea beyond it
 const Size = 611.4962158203125;
@@ -18,11 +20,11 @@ const getMap = (): Uint8Array => getWaterMap([sea], () => false);
 /** As `WalkCollision.isDeep`, one unit to a meter */
 const isDeep = (map: Uint8Array) => (x: number, z: number): boolean => readWaterMap(map, x, z) &&
 	(readWallWater(map, x, z) || isDeepWater((px, pz) => readWaterMap(map, px, pz), x, z, 1));
-/** A row of tetrapods along the wall, as `breakwaterArmour` lays them */
+/** A row of tetrapods along the wall, as `stackArmour` lays them */
 const row = (x: number, radius: number): {x: number; z: number; radius: number}[] =>
 	Array.from({length: 40}, (_, i) => ({x, z: 200 + i * 2.3, radius}));
 
-describe("water with tetrapods in it (tile3d/armourMap.ts)", () => {
+describe("water with tetrapods in it (mapmoor's `stampArmour`)", () => {
 	it("should keep everybody out of the shallow water where tetrapods lie", () => {
 		const map = getMap();
 

@@ -13,6 +13,13 @@
 			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
 		}
 	},
+	"train": {
+		"on": false,
+		"start": {"lat": 25.1253, "lon": 121.467, "yaw": 0},
+		"maxSpeed": 16.7, "acceleration": 1.2, "braking": 1.8, "drag": 0.1,
+		"cars": 2, "car": "bus_city", "length": 12, "width": 2.6, "spacing": 7.2, "wheelbase": 1.8, "coupling": 0.8,
+		"lift": 0.5, "portal": 40
+	},
 	"bridges": {"on": false, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},

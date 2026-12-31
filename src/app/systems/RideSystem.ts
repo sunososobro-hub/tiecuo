@@ -15,6 +15,7 @@ import {
 } from "../vehicles/drive";
 import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/driveFeel";
 import {Ride} from "../controls/FreeControlsNavigator";
+import type {TrainHandle} from "../world/train/TrainHandle";
 import MathUtils from "~/lib/math/MathUtils";
 import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
@@ -82,6 +83,10 @@ export default class RideSystem extends System {
 	public readonly owned: Owned[] = [];
 	private current: Owned = null;
 	private ride: Ride = null;
+	/** The scenery train (#1163), once it has come */
+	public train: TrainHandle = null;
+	/** The ride in it, while one is aboard */
+	private aboard: Ride = null;
 	/** Circles of the vehicles around the one being driven, map units */
 	private obstacles: {x: number; z: number; radius: number}[] = [];
 	/** Parked scooters of the tiles that were taken: a tile that is loaded again has them again */
@@ -544,9 +549,9 @@ export default class RideSystem extends System {
 
 	private updateReadout(): void {
 		// the panels hide what is only for walking
-		document.body.classList.toggle('riding', this.current !== null);
+		document.body.classList.toggle('riding', this.current !== null || this.aboard !== null);
 
-		if (!this.current) {
+		if (!this.current && !this.aboard) {
 			if (this.readout) {
 				this.readout.hidden = true;
 			}
@@ -564,13 +569,43 @@ export default class RideSystem extends System {
 		}
 
 		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
-		const text = this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
+		const text = this.aboard ? this.train.words :
+			this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
 		this.readout.hidden = false;
 
 		if (this.readout.textContent !== text) {
 			this.readout.textContent = text;
 		}
+	}
+
+	private getOffTrain(): void {
+		const spot = this.train.exit();
+
+		if (spot) {
+			this.systemManager.getSystem(ControlsSystem).getOut(spot.x, spot.z);
+			this.aboard = null;
+		}
+	}
+
+	/** Aboard the train there is only getting off. True while aboard */
+	private updateAboard(): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		// flown off or jumped elsewhere: the train stays where it is
+		if (this.aboard && controls.ride !== this.aboard) {
+			this.aboard = null;
+		}
+
+		if (!this.aboard) {
+			return false;
+		}
+
+		const {x, z} = this.aboard.state;
+		offerInteraction('ride', this.train.canLeave ? {label: '下車', x, z, run: (): void => this.getOffTrain()} : null,
+			{x, z, yaw: controls.walkYaw});
+
+		return true;
 	}
 
 	public update(deltaTime: number): void {
@@ -596,6 +631,10 @@ export default class RideSystem extends System {
 
 		// Made with the camera, in the first update of the controls
 		if (!controls.collision) {
+			return;
+		}
+
+		if (this.updateAboard()) {
 			return;
 		}
 
@@ -629,7 +668,14 @@ export default class RideSystem extends System {
 		}
 
 		const me = controls.personPosition;
-		offerInteraction('ride', found && {
+		const boarding = controls.walkState === 'walking' && !controls.thrown ?
+			this.train?.board(me.x, me.z, controls.feetHeight) ?? null : null;
+		offerInteraction('ride', boarding ? {
+			label: '上車', x: me.x, z: me.z, run: (): void => {
+				this.aboard = boarding;
+				controls.getIn(boarding);
+			}
+		} : found && {
 			label: found.spec.lean > 0 ? '騎車' : '上車', x: found.pose.x, z: found.pose.z, run: (): void => this.getIn(found.take())
 		}, {x: me.x, z: me.z, yaw: controls.walkYaw});
 	}

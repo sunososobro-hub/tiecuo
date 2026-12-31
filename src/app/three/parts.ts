@@ -27,6 +27,7 @@ import createTemple from "~/app/three/temple";
 import createBridges from "~/app/three/bridges";
 import createSeabed from "~/app/three/seabed";
 import createGarden from "~/app/three/garden";
+import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
@@ -119,6 +120,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['橋', createBridges],
 	['海底', createSeabed],
 	['水下世界', createGarden],
+	['列車', createTrain],
 	['霧', createMist],
 	['雪', createSnow],
 	['行車效果', createDriveEffects],

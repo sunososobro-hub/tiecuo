@@ -43,7 +43,7 @@
 - 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
 - 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、護欄、橋墩並讓人走得上去。匝道分合處的護欄逐段檢查，會插進別條橋面的那段不蓋（`getParapetSpans`，圖 `docs/shots/686-parapet.jpg`）。只做車道的橋，全台同一套規則；數值在 `config.json` 的 `bridges`。
-- **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）、開車和停放的車要上橋面、人群和殭屍要上橋面。
+- **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。玩家開的車、停下和留下的車、路人和殭屍沿引道上橋面（`WalkCollision.followDeck`：從上一格的高度接著走，橋下的留在橋下；圖 `docs/shots/686-ride.jpg`）。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）。還沒做：路上的車流（要道路資料帶橋的標記，同在 #5 的檔）、圖磚的路邊停車、倒地飛出去的身體、雙人對戰的對手，都還在地面。
 - 高度：兩端貼地，中間沿兩端連線的高度再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`；全長不到 `minLength` 的當涵管不抬。圖磚邊界切開、隔壁還沒載到的端點不算橋頭。
 - 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 

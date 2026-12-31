@@ -17,6 +17,9 @@
 - 房子和岸邊的地面還在 Tin 組，但鋪地一律經過 mapmoor（`builders/Tile3DProjectedGeometryBuilder.ts`、`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
 - 面的聯集、外擴（`taiwan/polygons.ts`）也轉呼叫：Clipper 只由 mapmoor 帶一份。
 
+## 看鄰居判定（mapmoor#43）
+小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。

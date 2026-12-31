@@ -77,6 +77,8 @@ export default class Tile3DProjectedGeometryBuilder {
 		uvFollowRoad: boolean;
 		uvScale?: number;
 		uvScaleY?: number;
+		/** Half of the strip, both when left out */
+		side?: 'both' | 'left' | 'right';
 		textureId: number;
 	}): void {
 		this.getBuilder().addPath({...params, material: getMaterialName(textureId)});

@@ -10,6 +10,8 @@ export const MapmoorNeeds = [
 	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
 	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
 	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
+	// what lines are by their neighbours (tile3d/judgedLines.ts)
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights',

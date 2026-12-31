@@ -74,9 +74,9 @@ export function getWaterSurface(
 	Discard(isLand.and(isSea.greaterThan(0.5).or(bank.cover.lessThan(0.5))));
 
 	return {
-		color: select(isLand, bank.color, water.color),
-		roughness: select(isLand, bank.roughness, water.roughness),
+		color: select(isLand, bank.color, mix(water.color, bank.bed, bank.bare)),
+		roughness: select(isLand, bank.roughness, mix(water.roughness, 0.7, bank.bare)),
 		normal: select(isLand, up, water.normal),
-		light: select(isLand, vec3(0), water.light)
+		light: select(isLand, vec3(0), water.light.mul(bank.bare.oneMinus()))
 	};
 }

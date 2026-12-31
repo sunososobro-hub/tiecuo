@@ -13,6 +13,8 @@ import {FeatureProvider} from "~/lib/tile-processing/types";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
+import getJudgedLines, {isDitch} from "~/lib/tile-processing/tile3d/judgedLines";
+import DitchHandler, {isDitchGround} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
 import WaterFlow, {WaterOnTile} from "~/lib/tile-processing/tile3d/flow";
 import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
@@ -62,7 +64,8 @@ import type Coast from "~/lib/earthworks/coast";
 import getCoast, {BarrierTypes, getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
-import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
+import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import stampArmour from "~/lib/tile-processing/tile3d/armourMap";
 import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -112,12 +115,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.bridges ?? [], vectorTile.polylines, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
 
-		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
-
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
-		const {isForestDense, hooks = {}} = this.params;
 		const map = getMapmoor();
 		const isTaiwan = map.isInTaiwan(lat, lon);
+		// The current goes by the lines as mapped, as the tiles around do
+		const waterways = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'waterway');
+
+		if (isTaiwan) {
+			vectorTile.polylines = await getJudgedLines(vectorTile, this.vectorProvider, x, y, zoom,
+				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
+		}
+
+		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+
+		const {isForestDense, hooks = {}} = this.params;
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		// As the map has it, with the viaducts: no tree stands where one goes over
 		const woods = {...vectorTile};
@@ -154,7 +165,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const coast = land && isTaiwan ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
 		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
-		const flow = await this.getWaterFlow(vectorTile, x, y, zoom);
+		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
 
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {
@@ -203,6 +214,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const collection = useEarthworks(earthworks, () => Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers));
 
 		let isClearOfRoads: (at: [number, number]) => boolean;
+		let armour: Awaited<ReturnType<typeof getArmourOnTile>> = [];
 
 		if (roadSurface) {
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
@@ -221,7 +233,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				.map(({nodes}) => nodes.map((n): [number, number] => [n.x, n.y]));
 			const walls = getQuayWalls(coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), roads);
 
-			levelSea(collection.projected, coast);
+			// A ditch lies on the land all the way down
+			levelSea(collection.projected.filter(feature => !isDitchGround(feature)), coast);
 			// The sea and its quays have heights of their own: a tile of the coast looks the same from everywhere (#948)
 			collection.projected.forEach(feature => delete feature.far);
 			collection.hugging.push(...(walls ? [walls] : []));
@@ -229,13 +242,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise, isClearOfRoads
 			));
 			// Tetrapods on the side of the sea of breakwaters (#1069)
-			collection.instances.push(...await getArmourOnTile(
+			armour = await getArmourOnTile(
 				shore, await this.getShoreAround(x, y, zoom), coast, heightPromise, isClearOfRoads,
 				x, y, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-			));
+			);
+			collection.instances.push(...armour);
 		}
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
+		// Nobody walks, wades or drives into them
+		stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
 
 		if (coast) {
 			reachWalls(collection.projected, coast);
@@ -419,7 +435,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		handlers.push(new PartHandler(getMapmoor().createPowerlines({map: collection, scale})));
-		handlers.push(new ShoreHandler(collection, flow));
+		handlers.push(new ShoreHandler({...collection, polylines: collection.polylines.filter(line => !isDitch(line))}, flow));
+		handlers.push(new DitchHandler(collection.polylines.filter(isDitch), flow));
 
 		return handlers;
 	}

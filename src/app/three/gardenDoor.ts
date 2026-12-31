@@ -1,19 +1,40 @@
+import type {GardenRecord} from "~/app/three/gardenRecord";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
-// The way into the garden and out again (#1118): a blue cover hides the loading, the garden is a page of its own in an
-// iframe (abyssal-garden/), and the game stands still and is silent meanwhile
+// The way into the garden and out again (#1118). The garden is a page of its own in an iframe (abyssal-garden/): it is
+// made ready out of sight and stands still there, so going under only fades it in. The game stands still and is silent
+// while one is in
 
 interface Game {
 	pause(isPaused: boolean): void;
 	/** The swimmer is back at the surface, looking ahead */
 	comeUp(): void;
+	/** Only on a phone: what is remembered of the garden there. It also has no Esc, so the way back is a button */
+	record?: GardenRecord;
 }
 
-type Garden = Window & {closeGarden?: () => void};
+export interface Door {
+	/** It can be entered at once */
+	readonly isReady: boolean;
+	/** Starts to make it ready, once */
+	prepare(): void;
+	/** Lets go of the graphics card and the memory, unless one is in */
+	release(): void;
+	/** Resolves when one is back */
+	enter(): Promise<void>;
+}
+
+/** abyssal-garden/bridge */
+type Garden = Window & {enterGarden?: () => void; parkGarden?: () => void; closeGarden?: () => void};
+
+/** `failed`: never again on this page, there is the water of reef/reef.ts */
+type State = 'none' | 'loading' | 'ready' | 'in' | 'failed';
 
 /** Milliseconds */
-const Fade = 450;
+const Fade = 400;
 const HintTime = 12000;
+/** The first pictures of the game after standing still are drawn behind the garden */
+const Settle = 250;
 const wait = (ms: number): Promise<void> => new Promise(done => setTimeout(done, ms));
 
 function put(tag: string, style: string, text: string = ''): HTMLElement {
@@ -26,110 +47,178 @@ function put(tag: string, style: string, text: string = ''): HTMLElement {
 	return element;
 }
 
-/** Resolves when one is back: false when the garden did not work */
-export default async function openGarden(game: Game): Promise<boolean> {
-	const {enter, seconds} = SnorkelConfig.garden;
-	const cover = put('div', 'position:fixed;inset:0;z-index:99991;display:grid;place-items:center;opacity:0;' +
-		`transition:opacity ${Fade}ms;background:radial-gradient(#0b5a78,#03202e 75%);color:#e8fbff;font:600 18px/1.6 system-ui,sans-serif`, '下潛中…');
-	const fade = (isShown: boolean): Promise<void> => {
-		cover.style.opacity = isShown ? '1' : '0';
-		return wait(Fade + 50);
-	};
+export default function createDoor(game: Game): Door {
+	let state: State = 'none';
 	let frame: HTMLIFrameElement = null;
-	let hint: HTMLElement = null;
-	// kept until asked for: it may come in the middle of a fade
-	const told: string[] = [];
-	let wake: () => void = null;
-	const tell = (what: string): void => {
-		told.push(what);
-		wake?.();
-	};
-	const news = async (): Promise<string> => {
-		if (!told.length) {
-			await new Promise<void>(done => wake = done);
-		}
-
-		return told.shift();
-	};
-	const onMessage = (e: MessageEvent): void => {
-		if (frame && e.source === frame.contentWindow && e.origin === location.origin && typeof e.data?.garden === 'string') {
-			clearTimeout(late);
-			tell(e.data.garden);
-		}
-	};
 	let late = 0;
-	const expect = (): void => {
+	/** Lets the one who is in out again */
+	let leave: () => void = null;
+
+	const garden = (): Garden => frame.contentWindow as Garden;
+
+	const drop = (next: State): void => {
+		const old = frame;
+
 		clearTimeout(late);
-		late = window.setTimeout(() => tell('late'), seconds * 1000);
-	};
-	let isIn = false;
-	let isFine = false;
-
-	window.addEventListener('message', onMessage);
-
-	try {
-		// asked for the style, or there is nothing to fade from
-		cover.getBoundingClientRect();
-		await fade(true);
-		game.pause(true);
-		document.exitPointerLock?.();
-
-		frame = put('iframe', 'position:fixed;inset:0;z-index:99990;width:100%;height:100%;border:0;background:#03202e') as HTMLIFrameElement;
-		frame.allow = 'autoplay; fullscreen';
-		frame.onload = (): void => {
-			// again for every other level of detail: he loads the page anew
-			expect();
-
-			// a page that is not there may still answer, with another one
-			if (!frame.contentDocument?.getElementById('c')) {
-				tell('failed');
-			}
-		};
-		frame.src = `garden/index.html?from=${enter.join(',')}`;
-
-		expect();
-		isIn = await news() === 'ready';
-
-		if (isIn) {
-			frame.contentWindow.focus();
-			hint = put('div', 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);z-index:99991;pointer-events:none;padding:8px 16px;border-radius:8px;' +
-				'background:#03131cb3;color:#e8fbff;font:600 15px/1.6 system-ui,sans-serif;text-align:center',
-			'點一下畫面用滑鼠看 · WASD 游 · Q 下潛 · E 上浮 · Shift 加速 · 浮到水面就回島上');
-			setTimeout(() => hint.remove(), HintTime);
-			cover.textContent = '';
-			cover.style.pointerEvents = 'none';
-			await fade(false);
-
-			let last = 'ready';
-
-			// ready again after another level of detail
-			while (last === 'ready') {
-				last = await news();
-			}
-
-			isFine = last === 'surface';
-			await fade(true);
-		}
-	} finally {
 		window.removeEventListener('message', onMessage);
-		clearTimeout(late);
-		hint?.remove();
+		state = next;
+		frame = null;
+		game.record?.hold(false);
 
 		try {
-			(frame?.contentWindow as Garden)?.closeGarden?.();
+			(old?.contentWindow as Garden)?.closeGarden?.();
 		} finally {
-			frame?.remove();
-			window.focus();
+			old?.remove();
+		}
+	};
+	const fail = (why: string): void => {
+		console.error('garden:', why);
 
-			if (isIn) {
-				game.comeUp();
+		if (state === 'in') {
+			state = 'failed';
+			leave();
+		} else {
+			drop('failed');
+		}
+	};
+	const expect = (): void => {
+		clearTimeout(late);
+		// a tab nobody looks at gets on slowly, and that is no fault
+		late = window.setTimeout(() => document.hidden ? expect() : fail('late'), SnorkelConfig.garden.seconds * 1000);
+	};
+	const start = (): void => {
+		garden().enterGarden();
+		garden().focus();
+	};
+
+	function onMessage(e: MessageEvent): void {
+		if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin) {
+			return;
+		}
+
+		const what = e.data?.garden;
+
+		if (what === 'ready') {
+			clearTimeout(late);
+
+			// he loads the page anew for another level of detail, also while one is in
+			if (state === 'in') {
+				start();
+			} else {
+				state = 'ready';
 			}
-
-			game.pause(false);
-			// the first pictures after standing still are drawn behind the cover
-			wait(250).then(() => fade(false)).then(() => cover.remove());
+		} else if (what === 'surface' && state === 'in') {
+			leave();
+		} else if (what === 'failed') {
+			// the graphics card gave up, or it is no fun at this pace: not again on this phone
+			game.record?.fail();
+			fail(what);
 		}
 	}
 
-	return isFine;
+	return {
+		get isReady(): boolean {
+			return state === 'ready';
+		},
+
+		prepare(): void {
+			if (state !== 'none') {
+				return;
+			}
+
+			state = 'loading';
+			game.record?.hold(true);
+			window.addEventListener('message', onMessage);
+			// not `display: none`, or it would have no size to make its pictures for
+			frame = put('iframe', 'position:fixed;inset:0;z-index:99990;width:100%;height:100%;border:0;background:#03202e;' +
+				`opacity:0;pointer-events:none;transition:opacity ${Fade}ms`) as HTMLIFrameElement;
+			frame.tabIndex = -1;
+			frame.allow = 'autoplay; fullscreen';
+			frame.onload = (): void => {
+				// again for every other level of detail
+				if (state === 'ready') {
+					state = 'loading';
+				}
+
+				expect();
+
+				// a page that is not there may still answer, with another one
+				if (!frame.contentDocument?.getElementById('c')) {
+					fail('no page');
+				}
+			};
+			frame.src = `garden/index.html?from=${SnorkelConfig.garden.enter.join(',')}`;
+			expect();
+		},
+
+		release(): void {
+			if (state === 'loading' || state === 'ready') {
+				drop('none');
+			}
+		},
+
+		async enter(): Promise<void> {
+			if (state !== 'ready') {
+				return;
+			}
+
+			const left = new Promise<void>(done => leave = done);
+			let hint: HTMLElement = null;
+			let hintEnd = 0;
+			let back: HTMLElement = null;
+
+			state = 'in';
+			game.pause(true);
+
+			try {
+				document.exitPointerLock?.();
+				start();
+				frame.style.pointerEvents = 'auto';
+				frame.style.opacity = '1';
+				hint = put('div', 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);width:max-content;max-width:90%;box-sizing:border-box;z-index:99991;pointer-events:none;padding:8px 16px;border-radius:8px;' +
+					'background:#03131cb3;color:#e8fbff;font:600 15px/1.6 system-ui,sans-serif;text-align:center',
+				game.record ? '按住往前游 · 滑動轉方向 · 多按一指加速 · 往上游到水面就回島上' :
+					'點一下畫面用滑鼠看 · WASD 游 · Q 下潛 · E 上浮 · Shift 加速 · 浮到水面就回島上');
+				hintEnd = window.setTimeout(() => hint.remove(), HintTime);
+
+				if (game.record) {
+					back = put('button', 'position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));z-index:99991;' +
+						'min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#03131cb3;color:#e8fbff;font:600 16px/1 system-ui,sans-serif', '← 回到島上');
+					back.dataset.garden = 'back';
+					back.onclick = leave;
+				}
+
+				await left;
+			} catch (error) {
+				console.error('garden:', error);
+				state = 'failed';
+			} finally {
+				const isFine = (state as State) === 'in';
+				// not while another level of detail is on its way
+				const isWhole = isFine && !!garden().parkGarden;
+
+				clearTimeout(hintEnd);
+				hint?.remove();
+				back?.remove();
+				frame.style.pointerEvents = 'none';
+
+				if (isWhole) {
+					garden().parkGarden();
+				}
+
+				window.focus();
+				game.comeUp();
+				game.pause(false);
+				await wait(Settle);
+				frame.style.opacity = '0';
+				await wait(Fade + 50);
+
+				if (isWhole) {
+					state = 'ready';
+				} else {
+					drop(isFine ? 'none' : 'failed');
+				}
+			}
+		}
+	};
 }

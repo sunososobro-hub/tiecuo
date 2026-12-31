@@ -442,6 +442,13 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
+	createCaption(options?: {bottom?: number; width?: number; perSecond?: number; className?: string; paused?(): boolean}): {
+		readonly element: HTMLElement;
+		readonly text: string;
+		say(text: string, options?: {who?: string; seconds?: number; warn?: boolean; wait?: boolean; key?: string}): boolean;
+		clear(): void;
+		destroy(): void;
+	};
 	press(element: HTMLElement, on: {down?(info: {x: number; y: number}): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
 		readonly kind: 'computer' | 'upright' | 'sideways';

@@ -11,6 +11,7 @@ import {readTally, Tally} from "./records";
 import {SupplyKinds, Supplies, SupplyLedger} from "./supplies";
 import {Tuning} from "./tuning";
 import type {Body} from "./grapple";
+import {readStory, Story} from "./story/progress";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -63,6 +64,8 @@ export interface Game {
 	familyOwed?: number;
 	/** Seconds into the story */
 	story: number;
+	/** Only in the survival story (#1148): how far it has come, and what has been read on the phone */
+	survival?: {progress: Story; read: string[]};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -173,6 +176,10 @@ export function readGame(text: string | null): Game | null {
 		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
 		...(raw.tally ? {tally: readTally(raw.tally)} : {}),
+		...(readStory(raw.survival?.progress) ? {survival: {
+			progress: readStory(raw.survival.progress),
+			read: Array.isArray(raw.survival.read) ? raw.survival.read.filter((key: unknown) => typeof key === 'string') : []
+		}} : {}),
 		story,
 		savedAt
 	};

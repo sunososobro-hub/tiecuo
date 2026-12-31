@@ -52,6 +52,20 @@ export function createStory({outbreak}: Scenario, seed: number = 0): Story {
 	return {seed, step: 0, stage: 0, stageDays: [0], ahead: 0, police: 1, areas, over: false};
 }
 
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const isCounts = (value: unknown): boolean => value !== null && typeof value === 'object' && Object.values(value).every(isCount);
+
+/** A kept story; null when it is not one, or only half of it */
+export function readStory(raw: any): Story | null {
+	const {seed, step, stage, stageDays, ahead, police, areas, over} = raw ?? {};
+	const isWhole = [seed, step, stage, ahead, police].every(isCount) && Array.isArray(stageDays) && stageDays.every(isCount) &&
+		areas !== null && typeof areas === 'object' && Object.values<any>(areas).every(area => (
+			[area?.order, area?.shelves, area?.warned].every(isCount) && isCounts(area.begun)
+		));
+
+	return isWhole ? {seed, step, stage, stageDays, ahead, police, areas, over: over === true} : null;
+}
+
 /** Days into the story. A day begins at sunrise */
 export const getDay = ({step}: Story): number => step / StepsPerDay;
 export const getStage = ({stages}: Scenario, {stage}: Story): Stage => stages[stage];

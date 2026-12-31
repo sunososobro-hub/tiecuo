@@ -79,7 +79,10 @@ import {
 } from "../../lib/game/inspect";
 import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../lib/game/autofire";
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
-import {holdOnlyGuns, nextOnlyGun, OnlyGuns} from "../../lib/game/onlyGun";
+import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
+import {isStoryMode} from "../storyMode";
+import SurvivalGame from "../world/story/survival/SurvivalGame";
+import {readStoryDay} from "../../lib/game/story/entry";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
 import {getFireOnly} from "../phoneChoice";
 import ThreatEdge from "../world/story/ThreatEdge";
@@ -209,6 +212,8 @@ const RecordEvery = 1;
 const KinTalk = 1.3;
 const KinLines = ['回來啦。', '外面怎麼樣？', '門關好。', '小心點。', '東西放家裡就好。'];
 const HungryKinLines = ['家裡沒東西吃了。', '好餓……', '找得到吃的嗎？'];
+/** The survival story (#1148) begins with nothing in the hands and no gun to be had by itself */
+const OnlyGuns = isStoryMode ? null : FirstGuns;
 /** Seconds a home may take to get its room */
 const RoomWait = 8;
 
@@ -266,6 +271,8 @@ export default class PeopleSystem extends System {
 	private player: {x: number; z: number; heading: number; phase: number} = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
+	/** The survival story (#1148); null in every other game */
+	public survival: SurvivalGame = null;
 	/** The bags in people's hands this frame, drawn by StreetSystem */
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
@@ -463,6 +470,15 @@ export default class PeopleSystem extends System {
 	}
 
 	private restore(): void {
+		this.restoreGame();
+
+		if (isStoryMode && hasDead(Menu.mode)) {
+			this.survival = new SurvivalGame(this.saved?.survival);
+			this.daySettled = true;
+		}
+	}
+
+	private restoreGame(): void {
 		// driving and strolling have nothing to do with the kept game (#532)
 		if (!hasDead(Menu.mode)) {
 			return;
@@ -496,7 +512,7 @@ export default class PeopleSystem extends System {
 			gameSupplies.taken = taken;
 			// what was eaten stays eaten before the story clock next runs (#36)
 			this.saved.story = story + this.passAway(this.saved.savedAt);
-			setDaysSheltered(gameSupplies, this.saved.story / DAY);
+			setDaysSheltered(gameSupplies, isStoryMode ? 0 : this.saved.story / DAY);
 			this.ledger = this.saved.ledger;
 			this.home = asHome(home, Config.StartPosition);
 			this.at = this.saved.at ?? null;
@@ -514,8 +530,8 @@ export default class PeopleSystem extends System {
 
 	/** Seconds of the story that went by since then; the player themselves waited it out */
 	private passAway(since: number): number {
-		// a test goes on where it was left
-		if (isDebugMode) {
+		// a test goes on where it was left, and so does the survival story: a closed page is a pause
+		if (isDebugMode || isStoryMode) {
 			return 0;
 		}
 
@@ -529,14 +545,20 @@ export default class PeopleSystem extends System {
 		// coming back in the dark is not nightfall
 		this.wasNight = isNight(start ?? 0, DAY);
 
-		return createStory({
+		const story = createStory({
 			news: (kind: string, text: string, clock: string) => {
 				if (!FirstVersion.noNews) {
 					this.view.showNews(kind, text, clock);
 				}
 			},
 			event: () => {}
-		}, start, MonthEvents);
+		}, start ?? this.survival?.start, this.survival ? [] : MonthEvents);
+
+		if (this.survival) {
+			story.clock = (): string => this.survival.clock(story.time);
+		}
+
+		return story;
 	}
 
 	/** Only once one has set out on foot: looking at the map from above starts no game */
@@ -564,6 +586,7 @@ export default class PeopleSystem extends System {
 			...(this.life?.family.length ? {familyOwed: this.table.owed} : {}),
 			boarded: this.boarded,
 			story: this.story.time,
+			...(this.survival ? {survival: this.survival.write()} : {}),
 			tally: gameHud.tally,
 			savedAt: Date.now()
 		});
@@ -655,7 +678,7 @@ export default class PeopleSystem extends System {
 			};
 			this.story = this.createStory(this.saved?.story);
 
-			if (!this.saved && hasDead(Menu.mode) && !session.round && getGameStorage().getItem(LessonKey) === null) {
+			if (!this.saved && !this.survival && hasDead(Menu.mode) && !session.round && getGameStorage().getItem(LessonKey) === null) {
 				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};
 			}
 
@@ -666,10 +689,16 @@ export default class PeopleSystem extends System {
 			}
 
 			if (hasDead(Menu.mode)) {
-				this.choice = holdOnlyGuns(this.arms, this.homeArms, this.rounds) ?? this.choice;
+				this.choice = holdOnlyGuns(this.arms, this.homeArms, this.rounds, OnlyGuns) ?? this.choice;
 			}
 
-			if (isDebugMode) {
+			if (isDebugMode && this.survival) {
+				const day = readStoryDay(location.search);
+
+				if (day !== null) {
+					this.startAt(this.survival.timeOf(day));
+				}
+			} else if (isDebugMode) {
 				this.debugStart = readDebugStart(location.search);
 				this.setTime(this.debugStart.day, this.debugStart.night);
 
@@ -921,7 +950,7 @@ export default class PeopleSystem extends System {
 					collision.isClear(controls.personPosition, {x: px, y: feet + ChestHeight * scale, z: pz});
 			},
 			crowd: this.crowd,
-			isOut: walker => !(isCareful(walker.look) && this.story.time >= DAY),
+			isOut: walker => Boolean(this.survival) || !(isCareful(walker.look) && this.story.time >= DAY),
 			allows: (px, pz) => this.settlement.allows(px, pz) && !collision.isDeep(px, pz),
 			push: (px, pz, radius, from) => {
 				const feet = heights.getHeightGlobalInterpolated(px, pz, true);
@@ -931,7 +960,8 @@ export default class PeopleSystem extends System {
 		};
 
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		const herd = herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0);
+		// none walk the street of the survival story yet (#1148, W5)
+		const herd = this.survival ? 0 : herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0);
 
 		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
 
@@ -1017,7 +1047,7 @@ export default class PeopleSystem extends System {
 	private showClock(): void {
 		const isGame = hasDead(Menu.mode) && this.story !== null;
 		// the test game keeps its fixed sky for pictures, unless a time was asked for
-		const isFixed = isDebugMode && this.debugStart?.clock == null && this.askedClock === null;
+		const isFixed = isDebugMode && !this.survival && this.debugStart?.clock == null && this.askedClock === null;
 
 		gameHud.clock = isGame ? this.story.clock() : null;
 		gameHud.minutes = isGame && !isFixed ? minutes(this.story.time) : null;
@@ -1072,7 +1102,7 @@ export default class PeopleSystem extends System {
 		const {body, presses} = this.grapple;
 		const held = isHeld(this.grapple);
 		this.systemManager.getSystem(ControlsSystem).setHeld(held);
-		this.view.showBody(isDead(this.survivor) ? null : body);
+		this.view.showBody(isDead(this.survivor) ? null : this.survival ? {hp: body.hp, coat: null} : body);
 		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
 		this.view.showAgain(isDead(this.survivor));
 
@@ -1126,10 +1156,10 @@ export default class PeopleSystem extends System {
 	}
 
 	private startAt(time: number): void {
-
+		this.survival?.jump();
 		this.story = this.createStory(time);
 		this.survivor.lived = time;
-		this.daySettled = time >= DAY;
+		this.daySettled = Boolean(this.survival) || time >= DAY;
 		// the book only goes forward: it is opened anew and brought up to that day
 		this.ledger = {};
 		gameSupplies.days = time / DAY;
@@ -1248,7 +1278,7 @@ export default class PeopleSystem extends System {
 		this.view.showFight(isDead(this.survivor) || this.systemManager.getSystem(ControlsSystem).isBusy ? null :
 			getHeldLabel(this.held, this.rounds, this.reload !== null), {
 			// the zombie game is for shooting: its buttons are always there (#532)
-			isNear: true, isOnlyGun: Boolean(OnlyGuns), canAim: canAimWith(this.held), hasChoice: Boolean(OnlyGuns) || nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
+			isNear: isNear || !this.survival, isOnlyGun: Boolean(OnlyGuns), canAim: canAimWith(this.held), hasChoice: Boolean(OnlyGuns) || nextHeld(this.arms, this.held) !== this.held, isGun: gun, isAiming,
 			canReload: this.reload === null && startReload(this.held, this.rounds) !== null
 		});
 	}
@@ -1770,7 +1800,7 @@ export default class PeopleSystem extends System {
 
 	/** 第一天天黑前店還開著，拿東西要付錢 */
 	private shopsOpen(): boolean {
-		return !nobodyAlive() && this.story.time < DAY;
+		return Boolean(this.survival) || !nobodyAlive() && this.story.time < DAY;
 	}
 
 	private talk(x: number, z: number, scale: number, deltaTime: number): void {
@@ -1788,6 +1818,13 @@ export default class PeopleSystem extends System {
 
 		const {look, resident} = walker;
 		const index = this.crowd.walkers.indexOf(walker);
+
+		if (this.survival) {
+			this.survival.talk(resident?.id ?? String(index), this.nameOf(walker));
+			this.talkWait = TalkPause;
+			return;
+		}
+
 		// places in the crowd change hands, a neighbour stays the same one
 		const key = resident?.id ?? String(index);
 		const speaker: Speaker = this.speakers.get(key) ?? {seed: index, careful: isCareful(look)};
@@ -1893,6 +1930,12 @@ export default class PeopleSystem extends System {
 	/** The numbers in the corner: residents from the book of households, less those the dead have got */
 	/** Brings the book up to today where the player is, and says what happened while they were away */
 	private updatePage(x: number, z: number): void {
+		// nobody of this town has been bitten yet: the book is of a month into the outbreak
+		if (this.survival) {
+			this.page = {day: Math.floor(this.story.time / DAY), bitten: 0, dead: 0, gone: 0};
+			return;
+		}
+
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
 		const key = cellKey(lat, lon);
 		const kind = this.ledger[key] ? undefined : this.cellKind(key, lat, lon);
@@ -2024,7 +2067,7 @@ export default class PeopleSystem extends System {
 			this.view.showDesk(null);
 		} else {
 			this.view.showDesk({
-				day: Math.floor(survivor.lived / DAY) + 1,
+				day: this.survival ? Number(this.story.clock().split(' ')[1]) : Math.floor(survivor.lived / DAY) + 1,
 				time: this.story.clock().slice(-5),
 				food: Math.ceil(survivor.food * 100),
 				stamina: Math.floor(this.fighter.stamina),
@@ -2141,11 +2184,11 @@ export default class PeopleSystem extends System {
 		}, {
 			collision,
 			getHome: id => this.settlement.getHomes(x, z, HouseSearch * scale).find(home => home.id === id) ?? null,
-			isEmpty: ({building}) => isEmptyHome(building),
+			isEmpty: ({building}) => !this.survival && isEmptyHome(building),
 			isAway: id => this.outbreak.gone.has(id) || Boolean(this.page) && fateOf(this.page, id) === 'dead' ||
 				this.crowd.walkers.some(walker => !walker.hidden && walker.resident?.id === id),
 			isOwn: id => Boolean(this.home) && collision.findRoom(this.home.x, this.home.z)?.houseId === id,
-			isCareful: look => this.suspected || isCareful(look),
+			isCareful: look => this.suspected || !this.survival && isCareful(look),
 			lookOf: id => this.crowd.lookOf(id),
 			say: (line, walker): void => {
 				this.view.say(line, this.nameOf(walker));
@@ -2419,6 +2462,7 @@ export default class PeopleSystem extends System {
 	public update(deltaTime: number): void {
 		// nothing of the game happens behind the home page, and which game it is, is chosen there
 		if (Menu.open) {
+			this.survival?.hide();
 			return;
 		}
 
@@ -2432,6 +2476,11 @@ export default class PeopleSystem extends System {
 			// the family of an older game is not at home either; they stay in the save through `who`
 			if (this.life && nobodyAlive()) {
 				this.life = {...this.life, family: []};
+			}
+
+			// the home, and who is in it, come with W7 of #1148; the car is there from the start
+			if (this.life && this.survival) {
+				this.life = {...this.life, family: [], transport: 'car'};
 			}
 		}
 
@@ -2462,7 +2511,9 @@ export default class PeopleSystem extends System {
 		if (visible) {
 			this.settlement?.startFrame();
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
-			const careful = (walker: Walker): boolean => isCareful(walker.look);
+			const careful = (walker: Walker): boolean => (
+				this.survival ? this.survival.isCareful(walker.resident?.id) : isCareful(walker.look)
+			);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
 
 			// nobody alive: nobody is put on the street at all
@@ -2470,20 +2521,21 @@ export default class PeopleSystem extends System {
 				this.crowd.walkers = [];
 			} else {
 				this.crowd.update(x, z, scale, step, wary, walker => (
-					this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
+					!this.survival && this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
 					this.isFallen(walker) ||
-					this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
+					!this.survival && this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 				));
 			}
 			const isGame = hasDead(Menu.mode);
 
 			if (isGame) {
 				this.story.update(step);
+				this.survival?.update(this.story.time, this.systemManager.getSystem(ControlsSystem).walkState === 'walking');
 				this.updatePage(x, z);
 			}
 
 			// everybody shelters at home and eats what is there (#36)
-			setDaysSheltered(gameSupplies, this.story.time / DAY);
+			setDaysSheltered(gameSupplies, this.survival ? 0 : this.story.time / DAY);
 			if (isGame) {
 				this.talk(x, z, scale, step);
 				this.countAlive(x, z, scale, step);
@@ -2491,7 +2543,7 @@ export default class PeopleSystem extends System {
 				this.showClock();
 				// until the first dark
 				const dusk = Tuning.game.duskShare * DAY;
-				this.view.countdown(dusk - this.story.time, dusk);
+				this.view.countdown(this.survival ? 0 : dusk - this.story.time, dusk);
 			}
 
 			// hunger only runs while one is on foot
@@ -2527,14 +2579,19 @@ export default class PeopleSystem extends System {
 				this.updateLesson(x, z, scale, step);
 				this.updateHome(x, z, scale);
 				this.settle(scale, step);
-				this.updateSearch(x, z, scale);
-				this.updateInspect(x, z, scale);
-				this.updateNight(x, z, scale);
+
+				// nobody searches the homes of neighbours or looks under their sleeves in a town like every other
+				if (!this.survival) {
+					this.updateSearch(x, z, scale);
+					this.updateInspect(x, z, scale);
+					this.updateNight(x, z, scale);
+				}
+
 				this.updateHouseholder(x, z, scale, step);
 				const {lat, lon} = MathUtils.meters2degrees(x, z);
 				this.offer = isDead(this.survivor) ? null : findShop(getPlaces(), gameSupplies, lat, lon);
 				// 爆發後的第二天過完，架上就空了（#24）
-				if (this.offer && this.story.time >= SoldOutAfterDays * DAY) {
+				if (this.offer && !this.survival && this.story.time >= SoldOutAfterDays * DAY) {
 					this.offer = {...this.offer, from: {}};
 				}
 
@@ -2576,7 +2633,7 @@ export default class PeopleSystem extends System {
 				const wary = careful(walker);
 
 				// after the first day the careful ones stay at home
-				if (walker.hidden || height === null || (wary && this.story.time >= DAY)) {
+				if (walker.hidden || height === null || (wary && !this.survival && this.story.time >= DAY)) {
 					continue;
 				}
 
@@ -2630,6 +2687,7 @@ export default class PeopleSystem extends System {
 			this.offer = null;
 			this.infection?.hide();
 			this.view.hide();
+			this.survival?.hide();
 			this.lesson?.hud.hide();
 			this.threatEdge.show([]);
 		}

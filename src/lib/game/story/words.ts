@@ -1,0 +1,155 @@
+// What the phone shows and what the neighbours say in the survival story (#1148). The words are in
+// src/resources/survival/words.json, here is only when which of them is there. No drawing.
+import * as raw from "~/resources/survival/words.json";
+import {getBelievers, Story} from "./progress";
+import type {Scenario} from "./scenario";
+
+/** How somebody takes it: has heard nothing, does not know what to think, believes it, is beside themselves */
+export type Mood = 'unheard' | 'unsure' | 'believes' | 'panics';
+export const Moods: Mood[] = ['unheard', 'unsure', 'believes', 'panics'];
+
+export interface Comment {
+	who: string;
+	text: string;
+	/** Written once this event has begun; without one, together with the post */
+	event?: string;
+}
+
+export interface Post {
+	id: string;
+	app: string;
+	/** There once this event has begun; without one, from the start */
+	event?: string;
+	who: string;
+	text: string;
+	/** A name of `videos` */
+	video?: string;
+	comments?: Comment[];
+}
+
+export interface Words {
+	/** What each app is called; `social` has names of people, the others are one sender */
+	apps: Record<string, string>;
+	/** What is to be seen in each video, for whoever cannot see it */
+	videos: Record<string, string>;
+	posts: Post[];
+	talk: Record<Mood, string[]>;
+}
+
+export const getWords = (): Words => raw as unknown as Words;
+
+/** 0..1, always the same for the same words */
+function getShare(text: string): number {
+	let hash = 0x811C9DC5;
+
+	for (let i = 0; i < text.length; i++) {
+		hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+	}
+
+	return (Math.imul(hash ^ (hash >>> 15), 0x85EBCA6B) >>> 0) / 2 ** 32;
+}
+
+/** 估：so many times those who believe it have heard of it */
+const HeardOf = 3;
+
+/** One neighbour, when this share of the area believes it. The same one is always early or always late, and never goes back */
+export function getMood(id: string, believers: number): Mood {
+	const late = getShare(`${id} hears`);
+
+	return late < 2 * believers - 1 ? 'panics' : late < believers ? 'believes' : late < HeardOf * believers ? 'unsure' : 'unheard';
+}
+
+export const moodOf = (scenario: Scenario, story: Story, area: string, id: string): Mood => (
+	getMood(id, getBelievers(scenario, story, area))
+);
+
+/** What this one says when met for the `time`th time (from 0): not the same twice in a row */
+export function getLine(words: Words, id: string, mood: Mood, time: number): string {
+	const lines = words.talk[mood];
+
+	return lines[(Math.floor(getShare(`${id} says`) * lines.length) + time) % lines.length];
+}
+
+/** A post as it is now: only the comments that have been written, and the day it came */
+export interface Shown extends Post {
+	comments: Comment[];
+	day: number;
+}
+
+type Begun = Record<string, number>;
+
+const isThere = ({event}: {event?: string}, begun: Begun): boolean => event === undefined || begun[event] !== undefined;
+
+/** Everything on the phone, the newest first. What has come once stays */
+export const getFeed = ({posts}: Words, begun: Begun): Shown[] => posts
+	.map((post, at) => ({post, at, day: post.event ? begun[post.event] : 0}))
+	.filter(({post}) => isThere(post, begun))
+	.sort((a, b) => b.day - a.day || b.at - a.at)
+	.map(({post, day}) => ({...post, day, comments: (post.comments ?? []).filter(comment => isThere(comment, begun))}));
+
+export interface Notice {
+	key: string;
+	/** The post it leads to */
+	post: string;
+	title: string;
+	text: string;
+	day: number;
+}
+
+/** What the phone has buzzed for so far, the oldest first: a post that came, and new comments under an older one */
+export function getNotices(words: Words, begun: Begun): Notice[] {
+	const notices: Notice[] = [];
+
+	for (const post of words.posts) {
+		if (!post.event || !isThere(post, begun)) {
+			continue;
+		}
+
+		notices.push({key: post.id, post: post.id, title: `${words.apps[post.app]}　${post.who}`, text: post.text, day: begun[post.event]});
+
+		for (const event of new Set((post.comments ?? []).map(comment => comment.event))) {
+			if (event && event !== post.event && begun[event] !== undefined) {
+				const [first] = post.comments.filter(comment => comment.event === event);
+
+				notices.push({
+					key: `${post.id} ${event}`, post: post.id, title: `${words.apps[post.app]}　你看過的貼文有新留言`,
+					text: `${first.who}：${first.text}`, day: Math.max(begun[event], begun[post.event])
+				});
+			}
+		}
+	}
+
+	return notices.map((notice, at) => ({notice, at})).sort((a, b) => a.notice.day - b.notice.day || a.at - b.at).map(({notice}) => notice);
+}
+
+/** Mistakes in the words, each with where it is; none for a good file */
+export function findWordMistakes({apps, videos, posts, talk}: Words, {events}: Scenario): string[] {
+	const mistakes: string[] = [];
+	const names = new Set(events.map(({id}) => id));
+	const ids = new Set<string>();
+	const need = (isGood: unknown, text: string): void => {
+		if (!isGood) {
+			mistakes.push(text);
+		}
+	};
+
+	for (const {id, app, event, who, text, video, comments = []} of posts) {
+		need(!ids.has(id), `posts ${id}：名字重複`);
+		ids.add(id);
+		need(apps[app], `posts ${id}：沒有 ${app} 這個 app`);
+		need(event === undefined || names.has(event), `posts ${id}：沒有 ${event} 這件事`);
+		need(who && text, `posts ${id}：沒有人名或內文`);
+		need(video === undefined || videos[video], `posts ${id}：沒有 ${video} 這支影片`);
+
+		for (const [i, comment] of comments.entries()) {
+			need(comment.who && comment.text, `posts ${id} 留言 ${i + 1}：沒有人名或內文`);
+			need(comment.event === undefined || names.has(comment.event), `posts ${id} 留言 ${i + 1}：沒有 ${comment.event} 這件事`);
+		}
+	}
+
+	for (const mood of Moods) {
+		need(talk[mood]?.length > 1 && talk[mood].every(Boolean), `talk ${mood}：至少要兩句`);
+	}
+
+	return mistakes;
+}

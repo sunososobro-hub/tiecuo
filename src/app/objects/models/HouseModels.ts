@@ -1,3 +1,4 @@
+import {getRoutes, getSurfaceAttributes, SurfaceAttributes} from "~/app/surfaces/surfaceRoutes";
 import houseParts from '~/resources/houseParts.json';
 import {isThreeEngine} from "~/app/three/engineChoice";
 import ModelLibrary from "~/app/world/ModelLibrary";
@@ -59,13 +60,15 @@ export class HouseBuilder {
 	private readonly color: number[] = [];
 	private readonly indices: number[] = [];
 	private readonly tiled: boolean[] = [];
+	/** Only of parts that have a surface; vertices of the rest stay zero */
+	private readonly surfaceAt: {first: number; surface: SurfaceAttributes}[] = [];
 
 	/** What is painted in the color of the wall gets tiles; null for things without a wall */
 	public constructor(private readonly wall: number | null) {
 	}
 
 	/** A part from the library */
-	public addPart(part: GLBGeometry, [x, y, z, turn = 0]: Pose, tint: number): void {
+	public addPart(part: GLBGeometry, [x, y, z, turn = 0]: Pose, tint: number, surface?: SurfaceAttributes): void {
 		const angle = turn * Math.PI / 180;
 		const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
 		const first = this.position.length / 3;
@@ -88,6 +91,26 @@ export class HouseBuilder {
 		for (const index of part.indices) {
 			this.indices.push(first + index);
 		}
+
+		if (surface) {
+			this.surfaceAt.push({first, surface});
+		}
+	}
+
+	private buildSurface(): SurfaceAttributes | undefined {
+		if (this.surfaceAt.length === 0) {
+			return undefined;
+		}
+
+		const uv = new Float32Array(this.position.length / 3 * 2);
+		const mask = new Float32Array(this.position.length / 3);
+
+		for (const {first, surface} of this.surfaceAt) {
+			uv.set(surface.uv, first * 2);
+			mask.set(surface.mask, first);
+		}
+
+		return {uv, mask};
 	}
 
 	/** Counter-clockwise when seen from the front */
@@ -149,7 +172,8 @@ export class HouseBuilder {
 			uv,
 			color: new Float32Array(this.color).map(x => linearToSRGB(Math.min(1, Math.max(0, x)))),
 			indices: new Uint32Array(this.indices),
-			boundingBox
+			boundingBox,
+			surface: this.buildSurface()
 		};
 	}
 }
@@ -181,17 +205,27 @@ export default class HouseModels {
 		const names = Object.keys(Parts);
 		const geometries = await Promise.all(names.map(name => ModelLibrary.loadHousePart(name)));
 		const parts = new Map(names.map((name, i) => [name, geometries[i]]));
+		const routes = typeof location === 'undefined' ? {} : getRoutes(location.search);
+		const surfaces = new Map(names.map((name, i) => [name, getSurfaceAttributes(name, geometries[i], routes)]));
+
+		if ([...surfaces.values()].some(Boolean)) {
+			await (await import("~/app/three/surfaceKit")).loadSurfaceKit();
+		}
 
 		return HouseRecipes.map((house, i) => ({
 			name: <Tile3DInstanceType>`house${i}`,
-			model: this.buildNear(house, i, parts, hasUpstairs ? 'room_open' : 'room')
+			model: this.buildNear(house, i, parts, hasUpstairs ? 'room_open' : 'room', surfaces)
 		}));
 	}
 
-	private static buildNear(house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>, room: string): ModelSourceBuffers {
+	private static buildNear(
+		house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>, room: string,
+		surfaces: Map<string, SurfaceAttributes | undefined>
+	): ModelSourceBuffers {
 		const builder = new HouseBuilder(house.wall);
 		const rnd = new SeededRandom(seed * 7919 + 17);
-		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void => builder.addPart(parts.get(name), pose, tint);
+		const put = (name: string, pose: Pose, tint: number = 0xFFFFFF): void =>
+			builder.addPart(parts.get(name), pose, tint, surfaces.get(name));
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
 
 		// Only the new renderer paints the bare shell. Keep the baked marks on the fallback renderer.

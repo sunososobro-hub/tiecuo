@@ -1,7 +1,7 @@
 import {device, DeviceNames} from "~/app/device";
 import Menu from "~/app/menu/menuState";
 import {isPhone} from "~/app/three/engineChoice";
-import type {Door} from "~/app/three/gardenDoor";
+import createDoor from "~/app/three/gardenDoor";
 import createGardenRecord, {GardenRecord} from "~/app/three/gardenRecord";
 import {createNotice, createPanel, createStatus, describeStatus, getWish} from "~/app/three/gardenStatus";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -12,10 +12,10 @@ import {isIslandShown} from "~/lib/scenery/island";
 import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // With WebGPU one who goes under water off the reef is in the garden of abyssal-garden/ (#1118). It is made
-// ready near the water, which is where the island is entered, and let go of again far from it (gardenDoor.ts). Until it is
-// ready, everywhere else, and once it has failed, there is the water of reef/reef.ts, and a line that says so
-// (gardenStatus.ts). A phone with little memory only gets it ready once one wades in, and lets go of it on the way out of the
-// water; one on which it took the page down does not get it again
+// ready near the water, which is where the island is entered, and let go of again far from it (gardenDoor.ts). Whoever goes
+// under before it is ready waits behind the colour of water. Where there is no garden, and once it has failed, there is the
+// water of reef/reef.ts, and a line that says so (gardenStatus.ts). A phone with little memory only gets it ready once one
+// wades in, and lets go of it on the way out of the water; one on which it took the page down does not get it again
 
 /** Seconds between two looks at how far the water is */
 const Look = 0.5;
@@ -24,15 +24,15 @@ const Ashore = 3;
 /** Meters of water in which one can go under */
 const Deep = 1;
 
-/** Once for each time the eyes go under, as soon as it is ready: that may be in the middle of a dive */
-export function createDive(enter: () => Promise<void>): (isUnder: boolean, isReady: boolean) => void {
+/** Once for each time the eyes go under, in the first picture there is of it */
+export function createDive(enter: () => Promise<void>): (isUnder: boolean, isOpen: boolean) => void {
 	let isArmed = true;
 	let isAway = false;
 
-	return (isUnder: boolean, isReady: boolean): void => {
+	return (isUnder: boolean, isOpen: boolean): void => {
 		if (!isUnder) {
 			isArmed = true;
-		} else if (isReady && isArmed && !isAway) {
+		} else if (isOpen && isArmed && !isAway) {
 			isArmed = false;
 			isAway = true;
 			enter().catch(error => console.error('garden:', error)).then(() => {
@@ -121,40 +121,18 @@ export default function createGarden(context: ThreeContext): ThreePart {
 
 	const controls = context.systemManager.getSystem(ControlsSystem);
 	const isDeep = (x: number, z: number): boolean => isSnorkelPlace(x, z) && getIslandFloor(x, z) < -Deep;
-	const dive = createDive(() => {
-		waited = wentUnder ? (performance.now() - wentUnder) / 1000 : 0;
-		return door.enter();
+	const door = obstacle ? null : createDoor({
+		pause: isPaused => gameHud.isPaused = isPaused,
+		comeUp: () => controls.comeUp(),
+		record
 	});
+	const dive = createDive(() => door.enter());
 	const notice = createNotice();
 	const panel = wish ? createPanel() : null;
-	const idle = createStatus(obstacle ? 'failed' : 'none', obstacle);
-	let door: Door = null;
-	let isAsked = false;
+	const idle = createStatus('failed', obstacle);
 	let sinceLook = 0;
 	let distance = Infinity;
-	/** Seconds from going under to going in, the last time */
-	let waited: number = undefined;
-	let wentUnder = 0;
 	let dryFor = 0;
-
-	const prepare = async (): Promise<void> => {
-		if (!isAsked) {
-			isAsked = true;
-
-			try {
-				door = (await import("~/app/three/gardenDoor")).default({
-					pause: isPaused => gameHud.isPaused = isPaused,
-					comeUp: () => controls.comeUp(),
-					record
-				});
-			} catch (error) {
-				console.error('garden:', error);
-				Object.assign(idle, createStatus('failed', `page ${error}`));
-			}
-		}
-
-		door?.prepare();
-	};
 
 	/** Every so often: the way to the water, and what it means */
 	const look = (): void => {
@@ -168,37 +146,43 @@ export default function createGarden(context: ThreeContext): ThreePart {
 		distance = getWaterDistance(x, z, garden.far, isDeep);
 
 		// a phone has its hands full until the street stands
-		if (obstacle || !isRoomy || (record && Menu.isEntering)) {
+		if (!door || !isRoomy || (record && Menu.isEntering)) {
 			return;
 		}
 
 		const todo = getShoreTask(distance, garden);
 
 		if (todo === 'prepare') {
-			prepare();
+			door.prepare();
 		} else if (todo === 'release') {
-			door?.release();
+			door.release();
 		}
 	};
+
+	if (panel) {
+		// not with the pictures of the game: it stands still while one waits or is in
+		setInterval(() => panel(describeStatus(door?.status ?? idle, {
+			離水: Number.isFinite(distance) ? `${Math.round(distance)} 公尺` : `${garden.far} 公尺以上`,
+			裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才開始載）'}`,
+			記憶體: memory && `${memory} GB`,
+			核心: navigator.hardwareConcurrency,
+			繪圖: context.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
+		})), Look * 1000);
+	}
 
 	return {
 		update: (deltaTime: number): void => {
 			const isUnder = controls.isSwimming && context.camera.position.y < 0 && context.mapShare < 1;
 
 			sinceLook += deltaTime;
-			wentUnder = isUnder ? wentUnder || performance.now() : 0;
 
-			if (!obstacle) {
+			if (door) {
 				if (controls.isSwimming && context.mapShare < 1) {
 					// wading in: a few seconds before the eyes are under
 					dryFor = 0;
-					prepare();
+					door.prepare();
 				} else if (!isRoomy && (dryFor += deltaTime) > Ashore) {
-					door?.release();
-				}
-
-				if (isUnder) {
-					door?.hurry();
+					door.release();
 				}
 			}
 
@@ -207,20 +191,8 @@ export default function createGarden(context: ThreeContext): ThreePart {
 				look();
 			}
 
-			dive(isUnder, door?.isReady ?? false);
-
-			const status = door?.status ?? idle;
-
-			notice.update(isUnder, status, deltaTime);
-			// after going in, where the game stands still
-			panel?.(describeStatus(status, {
-				上次下潛等了: waited === undefined ? undefined : `${waited.toFixed(1)} 秒`,
-				離水: Number.isFinite(distance) ? `${Math.round(distance)} 公尺` : `${garden.far} 公尺以上`,
-				裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才開始載）'}`,
-				記憶體: memory && `${memory} GB`,
-				核心: navigator.hardwareConcurrency,
-				繪圖: context.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
-			}));
+			dive(isUnder, door?.isOpen ?? false);
+			notice.update(isUnder, door?.status ?? idle, deltaTime);
 		}
 	};
 }

@@ -126,3 +126,13 @@ node docs/shots/1040/drive.mjs uncapped webgl <輸出資料夾>
 - **畫面**：左改前、右改後，[WebGPU 七個機位](shots/1044/before-after-webgpu.jpg)、[WebGL2 兩個機位](shots/1044/before-after-webgl.jpg)。都看過，一樣；差的是樹葉疏密、雲、水、霧。101 路口的樹在 WebGPU、WebGL2 各版重拍，同一版拍兩次也不一樣，不是這次造成的。用 `tools/preview.mjs`（`REAL=1 SEA_LEVEL=1`，真地圖、真高度、內附素材）軟體渲染拍，不能跟上面桌機的圖直接比；沒有地標的金鑰，圖裡沒有 101 本體。
 - **`perfgate`**：CI 通過，基準沒改。
 - **沒量**：桌機 RTX 3050 的 FPS 沒重量（這次在雲端做，沒有顯示卡；送給顯示卡的圖磚資料逐位元相同）。真手機未測。
+
+## E1：mapmoor 切的圖磚，放在測試位置（mapmoor#8，2026-12-31）
+左線上版 `t/9e8e6d0c…`，右測試版 `t/3cf8514b…`（`v/map-test.json`，玩家讀不到）。同一份遊戲（`dev` 的 `bbac54ef`），只換圖磚。
+
+- **逐格比對**：651,157 格中 651,101 格位元組相同；56 格只差水面，其他圖層（含橋）都相同。線上版已經有橋的圖層，所以橋沒有差異。
+- **畫面**：[WebGPU 七個機位](shots/mapmoor-8/live-test-webgpu.jpg)、[WebGL2 兩個機位](shots/mapmoor-8/live-test-webgl.jpg)，都看過，一樣；差的是霧、水、車和樹葉。[海邊三處](shots/mapmoor-8/live-test-coast.jpg)（苗栗、七股、基隆）水線照新的海岸線移動。
+- 101 路口等 60 秒時樹和路燈還沒載完，前後都改等 160 秒重拍。軟體渲染要等夠久再比。
+- 七股沙地有鋸齒狀的水邊，線上版和測試版都有，不是圖磚造成的差異。
+- **做法**：`REAL=1 SEA_LEVEL=1 ENGINE=three SMALL=1 CLEAN=1 QUERY='debug&day=1' node tools/preview.mjs …`，測試版再加 `MAP_POINTER=v/map-test.json`。
+- **沒量**：桌機顯卡的 FPS（雲端沒有顯示卡；遊戲程式沒改）。真手機未測。

@@ -50,6 +50,11 @@ export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lo
 		return IslandStart;
 	}
 
+	if (!open && mode === 'relax' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
+		// straight to the platform of 關渡 (#1163): waited for as the island is, so that the game does not begin elsewhere
+		return TrainConfig.start;
+	}
+
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
 }
 

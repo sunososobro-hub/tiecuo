@@ -1,3 +1,4 @@
+import MathUtils from "~/lib/math/MathUtils";
 import * as config from "~/resources/config.json";
 
 // The scenery train (#1163), 關渡 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
@@ -16,6 +17,9 @@ export interface TrainSettings {
 	lift: number;
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */
 	portal: number;
+	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
+	clear: number;
+	sites: number[][];
 }
 
 export const TrainConfig = (config as unknown as {train: TrainSettings}).train;
@@ -23,6 +27,22 @@ export const TrainConfig = (config as unknown as {train: TrainSettings}).train;
 /** `?train` in the address turns it on, or `train.on` */
 export const wantsTrain = (search: string, settings: TrainSettings = TrainConfig): boolean =>
 	settings.on || new URLSearchParams(search).has('train');
+
+/** Is (x, z), Mercator meters north and east, on the ground of a station of the line */
+export function isOnStation(x: number, z: number, settings: TrainSettings = TrainConfig): boolean {
+	const {lat, lon} = MathUtils.meters2degrees(x, z);
+	// meters north and east of a degree, near enough over a station
+	const north = 111320;
+	const east = north * Math.cos(lat * Math.PI / 180);
+
+	return settings.sites.some(([fromLat, fromLon, toLat, toLon]) => {
+		const [ax, az] = [(fromLat - lat) * north, (fromLon - lon) * east];
+		const [dx, dz] = [(toLat - fromLat) * north, (toLon - fromLon) * east];
+		const share = Math.max(0, Math.min(1, -(ax * dx + az * dz) / (dx * dx + dz * dz)));
+
+		return Math.hypot(ax + dx * share, az + dz * share) < settings.clear;
+	});
+}
 
 /** src/resources/train/line.json */
 export interface LineData {

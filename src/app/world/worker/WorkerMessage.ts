@@ -13,6 +13,7 @@ export namespace WorkerMessage {
 		isTerrainHeightEnabled?: boolean;
 		hasEarthworks?: boolean;
 		isForestDense?: boolean;
+		hasTrain?: boolean;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		groundChoices?: GroundChoices;

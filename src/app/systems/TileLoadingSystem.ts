@@ -1,4 +1,5 @@
 import {isIslandShown} from "~/lib/scenery/island";
+import {wantsTrain} from "~/lib/scenery/train";
 import System from "../System";
 import MapWorkerSystem from "./MapWorkerSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -151,6 +152,7 @@ export default class TileLoadingSystem extends System {
 			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
 			isForestDense: isThreeEngine(location.search),
 			hasIsland: isIslandShown(),
+			hasTrain: wantsTrain(location.search),
 			groundChoices: getGroundChoices()
 		}).then(result => {
 			onLoad(result);

@@ -1,8 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
-import {buildProfile, getTrainInput, isInside, LineData, ProfileStep, TrainConfig, wantsTrain} from "~/lib/scenery/train";
+import {buildProfile, getTrainInput, isInside, isOnStation, LineData, ProfileStep, TrainConfig, wantsTrain} from "~/lib/scenery/train";
 import TrainLine from "~/app/world/train/TrainLine";
+import MathUtils from "~/lib/math/MathUtils";
 
 const Root = path.join(__dirname, '../../../..');
 const line: LineData = JSON.parse(fs.readFileSync(path.join(Root, 'src/resources/train/line.json'), 'utf8'));
@@ -51,6 +52,21 @@ describe('the scenery train (#1163)', () => {
 
 		const bytes = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz'))).length;
 		expect(bytes).toBe(line.vertices * 8);
+	});
+
+	test('the buildings of the map give way at the stations only', () => {
+		const at = (lat: number, lon: number): boolean => {
+			const {x, y} = MathUtils.degrees2meters(lat, lon);
+
+			return isOnStation(x, y);
+		};
+
+		expect(TrainConfig.sites).toHaveLength(line.stations.length);
+		// the platform of 關渡 where ?train begins
+		expect(at(TrainConfig.start.lat, TrainConfig.start.lon)).toBe(true);
+		// 60 m west of it, and between two stations
+		expect(at(TrainConfig.start.lat, TrainConfig.start.lon - 0.0006)).toBe(false);
+		expect(at(25.146142, 121.459461)).toBe(false);
 	});
 
 	test('nothing of it without ?train', () => {

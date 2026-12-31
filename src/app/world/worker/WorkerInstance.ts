@@ -40,7 +40,8 @@ class WorkerInstance {
 					y,
 					data.overpassEndpoint,
 					data.hasEarthworks,
-					data.isForestDense
+					data.isForestDense,
+					data.hasTrain
 				);
 			}
 		});
@@ -51,10 +52,11 @@ class WorkerInstance {
 		y: number,
 		overpassEndpoint: string,
 		hasEarthworks: boolean,
-		isForestDense: boolean
+		isForestDense: boolean,
+		hasTrain?: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense),
+			...getGameParams(isForestDense, hasTrain),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

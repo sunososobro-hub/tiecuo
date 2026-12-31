@@ -3,7 +3,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import RideSystem from "~/app/systems/RideSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import ModelLibrary from "~/app/world/ModelLibrary";
+import loadCarModel, {CarLevel} from "~/app/world/street/carModels";
 import TrainLine from "~/app/world/train/TrainLine";
 import type {TrainHandle} from "~/app/world/train/TrainHandle";
 import type {Mover, Ride} from "~/app/controls/FreeControlsNavigator";
@@ -119,7 +119,8 @@ function unpack(rows: Int16Array, first: number, count: number, from: number): {
 }
 
 async function loadCar(name: string, length: number): Promise<any> {
-	const glb = await ModelLibrary.loadModel(name, 'near');
+	// the far copy comes with the game, for when the library cannot be reached
+	const glb = await loadCarModel(name, CarLevel.Near).catch(() => loadCarModel(name, CarLevel.Far));
 	const geometry = new THREE.BufferGeometry();
 	const image = glb.parts.find(part => part.image)?.image;
 	let map: any = null;
@@ -205,12 +206,17 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		chunk.version = train.version;
 	};
 
-	const cars = await Promise.all(Array.from({length: settings.cars}, () => loadCar(settings.car, settings.length)));
-	cars.forEach(car => {
-		car.scale.setScalar(scale);
-		car.visible = false;
-		context.world.add(car);
-	});
+	// the ride does not wait for the cars' look
+	const cars: any[] = [];
+	loadCar(settings.car, settings.length).then(first => {
+		for (let i = 0; i < settings.cars; i++) {
+			const car = i ? first.clone() : first;
+			car.scale.setScalar(scale);
+			car.visible = false;
+			context.world.add(car);
+			cars.push(car);
+		}
+	}).catch(error => console.error('train car:', error));
 
 	const placeCars = (): void => {
 		cars.forEach((car, i) => {

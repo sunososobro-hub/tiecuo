@@ -41,8 +41,10 @@ function explore({collision, tile, getGround}: Town, start: number[], reach: num
 
 const Towns = [[0, 0, 1], [0.03, 40, 2], [0.08, 75, 3]];
 
-/** One file for each town, as Jest runs files side by side but not the tests in one (#1104) */
-export default (index: number): void => describe('the houses of a town', () => {
+type Kind = 'part' | 'map';
+
+/** One file for each town and kind of house: Jest runs files side by side but not the tests in one (#1104) */
+export default (index: number, kinds: Kind[]): void => describe('the houses of a town', () => {
 	for (const [slope, degrees, seed] of [Towns[index]]) {
 		it(`are walked through from the door to the top floor and back, on a slope of ${slope}`, async () => {
 			const town = await buildTown(MathUtils.toRad(degrees), slope, seed);
@@ -52,10 +54,14 @@ export default (index: number): void => describe('the houses of a town', () => {
 
 			const all = tile.interiors as OpenedBuilding[];
 
-			const [parts, maps] = [all.filter(o => !o.vertices.length), all.filter(o => o.vertices.length)];
+			const chosen = kinds.flatMap(kind => all.filter(o => (o.vertices.length ? 'map' : 'part') === kind).slice(0, Sample));
+
+			// Before anybody walks, and not where the game has done it while the town was opened: both lots would be in the way (#1104)
+			chosen.filter(({house}) => house?.storeys.some((storey, i) => i > 0 && !storey.furniture))
+				.forEach(({house, door}) => furnishUpstairs(house, seed, door));
 
 			// only some, and one of them at a time: asking every house for every step takes minutes
-			for (const interior of [...parts.slice(0, Sample), ...maps.slice(0, Sample)]) {
+			for (const interior of chosen) {
 				const {house, door, floorHeight, vertices} = interior;
 
 				tile.interiors = [interior];
@@ -64,8 +70,6 @@ export default (index: number): void => describe('the houses of a town', () => {
 					failures.push(['no plan', door]);
 					continue;
 				}
-
-				furnishUpstairs(house, seed, door);
 
 				const name = `${vertices.length ? 'map' : 'part'} ${Math.round(door.x)},${Math.round(door.z)}`;
 				const size = Math.max(...getCorners(house.storeys[0].sides).map(([x, z]) => Math.hypot(x - door.x, z - door.z))) + 3;
@@ -109,7 +113,7 @@ export default (index: number): void => describe('the houses of a town', () => {
 
 			process.stdout.write(`${JSON.stringify(counts)}\n`);
 			expect(failures).toEqual([]);
-			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 1.5);
+			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 0.75 * kinds.length);
 		}, 600000);
 	}
 });

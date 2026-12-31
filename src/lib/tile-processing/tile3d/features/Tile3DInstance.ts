@@ -282,7 +282,7 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	...inTwoLevels('acacia', 'acaciaFar', 80, AcaciaDistance),
 	acaciaFlat: getLevel('acacia', AcaciaDistance, AcaciaDistance),
 	...inTwoLevels('riverRocks', 'riverRocksFar', 60, 350),
-	// The armour of breakwaters (breakwaterArmour.ts). A tetrapod has 192 triangles and no farther model
+	// The armour of breakwaters (armourOnTile.ts). A tetrapod has 192 triangles and no farther model
 	tetrapod: getLevel('tetrapod', 0, 600),
 	...inTwoLevels('seaRock', 'seaRockFar', 80, 600),
 	...inTwoLevels('giantTaro', 'giantTaroFar', 40, 200),

@@ -10,6 +10,8 @@ export const MapmoorNeeds = [
 	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
 	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
 	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
+	// what lines are by their neighbours (tile3d/judgedLines.ts)
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights',
@@ -17,7 +19,8 @@ export const MapmoorNeeds = [
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
-	'useEarthworks', 'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater'
+	'useEarthworks', 'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',
+	'createDitches', 'isDitchGround', 'getBarrierTypes', 'stackArmour', 'stampArmour'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

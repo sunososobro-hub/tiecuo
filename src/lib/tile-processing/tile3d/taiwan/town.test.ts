@@ -51,6 +51,11 @@ function getLot({x, z, rotation}: Tile3DInstance): number[][] {
 }
 
 function isInLot([px, pz]: number[], {x, z, rotation}: Tile3DInstance): boolean {
+	// Asked for every point of every house against every other: nearly all are far off
+	if (Math.abs(px - x) > HouseWidth + HouseDepth || Math.abs(pz - z) > HouseWidth + HouseDepth) {
+		return false;
+	}
+
 	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
 	const [lx, lz] = [(px - x) * fz - (pz - z) * fx, (px - x) * fx + (pz - z) * fz];
 

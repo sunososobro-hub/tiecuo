@@ -1,10 +1,8 @@
-# Cut our own map tiles and put them in R2. Runs when tools/map/area.json (or anything else here) changes on main.
-# Read docs/map-data.md first.
+# The map players get is cut and put live by sunososobro-hub/mapmoor now (its docs/map-tools.md, mapmoor#8). Here only the way back is left:
+# started by hand with `live`. Nothing here moves v/map.json by itself: mapmoor looks for that before it does. A pull request still tries the profile.
+# The steps of `cut` for main are kept as they were: map-compare of mapmoor runs them. Read docs/map-data.md first.
 name: map
 on:
-  push:
-    branches: [main]
-    paths: [tools/map/area.json, tools/map/upload.py, tools/map/check.mjs, tools/map/footprints.py, tools/map/profile.py, tools/map/seawalls.py, .github/workflows/map.yml]
   pull_request:                                 # builds and cuts a made-up corner only, nothing is uploaded
     paths: [tools/map/profile.py, tools/map/try.py, tools/map/seawalls.py, tools/map/seawalls_test.py, .github/workflows/map.yml]
   workflow_dispatch:
@@ -25,7 +23,7 @@ jobs:
       - env: {LIVE: '${{ inputs.live }}'}
         run: PYTHONPATH=tools/map python3 -c "import os, upload; upload.call('PUT', 'v/map.json', os.environ['LIVE'].encode())"
   cut:
-    if: (github.ref == 'refs/heads/main' || github.event_name == 'pull_request') && !inputs.live
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: {contents: read, id-token: write}

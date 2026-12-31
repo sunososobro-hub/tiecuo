@@ -12,10 +12,13 @@
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
 ## 岸邊（D2，mapmoor#6）
-程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。`src/lib/tile-processing/tile3d/` 的 `coastSource`、`flow`、`quays`、`quayWalls`、`quayFittings`、`seaSurface`、`waterMap`、`handlers/ShoreHandler` 只剩相容層。
-- 留在 Tin：貼圖編號（`shoreNumbers.ts`）、消波塊（`breakwaterArmour`、`armourOnTile`，#1069）。
-- `SeaLevelFlag`、`StripeMark` 在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
+程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。`src/lib/tile-processing/tile3d/` 的 `coastSource`、`flow`、`quays`、`quayWalls`、`quayFittings`、`seaSurface`、`waterMap`、`handlers/ShoreHandler`、`handlers/DitchHandler` 只剩相容層；消波塊的堆法和碰撞格（mapmoor#52）直接呼叫 `stackArmour`、`stampArmour`。
+- 留在 Tin：貼圖編號（`shoreNumbers.ts`）、消波塊的模型、數值和線狀堤的寬度（`armourOnTile.ts`，#1069）。
+- `SeaLevelFlag`、`StripeMark`、`DitchFlag` 在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
 - mapmoor 的外框是一般物件，空的面是 `null`：用 `toBox.ts` 轉，不要當成原點上的一個點。
+
+## 看鄰居判定（mapmoor#43）
+小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
 
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。

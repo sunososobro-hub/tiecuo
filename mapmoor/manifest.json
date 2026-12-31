@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "build": "6ae9ad7f2f1bbe1c",
+  "version": "0.7.0",
+  "build": "fd490fd5b0e318be",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -9,9 +9,11 @@
     "convertCommandsToLineString",
     "convertCommandsToPoints",
     "convertCommandsToPolygon",
+    "createAreas",
     "createBanks",
     "createBumps",
     "createCoast",
+    "createDitches",
     "createEarthworks",
     "createEarthworksMap",
     "createExtraLand",
@@ -19,6 +21,8 @@
     "createHeightLoader",
     "createHeightProvider",
     "createHeightSource",
+    "createHouses",
+    "createJunctions",
     "createKeptSource",
     "createMapObjects",
     "createMapRoadSpace",
@@ -41,6 +45,8 @@
     "decodeVectorTileLayers",
     "extendSeaToWalls",
     "getAreaQualifiers",
+    "getBarrierTypes",
+    "getBuildingMaterials",
     "getBuildingParams",
     "getCornerWeights",
     "getFirstCell",
@@ -60,6 +66,7 @@
     "getTilesToAsk",
     "getWaterMap",
     "isCellChanged",
+    "isDitchGround",
     "isInTaiwan",
     "keepOffRoads",
     "layQuays",
@@ -72,9 +79,13 @@
     "neighbourRules",
     "parseGroundChoices",
     "pathRule",
+    "planTown",
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
+    "setSkeletonBuilder",
+    "stackArmour",
+    "stampArmour",
     "typeLines",
     "useEarthworks",
     "vectorTileTagTypes",
@@ -83,14 +94,14 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 409094,
-      "gzip": 134477,
-      "sha256": "5cfbfdf6b3ee42d13b7fa673515d7b3338b73c679bb76421c8aa2bb8d3788cab"
+      "bytes": 508484,
+      "gzip": 169295,
+      "sha256": "e51361e44467e75da8f7ef27657ab0603dba8e152bf94986ff9282a59f9c2428"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "76c1c0d3cdb658819e1bfca94e368ec68187db173b07462b9057f95f129abcdb"
+      "sha256": "83ccd774147320a53452c454c871bc243c0cbcfd82f3be5e8f92c408d70fe698"
     },
     "vector.d.ts": {
       "bytes": 8150,
@@ -108,19 +119,24 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 14068,
-      "gzip": 4902,
-      "sha256": "43fd2b4132f270057318cc11816fb5b5d3f89f02f92d53bf9a18a73b4ecc94b9"
+      "bytes": 14135,
+      "gzip": 4921,
+      "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
+    },
+    "buildings.d.ts": {
+      "bytes": 8094,
+      "gzip": 3076,
+      "sha256": "c90fa60e5cbe7e191c3e60b5d613c7607f3adf1227ba0df79a2cc1859b1382c6"
     },
     "shore.d.ts": {
-      "bytes": 6521,
-      "gzip": 2278,
-      "sha256": "23eb067b7a733d0dfc7ca824a03478822a1f47973f64b49d75dfb32b30071e14"
+      "bytes": 12033,
+      "gzip": 3995,
+      "sha256": "c2d523c744269e41048cc493e8dea7115e47d221aae29e2479c12f9987e92534"
     },
     "mapmoor.d.ts": {
-      "bytes": 568,
-      "gzip": 263,
-      "sha256": "f4764dd96be975706e1bc6ba435f6f81375712dd4fa3a0a64ed89c5926953404"
+      "bytes": 600,
+      "gzip": 269,
+      "sha256": "2525d0f7e319b492b888a1aa844bfd142ef79b380a952e37877da104b4197696"
     },
     "loader.d.ts": {
       "bytes": 3503,

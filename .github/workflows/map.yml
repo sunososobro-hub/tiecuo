@@ -90,7 +90,7 @@ jobs:
       - name: Which walls face the sea
         if: github.event_name != 'pull_request'
         run: |
-          osmium tags-filter taiwan-latest.osm.pbf w/natural=coastline w/waterway=river w/man_made=dyke,embankment w/barrier=retaining_wall -o shore.osm.pbf
+          osmium tags-filter taiwan-latest.osm.pbf w/natural=coastline w/waterway=river w/man_made=dyke,embankment,groyne w/barrier=retaining_wall -o shore.osm.pbf
           python3 tools/map/seawalls.py shore.osm.pbf seawalls.txt
           test -s seawalls.txt
           rm shore.osm.pbf

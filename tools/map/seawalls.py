@@ -1,22 +1,23 @@
-"""Which dikes, retaining walls and embankments face the sea (#1081). The tile profile sees one way at a time and cannot
-tell a sea wall from a river bank, so this looks first and leaves it a list (run by .github/workflows/map.yml).
+"""Which dikes, retaining walls, embankments and groynes stand by the sea (#1081). The tile profile sees one way at a time
+and cannot tell a sea wall from a river bank, so this looks first and leaves it a list (run by .github/workflows/map.yml).
   python3 tools/map/seawalls.py <ways.osm(.pbf)> <out.txt>     writes the ids of those ways, one a line; needs osmium"""
 import math, sys
 
-# A way of these counts as a sea wall when at least NEAR_SEA_SHARE of its length is this near the coastline, in meters.
-# By the whole way: a river dike that only reaches the coast with its end stays out
-NEAR_SEA_METERS = {'dyke': 100, 'embankment': 100, 'retaining_wall': 40}
+# A way of these stands by the sea when at least NEAR_SEA_SHARE of its length is this near the coastline, in meters.
+# By the whole way: a river dike that only reaches the coast with its end stays out. A groyne reaches out into the sea, so
+# it may be further off; inland ones are of rivers, some of them whole river dikes under this tag
+NEAR_SEA_METERS = {'dyke': 100, 'embankment': 100, 'retaining_wall': 40, 'groyne': 500}
 NEAR_SEA_SHARE = 0.5
 # The coastline runs up into river mouths: a wall with that share of its length this near the middle of a river is its bank
 NEAR_RIVER_METERS = 150
 SAMPLE_METERS = 10          # how often the length of a way is looked at
-CELL_DEGREES = 0.002        # of the search grid, about 200 m: more than the furthest reach
+CELL_DEGREES = 0.002        # of the search grid, about 200 m
 METERS_PER_DEGREE = 111320
 
 
 def kind_of(tags):
     """The kind of wall these tags ask about, or None"""
-    if tags.get('man_made') in ('dyke', 'embankment'):
+    if tags.get('man_made') in ('dyke', 'embankment', 'groyne'):
         return tags.get('man_made')
     if tags.get('barrier') == 'retaining_wall':
         return 'retaining_wall'
@@ -37,8 +38,9 @@ class Lines:
     def is_near(self, point, meters):
         east = METERS_PER_DEGREE * math.cos(math.radians(point[1]))
         cx, cy = cell(point[0]), cell(point[1])
-        for x in (cx - 1, cx, cx + 1):
-            for y in (cy - 1, cy, cy + 1):
+        around = math.ceil(meters / (CELL_DEGREES * east))    # cells to look at on each side
+        for x in range(cx - around, cx + around + 1):
+            for y in range(cy - around, cy + around + 1):
                 for a, b in self.cells.get((x, y), ()):
                     ax, ay = (a[0] - point[0]) * east, (a[1] - point[1]) * METERS_PER_DEGREE
                     dx, dy = (b[0] - a[0]) * east, (b[1] - a[1]) * METERS_PER_DEGREE
@@ -106,7 +108,7 @@ def main(source, out):
     with open(out, 'w') as f:
         f.writelines(f'{way}\n' for way, _ in chosen)
     for name in NEAR_SEA_METERS:
-        print(f'{name}: {sum(kind == name for _, kind in chosen)} of {sum(kind == name for _, kind, _ in walls)} face the sea')
+        print(f'{name}: {sum(kind == name for _, kind in chosen)} of {sum(kind == name for _, kind, _ in walls)} stand by the sea')
 
 
 if __name__ == '__main__':

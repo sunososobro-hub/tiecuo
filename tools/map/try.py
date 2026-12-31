@@ -33,11 +33,13 @@ OSM = '''<?xml version="1.0" encoding="UTF-8"?>
  <node id="110" version="1" lat="25.0017" lon="121.0070"/>
  <node id="111" version="1" lat="25.0045" lon="121.0080"/>
  <node id="112" version="1" lat="25.0045" lon="121.0090"/>
- <node id="113" version="1" lat="25.0050" lon="121.0080"/>
- <node id="114" version="1" lat="25.0050" lon="121.0090"/>
- <node id="115" version="1" lat="25.0055" lon="121.0080"/>
- <node id="116" version="1" lat="25.0055" lon="121.0090"/>
- <node id="117" version="1" lat="25.0058" lon="121.0090"/>
+ <node id="113" version="1" lat="25.0030" lon="121.0080"/>
+ <node id="114" version="1" lat="25.0030" lon="121.0090"/>
+ <node id="115" version="1" lat="25.0035" lon="121.0080"/>
+ <node id="116" version="1" lat="25.0035" lon="121.0090"/>
+ <node id="117" version="1" lat="25.0038" lon="121.0090"/>
+ <node id="118" version="1" lat="25.0085" lon="121.0080"/>
+ <node id="119" version="1" lat="25.0085" lon="121.0090"/>
  <way id="15" version="1"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="9"/><tag k="leisure" v="marina"/><tag k="natural" v="water"/><tag k="seamark:type" v="harbour"/></way>
  <way id="16" version="1"><nd ref="12"/><nd ref="13"/><nd ref="14"/><nd ref="12"/><tag k="man_made" v="breakwater"/></way>
  <way id="20" version="1"><nd ref="17"/><nd ref="18"/><nd ref="19"/><nd ref="17"/><tag k="man_made" v="quay"/><tag k="surface" v="paving_stones"/></way>
@@ -50,11 +52,12 @@ OSM = '''<?xml version="1.0" encoding="UTF-8"?>
  <way id="206" version="1"><nd ref="111"/><nd ref="112"/><tag k="man_made" v="breakwater"/><tag k="surface" v="rock"/></way>
  <way id="207" version="1"><nd ref="113"/><nd ref="114"/><tag k="man_made" v="groyne"/></way>
  <way id="208" version="1"><nd ref="115"/><nd ref="116"/><nd ref="117"/><nd ref="115"/><tag k="man_made" v="groyne"/></way>
+ <way id="209" version="1"><nd ref="118"/><nd ref="119"/><tag k="man_made" v="groyne"/></way>
 </osm>
 '''
 
 # layer seaBarrier (#1081): what has to be in it, (type, MVT geometry: 2 line, 3 area) -> the ways. Nothing else: the breakwater
-# drawn closed (16) is in layer harbour, the far dike and wall and the coast are no sea walls
+# drawn closed (16) is in layer harbour; the far dike and wall, the groyne 830 m inland (209) and the coast stay out
 SEA_BARRIERS = {('seaWall', 2): {202, 204}, ('seaBreakwater', 2): {206}, ('seaGroyne', 2): {207}, ('seaGroyne', 3): {208}}
 
 

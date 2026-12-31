@@ -25,6 +25,11 @@ class SeaWalls(unittest.TestCase):
     def test_a_river_dike_that_only_reaches_the_coast_stays_out(self):
         self.assertFalse(is_sea_wall([(121.01, LAT), (121.01, LAT + 2000 * NORTH)], 'dyke', SHORE, NO_RIVER))
 
+    def test_a_groyne_may_reach_further_out_than_a_wall(self):
+        self.assertTrue(is_sea_wall(along(450), 'groyne', SHORE, NO_RIVER))
+        self.assertFalse(is_sea_wall(along(700), 'groyne', SHORE, NO_RIVER))
+        self.assertFalse(is_sea_wall(along(450), 'dyke', SHORE, NO_RIVER))
+
     def test_no_coast_no_sea_wall(self):
         self.assertFalse(is_sea_wall(along(0), 'dyke', Lines([]), NO_RIVER))
 
@@ -36,6 +41,7 @@ class SeaWalls(unittest.TestCase):
         self.assertEqual(kind_of({'man_made': 'dyke'}), 'dyke')
         self.assertEqual(kind_of({'man_made': 'embankment'}), 'embankment')
         self.assertEqual(kind_of({'barrier': 'retaining_wall'}), 'retaining_wall')
+        self.assertEqual(kind_of({'man_made': 'groyne', 'embankment': 'yes'}), 'groyne')
         self.assertIsNone(kind_of({'man_made': 'breakwater'}))
         self.assertIsNone(kind_of({'barrier': 'wall'}))
 

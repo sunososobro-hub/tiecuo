@@ -78,6 +78,9 @@ def taiwan():
             if seawalls.near_share(points, coast, seawalls.NEAR_SEA_METERS[kind]) >= seawalls.NEAR_SEA_SHARE]
     print(f'wall candidates {len(walls)}, near the coast {len(near)}, chosen {len(chosen)} '
           f'({sum(length(p) for _, _, p in chosen) / 1000:.1f} km), left out as river banks {len(near) - len(chosen)}')
+    for name in seawalls.NEAR_SEA_METERS:
+        own = [w for w in chosen if w[1] == name]
+        print(f'  chosen {name}: {len(own)} of {sum(w[1] == name for w in walls)} ways, {sum(length(w[2]) for w in own) / 1000:.1f} km')
     for way, kind, points in sorted(chosen, key=lambda w: (w[2][0][1], w[2][0][0])):
         print(f'  {way} {kind} {length(points):.0f} m {points[len(points) // 2][1]:.4f},{points[len(points) // 2][0]:.4f}')
 

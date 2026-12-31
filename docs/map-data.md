@@ -29,11 +29,11 @@
 | `type` | 形狀 | 收什麼 |
 |---|---|---|
 | `seaBreakwater` | 線 | `man_made=breakwater` 畫成線的（畫成面的在 `harbour` 層，不重複收） |
-| `seaGroyne` | 線、面 | `man_made=groyne`，全部（河裡的丁壩也在） |
+| `seaGroyne` | 線、面 | `man_made=groyne`，**只收靠海的**（內陸的是河裡的丁壩，有些整條河堤也掛這個標籤） |
 | `seaWall` | 線 | `man_made=dyke`／`embankment`、`barrier=retaining_wall`，**只收靠海的** |
 
 - 欄位：`type`、`width`（公尺，小數）、`surface`、`material`、`osmId`、`osmType`；沒標的欄位就沒有。
-- 靠不靠海在切圖前由 `tools/map/seawalls.py` 算：整條線至少 `NEAR_SEA_SHARE`（一半）的長度離海岸線在 `NEAR_SEA_METERS` 內才算（堤、土堤 100 公尺，擋土牆 40 公尺）。整條算，所以只有尾端碰到海的河堤不會收。它列出 way 編號，`map` 流程用 `-Dtiecuo.seawalls=` 交給 `StreetsProfile`。規則測試：`python3 tools/map/seawalls_test.py`。
+- 靠不靠海在切圖前由 `tools/map/seawalls.py` 算：整條線至少 `NEAR_SEA_SHARE`（一半）的長度離海岸線在 `NEAR_SEA_METERS` 內才算（堤、土堤 100 公尺，擋土牆 40 公尺，突堤 500 公尺）。整條算，所以只有尾端碰到海的河堤不會收。海岸線會伸進河口，所以另外扣掉一半以上在河道中心線（`waterway=river`）`NEAR_RIVER_METERS`（150 公尺）內的。它列出 way 編號，`map` 流程用 `-Dtiecuo.seawalls=` 交給 `StreetsProfile`。規則測試：`python3 tools/map/seawalls_test.py`。
 - 遊戲端：`VectorFeatureCollection.seaBarriers`（沒有就沒這欄），每條是 `polyline` 或 `area`，`descriptor.type === 'seaBarrier'`、`barrierKind` 是 `breakwater`／`groyne`／`seawall`。刻意不放進 `polylines`、`areas`，畫地面、路、房子的程式看不到。
 
 ## 日本富士山一帶（#668）

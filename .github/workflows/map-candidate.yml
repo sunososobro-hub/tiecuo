@@ -57,7 +57,7 @@ jobs:
           curl -fsSL --retry 3 -o pmtiles.tgz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
           echo "3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f  pmtiles.tgz" | sha256sum -c
           tar xzf pmtiles.tgz pmtiles
-          osmium tags-filter taiwan-latest.osm.pbf w/natural=coastline w/waterway=river w/man_made=dyke,embankment w/barrier=retaining_wall -o shore.osm.pbf
+          osmium tags-filter taiwan-latest.osm.pbf w/natural=coastline w/waterway=river w/man_made=dyke,embankment,groyne w/barrier=retaining_wall -o shore.osm.pbf
           python3 tools/map/seawalls.py shore.osm.pbf seawalls.txt
           mkdir out
           for spot in nanliao:121.455,22.655,121.495,22.695 wushi:121.815,24.850,121.860,24.890 nanfangao:121.845,24.565,121.890,24.605 anping:120.125,22.965,120.175,23.010; do

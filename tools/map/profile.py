@@ -3,8 +3,7 @@
   supplies (#80)         layer supply, one point per shop, hospital, ... (the centre of an area), zoom 14
   harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port, quay or breakwater (harbourType says which, with its surface tag), zoom 16
   shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
-  sea barriers (#1081)   layer seaBarrier, zoom 16: seaBreakwater (lines), seaGroyne (lines and areas), seaWall (lines, only the ways
-                         listed in the file of -Dtiecuo.seawalls, which seawalls.py writes)
+  sea barriers (#1081)   layer seaBarrier, zoom 16: seaBreakwater (lines), seaGroyne (lines and areas), seaWall (lines). Ways of seaGroyne and seaWall only when listed in the file of -Dtiecuo.seawalls (seawalls.py)
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
 
@@ -95,9 +94,9 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     feature.setBufferPixels(32);
   }
 
-  private static final java.util.Set<Long> SEA_WALLS = readSeaWalls();
+  private static final java.util.Set<Long> BY_THE_SEA = readByTheSea();
 
-  private static java.util.Set<Long> readSeaWalls() {
+  private static java.util.Set<Long> readByTheSea() {
     var path = System.getProperty("tiecuo.seawalls");
     if (path == null) {
       return java.util.Set.of();
@@ -116,6 +115,7 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     }
 
     boolean isArea = sourceFeature.canBePolygon();
+    boolean isWay = osmFeature.originalElement() instanceof OsmElement.Way;
     String type;
 
     if (sourceFeature.hasTag("man_made", "breakwater")) {
@@ -124,8 +124,11 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
       }
       type = "seaBreakwater";
     } else if (sourceFeature.hasTag("man_made", "groyne")) {
+      if (isWay && !BY_THE_SEA.contains(sourceFeature.id())) {
+        return;   // of a river
+      }
       type = "seaGroyne";
-    } else if (osmFeature.originalElement() instanceof OsmElement.Way && SEA_WALLS.contains(sourceFeature.id())) {
+    } else if (isWay && BY_THE_SEA.contains(sourceFeature.id())) {
       type = "seaWall";
       isArea = false;
     } else {

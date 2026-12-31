@@ -15,6 +15,7 @@ import '../../partmoor/smooth/keepshaders.js';
 import '../../partmoor/smooth/pictures.js';
 import '../../partmoor/forest.js';
 import '../../partmoor/ground.js';
+import '../../partmoor/grime.js';
 import '../../partmoor/grass.js';
 import '../../partmoor/outdoor.js';
 import '../../partmoor/dash.js';

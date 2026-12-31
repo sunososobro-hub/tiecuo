@@ -12,6 +12,7 @@ import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
 import {countTally} from "~/lib/game/records";
 import {isHudHidden} from "~/app/firstVersion";
+import {isStoryMode} from "~/app/storyMode";
 
 const HudEvery = 250;
 
@@ -59,7 +60,8 @@ const NavPanel: React.FC<{
 				setPaused(false);
 			}}>暫停中，點一下繼續</button>}
 			{hasRecords && <div className={styles.hud}>
-				<button data-stat='nav-records'
+				{/* before anybody has fallen the skull would give the story away (#1148) */}
+				{(!isStoryMode || hud.kills > 0) && <button data-stat='nav-records'
 					className={styles.hud__kills}
 					aria-label='戰績'
 					aria-expanded={activeModalWindow === 'records'}
@@ -68,7 +70,7 @@ const NavPanel: React.FC<{
 					<IoSkullOutline size={20}/>
 					{/* a new one each time, so that the number jumps */}
 					<span key={hud.kills} className={hud.kills > 0 ? styles.hud__count : ''}>{hud.kills}</span>
-				</button>
+				</button>}
 				{hud.clock && <div className={styles.hud__clock}>
 					{hud.isNight ? <IoMoonOutline size={14}/> : <IoSunnyOutline size={14}/>}
 					<span>{hud.clock}</span>

@@ -51,8 +51,8 @@ function getFailures(town: Town, door: Door, isMiddle: boolean = false): string[
 
 const Slopes = [0, 0.03, 0.06, 0.1];
 
-/** One file for each half, as Jest runs files side by side but not the tests in one (#1104) */
-export default (slopes: number[]): void => describe('every open door', () => {
+/** One file for each slope, as Jest runs files side by side but not the tests in one (#1104) */
+export default (...slopes: number[]): void => describe('every open door', () => {
 	for (const slope of slopes) {
 		const i = Slopes.indexOf(slope);
 

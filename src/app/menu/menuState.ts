@@ -7,6 +7,9 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
+import {offStorySearch} from "../../lib/game/story/entry";
+import {isStoryMode} from "../storyMode";
+import {createStoryStart, getStoryWaiting} from "./storyStart";
 import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
@@ -44,6 +47,10 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
  * for by a reload, the street the main button leads to is fetched and built already. Null: the usual way
  */
 export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
+	if (!open && isStoryMode) {
+		return getStoryWaiting();
+	}
+
 	if (!open && mode === 'relax' && isIslandShown()) {
 		// straight to the island by its address (#1031)
 		return IslandStart;
@@ -77,13 +84,15 @@ export function playRaceNext(): void {
  * tile. Its address stays, so that loading again or sending the link leads there too
  */
 export function goToIsland(): void {
-	location.assign(location.pathname + islandSearch(location.search));
+	location.assign(location.pathname + islandSearch(offStorySearch(location.search)));
 }
 
-/** `location.reload()`, and without the island if this page has it */
+/** `location.reload()`, and without the island or the survival story if this page has it */
 export function reloadOffIsland(): void {
-	if (wantsIsland(location.search)) {
-		location.assign(location.pathname + offIslandSearch(location.search));
+	const search = offStorySearch(offIslandSearch(location.search));
+
+	if (search !== location.search) {
+		location.assign(location.pathname + search);
 	} else {
 		location.reload();
 	}
@@ -159,6 +168,16 @@ class Menu {
 
 		if (again?.home) {
 			this.open = true;
+		} else if (isStoryMode) {
+			// straight into the survival story by its address (#1148); a place in the address is stood at as it is
+			const start = createStoryStart();
+			this.open = false;
+
+			if (location.hash) {
+				this.who = start.who ?? null;
+			} else {
+				this.close(start);
+			}
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});

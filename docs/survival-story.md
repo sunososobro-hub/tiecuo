@@ -98,10 +98,26 @@
 | `progress.ts` | `createStory`、`advanceStory(scenario, story, 第幾天)`、`getStage`、`getEvents(…, 'suburb')`、`getBelievers`、`warnArea`（玩家警告別人）、`hurtOrder`、`getManners`（秩序值對應的四種行為）、`isDark` |
 | `outbreak.ts` | `getBite(outbreak, 種子, 誰)`：咬到哪、幾小時後變；全台人數曲線 |
 | `scenario.ts` | 設定的格式和檢查 |
+| `clock.ts` | 第幾天 ↔ 遊戲時鐘的秒；`getStoryTuning` 是這個劇本蓋在線上設定上面的數字 |
+| `words.ts` | 手機上現在有哪些貼文和留言、哪些要跳通知；路人是哪一種口氣、講哪一句 |
+| `entry.ts` | 網址參數、存檔的前綴 |
 
 - `story` 是純 JSON，直接存檔；一次推進多天（睡覺）和每格推一點，結果一樣。
-- **這裡的一天從天亮開始**：先 8 分鐘白天、再 4 分鐘晚上。現在的遊戲時鐘（`street/story.js`）從 17:00 開始，接的時候要換算：`天 = 秒 / 一天幾秒 - (DUSK_SHARE + NIGHT_SHARE)`，而且 `NIGHT_SHARE` 要設成 1/3。
+- **這裡的一天從天亮開始**：先 8 分鐘白天、再 4 分鐘晚上；遊戲時鐘（`street/story.js`）從 17:00 開始。兩邊只用 `clock.ts` 的 `dayToTime`、`timeToDay` 換，不要自己算。
 - 階段看市區，玩家住郊區：同一個階段裡，竹南的人晚約一天才慌。
 - 全台人數沒算距離，比上面 19 縣市的模型快；第 5 天開始時約 8 千人被咬（不到千分之一），第 5 天以後的數字不要拿來用。
 - `runKmh`、`runHours` 只先收在設定裡，還沒有程式用到（W5）。
 - 看得出別款也能用，再抽到 partmoor。
+
+## 進遊戲（W2 做好了）
+網址加 `?story=survival` 就直接進去，不經過首頁；沒帶參數時這些程式都不跑。跟 `?survival`（把「打殭屍」入口打開）是兩回事。
+- **從哪裡開始**：`outbreak.json` 的 `home`，竹南的一條馬路上，第 0 天 05:30。改座標就換地方。
+- **時鐘**：第幾天在天亮（05:30）加一，天黑 18:30。`tuning.ts` 的 `setOwnTuning` 讓劇本的數字一直蓋在 `config.json` 上面，線上設定晚到也改不回去。
+- **存檔**：名字前面多 `story.`，跟「打殭屍」「當殭屍」互相看不到；`story` 整包存在 `survival.progress`，手機看過哪些存在 `survival.read`。關掉網頁就是暫停。
+- **文字**：全部在 `src/resources/survival/words.json`。貼文寫 `event`（哪件事開始才出現），留言也可以寫 `event`，所以舊貼文底下會長出新留言，並且再跳一次通知。人名、店名、媒體全部虛構。
+- **影片**：三支，在 meshmoor 的 `styles/taiwan/realistic/footage/`，第一次點開才下載。換影片改 `config.json` 的 `assets.storyVideo…` 那一行；看得到什麼寫在 `words.json` 的 `videos`，貼文和留言要對得上（第一支被撲倒的人和第二支咬人的，是同一個藍襯衫）。
+- **路人的口氣**：沒聽說、半信半疑、相信了、慌了，只看竹南相信的比例；同一個人一直比較早或比較晚知道，不會退回去。慌了的人戴口罩、手上提滿東西、不讓人靠近。
+- **先關掉的**（之後由那一段打開）：殭屍（W5）、翻鄰居家和查手臂（W3、W4）、天黑的提示和家裡的燈（W5、W7）、貨架隨時間變空（W3）。
+
+**跳到第幾天**：`?story=survival&debug&day=1.5`（0～6，可以有小數）。沒有 `debug` 就不理 `day`。
+**在畫面程式裡拿進度**：`PeopleSystem.survival`（別的模式是 null）。`survival.progress` 是 `story`、`survival.scenario` 是設定、`survival.area` 是玩家住的那一區，直接丟給 `getEvents`、`getManners`、`getBelievers`。

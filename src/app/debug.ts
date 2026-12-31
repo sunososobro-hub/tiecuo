@@ -1,5 +1,7 @@
 import {createDebugStorage, isDebugAddress} from "../lib/game/debug";
 import type {Storage} from "../lib/game/slots";
+import {createStoryStorage} from "../lib/game/story/entry";
+import {isStoryMode} from "./storyMode";
 
 /** Add `?debug` to the address: a test game beside the real one (#338) */
 export const isDebugMode: boolean = typeof location !== 'undefined' && isDebugAddress(location.search);
@@ -18,5 +20,12 @@ export function playApart(): void {
 
 export const isApart = (): boolean => apart !== null;
 
+/** A test game and the survival story each have names of their own */
+function openStorage(): Storage {
+	const storage = isDebugMode ? createDebugStorage(localStorage) : localStorage;
+
+	return isStoryMode ? createStoryStorage(storage) : storage;
+}
+
 /** Where the game is kept. The only way to it, so that a test game cannot touch the real one. May throw, as localStorage does */
-export const getGameStorage = (): Storage => apart ? apart : isDebugMode ? createDebugStorage(localStorage) : localStorage;
+export const getGameStorage = (): Storage => apart ? apart : openStorage();

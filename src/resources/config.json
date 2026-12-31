@@ -10,7 +10,7 @@
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
 			"swim": {"float": 0.6, "hold": true, "dive": 30},
 			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": "", "turtle": "greenTurtle"},
-			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60}
+			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
 		}
 	},
 	"bridges": {"on": false, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30},
@@ -576,6 +576,9 @@
 		"bitten_m_2": {"file": "base/sfx/scream/bitten_m_2.wav", "zh": "尖叫・被咬・男 2", "group": "音效", "sub": "活人"}
 	},
 	"assets": {
+		"storyVideoAirport": {"file": "styles/taiwan/realistic/footage/attack_day.mp4", "zh": "手機影片・白天有人被撲倒", "group": "影片", "sub": "生存劇本"},
+		"storyVideoHospital": {"file": "styles/taiwan/realistic/footage/attack_plaza.mp4", "zh": "手機影片・追著人跑", "group": "影片", "sub": "生存劇本"},
+		"storyVideoRoad": {"file": "styles/taiwan/realistic/footage/crowd_run_night.mp4", "zh": "手機影片・晚上一群人迎面跑來", "group": "影片", "sub": "生存劇本"},
 		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},

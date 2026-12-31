@@ -300,6 +300,9 @@
 		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_v3_dead.webp",
 		"grandpaDeadNormal": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp",
 		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp",
-		"templeBell": "base/sfx/battle/gong.mp3"
+		"templeBell": "base/sfx/battle/gong.mp3",
+		"storyVideoAirport": "styles/taiwan/realistic/footage/attack_day.mp4",
+		"storyVideoHospital": "styles/taiwan/realistic/footage/attack_plaza.mp4",
+		"storyVideoRoad": "styles/taiwan/realistic/footage/crowd_run_night.mp4"
 	}
 }

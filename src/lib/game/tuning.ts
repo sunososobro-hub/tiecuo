@@ -371,7 +371,22 @@ function takeFilm(raw: unknown): typeof Film {
 /** Every share at 1: the player is the only one alive, indoors and out (#499) */
 export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
 
-export function applyTuning(raw?: unknown): void {
+/** Numbers a story sets for itself (#1148), and what config.json said last */
+let own: Record<string, Record<string, number>> = null;
+let latest: unknown;
+
+/** These stay whatever config.json says, also when it comes later; null: none */
+export function setOwnTuning(numbers: typeof own): void {
+	own = numbers;
+	applyTuning(latest);
+}
+
+export function applyTuning(given?: unknown): void {
+	latest = given;
+	const raw: unknown = own ? {...(given as object), ...Object.fromEntries(
+		Object.entries(own).map(([group, numbers]) => [group, {...(given as any)?.[group], ...numbers}])
+	)} : given;
+
 	take(Tuning, Ranges, raw);
 	LightKeys = takeKeys(raw);
 	Film = takeFilm(raw);

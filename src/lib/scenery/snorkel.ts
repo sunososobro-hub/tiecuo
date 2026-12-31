@@ -8,8 +8,9 @@ export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number | boolean>;
 	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts, and for the turtle none */
 	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string>;
-	/** The world under water on a computer (abyssal-garden/, #1118): where one comes in and the point looked at, in its own meters; seconds to wait for it */
-	garden: {on: boolean; enter: number[]; seconds: number};
+	/** The world under water where there is WebGPU (abyssal-garden/, #1118): where one comes in and the point looked at, in its own meters; seconds to wait for it;
+	 * meters from the water at which it is made ready and let go of again */
+	garden: {on: boolean; enter: number[]; seconds: number; near: number; far: number};
 };};}).scenery.snorkel;
 
 /** The island's own meters from the reef line */

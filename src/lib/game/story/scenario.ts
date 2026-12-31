@@ -185,6 +185,13 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 
 	number('outbreak.people', outbreak?.people, [1000, 1e9]);
 
+	// what the clock of the game can do (tuning.ts: daySeconds, darkShare)
+	const {lightSeconds, darkSeconds} = outbreak?.time ?? {};
+
+	if (!(lightSeconds + darkSeconds >= 200 && lightSeconds + darkSeconds <= 7200 && darkSeconds <= 0.65 * (lightSeconds + darkSeconds))) {
+		found.push('outbreak.time：一天要 200～7200 秒，晚上最多占 0.65');
+	}
+
 	const {least, mean, most} = outbreak?.incubation ?? {};
 
 	if (!(least < mean && mean < most)) {

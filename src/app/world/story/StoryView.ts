@@ -4,6 +4,7 @@ import getActionDock, {Hold} from "./ActionDock";
 import DeskHud, {DeskStatus} from "./DeskHud";
 import {countdownText, formatTime} from "./trialArea";
 import styles from "./Hud.scss";
+import {isStoryMode} from "~/app/storyMode";
 import {pressed} from '~/app/playStats';
 
 const ShopKeys: [Goods, string][] = [['food', 'T'], ['water', 'Y'], ['medicine', 'B']];
@@ -240,8 +241,9 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
-		this.ammo.style.display = isAlive ? 'block' : 'none';
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : isStoryMode && !isNear ? '　WASD 走　Shift 跑　E 互動　C 蹲　V 視角　1 手機' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
+		// empty hands on a phone, on a day like any other: nothing to tell
+		this.ammo.style.display = isAlive && !(isStoryMode && !isNear && !isGun && !keys) ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');
 		this.showAction('fire', isAlive && isNear ? (isGun ? '射' : '揮') : null, () => {}, false, this.trigger);
 		this.showAction('R', isAlive && canReload && !isOnlyGun ? '換彈' : null, () => this.onReload(), isAlive && canReload);
@@ -253,8 +255,8 @@ export default class StoryView {
 		this.showAction('K', isShown ? '推' : null, () => this.onPush());
 	}
 
-	/** Health and what is left of the raincoat, in the lower left corner; null when there is none to show */
-	public showBody(body: {hp: number; coat: number} | null): void {
+	/** Health and what is left of the raincoat (null: never had one), in the lower left corner; null when there is none to show */
+	public showBody(body: {hp: number; coat: number | null} | null): void {
 		if (!this.health) {
 			const phone = window.matchMedia('(pointer: coarse)').matches;
 			const box = StoryView.box(`left:12px;bottom:${phone ? 52 : 160}px;width:112px;padding:4px 8px 6px;background:#000a;color:#fff;font-size:12px`);
@@ -280,7 +282,7 @@ export default class StoryView {
 			this.lastHp = body.hp;
 			this.health.fill.style.width = `${Math.ceil(body.hp * 100)}%`;
 			this.health.box.dataset.full = String(body.hp >= 1);
-			StoryView.write(this.health.text, `血量　${body.coat > 0 ? `雨衣 ${body.coat}` : '雨衣破了'}`);
+			StoryView.write(this.health.text, body.coat === null ? '血量' : `血量　${body.coat > 0 ? `雨衣 ${body.coat}` : '雨衣破了'}`);
 		}
 	}
 

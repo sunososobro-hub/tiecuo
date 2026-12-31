@@ -10,6 +10,6 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 }));
 
 import {jest} from "@jest/globals";
-import testIndoors from "./indoorsCases";
+import testIndoors, {Seeds} from "./indoorsCases";
 
-testIndoors([['54921_28023', 'fishing village, Yehliu'], ['54949_28043', 'hill town, Jiufen']]);
+testIndoors([['54921_28023', 'fishing village, Yehliu'], ['54949_28043', 'hill town, Jiufen', Seeds.slice(0, 2)]]);

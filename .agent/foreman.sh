@@ -125,7 +125,7 @@ echo "$out"
 # 6 記錄：改寫 #551 底下同一則留言，只留最近 12 次
 [ -z "$READ_ONLY" ] || { echo "6 記錄 ⚪ 唯讀，沒寫"; exit 0; }
 LOG=8114098048
-now="$(TZ=Asia/Taipei date '+%m-%d %H:%M')　$(grep -E '^[1-5] ' <<<"$out" | cut -d' ' -f2,3 | tr '\n' ' ')$(grep -oE '^結論 (STOP|GO)' <<<"$out")"
+now="$(TZ=Asia/Taipei date '+%m-%d %H:%M')　$(grep -E '^[1-5] ' <<<"$out" | cut -d' ' -f2,3 | tr '\n' ' ')$(grep -oE '^結論 (STOP|GO)' <<<"$out")　$(jq -r '"漏撿\(.missed|length) 可解除\(.free)"' <<<"$miss")"
 old=$(gh api "$R/issues/comments/$LOG" --jq .body | tr -d '\r' | grep -E '^- ' | head -11 || true)
 printf '總工頭巡邏紀錄（每次醒來自動改寫，最新的在最上面）\n\n- %s\n%s\n' "$now" "$old" > "$T/foreman.log"
 gh api -X PATCH "$R/issues/comments/$LOG" -F body=@"$T/foreman.log" --jq '"6 記錄 🟢 已寫進 #551"' || echo "6 記錄 🟡 寫不進去"

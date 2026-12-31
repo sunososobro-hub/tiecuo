@@ -66,6 +66,9 @@ export interface InfectionPlace {
 /** What is said when the player's own teeth find somebody: not the same twice in a row */
 const Finds = ['咬到了！他等一下會站起來，跟你一起追。', '逮到你了！又多一個同伴。', '一口咬住！你的嘶吼讓全島同伴更兇。', '跑不掉的。他馬上是自己人。'];
 
+/** Metres a cry lights the edge of the screen from (估) */
+const HeardFar = 60;
+
 /** A still picture instead of a body with bones, for the old engine */
 export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean, phase: number, x: number, y: number, z: number, heading: number, tall: number) => void;
 
@@ -479,6 +482,7 @@ export default class InfectionGame {
 				if (human.cried) {
 					human.cried = false;
 					this.body.cry('chase', human, scale);
+					this.hearFrom(human, scale);
 				}
 			}
 
@@ -525,7 +529,7 @@ export default class InfectionGame {
 		}
 
 		this.hud.show(game, count, nose && {
-			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, far: Math.hypot(nose.x - x, nose.z - z) / scale
+			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw
 		}, this.result, seconds, this.isCustom);
 		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
 
@@ -567,6 +571,17 @@ export default class InfectionGame {
 			// heard from where it happened, so one knows which way
 			controls.playVoices([{name: 'screech', x: turned.x, z: turned.z, volume: 1}], scale);
 			this.hud.say('同伴嘶吼：找到一個！', 3);
+			this.hearFrom(turned, scale);
+		}
+	}
+
+	/** The edge lights toward a cry near enough to be heard (#811) */
+	private hearFrom(at: {x: number; z: number}, scale: number): void {
+		const dx = at.x - this.me.x;
+		const dz = at.z - this.me.z;
+
+		if (Math.hypot(dx, dz) <= HeardFar * scale) {
+			this.hud.heard(Math.atan2(dz, dx) - this.place.controls.walkYaw);
 		}
 	}
 

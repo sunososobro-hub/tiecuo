@@ -35,10 +35,15 @@ text-shadow:0 3px 0 #2a0500,0 0 24px #000a;pointer-events:none;animation:infect-
 @keyframes infect-first{0%{transform:translate(-50%,-50%) scale(2.4);opacity:0}10%{transform:translate(-50%,-50%) scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
 .infect-puff{position:fixed;z-index:21;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 10px;border-radius:12px;background:#fffdf5;color:#221a12;font:700 14px/1.4 system-ui,sans-serif;pointer-events:none}
 html[data-coach] .infect-say{top:calc(env(safe-area-inset-top, 0px) + 120px)}
-.infect-coach[hidden],.infect-puff[hidden],.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-nose[hidden]{display:none}
+.infect-coach[hidden],.infect-puff[hidden],.infect-top[hidden],.infect-say[hidden],.infect-end[hidden],.infect-heard[hidden],.infect-nose[hidden]{display:none}
+.infect-heard{position:fixed;z-index:21;inset:0;pointer-events:none;opacity:0;animation:infect-heard 1.6s ease-out}
+@keyframes infect-heard{0%,35%{opacity:1}100%{opacity:0}}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']{font-size:24px;font-weight:700}
 html.phone-hud.is-infect [data-dock] button[data-place='fire']::after{display:none}
 `;
+
+/** From this many of the living left, the arrow to the nearest is back (估) */
+const LastFew = 50;
 
 const element = (tag: string, className: string, parent: HTMLElement = document.body): HTMLElement => {
 	const made = document.createElement(tag);
@@ -67,7 +72,9 @@ export default class InfectHud {
 	private readonly clock = element('span', '', this.top);
 	private readonly nose = element('span', 'infect-nose', this.top);
 	private readonly arrow = element('i', '', this.nose);
-	private readonly far = element('span', '', this.nose);
+	/** The edge of the screen lights toward what was heard, for those who play with the sound off too */
+	private readonly ear = element('div', 'infect-heard');
+	private taughtEye: boolean = false;
 	private readonly line = element('div', 'infect-say');
 	private readonly end = element('div', 'infect-end');
 	private readonly title = element('h2', '', this.end);
@@ -133,6 +140,18 @@ export default class InfectHud {
 		}
 	}
 
+	/** Something was heard, `turn` radians to the right of straight ahead: no metres, gone in a moment */
+	public heard(turn: number): void {
+		const x = Math.round(50 + 50 * Math.sin(turn));
+		const y = Math.round(50 - 50 * Math.cos(turn));
+		this.ear.style.background = `radial-gradient(circle at ${x}% ${y}%, rgba(255,176,42,.8), rgba(255,90,0,.25) 18%, transparent 34%)`;
+		// taken off and put on again, so that it lights each time
+		this.ear.style.animation = 'none';
+		void this.ear.offsetWidth;
+		this.ear.style.animation = '';
+		this.ear.hidden = false;
+	}
+
 	/** The words across the screen at the first one caught */
 	public firstBlood(): void {
 		const words = element('div', 'infect-first');
@@ -166,10 +185,10 @@ export default class InfectHud {
 
 	/**
 	 * @param count the living and the other dead of the whole island
-	 * @param smell where the nearest of them is: radians to the right of straight ahead, and metres; null for nobody
+	 * @param smell which way the nearest of them is, radians to the right of straight ahead: only shown for the last few (#811); null for nobody
 	 */
 	public show(
-		game: Infection, count: {live: number; dead: number}, smell: {turn: number; far: number} | null, result: {best: number; isNew: boolean} | null,
+		game: Infection, count: {live: number; dead: number}, smell: {turn: number} | null, result: {best: number; isNew: boolean} | null,
 		seconds: number, isOffList: boolean = false
 	): void {
 		document.documentElement.classList.add('is-infect');
@@ -188,11 +207,18 @@ export default class InfectHud {
 
 		this.had = count.dead;
 		write(this.clock, formatSeconds(game.time));
-		this.nose.hidden = smell === null;
+		// no arrow to follow till there are so few that one might never find them
+		const isFew = count.live <= LastFew;
+		this.nose.hidden = smell === null || !isFew;
 
-		if (smell) {
+		if (!this.nose.hidden) {
 			this.arrow.style.transform = `rotate(${smell.turn}rad)`;
-			write(this.far, `${Math.round(smell.far)} 公尺`);
+		}
+
+		// once, when nothing else is being said
+		if (!this.taughtEye && this.lesson.hidden && this.line.hidden && !game.isOver && game.time > 1) {
+			this.taughtEye = true;
+			this.say(window.matchMedia('(pointer: coarse)').matches ? '找不到人？按「獵人眼」看足跡和方向。' : '找不到人？按 R「獵人眼」看足跡和方向。', 6);
 		}
 
 		if (game.isOver && this.end.hidden) {
@@ -209,7 +235,7 @@ export default class InfectHud {
 
 	public hide(): void {
 		document.documentElement.classList.remove('is-infect');
-		this.top.hidden = this.line.hidden = this.end.hidden = true;
+		this.top.hidden = this.line.hidden = this.end.hidden = this.ear.hidden = true;
 		this.coach(null);
 		this.bubbles([]);
 		covers.set(this, null);

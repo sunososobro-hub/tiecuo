@@ -9,7 +9,12 @@ export const MapmoorNeeds = [
 	// reading map tiles and OSM tags (lib/tile-processing/vector)
 	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
 	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
-	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers'
+	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
+	// what is built into the land (lib/earthworks)
+	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+	'loadFineLand', 'getCornerWeights',
+	// the heights of the land (app/terrain)
+	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

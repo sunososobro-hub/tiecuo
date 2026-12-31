@@ -95,7 +95,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 山路
 
-路左右同高，靠山切、靠谷填；相接的路同高，髮夾彎兩層各有自己的高度。平地不變。做法和數字看 `engine-three.md`「路挖進地裡」。程式：`src/lib/earthworks`。
+路左右同高，靠山切、靠谷填；相接的路同高，髮夾彎兩層各有自己的高度。平地不變。做法和數字看 `engine-three.md`「路挖進地裡」。程式：mapmoor `src/earthworks`。
 
 ## 水
 
@@ -189,7 +189,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 改前改後（左改前、右改後，真圖磚＋內政部高程）：`docs/shots/780/`。
 
-全台同一套規則，只看圖上畫了什麼，不寫地點。程式：`lib/earthworks/coast.ts`（地面）、`seaShare.ts`（哪些水算海）、`tile3d/coastSource.ts`（讀圖）、`seaSurface.ts`（水面）、`quayWalls.ts`（牆）。原始高度約 38 公尺一格，碼頭邊的水面原本跟著陸地斜，港池裡可以差到 7 公尺。
+全台同一套規則，只看圖上畫了什麼，不寫地點。程式：mapmoor `src/earthworks/` 的 `coast.ts`（地面）、`seaShare.ts`（哪些水算海）、`tile3d/coastSource.ts`（讀圖）、`seaSurface.ts`（水面）、`quayWalls.ts`（牆）。原始高度約 38 公尺一格，碼頭邊的水面原本跟著陸地斜，港池裡可以差到 7 公尺。
 
 | 規則 | 現在的值 |
 |---|---|

@@ -1,150 +1,67 @@
-import EarthworksMap from "~/lib/earthworks/EarthworksMap";
-import MathUtils from "~/lib/math/MathUtils";
-import TerrainHeightLoader, {HeightLoaderParams} from "~/app/terrain/TerrainHeightLoader";
-import Vec2 from "~/lib/math/Vec2";
+import type {EarthworksMap} from "../../../mapmoor/earthworks";
+import type {HeightLoader, HeightLoaderParams, HeightProvider} from "../../../mapmoor/terrain";
+import {onMapmoor, whenMapmoor} from "~/lib/mapmoor";
 
-export default class TerrainHeightProvider {
-	public readonly heightLoader: TerrainHeightLoader;
+/**
+ * The height of the ground at a place. The code is mapmoor's; the game asks from its first frame on, so until that has come
+ * this answers as it does while no tile of heights is there
+ */
+export default class TerrainHeightProvider implements HeightProvider {
+	private provider: HeightProvider = null;
+	private isFallback: boolean = true;
+	/** Both are replaced when the map code comes: do not keep them */
+	public heightLoader: HeightLoader = {
+		getOrLoadTile: async (x, y, zoom, owner) => {
+			await whenMapmoor();
+			return this.heightLoader.getOrLoadTile(x, y, zoom, owner);
+		},
+		update: () => null,
+		getTile: () => null,
+		getBitmap: () => null
+	};
 	/** What roads change about the land. Tiles bring it with them */
-	public readonly earthworks: EarthworksMap = new EarthworksMap();
-	private readonly requestZoom: number;
-	private readonly bitmapZoom: number;
-	private readonly fallbackValue: number = 0;
-	private fallbackEnabled: boolean = true;
+	public earthworks: EarthworksMap = {
+		onChange: () => null,
+		isEmpty: true,
+		add: noTiles,
+		remove: noTiles,
+		getBlock: () => null,
+		getWall: () => undefined,
+		getChange: () => 0
+	};
 
 	public constructor(requestZoom: number, bitmapZoom: number, loaderParams: HeightLoaderParams) {
-		this.heightLoader = new TerrainHeightLoader(loaderParams);
-		this.requestZoom = requestZoom;
-		this.bitmapZoom = bitmapZoom;
+		onMapmoor(mapmoor => {
+			const provider = mapmoor.createHeightProvider(requestZoom, bitmapZoom, loaderParams);
+
+			provider.setFallbackState(this.isFallback);
+			provider.earthworks.onChange = this.earthworks.onChange;
+			({heightLoader: this.heightLoader, earthworks: this.earthworks} = provider);
+			this.provider = provider;
+		});
 	}
 
 	public update(): void {
-		this.heightLoader.update();
+		this.provider?.update();
 	}
 
 	public setFallbackState(value: boolean): void {
-		this.fallbackEnabled = value;
-	}
-
-	private getHeightTexel(tileX: number, tileY: number, texelX: number, texelY: number, applyMercatorScale: boolean): number {
-		const resolution = 256;
-
-		if (texelX < 0) {
-			texelX = resolution - 1;
-			tileX--;
-		}
-		if (texelX >= resolution) {
-			texelX = 0;
-			tileX++;
-		}
-		if (texelY < 0) {
-			texelY = resolution - 1;
-			tileY--;
-		}
-		if (texelY >= resolution) {
-			texelY = 0;
-			tileY++;
-		}
-
-		const level = this.bitmapZoom - this.requestZoom;
-		const bitmap = this.heightLoader.getBitmap(tileX, tileY, this.requestZoom, level);
-
-		if (!bitmap) {
-			return null;
-		}
-
-		let height = bitmap.fetchNearest(texelX, texelY);
-
-		if (applyMercatorScale) {
-			height *= MathUtils.getMercatorScaleFactorForTile(tileX, tileY, this.requestZoom);
-		}
-
-		return height;
+		this.isFallback = value;
+		this.provider?.setFallbackState(value);
 	}
 
 	/** The ground as it is drawn next to the camera, with the roads cut into it. Null where it is not loaded */
 	public getHeightGlobalInterpolated(x: number, y: number, applyMercatorScale: boolean): number {
-		const height = this.getLandHeight(x, y, applyMercatorScale);
-
-		if (height === null || this.fallbackEnabled) {
-			return height;
-		}
-
-		const change = this.earthworks.getChange(x, y);
-
-		if (change === 0 || applyMercatorScale) {
-			return height + change;
-		}
-
-		return height + change / MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, y).lat);
+		return this.provider ? this.provider.getHeightGlobalInterpolated(x, y, applyMercatorScale) : this.isFallback ? 0 : null;
 	}
 
 	/** The land as the survey has it, without roads */
 	public getLandHeight(x: number, y: number, applyMercatorScale: boolean): number {
-		if (this.fallbackEnabled) {
-			return this.fallbackValue;
-		}
-
-		const tilePosition = MathUtils.meters2tile(x, y, this.requestZoom);
-
-		const tileX = Math.floor(tilePosition.x);
-		const tileY = Math.floor(tilePosition.y);
-
-		const tileXOffset = tilePosition.x - tileX;
-		const tileYOffset = tilePosition.y - tileY;
-
-		const tileResolution = 256;
-
-		const texelX = tileXOffset * tileResolution;
-		const texelY = tileYOffset * tileResolution - 1;
-		const texelXFloor = Math.floor(texelX);
-		const texelYFloor = Math.floor(texelY);
-		const texelXFract = texelX - texelXFloor;
-		const texelYFract = texelY - texelYFloor;
-
-		const isEven = (texelXFloor + texelYFloor) % 2 === 0;
-
-		const trianglesList = [
-			[0, 0, 1, 0, 0, 1],
-			[1, 1, 1, 0, 0, 1],
-			[0, 0, 0, 1, 1, 1],
-			[0, 0, 1, 0, 1, 1],
-		];
-		let triangles: number[];
-
-		if (isEven) {
-			if (texelXFract + texelYFract < 1) {
-				triangles = trianglesList[0];
-			} else {
-				triangles = trianglesList[1];
-			}
-		} else {
-			if (texelYFract > texelXFract) {
-				triangles = trianglesList[2];
-			} else {
-				triangles = trianglesList[3];
-			}
-		}
-
-		const aHeight = this.getHeightTexel(
-			tileX, tileY, texelXFloor + triangles[0], texelYFloor + triangles[1], applyMercatorScale
-		);
-		const bHeight = this.getHeightTexel(
-			tileX, tileY, texelXFloor + triangles[2], texelYFloor + triangles[3], applyMercatorScale
-		);
-		const cHeight = this.getHeightTexel(
-			tileX, tileY, texelXFloor + triangles[4], texelYFloor + triangles[5], applyMercatorScale
-		);
-
-		if (aHeight === null || bHeight === null || cHeight === null) {
-			return null;
-		}
-
-		const weights = MathUtils.getBarycentricCoordinatesOfPoint(
-			new Vec2(texelXFract, texelYFract),
-			triangles
-		);
-
-		return aHeight * weights.x + bHeight * weights.y + cHeight * weights.z;
+		return this.provider ? this.provider.getLandHeight(x, y, applyMercatorScale) : this.isFallback ? 0 : null;
 	}
+}
+
+/** Only the workers make tiles, and they wait for the map code themselves */
+function noTiles(): void {
+	throw new Error('A tile before the map code');
 }

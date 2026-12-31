@@ -12,6 +12,7 @@
 			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": ""}
 		}
 	},
+	"bridges": {"on": false, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},

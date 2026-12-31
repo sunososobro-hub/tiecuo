@@ -58,6 +58,7 @@ import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-proce
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
+import {getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
 import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
@@ -113,6 +114,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
 		const shore = getShoreOnTile(vectorTile);
+		// Before anything changes the lines (#686)
+		const bridges = getBridgePieces(
+			vectorTile.bridges ?? [], vectorTile.polylines, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+		);
 
 		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
@@ -247,6 +252,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(vectorTile, x, y, zoom));
 		collection.earthworks = earthworks?.getBuffers();
+		collection.bridges = bridges;
 
 		return collection;
 	}
@@ -501,6 +507,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const polyline of collection.polylines) {
 			for (const node of polyline.nodes) {
+				this.transformVectorNodeToWorldSpace(node, tileSize);
+			}
+		}
+
+		for (const {nodes} of collection.bridges ?? []) {
+			for (const node of nodes) {
 				this.transformVectorNodeToWorldSpace(node, tileSize);
 			}
 		}

@@ -1,4 +1,5 @@
 import earcut from 'earcut';
+import {getRoofPosts, MaxPostHeight} from "~/lib/tile-processing/tile3d/taiwan/roofPosts";
 import {getOrchard, suitsGround} from "~/lib/tile-processing/tile3d/taiwan/orchard";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
@@ -616,6 +617,13 @@ export default class VectorAreaHandler implements Handler {
 		const facadeMinHeight = this.descriptor.buildingFoundation ? this.terrainMaxHeight : this.terrainMinHeight;
 		const foundationHeight = this.terrainMaxHeight - this.terrainMinHeight;
 
+		// A canopy stands on posts; where none can stand it is left out, not left hanging (#949)
+		const roofPosts = this.descriptor.buildingRoofOnly ? this.getPosts(multipolygon) : null;
+
+		if (roofPosts && !roofPosts.length) {
+			return [];
+		}
+
 		if (this.ironRoof) {
 			this.addIronRoof(builder, facadeMinHeight);
 		}
@@ -673,6 +681,24 @@ export default class VectorAreaHandler implements Handler {
 				minHeight: this.descriptor.buildingMinHeight,
 				height: wallHeight,
 				skirt: skirt
+			});
+		}
+
+		if (roofPosts) {
+			const bottom = this.terrainMinHeight - FoundationDepth;
+
+			builder.addWalls({
+				terrainHeight: bottom,
+				levels: 1,
+				windowWidth: facadeParams.windowWidth,
+				minHeight: 0,
+				height: facadeMinHeight + wallHeight - bottom,
+				skirt: null,
+				color: facadeParams.color,
+				textureIdWall: facadeParams.textureIdWall,
+				textureIdWindow: facadeParams.textureIdWall,
+				windowSeed: this.osmReference.id,
+				rings: roofPosts
 			});
 		}
 
@@ -766,6 +792,21 @@ export default class VectorAreaHandler implements Handler {
 		// No names over buildings (#187): OpenStreetMap names show brands. The label still keeps named buildings from being replaced
 
 		return features;
+	}
+
+	/** Posts of a roof with no walls; null for one so high that it is not a canopy */
+	private getPosts(multipolygon: Tile3DMultipolygon): Vec2[][] | null {
+		if (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight > MaxPostHeight) {
+			return null;
+		}
+
+		const roads = (this.shopFrontRoads ?? []).map(points => ({points, halfWidth: 2}));
+
+		return multipolygon.rings.slice(0, 1).flatMap(ring => getRoofPosts(
+			ring.nodes.map(node => <Point>[node.x, node.y]),
+			[...roads, ...this.arcadeRoads],
+			this.mercatorScale
+		)).map(post => post.map(([x, z]) => new Vec2(x, z)));
 	}
 
 	private getArcade(floor: number, wallTop: number): Arcade | null {

@@ -436,3 +436,6 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 能指定的名字：`paving_stones`、`concrete`、`asphalt`、`cobblestone`、`grass`、`soil`、`sand`、`rock`，都是本來就有的貼圖。物件編號寫 `way/編號` 或 `relation/編號`（openstreetmap.org 上點那個物件看得到）。房子、水面，和沿路自動鋪的人行道、空地（不是 OSM 物件）不能指定。
 
 對照圖 `shots/ground-460.jpg`（台北真圖磚 25.04831,121.54590）：左邊原樣；右邊在 config 指定 `way/668889314` 鋪水泥、`way/668790307` 長草。
+
+## 沒有牆的屋頂（#949）
+`building=roof`（雨遮、車棚、風雨走廊）底下立柱子（`taiwan/roofPosts.ts`）：角落和長邊中間，避開車道；立不了兩根就整片不畫。屋頂底高於 12 m 的不算雨遮，照舊。圖（上改前、下改後）：`shots/949-roof-posts.jpg`。

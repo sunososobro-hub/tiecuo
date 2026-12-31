@@ -114,8 +114,9 @@ export function isStandable(at: Point, world: WarpWorld): boolean {
 export function roadPoints(lanes: readonly Lane[], scale: number, every: number = 8): Point[] {
 	const found: Point[] = [];
 
-	for (const {road: {points}} of lanes) {
-		for (let i = 1; i < points.length; i++) {
+	for (const {road: {points, isBridge}} of lanes) {
+		// nobody is set down below a bridge, in the river
+		for (let i = isBridge ? points.length : 1; i < points.length; i++) {
 			const [ax, az] = points[i - 1];
 			const [dx, dz] = [points[i][0] - ax, points[i][1] - az];
 			const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (every * scale)));

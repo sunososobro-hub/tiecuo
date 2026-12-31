@@ -12,7 +12,7 @@ import loadRiders, {Riders} from "../world/street/riders";
 import {isThreeEngine} from "../three/engineChoice";
 import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
-import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
+import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
@@ -73,6 +73,7 @@ export default class StreetSystem extends System {
 	private ownCar: Vehicle = null;
 	/** The vehicles of the last frame: no other one is drawn into them */
 	private shown: Shown[] = [];
+	private shownUp: Shown[] = [];
 
 	public postInit(): void {
 		ModelLibrary.tuned.then(() => this.isTuned = true);
@@ -88,16 +89,22 @@ export default class StreetSystem extends System {
 		return isOnRoad(this.roads, x, z);
 	}
 
-	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null (roadSpace.ts) */
+	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null */
 	public keepOffRoads(x: number, z: number, radius: number, scale: number): [number, number] | null {
 		// metres from the point itself: world coordinates are too big to divide and multiply back
-		const roads = this.roads.map(({points, half}) => ({
+		const roads = this.roads.filter(({isBridge}) => !isBridge).map(({points, half}) => ({
 			points: points.map(([px, pz]): [number, number] => [(px - x) / scale, (pz - z) / scale]),
 			halfWidth: half / scale
 		}));
-		const to = new RoadSpace(roads).place(0, 0, radius);
+		const to = getMapmoor().createRoadSpace({roads}).place(0, 0, radius);
 
 		return to && [x + to[0] * scale, z + to[1] * scale];
+	}
+
+	/** How high a vehicle of this road stands here: the ground, or the deck of its bridge (#686). Null where that is not there yet */
+	public getRoadHeight({road: {isBridge}}: Lane, {x, z, heading}: Placed): number | null {
+		return isBridge ? this.systemManager.getSystem(ControlsSystem).collision?.getRoadDeck(x, z, heading) ?? null :
+			this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 	}
 
 	private load(): void {
@@ -230,9 +237,17 @@ export default class StreetSystem extends System {
 		}
 
 		// with nobody alive nobody drives: the vehicles stand where they were left (#499)
+<<<<<<< HEAD
 		// in the survival story they drive on for days (#1148)
 		const broken = !isStoryMode && people.storyTime >= DAY || nobodyAlive();
 		const onFoot = y - ground < 3 ? {x, z} : null;
+=======
+		const broken = people.storyTime >= DAY || nobodyAlive();
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		// what the traffic stops for: who is on the same bridge, or below it as well
+		const deck = collision?.getDeckHeight(x, z, y) ?? null;
+		const onFoot = y - (deck ?? ground) < 3 ? {x, z} : null;
+>>>>>>> origin/dev
 		const [originX, originZ] = [Math.round(x), Math.round(z)];
 		const lists: Map<string, number[]> = new Map(Array.from(this.objects.keys(), name => [name, []]));
 		const put = (name: string, px: number, pz: number, heading: number, lift: number = 0): void => {
@@ -246,7 +261,9 @@ export default class StreetSystem extends System {
 		this.cars = [];
 		this.isTraffic = !broken;
 
-		const before = this.shown;
+		const [before, beforeUp] = [this.shown, this.shownUp];
+		// on bridges, and on the ground: neither is in the way of the other
+		const up: Shown[] = [];
 		const ride = this.systemManager.getSystem(RideSystem);
 		// the ones somebody has been in and the player's own stand where they are: the traffic makes room
 		this.shown = ride.owned.map(({vehicle, pose}) => ({vehicle, ...getFootprint(vehicle, pose)}));
@@ -263,14 +280,29 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		/** False where it would stand in one that is already there */
-		const takeRoom = (vehicle: Vehicle, at: Placed): boolean => {
+		this.shown.filter(({x: px, z: pz, vehicle}) => {
+			const owned = ride.owned.find(one => one.vehicle === vehicle);
+
+			return owned && this.getDeckLift(owned.pose, px, pz) > scale;
+		}).forEach(one => up.push(...this.shown.splice(this.shown.indexOf(one), 1)));
+		this.shownUp = up;
+
+		/** False where it would stand in one that is already there, or its bridge is not */
+		const takeRoom = ({road: {isBridge}}: Lane, vehicle: Vehicle, at: Placed): boolean => {
 			const own = getFootprint(vehicle, at);
 			const margin = vehicle.hidden ? ShowAgain : 0;
-			vehicle.hidden = this.shown.some(other => isOverlapping(own, other, scale, margin) && (broken || isSameWay(own, other)));
+			const shown = isBridge ? up : this.shown;
+
+			if (isBridge && collision?.getRoadDeck(at.x, at.z, at.heading) === null) {
+				vehicle.hidden = true;
+
+				return false;
+			}
+
+			vehicle.hidden = shown.some(other => isOverlapping(own, other, scale, margin) && (broken || isSameWay(own, other)));
 
 			if (!vehicle.hidden) {
-				this.shown.push({vehicle, ...own});
+				shown.push({vehicle, ...own});
 			}
 
 			return !vehicle.hidden;
@@ -278,7 +310,9 @@ export default class StreetSystem extends System {
 
 		for (const lane of visible ? this.near : []) {
 			if (!broken) {
-				drive(lane, step, scale, onFoot, !this.systemManager.getSystem(ControlsSystem).ride, before);
+				const isUp = !!lane.road.isBridge;
+
+				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before);
 			}
 
 			for (const vehicle of lane.vehicles) {
@@ -289,8 +323,8 @@ export default class StreetSystem extends System {
 				if (vehicle.type === 'car') {
 					const at = placeCar(lane, vehicle, scale, broken);
 
-					if (Math.hypot(at.x - x, at.z - z) < ViewRadius * scale && takeRoom(vehicle, at)) {
-						this.addCar(vehicle, at, scale);
+					if (Math.hypot(at.x - x, at.z - z) < ViewRadius * scale && takeRoom(lane, vehicle, at)) {
+						this.addCar(vehicle, at, scale, false, 0, 0, null, lane);
 					}
 
 					continue;
@@ -298,18 +332,20 @@ export default class StreetSystem extends System {
 
 				const at = place(lane, vehicle, scale, broken);
 
-				if (!takeRoom(vehicle, at)) {
+				if (!takeRoom(lane, vehicle, at)) {
 					continue;
 				}
+
+				const lift = lane.road.isBridge ? this.getRoadHeight(lane, at) - (heights.getHeightGlobalInterpolated(at.x, at.z, true) ?? 0) : 0;
 
 				const isNear = Math.hypot(at.x - camera.position.x, ground - camera.position.y, at.z - camera.position.z) <
 					RiderNearDistance * scale;
 
 				if (broken) {
-					put(`${isNear ? 'parked' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
+					put(`${isNear ? 'parked' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading, lift);
 				} else if (this.ridersReady) {
-					put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
-					put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
+					put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading, lift);
+					put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading, lift);
 				}
 			}
 		}
@@ -325,7 +361,7 @@ export default class StreetSystem extends System {
 			if (vehicle.type === 'car') {
 				// from the driver's seat the body is left out: the models are not made to be seen from inside
 				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll);
+					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll, pose);
 				}
 			} else {
 				this.putOwnScooter(put, owned, ride.driven === owned);
@@ -337,9 +373,9 @@ export default class StreetSystem extends System {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
 
 			if (kind === 'car') {
-				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true);
+				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
 			} else {
-				put(`parked${color % ScooterKinds}`, px, pz, heading);
+				put(`parked${color % ScooterKinds}`, px, pz, heading, this.getDeckLift(people.parked, px, pz));
 			}
 		}
 
@@ -375,28 +411,50 @@ export default class StreetSystem extends System {
 
 	/** Ridden by the player it has its stand up, and seen from behind somebody sits on it */
 	private putOwnScooter(
-		put: (name: string, x: number, z: number, heading: number) => void, {pose, vehicle}: Owned, isRidden: boolean
+		put: (name: string, x: number, z: number, heading: number, lift?: number) => void, {pose, vehicle}: Owned, isRidden: boolean
 	): void {
 		// leaning into a bend or lying on its side: three/tiltedScooters.ts draws it
 		if (this.tilts) {
 			return;
 		}
 
-		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading);
+		const lift = this.getDeckLift(pose, pose.x, pose.z);
+
+		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading, lift);
 
 		if (isRidden && this.ridersReady && this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-			put('rider0', pose.x, pose.z, pose.heading);
+			put('rider0', pose.x, pose.z, pose.heading, lift);
 		}
 	}
 
 	/** On its four wheels */
-	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0): void {
+	/** How far above the ground what somebody has been in stands: on a bridge it came up to (#686) */
+	private getDeckLift(one: object, x: number, z: number): number {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+
+		return ground === null || !collision ? 0 : collision.followDeck(one, x, z, ground) - ground;
+	}
+
+	/** @param onDeck what a vehicle is followed by onto bridges: those of the player. The traffic goes by its `lane` */
+	private addCar(
+		car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0, onDeck: object = null,
+		lane: Lane = null
+	): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {width} = CarKinds[car.kind];
 		const [front, rear] = getAxleReach(CarKinds[car.kind]);
 		const [sin, cos] = [Math.sin(heading) * scale, Math.cos(heading) * scale];
-		const at = (ahead: number, left: number): number =>
-			heights.getHeightGlobalInterpolated(x + sin * ahead + cos * left, z + cos * ahead - sin * left, true);
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const middle = onDeck && heights.getHeightGlobalInterpolated(x, z, true);
+		const under = lane?.road.isBridge ? this.getRoadHeight(lane, {x, z, heading}) :
+			middle === null || !onDeck || !collision ? null : collision.followDeck(onDeck, x, z, middle);
+		const at = (ahead: number, left: number): number => {
+			const [px, pz] = [x + sin * ahead + cos * left, z + cos * ahead - sin * left];
+			const ground = heights.getHeightGlobalInterpolated(px, pz, true);
+
+			return under === null ? ground : collision.getWheelHeight(px, pz, under, ground);
+		};
 		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
 
 		if (a === null || b === null || left === null || right === null) {

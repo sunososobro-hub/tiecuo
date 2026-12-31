@@ -1,17 +1,11 @@
-import React, {useEffect, useState} from "react";
+import React, {useCallback, useEffect, useState} from "react";
 import styles from './NavPanel.scss';
 import {IoMoonOutline, IoSettingsOutline, IoSkullOutline, IoSunnyOutline} from 'react-icons/io5';
 import gameHud from "~/app/gameHud";
-import GoToPlace from "./GoToPlace";
-import FullscreenItem from "./FullscreenItem";
-import HereItem from "./HereItem";
-import HudTools from "./HudTools";
-import FrameMeter from "~/app/FrameMeter";
-import devTools from "~/app/ui/devTools";
+import GameMenu, {createGamePause} from "./GameMenu";
 import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
 import {countTally} from "~/lib/game/records";
-import {isHudHidden} from "~/app/firstVersion";
 import {isStoryMode} from "~/app/storyMode";
 
 const HudEvery = 250;
@@ -20,7 +14,7 @@ const readHud = (): {kills: number; clock: string; isNight: boolean} => (
 	{kills: countTally(gameHud.tally), clock: gameHud.clock, isNight: gameHud.isNight}
 );
 
-/** One round button at the upper right; settings, about and a place to go to are inside it (#180, #542) */
+/** One round button at the upper right; the menu over the game is behind it (#180, #542, partmoor#141) */
 const NavPanel: React.FC<{
 	setActiveModalWindow: (name: string) => void;
 	activeModalWindow: string;
@@ -34,6 +28,8 @@ const NavPanel: React.FC<{
 	const [hud, setHud] = useState(readHud);
 	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
 	const [isPaused, setPaused] = useState(false);
+	const [pause] = useState(createGamePause);
+	const closeMenu = useCallback((): void => setIsOpen(false), []);
 
 	// what is played is chosen on the home page, after this has been drawn
 	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
@@ -56,7 +52,7 @@ const NavPanel: React.FC<{
 	return (
 		<div className={styles.nav}>
 			{isPaused && <button data-stat='nav-unpause' className={styles.paused} onClick={(): void => {
-				gameHud.isPaused = false;
+				pause.remove('street');
 				setPaused(false);
 			}}>暫停中，點一下繼續</button>}
 			{hasRecords && <div className={styles.hud}>
@@ -91,34 +87,13 @@ const NavPanel: React.FC<{
 			>
 				<IoSettingsOutline size={24}/>
 			</button>
-			{
-				isOpen && <div className={styles.nav__menu}>
-					<button data-stat='nav-home' onClick={(): void => {
-						setIsOpen(false);
-						Menu.reopen();
-					}}>回主選單</button>
-					<HudTools onDone={(): void => setIsOpen(false)}/>
-					{/* with the search box on the screen it would be there twice (#1084) */}
-					{isHudHidden && <GoToPlace onArrive={(): void => setIsOpen(false)}/>}
-					<HereItem onStreetView={(): void => {
-						gameHud.isPaused = true;
-						setPaused(true);
-						setIsOpen(false);
-					}}/>
-					{devTools && <button onClick={(): void => open('savedPlaces')}>收藏地點</button>}
-					<FullscreenItem onDone={(): void => setIsOpen(false)}/>
-					<button data-stat='nav-settings' onClick={(): void => open('settings')}>設定</button>
-					<button data-stat='frame-meter' aria-pressed={FrameMeter.isShown} onClick={(): void => {
-						FrameMeter.toggle();
-						setIsOpen(false);
-					}}>{FrameMeter.isShown ? '不顯示幀率' : '顯示幀率'}</button>
-					<button data-stat='copy-perf' onClick={(): void => {
-						FrameMeter.copy();
-						setIsOpen(false);
-					}}>複製效能紀錄</button>
-					<button data-stat='nav-about' onClick={(): void => open('info')}>關於</button>
-				</div>
-			}
+			<GameMenu
+				pause={pause}
+				isOpen={isOpen}
+				onClose={closeMenu}
+				onWindow={open}
+				onStreetView={setPaused}
+			/>
 		</div>
 	);
 }

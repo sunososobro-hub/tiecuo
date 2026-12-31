@@ -10,7 +10,7 @@ import type {Tile3DProviderParams} from "~/lib/tile-processing/tile3d/providers/
 /** The roads cars drive on (#24) */
 const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 	.filter(({roadClass}) => CarRoads.includes(roadClass))
-	.map(({points, half, oneway, roadClass}) => ({points, half, oneway, rank: getRoadRank(roadClass)})));
+	.map(({points, half, oneway, roadClass, isBridge}) => ({points, half, oneway, rank: getRoadRank(roadClass), isBridge})));
 
 /**
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here

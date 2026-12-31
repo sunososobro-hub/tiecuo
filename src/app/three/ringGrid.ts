@@ -5,7 +5,7 @@ import {WallUnit} from "~/lib/earthworks/coast";
  * The ground as rings of squares around the camera, each ring twice as coarse as the one inside (the first one with
  * the squares of the known heights: four times).
  * Corners are numbered from the south-west corner of a ring; the diagonals are those of `terrain/TerrainHeightProvider`
- * and of `GeometryGroundProjector`, or roads would cut through slopes.
+ * and of mapmoor's `GeometryGroundProjector`, or roads would cut through slopes.
  */
 
 /** Squares along one side of a ring */

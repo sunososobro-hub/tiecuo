@@ -297,7 +297,49 @@ interface PartmoorSoilProfile {
 	block?: number;
 }
 
+/** partmoor's `menu`: the menu over a game */
+interface PartmoorMenuItem {
+	label?: string;
+	onClick?: () => void;
+	href?: string;
+	key?: string;
+	pressed?: boolean;
+	keep?: boolean;
+	stat?: string;
+	data?: Record<string, string>;
+	node?: HTMLElement;
+}
+interface PartmoorMenuOptions {
+	title?: string;
+	items?: () => PartmoorMenuItem[];
+	more?: () => PartmoorMenuItem[];
+	bottom?: () => PartmoorMenuItem[];
+	quality?: {
+		label: string; stat?: string; options: {value: string; label: string}[];
+		value: () => string; pick: (value: string | number) => void;
+	};
+	keys?: () => [string, string][];
+	links?: {label: string; href: string; icon?: 'github' | 'heart'; stat?: string}[];
+	colors?: {accent?: string; accentText?: string; text?: string; panel?: string; shade?: string};
+	resumeStat?: string;
+	moreStat?: string;
+	pause?: {add(why: string): void; remove(why: string): void};
+	onClose?: () => void;
+}
+interface PartmoorMenu {
+	readonly isOpen: boolean;
+	open(): void;
+	close(): void;
+	update(next: PartmoorMenuOptions): void;
+	refresh(): void;
+	destroy(): void;
+}
+
 declare const Partmoor: {
+	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
+	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
+		readonly paused: boolean; add(why: string): void; remove(why: string): void;
+	};
 	/** partmoor's `report` (server side: partmoor/server/report.js) */
 	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
 	/** TSL water of rivers, ponds and the sea (`water`), see three/waterSurface.ts */

@@ -8,8 +8,14 @@ import Config from "~/app/Config";
 // milliseconds before it says that the map is still on its way
 const SlowAfter = 5000;
 
-/** Coordinates or the name of a place, stand there (#542, #560). First in the menu, at the top of the screen, so that no phone keyboard covers it */
-const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
+/** Coordinates or the name of a place, stand there (#542, #560). In the menu of the gear */
+const GoToPlace: React.FC<{
+	onArrive: () => void;
+	/** On the way: what holds the game still lets go of it */
+	onStart?: () => void;
+	/** Not there after all */
+	onFail?: () => void;
+}> = ({onArrive, onStart, onFail}) => {
 	const actions = useContext(ActionsContext);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const isShown = useRef(true);
@@ -43,6 +49,7 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 		setPlaces([]);
 		setError('');
 		setGoing(true);
+		onStart?.();
 		const problem = await actions.goToLatLon(lat, lon);
 
 		// the menu may have been closed on the way
@@ -54,6 +61,7 @@ const GoToPlace: React.FC<{onArrive: () => void}> = ({onArrive}) => {
 
 		if (problem) {
 			setError(problem);
+			onFail?.();
 		} else {
 			onArrive();
 		}

@@ -35,7 +35,7 @@ const Gates = {
 	'not-worse': ['files', 'game', 'enter'].map(part => ({name: `not-worse ${part}`, live: true, saves: `against-live-${part}`, run: `ONLY=${part} LIVE=live node tools/promotegate.mjs promotegate`}))
 };
 /** Somebody waits for a pull request; on dev the gates take longer than four shards do */
-const Shards = {quick: 6, full: 4};
+const Shards = {quick: 8, full: 4};
 const shard = (count, run) => Array.from({length: count}, (_, i) => ({name: `test ${i + 1}/${count}`, run: run(`${i + 1}/${count}`)}));
 
 /**

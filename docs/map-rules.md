@@ -1,8 +1,10 @@
 # 長房子的規則
 
+下面寫的 `taiwan/…` 程式，除了 `houseRecipes`、`shopSigns`、`scooterColors`、`buildingValues` 都已經搬到 mapmoor `src/tile3d/taiwan/`，檔名一樣（零件屋那半是 `HouseHandler.ts`）；顏色在 Tin 的 `taiwan/buildingValues.ts`；Tin 這邊沒有的就到那邊改（`mapmoor-release.md`）。
+
 owner 2026-12-25：先照規則把台灣地圖建起來，再加殭屍。
 
-**12-25 起不再編房子**：owner 看到樹林邊長出一排假透天，說沒房子的地方不該有。地圖併進了全台真的房子輪廓（`map-data.md`「房子」），沒畫的地方就是空的。下面「怎麼長」的程式還留著，`makeUpHouses` 打開才會用；
+**12-25 起不再編房子**：owner 看到樹林邊長出一排假透天，說沒房子的地方不該有。地圖併進了全台真的房子輪廓（`map-data.md`「房子」），沒畫的地方就是空的。下面「怎麼長」的程式（`makeUpHouses`）遊戲沒有在用，接 mapmoor 時從 Tin 拿掉了（mapmoor#5），要用從 git 記錄找回；
 
 OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透天厝。**長出來的房子是假的**，每次打開都一樣，跟真的誰家無關。
 
@@ -17,10 +19,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 長相 | 12 種，磁磚色、鐵皮、水塔、加蓋各不同；三成五跟隔壁同一款 |
 | 不蓋的地方 | 圖上有畫的任何一塊（房子、水、田、樹林、公園、球場、停車場）、別條路、鐵路 4 公尺內、一戶之內高低差超過 3.5 公尺 |
 
-- 規則的數字：`src/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler.ts` 開頭。12 種長相：同資料夾 `houseRecipes.ts`
+- 規則的數字：mapmoor `src/tile3d/taiwan/HouseHandler.ts` 開頭。12 種長相：Tin 的 `tile3d/taiwan/houseRecipes.ts`
 - 三種精細度，每一戶照離鏡頭的距離換：70 公尺內是 meshmoor 的零件，420 公尺內是簡單版，再遠是方塊。後兩種用程式畫，在 `src/app/objects/models/HouseModels.ts`
 - meshmoor 的零件有增減或 `sockets` 改了，要重跑 `node tools/models.mjs ../meshmoor`；只改樣子不用
-- 測試：`town.test.ts`（不重疊、不壓到路、不蓋在田裡）
+- 測試：mapmoor `test/buildings/houses.test.ts`（不重疊、不壓到路、不蓋在田裡）
 
 ## 大塊切成一戶一戶
 
@@ -74,7 +76,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
 
-混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
+混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
 
 碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`（舊引擎是 `projected.frag` 的 `wearRoad`，沒有下面的舊化）。路口見「標線」。
 
@@ -99,7 +101,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 水
 
-河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 `tile3d/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。 這段是舊引擎。新引擎（#1086）用 partmoor 的 `clearWaterNodes`（移植自 Cozywater，MIT）：近岸灰綠、河心深藍綠，倒映天空，波峰有碎亮點，斷續的白線和岸邊細泡沫；顏色在 `waterSurface.ts` 的 `Look`。改前改後：`docs/shots/1086-clear-water.jpg`。
+河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 mapmoor `src/tile3d/shore/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。 這段是舊引擎。新引擎（#1086）用 partmoor 的 `clearWaterNodes`（移植自 Cozywater，MIT）：近岸灰綠、河心深藍綠，倒映天空，波峰有碎亮點，斷續的白線和岸邊細泡沫；顏色在 `waterSurface.ts` 的 `Look`。改前改後：`docs/shots/1086-clear-water.jpg`。
 
 會流的水（#248，只有新引擎畫）：有 `waterway` 線穿過的河面和溪照流向動，波紋沿河拉長、往下游跑；埤塘、海、沒有線的水面照舊不流。
 
@@ -112,9 +114,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 速度 | 平地每秒約 0.55 公尺，坡度 5% 約 1.6，60% 約 4；靠岸剩四成 |
 | 白水 | 坡度越大越多，平地幾乎沒有 |
 
-程式：`tile3d/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
+程式：mapmoor `src/tile3d/shore/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
 
-走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、步道、橋、碼頭畫在水上的不算水（`tile3d/waterMap.ts`）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
+走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、碼頭畫在水上的不算水（mapmoor `src/tile3d/shore/waterMap.ts`）；步道橋有自己的橋面，橋下照樣是水（#1160）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
 
 | 誰 | 現在的規則（數字是估的） |
 |---|---|
@@ -139,9 +141,11 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
+**水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
+
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
-新引擎的岸（#1085）：同一套畫法在 `three/waterBank.ts`，貼圖用已載入的地面貼圖；海（圖磚帶海面高度的那些）不畫。流動的河和水圳轉角磨圓（`tile3d/smoothShore.ts`），靜水、海、圖磚切邊、兩塊水共用的點照圖資不動。改前改後：`docs/shots/1085-bank.jpg`。
+新引擎的岸（#1085）：同一套畫法在 `three/waterBank.ts`，貼圖用已載入的地面貼圖；海（圖磚帶海面高度的那些）不畫。流動的河和水圳轉角磨圓（mapmoor `src/tile3d/shore/smoothShore.ts`），靜水、海、圖磚切邊、兩塊水共用的點照圖資不動。改前改後：`docs/shots/1085-bank.jpg`。
 
 石頭邊的泡沫、照進水裡的岸（#1121，`three/waterExtras.ts`，畫法在 partmoor `clearWaterNodes`）：電腦兩樣都開，手機預設都關（真手機沒量過）。網址 `?foam=0`、`?mirror=0` 各自關掉，`=1` 在手機也開。倒影每個像素讀幾次深度看畫質：最高 16、高 8、中和低 0（只剩天空）。水不用改成透明：它的 `renderOrder` 在房子、樹、石頭、地形後面，讀得到那些；路和標線在水之後畫，所以照不進水裡，也照舊蓋在水上。遠方的海（`farSea.ts`）沒有這兩樣。改前改後：`docs/shots/1121-foam-mirror.jpg`。
 
@@ -149,7 +153,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 港口的碼頭（#655）
 
-全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：`tile3d/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`；#1018（左改前、右改後，由上到下烏石、南寮、南方澳）：`docs/shots/1018-harbour.jpg`。
+全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：mapmoor `src/tile3d/shore/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`；#1018（左改前、右改後，由上到下烏石、南寮、南方澳）：`docs/shots/1018-harbour.jpg`。
 
 | 規則 | 現在的值 |
 |---|---|
@@ -160,11 +164,12 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
 | 岸邊 | 和鎮上一樣是直的水泥護岸，新引擎有垂直的牆，見下一節 |
 | 舊圖磚 | 圖磚要重切過才有 `harbourType` 和 `surface`；沒有的話防波堤仍整塊水泥 |
-| 還沒做到 | 路到海之間沒標示的地另鋪近海礫石；只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
+| 路到海之間沒標示的地 | 離海水 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。程式 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
+| 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
 ## 防波堤的消波塊（#1069）
 
-全台同一套規則，不寫地點。堆法是不引用遊戲程式的純函式 `tile3d/breakwaterArmour.ts`（數字全由參數傳入，之後整檔搬去 mapmoor）；這款遊戲的模型和數值在 `tile3d/armourOnTile.ts` 的 `ArmourOfTaiwan`。模型：meshmoor `nature/tetrapod.glb`、`nature/sea_rock_mid`／`_far`。改前改後（左 `dev`、右改後，真圖磚）：`docs/shots/1069/`，安平外堤 22.98336,120.14538 近 30、中 120、高 220 公尺；台北港北堤 25.1717,121.374 從外海側看；烏石南側線狀防波堤 24.8645,121.8440、北側突堤 24.8680,121.8435（俯 45、150 公尺，`wushi-line.jpg`、`wushi-groyne.jpg`）。
+全台同一套規則，不寫地點。堆法是 mapmoor 的 `stackArmour`（`src/tile3d/shore/breakwaterArmour.ts`，數字全由參數傳入）；這款遊戲的模型和數值在 `tile3d/armourOnTile.ts` 的 `ArmourOfTaiwan`。模型：meshmoor `nature/tetrapod.glb`、`nature/sea_rock_mid`／`_far`。改前改後（左 `dev`、右改後，真圖磚）：`docs/shots/1069/`，安平外堤 22.98336,120.14538 近 30、中 120、高 220 公尺；台北港北堤 25.1717,121.374 從外海側看；烏石南側線狀防波堤 24.8645,121.8440、北側突堤 24.8680,121.8435（俯 45、150 公尺，`wushi-line.jpg`、`wushi-groyne.jpg`）。
 
 | 規則 | 現在的值 |
 |---|---|
@@ -177,7 +182,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 高低 | 堤緣 7 公尺內，貼牆處頂端在堤頂下 0.3 公尺，往外降到水下 2.5 公尺；量到的地面高過水面（沙、真的消波塊）就放在地面上、埋 45%，一樣不過堤頂。coast 畫出來的地面（`Coast.getHeight`）高過堤頂 0.5 公尺以上的地方不放：地圖是水、地面其實是湖或高地，放了只會整顆埋在地裡 |
 | 大小 | 消波塊 2.0～2.9 公尺高（模型的 1.45～2.05 倍）；8% 換成海邊石塊補縫 |
 | 畫法 | 現有的實例化：每種一次繪製；消波塊 600 公尺內畫，石塊 80 公尺外換遠景版；鏡頭外不送 |
-| 碰撞 | 面狀、線狀同一套：每顆照模型寬度（消波塊 0.71、石塊 3.24 公尺，乘大小）蓋到的**水格**，在水圖（`tile3d/waterMap.ts`）第二層標成「牆下的水」（`tile3d/armourMap.ts`，零相依）。走路、殭屍、路人、車、同伴出生、被炸飛後的落點都問同一個 `WalkCollision.isDeep`（#699），所以全都擋住、會沿堤邊滑開；已經在裡面的照水的規則走得出來；被炸飛落進去的移到最近的地面（多半是堤頂）。只標水格：堤頂、陸地一格都不變。中心落在水圖算陸地的格上的少數幾顆（1～2%，岸邊交界）不擋，免得擋到堤面 |
+| 碰撞 | 面狀、線狀同一套：每顆照模型寬度（消波塊 0.71、石塊 3.24 公尺，乘大小）蓋到的**水格**，在水圖（mapmoor `src/tile3d/shore/waterMap.ts`）第二層標成「牆下的水」（mapmoor 的 `stampArmour`）。走路、殭屍、路人、車、同伴出生、被炸飛後的落點都問同一個 `WalkCollision.isDeep`（#699），所以全都擋住、會沿堤邊滑開；已經在裡面的照水的規則走得出來；被炸飛落進去的移到最近的地面（多半是堤頂）。只標水格：堤頂、陸地一格都不變。中心落在水圖算陸地的格上的少數幾顆（1～2%，岸邊交界）不擋，免得擋到堤面 |
 | 拍小島港 | 我們自己的高度（20 m DTM）沒有金門、綠島等小島，線上由 Terrain Tiles 補；`tools/preview.mjs` 把 Terrain Tiles 換成假的 150 m 平地，料羅、南寮東堤會整片不見。拍這些港加 `SEA_LEVEL=1`（缺高度的地方當 0 m） |
 
 ## 港邊的生活感（#905）
@@ -216,7 +221,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 寬度變化 | 5 公尺收 1 公尺 |
 | 巷子接大路 | 大路的線照畫過去，只斷靠巷口那條邊線；巷口有圓角 |
 | 路緣 | 45 公尺內有房子的大路，兩側一條 15 公分高的水泥緣石，繞著圓角走。巷子沒有 |
-| 高架 | 圖磚有 `bridge` 層（#686，`docs/map-data.md`）；`?bridges` 開著時車道的橋有橋面和橋墩（預設關）。沒有共用節點就交叉的兩條路當成不同高度，不做路口；捷運、鐵路壓在路上連續超過 40 公尺當成高架，不畫軌道 |
+| 高架 | 圖磚有 `bridge` 層（#686，`docs/map-data.md`）；車道橋和步道橋（#1160）都有自己的橋面、欄杆和橋墩，地上不再鋪；網址 `?bridges=0`、`?footbridges=0` 各自關掉。沒有共用節點就交叉的兩條路當成不同高度，不做路口；捷運、鐵路壓在路上連續超過 40 公尺當成高架，不畫軌道 |
 
 東西要不要讓路：`RoadShape.getDepth(x, z)` 是離路緣幾公尺（路面內正、外面負，最多 3），`fills` 是道路本身以外鋪了柏油的地方（給 `RoadSpace`）。
 

@@ -15,13 +15,15 @@ export interface RoadLine {
 	/** Half the width of the carriageway, map units */
 	half: number;
 	oneway: boolean;
+	/** Up on a deck (#686) */
+	isBridge?: boolean;
 	rank: RoadRank;
 }
 
-/** Flat numbers to hand over from the worker: points, half, oneway, rank, then x and z of every point, road after road */
+/** Flat numbers to hand over from the worker: points, half, oneway (1) and bridge (2), rank, then x and z of every point, road after road */
 export function packRoads(roads: RoadLine[]): Float32Array {
-	return new Float32Array(roads.flatMap(({points, half, oneway, rank}) => [
-		points.length, half, oneway ? 1 : 0, rank, ...points.flat()
+	return new Float32Array(roads.flatMap(({points, half, oneway, rank, isBridge}) => [
+		points.length, half, (oneway ? 1 : 0) + (isBridge ? 2 : 0), rank, ...points.flat()
 	]));
 }
 
@@ -33,16 +35,16 @@ export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: nu
 		const points = Array.from({length: count}, (_, p): [number, number] => (
 			[data[i + 4 + p * 2] + offsetX, data[i + 5 + p * 2] + offsetZ]
 		));
-		roads.push({points, half: data[i + 1], oneway: data[i + 2] === 1, rank: data[i + 3]});
+		roads.push({points, half: data[i + 1], oneway: data[i + 2] % 2 === 1, rank: data[i + 3], ...(data[i + 2] > 1 && {isBridge: true})});
 		i += 4 + count * 2;
 	}
 
 	return roads;
 }
 
-/** True on the carriageway: people do not stroll there */
+/** True on the carriageway: people do not stroll there. Below a bridge they do */
 export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
-	return roads.some(({points, half}) => points.some(([bx, bz], i) => {
+	return roads.some(({points, half, isBridge}) => !isBridge && points.some(([bx, bz], i) => {
 		if (i === 0) {
 			return false;
 		}
@@ -196,7 +198,10 @@ export function createOwnCar(number: number): Vehicle {
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
 export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
-	const {points, half} = road;
+	const {points, half, isBridge} = road;
+	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
+	// between the railings of a bridge, also where it is hardly as wide as the car
+	const room = isBridge ? Math.max(0, half - (width / 2 + 0.2) * scale) : Infinity;
 	let rest = forward ? s : length - s;
 
 	for (let i = 1; i < points.length; i++) {
@@ -212,7 +217,7 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const t = size > 0 ? Math.min(1, rest / size) : 0;
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
-		const aside = parked ? Math.max(half / 2, half - (type === 'car' ? CarKinds[kind].width / 2 + 0.1 : 1) * scale) : half / 2;
+		const aside = Math.min(room, parked ? Math.max(half / 2, half - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : half / 2);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {

@@ -437,6 +437,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public thrown: Thrown = null;
 
 	public getIn(ride: Ride): void {
+		const {state} = ride;
+		this.rideHeight = this.collision.followDeck(state, state.x, state.z, this.getGroundHeight(state.x, state.z) ?? 0);
 		this.stopBobbing();
 		this.removeBoom();
 		this.velocity.set(0, 0, 0);
@@ -461,12 +463,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Stands at (x, z) beside the vehicle, which stops where it is */
 	public getOut(x: number, z: number): void {
 		const {state} = this.ride;
+		const deck = this.collision.getDeckHeight(x, z, this.rideHeight);
 		this.endRide();
 		this.boom.set(0, 0, 0);
 		this.eyeHeight = StandingEyeHeight;
 		this.floorLift = 0;
 		this.camera.position.x = x;
-		this.camera.position.y = (this.getGroundHeight(x, z) ?? this.camera.position.y - StandingEyeHeight) + StandingEyeHeight;
+		const land = this.getGroundHeight(x, z) ?? this.camera.position.y - StandingEyeHeight;
+		// out of a car on a bridge: onto the deck, not down to what is under it (#686)
+		this.floorLift = deck === null ? 0 : Math.max(0, deck - land);
+		this.camera.position.y = land + this.floorLift + StandingEyeHeight;
 		this.camera.position.z = z;
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
@@ -523,7 +529,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 	/** The place itself, or the nearest bank when it is in deep water */
 	public getOutOfWater(x: number, z: number): {x: number; z: number} {
-		return this.collision.isDeep(x, z) &&
+		return this.collision.isDeep(x, z) && this.collision.getDeckHeight(x, z, this.rideHeight) === null &&
 			this.collision.findOutdoors(x, z, (px, pz) => this.getGroundHeight(px, pz), BodyRadius) || {x, z};
 	}
 
@@ -569,7 +575,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private getDepth(x: number, z: number, radius: number): number {
-		const ground = this.getGroundHeight(x, z);
+		const land = this.getGroundHeight(x, z);
+		// on a bridge the walls below are passed and the parapets are not (#686)
+		const ground = land === null ? null : this.collision.getDeckHeight(x, z, this.rideHeight) ?? land;
 
 		// the map is not there yet: as good as a wall
 		if (ground === null || !this.collision.isLoaded(x, z)) {
@@ -584,6 +592,21 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Where the camera is in its glide: 0 in the eyes, 1 behind the shoulder */
 	public get view(): number {
 		return this.viewBlend;
+	}
+
+	/** The height of what the driven vehicle stands on: a deck of a bridge it came up to, or the ground (#686) */
+	private rideHeight: number = 0;
+
+	private getRideHeight(state: {x: number; z: number}): number | null {
+		const land = this.getGroundHeight(state.x, state.z);
+
+		if (land === null) {
+			return null;
+		}
+
+		this.rideHeight = this.collision.followDeck(state, state.x, state.z, land);
+
+		return this.rideHeight;
 	}
 
 	private updateRide(deltaTime: number): void {
@@ -606,10 +629,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 
 		this.removeBoom();
-		const under = this.getGroundHeight(state.x, state.z) ?? 0;
+		const under = this.getRideHeight(state) ?? 0;
 		const hit = stepDrive(
 			state, input, getLaunchSpec(spec, state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
-			{ground: (x, z) => this.getGroundHeight(x, z) ?? under}
+			{ground: (x, z) => this.collision.getWheelHeight(x, z, this.rideHeight, this.getGroundHeight(x, z) ?? under)}
 		);
 		const {rideCamera, framing} = this;
 		const chase = stepFraming(framing, state, spec, deltaTime);
@@ -630,7 +653,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// in quarters of a degree: every other width means new shadow maps
 		this.rideWide = isStill ? 0 : Math.round(rideCamera.wide * share * 4) / 4;
 
-		const ground = this.getGroundHeight(state.x, state.z) ?? this.camera.position.y - this.eyeHeight;
+		const ground = this.getRideHeight(state) ?? this.camera.position.y - this.eyeHeight;
 		// what the mouse or the thumb turned since the last frame
 		const turned = MathUtils.normalizeAngle(this.yaw - this.rideYaw + Math.PI) - Math.PI;
 		this.sinceLook = Math.abs(turned) > 1e-6 || this.lookTouch ? 0 : this.sinceLook + deltaTime;
@@ -1447,7 +1470,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, this.collision.isBed(x, z, floor));
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?

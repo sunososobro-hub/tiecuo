@@ -24,7 +24,7 @@ const LeastHeight = 0.5;
 const KeepMeters = 1;
 const KeepMs = 500;
 
-/** From the vertices of `TileHuggingMesh`: `FenceBuilder` begins each piece with its two feet and what is above the first */
+/** From the vertices of `TileHuggingMesh`: mapmoor begins each piece with its two feet and what is above the first */
 export function readGardenWalls({positionBuffer: p, textureIdBuffer: ids}: {positionBuffer: Float32Array; textureIdBuffer: Uint8Array}): Float32Array {
 	const walls: number[] = [];
 

@@ -43,8 +43,8 @@ const Towns = [[0, 0, 1], [0.03, 40, 2], [0.08, 75, 3]];
 
 type Kind = 'part' | 'map';
 
-/** One file for each town and kind of house: Jest runs files side by side but not the tests in one (#1104) */
-export default (index: number, kinds: Kind[]): void => describe('the houses of a town', () => {
+/** One file for each town and kind of house, or for one of so many parts of them: Jest runs files side by side but not the tests in one (#1104) */
+export default (index: number, kind: Kind, [part, parts]: [number, number] = [0, 1]): void => describe('the houses of a town', () => {
 	for (const [slope, degrees, seed] of [Towns[index]]) {
 		it(`are walked through from the door to the top floor and back, on a slope of ${slope}`, async () => {
 			const town = await buildTown(MathUtils.toRad(degrees), slope, seed);
@@ -54,7 +54,7 @@ export default (index: number, kinds: Kind[]): void => describe('the houses of a
 
 			const all = tile.interiors as OpenedBuilding[];
 
-			const chosen = kinds.flatMap(kind => all.filter(o => (o.vertices.length ? 'map' : 'part') === kind).slice(0, Sample));
+			const chosen = all.filter(o => (o.vertices.length ? 'map' : 'part') === kind).slice(0, Sample).filter((_, i) => i % parts === part);
 
 			// Before anybody walks, and not where the game has done it while the town was opened: both lots would be in the way (#1104)
 			chosen.filter(({house}) => house?.storeys.some((storey, i) => i > 0 && !storey.furniture))
@@ -113,7 +113,7 @@ export default (index: number, kinds: Kind[]): void => describe('the houses of a
 
 			process.stdout.write(`${JSON.stringify(counts)}\n`);
 			expect(failures).toEqual([]);
-			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 0.75 * kinds.length);
+			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 0.75 / parts);
 		}, 600000);
 	}
 });

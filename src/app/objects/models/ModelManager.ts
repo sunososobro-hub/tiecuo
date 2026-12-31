@@ -3,6 +3,7 @@ import Vec3 from "~/lib/math/Vec3";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import simplify from "~/app/objects/models/simplify";
+import {getRoutes, getSurfaceAttributes, SurfaceAttributes} from "~/app/surfaces/surfaceRoutes";
 import {foldStand, paintScooter, ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 export interface ModelSourceBuffers {
@@ -13,6 +14,8 @@ export interface ModelSourceBuffers {
 	color?: Float32Array;
 	indices: Uint32Array;
 	boundingBox: AABB3D;
+	/** Parts of it have a shared surface (surfaces/surfaceRoutes.ts) */
+	surface?: SurfaceAttributes;
 }
 
 /** What the far copy of a scooter leaves out, metres */
@@ -41,9 +44,17 @@ export default class ModelManager {
 	}
 
 	public static async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<ModelSourceBuffers> {
-		const {position, normal, color, indices} = await ModelLibrary.loadModel(name, level);
+		const model = await ModelLibrary.loadModel(name, level);
+		const {position, normal, color, indices} = model;
+		const surface = level === 'near' && typeof location !== 'undefined' ?
+			getSurfaceAttributes(name, model, getRoutes(location.search)) : undefined;
+
+		if (surface) {
+			await (await import("~/app/three/surfaceKit")).loadSurfaceKit();
+		}
 
 		return {
+			surface,
 			position,
 			normal,
 			uv: ModelPalette.getUVs(color),

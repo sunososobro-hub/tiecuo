@@ -4,6 +4,7 @@
   harbours (#655)        layer harbour, areas: harbourBasin is the water the boats lie in, harbourLand a port, quay or breakwater (harbourType says which, with its surface tag), zoom 16
   shop buildings (#243)  layer shops, one point per shop, eatery, bank, station, ..., zoom 14
   sea barriers (#1081)   layer seaBarrier, zoom 16: seaBreakwater (lines), seaGroyne (lines and areas), seaWall (lines). Ways of seaGroyne and seaWall only when listed in the file of -Dtiecuo.seawalls (seawalls.py)
+  bridges (#686)          layer bridge, zoom 16: every way of a road or railway with bridge=*, its OSM layer and width
   python3 tools/map/profile.py <path of StreetsProfile.java>"""
 import sys
 
@@ -21,6 +22,7 @@ CALL = '''    processSupply(sourceFeature, features);
     processShops(sourceFeature, features);
     processHarbour(sourceFeature, features);
     processSeaBarrier(sourceFeature, features);
+    processBridge(sourceFeature, features);
 
     if (StreetsUtils.isUnderground(sourceFeature)) {'''
 
@@ -92,6 +94,28 @@ SUPPLY = '''  private static void processSupply(SourceFeature sourceFeature, Fea
     setCommonFeatureParams(feature, sourceFeature);
     // 76 m: the quay of a basin on the next tile reaches over here
     feature.setBufferPixels(32);
+  }
+
+  // Roads and railways in the air. The road itself stays in its own layer: this one only says which ways are bridges
+  // (by osmId), so a game that does not know it passes over it
+  private static void processBridge(SourceFeature sourceFeature, FeatureCollector features) {
+    if (!(sourceFeature instanceof OsmSourceFeature) || !sourceFeature.canBeLine() || !sourceFeature.hasTag("bridge") ||
+      sourceFeature.hasTag("bridge", "no") || !(sourceFeature.hasTag("highway") || sourceFeature.hasTag("railway"))) {
+      return;
+    }
+
+    var feature = features.line("bridge")
+      .setAttr("type", "bridge")
+      .setAttr("width", StreetsUtils.getWidth(sourceFeature));
+
+    var layer = sourceFeature.getLong("layer");
+    if (layer != 0) {
+      feature.setAttr("layer", layer);
+    }
+
+    setCommonFeatureParams(feature, sourceFeature);
+    // a footbridge over a ditch is a few metres long: kept all the same
+    feature.setZoomRange(16, 16).setMinPixelSize(0).setBufferPixels(32);
   }
 
   private static final java.util.Set<Long> BY_THE_SEA = readByTheSea();

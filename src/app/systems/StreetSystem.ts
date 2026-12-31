@@ -323,7 +323,7 @@ export default class StreetSystem extends System {
 			if (vehicle.type === 'car') {
 				// from the driver's seat the body is left out: the models are not made to be seen from inside
 				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll);
+					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll, pose);
 				}
 			} else {
 				this.putOwnScooter(put, owned, ride.driven === owned);
@@ -335,9 +335,9 @@ export default class StreetSystem extends System {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
 
 			if (kind === 'car') {
-				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true);
+				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
 			} else {
-				put(`parked${color % ScooterKinds}`, px, pz, heading);
+				put(`parked${color % ScooterKinds}`, px, pz, heading, this.getDeckLift(people.parked, px, pz));
 			}
 		}
 
@@ -373,28 +373,48 @@ export default class StreetSystem extends System {
 
 	/** Ridden by the player it has its stand up, and seen from behind somebody sits on it */
 	private putOwnScooter(
-		put: (name: string, x: number, z: number, heading: number) => void, {pose, vehicle}: Owned, isRidden: boolean
+		put: (name: string, x: number, z: number, heading: number, lift?: number) => void, {pose, vehicle}: Owned, isRidden: boolean
 	): void {
 		// leaning into a bend or lying on its side: three/tiltedScooters.ts draws it
 		if (this.tilts) {
 			return;
 		}
 
-		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading);
+		const lift = this.getDeckLift(pose, pose.x, pose.z);
+
+		put(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`, pose.x, pose.z, pose.heading, lift);
 
 		if (isRidden && this.ridersReady && this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-			put('rider0', pose.x, pose.z, pose.heading);
+			put('rider0', pose.x, pose.z, pose.heading, lift);
 		}
 	}
 
 	/** On its four wheels */
-	private addCar(car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0): void {
+	/** How far above the ground what somebody has been in stands: on a bridge it came up to (#686) */
+	private getDeckLift(one: object, x: number, z: number): number {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+
+		return ground === null || !collision ? 0 : collision.followDeck(one, x, z, ground) - ground;
+	}
+
+	/** @param onDeck what a vehicle is followed by onto bridges: those of the player. The traffic stays on the ground */
+	private addCar(
+		car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0, onDeck: object = null
+	): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {width} = CarKinds[car.kind];
 		const [front, rear] = getAxleReach(CarKinds[car.kind]);
 		const [sin, cos] = [Math.sin(heading) * scale, Math.cos(heading) * scale];
-		const at = (ahead: number, left: number): number =>
-			heights.getHeightGlobalInterpolated(x + sin * ahead + cos * left, z + cos * ahead - sin * left, true);
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const middle = onDeck && heights.getHeightGlobalInterpolated(x, z, true);
+		const under = middle === null || !onDeck || !collision ? null : collision.followDeck(onDeck, x, z, middle);
+		const at = (ahead: number, left: number): number => {
+			const [px, pz] = [x + sin * ahead + cos * left, z + cos * ahead - sin * left];
+			const ground = heights.getHeightGlobalInterpolated(px, pz, true);
+
+			return under === null ? ground : collision.getWheelHeight(px, pz, under, ground);
+		};
 		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
 
 		if (a === null || b === null || left === null || right === null) {

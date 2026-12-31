@@ -29,6 +29,7 @@ import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
+import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {getRoadWear, TarColor} from './roadWear';
@@ -593,7 +594,8 @@ export default class MapMaterials {
 					return light(this.getRoad(at, id, up));
 				case 'water':
 					Discard(this.isMadeGround(at, vNormal.x));
-					return light(this.getWater(at, id));
+					// Corners of a coast tile say how high the sea lies there, see positionNode
+					return light(this.getWater(at, id, step(SeaLevelFlag / 2, varying(positionGeometry.y)), up));
 				case 'paint':
 					return light(this.getPaint(at, id, up));
 			}
@@ -778,11 +780,14 @@ export default class MapMaterials {
 		};
 	}
 
-	private getWater(at: any, id: any): Surface {
+	private getWater(at: any, id: any, isSea: any, up: any): Surface {
 		// Meters to the bank; plain water is out of reach of any
 		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
 
-		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal);
+		// V: how much of a town it is there. Plain water has other things in its UV
+		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0));
+
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, isSea, up);
 	}
 
 	/**

@@ -12,7 +12,9 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-')), probe = path.join(
 fs.writeFileSync(probe, `${fs.readFileSync(tool('smoke-probe.js'), 'utf8')}\n${process.env.SMOKE_BREAK ?? ''}`);
 const env = {
 	...process.env, MENU: '1', MODE: '當殭屍', AT: '22.66045,121.47445', ENGINE: 'three', PHONE: '1', SIZE: '844x390', NODRAW: '1',
-	TIME: '2026-12-26T04:00Z', PROBE: probe, ENTER: tool('smoke.play.js')
+	TIME: '2026-12-26T04:00Z', PROBE: probe, ENTER: tool('smoke.play.js'),
+	// nobody looks at a picture of the home page here, and drawing it without a graphics card takes seven seconds (#1104)
+	NO_SHOTS: '1'
 };
 for (const name of ['LIBRARY', 'MESHMOOR', 'PLAY']) delete env[name];
 const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 5 * 60000, killSignal: 'SIGKILL'});

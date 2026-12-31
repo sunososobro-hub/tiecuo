@@ -10,7 +10,7 @@
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
 			"swim": {"float": 0.6, "hold": true, "dive": 30},
 			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": "", "turtle": "greenTurtle"},
-			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60}
+			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
 		}
 	},
 	"bridges": {"on": false, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30},

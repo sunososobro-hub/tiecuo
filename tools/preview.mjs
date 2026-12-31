@@ -167,7 +167,7 @@ const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
  const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
- await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
+ await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});if(!process.env.NO_SHOTS){await p.waitForTimeout(2000);await shot('home')}
  // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
  if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
  await button(mode);

@@ -31,9 +31,12 @@ import * as THREE from 'three/webgpu';
 // names a model for every kind, this file goes. There is no stand-in for the turtle: it waits for its model. Meters, +Y up,
 // fish and ray with the nose to +Z. Ported from the project above with fewer segments (it draws far more triangles than a
 // phone has to spare here), colours per corner (there they stand in its shaders) and sizes of this sea; grass and rock are
-// this game's own
+// this game's own.
+// A phone gets the few segments (`phone`). A computer gets the project's own for what is near (`near`; its coarser corals), and
+// for what is far the same shapes with less on them (`far`), so that nothing changes its outline as one swims up to it
 
 export type Kind = 'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta';
+export type Detail = 'phone' | 'near' | 'far';
 
 /** Always the same row of numbers from 0 to 1 */
 export function createRandom(seed: number): () => number {
@@ -160,11 +163,16 @@ class Mesh {
 
 // --- the shapes (world.js) ---
 
-/** A bushy coral, or a flat fan; `depth` times it forks. Each branch is one piece of three sides, as far as the triangles go */
-function meshCoral(fan: boolean, depth: number, stream: number): Mesh {
+/**
+ * A bushy coral, or a flat fan. `near` is the project's own coarser coral: forked three times, three sides, the last branches
+ * in two pieces and every end closed. `far` is the same tree with every branch in one open piece. `phone` forks fewer times
+ * where the coral is bushy
+ */
+function meshCoral(fan: boolean, detail: Detail, stream: number): Mesh {
 	const random = createStream(stream);
 	const rr = (a: number, b: number): number => between(random, a, b);
 	const mesh = new Mesh();
+	const depth = fan || detail !== 'phone' ? 3 : 2;
 	const unit = (v: Point): Point => {
 		const l = Math.hypot(...v) || 1;
 
@@ -179,9 +187,13 @@ function meshCoral(fan: boolean, depth: number, stream: number): Mesh {
 			q = [q[0] + d[0] * length / 3, q[1] + d[1] * length / 3, q[2] + d[2] * length / 3];
 		}
 
-		const end: Point = left ? q : [q[0] + d[0] * r * 1.6, q[1] + d[1] * r * 1.6, q[2] + d[2] * r * 1.6];
+		const tip: Point = [q[0] + d[0] * r * 1.6, q[1] + d[1] * r * 1.6, q[2] + d[2] * r * 1.6];
+		const isClosed = detail === 'near';
+		const path = left ? [p, q] : isClosed ? [p, q, tip] : [p, tip];
+		// how thick at the foot, after the piece and at the tip of the last one
+		const thick = path.length === 3 ? [1, 0.78, 0.36] : [1, left ? 0.6 : 0.36];
 
-		mesh.tube([p, end], k => (k ? r * (left ? 0.6 : 0.36) : r) * 1.25, 3, false, k => clamp(1 - (left + 1 - k) / 5, 0, 1));
+		mesh.tube(path, k => r * thick[k] * 1.25, 3, isClosed, () => clamp(1 - (left + 1) / 5, 0, 1));
 
 		if (!left) {
 			return;
@@ -195,8 +207,10 @@ function meshCoral(fan: boolean, depth: number, stream: number): Mesh {
 			branch(q, next, r * 0.78, length * 0.8, left - 1);
 		}
 	};
+	// stems from the bed: one of a fan, two or three of a coral (always two on a phone)
+	const stems = fan ? 1 : detail === 'phone' ? 2 : 2 + Math.floor(random() * 2);
 
-	for (let i = 0; i < (fan ? 1 : 2); i++) {
+	for (let i = 0; i < stems; i++) {
 		branch(
 			[rr(-0.08, 0.08), 0, rr(-0.08, 0.08)], unit([rr(-0.5, 0.5), 1, fan ? 0 : rr(-0.5, 0.5)]),
 			fan ? 0.06 : 0.08, fan ? 0.5 : 0.45, depth
@@ -207,17 +221,20 @@ function meshCoral(fan: boolean, depth: number, stream: number): Mesh {
 }
 
 /** A bunch of tube sponges, each open at the top with a dark throat */
-function meshTubes(stream: number): Mesh {
+function meshTubes(detail: Detail, stream: number): Mesh {
 	const random = createStream(stream);
 	const rr = (a: number, b: number): number => between(random, a, b);
 	const mesh = new Mesh();
-	const sides = 6;
+	const [count, segments, sides] = detail === 'near' ? [9, 4, 12] : detail === 'far' ? [9, 1, 5] : [5, 1, 6];
 
-	for (let i = 0; i < 5; i++) {
+	for (let i = 0; i < count; i++) {
 		const [a, r0, h, radius, lean] = [random() * TAU, rr(0, 0.28), rr(0.45, 1.1), rr(0.07, 0.12), rr(0.05, 0.3)];
 		const at = (k: number): Point => [Math.cos(a) * (r0 + lean * k * h), h * k, Math.sin(a) * (r0 + lean * k * h)];
 
-		mesh.tube([at(0), at(1)], k => radius * (0.8 + 0.25 * k), sides, false, k => 0.35 + 0.65 * k);
+		mesh.tube(
+			Array.from({length: segments + 1}, (_, k) => at(k / segments)), k => radius * (0.8 + 0.25 * k / segments), sides,
+			false, k => 0.35 + 0.65 * k / segments
+		);
 
 		const end = at(1);
 		const first = mesh.points.length - sides;
@@ -253,15 +270,16 @@ function meshLathe(profile: Point[], segments: number, lump: number, ribs: numbe
 }
 
 /** The barrel sponge; the bottom of its foot is left out, it stands in the sea bed */
+const BarrelFoot: Point = [0, 0, 0.5];
 const Barrel: Point[] = [
 	[0.34, 0, 0.6], [0.5, 0.2, 0.85], [0.6, 0.6, 1], [0.55, 0.95, 1], [0.47, 1.08, 1], [0.38, 1.1, 0.9], [0.3, 1, 0.45],
 	[0.26, 0.6, 0.15], [0, 0.35, 0.05]
 ];
 
 /** A manta: half the span is 1 along x, nose to +Z; aux is the place along the span */
-function meshManta(): Mesh {
+function meshManta(detail: Detail): Mesh {
 	const mesh = new Mesh();
-	const [across, around] = [20, 8];
+	const [across, around, pieces, finSides] = detail === 'phone' ? [20, 8, 4, 4] : [72, 22, 8, 6];
 	const rings: number[][] = [];
 
 	for (let j = 0; j <= across; j++) {
@@ -292,14 +310,15 @@ function meshManta(): Mesh {
 
 	// the tail
 	mesh.tube(
-		Array.from({length: 5}, (_, i): Point => [0, 0, -0.42 - i * 0.38]), k => 0.016 * (1 - k * 2 / 9), 4, true, () => 0
+		Array.from({length: pieces + 1}, (_, i): Point => [0, 0, -0.42 - i * 1.52 / pieces]),
+		k => 0.016 * (1 - k * 8 / pieces / 9), 4, true, () => 0
 	);
 
 	// the two fins beside the mouth
 	for (const side of [-1, 1]) {
 		mesh.tube(
 			[[side * 0.12, -0.02, 0.48], [side * 0.135, -0.05, 0.6], [side * 0.115, -0.09, 0.69], [side * 0.085, -0.125, 0.74]],
-			k => 0.045 * (1 - k / 4.4), 4, true, () => side * 0.1
+			k => 0.045 * (1 - k / 4.4), finSides, true, () => side * 0.1
 		);
 	}
 
@@ -385,13 +404,18 @@ function addSheet(
 	}
 }
 
-const shapes: Record<Kind, (shape: Shape, random: () => number, seed: number) => void> = {
-	coral: (shape, _, seed) => addMesh(shape, meshCoral(false, 2, 200 + seed - 1), 0.8, shaded(0xe0866a), -0.05),
-	fan: (shape, _, seed) => addMesh(shape, meshCoral(true, 3, 201 + seed - 1), 0.6, shaded(0xb2588a), -0.05),
-	tube: (shape, _, seed) => addMesh(
-		shape, meshTubes(210 + seed - 1), 0.6, (_point, aux) => [0xd9b44a, aux < 0.1 ? 0.12 : 0.4 + aux * 0.6], -0.05
+const shapes: Record<Kind, (shape: Shape, random: () => number, seed: number, detail: Detail) => void> = {
+	coral: (shape, _, seed, detail) => addMesh(
+		shape, meshCoral(false, detail, 200 + seed - 1), detail === 'phone' ? 0.8 : 0.62, shaded(0xe0866a), -0.05
 	),
-	barrel: shape => addMesh(shape, meshLathe(Barrel, 9, 0.3, 3), 0.6, shaded(0x96584a), -0.05),
+	fan: (shape, _, seed, detail) => addMesh(shape, meshCoral(true, detail, 201 + seed - 1), 0.6, shaded(0xb2588a), -0.05),
+	tube: (shape, _, seed, detail) => addMesh(
+		shape, meshTubes(detail, 210 + seed - 1), 0.6, (_point, aux) => [0xd9b44a, aux < 0.1 ? 0.12 : 0.4 + aux * 0.6], -0.05
+	),
+	barrel: (shape, _random, _seed, detail) => addMesh(
+		shape, detail === 'near' ? meshLathe([BarrelFoot, ...Barrel], 18, 0.3, 9) : meshLathe(Barrel, 9, 0.3, 3),
+		0.6, shaded(0x96584a), -0.05
+	),
 	grass: (shape, random) => {
 		for (let i = 0; i < 18; i++) {
 			const [x, z, turn] = [(random() - 0.5) * 0.7, (random() - 0.5) * 0.7, random() * Math.PI];
@@ -420,15 +444,15 @@ const shapes: Record<Kind, (shape: Shape, random: () => number, seed: number) =>
 		shape, meshFish(), 0.3, ([, y], aux) => aux === 0 ? [0xe0b23c, 1] : [0xc9d4d6, y > 0.01 ? 0.45 : 1], 0, true
 	),
 	// dark on top and light below; the fins beside the mouth dark all round
-	manta: shape => addMesh(
-		shape, meshManta(), 1.1, ([x, y, z]) => [y < -0.001 && !(z > 0.45 && Math.abs(x) < 0.2) ? 0xc8cfd0 : 0x2f3a48, 1]
+	manta: (shape, _random, _seed, detail) => addMesh(
+		shape, meshManta(detail), 1.1, ([x, y, z]) => [y < -0.001 && !(z > 0.45 && Math.abs(x) < 0.2) ? 0xc8cfd0 : 0x2f3a48, 1]
 	)
 };
 
-export function buildStandIn(kind: Kind, seed: number = 1): {geometry: any; material: any} {
+export function buildStandIn(kind: Kind, seed: number = 1, detail: Detail = 'phone'): {geometry: any; material: any} {
 	const shape: Shape = {positions: [], colors: [], indices: []};
 
-	shapes[kind](shape, createRandom(seed), seed);
+	shapes[kind](shape, createRandom(seed), seed, detail);
 
 	const geometry = new THREE.BufferGeometry();
 

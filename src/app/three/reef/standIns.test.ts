@@ -24,6 +24,24 @@ describe('the stand-ins of the reef (#1032, #1106)', () => {
 		expect([...geometry.attributes.position.array, ...geometry.attributes.color.array].every(Number.isFinite)).toBe(true);
 	});
 
+	// a computer's: the project's own segments for what is near, the same outline with less on it far away
+	it.each([['coral', 1200, 450], ['fan', 500, 200], ['tube', 1000, 150], ['barrel', 330, 150]] as const)(
+		'%s has a finer shape near and a like one far', (kind, near, far) => {
+			const triangles = (detail: 'near' | 'far'): number => buildStandIn(kind, 1, detail).geometry.index.count / 3;
+			const height = (detail: 'near' | 'far'): number => {
+				const {geometry} = buildStandIn(kind, 1, detail);
+
+				geometry.computeBoundingBox();
+				return geometry.boundingBox.max.y;
+			};
+
+			expect(triangles('near')).toBeLessThanOrEqual(near);
+			expect(triangles('far')).toBeLessThanOrEqual(far);
+			expect(height('near')).toBeLessThan(0.9);
+			expect(Math.abs(height('near') - height('far'))).toBeLessThan(0.08);
+		}
+	);
+
 	it('fish and ray have the nose to +Z and lie along their own sizes', () => {
 		// the tail fin of the fish is taller than its nose, the thin tail of the ray reaches farther than its head
 		const {geometry} = buildStandIn('fish');

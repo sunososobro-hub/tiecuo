@@ -1,6 +1,6 @@
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import FenceBuilder from "~/lib/tile-processing/tile3d/builders/FenceBuilder";
-import Vec2 from "~/lib/math/Vec2";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
+import getMapmoor from "~/lib/mapmoor";
 import GardenWalls, {readGardenWalls} from "~/app/controls/gardenWalls";
 import WallSight, {getRoomBehind, SightReach} from "~/app/controls/wallSight";
 import {BoomOutdoors, getBoom, MaxBoomPitch, StandPitch} from "~/app/controls/thirdPerson";
@@ -10,11 +10,15 @@ const Eye = 1.65;
 const Ground = 150;
 const Tile = {x: 5000, z: 7000};
 
-/** A wall 0.8 m thick across the way at x = 100 to 100.8, along z, as `Tile3DProjectedGeometryBuilder.addExtrudedPath` makes them */
+/** A wall 0.8 m thick across the way at x = 100 to 100.8, along z, as mapmoor's `addExtrudedPath` makes them */
 function createWalls(height: number, texture: number = ProjectedTextures.ConcreteWall): GardenWalls {
-	const positions = [100, 100.8].flatMap(x => FenceBuilder.build({
-		vertices: Array.from({length: 17}, (_, i) => new Vec2(x, 80 + i * 2.4)), minHeight: 0, height, uvWidth: 1, uvHeight: 1
-	}).position);
+	const positions = [100, 100.8].flatMap(x => {
+		const builder = getMapmoor().createGroundBuilder({rings: [{points: [[x, 80], [x, 118.4]]}], materialNumbers: MaterialNumbers});
+
+		builder.addFence({minHeight: 0, height, width: 1, material: 'concrete_wall'});
+
+		return Array.from(builder.getGeometry().positionBuffer);
+	});
 	const walls = readGardenWalls({
 		positionBuffer: new Float32Array(positions), textureIdBuffer: new Uint8Array(positions.length / 3).fill(texture)
 	});

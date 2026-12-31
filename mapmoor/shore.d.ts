@@ -75,6 +75,8 @@ export interface ShoreGround extends FarGround {
 export interface QuayWalls extends FarGround {
 	type: 'hugging';
 	boundingBox: Box;
+	/** The same for a tile in the distance, only where it differs */
+	far?: FarGround;
 }
 
 export interface QuayFitting {
@@ -97,6 +99,12 @@ export interface ShoreMarks {
 	waterCells: number;
 	/** The V of a ditch, where other water has 0 to 1 */
 	ditch: number;
+	/** The V of the water at the bottom of a trench, see `digDitches` */
+	trench: number;
+	/** The V of the concrete of a trench is this, less a quarter of its depth below the land in meters */
+	trenchWall: number;
+	/** Added to that depth in the mouth of a pipe at the end of a trench: to be drawn black */
+	pipe: number;
 }
 
 export declare function getShoreMarks(): ShoreMarks;
@@ -144,6 +152,44 @@ export declare function createDitches(options: {
 	scale: number;
 	materialNumbers: Pick<ShoreMaterialNumbers, 'shore'>;
 }): {getRequestedHeightPositions(): null; getFeatures(): ShoreGround[]};
+/** Of a trench, in meters */
+export interface DitchSizes {
+	/** From the land to the bed */
+	depth: number;
+	/** Of the water on the bed */
+	waterDepth: number;
+	/** How wide the rim on either side is, and how far it stands out of the land */
+	rim: number;
+	lip: number;
+	/** Beside `others` so much land belongs to their bank: the trench ends before it, and what is left is for the flat strip */
+	bank: number;
+}
+
+export interface DugDitches {
+	/** The water at the bottom, below the land: its y is below 0. As a strip of `createDitches`, but with `ShoreMarks.trench` for V */
+	ground: ShoreGround[];
+	/** Walls, bed, rim, and at both ends a wall with the mouth of a pipe. In the distance there is nothing. null where no ditch lies on the tile */
+	concrete: QuayWalls | null;
+	/** Triangles (x, z of each corner) where the land must not be drawn, or it covers the trench. Their edge is hidden by the rim */
+	opening: Float32Array;
+	/** Takes the opening out of the ground that is drawn before a ditch; what is drawn later, as a road that crosses, stays. A new list */
+	cutGround<T extends Omit<ShoreGround, 'boundingBox'> & {boundingBox: Box}>(projected: T[]): T[];
+}
+
+/**
+ * The same ditches with a depth, for near by: a trench with mitred bends, all ditches that meet in one piece. The land keeps its height.
+ * Use it with `createDitches`, whose strip covers the land in the distance, and hide that strip where the land has its opening and under the rim.
+ * Call it within `useEarthworks` where the land of the tile is changed
+ */
+export declare function digDitches(options: {
+	lines: VectorPolyline[];
+	flow?: WaterFlow | null;
+	scale: number;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'shore' | 'concrete'>;
+	sizes?: Partial<DitchSizes>;
+	/** Streams and rivers of the tile that are no ditches */
+	others?: VectorPolyline[];
+}): DugDitches;
 /** What `createDitches` made */
 export declare function isDitchGround(options: {
 	ground: Pick<FarGround, 'uvBuffer' | 'textureIdBuffer'>;

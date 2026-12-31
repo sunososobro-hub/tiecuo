@@ -17,6 +17,18 @@
 - `SeaLevelFlag`、`StripeMark`、`DitchFlag` 在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
 - mapmoor 的外框是一般物件，空的面是 `null`：用 `toBox.ts` 轉，不要當成原點上的一個點。
 
+## 道路和路邊的東西（D1，mapmoor#5）
+程式在 mapmoor `src/tile3d/`、`src/road-graph/`，說明在那邊的 `docs/geometry.md`。要改路面、標線、人行道、路邊擺設的規則改 mapmoor，再照下面換版。
+- 留在 Tin：材質代號對哪張貼圖（`tile3d/materialNumbers.ts`）、哪種東西用哪個模型和看多遠（`features/Tile3DInstance.ts`），以及 `Tile3DFromVectorProvider` 的組裝順序。
+- 鋪地一律經過 mapmoor（`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
+- 面的聯集、外擴（`taiwan/polygons.ts`）也轉呼叫：Clipper 只由 mapmoor 帶一份。
+
+## 建物和各種地面（D3，mapmoor#7）
+程式在 mapmoor `src/tile3d/`，說明在那邊的 `docs/d3.md`。要改屋頂、外牆、騎樓、店面、連棟、工地、果園的規則改 mapmoor，再照下面換版。
+- 留在 Tin（`taiwan/`）：顏色表、貼圖編號、零件屋和招牌的尺寸（`buildingValues.ts`）、零件屋怎麼拼（`houseRecipes.ts`）、招牌內容（`shopSigns.ts`），和算屋頂骨架的套件（`builders/straightSkeleton.ts`，每次做圖磚前交給 mapmoor）。
+- `buildingValues.ts` 的廟脊、騎樓柱子、騎樓天花板三個顏色，`openBuilding.ts` 靠它們認三角形：可以改，但不能跟別的部位同色。
+- 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
+
 ## 看鄰居判定（mapmoor#43）
 小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
 

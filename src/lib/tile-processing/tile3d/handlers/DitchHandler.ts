@@ -1,5 +1,4 @@
 import getMapmoor from "~/lib/mapmoor";
-import {getEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
@@ -23,9 +22,6 @@ export default class DitchHandler implements Handler {
 	public constructor(private readonly ditches: VectorPolyline[], private readonly flow: WaterFlow = null) {
 	}
 
-	public setRoadGraph(): void {
-	}
-
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
 	}
@@ -35,10 +31,8 @@ export default class DitchHandler implements Handler {
 	}
 
 	public getFeatures(): Tile3DFeature[] {
-		const {createDitches, useEarthworks} = getMapmoor();
-		const ground = createDitches({lines: this.ditches, flow: this.flow, scale: this.mercatorScale, materialNumbers: ShoreNumbers});
+		const ground = getMapmoor().createDitches({lines: this.ditches, flow: this.flow, scale: this.mercatorScale, materialNumbers: ShoreNumbers});
 
-		return useEarthworks(getEarthworks(), () => ground.getFeatures())
-			.map((ground): Tile3DProjectedGeometry => ({...ground, boundingBox: toBox(ground.boundingBox)}));
+		return ground.getFeatures().map(toBox);
 	}
 }

@@ -17,7 +17,7 @@ export interface Point {
 export interface InfectionWorld {
 	scale: number;
 	/** Ground one can stand on: loaded, not deep water, not under a roof */
-	allows(x: number, z: number): boolean;
+	allows(x: number, z: number, stands?: number): boolean;
 	/** Out of the walls and not into deep water. `from`: where it stood before this step */
 	push(from: Point, x: number, z: number, radius: number): Point;
 	/** No wall between the two */
@@ -374,7 +374,7 @@ export const scream = (game: Infection, from: Point, scale: number): void => {
 
 /** Can one get there on foot, straight on, without leaving the hunting ground */
 const isOpen = (game: Infection, from: Point, to: Point, world: InfectionWorld): boolean => (
-	world.allows(to.x, to.z) && world.canSee(from, to) &&
+	world.allows(to.x, to.z, from.stands) && world.canSee(from, to) &&
 	(distance(to, game.centre) <= Rules.ground * world.scale || distance(to, game.centre) < distance(from, game.centre))
 );
 
@@ -421,7 +421,7 @@ function wayOut(from: Point, world: InfectionWorld, random: () => number): numbe
 		const to = world.push(from, from.x + Math.sin(heading) * reach, from.z + Math.cos(heading) * reach, Body * scale);
 		const first = world.push(from, from.x + Math.sin(heading) * reach / 16, from.z + Math.cos(heading) * reach / 16, Body * scale);
 		// not along a wall it was only shoved aside by, nor over a sliver of roof one cannot take the first step on to
-		const got = (world.allows(to.x, to.z) && world.allows(first.x, first.z)) || !world.allows(from.x, from.z) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
+		const got = (world.allows(to.x, to.z, from.stands) && world.allows(first.x, first.z, from.stands)) || !world.allows(from.x, from.z, from.stands) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
 
 		if (got > bestGot + 0.05 * scale) {
 			[best, bestGot] = [heading, got];
@@ -521,7 +521,7 @@ function step(one: Point & {heading: number; pace: number}, speed: number, world
 	const to = world.push({x, z, stands: one.stands}, x + Math.sin(one.heading) * reach, z + Math.cos(one.heading) * reach, Body * world.scale);
 
 	// a roof or missing ground stops one like a wall
-	if ((world.allows(to.x, to.z) || !world.allows(x, z)) && !isSqueezed({x, z, stands: one.stands}, to, world)) {
+	if ((world.allows(to.x, to.z, one.stands) || !world.allows(x, z, one.stands)) && !isSqueezed({x, z, stands: one.stands}, to, world)) {
 		const was = one.stands;
 		one.x = to.x;
 		one.z = to.z;
@@ -662,7 +662,7 @@ function stepHuman(
 				human.way = wayOut(human, world, random);
 				human.round = RoundFor;
 				human.pace = Rules.stroll;
-			} else if (human.round === 0 && (!world.allows(ahead.x, ahead.z) || distance(ahead, game.centre) > Rules.ground * world.scale)) {
+			} else if (human.round === 0 && (!world.allows(ahead.x, ahead.z, human.stands) || distance(ahead, game.centre) > Rules.ground * world.scale)) {
 				// at the water or the edge of the ground one turns back
 				human.way = toward(human, game.centre) + (random() - 0.5);
 			}
@@ -1019,7 +1019,7 @@ function cutOff(game: Infection, one: Turned, prey: Human, world: InfectionWorld
 		x: prey.x + (sin * flankAhead + cos * side * flankAhead) * scale, z: prey.z + (cos * flankAhead - sin * side * flankAhead) * scale
 	};
 
-	return world.allows(ahead.x, ahead.z) && world.canSee(one, ahead) && world.canSee(prey, ahead) ?
+	return world.allows(ahead.x, ahead.z, one.stands) && world.canSee(one, ahead) && world.canSee(prey, ahead) ?
 		{...ahead, left: 2, run: true, flank: true} : null;
 }
 
@@ -1223,7 +1223,7 @@ export function updateInfection(
 			const to = world.push(before[i], one.x, one.z, Body * scale);
 			// shoved in under a roof: better on the spot, in the crowd, as with a step (#789)
 			// indoors a shove is a small one, or it carries one through a piece of furniture
-			const isShoved = (world.allows(to.x, to.z) || !world.allows(before[i].x, before[i].z)) &&
+			const isShoved = (world.allows(to.x, to.z, before[i].stands) || !world.allows(before[i].x, before[i].z, before[i].stands)) &&
 				!isSqueezed(before[i], to, world) && (before[i].stands === undefined || distance(before[i], to) < 0.1 * scale);
 			Object.assign(one, isShoved ? to : before[i]);
 			stand(one, world);

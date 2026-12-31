@@ -4,10 +4,11 @@ const Sequencer = require('@jest/test-sequencer').default;
 
 /** Seconds on a runner of GitHub, 2026-12-31, of the files over ten. A wrong or missing number costs time, never a test */
 const Slow = {
-	'interiors/upstairsSlopeMap': 60, 'wallWalk/indoors': 52, 'taiwan/town': 50, 'interiors/walkIn': 50, 'wallWalk/wallWalkLong': 48, 'interiors/walkInSteep': 48,
-	'wallWalk/wallWalk': 42, 'interiors/upstairsSteepMap': 42, 'wallWalk/indoorsHill': 40, 'roadScan/roadScan': 39, 'wallWalk/indoorsCity': 34,
-	'people/householder': 34, 'interiors/upstairsSlope': 33, 'worker/shopsOnRoads': 32, 'interiors/upstairsMap': 28, 'interiors/upstairsSteep': 27,
-	'wallWalk/indoorsCityMore': 26, 'interiors/upstairs': 23, 'coastScan/coastScan': 23, 'wallWalk/windowLanding': 18, 'three/bank': 17, 'controls/openInSteps': 14
+	'interiors/upstairsSlopeMap': 36, 'interiors/upstairsSlopeMapMore': 36, 'interiors/upstairsSteepMap': 51, 'wallWalk/indoors': 51, 'wallWalk/indoorsHill': 48, 'wallWalk/wallWalk': 44,
+	'roadScan/roadScan': 42, 'interiors/walkInSteep': 41, 'interiors/walkInSteepest': 41, 'interiors/upstairsSlope': 41, 'wallWalk/wallWalkLong': 40,
+	'interiors/upstairsMap': 39, 'wallWalk/indoorsCityMore': 38, 'interiors/walkIn': 38, 'interiors/walkInGentle': 38, 'people/householder': 35,
+	'wallWalk/indoorsCity': 35, 'taiwan/town': 33, 'interiors/upstairsSteep': 32, 'coastScan/coastScan': 25, 'interiors/upstairs': 24, 'worker/shopsOnRoads': 23,
+	'three/bank': 18, 'interiors/furnish': 11
 };
 const Others = 4;
 const names = Object.keys(Slow);

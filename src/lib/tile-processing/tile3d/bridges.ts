@@ -311,6 +311,24 @@ export class DeckIndex {
 		}
 	}
 
+	/**
+	 * Is there the roadway of another deck here, less than `near` above or below this height? As `getHeights`, without
+	 * making a list: it is asked for every side of every stretch of every deck
+	 */
+	public isCovered(x: number, z: number, but: BridgeSegment, margin: number, height: number, near: number): boolean {
+		for (const s of this.cells.get(`${Math.floor(x / Cell)} ${Math.floor(z / Cell)}`) ?? []) {
+			const [dx, dz] = [s.bx - s.ax, s.bz - s.az];
+			const t = Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+			const [ox, oz, reach] = [x - s.ax - dx * t, z - s.az - dz * t, s.half - margin];
+
+			if (s !== but && ox * ox + oz * oz <= reach * reach && Math.abs(s.ay + (s.by - s.ay) * t - height) < near) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	/** Heights of the decks above and below this place */
 	public getHeights(x: number, z: number, but: BridgeSegment = null, margin: number = 0): number[] {
 		const heights: number[] = [];
@@ -326,4 +344,47 @@ export class DeckIndex {
 
 		return heights;
 	}
+}
+
+/** Meters of the map: a parapet is looked at in pieces no longer than this */
+const ParapetPiece = 1;
+
+/**
+ * The stretches of one side of a deck (1 or -1) that get a parapet, each as shares of the way from a to b. None where
+ * another deck joins or forks off: what would stand on its roadway is left out, piece by piece
+ */
+export function getParapetSpans(index: DeckIndex, segment: BridgeSegment, side: number, scale: number): [number, number][] {
+	const {ax, ay, az, bx, by, bz, half} = segment;
+	const length = Math.hypot(bx - ax, bz - az);
+	const [sx, sz] = [-(bz - az) / length * half * side, (bx - ax) / length * half * side];
+	const count = Math.max(1, Math.ceil(length / (ParapetPiece * scale)));
+	const isOpen = (i: number): boolean => {
+		const t = (i + 0.5) / count;
+
+		return index.isCovered(ax + (bx - ax) * t + sx, az + (bz - az) * t + sz, segment, 0.3 * scale, ay + (by - ay) * t, 2 * scale);
+	};
+	// nearly every side is all one or the other, and every deck is wider than half a stretch: three looks tell
+	const [first, middle, last] = [isOpen(0), isOpen(count >> 1), isOpen(count - 1)];
+
+	if (first === middle && middle === last) {
+		return first ? [] : [[0, 1]];
+	}
+
+	const spans: [number, number][] = [];
+
+	for (let i = 0; i < count; i++) {
+		if (isOpen(i)) {
+			continue;
+		}
+
+		const previous = spans[spans.length - 1];
+
+		if (previous && previous[1] === i / count) {
+			previous[1] = (i + 1) / count;
+		} else {
+			spans.push([i / count, (i + 1) / count]);
+		}
+	}
+
+	return spans;
 }

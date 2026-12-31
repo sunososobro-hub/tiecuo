@@ -11,5 +11,5 @@ export const StripeMark = 64;
 export default function getQuayWalls(coast: Coast, _size: number, scale: number, roads: [number, number][][] = []): Tile3DHuggingGeometry | null {
 	const walls = getMapmoor().getQuayWalls({coast, roads, scale, materialNumbers: ShoreNumbers});
 
-	return walls && {...walls, boundingBox: toBox(walls.boundingBox)};
+	return walls && toBox(walls);
 }

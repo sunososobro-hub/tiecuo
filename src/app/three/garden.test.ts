@@ -1,138 +1,483 @@
 import {readFileSync} from "fs";
-import {createDive} from "./garden";
-import openGarden from "./gardenDoor";
-import {SnorkelConfig} from "~/lib/scenery/snorkel";
+import {createDive, getShoreTask, getWaterDistance, isTooSmall} from "./garden";
+import createDoor from "./gardenDoor";
+import createGardenRecord from "./gardenRecord";
+import {createNotice, createStatus, describeStatus, getLine, getReason, getWish} from "./gardenStatus";
+import {toMap} from "~/lib/scenery/island";
+import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/systems/ControlsSystem", () => ({}));
+jest.mock("~/app/menu/menuState", () => ({}));
 
+/** `IslandStart` in the island's own meters */
+const toIslandStart = {x: 72.5, z: 108};
 const settle = (): Promise<void> => new Promise(done => setImmediate(done));
 
 describe('into the garden under water (#1118)', () => {
 	it('goes in once for each time the eyes go under', async () => {
-		const enter = jest.fn(async () => true);
+		const enter = jest.fn(async () => undefined);
 		const dive = createDive(enter);
 
-		dive(false);
-		dive(true);
-		dive(true);
+		dive(false, true);
+		dive(true, true);
+		dive(true, true);
 		await settle();
 		// still under when back
-		dive(true);
+		dive(true, true);
 		expect(enter).toHaveBeenCalledTimes(1);
-		dive(false);
-		dive(true);
+		dive(false, true);
+		dive(true, true);
 		await settle();
 		expect(enter).toHaveBeenCalledTimes(2);
 	});
 
-	it.each([
-		['says no', async (): Promise<boolean> => false],
-		['breaks', async (): Promise<boolean> => Promise.reject(new Error('no file'))]
-	])('stays in the water of the reef once the garden %s', async (_, enter) => {
-		const spy = jest.fn(enter);
-		const dive = createDive(spy);
-		const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	it('leaves one in the water of the reef until the garden is ready, and then takes one there in the middle of the dive', async () => {
+		const enter = jest.fn(async () => undefined);
+		const dive = createDive(enter);
 
-		for (let i = 0; i < 3; i++) {
-			dive(true);
-			await settle();
-			dive(false);
-		}
-
-		expect(spy).toHaveBeenCalledTimes(1);
-		quiet.mockRestore();
+		dive(true, false);
+		dive(true, false);
+		expect(enter).not.toHaveBeenCalled();
+		dive(true, true);
+		expect(enter).toHaveBeenCalledTimes(1);
+		await settle();
 	});
 
-	it('has the whole of the author\'s program, his license, and the bridge after it', () => {
-		const page: string = jest.requireActual('../../../abyssal-garden/bridge/page.js')();
+	it('is made ready as soon as one stands near the water, as on the quay of the start, not inland, and let go of far away', () => {
+		const {garden} = SnorkelConfig;
+		const start = toMap(toIslandStart.x, toIslandStart.z);
+		const isDeep = (x: number, z: number): boolean => isSnorkelPlace(x, z);
 
+		// without one step
+		expect(getShoreTask(getWaterDistance(start.x, start.z, garden.far, isDeep), garden)).toBe('prepare');
+		expect([0, garden.near, garden.near + 1, garden.far, garden.far + 1, Infinity].map(at => getShoreTask(at, garden)))
+			.toEqual(['prepare', 'prepare', null, null, 'release', 'release']);
+	});
+
+	it('finds the nearest deep water', () => {
+		const isDeep = (x: number): boolean => x > 30;
+
+		expect(getWaterDistance(40, 0, 120, isDeep)).toBe(0);
+		expect(getWaterDistance(20, 5, 120, isDeep)).toBeCloseTo(11);
+		expect(getWaterDistance(-30, 5, 120, isDeep)).toBeGreaterThan(59);
+		expect(getWaterDistance(-30, 5, 120, isDeep)).toBeLessThan(68);
+		expect(getWaterDistance(-100, 5, 120, isDeep)).toBe(Infinity);
+	});
+});
+
+describe('the page of the garden', () => {
+	const page: string = jest.requireActual('../../../abyssal-garden/bridge/page.js')();
+	const main = readFileSync('abyssal-garden/source/src/main.js', 'utf8');
+
+	it('has the author\'s program, his license and what was changed, and the bridge after it', () => {
 		expect(page).toContain('Copyright (c) 2026 Maksymilian Dendura');
 		expect(page).toContain('Permission is hereby granted');
+		expect(page).toContain('Changed for this game');
 
-		for (const file of ['quality', 'math', 'shaders', 'world', 'main', 'audio']) {
+		// main.js is the only one changed on the way (main.js.patch.js)
+		for (const file of ['quality', 'math', 'shaders', 'world', 'audio']) {
 			expect(page).toContain(readFileSync(`abyssal-garden/source/src/${file}.js`, 'utf8'));
 		}
 
-		expect(page.indexOf('window.closeGarden')).toBeGreaterThan(page.indexOf('function mkSound'));
+		expect(page.indexOf('window.closeGarden')).toBeLessThan(page.indexOf('const canvas = $('));
+		expect(page.indexOf('window.enterGarden')).toBeGreaterThan(page.indexOf('function mkSound'));
 		// comes in deeper than where one goes out again
 		expect(SnorkelConfig.garden.enter).toHaveLength(6);
 		expect(SnorkelConfig.garden.enter[1]).toBeLessThan(-3);
+	});
+
+	it('is a program, and so is its worker', () => {
+		const script = /<script>([^]*)<\/script>/.exec(page)[1];
+		const grow: string = JSON.parse(/^.*const GROW = (".*");$/m.exec(script)[1]);
+
+		expect(() => new Function(script)).not.toThrow();
+		expect(() => new Function(`const LV = 0, THIN = 1; let onmessage;${grow}`)).not.toThrow();
+		expect(grow).not.toMatch(/\/\*(ROCK|NEAR|MESHES)\*\//);
+	});
+
+	it('hides the author\'s title and menu behind the game without waiting for his fading', () => {
+		expect(page).toMatch(/\[data-behind\] #m \{ visibility: hidden !important; opacity: 0 !important; \}/);
+		expect(page.indexOf('setBehind(!!window.frameElement')).toBeLessThan(page.indexOf('const canvas = $('));
+		expect(page.indexOf('setBehind(false)')).toBeGreaterThan(page.indexOf('window.enterGarden'));
+		expect(page.indexOf('setBehind(true)')).toBeGreaterThan(page.indexOf('window.parkGarden'));
+	});
+
+	it('leaves nothing on the thread of the game that takes seconds', () => {
+		const {text} = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js')(main);
+
+		for (const slow of ['makeWorld(', 'buildTerrain(', 'meshShip()', ' device.createRenderPipeline(', 'device.createComputePipeline(', 'const size = NX * NY * NZ']) {
+			expect(main).toContain(slow);
+			expect(text).not.toContain(slow);
+		}
+	});
+
+	it('does side by side what need not wait: the shaders, the big models and the rock', () => {
+		const {text, grower} = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js')(main);
+		const at = (what: string): number => {
+			expect(text).toContain(what);
+			return text.indexOf(what);
+		};
+
+		expect(at('const piped = Promise.all([')).toBeLessThan(at('growModels(LV);'));
+		expect(at('growModels(LV);')).toBeLessThan(at("await say('Sculpting"));
+		// waited for only where the first of them draws
+		expect(at('] = await piped;')).toBeGreaterThan(at('await growWorld('));
+		expect(at('] = await piped;')).toBeLessThan(at('r.setPipeline(pTerrSh)'));
+		expect(at('const bgWater = ')).toBeGreaterThan(at('] = await piped;'));
+		expect(grower.MESHES).not.toMatch(/\b(D|T|Wd)\b/);
+	});
+
+	it('has a quicker length of a vector in the worker, and there only', () => {
+		const quick = 'const hypot = (a, b, c = 0, d = 0) => sqrt(';
+
+		expect(page.split(quick)).toHaveLength(2);
+		expect(page.indexOf(quick)).toBeLessThan(page.indexOf('const canvas = $('));
+
+		// nobody asks for more than four numbers
+		const world = readFileSync('abyssal-garden/source/src/world.js', 'utf8');
+		const math = readFileSync('abyssal-garden/source/src/math.js', 'utf8');
+
+		for (const [, inner] of `${world}${math}`.matchAll(/hypot\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) {
+			expect(inner.split(',').length).toBeLessThanOrEqual(4);
+		}
+	});
+
+	it('does not build from a main.js it does not know', () => {
+		const patch = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js');
+
+		expect(() => patch(main.replace('const Wd = makeWorld(', 'const Wd = growWorld('))).toThrow('main.js has changed');
 	});
 });
 
 describe('the door of the garden', () => {
 	const steps: string[] = [];
-	const listeners: ((e: unknown) => void)[] = [];
+	const listeners = new Set<(e: unknown) => void>();
 	let frame: any = null;
-	const inside = {focus: (): number => steps.push('focus'), closeGarden: (): number => steps.push('close')};
-	const say = (garden: string, source: unknown = inside): void => listeners.forEach(f => f({source, origin: 'here', data: {garden}}));
+	const made: any[] = [];
+	const inside = {
+		focus: (): number => steps.push('focus'), enterGarden: (): number => steps.push('enter'),
+		parkGarden: (): number => steps.push('park'), hurryGarden: (): number => steps.push('hurry'), closeGarden: (): number => steps.push('close')
+	};
+	const say = (garden: string, source: unknown = inside, more: object = {}): void => [...listeners].forEach(f => f({source, origin: 'here', data: {garden, ...more}}));
 	const game = {pause: (is: boolean): number => steps.push(is ? 'pause' : 'go on'), comeUp: (): number => steps.push('up')};
-	const later = (): Promise<void> => new Promise(done => setTimeout(done, 1100));
+	const {garden} = SnorkelConfig;
+	const {seconds} = garden;
+	const Whole = ['pause', 'enter', 'focus', 'park', 'up', 'go on'];
 
 	beforeEach(() => {
-		steps.length = listeners.length = 0;
+		steps.length = 0;
+		listeners.clear();
+		made.length = 0;
+		frame = null;
 		Object.assign(global, {
 			location: {origin: 'here'},
-			window: {setTimeout, addEventListener: (_: string, f: () => void) => listeners.push(f), removeEventListener: (): void => undefined, focus: (): void => undefined},
+			window: {
+				setTimeout, addEventListener: (_: string, f: () => void) => listeners.add(f),
+				removeEventListener: (_: string, f: () => void) => listeners.delete(f), focus: (): void => undefined
+			},
 			document: {
 				body: {append: (): void => undefined},
 				createElement: (tag: string): unknown => {
-					const element = {style: {}, getBoundingClientRect: (): void => undefined, remove: (): number => tag === 'iframe' ? steps.push('gone') : 0,
+					const element = {style: {}, dataset: {}, remove: (): number => tag === 'iframe' ? steps.push('gone') : 0,
 						contentWindow: inside, contentDocument: {getElementById: (): unknown => ({})}};
 
+					made.push(element);
 					frame = tag === 'iframe' ? element : frame;
 					return element;
 				}
 			}
 		});
+		jest.spyOn(console, 'error').mockImplementation(() => undefined);
 	});
-	afterEach(() => ['location', 'window', 'document'].forEach(name => delete (global as any)[name]));
+	afterEach(() => {
+		garden.seconds = seconds;
+		jest.restoreAllMocks();
+		['location', 'window', 'document'].forEach(name => delete (global as any)[name]);
+	});
 
-	it('stands still while one is in, lets go of the garden, and comes up', async () => {
-		const back = openGarden(game);
+	it('goes in and out three times without loading again, and lets go when far away', async () => {
+		const door = createDoor(game);
 
-		await later();
-		expect(steps).toEqual(['pause']);
+		door.prepare();
+		door.prepare();
+		expect(door.isReady).toBe(false);
+		// not ready: nothing happens
+		await door.enter();
 		// not from the garden: not listened to
-		say('surface', {});
+		say('ready', {});
+		expect(door.isReady).toBe(false);
+		expect(steps).toEqual([]);
 		say('ready');
-		// told in the middle of the fade
-		say('surface');
-		expect(await back).toBe(true);
-		expect(steps).toEqual(['pause', 'focus', 'close', 'gone', 'up', 'go on']);
-	});
 
-	it('does not wait for ever, neither at first nor when another level of detail is loaded', async () => {
-		const {garden} = SnorkelConfig;
-		const {seconds} = garden;
+		const first = frame;
 
-		garden.seconds = 0.3;
+		for (let i = 0; i < 3; i++) {
+			expect(door.isReady).toBe(true);
 
-		try {
-			expect(await openGarden(game)).toBe(false);
-			expect(steps).toEqual(['pause', 'close', 'gone', 'go on']);
-			steps.length = listeners.length = 0;
+			const back = door.enter();
 
-			const back = openGarden(game);
-
-			await new Promise(done => setTimeout(done, 600));
-			say('ready');
-			await later();
-			frame.onload();
-			expect(await back).toBe(false);
-			expect(steps).toEqual(['pause', 'focus', 'close', 'gone', 'up', 'go on']);
-		} finally {
-			garden.seconds = seconds;
+			expect(frame.style.opacity).toBe('1');
+			// nobody is thrown out while in
+			door.release();
+			say('surface');
+			await back;
+			expect(frame.style.opacity).toBe('0');
+			expect(steps.splice(0)).toEqual(Whole);
 		}
+
+		expect(frame).toBe(first);
+		door.release();
+		expect(steps).toEqual(['close', 'gone']);
+		expect(door.isReady).toBe(false);
+		expect(listeners.size).toBe(0);
+		// and near again
+		door.prepare();
+		expect(frame).not.toBe(first);
+		say('ready');
+		expect(door.isReady).toBe(true);
+		door.release();
 	});
 
-	it('goes on in the water of the reef when the garden does not start, or the site answers with another page', async () => {
-		const back = openGarden(game);
+	it('takes one in again after another level of detail, and out when that does not come', async () => {
+		const door = createDoor(game);
 
-		await later();
-		frame.contentDocument = {getElementById: (): unknown => null};
+		door.prepare();
+		say('ready');
+
+		const back = door.enter();
+
 		frame.onload();
-		expect(await back).toBe(false);
-		expect(steps).toEqual(['pause', 'close', 'gone', 'go on']);
+		say('ready');
+		expect(steps.splice(0)).toEqual(['pause', 'enter', 'focus', 'enter', 'focus']);
+		garden.seconds = 0.1;
+		frame.onload();
+		await back;
+		expect(steps).toEqual(['up', 'go on', 'close', 'gone']);
+		steps.length = 0;
+		door.prepare();
+		expect(steps).toEqual([]);
+		expect(door.isReady).toBe(false);
+	});
+
+	it.each([
+		['the garden does not start', (): void => say('failed')],
+		['the site answers with another page', (): void => {
+			frame.contentDocument = {getElementById: (): unknown => null};
+			frame.onload();
+		}]
+	])('stays in the water of the reef once and for all when %s', async (_, happens) => {
+		const door = createDoor(game);
+
+		door.prepare();
+		happens();
+		expect(steps).toEqual(['close', 'gone']);
+		door.prepare();
+		say('ready');
+		expect(door.isReady).toBe(false);
+	});
+
+	it('says how far it is, hurries once for the one who waits under water, and why it failed', () => {
+		const door = createDoor(game);
+
+		expect(door.status.state).toBe('none');
+		door.hurry();
+		door.prepare();
+		say('step', inside, {what: 'Growing', share: 0.3});
+		expect(door.status).toMatchObject({state: 'loading', share: 0.3, step: 'Growing', why: ''});
+		door.hurry();
+		door.hurry();
+		expect(steps).toEqual(['hurry']);
+		say('failed', inside, {why: 'lost out of memory'});
+		expect(door.status).toMatchObject({state: 'failed', why: 'lost out of memory'});
+	});
+
+	it('does not wait for ever, but gives a tab nobody looks at its time', async () => {
+		const door = createDoor(game);
+
+		garden.seconds = 0.05;
+		(document as any).hidden = true;
+		door.prepare();
+		await new Promise(done => setTimeout(done, 180));
+		expect(steps).toEqual([]);
+		(document as any).hidden = false;
+		await new Promise(done => setTimeout(done, 120));
+		expect(steps).toEqual(['close', 'gone']);
+	});
+
+	it('gives the game back when the graphics card is gone, or the garden cannot be entered', async () => {
+		const door = createDoor(game);
+
+		door.prepare();
+		say('ready');
+
+		const back = door.enter();
+
+		say('failed');
+		await back;
+		expect(steps).toEqual(['pause', 'enter', 'focus', 'up', 'go on', 'close', 'gone']);
+		expect(door.isReady).toBe(false);
+
+		const other = createDoor(game);
+
+		steps.length = 0;
+		other.prepare();
+		say('ready');
+		frame.contentWindow = {...inside, enterGarden: undefined};
+		await other.enter();
+		expect(steps).toEqual(['pause', 'up', 'go on', 'close', 'gone']);
+	});
+
+	it('has a way back for a finger on a phone, and remembers there what went wrong', async () => {
+		const told: string[] = [];
+		const record = {isBroken: false, hold: (is: boolean): number => told.push(`${is}`), fail: (): number => told.push('fail')};
+		const door = createDoor({...game, record} as any);
+
+		door.prepare();
+		say('ready');
+		expect(told).toEqual(['true']);
+
+		const first = door.enter();
+
+		made.find(e => e.dataset.garden === 'back').onclick();
+		await first;
+		expect(steps).toEqual(Whole);
+		expect(door.isReady).toBe(true);
+		expect(told).toEqual(['true']);
+		door.release();
+		expect(told.splice(0)).toEqual(['true', 'false']);
+		steps.length = 0;
+		door.prepare();
+		say('ready');
+
+		const second = door.enter();
+
+		// too slow, or the graphics card is gone
+		say('failed');
+		await second;
+		expect(told).toEqual(['true', 'fail', 'false']);
+		door.prepare();
+		expect(door.isReady).toBe(false);
+	});
+
+	it('has no such button on a computer', async () => {
+		const door = createDoor(game);
+
+		door.prepare();
+		say('ready');
+
+		const back = door.enter();
+
+		expect(made.some(e => e.dataset.garden)).toBe(false);
+		say('surface');
+		await back;
+	});
+});
+
+describe('what a phone remembers of the garden', () => {
+	const keep = (): Pick<Storage, 'getItem' | 'setItem'> => {
+		let kept: string = null;
+
+		return {getItem: () => kept, setItem: (_, value): void => {
+			kept = value;
+		}};
+	};
+	const Day = 24 * 3600e3;
+
+	it('does not go in again after the page was closed from outside, for a month', () => {
+		const storage = keep();
+		const first = createGardenRecord(storage, () => 0);
+
+		expect(first.isBroken).toBe(false);
+		first.hold(true);
+		// the page is gone without a word
+		expect(createGardenRecord(storage, () => Day).isBroken).toBe(true);
+		expect(createGardenRecord(storage, () => 20 * Day).isBroken).toBe(true);
+		expect(createGardenRecord(storage, () => 40 * Day).isBroken).toBe(false);
+	});
+
+	it('goes in again after an ordinary end, and not after a failure', () => {
+		const storage = keep();
+		const first = createGardenRecord(storage, () => 0);
+
+		first.hold(true);
+		first.hold(false);
+
+		const second = createGardenRecord(storage, () => 1);
+
+		expect(second.isBroken).toBe(false);
+		second.hold(true);
+		second.fail('slow');
+		second.hold(false);
+
+		const third = createGardenRecord(storage, () => 2);
+
+		expect(third.isBroken).toBe(true);
+		expect(third.why).toBe('slow');
+		// asked for in the address
+		third.forget();
+		expect(createGardenRecord(storage, () => 3).isBroken).toBe(false);
+	});
+
+	it('works without storage, and leaves out phones that say they are small', () => {
+		const record = createGardenRecord(null);
+
+		record.hold(true);
+		expect(record.isBroken).toBe(false);
+		expect([2, 3, 4, 8, undefined].map(isTooSmall)).toEqual([true, true, false, false, false]);
+	});
+});
+
+describe('what is told of the garden', () => {
+	it('says under water that it is on its way, or why it does not come, and never puts the reef there without a word', () => {
+		expect(getLine({...createStatus('loading'), share: 0.42})).toContain('42%');
+		expect(getLine(createStatus('none'))).toContain('0%');
+		expect(getLine({...createStatus('loading'), share: 1})).toContain('99%');
+		expect(getLine(createStatus('ready'))).toBeNull();
+		expect(getLine(createStatus('in'))).toBeNull();
+		expect(getLine(createStatus('failed', 'off'))).toBeNull();
+
+		const reasons = ['webgl', 'small', 'broken closed', 'late', 'slow', 'lost why ever', 'page', 'TypeError: x'].map(why => getLine(createStatus('failed', why)));
+
+		expect(new Set(reasons).size).toBe(reasons.length);
+		reasons.forEach(line => expect(line).toContain('簡化版'));
+		expect(getReason('broken slow')).toContain('上次');
+	});
+
+	it('is shown only under water, the reason for a while each time', () => {
+		const shown: {textContent: string}[] = [];
+
+		Object.assign(global, {document: {
+			body: {append: (e: {textContent: string}): number => shown.push(e)},
+			createElement: (): unknown => {
+				const element = {style: {}, dataset: {}, textContent: '', remove: (): unknown => shown.splice(shown.indexOf(element), 1)};
+				return element;
+			}
+		}});
+
+		const notice = createNotice();
+		const failed = createStatus('failed', 'late');
+
+		notice.update(false, failed, 1);
+		expect(shown).toHaveLength(0);
+		notice.update(true, createStatus('loading'), 1);
+		expect(shown).toHaveLength(1);
+		notice.update(true, createStatus('in'), 1);
+		expect(shown).toHaveLength(0);
+		notice.update(true, failed, 1);
+		expect(shown[0].textContent).toContain('太久');
+		notice.update(true, failed, 30);
+		expect(shown).toHaveLength(0);
+		notice.update(false, failed, 1);
+		notice.update(true, failed, 1);
+		expect(shown).toHaveLength(1);
+		delete (global as any).document;
+	});
+
+	it('says all of it for ?garden=1', () => {
+		expect(['', '?garden=0', '?garden=1', '?mode=relax&garden=retry'].map(getWish)).toEqual([null, null, 'show', 'retry']);
+
+		const text = describeStatus({...createStatus('failed', 'lost memory'), took: 3.21}, {離水: '12 公尺', 記憶體: undefined});
+
+		expect(text.split('\n')).toEqual(['水下世界：失敗', '原因：顯示卡中斷了（lost memory）', '準備花了 3.2 秒', '離水：12 公尺']);
 	});
 });

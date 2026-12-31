@@ -1,14 +1,17 @@
 import {describe, expect, it} from "@jest/globals";
 import openBuilding, {isOnFloor} from "./openBuilding";
-import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
+import getMapmoor from "~/lib/mapmoor";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
+import {BuildingNumbers, Colors, HouseSize, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
-import {ArcadeDepth} from "~/lib/tile-processing/tile3d/taiwan/arcade";
+
+/** Of the houses the map draws, as mapmoor builds them */
+const ArcadeDepth = 2.5;
 
 /** A townhouse of 9 x 12 m, its front at z = 100 on a road, on flat ground, as the map builds it */
 function build(): {buffers: any; size: number; signs: number} {
-	const nodes = [[109, 100], [100, 100], [100, 88], [109, 88], [109, 100]]
-		.map(([x, y]) => ({type: 'node' as const, osmReference: null as any, descriptor: null as any, x, y, rotation: 0}));
-	const handler = new VectorAreaHandler({
+	const toNodes = (points: number[][]): any[] => points.map(([x, y]) => ({type: 'node' as const, osmReference: null as any, descriptor: null as any, x, y, rotation: 0}));
+	const house: any = {
 		type: 'area',
 		osmReference: {type: 0, id: 7},
 		descriptor: {
@@ -16,14 +19,19 @@ function build(): {buffers: any; size: number; signs: number} {
 			buildingRoofHeight: 0, buildingRoofType: 'flat', buildingFacadeMaterial: 'plaster', buildingFacadeColor: 0xffffff,
 			buildingRoofMaterial: 'concrete', buildingRoofColor: 0x808080, buildingWindows: true
 		},
-		rings: [{type: VectorAreaRingType.Outer, nodes}]
+		rings: [{type: VectorAreaRingType.Outer, nodes: toNodes([[109, 100], [100, 100], [100, 88], [109, 88], [109, 100]])}]
+	};
+	const road: any = {
+		type: 'polyline', osmReference: {type: 1, id: 1}, nodes: toNodes([[80, 106], [130, 106]]),
+		descriptor: {type: 'path', pathType: 'roadway', roadClass: 'residential', width: 6}
+	};
+	const area = getMapmoor().createAreas({
+		map: {areas: [house], polylines: [road]}, scale: 1, ground: {materialNumbers: MaterialNumbers},
+		buildings: {materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape}
 	});
-	const road: [number, number][] = [[80, 106], [130, 106]];
-	handler.setMercatorScale(1);
-	handler.addShopFront([road], [{points: road, halfWidth: 3}]);
-	const request = handler.getRequestedHeightPositions();
+	const request = area.getRequestedHeightPositions();
 	request.callback(new Float64Array(request.positions.length / 2));
-	const features = handler.getFeatures() as any[];
+	const features = area.getFeatures() as any[];
 	const buffers = features.find(f => f.type === 'extruded');
 	const size = buffers.positionBuffer.length / 3;
 

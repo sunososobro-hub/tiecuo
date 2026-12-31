@@ -1,6 +1,6 @@
 {
-  "version": "0.7.0",
-  "build": "fd490fd5b0e318be",
+  "version": "0.8.0",
+  "build": "28dc4266a1d14a79",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -43,6 +43,7 @@
     "decodeTerrarium",
     "decodeVectorTile",
     "decodeVectorTileLayers",
+    "digDitches",
     "extendSeaToWalls",
     "getAreaQualifiers",
     "getBarrierTypes",
@@ -94,14 +95,14 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 508484,
-      "gzip": 169295,
-      "sha256": "e51361e44467e75da8f7ef27657ab0603dba8e152bf94986ff9282a59f9c2428"
+      "bytes": 517266,
+      "gzip": 172356,
+      "sha256": "ec3e175ece34257bb689793709441f2691fdebca306a188fc83c12e14190a0c2"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "83ccd774147320a53452c454c871bc243c0cbcfd82f3be5e8f92c408d70fe698"
+      "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
       "bytes": 8150,
@@ -129,9 +130,9 @@
       "sha256": "c90fa60e5cbe7e191c3e60b5d613c7607f3adf1227ba0df79a2cc1859b1382c6"
     },
     "shore.d.ts": {
-      "bytes": 12033,
-      "gzip": 3995,
-      "sha256": "c2d523c744269e41048cc493e8dea7115e47d221aae29e2479c12f9987e92534"
+      "bytes": 14290,
+      "gzip": 4662,
+      "sha256": "0bb6b7f246daa15b0ffb21fbbb7bdb5f2a2b2d406583cf348cd686c2b3628abc"
     },
     "mapmoor.d.ts": {
       "bytes": 600,

@@ -75,7 +75,7 @@
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`
 - **電腦版的水下**（#1118）：電腦加 WebGPU 時，眼睛一入水就換到 `abyssal-garden/` 的水下世界（同網域 iframe，遊戲暫停），浮到水面回原地；手機、WebGL2、載入失敗用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
 - **水下畫面和生物**（`three/reef/`，風景模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
-- **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品
+- **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜）：現在是佔位模型 `greenTurtle`（meshmoor#466，CC0；手機用 `_far`），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。電腦版下水進的是 #1118 的水下世界時看不到它（手機、WebGL2、退回時才看得到）
 
 ## 房子
 

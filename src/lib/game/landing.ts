@@ -6,8 +6,7 @@ import PBFGeometryParser, {PBFPolygon} from "~/lib/tile-processing/vector/provid
 
 // Where somebody who typed coordinates comes down (#542): in Taiwan or around Mount Fuji (#668), on dry land, or not at all
 
-const Pbf = require('pbf');
-const proto = require('../tile-processing/vector/providers/pbf/vector_tile.js').Tile;
+import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 const Zoom = 16;
 const PolygonType = 3;
 
@@ -54,7 +53,7 @@ async function readWater(x: number, y: number): Promise<PBFPolygon[] | null> {
 		return null;
 	}
 
-	return proto.read(new Pbf(data)).layers.flatMap(({name, keys, values, features, extent}: any) => {
+	return readLayers(data).layers.flatMap(({name, keys, values, features, extent}: any) => {
 		const key = keys.indexOf('type');
 		const isWater = (tags: number[]): boolean => name === 'water' ||
 			tags.some((tag, i) => i % 2 === 0 && tag === key && values[tags[i + 1]].string_value === 'water');

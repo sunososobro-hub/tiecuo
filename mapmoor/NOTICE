@@ -28,3 +28,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+src/vector/ (map tile reading and OSM tag parsing, including vector/math/ and vector/colors.json) comes from
+tin-apocalypse at e055b13a and derives from streets.gl under the MIT license above.
+
+dist/mapmoor.js bundles these packages:
+- pmtiles, Copyright (c) Protomaps LLC, BSD-3-Clause
+- pbf, Copyright (c) Mapbox, BSD-3-Clause
+- ieee754, Copyright (c) Feross Aboukhadijeh, BSD-3-Clause (used by pbf)
+- fflate, Copyright (c) Arjun Barrett, MIT (used by pmtiles)
+- polybooljs, Copyright (c) Sean Connelly, MIT

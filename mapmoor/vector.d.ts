@@ -1,0 +1,146 @@
+// Types of the vector tile functions. Features are data: enum values are numbers that never change meaning.
+
+export interface Point {x: number; y: number}
+export type OMBBResult = [Point, Point, Point, Point];
+export type SeaBarrierKind = 'breakwater' | 'groyne' | 'seawall';
+type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' | 'linden' | 'oak';
+
+export interface VectorNodeDescriptor {
+	type?: 'tree' | 'rock' | 'hydrant' | 'transmissionTower' | 'utilityPole' | 'artwork' | 'adColumn' | 'windTurbine' |
+	'bench' | 'picnicTable' | 'busStop' | 'memorial' | 'statue' | 'sculpture' | 'trafficSignals';
+	treeType?: TreeType;
+	direction?: number;
+	height?: number;
+	minHeight?: number;
+}
+
+export interface VectorPolylineDescriptor {
+	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway' | 'seaBarrier';
+	barrierKind?: SeaBarrierKind;
+	material?: string;
+	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
+	wallType?: 'stone' | 'concrete' | 'hedge';
+	/** OSM highway value of a roadway */
+	roadClass?: string;
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
+	pathMaterial?: 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
+	isRoadwayMarked?: boolean;
+	/** False: lines along the edges only */
+	hasCenterLine?: boolean;
+	fenceMaterial?: 'wood' | 'chainLink' | 'metal' | 'concrete';
+	width?: number;
+	height?: number;
+	minHeight?: number;
+	lanesForward?: number;
+	lanesBackward?: number;
+	side?: 'both' | 'left' | 'right';
+}
+
+export interface VectorAreaDescriptor {
+	label?: string;
+	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
+		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
+		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
+		/** As the map has it, and the ground made from it: `quays.ts` */
+		'harbour' | 'quay' |
+		/** A wall against the sea, kept apart from the ground: `VectorFeatureCollection.seaBarriers` */
+		'seaBarrier';
+	barrierKind?: SeaBarrierKind;
+	material?: string;
+	/** Meters, of a sea barrier */
+	width?: number;
+	/** Water with boats, or land: a port, a breakwater */
+	harbourKind?: 'basin' | 'land';
+	/** Which land of a harbour it is. Tiles cut before #1018 do not say */
+	harbourType?: 'port' | 'quay' | 'breakwater';
+	/** Ground that is not concrete but has the edge of a quay: a breakwater keeps its wall */
+	quayEdge?: boolean;
+	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';
+	/** The surface tag as the map has it, see `groundMaterials.ts` */
+	surface?: string;
+	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
+	treeType?: TreeType;
+	buildingLevels?: number;
+	buildingHeight?: number;
+	buildingMinHeight?: number;
+	buildingRoofHeight?: number;
+	buildingRoofType?: 'flat' | 'hipped' | 'gabled' | 'gambrel' | 'pyramidal' | 'onion' | 'dome' | 'round' |
+		'skillion' | 'mansard' | 'quadrupleSaltbox' | 'saltbox';
+	buildingRoofOrientation?: 'along' | 'across';
+	buildingRoofDirection?: number;
+	buildingRoofAngle?: number;
+	/** The value of the building tag */
+	buildingKind?: string;
+	buildingFacadeMaterial?: 'plaster' | 'brick' | 'wood' | 'glass' | 'cementBlock' | 'tile' | 'pebble' | 'stone';
+	buildingFacadeColor?: number;
+	/** Houses cut from one outline share this seed, so one continuous wall keeps one facade (#339) */
+	buildingFacadeSeed?: number;
+	buildingRoofMaterial?: 'default' | 'tiles' | 'metal' | 'concrete' | 'thatch' | 'eternit' | 'grass' | 'glass' |
+		'tar';
+	buildingRoofColor?: number;
+	buildingWindows?: boolean;
+	buildingFoundation?: boolean;
+	/** `building=roof`: no walls, only the roof on posts */
+	buildingRoofOnly?: boolean;
+	ombb?: OMBBResult;
+	poi?: {x: number; y: number; z: number};
+}
+
+export type VectorDescriptor = VectorNodeDescriptor | VectorAreaDescriptor | VectorPolylineDescriptor;
+
+/** 0 none, 1 node, 2 way, 3 relation */
+export interface OSMReference {type: number; id: number}
+export interface VectorNode {type: 'node'; osmReference: OSMReference; descriptor: VectorNodeDescriptor; x: number; y: number; rotation: number}
+export interface VectorPolyline {type: 'polyline'; osmReference: OSMReference; descriptor: VectorPolylineDescriptor; nodes: VectorNode[]}
+/** Ring type: 0 inner, 1 outer */
+export interface VectorAreaRing {nodes: VectorNode[]; type: number}
+export interface VectorArea {type: 'area'; osmReference: OSMReference; descriptor: VectorAreaDescriptor; rings: VectorAreaRing[]; isBuildingPartInRelation?: boolean}
+export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]}
+export interface TileAddress {x: number; y: number; zoom: number}
+export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
+
+export type FetchVectorTile = (x: number, y: number, zoom: number) => Promise<ArrayBuffer | null>;
+export interface OwnMapInfo {file: string; area: string; timestamp: string}
+export interface VectorTileSourceOptions {
+	/** Base address of the files */
+	endpoint: string;
+	/** Path under endpoint of the JSON that names the current file */
+	index?: string;
+	/** A tile that lives in its own small file: that file's path under endpoint, else null */
+	smallMapFile?: (x: number, y: number, zoom: number) => string | null;
+	/** Name of the browser store that keeps downloaded pieces */
+	cacheName?: string;
+	timeoutMs?: number;
+	retryDelayMs?: number;
+}
+export interface VectorTileSource {
+	fetchVectorTile: FetchVectorTile;
+	getOwnMapInfo(): Promise<OwnMapInfo | null>;
+}
+export type FeatureTags = Record<string, string | number | boolean>;
+export type TilePoint = [number, number];
+
+export declare function createVectorTileSource(options: VectorTileSourceOptions): VectorTileSource;
+export declare function createVectorTileReader(fetchTile: FetchVectorTile): VectorReader & {
+	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;
+};
+export declare function createOverpassReader(url: string): VectorReader;
+export declare function createMapboxReader(endpointTemplate: string): VectorReader;
+/** A pmtiles Source that keeps pieces in the browser */
+export declare function createKeptSource(url: string, cacheName?: string): {
+	getKey(): string;
+	getBytes(offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<{data: ArrayBuffer; etag?: string; cacheControl?: string; expires?: string}>;
+};
+/** The layers as the file has them */
+export declare function readVectorTileLayers(data: ArrayBuffer): any;
+export declare function decodeVectorTile(data: ArrayBuffer, size: number, tagTypes?: Record<string, number>): any;
+export declare function convertCommandsToPolygon(commands: number[], extent: number, size: number): TilePoint[][];
+/** As `decodeVectorTile`, of layers already read with `readVectorTileLayers` */
+export declare function decodeVectorTileLayers(tile: any, tagTypes: Record<string, number>, size: number): any;
+/** The type of every tag the tiles carry, as `decodeVectorTile` takes it */
+export declare const vectorTileTagTypes: Readonly<Record<string, number>>;
+export declare function convertCommandsToPoints(commands: number[], extent: number, size: number): TilePoint[];
+export declare function convertCommandsToLineString(commands: number[], extent: number, size: number): TilePoint[][];
+export declare function getBuildingParams(tags: FeatureTags): VectorAreaDescriptor;
+export declare function getAreaQualifiers(tags: FeatureTags): any[];

@@ -4,10 +4,8 @@ import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
 import WaterMask from "../../objects/WaterMask";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import PBFGeometryParser, {PBFPolygon, PBFRing} from "~/lib/tile-processing/vector/providers/pbf/PBFGeometryParser";
-import {Tile as proto} from "~/lib/tile-processing/vector/providers/pbf/vector_tile";
+import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-
-const Pbf = require('pbf');
 
 export default class WaterTileSource extends TileSource<Float32Array> {
 	private mask: WaterMask = null;
@@ -24,8 +22,7 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 			return polygons;
 		}
 
-		const pbf = new Pbf(data);
-		const obj = proto.read(pbf);
+		const obj = readLayers(data);
 
 		for (const layer of obj.layers) {
 			if (layer.name === 'water') {

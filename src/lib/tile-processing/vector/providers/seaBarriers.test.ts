@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import PBFVectorFeatureProvider from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
+import PBFVectorFeatureProvider, {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 jest.mock('~/lib/tile-processing/vector/providers/fetchVectorTile', () => ({__esModule: true, default: jest.fn()}));
@@ -93,8 +93,6 @@ test('the decoder reads every tag the sea barrier layer carries', () => {
 	const profile = fs.readFileSync('tools/map/profile.py', 'utf8');
 	const start = profile.indexOf('private static void processSeaBarrier');
 	const written = Array.from(profile.slice(start, profile.indexOf('public void processFeature', start)).matchAll(/setAttr\("(\w+)"/g), match => match[1]);
-	const provider = fs.readFileSync('src/lib/tile-processing/vector/providers/PBFVectorFeatureProvider.ts', 'utf8');
-
 	expect(written).toEqual(['type', 'width', 'surface', 'material']);
-	expect(written.filter(key => !new RegExp(`^\\t${key}: TagTypes\\.`, 'm').test(provider))).toEqual([]);
+	expect(written.filter(key => PBFTagTypesMap[key] === undefined)).toEqual([]);
 });

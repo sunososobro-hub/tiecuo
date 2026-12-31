@@ -6,7 +6,7 @@ import * as OMBB from "~/lib/math/OMBB";
 import polylabel from "polylabel";
 import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
-import {SkeletonBuilder, Skeleton} from 'straight-skeleton';
+import {buildSkeleton, Skeleton} from "~/lib/tile-processing/tile3d/builders/straightSkeleton";
 
 interface EarcutInput {
 	vertices: number[];
@@ -150,7 +150,7 @@ export default class Tile3DMultipolygon {
 			let skeleton: Skeleton = null;
 
 			try {
-				skeleton = SkeletonBuilder.buildFromPolygon(inputRings);
+				skeleton = buildSkeleton(inputRings);
 			} catch (e) {
 				console.error('Failed to build straight skeleton\n', e);
 			}

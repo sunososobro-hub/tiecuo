@@ -20,20 +20,19 @@
 
 ## npm 套件（`dependencies` 含間接）
 
-授權讀自各套件的 package.json；裡面包了別人編好的程式的另外查。有一個含 GPL：`straight-skeleton`，見下。
+授權讀自各套件的 package.json；裡面包了別人編好的程式的（wasm 之類），還要查內容物，不能只看外層。沒有查到含 GPL 的套件，打包結果裡也沒有 wasm。
 
 | 授權 | 套件 |
 |---|---|
-| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs 等 |
+| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs、@proc-geo/core（算屋頂骨架，#1115）、loglevel（它用到的）等 |
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
 | Boost 1.0 | clipper-lib（算路面形狀，#197） |
-| 外層 MIT，內含 **GPL-3.0-or-later** | straight-skeleton（算屋頂骨架）；要換掉（#1115） |
 
-### straight-skeleton（#1115，2026-12-31 查）
+### 屋頂骨架：straight-skeleton 換成 @proc-geo/core（#1115，2026-12-31）
 
-外層的 TypeScript 是 MIT，但套件裡的 wasm 是 CGAL 編成的，CGAL 這部分是 **GPL-3.0-or-later**（或另買商業授權）。
+**換掉的原因**：`straight-skeleton` 外層的 TypeScript 是 MIT，但套件裡的 wasm 是 CGAL 編成的，CGAL 這部分是 **GPL-3.0-or-later**（或另買商業授權）。
 
 - 套件自己說包的是 CGAL 的 straight skeleton：<https://cdn.jsdelivr.net/npm/straight-skeleton@3.0.0/README.md>。
 - 遊戲鎖的 2.0.1 和最新的 3.0.0，wasm 完全相同（SHA-256 `e7d26b89…7467`）。裡面的型別名稱有 `CGAL::Straight_skeleton_2`、`Straight_skeleton_builder_2`、`Trisegment_2`（GPL），以及 `Epick`、`Interval_nt`、`Simple_cartesian`（LGPL），還有 Boost 1.81（Boost 授權）。
@@ -41,7 +40,14 @@
 - CGAL 的說明：用到 GPL 那部分的軟體，散布時自己的原始碼也要照 GPL 給：<https://www.cgal.org/license.html>、<https://doc.cgal.org/6.1/Manual/license.html>。
 - **不清楚**：套件用的是 CGAL 哪一版，wasm 裡沒有寫。CGAL 從 4.0 起都是 GPL／LGPL，所以不影響結論。
 
-定案（12-31）：遊戲維持 MIT，換成授權寬鬆的套件。
+**換成** `@proc-geo/core` 0.3.0（<https://github.com/buchananwill/procedural-geometry-ideas>）：
+
+- MIT，Copyright (c) 2026 Shipborn Software Solutions LTD。純 JavaScript，沒有 wasm，只多帶 `loglevel`（MIT）。
+- 打包好的檔裡找不到 CGAL、GPL 或移植自別人程式的字樣；它的 `NOTICE.md` 只提到一塊取自 mapgen4（Apache-2.0）的示範地形，沒有打包進遊戲。
+- 只有一位維護者、還在 0.x，所以版本鎖死；升級要重跑 mapmoor 的 672 組屋頂（`docs/d3.md`）。
+- 結果轉成屋頂要的樣子在 `src/lib/tile-processing/tile3d/builders/straightSkeleton.ts`。
+
+沒選的：`straight-skeleton` 1.1.0（純 TypeScript，移植自 Apache-2.0 的 C# 版）2424 種輪廓有 13 種算壞；`@matthewjacobson/str8` 也是 CGAL。
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
 

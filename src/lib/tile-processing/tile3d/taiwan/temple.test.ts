@@ -4,9 +4,6 @@ import Tile3DMultipolygon from "~/lib/tile-processing/tile3d/builders/Tile3DMult
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import Tile3DExtrudedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DExtrudedGeometryBuilder";
 
-// Needs a browser to load, and nothing here uses it
-jest.mock('straight-skeleton', () => ({}));
-
 // x points north, y east
 function front(north: number, east: number): Float32Array {
 	const multipolygon = new Tile3DMultipolygon();

@@ -2,7 +2,6 @@ import createStreetRows, {joinRoads} from "~/lib/tile-processing/tile3d/taiwan/s
 import {HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 jest.mock('~/lib/math/OMBB', () => ({}));
-jest.mock('straight-skeleton', () => ({}));
 
 const [TileX, TileY] = [54882, 28049];
 const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));

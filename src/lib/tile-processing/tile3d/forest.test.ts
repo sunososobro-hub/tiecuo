@@ -3,9 +3,6 @@ import Tile3DMultipolygon from "~/lib/tile-processing/tile3d/builders/Tile3DMult
 import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {getForestTextureIdFromType, getTreeTextureIdFromType} from "~/lib/tile-processing/tile3d/utils";
 
-// Roofs only, and it wants a browser
-jest.mock('straight-skeleton', () => ({}));
-
 describe('Forests', () => {
 	it('should have no banyan, which trees mapped one by one may still be', () => {
 		expect(getForestTextureIdFromType('genericBroadleaved')).toEqual([0, 0, 2, 2]);

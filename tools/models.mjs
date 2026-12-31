@@ -7,7 +7,7 @@ const models = {
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
 	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',
-	rice: 'nature/rice_patch_mid', riceFar: 'nature/rice_patch_far', acacia: 'nature/acacia_mid', acaciaFar: 'nature/acacia_far', riverRocks: 'nature/river_rocks_mid', riverRocksFar: 'nature/river_rocks_far', giantTaro: 'nature/giant_taro_mid', giantTaroFar: 'nature/giant_taro_far',
+	rice: 'nature/rice_patch_mid', riceFar: 'nature/rice_patch_far', acacia: 'nature/acacia_mid', acaciaFar: 'nature/acacia_far', riverRocks: 'nature/river_rocks_mid', riverRocksFar: 'nature/river_rocks_far', tetrapod: 'nature/tetrapod', seaRock: 'nature/sea_rock_mid', seaRockFar: 'nature/sea_rock_far', giantTaro: 'nature/giant_taro_mid', giantTaroFar: 'nature/giant_taro_far',
 	scooter: 'vehicles/scooter', helmet: 'handheld/helmet',
 	stoolRed: 'outdoor/stool_red', tableWood: 'outdoor/table_wood',
 	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',

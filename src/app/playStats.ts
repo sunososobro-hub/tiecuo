@@ -32,7 +32,7 @@ export const Buttons = [
 	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
 	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',
 	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
-	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q', 'act-Space',
+	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q', 'act-Space', 'act-Rise', 'act-Dive',
 	'phone-view', 'phone-more', 'phone-gas', 'phone-brake',
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
 	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',

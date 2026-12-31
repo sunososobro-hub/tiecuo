@@ -8,7 +8,7 @@ export interface SwimState {
 	tired: boolean;
 }
 
-export function createSwim(options?: Record<string, number>): {
-	step(input: {depth?: number; pitch?: number; dive?: boolean}, seconds?: number): SwimState;
+export function createSwim(options?: Record<string, number | boolean>): {
+	step(input: {depth?: number; pitch?: number; dive?: boolean; up?: boolean; forward?: number}, seconds?: number): SwimState;
 	reset(): void;
 };

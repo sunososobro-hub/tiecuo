@@ -106,7 +106,8 @@ export interface Swimmer {
 	/** A step between two places: where it ends, or null where walking has its usual say */
 	step(from: {x: number; z: number}, x: number, z: number): {x: number; z: number} | null;
 	/** Once a frame: the eyes above the surface, or null on dry land */
-	update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean): number | null;
+	update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean,
+		yaw: number, keys: ReadonlySet<string>): number | null;
 }
 
 /** A vehicle being driven */
@@ -1457,7 +1458,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** In the water the eyes go by its surface. False on dry land */
 	private swim(x: number, z: number, height: number, isOnFloor: boolean, deltaTime: number): boolean {
 		const eye = this.walkState === 'walking' ?
-			this.swimmer?.update(x, z, this.pitch, deltaTime, isOnFloor) ?? null :
+			this.swimmer?.update(x, z, this.pitch, deltaTime, isOnFloor, this.yaw, this.pressedKeys) ?? null :
 			null;
 
 		if (eye === null) {

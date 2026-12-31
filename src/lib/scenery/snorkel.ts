@@ -5,7 +5,7 @@ import {toIsland} from "~/lib/scenery/island";
 // in `scenery.snorkel` of src/resources/config.json; the reef line is in the island's own meters
 
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
-	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number>;
+	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number | boolean>;
 	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts */
 	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta', string>;
 };};}).scenery.snorkel;

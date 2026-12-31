@@ -108,7 +108,7 @@ class App {
 		this.systemManager.addSystems(UISystem);
 
 		if (isPaced) {
-			this.systemManager.getSystem(SettingsSystem).settings.onChange('smooth', ({statusValue}) => smooth.want(statusValue === 'on'), true);
+			this.systemManager.getSystem(SettingsSystem).settings.onChange('smooth', ({statusValue}) => smooth.want(statusValue === 'auto'), true);
 		}
 
 		ResourceLoader.addFromJSON(resourcesList as ResourceJSON);
@@ -217,7 +217,7 @@ class App {
 		});
 	}
 
-	/** 「流暢 60」 (#1006): back to thirty when the phone has not kept up for a while. Only the game itself counts, with its map there */
+	/** Sixty frames (#1006, #1026): back to thirty when the phone has not kept up for a while. Only the game itself counts, with its map there */
 	private watchSmooth(): void {
 		if (!smooth.isOn) {
 			return;

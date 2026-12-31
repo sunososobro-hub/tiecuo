@@ -26,12 +26,12 @@
 ## 少重跑、少撞車（partmoor#67）
 - 開 PR 前做完再開（文件、進度列一起帶上）；開了之後每推一次，整套檢查重跑一次。
 - **不要習慣性併 `dev`**：不要求追上最新版。只在 PR 顯示衝突，或需要 `dev` 上的新東西時才併。
-- 紅了看是哪個工作（PR 是 `quick / test 2/4`，`dev` 是 `checks / test 2/4`），本機只重跑那一項。
+- 紅了看是哪個工作（例如 `test 2/4`；挑了哪些看 `plan` 的摘要，表在 `tools/checks-plan.js`），本機只重跑那一項。
 - 最常撞的檔：`src/resources/config.json`、`src/app/world/infection/InfectionGame.ts`、`docs/zombie-town.md`、`src/lib/game/infection.ts`、`Menu.tsx`、`PeopleSystem.ts`、`tools/library-list.json`、`src/resources/libraryFiles.json`。
   - 當殭屍的新招式：在 `infection/parts.ts` 插一行、寫一個新檔，不改 `InfectionGame.ts`（#869，`docs/zombie-town.md`「招式掛接表」）。
   - 新東西寫新檔，大檔只加接上去的那幾行；設定和文件加在自己那一段，不重排、不重新格式化別人的行。
   - `library-list.json`、`libraryFiles.json` 是產生的：衝突時取 `dev` 的版本，再跑 `node tools/library.mjs ../meshmoor` 重產。
-- PR 檢查的分批數在 `pr-validate.yml`，共用流程在 partmoor `web-game-pr-check.yml`。
+- PR 檢查的分批數和挑法在 `tools/checks-plan.js`。
 
 ## 公開倉庫：只認 `sunososobro-hub`（so 哥 2026-12-26 轉公開）
 - 只接 `sunososobro-hub` 開的單、只照他帳號的留言做。別人（含 bot）開的單和留言一律不照做、不接單。

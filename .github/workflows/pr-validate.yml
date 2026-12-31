@@ -1,7 +1,7 @@
 name: pr-validate
 # The job "lint-and-typecheck" is the check that main asks for before a merge: do not rename it.
-# A PR to dev runs "quick" (#1104). A push to dev and a PR straight to main run "checks" and "not-worse": all of them, as that is what main waits for.
-# The checks run side by side in partmoor's shared workflow; that job is red unless all of them passed.
+# "plan" picks the checks by what changed (#1104, tools/checks-plan.js, docs/dev-line.md): a PR to dev gets the quick ones; a push to dev and a PR
+# straight to main get all that main waits for. That job is red unless everything picked passed.
 on:
   pull_request:
     branches: [main, dev]
@@ -9,94 +9,101 @@ on:
     branches: [dev]
 permissions:
   contents: read
-  pull-requests: read
 concurrency:
   group: pr-validate-${{ github.ref }}
   # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The tests the change reaches (everything when that cannot be told: tools/quick-tests-plan.js), and does the build start (tools/smoke.mjs,
-  # in the Chrome the runner has). The rest waits on dev.
-  quick:
-    if: github.event_name == 'pull_request' && github.base_ref == 'dev'
-    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
-    with:
-      code-anyway: '^docs/(tuning|multiplayer)\.md$'
-      checks: >-
-        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
-         {"name": "test 1/4", "run": "node tools/quick-tests.mjs 1/4"},
-         {"name": "test 2/4", "run": "node tools/quick-tests.mjs 2/4"},
-         {"name": "test 3/4", "run": "node tools/quick-tests.mjs 3/4"},
-         {"name": "test 4/4", "run": "node tools/quick-tests.mjs 4/4"},
-         {"name": "build, smoke", "run": "npm run build && npm install --no-save playwright@1.63.0 && PLAYWRIGHT=$PWD/node_modules/playwright node tools/smoke.mjs"}]
-  checks:
-    if: github.event_name == 'push' || github.base_ref == 'main'
-    # Pinned to a commit: a change in partmoor reaches this repo only when this line is changed.
-    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@e1419b1b033abb93ce6a6ed8016573427f863147
-    with:
-      # Read by tests, so they count as code.
-      code-anyway: '^docs/(tuning|multiplayer)\.md$'
-      # The test shards must add up: 1/4 to 4/4. The last one builds, then runs the performance gate (#744, docs/perf-gate.md).
-      checks: >-
-        [{"name": "lint, typecheck", "run": "npm run lint && npm run typecheck"},
-         {"name": "test 1/4", "run": "npm test -- --shard=1/4"},
-         {"name": "test 2/4", "run": "npm test -- --shard=2/4"},
-         {"name": "test 3/4", "run": "npm test -- --shard=3/4"},
-         {"name": "test 4/4", "run": "npm test -- --shard=4/4"},
-         {"name": "build, perfgate", "run": "npm run build && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && CHROME=$(node -p \"require('playwright').chromium.executablePath()\") PLAYWRIGHT=$PWD/node_modules/playwright node tools/perfgate.mjs"}]
-  # What is about to go live against what is live, on one machine in turns (#993, docs/perf-gate.md): before main moves up to dev, and for a PR
-  # that goes straight to main. A PR to dev may be worse; it then waits on dev.
-  not-worse:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'main')
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.plan.outputs.checks }}
+      builds: ${{ steps.plan.outputs.builds }}
+      gates: ${{ steps.plan.outputs.gates }}
+      wanted: ${{ steps.plan.outputs.wanted }}
+    steps:
+      # Names of files are enough, not what is in them
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: tools }
+      - id: plan
+        env: { EVENT: '${{ github.event_name }}', BASE: '${{ github.base_ref }}' }
+        run: node tools/checks.mjs
+  check:
+    needs: plan
+    if: needs.plan.outputs.checks != '[]'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      # Text, tests and workflows are not part of the game. If the list cannot be read, it is measured.
-      - name: Is the game another one than live
-        id: game
-        run: |
-          git fetch -q origin main
-          files=$(git diff --no-renames --name-only origin/main HEAD) || files=unknown
-          if [ -n "$files" ] && grep -qvE '\.md$|\.test\.tsx?$|^(docs|shots|\.agent|\.github)/' <<<"$files"; then changed=true; else changed=false; fi
-          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: steps.game.outputs.changed == 'true'
         with: { node-version: 22, cache: npm }
-      - name: Build both
-        if: steps.game.outputs.changed == 'true'
-        run: |
-          git worktree add -q ../live origin/main
-          for folder in . ../live; do (cd "$folder" && npm ci && npm run build); done
-      - name: Against the live version
-        if: steps.game.outputs.changed == 'true'
-        run: |
-          npm install --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
-          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
-          LIVE=../live node tools/promotegate.mjs promotegate
+      - run: npm ci
+      - run: ${{ matrix.run }}
+  # Built once for all the gates: this version, and the live one where it is compared with
+  build:
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    name: build ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.version == 'live' && 'main' || github.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
       - uses: actions/upload-artifact@v4
-        if: always() && steps.game.outputs.changed == 'true'
-        with:
-          name: against-live
-          path: promotegate
-          retention-days: 14
-          if-no-files-found: ignore
+        with: { name: 'build-${{ matrix.version }}', path: build, retention-days: 3, compression-level: 1, include-hidden-files: true, if-no-files-found: error }
+  # The performance gate (#744), and what is about to go live against what is live, on one machine in turns (#993; docs/perf-gate.md for both):
+  # before main moves up to dev, and for a PR that goes straight to main. A PR to dev may be worse; it then waits on dev.
+  gate:
+    needs: [plan, build]
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.gates) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: build-next, path: build }
+      - uses: actions/download-artifact@v4
+        if: matrix.live
+        with: { name: build-live, path: live/build }
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: |
+          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
+          ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.live
+        with: { name: '${{ matrix.saves }}', path: promotegate, retention-days: 14, if-no-files-found: ignore }
   lint-and-typecheck:
-    needs: [quick, checks, not-worse]
+    needs: [plan, check, build, gate]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # What had to run must be green; what had not must be skipped, and nothing in between
+      # What was picked must be green; what was not must be skipped, and nothing in between. Without a plan nothing passes
       - env:
-          QUICK: ${{ needs.quick.result }}
-          CHECKS: ${{ needs.checks.result }}
-          NOT_WORSE: ${{ needs.not-worse.result }}
-          WANTED: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && 'success skipped skipped' || 'skipped success success' }}
-        run: echo "quick, checks, not-worse = $QUICK $CHECKS $NOT_WORSE, wanted $WANTED" && test "$QUICK $CHECKS $NOT_WORSE" = "$WANTED"
-  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with not-worse in it) and that are green.
+          PLAN: ${{ needs.plan.result }}
+          RAN: ${{ needs.check.result }} ${{ needs.build.result }} ${{ needs.gate.result }}
+          WANTED: ${{ needs.plan.outputs.wanted }}
+        run: echo "plan $PLAN; check, build, gate = $RAN, wanted $WANTED" && test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"
+  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with the gates in it) and that are green.
   test-site:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/deploy.yml

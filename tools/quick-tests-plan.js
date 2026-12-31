@@ -1,7 +1,7 @@
 // Which tests a pull request to dev has to run (#1104, docs/dev-line.md). Pure: what changed in, what to run out. Everything runs again on dev
 // before main moves, so what is missed here is found there.
-/** Read by nobody but people. The two that a test reads are not among them */
-const isText = file => /\.md$|^(docs|shots|\.agent)\//.test(file) && !['docs/tuning.md', 'docs/multiplayer.md'].includes(file);
+const {needsOf} = require('./checks-plan.js');
+
 /** Jest follows imports, so it knows which tests such a file reaches */
 const isCode = file => /^src\/.*\.tsx?$/.test(file) && !/\.d\.ts$/.test(file);
 /** These read the code as text, which no import shows: they run with any change of the code */
@@ -16,7 +16,7 @@ const ReadsCode = [
  */
 function planTests(changes) {
 	if (!changes?.length) return 'all';
-	const rest = changes.filter(([, file]) => !isText(file));
+	const rest = changes.filter(([, file]) => needsOf(file).length);
 	// JSON, tools, partmoor, settings, a file that is gone, anything unknown
 	if (rest.some(([status, file]) => !isCode(file) || !['A', 'M'].includes(status))) return 'all';
 	return rest.length ? [...new Set([...rest.map(([, file]) => file), ...ReadsCode])] : [];

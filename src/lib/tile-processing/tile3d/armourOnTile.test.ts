@@ -1,8 +1,10 @@
 import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
-import {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import type {ShoreOnTile} from "../../../../mapmoor/shore";
+import getMapmoor from "~/lib/mapmoor";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 
 // A breakwater of 10 m out into the sea at z > 0 from a basin, on one tile, one unit to a meter (#1069)
+const {getShoreOnTile, moveShore} = getMapmoor();
 type Point = [number, number];
 const outline = (x0: number, z0: number, x1: number, z1: number): ShoreOnTile['ports'][number] =>
 	[{points: <Point[]>[[x0, z0], [x1, z0], [x1, z1], [x0, z1]], isHole: false}];

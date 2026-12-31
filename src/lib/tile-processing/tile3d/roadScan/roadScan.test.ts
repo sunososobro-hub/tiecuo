@@ -13,7 +13,7 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 
 import * as fs from "fs";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import PBFVectorFeatureProvider from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
+import vectorReader from "~/lib/tile-processing/vector/providers/vectorReader";
 import MathUtils from "~/lib/math/MathUtils";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 
@@ -27,7 +27,7 @@ const Places: Record<string, string> = {
 async function getRoadTest(x: number, y: number, drawn: TileRoad[]): Promise<(px: number, pz: number) => number> {
 	const size = MathUtils.getTileSizeInMeters(16);
 	const scale = MathUtils.getMercatorScaleFactorForTile(x, y, 16);
-	const map = await new PBFVectorFeatureProvider().getCollection({x, y, zoom: 16});
+	const map = await vectorReader.getCollection({x, y, zoom: 16});
 	// The roads of the map as they come, and as they are drawn (widened streets)
 	const lines = drawn.concat(map.polylines
 		.filter(p => p.descriptor.pathType === 'roadway')

@@ -1,6 +1,7 @@
-import type Coast from "~/lib/earthworks/coast";
-import type {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
-import {getArea, getPieces, getStrip, grow, intersect, subtract, unite, Area} from "~/lib/tile-processing/tile3d/taiwan/polygons";
+import type {Coast} from "../../../../mapmoor/earthworks";
+import type {PolygonArea as Area, PolygonTools} from "../../../../mapmoor/roads";
+import type {ShoreOnTile} from "../../../../mapmoor/shore";
+import getMapmoor from "~/lib/mapmoor";
 import VectorArea, {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 
@@ -31,7 +32,8 @@ const LeastSea = 0.5;
 /** Square meters */
 const MinSize = 6;
 
-const toRect = (x0: number, z0: number, x1: number, z1: number): Area => getArea([[[x0, z0], [x1, z0], [x1, z1], [x0, z1]]]);
+const toRect = (tools: PolygonTools, x0: number, z0: number, x1: number, z1: number): Area =>
+	tools.getArea([[[x0, z0], [x1, z0], [x1, z1], [x0, z1]]]);
 
 /**
  * @param collection of the tile, after `layQuays`, in tile units. shores: of this tile and those around, moved to where they
@@ -51,9 +53,11 @@ export default function layShoreGravel(
 		return [];
 	}
 
+	const tools = getMapmoor().getPolygonTools();
+	const {getArea, getPieces, getStrip, grow, intersect, subtract, unite} = tools;
 	const side = TileSize / scale;
 	const toPoints = (nodes: {x: number; y: number}[]): Point[] => nodes.map((n): Point => [n.x / scale, n.y / scale]);
-	const tile = toRect(0, 0, side, side);
+	const tile = toRect(tools, 0, 0, side, side);
 	// Cut far enough out that the edge of the cut grows nothing into the tile
 	const edge = width + 1;
 	const toWater = (outline: Outline): Area => unite(outline.flatMap(({points, isHole}) => {
@@ -62,7 +66,7 @@ export default function layShoreGravel(
 		return isHole ? area.map(path => [...path].reverse()) : area;
 	}));
 	const water = intersect(
-		unite(...shores.flatMap(shore => shore.water.map(toWater))), toRect(-edge, -edge, side + edge, side + edge));
+		unite(...shores.flatMap(shore => shore.water.map(toWater))), toRect(tools, -edge, -edge, side + edge, side + edge));
 
 	if (water.length === 0) {
 		return [];
@@ -112,7 +116,7 @@ export default function layShoreGravel(
 			if (isBySea && from === null) {
 				from = j;
 			} else if (!isBySea && from !== null) {
-				squares.push(toRect(i * cell, from * cell, (i + 1) * cell, j * cell));
+				squares.push(toRect(tools, i * cell, from * cell, (i + 1) * cell, j * cell));
 				from = null;
 			}
 		}

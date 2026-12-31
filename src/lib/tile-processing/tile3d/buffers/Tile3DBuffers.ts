@@ -1,4 +1,4 @@
-import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
+import type {EarthworksBuffers} from "../../../../../mapmoor/earthworks";
 import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 

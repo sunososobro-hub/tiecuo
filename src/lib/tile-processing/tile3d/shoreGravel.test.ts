@@ -1,5 +1,5 @@
 import layShoreGravel from "~/lib/tile-processing/tile3d/shoreGravel";
-import {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import type {ShoreOnTile} from "../../../../mapmoor/shore";
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 

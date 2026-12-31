@@ -18,10 +18,10 @@ import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
-import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
 import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
+import getMapmoor from "~/lib/mapmoor";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -1552,7 +1552,7 @@ export default class WalkCollision {
 
 		const {water, position} = this.waterTile ?? {};
 
-		return Boolean(water) && readWaterMap(water, x - position.x, z - position.z);
+		return Boolean(water) && getMapmoor().readWaterMap(water, x - position.x, z - position.z);
 	}
 
 	private readonly asksWet = (x: number, z: number): boolean => this.isWet(x, z);
@@ -1561,7 +1561,7 @@ export default class WalkCollision {
 	public isDeep(x: number, z: number): boolean {
 		// `isWet` finds the tile
 		return this.isWet(x, z) && (
-			readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
+			getMapmoor().readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
 			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat))
 		);
 	}

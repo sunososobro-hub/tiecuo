@@ -12,10 +12,9 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {StripeMark} from "~/lib/tile-processing/tile3d/quayWalls";
+import {SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
-import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear

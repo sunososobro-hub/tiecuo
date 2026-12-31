@@ -1,4 +1,4 @@
-import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/providers/CombinedVectorFeatureProvider";
+import type {VectorReader} from "~/lib/tile-processing/vector/providers/vectorReader";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import getMapmoor from "~/lib/mapmoor";
@@ -17,7 +17,7 @@ const MaxKnown = 100;
  * @param toWorld moves the nodes of a tile as it comes to where the tile being built has them
  */
 export default async function getJudgedLines(
-	map: VectorFeatureCollection, provider: Pick<CombinedVectorFeatureProvider, 'getFeaturesOfTypes'>,
+	map: VectorFeatureCollection, provider: Pick<VectorReader, 'getFeaturesOfTypes'>,
 	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
 ): Promise<VectorPolyline[]> {
 	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines} = getMapmoor();
@@ -53,5 +53,5 @@ export default async function getJudgedLines(
 	return <VectorPolyline[]>typeLines(map, y, around.filter(({surroundings}) => surroundings !== null), {own});
 }
 
-/** A stream that runs in concrete, drawn by `DitchHandler` and not as water with a bank */
+/** A stream that runs in concrete, drawn by `createDitches` and not as water with a bank */
 export const isDitch = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'ditch';

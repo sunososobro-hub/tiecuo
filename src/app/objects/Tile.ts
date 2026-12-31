@@ -1,4 +1,4 @@
-import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
+import type {EarthworksBuffers} from "../../../mapmoor/earthworks";
 import Object3D from "~/lib/core/Object3D";
 import MathUtils from "~/lib/math/MathUtils";
 import Camera from "~/lib/core/Camera";

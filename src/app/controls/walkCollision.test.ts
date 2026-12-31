@@ -1,7 +1,11 @@
 import {describe, expect, it} from "@jest/globals";
 import WalkCollision, {CollisionTile} from "./WalkCollision";
-import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
+import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import type {Vertex} from "~/app/world/interiors/openBuilding";
+import getMapmoor from "~/lib/mapmoor";
+
+const getWaterMap = (projected: any[], isBelowWall?: (x: number, z: number) => boolean): Uint8Array =>
+	getMapmoor().getWaterMap({projected, isBelowWall, materialNumbers: ShoreNumbers});
 
 // One house at (100, 100) facing +z, on flat ground at height 0: front wall of the lot z = 100, back z = 88
 const tile: CollisionTile = {

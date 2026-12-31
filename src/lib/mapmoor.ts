@@ -5,18 +5,15 @@ import type {Loaded, MapmoorName} from "../../mapmoor/loader.js";
 
 /** Every function of it the game calls. A release that lacks one is not used */
 export const MapmoorNeeds = [
-	'classifyGround', 'parseGroundChoices', 'getPathParams', 'getPathParamsFromTags',
-	// reading map tiles and OSM tags (lib/tile-processing/vector)
-	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
-	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
-	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
+	'classifyGround', 'parseGroundChoices', // reading map tiles and OSM tags (lib/tile-processing/vector)
+	'createVectorTileSource', 'createVectorTileReader', 'readVectorTileLayers', 'convertCommandsToPolygon', 'decodeVectorTile', 'getBuildingParams',
 	// what lines are by their neighbours (tile3d/judgedLines.ts)
 	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines',
 	// what is built into the land (lib/earthworks)
-	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights',
 	// the heights of the land (app/terrain)
-	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium',
+	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',

@@ -1,13 +1,10 @@
 import showTerrainNotice from "~/app/terrain/TerrainNotice";
-import getMapmoor, {whenMapmoor} from "~/lib/mapmoor";
+import {whenMapmoor} from "~/lib/mapmoor";
 import type {FetchHeights} from "../../../mapmoor/terrain";
 
 // Terrain Tiles (Mapzen) from the AWS open data bucket: no account or key, sources listed in
 // https://github.com/tilezen/joerd/blob/master/docs/attribution.md (SRTM and ETOPO1 around Taiwan).
 const Endpoint = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
-
-/** Meters from the RGBA pixels of a tile; the sea floor comes as 0 */
-export const decodeTerrarium = (pixels: Uint8ClampedArray): Float32Array => getMapmoor().decodeTerrarium(pixels);
 
 let source: Promise<{fetchHeights: FetchHeights}> = null;
 

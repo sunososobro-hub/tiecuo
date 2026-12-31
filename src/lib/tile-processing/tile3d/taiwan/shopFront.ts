@@ -85,7 +85,7 @@ function getRoadDistance([x, z]: Point, [nx, nz]: Point, roads: Point[][]): numb
  * wall if no wall faces a road
  */
 export default function getShopFront(
-	{ring, ground, roads, scale, floor, storey, wallTop, id}: {
+	{ring, ground, roads, scale, floor, storey, wallTop, id, frontEdge}: {
 		ring: Point[];
 		ground: number[];
 		roads: Point[][];
@@ -96,6 +96,8 @@ export default function getShopFront(
 		storey: number;
 		wallTop: number;
 		id: number;
+		/** Arcades already know which recessed edge faces the street */
+		frontEdge?: number;
 	}
 ): ShutterPanel[] {
 	const edges = ring.map((a, i) => {
@@ -108,7 +110,9 @@ export default function getShopFront(
 	}).filter(e => e.length > 0);
 
 	const facing = edges.filter(e => e.length >= MinEdge && e.road < Infinity).sort((a, b) => a.road - b.road);
-	const front = facing[0] ?? edges.sort((a, b) => b.length - a.length)[0];
+	const front = frontEdge === undefined ?
+		facing[0] ?? edges.sort((a, b) => b.length - a.length)[0] :
+		edges.find(edge => edge.i === frontEdge);
 
 	if (!front) {
 		return [];

@@ -1,4 +1,6 @@
 import getArcade, {ArcadeDepth, ArcadeRoad} from "./arcade";
+import getShopFront from "./shopFront";
+import arcadeShutter from "./arcadeShutter";
 
 // A house of 9 by 12 m, its front at z = 0 facing +z (the order of the corners gives walls that face out)
 const ring: [number, number][] = [[9, 0], [0, 0], [0, -12], [9, -12]];
@@ -22,6 +24,27 @@ describe('arcade', () => {
 		expect(signs.length).toBe(2);
 		expect(signs.every(s => s.z === 0 && s.rotation === 0)).toBe(true);
 		expect(signs[0].sign).not.toBe(signs[1].sign);
+	});
+
+	it('covers the footway and sets the shutter against the recessed street wall', () => {
+		for (let offset = 0; offset < ring.length; offset++) {
+			const outline = ring.slice(offset).concat(ring.slice(0, offset));
+			const arcade = getArcade({...house, ring: outline});
+			expect(new Set(arcade.canopy.map(point => point[1]))).toEqual(new Set([0, -ArcadeDepth]));
+			expect(arcade.pillarGround).toEqual([0, 0, 0]);
+			const shutters = getShopFront({
+				...house, ring: arcade.room, ground: arcade.ground, frontEdge: arcade.frontEdge,
+				roads: [[[-5, -20], [20, -20]]], storey: 3.2, wallTop: arcade.ceiling
+			});
+			expect(shutters.length).toBeGreaterThan(0);
+			for (const shutter of shutters) {
+				expect(shutter.a[1]).toBeCloseTo(-ArcadeDepth + 0.04);
+				const finish = arcadeShutter(shutter, 1);
+				expect(finish.every(piece => piece.position.length === 18 && piece.uv.length === 12)).toBe(true);
+				expect(Math.max(...finish.flatMap(piece => piece.position.filter((_, i) => i % 3 === 2))))
+					.toBeCloseTo(-ArcadeDepth + 0.082);
+			}
+		}
 	});
 
 	it('is left out without a road in front, on one floor, in a shallow house or without headroom', () => {

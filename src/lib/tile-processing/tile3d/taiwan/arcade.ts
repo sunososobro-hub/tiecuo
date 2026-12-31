@@ -42,10 +42,14 @@ export interface ArcadeRoad {
 export interface Arcade {
 	/** The outline of the ground floor, in the order of the outline given, not closed */
 	room: Point[];
+	/** Facing edge of the recessed room and outline of the covered walk */
+	frontEdge: number;
+	canopy: Point[];
 	/** Terrain height at each corner of it */
 	ground: number[];
 	/** Four corners each, ordered like an outline, so the walls face out */
 	pillars: Point[][];
+	pillarGround: number[];
 	/** Where the upper floors start */
 	ceiling: number;
 	signs: {x: number; y: number; z: number; rotation: number; scale: number; sign: number}[];
@@ -139,7 +143,8 @@ export default function getArcade(
 
 	const room: Point[] = [];
 	const roomGround: number[] = [];
-	let crossings = 0;
+	const canopy: Point[] = [];
+	const crossings: number[] = [];
 
 	ring.forEach((p, k) => {
 		const next = (k + 1) % ring.length;
@@ -152,18 +157,23 @@ export default function getArcade(
 			room.push(p);
 			roomGround.push(height);
 		}
+		if (sp <= 0) {
+			canopy.push(p);
+		}
 
 		if (sp >= 0 !== sq >= 0) {
 			const t = sp / (sp - sq);
 
-			crossings++;
-			room.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+			const cut: Point = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+			crossings.push(room.length);
+			room.push(cut);
+			canopy.push(cut);
 			roomGround.push(height + ((ground[next] ?? floor) - height) * t);
 		}
 	});
 
 	// More than two crossings: the line would cut the house into pieces
-	if (crossings !== 2 || room.length < 3 || getArea(room) / (scale * scale) < MinRoomArea ||
+	if (crossings.length !== 2 || room.length < 3 || getArea(room) / (scale * scale) < MinRoomArea ||
 		-ArcadeDepth - Math.min(...room.map(out)) < MinRoomDepth) {
 		return null;
 	}
@@ -175,6 +185,7 @@ export default function getArcade(
 		a[1] + along[1] * s - normal[1] * d * scale
 	];
 	const bays = Math.max(1, Math.round(length / HouseWidth));
+	const pillarGround = Array.from({length: bays + 1}, (_, k) => groundA + (groundB - groundA) * k / bays);
 	const pillars = Array.from({length: bays + 1}, (_, k): Point[] => {
 		// A hair inside at the ends: the house next door has its pillar in the same place
 		const s = Math.max(0.01, Math.min(length - PillarSize - 0.01, k * length / bays - PillarSize / 2));
@@ -201,5 +212,8 @@ export default function getArcade(
 		}
 	}
 
-	return {room, ground: roomGround, pillars, ceiling, signs};
+	const [first, second] = crossings;
+	const frontEdge = second === first + 1 ? first : second;
+
+	return {room, frontEdge, canopy, ground: roomGround, pillars, pillarGround, ceiling, signs};
 }

@@ -1482,7 +1482,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, this.collision.isBed(x, z, floor));
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?

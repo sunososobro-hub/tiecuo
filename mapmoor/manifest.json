@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "build": "75a5340c71b88888",
+  "version": "0.8.0",
+  "build": "b202a1791434fabb",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -9,9 +9,11 @@
     "convertCommandsToLineString",
     "convertCommandsToPoints",
     "convertCommandsToPolygon",
+    "createAreas",
     "createBanks",
     "createBumps",
     "createCoast",
+    "createDitches",
     "createEarthworks",
     "createEarthworksMap",
     "createExtraLand",
@@ -19,6 +21,8 @@
     "createHeightLoader",
     "createHeightProvider",
     "createHeightSource",
+    "createHouses",
+    "createJunctions",
     "createKeptSource",
     "createMapObjects",
     "createMapRoadSpace",
@@ -27,16 +31,23 @@
     "createPowerlines",
     "createRoadSpace",
     "createRoadSurface",
+    "createShoreGround",
     "createStreet",
     "createTerrariumSource",
+    "createTileCoast",
     "createVectorTileReader",
     "createVectorTileSource",
+    "createWaterFlow",
     "cutInCell",
     "decodeHeightTile",
     "decodeTerrarium",
     "decodeVectorTile",
     "decodeVectorTileLayers",
+    "digDitches",
+    "extendSeaToWalls",
     "getAreaQualifiers",
+    "getBarrierTypes",
+    "getBuildingMaterials",
     "getBuildingParams",
     "getCornerWeights",
     "getFirstCell",
@@ -46,21 +57,36 @@
     "getPathParams",
     "getPathParamsFromTags",
     "getPolygonTools",
+    "getQuayFittings",
+    "getQuayWalls",
     "getReach",
     "getRoadStrips",
+    "getShoreMarks",
+    "getShoreOnTile",
     "getSurroundings",
     "getTilesToAsk",
+    "getWaterMap",
     "isCellChanged",
+    "isDitchGround",
     "isInTaiwan",
     "keepOffRoads",
+    "layQuays",
+    "levelSea",
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
     "movePolesOffRoads",
+    "moveShore",
     "neighbourRules",
     "parseGroundChoices",
     "pathRule",
+    "planTown",
     "readVectorTileLayers",
+    "readWallWater",
+    "readWaterMap",
+    "setSkeletonBuilder",
+    "stackArmour",
+    "stampArmour",
     "typeLines",
     "useEarthworks",
     "vectorTileTagTypes",
@@ -69,14 +95,14 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 386547,
-      "gzip": 125971,
-      "sha256": "22917b7512a30598fda6df732e0afe7718c077b6dabdcaa6ebba4480c70da273"
+      "bytes": 517576,
+      "gzip": 172472,
+      "sha256": "7c6e28429fb04d20c3bd40b010f65e3bf4604a15a2d77c58c56f952169d66e51"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "db6c3f1eebac65b963fcd3f759fe38651f5ff2e2e9bab97803c345395b838cca"
+      "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
       "bytes": 8150,
@@ -94,14 +120,24 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 14068,
-      "gzip": 4902,
-      "sha256": "43fd2b4132f270057318cc11816fb5b5d3f89f02f92d53bf9a18a73b4ecc94b9"
+      "bytes": 14135,
+      "gzip": 4921,
+      "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
+    },
+    "buildings.d.ts": {
+      "bytes": 8363,
+      "gzip": 3181,
+      "sha256": "267c533f20f8942016d5393266acecf6c465d0e972149afa0c73c1c85288564b"
+    },
+    "shore.d.ts": {
+      "bytes": 14290,
+      "gzip": 4662,
+      "sha256": "0bb6b7f246daa15b0ffb21fbbb7bdb5f2a2b2d406583cf348cd686c2b3628abc"
     },
     "mapmoor.d.ts": {
-      "bytes": 540,
-      "gzip": 259,
-      "sha256": "98140d66b34f93baccd2f6b7f0d509a23558aa5e5fddfde97e7d4e31a91dbe18"
+      "bytes": 600,
+      "gzip": 269,
+      "sha256": "2525d0f7e319b492b888a1aa844bfd142ef79b380a952e37877da104b4197696"
     },
     "loader.d.ts": {
       "bytes": 3503,

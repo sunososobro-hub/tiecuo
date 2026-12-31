@@ -8,6 +8,7 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {isThreeEngine} from "~/app/three/engineChoice";
+import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
@@ -153,7 +154,11 @@ export default class TileLoadingSystem extends System {
 			isForestDense: isThreeEngine(location.search),
 			hasIsland: isIslandShown(),
 			hasTrain: wantsTrain(location.search),
-			groundChoices: getGroundChoices()
+			groundChoices: getGroundChoices(),
+			// only the new engine draws them
+			...(isTerrainHeightEnabled && isThreeEngine(location.search) ? {
+				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)
+			} : {roadBridges: null, footbridges: null})
 		}).then(result => {
 			onLoad(result);
 		}, error => {

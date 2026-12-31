@@ -1,4 +1,4 @@
-import type {GroundMaterial, GroundMaterialNumbers} from "../../../../mapmoor/roads";
+import type {GroundMaterialNumbers} from "../../../../mapmoor/roads";
 import {ProjectedTextures} from "./textures";
 
 /** Which picture the game has for each material of the ground that mapmoor knows */
@@ -49,7 +49,3 @@ export const MaterialNumbers: GroundMaterialNumbers = {
 	red_paint: ProjectedTextures.RedPaint,
 	shore: ProjectedTextures.Shore
 };
-
-const Names = new Map(Object.entries(MaterialNumbers).map(([name, textureId]) => [textureId, <GroundMaterial>name]));
-
-export const getMaterialName = (textureId: number): GroundMaterial => Names.get(textureId);

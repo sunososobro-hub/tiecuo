@@ -28,6 +28,8 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 const Reach = 1.6;
 /** Only vehicles this near are looked at, or are in the way, metres */
 const Around = 20;
+/** 估：高低差這麼多就不在同一層（橋上、橋下），公尺 */
+const ApartUp = 2.5;
 const BodyRadius = 0.4;
 /** 估：最多記得幾台開過的車 */
 const MaxOwned = 16;
@@ -198,6 +200,9 @@ export default class RideSystem extends System {
 	private *getTraffic(x: number, z: number, scale: number): Generator<Candidate> {
 		const street = this.systemManager.getSystem(StreetSystem);
 		const isBroken = !street.isTraffic;
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const feet = this.current ? this.getHeight(this.current.pose, x, z) : controls.feetHeight;
+		const isUp = controls.collision.getDeckHeight(x, z, feet) !== null;
 
 		for (const lane of street.nearLanes) {
 			for (const vehicle of lane.vehicles) {
@@ -210,7 +215,27 @@ export default class RideSystem extends System {
 				if (Math.hypot(at.x - x, at.z - z) < Around * scale) {
 					const spec = getVehicleSpec(vehicle.type, vehicle.kind);
 
-					yield {pose: at, spec, take: (): Owned => this.takeFromLane(lane, vehicle, at, spec)};
+					if (!isUp && !lane.road.isBridge) {
+						yield {pose: at, spec, take: (): Owned => this.takeFromLane(lane, vehicle, at, spec)};
+						continue;
+					}
+
+					// up on a bridge, and whoever looks is below, or the other way round (#686)
+					const height = street.getRoadHeight(lane, at);
+
+					if (height === null || Math.abs(height - feet) > ApartUp * scale) {
+						continue;
+					}
+
+					yield {
+						pose: at, spec, take: (): Owned => {
+							const owned = this.takeFromLane(lane, vehicle, at, spec);
+
+							controls.collision.putOnDeck(owned.pose, at.x, at.z, height);
+
+							return owned;
+						}
+					};
 				}
 			}
 		}

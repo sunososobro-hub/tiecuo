@@ -25,6 +25,7 @@ import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createTemple from "~/app/three/temple";
 import createBridges from "~/app/three/bridges";
+import createTrenches from "~/app/three/trenches";
 import createSeabed from "~/app/three/seabed";
 import createGarden from "~/app/three/garden";
 import createTrain from "~/app/three/train";
@@ -58,6 +59,8 @@ export interface ThreeContext {
 	world: any;
 	/** Uniforms that change with the frame: time, camera, lit windows */
 	view: ViewUniforms;
+	/** The mesh of the land, to give it an opening (#1156); null where that cannot be done */
+	openableLand: any;
 	/** Mercator meters of the scene's origin */
 	pivot: Vec2;
 	/** How much of the picture is the flat map, 0 to 1 */
@@ -118,6 +121,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['地標', createLandmarks],
 	['廟', createTemple],
 	['橋', createBridges],
+	['水溝', createTrenches],
 	['海底', createSeabed],
 	['水下世界', createGarden],
 	['列車', createTrain],

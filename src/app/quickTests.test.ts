@@ -28,7 +28,7 @@ const namesOf = (files: string[] | null, isQuick: boolean): string[] => {
 	return [...checks, ...gates].map(({name}) => name).concat(builds);
 };
 const Tests = ['lint, typecheck', 'test 1/4', 'test 2/4', 'test 3/4', 'test 4/4'];
-const QuickTests = ['lint, typecheck', 'test 1/6', 'test 2/6', 'test 3/6', 'test 4/6', 'test 5/6', 'test 6/6'];
+const QuickTests = ['lint, typecheck', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `test ${i}/8`)];
 const Perfgate = ['perfgate views', 'perfgate walk', 'perfgate online'];
 const NotWorse = ['not-worse files', 'not-worse game', 'not-worse enter'];
 
@@ -136,7 +136,7 @@ test('every test that names a code file it reads is in the list', () => {
 test('the shards hold every test once, and the slow ones lie apart', () => {
 	const files = tests.map(file => path.resolve(file));
 
-	for (const count of [1, 3, 4, 6]) {
+	for (const count of [1, 3, 4, 8]) {
 		const shards = deal(files, count);
 
 		expect(shards).toHaveLength(count);

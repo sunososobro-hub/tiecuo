@@ -18,7 +18,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
 import {getShopTile, readShopSites, ShopSite} from "~/lib/game/ownPlaces";
-import {getShopModel, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
+import {getShopModel, ShopKindName, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
 import {findShopSpot, Rect, toLocal} from "~/lib/game/shopPlacing";
 import {unpackRoads} from "~/lib/game/traffic";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -54,6 +54,23 @@ const ShowGap = 14;
 
 interface Shop extends PlacedShop {
 	model: string;
+	kind: ShopKindName;
+	/** Its number on the map */
+	id: number;
+}
+
+/** Where a shop has its front, in the world: the middle of its wall, looking along `rotation` */
+export interface StoreFront {
+	kind: ShopKindName;
+	id: number;
+	x: number;
+	z: number;
+	rotation: number;
+	/** Map units: half its width, and how far out the front and the end of its pavement are */
+	half: number;
+	door: number;
+	edge: number;
+	scale: number;
 }
 
 /** Whether there was a place for it. Null while the ground there is not known */
@@ -194,7 +211,7 @@ export default class StoreSystem extends System {
 
 			taken.push(spot);
 			shops.push({
-				...spot, y, scale, body: ShopKinds[kind].body, model: getShopModel(kind, id),
+				...spot, y, scale, body: ShopKinds[kind].body, model: getShopModel(kind, id), kind, id,
 				tile: {x: tile.position.x, z: tile.position.z}
 			});
 
@@ -248,6 +265,37 @@ export default class StoreSystem extends System {
 				}
 			}
 		}
+	}
+
+	/** The shops that stand within `reach` metres (#1148) */
+	public getFronts(x: number, z: number, reach: number): StoreFront[] {
+		return this.getShops()
+			.map(({kind, id, x: px, z: pz, tile, rotation, half, body, edge, scale}) => (
+				{kind, id, x: px + tile.x, z: pz + tile.z, rotation, half, door: body.front * scale, edge, scale}
+			))
+			.filter(front => Math.hypot(front.x - x, front.z - z) < reach * front.scale);
+	}
+
+	/** Where the map has one of this kind within `reach` metres, with a building of its own or without; the nearest one, or null */
+	public findNearSite(kind: ShopKindName, x: number, z: number, reach: number): {id: number; x: number; z: number} | null {
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		let found: {id: number; x: number; z: number} = null;
+		let away = reach * scale;
+
+		for (const site of Array.from(this.sites.values()).flat()) {
+			if (site.kind !== kind) {
+				continue;
+			}
+
+			const at = MathUtils.degrees2meters(site.lat, site.lon);
+			const distance = Math.hypot(at.x - x, at.y - z);
+
+			if (distance < away) {
+				[found, away] = [{id: site.id, x: at.x, z: at.y}, distance];
+			}
+		}
+
+		return found;
 	}
 
 	private getShops(): Shop[] {

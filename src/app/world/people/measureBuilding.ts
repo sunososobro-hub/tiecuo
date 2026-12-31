@@ -11,7 +11,7 @@ export interface BuildingSize {
 	maxZ: number;
 }
 
-/** 估：一層樓高，公尺（和 buildingStyle.ts 的透天一樣） */
+/** 估：一層樓高，公尺（和 mapmoor buildingStyle.ts 的透天一樣） */
 const LevelHeight = 3.3;
 
 /**

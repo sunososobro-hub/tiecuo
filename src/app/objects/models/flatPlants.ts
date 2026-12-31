@@ -16,7 +16,7 @@ export interface FlatPlant {
 	color: string;
 	/** Meters: the side of the square picture, which stands on the ground with the trunk in its middle */
 	side: number;
-	/** Scale of the largest ones on the map (taiwan/orchard.ts) */
+	/** Scale of the largest ones on the map (orchard.ts in mapmoor) */
 	largest: number;
 	/** Makes the picture as bright as the model it takes the place of, whose undersides are dark */
 	tint: [red: number, green: number, blue: number];

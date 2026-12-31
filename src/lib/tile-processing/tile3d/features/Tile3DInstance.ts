@@ -7,7 +7,6 @@ import {
 	HouseRecipes
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
-import {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 /** Metres from the camera. A grove has over a thousand plants to the hectare, so the finer model is for the nearest ones only */
@@ -34,6 +33,10 @@ function inTwoLevels<N extends Tile3DInstanceType, F extends Tile3DInstanceType>
 /** Metres from the camera: farther parked scooters are drawn with half the triangles */
 export const ScooterNearDistance = 45;
 const ScooterFarDistance = 600;
+
+/** Things along the street */
+export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'trafficCone'
+	| 'litter_bricks' | 'litter_glass' | 'litter_paper' | 'trash_bags';
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
@@ -282,7 +285,7 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	...inTwoLevels('acacia', 'acaciaFar', 80, AcaciaDistance),
 	acaciaFlat: getLevel('acacia', AcaciaDistance, AcaciaDistance),
 	...inTwoLevels('riverRocks', 'riverRocksFar', 60, 350),
-	// The armour of breakwaters (breakwaterArmour.ts). A tetrapod has 192 triangles and no farther model
+	// The armour of breakwaters (armourOnTile.ts). A tetrapod has 192 triangles and no farther model
 	tetrapod: getLevel('tetrapod', 0, 600),
 	...inTwoLevels('seaRock', 'seaRockFar', 80, 600),
 	...inTwoLevels('giantTaro', 'giantTaroFar', 40, 200),

@@ -24,8 +24,13 @@ export default function createWorld(
 
 	return {
 		scale,
-		allows: (x, z): boolean => {
+		allows: (x, z, stands): boolean => {
 			const ground = getHeight(x, z);
+
+			// one who is up on a bridge goes on over the water and the roofs below, not one in the street under it (#686)
+			if (ground !== null && stands !== undefined && collision.getDeckHeight(x, z, stands) !== null) {
+				return true;
+			}
 
 			return ground !== null && !collision.isDeep(x, z) && !collision.isIndoors(x, z, ground);
 		},

@@ -1,103 +1,26 @@
-import {Clipper, ClipperOffset, ClipType, EndType, JoinType, Paths, PolyFillType, PolyTree, PolyType} from 'clipper-lib';
+import type {GroundPoint} from "../../../../../mapmoor/earthworks";
+import type {PolygonArea, PolygonTools} from "../../../../../mapmoor/roads";
+import getMapmoor from "~/lib/mapmoor";
 
-/** Adding, cutting and growing areas on the ground, with Clipper (Boost licence). Points are [x, z] in meters */
-
-type Point = [number, number];
+/** Adding, cutting and growing areas on the ground. The code is mapmoor's. Points are [x, z] in meters */
 
 /** Rings: outer ones and holes lie together, told apart by the way they turn */
-export type Area = {X: number; Y: number}[][];
+export type Area = PolygonArea;
 
-/** Clipper counts in whole numbers: millimeters */
-const Unit = 1000;
-const ArcError = 0.03 * Unit;
-
-const toPath = (points: Point[]): Area[number] => points.map(([x, z]) => ({X: Math.round(x * Unit), Y: Math.round(z * Unit)}));
-
-function run(type: number, subject: Area, clip: Area): Area {
-	if (subject.length === 0 || type === ClipType.ctIntersection && clip.length === 0) {
-		return [];
-	}
-
-	const clipper = new Clipper();
-	const result = new Paths();
-
-	clipper.AddPaths(subject, PolyType.ptSubject, true);
-	clipper.AddPaths(clip, PolyType.ptClip, true);
-	clipper.Execute(type, result, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
-
-	return result;
-}
+const tools = (): PolygonTools => getMapmoor().getPolygonTools();
 
 /** Outlines in any order and direction, over each other or not */
-export function getArea(outlines: Point[][]): Area {
-	const paths = outlines.filter(outline => outline.length > 2).map(toPath);
-
-	return paths.length === 0 ? [] : Clipper.SimplifyPolygons(
-		paths.map(path => Clipper.Orientation(path) ? path : path.reverse()), PolyFillType.pftNonZero
-	);
-}
-
-export const unite = (...areas: Area[]): Area => run(ClipType.ctUnion, areas.flat(), []);
-export const subtract = (area: Area, other: Area): Area => run(ClipType.ctDifference, area, other);
-export const intersect = (area: Area, other: Area): Area => run(ClipType.ctIntersection, area, other);
-
+export const getArea = (outlines: GroundPoint[][]): Area => tools().getArea(outlines);
+export const unite = (...areas: Area[]): Area => tools().unite(...areas);
+export const subtract = (area: Area, other: Area): Area => tools().subtract(area, other);
+export const intersect = (area: Area, other: Area): Area => tools().intersect(area, other);
 /** Grown by `distance`, or shrunk when it is negative. Corners that move outwards become round */
-export function grow(area: Area, distance: number, isRound: boolean = true): Area {
-	const offset = new ClipperOffset(2, ArcError);
-	const result = new Paths();
-
-	offset.AddPaths(area, isRound ? JoinType.jtRound : JoinType.jtMiter, EndType.etClosedPolygon);
-	offset.Execute(result, distance * Unit);
-
-	return result;
-}
-
-/** Inner corners get this radius, and gaps narrower than twice that are closed */
-export const close = (area: Area, radius: number): Area => grow(grow(area, radius), -radius);
-
+export const grow = (area: Area, distance: number, isRound: boolean = true): Area => tools().grow(area, distance, isRound);
 /** Outer corners get this radius, and what is narrower than twice that goes */
-export const round = (area: Area, radius: number): Area => grow(grow(area, -radius), radius);
-
+export const round = (area: Area, radius: number): Area => tools().round(area, radius);
 /** A strip along a line, half to each side */
-export function getStrip(line: Point[], width: number): Area {
-	const offset = new ClipperOffset(2, ArcError);
-	const result = new Paths();
-
-	offset.AddPath(toPath(line), JoinType.jtRound, EndType.etOpenButt);
-	offset.Execute(result, width / 2 * Unit);
-
-	return result;
-}
-
-export function getDisc([x, z]: Point, radius: number): Area {
-	return [toPath(Array.from({length: 16}, (_, i): Point =>
-		[x + radius * Math.cos(i * Math.PI / 8), z + radius * Math.sin(i * Math.PI / 8)]))];
-}
-
+export const getStrip = (line: GroundPoint[], width: number): Area => tools().getStrip(line, width);
 /** All rings as closed lines, the first point again at the end */
-export function getRings(area: Area): Point[][] {
-	return area.map(path => [...path, path[0]].map(({X, Y}): Point => [X / Unit, Y / Unit]));
-}
-
+export const getRings = (area: Area): GroundPoint[][] => tools().getRings(area);
 /** Each piece with its holes. Slivers below `minSize` square meters are left out */
-export function getPieces(area: Area, minSize: number = 0.05): {outer: Point[]; holes: Point[][]}[] {
-	const tree = new PolyTree();
-	const clipper = new Clipper();
-	const toPoints = (path: Area[number]): Point[] => path.map(({X, Y}): Point => [X / Unit, Y / Unit]);
-
-	clipper.AddPaths(area, PolyType.ptSubject, true);
-	clipper.Execute(ClipType.ctUnion, tree, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
-
-	const pieces: {outer: Point[]; holes: Point[][]}[] = [];
-	const visit = (node: any): void => {
-		if (!node.IsHole() && node.Contour().length > 2 && Math.abs(Clipper.Area(node.Contour())) > minSize * Unit * Unit) {
-			pieces.push({outer: toPoints(node.Contour()), holes: node.Childs().map((hole: any) => toPoints(hole.Contour()))});
-		}
-
-		node.Childs().forEach(visit);
-	};
-
-	tree.Childs().forEach(visit);
-
-	return pieces;
-}
+export const getPieces = (area: Area, minSize?: number): {outer: GroundPoint[]; holes: GroundPoint[][]}[] => tools().getPieces(area, minSize);

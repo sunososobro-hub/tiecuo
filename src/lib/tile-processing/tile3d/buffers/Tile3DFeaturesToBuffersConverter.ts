@@ -48,6 +48,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			roads: collection.roads ?? new Float32Array(0),
 			earthworks: collection.earthworks ?? null,
 			forestRoom: collection.forestRoom ?? null,
+			trenches: collection.trenches ?? null,
 			water: collection.water ?? null,
 			bridges: collection.bridges ?? null
 		};
@@ -360,7 +361,7 @@ export class Tile3DFeaturesToBuffersConverter {
 		const heatMap: Tile3DInstance[][] = new Array(resolution ** 2).fill(null).map(() => []);
 
 		for (const instance of instances) {
-			// What was pushed off a road (keepOffRoads.ts) may stand just over the border of the tile
+			// What was pushed off a road (mapmoor's `keepOffRoads`) may stand just over the border of the tile
 			const [x, y] = [instance.x, instance.z].map(position =>
 				Math.min(resolution - 1, Math.max(0, Math.floor(position / TileSize * resolution))));
 

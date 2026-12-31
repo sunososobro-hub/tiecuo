@@ -48,9 +48,9 @@ export const ProjectedTextures = {
 	Manhole: 41,
 	/** No picture: projected.frag draws it */
 	RoadPaint: 42,
-	/** The same in red, along kerbs (redLines.ts) */
+	/** The same in red, along kerbs */
 	RedPaint: 43,
-	/** Not a picture: water whose U is the distance to the bank in meters, see shores.ts and projected.frag */
+	/** Not a picture: water whose U is the distance to the bank in meters, see mapmoor's shores.ts and projected.frag */
 	Shore: 255
 } as const satisfies Record<string, number>;
 

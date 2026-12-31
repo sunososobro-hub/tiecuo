@@ -10,7 +10,12 @@ export function startOnRoad(lanes: readonly Lane[], x: number, z: number, scale:
 	let best: Placed = null;
 	let bestDistance = Reach * scale;
 
-	for (const {road: {points, half}} of lanes) {
+	for (const {road: {points, half, isBridge}} of lanes) {
+		// what is put on a road begins on the ground
+		if (isBridge) {
+			continue;
+		}
+
 		for (let i = 1; i < points.length; i++) {
 			const [ax, az] = points[i - 1];
 			const [dx, dz] = [points[i][0] - ax, points[i][1] - az];

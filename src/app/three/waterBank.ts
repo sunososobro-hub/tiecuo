@@ -9,7 +9,7 @@ const Concrete = 0;
 const Soil = 2;
 const Weeds = 4;
 const Gravel = 6;
-/** Meters of land along the water that the bank covers at most: LandReach of shores.ts */
+/** Meters of land along the water that the bank covers at most: LandReach of mapmoor's shores.ts */
 const Reach = 6;
 const WallWidth = 1.6;
 
@@ -32,6 +32,8 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 	const isTown = step(0.5, town);
 	// `DitchFlag` of DitchHandler.ts. A ditch has narrow walls and hardly any water (mapmoor#43)
 	const isDitch = step(1.5, town).toVar();
+	// `TrenchFlag`: the water at the bottom of one with a depth (#1156). It lies in the shade of real walls and reaches them
+	const isTrench = step(2.5, town);
 	const wobble = groundNoise(at.div(6.1).add(5)).sub(0.5).mul(1.4).add(groundNoise(at.div(1.7).add(21)).sub(0.5).mul(0.35));
 	const line = shore.add(wobble.mul(isTown.oneMinus())).toVar();
 	const dry = line.negate().toVar();
@@ -48,7 +50,7 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 	), concrete.mul(mix(0.8, 1.04, fine)), isDitch);
 	// The wall throws its shadow on the bed, moss grows below the water line, and the water runs down the middle
 	const trickle = smoothstep(0.22, 0.36, line.add(fine.sub(0.5).mul(0.2)).add(big.sub(0.5).mul(0.12)));
-	const bed = concrete.mul(mix(vec3(0.5, 0.5, 0.46), vec3(0.3, 0.34, 0.25), fine)).mul(smoothstep(-0.02, 0.2, line).mul(0.65).add(0.35));
+	const bed = concrete.mul(mix(vec3(0.5, 0.5, 0.46), vec3(0.3, 0.34, 0.25), fine)).mul(mix(smoothstep(-0.02, 0.2, line).mul(0.65).add(0.35), 0.8, isTrench));
 
 	// River mud is greyer than field soil
 	const field = groundTexture(land, Soil, place, 2.7).rgb.toVar();
@@ -69,6 +71,21 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 		roughness: mix(mix(float(0.92), 0.55, wet), mix(mix(float(0.8), 0.35, stain), 0.85, top), isTown),
 		cover: mix(tufts, step(dry, WallWidth), isTown),
 		bed,
-		bare: isDitch.mul(trickle.mul(0.45).oneMinus())
+		bare: isDitch.mul(mix(trickle.mul(0.45).oneMinus(), trickle.mul(0.15).add(0.4), isTrench))
 	};
+}
+
+/**
+ * The walls and the bed of a ditch (#1156): bare at the rim, streaked and mossy down to the water. Color in sRGB
+ * @param depth meters below the land; the mouth of a pipe has far more (`ShoreMarks.pipe` of mapmoor) and is black
+ */
+export function getTrenchConcrete(concrete: any, at: any, depth: any): any {
+	const fine = groundNoise(at.div(0.5).add(9)).mul(0.6).add(groundNoise(at.div(0.13).add(70)).mul(0.4)).toVar();
+	const damp = smoothstep(0.12, 0.6, depth.add(fine.sub(0.5).mul(0.5)));
+
+	// Old concrete is grey, and little of the sky is seen from down there
+	const grey = mix(concrete, vec3(concrete.dot(vec3(0.3, 0.6, 0.1))), 0.6);
+	const shade = mix(1, 0.62, smoothstep(0, 0.7, depth)).mul(step(50, depth).mul(0.95).oneMinus());
+
+	return grey.mul(shade).mul(mix(vec3(fine.mul(0.2).add(0.86)), mix(vec3(0.6, 0.61, 0.55), vec3(0.42, 0.5, 0.34), fine), damp));
 }

@@ -35,7 +35,7 @@ const box=await where('#go-to-place');await tap(box);say('typing: the field has 
 // no emulated phone has a keyboard: said to be there, over the lower part of the page
 if(upright){await p.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>480});visualViewport.dispatchEvent(new Event('resize'))});await p.waitForTimeout(500);const b=await p.locator('#go-to-place').boundingBox();say('the keyboard does not cover the field',b.y+b.height<=480&&b.y>=0,b);await tap(await where('#go-to-place'));await shot('keyboard');await p.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})}
 await p.evaluate(()=>document.activeElement.blur());await p.waitForTimeout(800);
-await tap(await where('button:text-is("設定")'));await shot('settings');
+await tap(await where('.pm-more'));await tap(await where('button:text-is("設定")'));await shot('settings');
 const slider='input[aria-label=總音量]',scroller=()=>p.evaluate(()=>{let e=document.querySelector('input[aria-label=總音量]');while(e&&!(e.scrollHeight>e.clientHeight+4&&/auto|scroll/.test(getComputedStyle(e).overflowY)))e=e.parentElement;return e?e.scrollTop:null});
 const top0=await scroller(),mid=await where('div:text-is("按住射")');await drag([mid[0],H*.8],[mid[0],H*.35],{steps:12});const top1=await scroller();say('a finger up scrolls the settings',top1>top0,top0,top1);await shot('scrolled');
 await p.locator(slider).evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(500);
@@ -43,7 +43,7 @@ const v0=await p.locator(slider).inputValue(),b=await p.locator(slider).bounding
 if(upright){const mark=await p.evaluate(()=>window.mark=Math.random());
  const round=async to=>{await p.getByRole('button',{name:'轉過來'}).evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(300);await tap(await where('button:text-is("轉過來")'));side=to;await p.waitForTimeout(1500);say('turned round',(await state()).turned===to)};
  await round('right');await shot('other-side');await tap(await where('[aria-label=選單]'));const r0=await state();await drag([W*.55,H*.4],[W*.55+100,H*.4]);const r1=await state();say('looks right on the other side too',turnBetween(r0.yaw,r1.yaw)>10,r0.yaw,r1.yaw);
- await tap(await where('[aria-label=選單]'));await tap(await where('button:text-is("設定")'));await round('left');await tap(await where('[aria-label=選單]'));
+ await tap(await where('[aria-label=選單]'));await tap(await where('.pm-more'));await tap(await where('button:text-is("設定")'));await round('left');await tap(await where('[aria-label=選單]'));
  await p.setViewportSize({width:size.height,height:size.width});await p.waitForTimeout(6000);lies=true;await shot('really-turned');const s=await state();say('really turned: not turned twice',s.turned==='no'&&s.inner[0]===W,s);
  await drag([W*.55,H*.4],[W*.55+100,H*.4]);const t=await state();say('and still looks right',turnBetween(s.yaw,t.yaw)>10,s.yaw,t.yaw);
  await p.setViewportSize(size);await p.waitForTimeout(4000);lies=false;await shot('upright-again');const u=await state();say('upright again',u.turned==='left'&&u.inner[0]===W&&await p.evaluate(()=>window.mark)===mark,u)}

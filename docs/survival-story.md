@@ -64,8 +64,8 @@
 ## 已經有的，先沿用再加
 | 要的東西 | 現成的（`src/lib/game/`） | 還缺 |
 |---|---|---|
-| 物資總量固定、只減不增、照 OSM 店家 | `supplies.ts`、`ownPlaces.ts` | 其他人也會拿、限購、油 |
-| 店裡拿東西、背包（6 份） | `foraging.ts` | 後車廂 |
+| 物資總量固定、只減不增、照 OSM 店家 | `supplies.ts`、`ownPlaces.ts` | —（別人也會買、限購、油：W3 做好了） |
+| 店裡拿東西、背包（6 份） | `foraging.ts` | 後車廂（W7） |
 | 飢餓、家裡存糧、同住的人吃飯 | `hunger.ts`、`stash.ts`、`family.ts` | — |
 | 被咬、割傷、藥、查手臂 | `health.ts`、`inspect.ts` | 潛伏隨機、咬的位置 |
 | 進別人家被趕 | `trespass.ts` | 反過來：別人來敲門 |
@@ -77,7 +77,7 @@
 | 收音機 | `radio.ts`（只放歌） | 廣播消息 |
 
 ## 設定檔（W1 做好了，`src/resources/survival/`）
-- `outbreak.json`：起點、一天多長、潛伏、咬人、消息傳多快、貨架和警力掉多快、市區和郊區差幾天知道
+- `outbreak.json`：起點、一天多長、潛伏、咬人、消息傳多快、貨架和警力掉多快、市區和郊區差幾天知道、各種貨多快被搶、限購份數、排隊人數、油量（W3）
 - `stages.json`：階段順序、換階段條件和最晚日、秩序／貨架／警力掉到多少
 - `events.json`：40 件事，每件寫屬於哪幾個階段、出現條件、由哪一段（`by`：W2～W7）演
 
@@ -101,6 +101,9 @@
 | `clock.ts` | 第幾天 ↔ 遊戲時鐘的秒；`getStoryTuning` 是這個劇本蓋在線上設定上面的數字 |
 | `words.ts` | 手機上現在有哪些貼文和留言、哪些要跳通知；路人是哪一種口氣、講哪一句 |
 | `entry.ts` | 網址參數、存檔的前綴 |
+| `shopping.ts` | 一家店還剩幾成、限購、買一份、卡片上寫什麼 |
+| `shopLine.ts` | 店門口的隊伍站哪、怎麼往前、誰提著東西出來、誰插隊 |
+| `fuel.ts`、`fuelLine.ts` | 油用多少、加油要等多久；車在加油站前排在哪 |
 
 - `story` 是純 JSON，直接存檔；一次推進多天（睡覺）和每格推一點，結果一樣。
 - **這裡的一天從天亮開始**：先 8 分鐘白天、再 4 分鐘晚上；遊戲時鐘（`street/story.js`）從 17:00 開始。兩邊只用 `clock.ts` 的 `dayToTime`、`timeToDay` 換，不要自己算。
@@ -117,7 +120,24 @@
 - **文字**：全部在 `src/resources/survival/words.json`。貼文寫 `event`（哪件事開始才出現），留言也可以寫 `event`，所以舊貼文底下會長出新留言，並且再跳一次通知。人名、店名、媒體全部虛構。
 - **影片**：三支，在 meshmoor 的 `styles/taiwan/realistic/footage/`，第一次點開才下載。換影片改 `config.json` 的 `assets.storyVideo…` 那一行；看得到什麼寫在 `words.json` 的 `videos`，貼文和留言要對得上（第一支被撲倒的人和第二支咬人的，是同一個藍襯衫）。
 - **路人的口氣**：沒聽說、半信半疑、相信了、慌了，只看竹南相信的比例；同一個人一直比較早或比較晚知道，不會退回去。慌了的人戴口罩、手上提滿東西、不讓人靠近。
-- **先關掉的**（之後由那一段打開）：殭屍（W5）、翻鄰居家和查手臂（W3、W4）、天黑的提示和家裡的燈（W5、W7）、貨架隨時間變空（W3）。
+- **先關掉的**（之後由那一段打開）：殭屍（W5）、翻鄰居家和查手臂（W4）、天黑的提示和家裡的燈（W5、W7）。
 
 **跳到第幾天**：`?story=survival&debug&day=1.5`（0～6，可以有小數）。沒有 `debug` 就不理 `day`。
 **在畫面程式裡拿進度**：`PeopleSystem.survival`（別的模式是 null）。`survival.progress` 是 `story`、`survival.scenario` 是設定、`survival.area` 是玩家住的那一區，直接丟給 `getEvents`、`getManners`、`getBelievers`。
+
+## 物資（W3 做好了）
+**貨架**：`shopping.ts` 的 `getLeftShare` 一條公式，只看那一區的 `shelves`，沒有別的條件。掛在物資帳本上（`gameSupplies.sold`，只有這個劇本會設），所以 `getSupplies`、`takeSupplies` 自動就是搶過之後的數字：開店時的量 × 剩的成數 − 玩家拿走的，只減不增。
+- 每家店快慢不同，同一家店每次一樣：在 `shops.calmest` 和 `shops.busiest` 之間。剩的成數一定落在「最空的店」（`getEmptiest`）和 `shelves` 之間。
+- `goods`：水 1、乾糧 0.9、藥 0.6，數字越大越早沒。
+- 預設：第 1 天滿的；第 2 天中午少了一些、半夜快沒了；第 3 天中午水和乾糧空了，藥傍晚空。
+
+**限購**：`ration`，`rationing` 期間每家店、每樣、每人每天的份數；同一天限購前買的也算。買了幾份存在 `survival.bought`，隔天歸零。換一家店可以再買，所以要跑好幾家。
+**買東西**：不看錢、不顯示價格；背包 6 份、藥最多 4 份照舊。
+**卡片**（`CounterCard.ts`）：平常的狀態列和按鈕在第一版是藏起來的（`minimal-hud`），所以店家、加油站、油表都在劇本自己的卡片上；電腦按 Y 水、T 乾糧、B 藥、J 加油。
+**附近的店**：原本由左上角的面板去查，那個面板第一版也沒有，改由 `keepPlaces.ts` 查，`getPlaces()` 才有東西。
+**排隊**（`queue.people`，手機 `phonePeople`）：一次只有最近的一家店有人排，`hoarding` 起六成、`panicBuying` 起全部、空了就散。人數從路人的 20 個名額裡扣（`Crowd.reserve`），畫面上的人不會變多。
+**加油站**（`queue.cars`、`phoneCars`）：`fuelQueue` 時車排在站前的路邊，玩家不能上那些車，也撞得到；`fuelGone` 後車散掉、加不到油。
+**油**（`fuel`）：`start` 開局剩幾成、`tankKm` 一桶開幾公里、`fillSeconds` 加滿要幾秒、`waitSeconds` 有人排隊時再多等幾秒。車停好才能加，開走就不算。沒油就熄火，跟泡水一樣只能下車。別人的車油量各自不同。只有 `PeopleSystem.survival` 在的時候才有油量，別的模式開不完。
+**文字**：`words.json` 的 `shop`、`fuel`；限購的份數不要寫死在文字裡，畫面會自己帶。
+
+**還沒有**：店的模型裡貨架一直是滿的，空掉的樣子只寫在卡片上（要先有貨架空掉的模型）。

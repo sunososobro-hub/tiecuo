@@ -1,4 +1,4 @@
-// 自己寫 HUD menu：partmoor 這次沒有存取權；版面和按鈕元件之後抽過去（#903）
+// The menu itself is partmoor`s `menu` (partmoor#141); only what of the game goes into it is said here
 /** What is seldom needed while playing lives in the gear's menu instead of a round button of its own (#903) */
 export type HudTool = 'view' | 'sound' | 'shot';
 

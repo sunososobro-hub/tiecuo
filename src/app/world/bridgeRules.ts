@@ -1,0 +1,18 @@
+import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import config from "~/resources/config.json";
+
+const isOn = (search: string, name: string, usual: boolean): boolean => {
+	const asked = new URLSearchParams(search).get(name);
+
+	return asked === null ? usual : asked !== '0';
+};
+
+/** Of the bridges for cars (#686), or null without them: `bridges.on` of config.json, `?bridges=0` in the address */
+export function getRoadBridgeRules(search: string): BridgeRules & {pierEvery: number} | null {
+	return isOn(search, 'bridges', config.bridges.on) ? config.bridges : null;
+}
+
+/** Of the bridges for people (#1160), or null without them: `bridges.foot.on` of config.json, `?footbridges=0` in the address */
+export function getFootbridgeRules(search: string): FootbridgeRules & {pierEvery: number; postEvery: number} | null {
+	return isOn(search, 'footbridges', config.bridges.foot.on) ? config.bridges.foot : null;
+}

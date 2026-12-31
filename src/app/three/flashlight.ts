@@ -2,12 +2,12 @@ import * as THREE from 'three/webgpu';
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {getFlashlightBeam} from "~/lib/game/flashlightBeam";
+import {isIslandShown} from "~/lib/scenery/island";
 import {Tuning} from "~/lib/game/tuning";
 
 /** Meters the beam reaches */
 const Reach = 45;
-/** Meters ahead of the person where the beam starts */
-const InFront = 0.5;
 /** Half the angle of the cone, radians */
 const Angle = 0.5;
 
@@ -25,11 +25,14 @@ export default function createFlashlight(context: ThreeContext): ThreePart {
 			// Comes on as the sun goes down; not over the flat map
 			const night = THREE.MathUtils.clamp(-up / 0.07, 0, 1) * (1 - context.mapShare);
 
-			light.intensity = night * Tuning.light.flashlightPower;
+			// only the island's sea can be swum into
+			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && context.camera.position.y < 0);
+
+			light.intensity = night * beam.power;
 			context.camera.getWorldDirection(ahead);
 			// Held by the person, not by a camera that follows from behind: that one would light their back white
 			const {cameraDistance} = context.systemManager.getSystem(ControlsSystem);
-			light.position.copy(context.camera.position).addScaledVector(ahead, cameraDistance + InFront);
+			light.position.copy(context.camera.position).addScaledVector(ahead, cameraDistance + beam.ahead);
 			light.target.position.copy(light.position).add(ahead);
 		}
 	};

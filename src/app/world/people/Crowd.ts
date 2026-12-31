@@ -76,6 +76,8 @@ function getShare(text: string): number {
 
 export default class Crowd {
 	public walkers: Walker[] = [];
+	/** So many of the places are taken by people who are not the crowd's (#1148) */
+	private reserved: number = 0;
 	private rosterWait: number = 0;
 	/** Residents who have gone in for good: they are not called out again */
 	private readonly indoors: Set<string> = new Set();
@@ -85,6 +87,17 @@ export default class Crowd {
 		private readonly random: () => number = Math.random,
 		private readonly town: Town = Anywhere
 	) {
+	}
+
+	/** Others are drawn as well: the crowd gives up its farthest ones, so that there are never more people than before */
+	public reserve(count: number, x: number, z: number): void {
+		this.reserved = Math.min(Count, count);
+		const away = ({hidden, x: px, z: pz}: Walker): number => hidden ? Infinity : Math.hypot(px - x, pz - z);
+
+		while (this.walkers.length > Count - this.reserved) {
+			const farthest = this.walkers.reduce((far, walker, i) => away(walker) > away(this.walkers[far]) ? i : far, 0);
+			this.walkers.splice(farthest, 1);
+		}
 	}
 
 	private allows(walker: Walker, x: number, z: number): boolean {
@@ -265,7 +278,7 @@ export default class Crowd {
 		wary: (walker: Walker) => boolean = (): boolean => false,
 		goingHome: (walker: Walker) => boolean = (): boolean => false
 	): void {
-		while (this.walkers.length < Count) {
+		while (this.walkers.length < Count - this.reserved) {
 			this.walkers.push(this.place(x, z, scale, this.walkers.length));
 		}
 

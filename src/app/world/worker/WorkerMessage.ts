@@ -1,3 +1,4 @@
+import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export namespace WorkerMessage {
@@ -16,6 +17,8 @@ export namespace WorkerMessage {
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		groundChoices?: GroundChoices;
+		roadBridges?: BridgeRules;
+		footbridges?: FootbridgeRules;
 		height?: Float64Array;
 	}
 

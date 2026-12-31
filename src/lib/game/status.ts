@@ -30,6 +30,8 @@ export interface StatusOf {
 	family?: string;
 	/** Seconds of play in one day */
 	day: number;
+	/** The number of the day, where the game has its own (#1148) */
+	today?: number;
 }
 
 export interface Status {
@@ -44,9 +46,9 @@ function warnWound({wound, left}: Health, day: number): string {
 	return wound === 'none' ? '' : `${wound === 'bite' ? '被咬' : '割傷'}剩 ${Math.max(0, left / day).toFixed(1)} 天`;
 }
 
-export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting, family}: StatusOf): Status {
+export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting, family, today}: StatusOf): Status {
 	const breath = `體力 ${Math.floor(stamina)}`;
-	const line = describeSurvivor(survivor, day);
+	const line = describeSurvivor(survivor, day, today);
 
 	if (isDead(survivor)) {
 		return {line, warnings: [], rows: []};

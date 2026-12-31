@@ -22,7 +22,7 @@ export const GoodsList: {goods: Goods; label: string; price: number; kinds: Supp
 	{goods: 'medicine', label: '藥', price: 150, kinds: ['medicine']}
 ];
 
-const ShopNames: Partial<Record<ShopType, string>> = {
+export const ShopNames: Partial<Record<ShopType, string>> = {
 	convenience: '便利商店', supermarket: '超市', grocery: '雜貨店', pharmacy: '藥局', market: '菜市場', breakfast: '早餐店'
 };
 

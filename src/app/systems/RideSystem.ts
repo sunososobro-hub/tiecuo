@@ -27,6 +27,8 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 const Reach = 1.6;
 /** Only vehicles this near are looked at, or are in the way, metres */
 const Around = 20;
+/** 估：高低差這麼多就不在同一層（橋上、橋下），公尺 */
+const ApartUp = 2.5;
 const BodyRadius = 0.4;
 /** 估：最多記得幾台開過的車 */
 const MaxOwned = 16;
@@ -170,19 +172,34 @@ export default class RideSystem extends System {
 		yield {
 			pose: parked, spec, take: (): Owned => {
 				people.parked = null;
+				const owned = this.keep(vehicle, parked, spec);
+				people.survival?.station.adopt(owned);
 
-				return this.keep(vehicle, parked, spec);
+				return owned;
 			}
 		};
 	}
 
+	/** The height under a vehicle that is followed by its pose, on a bridge or on the ground (#686) */
+	private getHeight(pose: object, x: number, z: number): number {
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) ?? 0;
+
+		return this.systemManager.getSystem(ControlsSystem).collision.followDeck(pose, x, z, ground);
+	}
+
 	private isInWater({pose}: Owned): boolean {
-		return this.systemManager.getSystem(ControlsSystem).collision.isDeep(pose.x, pose.z);
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		// a bridge over it is not the water (#686)
+		return collision.isDeep(pose.x, pose.z) && collision.getDeckHeight(pose.x, pose.z, this.getHeight(pose, pose.x, pose.z)) === null;
 	}
 
 	private *getTraffic(x: number, z: number, scale: number): Generator<Candidate> {
 		const street = this.systemManager.getSystem(StreetSystem);
 		const isBroken = !street.isTraffic;
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const feet = this.current ? this.getHeight(this.current.pose, x, z) : controls.feetHeight;
+		const isUp = controls.collision.getDeckHeight(x, z, feet) !== null;
 
 		for (const lane of street.nearLanes) {
 			for (const vehicle of lane.vehicles) {
@@ -195,7 +212,27 @@ export default class RideSystem extends System {
 				if (Math.hypot(at.x - x, at.z - z) < Around * scale) {
 					const spec = getVehicleSpec(vehicle.type, vehicle.kind);
 
-					yield {pose: at, spec, take: (): Owned => this.takeFromLane(lane, vehicle, at, spec)};
+					if (!isUp && !lane.road.isBridge) {
+						yield {pose: at, spec, take: (): Owned => this.takeFromLane(lane, vehicle, at, spec)};
+						continue;
+					}
+
+					// up on a bridge, and whoever looks is below, or the other way round (#686)
+					const height = street.getRoadHeight(lane, at);
+
+					if (height === null || Math.abs(height - feet) > ApartUp * scale) {
+						continue;
+					}
+
+					yield {
+						pose: at, spec, take: (): Owned => {
+							const owned = this.takeFromLane(lane, vehicle, at, spec);
+
+							controls.collision.putOnDeck(owned.pose, at.x, at.z, height);
+
+							return owned;
+						}
+					};
 				}
 			}
 		}
@@ -311,7 +348,9 @@ export default class RideSystem extends System {
 		const {pose, spec} = owned;
 		const {scale} = this.ride;
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-		const getHeight = (x: number, z: number): number => heights.getHeightGlobalInterpolated(x, z, true) ?? 0;
+		const under = this.getHeight(pose, pose.x, pose.z);
+		const getHeight = (x: number, z: number): number => this.systemManager.getSystem(ControlsSystem).collision
+			.getWheelHeight(x, z, under, heights.getHeightGlobalInterpolated(x, z, true) ?? 0);
 		const [sin, cos] = [Math.sin(pose.heading), Math.cos(pose.heading)];
 		const {slide = 0} = pose;
 		const [vx, vz] = [sin * pose.speed + cos * slide, cos * pose.speed - sin * slide];
@@ -458,10 +497,13 @@ export default class RideSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {state, spec, scale} = this.ride;
+		const under = this.getHeight(state, state.x, state.z);
 		const spot = getExitSpot(state, spec, BodyRadius, scale, (x, z) => {
-			const ground = heights.getHeightGlobalInterpolated(x, z, true);
+			const land = heights.getHeightGlobalInterpolated(x, z, true);
+			const deck = controls.collision.getDeckHeight(x, z, under);
+			const ground = land === null ? null : deck ?? land;
 
-			if (ground === null || controls.collision.isDeep(x, z) || controls.collision.isIndoors(x, z, ground) || this.ride.depth(x, z, BodyRadius * scale) > 0) {
+			if (ground === null || deck === null && controls.collision.isDeep(x, z) || controls.collision.isIndoors(x, z, ground) || this.ride.depth(x, z, BodyRadius * scale) > 0) {
 				return false;
 			}
 
@@ -525,6 +567,13 @@ export default class RideSystem extends System {
 		for (const {pose, spec} of [...this.getTraffic(x, z, scale), ...this.owned.filter(other => other !== this.current)]) {
 			this.obstacles.push(...getFootprint(pose, spec, scale));
 		}
+
+		// those in line before a filling station (#1148)
+		for (const {vehicle, ...pose} of this.systemManager.getSystem(PeopleSystem).survival?.station.waiting ?? []) {
+			if (Math.hypot(pose.x - x, pose.z - z) < Around * scale) {
+				this.obstacles.push(...getFootprint(pose, getVehicleSpec(vehicle.type, vehicle.kind), scale));
+			}
+		}
 	}
 
 	private updateReadout(): void {
@@ -549,12 +598,35 @@ export default class RideSystem extends System {
 		}
 
 		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
-		const text = this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
+		const text = this.ride.isStalled ? `${this.ride.stall ?? '泡水熄火'}了，下車吧` : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
 		this.readout.hidden = false;
 
 		if (this.readout.textContent !== text) {
 			this.readout.textContent = text;
+		}
+	}
+
+	/** An empty tank stops the engine, a filled one starts it again. Only in the survival story (#1148) */
+	private updateTank(): void {
+		const station = this.systemManager.getSystem(PeopleSystem).survival?.station;
+
+		if (!station) {
+			return;
+		}
+
+		const {ride, current} = this;
+		const isDry = station.drive(current);
+
+		if (isDry && !ride.isStalled) {
+			ride.isStalled = true;
+			ride.stall = '沒油';
+			this.sounds.slide(false);
+			this.sounds.stop(true);
+		} else if (!isDry && ride.isStalled && ride.stall) {
+			ride.isStalled = false;
+			ride.stall = undefined;
+			this.sounds.start(getVehicleEngineKind(current.vehicle.type, current.vehicle.kind));
 		}
 	}
 
@@ -594,6 +666,8 @@ export default class RideSystem extends System {
 				this.sounds.slide(false);
 				this.sounds.stop(true);
 			}
+
+			this.updateTank();
 
 			this.findObstacles();
 			this.knockLightThings(deltaTime || 0);

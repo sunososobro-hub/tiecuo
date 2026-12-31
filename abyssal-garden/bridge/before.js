@@ -4,8 +4,16 @@
 // The garden is made ready behind the game and then stands still until it is entered, on the thread and the graphics
 // card the game draws with. What he does in one go is done here in small steps, or beside it in a worker (main.js.patch.js)
 const pageStart = performance.now(), gardenTimes = window.gardenTimes = [];
-// [what was begun, seconds since the page was]: read by whoever measures
-const mark = (what) => gardenTimes.push([what, +((performance.now() - pageStart) / 1000).toFixed(2)]);
+// [what was begun, seconds since the page was]: read by whoever measures. The game hears it too, and how much is done
+let doneShare = 0;
+const tellShare = (share) => {
+  doneShare = Math.max(doneShare, share);
+  tellGame('step', { what: gardenTimes[gardenTimes.length - 1][0], share: doneShare });
+};
+const mark = (what, share = 0) => {
+  gardenTimes.push([what, +((performance.now() - pageStart) / 1000).toFixed(2)]);
+  tellShare(share);
+};
 
 // his frame loop stops while nobody looks: the next frame is kept, not asked for
 let isHeld = false, heldFrame = null;
@@ -32,20 +40,33 @@ const closing = [];
 const onClose = (f) => closing.push(f);
 window.closeGarden = () => { isClosed = true; isHeld = true; for (const f of closing.splice(0)) f(); };
 
+/** Somebody is under water and waits: from now on nothing is put off to the next picture of the game */
+let isHurried = false;
+window.hurryGarden = () => { isHurried = true; };
+
 /** Lets the game draw a picture in between. Goes nowhere once the garden is closed. The timer: hidden tabs draw none */
 const calm = () => new Promise((r) => {
   let isDone = false;
   const go = () => { if (!isDone && !isClosed) { isDone = true; r(); } };
+  if (isHurried) { setTimeout(go); return; }
   window.requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 100);
 });
 
-/** The world out of the rock, in a worker: seconds of work. GROW is grow.js with his files in it */
-const growWorld = (level, D, flyPts, POSES) => new Promise((done, fail) => {
+/** One of the two halves of grow.js in a worker of its own. GROW is grow.js with his files in it */
+const inWorker = (level, job, buffers = []) => new Promise((done, fail) => {
   const url = URL.createObjectURL(new Blob([`const LV = ${level}, THIN = 1 << LV;\n${GROW}`], { type: 'text/javascript' }));
   const worker = new Worker(url);
   const end = () => { worker.terminate(); URL.revokeObjectURL(url); };
   onClose(end);
   worker.onmessage = (e) => { end(); done(e.data); };
   worker.onerror = (e) => { end(); fail(new Error('The world did not grow: ' + e.message)); };
-  worker.postMessage({ D, flyPts, POSES }, [D.buffer]);
+  worker.postMessage(job, buffers);
 });
+/** The big models need nothing of the rock: begun with the page, and there by the time the rest is */
+let modelsGrown = null;
+const growModels = (level) => { modelsGrown = inWorker(level, null); modelsGrown.catch(() => 0); };
+/** The world out of the rock: seconds of work */
+const growWorld = async (level, D, flyPts, POSES) => {
+  const [world, models] = await Promise.all([inWorker(level, { D, flyPts, POSES }, [D.buffer]), modelsGrown]);
+  return Object.assign(world, models);
+};

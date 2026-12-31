@@ -1,6 +1,6 @@
 import Vec2 from "~/lib/math/Vec2";
 import GeometryGroundProjector from "~/lib/tile-processing/tile3d/builders/GeometryGroundProjector";
-import Config from "~/app/Config";
+import {TerrainCells, TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
 import {OMBBResult, StraightSkeletonResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import MathUtils from "~/lib/math/MathUtils";
 import {Corner, CutGeometry, cutInCell, isCellChanged} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -48,9 +48,6 @@ export function projectGeometryOnTerrain(
 	/** As it is in the distance, where the land is not changed. Null where that is the same */
 	far: {position: number[]; uv: number[]} | null;
 } {
-	const projectorSegmentCount = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
-	const tileSize = Config.TileSize;
-
 	const projectedPositions: number[] = [];
 	const projectedUVs: number[] = [];
 	const projectedShares: number[] = [];
@@ -73,8 +70,8 @@ export function projectGeometryOnTerrain(
 			attributes: {
 				uv: triangleUVs
 			},
-			tileSize: tileSize,
-			segmentCount: projectorSegmentCount,
+			tileSize: TileSize,
+			segmentCount: TerrainCells,
 			onCell: (x, z) => isCellChanged(x, z) && changed.push([x, z]) > 0
 		});
 
@@ -103,8 +100,8 @@ export function projectGeometryOnTerrain(
 			const plain = GeometryGroundProjector.project({
 				triangle: trianglePositions,
 				attributes: {uv: triangleUVs},
-				tileSize,
-				segmentCount: projectorSegmentCount,
+				tileSize: TileSize,
+				segmentCount: TerrainCells,
 				height,
 				onCell: (x, z) => !isCellChanged(x, z)
 			});
@@ -140,7 +137,6 @@ type ProjectedPolyline = {vertices: Vec2[]; startProgress: number};
 
 /** @param isFar cut as in the distance, where the land is not changed */
 export function projectLineOnTerrain(vertices: Vec2[], isFar: boolean = false): ProjectedPolyline[] {
-	const projectorSegmentCount = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 	const projectedPolylines: ProjectedPolyline[] = [];
 	let lineProgress: number = 0;
 
@@ -155,8 +151,8 @@ export function projectLineOnTerrain(vertices: Vec2[], isFar: boolean = false): 
 		const projected = GeometryGroundProjector.projectLineSegment({
 			lineStart: start,
 			lineEnd: end,
-			tileSize: Config.TileSize,
-			segmentCount: projectorSegmentCount * (isOnChangedLand ? LevelSquares[0] : 1)
+			tileSize: TileSize,
+			segmentCount: TerrainCells * (isOnChangedLand ? LevelSquares[0] : 1)
 		});
 
 		if (projected.vertices.length === 0) {

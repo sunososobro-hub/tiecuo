@@ -13,7 +13,6 @@ import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DMultipolygon, {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
-import Config from "~/app/Config";
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Vec3 from "~/lib/math/Vec3";
 import SeededRandom from "~/lib/math/SeededRandom";
@@ -80,7 +79,8 @@ export default class VectorAreaHandler implements Handler {
 	private site: Site = null;
 	private schoolCorridors: boolean = false;
 
-	public constructor(feature: VectorArea) {
+	/** @param smoothNormalsAngle see `Tile3DProviderParams` */
+	public constructor(feature: VectorArea, private readonly smoothNormalsAngle?: number) {
 		this.osmReference = feature.osmReference;
 		this.descriptor = feature.descriptor;
 		this.rings = feature.rings;
@@ -124,7 +124,7 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		const multipolygon = this.getMultipolygon();
-		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
+		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon, this.smoothNormalsAngle);
 		const corner = this.rings[0].nodes[0];
 		const {descriptor, ironRoof, templeRidge, schoolCorridors} = getTaiwanBuildingStyle(this.descriptor, {
 			id: this.osmReference.id || 0,
@@ -285,7 +285,7 @@ export default class VectorAreaHandler implements Handler {
 		if (this.descriptor.type === 'forest') {
 			const points2D = this.getMultipolygon().populateWithPoints(
 				Math.floor(40 / this.mercatorScale),
-				Config.TileSize
+				TileSize
 			);
 			const points3D: Vec3[] = [];
 			const positions: number[] = [];
@@ -316,7 +316,7 @@ export default class VectorAreaHandler implements Handler {
 		if (this.descriptor.type === 'shrubbery') {
 			const points2D = this.getMultipolygon().populateWithPoints(
 				Math.floor(80 / this.mercatorScale),
-				Config.TileSize
+				TileSize
 			);
 			const points3D: Vec3[] = [];
 			const positions: number[] = [];
@@ -606,7 +606,7 @@ export default class VectorAreaHandler implements Handler {
 
 	private handleBuilding(): Tile3DFeature[] {
 		const multipolygon = this.getMultipolygon();
-		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
+		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon, this.smoothNormalsAngle);
 
 		const noDefaultRoof = builder.getAreaToOMBBRatio() < 0.75 || multipolygon.getArea() < 10;
 		const roofParams = this.getRoofParams(noDefaultRoof);

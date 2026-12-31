@@ -5,6 +5,12 @@
 ## 圖磚讀取和 OSM 解析（C1，mapmoor#4）
 程式在 mapmoor `src/vector/`。`src/lib/tile-processing/vector/` 只剩相容層、型別、列舉和 `fuji.ts`：要改解析規則改 mapmoor，再照下面換版。Tin 傳入：`Config.OwnMapEndpoint`、富士山和自製島的小圖磚檔、快取名 `tiecuo-map`。可能在 mapmoor 載完前就被呼叫的（高度、小地圖、選落點）用 `whenMapmoor()` 等。
 
+## 整地和高度（D2，mapmoor#6）
+程式在 mapmoor `src/earthworks/`、`src/terrain/`，說明在那邊的 `docs/ground.md`。Tin 的 `src/lib/earthworks/` 和 `src/app/terrain/` 的抓取、解碼只剩相容層：要改規則改 mapmoor，再照下面換版。
+- 留在 Tin：高度檔網址、快取名 `tiecuo-map`、提示文字、貼圖和水面遮罩（`TileAreaLoader`、`tile-source/`），島的座標、檔名、起點和廟前整平（`island.ts`、`islandLand.ts`）。
+- `grid.ts`、`coast.ts`、`Earthworks.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
+- `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。
@@ -15,7 +21,7 @@
 
 ## 換版
 1. 規則改在 mapmoor，不改 `mapmoor/` 的副本。那邊的 PR 合進 `main`。
-2. 從那個 commit 複製 `dist/` 的七個檔和 `LICENSE`、`NOTICE` 到 `mapmoor/`，`VERSION` 第一行寫 commit，`mapmoorLoad.ts` 的 `MapmoorPin` 改成同一版。三個對不上，`mapmoorOnline.test.ts` 會紅。
+2. 從那個 commit 複製 `dist/` 的全部檔案和 `LICENSE`、`NOTICE` 到 `mapmoor/`，`VERSION` 第一行寫 commit，`mapmoorLoad.ts` 的 `MapmoorPin` 改成同一版。三個對不上，`mapmoorOnline.test.ts` 會紅。
 3. 驗收過，在 mapmoor 用 `node scripts/release.mjs tiecuo <commit>` 開 PR 換 `versions.json`；遊戲不用重新部署，重開就用到。退版一樣，填舊的 commit。
 
 線上版和 pin 缺遊戲要用的函式，`mapmoorOnline.test.ts` 也會紅，所以**先換版再接新函式**。

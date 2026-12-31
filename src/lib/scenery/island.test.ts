@@ -9,14 +9,14 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 
 import * as fs from "fs";
 import {PMTiles} from "pmtiles";
-import TerrainHeightLoaderBitmap from "~/app/terrain/TerrainHeightLoaderBitmap";
+import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import EarthworksMap, {getFirstCell} from "~/lib/earthworks/EarthworksMap";
-import {CellSize, getCornerWeights} from "~/lib/earthworks/grid";
 import MathUtils from "~/lib/math/MathUtils";
+import getMapmoor from "~/lib/mapmoor";
+import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {hasIslandMap, isOnIslandTile, IslandStart, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
-import IslandHeights, {FineZoom, overlay, unpack} from "./islandHeights";
+import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
 const Folder = `${__dirname}/../../../tools/map/island`;
 const archives = Object.fromEntries(['map', 'heights'].map(name => {
@@ -40,10 +40,11 @@ const getTileAt = (x: number, z: number, zoom: number): [number, number] => {
 	return [Math.floor(tile.x), Math.floor(tile.y)];
 };
 
-let fine: IslandHeights;
+let fine: ExtraLand;
 
 beforeAll(async () => {
-	fine = await IslandHeights.load((zoom, x, y) => mockGetTile('heights', zoom, x, y));
+	fine = getMapmoor().createExtraLand({...Island, getHeightTile: (zoom, x, y) => mockGetTile('heights', zoom, x, y)});
+	await fine.loadFine();
 });
 afterEach(() => showIsland(false));
 
@@ -62,6 +63,24 @@ test('its own meters and those of the map, there and back', () => {
 
 		expect(Math.hypot(back.x - x, back.z - z)).toBeLessThan(0.001);
 		expect(Math.hypot(same.x - there.x, same.y - there.z)).toBeLessThan(0.01);
+	}
+
+	// mapmoor puts its heights at the very same place
+	expect(fine.scale).toBe(IslandScale);
+
+	for (const [x, z] of [[60, -950], [-1290, -700], [980, 252], [72.5, 108]]) {
+		const at = toMap(x, z);
+
+		expect([fine.toMap(x, z), fine.toOwn(at.x, at.z), fine.toDegrees(x, z)]).toEqual([at, toIsland(at.x, at.z), toDegrees(x, z)]);
+
+		for (const zoom of [9, 12, 13, 16]) {
+			const [tileX, tileY] = getTileAt(x, z, zoom);
+
+			for (const step of [-3, -1, 0, 1, 3]) {
+				expect(fine.isOnTile(tileX + step, tileY, zoom)).toBe(isOnIslandTile(tileX + step, tileY, zoom));
+				expect(fine.isOnTile(tileX, tileY + step, zoom)).toBe(isOnIslandTile(tileX, tileY + step, zoom));
+			}
+		}
 	}
 
 	expect(toDegrees(60, -950).lat).toBeCloseTo(22.36, 8);
@@ -100,23 +119,22 @@ test('小琉球 and the coast of Taiwan keep their own heights, roads and houses
 		// the tiles of heights are shared with the island at most in part: there the file has nothing
 		for (const zoom of [9, 12]) {
 			const {x, y} = MathUtils.degrees2tile(lat, lon, zoom);
-			const tile = await mockGetTile('heights', zoom, Math.floor(x), Math.floor(y));
+			const mixed = await fine.addTo(new Float32Array(512 * 512).fill(1234), Math.floor(x), Math.floor(y), zoom);
 
-			if (tile) {
-				expect(unpack(tile)[Math.floor(y % 1 * 512) * 512 + Math.floor(x % 1 * 512)]).toBe(0);
-			}
+			expect(mixed[Math.floor(y % 1 * 512) * 512 + Math.floor(x % 1 * 512)]).toBe(1234);
 		}
 	}
 });
 
 test('the island is put into the heights of the survey, and nothing else of them changes', async () => {
 	const [x, y] = getTileAt(60, -950, 12);
-	const values = unpack(await mockGetTile('heights', 12, x, y));
-	const mixed = overlay(new Float32Array(512 * 512).fill(1234), values);
+	const mixed = await fine.addTo(new Float32Array(512 * 512).fill(1234), x, y, 12);
+	const own = mixed.filter(height => height !== 1234);
 
-	expect(values.reduce((a, b) => Math.max(a, b)) / 50 - 100).toBeGreaterThan(670);
-	expect(mixed.every((height, i) => values[i] === 0 ? height === 1234 : height >= 0 && height < 690)).toBe(true);
-	expect(values.filter(value => value === 0).length).toBeGreaterThan(values.length * 0.9);
+	expect(own.reduce((a, b) => Math.max(a, b))).toBeGreaterThan(670);
+	expect(own.every(height => height >= 0 && height < 690)).toBe(true);
+	expect(own.length).toBeGreaterThan(0);
+	expect(own.length).toBeLessThan(mixed.length * 0.1);
 });
 
 test('the finer heights: the peak, the sea floor, nothing beyond', () => {
@@ -133,21 +151,11 @@ test('the finer heights: the peak, the sea floor, nothing beyond', () => {
 
 describe('the ground of the game', () => {
 	const map = new EarthworksMap();
-	const bitmaps = new Map<string, TerrainHeightLoaderBitmap>();
-
-	/** As `TerrainHeightProvider.getLandHeight`: on the triangles of the corners 38 m apart */
-	const getCoarse = (x: number, z: number): number => {
-		const [atX, atZ] = [x / CellSize, z / CellSize];
-		const [cornerX, cornerZ] = [Math.floor(atX), Math.floor(atZ)];
-		const corner = (cx: number, cz: number): number => {
-			const [column, row] = [cz + 2 ** 19, 2 ** 19 - cx - 1];
-
-			return bitmaps.get(`${column >> 8},${row >> 8}`)?.fetchNearest(column & 255, row & 255) ?? 0;
-		};
-
-		return getCornerWeights(cornerX, cornerZ, atX - cornerX, atZ - cornerZ)
-			.reduce((sum, weight, i) => sum + weight * corner(cornerX + (i & 1), cornerZ + (i >> 1)), 0);
-	};
+	const heights = new TerrainHeightProvider(12, 13, {
+		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false
+	});
+	/** The grid of 38 m */
+	const getCoarse = (x: number, z: number): number => heights.getLandHeight(x, z, false);
 
 	async function load(x: number, y: number): Promise<Tile3DFeatureCollection> {
 		const offset = MathUtils.tile2meters(x, y + 1, 16);
@@ -170,16 +178,14 @@ describe('the ground of the game', () => {
 	beforeAll(async () => {
 		showIsland(true);
 
-		for (let x = -2; x < 2; x++) {
-			for (let y = -2; y < 2; y++) {
-				const [tileX, tileY] = getTileAt(0, -900, 12).map((v, i) => v + [x, y][i]);
-				const tile = await mockGetTile('heights', 12, tileX, tileY);
+		heights.setFallbackState(false);
 
-				if (tile) {
-					bitmaps.set(`${tileX},${tileY}`, new TerrainHeightLoaderBitmap(overlay(new Float32Array(512 * 512), unpack(tile)), 512, 512).downscale());
-				}
-			}
-		}
+		const [middleX, middleY] = getTileAt(0, -900, 12);
+		const asked = [-2, -1, 0, 1].flatMap(x => [-2, -1, 0, 1].map(y => heights.heightLoader.getOrLoadTile(middleX + x, middleY + y, 12, map)));
+		const timer = setInterval(() => heights.update(), 1);
+
+		await Promise.all(asked);
+		clearInterval(timer);
 
 		// the harbor, the west coast and the top
 		for (const [x, z] of [[72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {

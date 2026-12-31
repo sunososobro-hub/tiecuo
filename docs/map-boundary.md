@@ -12,7 +12,7 @@
 | `isTaken` | 有自己模型的地標，地圖的建物讓位 | 那些建物不做 |
 
 - 要新的一種：在 `hooks.ts` 加一個不帶遊戲名詞的掛接點，不要引用遊戲。掛接點跑在 Worker，沒有頁面，也拿不到遊戲狀態。
-- 地形：高度檔網址、自製島疊上去的函式、要不要留全尺寸高度，都由 `TerrainSystem` 傳給 `src/app/terrain`。`islandLand.ts` 是這款遊戲的島，留在 Tin（D2 會改成通用的「外加一塊地」）。
+- 地形：高度檔網址、自製島疊上去的函式、要不要留全尺寸高度，都由 `TerrainSystem` 傳給 `src/app/terrain`。抓取和解碼是 mapmoor 的（mapmoor#6）。`islandLand.ts` 是這款遊戲的島：用 mapmoor 通用的「外加一塊地」（`createExtraLand`），島的數字留在 Tin。
 
 ## `tile3d/taiwan` 逐檔歸屬
 「歸 Mapmoor」是搬遷時整檔過去；「拆」是規則歸 Mapmoor，括號裡的東西留在 Tin、改成傳入；「留 Tin」不搬。測試檔跟著本體走。

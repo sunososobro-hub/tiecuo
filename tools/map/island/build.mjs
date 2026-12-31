@@ -1,6 +1,6 @@
 // Cuts the island (shape.json) into vector tiles like those of planetiler (tools/map/profile.py): the sea, sand, rocks, woods, roads.
 //   node tools/map/island/build.mjs      writes map.pmtiles next to this file
-// The tiles are whole: the island is 6 km from land, so around it there is only the sea.
+// The tiles are whole: 小琉球 begins 3 km to the west, beyond them; around the island there is only the sea.
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';

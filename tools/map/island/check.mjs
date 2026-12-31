@@ -57,10 +57,12 @@ expect(`the ground under the road: 95% within ${off[Math.floor(off.length * 0.95
 const shore = shape.coast.map(([x, z]) => heightAt(x, z)).sort((a, b) => a - b);
 expect(`the shore is at the sea (${shore[0].toFixed(1)} to ${shore.at(-1).toFixed(1)} m)`, shore[0] > -1 && shore[Math.floor(shore.length / 2)] < 0.5 && shore.at(-1) < 2.5);
 
-const shelf = [30, 60, 100, 140].map(out => -heightAt(-1290 - out, -700));
-expect(`shallow water off the west coast: ${shelf.map(v => v.toFixed(1))} m deep`, shelf.every(v => v >= 1.9 && v <= 6.1));
-expect('then the deep', heightAt(-1290 - 260, -700) < -20);
+const shelf = [30, 60, 100, 140].map(out => -heightAt(970 + out, -1100));
+expect(`shallow water off the east coast: ${shelf.map(v => v.toFixed(1))} m deep`, shelf.every(v => v >= 1.9 && v <= 6.1));
+expect('then the deep', heightAt(970 + 260, -1100) < -20);
 expect('no land outside of the island', Number.isNaN(heightAt(-1800, -700)));
+// 小琉球 keeps its own heights and houses: it ends at 120.392 east, and tiles of the map are whole
+expect('no tile of the island holds any of 小琉球', [12, 13, 14, 15, 16].every(zoom => [...tilesOf(zoom)].every(([, x]) => x / 2 ** zoom * 360 - 180 > 120.4)));
 
 const map = open('map.pmtiles');
 const kinds = new Map();

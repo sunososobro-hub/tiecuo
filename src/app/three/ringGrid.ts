@@ -274,6 +274,76 @@ function addBlock(block: ReturnType<GetBlock>, level: number, startX: number, st
 	}
 }
 
+/**
+ * A lid on the height of the ground somewhere, and where nothing grows: the cuttings and the track of the scenery train
+ * (#1163). Mercator meters, heights scaled as the texture has them
+ */
+export interface GroundCut {
+	/** Outside it `top` is Infinity */
+	box: [x0: number, z0: number, x1: number, z1: number];
+	/** No higher than this. `grid`: side of the squares the ground is drawn with there */
+	top: (x: number, z: number, grid: number) => number;
+	isCleared: (x: number, z: number) => boolean;
+}
+
+/** Corners of the ring being cut that went down, and its shape in the coarser ring */
+const lowered = new Uint8Array(RingCorners * RingCorners);
+const coarse = new Float32Array(RingCorners * RingCorners);
+
+/** Takes the ground of a filled fine ring down to under the lid. isNextFine: the ring around it is cut too */
+export function cutRing(
+	out: Float32Array, offset: number, originX: number, originZ: number, cellSize: number, isNextFine: boolean, cut: GroundCut
+): void {
+	const [x0, z0, x1, z1] = cut.box;
+	const from = (low: number, origin: number): number => Math.max(0, Math.floor(low / cellSize) - origin - 2);
+	const to = (high: number, origin: number): number => Math.min(RingCells, Math.ceil(high / cellSize) - origin + 2);
+	const [left, right, top, bottom] = [from(x0, originX), to(x1, originX), from(z0, originZ), to(z1, originZ)];
+
+	if (left > right || top > bottom) {
+		return;
+	}
+
+	lowered.fill(0);
+
+	for (let z = top; z <= bottom; z++) {
+		for (let x = left; x <= right; x++) {
+			const at = z * RingCorners + x;
+			const i = offset + at * 4;
+			const [placeX, placeZ] = [(originX + x) * cellSize, (originZ + z) * cellSize];
+			const height = cut.top(placeX, placeZ, cellSize);
+
+			if (height < out[i]) {
+				out[i] = height;
+				lowered[at] = 1;
+			}
+
+			// its corners are every second one here; the others lie between them, as in `getCoarse`
+			if (isNextFine && !((originX + x & 1) || (originZ + z & 1))) {
+				coarse[at] = Math.min(out[i + 1], cut.top(placeX, placeZ, cellSize * 2));
+			}
+		}
+	}
+
+	for (let z = top; z <= bottom; z++) {
+		for (let x = left; x <= right; x++) {
+			const at = z * RingCorners + x;
+			const i = offset + at * 4;
+			const [globalX, globalZ] = [originX + x, originZ + z];
+			const isInside = x > left && x < right && z > top && z < bottom;
+
+			if (isNextFine && (isInside || !((globalX & 1) || (globalZ & 1)))) {
+				out[i + 1] = Math.min(out[i + 1], getCoarse(coarse, at, RingCorners, globalX, globalZ));
+			}
+
+			// the banks are shaded by the way they really lie
+			if (isInside && (lowered[at] || lowered[at - 1] || lowered[at + 1] || lowered[at - RingCorners] || lowered[at + RingCorners])) {
+				out[i + 2] = (out[i + 4] - out[i - 4]) / (2 * cellSize);
+				out[i + 3] = (out[i + RingCorners * 4] - out[i - RingCorners * 4]) / (2 * cellSize);
+			}
+		}
+	}
+}
+
 /** Where the walls of quays are in a cell, see `WallBuffers` */
 type GetWall = (cellX: number, cellZ: number) => {data: Int16Array; at: number} | undefined;
 

@@ -1,5 +1,6 @@
 import MathUtils from "~/lib/math/MathUtils";
 import * as config from "~/resources/config.json";
+import {Alignment, Corridor, CuttingRules, isInCorridor} from "~/lib/scenery/trainGround";
 
 // The scenery train (#1163), 關渡 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
 // tools/train/convert.py (src/resources/train/), the driving is partmoor's `rail`. All numbers are in `train` of
@@ -17,6 +18,11 @@ export interface TrainSettings {
 	lift: number;
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */
 	portal: number;
+	corridor: Corridor;
+	/** Before the mouths of the tunnels, where the land lies over the rail */
+	cutting: CuttingRules;
+	/** Meters beside the corridor within which rail of the map is taken for this line, and not drawn */
+	rail: number;
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
@@ -42,6 +48,29 @@ export function isOnStation(x: number, z: number, settings: TrainSettings = Trai
 
 		return Math.hypot(ax + dx * share, az + dz * share) < settings.clear;
 	});
+}
+
+/** cos 30°: what crosses the line at more is another railway */
+const Along = 0.866;
+
+/**
+ * Is a piece of the map's railway, from and to in Mercator meters north and east, this line: beside its path and running
+ * with it (#1163)
+ */
+export function getLineRail(
+	line: Pick<LineData, 'origin' | 'path'>, settings: TrainSettings = TrainConfig
+): (ax: number, az: number, bx: number, bz: number) => boolean {
+	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
+	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
+	const path = new Alignment(line.path, Math.max(...settings.corridor) + settings.rail);
+
+	return (ax, az, bx, bz): boolean => {
+		const beside = path.find(((ax + bx) / 2 - origin.x) / scale, ((az + bz) / 2 - origin.y) / scale);
+		const length = Math.hypot(bx - ax, bz - az) || 1;
+
+		return !!beside && isInCorridor(beside, settings.corridor, settings.rail) &&
+			Math.abs((bx - ax) * beside.north + (bz - az) * beside.east) / length > Along;
+	};
 }
 
 /** src/resources/train/line.json */

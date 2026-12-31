@@ -116,7 +116,8 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	const findGrowth = (x: number, z: number, lot: number): Growth => {
 		const tile = getTile(x, z);
 
-		if (!tile) {
+		// nothing on the track of the scenery train (#1163)
+		if (!tile || heights.isCleared(x, z)) {
 			return Bare;
 		}
 
@@ -186,7 +187,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				}
 
 				// A square on the seam is sown again when the other tile arrives, and all of them when a shop is put up
-				return corners.reduce((sum, tile) => (sum * 31 + (tile ? tile.localId * 64 + tile.shopFloors.length + 1 : 0)) % 2 ** 40, 0);
+				return corners.reduce((sum, tile) => (sum * 31 + (tile ? tile.localId * 64 + tile.shopFloors.length + 1 : 0)) % 2 ** 40, 0) + heights.cutVersion;
 			}
 		});
 

@@ -48,8 +48,21 @@ export interface ArmourRules {
 	probeGrid: number;
 }
 
+/** A breakwater or groyne with no wall drawn (#1069): a line along its middle with its width, or its outline. The
+ * heap covers it whole, and the side of the sea beside it */
+export interface ArmourMound {
+	line?: ArmourPoint[];
+	/** Half the width of the line. Units */
+	halfWidth?: number;
+	shape?: ArmourShape;
+	/** A groyne: both sides are the side of the sea */
+	bothSides?: boolean;
+}
+
 export interface ArmourInput {
 	breakwaters: ArmourShape[];
+	/** Breakwaters and groynes the map has as lines, or as areas of their own: no wall stands there */
+	mounds?: ArmourMound[];
 	basins: ArmourShape[];
 	/** Where the water is, as the map has it */
 	isWater: (x: number, z: number) => boolean;
@@ -87,6 +100,38 @@ interface Prepared {
 	segments: Segment[];
 	box: [number, number, number, number];
 	rings: ArmourShape;
+	/** Of a line: how far from it is still on it. Units */
+	pad?: number;
+	/** No wall: the heap is on it too */
+	isMound?: boolean;
+	bothSides?: boolean;
+}
+
+function prepareMound({line, halfWidth = 0, shape, bothSides}: ArmourMound): Prepared | null {
+	if (shape) {
+		return shape.length > 0 ? {...prepare(shape), isMound: true, bothSides} : null;
+	}
+
+	if (!line || line.length < 2) {
+		return null;
+	}
+
+	const {segments, box} = prepare([line]);
+	const [first, last] = [line[0], line[line.length - 1]];
+
+	// open: no way back from the last point to the first
+	if (first[0] !== last[0] || first[1] !== last[1]) {
+		segments.pop();
+	}
+
+	return {
+		segments,
+		box: [box[0] - halfWidth, box[1] - halfWidth, box[2] + halfWidth, box[3] + halfWidth],
+		rings: [],
+		pad: halfWidth,
+		isMound: true,
+		bothSides
+	};
 }
 
 function prepare(shape: ArmourShape): Prepared {
@@ -115,7 +160,13 @@ function prepare(shape: ArmourShape): Prepared {
 const isNearBox = ({box}: Prepared, x: number, z: number, reach: number): boolean =>
 	x >= box[0] - reach && x <= box[2] + reach && z >= box[1] - reach && z <= box[3] + reach;
 
-function isInside({rings, box}: Prepared, x: number, z: number): boolean {
+function isInside(shape: Prepared, x: number, z: number): boolean {
+	const {rings, box, pad} = shape;
+
+	if (pad !== undefined) {
+		return isNearBox(shape, x, z, 0) && getNearest([shape], x, z, 0, true).distance < pad;
+	}
+
 	if (x < box[0] || x > box[2] || z < box[1] || z > box[3]) {
 		return false;
 	}
@@ -136,8 +187,11 @@ function isInside({rings, box}: Prepared, x: number, z: number): boolean {
 	return inside;
 }
 
-/** The nearest point of the outlines, how far it is, and of which of them */
-function getNearest(shapes: Prepared[], x: number, z: number, reach: number): {distance: number; at: ArmourPoint; shape: Prepared | null} {
+/** The nearest point of the outlines, how far it is, and of which of them. From the edge of a line with its width, the
+ * point on its middle, unless `toMiddle` */
+function getNearest(
+	shapes: Prepared[], x: number, z: number, reach: number, toMiddle = false
+): {distance: number; at: ArmourPoint; shape: Prepared | null} {
 	let best = {distance: Infinity, at: <ArmourPoint>[x, z], shape: <Prepared | null>null};
 
 	for (const shape of shapes) {
@@ -145,11 +199,13 @@ function getNearest(shapes: Prepared[], x: number, z: number, reach: number): {d
 			continue;
 		}
 
+		const pad = toMiddle ? 0 : shape.pad ?? 0;
+
 		for (const {ax, az, bx, bz} of shape.segments) {
 			const [dx, dz] = [bx - ax, bz - az];
 			const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
 			const [px, pz] = [ax + dx * t, az + dz * t];
-			const distance = Math.hypot(x - px, z - pz);
+			const distance = Math.hypot(x - px, z - pz) - pad;
 
 			if (distance < best.distance) {
 				best = {distance, at: [px, pz], shape};
@@ -169,7 +225,7 @@ function getGap(a: Prepared, b: Prepared, reach: number): number {
 	let gap = Infinity;
 
 	for (const [from, to] of [[a, b], [b, a]]) {
-		for (const ring of from.rings) {
+		for (const ring of from.pad === undefined ? from.rings : [from.segments.map(({ax, az}): ArmourPoint => [ax, az])]) {
 			for (const [x, z] of ring) {
 				if (isInside(to, x, z)) {
 					return 0;
@@ -211,7 +267,9 @@ export default function stackArmour(input: ArmourInput, rules: ArmourRules): Arm
 
 		return is;
 	};
-	const breakwaters = input.breakwaters.filter(shape => shape.length > 0).map(prepare);
+	const walled = input.breakwaters.filter(shape => shape.length > 0).map(prepare);
+	const mounds = (input.mounds ?? []).map(prepareMound).filter((mound): mound is Prepared => mound !== null);
+	const breakwaters = [...walled, ...mounds];
 	const basins = input.basins.filter(shape => shape.length > 0).map(prepare);
 	const band = rules.band * unit;
 	const near = rules.basinNear * unit;
@@ -252,9 +310,11 @@ export default function stackArmour(input: ArmourInput, rules: ArmourRules): Arm
 				continue;
 			}
 
-			const {distance, at, shape} = getNearest(armoured, x, z, band);
+			// On a breakwater with no wall, the heap is the breakwater: as high there as by a wall
+			const isOnMound = mounds.some(mound => isInside(mound, x, z));
+			const {distance, at, shape} = isOnMound ? {distance: 0, at: <ArmourPoint>[x, z], shape: null} : getNearest(armoured, x, z, band);
 
-			if (distance > band || distance < 0.05 * unit || breakwaters.some(breakwater => isInside(breakwater, x, z))) {
+			if (!isOnMound && (distance > band || distance < 0.05 * unit || walled.some(breakwater => isInside(breakwater, x, z)))) {
 				continue;
 			}
 
@@ -262,13 +322,16 @@ export default function stackArmour(input: ArmourInput, rules: ArmourRules): Arm
 				continue;
 			}
 
-			const [dx, dz] = [(x - at[0]) / distance, (z - at[1]) / distance];
+			// from the middle of a line
+			const away = distance + (shape?.pad ?? 0);
+			const [dx, dz] = [(x - at[0]) / away, (z - at[1]) / away];
 
-			if (harboured.has(shape) ? !isOpen(at[0], at[1], dx, dz, distance + rules.openStep * unit) : !rules.fan.every(degrees => {
+			// both sides of a groyne are the sea
+			if (!isOnMound && !shape?.bothSides && (harboured.has(shape) ? !isOpen(at[0], at[1], dx, dz, away + rules.openStep * unit) : !rules.fan.every(degrees => {
 				const [sin, cos] = [Math.sin(degrees * Math.PI / 180), Math.cos(degrees * Math.PI / 180)];
 
 				return isOpen(x, z, dx * cos - dz * sin, dx * sin + dz * cos, rules.openFarStep * unit, rules.openFar, rules.openFarStep);
-			})) {
+			}))) {
 				continue;
 			}
 

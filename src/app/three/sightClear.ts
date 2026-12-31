@@ -32,9 +32,11 @@ export const getLeafClear = (cameraDistance: number | undefined): number => (
 export function isLeafSeen(): any {
 	const line = person.xyz.sub(cameraPosition);
 	const to = positionWorld.sub(cameraPosition);
-	const share = to.dot(line).div(line.dot(line).max(0.01)).clamp(0, 1).toVar();
+	const along = to.dot(line).div(line.dot(line).max(0.01)).toVar();
+	const share = along.clamp(0, 1).toVar();
 	const room = mix(float(NearRoom), float(FarRoom), share);
-	const seen = smoothstep(room.mul(Whole), room, to.sub(line.mul(share)).length());
+	// what stands on the far side of the person hides nothing
+	const seen = smoothstep(room.mul(Whole), room, to.sub(line.mul(share)).length()).max(smoothstep(1, 1.08, along));
 
 	return person.w.lessThan(0.5).or(interleavedGradientNoise(screenCoordinate.xy.floor()).lessThan(seen));
 }

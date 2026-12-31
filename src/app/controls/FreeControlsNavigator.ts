@@ -17,7 +17,9 @@ import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
-import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
+import WallSight, {getRoomBehind, SightReach} from "~/app/controls/wallSight";
+import GardenWalls from "~/app/controls/gardenWalls";
 import getOpenYaw from "~/app/controls/openYaw";
 import getStickVector from "~/app/controls/stickVector";
 import stepFloorLift from "~/app/controls/floorLift";
@@ -228,6 +230,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** Over the garden wall in front (#950). Only the camera is raised and turned, `pitch` stays what the player chose */
+	private readonly wallSight: WallSight = new WallSight();
 	/** How steep the steps ahead are, eased: the camera must not jump at the foot of the stairs */
 	private climb: number = 0;
 	/** 1 behind the shoulder, 0 through the eyes; glides over ViewSwitchSeconds when the view switches */
@@ -244,7 +248,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		element: HTMLElement,
 		camera: PerspectiveCamera,
 		terrainHeightProvider: TerrainHeightProvider,
-		private readonly collision: WalkCollision
+		private readonly collision: WalkCollision,
+		private readonly gardenWalls: GardenWalls
 	) {
 		super(element);
 
@@ -781,8 +786,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.boom.set(0, 0, 0);
 	}
 
+	/** How far down the camera looks */
+	private get shownPitch(): number {
+		return this.pitch + (this.walkState === 'walking' && !this.ride && !this.thrown ? this.wallSight.tilt : 0);
+	}
+
 	private addBoom(deltaTime: number): void {
 		if (this.walkState !== 'walking') {
+			this.wallSight.reset();
 			this.boomDistance = 0;
 			this.viewBlend = this.isThirdPerson ? 1 : 0;
 			return;
@@ -797,11 +808,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.pitch += (this.viewBlend - previousBlend) * StandPitch;
 
 		if (this.viewBlend === 0) {
+			this.wallSight.reset();
 			this.boomDistance = 0;
 			return;
 		}
 
 		const eye = this.camera.position;
+		const {x: eyeX, y: eyeY, z: eyeZ} = eye;
 		const feet = eye.y - this.eyeHeight;
 		const ceiling = this.collision.getCeilingHeight(eye.x, eye.z, feet);
 		const climb = this.collision.getClimb(eye.x, eye.z, feet, this.yaw);
@@ -812,6 +825,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const isCutInside = isBlockedInside && this.collision.getIndoorView(eye.x, eye.z, eye.y, SightRadius);
 		// the camera goes no farther than this from the eyes, with its shoulder
 		const around = isBlockedInside ? null : this.collision.lookAround(eye.x, eye.z, feet, BoomOutdoors + 0.5, CameraRadius);
+		const isOutside = around !== null && ceiling === null;
+		const garden = isOutside ? this.gardenWalls.getNear(eyeX, eyeZ, SightReach, (x, z) => this.getGroundHeight(x, z)) : [];
+		const wanted = isOutside ? getRoomBehind(garden, eye, feet, this.yaw, BoomOutdoors) : BoomIndoors;
 		const boom = getBoom(eye, this.yaw, this.pitch, isBlockedInside ?? ((x, y, z): boolean => {
 			const ground = this.getGroundHeight(x, z);
 
@@ -826,13 +842,23 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			}
 
 			return around.isInWay(x, z);
-		}), (ceiling === null && !isBlockedInside ? BoomOutdoors : BoomIndoors) * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb, isCutInside);
+		}), wanted * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb, isCutInside);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;
 		this.camera.position.x += boom.x;
 		this.camera.position.y += boom.y;
 		this.camera.position.z += boom.z;
+
+		const share = easeViewBlend(this.viewBlend) * (1 - this.aim);
+
+		this.wallSight.update(this.camera.position, {x: eyeX, y: eyeY, z: eyeZ}, feet, this.yaw, isOutside ? share : 0, MaxBoomPitch - this.pitch, isOutside ? {
+			getWalls: () => [...garden, ...around.getWalls()],
+			getRoof: (x, z) => this.collision.getRoofHeight(x, z),
+			getGround: (x, z) => this.getGroundHeight(x, z)
+		} : null, deltaTime);
+		this.boom.y += this.wallSight.lift;
+		this.camera.position.y += this.wallSight.lift;
 	}
 
 	private updateLanding(deltaTime: number): void {
@@ -949,8 +975,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const tan = Math.tan(MathUtils.toRad(this.camera.effectiveFov) / 2);
 		const sx = ((clientX - rect.left) / rect.width * 2 - 1) * tan * this.camera.aspect;
 		const sy = (1 - (clientY - rect.top) / rect.height * 2) * tan;
-		const forward = MathUtils.polarToCartesian(this.yaw, -this.pitch);
-		const up = MathUtils.polarToCartesian(this.yaw, Math.PI / 2 - this.pitch);
+		const forward = MathUtils.polarToCartesian(this.yaw, -this.shownPitch);
+		const up = MathUtils.polarToCartesian(this.yaw, Math.PI / 2 - this.shownPitch);
 		const right = new Vec3(-Math.sin(this.yaw), 0, Math.cos(this.yaw));
 		const ray = Vec3.normalize(Vec3.add(
 			forward,
@@ -1607,7 +1633,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();
-		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.pitch)));
+		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.shownPitch)));
 		this.camera.updateMatrixWorld();
 		this.camera.updateMatrixWorldInverse();
 	}

@@ -23,6 +23,7 @@ import {
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
+import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
@@ -884,7 +885,8 @@ export default class MapMaterials {
 			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
 			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(place.x.mul(8)), 4).equal(3).or(varying(select(isCard, float(1), float(0))).greaterThan(0.5)));
 		} else {
-			material.maskNode = alpha.greaterThan(0.4);
+			material.maskNode = alpha.greaterThan(0.4).and(isLeafSeen());
+			material.maskShadowNode = alpha.greaterThan(0.4);
 		}
 
 		return material;

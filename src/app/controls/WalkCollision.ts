@@ -19,6 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
@@ -369,6 +370,8 @@ export interface Surroundings {
 	getHeadroom: (x: number, z: number) => number | null;
 	/** Whether `WalkCollision.push` would move somebody who stands there */
 	isInWay: (x: number, z: number) => boolean;
+	/** Those walls, in the coordinates of the map */
+	getWalls: () => SightWall[];
 }
 
 /** The nearest place of the wall to the point, as a distance */
@@ -1335,6 +1338,9 @@ export default class WalkCollision {
 
 		return {
 			getHeadroom: this.gatherHeadroom(x, z, feet, reach),
+			getWalls: () => near.map(({wall: {ax, az, bx, bz, bottom, top}, tileX, tileZ}) => (
+				{ax: ax + tileX, az: az + tileZ, bx: bx + tileX, bz: bz + tileZ, bottom, top}
+			)),
 			isInWay: (px, pz): boolean => {
 				if (!isTouched(px, pz)) {
 					return false;

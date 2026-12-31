@@ -346,6 +346,12 @@ declare const Partmoor: {
 		isBlocked: (x: number, y: number, z: number) => boolean
 	): {x: number; y: number; z: number; distance: number};
 	getForwardYaw(heading: number): number;
+	/** partmoor's `sight`: how far to raise and draw in a camera so that it sees all targets past what is solid */
+	findSightLift(
+		camera: {x: number; y: number; z: number}, targets: {x: number; y: number; z: number}[], isSolid: (x: number, y: number, z: number) => boolean,
+		options?: {maxLift?: number; liftStep?: number; maxPull?: number; pullStep?: number; step?: number; skip?: number}
+	): {lift: number; pull: number; tilt: number; seen: boolean};
+	easeSight(now: number, wanted: number, seconds: number, options?: {inSeconds?: number; outSeconds?: number}): number;
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */

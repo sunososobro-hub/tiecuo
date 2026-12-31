@@ -763,6 +763,8 @@
 		"treeCedarNormal": {"file": "styles/modern/realistic/billboards/cedar_n.webp", "zh": "遠樹杉木・法線", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanDiffuse": {"file": "styles/modern/realistic/billboards/banyan_c.webp", "zh": "遠樹榕樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanNormal": {"file": "styles/modern/realistic/billboards/banyan_n.webp", "zh": "遠樹榕樹・法線", "group": "貼圖", "sub": "樹與植物"},
+		"acaciaFlatDiffuse": {"file": "styles/modern/realistic/billboards/acacia_c.webp", "zh": "遠樹相思樹・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"betelPalmFlatDiffuse": {"file": "styles/modern/realistic/billboards/betel_palm_c.webp", "zh": "遠樹檳榔樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peoplePicture": {"file": "styles/taiwan/realistic/characters/people/people.webp", "zh": "路人外觀（共用一張）", "group": "貼圖", "sub": "人物"},
 		"wounds": {"file": "base/textures/skin/wounds.webp", "zh": "傷口（咬、割、抓、繃帶）", "group": "貼圖", "sub": "人物"},
 		"scared": {"file": "base/textures/skin/scared.webp", "zh": "驚恐的臉", "group": "貼圖", "sub": "人物"},

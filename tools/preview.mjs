@@ -28,6 +28,7 @@
 // A police station stands at 24.91338,121.14587 and an army post at 24.91338,121.14700
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
+// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
 // STORES=1 adds ?stores: one building of each kind around the start of the game
 // FUJI=1 raises a made-up cone as high and as wide as Mount Fuji where it really is (#694): the real heights come from a server many places cannot reach. With REAL=1 for the roads and houses around it
 // The made-up town is a street grid of 7 x 7 tiles around Yangmei, open country outside; see tile() to add areas or other roads.
@@ -73,6 +74,8 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
   for(const[line,width,waterwayType]of[[RV.middle,20,'river'],[RV.stream,3,'stream']])for(let i=1;i<line.length;i++){const c=clipLine(line[i-1],line[i],x,y);if(c)add(2,{type:'waterway',osmId:7100000+i,osmType:1,width,waterwayType},c)}
   RV.houses.forEach((h,i)=>{const q=h.map(([a,b])=>[a-x,b-y]);if(q.every(([a,b])=>a>0&&a<1&&b>0&&b<1))add(3,{type:'building',osmId:7200000+i,osmType:1},q)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
+ }else if(process.env.GROVES&&x>cx&&x-cx<=4&&Math.abs(y-cy)<=3){road('unclassified',[[0,.4],[1,.4]]);
+  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]])
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // a signalised crossroads (#212), as the map would give it
   if(x===cx&&y===cy)add(1,{type:'trafficSignals',osmId:id++,osmType:1},[[.35,.5]]);

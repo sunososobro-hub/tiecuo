@@ -213,6 +213,8 @@
 		"treeCedarNormal": "styles/modern/realistic/billboards/cedar_n.webp",
 		"treeBanyanDiffuse": "styles/modern/realistic/billboards/banyan_c.webp",
 		"treeBanyanNormal": "styles/modern/realistic/billboards/banyan_n.webp",
+		"acaciaFlatDiffuse": "styles/modern/realistic/billboards/acacia_c.webp",
+		"betelPalmFlatDiffuse": "styles/modern/realistic/billboards/betel_palm_c.webp",
 		"peoplePicture": "styles/taiwan/realistic/characters/people/people.webp",
 		"wounds": "base/textures/skin/wounds.webp",
 		"scared": "base/textures/skin/scared.webp",

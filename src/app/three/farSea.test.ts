@@ -13,7 +13,7 @@ afterEach(() => showIsland(false));
 
 test('only the scenery mode draws a sea beyond the tiles: the other games keep their ground (#1031)', () => {
 	const {float} = require('three/tsl');
-	const ask = (): unknown => getFarSea(null, float(0), float(0), float(500), float(0), float(1));
+	const ask = (): unknown => getFarSea(null, float(0), float(0), float(500), float(0), float(1), () => null);
 
 	expect(ask()).toBeNull();
 	showIsland(true);

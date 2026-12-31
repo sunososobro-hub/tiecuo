@@ -8,7 +8,8 @@
 		"snorkel": {
 			"reef": [[160, 22], [200, -10], [248, -79], [271, -149], [300, -280], [400, -400], [600, -520], [860, -640], [980, -930], [960, -1250], [800, -1570], [500, -1820]],
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
-			"swim": {"float": 0.6}
+			"swim": {"float": 0.6},
+			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": ""}
 		}
 	},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},

@@ -1,15 +1,16 @@
 import * as THREE from 'three/webgpu';
-import {cameraPosition, mix, mx_noise_float, positionWorld, smoothstep, texture, uv, vec3} from 'three/tsl';
+import {mix, mx_noise_float, smoothstep, texture, uv} from 'three/tsl';
 import ResourceLoader from "~/app/world/ResourceLoader";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getIslandFloor} from "~/app/terrain/islandLand";
 import {isIslandShown, toMap} from "~/lib/scenery/island";
 import {getReefDistance, SnorkelConfig} from "~/lib/scenery/snorkel";
+import type {Reef} from "~/app/three/reef/reef";
 
 // The bottom of the sea off the east reef (#1032): the map draws the sea as flat ground, so it is only here, and only
-// drawn while the eyes are under water. Sand and rock are the pictures of the library. The colour of the water is a
-// stand-in until partmoor's underwater part is taken in (partmoor#116)
+// drawn while the eyes are under water. Sand and rock are the pictures of the library. The water, the reef on the bottom
+// and the fish are in reef/reef.ts
 
 /** The island's own meters */
 const Cell = 6;
@@ -85,22 +86,9 @@ function buildMaterial(): any {
 	const rock = texture(picture('rockDiffuse'), uv()).rgb;
 	const material = new THREE.MeshBasicNodeMaterial({side: THREE.DoubleSide});
 	const patches = smoothstep(-0.1, 0.35, mx_noise_float(uv().mul(0.45)));
-	const depth = smoothstep(0, -9, positionWorld.y);
-	const far = smoothstep(3, 30, positionWorld.distance(cameraPosition));
-	const ground = mix(sand, rock, patches).mul(mix(vec3(0.75, 0.95, 1), vec3(0.3, 0.6, 0.8), depth));
 
-	material.colorNode = mix(ground, vec3(0.015, 0.11, 0.19), far);
+	material.colorNode = mix(sand, rock, patches);
 	return material;
-}
-
-/** Over the picture and under the buttons */
-function createVeil(): HTMLElement {
-	const veil = document.createElement('div');
-
-	veil.dataset.underwater = '';
-	veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:0;background:rgba(14,78,120,0.42);display:none';
-	document.body.appendChild(veil);
-	return veil;
 }
 
 export default function createSeabed(context: ThreeContext): ThreePart {
@@ -112,29 +100,31 @@ export default function createSeabed(context: ThreeContext): ThreePart {
 	const reef = SnorkelConfig.reef[Math.floor(SnorkelConfig.reef.length / 2)];
 	const center = toMap(reef[0], reef[1]);
 	let mesh: any = null;
-	let veil: HTMLElement = null;
+	let life: Reef = null;
 	let isReady = false;
 
+	// asked for only on the island, and at once: the water has to be there before the town is drawn
+	import("~/app/three/reef/reef").then(({default: createReef}) => createReef(context)).then(made => {
+		life = made;
+	}).catch(error => console.error('reef:', error));
+
 	return {
-		update(): void {
+		update(deltaTime: number): void {
 			const camera = systemManager.getSystem(SceneSystem).objects.camera.position;
 			const under = camera.y < 0 && context.mapShare < 1;
 
-			if (veil) {
-				veil.style.display = under ? 'block' : 'none';
-			}
+			life?.update(deltaTime, mesh, camera);
 
 			// made while still on the shore nearby, so that the first dive does not wait for it
-			if (!mesh && Math.hypot(camera.x - center.x, camera.z - center.z) < 1200 && camera.y < 40) {
+			if (life && !mesh && Math.hypot(camera.x - center.x, camera.z - center.z) < 1200 && camera.y < 40) {
 				const geometry = buildGeometry(center);
 
 				if (!geometry) {
 					return;
 				}
 
-				mesh = new THREE.Mesh(geometry, buildMaterial());
+				mesh = new THREE.Mesh(geometry, life.apply(buildMaterial()));
 				mesh.position.set(center.x, 0, center.z);
-				veil = createVeil();
 				context.warmup.prepare(mesh).then(() => {
 					context.world.add(mesh);
 					isReady = true;

@@ -99,7 +99,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 水
 
-河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 `tile3d/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。
+河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 `tile3d/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。 這段是舊引擎。新引擎（#1086）用 partmoor 的 `clearWaterNodes`（移植自 Cozywater，MIT）：近岸灰綠、河心深藍綠，倒映天空，波峰有碎亮點，斷續的白線和岸邊細泡沫；顏色在 `waterSurface.ts` 的 `Look`。改前改後：`docs/shots/1086-clear-water.jpg`。
 
 會流的水（#248，只有新引擎畫）：有 `waterway` 線穿過的河面和溪照流向動，波紋沿河拉長、往下游跑；埤塘、海、沒有線的水面照舊不流。
 

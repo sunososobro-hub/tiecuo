@@ -163,6 +163,8 @@ if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
  const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
  await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
+ // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
+ if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

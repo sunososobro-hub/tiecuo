@@ -30,9 +30,10 @@ const Ahead = 3.5;
 export const SightReach = 4.5;
 /** Above the feet. What is higher is a wall that nobody looks over */
 export const LowWallTop = 2.4;
-const MostLift = 1.4;
+/** At most so much higher: over a wall in front the person has to stay in the picture, over one behind they are what is looked for */
+const [MostLift, MostLiftBehind] = [1.2, 1.4];
 /** Of what would keep the person where they are in the picture: with less the wall goes down with them, and the way behind it comes in */
-const TiltShare = 0.4;
+const TiltShare = 0.65;
 /** Asked so many times a second, eased in between: each time takes up to two thousand looks at the walls */
 const AskSeconds = 0.15;
 const Ease = {inSeconds: 0.3, outSeconds: 0.5};
@@ -106,7 +107,7 @@ export default class WallSight {
 		const roof = world.getRoof(camera.x, camera.z);
 		const {lift, tilt} = findSightLift(camera, targets, (x, y, z) => (
 			isBefore(x, y, z) || isBehind(x, y, z) || roof !== null && roof > camera.y && y > roof - 0.3
-		), {maxLift: MostLift, maxPull: 0});
+		), {maxLift: isLow ? MostLift : MostLiftBehind, maxPull: 0});
 
 		return lift > 0 ? {lift, tilt: tilt * TiltShare} : none;
 	}

@@ -51,11 +51,15 @@ it('keeps the walls that hide something, one line for each piece', () => {
 
 it('rises over a low wall in front, and looks no steeper than one may', () => {
 	for (const [height, x] of [[1.5, 99.6], [1.65, 98.3], [2, 99.6]]) {
-		const {sight} = look(height, x, 0);
+		const {sight, camera} = look(height, x, 0);
 
-		expect(sight.lift).toBeGreaterThan(0.8);
+		expect(sight.lift).toBeGreaterThan(0.7);
 		expect(sight.tilt).toBeGreaterThan(0.05);
 		expect(StandPitch + sight.tilt).toBeLessThanOrEqual(MaxBoomPitch + 1e-6);
+		// the chest stays well inside a picture of 45 degrees: 22.5 below its middle is the edge
+		const chest = Math.atan2(camera.y + sight.lift - Ground - Eye + 0.4, Math.hypot(camera.x - Tile.x - x, camera.z - Tile.z - 100));
+
+		expect((chest - StandPitch - sight.tilt) * 180 / Math.PI).toBeLessThan(17);
 	}
 
 	// looking down already: raised, not turned any more

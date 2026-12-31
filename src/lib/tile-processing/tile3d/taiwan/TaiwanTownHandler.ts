@@ -221,8 +221,8 @@ export default class TaiwanTownHandler implements Handler {
 			// Lies where the concrete would, under whatever the map draws itself
 			[this.paving.tiled, ProjectedTextures.Pavement, ZIndexMap.Construction, PavementSize * scale],
 			[this.paving.walks, ProjectedTextures.Pavement, ZIndexMap.FootwayArea, PavementSize * scale],
-			// Over the open land, under sidewalks and roads
-			[this.bayPads, ProjectedTextures.Asphalt, ZIndexMap.Construction, 20]
+			// In the layers of the roads: asphalt among the concrete would be one more draw of the ground
+			[this.bayPads, ProjectedTextures.Asphalt, ZIndexMap.AsphaltArea, 20]
 		]) {
 			for (const outline of outlines) {
 				const builder = new Tile3DProjectedGeometryBuilder();

@@ -1,4 +1,4 @@
-import {buildDecks, DeckIndex, getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import {buildDecks, DeckIndex, getBridgePieces, getParapetSpans} from "~/lib/tile-processing/tile3d/bridges";
 import WalkCollision from "~/app/controls/WalkCollision";
 
 const Rules = {clearance: 5, perLayer: 4, slope: 0.1, minLength: 40};
@@ -55,4 +55,29 @@ test('somebody walks up the ramp onto the deck, and under it stays on the ground
 
 	expect(feet).toBeCloseTo(7);
 	expect(collision.getFloorHeight(200, 100, 2)).toBeNull();
+});
+
+test('no parapet stands on the roadway of a deck that forks off', () => {
+	const fork = [way(1, [[100, 100], [200, 100], [300, 100]]), way(2, [[200, 100], [300, 150]])];
+	const index = deck([{x: 0, z: 0, pieces: pieces(fork)}]);
+	let checked = 0;
+
+	for (const segment of index.segments) {
+		const {ax, az, bx, bz, half} = segment;
+		const length = Math.hypot(bx - ax, bz - az);
+
+		for (const side of [1, -1]) {
+			for (const [from, to] of getParapetSpans(index, segment, side, 1)) {
+				for (let t = from; t <= to; t += 0.01) {
+					const x = ax + (bx - ax) * t - (bz - az) / length * half * side;
+					const z = az + (bz - az) * t + (bx - ax) / length * half * side;
+
+					expect(index.getHeights(x, z, segment, 0.5)).toEqual([]);
+					checked++;
+				}
+			}
+		}
+	}
+
+	expect(checked).toBeGreaterThan(1000);
 });

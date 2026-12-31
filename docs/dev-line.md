@@ -29,7 +29,7 @@
 - PR 開好後把 base 從 `dev` 改成 `main`，舊的綠燈還在，但那是快的那套：一定要再推一次，等全部跑完。
 - 測試不看型別（`jest.config.ts` 的 `isolatedModules`），型別只在 `lint, typecheck` 查一次。
 - 打包自己也會跑一次 ESLint；`build, smoke` 用 `NO_LINT=1` 關掉，因為 `lint, typecheck` 同時在跑同一份。部署和本機的打包照舊會跑。
-- PR 到 `dev` 分 6 批（有人在等），`dev` 分 4 批（關卡比較久）。
+- PR 到 `dev` 分 8 批（有人在等；抽到慢機器時，三個重的測試擠一台會拖到 80 多秒），`dev` 分 4 批（關卡比較久）。
 - 測試分批照每個檔的秒數分（`tools/jest-sequencer.js`）；有檔變很慢就更新裡面的表。
 - 一個檔裡的測試是一個接一個跑，所以最久的檔決定整批多久：超過約 60 秒就拆檔（`upstairsCases.ts`、`indoorsCases.ts` 那樣，案例共用、檔名分開），先量它慢在哪，常常是同一個函式。
 

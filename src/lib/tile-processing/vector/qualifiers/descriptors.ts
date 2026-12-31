@@ -67,6 +67,8 @@ export interface VectorAreaDescriptor {
 	buildingRoofColor?: number;
 	buildingWindows?: boolean;
 	buildingFoundation?: boolean;
+	/** `building=roof`: no walls, only the roof on posts */
+	buildingRoofOnly?: boolean;
 	ombb?: OMBBResult;
 	poi?: Vec3;
 }

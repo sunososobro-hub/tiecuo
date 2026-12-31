@@ -4,11 +4,13 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import {Tile3DBuffersHugging} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Vec3 from "~/lib/math/Vec3";
+import {readGardenWalls} from "~/app/controls/gardenWalls";
 
 import {requestProjectedTextures} from "~/app/render/textures/requestMeshTextures";
 
 export default class TileHuggingMesh extends RenderableObject3D {
 	public mesh: AbstractMesh = null;
+	private keptWalls: Float32Array = null;
 
 	public constructor(private buffers: Tile3DBuffersHugging) {
 		super();
@@ -27,8 +29,14 @@ export default class TileHuggingMesh extends RenderableObject3D {
 		return this.buffers;
 	}
 
+	/** The garden walls among them, for the camera (#950) */
+	public get walls(): Float32Array {
+		return this.keptWalls ??= readGardenWalls(this.buffers);
+	}
+
 	/** Somebody else has copied the vertices: they are not kept twice */
 	public release(): void {
+		void this.walls;
 		this.buffers = {
 			...this.buffers,
 			positionBuffer: new Float32Array(0),

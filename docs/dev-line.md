@@ -28,6 +28,7 @@
 - 代價：效能變差和少數測試要進了 `dev` 才紅。這時 `main` 不動，玩家不受影響；誰弄紅的誰先修。
 - PR 開好後把 base 從 `dev` 改成 `main`，舊的綠燈還在，但那是快的那套：一定要再推一次，等全部跑完。
 - 測試不看型別（`jest.config.ts` 的 `isolatedModules`），型別只在 `lint, typecheck` 查一次。
+- 打包自己也會跑一次 ESLint；`build, smoke` 用 `NO_LINT=1` 關掉，因為 `lint, typecheck` 同時在跑同一份。部署和本機的打包照舊會跑。
 - PR 到 `dev` 分 6 批（有人在等），`dev` 分 4 批（關卡比較久）。
 - 測試分批照每個檔的秒數分（`tools/jest-sequencer.js`）；有檔變很慢就更新裡面的表。
 

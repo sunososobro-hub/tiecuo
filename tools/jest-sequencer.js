@@ -4,13 +4,12 @@ const Sequencer = require('@jest/test-sequencer').default;
 
 /** Seconds on a runner of GitHub, 2026-12-31, of the files over ten. A wrong or missing number costs time, never a test */
 const Slow = {
-	'interiors/walkIn': 60, 'interiors/walkInSteep': 60, 'interiors/upstairs': 50, 'interiors/upstairsSlope': 70, 'interiors/upstairsSteep': 50,
-	'wallWalk/wallWalk': 60, 'wallWalk/wallWalkLong': 75, 'wallWalk/indoors': 60, 'wallWalk/indoorsCity': 40, 'taiwan/town': 59, 'roadScan/roadScan': 50,
-	'people/householder': 37, 'interiors/wayOut': 27, 'worker/shopsOnRoads': 25, 'three/bank': 23, 'coastScan/coastScan': 22, 'three/three': 20,
-	'world/library': 16, 'interiors/furnish': 15, 'game/infection': 14, 'duel/duelUsage': 14, 'scenery/island': 14, 'controls/walkCollision': 13, 'app/smoothRate': 13,
-	'world/ModelLibrary': 12, 'interiors/partHouse': 12, 'wallWalk/windowLanding': 12, 'controls/lookAround': 11
+	'wallWalk/indoorsCity': 64, 'interiors/upstairsSteep': 61, 'wallWalk/indoors': 60, 'interiors/upstairs': 57, 'taiwan/town': 52, 'interiors/walkIn': 50,
+	'wallWalk/wallWalkLong': 48, 'interiors/walkInSteep': 47, 'interiors/upstairsSlope': 38, 'interiors/upstairsSlopeMap': 60, 'wallWalk/wallWalk': 42,
+	'roadScan/roadScan': 39, 'worker/shopsOnRoads': 36, 'people/householder': 34, 'coastScan/coastScan': 23, 'wallWalk/windowLanding': 18, 'three/bank': 18,
+	'controls/openInSteps': 14
 };
-const Others = 3;
+const Others = 4;
 const names = Object.keys(Slow);
 const secondsOf = file => Slow[names.find(name => file.replace(/\\/g, '/').endsWith(`/${name}.test.ts`))] ?? Others;
 const slowFirst = files => [...files].sort((a, b) => secondsOf(b) - secondsOf(a) || (a < b ? -1 : a > b ? 1 : 0));

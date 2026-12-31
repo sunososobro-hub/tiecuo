@@ -109,10 +109,11 @@ module.exports = (env, argv) => ([{
 				}))
 			]
 		}),
-		new ESLintPlugin({
+		// NO_LINT=1 where `npm run lint` looks at the same code beside it (#1104)
+		...(process.env.NO_LINT ? [] : [new ESLintPlugin({
 			context: './src',
 			extensions: ['ts', 'tsx']
-		}),
+		})]),
 		new DefinePlugin({
 			COMMIT_SHA: JSON.stringify(COMMIT_SHA),
 			COMMIT_BRANCH: JSON.stringify(COMMIT_BRANCH),

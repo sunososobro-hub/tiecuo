@@ -10,8 +10,8 @@ import {writeArchive} from './pmtiles.mjs';
 import {Box, SeaLevel, tilesOf, toLocal} from './project.mjs';
 
 const Size = 512, Offset = 100, Steps = 50;
-/** Off the reefs of the west coast a shelf of shallow water, then it falls away as everywhere. Meters, z from north to south */
-const Shelf = {z0: -1380, z1: -40, ease: 150, width: 150, shallow: 2, deep: 6, fall: 0.25, floor: 26};
+/** Off the reefs of the east coast, facing Taiwan, a shelf of shallow water, then it falls away as everywhere. Meters, z from north to south */
+const Shelf = {z0: -1560, z1: -640, ease: 150, width: 150, shallow: 2, deep: 6, fall: 0.25, floor: 26};
 
 const context = vm.createContext({location: {search: '', hash: '', href: 'http://localhost/'}, URLSearchParams, console, Math});
 vm.runInContext(readFileSync(process.argv[2], 'utf8') +
@@ -19,7 +19,7 @@ vm.runInContext(readFileSync(process.argv[2], 'utf8') +
 const {height, coastD, coast, ring, stream, trail, lake, foot, peak} = context.out;
 
 const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-const isWest = (x, z) => x < peak.x - 800 ? smooth((z - Shelf.z0 + Shelf.ease) / Shelf.ease) * smooth((Shelf.z1 + Shelf.ease - z) / Shelf.ease) : 0;
+const isEast = (x, z) => x > peak.x + 400 ? smooth((z - Shelf.z0 + Shelf.ease) / Shelf.ease) * smooth((Shelf.z1 + Shelf.ease - z) / Shelf.ease) : 0;
 
 /** Meters above the sea */
 function heightAt(x, z) {
@@ -28,7 +28,7 @@ function heightAt(x, z) {
 	if (out <= 0) return Math.max(0, height(x, z) - SeaLevel);
 
 	const usual = Math.max(-Shelf.floor, Math.min(0, height(x, z) - SeaLevel));
-	const share = isWest(x, z);
+	const share = isEast(x, z);
 
 	if (share === 0) return usual;
 

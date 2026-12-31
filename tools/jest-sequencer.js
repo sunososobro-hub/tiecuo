@@ -4,9 +4,10 @@ const Sequencer = require('@jest/test-sequencer').default;
 
 /** Seconds on a runner of GitHub, 2026-12-31, of the files over ten. A wrong or missing number costs time, never a test */
 const Slow = {
-	'interiors/upstairsSlope': 90, 'wallWalk/indoors': 90, 'interiors/upstairsSteep': 75, 'interiors/walkIn': 62, 'interiors/walkInSteep': 62,
-	'wallWalk/indoorsCity': 56, 'interiors/upstairs': 50, 'wallWalk/wallWalk': 48, 'roadScan/roadScan': 45, 'wallWalk/wallWalkLong': 40, 'taiwan/town': 38,
-	'people/householder': 38, 'worker/shopsOnRoads': 25, 'coastScan/coastScan': 22, 'three/bank': 20, 'app/partmoorOnline': 15, 'wallWalk/windowLanding': 14
+	'wallWalk/indoorsCity': 64, 'interiors/upstairsSteep': 61, 'wallWalk/indoors': 60, 'interiors/upstairs': 57, 'taiwan/town': 52, 'interiors/walkIn': 50,
+	'wallWalk/wallWalkLong': 48, 'interiors/walkInSteep': 47, 'interiors/upstairsSlope': 38, 'interiors/upstairsSlopeMap': 60, 'wallWalk/wallWalk': 42,
+	'roadScan/roadScan': 39, 'worker/shopsOnRoads': 36, 'people/householder': 34, 'coastScan/coastScan': 23, 'wallWalk/windowLanding': 18, 'three/bank': 18,
+	'controls/openInSteps': 14
 };
 const Others = 4;
 const names = Object.keys(Slow);

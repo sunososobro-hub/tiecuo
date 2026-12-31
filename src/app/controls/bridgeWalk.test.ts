@@ -104,6 +104,16 @@ test('a path beside the road goes up with it and comes down with it', () => {
 	expect(index.getHeights(91, 106.5)[0]).toBeLessThan(2.3);
 });
 
+test('a path drawn into the lanes lies beside them, and comes back to its place at its ends', () => {
+	const walk = way(2, [[100, 102], [300, 102]], 1, {pathType: 'footway', width: 2});
+	const index = deck([{x: 0, z: 0, pieces: make([way(1, [[100, 100], [300, 100]]), walk]).pieces}]);
+	const paths = index.segments.filter(({paint}) => !paint);
+
+	expect([paths[0].az, paths[paths.length - 1].bz]).toEqual([102, 102]);
+	expect(paths[12].az).toBeCloseTo(105);
+	expect(index.getHeights(200, 102)).toHaveLength(1);
+});
+
 test('a wide road takes the walk outside its lanes along, also where the map draws it narrow', () => {
 	const walk = way(2, [[100, 108], [300, 108]], 1, {pathType: 'footway', width: 2});
 	const isUp = (lanes: number): boolean =>

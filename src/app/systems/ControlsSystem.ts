@@ -525,6 +525,12 @@ export default class ControlsSystem extends System {
 		return this.snorkel?.isIn ?? false;
 	}
 
+	/** Out of the garden under water (#1118): afloat, and not looking down so far that the face goes in again */
+	public comeUp(): void {
+		this.snorkel?.comeUp();
+		this.freeNavigator.pitch = Math.min(this.freeNavigator.pitch, 0.2);
+	}
+
 	public get isRunKeyDown(): boolean {
 		return this.freeNavigator?.isRunKeyDown ?? false;
 	}

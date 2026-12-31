@@ -15,6 +15,7 @@
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
 | `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
+| `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
 

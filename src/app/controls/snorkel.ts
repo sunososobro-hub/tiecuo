@@ -92,6 +92,13 @@ export class Snorkel implements Swimmer {
 		return this.state.eye;
 	}
 
+	/** Back from the garden (#1118): at the surface, whatever key was let go of meanwhile */
+	public comeUp(): void {
+		this.isDiveHeld = false;
+		this.isRiseHeld = false;
+		this.body.reset();
+	}
+
 	/** Under the water everything else is dull and the water is heard, under the same mute as the rest */
 	public playSound(graph: SoundGraph | null): void {
 		if (!graph) {

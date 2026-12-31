@@ -19,9 +19,6 @@ export default class ShoreGravelHandler implements Handler {
 	public constructor(private readonly areas: VectorArea[]) {
 	}
 
-	public setRoadGraph(): void {
-	}
-
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
 	}

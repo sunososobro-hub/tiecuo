@@ -32,9 +32,6 @@ export default class ShoreHandler implements Handler {
 	public constructor(private readonly collection: VectorFeatureCollection, private readonly flow: WaterFlow = null) {
 	}
 
-	public setRoadGraph(): void {
-	}
-
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
 	}

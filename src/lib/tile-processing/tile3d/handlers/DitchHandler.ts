@@ -3,7 +3,6 @@ import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
 import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
-import {RoadSide} from "~/lib/tile-processing/tile3d/builders/RoadBuilder";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import WaterFlow from "~/lib/tile-processing/tile3d/flow";
@@ -41,9 +40,6 @@ export default class DitchHandler implements Handler {
 	public constructor(private readonly ditches: VectorPolyline[], private readonly flow: WaterFlow = null) {
 	}
 
-	public setRoadGraph(): void {
-	}
-
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
 	}
@@ -61,7 +57,7 @@ export default class DitchHandler implements Handler {
 			builder.addRing(Tile3DRingType.Outer, nodes.map(({x, y}) => new Vec2(x, y)));
 
 			// Two halves, for corners along the middle too
-			for (const side of [RoadSide.Left, RoadSide.Right]) {
+			for (const side of <const>['left', 'right']) {
 				builder.addPath({width: (half + DitchWall * this.mercatorScale) * 2, uvFollowRoad: true, side, textureId: ProjectedTextures.Shore});
 			}
 

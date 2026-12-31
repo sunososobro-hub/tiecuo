@@ -12,7 +12,7 @@ import loadRiders, {Riders} from "../world/street/riders";
 import {isThreeEngine} from "../three/engineChoice";
 import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
-import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
+import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
@@ -87,14 +87,14 @@ export default class StreetSystem extends System {
 		return isOnRoad(this.roads, x, z);
 	}
 
-	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null (roadSpace.ts) */
+	/** Where a thing of `radius` metres meant for (x, z) stands clear of the roads around, or null */
 	public keepOffRoads(x: number, z: number, radius: number, scale: number): [number, number] | null {
 		// metres from the point itself: world coordinates are too big to divide and multiply back
 		const roads = this.roads.map(({points, half}) => ({
 			points: points.map(([px, pz]): [number, number] => [(px - x) / scale, (pz - z) / scale]),
 			halfWidth: half / scale
 		}));
-		const to = new RoadSpace(roads).place(0, 0, radius);
+		const to = getMapmoor().createRoadSpace({roads}).place(0, 0, radius);
 
 		return to && [x + to[0] * scale, z + to[1] * scale];
 	}

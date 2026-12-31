@@ -29,7 +29,7 @@ export function getRoutes(search: string): Routes {
 	return query.get('pbr') === 'test' && query.get('engine') !== 'old' ? PreviewRoutes : ApprovedRoutes;
 }
 
-/** For models without a UV of their own: flat from the side that a face looks to, a unit a metre. For previews only */
+/** For models without a UV of their own (a release list pinned before meshmoor#451 has two): flat from the side that a face looks to, a unit a metre. For previews only */
 export function getBoxUV(position: Float32Array, normal: Float32Array): Float32Array {
 	const uv = new Float32Array(position.length / 3 * 2);
 

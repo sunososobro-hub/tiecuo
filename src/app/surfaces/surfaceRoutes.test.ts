@@ -31,13 +31,26 @@ describe('surface routes', () => {
 		expect(marked.size).toBeLessThan(mask.length);
 	});
 
-	it('makes a UV in metres for a frame that has none', () => {
-		const model = load('site_floor_frame');
-		const {uv} = getSurfaceAttributes('steelFloorFrame', model, PreviewRoutes);
+	it.each([['steelFloorFrame', 'site_floor_frame'], ['steelTop', 'site_top']])('draws %s with the UV of its file, a unit a metre', (name, file) => {
+		const model = load(file);
+		const {uv} = getSurfaceAttributes(name, model, PreviewRoutes);
+		const length = (values: Float32Array, size: number, a: number, b: number): number =>
+			Math.hypot(...Array.from({length: size}, (_, k) => values[a * size + k] - values[b * size + k]));
 
-		expect(model.uv.every(value => value === 0)).toBe(true);
-		expect(uv).toHaveLength(model.position.length / 3 * 2);
-		expect(uv.some(value => value !== 0)).toBe(true);
+		expect(uv).toBe(model.uv);
+
+		for (let i = 0; i < model.indices.length; i += 3) {
+			const [a, b] = [model.indices[i], model.indices[i + 1]];
+
+			expect(length(uv, 2, a, b)).toBeCloseTo(length(model.position, 3, a, b), 3);
+		}
+	});
+
+	it('makes a UV in metres for a model that has none', () => {
+		const model = load('site_top');
+		const {uv} = getSurfaceAttributes('steelTop', {...model, uv: new Float32Array(model.uv.length)}, PreviewRoutes);
+
+		expect(uv).toEqual(getBoxUV(model.position, model.normal));
 		expect(Array.from(getBoxUV(new Float32Array([1, 2, 3]), new Float32Array([0, 1, 0])))).toEqual([1, 3]);
 	});
 });

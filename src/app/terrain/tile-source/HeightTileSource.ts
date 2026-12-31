@@ -3,15 +3,14 @@ import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import TerrainHeightLoader, {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
-import Utils from "~/app/Utils";
-import Config from "~/app/Config";
-import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
+import type {FetchHeights} from "~/app/terrain/OwnElevationFetcher";
 
 export default class HeightTileSource extends TileSource<Float32Array> {
 	private texture: AbstractTexture2D = null;
 	private heightLoaderTile: HeightLoaderTile = null;
 
-	public constructor(x: number, y: number, zoom: number) {
+	/** @param fetchHeights for `load`; not needed for what is taken from the height loader */
+	public constructor(x: number, y: number, zoom: number, private readonly fetchHeights: FetchHeights = null) {
 		super(x, y, zoom);
 	}
 
@@ -28,7 +27,7 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 	}
 
 	public async load(): Promise<void> {
-		const source = await OwnElevationFetcher.fetch(this.x, this.y, this.zoom);
+		const source = await this.fetchHeights(this.x, this.y, this.zoom);
 
 		if (this.deleted) {
 			return;

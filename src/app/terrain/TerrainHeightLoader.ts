@@ -1,8 +1,5 @@
 import TerrainHeightLoaderBitmap from "~/app/terrain/TerrainHeightLoaderBitmap";
-import Utils from "~/app/Utils";
-import Config from "~/app/Config";
-import OwnElevationFetcher from "~/app/terrain/OwnElevationFetcher";
-import {savesMemory} from "~/app/three/engineChoice";
+import type {FetchHeights} from "~/app/terrain/OwnElevationFetcher";
 
 type AnyObject = any;
 
@@ -83,11 +80,20 @@ class RequestQueue {
 	}
 }
 
+export interface HeightLoaderParams {
+	fetchHeights: FetchHeights;
+	/** Also keep the tiles as they come, a megabyte each: level 0. The half size, level 1, is always there */
+	keepsFullSize: boolean;
+}
+
 export default class TerrainHeightLoader {
 	private readonly tiles: Map<string, HeightLoaderTile> = new Map();
 	private readonly maxConcurrentRequests: number = 2;
 	private readonly activeRequests: Set<Request> = new Set();
 	private readonly queue: RequestQueue = new RequestQueue();
+
+	public constructor(private readonly params: HeightLoaderParams) {
+	}
 
 	public async getOrLoadTile(
 		x: number,
@@ -158,11 +164,10 @@ export default class TerrainHeightLoader {
 		zoom: number,
 		downscaleTimes: number
 	): Promise<void> {
-		const data = await OwnElevationFetcher.fetch(x, y, zoom);
+		const data = await this.params.fetchHeights(x, y, zoom);
 		const decoded = new TerrainHeightLoaderBitmap(data, 512, 512);
 
-		// only the ground of the old engine is drawn from the full size: a megabyte a tile
-		if (!savesMemory) {
+		if (this.params.keepsFullSize) {
 			this.addBitmap(decoded, x, y, zoom, 0);
 		}
 

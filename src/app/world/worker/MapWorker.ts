@@ -10,9 +10,14 @@ export interface TileRequestParams {
 	/** Roads are cut into the land, which only the new engine draws */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
+	/** The scenery mode: there is an island off 清水斷崖 (#1031) */
+	hasIsland: boolean;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
 }
+
+/** @param isFine only what the island of the scenery mode knows, NaN elsewhere */
+export type GetHeights = (positions: Float64Array, isFine: boolean) => Float64Array;
 
 export default class MapWorker {
 	private worker: Worker;
@@ -22,9 +27,9 @@ export default class MapWorker {
 		resolve: (value: Tile3DBuffers) => void;
 		reject: (reason?: any) => void;
 	}> = new Map();
-	private readonly terrainHeightCallback: (positions: Float64Array) => Float64Array;
+	private readonly terrainHeightCallback: GetHeights;
 
-	public constructor(terrainHeightCallback: (positions: Float64Array) => Float64Array) {
+	public constructor(terrainHeightCallback: GetHeights) {
 		this.terrainHeightCallback = terrainHeightCallback;
 		this.worker = new Worker(new URL('./WorkerInstance.ts', import.meta.url));
 
@@ -65,7 +70,7 @@ export default class MapWorker {
 				break;
 			case WorkerMessage.FromWorkerType.RequestHeight:
 				const positions = data.payload as Float64Array;
-				const heightArray = measure('算高度', () => this.terrainHeightCallback(positions));
+				const heightArray = measure('算高度', () => this.terrainHeightCallback(positions, data.isFine === true));
 
 				this.sendMessage({
 					type: WorkerMessage.ToWorkerType.Height,

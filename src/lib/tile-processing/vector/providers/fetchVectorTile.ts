@@ -2,6 +2,7 @@ import {PMTiles} from 'pmtiles';
 import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
 import {isFujiTile} from "~/lib/tile-processing/vector/providers/fuji";
+import {hasIslandMap} from "~/lib/scenery/island";
 
 const OwnMapTimeout = 15000;
 const OwnMapRetryDelay = 30000;
@@ -74,18 +75,20 @@ export async function getOwnMapInfo(): Promise<OwnMapInfo> {
 	return askOwnMap(({info}) => info);
 }
 
-let fujiMap: PMTiles = null;
+const smallMaps: Map<string, PMTiles> = new Map();
 
-/** Its own file and its own errors: a failure there must not leave Taiwan alone for a while */
-async function askFujiMap(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
-	fujiMap ??= new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${Config.FujiMapFile}`));
+/** Their own files and their own errors: a failure there must not leave Taiwan alone for a while */
+async function askSmallMap(file: string, x: number, y: number, zoom: number): Promise<ArrayBuffer> {
+	if (!smallMaps.has(file)) {
+		smallMaps.set(file, new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${file}`)));
+	}
 
 	try {
-		const own = await withTimeout(fujiMap.getZxy(zoom, x, y));
+		const own = await withTimeout(smallMaps.get(file).getZxy(zoom, x, y));
 
 		return own ? own.data : null;
 	} catch (e) {
-		console.warn('The map around Mount Fuji is not available', e);
+		console.warn(`The small map ${file} is not available`, e);
 		return null;
 	}
 }
@@ -93,7 +96,11 @@ async function askFujiMap(x: number, y: number, zoom: number): Promise<ArrayBuff
 /** Our own maps in R2 only (tools/map, #80). Null when they have no such tile or can't be reached: outside Taiwan and Fuji (#668) is blank */
 export default async function fetchVectorTile(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
 	if (isFujiTile(x, y, zoom)) {
-		return askFujiMap(x, y, zoom);
+		return askSmallMap(Config.FujiMapFile, x, y, zoom);
+	}
+
+	if (hasIslandMap(x, y, zoom)) {
+		return askSmallMap(Config.IslandMapFile, x, y, zoom);
 	}
 
 	const own = await askOwnMap(({archive}) => archive.getZxy(zoom, x, y));

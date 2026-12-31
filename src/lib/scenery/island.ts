@@ -1,0 +1,58 @@
+// The made-up island of the scenery mode (#1031), off 清水斷崖: where it lies and whether it is there at all.
+// Its files are cut by tools/map/island, where project.mjs has the same numbers.
+
+const World = 40075016.68;
+/** The peak: its own meters (x to the east, z to the south) and its place on the map */
+const Origin = {x: 60, z: -950, lat: 24.215, lon: 121.78};
+/** Its own meters: the land and 400 m of sea around it. Outside of this everything comes from where it always did */
+const Box = {x0: -1690, x1: 1380, z0: -2380, z1: 652};
+
+const Rad = Math.PI / 180;
+/** Mercator meters in a meter, the same all over the island to 1 in 10,000 */
+export const IslandScale = 1 / Math.cos(Origin.lat * Rad);
+const Peak = {x: Math.asinh(Math.tan(Origin.lat * Rad)) / Math.PI * World / 2, z: Origin.lon / 360 * World};
+
+/** From its own meters to those of the map: Mercator, x to the north and z to the east */
+export const toMap = (x: number, z: number): {x: number; z: number} => (
+	{x: Peak.x - (z - Origin.z) * IslandScale, z: Peak.z + (x - Origin.x) * IslandScale}
+);
+
+export const toIsland = (x: number, z: number): {x: number; z: number} => (
+	{x: (z - Peak.z) / IslandScale + Origin.x, z: (Peak.x - x) / IslandScale + Origin.z}
+);
+
+export function toDegrees(x: number, z: number): {lat: number; lon: number} {
+	const at = toMap(x, z);
+
+	return {lat: Math.atan(Math.sinh(at.x / World * Math.PI * 2)) / Rad, lon: at.z / World * 360};
+}
+
+/** On the quay at its south end, looking out over the harbor */
+export const IslandStart = {...toDegrees(72.5, 108), yaw: 90};
+
+const [NorthWest, SouthEast] = [toMap(Box.x0, Box.z0), toMap(Box.x1, Box.z1)];
+
+/** Whether a tile touches the box. The files have those tiles whole */
+export function isOnIslandTile(x: number, y: number, zoom: number): boolean {
+	const size = World / 2 ** zoom;
+	const [west, north] = [x * size - World / 2, World / 2 - y * size];
+
+	return west + size > NorthWest.z && west < SouthEast.z && north > SouthEast.x && north - size < NorthWest.x;
+}
+
+/** The map has it from this zoom on; farther away a tile holds the coast of Taiwan too, and that one stays */
+const LeastMapZoom = 13;
+
+export const hasIslandMap = (x: number, y: number, zoom: number): boolean => shown && zoom >= LeastMapZoom && isOnIslandTile(x, y, zoom);
+
+let shown = false;
+
+/** Only the scenery mode has the island. Once for a page (and for each of its workers), before the first tile is asked for */
+export function showIsland(value: boolean): void {
+	shown = value;
+}
+
+export const isIslandShown = (): boolean => shown;
+
+/** `?mode=relax` in the address: straight to the island, past the home page */
+export const wantsIsland = (search: string): boolean => new URLSearchParams(search).get('mode') === 'relax';

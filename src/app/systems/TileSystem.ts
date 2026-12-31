@@ -18,6 +18,8 @@ import {countEvent, measure} from "~/app/three/timing";
 import {savesMemory} from "~/app/three/engineChoice";
 import {device, LightReach, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
+import {hasIslandMap} from "~/lib/scenery/island";
+import {loadIslandLand} from "~/app/terrain/islandLand";
 
 /** How far the map is loaded, and how many tiles are kept */
 const {mapMeters, mapTiles} = startRecord.isLight ? LightReach : Limits[savesMemory ? device : 'computer'];
@@ -77,7 +79,7 @@ export default class TileSystem extends System {
 				this.tiles.set(`${x},${y}`, tile);
 
 				if (this.enableTerrainHeight) {
-					await this.claimHeightDataForTile(x, y, tile);
+					await Promise.all([this.claimHeightDataForTile(x, y, tile), hasIslandMap(x, y, 16) && loadIslandLand()]);
 				}
 			},
 			onLoad: async (tileData) => {

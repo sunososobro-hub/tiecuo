@@ -26,6 +26,18 @@
 
 `tools/map/japan.json` 是範圍，`map-japan` 流程用 Geofabrik 的日本中部檔切，只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
 
+## 雲蓮島（風景模式，#1031）
+
+清水斷崖外海一座虛構的島，只有風景模式看得到。網址 `?mode=relax` 直接進去；別的模式完全不讀這些檔。
+
+- **檔案**：`tools/map/island/`。`heights.pmtiles` 是高度（第 13 級約 9.6 公尺一格，含海底；第 12、9 級給遠看的地面），`map.pmtiles` 是路、沙灘、礁岸、樹林、水（第 13～16 級）。`map-island` 流程核對後只存進 R2，不換 `v/map.json`、不動全台的高度檔。檔名填在 `Config.IslandMapFile`、`Config.IslandHeightFile`
+- **改路、沙灘、樹林**：改 `shape.json` 或 `build.mjs` → `node tools/map/island/build.mjs` → `check.mjs` → 新檔名（`sha256sum` 前 40 碼）填進 Config。**改島形、高度**：`export.mjs`，來源檔不在這個庫
+- **順序**：先把 `tools/map/` 合進 `main`（流程只在 `main` 能寫 R2），再合用到新檔名的程式
+- **座標**：`src/lib/scenery/island.ts` 的 `toMap`、`toIsland`（島的本地公尺，x 東、z 南）；`tools/map/island/project.mjs` 有同一組數字，兩邊一起改
+- **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）
+- **網頁開著時不能切換有沒有島**：第一塊圖磚之前就要決定（`showIsland`），所以換模式要重新載入
+- 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
+
 ## 房子
 
 OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（`tools/map/footprints.py`，切圖時每次抓最新版）。

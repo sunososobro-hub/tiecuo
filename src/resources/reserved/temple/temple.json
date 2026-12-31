@@ -1,5 +1,6 @@
 {
 	"note": "暫用素材。座標公尺：原點在大殿平台正中的地面，+x 東、+y 上、+z 是正面；at 是物件底部中心。換素材只改這份。",
+	"site": {"x": 18, "z": 100, "level": 2.6, "halfX": 34, "halfZ": 23, "blend": 14},
 	"floor": {"y": 0.9, "x0": -18, "x1": 18, "z0": -15.7, "z1": 16.5, "steps": 3, "stepDepth": 0.5},
 	"files": {
 		"hall": {"file": "temple_hall.glb", "size": [39.04, 24.66, 35.27]},
@@ -9,16 +10,16 @@
 		"lotTube": {"file": "temple_lot_tube.glb", "size": [0.2, 0.49, 0.2]},
 		"jiaoBlock": {"file": "temple_jiao_block.glb", "size": [0.22, 0.05, 0.1]},
 		"lotusSeat": {"file": "temple_lotus_seat.glb", "size": [3.2, 4.26, 3.2]},
-		"guanyin": {"file": "temple_guanyin.webp", "type": "standee", "size": [2.592, 3.787], "pixels": [438, 640]},
-		"dizang": {"file": "temple_dizang.webp", "type": "standee", "size": [3.443, 4.992], "pixels": [441, 640]},
-		"wenshu": {"file": "temple_wenshu.webp", "type": "standee", "size": [4.517, 5.0], "pixels": [578, 640]},
-		"puxian": {"file": "temple_puxian.webp", "type": "standee", "size": [3.46, 5.0], "pixels": [443, 640]},
-		"censer": {"library": "styles/taiwan/realistic/temple/incense_burner.glb", "height": 1.6},
-		"dragonColumnLeft": {"library": "styles/taiwan/realistic/temple/dragon_column_left.glb", "height": 11},
-		"dragonColumnRight": {"library": "styles/taiwan/realistic/temple/dragon_column.glb", "height": 11},
-		"lionMale": {"library": "styles/taiwan/realistic/temple/stone_lion_male.glb", "height": 1.8},
-		"lionFemale": {"library": "styles/taiwan/realistic/temple/stone_lion_female.glb", "height": 1.8},
-		"stoneLantern": {"library": "styles/taiwan/realistic/temple/stone_lantern.glb", "height": 2.2}
+		"guanyin": {"file": "temple_guanyin.webp", "type": "standee", "size": [2.74, 4.0], "pixels": [438, 640]},
+		"dizang": {"file": "temple_dizang.webp", "type": "standee", "size": [2.85, 4.137], "pixels": [441, 640]},
+		"wenshu": {"file": "temple_wenshu.webp", "type": "standee", "size": [3.547, 3.928], "pixels": [578, 640]},
+		"puxian": {"file": "temple_puxian.webp", "type": "standee", "size": [4.859, 7.019], "pixels": [443, 640]},
+		"censer": {"slot": "templeCenser", "height": 1.6},
+		"dragonColumnLeft": {"slot": "templeColumnLeft", "height": 11},
+		"dragonColumnRight": {"slot": "templeColumnRight", "height": 11},
+		"lionMale": {"slot": "templeLionMale", "height": 1.8},
+		"lionFemale": {"slot": "templeLionFemale", "height": 1.8},
+		"stoneLantern": {"slot": "templeLantern", "height": 2.2}
 	},
 	"place": [
 		{"item": "hall", "at": [0, 0, 0]},
@@ -27,8 +28,8 @@
 		{"item": "cushion", "at": [-11.03, 0.9, -8.475], "deity": "puxian"},
 		{"item": "cushion", "at": [-9.6, 0.9, -8.475], "deity": "puxian"},
 		{"item": "cushion", "at": [-8.17, 0.9, -8.475], "deity": "puxian"},
-		{"item": "lotusSeat", "at": [-4.8, 1.4, -12.675], "scale": 1.08},
-		{"item": "guanyin", "at": [-4.8, 2.588, -12.653], "tilt": -0.04},
+		{"item": "lotusSeat", "at": [-4.8, 1.4, -12.675], "scale": 1.14},
+		{"item": "guanyin", "at": [-4.8, 2.654, -12.653], "tilt": -0.04},
 		{"item": "altarTable", "at": [-4.8, 0.9, -9.875]},
 		{"item": "cushion", "at": [-6.23, 0.9, -8.475], "deity": "guanyin"},
 		{"item": "cushion", "at": [-4.8, 0.9, -8.475], "deity": "guanyin"},
@@ -58,6 +59,13 @@
 		{"item": "stoneLantern", "at": [14, 0, 19.2]}
 	],
 	"colliders": [
+		{"x0": -18.2, "z0": -15.9, "x1": -17.8, "z1": 16.5},
+		{"x0": 17.8, "z0": -15.9, "x1": 18.2, "z1": 16.5},
+		{"x0": -18.2, "z0": -15.9, "x1": 18.2, "z1": -15.5},
+		{"x": -5, "z": 19.2, "r": 0.9},
+		{"x": 5, "z": 19.2, "r": 0.9},
+		{"x": -14, "z": 19.2, "r": 0.5},
+		{"x": 14, "z": 19.2, "r": 0.5},
 		{"x0": -17.2, "z0": -15.2, "x1": 17.2, "z1": -14.8},
 		{"x": -17, "z": -14.3, "r": 0.6},
 		{"x": -17, "z": -8.0, "r": 0.6},

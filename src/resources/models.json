@@ -1,6 +1,90 @@
 {
 	"ref": "3b66aa6465a7c3f1f315491427f1aed0d99dab0b",
 	"models": {
+		"templeCenser": {
+			"path": "styles/taiwan/realistic/temple/incense_burner_mid.glb",
+			"local": "/models/incense_burner_mid.glb",
+			"min": [
+				-1.7999999523162842,
+				0.0,
+				-1.7999999523162842
+			],
+			"max": [
+				1.7999999523162842,
+				2.229999542236328,
+				1.7999999523162842
+			]
+		},
+		"templeColumnLeft": {
+			"path": "styles/taiwan/realistic/temple/dragon_column_left_mid.glb",
+			"local": "/models/dragon_column_left_mid.glb",
+			"min": [
+				-0.9800071716308594,
+				3.814697322468419e-07,
+				-1.2237828969955444
+			],
+			"max": [
+				0.958747386932373,
+				11,
+				1.2251840829849243
+			]
+		},
+		"templeColumnRight": {
+			"path": "styles/taiwan/realistic/temple/dragon_column_mid.glb",
+			"local": "/models/dragon_column_mid.glb",
+			"min": [
+				-0.958747386932373,
+				3.814697322468419e-07,
+				-1.2237828969955444
+			],
+			"max": [
+				0.9800071716308594,
+				11,
+				1.2365480661392212
+			]
+		},
+		"templeLionMale": {
+			"path": "styles/taiwan/realistic/temple/stone_lion_male_mid.glb",
+			"local": "/models/stone_lion_male_mid.glb",
+			"min": [
+				-0.6824977993965149,
+				-7.629394360719743e-08,
+				-0.823268473148346
+			],
+			"max": [
+				0.6825774312019348,
+				2.296751022338867,
+				0.8234894275665283
+			]
+		},
+		"templeLionFemale": {
+			"path": "styles/taiwan/realistic/temple/stone_lion_female_mid.glb",
+			"local": "/models/stone_lion_female_mid.glb",
+			"min": [
+				-0.6825774312019348,
+				-7.629394360719743e-08,
+				-0.823268473148346
+			],
+			"max": [
+				0.6824977993965149,
+				2.296751022338867,
+				0.8234894275665283
+			]
+		},
+		"templeLantern": {
+			"path": "styles/taiwan/realistic/temple/stone_lantern_mid.glb",
+			"local": "/models/stone_lantern_mid.glb",
+			"min": [
+				-0.6432685852050781,
+				-1.9073486612342094e-07,
+				-0.7427825927734375
+			],
+			"max": [
+				0.6432685852050781,
+				2.5299994945526123,
+				0.7427825927734375
+			]
+		},
 		"adColumn": {
 			"path": "styles/taiwan/lowpoly/street/ad_pillar.glb",
 			"local": "/models/ad_pillar.glb",

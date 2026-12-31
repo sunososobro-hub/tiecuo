@@ -3,6 +3,7 @@ import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
 import IslandHeights, {overlay, unpack} from "~/lib/scenery/islandHeights";
 import {isIslandShown, isOnIslandTile} from "~/lib/scenery/island";
+import {levelForTemple} from "~/lib/scenery/temple";
 
 // The heights of the island of the scenery mode (#1031), from its own file. In every other mode nothing here is loaded
 
@@ -53,6 +54,11 @@ export function loadIslandLand(): Promise<void> {
 }
 
 /** Null where it is not loaded or there is no island. Mercator meters in, meters out */
-export const getIslandLand = (x: number, z: number): number | null => fine?.getLand(x, z) ?? null;
+export const getIslandLand = (x: number, z: number): number | null => {
+	const height = fine?.getLand(x, z) ?? null;
+
+	// NaN where there is no island stays NaN
+	return height === null ? null : levelForTemple(x, z, height);
+};
 /** The same with the floor of the sea, below 0 */
 export const getIslandFloor = (x: number, z: number): number | null => fine?.getFloor(x, z) ?? null;

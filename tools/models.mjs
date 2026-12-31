@@ -21,6 +21,8 @@ const models = {
 	shoppingBag: 'handheld/shopping_bag',
 	// the edge of quays (#915)
 	bollard: 'styles/modern/realistic/street/bollard', tyreFender: 'styles/modern/realistic/street/tyre_fender',
+	// the temple of the island (#1033)
+	...Object.fromEntries(Object.entries({templeCenser: 'incense_burner_mid', templeColumnLeft: 'dragon_column_left_mid', templeColumnRight: 'dragon_column_mid', templeLionMale: 'stone_lion_male_mid', templeLionFemale: 'stone_lion_female_mid', templeLantern: 'stone_lantern_mid'}).map(([name, file]) => [name, 'styles/taiwan/realistic/temple/' + file])),
 	// litter on the sidewalks (#740), from another style: whole paths
 	...Object.fromEntries(['litter_bricks', 'litter_glass', 'litter_paper', 'trash_bags'].map(n => [n, 'styles/modern/realistic/street/' + n]))
 };

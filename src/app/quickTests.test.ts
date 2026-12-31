@@ -9,7 +9,7 @@ const {planTests, ReadsCode}: {
 const {Everything, needsOf, planChecks}: {
 	Everything: string[];
 	needsOf(file: string): string[];
-	planChecks(files: string[] | null, isQuick: boolean): {checks: {name: string; run: string}[]; notWorse: boolean};
+	planChecks(files: string[] | null, isQuick: boolean): Record<'checks' | 'gates', {name: string; run: string}[]> & {builds: string[]};
 } = require('../../tools/checks-plan.js');
 const {deal, Slow}: {
 	deal(files: string[], shardCount: number): string[][];
@@ -23,11 +23,13 @@ const findTests = (folder: string): string[] => fs.readdirSync(folder, {withFile
 });
 const tests = findTests('src');
 const namesOf = (files: string[] | null, isQuick: boolean): string[] => {
-	const {checks, notWorse} = planChecks(files, isQuick);
+	const {checks, gates, builds} = planChecks(files, isQuick);
 
-	return [...checks.map(({name}) => name), ...(notWorse ? ['not-worse'] : [])];
+	return [...checks, ...gates].map(({name}) => name).concat(builds);
 };
 const Tests = ['lint, typecheck', 'test 1/4', 'test 2/4', 'test 3/4', 'test 4/4'];
+const Perfgate = ['perfgate views', 'perfgate walk', 'perfgate online'];
+const NotWorse = ['not-worse files', 'not-worse game', 'not-worse enter'];
 
 test('what reaches the game, or is not known, runs every check before main moves', () => {
 	for (const files of [
@@ -35,7 +37,7 @@ test('what reaches the game, or is not known, runs every check before main moves
 		['tools/memory-probe.js'], ['tools/built/doorModel.ts'], ['.github/workflows/pr-validate.yml'], ['tools/checks-plan.js'], ['something/new.xyz'],
 		['README.md', 'functions/api/ev.js', 'src/lib/a.ts']
 	]) {
-		expect([files, namesOf(files, false)]).toEqual([files, [...Tests, 'build, perfgate', 'not-worse']]);
+		expect([files, namesOf(files, false)]).toEqual([files, [...Tests, ...Perfgate, ...NotWorse, 'next', 'live']]);
 		expect([files, namesOf(files, true)]).toEqual([files, [...Tests, 'build, smoke']]);
 	}
 });
@@ -45,7 +47,7 @@ test('what surely does not reach the game runs only what it can break', () => {
 		['docs/map-rules.md', [], []], ['shots/debug.jpg', [], []], ['.agent/routine.md', [], []],
 		['docs/tuning.md', Tests, Tests], ['.agent/foreman.sh', Tests, Tests], ['src/lib/a.test.ts', Tests, Tests], ['functions/api/ev.js', Tests, Tests],
 		['tools/map/profile.py', Tests, Tests], ['.github/workflows/map.yml', Tests, Tests],
-		['tools/perfgate-base.json', [...Tests, 'build, perfgate'], Tests], ['tools/promotegate-accept.json', [...Tests, 'not-worse'], Tests],
+		['tools/perfgate-base.json', [...Tests, ...Perfgate, 'next'], Tests], ['tools/promotegate-accept.json', [...Tests, ...NotWorse, 'next', 'live'], Tests],
 		['tools/smoke.play.js', [...Tests, 'build, smoke'], [...Tests, 'build, smoke']]
 	];
 
@@ -54,7 +56,7 @@ test('what surely does not reach the game runs only what it can break', () => {
 	}
 
 	// each adds its own
-	expect(namesOf(['tools/perfgate.mjs', 'tools/promotegate.mjs', 'README.md'], false)).toEqual([...Tests, 'build, perfgate', 'not-worse']);
+	expect(namesOf(['tools/perfgate.mjs', 'tools/promotegate.mjs', 'README.md'], false)).toEqual([...Tests, ...Perfgate, ...NotWorse, 'next', 'live']);
 });
 
 const findFiles = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => (
@@ -85,7 +87,8 @@ test('the check that main asks for waits for all of it, and passes nothing witho
 	const workflow = fs.readFileSync('.github/workflows/pr-validate.yml', 'utf8');
 	const last = workflow.slice(workflow.indexOf('\n  lint-and-typecheck:'), workflow.indexOf('\n  test-site:'));
 
-	expect(last).toContain('needs: [plan, check, not-worse]');
+	expect(last).toContain('needs: [plan, check, build, gate]');
+	expect(last).toContain('RAN: ${{ needs.check.result }} ${{ needs.build.result }} ${{ needs.gate.result }}');
 	expect(last).toContain('if: always()');
 	expect(last).toContain('test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"');
 });

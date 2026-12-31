@@ -8,17 +8,18 @@ const {needsOf, planChecks} = createRequire(import.meta.url)('./checks-plan.js')
 const {EVENT, BASE, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY} = process.env;
 const isPull = EVENT === 'pull_request';
 const files = (isPull ? readPullRequest() : readSinceLive())?.map(([, file]) => file) ?? null;
-const {checks, notWorse} = planChecks(files, isPull && BASE === 'dev');
+const {checks, gates, builds} = planChecks(files, isPull && BASE === 'dev');
 
 const byNeeds = {};
 for (const file of files ?? []) (byNeeds[needsOf(file).join(', ') || 'nothing'] ??= []).push(file);
 const told = [
-	`Runs: ${[...checks.map(({name}) => name), ...(notWorse ? ['not-worse'] : [])].join('; ') || 'nothing'}`, '',
+	`Runs: ${[...checks, ...gates].map(({name}) => name).join('; ') || 'nothing'}`, '',
 	...(files?.length ? Object.entries(byNeeds).map(([needs, list]) => `- ${needs}: ${list.length} files, ${list.slice(0, 5).join(' ')}${list.length > 5 ? ' …' : ''}`) : ['- what changed is not known: everything'])
 ].join('\n');
 console.log(told);
 if (GITHUB_STEP_SUMMARY) fs.appendFileSync(GITHUB_STEP_SUMMARY, `${told}\n`);
 if (GITHUB_OUTPUT) {
-	const wanted = [checks.length > 0, notWorse].map(runs => (runs ? 'success' : 'skipped')).join(' ');
-	fs.appendFileSync(GITHUB_OUTPUT, `checks=${JSON.stringify(checks)}\nnot-worse=${notWorse}\nwanted=${wanted}\n`);
+	const lists = {checks, builds, gates};
+	const wanted = Object.values(lists).map(list => (list.length ? 'success' : 'skipped')).join(' ');
+	fs.appendFileSync(GITHUB_OUTPUT, `${Object.entries(lists).map(([name, list]) => `${name}=${JSON.stringify(list)}\n`).join('')}wanted=${wanted}\n`);
 }

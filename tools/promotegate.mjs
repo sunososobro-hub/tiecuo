@@ -3,7 +3,7 @@
 // Red when anything is worse than live by more than tools/promotegate-compare.js allows: the time of a frame, what a frame draws, the memory, the
 // cost of every swapped model and texture, and their pictures. The sheets, the two views and result.json lie in the out folder.
 // BUILD=<folder> is another build of the new version. MESHMOOR=<checkout> answers for the online library where it cannot be reached.
-// ONLY=files measures the swapped files alone, ONLY=game the game in frames, ONLY=enter the wait from the press to the street (#1053).
+// CI runs the three parts side by side (#1104): ONLY=files measures the swapped files alone, ONLY=game the game in frames, ONLY=enter the wait from the press to the street (#1053).
 import {execFile, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,6 +15,8 @@ import openPictures from './promotegate-pictures.mjs';
 const {add, AllowedEnter, AllowedTime, createVerdict, findSwaps, judgePictures, judgeShots, meanOf, median, pairEnters, pairTimes, weigh, withBeside} = createRequire(import.meta.url)('./promotegate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url)), {LIVE, MESHMOOR, ONLY} = process.env;
 if (!LIVE) throw new Error('LIVE=<checkout of main, built>');
+// Another word would measure nothing and pass
+if (ONLY && !['files', 'game', 'enter'].includes(ONLY)) throw new Error(`ONLY=${ONLY}: files, game or enter`);
 const out = path.resolve(process.argv[2] ?? 'promotegate'), builds = {live: path.resolve(LIVE, 'build'), next: path.resolve(process.env.BUILD || path.join(root, 'build'))};
 fs.mkdirSync(out, {recursive: true});
 const readJSON = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -172,7 +174,7 @@ const words = verdict.worse.length ? `**Worse than live:**\n${verdict.worse.map(
 const told = `${words}\n${verdict.accepted.map(text => `- ${text}\n`).join('')}\n${table}\n`;
 console.log(told);
 fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify(verdict, null, '\t'));
-if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Against the live version\n\n${told}\n`);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Against the live version${ONLY ? `: ${ONLY}` : ''}\n\n${told}\n`);
 if (verdict.worse.length) {
 	console.log('Held on dev: make it cheaper, or let the owner agree and write it in tools/promotegate-accept.json (docs/perf-gate.md).');
 	process.exitCode = 1;

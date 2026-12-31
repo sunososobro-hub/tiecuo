@@ -12,7 +12,7 @@ import {RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
 import getTrafficLights, {hidesTrafficLight} from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import getPaving, {Paving} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
 import getForecourtRule from "~/lib/tile-processing/tile3d/taiwan/forecourts";

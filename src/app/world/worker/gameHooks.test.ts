@@ -1,8 +1,49 @@
 import Config from "~/app/Config";
+import {Tower} from "~/app/world/landmarks/taipei101";
+import {RoadRank} from "~/lib/game/cars";
+import {unpackRoads} from "~/lib/game/traffic";
+import MathUtils from "~/lib/math/MathUtils";
+import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import {TerrainCells, TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
+import {getGameParams} from "./gameHooks";
 
 test('the game draws the land on the grid the map is cut for', () => {
 	expect(Config.TileSize).toBe(TileSize);
 	// the rings of the terrain: twice as fine where the camera is
 	expect(Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2).toBe(TerrainCells);
+});
+
+describe('what the game hangs on the map', () => {
+	const {packRoads, flagBuilding, isTaken} = getGameParams(false).hooks;
+
+	test('cars get their roads with the rank, not the driveways', () => {
+		const road = (roadClass: string, oneway: boolean): TileRoad => ({roadClass, oneway, half: 3, points: [[0, 0], [10, 20]]});
+
+		expect(unpackRoads(packRoads([road('service', false), road('primary', true), road('residential', false)]))).toEqual([
+			{points: [[0, 0], [10, 20]], half: 3, oneway: true, rank: RoadRank.Main},
+			{points: [[0, 0], [10, 20]], half: 3, oneway: false, rank: RoadRank.Lane}
+		]);
+	});
+
+	test('nobody lives in a school; what the map says nothing about may be a home', () => {
+		expect(flagBuilding('school')).toBe(true);
+		expect(flagBuilding(undefined)).toBe(false);
+	});
+
+	test('landmarks take their site only with a key, and only in the new engine', () => {
+		const {x, y} = MathUtils.degrees2meters(Tower.lat, Tower.lon);
+
+		expect(isTaken).toBeNull();
+		expect(getGameParams(true).hooks.isTaken).toBeNull();
+
+		(globalThis as {LANDMARK_KEY?: string}).LANDMARK_KEY = 'key';
+
+		try {
+			expect(getGameParams(false).hooks.isTaken).toBeNull();
+			expect(getGameParams(true).hooks.isTaken(x, y)).toBe(true);
+			expect(getGameParams(true).hooks.isTaken(x + 1000, y)).toBe(false);
+		} finally {
+			delete (globalThis as {LANDMARK_KEY?: string}).LANDMARK_KEY;
+		}
+	});
 });

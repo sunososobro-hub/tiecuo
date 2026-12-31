@@ -1,5 +1,5 @@
 import Tile3DInstance, {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import RoadSpace, {Point} from "~/lib/game/roadSpace";
+import RoadSpace, {Point} from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 
 // The one gate every standing thing of a tile goes through (#267), whether it is a point of OpenStreetMap or was made

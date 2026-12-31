@@ -58,7 +58,7 @@ class WorkerInstance {
 		isForestDense: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(),
+			...getGameParams(isForestDense),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

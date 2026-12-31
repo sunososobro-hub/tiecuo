@@ -5,7 +5,7 @@ import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import type {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
-// Plants of groves that are only a few pixels high: two crossed pictures instead of the model (#994). The pictures and the rectangles come from
+// Plants of groves that are only a few pixels high: a picture that turns to the camera instead of the model (#994). The pictures and the rectangles come from
 // meshmoor (docs/shots/refine/418.md there). New engine only; until the pictures are ready, or when they never come, the models stay
 
 type Rectangle = [left: number, top: number, right: number, bottom: number];
@@ -19,6 +19,8 @@ export interface FlatPlant {
 	side: number;
 	/** Scale of the largest ones on the map (taiwan/orchard.ts) */
 	largest: number;
+	/** Makes the picture as bright as the model it takes the place of, whose undersides are dark */
+	tint: [red: number, green: number, blue: number];
 	/** The parts of the picture with anything in them, in pixels of 512: crown and trunk. The rest would be asked about for nothing */
 	parts: Rectangle[];
 }
@@ -31,6 +33,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		normal: 'styles/modern/realistic/billboards/acacia_n.webp',
 		side: 7.33,
 		largest: 1.1,
+		tint: [0.76, 0.85, 0.95],
 		parts: [[46, 0, 459, 230], [168, 230, 404, 512]]
 	},
 	betelPalm: {
@@ -39,6 +42,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		normal: 'styles/modern/realistic/billboards/betel_palm_n.webp',
 		side: 9.85,
 		largest: 1,
+		tint: [1.3, 1.28, 1.3],
 		parts: [[132, 0, 376, 160], [230, 160, 282, 512]]
 	}
 };
@@ -54,34 +58,28 @@ const SmallerBy = 0.8;
 /** Meters the camera may go back and forth without any plant changing */
 const Slack = 5;
 
-/** Crown and trunk on two crossed planes, seen from both sides. `normal` is where the front of a plane looks */
-export function createFlatModel({side, parts}: Pick<FlatPlant, 'side' | 'parts'>, boundingBox: AABB3D): ModelSourceBuffers {
+/** Crown and trunk, upright. The shader turns them to the camera: two crossed planes look like a narrow tree from half of the sides, and hide each other */
+export function createFlatModel({side, parts, tint}: Pick<FlatPlant, 'side' | 'parts' | 'tint'>, boundingBox: AABB3D): ModelSourceBuffers {
 	const position: number[] = [];
-	const normal: number[] = [];
 	const uv: number[] = [];
 	const indices: number[] = [];
 
-	for (const isAcross of [false, true]) {
-		for (const [left, top, right, bottom] of parts) {
-			const first = position.length / 3;
+	for (const [left, top, right, bottom] of parts) {
+		const first = position.length / 3;
 
-			for (const [u, v] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
-				const along = (u / PictureSize - 0.5) * side;
-				const up = (1 - v / PictureSize) * side;
-
-				position.push(...(isAcross ? [0, up, along] : [along, up, 0]));
-				normal.push(...(isAcross ? [-1, 0, 0] : [0, 0, 1]));
-				uv.push(u / PictureSize, v / PictureSize);
-			}
-
-			indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+		for (const [u, v] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
+			position.push((u / PictureSize - 0.5) * side, (1 - v / PictureSize) * side, 0);
+			uv.push(u / PictureSize, v / PictureSize);
 		}
+
+		indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
 	}
 
 	return {
 		position: new Float32Array(position),
-		normal: new Float32Array(normal),
+		normal: new Float32Array(position.map((_, i) => i % 3 === 2 ? 1 : 0)),
 		uv: new Float32Array(uv),
+		color: new Float32Array(position.map((_, i) => tint[i % 3])),
 		indices: new Uint32Array(indices),
 		boundingBox
 	};

@@ -22,11 +22,11 @@ const createBorder = (pixels: number = 900): FlatBorder => {
 	return border;
 };
 
-test.each(names)('%s is eight triangles on the ground, on two planes', name => {
+test.each(names)('%s is four triangles that stand on the ground', name => {
 	const {position, normal, uv, indices, boundingBox} = createFlatModel(FlatPlants[name], box);
 	const heights = Array.from(position).filter((_, i) => i % 3 === 1);
 
-	expect(indices.length / 3).toBe(8);
+	expect(indices.length / 3).toBe(4);
 	expect(boundingBox).toBe(box);
 	expect(Math.min(...heights)).toBeCloseTo(0);
 	expect(Math.max(...heights)).toBeCloseTo(FlatPlants[name].side);
@@ -115,5 +115,5 @@ test('a picture that does not come or cannot be read leaves the plant as it was'
 	(openPicture as jest.Mock).mockReset().mockResolvedValue({width: 128, height: 128});
 	await loadFlatPlant(FlatPlants.acacia, object);
 	expect(object.foliage).toBe(3);
-	expect(object.model.indices.length / 3).toBe(8);
+	expect(object.model.indices.length / 3).toBe(4);
 });

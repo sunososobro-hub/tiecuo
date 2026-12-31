@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, faceDirection, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraPosition, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -45,6 +45,11 @@ export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 const FringeMeters = 20;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
+
+/** Radians between those flat plants that look farthest to the left of the camera and to the right */
+const FlatTurn = 1.2;
+/** Meters, more than the crown of a flat plant is deep */
+const ShadowBehind = 3;
 
 /** How far the side of the house next door may stick into a room, in map units */
 const NextDoorReach = 0.36;
@@ -775,8 +780,7 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	/** @returns turns a direction of the model as the instance is turned */
-	private placeInstance(material: any, isOnWheels: boolean = false): (v: any) => any {
+	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
@@ -791,8 +795,6 @@ export default class MapMaterials {
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
 		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
-
-		return rotate;
 	}
 
 	private toFacingView(normal: any): any {
@@ -871,18 +873,34 @@ export default class MapMaterials {
 		return material;
 	}
 
-	/** Whole plants a few pixels high, on two crossed planes (objects/models/flatPlants.ts): color and normal of the tree itself, as seen from the front of the plane */
+	/** Whole plants a few pixels high, as a picture that turns to who looks (objects/models/flatPlants.ts): the camera, and the sun for the shadow */
 	public createFlatPlant(): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const color = ownPicture('picture', uv());
-		const rotate = this.placeInstance(material);
-		const front = attribute('normal', 'vec3');
-		const right = vec3(front.z, 0, front.x.negate());
-		const bump = ownPicture('normals', uv()).xyz.mul(2).sub(1);
-		// Behind the plane stands the same tree: what looked at the viewer in front looks at the viewer there too
-		const facing = varying(rotate(right)).mul(bump.x).add(vec3(0, bump.y, 0)).add(varying(rotate(front)).mul(bump.z.mul(faceDirection)));
+		const place = attribute('place', 'vec4');
+		// All alike would look like a wallpaper: by their own turn half of them are the other way round, and each looks past the camera a little
+		const lot = fract(attribute('turn', 'float').mul(97.13));
+		const mirrored = select(lot.lessThan(0.5), float(-1), float(1));
+		const past = fract(lot.mul(2)).sub(0.5).mul(FlatTurn);
+		const rightOf = (to: any): any => vec3(
+			to.z.mul(cos(past)).add(to.x.mul(sin(past))), 0, to.z.mul(sin(past)).sub(to.x.mul(cos(past)))
+		).add(vec3(0.0001, 0, 0)).normalize();
+		// It leans back when seen from above, or only its upper edge would be there
+		const turnTo = (to: any): any => {
+			const right = rightOf(to).toVar();
 
-		material.normalNode = this.toFacingView(facing);
+			return right.mul(positionGeometry.x.mul(mirrored)).add(to.cross(right).normalize().mul(positionGeometry.y)).mul(place.w).add(place.xyz);
+		};
+		const toCamera = cameraPosition.sub(modelWorldMatrix.mul(vec4(place.xyz, 1)).xyz).toVar();
+		const bump = ownPicture('normals', uv()).xyz.mul(2).sub(1);
+		const right = varying(rightOf(toCamera));
+
+		material.positionNode = Fn(() => turnTo(toCamera.normalize().toVar()))();
+		// Behind the tree by its own breadth, which does not move the shadow on the ground: it would lie on the picture itself
+		material.castShadowPositionNode = Fn(() => turnTo(this.view.sun).sub(this.view.sun.mul(place.w.mul(ShadowBehind))))();
+		material.normalNode = this.toFacingView(
+			right.mul(bump.x.mul(varying(mirrored))).add(vec3(0, bump.y, 0)).add(vec3(right.z.negate(), 0, right.x).mul(bump.z))
+		);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
 		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
 		material.maskNode = color.a.greaterThan(0.45);

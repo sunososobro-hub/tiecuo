@@ -13,7 +13,7 @@ export default class GenericInstancedObject extends InstancedObject {
 	/**
 	 * 1: cut-out leaves, seen from both sides, lit by their own normals, and not thinned out by distance.
 	 * 2: whole plants as flat pictures, which also fade when seen from their edge.
-	 * 3: whole plants on two crossed planes, lit by `normals` (models/flatPlants.ts). New engine only
+	 * 3: whole plants as a picture that turns to the camera, lit by `normals` (models/flatPlants.ts). New engine only
 	 */
 	public foliage: 0 | 1 | 2 | 3 = 0;
 	/** Normal map that goes with the picture of `foliage` 3 */

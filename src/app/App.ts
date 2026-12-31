@@ -40,7 +40,7 @@ import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
 import {showLastStart, showLightNotice, showStop} from "~/app/startNotice";
-import {expectNoHome, frame, setMode, step, watchPlaying} from "~/app/playStats";
+import {expectNoHome, frame, part, setMode, step, watchPlaying} from "~/app/playStats";
 import session from "~/app/duel/session";
 import {isDebugMode} from "~/app/debug";
 import {updateEntering} from "./menu/entering";
@@ -123,6 +123,7 @@ class App {
 		// behind the home page everything is fetched, the people too
 		if (Menu.open) {
 			loadPeopleFiles((share: number) => Menu.report('people', share))
+				.then(() => part('models'))
 				.catch(e => {
 					console.warn('No people: the model library is not available', e);
 					Menu.report('people', 1);
@@ -132,8 +133,11 @@ class App {
 			ResourceLoader.loadEssentials((progress: number) => {
 				this.systemManager.getSystem(UISystem).setResourcesLoadingProgress(progress);
 				Menu.report('textures', progress);
-			}),
-			this.loadEngine().then(() => Menu.report('engine', 1))
+			}).then(() => part('textures')),
+			this.loadEngine().then(() => {
+				part('engine');
+				Menu.report('engine', 1);
+			})
 		]).then(() => {
 			this.systemManager.addSystems(
 				ControlsSystem,

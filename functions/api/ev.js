@@ -5,9 +5,10 @@
 import {collect} from '../_lib/partmoor-stats.js';
 import {guard} from '../_lib/partmoor-guard.js';
 import {keepPath} from '../_lib/visit-path.js';
-import {Buttons, Steps} from '../../src/app/playStats';
+import {Buttons, Parts, Steps} from '../../src/app/playStats';
 
 const buttons = new Set(Buttons);
+const parts = new Set(Parts);
 // partmoor keeps so many names for an event a day and lumps the rest together
 const labels = Math.max(50, Buttons.length);
 
@@ -20,7 +21,8 @@ async function knownOnly(request) {
 		const body = JSON.parse(raw);
 
 		if (Array.isArray(body?.ev)) {
-			body.ev = body.ev.filter(one => !Array.isArray(one) || one[0] !== 'btn' || buttons.has(one[1]));
+			body.ev = body.ev.filter(one => !Array.isArray(one) ||
+				((one[0] !== 'btn' || buttons.has(one[1])) && (one[0] !== 'part' || parts.has(one[1]))));
 			text = JSON.stringify(body);
 		}
 	} catch {
@@ -42,7 +44,7 @@ export async function onRequest({request, env}) {
 	const [, answer] = await Promise.all([
 		path,
 		knownOnly(request).then(known => collect(known, env.BOARD,
-			{games, events: ['step', 'stay', 'fail', 'recovered', 'btn'], steps: [...Steps], labels}))
+			{games, events: ['step', 'stay', 'fail', 'recovered', 'btn', 'part'], steps: [...Steps], labels}))
 	]);
 
 	return answer;

@@ -11,6 +11,7 @@ import Menu from "./menuState";
 import {GameName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
 import {getEnterLine} from "./enterTip";
+import {part} from "../playStats";
 
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
 const SettleMs = 1200;
@@ -84,6 +85,14 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	const drawing = systemManager.getSystem(renderer) as Renderer;
 	const state = look(systemManager, drawing);
 	const share = getEnterShare(state);
+
+	if (state.standing) {
+		part('stand');
+	}
+
+	if (state.standing && state.tiles >= 1) {
+		part('street');
+	}
 
 	if (share > cover.share) {
 		cover.share = share;

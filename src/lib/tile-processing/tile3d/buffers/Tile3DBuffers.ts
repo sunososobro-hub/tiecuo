@@ -20,8 +20,8 @@ export interface Tile3DBuffersExtruded {
 	idBuffer: Uint32Array;
 	offsetBuffer: Uint32Array;
 	localIdBuffer: Uint32Array;
-	/** One per building, in the order of `idBuffer`: 1 where nobody lives */
-	noHomeBuffer: Uint8Array;
+	/** One per building, in the order of `idBuffer`: 1 where `flagBuilding` of the game said yes (hooks.ts) */
+	flagBuffer: Uint8Array;
 	boundingBox: BoundingBox;
 }
 

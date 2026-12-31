@@ -1,6 +1,7 @@
 import {
-	atan, attribute, cos, dFdx, dFdy, Discard, float, floor, fract, fwidth, If, mix, sin, smoothstep, texture, varying, vec2, vec3
+	atan, attribute, cos, dFdx, dFdy, Discard, float, floor, fract, fwidth, If, mix, select, sin, smoothstep, texture, varying, vec2, vec3
 } from 'three/tsl';
+import type {WaterBank} from "~/app/three/waterBank";
 import {groundNoise} from "~/app/three/groundNodes";
 
 // Water that runs downstream (#248): ripples, streaks and foam drawn out along the river, carried by the current.
@@ -129,13 +130,21 @@ export function getOpenSea(picture: any, at: any, time: any, strength: any): {co
 	return {color: getDeepColor(getSilt(at, time)), roughness: float(0.12), normal: vec3(slope.x, 1.6, slope.y).normalize()};
 }
 
-/** All water of the map: color and still ripples of water.glsl of the old engine, and the current of a river. The bank is still grass */
-export function getWaterSurface(picture: any, at: any, shore: any, time: any, strength: any): {color: any; roughness: any; normal: any} {
+/**
+ * All water of the map: color and still ripples of water.glsl of the old engine, the current of a river, and its bank (#1085).
+ * `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there
+ */
+export function getWaterSurface(
+	picture: any, at: any, distance: any, time: any, strength: any, bank: WaterBank, isSea: any, up: any
+): {color: any; roughness: any; normal: any} {
+	const shore = mix(bank.line, distance, isSea).toVar();
 	const pixel = fwidth(at).length().toVar();
 	const still = getStillWaves(picture, at, pixel, time);
 	const running = getRunningWater(picture, at, shore, pixel, time);
 
-	Discard(shore.lessThan(0));
+	const isLand = shore.lessThan(0).toVar();
+
+	Discard(isLand.and(isSea.greaterThan(0.5).or(bank.cover.lessThan(0.5))));
 
 	const silt = getSilt(at, time);
 	const depth = smoothstep(0, 9, shore.add(silt.sub(0.5).mul(3)));
@@ -144,9 +153,9 @@ export function getWaterSurface(picture: any, at: any, shore: any, time: any, st
 	const foam = running.foam.mul(running.current).toVar();
 
 	return {
-		color: mix(color, vec3(0.66, 0.7, 0.68), foam),
+		color: select(isLand, bank.color, mix(color, vec3(0.66, 0.7, 0.68), foam)),
 		// Not rougher where it is steep: the sun would spread over a whole bend, which then looks like paper
-		roughness: mix(0.12, 0.7, foam),
-		normal: vec3(slope.x, 1.6, slope.y).normalize()
+		roughness: select(isLand, bank.roughness, mix(0.12, 0.7, foam)),
+		normal: select(isLand, up, vec3(slope.x, 1.6, slope.y).normalize())
 	};
 }

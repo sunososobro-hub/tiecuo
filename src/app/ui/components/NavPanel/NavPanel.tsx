@@ -11,6 +11,7 @@ import devTools from "~/app/ui/devTools";
 import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
 import {countTally} from "~/lib/game/records";
+import {isHudHidden} from "~/app/firstVersion";
 
 const HudEvery = 250;
 
@@ -95,7 +96,8 @@ const NavPanel: React.FC<{
 						Menu.reopen();
 					}}>回主選單</button>
 					<HudTools onDone={(): void => setIsOpen(false)}/>
-					<GoToPlace onArrive={(): void => setIsOpen(false)}/>
+					{/* with the search box on the screen it would be there twice (#1084) */}
+					{isHudHidden && <GoToPlace onArrive={(): void => setIsOpen(false)}/>}
 					<HereItem onStreetView={(): void => {
 						gameHud.isPaused = true;
 						setPaused(true);

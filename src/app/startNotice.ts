@@ -118,17 +118,10 @@ export function showLightNotice(): void {
 	setTimeout(() => box.remove(), 12000);
 }
 
-/** ?debug: what the last start left behind, to read off a real phone */
-export function showLastStart(): void {
+/** ?debug: what the last start left behind, which goes with the record the gear's menu copies (#1084) */
+export function describeLastStart(): string {
 	const {last} = startRecord;
-	const line = document.createElement('div');
-
-	line.id = 'last-start';
-	line.style.cssText = `${Font}font-size:12px;position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom, 0px) + 4px);z-index:99998;` +
-		'max-width:70vw;padding:3px 8px;border-radius:6px;background:rgba(16,14,11,.7);pointer-events:none;';
-	line.textContent = last ? describe(last) : '上次：沒有紀錄';
-	document.body.appendChild(line);
-
+	const line = last ? describe(last) : '上次：沒有紀錄';
 	let loss: Loss = null;
 
 	try {
@@ -137,14 +130,5 @@ export function showLastStart(): void {
 		// not allowed
 	}
 
-	if (loss) {
-		const more = document.createElement('div');
-
-		more.textContent = `上次斷掉（${new Date(loss.at).toLocaleString()}）：${loss.short} `;
-		line.append(more);
-		const copy = copyButton(loss, more);
-
-		copy.style.cssText += 'pointer-events:auto;padding:4px 12px;min-height:32px;';
-		more.append(copy);
-	}
+	return loss ? `${line}\n上次斷掉（${new Date(loss.at).toLocaleString()}）：${loss.text}` : line;
 }

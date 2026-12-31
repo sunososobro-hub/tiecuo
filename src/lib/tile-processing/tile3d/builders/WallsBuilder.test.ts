@@ -27,3 +27,13 @@ describe('WallsBuilder', () => {
 		expect([0, 1, 2, 3].map(i => textureId[i * 6])).toEqual([2, 2, 2, 2]);
 	});
 });
+
+it('should take from outside at which angle walls look round', () => {
+	const eightSides = Array.from({length: 9}, (_, i) => new Vec2(20 * Math.cos(i % 8 * Math.PI / 4), 20 * Math.sin(i % 8 * Math.PI / 4)));
+	const getNormals = (smoothNormalsAngle?: number): string => WallsBuilder.build({
+		vertices: eightSides.slice(), minHeight: 0, height: 6, levels: 2, windowWidth: 4, textureIdWall: 1, textureIdWindow: 2, smoothNormalsAngle
+	}).normal.map(v => v.toFixed(3)).join();
+
+	expect(getNormals()).toBe(getNormals(30));
+	expect(getNormals(50)).not.toBe(getNormals(30));
+});

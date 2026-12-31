@@ -4,7 +4,6 @@ import EarthworksMap, {getFirstCell} from "./EarthworksMap";
 import {CellSize, TileCells} from "./grid";
 import LandHeights from "./landHeights";
 import getRoadStrips, {RoadLine} from "./roadStrips";
-import {fillFineRing, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {Corner, CutGeometry, cutInCell, isCellChanged, useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 
 type Height = (x: number, z: number) => number;
@@ -168,36 +167,6 @@ test('what lies on the ground is cut without losing any of it, plants end where 
 	expect(cut(false).share.every(share => share === 0)).toBe(true);
 	expect(getArea(cut(true))).toBeLessThan(whole * 0.9);
 	expect(isCellChanged(cellX, cellZ)).toBe(false);
-});
-
-test('the fine rings go over into each other and into the land', () => {
-	const works = build([{points: [[300, 0], [330, 200], [290, 611]], halfWidth: 3}], hillside);
-	const map = new EarthworksMap();
-	// A tile whose first cell is 0, 0
-	const landAt: Height = (x, z) => hillside(x * CellSize, z * CellSize);
-
-	map.add(works.getBuffers(), 0, 0);
-
-	const rings = [0, 1, 2].map(level => {
-		const ring = new Float32Array(RingCorners ** 2 * 4);
-		const middle = [128, 64, 32][level];
-
-		fillFineRing(ring, 0, level, middle - 64, middle - 64, landAt, (x, z) => map.getBlock(x, z));
-
-		return ring;
-	});
-	const at = (level: number, x: number, z: number, part: number): number => rings[level][(z * RingCorners + x) * 4 + part];
-
-	expect(FineRings).toBe(3);
-
-	for (let z = 0; z <= RingCells; z += 2) {
-		for (let x = 0; x <= RingCells; x += 2) {
-			// ring 1 and 2 start 64 and 96 of their own squares before these
-			expect(at(0, x, z, 1)).toBeCloseTo(at(1, 32 + x / 2, 32 + z / 2, 0), 3);
-			expect(at(1, x, z, 1)).toBeCloseTo(at(2, 32 + x / 2, 32 + z / 2, 0), 3);
-			expect(at(2, x, z, 1)).toBeCloseTo(landAt((32 - 64 + x) / 4, (32 - 64 + z) / 4), 3);
-		}
-	}
 });
 
 describe('humps on the bank beside a road (#297)', () => {

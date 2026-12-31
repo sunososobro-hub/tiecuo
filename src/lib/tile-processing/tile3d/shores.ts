@@ -1,4 +1,4 @@
-import Config from "~/app/Config";
+import {TerrainCells} from "~/lib/tile-processing/tile3d/tileGrid";
 import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 
 // How far any point near water is from the bank (#121). Tile units (Mercator meters) unless a name says otherwise
@@ -9,8 +9,6 @@ const WaterReach = 11;
 const LandReach = 6;
 /** The middle of a stream looks at least this many meters from the bank, or a narrow one is as pale as a dirt road */
 const MinLineDepth = 4;
-/** Same grid and diagonals as the terrain, or the triangles would cut through a slope */
-const TerrainCells = Math.round(Config.TileSize / Config.TerrainRingSize * Config.TerrainRingSegmentCount) * 2;
 const CellsPerTerrainCell = 8;
 /** The same out in a river, where only its direction changes */
 const RiverCells = 4;

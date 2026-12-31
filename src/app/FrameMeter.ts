@@ -3,6 +3,8 @@ import timing from "~/app/three/timing";
 import Menu from "~/app/menu/menuState";
 import styles from './FrameMeter.scss';
 import {pressed} from '~/app/playStats';
+import {isDebugMode} from '~/app/debug';
+import {describeLastStart} from '~/app/startNotice';
 
 const Every = 1000;
 const NoticeTime = 2500;
@@ -79,7 +81,7 @@ class FrameMeter {
 
 	/** Straight from a tap or a key: browsers refuse the clipboard otherwise */
 	public async copy(): Promise<void> {
-		const {report} = this;
+		const report = isDebugMode ? `${this.report}\n${describeLastStart()}` : this.report;
 
 		if (await Partmoor.copyText(report)) {
 			this.notify('效能紀錄複製好了，貼給我們就行');

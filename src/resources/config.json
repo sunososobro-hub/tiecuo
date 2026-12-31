@@ -3,7 +3,14 @@
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
-	"scenery": {"tag": "實驗中"},
+	"scenery": {
+		"tag": "實驗中",
+		"snorkel": {
+			"reef": [[160, 22], [200, -10], [248, -79], [271, -149], [300, -280], [400, -400], [600, -520], [860, -640], [980, -930], [960, -1250], [800, -1570], [500, -1820]],
+			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
+			"swim": {"float": 0.6}
+		}
+	},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
@@ -562,6 +569,7 @@
 		"bitten_m_2": {"file": "base/sfx/scream/bitten_m_2.wav", "zh": "尖叫・被咬・男 2", "group": "音效", "sub": "活人"}
 	},
 	"assets": {
+		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},

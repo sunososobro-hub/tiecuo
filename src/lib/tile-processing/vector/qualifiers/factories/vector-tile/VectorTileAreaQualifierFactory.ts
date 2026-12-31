@@ -8,6 +8,7 @@ import getPitchType from "~/lib/tile-processing/vector/qualifiers/factories/vect
 import getBuildingParams from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getBuildingParams";
 import getTreeType from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getTreeType";
 import Vec3 from "~/lib/math/Vec3";
+import getSeaBarrier from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getSeaBarrier";
 
 export default class VectorTileAreaQualifierFactory extends AbstractQualifierFactory<VectorAreaDescriptor, VectorTile.FeatureTags> {
 	private static isTagsContainOMBB(tags: VectorTile.FeatureTags): boolean {
@@ -227,6 +228,15 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 					...(tags.harbourType ? {harbourType: <VectorAreaDescriptor['harbourType']>tags.harbourType} : {}),
 					...(tags.surface ? {surface: <string>tags.surface} : {})
 				}
+			}];
+		}
+
+		const seaBarrier = getSeaBarrier(tags);
+
+		if (seaBarrier) {
+			return [{
+				type: QualifierType.Descriptor,
+				data: seaBarrier
 			}];
 		}
 

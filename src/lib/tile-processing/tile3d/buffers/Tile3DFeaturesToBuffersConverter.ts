@@ -7,7 +7,7 @@ import Tile3DBuffers, {
 	Tile3DBuffersProjected, Tile3DTerrainMask
 } from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
-import Utils from "~/app/Utils";
+import {fillTypedArraySequence, mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import AABB3D from "~/lib/math/AABB3D";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DProjectedGeometry, {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
@@ -102,11 +102,11 @@ export class Tile3DFeaturesToBuffersConverter {
 
 	private static mergeExtrudedGeometries(geom0: Tile3DExtrudedGeometry, geom1: Tile3DExtrudedGeometry): void {
 		geom0.boundingBox.includeAABB(geom1.boundingBox);
-		geom0.positionBuffer = Utils.mergeTypedArrays(Float32Array, [geom0.positionBuffer, geom1.positionBuffer]);
-		geom0.uvBuffer = Utils.mergeTypedArrays(Float32Array, [geom0.uvBuffer, geom1.uvBuffer]);
-		geom0.normalBuffer = Utils.mergeTypedArrays(Float32Array, [geom0.normalBuffer, geom1.normalBuffer]);
-		geom0.textureIdBuffer = Utils.mergeTypedArrays(Uint8Array, [geom0.textureIdBuffer, geom1.textureIdBuffer]);
-		geom0.colorBuffer = Utils.mergeTypedArrays(Uint8Array, [geom0.colorBuffer, geom1.colorBuffer]);
+		geom0.positionBuffer = mergeTypedArrays(Float32Array, [geom0.positionBuffer, geom1.positionBuffer]);
+		geom0.uvBuffer = mergeTypedArrays(Float32Array, [geom0.uvBuffer, geom1.uvBuffer]);
+		geom0.normalBuffer = mergeTypedArrays(Float32Array, [geom0.normalBuffer, geom1.normalBuffer]);
+		geom0.textureIdBuffer = mergeTypedArrays(Uint8Array, [geom0.textureIdBuffer, geom1.textureIdBuffer]);
+		geom0.colorBuffer = mergeTypedArrays(Uint8Array, [geom0.colorBuffer, geom1.colorBuffer]);
 	}
 
 	private static getExtrudedBuffers(features: Tile3DExtrudedGeometry[]): Tile3DBuffersExtruded {
@@ -126,15 +126,15 @@ export class Tile3DFeaturesToBuffersConverter {
 			colorBuffers.push(feature.colorBuffer);
 		}
 
-		const positionBufferMerged = Utils.mergeTypedArrays(Float32Array, positionBuffers);
-		const uvBufferMerged = Utils.mergeTypedArrays(Float32Array, uvBuffers);
-		const normalBufferMerged = Utils.mergeTypedArrays(Float32Array, normalBuffers);
-		const textureIdBufferMerged = Utils.mergeTypedArrays(Uint8Array, textureIdBuffers);
-		const colorBufferMerged = Utils.mergeTypedArrays(Uint8Array, colorBuffers);
+		const positionBufferMerged = mergeTypedArrays(Float32Array, positionBuffers);
+		const uvBufferMerged = mergeTypedArrays(Float32Array, uvBuffers);
+		const normalBufferMerged = mergeTypedArrays(Float32Array, normalBuffers);
+		const textureIdBufferMerged = mergeTypedArrays(Uint8Array, textureIdBuffers);
+		const colorBufferMerged = mergeTypedArrays(Uint8Array, colorBuffers);
 
 		const offsetBuffer = new Uint32Array(features.length);
 		const idBuffer = new Uint32Array(features.length * 2);
-		const noHomeBuffer = new Uint8Array(features.length);
+		const flagBuffer = new Uint8Array(features.length);
 		const localIdBuffers: Uint32Array[] = [];
 		let totalVertexCount: number = 0;
 
@@ -145,14 +145,14 @@ export class Tile3DFeaturesToBuffersConverter {
 			idBuffer[i * 2] = feature.idBuffer[0];
 			idBuffer[i * 2 + 1] = feature.idBuffer[1];
 			offsetBuffer[i] = totalVertexCount;
-			noHomeBuffer[i] = feature.noHome ? 1 : 0;
+			flagBuffer[i] = feature.isFlagged ? 1 : 0;
 
 			totalVertexCount += vertexCount;
 
-			localIdBuffers.push(Utils.fillTypedArraySequence(new Uint32Array(vertexCount), new Uint32Array([i])));
+			localIdBuffers.push(fillTypedArraySequence(new Uint32Array(vertexCount), new Uint32Array([i])));
 		}
 
-		const localIdBuffer = Utils.mergeTypedArrays(Uint32Array, localIdBuffers);
+		const localIdBuffer = mergeTypedArrays(Uint32Array, localIdBuffers);
 
 		return {
 			positionBuffer: positionBufferMerged,
@@ -163,7 +163,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			idBuffer: idBuffer,
 			offsetBuffer: offsetBuffer,
 			localIdBuffer: localIdBuffer,
-			noHomeBuffer: noHomeBuffer,
+			flagBuffer: flagBuffer,
 			boundingBox: this.boundingBoxToFlatObject(this.joinBoundingBoxes(features))
 		};
 	}
@@ -200,12 +200,12 @@ export class Tile3DFeaturesToBuffersConverter {
 			textureIdBuffers.push(feature.textureIdBuffer);
 		}
 
-		const positionBufferMerged = Utils.mergeTypedArrays(Float32Array, positionBuffers);
-		const uvBufferMerged = Utils.mergeTypedArrays(Float32Array, uvBuffers);
-		const normalBufferMerged = Utils.mergeTypedArrays(Float32Array, normalBuffers);
-		const textureIdBufferMerged = Utils.mergeTypedArrays(Uint8Array, textureIdBuffers);
+		const positionBufferMerged = mergeTypedArrays(Float32Array, positionBuffers);
+		const uvBufferMerged = mergeTypedArrays(Float32Array, uvBuffers);
+		const normalBufferMerged = mergeTypedArrays(Float32Array, normalBuffers);
+		const textureIdBufferMerged = mergeTypedArrays(Uint8Array, textureIdBuffers);
 
-		const flowBuffer = sortedFeatures.some(feature => feature.flowBuffer) ? Utils.mergeTypedArrays(
+		const flowBuffer = sortedFeatures.some(feature => feature.flowBuffer) ? mergeTypedArrays(
 			Int8Array, sortedFeatures.map(feature => feature.flowBuffer ?? new Int8Array(feature.textureIdBuffer.length * 4))
 		) : null;
 
@@ -238,10 +238,10 @@ export class Tile3DFeaturesToBuffersConverter {
 			textureIdBuffers.push(feature.textureIdBuffer);
 		}
 
-		const positionBufferMerged = Utils.mergeTypedArrays(Float32Array, positionBuffers);
-		const uvBufferMerged = Utils.mergeTypedArrays(Float32Array, uvBuffers);
-		const normalBufferMerged = Utils.mergeTypedArrays(Float32Array, normalBuffers);
-		const textureIdBufferMerged = Utils.mergeTypedArrays(Uint8Array, textureIdBuffers);
+		const positionBufferMerged = mergeTypedArrays(Float32Array, positionBuffers);
+		const uvBufferMerged = mergeTypedArrays(Float32Array, uvBuffers);
+		const normalBufferMerged = mergeTypedArrays(Float32Array, normalBuffers);
+		const textureIdBufferMerged = mergeTypedArrays(Uint8Array, textureIdBuffers);
 
 		return {
 			positionBuffer: positionBufferMerged,
@@ -262,12 +262,12 @@ export class Tile3DFeaturesToBuffersConverter {
 		const parts = features.map((feature): FarGeometry => feature.far ?? feature);
 
 		return {
-			positionBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.positionBuffer)),
-			normalBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.normalBuffer)),
-			uvBuffer: Utils.mergeTypedArrays(Float32Array, parts.map(part => part.uvBuffer)),
-			textureIdBuffer: Utils.mergeTypedArrays(Uint8Array, parts.map(part => part.textureIdBuffer)),
+			positionBuffer: mergeTypedArrays(Float32Array, parts.map(part => part.positionBuffer)),
+			normalBuffer: mergeTypedArrays(Float32Array, parts.map(part => part.normalBuffer)),
+			uvBuffer: mergeTypedArrays(Float32Array, parts.map(part => part.uvBuffer)),
+			textureIdBuffer: mergeTypedArrays(Uint8Array, parts.map(part => part.textureIdBuffer)),
 			...(parts.some(part => part.flowBuffer) && {
-				flowBuffer: Utils.mergeTypedArrays(
+				flowBuffer: mergeTypedArrays(
 					Int8Array, parts.map(part => part.flowBuffer ?? new Int8Array(part.textureIdBuffer.length * 4))
 				)
 			})
@@ -282,7 +282,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			positionBuffers.push(feature.positionBuffer);
 		}
 
-		const positionBufferMerged = Utils.mergeTypedArrays(Float32Array, positionBuffers);
+		const positionBufferMerged = mergeTypedArrays(Float32Array, positionBuffers);
 
 		for (let i = 0; i < positionBufferMerged.length; i += 1) {
 			positionBufferMerged[i] /= tileSize;

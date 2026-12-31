@@ -15,6 +15,10 @@ const holdFrames = (is) => {
   if (!is && heldFrame) { const f = heldFrame; heldFrame = null; window.requestAnimationFrame(f); }
 };
 
+// a phone begins at his lowest level of detail and stays there; how many pixels and how far one sees he finds out himself
+const isPhone = matchMedia('(pointer:coarse)').matches;
+if (isPhone) try { if (!/^2/.test(localStorage.abyssal)) localStorage.abyssal = '2'; } catch {}
+
 let isClosed = false;
 const closing = [];
 /** What to let go of when the garden goes, also in the middle of being made */

@@ -29,7 +29,27 @@
     draw();
     if (F[CY] < -3) deep = true;
     else if (deep && F[CY] > -1.5) { deep = false; tellGame('surface'); }
+    if (isPhone) watchPace();
   };
+
+  // his picture has given up pixels and distance by then: a phone that still draws fewer than 10 a second is taken back
+  const SLOW = 100, PATIENCE = 8;
+  let slowFor = 0, count = 0, since = 0;
+  const watchPace = () => {
+    const now = performance.now(), gone = now - since;
+    // the first frame, or one was away
+    if (!since || gone > 5e3) { since = now; count = slowFor = 0; return; }
+    count++;
+    if (gone < 1e3) return;
+    slowFor = gone / count > SLOW ? slowFor + gone / 1e3 : 0;
+    since = now; count = 0;
+    if (slowFor > PATIENCE) { slowFor = 0; tellGame('failed'); }
+  };
+
+  // his `go` without the full screen: on a phone the game has it already, and has laid the page on its side
+  const swim = () => { sound(); ui(false); bDive.textContent = 'Resume'; if (!isPhone) capture(); };
+  bDive.onclick = swim;
+  if (isPhone) $('q').style.display = 'none';
 
   window.enterGarden = () => {
     isIn = true; deep = false;
@@ -37,8 +57,9 @@
     F[VX] = F[VY] = F[VZ] = lkx = lky = l2x = l2y = mdx = mdy = 0;
     lookAt(...(hasFrom ? from : POSES[0]));
     F[LAST] = performance.now(); dynN = dynG = dynGN = 0; dynT = -300;
+    since = 0;
     holdFrames(false);
-    go();
+    swim();
   };
   window.parkGarden = () => {
     isIn = false;

@@ -18,10 +18,12 @@ import config from "~/resources/config.json";
 // Decks, railings and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
 // Which roads and paths have one is said in the tiles (`roadBridges.ts`, `footbridges.ts`), the switches are in `bridgeRules.ts`
 
-/** Meters around the camera whose bridges have railings and piers. The decks are there as far as the map: nothing lies on the ground below them */
+/** Meters around the camera whose bridges have piers. The decks are there as far as the map: nothing lies on the ground below them */
 const Within = 1500;
+/** The same of the railings: most of the triangles, and further away less than a pixel */
+const RailsWithin = 600;
 /** Meters the camera goes until that is looked at again */
-const Stride = 300;
+const Stride = 200;
 /** Decks made between two looks at the time */
 const Many = 40;
 /** Seconds between two looks for new tiles or heights */
@@ -139,7 +141,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		const parapets: Map<string, number[]> = new Map();
 		const size = Config.TileSize;
 		const at = (x: number, y: number, z: number): number[] => [x - origin.x, y, z - origin.z];
-		const isNear = (x: number, z: number): boolean => Math.hypot(x - camera.x, z - camera.z) < Within * scale;
+		const isNear = (x: number, z: number, reach: number = Within): boolean => Math.hypot(x - camera.x, z - camera.z) < reach * scale;
 		/** Meters of all decks so far, and up to where they have their piers */
 		let [run, carried] = [0, 0];
 
@@ -243,7 +245,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 				addQuad(solid, [lower(a), lower(b), b, a], [[u0, 0], [u1, 0], [u1, FootSlab], [u0, FootSlab]]);
 
-				if (isDetailed) {
+				if (isNear(middleX, middleZ, RailsWithin)) {
 					addRailing(segment, side, [a, b], isWet, solid, 0);
 				}
 			}
@@ -306,7 +308,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				outer.push(low);
 				addQuad(stone, [low[0], low[1], edge[1], edge[0]], [[u0, 0], [u1, 0], [u1, deepB], [u0, deepA]]);
 
-				if (isDetailed) {
+				if (isNear(middleX, middleZ, RailsWithin)) {
 					addRailing(segment, side, edge, isWet, stone, Parapet);
 				}
 			}

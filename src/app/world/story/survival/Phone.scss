@@ -192,10 +192,11 @@
 	font-size: 13px;
 
 	video {
+		// upright as it was filmed, black beside it
 		display: block;
 		width: 100%;
-		max-height: 300px;
-		object-fit: cover;
+		height: min(420px, 62vh);
+		object-fit: contain;
 	}
 
 	// what is to be seen, while there is no picture

@@ -31,6 +31,9 @@ export function timeToDay(scenario: Scenario, time: number): number {
 	return Math.max(0, time / getDaySeconds(scenario) - dusk - dark + 1e-9);
 }
 
+/** 估：the lamps of the street are still on, so what one carries is only a small light of one's own (25 in a dead town) */
+const SmallLight = 6;
+
 /**
  * What the story sets over src/resources/config.json: the length of its days, and a town where everybody is alive and
  * the player healthy, with nothing in the hands and no raincoat
@@ -40,6 +43,7 @@ export function getStoryTuning(scenario: Scenario): Record<string, Record<string
 
 	return {
 		game: {daySeconds: getDaySeconds(scenario), duskShare: dusk, darkShare: dark, coatBlocks: 0},
+		light: {flashlightPower: SmallLight},
 		start: {day: 0, hotDead: 0, homeDead: 0, ruralDead: 0, weeklyRise: 0, billhook: 0, pistol: 0, rounds: 0}
 	};
 }

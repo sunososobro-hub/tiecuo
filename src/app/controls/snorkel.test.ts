@@ -89,3 +89,22 @@ describe('snorkelling off the reef (#1032)', () => {
 		expect(shown).toEqual([null, '按住下潛', null]);
 	});
 });
+
+it('dulls the rest only while the eyes are under, and makes no sound on land (#1032)', () => {
+	const s = snorkel();
+	const muffled: number[] = [];
+	const graph = {context: null as AudioContext, out: null as AudioNode, direct: null as AudioNode, quiet: false,
+		muffle: (amount: number): number => muffled.push(amount)};
+
+	walk(s, -1);
+	s.playSound(graph);
+	walk(s, 20, 4);
+	s.playSound(graph);
+	walk(s, 20, 3, 0.9);
+	s.playSound(graph);
+	s.playSound(graph);
+	walk(s, -1);
+	s.playSound(graph);
+
+	expect(muffled).toEqual([1, 0]);
+});

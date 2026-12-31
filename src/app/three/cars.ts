@@ -227,6 +227,9 @@ class Cars implements ThreePart {
 		}
 
 		shown.add(place, scale, sprung, paint, isDriven, accent);
+		// the model may have said its size since the start
+		this.sizes[car.kind].r = CarKinds[car.kind].width + 0.3;
+		this.sizes[car.kind].g = length + 0.3;
 		this.undersides.add(place.clone().setY(y + 0.03), scale, turned, paint, isDriven, this.sizes[car.kind]);
 
 		for (const [i, axle] of axles.entries()) {

@@ -59,7 +59,7 @@ const Everyday: Paint[] = [
 const axle = (wheel: string, x: number, y: number, z: number, size?: number, inner?: number): Axle =>
 	({wheel, at: [x, y, z], size, inner});
 
-/** One line for each body in `vehicles/cars` of the library, and the pickup beside that folder. Sizes and wheels: `index.json` there */
+/** One line for each body in `vehicles/cars` of the library, and the pickup beside that folder. Sizes and wheels: the models say them themselves, these stand until they have come (`applyCarSockets`) */
 export const CarKinds: CarKind[] = [
 	{
 		body: 'sedan_body', share: 24, from: RoadRank.Lane, length: 4.66, width: 1.8, paints: Everyday,
@@ -139,6 +139,63 @@ export const CarKinds: CarKind[] = [
 		axles: [axle('service_wheel_large', 1.085, 0.478, 3.3), axle('service_wheel_dual', 1.085, 0.478, -3.05)]
 	}
 ];
+
+/** Of each wheel that has arrived: the radius its own file gives */
+const WheelRadii: Map<string, number> = new Map();
+
+const isPoint = (point: number[]): boolean => point?.length === 3 && point.every(Number.isFinite);
+
+/**
+ * What a model says of itself (`extras.sockets` in meshmoor, docs/vehicle-sockets.md there) over the numbers above, which stay
+ * for as long as the model has not come, or says nothing (#525). Changed in place: traffic, hits and riding read `CarKinds`.
+ * A body says its size and where its wheels are, a wheel how big it is
+ * @param name of a body or a wheel
+ */
+export function applyCarSockets(name: string, sockets: Record<string, number[][]> = {}): void {
+	const radius = sockets.wheel_radius?.[1]?.[1];
+
+	if (radius > 0) {
+		WheelRadii.set(name, radius);
+	}
+
+	for (const kind of CarKinds.filter(({body}) => body === name)) {
+		const [min, max] = sockets.vehicle_footprint ?? [];
+
+		if (isPoint(min) && isPoint(max) && max[0] > min[0] && max[2] > min[2]) {
+			kind.width = max[0] - min[0];
+			kind.length = max[2] - min[2];
+		}
+
+		// the left ones, front to rear; the right ones mirror them
+		const wheels = Object.keys(sockets)
+			.filter(key => key.startsWith('wheel_') && !key.endsWith('_in') && sockets[key][0]?.[0] > 0)
+			.map(key => ({key, at: sockets[key][0]}))
+			.filter(({at}) => isPoint(at) && at[1] > 0)
+			.sort((a, b) => b.at[2] - a.at[2]);
+
+		if (wheels.length !== kind.axles.length) {
+			continue;
+		}
+
+		kind.axles.forEach((axle, i) => {
+			const {key, at: [x, y, z]} = wheels[i];
+
+			// the size it had, until the wheel itself says how big it is
+			axle.size = (axle.size ?? 1) * y / axle.at[1];
+			axle.at = [x, y, z];
+			// an `_embedded_in` one is part of the wheel's own file
+			axle.inner = sockets[`${key}_in`]?.[0]?.[0] ?? axle.inner;
+		});
+	}
+
+	for (const {axles} of CarKinds) {
+		for (const axle of axles) {
+			if (WheelRadii.has(axle.wheel)) {
+				axle.size = axle.at[1] / WheelRadii.get(axle.wheel);
+			}
+		}
+	}
+}
 
 /** The first and the last axle, meters before the middle */
 export function getAxleReach({axles}: CarKind): [front: number, rear: number] {

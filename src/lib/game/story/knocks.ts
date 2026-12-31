@@ -94,6 +94,9 @@ export interface Happened {
 	goods?: 'meals' | 'water';
 }
 
+/** The name in the book of households (names.ts) of one who comes to the door: whoever has the same has the same face and is called the same */
+export const getWho = (seed: number, id: string): string => `${seed} ${id}/0`;
+
 const Hour = 1 / 24;
 /** Those who help do it from this time on, as a share of the day that begins at sunrise: half past seven */
 const Morning = 0.12;
@@ -273,7 +276,10 @@ export function passKnocks(scenario: Scenario, story: Story, area: string, knock
 			}
 		}
 
-		if (guest.state === 'sentAway' && !guest.isKnown && day >= guest.since + knock.fateHours * Hour) {
+		// nobody tells of one who has turned before they have
+		const known = Math.max(guest.since + knock.fateHours * Hour, kind === 'bitten' ? turned : 0);
+
+		if (guest.state === 'sentAway' && !guest.isKnown && day >= known) {
 			const isBitten = share(`${seed}/${guest.id}/fate`) < knock.fateBitten;
 
 			guest.isKnown = true;

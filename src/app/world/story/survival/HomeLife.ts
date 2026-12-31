@@ -5,7 +5,7 @@ import type {Health} from "~/lib/game/health";
 import {share} from "~/lib/game/ledger";
 import {moveAtHome, Stash} from "~/lib/game/stash";
 import {
-	bring, choose, Choice, countLodgers, countSentAway, getArms, getPerson, getShutHours, getWaiting, Guest, Happened, hold, isBehindDoor, isCold, isLodger,
+	bring, choose, Choice, countLodgers, countSentAway, getArms, getPerson, getShutHours, getWaiting, getWho, Guest, Happened, hold, isBehindDoor, isCold, isLodger,
 	isUpset, Knocks, letOut, passKnocks, Person, shutIn, skipKnocks
 } from "~/lib/game/story/knocks";
 import {getDay, getDaySeconds, Story} from "~/lib/game/story/progress";
@@ -38,7 +38,11 @@ export interface HomeLifePlace extends HomePlace {
 	/** The nearest shop that still has something, told as the way to it; null when there is none */
 	findShop(): string | null;
 	say(text: string, who?: string): void;
+	/** After whatever is being said right now */
+	report(text: string): void;
 	save(): void;
+	/** Of the story: it settles who comes */
+	getSeed(): number;
 }
 
 /** What is asked of the player and the house in this frame */
@@ -126,7 +130,9 @@ export default class HomeLife {
 	}
 
 	private nameOf(id: string): string {
-		return this.place.nameOf(id, this.place.lookOf(id));
+		const who = getWho(this.place.getSeed(), id);
+
+		return this.place.nameOf(who, this.place.lookOf(who));
 	}
 
 	/** Every time the clock of the story has moved on, wherever the player is. True when there is something new on the phone */
@@ -157,29 +163,29 @@ export default class HomeLife {
 				break;
 			case 'left':
 				if (isHome) {
-					this.place.say(pick(this.words.replies.left, 0));
+					this.place.report(pick(this.words.replies.left, 0));
 				}
 
 				break;
 			case 'turned':
 				if (isHome) {
-					this.place.say(guest.isShut ? news.turnedShut : news.turned);
+					this.place.report(guest.isShut ? news.turnedShut : news.turned);
 				}
 
 				break;
 			case 'fled':
 				if (isHome) {
-					this.place.say(fillAll(news.fled, {name}));
+					this.place.report(fillAll(news.fled, {name}));
 				}
 
 				break;
 			case 'fetched':
 				bring(stash, one, this.scenario);
-				this.place.say(fillAll(news[one.goods], {name, n: this.scenario.outbreak.knock.fetch}));
+				this.place.report(fillAll(news[one.goods], {name, n: this.scenario.outbreak.knock.fetch}));
 				break;
 			case 'tip': {
 				const shop = this.place.findShop();
-				this.place.say(fillAll(shop ? news.tip : news.tipNone, {name, shop: shop ?? ''}));
+				this.place.report(fillAll(shop ? news.tip : news.tipNone, {name, shop: shop ?? ''}));
 				break;
 			}
 			default:

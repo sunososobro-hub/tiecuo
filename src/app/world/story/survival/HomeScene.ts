@@ -5,7 +5,7 @@ import type {InnerDoor, Room} from "~/app/controls/WalkCollision";
 import type {Dead} from "~/lib/game/dead";
 import type {Hurt} from "~/lib/game/inspect";
 import {DoorAlong, getHouseFrame, getHouseMiddle, HouseFrame, placeAtHouse} from "~/lib/game/story/house";
-import {Guest, getArms, getPerson, isBehindDoor} from "~/lib/game/story/knocks";
+import {Guest, getArms, getPerson, getWho, isBehindDoor} from "~/lib/game/story/knocks";
 import type {Scenario} from "~/lib/game/story/scenario";
 import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
 import {ArcadeDepth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -28,6 +28,8 @@ const Near = 60;
 /** 估：變了的人隔幾秒撞一次門 */
 const BangEvery = [1.6, 3.4];
 const Lodgers = 6;
+/** So near one turns to the player, metres */
+const Heeds = 4.5;
 
 export interface HomePlace {
 	getCollision(): WalkCollision | null;
@@ -212,6 +214,7 @@ export default class HomeScene {
 
 			walker.isTurned = guest.state === 'turned';
 			this.move(walker, seconds, collision);
+			this.face(walker, x, z, seconds);
 
 			if (goal === 'street' && !walker.way.length) {
 				this.walkers.delete(guest.id);
@@ -321,7 +324,7 @@ export default class HomeScene {
 	}
 
 	private add(guest: Guest, goal: Goal, seed: number): Walker {
-		const look = this.place.lookOf(guest.id);
+		const look = this.place.lookOf(getWho(seed, guest.id));
 		const spot = goal === 'door' ? this.doorstep : goal === 'bang' ? this.layout.back : this.getSpot(goal);
 		const {fx, fz} = this.frame;
 		const walker: Walker = {
@@ -433,9 +436,21 @@ export default class HomeScene {
 
 		if (!walker.way.length && walker.goal === 'bang') {
 			this.bang(walker, seconds);
-		} else if (!walker.way.length && walker.goal === 'door') {
-			walker.heading = HomeScene.turn(walker.heading, Math.atan2(-this.frame.fx, -this.frame.fz), seconds);
 		}
+	}
+
+	/** One who stands turns to the player when they are near, else to the door or into the room */
+	private face(walker: Walker, x: number, z: number, seconds: number): void {
+		if (walker.way.length || walker.goal === 'bang') {
+			return;
+		}
+
+		const {fx, fz, scale} = this.frame;
+		const isNear = Math.hypot(x - walker.x, z - walker.z) < Heeds * scale;
+		const [dx, dz] = isNear ? [x - walker.x, z - walker.z] :
+			walker.goal === 'door' ? [-fx, -fz] : [this.middle.x - walker.x, this.middle.z - walker.z];
+
+		walker.heading = HomeScene.turn(walker.heading, Math.atan2(dx, dz), seconds);
 	}
 
 	/** The nearer way round, not in an instant */

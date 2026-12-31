@@ -219,6 +219,8 @@ const HungryKinLines = ['家裡沒東西吃了。', '好餓……', '找得到�
 const OnlyGuns = isStoryMode ? null : FirstGuns;
 /** Metres from the middle of the player's own house in the survival story to that of the same house in the book of households */
 const OwnHouse = 4;
+/** From one end of that house to the other, metres */
+const HouseLong = 13;
 /** Bags of what is put away there, at most */
 const StashBags = 4;
 /** Seconds a home may take to get its room */
@@ -524,10 +526,12 @@ export default class PeopleSystem extends System {
 	/** The shut front door of a house of somebody else that one stands at, in the survival story (#1148) */
 	private findNeighbour(x: number, z: number): {id: string; isIn: boolean} | null {
 		const {collision, feetHeight, isBusy} = this.systemManager.getSystem(ControlsSystem);
-		const door = isBusy ? null : collision?.findHandle(x, z, feetHeight)?.door;
+		const handle = isBusy ? null : collision?.findHandle(x, z, feetHeight);
+		const door = handle?.door;
 
 		if (!door || door.isInner || door.houseId === undefined || isWayOpen(door) || door.houseId === this.survival.home.houseId ||
-			collision.findRoom(x, z)?.houseId === door.houseId && collision.getCeilingHeight(x, z, feetHeight) !== null) {
+			// from the inside
+			(x - handle.x) * door.inX + (z - handle.z) * door.inZ > 0) {
 			return null;
 		}
 
@@ -1033,7 +1037,7 @@ export default class PeopleSystem extends System {
 		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
 		const player = walking && !controls.isInCar && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
-			indoors
+			indoors: indoors && !this.isInWithDead(x, z, scale)
 		} : null;
 		const around: Around = {
 			x, z, scale, seconds: step, player,
@@ -1081,6 +1085,20 @@ export default class PeopleSystem extends System {
 		if (walking && !isDead(this.survivor)) {
 			passWound(this.health, this.survivor, step);
 		}
+	}
+
+	/** One of the dead is under the same roof with nothing in between (#1148): walls hide nobody from that one */
+	private isInWithDead(x: number, z: number, scale: number): boolean {
+		const home = this.survival?.home;
+
+		if (!home?.isInside(x, z)) {
+			return false;
+		}
+
+		const {collision, personPosition: eye} = this.systemManager.getSystem(ControlsSystem);
+
+		return this.outbreak.herd.some(dead => home.isInside(dead.x, dead.z) && Math.hypot(dead.x - x, dead.z - z) < HouseLong * scale &&
+			collision.isClear(eye, {x: dead.x, y: eye.y, z: dead.z}, true));
 	}
 
 	/** Whoever the driven vehicle runs into goes flying (#546) */

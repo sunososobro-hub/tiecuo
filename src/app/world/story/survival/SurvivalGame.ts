@@ -51,7 +51,7 @@ export interface Here {
 }
 
 /** What the parts of the story ask of the town; who is what and where a shop is, is answered here */
-export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say'>;
+export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'>;
 
 const Bearings = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 
@@ -99,8 +99,12 @@ export default class SurvivalGame {
 		this.home = new HomeLife(this.scenario, this.words, this.area, {
 			...place,
 			findShop: (): string | null => this.findShop(),
+			getSeed: (): number => this.progress.seed,
 			say: (text, who): void => {
 				this.caption.say(text, who ? {who} : {});
+			},
+			report: (text): void => {
+				this.caption.say(text, {wait: true});
 			}
 		}, saved?.knocks ?? createKnocks());
 		this.shopCrowd = new ShopCrowd(place);

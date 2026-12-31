@@ -1,4 +1,6 @@
 import {feedFamily, isHungry} from "../family";
+import {createSurvivor} from "../hunger";
+import {readGame, writeGame} from "../save";
 import {createStash} from "../stash";
 import {
 	bring, choose, countLodgers, countSentAway, createKnocks, findKnockMistakes, getArms, getDue, getPerson, getShutHours, getWaiting, Guest, GuestKind,
@@ -300,8 +302,14 @@ describe('sent away', () => {
 	test('one hears what became of them, and it is not always the same', () => {
 		expect([...fate('bitten')]).toEqual(['turnedOutside']);
 		expect([...fate('fine')].sort()).toEqual(['bittenOutside', 'takenIn']);
-		const run = play(4, 2, onlyFirst('sentAway'));
-		expect((run.knocks.notes.find(({guest}) => guest === 'firstKnocks 0').day - first(run).since) * 24).toBeCloseTo(knock.fateHours, 0);
+		const run = play(4, seedWith('fine'), onlyFirst('sentAway'));
+		const heard = ({knocks}: Run): number => knocks.notes.find(({guest}) => guest === 'firstKnocks 0').day;
+		expect((heard(run) - first(run).since) * 24).toBeCloseTo(knock.fateHours, 0);
+
+		// one who takes longer to turn than that is not told of before
+		const slow = seedWith('bitten', seed => getPerson(scenario, seed, 'firstKnocks 0').turnsIn > knock.fateHours + 2);
+		const late = play(4, slow, onlyFirst('sentAway'));
+		expect((heard(late) - first(late).came) * 24).toBeGreaterThanOrEqual(getPerson(scenario, slow, 'firstKnocks 0').turnsIn);
 	});
 
 	test('the neighbours hold it against the player when there was nothing wrong with them, more of them each time', () => {
@@ -323,6 +331,14 @@ test('kept and read again it goes on the same, and nonsense is left out', () => 
 
 	expect(again.knocks).toEqual(half.knocks);
 	expect(play(5.5, 11, answer, undefined, again).knocks).toEqual(whole.knocks);
+	const {knocks, story} = half;
+	const kept = readGame(writeGame({
+		survivor: createSurvivor(), stash: createStash(), arms: {}, homeArms: {}, taken: {}, home: {x: 1, z: 2}, story: 900, savedAt: 5,
+		survival: {progress: story, read: [], knocks}
+	}));
+	expect(kept.survival.knocks).toEqual(knocks);
+	// kept before there were any: nobody has come
+	expect(readGame(writeGame({...kept, survival: {progress: story, read: []}})).survival.knocks).toBeUndefined();
 	expect(readKnocks(undefined)).toEqual(createKnocks());
 	expect(readKnocks({guests: [{id: 'x', state: 'flies', came: 1, since: 1, asked: 0}, {id: 'y'}], done: {a: 'b'}, notes: [3]})).toEqual(createKnocks());
 });

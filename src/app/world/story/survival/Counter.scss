@@ -44,7 +44,7 @@
 .shelves {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 0 8px;
 
 	&:empty {
 		display: none;
@@ -181,7 +181,7 @@
 // on foot it is about oneself: under the clock, clear of the keys at the lower edge
 .tank[data-foot='true'] {
 	left: calc(16px + env(safe-area-inset-left));
-	top: calc(48px + env(safe-area-inset-top));
+	top: calc(64px + env(safe-area-inset-top));
 	bottom: auto;
 	font-size: 13px;
 	transform: none;
@@ -193,6 +193,10 @@
 		top: calc(46px + env(safe-area-inset-top));
 		bottom: auto;
 		font-size: 13px;
+	}
+
+	.tank[data-foot='true'] {
+		top: calc(52px + env(safe-area-inset-top));
 	}
 
 	.card {

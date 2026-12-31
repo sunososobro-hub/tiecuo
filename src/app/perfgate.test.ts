@@ -5,11 +5,15 @@ interface Lap {
 	targets: number;
 }
 
-const {compare, findGrowth, findOverCap, MostMemory}: {
+import * as fs from 'fs';
+
+const {compare, findGrowth, findOverCap, MostMemory, Parts, pickParts}: {
 	compare(base: object, now: object): string[];
 	findGrowth(laps: Lap[]): string | null;
 	findOverCap(where: 'bundled' | 'online', kinds: Lap): string | null;
 	MostMemory: {bundled: number; online: number};
+	Parts: Record<string, string[]>;
+	pickParts(only?: string): string[];
 } = require('../../tools/perfgate-compare.js');
 
 const base = {street: {draws: 100, triangles: 1000}};
@@ -51,4 +55,14 @@ test('memory over the most is named, with no slack (#883)', () => {
 		`memory with online models: ${MostMemory.online + 1} MB, over the most of ${MostMemory.online} MB (textures ${MostMemory.online - 39}, geometry 20, targets 20)`
 	);
 	expect(findOverCap('bundled', at(MostMemory.bundled + 0.5))).toContain('with bundled models');
+});
+
+test('the parts that CI runs side by side leave nothing of the base out (#1104)', () => {
+	const whole = JSON.parse(fs.readFileSync('tools/perfgate-base.json', 'utf8'));
+
+	expect(Object.values(Parts).flat().sort()).toEqual(Object.keys(whole).sort());
+	expect(pickParts()).toEqual(['views', 'walk', 'online']);
+	expect(pickParts('memory')).toEqual(['walk', 'online']);
+	expect(pickParts('views')).toEqual(['views']);
+	expect(() => pickParts('wlak')).toThrow('wlak');
 });

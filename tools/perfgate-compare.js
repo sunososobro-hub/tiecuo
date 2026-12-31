@@ -47,4 +47,14 @@ function findOverCap(where, kinds) {
 	return `memory with ${where} models: ${sum} MB, over the most of ${MostMemory[where]} MB (${parts})`;
 }
 
-module.exports = {compare, findGrowth, findOverCap, Allowed, MostMemory};
+/** What ONLY= of perfgate.mjs can ask for, and the parts of the base that each answers for: CI runs them side by side (#1104) */
+const Parts = {views: ['street', 'air', 'far', 'ground', 'download'], walk: ['memory', 'hitch'], online: []};
+/** Which parts to measure: all, one, or `memory` for both that look at the memory */
+const pickParts = only => {
+	const parts = !only ? Object.keys(Parts) : only === 'memory' ? ['walk', 'online'] : [only];
+	// A name that is none would measure nothing and pass
+	if (parts.some(part => !Object.keys(Parts).includes(part))) throw new Error(`ONLY=${only}: ${Object.keys(Parts).join(', ')} or memory`);
+	return parts;
+};
+
+module.exports = {compare, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};

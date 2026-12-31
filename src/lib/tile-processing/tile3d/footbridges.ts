@@ -3,9 +3,11 @@ import {addPieces, FootbridgeRules, Line, PieceFlags, Point} from "~/lib/tile-pr
 // Which paths go over a bridge of their own (#1160), from the layer `bridge` of the map tiles. How high they go is in
 // `bridges.ts`. Knows nothing of the game, meant to move to mapmoor with it
 
-export type PathLine = Line & {descriptor: Line['descriptor'] & {
-	type?: string; pathClass?: string; pathMaterial?: string; surface?: string; lanesForward?: number; lanesBackward?: number;
-}};
+export interface PathLine extends Line {
+	descriptor: Line['descriptor'] & {
+		type?: string; pathClass?: string; pathMaterial?: string; surface?: string; lanesForward?: number; lanesBackward?: number;
+	};
+}
 
 export interface PavedArea {descriptor: {type: string}; rings: {nodes: Point[]}[]}
 

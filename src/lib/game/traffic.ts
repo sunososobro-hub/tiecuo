@@ -198,7 +198,10 @@ export function createOwnCar(number: number): Vehicle {
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
 export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
-	const {points, half} = road;
+	const {points, half, isBridge} = road;
+	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
+	// between the railings of a bridge, also where it is hardly as wide as the car
+	const room = isBridge ? Math.max(0, half - (width / 2 + 0.2) * scale) : Infinity;
 	let rest = forward ? s : length - s;
 
 	for (let i = 1; i < points.length; i++) {
@@ -214,7 +217,7 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const t = size > 0 ? Math.min(1, rest / size) : 0;
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
-		const aside = parked ? Math.max(half / 2, half - (type === 'car' ? CarKinds[kind].width / 2 + 0.1 : 1) * scale) : half / 2;
+		const aside = Math.min(room, parked ? Math.max(half / 2, half - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : half / 2);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {

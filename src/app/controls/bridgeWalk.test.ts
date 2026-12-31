@@ -1,7 +1,7 @@
 import {buildDecks, DeckIndex, getParapetSpans, KerbHeight} from "~/lib/tile-processing/tile3d/bridges";
 import getRoadBridges, {isInWater} from "~/lib/tile-processing/tile3d/roadBridges";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {createLane, isOnRoad, packRoads, unpackRoads} from "~/lib/game/traffic";
+import {createLane, createOwnCar, isOnRoad, place, packRoads, unpackRoads} from "~/lib/game/traffic";
 import {startOnRoad} from "~/lib/game/startOnRoad";
 import {roadPoints} from "~/lib/game/warp";
 import WalkCollision from "~/app/controls/WalkCollision";
@@ -151,6 +151,12 @@ test('the game knows which roads are up: nobody is put down or kept off below th
 
 	const [bridge, street] = roads.map(one => createLane(one, 1));
 
+	const car = {...createOwnCar(1), s: 50};
+	const narrow = {...bridge, road: {...bridge.road, half: 1}};
+
+	// between the railings
+	expect(place(narrow, car, 1, false).z).toBeCloseTo(0);
+	expect(place({...narrow, road: {...narrow.road, isBridge: false}}, car, 1, false).z).toBeCloseTo(0.5);
 	expect(startOnRoad([bridge], 50, 1, 1)).toBeNull();
 	expect(startOnRoad([street], 50, 1, 1)).not.toBeNull();
 	expect(roadPoints([bridge], 1)).toEqual([]);

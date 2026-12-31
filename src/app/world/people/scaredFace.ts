@@ -67,6 +67,18 @@ export default function fitScaredFace({mesh, bones}: Body): Mesh {
 	return face;
 }
 
+/** Lays the face on a body somewhere else, such as in a worker (`faceMaker.ts`) */
+export type FitFace = (body: Body) => Promise<Mesh>;
+
+/** Has the face of this body worked out by `fit` and keeps it, so that nothing is left for a frame but to bend it (#1052) */
+export async function fitFaceAway({mesh, bones, face}: Body & {face?: {asMade: Mesh}}, fit: FitFace): Promise<void> {
+	const made = face ? face.asMade : mesh;
+
+	if (!faces.has(made.position)) {
+		faces.set(made.position, await fit({mesh: made, bones}));
+	}
+}
+
 /** The same for one of the neighbours: with a face of its own (#1019) the sheet is bent the way the head was */
 export function scaredFaceOf({mesh, bones, face}: Body & {face?: {asMade: Mesh; bend: (sheet: Mesh) => Mesh}}): Mesh {
 	return face ? face.bend(fitScaredFace({mesh: face.asMade, bones})) : fitScaredFace({mesh, bones});

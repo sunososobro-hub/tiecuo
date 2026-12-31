@@ -20,7 +20,7 @@ const FullscreenItem: React.FC<{onDone: () => void}> = ({onDone}) => {
 		return sideways.isInstalled() ? null : <p className={styles.nav__note}>這個瀏覽器不能全螢幕。<br/>把網頁「加入主畫面」，從那裡開就是。</p>;
 	}
 
-	return <button data-stat='nav-fullscreen' aria-pressed={isFull} onClick={(): void => {
+	return <button data-stat='nav-fullscreen' aria-pressed={isFull} style={{width: '100%'}} onClick={(): void => {
 		if (isFull) {
 			sideways.leave();
 		} else if (sideways.isPhone) {

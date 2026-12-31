@@ -23,6 +23,7 @@ export const Buttons = [
 	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
 	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
 	'frame-meter', 'copy-perf', 'perf-box-close', 'goto-go', 'goto-place', 'here-copy', 'here-street-view', 'here-link',
+	'menu-resume', 'menu-more', 'menu-github', 'menu-support',
 	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
 	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',

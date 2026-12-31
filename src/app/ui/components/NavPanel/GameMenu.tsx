@@ -1,0 +1,158 @@
+// The menu over the game, behind the gear (partmoor#141): drawn, paused and laid out by partmoor's `menu`; what is in
+// it, its words, colours and links are told here. What only React can draw (the place to go to, where one is, the full
+// screen) is put into boxes of the menu's own.
+import React, {useContext, useEffect, useRef, useState} from "react";
+import {createPortal} from "react-dom";
+import {useRecoilState} from "recoil";
+import {ActionsContext, AtomsContext} from "~/app/ui/UI";
+import GoToPlace from "./GoToPlace";
+import FullscreenItem from "./FullscreenItem";
+import HereItem from "./HereItem";
+import {getToolItems} from "./HudTools";
+import Config from "~/app/Config";
+import FrameMeter from "~/app/FrameMeter";
+import devTools from "~/app/ui/devTools";
+import Menu from "~/app/menu/menuState";
+import session from "~/app/duel/session";
+import gameHud from "~/app/gameHud";
+import sideways from "~/app/sideways/sideways";
+import {GameName} from "~/app/title";
+import {isHudHidden} from "~/app/firstVersion";
+
+const Repository = 'https://github.com/sunososobro-hub/tin-apocalypse';
+/** Empty until GitHub Sponsors is open for the account: then https://github.com/sponsors/sunososobro-hub (partmoor#141) */
+const Support = '';
+
+const Keys: [string, string][] = [
+	['WASD', '走'], ['Shift', '跑'], ['E', '開門、上下車'], ['R', '換彈'], ['C', '蹲'], ['V', '換視角'], ['M', '靜音'], ['Esc', '回遊戲']
+];
+
+export interface GameMenuProps {
+	isOpen: boolean;
+	onClose: () => void;
+	/** A window of the game: 'settings', 'info', 'savedPlaces' */
+	onWindow: (name: string) => void;
+	/** True while the game stands still for a look at the real street (#577) */
+	onStreetView: (isAway: boolean) => void;
+}
+
+/** 'menu' while the menu is up, 'street' while one looks at the real street: the game stands still while either holds */
+export function createGamePause(): ReturnType<typeof Partmoor.createPause> {
+	return Partmoor.createPause({
+		// a hidden tab draws nothing by itself
+		whenHidden: (): boolean => false,
+		onChange: (isPaused): void => {
+			gameHud.isPaused = isPaused;
+		}
+	});
+}
+
+const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.createPause>}> = (
+	{isOpen, onClose, onWindow, onStreetView, pause}
+) => {
+	const atoms = useContext(AtomsContext);
+	const actions = useContext(ActionsContext);
+	const [quality, setQuality] = useRecoilState(atoms.settingsObject('quality'));
+	const menu = useRef<PartmoorMenu>(null);
+	const [boxes] = useState(() => ({
+		goTo: document.createElement('div'), here: document.createElement('div'), full: document.createElement('div')
+	}));
+	// what the menu asks for when it is drawn: always of the newest render
+	const latest = useRef<PartmoorMenuOptions>(null);
+
+	const tools = (): ReturnType<typeof getToolItems> => getToolItems(() => actions.toggleThirdPerson());
+
+	latest.current = {
+		items: (): PartmoorMenuItem[] => {
+			const {view, sound} = tools();
+
+			// with the search box on the screen the place to go to would be there twice (#1084)
+			return [view, sound, isHudHidden && {node: boxes.goTo}];
+		},
+		more: (): PartmoorMenuItem[] => [
+			{label: '回主選單', stat: 'nav-home', onClick: (): void => Menu.reopen()},
+			{label: '設定', stat: 'nav-settings', onClick: (): void => onWindow('settings')},
+			tools().shot,
+			devTools && {label: '收藏地點', onClick: (): void => onWindow('savedPlaces')},
+			{label: '關於', stat: 'nav-about', onClick: (): void => onWindow('info')},
+			{node: boxes.full},
+			{node: boxes.here}
+		],
+		bottom: (): PartmoorMenuItem[] => [
+			{label: FrameMeter.isShown ? '不顯示幀率' : '顯示幀率', stat: 'frame-meter', onClick: (): void => FrameMeter.toggle()},
+			{label: '複製效能紀錄', stat: 'copy-perf', onClick: (): void => {
+				FrameMeter.copy();
+			}}
+		],
+		quality: {
+			label: '畫質',
+			stat: 'setting-quality',
+			options: Config.SettingsSchema.quality.status.map((value, i) => ({value, label: Config.SettingsSchema.quality.statusLabels[i]})),
+			value: (): string => quality.statusValue,
+			pick: (value): void => setQuality({...quality, statusValue: String(value)})
+		},
+		keys: (): [string, string][] => !sideways.isPhone && document.body.classList.contains('walking') ? Keys : [],
+		onClose
+	};
+
+	useEffect(() => {
+		menu.current = Partmoor.createMenu({
+			title: GameName,
+			colors: {accent: '#b3261e', accentText: '#fff', panel: 'rgba(30, 32, 36, 0.86)'},
+			resumeStat: 'menu-resume',
+			moreStat: 'menu-more',
+			links: [
+				{label: 'GitHub', icon: 'github', href: Repository, stat: 'menu-github'},
+				{label: 'Support', icon: 'heart', href: Support, stat: 'menu-support'}
+			],
+			items: (): PartmoorMenuItem[] => (latest.current.items as () => PartmoorMenuItem[])(),
+			more: (): PartmoorMenuItem[] => (latest.current.more as () => PartmoorMenuItem[])(),
+			bottom: (): PartmoorMenuItem[] => (latest.current.bottom as () => PartmoorMenuItem[])(),
+			keys: (): [string, string][] => (latest.current.keys as () => [string, string][])(),
+			onClose: (): void => latest.current.onClose()
+		});
+
+		return () => menu.current.destroy();
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen) {
+			menu.current.close();
+			return;
+		}
+
+		// with other players the world goes on without you
+		menu.current.update({pause: session.round ? undefined : pause, quality: latest.current.quality});
+		menu.current.open();
+	}, [isOpen]);
+
+	// the chosen quality is shown once it has been taken
+	useEffect(() => {
+		menu.current.update({quality: latest.current.quality});
+	}, [quality]);
+
+	if (!isOpen) {
+		return null;
+	}
+
+	return <>
+		{createPortal(<GoToPlace
+			// the map is only fetched and the person only lands while the game runs
+			onStart={(): void => pause.remove('menu')}
+			onFail={(): void => {
+				if (menu.current.isOpen && !session.round) {
+					pause.add('menu');
+				}
+			}}
+			onArrive={onClose}
+		/>, boxes.goTo)}
+		{createPortal(<HereItem onStreetView={(): void => {
+			pause.add('street');
+			onStreetView(true);
+			onClose();
+		}}/>, boxes.here)}
+		{createPortal(<FullscreenItem onDone={onClose}/>, boxes.full)}
+	</>;
+};
+
+export default GameMenu;

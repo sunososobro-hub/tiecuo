@@ -5,3 +5,4 @@ https://github.com/sunososobro-hub/partmoor (do not edit these copies; change pa
 titlesign: a7ac8ea91d1c4243b886e4527976ce71d96f6d5d
 
 surface: e15ae30 candidate (partmoor#111, not released; only loaded for models with a surface)
+menu pause (partmoor 0.38.0, #141)

@@ -763,6 +763,10 @@
   "url": "/textures/data/noise.webp",
   "type": "image"
  },
+ "windowPanes": {
+  "url": "/textures/buildings/facades/window_pane_variants.webp",
+  "type": "image"
+ },
  "waterNormal": {
   "url": "/textures/surfaces/water_normal.webp",
   "type": "image"

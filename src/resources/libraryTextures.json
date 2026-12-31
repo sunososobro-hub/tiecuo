@@ -194,6 +194,7 @@
 		"/textures/surfaces/stone_wall_normal.webp": "base/textures/fence/stone_wall_n.webp",
 		"/textures/surfaces/tennis_pitch_diffuse.webp": "base/textures/field/tennis_pitch_c.webp",
 		"/textures/surfaces/water_normal.webp": "base/textures/field/water_n.webp",
+		"/textures/buildings/facades/window_pane_variants.webp": "base/textures/facade/window_pane_variants_c.webp",
 		"/textures/surfaces/weeds_diffuse.webp": "base/textures/terrain/weeds_c.webp",
 		"/textures/surfaces/weedy_soil_diffuse.webp": "base/textures/terrain/weedy_soil_c.webp",
 		"/textures/surfaces/weedy_soil_normal.webp": "base/textures/terrain/weedy_soil_n.webp",

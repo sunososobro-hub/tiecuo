@@ -128,3 +128,13 @@ if (process.argv.includes('--update')) {
 	}
 	console.log(`\nWithin ${Allowed * 100}% of the base.`);
 }
+
+// TEMPORARY (#1053): how much the way in differs on CI, the same build against itself, then against one made slower. Removed before merging
+{
+	const {execSync} = await import('node:child_process');
+	const run = text => { try { execSync(text, {stdio: 'inherit'}); } catch (e) { console.log('exit', e.status); } };
+	run('mkdir -p /tmp/g && ln -sfn $PWD/build /tmp/g/build');
+	run('LIVE=/tmp/g ONLY=enter node tools/promotegate.mjs /tmp/g/same');
+	run("cp -r build /tmp/g/kept && sed -i 's/const SettleMs = 1200;/const SettleMs = 4200;/' src/app/menu/entering.ts && npm run build >/dev/null && mv build /tmp/g/slow && cp -r /tmp/g/kept build");
+	run('LIVE=/tmp/g ONLY=enter BUILD=/tmp/g/slow node tools/promotegate.mjs /tmp/g/bad');
+}

@@ -1,5 +1,6 @@
 /** ?debug: what the ground is at a place, worked out on the processor as the shaders do it (#458) */
 import {TerrainKind} from "./groundCatalog";
+import {SeaLevelFlag} from "../../lib/tile-processing/tile3d/seaSurface";
 
 /** `groundHash` of groundNodes.ts */
 function hash(x: number, y: number): number {
@@ -62,8 +63,10 @@ export interface GroundArrays {
 /**
  * The triangle drawn over a place: the highest, and of those of one height the last, which is drawn over the others.
  * Standing things (walls of fences) have no area seen from above and are never found.
+ * `ground`: the height of the ground there. The sea lies level (see `levelSea`), so under a quay it is not seen (#1173)
  */
-export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn: (id: number, u: number) => boolean = (): boolean => true):
+export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn: (id: number, u: number) => boolean = (): boolean => true,
+	ground: number = 0):
 	{id: number; height: number} | null {
 	let found: {id: number; height: number} = null;
 
@@ -81,7 +84,16 @@ export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn
 				continue;
 			}
 
-			const height = (u * p[i + 1] + v * p[i + 4] + w * p[i + 7]) / sum;
+			let height = (u * p[i + 1] + v * p[i + 4] + w * p[i + 7]) / sum;
+
+			if (height > SeaLevelFlag / 2) {
+				height -= SeaLevelFlag + ground;
+
+				if (height < -0.05) {
+					continue;
+				}
+			}
+
 			const id = normalId[i / 3 * 4 + 3];
 			const j = i / 3 * 2;
 			const across = uv ? (u * uv[j] + v * uv[j + 2] + w * uv[j + 4]) / sum : 0.5;

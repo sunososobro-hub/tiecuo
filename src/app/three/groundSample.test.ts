@@ -13,6 +13,15 @@ describe('what lies at a place', () => {
 		expect(findTriangle([triangle(0, 3), triangle(0, 1)], 2, 2, id => id !== 1).id).toBe(3);
 	});
 
+	test('the sea under a quay is not found, the sea beside it is (#1173)', () => {
+		const list = [triangle(0, 39), triangle(10000, 255)];
+
+		expect(findTriangle(list, 2, 2, undefined, 2.17).id).toBe(39);
+		expect(findTriangle([triangle(10000, 255)], 2, 2, undefined, -0.7).id).toBe(255);
+		// A beach that stands out of the water: nothing is laid there, the ground itself is seen
+		expect(findTriangle([triangle(10000, 255)], 2, 2, undefined, 1)).toBeNull();
+	});
+
 	it('tells the ground underneath apart', () => {
 		expect(groundKindAt(5, 5, 0, 0, 0)).toBe('natural');
 		expect(groundKindAt(5, 5, 1, 0, 0)).toBe('apron');

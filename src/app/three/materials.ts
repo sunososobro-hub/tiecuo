@@ -42,6 +42,12 @@ import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {PavedBlock} from "~/app/three/pavedBlocks";
 import {getFinerJoints} from "~/app/three/slabJoints";
+import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
+import {getTrenchConcrete} from "~/app/three/waterBank";
+import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
+
+/** Meters that one picture of concrete is wide in a ditch; its V counts in them */
+const TrenchPicture = 4;
 
 /** The patterns on the ground start again every so many meters */
 export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
@@ -77,6 +83,8 @@ export interface ViewUniforms {
 	/** Points to the sun */
 	sun: any;
 	ringOrigins: any;
+	/** Where the land is open above a ditch (#1156) */
+	opening: LandOpening;
 	/** The townhouse that the camera is in, so that the walls next door do not stick into it. See `getNextDoor` */
 	room: {
 		/** x, z of the middle of the front, then the way it faces */
@@ -103,6 +111,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
+		opening: createLandOpening(),
 		room: {
 			place: uniform(new THREE.Vector4()).setGroup(renderGroup), size: uniform(new THREE.Vector4()).setGroup(renderGroup),
 			height: uniform(new THREE.Vector3()).setGroup(renderGroup)
@@ -334,7 +343,8 @@ export default class MapMaterials {
 		})();
 	}
 
-	private createTerrain(): any {
+	/** @param isOpen leaves out what lies above a ditch. Only used near one: what may be left out costs a phone more to draw */
+	public createTerrain(isOpen: boolean = false): any {
 		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
 		const vSlope = varyingProperty('vec2', 'vSlope');
@@ -354,6 +364,10 @@ export default class MapMaterials {
 
 
 		setSurface(material, () => {
+			if (isOpen) {
+				Discard(isLandOpen(view.opening, vPlace));
+			}
+
 			const ground = getGroundPlace(vPlace.add(view.patternOffset).toVar());
 			const {at} = ground;
 			const tile = vec2(vPlace.y.sub(view.mapCorner.y), view.mapCorner.x.sub(vPlace.x)).div(Config.TileSize).toVar();
@@ -606,6 +620,9 @@ export default class MapMaterials {
 					return light(this.getRoad(at, id, up));
 				case 'water':
 					Discard(this.isMadeGround(at, vNormal.x));
+					// The flat strip of a ditch, where one looks into the trench instead
+					Discard(id.equal(ProjectedTextures.Shore).and(uv().y.greaterThan(1.5)).and(uv().y.lessThan(TrenchFlag - 0.5))
+						.and(isLandOpen(view.opening, vPlace, true)));
 					// Corners of a coast tile say how high the sea lies there, see positionNode
 					return light(this.getWater(at, id, step(SeaLevelFlag / 2, varying(positionGeometry.y)), up));
 				case 'paint':
@@ -614,8 +631,12 @@ export default class MapMaterials {
 
 			const place = getGroundPlace(at);
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
+			// The concrete of a ditch says in V how deep it is
+			const isTrench = isFence ? uv().y.lessThan(TrenchMark / 2) : null;
 			const picture = this.getGroundPicture(
-				select(isFringe, id.sub(FringeFlag), id), select(isFringe, at.div(FringeMeters), uv())
+				select(isFringe, id.sub(FringeFlag), id),
+				isFence ? select(isTrench.and(vNormal.y.greaterThan(0.99)), at.div(TrenchPicture), uv()) :
+					select(isFringe, at.div(FringeMeters), uv())
 			);
 
 			if (isFence) {
@@ -627,6 +648,10 @@ export default class MapMaterials {
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
 
 					curb.assign(mix(vec3(0.035, 0.033, 0.03), vec3(0.72, 0.47, 0.025), yellow).mul(wear));
+				});
+
+				If(isTrench, () => {
+					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
 				});
 
 				return light({

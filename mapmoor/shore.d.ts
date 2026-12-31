@@ -2,7 +2,7 @@
 // make a meter. `map` is a tile with its nodes moved to such places, as in roads.d.ts. Tiles are of zoom 16.
 import type {Coast, GetHeight, GetHeights, GroundPoint} from './earthworks.js';
 import type {Box, FarGround} from './roads.js';
-import type {VectorArea, VectorFeatureCollection} from './vector.js';
+import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
 /** The game's number for each material in `textureIdBuffer`, 0 to 255. Its table of all materials will do; one that is missing throws */
 export interface ShoreMaterialNumbers {
@@ -15,6 +15,15 @@ export interface ShoreMaterialNumbers {
 /** One area of the map with its holes */
 export type ShoreOutline = {points: GroundPoint[]; isHole: boolean}[];
 
+/** A breakwater the map has as a line or an area of its own, or a groyne: no wall is drawn for them */
+export interface BarrierOnTile {
+	kind: 'breakwater' | 'groyne';
+	/** Meters, where the map has it */
+	width?: number;
+	line?: GroundPoint[];
+	outline?: ShoreOutline;
+}
+
 /** The map of the shore on one tile */
 export interface ShoreOnTile {
 	water: ShoreOutline[];
@@ -23,6 +32,8 @@ export interface ShoreOnTile {
 	ports: ShoreOutline[];
 	/** Also among `ports`: for what a game puts on them */
 	breakwaters?: ShoreOutline[];
+	/** Not among the others, and only where there are some: see `stackArmour` */
+	barriers?: BarrierOnTile[];
 }
 
 export interface FlowLine {
@@ -64,6 +75,8 @@ export interface ShoreGround extends FarGround {
 export interface QuayWalls extends FarGround {
 	type: 'hugging';
 	boundingBox: Box;
+	/** The same for a tile in the distance, only where it differs */
+	far?: FarGround;
 }
 
 export interface QuayFitting {
@@ -84,12 +97,22 @@ export interface ShoreMarks {
 	stripe: number;
 	/** Cells of the map of water along one side of the tile */
 	waterCells: number;
+	/** The V of a ditch, where other water has 0 to 1 */
+	ditch: number;
+	/** The V of the water at the bottom of a trench, see `digDitches` */
+	trench: number;
+	/** The V of the concrete of a trench is this, less a quarter of its depth below the land in meters */
+	trenchWall: number;
+	/** Added to that depth in the mouth of a pipe at the end of a trench: to be drawn black */
+	pipe: number;
 }
 
 export declare function getShoreMarks(): ShoreMarks;
 
+/** The features that `ShoreOnTile.barriers` is read from, by the names of the tiles: for `getFeaturesOfTypes` on the tiles around */
+export declare function getBarrierTypes(): string[];
 /** Before `layQuays`, which takes the harbours out */
-export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas'>): ShoreOnTile;
+export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'>): ShoreOnTile;
 export declare function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile;
 /** The areas with ground on the land of harbours in place of the harbours; the same list where there is none */
 export declare function layQuays(options: {map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>; scale: number}): VectorArea[];
@@ -118,6 +141,60 @@ export declare function createShoreGround(options: {
 	scale: number;
 	materialNumbers: ShoreMaterialNumbers;
 }): {getRequestedHeightPositions(): null; getFeatures(): ShoreGround[]};
+
+/**
+ * Open concrete ditches, one strip each: U is the distance to the inside of the wall in meters, below 0 on top of it. Leave these lines
+ * out of `createShoreGround`, and their ground out of `levelSea`: it lies on the land all the way down
+ */
+export declare function createDitches(options: {
+	lines: VectorPolyline[];
+	flow?: WaterFlow | null;
+	scale: number;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'shore'>;
+}): {getRequestedHeightPositions(): null; getFeatures(): ShoreGround[]};
+/** Of a trench, in meters */
+export interface DitchSizes {
+	/** From the land to the bed */
+	depth: number;
+	/** Of the water on the bed */
+	waterDepth: number;
+	/** How wide the rim on either side is, and how far it stands out of the land */
+	rim: number;
+	lip: number;
+	/** Beside `others` so much land belongs to their bank: the trench ends before it, and what is left is for the flat strip */
+	bank: number;
+}
+
+export interface DugDitches {
+	/** The water at the bottom, below the land: its y is below 0. As a strip of `createDitches`, but with `ShoreMarks.trench` for V */
+	ground: ShoreGround[];
+	/** Walls, bed, rim, and at both ends a wall with the mouth of a pipe. In the distance there is nothing. null where no ditch lies on the tile */
+	concrete: QuayWalls | null;
+	/** Triangles (x, z of each corner) where the land must not be drawn, or it covers the trench. Their edge is hidden by the rim */
+	opening: Float32Array;
+	/** Takes the opening out of the ground that is drawn before a ditch; what is drawn later, as a road that crosses, stays. A new list */
+	cutGround<T extends Omit<ShoreGround, 'boundingBox'> & {boundingBox: Box}>(projected: T[]): T[];
+}
+
+/**
+ * The same ditches with a depth, for near by: a trench with mitred bends, all ditches that meet in one piece. The land keeps its height.
+ * Use it with `createDitches`, whose strip covers the land in the distance, and hide that strip where the land has its opening and under the rim.
+ * Call it within `useEarthworks` where the land of the tile is changed
+ */
+export declare function digDitches(options: {
+	lines: VectorPolyline[];
+	flow?: WaterFlow | null;
+	scale: number;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'shore' | 'concrete'>;
+	sizes?: Partial<DitchSizes>;
+	/** Streams and rivers of the tile that are no ditches */
+	others?: VectorPolyline[];
+}): DugDitches;
+/** What `createDitches` made */
+export declare function isDitchGround(options: {
+	ground: Pick<FarGround, 'uvBuffer' | 'textureIdBuffer'>;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'shore'>;
+}): boolean;
 
 /** null where the tile has no quay. `roads`: beside them the curb is marked, see `ShoreMarks.stripe` */
 export declare function getQuayWalls(options: {
@@ -159,3 +236,105 @@ export declare function getWaterMap(options: {
 export declare function readWaterMap(map: Uint8Array, x: number, z: number): boolean;
 /** Only for a map made with `isBelowWall` */
 export declare function readWallWater(map: Uint8Array, x: number, z: number): boolean;
+
+export type ArmourPoint = [number, number];
+/** The outlines of one area; holes are rings too, inside is where an odd number of them is around */
+export type ArmourShape = ArmourPoint[][];
+
+export interface ArmourRules {
+	/** Meters between the cells of the grid, about the width of a tetrapod */
+	spacing: number;
+	/** How far a piece may lie from the middle of its cell, a share of `spacing` */
+	jitter: number;
+	/** The heap reaches so far out from the foot of the wall. Meters */
+	band: number;
+	/** Height of the top of the breakwater, and how far below it the heap ends there. Meters above the sea */
+	top: number;
+	below: number;
+	/** Height of the heap at the outer end of `band`: under the water */
+	bed: number;
+	/** The pieces are so much smaller or bigger than the models */
+	tetrapodSize: [number, number];
+	rockSize: [number, number];
+	/** Height of the models at their size 1. Meters */
+	tetrapodHeight: number;
+	rockHeight: number;
+	/** The share of pieces that are rocks */
+	rockShare: number;
+	/** With a basin this near, the side of the harbour is where the basin is. Meters */
+	basinNear: number;
+	/** No piece this near to a basin: the inside of the harbour and its mouth stay clear. Meters */
+	basinClear: number;
+	/** Straight out from the wall there is open water this far, or it is not the side of the sea. Meters */
+	openReach: number;
+	openStep: number;
+	/** A breakwater with no basin drawn near: the sea side is where every way out in `fan` stays on open water for
+	 * `openFar` meters; the side where one of them soon meets land or another breakwater is the inside. Open on both
+	 * sides, both are armoured. `fan`: degrees from straight out */
+	openFar: number;
+	openFarStep: number;
+	fan: number[];
+	/** Places of the water are asked on a grid of this many meters: the same answer for what lies so near */
+	probeGrid: number;
+}
+
+/** A breakwater or groyne with no wall drawn: a line along its middle with its width, or its outline. The
+ * heap covers it whole, and the side of the sea beside it */
+export interface ArmourMound {
+	line?: ArmourPoint[];
+	/** Half the width of the line. Units */
+	halfWidth?: number;
+	shape?: ArmourShape;
+	/** A groyne: both sides are the side of the sea */
+	bothSides?: boolean;
+}
+
+export interface ArmourInput {
+	breakwaters: ArmourShape[];
+	/** Breakwaters and groynes the map has as lines, or as areas of their own: no wall stands there */
+	mounds?: ArmourMound[];
+	basins: ArmourShape[];
+	/** Where the water is, as the map has it */
+	isWater: (x: number, z: number) => boolean;
+	/** Where nothing else is in the way: roads, paths, stairs */
+	isClear?: (x: number, z: number) => boolean;
+	/** Only pieces in [from, to) are wanted */
+	from: ArmourPoint;
+	to: ArmourPoint;
+	/** Where the origin of these positions is in the world, so that the grid stays put from tile to tile */
+	origin: ArmourPoint;
+	/** Units to a meter of the positions */
+	unit: number;
+	/** The step of the grid in units: the same on all tiles, also where `unit` differs a little */
+	grid: number;
+}
+
+export interface ArmourPiece {
+	kind: 'tetrapod' | 'rock';
+	x: number;
+	z: number;
+	/** Of the bottom of the model. Meters */
+	y: number;
+	rotation: number;
+	scale: number;
+}
+
+/**
+ * Where the armour of breakwaters lies: tetrapods against the side of the open sea, with a rock here and there. Which models, how many and
+ * how big is in `rules`. The same place gives the same heap every time, and tiles share a heap without gaps or anything twice
+ */
+export declare function stackArmour(input: ArmourInput, rules: ArmourRules): ArmourPiece[];
+
+/** One piece: its middle and how far it reaches around it, in map units */
+export interface ArmourFootprint {
+	x: number;
+	z: number;
+	radius: number;
+}
+
+/**
+ * Marks the water where pieces lie as water below a wall, in the map itself; land stays as it is. How many cells were not marked before
+ * @param map of `getWaterMap`, made with `isBelowWall`: any other is left as it is
+ * @param tileSize the side of the tile, in map units
+ */
+export declare function stampArmour(map: Uint8Array | null, pieces: ArmourFootprint[], tileSize: number): number;

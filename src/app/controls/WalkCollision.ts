@@ -1,6 +1,6 @@
 import {finish} from "~/lib/steps";
 import {
-	DoorHeight, DoorWidth, isOnFloor, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
+	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
 	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
@@ -277,7 +277,7 @@ function addInterior(grid: CollisionGrid, interior: OpenedBuilding): void {
 	for (let i = 0; i < interior.vertices.length; i += 3) {
 		const corners = interior.vertices.slice(i, i + 3).map(v => v.position);
 
-		if (!isSill(corners, interior)) {
+		if (!isStep(interior.vertices[i]) && !isSill(corners, interior)) {
 			grid.addTriangle(corners.flat());
 		}
 	}
@@ -450,6 +450,8 @@ export default class WalkCollision {
 
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
 	public readonly floors: ((x: number, z: number) => number | null)[] = [];
+	/** The same for what lies below the ground, where that is open: the beds of ditches (#1156) */
+	public readonly beds: ((x: number, z: number) => number | null)[] = [];
 
 	/** Decks of the bridges (#686, three/bridges.ts): every height there is at a place */
 	public readonly decks: ((x: number, z: number) => number[])[] = [];
@@ -1058,7 +1060,7 @@ export default class WalkCollision {
 			heights.push(...deck(x, z).filter(h => Math.abs(h - feet) < FloorReach));
 		}
 
-		for (const floor of this.floors) {
+		for (const floor of [...this.floors, ...this.beds]) {
 			const height = floor(x, z);
 
 			if (height !== null && Math.abs(height - feet) < FloorReach) {
@@ -1073,6 +1075,11 @@ export default class WalkCollision {
 		const reached = heights.filter(h => h < feet + StepUp);
 
 		return reached.length ? Math.max(...reached) : Math.min(...heights);
+	}
+
+	/** Whether this floor from `getFloorHeight` is the bed of a ditch and no floor over it */
+	public isBed(x: number, z: number, floor: number | null): boolean {
+		return floor !== null && this.beds.some(bed => bed(x, z) === floor);
 	}
 
 	/** The deck of a bridge that somebody or something with its feet (or wheels) at this height stands on, or null (#686) */

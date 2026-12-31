@@ -31,7 +31,7 @@ describe('into the garden under water (#1118)', () => {
 		expect(enter).toHaveBeenCalledTimes(2);
 	});
 
-	it('leaves one in the water of the reef until the garden is ready, and then takes one there in the middle of the dive', async () => {
+	it('leaves one in the water of the reef only where there is no garden', async () => {
 		const enter = jest.fn(async () => undefined);
 		const dive = createDive(enter);
 
@@ -158,6 +158,8 @@ describe('the door of the garden', () => {
 		focus: (): number => steps.push('focus'), enterGarden: (): number => steps.push('enter'),
 		parkGarden: (): number => steps.push('park'), hurryGarden: (): number => steps.push('hurry'), closeGarden: (): number => steps.push('close')
 	};
+	const keys = new Set<(e: unknown) => void>();
+	const find = (what: string): any => made.find(e => e.dataset.garden === what && !e.isGone);
 	const say = (garden: string, source: unknown = inside, more: object = {}): void => [...listeners].forEach(f => f({source, origin: 'here', data: {garden, ...more}}));
 	const game = {pause: (is: boolean): number => steps.push(is ? 'pause' : 'go on'), comeUp: (): number => steps.push('up')};
 	const {garden} = SnorkelConfig;
@@ -167,18 +169,26 @@ describe('the door of the garden', () => {
 	beforeEach(() => {
 		steps.length = 0;
 		listeners.clear();
+		keys.clear();
 		made.length = 0;
 		frame = null;
 		Object.assign(global, {
 			location: {origin: 'here'},
 			window: {
-				setTimeout, addEventListener: (_: string, f: () => void) => listeners.add(f),
-				removeEventListener: (_: string, f: () => void) => listeners.delete(f), focus: (): void => undefined
+				setTimeout, addEventListener: (type: string, f: () => void) => (type === 'keydown' ? keys : listeners).add(f),
+				removeEventListener: (type: string, f: () => void) => (type === 'keydown' ? keys : listeners).delete(f), focus: (): void => undefined
 			},
 			document: {
 				body: {append: (): void => undefined},
 				createElement: (tag: string): unknown => {
-					const element = {style: {}, dataset: {}, remove: (): number => tag === 'iframe' ? steps.push('gone') : 0,
+					const element = {style: {}, dataset: {}, isGone: false,
+						remove: (): void => {
+							element.isGone = true;
+
+							if (tag === 'iframe') {
+								steps.push('gone');
+							}
+						},
 						contentWindow: inside, contentDocument: {getElementById: (): unknown => ({})}};
 
 					made.push(element);
@@ -201,8 +211,6 @@ describe('the door of the garden', () => {
 		door.prepare();
 		door.prepare();
 		expect(door.isReady).toBe(false);
-		// not ready: nothing happens
-		await door.enter();
 		// not from the garden: not listened to
 		say('ready', {});
 		expect(door.isReady).toBe(false);
@@ -276,17 +284,99 @@ describe('the door of the garden', () => {
 		expect(door.isReady).toBe(false);
 	});
 
-	it('says how far it is, hurries once for the one who waits under water, and why it failed', () => {
+	it('covers the reef for the one who goes under before it is ready, says how far it is, and goes in by itself', async () => {
+		const door = createDoor(game);
+
+		door.prepare();
+		say('step', inside, {what: 'Growing', share: 0.3});
+
+		const back = door.enter();
+
+		// the game stands still behind the colour, from the same moment on
+		expect(steps.splice(0)).toEqual(['pause', 'hurry']);
+		expect(find('cover').style.opacity).toBeUndefined();
+		expect(made.some(e => !e.isGone && /準備中 30%/.test(e.textContent))).toBe(true);
+		expect(frame.style.opacity).toBeUndefined();
+		// not let go of under one who waits
+		door.release();
+		expect(door.status.state).toBe('loading');
+		say('step', inside, {what: 'Growing', share: 0.8});
+		await new Promise(done => setTimeout(done, 250));
+		expect(made.some(e => !e.isGone && /準備中 80%/.test(e.textContent))).toBe(true);
+		steps.length = 0;
+		say('ready');
+		await settle();
+		expect(steps.splice(0)).toEqual(['enter', 'focus']);
+		expect(frame.style.opacity).toBe('1');
+		expect(door.status.state).toBe('in');
+		expect(door.status.waited).toBeGreaterThan(0.2);
+		// the colour stays under the garden while that fades in; the bar, the button and the keys do not
+		expect(find('cover')).toBeDefined();
+		expect(find('back')).toBeUndefined();
+		expect(keys.size).toBe(0);
+		say('surface');
+		await back;
+		expect(steps).toEqual(['park', 'up', 'go on']);
+		expect(find('cover')).toBeUndefined();
+		door.release();
+	});
+
+	it('takes the one who waits back to the island, with a button and with E or Esc, and goes on getting ready', async () => {
+		const door = createDoor(game);
+		const kept = {preventDefault: (): void => undefined, stopImmediatePropagation: (): number => steps.push('kept')};
+
+		door.prepare();
+
+		for (const go of [
+			(): void => find('back').onclick(),
+			(): void => [...keys].forEach(f => f({...kept, code: 'KeyE'})),
+			(): void => [...keys].forEach(f => f({...kept, code: 'Escape'}))
+		]) {
+			const back = door.enter();
+
+			// other keys are none of its business
+			[...keys].forEach(f => f({...kept, code: 'KeyW'}));
+			expect(steps.splice(0)).toEqual(['pause', 'hurry']);
+			go();
+			await back;
+			expect(steps.splice(0).filter(step => step !== 'kept')).toEqual(['up', 'go on']);
+			expect(find('cover').style).toMatchObject({opacity: '0', pointerEvents: 'none'});
+			expect(find('back')).toBeUndefined();
+			expect(keys.size).toBe(0);
+			expect(door.status.state).toBe('loading');
+		}
+
+		say('ready');
+		expect(door.isReady).toBe(true);
+		expect(steps).toEqual([]);
+		door.release();
+	});
+
+	it('shows the water of the reef to the one who waited when the garden fails or takes too long, there where one went under', async () => {
+		const door = createDoor(game);
+
+		garden.seconds = 0.1;
+		door.prepare();
+		await door.enter();
+		expect(steps).toEqual(['pause', 'hurry', 'close', 'gone', 'go on']);
+		expect(find('cover').style.opacity).toBe('0');
+		expect(getLine(door.status)).toContain('太久');
+		expect(door.isOpen).toBe(false);
+		// and never again a cover
+		steps.length = 0;
+		await door.enter();
+		expect(steps).toEqual([]);
+	});
+
+	it('says how far it is, and why it failed', () => {
 		const door = createDoor(game);
 
 		expect(door.status.state).toBe('none');
-		door.hurry();
+		expect(door.isOpen).toBe(false);
 		door.prepare();
+		expect(door.isOpen).toBe(true);
 		say('step', inside, {what: 'Growing', share: 0.3});
 		expect(door.status).toMatchObject({state: 'loading', share: 0.3, step: 'Growing', why: ''});
-		door.hurry();
-		door.hurry();
-		expect(steps).toEqual(['hurry']);
 		say('failed', inside, {why: 'lost out of memory'});
 		expect(door.status).toMatchObject({state: 'failed', why: 'lost out of memory'});
 	});
@@ -367,7 +457,7 @@ describe('the door of the garden', () => {
 
 		const back = door.enter();
 
-		expect(made.some(e => e.dataset.garden)).toBe(false);
+		expect(find('back')).toBeUndefined();
 		say('surface');
 		await back;
 	});
@@ -475,6 +565,8 @@ describe('what is told of the garden', () => {
 
 	it('says all of it for ?garden=1', () => {
 		expect(['', '?garden=0', '?garden=1', '?mode=relax&garden=retry'].map(getWish)).toEqual([null, null, 'show', 'retry']);
+
+		expect(describeStatus({...createStatus('in'), waited: 0.42}, {})).toContain('上次下潛等了：0.4 秒');
 
 		const text = describeStatus({...createStatus('failed', 'lost memory'), took: 3.21}, {離水: '12 公尺', 記憶體: undefined});
 

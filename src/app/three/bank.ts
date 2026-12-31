@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import {getLeafClear} from "~/app/three/forest";
+import ControlsSystem from "~/app/systems/ControlsSystem";
 import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
@@ -196,7 +198,11 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 			growth.setPattern(pivot, context.view.patternOffset.value);
 
+			const body = context.systemManager.getSystem(ControlsSystem).body;
+
 			for (const {grove, turn} of groves) {
+				// shrubs and long grass between the camera and the person are left out, as in the woods (#991)
+				grove.uniforms.clear.value = body ? getLeafClear(body.cameraDistance) : 0;
 				grove.object.visible = context.mapShare < 1;
 				grove.setOrigin(pivot.x, pivot.y);
 				turn.begin();

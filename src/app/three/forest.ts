@@ -21,6 +21,9 @@ const RetryAfter = 20000;
 /** No leaf right on the eyes. Meters */
 const NearestLeaf = 0.5;
 
+/** How near the camera behind a person no leaf is drawn, meters: up to just short of them */
+export const getLeafClear = (cameraDistance: number): number => Math.max(NearestLeaf, cameraDistance * 0.9);
+
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
 	const {heights, systemManager} = context;
@@ -133,7 +136,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 				const body = systemManager.getSystem(ControlsSystem).body;
 
 				// Behind the person the camera stands in the leaves: those between the two are left out
-				forest.uniforms.clear.value = body ? Math.max(NearestLeaf, body.cameraDistance * 0.9) : NearestLeaf;
+				forest.uniforms.clear.value = body ? getLeafClear(body.cameraDistance) : NearestLeaf;
 				forest.setOrigin(context.pivot.x, context.pivot.y);
 				turn.begin();
 				forest.update(deltaTime, context.camera);

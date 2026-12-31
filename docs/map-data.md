@@ -43,7 +43,7 @@
 - 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
 - 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、護欄、橋墩並讓人走得上去。匝道分合處的護欄逐段檢查，會插進別條橋面的那段不蓋（`getParapetSpans`，圖 `docs/shots/686-parapet.jpg`）。只做車道的橋，全台同一套規則；數值在 `config.json` 的 `bridges`。
-- **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）、開車和停放的車要上橋面、人群和殭屍要上橋面。
+- **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。玩家開的車、停下和留下的車、路人和殭屍沿引道上橋面（`WalkCollision.followDeck`：從上一格的高度接著走，橋下的留在橋下；圖 `docs/shots/686-ride.jpg`）。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）。還沒做：路上的車流（要道路資料帶橋的標記，同在 #5 的檔）、圖磚的路邊停車、倒地飛出去的身體、雙人對戰的對手，都還在地面。
 - 高度：兩端貼地，中間沿兩端連線的高度再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`；全長不到 `minLength` 的當涵管不抬。圖磚邊界切開、隔壁還沒載到的端點不算橋頭。
 - 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 
@@ -75,6 +75,7 @@
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`
 - **水下世界**（#1118）：有 WebGPU 的電腦和手機，往水邊走近就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游，備好再換；浮到水面回原地，離水遠了才放掉；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
 - **水下畫面和生物**（`three/reef/`，風景模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
+- **夜裡的手電筒**：光隨距離變強，貼著石頭會照成死白。在水下（`lib/game/flashlightBeam.ts`）燈源退到眼睛後方 1.5 公尺、亮度剩三成
 - **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜）：現在是佔位模型 `greenTurtle`（meshmoor#466，CC0；手機用 `_far`），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。進到 #1118 的水下世界時看不到它（WebGL2、退回時才看得到）
 
 ## 房子

@@ -65,7 +65,7 @@ export interface Around {
 	/** In plain sight of the player: nobody appears there */
 	isSeen?(x: number, z: number): boolean;
 	/** Out of the walls, and not into deep water. `from`: where it stood before this step */
-	push(x: number, z: number, radius: number, from: {x: number; z: number}): {x: number; z: number};
+	push(x: number, z: number, radius: number, from: {x: number; z: number}, who?: {x: number; z: number}): {x: number; z: number};
 }
 
 export default class Outbreak {
@@ -282,7 +282,7 @@ export default class Outbreak {
 		separate(this.herd, player && {x, z}, scale);
 
 		for (const dead of this.herd) {
-			Object.assign(dead, around.push(dead.x, dead.z, Body * scale, before.get(dead) ?? dead));
+			Object.assign(dead, around.push(dead.x, dead.z, Body * scale, before.get(dead) ?? dead, dead));
 		}
 
 		this.flee(neighbours, scale);

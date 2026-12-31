@@ -42,6 +42,7 @@
 
 | 主視覺 | `src/resources/reserved/home-bg.jpg` | 整張圖（首頁底圖，Gemini 生成） |
 | logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《屍戰鬼島》招牌） |
+| 暫用素材 | `src/resources/reserved/temple/` | 整個資料夾（雲蓮島廟口的模型、圖和設定，授權還沒整理） |
 
 音樂：車上電台的 23 首歌不在倉庫裡，在 R2；可以怎麼用見 [`src/resources/reserved/README.md`](src/resources/reserved/README.md)。
 

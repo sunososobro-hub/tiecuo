@@ -47,6 +47,8 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
+	/** Paths over a bridge get a deck of their own (`footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	footbridges?: FootbridgeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -57,7 +59,8 @@ import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-proce
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
-import {getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import {FootbridgeRules, getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
@@ -113,9 +116,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const shore = getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
-		const bridges = getBridgePieces(
+		const roadBridges = getBridgePieces(
 			vectorTile.bridges ?? [], vectorTile.polylines, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
+		const footbridges = this.params.footbridges ? getFootbridges(
+			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas,
+			40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom), this.params.footbridges
+		) : null;
+		const bridges = footbridges ? mergeTypedArrays(Float32Array, [roadBridges, footbridges.pieces]) : roadBridges;
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const map = getMapmoor();
@@ -128,12 +136,17 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
 		}
 
-		vectorTile.areas = layQuays(vectorTile, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+		const ground = footbridges ? vectorTile.polylines.filter(line => !footbridges.isRaised(line)) : vectorTile.polylines;
+
+		vectorTile.areas = footbridges ? vectorTile.areas.filter(area => !footbridges.isOutline(area)) : vectorTile.areas;
+		vectorTile.areas = layQuays({...vectorTile, polylines: ground}, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		const {isForestDense, hooks = {}} = this.params;
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		// As the map has it, with the viaducts: no tree stands where one goes over
 		const woods = {...vectorTile};
+
+		vectorTile.polylines = ground;
 
 		let extruded = vectorTile.areas;
 		let mappedLots: MappedLot[] = [];

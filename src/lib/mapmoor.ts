@@ -21,7 +21,9 @@ export const MapmoorNeeds = [
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// buildings and the areas of the map, and the houses made of the game's parts
-	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder'
+	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// ditches (tile3d/trenches.ts)
+	'digDitches', 'getShoreMarks'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

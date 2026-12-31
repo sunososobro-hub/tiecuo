@@ -141,6 +141,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
+**水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
+
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
 新引擎的岸（#1085）：同一套畫法在 `three/waterBank.ts`，貼圖用已載入的地面貼圖；海（圖磚帶海面高度的那些）不畫。流動的河和水圳轉角磨圓（`tile3d/smoothShore.ts`），靜水、海、圖磚切邊、兩塊水共用的點照圖資不動。改前改後：`docs/shots/1085-bank.jpg`。

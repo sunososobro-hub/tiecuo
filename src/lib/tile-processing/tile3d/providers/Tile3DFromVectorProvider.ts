@@ -14,6 +14,7 @@ import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import getJudgedLines, {isDitch} from "~/lib/tile-processing/tile3d/judgedLines";
 import DitchHandler, {isDitchGround} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
+import digTrenches from "~/lib/tile-processing/tile3d/trenches";
 import WaterFlow, {WaterOnTile} from "~/lib/tile-processing/tile3d/flow";
 import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
@@ -270,6 +271,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (coast) {
 			reachWalls(collection.projected, coast);
 		}
+
+		// After all that asks what lies on the ground: water at the bottom of a trench is no sea and no second river
+		digTrenches(
+			collection, vectorTile.polylines.filter(isDitch),
+			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
+			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+		);
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(vectorTile, x, y, zoom));
 		collection.earthworks = earthworks?.getBuffers();

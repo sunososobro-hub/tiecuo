@@ -1,0 +1,98 @@
+jest.mock('three/webgpu', () => ({Mesh: class {}}), {virtual: true});
+jest.mock('~/app/systems/ControlsSystem', () => ({__esModule: true, default: class {}}));
+jest.mock('~/app/systems/TerrainSystem', () => ({__esModule: true, default: class {}}));
+
+import ControlsSystem from "~/app/systems/ControlsSystem";
+import WalkCollision from "~/app/controls/WalkCollision";
+import stepFloorLift from "~/app/controls/floorLift";
+import Config from "~/app/Config";
+import MathUtils from "~/lib/math/MathUtils";
+import digTrenches, {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
+import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
+import {OpeningSize} from "./openingPicture";
+import createTrenches from "./trenches";
+
+const corner = MathUtils.tile2meters(54939, 28521);
+const Ground = 12;
+const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(corner.x, corner.y).lat);
+
+/** A ditch of 1.2 m along z, from 100 to 140, on level ground */
+function createPlace(): any {
+	const collection = <Tile3DFeatureCollection><unknown>{hugging: [], projected: []};
+
+	digTrenches(collection, [<any>{
+		type: 'polyline', descriptor: {type: 'waterway', width: 1.2}, nodes: [{x: 300, y: 100}, {x: 300, y: 140}]
+	}], [], null, null, scale);
+
+	const tile = {position: {x: corner.x, z: corner.y}, trenches: collection.trenches};
+	const collision = new WalkCollision(() => [], Config.TileSize);
+	const land = {material: 'plain', geometry: {}};
+	const opening = {
+		picture: {image: {data: new Uint8Array(OpeningSize ** 2)}}, corner: {value: {set: jest.fn()}}, isOn: {value: 0}
+	};
+	const camera = {position: {x: 300, z: 120}};
+	const controls: {collision: WalkCollision} = {collision: null};
+	const part = createTrenches(<any>{
+		camera, pivot: {x: corner.x, y: corner.y}, materials: {createTerrain: () => 'open'}, view: {opening}, warmup: {prepare: () => Promise.resolve()},
+		openableLand: land,
+		systemManager: {getSystem: (system: unknown) => system === ControlsSystem ? controls : {terrainHeightProvider: {getHeightGlobalInterpolated: () => Ground}}}
+	});
+
+	// The controls are not there yet when the parts are made
+	controls.collision = collision;
+
+	return {tile, collision, land, opening, camera, part};
+}
+
+it('opens the land only near a ditch, once its shader is there', async () => {
+	const {tile, land, opening, camera, part} = createPlace();
+
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+	part.addTile(tile, null, []);
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+	await new Promise(resolve => setTimeout(resolve));
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['open', 1]);
+
+	camera.position.x += 200;
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+
+	camera.position.x -= 200;
+	part.update(0);
+	expect(land.material).toBe('open');
+	part.removeTile(tile, null);
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+});
+
+it.each([['across', 1, 0, 294, 120], ['slantwise', 0.7, 0.7, 294, 114], ['along and out at the end', 0, 1, 300, 95]])(
+	'lets a person walk %s: down to the bed, up again, and never stuck', (_, dx, dz, x, z) => {
+		const {tile, collision, part} = createPlace();
+		const lifts: number[] = [];
+		let lift = 0;
+
+		part.addTile(tile, null, []);
+
+		// 1.4 m a second, thirty frames a second
+		for (let i = 0; i < 1000; i++) {
+			const [toX, toZ] = [x + dx * 1.4 * scale / 30, z + dz * 1.4 * scale / 30];
+			const at = collision.pushOnFoot({x: x + corner.x, z: z + corner.y}, toX + corner.x, toZ + corner.y, Ground + lift, 0.4);
+
+			expect(at.x - corner.x).toBeCloseTo(toX, 5);
+			expect(at.z - corner.y).toBeCloseTo(toZ, 5);
+			[x, z] = [toX, toZ];
+
+			const floor = collision.getFloorHeight(at.x, at.z, Ground + lift);
+
+			lift = stepFloorLift(lift, Ground, floor, 1 / 30, collision.isBed(at.x, at.z, floor));
+			lifts.push(lift);
+		}
+
+		expect(Math.min(...lifts)).toBeLessThan(-TrenchDepth * 0.6);
+		expect(Math.min(...lifts)).toBeGreaterThan(-TrenchDepth * scale - 0.01);
+		expect(lifts[lifts.length - 1]).toBeCloseTo(0, 3);
+	}
+);

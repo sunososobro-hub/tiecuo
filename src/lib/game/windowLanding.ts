@@ -8,6 +8,8 @@ export interface LandingGround {
 	isFree(x: number, z: number): boolean;
 	/** No wall and no shut door between the two, at the height of the waist */
 	isClear(from: Place, to: Place): boolean;
+	/** The same with the furniture left out of account: what one can jump over */
+	isSameRoom?(from: Place, to: Place): boolean;
 	/** Where a step from one place towards another ends, stopped and turned by what stands there */
 	step(from: Place, x: number, z: number): Place;
 }
@@ -52,8 +54,16 @@ function leadsOn(from: Place, ground: LandingGround, scale: number, seen: Set<st
 	return false;
 }
 
-/** The free place nearest to `to` from where one can go on, or null when the room there is full */
+/**
+ * The free place nearest to `to` from where one can go on, or null when the room there is full. With a piece of furniture
+ * right under the window nothing is in a straight line from `to`: then one comes down on the other side of it (#992)
+ */
 export function findLanding(to: Place, ground: LandingGround, scale: number): Place | null {
+	return searchLanding(to, ground, scale, ground.isClear) ??
+		(ground.isSameRoom ? searchLanding(to, ground, scale, ground.isSameRoom) : null);
+}
+
+function searchLanding(to: Place, ground: LandingGround, scale: number, isReached: LandingGround['isClear']): Place | null {
 	// pockets that lead nowhere: not to be tried again
 	const shut = new Set<string>();
 	const cell = Cell * scale;
@@ -64,7 +74,7 @@ export function findLanding(to: Place, ground: LandingGround, scale: number): Pl
 			const at = {x: to.x + Math.sin(angle) * ring * Ring * scale, z: to.z + Math.cos(angle) * ring * Ring * scale};
 
 			if (!shut.has(`${Math.round(at.x / cell)},${Math.round(at.z / cell)}`) && ground.isFree(at.x, at.z) &&
-				(ring === 0 || ground.isClear(to, at)) && leadsOn(at, ground, scale, shut)) {
+				(ring === 0 || isReached(to, at)) && leadsOn(at, ground, scale, shut)) {
 				return at;
 			}
 		}

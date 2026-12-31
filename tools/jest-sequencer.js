@@ -4,10 +4,10 @@ const Sequencer = require('@jest/test-sequencer').default;
 
 /** Seconds on a runner of GitHub, 2026-12-31, of the files over ten. A wrong or missing number costs time, never a test */
 const Slow = {
-	'wallWalk/indoorsCity': 64, 'interiors/upstairsSteep': 61, 'wallWalk/indoors': 60, 'interiors/upstairs': 57, 'taiwan/town': 52, 'interiors/walkIn': 50,
-	'wallWalk/wallWalkLong': 48, 'interiors/walkInSteep': 47, 'interiors/upstairsSlope': 38, 'interiors/upstairsSlopeMap': 60, 'wallWalk/wallWalk': 42,
-	'roadScan/roadScan': 39, 'worker/shopsOnRoads': 36, 'people/householder': 34, 'coastScan/coastScan': 23, 'wallWalk/windowLanding': 18, 'three/bank': 18,
-	'controls/openInSteps': 14
+	'interiors/upstairsSlopeMap': 60, 'wallWalk/indoors': 52, 'taiwan/town': 50, 'interiors/walkIn': 50, 'wallWalk/wallWalkLong': 48, 'interiors/walkInSteep': 48,
+	'wallWalk/wallWalk': 42, 'interiors/upstairsSteepMap': 42, 'wallWalk/indoorsHill': 40, 'roadScan/roadScan': 39, 'wallWalk/indoorsCity': 34,
+	'people/householder': 34, 'interiors/upstairsSlope': 33, 'worker/shopsOnRoads': 32, 'interiors/upstairsMap': 28, 'interiors/upstairsSteep': 27,
+	'wallWalk/indoorsCityMore': 26, 'interiors/upstairs': 23, 'coastScan/coastScan': 23, 'wallWalk/windowLanding': 18, 'three/bank': 17, 'controls/openInSteps': 14
 };
 const Others = 4;
 const names = Object.keys(Slow);

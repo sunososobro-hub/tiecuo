@@ -70,7 +70,8 @@ import type Coast from "~/lib/earthworks/coast";
 import getCoast, {BarrierTypes, getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
-import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
+import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import stampArmour from "~/lib/tile-processing/tile3d/armourMap";
 import levelSea, {reachWalls} from "~/lib/tile-processing/tile3d/seaSurface";
 import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
@@ -221,6 +222,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const collection = useEarthworks(earthworks, () => Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers));
 
 		let isClearOfRoads: (at: [number, number]) => boolean;
+		let armour: Awaited<ReturnType<typeof getArmourOnTile>> = [];
 
 		if (roadSurface) {
 			const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
@@ -249,13 +251,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				coast, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise, isClearOfRoads
 			));
 			// Tetrapods on the side of the sea of breakwaters (#1069)
-			collection.instances.push(...await getArmourOnTile(
+			armour = await getArmourOnTile(
 				shore, await this.getShoreAround(x, y, zoom), coast, heightPromise, isClearOfRoads,
 				x, y, TileSize, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-			));
+			);
+			collection.instances.push(...armour);
 		}
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
+		// Nobody walks, wades or drives into them
+		stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
 
 		if (coast) {
 			reachWalls(collection.projected, coast);

@@ -100,3 +100,11 @@ node docs/shots/1040/drive.mjs uncapped webgl <輸出資料夾>
 
 - **`perfgate`**：CI 通過，基準沒改。
 - **沒量**：桌機 RTX 3050 的 FPS 沒重量（這次在雲端做，沒有顯示卡；送給顯示卡的地面資料逐塊相同）。真手機未測。
+
+## B4：地面分類改依材質代號（#1043，2026-12-31）
+改前 `e055b13a`（`dev`）。`landCover.ts` 改看 `pictureMaterials.ts` 列的材質代號；圖磚資料和畫法沒動。
+
+- **逐編號比對**：貼圖編號 0~255，新舊分類全相同（`pictureMaterials.test.ts`）。
+- **畫面**：左改前、右改後，[WebGPU 七個機位](shots/1043/before-after-webgpu.jpg)、[WebGL2 兩個機位](shots/1043/before-after-webgl.jpg)。看過，地面一樣；有差的是霧、車和樹葉。用 `tools/preview.mjs`（`REAL=1 FLAT_LAND=1 SMALL=1`）軟體渲染，一次只拍一張（兩個瀏覽器同拍會記憶體不足）；線上網址連不到，mapmoor 走本地副本。
+- **記憶體**：`ONLY=memory node tools/perfgate.mjs` 通過，沒改基準。最高貼圖量改前 301.3 MB、改後兩次都是 301.6 MB，幾何同為 76 MB；原地的讀數每次跑在 182～188 MB 間跳。
+- 真手機未測。

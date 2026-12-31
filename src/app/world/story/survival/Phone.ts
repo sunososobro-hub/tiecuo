@@ -62,11 +62,6 @@ export default class Phone {
 		Phone.onPress(this.notice, () => this.open(this.leadsTo));
 		close.addEventListener('click', () => this.close());
 
-		// a finger on the list scrolls it and does not turn the head
-		for (const type of ['pointerdown', 'mousedown', 'touchstart', 'touchmove', 'wheel']) {
-			this.panel.addEventListener(type, e => e.stopPropagation(), {passive: true});
-		}
-
 		window.addEventListener('keydown', e => {
 			if (this.button.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) {
 				return;

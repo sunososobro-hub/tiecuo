@@ -20,7 +20,7 @@ const Street = {pathType: 'roadway', width: 8};
 /** @param raised the lines that are bridges too */
 const make = (raised: any[], others: any[] = [], areas: any[] = []): ReturnType<typeof getFootbridges> =>
 	getFootbridges(raised.map(l => ({...l, descriptor: {type: 'bridge', bridgeLayer: l.layer ?? 1}})), [...raised, ...others], areas, 1000, 1, Rules);
-const deck = (pieces: Float32Array, ground: (x: number) => number = () => 2, isLoaded = false): BridgeSegment[] =>
+const deck = (pieces: Float32Array, ground: (x: number) => number = (): number => 2, isLoaded = false): BridgeSegment[] =>
 	buildDecks([{x: 0, z: 0, pieces}], ground, Rules, 1, {rules: Rules, isLoaded: () => isLoaded});
 const top = (segments: BridgeSegment[]): number => Math.max(...segments.map(s => Math.max(s.riseA, s.riseB)));
 

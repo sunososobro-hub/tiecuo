@@ -2,6 +2,7 @@
 // and z to the east from its south-west corner; `scale` is how many of them a meter has there. Sizes are meters, if nothing else is said.
 //
 // `map` is a tile as a `VectorReader` gives it, but with its nodes moved to such places: x = size - y, y = x. In it `y` is what is z here.
+import type {BuildingPiece} from './buildings.js';
 import type {ChoiceName} from './materials.js';
 import type {Earthworks, GetHeights, GroundPoint} from './earthworks.js';
 import type {OMBBResult, VectorFeatureCollection, VectorNode, VectorPolyline} from './vector.js';
@@ -87,7 +88,7 @@ export interface Thing {
 export type TileFeature = GroundPiece | StandingPiece | GroundMask | Thing;
 
 /** A part of a tile. Ask for the positions first, call back with their heights (meters), then ask for the features, once */
-export interface TilePart<Feature extends TileFeature = TileFeature> {
+export interface TilePart<Feature extends TileFeature | BuildingPiece = TileFeature> {
 	/** x, z pairs; null if it needs none */
 	getRequestedHeightPositions(): {positions: Float64Array; callback(heights: Float64Array): void} | null;
 	/** To be called within `useEarthworks` where the land of the tile is changed */

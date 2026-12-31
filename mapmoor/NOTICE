@@ -39,6 +39,8 @@ tin-apocalypse at e055b13a and derives from streets.gl under the MIT license abo
 src/math/, src/tile3d/, src/road-graph/ and src/powerline-graph/ (geometry) come from tin-apocalypse at a126801a, bbac54ef, 30f20fa5 and 347a677b and derive from streets.gl
 under the MIT license above.
 
+src/tile3d/shore/ and src/tile3d/handlers/ShoreHandler.ts (banks, quays, currents, the level sea) come from tin-apocalypse at 28f85104.
+
 src/earthworks/ (roads cut into slopes, quays and shores) and src/terrain/ (heights of the land) come from tin-apocalypse at
 a126801a; src/terrain/Terrain*.ts and src/terrain/math.ts derive from streets.gl under the MIT license above.
 A game that reads Terrain Tiles (createTerrariumSource) has to name their sources:

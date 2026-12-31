@@ -1,0 +1,182 @@
+// Types of the areas of a tile: buildings, houses made of the game's parts, building sites, fields, woods and all kinds of ground.
+// Places, `map` and `scale` are those of roads.d.ts. Sizes are meters, if nothing else is said.
+import type {GroundPoint} from './earthworks.js';
+import type {Box, GroundMask, GroundPiece, GroundSettings, MapObjects, StreetLot, Thing, TilePart} from './roads.js';
+import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
+
+/** What the outside of a building is made of. Which picture that is stays with the game */
+export type BuildingMaterial =
+	/** Whole flat roofs with the things that stand on them, stretched over the building */
+	'roof_generic_1' | 'roof_generic_2' | 'roof_generic_3' | 'roof_generic_4' |
+	'roof_tiles' | 'roof_metal' | 'roof_concrete' | 'roof_thatch' | 'roof_eternit' | 'roof_grass' | 'roof_glass' | 'roof_tar' |
+	/** Wall and window in one */
+	'facade_glass' |
+	'facade_brick_wall' | 'facade_brick_window' | 'facade_plaster_wall' | 'facade_plaster_window' |
+	'facade_wood_wall' | 'facade_wood_window' | 'facade_block_wall' | 'facade_block_window' |
+	'facade_tile_wall' | 'facade_tile_window' | 'facade_pebble_wall' | 'facade_pebble_window' |
+	'facade_stone_wall' | 'facade_stone_window';
+/**
+ * The number each material gets in `textureIdBuffer`, 0 to 255. A material that is used and has none throws; a table from before a name was
+ * added keeps working as long as that is not used
+ */
+export type BuildingMaterialNumbers = Readonly<Record<BuildingMaterial, number>>;
+
+/**
+ * 0xRRGGBB. A list is what buildings of that kind choose from, by their id: its order and length decide which one gets which. All of these are
+ * asked for, and one that is missing throws. A color added later is optional: without it an older one stands in, so nothing changes for a game
+ * that does not give it
+ */
+export interface BuildingColors {
+	/** Corrugated steel: iron roofs, factories, halls */
+	iron: readonly number[];
+	/** Walls the map says nothing about: small ceramic tiles and pebble dash, brick, trowelled cement */
+	tile: readonly number[];
+	brick: readonly number[];
+	cement: readonly number[];
+	factoryWall: readonly number[];
+	schoolWall: readonly number[];
+	/** Rolling shutters */
+	shutter: readonly number[];
+	templeWall: number;
+	templeRoof: number;
+	/** The ridge with its swallowtails */
+	templeRidge: number;
+	/** Old farmhouses around a yard */
+	courtyardWall: number;
+	courtyardRoof: number;
+	/** Under the upper floors of a house with an arcade: the pillars, and the ceiling of the room behind them */
+	arcadePillar: number;
+	arcadeCeiling: number;
+}
+
+/** One house made of the game's parts. Its front wall faces the road */
+export interface PartHouseSize {
+	width: number;
+	depth: number;
+	/** The open walkway in front of the ground floor */
+	arcadeDepth: number;
+}
+/** The game's models of shop signs: all the same shape, their boards at the same height */
+export interface ShopSignShape {
+	/** How many different ones there are: `shopSign0`, `shopSign1` and so on */
+	count: number;
+	/** Above the foot of the model */
+	boardBottom: number;
+	boardTop: number;
+}
+export interface BuildingSettings {
+	materialNumbers: BuildingMaterialNumbers;
+	/** For Taiwan, and the shutters of houses everywhere; other buildings elsewhere have the colors of the map */
+	colors: BuildingColors;
+	/** Of a house made of parts: a front has one shop sign for each */
+	houseWidth: number;
+	signShape: ShopSignShape;
+	/** Walls that meet at less than this many degrees look round. 30 when left out */
+	smoothNormalsAngle?: number;
+	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back as `isFlagged` */
+	flagBuilding?: (kind: string | undefined) => boolean;
+}
+
+/** Triangles of one building. y is the height above the sea, Mercator meters */
+export interface BuildingPiece {
+	type: 'extruded';
+	boundingBox: Box;
+	positionBuffer: Float32Array;
+	normalBuffer: Float32Array;
+	uvBuffer: Float32Array;
+	/** One for each corner of a triangle */
+	textureIdBuffer: Uint8Array;
+	/** Red, green and blue for each corner */
+	colorBuffer: Uint8Array;
+	/** Which map object it is: its id, and whether that is a way or a relation. Two numbers */
+	idBuffer: Uint32Array;
+	isFlagged?: boolean;
+}
+
+/** Degrees */
+export interface LandBox {
+	south: number;
+	north: number;
+	west: number;
+	east: number;
+}
+/** Where a house made of parts stands */
+export interface HouseLot extends StreetLot {
+	id: number;
+}
+export interface TownPlan {
+	/** Instead of those of the map, for everything that keeps clear of buildings */
+	areas: VectorArea[];
+	/** Busy streets are as wide as the room between their houses */
+	polylines: VectorPolyline[];
+	/** The areas to draw: without the buildings that houses on lots stand for */
+	drawnAreas: VectorArea[];
+	lots: HouseLot[];
+}
+
+/** Every material code there is. Codes are only ever added, never renamed or removed */
+export declare function getBuildingMaterials(): BuildingMaterial[];
+
+/** x, y and time: how far in from the walls. `polygons`: indices into `vertices`, one face for each edge of the outline */
+export interface Skeleton {
+	vertices: [number, number, number][];
+	polygons: number[][];
+}
+/** Rings are closed: the first point again at the end. The outer one comes first. Null when it cannot be built */
+export type BuildSkeleton = (rings: [number, number][][]) => Skeleton | null;
+/**
+ * Hipped and gabled roofs need straight skeletons, and no package for them is in here (docs/geometry.md). Once in every place that calls
+ * `createAreas`, before it. Without one these roofs are flat, and an error is printed for each
+ */
+export declare function setSkeletonBuilder(build: BuildSkeleton | null): void;
+
+/**
+ * What a town in Taiwan makes of the outlines on the map: no two houses share ground, long blocks are cut into row houses, busy streets get
+ * an unbroken row of shops, and plain houses of the right size become lots for the game's own. Before `createRoadSurface` and all the others,
+ * which want its areas and polylines in `map`. `map` itself stays as it is, but what has not changed is shared with it
+ */
+export declare function planTown(options: {
+	map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>;
+	/** Of the tile */
+	x: number;
+	y: number;
+	scale: number;
+	houseSize: PartHouseSize;
+	/** The streets in here get their rows whether they pass for busy or not */
+	alwaysBusy?: LandBox[];
+}): TownPlan;
+
+/**
+ * Buildings, building sites, fields, orchards, woods and ground. Outlines of ground lose the points nobody would see, also in `map`: they
+ * have to be the same for whoever reads them afterwards
+ */
+export declare function createAreas(options: {
+	map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>;
+	/** Of `map.areas`, if not all are to be drawn: the others still count as buildings for those around them */
+	drawnAreas?: VectorArea[];
+	scale: number;
+	ground: GroundSettings;
+	buildings: BuildingSettings;
+	/** Buildings, fields and building sites look as they do there; see `isInTaiwan` */
+	isTaiwan?: boolean;
+}): TilePart<BuildingPiece | GroundPiece | GroundMask | Thing>;
+/** The ground of `MapObjects.junctions`. Asks for no heights */
+export declare function createJunctions(options: {junctions: MapObjects['junctions']; ground: GroundSettings}): TilePart<GroundPiece | GroundMask>;
+
+/** Houses made of the game's parts, `house0`, `house1` and so on, with their signs (`shopSign0`...) and the concrete under them */
+export declare function createHouses(options: {
+	map: VectorFeatureCollection;
+	/** Of the tile */
+	x: number;
+	y: number;
+	scale: number;
+	ground: GroundSettings;
+	size: PartHouseSize;
+	/** How many upper floors each of the game's houses has. There has to be one with one, one with two and one with three */
+	floors: readonly number[];
+	/** How many different shop signs there are */
+	signs: number;
+	lots?: HouseLot[];
+	/** Rows of them along the roads of a town, wherever the map has nothing else */
+	makeUpHouses?: boolean;
+}): TilePart<GroundPiece | GroundMask | Thing>;

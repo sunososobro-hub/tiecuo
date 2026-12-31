@@ -1,7 +1,9 @@
 import Vec3 from "~/lib/math/Vec3";
 import Vec2 from "~/lib/math/Vec2";
 import MathUtils from "~/lib/math/MathUtils";
-import Config from "~/app/Config";
+
+/** Degrees */
+const DefaultSmoothNormalsAngle = 30;
 
 export default class WallsBuilder {
 	public static build(
@@ -14,7 +16,8 @@ export default class WallsBuilder {
 			windowWidth,
 			textureIdWindow,
 			textureIdWall,
-			uvOffset = new Vec2(0, 0)
+			uvOffset = new Vec2(0, 0),
+			smoothNormalsAngle = DefaultSmoothNormalsAngle
 		}: {
 			vertices: Vec2[];
 			minHeight: number;
@@ -25,6 +28,8 @@ export default class WallsBuilder {
 			textureIdWindow: number;
 			textureIdWall: number;
 			uvOffset?: Vec2;
+			/** Walls that meet at less than this look round */
+			smoothNormalsAngle?: number;
 		}
 	): {position: number[]; uv: number[]; normal: number[]; textureId: number[]} {
 		let isClosed = false;
@@ -38,7 +43,7 @@ export default class WallsBuilder {
 			}
 		}
 
-		const edgeSmoothness = this.getEdgeSmoothness(vertices, isClosed);
+		const edgeSmoothness = this.getEdgeSmoothness(vertices, isClosed, smoothNormalsAngle);
 
 		const firstNonSmoothEdgeIndex = edgeSmoothness.findIndex((smoothness) => !smoothness);
 
@@ -107,7 +112,7 @@ export default class WallsBuilder {
 		return vertices[index];
 	}
 
-	private static getEdgeSmoothness(vertices: Vec2[], isClosed: boolean): boolean[] {
+	private static getEdgeSmoothness(vertices: Vec2[], isClosed: boolean, smoothNormalsAngle: number): boolean[] {
 		const edgeSmoothness: boolean[] = [];
 
 		for (let i = 0; i < vertices.length; i++) {
@@ -124,7 +129,7 @@ export default class WallsBuilder {
 			const prevSegmentVector = Vec2.normalize(Vec2.sub(vertex, prevVertex));
 			const dotProduct = Vec2.dot(segmentVector, prevSegmentVector);
 
-			edgeSmoothness.push(dotProduct > Math.cos(MathUtils.toRad(Config.BuildingSmoothNormalsThreshold)));
+			edgeSmoothness.push(dotProduct > Math.cos(MathUtils.toRad(smoothNormalsAngle)));
 		}
 
 		return edgeSmoothness;

@@ -137,7 +137,7 @@ export default class TileLoadingSystem extends System {
 
 		try {
 			// The config says which objects have a ground material of their own
-			await Promise.all([onBeforeLoad(), ModelLibrary.tuned]);
+			await Promise.all([onBeforeLoad(), ModelLibrary.tuned, this.systemManager.getSystem(MapWorkerSystem).ready]);
 		} catch (error) {
 			console.error(`Failed to prepare tile ${tile.x},${tile.y}`, error);
 			worker.queueLength--;

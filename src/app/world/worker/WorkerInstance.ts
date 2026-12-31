@@ -7,8 +7,13 @@ import MathUtils from "~/lib/math/MathUtils";
 import {SkeletonBuilder} from 'straight-skeleton';
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
+import {getGameParams} from "~/app/world/worker/gameHooks";
+import {receiveMapmoor} from "../../../../mapmoor/loader.js";
 
 const ctx: Worker = self as any;
+// Before any listener of ours: the page speaks of the map code first (mapmoorLoad.ts)
+const mapCode: Promise<void> = receiveMapmoor({needs: MapmoorNeeds}).then(({api}) => setMapmoor(api));
 
 class WorkerInstance {
 	private static TileZoom: number = 16;
@@ -23,7 +28,7 @@ class WorkerInstance {
 	private addEventListeners(): void {
 		ctx.addEventListener('message', async event => {
 			this.straightSkeletonReady ??= SkeletonBuilder.init();
-			await this.straightSkeletonReady;
+			await Promise.all([this.straightSkeletonReady, mapCode]);
 
 			const data = event.data as WorkerMessage.ToWorker;
 			const x = data.tile[0];
@@ -53,6 +58,7 @@ class WorkerInstance {
 		isForestDense: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
+			...getGameParams(),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

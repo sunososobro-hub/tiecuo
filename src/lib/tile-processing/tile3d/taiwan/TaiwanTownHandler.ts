@@ -17,7 +17,7 @@ import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3
 import getPaving, {Paving} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
 import getForecourtRule from "~/lib/tile-processing/tile3d/taiwan/forecourts";
 import getRedLines, {RedLineWidth} from "~/lib/tile-processing/tile3d/taiwan/redLines";
-import {getOwnGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {getOwnMaterial} from "~/lib/tile-processing/tile3d/groundMaterials";
 import getRoadside, {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
@@ -293,9 +293,8 @@ export default class TaiwanTownHandler implements Handler {
 		const buildings = this.collection.areas
 			.filter(({descriptor}) => descriptor.type === 'building')
 			.flatMap(({rings, descriptor, osmReference}) => {
-				const ground = getOwnGround(osmReference ?? null, scale)?.textureId;
-				const own = ground === ProjectedTextures.Pavement ? <const>'paving_stones' :
-					ground === ProjectedTextures.Concrete ? <const>'concrete' : undefined;
+				const ground = getOwnMaterial(osmReference ?? null);
+				const own = ground === 'paving_stones' || ground === 'concrete' ? ground : undefined;
 
 				return rings.map(({nodes}) => ({outline: toPoints(nodes), kind: descriptor.buildingKind, own}));
 			});

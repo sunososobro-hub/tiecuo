@@ -137,6 +137,10 @@ module.exports = (env, argv) => ([{
 				loader: path.resolve(__dirname, 'tools/turn-loader.js'),
 				enforce: 'pre'
 			}, {
+				// the bundled copy of the map code as text: the page hands it to the workers (docs/mapmoor-release.md)
+				test: path.resolve(__dirname, 'mapmoor/mapmoor.js'),
+				type: 'asset/source'
+			}, {
 				test: /\.vert|.frag|.glsl$/i,
 				use: [
 					{
@@ -167,6 +171,7 @@ module.exports = (env, argv) => ([{
 				sideEffects: true
 			}, {
 				test: /\.[jt]sx?$/,
+				exclude: path.resolve(__dirname, 'mapmoor/mapmoor.js'),
 				loader: 'esbuild-loader',
 				options: {
 					target: 'es2020',

@@ -67,7 +67,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 	private readonly multipolygon: Tile3DMultipolygon;
 	private readonly boundingBox: AABB3D = new AABB3D();
 
-	public constructor(osmReference: OSMReference, multipolygon: Tile3DMultipolygon) {
+	/** @param smoothNormalsAngle see `Tile3DProviderParams` */
+	public constructor(osmReference: OSMReference, multipolygon: Tile3DMultipolygon, private readonly smoothNormalsAngle?: number) {
 		this.osmReference = osmReference;
 		this.multipolygon = multipolygon;
 	}
@@ -143,7 +144,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 					textureIdWall,
 					textureIdWindow: hasWindows ? textureIdWindow : textureIdWall,
 					// starts on the roof: no grime of a wall's foot there (#503)
-					uvOffset: new Vec2(0, 64)
+					uvOffset: new Vec2(0, 64),
+					smoothNormalsAngle: this.smoothNormalsAngle
 				});
 
 				this.addAndPaintGeometry({
@@ -171,7 +173,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 					windowWidth,
 					textureIdWall,
 					textureIdWindow,
-					uvOffset
+					uvOffset,
+					smoothNormalsAngle: this.smoothNormalsAngle
 				});
 
 				this.addAndPaintGeometry({

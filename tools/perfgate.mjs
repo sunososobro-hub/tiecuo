@@ -95,7 +95,7 @@ const memory = playPhone('memorygate.play.js');
 if (!memory.walks) throw new Error('memory: the game did not get to the infected on foot');
 const most = kind => Math.max(...[memory.stand, ...memory.laps].map(one => one[kind]));
 now.memory = {texturesMB: most('textures'), geometryMB: most('geometry'), targetsMB: most('targets')};
-// The same with the models and textures of the live site, standing by people and houses (issue #883): held to the most only, not to the
+// The same with the models and textures of the live site, with people and houses at fixed places (issues #883, #1067): held to the most only, not to the
 // base, as the library changes without this repository
 const online = playPhone('memorygate-online.play.js', {LIBRARY: '1', ...(process.env.MESHMOOR ? {MESHMOOR: process.env.MESHMOOR} : {})});
 // Nothing from the library, or a file of it missing, would measure the bundled copies and pass

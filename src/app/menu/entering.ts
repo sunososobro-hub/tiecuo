@@ -30,7 +30,15 @@ function show(now: number): void {
 	cover = {curtain: dropCurtain(GameName, getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
 }
 
+/** How long the last way in took, from the press to the cover going (#1053) */
+let waited: number = null;
+
+export function getEnterSeconds(): number | null {
+	return waited;
+}
+
 function lift(): void {
+	waited = (performance.now() - cover.began) / 1000;
 	cover.curtain.lift();
 	cover = null;
 	Menu.isEntering = false;

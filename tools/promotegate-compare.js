@@ -3,6 +3,8 @@
 const Allowed = 0.1;
 /** Time is taken on a busy machine: docs/perf-gate.md has how much two runs of the same version differ */
 const AllowedTime = {all: 0.1, script: 0.2};
+/** Waiting from the press to the street (#1053): worse when slower by more than the share and by more than the seconds */
+const AllowedEnter = {share: 0.1, seconds: 0.5};
 
 const median = list => {
 	const sorted = [...list].sort((a, b) => a - b), middle = sorted.length >> 1;
@@ -97,6 +99,8 @@ function createVerdict(accepted = {}) {
 			const text = isNumber ? `${measure}: ${round(live)} -> ${round(next)} (+${live ? `${((next / live - 1) * 100).toFixed(1)}%` : round(next)})` : `${measure}: not measured`;
 			isAgreed ? agreedTo.push(`${text}, accepted up to ${agreed.most}: ${agreed.why}`) : worse.push(text);
 		},
+		/** Told in the table, never red */
+		note(measure, live, next) { rows.push({measure, live, next, isWorse: false, isAgreed: false, isNote: true}); },
 		/** A picture is no cost: accepted by its name, whatever the number */
 		worsePicture(measure, live, next, ratio) {
 			const agreed = accepted[measure], text = `${measure}: ${live.toPrecision(3)} -> ${next.toPrecision(3)} (x${ratio.toFixed(2)})`;
@@ -118,6 +122,13 @@ function pairTimes(live, next, frames, what) {
 	const a = each(live), b = each(next);
 	const ratios = a.map((value, i) => b[i] / value);
 	return {live: median(a), next: median(a) * median(ratios), ratios};
+}
+
+/** Seconds to get in, one of each version in every round: live, and next by the middle ratio of the rounds. A run that never got in: not measured */
+function pairEnters(live, next) {
+	if (![...live, ...next].every(Number.isFinite)) return {live: NaN, next: NaN};
+	const middle = median(live);
+	return {live: middle, next: middle * median(live.map((value, i) => next[i] / value))};
 }
 
 /** Draws or triangles of a frame */
@@ -149,4 +160,4 @@ function judgeShots(verdict, live, next) {
 	if (next.black - live.black > 0.1) verdict.worsePicture('view black', live.black, next.black, next.black / live.black);
 }
 
-module.exports = {judgePictures, judgeShots, Allowed, AllowedTime, median, pictureSize, weigh, add, withBeside, findSwaps, createVerdict, pairTimes, meanOf};
+module.exports = {judgePictures, judgeShots, Allowed, AllowedEnter, AllowedTime, median, pictureSize, weigh, add, withBeside, findSwaps, createVerdict, pairTimes, pairEnters, meanOf};

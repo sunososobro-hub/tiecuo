@@ -28,6 +28,7 @@
 // A police station stands at 24.91338,121.14587 and an army post at 24.91338,121.14700
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
+// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
 // STORES=1 adds ?stores: one building of each kind around the start of the game
 // FUJI=1 raises a made-up cone as high and as wide as Mount Fuji where it really is (#694): the real heights come from a server many places cannot reach. With REAL=1 for the roads and houses around it
 // LOW_WALLS=1 puts walls of 1.0, 1.5 and 2.0 m side by side into the meadow of the river country (#950): 24.72303,121.29140 to 121.29240, seen from the south.
@@ -75,6 +76,8 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
   RV.houses.forEach((h,i)=>{const q=h.map(([a,b])=>[a-x,b-y]);if(q.every(([a,b])=>a>0&&a<1&&b>0&&b<1))add(3,{type:'building',osmId:7200000+i,osmType:1},q)});
   if(process.env.LOW_WALLS)[[-55,1],[-10,1.5],[35,2]].forEach(([e,height],i)=>{const c=clipLine(rv(e,150),rv(e+40,150),x,y);if(c)add(2,{type:'wall',osmId:7400000+i,osmType:1,wallType:'concrete',height},c)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
+ }else if(process.env.GROVES&&x>cx&&x-cx<=4&&Math.abs(y-cy)<=3){road('unclassified',[[0,.4],[1,.4]]);
+  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]])
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // a signalised crossroads (#212), as the map would give it
   if(x===cx&&y===cy)add(1,{type:'trafficSignals',osmId:id++,osmType:1},[[.35,.5]]);
@@ -162,6 +165,8 @@ if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
  const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
  await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});await p.waitForTimeout(2000);await shot('home');
+ // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
+ if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

@@ -64,25 +64,49 @@ test('its own meters and those of the map, there and back', () => {
 		expect(Math.hypot(same.x - there.x, same.y - there.z)).toBeLessThan(0.01);
 	}
 
-	expect(toDegrees(60, -950).lat).toBeCloseTo(24.215, 8);
-	expect(toDegrees(60, -950).lon).toBeCloseTo(121.78, 8);
+	expect(toDegrees(60, -950).lat).toBeCloseTo(22.36, 8);
+	expect(toDegrees(60, -950).lon).toBeCloseTo(120.44, 8);
 });
 
 test('only the scenery mode has it, and only its own tiles', () => {
 	const [x, y] = getTileAt(0, 0, 16);
-	const taiwan = MathUtils.degrees2tile(24.215, 121.69, 16);
 
 	expect(hasIslandMap(x, y, 16)).toBe(false);
 	showIsland(true);
 	expect(hasIslandMap(x, y, 16)).toBe(true);
 	expect(hasIslandMap(...getTileAt(0, 0, 13), 13)).toBe(true);
-	// that one holds the coast of Taiwan as well
+	// that one holds 小琉球 and the coast of Taiwan as well
 	expect(hasIslandMap(...getTileAt(0, 0, 9), 9)).toBe(false);
-	expect(isOnIslandTile(Math.floor(taiwan.x), Math.floor(taiwan.y), 13)).toBe(false);
-	expect(hasIslandMap(Math.floor(taiwan.x), Math.floor(taiwan.y), 16)).toBe(false);
 	expect(wantsIsland('?mode=relax&nostats=1')).toBe(true);
 	expect(wantsIsland('?mode=infect')).toBe(false);
 	expect(wantsIsland('')).toBe(false);
+});
+
+test('小琉球 and the coast of Taiwan keep their own heights, roads and houses', async () => {
+	showIsland(true);
+
+	// 白沙尾, 美人洞, the east end of 小琉球 and its south; 東港, 枋寮
+	for (const [lat, lon] of [[22.354, 120.382], [22.354, 120.369], [22.345, 120.3915], [22.325, 120.365], [22.465, 120.444], [22.366, 120.593]]) {
+		for (const zoom of [13, 14, 15, 16]) {
+			const {x, y} = MathUtils.degrees2tile(lat, lon, zoom);
+
+			expect(hasIslandMap(Math.floor(x), Math.floor(y), zoom)).toBe(false);
+		}
+
+		const at = MathUtils.degrees2meters(lat, lon);
+
+		expect(fine.getLand(at.x, at.y)).toBeNull();
+
+		// the tiles of heights are shared with the island at most in part: there the file has nothing
+		for (const zoom of [9, 12]) {
+			const {x, y} = MathUtils.degrees2tile(lat, lon, zoom);
+			const tile = await mockGetTile('heights', zoom, Math.floor(x), Math.floor(y));
+
+			if (tile) {
+				expect(unpack(tile)[Math.floor(y % 1 * 512) * 512 + Math.floor(x % 1 * 512)]).toBe(0);
+			}
+		}
+	}
 });
 
 test('the island is put into the heights of the survey, and nothing else of them changes', async () => {
@@ -96,11 +120,11 @@ test('the island is put into the heights of the survey, and nothing else of them
 });
 
 test('the finer heights: the peak, the sea floor, nothing beyond', () => {
-	const west = [30, 60, 100, 140].map(out => toMap(-1290 - out, -700)).map(({x, z}) => fine.getFloor(x, z));
+	const east = [30, 60, 100, 140].map(out => toMap(970 + out, -1100)).map(({x, z}) => fine.getFloor(x, z));
 	const far = toMap(-1800, -700);
 
 	expect(landAt(60, -950)).toBeCloseTo(682, 0);
-	expect(west.every(height => height < -1.9 && height > -6.1)).toBe(true);
+	expect(east.every(height => height < -1.9 && height > -6.1)).toBe(true);
 	expect(landAt(-1330, -700)).toBe(0);
 	expect(fine.getLand(far.x, far.z)).toBeNull();
 	expect(landAt(...Object.values(toIsland(...(Object.values(toMap(72.5, 108)) as [number, number]))) as [number, number])).toBeGreaterThan(1);
@@ -139,7 +163,7 @@ describe('the ground of the game', () => {
 	const groundAt = (x: number, z: number): number => {
 		const at = toMap(x, z);
 
-		return getCoarse(at.x, at.z) + map.getChange(at.x, at.z) / MathUtils.getMercatorScaleFactor(24.215);
+		return getCoarse(at.x, at.z) + map.getChange(at.x, at.z) / MathUtils.getMercatorScaleFactor(22.36);
 	};
 	const loaded = new Set<string>();
 
@@ -158,8 +182,13 @@ describe('the ground of the game', () => {
 		}
 
 		// the harbor, the west coast and the top
-		for (const [x, z] of [[72, 108], [-1220, -650], [-1290, -700], [60, -950]]) {
+		for (const [x, z] of [[72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {
 			const [tileX, tileY] = getTileAt(x, z, 16);
+
+			if (loaded.has(`${tileX},${tileY}`)) {
+				continue;
+			}
+
 			const {earthworks} = await load(tileX, tileY);
 
 			loaded.add(`${tileX},${tileY}`);

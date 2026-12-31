@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraPosition, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -47,6 +47,11 @@ export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 const FringeMeters = 20;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
+
+/** Radians between those flat plants that look farthest to the left of the camera and to the right */
+const CardTurn = 1.2;
+/** Meters, more than the crown of a flat plant is deep */
+const ShadowBehind = 3;
 
 /** How far the side of the house next door may stick into a room, in map units */
 const NextDoorReach = 0.36;
@@ -786,10 +791,7 @@ export default class MapMaterials {
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
 	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
-		const angle = attribute('turn', 'float');
-		const c = cos(angle);
-		const s = sin(angle);
-		const rotate = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
+		const rotate = (v: any): any => this.turnInstance(v);
 
 		material.positionNode = isOnWheels ? Fn(() => {
 			const offset = rotate(positionGeometry).mul(place.w).toVar();
@@ -799,6 +801,14 @@ export default class MapMaterials {
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
 		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+	}
+
+	private turnInstance(v: any): any {
+		const angle = attribute('turn', 'float');
+		const c = cos(angle);
+		const s = sin(angle);
+
+		return vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
 	}
 
 	private toFacingView(normal: any): any {
@@ -850,10 +860,12 @@ export default class MapMaterials {
 	 */
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
-		const color = ownPicture('picture', uv());
+		const isCard = uv().x.greaterThan(1.5);
+		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
+		const color = ownPicture('picture', place);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
-		const texel = fwidth(uv().mul(ownPictureSize('picture')));
-		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
+		const texel = fwidth(place.mul(ownPictureSize('picture')));
+		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(isFar ? varying(select(isCard, float(0), float(0.25))) : 0.25).add(1));
 
 		this.placeInstance(material);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
@@ -862,6 +874,8 @@ export default class MapMaterials {
 		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
 
 		if (isFar) {
+			this.turnCards(material, isCard);
+
 			// The picture seen from its edge would show as a line
 			const face = dFdx(positionView).cross(dFdy(positionView)).normalize();
 			const seen = smoothstep(0.12, 0.5, face.dot(positionView.normalize()).abs());
@@ -869,13 +883,53 @@ export default class MapMaterials {
 			material.maskNode = alpha.mul(seen).greaterThan(0.4);
 			// Only the picture seen from above casts a shadow: the upright ones would shade each other in hard
 			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
-			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(uv().x.mul(8)), 4).equal(3));
+			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(place.x.mul(8)), 4).equal(3).or(varying(select(isCard, float(1), float(0))).greaterThan(0.5)));
 		} else {
 			material.maskNode = alpha.greaterThan(0.4).and(isLeafSeen());
 			material.maskShadowNode = alpha.greaterThan(0.4);
 		}
 
 		return material;
+	}
+
+	/**
+	 * Whole plants a few pixels high as one upright picture (objects/models/flatPlants.ts), in the shader of the other far plants: two more shaders
+	 * would be more than the pictures save on a slow phone. Told apart by their place in the picture, which is 2 farther to the right.
+	 * They turn to who looks: the camera, and the sun for the shadow
+	 */
+	private turnCards(material: any, isCard: any): void {
+		const place = attribute('place', 'vec4');
+		const normal = attribute('normal', 'vec3');
+		// All alike would look like a wallpaper: by their own turn half of them are the other way round, and each looks past the camera a little
+		const lot = fract(attribute('turn', 'float').mul(97.13));
+		const mirrored = select(lot.lessThan(0.5), float(-1), float(1));
+		const past = fract(lot.mul(2)).sub(0.5).mul(CardTurn);
+		const rightOf = (to: any): any => vec3(
+			to.z.mul(cos(past)).add(to.x.mul(sin(past))), 0, to.z.mul(sin(past)).sub(to.x.mul(cos(past)))
+		).add(vec3(0.0001, 0, 0)).normalize();
+		// It leans back when seen from above, or only its upper edge would be there
+		const turnTo = (to: any): any => {
+			const right = rightOf(to).toVar();
+
+			return right.mul(positionGeometry.x.mul(mirrored)).add(to.cross(right).normalize().mul(positionGeometry.y)).mul(place.w).add(place.xyz);
+		};
+		const getEye = (): any => cameraPosition.sub(modelWorldMatrix.mul(vec4(place.xyz, 1)).xyz).normalize();
+		const usualPosition = material.positionNode;
+
+		material.positionNode = Fn(() => select(isCard, turnTo(getEye().toVar()), usualPosition))();
+		// Behind the tree by its own breadth, which does not move the shadow on the ground: it would lie on the picture itself
+		material.castShadowPositionNode = Fn(() => select(
+			isCard, turnTo(this.view.sun).sub(this.view.sun.mul(place.w.mul(ShadowBehind))), usualPosition
+		))();
+		material.normalNode = this.toFacingView(varying(Fn(() => {
+			const right = rightOf(getEye()).toVar();
+
+			return select(
+				isCard,
+				right.mul(normal.x.mul(mirrored)).add(vec3(right.z.negate(), 0, right.x).mul(normal.z)).add(vec3(0, normal.y, 0)),
+				this.turnInstance(normal)
+			);
+		})()));
 	}
 
 	/** Ceramic tiles 24 x 6 cm in running bond. Far away the joints fade to their average */

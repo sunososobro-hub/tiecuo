@@ -19,6 +19,14 @@ describe('where one comes down through a window (#855)', () => {
 		expect(findLanding({x: 0, z: 0}, ground((x, z) => Math.hypot(x, z) > 0.5), 1)).toBeNull();
 	});
 
+	it('is beyond the furniture right under the window, never beyond a wall (#992)', () => {
+		const under = ground((x, z) => Math.hypot(x, z) < 0.5);
+		// from in the furniture nothing is in a straight line, but by the walls alone it is
+		const boxed: LandingGround = {...under, isClear: () => false};
+		expect(findLanding({x: 0, z: 0}, boxed, 1)).toBeNull();
+		expect(findLanding({x: 0, z: 0}, {...boxed, isSameRoom: (a, b) => b.x > 0}, 1).x).toBeGreaterThan(0);
+	});
+
 	it('turns one from the wall to the room', () => {
 		const at = {x: 0, z: 0};
 		const yaw = findOpenYaw(at, Math.PI, {...ground(() => false), isClear: (a, b) => b.x > -1}, 1);

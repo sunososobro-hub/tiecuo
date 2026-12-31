@@ -7,7 +7,7 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
-import {IslandStart, showIsland, wantsIsland} from "../../lib/scenery/island";
+import {isIslandShown, IslandStart, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -44,6 +44,11 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
  * for by a reload, the street the main button leads to is fetched and built already. Null: the usual way
  */
 export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
+	if (!open && mode === 'relax' && isIslandShown()) {
+		// straight to the island by its address (#1031)
+		return IslandStart;
+	}
+
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
 }
 

@@ -1,6 +1,6 @@
 // Where the island of the scenery mode lies (#1031). Its own meters, x to the east and z to the south, against Web Mercator.
 // The site has the same numbers in src/lib/scenery/island.ts; change both.
-export const Origin = {x: 60, z: -950, lat: 24.215, lon: 121.78};      // the peak
+export const Origin = {x: 60, z: -950, lat: 22.36, lon: 120.44};      // the peak, 7 km east of 小琉球
 export const World = 40075016.68;
 /** Its own meters: the land and 400 m of sea around it */
 export const Box = {x0: -1690, x1: 1380, z0: -2380, z1: 652};

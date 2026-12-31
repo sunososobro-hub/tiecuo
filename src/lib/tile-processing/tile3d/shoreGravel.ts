@@ -128,7 +128,7 @@ export default function layShoreGravel(
 	return getPieces(intersect(unite(...pieces), unite(...squares)), MinSize).map(({outer, holes}): VectorArea => ({
 		type: 'area',
 		osmReference: null,
-		descriptor: {type: 'rock', surface: 'shingle'},
+		descriptor: {type: 'rock'},
 		rings: [toRing(outer, VectorAreaRingType.Outer), ...holes.map(hole => toRing(hole, VectorAreaRingType.Inner))]
 	}));
 }

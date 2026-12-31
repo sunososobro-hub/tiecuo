@@ -481,14 +481,11 @@ export default class VectorAreaHandler implements Handler {
 				});
 			}
 			case 'rock': {
-				// Shingle by the sea (shoreGravel.ts) is loose stones, not bare rock
-				const isShingle = this.descriptor.surface === 'shingle';
-
 				return this.handleGenericSurface({
-					textureId: isShingle ? ProjectedTextures.Gravel : ProjectedTextures.Rock,
+					textureId: ProjectedTextures.Rock,
 					isOriented: false,
 					zIndex: ZIndexMap.Rock,
-					uvScale: isShingle ? 2 * this.mercatorScale : 32,
+					uvScale: 32,
 				});
 			}
 			case 'sand': {

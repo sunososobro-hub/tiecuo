@@ -31,7 +31,7 @@ describe('shingle between a road and the sea (#780)', () => {
 	it('lies near the water, and farther inland the ground stays', () => {
 		const laid = layShoreGravel({areas: [], polylines: [road(140)]}, [shore], sea, 1);
 
-		expect(laid.every(({descriptor}) => descriptor.type === 'rock' && descriptor.surface === 'shingle')).toBe(true);
+		expect(laid.every(({descriptor}) => descriptor.type === 'rock')).toBe(true);
 		expect(has(laid, 110, 300)).toBe(true);
 		expect(has(laid, 130, 300)).toBe(false);
 		expect(has(laid, 90, 300)).toBe(false);

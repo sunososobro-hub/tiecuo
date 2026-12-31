@@ -32,6 +32,7 @@ import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import layQuays from "~/lib/tile-processing/tile3d/quays";
 import layShoreGravel from "~/lib/tile-processing/tile3d/shoreGravel";
+import ShoreGravelHandler from "~/lib/tile-processing/tile3d/handlers/ShoreGravelHandler";
 import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
 import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 import RoadSurfaceHandler from "~/lib/tile-processing/tile3d/taiwan/RoadSurfaceHandler";
@@ -179,11 +180,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
 
-		if (coast) {
-			// Shingle where the map says nothing between a road and the sea (#780)
-			extruded = extruded.concat(layShoreGravel(vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast,
-				MathUtils.getMercatorScaleFactorForTile(x, y, zoom)));
-		}
 
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {
@@ -214,6 +210,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isInTaiwan(lat, lon)) {
 			handlers.push(new BankHandler(vectorTile.polylines));
+		}
+
+		if (coast) {
+			// Shingle where the map says nothing between a road and the sea (#780)
+			handlers.push(new ShoreGravelHandler(layShoreGravel(
+				vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast, MathUtils.getMercatorScaleFactorForTile(x, y, zoom))));
 		}
 
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);

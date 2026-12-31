@@ -31,3 +31,5 @@
 例外：這包的模型和畫法是他程式算出來的，不走 meshmoor／R2，也不進 partmoor。第 1～4 段把質感融合進來之後，這個資料夾整個刪掉。
 
 圖（軟體 WebGPU、低細節）：`docs/shots/1118-garden-enter.jpg`、`-kelp.jpg`、`-ship.jpg`。
+
+`docs/shots/1118-cover.jpg`：手機尺寸，還沒備好就下潛。上：原本露出的 #1032；中：現在的水色畫面；下：好了進去。

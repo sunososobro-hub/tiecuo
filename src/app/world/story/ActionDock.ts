@@ -4,10 +4,13 @@ import styles from './Hud.scss';
 import {pressed} from '~/app/playStats';
 
 /** From the nearest to the thumb upwards: what is urgent or used most comes first, and a button keeps its place among the others */
-const Order = ['fire', 'Space', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
+const Order = ['fire', 'Rise', 'Dive', 'Space', 'K', 'R', 'E', 'J', 'G', 'U', 'T', 'P', 'Y', 'B', 'X', 'O', 'H', 'Z', 'I', 'L', 'N', 'Q'];
 
 /** The name a button of the dock is counted under; C is the crouching that other buttons and the key do too */
 const statOf = (key: string): string => key === 'C' ? 'crouch' : 'act-' + key;
+
+/** Buttons whose name is no key: what is written on them. Their keys are heard elsewhere (controls/snorkel.ts) */
+const Hints: Record<string, string> = {fire: '左鍵', Rise: 'E', Dive: 'Space'};
 
 interface Action {
 	button: HTMLButtonElement;
@@ -79,7 +82,7 @@ export class ActionDock {
 		button.hidden = true;
 		button.style.order = String(Order.indexOf(key));
 		// `fire` is the left button of the mouse: no key of the keyboard
-		hint.textContent = key === 'fire' ? '左鍵' : key;
+		hint.textContent = Hints[key] ?? key;
 		button.append(action.label, hint);
 
 		// not `click`: phones send none for a second finger while the first one holds the stick
@@ -161,7 +164,7 @@ export class ActionDock {
 	}
 
 	/** On a phone every button has its own place (PhoneHud.scss); `set` is only asked when that changes */
-	public place(key: string, place: 'fire' | 'leap' | 'tongue' | 'push' | 'eye' | 'ear' | 'jump' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
+	public place(key: string, place: 'fire' | 'leap' | 'tongue' | 'push' | 'eye' | 'ear' | 'jump' | 'rise' | 'dive' | 'near' | 'leave' | 'search' | 'more' | 'none', set: (button: HTMLElement) => void): void {
 		const {button} = this.actions.get(key);
 
 		if (button.dataset.place !== place) {

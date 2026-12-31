@@ -11,6 +11,8 @@ import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 // `underwater`; here is only where it happens and its button. Walking into the sea there, one wades, floats, and walks
 // out again
 
+const NoKeys: ReadonlySet<string> = new Set();
+
 /** Meters in one step beyond which one was carried there, not swam */
 const Jump = 5;
 
@@ -18,6 +20,7 @@ export class Snorkel implements Swimmer {
 	private readonly body = createSwim(SnorkelConfig.swim);
 	private state: SwimState = null;
 	private isDiveHeld: boolean = false;
+	private isRiseHeld: boolean = false;
 	private last: {x: number; z: number} = null;
 	/** About meters a second */
 	private speed: number = 0;
@@ -57,14 +60,18 @@ export class Snorkel implements Swimmer {
 		return [{x, z: from.z}, {x: from.x, z}].find(at => this.getDepth(at.x, at.z) !== null) ?? {x: from.x, z: from.z};
 	}
 
-	public update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean): number | null {
+	/** `yaw` and `keys` are of the walking person: what is swum along the look, and E up, Q or Space down (#1122) */
+	public update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean,
+		yaw: number = 0, keys: ReadonlySet<string> = NoKeys): number | null {
 		const depth = isOnFloor ? null : this.getDepth(x, z);
 
 		if (this.last && Math.hypot(x - this.last.x, z - this.last.z) > Jump) {
 			this.body.reset();
 		}
 
-		this.speed = this.last && seconds > 0 ? Math.min(4, Math.hypot(x - this.last.x, z - this.last.z) / seconds) : 0;
+		const [dx, dz] = this.last && seconds > 0 ? [(x - this.last.x) / seconds, (z - this.last.z) / seconds] : [0, 0];
+		this.speed = Math.min(4, Math.hypot(dx, dz));
+		const forward = Math.max(-4, Math.min(4, dx * Math.cos(yaw) + dz * Math.sin(yaw)));
 		this.last = {x, z};
 
 		if (depth === null) {
@@ -76,7 +83,11 @@ export class Snorkel implements Swimmer {
 			return null;
 		}
 
-		this.state = this.body.step({depth, pitch, dive: this.isDiveHeld}, seconds);
+		this.state = this.body.step({
+			depth, pitch, forward,
+			dive: this.isDiveHeld || keys.has('Space') || keys.has('KeyQ'),
+			up: this.isRiseHeld || keys.has('KeyE')
+		}, seconds);
 
 		return this.state.eye;
 	}
@@ -101,18 +112,18 @@ export class Snorkel implements Swimmer {
 		}
 	}
 
-	/** Held to dive, and it tells how much breath is left */
+	/** Up and down, held, while floating or under. There is no breath to tell of (#1122) */
 	public showButton(dock: Pick<ActionDock, 'show'>, isWalking: boolean): void {
-		const state = isWalking && this.state?.afloat ? this.state : null;
+		const isShown = isWalking && !!this.state?.afloat;
 
-		if (!state) {
+		if (!isShown) {
 			this.isDiveHeld = false;
+			this.isRiseHeld = false;
 		}
 
-		const label = !state ? null : state.tired ? '喘口氣' : state.breath < 1 ?
-			`憋氣 ${'●'.repeat(Math.ceil(state.breath * 5))}${'○'.repeat(5 - Math.ceil(state.breath * 5))}` : '按住下潛';
-
-		dock.show('Space', label, () => {}, false, {press: isDown => this.isDiveHeld = isDown});
+		// not the keys E and Space: doors have E, and the keys are heard by the walking itself
+		dock.show('Rise', isShown ? '上升' : null, () => {}, false, {press: isDown => this.isRiseHeld = isDown});
+		dock.show('Dive', isShown ? '下潛' : null, () => {}, false, {press: isDown => this.isDiveHeld = isDown});
 	}
 }
 

@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "28dc4266a1d14a79",
+  "build": "b202a1791434fabb",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
@@ -95,9 +95,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 517266,
-      "gzip": 172356,
-      "sha256": "ec3e175ece34257bb689793709441f2691fdebca306a188fc83c12e14190a0c2"
+      "bytes": 517576,
+      "gzip": 172472,
+      "sha256": "7c6e28429fb04d20c3bd40b010f65e3bf4604a15a2d77c58c56f952169d66e51"
     },
     "loader.js": {
       "bytes": 8946,
@@ -125,9 +125,9 @@
       "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
     },
     "buildings.d.ts": {
-      "bytes": 8094,
-      "gzip": 3076,
-      "sha256": "c90fa60e5cbe7e191c3e60b5d613c7607f3adf1227ba0df79a2cc1859b1382c6"
+      "bytes": 8363,
+      "gzip": 3181,
+      "sha256": "267c533f20f8942016d5393266acecf6c465d0e972149afa0c73c1c85288564b"
     },
     "shore.d.ts": {
       "bytes": 14290,

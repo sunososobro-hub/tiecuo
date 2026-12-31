@@ -1,6 +1,6 @@
 import {finish} from "~/lib/steps";
 import {
-	DoorHeight, DoorWidth, isOnFloor, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
+	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
 	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
@@ -276,7 +276,7 @@ function addInterior(grid: CollisionGrid, interior: OpenedBuilding): void {
 	for (let i = 0; i < interior.vertices.length; i += 3) {
 		const corners = interior.vertices.slice(i, i + 3).map(v => v.position);
 
-		if (!isSill(corners, interior)) {
+		if (!isStep(interior.vertices[i]) && !isSill(corners, interior)) {
 			grid.addTriangle(corners.flat());
 		}
 	}

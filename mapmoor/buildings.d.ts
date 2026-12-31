@@ -37,6 +37,11 @@ export interface BuildingColors {
 	schoolWall: readonly number[];
 	/** Rolling shutters */
 	shutter: readonly number[];
+	/**
+	 * Optional: bare wall beside a shutter. When given, a shop front is one shop for each house width with one shutter at most,
+	 * and the rest of it is wall of this color, so no painted window shows through. Not one of the other colors
+	 */
+	shutterWall?: number;
 	templeWall: number;
 	templeRoof: number;
 	/** The ridge with its swallowtails */

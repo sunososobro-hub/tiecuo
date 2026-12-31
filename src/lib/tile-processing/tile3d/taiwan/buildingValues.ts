@@ -47,6 +47,8 @@ export const Colors = {
 	factoryWall: [0xB9C0C4, 0xC2C0BA, 0x9FB3BF, 0xD6D2C4],
 	schoolWall: [0xE9E4DA, 0xD8C8AE, 0xB98D78],
 	shutter: [0x9DA3A6, 0xC9C7BF, 0x6F8F7C, 0x5C7794, 0x8C6A55],
+	/** Bare wall beside a shutter (#1169): given, so a shop has one shutter at most; openBuilding.ts knows the door cell by it */
+	shutterWall: 0xB9B6AE,
 	templeWall: 0xA8362C,
 	templeRoof: 0xE08A1E,
 	/** openBuilding.ts tells the triangles of a building apart by this one and the two of the arcade: no other part may have them */

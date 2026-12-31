@@ -115,3 +115,45 @@ test('nobody makes for a door the player stands at', () => {
 	expect(Math.hypot(hiding.runners[0].spot.door.x, hiding.runners[0].spot.door.z - 15)).toBeGreaterThan(4);
 	expect(mostHidden(spots.length)).toBe(10);
 });
+
+test('finding one sends the housemates out by the farthest window, and they do not run back in (#812)', () => {
+	const near = {inside: {x: 0, z: 17}, outside: {x: 0, z: 15}, sill: 1};
+	const far = {inside: {x: 3.5, z: 20}, outside: {x: 5, z: 20}, sill: 1};
+	const open: InfectionWorld = {...world, canSee: () => true};
+	const home: Spot[] = [-2, 2].map((dx): Spot => ({
+		kind: 'wardrobe', x: dx, z: 22, floor: 0, heading: Math.PI, door: {x: 0, z: 16, inX: 0, inZ: 1},
+		home: {walls: [], x: 0, z: 0, floor: 0, top: 3, exits: [near, far]}
+	}));
+	const game = createInfection({x: 0, z: 0});
+	const hiding = createHiding();
+	const me = {x: -3, z: 22};
+
+	for (const spot of home) {
+		const human = createHuman({x: spot.x, z: spot.z}, 0, rng(5));
+		Object.assign(human, {held: 'hidden', mood: 'hide'});
+		game.humans.push(human);
+		hiding.hiders.push({human, spot, phase: 'hidden', time: 0, breath: 9, shake: 9, shaking: 0});
+	}
+
+	const [found, mate] = game.humans;
+	search(hiding, home[0]);
+
+	for (let i = 0; i < 100 && !hiding.bolting.length; i++) {
+		updateHiding(hiding, game, me, open, 0.1);
+	}
+
+	expect(hiding.bolting[0].human).toBe(mate);
+	expect(hiding.bolting[0].exit).toBe(far);
+	expect(hiding.opening.has(spotKey(home[1]))).toBe(true);
+
+	for (let i = 0; i < 100; i++) {
+		updateHiding(hiding, game, me, open, 0.1);
+	}
+
+	expect(hiding.bolting.length).toBe(0);
+	expect([mate.held, found.held]).toEqual([undefined, undefined]);
+	expect(mate.x).toBeCloseTo(5);
+
+	runHome(hiding, game, home.map(spot => ({...spot, x: spot.x + 0.4, z: 23})), {x: -30, z: 0}, open);
+	expect(hiding.runners.length).toBe(0);
+});

@@ -45,6 +45,34 @@ export interface Home {
 	z: number;
 	floor: number;
 	top: number;
+	/** The windows of its ground floor one can get out by (#812) */
+	exits?: Exit[];
+}
+
+/** A window: where one stands before it, where one lands outside, and how high the sill is */
+export interface Exit {
+	inside: {x: number; z: number};
+	outside: {x: number; z: number};
+	sill: number;
+}
+
+/** Getting out by a window when somebody of the house is found (#812). Seconds */
+export const Bolt = {
+	/** Frozen for a moment before running */
+	wait: 0.4,
+	/** Over the sill */
+	vault: 0.6
+};
+
+export interface Bolter {
+	human: Human;
+	spot: Spot;
+	exit: Exit;
+	/** Seconds still frozen */
+	wait: number;
+	/** Seconds over the sill */
+	over: number;
+	stuck: number;
 }
 
 /** Running indoors (#812). Metres and seconds */
@@ -128,6 +156,10 @@ export interface Hiding {
 	wait: number;
 	/** On the way to a piece of furniture (#812) */
 	runners: Runner[];
+	/** On the way out by a window */
+	bolting: Bolter[];
+	/** The house somebody got out of, by who: they do not run back in */
+	left: WeakMap<Human, string>;
 }
 
 export interface Opening {
@@ -142,7 +174,7 @@ export type HidingEvent = {kind: 'breath' | 'shake' | 'out' | 'fled'; hider: Hid
 	/** It is open: who was in there, or null */
 	{kind: 'opened'; hider: Hider | null};
 
-export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), opening: new Map(), wait: 0, runners: []});
+export const createHiding = (): Hiding => ({hiders: [], searched: new Set(), opening: new Map(), wait: 0, runners: [], bolting: [], left: new WeakMap()});
 
 export const spotKey = ({x, z}: {x: number; z: number}): string => `${Math.round(x)}:${Math.round(z)}`;
 
@@ -158,7 +190,7 @@ const company = (hiding: Hiding, home: string): number => (
 	home ? [...hiding.hiders, ...hiding.runners].filter(({spot}) => homeKey(spot) === home).length : 0
 );
 
-const taken = (hiding: Hiding): Set<string> => new Set([...hiding.hiders, ...hiding.runners].map(({spot}) => spotKey(spot)));
+const taken = (hiding: Hiding): Set<string> => new Set([...hiding.hiders, ...hiding.runners, ...hiding.bolting].map(({spot}) => spotKey(spot)));
 
 /** In front of the door, or just inside it */
 export const atDoor = ({door}: Spot, metres: number, scale: number): {x: number; z: number} => (
@@ -191,7 +223,7 @@ export function runHome(hiding: Hiding, game: Infection, spots: Spot[], me: {x: 
 		let least = Infinity;
 
 		for (const spot of spots) {
-			if (!spot.door || used.has(spotKey(spot)) || hiding.searched.has(spotKey(spot))) {
+			if (!spot.door || used.has(spotKey(spot)) || hiding.searched.has(spotKey(spot)) || hiding.left.get(human) === homeKey(spot)) {
 				continue;
 			}
 
@@ -387,8 +419,111 @@ export function search(hiding: Hiding, spot: Spot, side: number = 1): void {
 /** How far open the piece at a place stands, 0 to 1 */
 export const openShare = (hiding: Hiding, key: string): number => openness(hiding.opening.get(key)?.time ?? 0);
 
+/**
+ * Out by the window of the house that is farthest from the player (#812). False where there is none to get to:
+ * then one does as before
+ */
+function bolt(hiding: Hiding, human: Human, spot: Spot, me: {x: number; z: number}, world: InfectionWorld, wait: number): boolean {
+	const {scale} = world;
+	const exit = (spot.home?.exits ?? [])
+		.filter(one => distance(one.outside, me) > Hide.reach * scale && world.canSee({...spot, stands: spot.floor}, {...one.inside, stands: spot.floor}))
+		.sort((a, b) => distance(b.outside, me) - distance(a.outside, me))[0];
+
+	if (!exit) {
+		return false;
+	}
+
+	Object.assign(human, {held: 'enter', refuge: null, goal: null, mood: 'flee', stands: spot.floor});
+	hiding.left.set(human, homeKey(spot));
+	hiding.bolting.push({human, spot, exit, wait, over: 0, stuck: 0});
+
+	return true;
+}
+
+/** Somebody of the house is found: the others in it do not wait their turn */
+function boltHousemates(hiding: Hiding, found: Hider, me: {x: number; z: number}, world: InfectionWorld): HidingEvent[] {
+	const events: HidingEvent[] = [];
+	const home = homeKey(found.spot);
+
+	for (let i = hiding.hiders.length - 1; i >= 0; i--) {
+		const hider = hiding.hiders[i];
+		const key = spotKey(hider.spot);
+
+		if (!home || hider === found || hider.phase !== 'hidden' || homeKey(hider.spot) !== home || hiding.searched.has(key) ||
+			!bolt(hiding, hider.human, hider.spot, me, world, Bolt.wait)) {
+			continue;
+		}
+
+		// their piece flies open as they burst out of it
+		hiding.searched.add(key);
+		hiding.opening.set(key, {time: 0, side: 1, isKnown: true});
+		hiding.hiders.splice(i, 1);
+		events.push({kind: 'fled', hider});
+	}
+
+	return events;
+}
+
+/** How high over the floor one is who is getting over a sill */
+export const vaultHeight = ({exit, over}: Bolter): number => Math.sin(Math.min(1, over / Bolt.vault) * Math.PI) * exit.sill;
+
+/** Across the room, over the sill, and away */
+function stepBolting(
+	hiding: Hiding, game: Infection, me: {x: number; z: number}, world: InfectionWorld, seconds: number
+): void {
+	const {scale} = world;
+
+	for (let i = hiding.bolting.length - 1; i >= 0; i--) {
+		const one = hiding.bolting[i];
+		const {human, exit} = one;
+
+		// bitten, or taken meanwhile
+		if (!game.humans.includes(human) || human.held !== 'enter') {
+			hiding.bolting.splice(i, 1);
+			continue;
+		}
+
+		one.wait -= seconds;
+
+		if (one.wait > 0) {
+			continue;
+		}
+
+		const {inside, outside} = exit;
+		let isDone = false;
+		human.walking = true;
+		human.phase = (human.phase + seconds) % 1;
+
+		if (one.over > 0 || distance(human, inside) <= 0.2 * scale) {
+			one.over += seconds;
+			const share = Math.min(1, one.over / Bolt.vault);
+			human.x = inside.x + (outside.x - inside.x) * share;
+			human.z = inside.z + (outside.z - inside.z) * share;
+			human.heading = Math.atan2(outside.x - inside.x, outside.z - inside.z);
+			isDone = share === 1;
+		} else {
+			const far = distance(human, inside);
+			const reach = Math.min(far, Run.speed * scale * seconds);
+			human.heading = Math.atan2(inside.x - human.x, inside.z - human.z);
+			const at = world.push(human, human.x + (inside.x - human.x) / far * reach, human.z + (inside.z - human.z) / far * reach, 0.2 * scale);
+			one.stuck = far - distance(at, inside) < reach * 0.3 ? one.stuck + seconds : 0;
+			Object.assign(human, {x: at.x, z: at.z});
+			// something is in the way: on foot from here
+			isDone = one.stuck > Run.giveUp;
+		}
+
+		if (isDone) {
+			Object.assign(human, {
+				held: undefined, startle: 0.01, safe: 0, think: 0, way: Math.atan2(human.x - me.x, human.z - me.z)
+			});
+			stand(human, world);
+			hiding.bolting.splice(i, 1);
+		}
+	}
+}
+
 /** Those that are open: pulls out whoever is in there */
-function open(hiding: Hiding, seconds: number): HidingEvent[] {
+function open(hiding: Hiding, me: {x: number; z: number}, world: InfectionWorld, seconds: number): HidingEvent[] {
 	const events: HidingEvent[] = [];
 
 	for (const [key, opening] of hiding.opening) {
@@ -407,6 +542,10 @@ function open(hiding: Hiding, seconds: number): HidingEvent[] {
 		}
 
 		events.push({kind: 'opened', hider});
+
+		if (hider) {
+			events.push(...boltHousemates(hiding, hider, me, world));
+		}
 	}
 
 	return events;
@@ -415,7 +554,9 @@ function open(hiding: Hiding, seconds: number): HidingEvent[] {
 export function updateHiding(
 	hiding: Hiding, game: Infection, me: {x: number; z: number}, world: InfectionWorld, seconds: number
 ): HidingEvent[] {
-	const events: HidingEvent[] = open(hiding, seconds);
+	// before anybody new: those already on the way move on
+	stepBolting(hiding, game, me, world, seconds);
+	const events: HidingEvent[] = open(hiding, me, world, seconds);
 	const {scale} = world;
 
 	for (let i = hiding.hiders.length - 1; i >= 0; i--) {
@@ -483,6 +624,8 @@ export function updateHiding(
 				if (hider.time >= Hide.crawl) {
 					Object.assign(human, {held: undefined, mood: 'flee', startle: 0.01, safe: 0, think: 0, way: human.heading + Math.PI});
 					hiding.hiders.splice(i, 1);
+					// out by a window where the house has one, not round the room
+					bolt(hiding, human, spot, me, world, 0);
 					events.push({kind: 'fled', hider});
 				}
 			}

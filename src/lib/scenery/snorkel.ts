@@ -6,8 +6,8 @@ import {toIsland} from "~/lib/scenery/island";
 
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number>;
-	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts */
-	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta', string>;
+	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts, and for the turtle none */
+	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string>;
 };};}).scenery.snorkel;
 
 /** The island's own meters from the reef line */

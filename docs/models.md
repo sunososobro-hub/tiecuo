@@ -42,6 +42,7 @@
 | `templeLionMale` | 廟口公石獅 | `styles/taiwan/realistic/temple/stone_lion_male_mid.glb` |
 | `templeLionFemale` | 廟口母石獅 | `styles/taiwan/realistic/temple/stone_lion_female_mid.glb` |
 | `templeLantern` | 廟口石燈 | `styles/taiwan/realistic/temple/stone_lantern_mid.glb` |
+| `greenTurtle` | 綠蠵龜（浮潛，佔位版） | `styles/taiwan/realistic/nature/green_turtle.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |

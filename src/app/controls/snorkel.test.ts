@@ -1,3 +1,5 @@
+import * as modelList from "~/resources/models.json";
+import {SnorkelConfig} from "~/lib/scenery/snorkel";
 import {Snorkel} from "./snorkel";
 import {toMap} from "~/lib/scenery/island";
 import {getReefDistance, isSnorkelPlace} from "~/lib/scenery/snorkel";
@@ -107,4 +109,11 @@ it('dulls the rest only while the eyes are under, and makes no sound on land (#1
 	s.playSound(graph);
 
 	expect(muffled).toEqual([1, 0]);
+});
+
+it('names only models the game has for the life under water, the turtle among them', () => {
+	const named = Object.values(SnorkelConfig.life).filter(Boolean);
+
+	expect(SnorkelConfig.life.turtle).toBe('greenTurtle');
+	expect(named.filter(name => !(name in modelList.models))).toEqual([]);
 });

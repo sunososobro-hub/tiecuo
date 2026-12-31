@@ -115,7 +115,7 @@ const SettingsModalPanel: React.FC<{
 						聯絡：<a href={`mailto:${getContact()}`}>{getContact()}</a>
 					</p>}
 					<p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
-						隱私：回報不會自己送。按「回報問題」才送出列出的欄位和你打的那句話，遊戲中右上角齒輪選單裡的「截圖回報」按一下會另外送出當下的遊戲畫面（只有畫面，不含按鈕；遊戲不讀手機位置）。都不公開、不存 IP，保存 60 天後刪除。
+						隱私：回報不會自己送。按「回報問題」才送出列出的欄位和你打的那句話，遊戲中右上角齒輪選單「更多」裡的「截圖回報」按一下會另外送出當下的遊戲畫面（只有畫面，不含按鈕；遊戲不讀手機位置）。都不公開、不存 IP，保存 60 天後刪除。
 					</p>
 				</ModalCategory>
 				<ModalButtonRow

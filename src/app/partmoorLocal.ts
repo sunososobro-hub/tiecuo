@@ -32,3 +32,5 @@ import '../../partmoor/engine/engine.js';
 import '../../partmoor/look/bodylight.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
+import '../../partmoor/pause.js';
+import '../../partmoor/menu.js';

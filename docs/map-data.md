@@ -4,14 +4,14 @@
 
 | 要做什麼 | 怎麼做 |
 |---|---|
-| 更新資料、換範圍 | 改 `tools/map/area.json`，PR 直接開到 `main`（這個資料夾不走 `dev`，合完把 `main` 併回 `dev`），GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
+| 更新資料、換範圍 | 到 mapmoor 做：[`docs/map-tools.md`](https://github.com/sunososobro-hub/mapmoor/blob/main/docs/map-tools.md)（改那邊的 `tools/map`，切到測試位置，owner 核准後上線）。這裡的 `map` 流程不再切圖上線（sunososobro-hub/mapmoor#8） |
 | 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
 | 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
 | 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。加 `seaBarrier` 層（#1081）之前那版：`{"file":"t/82c86e28927692d1f636e4fffd306a8378d0f144.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`（對照圖 `docs/shots/1081-harbour.jpg`，左到右：改前、改後、舊版遊戲讀新圖磚；上到下：烏石、安平、南寮）。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |
 
 ## 怎麼運作
 
-1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
+1. 切圖（2026-12-31 起由 mapmoor 的 `map` 流程做，步驟相同）：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
    切之前 `tools/map/profile.py` 給 `StreetsProfile` 加六樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫），靠海的堤（`seaBarrier` 層，#1081，見下一節），以及橋（`bridge` 層，#686，見下面「橋」）。PR 上只用假的一角試切（`try.py`）
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著

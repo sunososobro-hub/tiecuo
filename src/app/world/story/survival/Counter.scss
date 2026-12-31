@@ -191,7 +191,7 @@
 	}
 }
 
-// held sideways: between the stick and the button beside the trigger
+// between the stick and the button beside the trigger; a page held upright is turned (#607)
 @media (max-height: 480px) and (orientation: landscape) {
 	:global(html.phone-hud) .card {
 		left: calc(50% - 52px);
@@ -202,24 +202,6 @@
 	:global(html.phone-hud) .shelf {
 		min-width: 0;
 		padding: 3px 10px;
-	}
-
-	:global(body.at-counter .pm-cap) {
-		bottom: calc(166px + env(safe-area-inset-bottom)) !important;
-	}
-}
-
-// held upright: under the thumbs
-@media (max-width: 480px) and (orientation: portrait) {
-	:global(html.phone-hud) .card {
-		width: calc(100vw - 24px);
-		padding: 6px 12px 8px;
-	}
-
-	:global(html.phone-hud) .shelf {
-		min-width: 0;
-		flex: 1 1 0;
-		padding: 3px 8px;
 	}
 
 	:global(body.at-counter .pm-cap) {

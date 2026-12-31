@@ -1,0 +1,23 @@
+{
+	"start": {"name": "桃園機場", "lat": 25.08, "lon": 121.23},
+	"home": {"name": "苗栗竹南", "lat": 24.69, "lon": 120.88},
+	"time": {"lightSeconds": 480, "darkSeconds": 240},
+	"people": 23197511,
+	"incubation": {"least": 3, "mean": 6, "most": 12},
+	"bites": [
+		{"where": "neck", "name": "脖子", "share": 0.2},
+		{"where": "body", "name": "身體", "share": 0.3},
+		{"where": "limb", "name": "手腳", "share": 0.5}
+	],
+	"spread": {"bitesPerDay": 4, "killedPerBite": 0.2, "fledShare": 0.03, "runKmh": 10, "runHours": 8},
+	"news": {"convincedPerCase": 0.01, "spreadPerDay": 4.5},
+	"shops": {"buyPerDay": 0.48, "busiest": 2.5},
+	"order": {"fallPerDay": 60},
+	"police": {"fallPerDay": 0.75},
+	"areas": {
+		"city": {"name": "市區", "knowsLate": 0},
+		"suburb": {"name": "郊區", "knowsLate": 1}
+	},
+	"leadArea": "city",
+	"homeArea": "suburb"
+}

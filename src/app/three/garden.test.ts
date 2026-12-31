@@ -1,6 +1,7 @@
 import {readFileSync} from "fs";
-import {createDive, createShore, getWaterDistance} from "./garden";
+import {createDive, createShore, getWaterDistance, isTooSmall} from "./garden";
 import createDoor from "./gardenDoor";
+import createGardenRecord from "./gardenRecord";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/systems/ControlsSystem", () => ({}));
@@ -118,6 +119,7 @@ describe('the door of the garden', () => {
 	const steps: string[] = [];
 	const listeners = new Set<(e: unknown) => void>();
 	let frame: any = null;
+	const made: any[] = [];
 	const inside = {
 		focus: (): number => steps.push('focus'), enterGarden: (): number => steps.push('enter'),
 		parkGarden: (): number => steps.push('park'), closeGarden: (): number => steps.push('close')
@@ -131,6 +133,7 @@ describe('the door of the garden', () => {
 	beforeEach(() => {
 		steps.length = 0;
 		listeners.clear();
+		made.length = 0;
 		frame = null;
 		Object.assign(global, {
 			location: {origin: 'here'},
@@ -141,9 +144,10 @@ describe('the door of the garden', () => {
 			document: {
 				body: {append: (): void => undefined},
 				createElement: (tag: string): unknown => {
-					const element = {style: {}, remove: (): number => tag === 'iframe' ? steps.push('gone') : 0,
+					const element = {style: {}, dataset: {}, remove: (): number => tag === 'iframe' ? steps.push('gone') : 0,
 						contentWindow: inside, contentDocument: {getElementById: (): unknown => ({})}};
 
+					made.push(element);
 					frame = tag === 'iframe' ? element : frame;
 					return element;
 				}
@@ -272,5 +276,97 @@ describe('the door of the garden', () => {
 		frame.contentWindow = {...inside, enterGarden: undefined};
 		await other.enter();
 		expect(steps).toEqual(['pause', 'up', 'go on', 'close', 'gone']);
+	});
+
+	it('has a way back for a finger on a phone, and remembers there what went wrong', async () => {
+		const told: string[] = [];
+		const record = {isBroken: false, hold: (is: boolean): number => told.push(`${is}`), fail: (): number => told.push('fail')};
+		const door = createDoor({...game, record} as any);
+
+		door.prepare();
+		say('ready');
+		expect(told).toEqual(['true']);
+
+		const first = door.enter();
+
+		made.find(e => e.dataset.garden === 'back').onclick();
+		await first;
+		expect(steps).toEqual(Whole);
+		expect(door.isReady).toBe(true);
+		expect(told).toEqual(['true']);
+		door.release();
+		expect(told.splice(0)).toEqual(['true', 'false']);
+		steps.length = 0;
+		door.prepare();
+		say('ready');
+
+		const second = door.enter();
+
+		// too slow, or the graphics card is gone
+		say('failed');
+		await second;
+		expect(told).toEqual(['true', 'fail', 'false']);
+		door.prepare();
+		expect(door.isReady).toBe(false);
+	});
+
+	it('has no such button on a computer', async () => {
+		const door = createDoor(game);
+
+		door.prepare();
+		say('ready');
+
+		const back = door.enter();
+
+		expect(made.some(e => e.dataset.garden)).toBe(false);
+		say('surface');
+		await back;
+	});
+});
+
+describe('what a phone remembers of the garden', () => {
+	const keep = (): Pick<Storage, 'getItem' | 'setItem'> => {
+		let kept: string = null;
+
+		return {getItem: () => kept, setItem: (_, value): void => {
+			kept = value;
+		}};
+	};
+	const Day = 24 * 3600e3;
+
+	it('does not go in again after the page was closed from outside, for a month', () => {
+		const storage = keep();
+		const first = createGardenRecord(storage, () => 0);
+
+		expect(first.isBroken).toBe(false);
+		first.hold(true);
+		// the page is gone without a word
+		expect(createGardenRecord(storage, () => Day).isBroken).toBe(true);
+		expect(createGardenRecord(storage, () => 20 * Day).isBroken).toBe(true);
+		expect(createGardenRecord(storage, () => 40 * Day).isBroken).toBe(false);
+	});
+
+	it('goes in again after an ordinary end, and not after a failure', () => {
+		const storage = keep();
+		const first = createGardenRecord(storage, () => 0);
+
+		first.hold(true);
+		first.hold(false);
+
+		const second = createGardenRecord(storage, () => 1);
+
+		expect(second.isBroken).toBe(false);
+		second.hold(true);
+		second.fail();
+		second.hold(false);
+		expect(createGardenRecord(storage, () => 2).isBroken).toBe(true);
+	});
+
+	it('works without storage, and leaves out phones that say they are small', () => {
+		const record = createGardenRecord(null);
+
+		record.hold(true);
+		expect(record.isBroken).toBe(false);
+		expect([2, 3, 4, 8, undefined].map(isTooSmall)).toEqual([true, true, false, false, false]);
 	});
 });

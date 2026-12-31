@@ -1,5 +1,7 @@
+import {device} from "~/app/device";
 import {isPhone} from "~/app/three/engineChoice";
 import type {Door} from "~/app/three/gardenDoor";
+import createGardenRecord from "~/app/three/gardenRecord";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {getIslandFloor} from "~/app/terrain/islandLand";
@@ -7,9 +9,10 @@ import gameHud from "~/app/gameHud";
 import {isIslandShown} from "~/lib/scenery/island";
 import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
-// On a computer with WebGPU one who goes under water off the reef is in the garden of abyssal-garden/ (#1118). It is made
+// With WebGPU one who goes under water off the reef is in the garden of abyssal-garden/ (#1118). It is made
 // ready as one comes down to the water, and let go of again far from it (gardenDoor.ts). Until it is ready, everywhere
-// else, and once it has failed, there is the water of reef/reef.ts
+// else, and once it has failed, there is the water of reef/reef.ts. A phone with little memory only gets it ready once one
+// is under, and lets go of it on the way out of the water; one on which it took the page down never gets it again
 
 /** Seconds between two looks at how far the water is */
 const Look = 0.5;
@@ -34,6 +37,15 @@ export function createDive(enter: () => Promise<void>): (isUnder: boolean, isRea
 			});
 		}
 	};
+}
+
+function getStorage(): Storage | null {
+	try {
+		return window.localStorage;
+	} catch (e) {
+		// not allowed
+		return null;
+	}
 }
 
 /** Meters to the nearest water one can go under in, looked for in rings; Infinity beyond `reach` */
@@ -66,10 +78,26 @@ export function createShore(near: number, far: number): (distance: number) => 'p
 	};
 }
 
+/** Gigabytes. A phone that says it has less is not even asked to try; an iPhone never says */
+const LeastMemory = 4;
+
+export const isTooSmall = (memory: number | undefined): boolean => memory < LeastMemory;
+
 export default function createGarden(context: ThreeContext): ThreePart {
-	if (!SnorkelConfig.garden.on || !isIslandShown() || isPhone() || !context.renderer.backend.isWebGPUBackend) {
+	if (!SnorkelConfig.garden.on || !isIslandShown() || !context.renderer.backend.isWebGPUBackend) {
 		return {};
 	}
+
+	const record = isPhone() ? createGardenRecord(getStorage()) : null;
+
+	if (record?.isBroken || (record && isTooSmall((navigator as Navigator & {deviceMemory?: number}).deviceMemory))) {
+		return {};
+	}
+
+	record?.watch();
+
+	/** Memory for the garden beside the island */
+	const isRoomy = device !== 'weak';
 
 	const {near, far} = SnorkelConfig.garden;
 	const controls = context.systemManager.getSystem(ControlsSystem);
@@ -87,7 +115,8 @@ export default function createGarden(context: ThreeContext): ThreePart {
 			try {
 				door = (await import("~/app/three/gardenDoor")).default({
 					pause: isPaused => gameHud.isPaused = isPaused,
-					comeUp: () => controls.comeUp()
+					comeUp: () => controls.comeUp(),
+					record
 				});
 			} catch (error) {
 				console.error('garden:', error);
@@ -103,7 +132,13 @@ export default function createGarden(context: ThreeContext): ThreePart {
 
 			sinceLook += deltaTime;
 
-			if (sinceLook >= Look && context.mapShare < 1) {
+			if (!isRoomy) {
+				if (isUnder) {
+					prepare();
+				} else if (!controls.isSwimming) {
+					door?.release();
+				}
+			} else if (sinceLook >= Look && context.mapShare < 1) {
 				const {x, z} = controls.personPosition;
 				// flying by is not coming down to the water
 				const isOnFoot = controls.walkState === 'walking';

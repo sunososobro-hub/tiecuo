@@ -83,8 +83,6 @@ export const KerbHeight = 0.15;
 const SteepestPath = 0.3;
 /** Meters from the edge of a road to a path that goes up with it, at most */
 const BesideReach = 12;
-/** Meters at the end of such a path in which it comes back to where it goes on on the ground */
-const Taper = 12;
 /** Meters between the places a deck is bent at */
 const Step = 8;
 /** Meters: nodes this close are one */
@@ -404,18 +402,27 @@ function getBeside(
 	});
 	bends.forEach(({links}, i) => links.push(...[i - 1, i + 1].filter(to => bends[to]).map(to => ({to, length: 0, edge: 0}))));
 
-	// The map draws a path into the lanes of a road that is wider here than it is there: out to its edge, but not where the path goes on on the ground
-	let [road, gone]: [ReturnType<DeckIndex['getNearest']>, number] = [null, 0];
-	const total = points.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0);
-	const outward = bends.map(({x, z}, i) => {
-		gone += i ? Math.hypot(x - bends[i - 1].x, z - bends[i - 1].z) : 0;
+	// The map draws a path into the lanes of a road that is wider here than it is there: out to its edge, the more the higher it
+	// is, for on the ground the path goes on where it was. Between two roads that are too near there is no room
+	let road: ReturnType<DeckIndex['getNearest']> = null;
+	let outward = bends.map(({x, z}): number[] => {
 		road = roads.getNearest(x, z, half + BesideReach * scale, road?.top) ?? road;
 
-		const start = flags & CutStart ? 1 : gone / (Taper * scale);
-		const end = flags & CutEnd ? 1 : (total - gone) / (Taper * scale);
+		if (!road || road.gap >= half) {
+			return [0, 0];
+		}
 
-		return road ? [road.outX, road.outZ].map(v => v * Math.max(0, half - road.gap) * Math.min(1, start, end)) : [0, 0];
+		const by = (half - road.gap) * Math.min(1, Math.max(0, road.top - (getGround(x, z) ?? road.top)) / scale);
+		const [dx, dz] = [road.outX * by, road.outZ * by];
+
+		return by > 0 && roads.getHeights(x + dx, z + dz, null, 0.1 * scale).some(top => Math.abs(top - road.top) < scale) ? [0, 0] : [dx, dz];
 	});
+
+	// no corners where the road next to it changes
+	for (let round = 0; round < 4; round++) {
+		// the ends stay: there it meets the ground, or the same path in the next tile
+		outward = outward.map((own, i) => own.map((v, k) => outward[i - 1] && outward[i + 1] ? (outward[i - 1][k] + v * 2 + outward[i + 1][k]) / 4 : v));
+	}
 
 	bends.forEach((bend, i) => {
 		bend.x += outward[i][0];
@@ -694,7 +701,8 @@ export class DeckIndex {
 				for (const s of this.cells.get(getCell(i, j)) ?? []) {
 					const {t, away} = locate(s, x, z);
 					const top = s.ay + (s.by - s.ay) * t;
-					const score = Math.max(0, away - s.half) + (last === null ? 0 : Math.abs(top - last));
+					// of two it lies on, the one whose middle is nearer
+					const score = Math.max(0, away - s.half) + away / 100 + (last === null ? 0 : Math.abs(top - last));
 
 					if (away - s.half < reach && score < best) {
 						const [outX, outZ] = [x - s.ax - (s.bx - s.ax) * t, z - s.az - (s.bz - s.az) * t].map(v => v / (away || 1));

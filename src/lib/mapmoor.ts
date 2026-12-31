@@ -4,14 +4,36 @@ import type {Loaded, MapmoorName} from "../../mapmoor/loader.js";
 // app/world/worker/mapmoorLoad.ts and WorkerInstance.ts put it here.
 
 /** Every function of it the game calls. A release that lacks one is not used */
-export const MapmoorNeeds = ['classifyGround', 'parseGroundChoices', 'getPathParams', 'getPathParamsFromTags'] as const satisfies readonly MapmoorName[];
+export const MapmoorNeeds = [
+	'classifyGround', 'parseGroundChoices', 'getPathParams', 'getPathParamsFromTags',
+	// reading map tiles and OSM tags (lib/tile-processing/vector)
+	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
+	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
+	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers'
+] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];
 
 let api: MapmoorApi = null;
+const waiting: ((release: MapmoorApi) => void)[] = [];
 
 export function setMapmoor(release: MapmoorApi): void {
 	api = release;
+	waiting.splice(0).forEach(call => call(release));
+}
+
+/** Calls with the map code, at once when it is there */
+export function onMapmoor(call: (release: MapmoorApi) => void): void {
+	if (api) {
+		call(api);
+	} else {
+		waiting.push(call);
+	}
+}
+
+/** For what may be asked before the map code has come, like the heights and the small map of the page */
+export function whenMapmoor(): Promise<MapmoorApi> {
+	return new Promise(resolve => onMapmoor(resolve));
 }
 
 export default function getMapmoor(): MapmoorApi {

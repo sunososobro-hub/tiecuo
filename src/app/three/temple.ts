@@ -6,9 +6,11 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Config from "~/app/Config";
+import createTempleGround from "~/app/controls/templeGround";
+import createWorship from "~/app/three/templeWorship";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isIslandShown} from "~/lib/scenery/island";
-import {getTempleCenter, getTempleStep, getTempleWalls, TempleConfig, TempleScale} from "~/lib/scenery/temple";
+import {getTempleCenter, TempleConfig, TempleScale} from "~/lib/scenery/temple";
 
 // The temple of the island (#1033). Only the scenery mode asks for any of its files, and only once somebody is near
 
@@ -120,11 +122,12 @@ export default function createTemple(context: ThreeContext): ThreePart {
 	const standees: {mesh: any; x: number; z: number}[] = [];
 	let loading = false;
 	let loaded = false;
-	let hasWalls = false;
+	let placeGround: (ground: number) => void = null;
 	let wait = 0;
+	let worship: ReturnType<typeof createWorship> = null;
 
+	const kept: Map<string, Promise<any>> = new Map();
 	const load = async (): Promise<void> => {
-		const kept: Map<string, Promise<any>> = new Map();
 		const getModel = (name: string): Promise<any> => {
 			const {file, slot, type, size} = TempleConfig.files[name];
 
@@ -168,31 +171,16 @@ export default function createTemple(context: ThreeContext): ThreePart {
 		context.world.add(group);
 		group.visible = false;
 		loaded = true;
+		worship = createWorship(context, group, center, getModel);
 	};
-	/** Walls and floor, once the ground under it is known */
-	const addWalls = (ground: number): void => {
+	/** Walls and floor, kept at the ground as it is now */
+	const setGround = (ground: number): void => {
 		const collision = systemManager.getSystem(ControlsSystem).collision;
 
-		if (hasWalls || !collision) {
-			return;
+		if (collision) {
+			placeGround ??= createTempleGround(collision, center, Config.TileSize);
+			placeGround(ground);
 		}
-
-		const half = Config.TileSize / 2;
-		const positions = getTempleWalls(-0.5, 4).map((value, i) => (
-			value * TempleScale + (i % 3 === 1 ? ground : half)
-		));
-
-		collision.solids.push({
-			position: {x: center.x - half, z: center.z - half},
-			extrudedMesh: {positions: new Float32Array(positions)},
-			instanceBuffers: new Map()
-		} as any);
-		collision.floors.push((x, z) => {
-			const step = getTempleStep((x - center.x) / TempleScale, (z - center.z) / TempleScale);
-
-			return step === null ? null : ground + step * TempleScale;
-		});
-		hasWalls = true;
 	};
 
 	return {
@@ -225,7 +213,8 @@ export default function createTemple(context: ThreeContext): ThreePart {
 			}
 
 			group.position.set(center.x, ground, center.z);
-			addWalls(ground);
+			setGround(ground);
+			worship.update(deltaTime);
 
 			for (const {mesh, x, z} of standees) {
 				const yaw = Math.atan2(

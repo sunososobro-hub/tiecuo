@@ -299,6 +299,7 @@
 		"studentManDeadSurface": "styles/taiwan/realistic/characters/people/student_man_v3_dead_orm.webp",
 		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_v3_dead.webp",
 		"grandpaDeadNormal": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp",
-		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp"
+		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp",
+		"templeBell": "base/sfx/battle/gong.mp3"
 	}
 }

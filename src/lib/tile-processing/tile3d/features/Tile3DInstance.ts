@@ -38,7 +38,7 @@ const ScooterFarDistance = 600;
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
 	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | RoadsideType
-	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
+	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | 'tetrapod' | 'seaRock' | 'seaRockFar' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
 export type ScooterInstanceType = `scooter${number}` | `scooter${number}Far`;
@@ -282,6 +282,9 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	...inTwoLevels('acacia', 'acaciaFar', 80, AcaciaDistance),
 	acaciaFlat: getLevel('acacia', AcaciaDistance, AcaciaDistance),
 	...inTwoLevels('riverRocks', 'riverRocksFar', 60, 350),
+	// The armour of breakwaters (breakwaterArmour.ts). A tetrapod has 192 triangles and no farther model
+	tetrapod: getLevel('tetrapod', 0, 600),
+	...inTwoLevels('seaRock', 'seaRockFar', 80, 600),
 	...inTwoLevels('giantTaro', 'giantTaroFar', 40, 200),
 	flowerPot: {
 		structure: InstanceStructure.Generic,

@@ -1,6 +1,6 @@
 // 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
 import React, {useContext, useEffect, useRef, useState} from "react";
-import Pbf from 'pbf';
+import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 import {ActionsContext} from "~/app/ui/UI";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import PBFTileDecoder from "~/lib/tile-processing/vector/providers/pbf/PBFTileDecoder";
@@ -12,8 +12,6 @@ import {isHudHidden} from "~/app/firstVersion";
 import MathUtils from "~/lib/math/MathUtils";
 import styles from './Minimap.scss';
 import {pressed} from '~/app/playStats';
-
-const proto = require('~/lib/tile-processing/vector/providers/pbf/vector_tile.js').Tile;
 
 const Zoom = 16;
 /** Metres from the centre of the map to the edge of the drawn ground */
@@ -127,7 +125,7 @@ const Minimap: React.FC = () => {
 
 				if (data) {
 					// coordinates in parts of a tile, so the tile size is 1
-					tiles.set(key, toShapes(PBFTileDecoder.decode(proto.read(new Pbf(data)), PBFTagTypesMap, 1)));
+					tiles.set(key, toShapes(PBFTileDecoder.decode(readLayers(data), PBFTagTypesMap, 1)));
 				}
 			} catch (e) {
 				console.warn('No small map for tile', key, e);

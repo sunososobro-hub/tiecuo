@@ -1,11 +1,10 @@
-import {PMTiles} from 'pmtiles';
-import KeptSource from "~/lib/tile-processing/vector/providers/KeptSource";
 import Config from "~/app/Config";
 import {isFujiTile} from "~/lib/tile-processing/vector/providers/fuji";
 import {hasIslandMap} from "~/lib/scenery/island";
+import {whenMapmoor} from "~/lib/mapmoor";
+import type {VectorTileSource} from "../../../../../mapmoor/vector";
 
-const OwnMapTimeout = 15000;
-const OwnMapRetryDelay = 30000;
+// Our own maps in R2 (tools/map, #80). The reading is mapmoor's; which files there are is the game's
 
 export interface OwnMapInfo {
 	file: string;
@@ -13,97 +12,30 @@ export interface OwnMapInfo {
 	timestamp: string;
 }
 
-interface OwnMap {
-	info: OwnMapInfo;
-	archive: PMTiles;
-}
+let source: Promise<VectorTileSource> = null;
 
-class TimeoutError extends Error {}
+function getSource(): Promise<VectorTileSource> {
+	source ??= whenMapmoor().then(mapmoor => mapmoor.createVectorTileSource({
+		endpoint: Config.OwnMapEndpoint,
+		// the store the players already have: another name would download every tile again
+		cacheName: 'tiecuo-map',
+		smallMapFile: (x, y, zoom): string | null => {
+			if (isFujiTile(x, y, zoom)) {
+				return Config.FujiMapFile;
+			}
 
-let ownMap: Promise<OwnMap> = null;
-let retryAt: number = 0;
-
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
-	let timer: ReturnType<typeof setTimeout>;
-	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new TimeoutError('Timeout')), OwnMapTimeout);
-	});
-
-	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-async function openOwnMap(): Promise<OwnMap> {
-	const response = await fetch(`${Config.OwnMapEndpoint}/v/map.json`);
-
-	if (!response.ok) {
-		throw new Error(`Status: ${response.status}`);
-	}
-
-	const info: OwnMapInfo = await response.json();
-
-	return {info, archive: new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${info.file}`))};
-}
-
-async function getOwnMap(): Promise<OwnMap> {
-	ownMap ??= openOwnMap();
-
-	return ownMap;
-}
-
-/** Runs a request to our own map. Null when it can't be reached; after an error it is left alone for a while, so tiles don't all wait for it */
-async function askOwnMap<T>(request: (map: OwnMap) => T | Promise<T>): Promise<T> {
-	if (Date.now() < retryAt) {
-		return null;
-	}
-
-	try {
-		return await withTimeout(getOwnMap().then(request));
-	} catch (e) {
-		console.warn('Our own map is not available', e);
-
-		// A slow device also runs into the timeout while it is busy building tiles, that says nothing about the server
-		if (!(e instanceof TimeoutError)) {
-			ownMap = null;
-			retryAt = Date.now() + OwnMapRetryDelay;
+			return hasIslandMap(x, y, zoom) ? Config.IslandMapFile : null;
 		}
+	}));
 
-		return null;
-	}
+	return source;
 }
 
 export async function getOwnMapInfo(): Promise<OwnMapInfo> {
-	return askOwnMap(({info}) => info);
+	return (await getSource()).getOwnMapInfo();
 }
 
-const smallMaps: Map<string, PMTiles> = new Map();
-
-/** Their own files and their own errors: a failure there must not leave Taiwan alone for a while */
-async function askSmallMap(file: string, x: number, y: number, zoom: number): Promise<ArrayBuffer> {
-	if (!smallMaps.has(file)) {
-		smallMaps.set(file, new PMTiles(new KeptSource(`${Config.OwnMapEndpoint}/${file}`)));
-	}
-
-	try {
-		const own = await withTimeout(smallMaps.get(file).getZxy(zoom, x, y));
-
-		return own ? own.data : null;
-	} catch (e) {
-		console.warn(`The small map ${file} is not available`, e);
-		return null;
-	}
-}
-
-/** Our own maps in R2 only (tools/map, #80). Null when they have no such tile or can't be reached: outside Taiwan and Fuji (#668) is blank */
+/** Null when our maps have no such tile or can't be reached: outside Taiwan and Fuji (#668) is blank */
 export default async function fetchVectorTile(x: number, y: number, zoom: number): Promise<ArrayBuffer> {
-	if (isFujiTile(x, y, zoom)) {
-		return askSmallMap(Config.FujiMapFile, x, y, zoom);
-	}
-
-	if (hasIslandMap(x, y, zoom)) {
-		return askSmallMap(Config.IslandMapFile, x, y, zoom);
-	}
-
-	const own = await askOwnMap(({archive}) => archive.getZxy(zoom, x, y));
-
-	return own ? own.data : null;
+	return (await getSource()).fetchVectorTile(x, y, zoom);
 }

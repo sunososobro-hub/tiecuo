@@ -1,0 +1,50 @@
+{
+ "webgpu-1-off": {
+  "backend": "webgpu",
+  "draws": 5,
+  "triangles": 5095,
+  "textures": 2
+ },
+ "webgpu-1-test": {
+  "backend": "webgpu",
+  "draws": 5,
+  "triangles": 5095,
+  "textures": 5
+ },
+ "webgpu-48-off": {
+  "backend": "webgpu",
+  "draws": 5,
+  "triangles": 244513,
+  "textures": 2
+ },
+ "webgpu-48-test": {
+  "backend": "webgpu",
+  "draws": 5,
+  "triangles": 244513,
+  "textures": 5
+ },
+ "webgl-1-off": {
+  "backend": "webgl2",
+  "draws": 5,
+  "triangles": 20380,
+  "textures": 2
+ },
+ "webgl-1-test": {
+  "backend": "webgl2",
+  "draws": 5,
+  "triangles": 20380,
+  "textures": 5
+ },
+ "webgl-48-off": {
+  "backend": "webgl2",
+  "draws": 5,
+  "triangles": 20380,
+  "textures": 2
+ },
+ "webgl-48-test": {
+  "backend": "webgl2",
+  "draws": 5,
+  "triangles": 20380,
+  "textures": 5
+ }
+}

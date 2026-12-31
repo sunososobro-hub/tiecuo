@@ -21,6 +21,7 @@ import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
+import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
@@ -1341,7 +1342,7 @@ export default class ThreeRenderSystem extends System {
 			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
-				/^house\d+(Mid|Far)?$/.test(name) ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name))
+				this.getInstanceLook(name, object, structure)
 			);
 
 			mesh.name = name;
@@ -1423,7 +1424,10 @@ export default class ThreeRenderSystem extends System {
 				letGo(entry.stand);
 			}
 
-			entry.stand = new THREE.Mesh(createInstanceGeometry(model, entry.structure, 1), entry.mesh.material);
+			// a stand without the surface of its model is drawn with the plain material
+			const material = entry.mesh.material.userData.plain && !model.surface ? entry.mesh.material.userData.plain : entry.mesh.material;
+
+			entry.stand = new THREE.Mesh(createInstanceGeometry(model, entry.structure, 1), material);
 			entry.standModel = model;
 			entry.stand.name = `${name} stand`;
 			entry.stand.castShadow = true;
@@ -1548,6 +1552,27 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		return this.instancePictures.get(picture);
+	}
+
+	/** One material more for houses and one for the rest, whatever the number of models with a surface */
+	private getInstanceLook(name: string, object: InstancedObject, structure: InstanceStructure): any {
+		const isHouse = /^house\d+(Mid|Far)?$/.test(name);
+		const plain = isHouse ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name));
+
+		if (!object.model.surface || structure !== InstanceStructure.Generic) {
+			return plain;
+		}
+
+		const key = isHouse ? 'surface house' : 'surface model';
+
+		if (!this.instanceMaterials.has(key)) {
+			const material = addSurface(this.materials.createInstance(false, false, isHouse));
+
+			material.userData.plain = plain;
+			this.instanceMaterials.set(key, material);
+		}
+
+		return this.instanceMaterials.get(key);
 	}
 
 	private getInstanceMaterial(object: InstancedObject, structure: InstanceStructure, isOnWheels: boolean): any {

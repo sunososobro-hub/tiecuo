@@ -50,6 +50,9 @@
 		"acaciaFar": "styles/taiwan/lowpoly/nature/acacia_far.glb",
 		"riverRocks": "styles/taiwan/lowpoly/nature/river_rocks_mid.glb",
 		"riverRocksFar": "styles/taiwan/lowpoly/nature/river_rocks_far.glb",
+		"tetrapod": "styles/taiwan/lowpoly/nature/tetrapod.glb",
+		"seaRock": "styles/taiwan/lowpoly/nature/sea_rock_mid.glb",
+		"seaRockFar": "styles/taiwan/lowpoly/nature/sea_rock_far.glb",
 		"giantTaro": "styles/taiwan/lowpoly/nature/giant_taro_mid.glb",
 		"giantTaroFar": "styles/taiwan/lowpoly/nature/giant_taro_far.glb",
 		"flowerPot": "styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb",
@@ -569,6 +572,7 @@
 		"bitten_m_2": {"file": "base/sfx/scream/bitten_m_2.wav", "zh": "尖叫・被咬・男 2", "group": "音效", "sub": "活人"}
 	},
 	"assets": {
+		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},

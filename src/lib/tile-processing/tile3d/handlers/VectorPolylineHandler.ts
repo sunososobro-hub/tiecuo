@@ -150,7 +150,7 @@ export default class VectorPolylineHandler implements Handler {
 	 */
 	private chooseGround(path: {textureId: number; uvScale: number; uvScaleY: number; uvMinX: number; uvMaxX: number; uvFollowRoad: boolean}): GroundSource {
 		const {pathType: kind, surface, pathMaterial} = this.descriptor;
-		const {chosen, source} = chooseGround(this.osmReference, {kind, surface, pathMaterial}, this.mercatorScale);
+		const {chosen, source} = chooseGround(this.osmReference, {kind, surface, pathMaterial, judged: this.descriptor.judged?.material}, this.mercatorScale);
 
 		if (chosen && chosen.textureId !== path.textureId) {
 			Object.assign(path, chosen, {uvScaleY: 1, uvMinX: 0, uvMaxX: 1, uvFollowRoad: false});

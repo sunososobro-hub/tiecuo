@@ -18,11 +18,11 @@ OSM = '''<?xml version="1.0" encoding="UTF-8"?>
  <node id="12" version="1" lat="25.0080" lon="121.0010"/>
  <node id="13" version="1" lat="25.0080" lon="121.0020"/>
  <node id="14" version="1" lat="25.0090" lon="121.0020"/>
- <way id="15" version="1"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="9"/><tag k="leisure" v="marina"/><tag k="natural" v="water"/><tag k="seamark:type" v="harbour"/></way>
- <way id="16" version="1"><nd ref="12"/><nd ref="13"/><nd ref="14"/><nd ref="12"/><tag k="man_made" v="breakwater"/></way>
  <node id="17" version="1" lat="25.0030" lon="121.0060"/>
  <node id="18" version="1" lat="25.0030" lon="121.0070"/>
  <node id="19" version="1" lat="25.0040" lon="121.0070"/>
+ <way id="15" version="1"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="9"/><tag k="leisure" v="marina"/><tag k="natural" v="water"/><tag k="seamark:type" v="harbour"/></way>
+ <way id="16" version="1"><nd ref="12"/><nd ref="13"/><nd ref="14"/><nd ref="12"/><tag k="man_made" v="breakwater"/></way>
  <way id="20" version="1"><nd ref="17"/><nd ref="18"/><nd ref="19"/><nd ref="17"/><tag k="man_made" v="quay"/><tag k="surface" v="paving_stones"/></way>
  <way id="5" version="1"><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="2"/><tag k="building" v="yes"/><tag k="shop" v="convenience"/><tag k="brand" v="7-Eleven"/></way>
 </osm>

@@ -1,5 +1,5 @@
 export function createUnderwaterView(THREE: any, TSL: any, options?: {
-	level?: number; color?: number[]; clarity?: number; sun?: number[]; quality?: 'high' | 'low'; hide?: any[];
+	level?: number; color?: number[]; clarity?: number; light?: number; sun?: number[]; quality?: 'high' | 'low'; hide?: any[];
 }): {
 	object: any;
 	attach(scene: any): () => void;

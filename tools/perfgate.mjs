@@ -72,7 +72,9 @@ if (!onlyMemory) {
 		partmoorKB: zipped(process.env.PARTMOOR ? parts.map(f => {
 			// loader.js is not built: it lies at the root of partmoor
 			const built = path.join(process.env.PARTMOOR, 'dist', path.basename(f));
-			return fs.existsSync(built) ? built : path.join(process.env.PARTMOOR, path.basename(f));
+			const root = path.join(process.env.PARTMOOR, path.basename(f));
+			// what is bundled with the game and no part of its own (underwater/base) stays the game's file
+			return [built, root, f].find(file => fs.existsSync(file));
 		}) : parts)
 	};
 }

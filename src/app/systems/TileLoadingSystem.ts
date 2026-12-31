@@ -1,4 +1,6 @@
 import {isIslandShown} from "~/lib/scenery/island";
+import {isStoryMode} from "~/app/storyMode";
+import {getSurvival} from "~/lib/game/story/survival";
 import {wantsTrain} from "~/lib/scenery/train";
 import System from "../System";
 import MapWorkerSystem from "./MapWorkerSystem";
@@ -154,6 +156,7 @@ export default class TileLoadingSystem extends System {
 			isForestDense: isThreeEngine(location.search),
 			hasIsland: isIslandShown(),
 			hasTrain: wantsTrain(location.search),
+			...(isStoryMode ? {storyHome: getSurvival().outbreak.home} : {}),
 			groundChoices: getGroundChoices(),
 			// only the new engine draws them
 			...(isTerrainHeightEnabled && isThreeEngine(location.search) ? {

@@ -3,7 +3,7 @@ import {
 	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
-	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
+	createDoor, createDoorState, createInnerDoor, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
 } from "~/app/world/interiors/doors";
 import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
 import {furnishInSteps} from "~/app/world/interiors/furnish";
@@ -442,6 +442,9 @@ export default class WalkCollision {
 	private readonly doorStates: Map<number, DoorState> = new Map();
 	private readonly shutterStates: Map<number, ShutterState> = new Map();
 
+	/** Townhouses whose first inside wall downstairs gets a door that shuts (#1148): the middle of their front, map units */
+	public readonly innerDoors: {x: number; z: number; state: DoorState}[] = [];
+
 	/** The trunks of the dense woods (#250), which belong to no tile. Reach in meters around the point */
 	public getTrunks: (x: number, z: number, reach: number) => {x: number; z: number; radius: number}[] = () => [];
 
@@ -753,7 +756,7 @@ export default class WalkCollision {
 	 */
 	public rebuild(tile: CollisionTile, change: () => void): void {
 		const opened = this.opened.get(tile) ?? new Map<OpenedBuilding, number | string>();
-		const mapDoors = (this.doors.get(tile) ?? []).filter(({kind}) => kind === 'map');
+		const mapDoors = (this.doors.get(tile) ?? []).filter(({kind, isInner}) => kind === 'map' || isInner);
 
 		if (this.opening?.tile === tile) {
 			this.opening = null;
@@ -784,7 +787,7 @@ export default class WalkCollision {
 		if (mapDoors.length > 0) {
 			const left = new Set(Array.from(opened.keys(), ({door}) => `${door.x}:${door.z}`));
 
-			this.getDoors(tile).push(...mapDoors.filter(({x, z}) => left.has(`${x}:${z}`)));
+			this.getDoors(tile).push(...mapDoors.filter(({x, z, isInner}) => isInner || left.has(`${x}:${z}`)));
 		}
 
 		// what could not be opened before may have room for a door now
@@ -1024,6 +1027,19 @@ export default class WalkCollision {
 		addInteriorLater(grid, room);
 		tile.interiors.push(room);
 		this.noteOpened(tile, room, key);
+		this.hangInnerDoor(tile, room, grid, x, z, scale);
+	}
+
+	private hangInnerDoor(tile: CollisionTile, room: OpenedBuilding, grid: CollisionGrid, x: number, z: number, scale: number): void {
+		const wanted = this.innerDoors.find(one => Math.hypot(one.x - x - tile.position.x, one.z - z - tile.position.z) < 2 * scale);
+		const wall = room.house?.storeys[0].partitions[0];
+
+		if (wanted && wall) {
+			const door = createInnerDoor(wall, room.door, room.floorHeight, scale, wanted.state);
+
+			this.getDoors(tile).push(door);
+			addDoor(grid, door);
+		}
 	}
 
 	/** The floor or the steps of an opened building or the pavement of a shop under the feet, or null outside */

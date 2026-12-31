@@ -4,6 +4,8 @@ import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
 import {getRoadRank} from "~/lib/game/cars";
 import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
+import {getHomeLots} from "~/lib/game/story/house";
+import type {Outbreak} from "~/lib/game/story/scenario";
 import {isOnStation} from "~/lib/scenery/train";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import type {Tile3DProviderParams} from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
@@ -17,8 +19,9 @@ const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here
  * @param hasLandmarks only the new engine draws the buildings with a model of their own (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
+ * @param storyHome the player's house in the survival story (#1148); in no other game is there one
  */
-export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false): Partial<Tile3DProviderParams> {
+export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, storyHome: Outbreak['home'] | null = null): Partial<Tile3DProviderParams> {
 	const sites = [
 		...(hasLandmarks && getLandmarkKey() ? [isOnLandmarkSite] : []),
 		...(hasTrain ? [(x: number, z: number): boolean => isOnStation(x, z)] : [])
@@ -30,7 +33,8 @@ export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false):
 			packRoads: packCarRoads,
 			// Nobody lives there (#30)
 			flagBuilding: kind => NonHomeKinds.includes(kind),
-			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null
+			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
+			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y)} : {})
 		}
 	};
 }

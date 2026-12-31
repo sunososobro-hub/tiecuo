@@ -1,0 +1,78 @@
+import getMapmoor from "../../mapmoor";
+import {finish} from "../../steps";
+import MathUtils from "../../math/MathUtils";
+import {HouseDepth, HouseRecipes, HouseWidth} from "../../tile-processing/tile3d/taiwan/houseRecipes";
+import {planPartHouse} from "../../../app/world/interiors/partHouse";
+import {createInnerDoor} from "../../../app/world/interiors/doors";
+import {getPlaceId} from "../../../app/world/people/Settlement";
+import {HomeRange} from "../stash";
+import {getDoorstep, getHomeLots, getHouseFrame, getHouseMiddle, placeAtHouse} from "./house";
+import {getSurvival} from "./survival";
+
+const {outbreak: {home}} = getSurvival();
+const [TileX, TileY] = [54773, 28127];
+
+/** The thing the map code makes of the lot */
+function build(): {instanceType: string; x: number; z: number; rotation: number} {
+	const part = getMapmoor().createHouses({
+		map: {nodes: [], polylines: [], areas: []} as any, x: TileX, y: TileY, scale: 1, ground: {materialNumbers: {}} as any,
+		size: {width: HouseWidth, depth: HouseDepth} as any, floors: HouseRecipes.map(({floors}) => floors.length), signs: 5,
+		lots: getHomeLots(home, TileX, TileY)
+	}) as any;
+	part.setMercatorScale(MathUtils.getMercatorScaleFactorForTile(TileX, TileY, 16));
+	part.getRequestedHeightPositions().callback(new Float64Array(4));
+	part.createSlab = (): null => null;
+
+	return part.getFeatures().filter((one: {type: string}) => one?.type === 'instance');
+}
+
+test('the house is one lot of its own tile and of no other, and nothing hangs a shop sign on it', () => {
+	expect(getHomeLots(home, TileX + 1, TileY)).toEqual([]);
+	expect(getHomeLots(home, TileX, TileY)).toHaveLength(1);
+
+	const [house, ...others] = build() as any;
+	const frame = getHouseFrame(home);
+	const offset = MathUtils.tile2meters(TileX, TileY + 1, 16);
+
+	expect(others).toEqual([]);
+	expect(house.x + offset.x).toBeCloseTo(frame.x, 1);
+	expect(house.z + offset.y).toBeCloseTo(frame.z, 1);
+	expect(Math.sin(house.rotation)).toBeCloseTo(frame.fx, 5);
+	expect(Math.cos(house.rotation)).toBeCloseTo(frame.fz, 5);
+});
+
+test('it is a house with a shutter that shuts, a small door in it, and a back room downstairs that gets a door', () => {
+	const [{instanceType}] = build() as any;
+	const recipe = HouseRecipes[+instanceType.slice('house'.length)];
+	const frame = getHouseFrame(home);
+	const house = finish(planPartHouse(recipe, 0, 0, 0, 1, 0, getPlaceId(frame.x, frame.z)));
+	const [ground] = house.storeys;
+
+	expect(recipe.shutter).toBe('shutter');
+	expect(ground.rooms).toHaveLength(2);
+
+	const state = {isLocked: false, isOpen: false, isTried: true, swing: 0, rattle: 0};
+	const door = createInnerDoor(ground.partitions[0], {x: -1.15, z: -3.2, inX: 0, inZ: -1}, 0, 1, state);
+
+	// into the back room, and as wide as the hole
+	expect(door.inZ).toBeCloseTo(-1.1, 5);
+	expect(Math.hypot(door.alongX, door.alongZ)).toBeCloseTo(1.1, 5);
+	expect(door.hingeX + door.alongX / 2).toBeCloseTo(door.x, 5);
+});
+
+test('all of the house counts as home, and a new game begins before its door', () => {
+	const frame = getHouseFrame(home);
+	const middle = getHouseMiddle(frame);
+
+	for (const [out, right] of [[0, 0], [0, 2.2], [-HouseDepth, -2.2], [-HouseDepth, 2.2]]) {
+		const {x, z} = placeAtHouse(frame, out, right);
+		expect(Math.hypot(x - middle.x, z - middle.z) / frame.scale).toBeLessThan(HomeRange);
+	}
+
+	const start = getDoorstep(home);
+	const at = MathUtils.degrees2meters(start.lat, start.lon);
+	const away = ((at.x - frame.x) * frame.fx + (at.y - frame.z) * frame.fz) / frame.scale;
+
+	expect(away).toBeGreaterThan(1.5);
+	expect(away).toBeLessThan(4);
+});

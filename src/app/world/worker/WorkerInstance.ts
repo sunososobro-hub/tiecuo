@@ -8,6 +8,7 @@ import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
+import type {Outbreak} from "~/lib/game/story/scenario";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
 
@@ -44,7 +45,8 @@ class WorkerInstance {
 					data.isForestDense,
 					data.roadBridges,
 					data.footbridges,
-					data.hasTrain
+					data.hasTrain,
+					data.storyHome
 				);
 			}
 		});
@@ -58,10 +60,11 @@ class WorkerInstance {
 		isForestDense: boolean,
 		roadBridges: BridgeRules,
 		footbridges: FootbridgeRules,
-		hasTrain?: boolean
+		hasTrain?: boolean,
+		storyHome?: Outbreak['home']
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense, hasTrain),
+			...getGameParams(isForestDense, hasTrain, storyHome),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

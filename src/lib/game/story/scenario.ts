@@ -59,7 +59,8 @@ export interface StoryEvent {
 
 export interface Outbreak {
 	start: Spot;
-	home: Spot;
+	/** The player's house: the middle of its front, the way that looks (degrees from north, clockwise), and which house it is */
+	home: Spot & {facing: number; lot: number};
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
 	/** Hours */
@@ -104,7 +105,7 @@ const Spots = {lat: [21, 27] as Range, lon: [118, 123] as Range};
 
 const OutbreakRanges: Record<string, Record<string, Range>> = {
 	start: Spots,
-	home: Spots,
+	home: {...Spots, facing: [0, 360], lot: [1, 1e6]},
 	time: {lightSeconds: [60, 7200], darkSeconds: [30, 7200]},
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
 	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share, runKmh: [0, 40], runHours: [0, 24]},

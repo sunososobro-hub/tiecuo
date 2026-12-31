@@ -1,3 +1,4 @@
+import type {Outbreak} from "~/lib/game/story/scenario";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
@@ -15,6 +16,8 @@ export namespace WorkerMessage {
 		hasEarthworks?: boolean;
 		isForestDense?: boolean;
 		hasTrain?: boolean;
+		/** The player's house in the survival story (#1148) */
+		storyHome?: Outbreak['home'];
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		groundChoices?: GroundChoices;

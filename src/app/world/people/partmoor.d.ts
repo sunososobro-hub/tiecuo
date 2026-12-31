@@ -408,6 +408,14 @@ declare const Partmoor: {
 	): {lift: number; pull: number; tilt: number; seen: boolean};
 	easeSight(now: number, wanted: number, seconds: number, options?: {inSeconds?: number; outSeconds?: number}): number;
 	createRandom(seed: number | string): PartmoorRandom;
+	/** partmoor's `cables`: what hangs between two places. Points are [x, y, z] */
+	cableHeight(a: number, b: number, sag: number, share: number): number;
+	hangCable(from: number[], to: number[], sag: number, parts?: number): number[][];
+	hangerPlaces(length: number, every: number): number[];
+	findAnchor(
+		top: number[], way: number[], groundAt: (x: number, z: number) => number | null, options?: {fall?: number; step?: number; reach?: number}
+	): number[] | null;
+	rodMatrix(from: number[], to: number[], radius: number, out?: number[] | Float32Array, at?: number): number[];
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */
 	OUTDOOR_KEYS: {el: number; fill: number[]}[];

@@ -20,7 +20,7 @@
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
 
-## 地圖上的東西、店面、公共建築（80）
+## 地圖上的東西、店面、公共建築（82）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -29,6 +29,8 @@
 | `utilityPole` | 電線杆 | `styles/taiwan/lowpoly/street/utility_pole.glb` |
 | `trafficLight` | 紅綠燈 | `styles/taiwan/lowpoly/street/traffic_light.glb` |
 | `wire` | 電線 | `styles/taiwan/lowpoly/street/wire.glb` |
+| `suspension_tower` | 吊橋橋塔（#1160，照橋寬和高度拉伸） | `styles/modern/realistic/street/suspension_tower.glb` |
+| `steel_cable` | 吊橋的主纜、吊索、斜纜：一段鋼纜拉長 | `styles/modern/realistic/street/steel_cable.glb` |
 | `hydrant` | 消防栓 | `styles/taiwan/lowpoly/street/hydrant.glb` |
 | `bench` | 公園長椅 | `styles/taiwan/lowpoly/street/bench_park.glb` |
 | `picnicTable` | 野餐桌 | `styles/taiwan/lowpoly/outdoor/picnic_table.glb` |

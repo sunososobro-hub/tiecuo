@@ -15,8 +15,10 @@ interface Verdict {
 	check(measure: string, live: number, next: number, allowed?: number, slack?: number): void;
 }
 
-const {createVerdict, findSwaps, judgePictures, judgeShots, pairTimes, pictureSize, weigh, withBeside}: {
+const {AllowedEnter, createVerdict, findSwaps, judgePictures, judgeShots, pairEnters, pairTimes, pictureSize, weigh, withBeside}: {
+	AllowedEnter: {share: number; seconds: number};
 	createVerdict(accepted?: object): Verdict;
+	pairEnters(live: number[], next: number[]): {live: number; next: number};
 	findSwaps(live: object, next: object): string[][];
 	judgePictures(verdict: Verdict, name: string, live: Look, next: Look): void;
 	judgeShots(verdict: Verdict, live: Look, next: Look): void;
@@ -131,4 +133,20 @@ test('every accepted cost says why', () => {
 	for (const one of Object.values(accepted)) {
 		expect(one.why).toMatch(/#\d+/);
 	}
+});
+
+test('the way in is red only when slower by more than a tenth and more than half a second', () => {
+	const judge = (live: number[], next: number[]): string[] => {
+		const verdict = createVerdict(), time = pairEnters(live, next);
+		verdict.check('enter seconds', time.live, time.next, AllowedEnter.share, AllowedEnter.seconds);
+		return verdict.worse;
+	};
+
+	// one slow run of five does not decide
+	expect(judge([17, 17, 19, 17, 17], [17, 24, 19, 17, 17])).toEqual([]);
+	// more than a tenth, less than half a second
+	expect(judge([3, 3, 3], [3.4, 3.4, 3.4])).toEqual([]);
+	expect(judge([17, 17, 17], [20, 20, 20])).toEqual(['enter seconds: 17 -> 20 (+17.6%)']);
+	// a run that never got in
+	expect(judge([17, 17, 17], [17, null, 17])).toEqual(['enter seconds: not measured']);
 });

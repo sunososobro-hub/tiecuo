@@ -15,6 +15,7 @@ import getFenceParams from "~/lib/tile-processing/vector/qualifiers/factories/ve
 import getRailwayParams from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getRailwayParams";
 import getFeatureHeightAndMinHeight
 	from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getHeightAndMinHeight";
+import getSeaBarrier from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getSeaBarrier";
 
 /** Two cars pass each other here without a line between them */
 const NarrowClasses = ['unclassified', 'residential', 'living_street'];
@@ -226,6 +227,15 @@ export default class VectorTilePolylineQualifierFactory extends AbstractQualifie
 					height: params.height,
 					minHeight: params.minHeight
 				}
+			}];
+		}
+
+		const seaBarrier = getSeaBarrier(tags);
+
+		if (seaBarrier) {
+			return [{
+				type: QualifierType.Descriptor,
+				data: seaBarrier
 			}];
 		}
 

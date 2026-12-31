@@ -7,12 +7,12 @@
 | 更新資料、換範圍 | 改 `tools/map/area.json`，PR 直接開到 `main`（這個資料夾不走 `dev`，合完把 `main` 併回 `dev`），GitHub Actions 的 `map` 會切好、比對、上傳、換上，不用重新部署網站 |
 | 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
 | 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
-| 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |
+| 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。加 `seaBarrier` 層（#1081）之前那版：`{"file":"t/82c86e28927692d1f636e4fffd306a8378d0f144.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`（對照圖 `docs/shots/1081-harbour.jpg`，左到右：改前、改後、舊版遊戲讀新圖磚；上到下：烏石、安平、南寮）。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |
 
 ## 怎麼運作
 
 1. `.github/workflows/map.yml`：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
-   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加四樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫）。PR 上只用假的一角試切（`try.py`）
+   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加五樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫），以及靠海的堤（`seaBarrier` 層，#1081，見下一節）。PR 上只用假的一角試切（`try.py`）
 2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
 3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
 4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
@@ -21,6 +21,20 @@
 - `map.jovenven.com` 沒有設快取規則，Cloudflare 不會快取圖磚檔，每次下載都算一次 R2 讀取（一個月 1,000 萬次免費，超過收錢）。所以抓過的留在瀏覽器裡（`KeptSource.ts`，最多約 3,000 片，#893），要讀這些檔一律用它，不要直接用 pmtiles 的 `FetchSource`
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
+
+## 靠海的堤（`seaBarrier` 層，#1081）
+
+只在第 16 級，跟 `harbour` 層分開；舊版遊戲不認得這些 `type`，直接略過。
+
+| `type` | 形狀 | 收什麼 |
+|---|---|---|
+| `seaBreakwater` | 線 | `man_made=breakwater` 畫成線的（畫成面的在 `harbour` 層，不重複收） |
+| `seaGroyne` | 線、面 | `man_made=groyne`，**只收靠海的**（內陸的是河裡的丁壩，有些整條河堤也掛這個標籤） |
+| `seaWall` | 線 | `man_made=dyke`／`embankment`、`barrier=retaining_wall`，**只收靠海的** |
+
+- 欄位：`type`、`width`（公尺，小數）、`surface`、`material`、`osmId`、`osmType`；沒標的欄位就沒有。
+- 靠不靠海在切圖前由 `tools/map/seawalls.py` 算：整條線至少 `NEAR_SEA_SHARE`（一半）的長度離海岸線在 `NEAR_SEA_METERS` 內才算（堤、土堤 100 公尺，擋土牆 40 公尺，突堤 500 公尺）。整條算，所以只有尾端碰到海的河堤不會收。海岸線會伸進河口，所以另外扣掉一半以上在河道中心線（`waterway=river`）`NEAR_RIVER_METERS`（150 公尺）內的。它列出 way 編號，`map` 流程用 `-Dtiecuo.seawalls=` 交給 `StreetsProfile`。規則測試：`python3 tools/map/seawalls_test.py`。
+- 遊戲端：`VectorFeatureCollection.seaBarriers`（沒有就沒這欄），每條是 `polyline` 或 `area`，`descriptor.type === 'seaBarrier'`、`barrierKind` 是 `breakwater`／`groyne`／`seawall`。刻意不放進 `polylines`、`areas`，畫地面、路、房子的程式看不到。
 
 ## 日本富士山一帶（#668）
 

@@ -22,7 +22,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 規則的數字：mapmoor `src/tile3d/taiwan/HouseHandler.ts` 開頭。12 種長相：Tin 的 `tile3d/taiwan/houseRecipes.ts`
 - 三種精細度，每一戶照離鏡頭的距離換：70 公尺內是 meshmoor 的零件，420 公尺內是簡單版，再遠是方塊。後兩種用程式畫，在 `src/app/objects/models/HouseModels.ts`
 - meshmoor 的零件有增減或 `sockets` 改了，要重跑 `node tools/models.mjs ../meshmoor`；只改樣子不用
-- 測試：mapmoor `test/buildings/town.test.ts`（不重疊、不壓到路、不蓋在田裡）
+- 測試：mapmoor `test/buildings/houses.test.ts`（不重疊、不壓到路、不蓋在田裡）
 
 ## 大塊切成一戶一戶
 

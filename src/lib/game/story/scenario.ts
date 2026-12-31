@@ -3,6 +3,7 @@
 // 自己寫 劇本設定：partmoor 沒有劇情階段的零件；看得出別款也能用再抽過去
 
 import type {Goods} from "../foraging";
+import {findKnockMistakes, KnockNumbers} from "./knocks";
 
 /** [least, most] */
 type Range = [number, number];
@@ -79,6 +80,8 @@ export interface Outbreak {
 	queue: {people: number; phonePeople: number; cars: number; phoneCars: number};
 	/** Share of the tank at the beginning, how far a full one goes, seconds to fill it, and to wait while others queue */
 	fuel: {start: number; tankKm: number; fillSeconds: number; waitSeconds: number};
+	/** Those who come to the player's door (W4) */
+	knock: KnockNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -118,7 +121,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -217,6 +220,8 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 			found.push(`outbreak.ration.${kind}：要是整數`);
 		}
 	}
+
+	found.push(...findKnockMistakes(outbreak?.knock));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

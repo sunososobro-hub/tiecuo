@@ -4,6 +4,7 @@ import * as raw from "~/resources/survival/words.json";
 import {StepsPerDay} from "./outbreak";
 import {getBelievers, Story} from "./progress";
 import type {Goods} from "../foraging";
+import {Note, Sign, Signs} from "./knocks";
 import type {Scenario} from "./scenario";
 import type {Level} from "./shopping";
 
@@ -61,6 +62,33 @@ export interface FuelWords {
 	gone: string;
 }
 
+/** What a button says, and the smaller line under it */
+type ButtonWords = [string, string];
+
+/** Who comes to the door, and what is said and written about it (W4). `{name}`, `{n}` and the like are filled in */
+export interface KnockWords {
+	heard: string;
+	goSee: string;
+	title: string;
+	/** Three of the signs are to be seen or heard at once; `slip` is in the answers */
+	seen: Record<Exclude<Sign, 'slip'> | 'none', string[]>;
+	buttons: Record<'ask' | 'letIn' | 'shutIn' | 'sendAway', ButtonWords>;
+	/** What somebody says at the door, and to two questions: `slip` does not fit with the rest */
+	stories: {plea: string; asks: {ask: string; ok: string; slip: string}[]}[];
+	replies: Record<'letIn' | 'shutIn' | 'sendAway' | 'left', string[]>;
+	inside: Record<'well' | 'unwell' | 'hungry' | 'freed' | 'upset', string[]>;
+	room: Record<'title' | 'since' | 'calm' | 'banging', string> & Record<'time' | 'ask' | 'open' | 'openTurned' | 'shut', ButtonWords> & {
+		answers: Record<'well' | 'unwell' | 'long', string[]>;
+	};
+	news: Record<'meals' | 'water' | 'tip' | 'tipNone' | 'turned' | 'turnedShut' | 'fled', string>;
+	posts: Record<string, Omit<Post, 'id' | 'event'>>;
+	/** Of neighbours who hold it against the player that somebody was sent away */
+	cold: string[];
+	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'none', string> &
+		Record<'eat' | 'store' | 'take', ButtonWords>;
+	neighbour: {title: string; knock: ButtonWords; hurt: string[]; calm: string[]; afraid: string[]; nobody: string};
+}
+
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
 export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
 
@@ -73,6 +101,7 @@ export interface Words {
 	talk: Record<Mood, string[]>;
 	shop: ShopWords;
 	fuel: FuelWords;
+	knock: KnockWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -123,6 +152,32 @@ export function getLineTalk({shop}: Words, events: string[], time: number): {who
 }
 
 export const fillIn = (text: string, n: number): string => text.replace('{n}', String(n));
+
+/** The same for more than one word */
+export const fillAll = (text: string, values: Record<string, string | number>): string => (
+	text.replace(/\{(\w+)\}/g, (all, name) => name in values ? String(values[name]) : all)
+);
+
+/** One of these, always the same for the same share */
+export const pick = <T>(list: readonly T[], share: number): T => list[Math.min(list.length - 1, Math.floor(share * list.length))];
+
+/** What the neighbours wrote about those who came to the door, as posts of the phone; what they begin with is `begunBy` */
+export function getNotePosts({knock}: Words, notes: Note[], nameOf: (guest: string) => string): Post[] {
+	return notes.filter(({post}) => knock.posts[post]).map(note => {
+		const {text, comments = [], ...rest} = knock.posts[note.post];
+		const values = {name: nameOf(note.guest)};
+		const id = `knock ${note.post} ${note.guest}`;
+
+		return {
+			...rest, id, event: id, text: fillAll(text, values),
+			comments: comments.map(comment => ({...comment, text: fillAll(comment.text, values)}))
+		};
+	});
+}
+
+export const getNoteDays = (notes: Note[]): Begun => Object.fromEntries(
+	notes.map(({post, guest, day}) => [`knock ${post} ${guest}`, day])
+);
 
 /** A post as it is now: only the comments that have been written, and the day it came */
 export interface Shown extends Post {
@@ -180,7 +235,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk, shop, fuel}: Words, {events}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock}: Words, {events}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -222,6 +277,40 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel}: Words,
 
 	need(shop?.quarrels?.length > 0 && shop.quarrels.every(lines => lines.length > 1 && lines.every(({who, text}) => who && text)),
 		'shop.quarrels：至少一段，每段兩句以上，要有誰說的');
+
+	const texts = (where: string, part: unknown, names: string[], least: number = 0): void => {
+		for (const name of names) {
+			const value = (part as Record<string, unknown>)?.[name];
+			const isGood = least ? Array.isArray(value) && value.length >= least && value.every(text => typeof text === 'string' && text) :
+				typeof value === 'string' && value;
+
+			need(isGood, `${where} ${name}：${least ? `至少要 ${least} 句` : '沒有字'}`);
+		}
+	};
+
+	texts('knock', knock, ['heard', 'goSee', 'title']);
+	texts('knock.seen', knock?.seen, [...Signs.filter(sign => sign !== 'slip'), 'none'], 1);
+	texts('knock.buttons', knock?.buttons, ['ask', 'letIn', 'shutIn', 'sendAway'], 2);
+	texts('knock.replies', knock?.replies, ['letIn', 'shutIn', 'sendAway', 'left'], 1);
+	texts('knock.inside', knock?.inside, ['well', 'unwell', 'hungry', 'freed', 'upset'], 2);
+	texts('knock.room', knock?.room, ['title', 'since', 'calm', 'banging']);
+	texts('knock.room', knock?.room, ['time', 'ask', 'open', 'openTurned', 'shut'], 2);
+	texts('knock.room.answers', knock?.room?.answers, ['well', 'unwell', 'long'], 2);
+	texts('knock.news', knock?.news, ['meals', 'water', 'tip', 'tipNone', 'turned', 'turnedShut', 'fled']);
+	texts('knock', knock, ['cold'], 2);
+	texts('knock.home', knock?.home, ['title', 'stash', 'full', 'mouths', 'nothing', 'hungry', 'hungryNote', 'none']);
+	texts('knock.home', knock?.home, ['eat', 'store', 'take'], 2);
+	texts('knock.neighbour', knock?.neighbour, ['title', 'nobody']);
+	texts('knock.neighbour', knock?.neighbour, ['knock', 'hurt', 'calm', 'afraid'], 2);
+	need(knock?.stories?.length > 1, 'knock.stories：至少兩個人');
+	(knock?.stories ?? []).forEach(({plea, asks}, i) => need(
+		plea && asks?.length === 2 && asks.every(({ask, ok, slip}) => ask && ok && slip && ok !== slip), `knock.stories ${i + 1}：要有來意和兩個問題，各有兩種回答`
+	));
+
+	for (const name of ['missed', 'fled', 'turnedOutside', 'bittenOutside', 'takenIn']) {
+		const post = knock?.posts?.[name];
+		need(post && apps[post.app] && post.who && post.text && (post.comments ?? []).every(({who, text}) => who && text), `knock.posts ${name}：少了什麼`);
+	}
 
 	return mistakes;
 }

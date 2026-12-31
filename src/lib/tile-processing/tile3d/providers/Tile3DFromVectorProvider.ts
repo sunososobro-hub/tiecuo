@@ -15,8 +15,8 @@ import RoadGraph from "~/lib/road-graph/RoadGraph";
 import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import Intersection from "~/lib/road-graph/Intersection";
 import {FeatureProvider} from "~/lib/tile-processing/types";
-import Utils from "~/app/Utils";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
+import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import Road from "~/lib/road-graph/Road";
 import {VectorAreaDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
@@ -48,6 +48,8 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
+	/** Walls that meet at less than this look round. Degrees, 30 when left out */
+	smoothNormalsAngle?: number;
 }
 import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
@@ -179,7 +181,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		// Replaced houses are not extruded, but still count as buildings for the town around them
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection({...vectorTile, areas: extruded}, flow);
+		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(
+			{...vectorTile, areas: extruded}, flow, this.params.smoothNormalsAngle
+		);
 
 		if (roadSurface) {
 			handlers.push(roadSurface, new TaiwanTownHandler(vectorTile, x, y, false, mappedLots, roadSurface.shape, () => roadSurface.getKerbLines(), shore));
@@ -450,7 +454,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		});
 	}
 
-	private static createHandlersFromVectorFeatureCollection(collection: VectorFeatureCollection, flow: WaterFlow): Handler[] {
+	private static createHandlersFromVectorFeatureCollection(
+		collection: VectorFeatureCollection, flow: WaterFlow, smoothNormalsAngle: number
+	): Handler[] {
 		const handlers: Handler[] = [];
 
 		for (const feature of collection.nodes) {
@@ -462,7 +468,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		for (const feature of collection.areas) {
-			handlers.push(new VectorAreaHandler(feature));
+			handlers.push(new VectorAreaHandler(feature, smoothNormalsAngle));
 		}
 
 		handlers.push(new PowerlineHandler(collection));
@@ -866,7 +872,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			positionArrays.push(params.positions);
 		}
 
-		const mergedPositions = Utils.mergeTypedArrays(Float64Array, positionArrays);
+		const mergedPositions = mergeTypedArrays(Float64Array, positionArrays);
 		const height = await heightPromise(mergedPositions);
 		const parts = this.splitHeightArray(height, offsets);
 

@@ -1,5 +1,5 @@
-// What the player is told of the garden under water (#1118): how far it is while one waits for it in the water of the reef, and
-// why it does not come. `?garden=1` in the address says all of it all the time, to be read off a phone;
+// What the player is told of the garden under water (#1118): how far it is while one waits for it (gardenCover.ts), and why one
+// is in the water of the reef instead. `?garden=1` in the address says all of it all the time, to be read off a phone;
 // `?garden=retry` also forgets what went wrong there before
 
 /** `failed`: not again on this page */
@@ -15,6 +15,8 @@ export interface GardenStatus {
 	why: string;
 	/** Seconds it took to get ready, 0 before */
 	took: number;
+	/** Seconds from going under to being in, the last time; undefined before */
+	waited?: number;
 }
 
 export const createStatus = (state: GardenState = 'none', why: string = ''): GardenStatus => ({state, share: 0, step: '', why, took: 0});
@@ -59,12 +61,13 @@ const StateNames: Record<GardenState, string> = {none: '沒準備', loading: '�
 
 /** All there is to know, a line each */
 export function describeStatus(status: GardenStatus, facts: Record<string, unknown>): string {
-	const {state, share, step, why, took} = status;
+	const {state, share, step, why, took, waited} = status;
 
 	return [
 		`水下世界：${StateNames[state]}${state === 'loading' ? ` ${Math.floor(share * 100)}% ${step}` : ''}`,
 		why && `原因：${getReason(why)}（${why}）`,
 		took && `準備花了 ${took.toFixed(1)} 秒`,
+		waited !== undefined && `上次下潛等了：${waited.toFixed(1)} 秒`,
 		...Object.entries(facts).filter(([, value]) => value !== undefined && value !== '').map(([name, value]) => `${name}：${value}`)
 	].filter(Boolean).join('\n');
 }

@@ -4,7 +4,8 @@
 // PARTMOOR=<checkout> PARTMOOR_SHA=<commit> measures that release of partmoor instead of the bundled copy (partmoor's workflow "perf").
 // PERFGATE_EXTRA=500 adds so many draws to each frame, PERFGATE_LEAK=2 leaves so many megabytes behind in each lap, to see it turn red.
 // PERFGATE_HITCH=64 writes so many KB more in every frame and builds a program inside one, to see the stutter counts turn red.
-// BUILD=<folder> measures another build. ONLY=memory measures nothing else (not with --update).
+// BUILD=<folder> measures another build. ONLY=views (with the ground and the download), walk or online measures that part alone, ONLY=memory the
+// last two (not with --update).
 // --update writes the base; take the numbers of CI and say in the PR why they went up.
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -14,14 +15,14 @@ import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
-const {compare, findGrowth, findOverCap, Allowed} = createRequire(import.meta.url)('./perfgate-compare.js');
+const {Allowed, compare, findGrowth, findOverCap, Parts, pickParts} = createRequire(import.meta.url)('./perfgate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baseFile = path.join(root, 'tools/perfgate-base.json');
 const views = ['street=24.912878,121.143494,14,0,45', 'air=24.912380,121.144043,24,60,130', 'far=24.912131,121.144318,22,45,1500'];
 const extra = +(process.env.PERFGATE_EXTRA || 0);
-const onlyMemory = process.env.ONLY === 'memory';
+const parts = pickParts(process.env.ONLY);
 
-if (onlyMemory && process.argv.includes('--update')) throw new Error('--update needs all of it');
+if (process.env.ONLY && process.argv.includes('--update')) throw new Error('--update needs all of it');
 
 const preview = (env, asked = []) => execFileSync('node', [path.join(root, 'tools/preview.mjs'), fs.mkdtempSync(path.join(os.tmpdir(), 'perfgate-')), ...asked], {
 	cwd: root, encoding: 'utf8', maxBuffer: 1e8, timeout: 900000,
@@ -31,7 +32,7 @@ const preview = (env, asked = []) => execFileSync('node', [path.join(root, 'tool
 const now = {};
 const expected = process.env.PARTMOOR ? process.env.PARTMOOR_SHA : 'local';
 
-if (!onlyMemory) {
+if (parts.includes('views')) {
 	const out = preview({
 		WAIT: '1000', EVAL: `window.perfExtra=${extra};perfSettle()`, SIZE: '1000x600',
 		// the highest picture quality, so that a slow machine does not draw less
@@ -64,18 +65,18 @@ if (!onlyMemory) {
 	const zipped = list => Math.round(list.reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(f)).length, 0) / 1024);
 	const build = files(process.env.BUILD || path.join(root, 'build'));
 	const isCode = f => /\.(js|css|html|wasm)$/.test(f);
-	const parts = files(path.join(root, 'partmoor')).filter(f => f.endsWith('.js'));
+	const pieces = files(path.join(root, 'partmoor')).filter(f => f.endsWith('.js'));
 	now.download = {
 		codeKB: zipped(build.filter(isCode)),
 		assetsKB: Math.round(build.filter(f => !isCode(f)).reduce((sum, f) => sum + fs.statSync(f).size, 0) / 1024),
 		// the parts the game loads, gzipped: from the release when one is measured
-		partmoorKB: zipped(process.env.PARTMOOR ? parts.map(f => {
+		partmoorKB: zipped(process.env.PARTMOOR ? pieces.map(f => {
 			// loader.js is not built: it lies at the root of partmoor
 			const built = path.join(process.env.PARTMOOR, 'dist', path.basename(f));
 			const root = path.join(process.env.PARTMOOR, path.basename(f));
 			// what is bundled with the game and no part of its own (underwater/base) stays the game's file
 			return [built, root, f].find(file => fs.existsSync(file));
-		}) : parts)
+		}) : pieces)
 	};
 }
 
@@ -93,37 +94,42 @@ const playPhone = (script, env = {}) => {
 	if (memory.partmoor !== expected) throw new Error(`memory: the game ran partmoor ${memory.partmoor}, not ${expected}: the release does not load`);
 	return memory;
 };
-const memory = playPhone('memorygate.play.js');
-if (!memory.walks) throw new Error('memory: the game did not get to the infected on foot');
-const most = kind => Math.max(...[memory.stand, ...memory.laps].map(one => one[kind]));
-now.memory = {texturesMB: most('textures'), geometryMB: most('geometry'), targetsMB: most('targets')};
+let memory, online;
+if (parts.includes('walk')) {
+	memory = playPhone('memorygate.play.js');
+	if (!memory.walks) throw new Error('memory: the game did not get to the infected on foot');
+	const most = kind => Math.max(...[memory.stand, ...memory.laps].map(one => one[kind]));
+	now.memory = {texturesMB: most('textures'), geometryMB: most('geometry'), targetsMB: most('targets')};
+	// Stutters (issue #901): counts, per frame where the number of frames depends on the machine
+	const {standing, walking} = memory;
+	if (!standing?.frames || !walking?.frames) throw new Error('memory: the stutter counts were not taken');
+	now.hitch = {
+		pipelinesInFrame: standing.pipelines + walking.pipelines,
+		standKBPerFrame: Math.round(standing.bytes / standing.frames / 1024),
+		skinSheetsInPlay: memory.skinSheets
+	};
+	// Told only: how much a walking frame writes grows as the machine gets slower, so these differ by more than a tenth from run to run
+	console.log(`walking: ${Math.round(walking.bytes / walking.frames / 1024)} KB a frame, ${Math.round(walking.mostBytes / 1024)} KB in the fullest`);
+}
 // The same with the models and textures of the live site, with people and houses at fixed places (issues #883, #1067): held to the most only, not to the
 // base, as the library changes without this repository
-const online = playPhone('memorygate-online.play.js', {LIBRARY: '1', ...(process.env.MESHMOOR ? {MESHMOOR: process.env.MESHMOOR} : {})});
-// Nothing from the library, or a file of it missing, would measure the bundled copies and pass
-if (!online.came || online.failed.length || !online.visits) throw new Error(`memory: the online models were not measured: ${JSON.stringify(online)}`);
-
-// Stutters (issue #901): counts, per frame where the number of frames depends on the machine
-const {standing, walking} = memory;
-if (!standing?.frames || !walking?.frames) throw new Error('memory: the stutter counts were not taken');
-now.hitch = {
-	pipelinesInFrame: standing.pipelines + walking.pipelines,
-	standKBPerFrame: Math.round(standing.bytes / standing.frames / 1024),
-	skinSheetsInPlay: memory.skinSheets
-};
-// Told only: how much a walking frame writes grows as the machine gets slower, so these differ by more than a tenth from run to run
-console.log(`walking: ${Math.round(walking.bytes / walking.frames / 1024)} KB a frame, ${Math.round(walking.mostBytes / 1024)} KB in the fullest`);
+if (parts.includes('online')) {
+	online = playPhone('memorygate-online.play.js', {LIBRARY: '1', ...(process.env.MESHMOOR ? {MESHMOOR: process.env.MESHMOOR} : {})});
+	// Nothing from the library, or a file of it missing, would measure the bundled copies and pass
+	if (!online.came || online.failed.length || !online.visits) throw new Error(`memory: the online models were not measured: ${JSON.stringify(online)}`);
+}
 
 console.log(JSON.stringify(now, null, '\t'));
 if (process.argv.includes('--update')) {
 	fs.writeFileSync(baseFile, JSON.stringify(now, null, '\t') + '\n');
 } else {
 	const base = JSON.parse(fs.readFileSync(baseFile, 'utf8'));
-	const worse = compare(onlyMemory ? {memory: base.memory, hitch: base.hitch} : base, now);
-	const growth = findGrowth(memory.laps);
-	if (growth) worse.push(growth);
-	const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);
-	worse.push(...[findOverCap('bundled', bundled), findOverCap('online', online.most)].filter(Boolean));
+	const worse = compare(Object.fromEntries(parts.flatMap(part => Parts[part]).map(name => [name, base[name]])), now);
+	if (memory) {
+		const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);
+		worse.push(...[findGrowth(memory.laps), findOverCap('bundled', bundled)].filter(Boolean));
+	}
+	if (online) worse.push(...[findOverCap('online', online.most)].filter(Boolean));
 	if (worse.length) {
 		console.log(`\nToo much (more than ${Allowed * 100}% over tools/perfgate-base.json, growing, or over the most memory):\n  ${worse.join('\n  ')}\nMake it cheaper, or raise the base (node tools/perfgate.mjs --update) and say why in the PR.`);
 		process.exit(1);

@@ -56,6 +56,13 @@
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
+### 東岸浮潛（#1032）
+
+- **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的深水照舊擋人
+- **身體**：partmoor `swim`（眼睛高度、憋氣；沒氣自己浮上來，不扣血）。可調的數字填在 `scenery.snorkel.swim`。低頭超過約 20 度臉入水；按住「下潛」鈕（鍵盤 Space）潛下去
+- **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
+- **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`（partmoor#118）。水色和一層藍幕是暫代，等 partmoor#116；魚群零件 `shoal`（partmoor#117）等模型（meshmoor#455）再接；海龜、珊瑚、魚還沒有
+
 ## 房子
 
 OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（`tools/map/footprints.py`，切圖時每次抓最新版）。

@@ -84,6 +84,13 @@ test('whatever a test reads runs the tests', () => {
 	expect(read.filter(file => !needsOf(file).includes('tests'))).toEqual([]);
 });
 
+test('typecheck covers every test, as jest itself does not look at types', () => {
+	const {include}: {include: string[]} = JSON.parse(fs.readFileSync('tsconfig.json', 'utf8'));
+
+	expect(include).toContain('src');
+	expect(findFiles('tools').filter(file => /\.test\.tsx?$/.test(file) && !include.includes(file))).toEqual([]);
+});
+
 test('the check that main asks for waits for all of it, and passes nothing without a plan', () => {
 	const workflow = fs.readFileSync('.github/workflows/pr-validate.yml', 'utf8');
 	const last = workflow.slice(workflow.indexOf('\n  lint-and-typecheck:'), workflow.indexOf('\n  test-site:'));

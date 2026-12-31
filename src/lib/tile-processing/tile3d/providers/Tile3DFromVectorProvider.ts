@@ -489,6 +489,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}
 		}
 
+		for (const barrier of collection.seaBarriers ?? []) {
+			for (const {nodes} of barrier.type === 'area' ? barrier.rings : [barrier]) {
+				for (const node of nodes) {
+					this.transformVectorNodeToWorldSpace(node, tileSize);
+				}
+			}
+		}
+
 		for (const area of collection.areas) {
 			if (area.descriptor.ombb) {
 				this.transformOMBBToWorldSpace(area, x, y, zoom);

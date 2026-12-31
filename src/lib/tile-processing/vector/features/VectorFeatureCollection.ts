@@ -6,4 +6,9 @@ export default interface VectorFeatureCollection {
 	nodes: VectorNode[];
 	polylines: VectorPolyline[];
 	areas: VectorArea[];
+	/**
+	 * Breakwaters drawn as lines, groynes and sea walls (#1081). Apart from the lines and areas above: nothing that
+	 * draws the ground sees them. Absent where there are none
+	 */
+	seaBarriers?: (VectorPolyline | VectorArea)[];
 }

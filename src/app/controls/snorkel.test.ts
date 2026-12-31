@@ -76,10 +76,10 @@ describe('snorkelling off the reef (#1032)', () => {
 		expect(s.step({x: 1, z: 0}, -1, 0)).toBe(null);
 	});
 
-	it('shows the button only while floating, with the breath left', () => {
+	it('shows the two buttons only while floating (#1122)', () => {
 		const s = snorkel();
-		const shown: (string | null)[] = [];
-		const dock = {show: (_: string, label: string | null): number => shown.push(label)};
+		const shown: [string, string | null][] = [];
+		const dock = {show: (key: string, label: string | null): number => shown.push([key, label])};
 
 		walk(s, -1);
 		s.showButton(dock, true);
@@ -88,7 +88,62 @@ describe('snorkelling off the reef (#1032)', () => {
 		s.showButton(dock, true);
 		s.showButton(dock, false);
 
-		expect(shown).toEqual([null, '按住下潛', null]);
+		expect(shown).toEqual([['Rise', null], ['Dive', null], ['Rise', '上升'], ['Dive', '下潛'], ['Rise', null], ['Dive', null]]);
+	});
+
+	it('stays at the depth it was left at, swims where it looks, and comes ashore (#1122)', () => {
+		const s = snorkel();
+		const keys = new Set<string>();
+		const go = (x: number, seconds: number, pitch: number = 0): number => {
+			let eye: number = null;
+
+			for (let t = 0; t < seconds; t += 0.05) {
+				eye = s.update(x, 0, pitch, 0.05, false, 0, keys);
+			}
+
+			return eye;
+		};
+
+		go(50, 2);
+		keys.add('Space');
+		const deep = go(50, 3);
+		expect(deep).toBeLessThan(-2);
+		keys.clear();
+		expect(go(50, 60)).toBe(deep);
+
+		keys.add('KeyE');
+		expect(go(50, 0.5)).toBeGreaterThan(deep);
+		keys.clear();
+		keys.add('KeyQ');
+		// never into the bottom, 5 meters down there
+		expect(go(50, 20)).toBeCloseTo(-4.4);
+		keys.clear();
+
+		// looking up and going on
+		let x = 50;
+		let eye: number = null;
+
+		for (let i = 0; i < 40; i++) {
+			eye = go(x += 0.05, 0.05, -0.6);
+		}
+
+		expect(eye).toBeGreaterThan(-4);
+		keys.add('KeyE');
+		expect(go(x, 20)).toBeCloseTo(0.6);
+		keys.clear();
+		keys.add('Space');
+		go(x, 3);
+		keys.clear();
+
+		// to the shore under water: lifted by the bottom, then standing
+		while (x > 0.1) {
+			const next = go(x -= 0.1, 0.05);
+
+			expect(next).toBeGreaterThanOrEqual(Math.min(0.6, 0.6 - x / 10) - 1e-6);
+		}
+
+		expect(go(x, 2)).toBeCloseTo(1.6 - x / 10, 1);
+		expect(go(-1, 0.05)).toBe(null);
 	});
 });
 

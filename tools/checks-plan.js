@@ -26,15 +26,17 @@ const needsOf = file => (Paths.find(([path]) => path.test(file)) ?? [null, Every
 
 const Browser = 'npm install --no-save playwright@1.63.0';
 const Lint = {name: 'lint, typecheck', run: 'npm run lint && npm run typecheck'};
-const Smoke = {name: 'build, smoke', run: `npm run build && ${Browser} && PLAYWRIGHT=$PWD/node_modules/playwright node tools/smoke.mjs`};
+// NO_LINT: "lint, typecheck" runs beside it
+const Smoke = {name: 'build, smoke', run: `NO_LINT=1 npm run build && ${Browser} && PLAYWRIGHT=$PWD/node_modules/playwright node tools/smoke.mjs`};
 // Each on a machine of its own (#1104), with the build made once. Side by side on one machine they would slow each other down
 const Gates = {
 	perfgate: ['views', 'walk', 'online'].map(part => ({name: `perfgate ${part}`, run: `ONLY=${part} node tools/perfgate.mjs`})),
 	// The live version and the new one take turns inside each of these
 	'not-worse': ['files', 'game', 'enter'].map(part => ({name: `not-worse ${part}`, live: true, saves: `against-live-${part}`, run: `ONLY=${part} LIVE=live node tools/promotegate.mjs promotegate`}))
 };
-const Shards = 4;
-const shard = run => Array.from({length: Shards}, (_, i) => ({name: `test ${i + 1}/${Shards}`, run: run(`${i + 1}/${Shards}`)}));
+/** Somebody waits for a pull request; on dev the gates take longer than four shards do */
+const Shards = {quick: 6, full: 4};
+const shard = (count, run) => Array.from({length: count}, (_, i) => ({name: `test ${i + 1}/${count}`, run: run(`${i + 1}/${count}`)}));
 
 /**
  * @param files the paths that changed (a renamed file under both names), null when that could not be read
@@ -44,7 +46,7 @@ const shard = run => Array.from({length: Shards}, (_, i) => ({name: `test ${i + 
 function planChecks(files, isQuick) {
 	const needs = new Set(files?.length ? files.flatMap(needsOf) : Everything);
 	const checks = [], gates = isQuick ? [] : Object.keys(Gates).filter(kind => needs.has(kind)).flatMap(kind => Gates[kind]);
-	if (needs.has('tests')) checks.push(Lint, ...shard(part => (isQuick ? `node tools/quick-tests.mjs ${part}` : `npm test -- --shard=${part}`)));
+	if (needs.has('tests')) checks.push(Lint, ...(isQuick ? shard(Shards.quick, part => `node tools/quick-tests.mjs ${part}`) : shard(Shards.full, part => `npm test -- --shard=${part}`)));
 	// perfgate plays the same way in and more
 	if (needs.has('start') && !gates.some(({name}) => name === 'perfgate walk')) checks.push(Smoke);
 	return {checks, gates, builds: gates.some(({live}) => live) ? ['next', 'live'] : gates.length ? ['next'] : []};

@@ -1,11 +1,15 @@
 // The made-up island of the scenery mode (#1031), 7 km east of 小琉球: where it lies and whether it is there at all.
-// Its files are cut by tools/map/island, where project.mjs has the same numbers.
+// Its files are cut by tools/map/island, where project.mjs has the same numbers. Its heights are extra land of mapmoor
+// (app/terrain/islandLand.ts). What is asked for before mapmoor has come is worked out here as it does; island.test.ts compares
 
 const World = 40075016.68;
 /** The peak: its own meters (x to the east, z to the south) and its place on the map */
 const Origin = {x: 60, z: -950, lat: 22.36, lon: 120.44};
 /** Its own meters: the land and 400 m of sea around it. Outside of this everything comes from where it always did */
 const Box = {x0: -1690, x1: 1380, z0: -2380, z1: 652};
+
+/** For `createExtraLand` of mapmoor */
+export const Island = {origin: Origin, box: Box};
 
 const Rad = Math.PI / 180;
 /** Mercator meters in a meter, the same all over the island to 1 in 10,000 */

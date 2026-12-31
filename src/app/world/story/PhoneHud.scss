@@ -266,6 +266,23 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 		}
 	}
 
+	// up and down in the water (#1122)
+	button[data-place='rise'],
+	button[data-place='dive'] {
+		@include spot;
+		@include glass;
+		padding: 0;
+		font-size: 14px;
+
+		kbd {
+			display: none;
+		}
+
+		&:active {
+			background: rgba(38, 110, 179, 0.72);
+		}
+	}
+
 	button[data-place='near'],
 	button[data-place='leave'],
 	button[data-place='search'] {

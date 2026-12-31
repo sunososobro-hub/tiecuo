@@ -1,7 +1,12 @@
+import getMapmoor from "~/lib/mapmoor";
+
 /**
  * The grids the ground is drawn on near the camera, all inside each other. The heights of the terrain have one number
  * every 38 m (a cell); where something was built into the land a cell is cut into finer squares, their diagonals as in
  * `app/three/ringGrid`. Lengths are Mercator meters, x to the north and z to the east as in a tile.
+ *
+ * The rules are mapmoor's. These numbers are asked for before it has come, so they are written here as well: `mapmoor.test.ts`
+ * holds them, and those of `coast` and `Earthworks`, against its `getGroundGrid`
  */
 
 /** Cells along one side of a tile */
@@ -17,9 +22,5 @@ export const BlockCorners = 336;
 
 /** Weights of the four corners of a square (0 0, 1 0, 0 1, 1 1) for a place in it, on the triangle it lies in */
 export function getCornerWeights(squareX: number, squareZ: number, x: number, z: number): [number, number, number, number] {
-	if ((squareX + squareZ & 1) === 0) {
-		return x > z ? [1 - x, x - z, 0, z] : [1 - z, 0, z - x, x];
-	}
-
-	return x + z > 1 ? [0, 1 - z, 1 - x, x + z - 1] : [1 - x - z, x, z, 0];
+	return getMapmoor().getCornerWeights(squareX, squareZ, x, z);
 }

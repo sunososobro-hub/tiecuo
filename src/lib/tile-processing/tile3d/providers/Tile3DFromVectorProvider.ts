@@ -65,7 +65,7 @@ import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
 import FineLand from "~/lib/earthworks/fineLand";
 import type Coast from "~/lib/earthworks/coast";
-import getCoast, {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import getCoast, {BarrierTypes, getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import getQuayWalls from "~/lib/tile-processing/tile3d/quayWalls";
 import getQuayFittings from "~/lib/tile-processing/tile3d/quayFittings";
 import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
@@ -365,7 +365,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		let water = WaterOfTiles.get(key);
 
 		if (!water) {
-			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand']).then(collection => {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...BarrierTypes]).then(collection => {
 				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
 
 				return {

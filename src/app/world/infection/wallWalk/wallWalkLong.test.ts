@@ -2,7 +2,6 @@
 // long one in pieces
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {buildFromPolygon: (): null => null}}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

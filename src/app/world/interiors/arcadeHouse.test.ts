@@ -1,7 +1,4 @@
-import {describe, expect, it, jest} from "@jest/globals";
-
-// Only for hipped roofs, and Jest cannot load it
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {}}));
+import {describe, expect, it} from "@jest/globals";
 import openBuilding, {isOnFloor} from "./openBuilding";
 import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";

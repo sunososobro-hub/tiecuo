@@ -15,7 +15,8 @@ export interface VectorNodeDescriptor {
 }
 
 export interface VectorPolylineDescriptor {
-	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway' | 'seaBarrier';
+	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway' | 'seaBarrier' | 'bridge';
+	bridgeLayer?: number;
 	barrierKind?: SeaBarrierKind;
 	material?: string;
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
@@ -96,7 +97,7 @@ export interface VectorPolyline {type: 'polyline'; osmReference: OSMReference; d
 /** Ring type: 0 inner, 1 outer */
 export interface VectorAreaRing {nodes: VectorNode[]; type: number}
 export interface VectorArea {type: 'area'; osmReference: OSMReference; descriptor: VectorAreaDescriptor; rings: VectorAreaRing[]; isBuildingPartInRelation?: boolean}
-export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]}
+export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[]}
 export interface TileAddress {x: number; y: number; zoom: number}
 export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
 

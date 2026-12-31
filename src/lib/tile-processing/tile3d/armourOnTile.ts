@@ -1,6 +1,6 @@
 import Coast, {QuayTop} from "~/lib/earthworks/coast";
-import stackArmour, {ArmourRules, ArmourShape} from "~/lib/tile-processing/tile3d/breakwaterArmour";
-import {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import stackArmour, {ArmourMound, ArmourRules, ArmourShape} from "~/lib/tile-processing/tile3d/breakwaterArmour";
+import {BarrierOnTile, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // The tetrapods on the breakwaters of this game (#1069): which models, how many, and how big. Where they lie is the
@@ -43,7 +43,16 @@ const IntoGround = 0.45;
  * sea there (a lake, or land the heights have above it): nothing goes there, or all of it would lie in the ground. Meters */
 const OverTop = 0.5;
 
+/** Of breakwaters and groynes the map has as lines, where it has no width for them. Meters */
+export const LineWidth: Record<BarrierOnTile['kind'], number> = {breakwater: 8, groyne: 5};
+
 const toShape = (outline: ShoreOnTile['ports'][number]): ArmourShape => outline.map(({points}) => points);
+
+const toMound = ({kind, width, line, outline}: BarrierOnTile, scale: number): ArmourMound => ({
+	...(outline ? {shape: toShape(outline)} : {line, halfWidth: (width ?? LineWidth[kind]) / 2 * scale}),
+	// a groyne goes out into the sea, which is on both sides of it
+	bothSides: kind === 'groyne'
+});
 
 /** `own` and `around` as for the coast: the eight tiles around moved to where they lie. Tile units. `heights` as for
  * the other instances: x, z pairs in map units, answers in meters */
@@ -54,13 +63,16 @@ export default async function getArmourOnTile(
 ): Promise<Tile3DInstance[]> {
 	const all = [own, ...around];
 	const breakwaters = all.flatMap(shore => shore.breakwaters ?? []).map(toShape);
+	// Cut at the edges of the tiles: each tile has its piece of the line, and they meet
+	const mounds = all.flatMap(shore => shore.barriers ?? []).map(barrier => toMound(barrier, scale));
 
-	if (!(own.breakwaters?.length || around.some(shore => shore.breakwaters?.length))) {
+	if (breakwaters.length + mounds.length === 0) {
 		return [];
 	}
 
 	const stacked = stackArmour({
 		breakwaters,
+		mounds,
 		basins: all.flatMap(shore => shore.basins).map(toShape),
 		isWater: (x, z) => coast.isWater(x, z),
 		isClear: isClear && ((x, z): boolean => isClear([x, z])),

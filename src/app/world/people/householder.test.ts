@@ -1,7 +1,5 @@
 import {describe, expect, it, jest} from "@jest/globals";
 
-// Only for hipped roofs, and Jest cannot load it
-jest.mock("straight-skeleton", () => ({SkeletonBuilder: {}}));
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import MathUtils from "~/lib/math/MathUtils";
 import {buildTown, Town} from "../interiors/madeUpTown";

@@ -9,6 +9,8 @@ const States: Record<string, PhoneButton[]> = {
 	// the ears (#864): where there is no piece to search, they are beside the eye
 	ears: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'ear', 'jump', 'leap'],
 	driving: ['wheel', 'leave', 'brake', 'gas'],
+	// snorkelling (#1122)
+	swimming: ['stick', 'near', 'rise', 'dive'],
 	// one of the dead with somebody in reach of the tongue (#788), at a door with a wall to climb
 	tongue: ['stick', 'near', 'fire', 'tongue', 'push', 'leave', 'eye', 'search', 'jump', 'leap']
 };

@@ -5,9 +5,8 @@ import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Til
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import {HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
-// Not modules jest can read; only roofs and rotated surfaces need them
+// Not a module jest can read; only roofs and rotated surfaces need it
 jest.mock('~/lib/math/OMBB', () => ({}));
-jest.mock('straight-skeleton', () => ({}));
 
 const Size = 611;
 const nodes = (points: number[][]): any => points.map(([x, y]) => ({type: 'node', x, y}));
@@ -52,6 +51,11 @@ function getLot({x, z, rotation}: Tile3DInstance): number[][] {
 }
 
 function isInLot([px, pz]: number[], {x, z, rotation}: Tile3DInstance): boolean {
+	// Asked for every point of every house against every other: nearly all are far off
+	if (Math.abs(px - x) > HouseWidth + HouseDepth || Math.abs(pz - z) > HouseWidth + HouseDepth) {
+		return false;
+	}
+
 	const [fx, fz] = [Math.sin(rotation), Math.cos(rotation)];
 	const [lx, lz] = [(px - x) * fz - (pz - z) * fx, (px - x) * fx + (pz - z) * fz];
 

@@ -6,10 +6,13 @@
 const pageStart = performance.now(), gardenTimes = window.gardenTimes = [];
 // [what was begun, seconds since the page was]: read by whoever measures. The game hears it too, and how much is done
 let doneShare = 0;
-const mark = (what, share = doneShare) => {
+const tellShare = (share) => {
   doneShare = Math.max(doneShare, share);
+  tellGame('step', { what: gardenTimes[gardenTimes.length - 1][0], share: doneShare });
+};
+const mark = (what, share = 0) => {
   gardenTimes.push([what, +((performance.now() - pageStart) / 1000).toFixed(2)]);
-  tellGame('step', { what, share: doneShare });
+  tellShare(share);
 };
 
 // his frame loop stops while nobody looks: the next frame is kept, not asked for

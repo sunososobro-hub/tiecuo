@@ -49,7 +49,7 @@ const Seabed = `  const SL = 32, size = NX * NY * SL * 4;
     Q.submit([e.finish()]);
     await br.mapAsync(GPUMapMode.READ);
     D.set(new Float32Array(br.getMappedRange()), NX * NY * z);
-    br.unmap(); await calm();
+    br.unmap(); tellShare(0.05 + 0.2 * (z + SL) / NZ); await calm();
   }
   br.destroy(); bd.destroy();
 }

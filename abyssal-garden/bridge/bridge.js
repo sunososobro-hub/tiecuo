@@ -60,11 +60,15 @@
     since = 0;
     holdFrames(false);
     swim();
+    // what was hidden is so by his styles too from here on, before they may move again
+    void body.offsetWidth; getComputedStyle($('m')).opacity; getComputedStyle(canvas).filter;
+    setBehind(false);
   };
   window.parkGarden = () => {
     isIn = false;
     holdFrames(true);
     if (document.pointerLockElement) document.exitPointerLock();
+    setBehind(true);
     ui(false); release();
     if (AC) AC.suspend();
   };

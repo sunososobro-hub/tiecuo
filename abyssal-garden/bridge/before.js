@@ -19,6 +19,13 @@ const holdFrames = (is) => {
 const isPhone = matchMedia('(pointer:coarse)').matches;
 if (isPhone) try { if (!/^2/.test(localStorage.abyssal)) localStorage.abyssal = '2'; } catch {}
 
+// Behind the game his title, bar and menu are not there at all: his own fading takes time, and a tab in the background
+// puts it off until the garden is shown. Not when the page is loaded anew while one is in: then his bar is what one sees
+const setBehind = (is) => document.documentElement.toggleAttribute('data-behind', is);
+document.head.insertAdjacentHTML('beforeend', '<style>[data-behind] #m { visibility: hidden !important; opacity: 0 !important; }' +
+  ' [data-behind] #m, [data-behind] #m *, [data-behind] canvas { transition: none !important; }</style>');
+setBehind(!!window.frameElement && window.frameElement.style.opacity !== '1');
+
 let isClosed = false;
 const closing = [];
 /** What to let go of when the garden goes, also in the middle of being made */

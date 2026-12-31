@@ -99,6 +99,13 @@ describe('the page of the garden', () => {
 		expect(grow).not.toMatch(/\/\*(ROCK|NEAR|MESHES)\*\//);
 	});
 
+	it('hides the author\'s title and menu behind the game without waiting for his fading', () => {
+		expect(page).toMatch(/\[data-behind\] #m \{ visibility: hidden !important; opacity: 0 !important; \}/);
+		expect(page.indexOf('setBehind(!!window.frameElement')).toBeLessThan(page.indexOf('const canvas = $('));
+		expect(page.indexOf('setBehind(false)')).toBeGreaterThan(page.indexOf('window.enterGarden'));
+		expect(page.indexOf('setBehind(true)')).toBeGreaterThan(page.indexOf('window.parkGarden'));
+	});
+
 	it('leaves nothing on the thread of the game that takes seconds', () => {
 		const {text} = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js')(main);
 

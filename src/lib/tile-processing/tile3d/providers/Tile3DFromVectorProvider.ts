@@ -264,7 +264,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
 		// Nobody walks, wades or drives into them
-		getMapmoor().stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
+		map.stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
 
 		if (coast) {
 			reachWalls(collection.projected, coast);

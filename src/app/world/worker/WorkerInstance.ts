@@ -43,7 +43,8 @@ class WorkerInstance {
 					data.hasEarthworks,
 					data.isForestDense,
 					data.roadBridges,
-					data.footbridges
+					data.footbridges,
+					data.hasTrain
 				);
 			}
 		});
@@ -56,10 +57,11 @@ class WorkerInstance {
 		hasEarthworks: boolean,
 		isForestDense: boolean,
 		roadBridges: BridgeRules,
-		footbridges: FootbridgeRules
+		footbridges: FootbridgeRules,
+		hasTrain?: boolean
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense),
+			...getGameParams(isForestDense, hasTrain),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

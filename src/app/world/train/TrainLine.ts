@@ -1,0 +1,212 @@
+import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
+import {buildProfile, getStation, getTrainInput, isInside, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
+
+// Where the train of the line is and where one may stand (#1163). No picture here: three/train/line.ts draws what this
+// says. Meters north and east of the line's origin, heights in meters; the game's map units are the caller's business
+
+/** Meters beside a car from which one gets in */
+const Reach = 2.5;
+/** Meters up from the feet a platform is stepped onto */
+const Step = 2.2;
+
+export interface Spot {x: number; z: number; y: number}
+
+export default class TrainLine {
+	public readonly state: ReturnType<typeof createRailState>;
+	private readonly land: (number | null)[];
+	private profile: Profile;
+	private path: RailPath;
+	/** Counts up when the heights changed: what is drawn has to follow */
+	public version: number = 0;
+
+	public constructor(private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings) {
+		this.land = new Array(Math.floor((line.to - line.from) / ProfileStep) + 1).fill(null);
+		this.rebuild();
+		// the middle of the train at the first station
+		this.state = createRailState({distance: line.stations[0].distance + this.length / 2});
+	}
+
+	public get spec(): RailSpec {
+		const {maxSpeed, acceleration, braking, drag, cars, length, spacing, wheelbase, coupling} = this.settings;
+
+		return {maxSpeed, acceleration, braking, drag, cars, length, spacing, wheelbase, coupling, loop: false};
+	}
+
+	/** The whole train, meters */
+	public get length(): number {
+		const {cars, length, coupling} = this.settings;
+
+		return cars * length + (cars - 1) * coupling;
+	}
+
+	/** The point of the line at d, north and east */
+	private along(d: number): {x: number; z: number; theirY: number} {
+		const {path} = this.line;
+		let low = 0;
+		let high = path.length - 1;
+
+		while (high - low > 1) {
+			const middle = (low + high) >> 1;
+
+			if (path[middle][0] > d) high = middle;
+			else low = middle;
+		}
+
+		const [a, b] = [path[low], path[high]];
+		const share = Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0] || 1)));
+
+		return {x: a[1] + (b[1] - a[1]) * share, z: a[2] + (b[2] - a[2]) * share, theirY: a[3] + (b[3] - a[3]) * share};
+	}
+
+	/**
+	 * Looks at the land under the line wherever it is not known yet. `ground` answers null where the map has not come.
+	 * True when the track moved
+	 */
+	public refresh(ground: (x: number, z: number) => number | null): boolean {
+		let changed = false;
+
+		for (let i = 0; i < this.land.length; i++) {
+			if (this.land[i] !== null) {
+				continue;
+			}
+
+			const {x, z} = this.along(this.line.from + i * ProfileStep);
+			const height = ground(x, z);
+
+			if (height !== null) {
+				this.land[i] = height;
+				changed = true;
+			}
+		}
+
+		if (changed) {
+			this.rebuild();
+		}
+
+		return changed;
+	}
+
+	/** Is the land under the line known from `from` to `to` meters along it */
+	public isKnown(from: number, to: number): boolean {
+		const first = Math.max(0, Math.floor((from - this.line.from) / ProfileStep));
+		const last = Math.min(this.land.length - 1, Math.ceil((to - this.line.from) / ProfileStep));
+
+		return this.land.slice(first, last + 1).every(h => h !== null);
+	}
+
+	/** Meters of height the track is raised by at d: add what the shape says of itself */
+	public base(d: number): number {
+		return this.profile.at(d);
+	}
+
+	private rebuild(): void {
+		this.profile = buildProfile(this.line, this.land, this.settings.lift, this.settings.portal);
+		this.path = createRailPath(this.THREE, this.line.path.map(([d, x, z, y]) => ({x, z, y: this.profile.at(d) + y, distance: d})));
+		this.version++;
+	}
+
+	/** One frame of driving */
+	public step(throttle: number, handbrake: boolean, seconds: number): void {
+		stepRail(this.state, getTrainInput(throttle, handbrake, this.state.speed), this.path, this.spec, seconds);
+	}
+
+	public stop(): void {
+		this.state.speed = 0;
+	}
+
+	public moveTo(d: number): void {
+		this.state.distance = fitRail(this.path, d, this.spec);
+		this.state.speed = 0;
+	}
+
+	public placeCar(car: number): ReturnType<typeof placeRail> {
+		return placeRail(this.path, this.state.distance, this.spec, car);
+	}
+
+	/** d at the middle of the train */
+	public get middle(): number {
+		return this.state.distance - this.length / 2;
+	}
+
+	/** The middle of the train and the way it faces */
+	public get pose(): {x: number; y: number; z: number; heading: number} {
+		return this.path.at(this.middle);
+	}
+
+	public get station(): string | null {
+		return getStation(this.line, this.middle)?.name ?? null;
+	}
+
+	public get isInTunnel(): boolean {
+		return this.line.tunnels.some(([a, b]) => this.state.distance > a && this.state.distance - this.length < b);
+	}
+
+	/** Is somebody standing at (x, z) with their feet at `y` beside a car */
+	public isBeside(x: number, z: number, y: number): boolean {
+		const {cars, length, width} = this.settings;
+
+		for (let car = 0; car < cars; car++) {
+			const at = this.placeCar(car);
+			const [dx, dz] = [x - at.x, z - at.z];
+			const forward = dx * Math.sin(at.heading) + dz * Math.cos(at.heading);
+			const left = dx * Math.cos(at.heading) - dz * Math.sin(at.heading);
+			const gap = Math.hypot(Math.max(0, Math.abs(left) - width / 2), Math.max(0, Math.abs(forward) - length / 2));
+
+			if (gap < Reach && Math.abs(y - at.y) < Step + 0.8) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** The top of the platform under (x, z) that somebody with feet at `y` stands on or steps up to, or null */
+	public floor(x: number, z: number, y: number): number | null {
+		let best: number = null;
+
+		for (const platform of this.line.platforms) {
+			if (!isInside(x, z, platform.corners)) {
+				continue;
+			}
+
+			const top = this.base(platform.d) + platform.y;
+
+			if (top - y < Step && (best === null || top > best)) {
+				best = top;
+			}
+		}
+
+		return best;
+	}
+
+	/**
+	 * Where one stands after getting out: beside a car on a platform, or else the first place beside one that `isFree`
+	 * takes. Null: nowhere
+	 */
+	public exitSpot(isFree: (x: number, z: number) => boolean): Spot | null {
+		const {cars, width} = this.settings;
+		let fallback: Spot = null;
+
+		for (let car = 0; car < cars; car++) {
+			const at = this.placeCar(car);
+
+			for (const side of [1, -1]) {
+				for (const away of [0.9, 1.6, 2.6]) {
+					const left = side * (width / 2 + away);
+					const [x, z] = [at.x + Math.cos(at.heading) * left, at.z - Math.sin(at.heading) * left];
+					const top = this.floor(x, z, at.y);
+
+					if (top !== null && top > at.y) {
+						return {x, z, y: top};
+					}
+
+					if (!fallback && isFree(x, z)) {
+						fallback = {x, z, y: at.y};
+					}
+				}
+			}
+		}
+
+		return fallback;
+	}
+}

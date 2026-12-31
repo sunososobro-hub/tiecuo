@@ -17,6 +17,8 @@ export interface VectorNodeDescriptor {
 export interface VectorPolylineDescriptor {
 	type: 'path' | 'fence' | 'wall' | 'powerLine' | 'waterway' | 'seaBarrier' | 'bridge';
 	bridgeLayer?: number;
+	/** OSM `bridge:structure` as the map has it (suspension, cable-stayed, arch, ...), absent when not said */
+	bridgeStructure?: string;
 	barrierKind?: SeaBarrierKind;
 	material?: string;
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';

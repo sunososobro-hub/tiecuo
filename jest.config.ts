@@ -6,7 +6,7 @@ const config: Config.InitialOptions = {
 	setupFiles: ['<rootDir>/tools/jest-mapmoor.ts'],
 	// Types are checked once, by `npm run typecheck`, which covers every test (quickTests.test.ts); not again on each machine that runs tests (#1104)
 	transform: {
-		'^.+\\.(tsx?|js)$': ['ts-jest', {isolatedModules: true}],
+		'^.+\\.(tsx?|m?js)$': ['ts-jest', {isolatedModules: true}],
 	},
 	moduleNameMapper: {
 		'~/(.*)': '<rootDir>/src/$1'

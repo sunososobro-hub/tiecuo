@@ -173,7 +173,9 @@ export default function getFootbridges(
 		const layer = layers.get(getId(bridge));
 		const width = Math.max(rules.minWidth * scale, (descriptor.width || 0) * scale, widths.get(getId(bridge)) ?? 0);
 		const isWood = descriptor.surface === 'wood' || descriptor.pathMaterial === 'wood';
-		const kind = PieceFlags.Foot | (isWood ? PieceFlags.Wood : 0);
+		// what the map does not say stands as before; older tiles say nothing
+		const isHung = bridge.descriptor.bridgeStructure === 'suspension';
+		const kind = PieceFlags.Foot | (isWood ? PieceFlags.Wood : 0) | (isHung ? PieceFlags.Hung : 0);
 		const last = nodes.length - 1;
 		// Where paths on the ground come in, along the line
 		const landings = new Set<number>();

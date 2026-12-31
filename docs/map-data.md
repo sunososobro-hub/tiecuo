@@ -40,23 +40,27 @@
 
 只在第 16 級。`highway`／`railway` 有 `bridge=*`（`no` 除外）的線，路本身照舊在原來的層，這層只是標出哪幾段是橋；舊版遊戲不認得就略過。
 
-- 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
+- 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`bridge:structure`（照 OSM 的值，沒標就沒有；2027-01-01 以後切的圖磚才有，#1160）、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
 - 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/roadBridges.ts`（圖磚 Worker 裡）挑哪些路上橋，`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
-  - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬
+  - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬；圖上畫進車道裡的那種（這裡的路比實際寬）推到車道外緣，兩端回到原位
   - **橋頭**：接得到別條路的一端留 6 公尺貼地的路，引道蓋住它，路口才不會變成死路。兩座橋在地上的路口相接，兩邊都落地
   - 蓋房子、挪電線桿、路邊擺設仍照「有橋」的路網算，橋下不會長出房子；橋面底下又是水的長椅、雕像拿掉
   - **高度**：兩端貼地，中間沿兩端連線的高度（分岔處照各臂長度加權）再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`。圖磚邊界切開、隔壁還沒載到的端點不算橋頭；隔壁載到了卻沒有接續就落地
   - **橋面**跟地上的路同一個 shader（`MapMaterials.createDeck`），車道、邊線、黃線、磨損都一樣；人行道高 15 公分。欄杆是矮水泥加看得穿的鐵欄，會插進別條橋面的那段不蓋。引道離地不到 2 公尺的一段是實心的。橋墩避開底下的車道和橋面
   - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
   - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
-  - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、橋塔和纜繩（#1160 第 2 段）、倒地飛出去的身體、雙人對戰的對手
+  - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、車走的吊橋沒有塔和纜繩、倒地飛出去的身體、雙人對戰的對手
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
   - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（`waterMap.ts` 不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
   - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
-  - 還分不出吊橋（圖磚沒有 `bridge:structure`），沒有橋塔和纜繩：#1160 第 2 段
+  - **吊橋**：`bridge:structure=suspension` 的步道橋有兩座橋塔、主纜、吊索和拉到岸上的斜纜；沒有這一欄的舊圖磚照舊畫。`simple-suspension`（沒有塔的繩橋）、`cable-stayed` 不算。圖 `docs/shots/1160-suspension.jpg`
+    - 挑哪些在 `footbridges.ts`（`PieceFlags.Hung`），`tile3d/suspension.ts` 把一座橋的各段接回一條線；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
+    - 塔和鋼纜是 meshmoor 的 `suspension_tower`、`steel_cable`，纜繩怎麼垂、斜纜落在哪是 partmoor 的 `cables`。塔照橋寬和高度拉：塔腳和塔頂不變形，只拉中間
+    - 數值在 `config.json` 的 `bridges.foot.hung`：`inset` 塔離橋頭多遠（佔全長）、`sag` 主纜垂多深（佔兩塔距離，至少 `leastSag` 公尺）、`low` 最低點離橋面、`fall` 斜纜一公尺降多少、`every` 吊索間隔、`main`／`hanger` 粗細（半徑）
+    - 吊橋不立橋墩。塔柱擋人，橋面走得過去
 - 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 
 ## 日本富士山一帶（#668）

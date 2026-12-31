@@ -59,7 +59,7 @@ export interface BridgeSegment {
 }
 
 export interface Point {x: number; y: number}
-export interface Line {nodes: Point[]; osmReference?: {type: number; id: number}; descriptor: {pathType?: string; width?: number; bridgeLayer?: number}}
+export interface Line {nodes: Point[]; osmReference?: {type: number; id: number}; descriptor: {pathType?: string; width?: number; bridgeLayer?: number; bridgeStructure?: string}}
 
 const CutStart = 1;
 const CutEnd = 2;
@@ -73,7 +73,9 @@ export enum PieceFlags {
 	LandStart = 64,
 	LandEnd = 128,
 	/** Of a road bridge: it goes as high as the road beside it */
-	Beside = 256
+	Beside = 256,
+	/** Of a footbridge: it hangs from cables, see `suspension.ts` */
+	Hung = 512
 }
 /** Numbers of a piece before its points */
 const Head = 9;
@@ -402,6 +404,33 @@ function getBeside(
 	});
 	bends.forEach(({links}, i) => links.push(...[i - 1, i + 1].filter(to => bends[to]).map(to => ({to, length: 0, edge: 0}))));
 
+	// The map draws a path into the lanes of a road that is wider here than it is there: out to its edge, the more the higher it
+	// is, for on the ground the path goes on where it was. Between two roads that are too near there is no room
+	let road: ReturnType<DeckIndex['getNearest']> = null;
+	let outward = bends.map(({x, z}): number[] => {
+		road = roads.getNearest(x, z, half + BesideReach * scale, road?.top) ?? road;
+
+		if (!road || road.gap >= half) {
+			return [0, 0];
+		}
+
+		const by = (half - road.gap) * Math.min(1, Math.max(0, road.top - (getGround(x, z) ?? road.top)) / scale);
+		const [dx, dz] = [road.outX * by, road.outZ * by];
+
+		return by > 0 && roads.getHeights(x + dx, z + dz, null, 0.1 * scale).some(top => Math.abs(top - road.top) < scale) ? [0, 0] : [dx, dz];
+	});
+
+	// no corners where the road next to it changes
+	for (let round = 0; round < 4; round++) {
+		// the ends stay: there it meets the ground, or the same path in the next tile
+		outward = outward.map((own, i) => own.map((v, k) => outward[i - 1] && outward[i + 1] ? (outward[i - 1][k] + v * 2 + outward[i + 1][k]) / 4 : v));
+	}
+
+	bends.forEach((bend, i) => {
+		bend.x += outward[i][0];
+		bend.z += outward[i][1];
+	});
+
 	const grounds = bends.map(({x, z}) => getGround(x, z));
 	const hasRoads = bends.some(({x, z}) => roads.getNearest(x, z, half + BesideReach * scale) !== null);
 
@@ -412,11 +441,11 @@ function getBeside(
 
 	let last: number = null;
 	const tops = bends.map(({x, z}, i) => {
-		const road = roads.getNearest(x, z, half + BesideReach * scale, last);
+		const top = roads.getNearest(x, z, half + BesideReach * scale, last)?.top ?? null;
 
-		last = road ?? last;
+		last = top ?? last;
 
-		return road === null ? grounds[i] : Math.max(grounds[i], road + KerbHeight * scale);
+		return top === null ? grounds[i] : Math.max(grounds[i], top + KerbHeight * scale);
 	});
 
 	// From a ramp to the high road beside it the path climbs, it does not jump
@@ -660,25 +689,34 @@ export class DeckIndex {
 		return height;
 	}
 
-	/** Height of the roadway nearest to this place, none further from its edge than `reach`. `last`: of two decks the one that is as high as this */
-	public getNearest(x: number, z: number, reach: number, last: number | null = null): number | null {
-		let [best, height] = [Infinity, null as number];
+	/**
+	 * The roadway nearest to this place, none further from its edge than `reach`: its height, how far away its edge is (less than 0 on it),
+	 * and the way from its middle to here. `last`: of two decks the one that is as high as this
+	 */
+	public getNearest(
+		x: number, z: number, reach: number, last: number | null = null
+	): {top: number; gap: number; outX: number; outZ: number} | null {
+		let [best, nearest]: [number, ReturnType<DeckIndex['getNearest']>] = [Infinity, null];
 
 		for (let i = Math.floor((x - reach) / Cell); i <= Math.floor((x + reach) / Cell); i++) {
 			for (let j = Math.floor((z - reach) / Cell); j <= Math.floor((z + reach) / Cell); j++) {
 				for (const s of this.cells.get(getCell(i, j)) ?? []) {
 					const {t, away} = locate(s, x, z);
 					const top = s.ay + (s.by - s.ay) * t;
-					const score = Math.max(0, away - s.half) + (last === null ? 0 : Math.abs(top - last));
+					// of two it lies on, the one whose middle is nearer
+					const score = Math.max(0, away - s.half) + away / 100 + (last === null ? 0 : Math.abs(top - last));
 
 					if (away - s.half < reach && score < best) {
-						[best, height] = [score, top];
+						const [outX, outZ] = [x - s.ax - (s.bx - s.ax) * t, z - s.az - (s.bz - s.az) * t].map(v => v / (away || 1));
+
+						best = score;
+						nearest = {top, gap: away - s.half, outX, outZ};
 					}
 				}
 			}
 		}
 
-		return height;
+		return nearest;
 	}
 
 	/** Heights of the decks above and below this place */

@@ -20,15 +20,28 @@
 
 ## npm 套件（`dependencies` 含間接）
 
-授權讀自各套件的 package.json。沒有只限 GPL 的套件。
+授權讀自各套件的 package.json；裡面包了別人編好的程式的另外查。有一個含 GPL：`straight-skeleton`，見下。
 
 | 授權 | 套件 |
 |---|---|
-| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、straight-skeleton、polybooljs 等 |
+| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs 等 |
 | ISC | d3 系列、earcut、polylabel 等 |
 | BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
 | Boost 1.0 | clipper-lib（算路面形狀，#197） |
+| 外層 MIT，內含 **GPL-3.0-or-later** | straight-skeleton（算屋頂骨架）；要換掉（#1115） |
+
+### straight-skeleton（#1115，2026-12-31 查）
+
+外層的 TypeScript 是 MIT，但套件裡的 wasm 是 CGAL 編成的，CGAL 這部分是 **GPL-3.0-or-later**（或另買商業授權）。
+
+- 套件自己說包的是 CGAL 的 straight skeleton：<https://cdn.jsdelivr.net/npm/straight-skeleton@3.0.0/README.md>。
+- 遊戲鎖的 2.0.1 和最新的 3.0.0，wasm 完全相同（SHA-256 `e7d26b89…7467`）。裡面的型別名稱有 `CGAL::Straight_skeleton_2`、`Straight_skeleton_builder_2`、`Trisegment_2`（GPL），以及 `Epick`、`Interval_nt`、`Simple_cartesian`（LGPL），還有 Boost 1.81（Boost 授權）。
+- 檔頭寫 `SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Commercial`（看的是 CGAL 5.6 的 `Straight_skeleton_2.h`、`Straight_skeleton_builder_2.h`、`create_straight_skeleton_2.h`）。
+- CGAL 的說明：用到 GPL 那部分的軟體，散布時自己的原始碼也要照 GPL 給：<https://www.cgal.org/license.html>、<https://doc.cgal.org/6.1/Manual/license.html>。
+- **不清楚**：套件用的是 CGAL 哪一版，wasm 裡沒有寫。CGAL 從 4.0 起都是 GPL／LGPL，所以不影響結論。
+
+定案（12-31）：遊戲維持 MIT，換成授權寬鬆的套件。
 
 另外打進網站的開發套件：three（MIT，`/street/`）、pmtiles（BSD-3-Clause）。
 

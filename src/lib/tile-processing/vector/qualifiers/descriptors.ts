@@ -22,6 +22,13 @@ export interface VectorPolylineDescriptor {
 	barrierKind?: SeaBarrierKind;
 	material?: string;
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
+	/** OSM highway value of a footway */
+	pathClass?: string;
+	waterwayType?: string;
+	/** `width` of a waterway is the map's, not the usual one of its type */
+	hasMappedWidth?: boolean;
+	/** What it is by its neighbours: `judgedLines.ts` */
+	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string};
 	wallType?: 'stone' | 'concrete' | 'hedge';
 	/** OSM highway value of a roadway */
 	roadClass?: string;

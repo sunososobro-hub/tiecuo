@@ -144,9 +144,10 @@ test('the shards hold every test once, and the slow ones lie apart', () => {
 		expect(deal([...files].reverse(), count)).toEqual(shards);
 	}
 
-	for (const shard of deal(files, 4)) {
-		expect(shard.filter(file => /interiors\/(walkIn|upstairs)(S\w+)?\.|wallWalk\/(wallWalk|indoors)(Long|City)?\./.test(file)).length).toBeLessThan(4);
-	}
+	const secondsOf = (file: string): number => Slow[Object.keys(Slow).find(name => file.endsWith(`/${name}.test.ts`))] ?? 0;
+	const seconds = deal(files, 4).map(shard => shard.reduce((sum, file) => sum + secondsOf(file), 0));
+
+	expect(Math.max(...seconds)).toBeLessThan(Math.min(...seconds) * 1.3);
 
 	expect(Object.keys(Slow).filter(name => !files.some(file => file.endsWith(`/${name}.test.ts`)))).toEqual([]);
 });

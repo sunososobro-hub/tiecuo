@@ -23,6 +23,9 @@
 - `buildingValues.ts` 的廟脊、騎樓柱子、騎樓天花板三個顏色，`openBuilding.ts` 靠它們認三角形：可以改，但不能跟別的部位同色。
 - 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
 
+## 看鄰居判定（mapmoor#43）
+小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。

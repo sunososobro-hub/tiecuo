@@ -1,5 +1,6 @@
 import getArmourOnTile from "~/lib/tile-processing/tile3d/armourOnTile";
-import {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import {getShoreOnTile, moveShore, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
+import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 
 // A breakwater of 10 m out into the sea at z > 0 from a basin, on one tile, one unit to a meter (#1069)
 type Point = [number, number];
@@ -46,5 +47,45 @@ describe("armourOnTile", () => {
 		expect(high).toEqual(all.filter(({z}) => z <= 200));
 		// the drawn ground at the foot of the wall is as high as the quay: they all stay
 		expect(await place(undefined, () => 2.4)).toEqual(all);
+	});
+
+	it("should heap the breakwaters and groynes the map has as lines, not the sea walls", async () => {
+		const node = (x: number, y: number): {x: number; y: number} => ({x, y});
+		const barrier = (barrierKind: string, nodes: {x: number; y: number}[], width?: number): unknown =>
+			({type: 'polyline', nodes, descriptor: {type: 'seaBarrier', barrierKind, ...(width ? {width} : {})}});
+		const collection = <Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'>><unknown>{areas: [], seaBarriers: [
+			barrier('breakwater', [node(100, 400), node(500, 400)], 10),
+			barrier('groyne', [node(100, 0), node(100, 150)]),
+			barrier('seawall', [node(0, 100), node(600, 100)])
+		]};
+		const lines = getShoreOnTile(collection);
+		const open = {...coast, isWater: (x: number, z: number): boolean => z > 50};
+		const pieces = await getArmourOnTile(lines, [], open, undefined, undefined, 0, 0, 600, 1);
+
+		expect(lines.barriers.map(({kind, width}) => [kind, width])).toEqual([['breakwater', 10], ['groyne', undefined]]);
+		expect(moveShore(lines, 10, 20).barriers[0].line).toEqual([[110, 420], [510, 420]]);
+		expect(getShoreOnTile({areas: []})).not.toHaveProperty('barriers');
+		// on the breakwater and on both sides of it, all around open sea; and along the groyne
+		expect(pieces.filter(({z}) => Math.abs(z - 400) <= 5).length).toBeGreaterThan(50);
+		expect(pieces.filter(({x, z}) => z < 150 && Math.abs(x - 100) <= 2.5).length).toBeGreaterThan(10);
+		// not along the sea wall, away from the groyne
+		expect(pieces.filter(({x, z}) => z < 120 && Math.abs(x - 100) > 15)).toEqual([]);
+	});
+});
+
+describe("getArmourFootprint", () => {
+	it("should reach as far as the models do, at their size", async () => {
+		const {getArmourFootprint} = await import("~/lib/tile-processing/tile3d/armourOnTile");
+		const pieces = await place();
+		const tetrapod = pieces.find(({instanceType}) => instanceType === 'tetrapod');
+		const rock = pieces.find(({instanceType}) => instanceType === 'seaRock');
+
+		expect(getArmourFootprint(tetrapod)).toEqual({x: tetrapod.x, z: tetrapod.z, radius: 0.71 * tetrapod.scale});
+		expect(getArmourFootprint(rock).radius).toBeCloseTo(3.24 * rock.scale);
+		// a tetrapod of 2 to 3 meters takes about 1 to 1.5 m around it
+		pieces.filter(({instanceType}) => instanceType === 'tetrapod').forEach(piece => {
+			expect(getArmourFootprint(piece).radius).toBeGreaterThan(1);
+			expect(getArmourFootprint(piece).radius).toBeLessThan(1.5);
+		});
 	});
 });

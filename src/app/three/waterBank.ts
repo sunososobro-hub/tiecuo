@@ -21,11 +21,17 @@ export interface WaterBank {
 	roughness: any;
 	/** Under 0.5 the ground below shows */
 	cover: any;
+	/** The concrete bed of a ditch, seen through its water. In sRGB */
+	bed: any;
+	/** 0 to 1: how much of the bed shows. Only in a ditch */
+	bare: any;
 }
 
 export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBank {
 	const place = getGroundPlace(at);
 	const isTown = step(0.5, town);
+	// `DitchFlag` of DitchHandler.ts. A ditch has narrow walls and hardly any water (mapmoor#43)
+	const isDitch = step(1.5, town).toVar();
 	const wobble = groundNoise(at.div(6.1).add(5)).sub(0.5).mul(1.4).add(groundNoise(at.div(1.7).add(21)).sub(0.5).mul(0.35));
 	const line = shore.add(wobble.mul(isTown.oneMinus())).toVar();
 	const dry = line.negate().toVar();
@@ -36,10 +42,13 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 	const concrete = groundTexture(land, Concrete, place, 3).rgb.toVar();
 	const stain = smoothstep(0.1, 0.8, dry.add(fine.sub(0.5).mul(0.5))).oneMinus();
 	const top = smoothstep(1.15, 1.25, dry);
-	const wall = mix(
+	const wall = mix(mix(
 		concrete.mul(mix(vec3(0.72), vec3(0.34, 0.37, 0.28), stain)).mul(smoothstep(0.95, 1.12, dry).mul(0.45).oneMinus()),
 		concrete.mul(1.08), top
-	);
+	), concrete.mul(mix(0.8, 1.04, fine)), isDitch);
+	// The wall throws its shadow on the bed, moss grows below the water line, and the water runs down the middle
+	const trickle = smoothstep(0.22, 0.36, line.add(fine.sub(0.5).mul(0.2)).add(big.sub(0.5).mul(0.12)));
+	const bed = concrete.mul(mix(vec3(0.5, 0.5, 0.46), vec3(0.3, 0.34, 0.25), fine)).mul(smoothstep(-0.02, 0.2, line).mul(0.65).add(0.35));
 
 	// River mud is greyer than field soil
 	const field = groundTexture(land, Soil, place, 2.7).rgb.toVar();
@@ -58,6 +67,8 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 		line,
 		color: mix(natural, wall, isTown),
 		roughness: mix(mix(float(0.92), 0.55, wet), mix(mix(float(0.8), 0.35, stain), 0.85, top), isTown),
-		cover: mix(tufts, step(dry, WallWidth), isTown)
+		cover: mix(tufts, step(dry, WallWidth), isTown),
+		bed,
+		bare: isDitch.mul(trickle.mul(0.45).oneMinus())
 	};
 }

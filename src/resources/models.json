@@ -1,6 +1,20 @@
 {
 	"ref": "3b66aa6465a7c3f1f315491427f1aed0d99dab0b",
 	"models": {
+		"greenTurtle": {
+			"path": "styles/taiwan/realistic/nature/green_turtle.glb",
+			"local": "/models/green_turtle.glb",
+			"min": [
+				-0.6840969920158386,
+				-0.1956707239151001,
+				-0.6599323153495789
+			],
+			"max": [
+				0.6877086758613586,
+				0.19580799341201782,
+				0.6600610017776489
+			]
+		},
 		"templeCenser": {
 			"path": "styles/taiwan/realistic/temple/incense_burner_mid.glb",
 			"local": "/models/incense_burner_mid.glb",

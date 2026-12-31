@@ -9,7 +9,8 @@
 			"reef": [[160, 22], [200, -10], [248, -79], [271, -149], [300, -280], [400, -400], [600, -520], [860, -640], [980, -930], [960, -1250], [800, -1570], [500, -1820]],
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
 			"swim": {"float": 0.6, "hold": true, "dive": 30},
-			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": ""}
+			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": "", "turtle": "greenTurtle"},
+			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
 		}
 	},
 	"bridges": {"on": false, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30},
@@ -39,6 +40,7 @@
 		"templeLionMale": "styles/taiwan/realistic/temple/stone_lion_male_mid.glb",
 		"templeLionFemale": "styles/taiwan/realistic/temple/stone_lion_female_mid.glb",
 		"templeLantern": "styles/taiwan/realistic/temple/stone_lantern_mid.glb",
+		"greenTurtle": "styles/taiwan/realistic/nature/green_turtle.glb",
 		"statueSmall": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
 		"statueBig": "styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb",
 		"trackedCrane": "styles/taiwan/lowpoly/machines/crawler_crane.glb",

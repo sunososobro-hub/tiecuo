@@ -1,5 +1,41 @@
 # 屍戰鬼島 tiecuo
 
+殭屍遊戲，世界是一張 3D 台灣地圖。**[▶ 開來玩](https://tiecuo.pages.dev)**
+
+<img src="docs/shots/readme/demo.gif" width="100%" alt="當殭屍：沿著海邊走過一排機車">
+
+<sub>遊戲實際畫面，軟體渲染截圖，不是真機。房子和道路資料 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者。</sub>
+
+```mermaid
+flowchart LR
+  A[OpenStreetMap 等地圖資料<br>＋地形高度] --> B[切成圖磚]
+  B --> C[瀏覽器生成<br>房子・道路・地形]
+  C --> D[three.js 畫面<br>WebGPU / WebGL2]
+  M[meshmoor<br>模型・貼圖・音效] --> D
+  P[partmoor<br>共用零件] --> D
+  D --> E[玩法：當殭屍・打殭屍]
+```
+
+| 當殭屍 | 打殭屍（開發中） | 進廟拜拜 |
+|:---:|:---:|:---:|
+| <img src="docs/shots/readme/zombie.jpg" alt="當殭屍"> | <img src="docs/shots/readme/shoot.jpg" alt="打殭屍"> | <img src="docs/shots/readme/temple.jpg" alt="進廟拜拜"> |
+| **浮潛** | **街道** | **城鎮** |
+| <img src="docs/shots/readme/reef.jpg" alt="浮潛"> | <img src="docs/shots/readme/street.jpg" alt="街道"> | <img src="docs/shots/readme/town.jpg" alt="城鎮"> |
+
+<sub>小圖是開發過程中拍的遊戲畫面，版本可能和現在的不同。</sub>
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![WebGPU / WebGL2](https://img.shields.io/badge/render-WebGPU%20%2F%20WebGL2-555) ![Web](https://img.shields.io/badge/platform-%E9%9B%BB%E8%85%A6%EF%BC%8F%E6%89%8B%E6%A9%9F%E7%80%8F%E8%A6%BD%E5%99%A8-2ea44f) ![介面：繁體中文](https://img.shields.io/badge/%E4%BB%8B%E9%9D%A2-%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-blue)
+
+## 授權與署名
+
+- 程式是 MIT（[`LICENSE`](LICENSE)）；名稱、劇情、角色、音樂、主視覺保留權利（[`LICENSE-RESERVED.md`](LICENSE-RESERVED.md)）。
+- Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
+- 地圖資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。
+- 第三方程式的署名、地形資料來源等見下面「開發說明」。
+
+<details>
+<summary><b>開發說明（玩法細節、怎麼跑、怎麼換素材）</b></summary>
+
 這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tiecuo.pages.dev
 
 Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
@@ -38,7 +74,10 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 
----
+</details>
+
+<details>
+<summary><b>Streets GL 原版 README</b></summary>
 
 ![cityscape banner](https://user-images.githubusercontent.com/48140945/235281559-9a78fdbb-7b22-4c2d-8d74-dddaf5eaece6.png)
 
@@ -124,3 +163,5 @@ Known to work with Node.js 14.19.1.
 ## ⭐ Sponsors
 
 - **[ONEGEO](https://onegeo.co/)**
+
+</details>

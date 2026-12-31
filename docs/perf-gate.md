@@ -18,7 +18,7 @@ PR 上量固定場景，任一項比 `tools/perfgate-base.json` 高超過一成�
 |---|---|
 | `pipelinesInFrame` | 站著和走路時，當場編（不是在旁邊編）的繪圖程式數；基準 0，多一個就紅 |
 | `standKBPerFrame` | 站著不動，遊戲每畫一格寫給顯示卡多少（緩衝＋貼圖） |
-| `skinSheetsInPlay` | 當殭屍進場後（站著到走完）才在某人身上貼皮片幾次（`Partmoor.wearOn`，每次幾十毫秒；驚嚇的臉要在進場時做好，#970）；基準 0 |
+| `skinSheetsInPlay` | 當殭屍進場後（站著到走完）才在某人身上貼皮片幾次（`Partmoor.wearOn`，每次幾十毫秒；驚嚇的臉要在進場時做好，#970）；基準 0。只數進場後：進場中的單次停頓它看不到，做臉移出主執行緒（`faceMaker.ts`）由 `scaredFace.test.ts` 顧，worker 本身沒有自動檢查（#1052） |
 
 走路每格的量和最大單格只印在紀錄裡、不擋：機器越慢每格要做的越多，CI 同一份程式就差到六成。
 

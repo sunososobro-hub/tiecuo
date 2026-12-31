@@ -17,6 +17,7 @@ import {Thrown} from "../controls/FreeControlsNavigator";
 import {getCrashDamage} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
+import createFaceMaker from "../world/people/faceMaker";
 import {HideBodyDistance, StandPitch} from "../controls/thirdPerson";
 import {isCareful} from "../world/story/trialArea";
 import ModelLibrary from "~/app/world/ModelLibrary";
@@ -804,7 +805,10 @@ export default class PeopleSystem extends System {
 
 		// only the game of the first of the dead frightens anybody
 		if (Menu.mode === 'infect') {
-			await this.cast.prepareFaces(pace);
+			const faces = createFaceMaker();
+
+			await this.cast.prepareFaces(pace, faces.fit);
+			faces.close();
 		}
 
 		return bodies.models.length;

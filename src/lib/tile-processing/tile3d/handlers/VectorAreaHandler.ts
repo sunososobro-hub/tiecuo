@@ -37,6 +37,7 @@ import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
 
 import getShopFront, {getWallSigns, hasShopFront, hasTallShopFront, Point, WallSign} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
 import getArcade, {Arcade, ArcadeRoad, PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
+import arcadeShutter from "~/lib/tile-processing/tile3d/taiwan/arcadeShutter";
 
 const TileSize = 611.4962158203125;
 // Metres
@@ -49,6 +50,8 @@ const ShutterTextureSize = 2.4;
 
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
+const PillarBaseHeight = 0.38;
+const ArcadeSoffitColor = 0xAAA397;
 
 /** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
 const FringeWidths: Record<number, number> = Object.fromEntries([
@@ -834,33 +837,50 @@ export default class VectorAreaHandler implements Handler {
 	}
 
 	/** The pillars under the upper floors, and the ceiling of the ground floor room */
-	private addArcade(builder: Tile3DExtrudedGeometryBuilder, {room, pillars, ceiling}: Arcade): void {
+	private addArcade(builder: Tile3DExtrudedGeometryBuilder, {room, canopy, pillars, pillarGround, ceiling}: Arcade): void {
 		// Into the ground: the walls can start on the highest ground under the house, above the ground at a pillar
 		const bottom = this.terrainMinHeight - FoundationDepth;
 
-		for (const corners of pillars) {
+		pillars.forEach((corners, index) => {
+			const baseTop = Math.min(ceiling, Math.max(bottom, pillarGround[index] + PillarBaseHeight));
+
 			corners.forEach((p, i) => {
 				const q = corners[(i + 1) % corners.length];
 				const units = Math.hypot(q[0] - p[0], q[1] - p[1]);
 				const width = units / this.mercatorScale / 4;
 
-				builder.addPanel({
-					position: [
-						q[0], bottom, q[1], p[0], bottom, p[1], p[0], ceiling, p[1],
-						q[0], bottom, q[1], p[0], ceiling, p[1], q[0], ceiling, q[1]
-					],
-					normal: [(q[1] - p[1]) / units, 0, -(q[0] - p[0]) / units],
-					uv: [width, 0, 0, 0, 0, 1, width, 0, 0, 1, width, 1],
-					color: PillarColor,
-					textureId: ExtrudedTextures.FacadePlasterWall
-				});
-			});
-		}
+				const face = (low: number, high: number, textureId: number): void => {
+					if (high <= low) {
+						return;
+					}
 
-		const triangles = earcut(room.flat());
+					const v0 = (low - pillarGround[index]) / 3.2;
+					const v1 = (high - pillarGround[index]) / 3.2;
+					builder.addPanel({
+						position: [
+							q[0], low, q[1], p[0], low, p[1], p[0], high, p[1],
+							q[0], low, q[1], p[0], high, p[1], q[0], high, q[1]
+						],
+						normal: [(q[1] - p[1]) / units, 0, -(q[0] - p[0]) / units],
+						uv: [width, v0, 0, v0, 0, v1, width, v0, 0, v1, width, v1],
+						color: PillarColor,
+						textureId
+					});
+				};
+				face(bottom, baseTop, ExtrudedTextures.FacadeStoneWall);
+				face(baseTop, ceiling, ExtrudedTextures.FacadePlasterWall);
+			});
+		});
+
+		this.addArcadeCeiling(builder, room, ceiling, RoomCeilingColor);
+		this.addArcadeCeiling(builder, canopy, ceiling, ArcadeSoffitColor);
+	}
+
+	private addArcadeCeiling(builder: Tile3DExtrudedGeometryBuilder, outline: Point[], ceiling: number, color: number): void {
+		const triangles = earcut(outline.flat());
 
 		for (let i = 0; i < triangles.length; i += 3) {
-			let [a, b, c] = triangles.slice(i, i + 3).map(k => room[k]);
+			let [a, b, c] = triangles.slice(i, i + 3).map(k => outline[k]);
 
 			// It faces down
 			if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0) {
@@ -871,7 +891,7 @@ export default class VectorAreaHandler implements Handler {
 				position: [a, b, c].flatMap(([x, z]) => [x, ceiling - CeilingDrop, z]),
 				normal: [0, -1, 0],
 				uv: [a, b, c].flatMap(([x, z]) => [x / this.mercatorScale / 10, z / this.mercatorScale / 10]),
-				color: RoomCeilingColor,
+				color,
 				textureId: ExtrudedTextures.RoofConcrete
 			});
 		}
@@ -896,7 +916,8 @@ export default class VectorAreaHandler implements Handler {
 				scale: this.mercatorScale,
 				floor,
 				storey: (wallTop - floor) / Math.max(1, this.descriptor.buildingLevels),
-				wallTop,
+				wallTop: arcade?.ceiling ?? wallTop,
+				frontEdge: arcade?.frontEdge,
 				id: this.osmReference.id || 0
 			});
 
@@ -904,6 +925,15 @@ export default class VectorAreaHandler implements Handler {
 				signs.push(...getWallSigns({
 					panels, roads: this.arcadeRoads, scale: this.mercatorScale, wallTop, id: this.osmReference.id || 0
 				}));
+			}
+
+			if (arcade) {
+				for (const shutter of panels) {
+					for (const piece of arcadeShutter(shutter, this.mercatorScale)) {
+						builder.addPanel(piece);
+					}
+				}
+				return;
 			}
 
 			for (const {a, b, bottomA, bottomB, top, normal, color} of panels) {

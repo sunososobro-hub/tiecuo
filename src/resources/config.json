@@ -342,7 +342,7 @@
 		},
 		"arcade": {
 			"light": {
-				"exposure": 1.04,
+				"exposure": 0.98,
 				"haze": 1.22,
 				"film": {"saturation": 0.78, "curve": 0.32, "shadows": [0.93, 0.97, 1.04], "highlights": [1, 1.01, 1.02]}
 			},

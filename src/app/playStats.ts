@@ -6,6 +6,13 @@ export const Steps = ['load', 'home', 'press', 'in', 'bite', 'end', 'broken', 'a
 export type Step = typeof Steps[number];
 
 /**
+ * What getting in waits for (#874), each told once as ms since the page was opened: the engine's code, the pictures,
+ * the people's models, the engine ready with its first shaders, then standing in the street and the houses around built
+ */
+export const Parts = ['engine', 'textures', 'models', 'shaders', 'stand', 'street'] as const;
+export type Part = typeof Parts[number];
+
+/**
  * The buttons that are counted (#909): how many visits pressed each. functions/api/ev.js accepts these names and no
  * others. A button says which it is with `data-stat`; what is wired by hand (a key, a finger held down) calls `pressed`.
  * Only the name goes out. docs/stats.md says what each one is
@@ -66,6 +73,7 @@ let homeAt = 0;
 let homeHeld: 'portrait' | 'landscape' = null;
 let isStayTold = false;
 const told: Set<string> = new Set();
+const partsTold: Set<Part> = new Set();
 
 export function attach(to: Counter): void {
 	counter = to;
@@ -181,6 +189,16 @@ export function step(name: Step): void {
  */
 export function measure(name: Step, ms: number): void {
 	counter?.event('step', name, Math.round(ms));
+}
+
+/** A part of the wait is over: not a step, so that it is never the place a visit was left at; goes with whatever is sent next */
+export function part(name: Part): void {
+	if (!counter || partsTold.has(name)) {
+		return;
+	}
+
+	partsTold.add(name);
+	counter.event('part', name, Math.round(performance.now()));
 }
 
 /** The picture is gone; only the first reason counts, the next is a consequence of it */

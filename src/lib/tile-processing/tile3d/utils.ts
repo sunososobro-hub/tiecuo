@@ -1,21 +1,5 @@
 import type {WallBuffers} from "~/lib/earthworks/coast";
-import MathUtils from "~/lib/math/MathUtils";
-import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import {VectorNodeDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
-
-export function applyMercatorFactorToExtrudedFeatures(extruded: Tile3DExtrudedGeometry[], x: number, y: number, zoom: number): void {
-	const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
-
-	for (const geometry of extruded) {
-		geometry.boundingBox.min.y *= scale;
-		geometry.boundingBox.max.y *= scale;
-
-		for (let i = 1; i < geometry.positionBuffer.length; i += 3) {
-			geometry.positionBuffer[i] *= scale;
-		}
-	}
-}
 
 /**
  * U range of the road texture for these lanes. The whole number in front carries the lanes and the seed
@@ -107,35 +91,6 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 	}
 
 	return transferables;
-}
-
-export function getTreeTextureIdFromType(type: VectorNodeDescriptor['treeType']): number[] {
-	const lookup: Record<VectorNodeDescriptor['treeType'], number[]> = {
-		beech: [0],
-		fir: [1],
-		linden: [2],
-		oak: [2],
-		genericBroadleaved: [0, 0, 2, 2, 3],
-		genericNeedleleaved: [1]
-	};
-
-	return lookup[type] ?? lookup.genericBroadleaved;
-}
-
-/** What grows in a mapped forest: the same, without the banyan (3), a temple tree with a red cloth around its trunk */
-export function getForestTextureIdFromType(type: VectorNodeDescriptor['treeType']): number[] {
-	return getTreeTextureIdFromType(type).filter(id => id !== 3);
-}
-
-export function getTreeHeightRangeFromTextureId(textureId: number): [number, number] {
-	const lookup: Record<number, [number, number]> = {
-		0: [9, 14],
-		1: [15, 22],
-		2: [8, 12],
-		3: [9, 14]
-	};
-
-	return lookup[textureId];
 }
 
 export function getTreeTextureScaling(textureId: number): number {

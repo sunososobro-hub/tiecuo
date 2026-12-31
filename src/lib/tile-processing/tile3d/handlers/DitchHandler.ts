@@ -2,11 +2,9 @@ import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handl
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DProjectedGeometry, {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DProjectedGeometryBuilder from "~/lib/tile-processing/tile3d/builders/Tile3DProjectedGeometryBuilder";
-import {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/Tile3DRing";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import WaterFlow from "~/lib/tile-processing/tile3d/flow";
-import Vec2 from "~/lib/math/Vec2";
 
 /** The top of the concrete wall on either side. Meters */
 export const DitchWall = 0.3;
@@ -50,11 +48,8 @@ export default class DitchHandler implements Handler {
 
 	public getFeatures(): Tile3DFeature[] {
 		return this.ditches.map(({nodes, descriptor}) => {
-			const builder = new Tile3DProjectedGeometryBuilder();
+			const builder = new Tile3DProjectedGeometryBuilder(nodes.map(({x, y}) => [x, y]), ZIndexMap.Waterway);
 			const half = descriptor.width / 2 * this.mercatorScale;
-
-			builder.setZIndex(ZIndexMap.Waterway);
-			builder.addRing(Tile3DRingType.Outer, nodes.map(({x, y}) => new Vec2(x, y)));
 
 			// Two halves, for corners along the middle too
 			for (const side of <const>['left', 'right']) {

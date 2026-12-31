@@ -178,7 +178,7 @@ export class HouseBuilder {
 	}
 }
 
-/** Builds the townhouses that TaiwanTownHandler puts on the map */
+/** Builds the townhouses that mapmoor's `createHouses` puts on the map */
 export default class HouseModels {
 	private static getBoundingBox(house: HouseRecipe): AABB3D {
 		return new AABB3D(

@@ -1,14 +1,13 @@
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/providers/CombinedVectorFeatureProvider";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
-import VectorAreaHandler from "~/lib/tile-processing/tile3d/handlers/VectorAreaHandler";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
-import {applyMercatorFactorToExtrudedFeatures} from "~/lib/tile-processing/tile3d/utils";
 import Tile3DHuggingGeometry from "~/lib/tile-processing/tile3d/features/Tile3DHuggingGeometry";
-import VectorArea, {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
+import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
+import {OMBBResult} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {FeatureProvider} from "~/lib/tile-processing/types";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
@@ -22,22 +21,19 @@ import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import getMapmoor from "~/lib/mapmoor";
-import type {MapObjects, RoadSurface} from "../../../../../mapmoor/roads";
+import type {HouseLot} from "../../../../../mapmoor/buildings";
+import type {RoadSurface} from "../../../../../mapmoor/roads";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
-import {OMBBResult} from "~/lib/tile-processing/tile3d/builders/Tile3DMultipolygon";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import layQuays from "~/lib/tile-processing/tile3d/quays";
 import layShoreGravel from "~/lib/tile-processing/tile3d/shoreGravel";
 import ShoreGravelHandler from "~/lib/tile-processing/tile3d/handlers/ShoreGravelHandler";
-import separateBuildings from "~/lib/tile-processing/tile3d/taiwan/separate";
-import splitRowHouses from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
-import TaiwanTownHandler from "~/lib/tile-processing/tile3d/taiwan/TaiwanTownHandler";
-import createStreetRows from "~/lib/tile-processing/tile3d/taiwan/streetRows";
-import {isSanheyuan} from "~/lib/tile-processing/tile3d/taiwan/sanheyuan";
-import replaceMappedHouses, {MappedLot} from "~/lib/tile-processing/tile3d/taiwan/mappedHouses";
-import {getHouseTest} from "~/lib/tile-processing/tile3d/taiwan/orchard";
+import {AlwaysBusy, BuildingNumbers, Colors, HouseSize, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
+import {HouseRecipes} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import {buildSkeleton} from "~/lib/tile-processing/tile3d/builders/straightSkeleton";
 
 export interface Tile3DProviderParams {
 	overpassEndpoint: string;
@@ -55,8 +51,6 @@ export interface Tile3DProviderParams {
 	/** What the game wants to know of a tile, and where it builds itself */
 	hooks?: TileHooks;
 }
-import {isTownKind, Point} from "~/lib/tile-processing/tile3d/taiwan/shopFront";
-import {CompoundReach, getCompoundOutlines, isInCompound} from "~/lib/tile-processing/tile3d/taiwan/rowHouses";
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
@@ -77,6 +71,8 @@ import getRoadStrips from "~/lib/earthworks/roadStrips";
 import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 
+type Point = [number, number];
+
 const TileSize = 611.4962158203125;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
@@ -87,9 +83,6 @@ const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = n
 const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-/** A road further from a house than this has no say in which wall is its front. Meters */
-const FrontRoadReach = 60;
-const ArcadeRoadClasses = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: CombinedVectorFeatureProvider;
@@ -150,26 +143,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		vectorTile.polylines = ground;
 
 		let extruded = vectorTile.areas;
-		let mappedLots: MappedLot[] = [];
+		let mappedLots: HouseLot[] = [];
 		let roadSurface: RoadSurface = null;
 
 		if (isTaiwan) {
-			// Before anything reads the outlines: no two houses share ground
-			vectorTile.areas = separateBuildings(vectorTile.areas, scale);
-			const street = createStreetRows(vectorTile.areas, vectorTile.polylines, x, y, scale);
-			vectorTile.areas = street.areas;
-			vectorTile.polylines = street.polylines;
-			vectorTile.areas = splitRowHouses(vectorTile.areas, vectorTile.polylines, scale, area => {
-				// A courtyard house (sanheyuan.ts) stays in one piece
-				const nodes = area.rings[0].nodes.slice(1);
+			// Before anything reads the outlines. What is in the areas and not drawn still counts as a building for the town around it
+			const {areas, polylines, drawnAreas, lots} = map.planTown({map: vectorTile, x, y, scale, houseSize: HouseSize, alwaysBusy: AlwaysBusy});
 
-				return area.rings.length === 1 &&
-					isSanheyuan(nodes.map(n => [n.x / scale, n.y / scale]));
-			});
-			({areas: extruded, lots: mappedLots} = replaceMappedHouses(vectorTile.areas, vectorTile.polylines, x, y, scale));
-			mappedLots = mappedLots.concat(street.lots);
-			// Not extruded, but poles and scooters keep clear of them
-			vectorTile.areas = vectorTile.areas.concat(street.lotAreas);
+			Object.assign(vectorTile, {areas, polylines});
+			extruded = <VectorArea[]>drawnAreas;
+			mappedLots = lots;
 			roadSurface = map.createRoadSurface({map: vectorTile, scale, materialNumbers: MaterialNumbers});
 			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
 			// Before the wires are strung, so that they follow the poles
@@ -182,7 +165,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
 		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
-
 
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {
@@ -202,37 +184,48 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}
 
-		// Replaced houses are not extruded, but still count as buildings for the town around them
-		const objects = map.createMapObjects({
-			map: vectorTile, scale, ground: {materialNumbers: MaterialNumbers, choices: getGroundChoices()}, hasRoadSurface: roadSurface !== null
-		});
-		const handlers = Tile3DFromVectorProvider.createHandlersFromVectorFeatureCollection(
-			{...vectorTile, areas: extruded}, objects, scale, flow, this.params
-		);
+		map.setSkeletonBuilder(buildSkeleton);
+
+		const groundSettings = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
+		const drawn = {...vectorTile, areas: extruded};
+		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
+		const handlers: Handler[] = [
+			new PartHandler(objects.points),
+			new PartHandler(objects.lines),
+			new PartHandler(map.createAreas({
+				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
+				buildings: {
+					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
+					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding
+				}
+			})),
+			new PartHandler(map.createPowerlines({map: drawn, scale})),
+			// How much of a town a bank is goes by the buildings that are drawn
+			new ShoreHandler({...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow),
+			new DitchHandler(drawn.polylines.filter(isDitch), flow)
+		];
 
 		if (roadSurface) {
 			handlers.push(
 				new PartHandler(roadSurface),
-				new TaiwanTownHandler({map: vectorTile, x, y, scale, lots: mappedLots, roadSurface, shore}),
+				new PartHandler(map.createHouses({
+					map: vectorTile, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
+				})),
+				new PartHandler(map.createStreet({
+					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
+				})),
 				new PartHandler(map.createBanks({map: vectorTile, scale}))
 			);
 		}
 
 		if (coast) {
 			// Shingle where the map says nothing between a road and the sea (#780)
-			handlers.push(new ShoreGravelHandler(layShoreGravel(
-				vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast, MathUtils.getMercatorScaleFactorForTile(x, y, zoom))));
+			handlers.push(new ShoreGravelHandler(layShoreGravel(vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast, scale)));
 		}
 
+		handlers.push(new PartHandler(map.createJunctions({junctions: objects.junctions, ground: groundSettings})));
 		Tile3DFromVectorProvider.updateFeaturesMercatorScale(handlers, x, y, zoom);
-		Tile3DFromVectorProvider.applyTaiwanStyle(handlers, x, y, zoom);
-		Tile3DFromVectorProvider.addShopFronts(handlers, vectorTile, x, y, zoom);
-		Tile3DFromVectorProvider.clearOrchards(handlers, vectorTile, x, y, zoom);
-		if (isTaiwan) {
-			Tile3DFromVectorProvider.planConstructionSites(handlers, vectorTile, x, y, zoom);
-		}
 		await Tile3DFromVectorProvider.updateFeaturesHeight(handlers, heightPromise);
-		handlers.push(...objects.junctions.map(junction => Tile3DFromVectorProvider.createJunction(junction)));
 
 		const collection = useEarthworks(earthworks, () => Tile3DFromVectorProvider.getCollectionFromHandlers(x, y, zoom, handlers));
 
@@ -247,7 +240,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
 		}
 
-		applyMercatorFactorToExtrudedFeatures(collection.extruded, x, y, zoom);
 		collection.forestRoom = isForestDense ?
 			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
 
@@ -454,23 +446,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}));
 	}
 
-	private static createHandlersFromVectorFeatureCollection(
-		collection: VectorFeatureCollection, {points, lines}: MapObjects, scale: number, flow: WaterFlow,
-		{smoothNormalsAngle, hooks}: Tile3DProviderParams
-	): Handler[] {
-		const handlers: Handler[] = [new PartHandler(points), new PartHandler(lines)];
-
-		for (const feature of collection.areas) {
-			handlers.push(new VectorAreaHandler(feature, smoothNormalsAngle, hooks?.flagBuilding));
-		}
-
-		handlers.push(new PartHandler(getMapmoor().createPowerlines({map: collection, scale})));
-		handlers.push(new ShoreHandler({...collection, polylines: collection.polylines.filter(line => !isDitch(line))}, flow));
-		handlers.push(new DitchHandler(collection.polylines.filter(isDitch), flow));
-
-		return handlers;
-	}
-
 	private static transformVectorFeaturesToWorldSpace(
 		collection: VectorFeatureCollection,
 		x: number,
@@ -574,22 +549,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		node.y = x;
 	}
 
-	/** The surface where the roads of a place outside Taiwan meet */
-	private static createJunction({material, points}: MapObjects['junctions'][number]): Handler {
-		return new VectorAreaHandler({
-			type: 'area',
-			descriptor: {
-				type: 'roadwayIntersection',
-				intersectionMaterial: material
-			},
-			rings: [{
-				nodes: points.map(([x, y]) => ({type: 'node', osmReference: null, descriptor: null, x, y, rotation: 0})),
-				type: VectorAreaRingType.Outer
-			}],
-			osmReference: null
-		});
-	}
-
 	private static getCollectionFromHandlers(
 		x: number,
 		y: number,
@@ -649,123 +608,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const feature of features) {
 			feature.setMercatorScale(scale);
-		}
-	}
-
-	private static applyTaiwanStyle(handlers: Handler[], x: number, y: number, zoom: number): void {
-		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
-
-		if (!getMapmoor().isInTaiwan(lat, lon)) {
-			return;
-		}
-
-		for (const handler of handlers) {
-			if (handler instanceof VectorAreaHandler) {
-				// The south-west corner of the tile, where its local coordinates start
-				handler.applyTaiwanStyle(MathUtils.tile2meters(x, y + 1, zoom));
-			}
-		}
-	}
-
-	private static clearOrchards(
-		handlers: Handler[],
-		collection: VectorFeatureCollection,
-		x: number,
-		y: number,
-		zoom: number
-	): void {
-		const outlines = collection.areas
-			.filter(a => a.descriptor.type === 'building' || a.descriptor.type === 'buildingPart')
-			.flatMap(a => a.rings.filter(r => r.type === VectorAreaRingType.Outer))
-			.map(r => r.nodes.map(n => new Vec2(n.x, n.y)));
-		const isHouse = getHouseTest(outlines, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
-
-		for (const handler of handlers) {
-			if (handler instanceof VectorAreaHandler) {
-				handler.keepClearOfHouses(isHouse);
-			}
-		}
-	}
-
-	/** Shutter fronts, arcades and shop signs for the houses drawn on the map */
-	private static addShopFronts(
-		handlers: Handler[],
-		collection: VectorFeatureCollection,
-		x: number,
-		y: number,
-		zoom: number
-	): void {
-		const tileSize = 40075016.68 / (1 << zoom);
-		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
-		const roadLines = collection.polylines
-			.filter(p => p.descriptor.type === 'path' && p.descriptor.pathType === 'roadway');
-		const roads = roadLines.map(p => p.nodes.map(node => <Point>[node.x, node.y]));
-		const compounds = getCompoundOutlines(collection.areas, scale);
-		// Arcades are for streets of a town, not for lanes into a yard
-		const arcadeRoads = roadLines.filter(p => ArcadeRoadClasses.includes(p.descriptor.roadClass)).map(p => ({
-			points: p.nodes.map(node => <Point>[node.x, node.y]),
-			halfWidth: (p.descriptor.width || 2) / 2
-		}));
-
-		const getBox = (points: Point[]): number[] => [0, 1].flatMap(k => {
-			const values = points.map(p => p[k]);
-
-			return [Math.min(...values), Math.max(...values)];
-		});
-		const roadBoxes = new Map(roads.map(points => [points, getBox(points)]));
-		const arcadeBoxes = new Map(arcadeRoads.map(road => [road, getBox(road.points)]));
-
-		collection.areas.forEach(area => {
-			const nodes = area.rings[0]?.nodes;
-
-			if (area.descriptor.type !== 'building' || !nodes?.length) {
-				return;
-			}
-
-			if (!isTownKind(area.descriptor.buildingKind) && isInCompound([nodes[0].x, nodes[0].y], compounds, roadLines, CompoundReach * scale)) {
-				return;
-			}
-
-			const handler = handlers.find(h => h instanceof VectorAreaHandler && h.isFor(area));
-
-			const [minX, maxX, minZ, maxZ] = getBox(nodes.map(node => [node.x, node.y]));
-			const reach = FrontRoadReach * scale;
-			const isNear = ([x0, x1, z0, z1]: number[]): boolean => (
-				x1 > minX - reach && x0 < maxX + reach && z1 > minZ - reach && z0 < maxZ + reach
-			);
-
-			(handler as VectorAreaHandler | undefined)?.addShopFront(
-				roads.filter(road => isNear(roadBoxes.get(road))),
-				arcadeRoads.filter(road => isNear(arcadeBoxes.get(road)))
-			);
-		});
-	}
-
-	/** Half-built high-rises, clear of the houses and roads around them */
-	private static planConstructionSites(
-		handlers: Handler[],
-		collection: VectorFeatureCollection,
-		x: number,
-		y: number,
-		zoom: number
-	): void {
-		const buildings = collection.areas
-			.filter(({descriptor}) => descriptor.type === 'building' || descriptor.type === 'buildingPart' ||
-				descriptor.type === 'buildingConstruction')
-			.flatMap(area => area.rings.map(ring => ring.nodes.map(node => <Point>[node.x, node.y])));
-		const roads = collection.polylines
-			.filter(p => p.descriptor.type === 'path')
-			.map(p => ({
-				points: p.nodes.map(node => <Point>[node.x, node.y]),
-				halfWidth: (p.descriptor.width || 4) / 2
-			}));
-
-		// The buildings being built first: they are mapped where they stand. Each site stays off those before it
-		const sites = handlers.filter((h): h is VectorAreaHandler => h instanceof VectorAreaHandler)
-			.sort((a, b) => Number(b.isBuildingConstruction()) - Number(a.isBuildingConstruction()));
-
-		for (const handler of sites) {
-			buildings.push(...handler.planConstruction(buildings, roads));
 		}
 	}
 

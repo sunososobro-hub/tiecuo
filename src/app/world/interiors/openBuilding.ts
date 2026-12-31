@@ -1,7 +1,6 @@
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {TempleRidgeColor} from "~/lib/tile-processing/tile3d/taiwan/temple";
-import {PillarColor, RoomCeilingColor} from "~/lib/tile-processing/tile3d/taiwan/arcade";
+import {Colors} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {finish} from "~/lib/steps";
 import type {Furniture} from "./furnish";
 import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
@@ -35,9 +34,9 @@ const CornersAtOnce = 6144;
 /** And so many where each may be cut by the doorway */
 const VerticesAtOnce = 192;
 const rgb = (color: number): number[] => [color >> 16, (color >> 8) & 0xff, color & 0xff];
-const TempleRidge = rgb(TempleRidgeColor);
-const Pillar = rgb(PillarColor);
-const RoomCeiling = rgb(RoomCeilingColor);
+const TempleRidge = rgb(Colors.templeRidge);
+const Pillar = rgb(Colors.arcadePillar);
+const RoomCeiling = rgb(Colors.arcadeCeiling);
 const hasColor = (v: {color: number[]}, color: number[]): boolean => v.color.every((c, i) => c === color[i]);
 
 export interface Vertex {

@@ -72,3 +72,41 @@ window.groundCost = async () => {
 	}
 	return `GROUND ${JSON.stringify({...JSON.parse(last), stable: same >= 4, webgpu: !!backend.isWebGPUBackend})}`;
 };
+
+// How much of the picture each kind of thing really paints, 1 = every pixel once: what passes depth and marks, counted by the graphics card (#948).
+// Triangles and draws do not tell what a pixel costs. Works with software drawing too, unlike milliseconds: SwiftShader also paints what is hidden.
+// Needs the frames to be drawn (no NODRAW). ?seenonce=0 against nothing shows what is saved on the land. EVAL='paintedShare()'
+window.paintedShare = async () => {
+	const {renderer} = window.frameTiming, {backend} = renderer, {device, draw} = backend, {beginRenderPass} = GPUCommandEncoder.prototype;
+	const most = 4000, occlusionQuerySet = device.createQuerySet({type: 'occlusion', count: most}), names = [];
+	let pass = null, last = null;
+	GPUCommandEncoder.prototype.beginRenderPass = function (what) {
+		// a shadow map has no color
+		const isPicture = what.depthStencilAttachment && [...what.colorAttachments].length > 0;
+		const made = beginRenderPass.call(this, isPicture ? {...what, occlusionQuerySet} : what);
+		if (isPicture) pass = made;
+		return made;
+	};
+	backend.draw = function (one, info) {
+		if (one.camera?.isOrthographicCamera || !pass || names.length >= most) return draw.call(this, one, info);
+		const {object, material} = one;
+		pass.beginOcclusionQuery(names.length);
+		names.push((object.name || object.parent?.name || material.name || material.type).replace(/\d+/g, '#'));
+		draw.call(this, one, info);
+		pass.endOcclusionQuery();
+		last = one.context;
+	};
+	while (!names.length) await new Promise(requestAnimationFrame);
+	backend.draw = draw;
+	GPUCommandEncoder.prototype.beginRenderPass = beginRenderPass;
+	const size = names.length * 8, {QUERY_RESOLVE, COPY_SRC, COPY_DST, MAP_READ} = GPUBufferUsage;
+	const [found, read] = [QUERY_RESOLVE | COPY_SRC, COPY_DST | MAP_READ].map(usage => device.createBuffer({size, usage}));
+	const encoder = device.createCommandEncoder();
+	encoder.resolveQuerySet(occlusionQuerySet, 0, names.length, found, 0);
+	encoder.copyBufferToBuffer(found, 0, read, 0, size);
+	device.queue.submit([encoder.finish()]);
+	await read.mapAsync(GPUMapMode.READ);
+	const all = last.width * last.height * (last.sampleCount || 1), sums = new Map();
+	new BigUint64Array(read.getMappedRange()).forEach((n, i) => sums.set(names[i], (sums.get(names[i]) ?? 0) + Number(n) / all));
+	return [...sums].sort((a, b) => b[1] - a[1]).map(([name, share]) => `${share.toFixed(3)}  ${name}`).join('\n');
+};

@@ -317,6 +317,16 @@ export default class MapMaterials {
 		this.wire = this.createWire();
 	}
 
+	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
+	public get landPosition(): any {
+		return Fn(() => {
+			const corner = positionGeometry.toVar();
+			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+
+			return vec3(xz.x, shape.x, xz.y);
+		})();
+	}
+
 	private createTerrain(): any {
 		const {view, pictures: {land, grass}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();

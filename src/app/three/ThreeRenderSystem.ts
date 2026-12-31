@@ -55,6 +55,7 @@ import {setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
+import {canMark, leaveMark, paintLandLast} from "~/app/three/seenOnce";
 import timing, {countEvent, measure} from "~/app/three/timing";
 import GpuClock from "~/app/three/gpuClock";
 import {FringeFlag, getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
@@ -615,6 +616,14 @@ export default class ThreeRenderSystem extends System {
 		mesh.renderOrder = 1;
 		this.scene.add(mesh);
 		this.landMesh = mesh;
+
+		if (canMark(this.renderer)) {
+			const {surface, road, water, paint, landPosition} = this.materials;
+
+			this.renderer.stencil = true;
+			[surface, road, water, paint].forEach(leaveMark);
+			this.scene.add(paintLandLast(mesh, landPosition));
+		}
 	}
 
 	/** Of the ground only what is in front of the camera (#843) */

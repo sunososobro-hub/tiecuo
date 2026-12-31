@@ -27,6 +27,9 @@ export function useEarthworks<T>(earthworks: Earthworks, build: () => T): T {
 	}
 }
 
+/** That of the tile being built, for what mapmoor cuts itself */
+export const getEarthworks = (): Earthworks => current;
+
 export function isCellChanged(cellX: number, cellZ: number): boolean {
 	return current !== null && current.hasCell(cellX, cellZ);
 }

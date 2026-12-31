@@ -448,6 +448,9 @@ export default class WalkCollision {
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
 	public readonly floors: ((x: number, z: number) => number | null)[] = [];
 
+	/** Decks of the bridges (#686, three/bridges.ts): every height there is at a place */
+	public readonly decks: ((x: number, z: number) => number[])[] = [];
+
 	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
 	public constructor(
 		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false
@@ -1022,6 +1025,10 @@ export default class WalkCollision {
 					heights.push(floorHeight);
 				}
 			}
+		}
+
+		for (const deck of this.decks) {
+			heights.push(...deck(x, z).filter(h => Math.abs(h - feet) < FloorReach));
 		}
 
 		for (const floor of this.floors) {

@@ -24,4 +24,6 @@ export default interface Tile3DFeatureCollection {
 	forestRoom?: Uint8Array;
 	/** Where water is seen, see `waterMap.ts`. Null without any */
 	water?: Uint8Array;
+	/** The roadway bridges, see `bridges.ts` */
+	bridges?: Float32Array;
 }

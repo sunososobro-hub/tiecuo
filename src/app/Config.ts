@@ -170,7 +170,7 @@ const Config = {
 	OwnMapEndpoint: 'https://map.jovenven.com',
 	OwnHeightFile: 't/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles',
 	// Japan around Mount Fuji (tools/map/japan.json, #668): the name the map-japan workflow prints after "stored:"
-	FujiMapFile: 't/9c16f6abc50c6920de7dc56fc3b01938f4726bd7.pmtiles',
+	FujiMapFile: 't/18d9c93c7c6f9191b74b79a66eef5e0f049560f8.pmtiles',
 	// The island of the scenery mode (tools/map/island, #1031): the names the map-island workflow prints after "stored:"
 	IslandMapFile: 't/06923b5ea9b6321223bdbb6cb079d796765822a2.pmtiles',
 	IslandHeightFile: 't/1683df9c7f6cafa9ee22ff723ca4229f893d5d8e.pmtiles',

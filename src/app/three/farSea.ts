@@ -1,6 +1,7 @@
 import {float, smoothstep, step} from 'three/tsl';
 import {isIslandShown} from "~/lib/scenery/island";
-import {getOpenSea} from "~/app/three/waterSurface";
+import {getOpenSea, Water} from "~/app/three/waterSurface";
+import type {SkyUniforms} from "~/app/three/parts";
 
 // The sea beyond the tiles that are loaded (#1031): water is drawn by those, and farther away there is only the ground,
 // which lies at 0 under the sea. The other games never see that far for the mist; in the clear air of the island it was
@@ -13,15 +14,15 @@ const Full = 260;
 const Highest = 0.5;
 
 /** Null without the island: the shader of the other games stays as it was, letter for letter */
-export function getFarSea(picture: any, at: any, height: any, distance: any, time: any, strength: any): {
-	amount: any; color: any; roughness: any; normal: any;
-} | null {
+export function getFarSea(
+	picture: any, at: any, height: any, distance: any, time: any, strength: any, getSky: () => SkyUniforms
+): Water & {amount: any} | null {
 	if (!isIslandShown()) {
 		return null;
 	}
 
 	return {
 		amount: smoothstep(From, Full, distance).mul(step(height, float(Highest))).toVar(),
-		...getOpenSea(picture, at, time, strength)
+		...getOpenSea(picture, at, time, strength, getSky())
 	};
 }

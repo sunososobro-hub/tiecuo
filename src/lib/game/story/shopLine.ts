@@ -48,8 +48,8 @@ const IdleSeconds = 4;
 const TurnSpeed = 3.5;
 /** 估：每隔幾秒有一個人買好出來 */
 const ServeEvery = 9;
-/** 估：同時在走的提袋的人最多幾個 */
-const MostLeaving = 2;
+/** 估：同時在走的提袋的人最多幾個，看總共有幾個人 */
+const getMostLeaving = (people: number): number => people >= 6 ? 2 : people > 1 ? 1 : 0;
 /** Nearer than this one is there, metres */
 const There = 0.08;
 /** Nobody appears or goes away nearer than this in plain sight, metres */
@@ -76,9 +76,9 @@ export default class ShopLine {
 
 	private getLength({people, isSelling, isQuarrel}: LineWish): number {
 		// room for those who come out and for the one who pushes in
-		const others = (isSelling ? Math.min(MostLeaving, people - 1) : 0) + (isQuarrel && this.plan.aside ? 1 : 0);
+		const others = (isSelling ? getMostLeaving(people) : 0) + (isQuarrel && this.plan.aside ? 1 : 0);
 
-		return Math.max(0, Math.min(this.plan.spots.length, people - Math.max(0, others)));
+		return Math.max(0, Math.min(this.plan.spots.length, people - others));
 	}
 
 	private create({x, z}: Spot, role: LinePerson['role'], hasBags: boolean = false): LinePerson {
@@ -137,13 +137,13 @@ export default class ShopLine {
 
 		this.wait -= seconds;
 
-		if (wish.isSelling && wish.people > 1 && way.length > 0 && this.wait <= 0 && leaving < MostLeaving) {
+		if (wish.isSelling && way.length > 0 && this.wait <= 0 && leaving < getMostLeaving(wish.people)) {
 			this.wait = ServeEvery;
 			this.people.push(this.create(door, 'leaves', true));
 			const [first, ...others] = this.waiting;
 
 			// in goes the first, but the line does not shrink before one's eyes: nobody may be able to join it unseen
-			if (others.length >= Math.ceil(length / 2) && !first.walking) {
+			if (first && others.length >= Math.ceil(length / 2) && !first.walking) {
 				first.role = 'enters';
 			}
 		}

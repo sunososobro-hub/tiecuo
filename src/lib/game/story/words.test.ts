@@ -1,6 +1,6 @@
 import {advanceStory, createStory, Story} from "./progress";
 import {getSurvival} from "./survival";
-import {findWordMistakes, getFeed, getLine, getMood, getNotices, getWords, Mood, moodOf, Moods, Words} from "./words";
+import {fillIn, findWordMistakes, getFeed, getLine, getLineTalk, getMood, getNotices, getWords, Mood, moodOf, Moods, Words} from "./words";
 
 const scenario = getSurvival();
 const words = getWords();
@@ -37,18 +37,24 @@ test('the words have no mistake, and one put in is found', () => {
 	expect(broken(copy => copy.posts[2].comments[0].text = '')).toHaveLength(1);
 	expect(broken(copy => copy.posts[1].id = copy.posts[0].id)).toHaveLength(1);
 	expect(broken(copy => copy.talk.panics = [])).toHaveLength(1);
+	expect(broken(copy => delete copy.shop.levels.few)).toHaveLength(1);
+	expect(broken(copy => copy.shop.line.hoarding = ['一句'])).toHaveLength(1);
+	expect(broken(copy => copy.shop.quarrels[0][0].who = '')).toHaveLength(1);
+	expect(broken(copy => copy.fuel.gone = '')).toHaveLength(1);
 });
 
-test('each of the seven events of W2 has something to read, and the phone tells of it when it begins', () => {
-	const events = scenario.events.filter(({by}) => by === 'W2').map(({id}) => id);
+test.each(['W2', 'W3'])('each of the seven events of %s has something to read, and the phone tells of it when it begins', part => {
+	const events = scenario.events.filter(({by}) => by === part).map(({id}) => id);
 	expect(events).toHaveLength(7);
 
 	for (const event of events) {
 		expect([event, words.posts.some(post => post.event === event)]).toEqual([event, true]);
 	}
 
-	const told = new Set(getNotices(words, begunAt(3)).map(({post}) => post));
+	const told = new Set(getNotices(words, begunAt(3.5)).map(({post}) => post));
 	words.posts.filter(post => post.event).forEach(({id}) => expect(told).toContain(id));
+	// each notice at its own time, also those of new words under an older post
+	expect(getNotices(words, begunAt(2.5)).map(({key}) => key)).toEqual(expect.arrayContaining(['stockUp', 'ration', 'sale panicBuying']));
 	// nothing buzzes for what was there before the game began
 	expect(getNotices(words, begunAt(0.02))).toEqual([]);
 	expect(getFeed(words, begunAt(0.02)).length).toBeGreaterThan(1);
@@ -118,4 +124,22 @@ test('one neighbour never calms down again, and every mood has words of its own'
 		expect(said[1]).not.toBe(said[2]);
 		said.forEach(line => expect(words.talk[mood]).toContain(line));
 	}
+});
+
+test('at the shops one hears what goes on there: the line, then the ration, then a quarrel, never the same twice in a row', () => {
+	const hear = (events: string[]): string[] => [0, 1, 2, 3].map(time => getLineTalk(words, events, time)?.text);
+
+	expect(hear(['fullShelves'])).toEqual([undefined, undefined, undefined, undefined]);
+	expect(words.shop.line.hoarding).toEqual(expect.arrayContaining(hear(['hoarding'])));
+	expect(words.shop.line.rationing).toEqual(expect.arrayContaining(hear(['hoarding', 'panicBuying', 'rationing'])));
+	expect(hear(['rationing', 'queueFights'])[0]).toBe(words.shop.quarrels[0][0].text);
+
+	for (const events of [['hoarding'], ['panicBuying'], ['rationing'], ['queueFights']]) {
+		const said = hear(events);
+		said.slice(1).forEach((line, i) => expect(line).not.toBe(said[i]));
+	}
+
+	// no number of the ration in the words: it is in outbreak.json
+	expect(JSON.stringify([words.shop.line, words.posts.find(({id}) => id === 'ration')])).not.toMatch(/[兩二三]份/);
+	expect(fillIn(words.fuel.ahead, 3)).toContain('3');
 });

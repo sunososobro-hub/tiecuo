@@ -77,6 +77,9 @@ export interface Shelf {
 	isLimited: boolean;
 }
 
+/** As they are read: from what is gone first to what is gone last */
+const GoodsOrder: Goods[] = ['water', 'food', 'medicine'];
+
 export interface Counter {
 	/** The kinds of shop, never the names of real ones */
 	name: string;
@@ -111,7 +114,8 @@ export function lookAtShops(
 
 	const shelves: Shelf[] = [];
 
-	for (const {goods, kinds} of GoodsList) {
+	for (const goods of GoodsOrder) {
+		const {kinds} = GoodsList.find(item => item.goods === goods);
 		const sold = near.map(place => {
 			const site = shopSite(place);
 			const first = sum(kinds, getInitialSupplies(site, ledger.worldSeed));

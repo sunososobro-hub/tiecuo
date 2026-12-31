@@ -167,7 +167,7 @@ test('the ration holds for each shop and each kind, is over the next day, and is
 	expect(countBought(bought, 3.01, key(places[0]), 'water')).toBe(1);
 
 	// games of W2 have none of it, and a damaged one counts as nothing bought
-	expect(readGame(JSON.stringify({...JSON.parse(text), survival: {progress: story, read: []}})).survival.bought).toEqual(createBought());
+	expect(readGame(JSON.stringify({...JSON.parse(text), survival: {progress: story, read: []}})).survival.bought).toBeUndefined();
 	expect(readBought({day: 2, shops: {a: {water: -1, food: 1, gold: 3}}})).toEqual({day: 2, shops: {a: {food: 1}}});
 	expect(readBought('x')).toEqual(createBought());
 });
@@ -188,7 +188,7 @@ test('the screen tells how full each shelf is, no money, and what one has had on
 	expect(JSON.stringify([see(1.3), see(2.5), see(3.5)])).not.toMatch(/\$|錢|元/);
 
 	const site = siteKey(shopSite(shop(5)));
-	const [food, water] = see(2.5, {day: 2, shops: {[site]: {water: outbreak.ration.water}}}).shelves;
+	const [water, food] = see(2.5, {day: 2, shops: {[site]: {water: outbreak.ration.water}}}).shelves;
 	expect([food.canTake, water.canTake, water.note]).toEqual([true, false, words.hadYours]);
 	expect(see(3.5)).toMatchObject({note: words.allGone, shelves: [{canTake: false}, {canTake: false}]});
 

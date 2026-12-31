@@ -180,7 +180,7 @@ export function readGame(text: string | null): Game | null {
 		...(readStory(raw.survival?.progress) ? {survival: {
 			progress: readStory(raw.survival.progress),
 			read: Array.isArray(raw.survival.read) ? raw.survival.read.filter((key: unknown) => typeof key === 'string') : [],
-			bought: readBought(raw.survival.bought),
+			...(raw.survival.bought ? {bought: readBought(raw.survival.bought)} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {})
 		}} : {}),
 		story,

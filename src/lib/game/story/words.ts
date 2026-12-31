@@ -1,6 +1,7 @@
 // What the phone shows and what the neighbours say in the survival story (#1148). The words are in
 // src/resources/survival/words.json, here is only when which of them is there. No drawing.
 import * as raw from "~/resources/survival/words.json";
+import {StepsPerDay} from "./outbreak";
 import {getBelievers, Story} from "./progress";
 import type {Goods} from "../foraging";
 import type {Scenario} from "./scenario";
@@ -158,7 +159,10 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 			continue;
 		}
 
-		notices.push({key: post.id, post: post.id, title: `${words.apps[post.app]}　${post.who}`, text: post.text, day: begun[post.event]});
+		// what is there from the first moment on was there before: no buzz for it
+		if (begun[post.event] > 1.5 / StepsPerDay) {
+			notices.push({key: post.id, post: post.id, title: `${words.apps[post.app]}　${post.who}`, text: post.text, day: begun[post.event]});
+		}
 
 		for (const event of new Set((post.comments ?? []).map(comment => comment.event))) {
 			if (event && event !== post.event && begun[event] !== undefined) {

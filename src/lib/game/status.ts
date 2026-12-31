@@ -32,8 +32,6 @@ export interface StatusOf {
 	day: number;
 	/** The number of the day, where the game has its own (#1148) */
 	today?: number;
-	/** What is in the tank of the car (#1148) */
-	tank?: string;
 }
 
 export interface Status {
@@ -48,7 +46,7 @@ function warnWound({wound, left}: Health, day: number): string {
 	return wound === 'none' ? '' : `${wound === 'bite' ? '被咬' : '割傷'}剩 ${Math.max(0, left / day).toFixed(1)} 天`;
 }
 
-export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting, family, today, tank}: StatusOf): Status {
+export function describeStatus({survivor, health, stash, arms, homeArms, away, atHome, boarded, lit, day, held, stamina, isFighting, family, today}: StatusOf): Status {
 	const breath = `體力 ${Math.floor(stamina)}`;
 	const line = describeSurvivor(survivor, day, today);
 
@@ -69,7 +67,6 @@ export function describeStatus({survivor, health, stash, arms, homeArms, away, a
 			['水', String(survivor.water)],
 			['藥', String(health.medicine)],
 			['體力', String(Math.floor(stamina))],
-			...(tank ? [['車上的油', tank] as [string, string]] : []),
 			['手上', held],
 			['身上', describeArms(arms) || '空手'],
 			['家裡存', stored],

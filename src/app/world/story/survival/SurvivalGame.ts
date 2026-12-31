@@ -17,14 +17,13 @@ import {getPlaces, Place} from "../../../../lib/game/survival";
 import type {Owned} from "../../../systems/RideSystem";
 import CounterCard, {CardView} from "./CounterCard";
 import getVideo from "./getVideo";
+import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
 import ShopCrowd, {ShopCrowdPlace} from "./ShopCrowd";
 import Station, {StationNow, StationPlace} from "./Station";
 
 /** The keys of the goods, as the other games have them */
 const GoodsKeys: Record<Goods, string> = {water: 'Y', food: 'T', medicine: 'B'};
-/** From what is gone first to what is gone last */
-const GoodsOrder: Goods[] = ['water', 'food', 'medicine'];
 
 /** The player and the town in this frame */
 export interface Here {
@@ -54,6 +53,7 @@ export default class SurvivalGame {
 	private readonly caption = Partmoor.createCaption({bottom: 64, paused: () => Menu.open});
 	private readonly card = new CounterCard();
 	private readonly shopCrowd: ShopCrowd;
+	private readonly keepPlaces = createPlaceKeeper();
 	private bought: Bought;
 	/** How often each neighbour has been met, and how much was heard at the shops */
 	private readonly met: Map<string, number> = new Map();
@@ -119,16 +119,16 @@ export default class SurvivalGame {
 
 	/** Every frame one walks or drives: the shops, those before them, and the filling station (W3) */
 	public visit(here: Here): void {
-		const {x, z, scale, seconds, survivor, driven} = here;
-		const {fuel} = this.scenario.outbreak;
+		const {x, z, scale, seconds, survivor, driven, lat, lon} = here;
 		const now = this.getStationNow();
 
+		this.keepPlaces(lat, lon, seconds);
 		this.shopCrowd.update(x, z, scale, seconds, id => this.getWish(id));
 		this.station.update(x, z, scale, seconds, now, driven);
 		this.card.show(isDead(survivor) ? null : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven));
 
 		const tank = driven && this.station.getTank(driven);
-		this.card.showTank(tank, this.words.fuel.tank, tank === 0 && fuel.tankKm > 0 ? this.words.fuel.dry : '');
+		this.card.showTank(tank, this.words.fuel.tank, tank === 0 ? this.words.fuel.dry : '');
 	}
 
 	private getStationNow(): StationNow {
@@ -177,14 +177,12 @@ export default class SurvivalGame {
 
 		return {
 			title, aside: bag, note,
-			buttons: [...shelves]
-				.sort((a, b) => GoodsOrder.indexOf(a.goods) - GoodsOrder.indexOf(b.goods))
-				.map(({goods, label, note: seen, level, canTake}) => ({
-					key: GoodsKeys[goods], title: label, note: seen, level,
-					run: canTake ? (): void => {
-						buyGoods(gameSupplies, counter, survivor, health, goods, this.bought, day);
-					} : null
-				}))
+			buttons: shelves.map(({goods, label, note: seen, level, canTake}) => ({
+				key: GoodsKeys[goods], title: label, note: seen, level,
+				run: canTake ? (): void => {
+					buyGoods(gameSupplies, counter, survivor, health, goods, this.bought, day);
+				} : null
+			}))
 		};
 	}
 

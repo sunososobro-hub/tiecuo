@@ -7,6 +7,7 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
+import {IslandStart, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -130,6 +131,16 @@ class Menu {
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
+		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {
+			// a link to the scenery (#1031): before the first tile is asked for, as the island is on the map or is not
+			showIsland(true);
+
+			if (location.hash) {
+				this.open = false;
+				this.mode = 'relax';
+			} else {
+				this.close({who: defaultPlayer(), place: IslandStart, mode: 'relax'});
+			}
 		}
 
 		this.started = !this.open;

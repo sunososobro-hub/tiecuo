@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
-import {getLeafClear} from "~/app/three/forest";
-import ControlsSystem from "~/app/systems/ControlsSystem";
 import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
+import ControlsSystem from "~/app/systems/ControlsSystem";
 import plants from "~/app/objects/models/plantList";
 import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
@@ -14,6 +13,7 @@ import type {GroundPiece} from "~/app/three/grassLand";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
+import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
 import {isSnowy} from "~/app/three/snow";
 import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
 
@@ -54,7 +54,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		return false;
 	});
 	const faces = new BankFaces(land, height);
-	const groves: {grove: AroundForest; turn: PlantTurn}[] = [];
+	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
 	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();
 	const isSteep = (x0: number, z0: number, x1: number, z1: number): boolean => {
@@ -122,7 +122,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 		await warmup.prepare(grove.object);
 		scene.add(grove.object);
-		groves.push({grove, turn});
+		groves.push({grove, turn, isSolid: Boolean(options.solid)});
 		quality.onChange(({forest}) => grove.setAmount(forest));
 	};
 	const near = isPhone() ? 0.65 : 1;
@@ -198,11 +198,14 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 			growth.setPattern(pivot, context.view.patternOffset.value);
 
-			const body = context.systemManager.getSystem(ControlsSystem).body;
+			const {body} = context.systemManager.getSystem(ControlsSystem);
+			const leafClear = getLeafClear(body?.cameraDistance);
 
-			for (const {grove, turn} of groves) {
-				// shrubs and long grass between the camera and the person are left out, as in the woods (#991)
-				grove.uniforms.clear.value = body ? getLeafClear(body.cameraDistance) : 0;
+			setLeafSight(body, pivot);
+
+			for (const {grove, turn, isSolid} of groves) {
+				// shrubs and long grass between the camera and the person are left out as in the woods (#991), stones are not
+				grove.uniforms.clear.value = isSolid ? 0 : leafClear;
 				grove.object.visible = context.mapShare < 1;
 				grove.setOrigin(pivot.x, pivot.y);
 				turn.begin();

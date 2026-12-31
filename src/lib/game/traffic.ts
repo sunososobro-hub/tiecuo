@@ -260,6 +260,11 @@ export function drive(
 	others: readonly Shown[] = []
 ): void {
 	for (const vehicle of lane.vehicles) {
+		// its model may have come since it was made, and says how long it is (#525)
+		if (vehicle.type === 'car') {
+			vehicle.length = CarKinds[vehicle.kind].length;
+		}
+
 		const at = place(lane, vehicle, scale, false);
 		const {x, z, heading} = at;
 		const own = getFootprint(vehicle, at);

@@ -64,14 +64,21 @@ export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): V
 		return Scooter;
 	}
 
-	const {body, length, width} = CarKinds[kind];
+	const car = CarKinds[kind];
+	const {body, length} = car;
 	const isBus = body === 'bus_city' || body === 'coach';
 	// high cabs at the very front
 	const isTruck = body.startsWith('truck_') || body === 'fire_engine';
 	const isBig = getVehicleEngineKind(type, kind) === 'truck';
 
 	return {
-		length, width,
+		// read each time: the model may say its size after one has got in (#525)
+		get length(): number {
+			return car.length;
+		},
+		get width(): number {
+			return car.width;
+		},
 		maxSpeed: isBig ? 13 : 17,
 		reverseSpeed: 4,
 		acceleration: isBig ? 2.5 : 4.5,

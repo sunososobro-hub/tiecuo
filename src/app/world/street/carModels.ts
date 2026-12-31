@@ -1,5 +1,5 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
-import {Axle} from "~/lib/game/cars";
+import {applyCarSockets, Axle} from "~/lib/game/cars";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 
 const Folder = 'styles/modern/realistic/vehicles/cars/';
@@ -34,5 +34,10 @@ export function getWheels({at: [x, y, z], inner}: Axle): {at: [number, number, n
 export default async function loadCarModel(name: string, level: CarLevel): Promise<GLBGeometry> {
 	const folder = OlderNames.includes(name) ? OlderFolder : Folder;
 
-	return parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, level !== CarLevel.Far));
+	const model = parseGLB(await ModelLibrary.loadRemote(`${folder}${name}${Endings[level]}.glb`, level !== CarLevel.Far));
+
+	// before anyone draws it: its size and wheels are its own (#525)
+	applyCarSockets(name, model.sockets);
+
+	return model;
 }

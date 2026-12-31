@@ -39,6 +39,9 @@ const Margins = LevelSquares.map(squares => Math.min(CellSize / squares * 1.45, 
 /** What nobody sees on the grid of a level: the coarser ones are drawn farther away. Meters */
 const Unevenness = [0.01, 0.04, 0.1];
 
+/** Finer land that differs less from the grid of cells is left out. Mercator meters */
+const LeastDetail = 0.02;
+
 /** Plants are gone where so much of the ground is made: nothing of them is drawn there */
 const BareShare = 0.65;
 
@@ -73,11 +76,17 @@ export default class Earthworks {
 	 * @param getNatural height of the untouched land
 	 * @param getBump makes the banks uneven, see `bumps`
 	 * @param coast where the tile has a shore, what that makes of the land. The strips go by it
+	 * @param getDetail how much higher the untouched land is than on the grid of cells, where it is known finer than that
 	 */
 	public constructor(
-		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, private readonly coast: Coast = null
+		strips: Strip[], getNatural: (x: number, z: number) => number, getBump: GetBump = null, private readonly coast: Coast = null,
+		getDetail: (x: number, z: number) => number = null
 	) {
 		this.markCells(strips);
+
+		if (getDetail) {
+			this.markDetail(getDetail);
+		}
 
 		if (coast) {
 			this.markCoast(coast);
@@ -94,6 +103,53 @@ export default class Earthworks {
 			if (coast) {
 				this.wallIndex = new Int16Array(IndexSide ** 2).fill(-1);
 				this.addCoast(coast);
+			}
+
+			if (getDetail) {
+				this.addDetail(getDetail);
+			}
+		}
+	}
+
+	private markDetail(getDetail: (x: number, z: number) => number): void {
+		const squares = LevelSquares[LevelCount - 1];
+
+		this.forAllCells((cellX, cellZ) => {
+			const at = getIndex(cellX, cellZ);
+
+			for (let i = 0; this.index[at] === -1 && i < (squares + 1) ** 2; i++) {
+				const [x, z] = [cellX + i % (squares + 1) / squares, cellZ + Math.floor(i / (squares + 1)) / squares];
+
+				if (Math.abs(getDetail(x * CellSize, z * CellSize)) > LeastDetail) {
+					this.index[at] = this.blockCount++;
+				}
+			}
+		});
+	}
+
+	/** On top of all else: that was worked out on the finer land already */
+	private addDetail(getDetail: (x: number, z: number) => number): void {
+		this.forAllCells((cellX, cellZ) => {
+			const block = this.getBlock(cellX, cellZ);
+
+			for (let level = 0; block !== -1 && level < LevelCount; level++) {
+				const squares = LevelSquares[level];
+
+				for (let i = 0; i < squares * squares; i++) {
+					const out = (block * BlockCorners + LevelOffsets[level] + i) * 2;
+
+					this.blocks[out] += getDetail((cellX + i % squares / squares) * CellSize, (cellZ + Math.floor(i / squares) / squares) * CellSize);
+					// the tile next to this one knows the same, and plants stay
+					this.blocks[out + 1] = Math.max(CoastShare, this.blocks[out + 1]);
+				}
+			}
+		});
+	}
+
+	private forAllCells(callback: (cellX: number, cellZ: number) => void): void {
+		for (let cellZ = -1; cellZ <= TileCells; cellZ++) {
+			for (let cellX = -1; cellX <= TileCells; cellX++) {
+				callback(cellX, cellZ);
 			}
 		}
 	}

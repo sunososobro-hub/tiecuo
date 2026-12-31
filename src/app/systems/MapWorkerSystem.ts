@@ -2,14 +2,20 @@ import MapWorker from "../world/worker/MapWorker";
 import System from "../System";
 import Config from "../Config";
 import TerrainSystem from "~/app/systems/TerrainSystem";
+import {getIslandLand} from "~/app/terrain/islandLand";
 
 export default class MapWorkerSystem extends System {
 	private workers: MapWorker[] = [];
 
 	public postInit(): void {
 		const heightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-		const getTerrainHeight = (positions: Float64Array): Float64Array => {
+		const getTerrainHeight = (positions: Float64Array, isFine: boolean): Float64Array => {
 			const heights = new Float64Array(positions.length / 2);
+
+			if (isFine) {
+				return heights.map((_, i) => getIslandLand(positions[i * 2], positions[i * 2 + 1]) ?? NaN);
+			}
+
 			let isError: boolean = false;
 
 			for (let i = 0; i < positions.length; i += 2) {

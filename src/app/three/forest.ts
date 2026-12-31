@@ -11,6 +11,7 @@ import loadPlants from "~/app/three/forestPlants";
 import PlantTurn from "~/app/three/plantTurn";
 import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {isSnowy} from "~/app/three/snow";
+import {getLeafClear} from "~/app/three/sightClear";
 
 const Seed = 250;
 /** Farther than any shadow map of the wood reaches over its edge. Meters */
@@ -18,11 +19,6 @@ const ShadowLength = 60;
 /** Half the width of a trunk that is walked into, at scale 1 */
 const TrunkHalf = 0.28;
 const RetryAfter = 20000;
-/** No leaf right on the eyes. Meters */
-const NearestLeaf = 0.5;
-
-/** How near the camera behind a person no leaf is drawn, meters: up to just short of them */
-export const getLeafClear = (cameraDistance: number): number => Math.max(NearestLeaf, cameraDistance * 0.9);
 
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
@@ -136,7 +132,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 				const body = systemManager.getSystem(ControlsSystem).body;
 
 				// Behind the person the camera stands in the leaves: those between the two are left out
-				forest.uniforms.clear.value = body ? getLeafClear(body.cameraDistance) : NearestLeaf;
+				forest.uniforms.clear.value = getLeafClear(body?.cameraDistance);
 				forest.setOrigin(context.pivot.x, context.pivot.y);
 				turn.begin();
 				forest.update(deltaTime, context.camera);

@@ -59,7 +59,7 @@ export interface BridgeSegment {
 }
 
 export interface Point {x: number; y: number}
-export interface Line {nodes: Point[]; osmReference?: {type: number; id: number}; descriptor: {pathType?: string; width?: number; bridgeLayer?: number}}
+export interface Line {nodes: Point[]; osmReference?: {type: number; id: number}; descriptor: {pathType?: string; width?: number; bridgeLayer?: number; bridgeStructure?: string}}
 
 const CutStart = 1;
 const CutEnd = 2;
@@ -73,7 +73,9 @@ export enum PieceFlags {
 	LandStart = 64,
 	LandEnd = 128,
 	/** Of a road bridge: it goes as high as the road beside it */
-	Beside = 256
+	Beside = 256,
+	/** Of a footbridge: it hangs from cables, see `suspension.ts` */
+	Hung = 512
 }
 /** Numbers of a piece before its points */
 const Head = 9;

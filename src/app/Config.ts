@@ -77,10 +77,11 @@ const Config = {
 		},
 		// Phones only (#1006), a computer has no limit
 		smooth: {
-			label: '流暢 60（比較耗電、會燙）',
-			status: ['off', 'on'],
-			statusLabels: ['關', '開'],
-			statusDefault: 'off',
+			label: '幀率（60 比較耗電、會燙）',
+			// 'auto' is sixty while the phone keeps up (#1026); what was kept before, 'on' or 'off', counts as it too
+			status: ['auto', '30'],
+			statusLabels: ['自動', '固定 30'],
+			statusDefault: 'auto',
 			category: 'graphics'
 		},
 		mist: {

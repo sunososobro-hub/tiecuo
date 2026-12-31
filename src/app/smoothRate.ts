@@ -1,4 +1,4 @@
-// 「流暢 60」 on a phone (#1006): what the screen can show evenly, and going back to thirty when the phone cannot keep up.
+// Sixty frames on a phone (#1006), unless the player fixes thirty (#1026): what the screen can show evenly, and going back to thirty when the phone cannot keep up.
 // 自己寫 smooth rate：partmoor 的 `pace` 還沒有這一段；#885 換過去時一起搬
 import {Beat, isPaced, PhoneRate, ShortestSmoothGap, SmoothRate} from "./framePace";
 
@@ -93,7 +93,7 @@ export class SmoothMode {
 	/** Went back to thirty by itself, at any time since the page was opened */
 	public hasFallen: boolean = false;
 
-	/** The setting. Turned off and on again by hand it gets another try, by itself it never does */
+	/** The setting is on 「自動」. Fixed at thirty and back again by hand it gets another try, by itself it never does */
 	public want(isWanted: boolean): void {
 		if (isWanted === this.isWanted) {
 			return;
@@ -134,15 +134,17 @@ export class SmoothMode {
 		return this.isOn ? Math.round(1000 / this.beat) : PhoneRate;
 	}
 
-	/** For the record; empty when it was never turned on */
+	/** For the record */
 	public get note(): string {
 		if (this.isOn) {
 			const even = this.limit < SmoothRate - 1 ? '，這個螢幕要平均只能到這裡' : '';
 
-			return `流暢 60${even}，${this.hasFallen ? '退回過 30，又重新打開' : '沒有退回過'}`;
+			return `自動${even}，${this.hasFallen ? '退回過 30，又重新打開' : '沒有退回過'}`;
 		}
 
-		return this.hasFallen ? '流暢 60 撐不住，退回過' : '';
+		const fell = this.hasFallen ? '退回過' : '沒有退回過';
+
+		return this.isWanted ? `自動，60 撐不住，${fell}` : `固定 30，${fell}`;
 	}
 }
 

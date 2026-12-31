@@ -3,7 +3,7 @@ import {device, DeviceClass, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {setTimingQuality} from "~/app/three/timing";
-import {getFreeTime} from "~/app/framePace";
+import {Beat, getFreeTime} from "~/app/framePace";
 
 /** How much of the picture is drawn. Every number here can change in the middle of the game without new shaders */
 export interface PictureLevel {
@@ -114,9 +114,19 @@ export default class PictureQuality {
 	private loadAt: number = 0;
 	/** Frames there was time for and that were not counted yet */
 	private owed: number = 0;
+	/** The level there was before sixty frames were tried (#1026), null while thirty are aimed at */
+	private beforeSmooth: number = null;
+	private readonly forget: () => void;
 
 	/** @param getLoad of the last seconds: tells whether the page or the graphics card is slow */
 	public constructor(settings: SettingsContainer, storage?: Storage, private readonly getLoad: () => Load = (): Load => ({code: 0, card: null})) {
+		this.forget = (): void => {
+			try {
+				(storage ?? localStorage).removeItem(StorageKey);
+			} catch (e) {
+				// blocked: then nothing was remembered either
+			}
+		};
 		this.quality = Partmoor.createQuality({
 			maxLevel: this.levels.length - 1,
 			start: Limits[device].firstQuality,
@@ -191,6 +201,8 @@ export default class PictureQuality {
 			return;
 		}
 
+		this.keepForSmooth(limit.beat ?? Beat);
+
 		if (!this.load || now - this.loadAt >= LoadEvery) {
 			this.load = this.getLoad();
 			this.loadAt = now;
@@ -201,6 +213,27 @@ export default class PictureQuality {
 
 		for (; this.owed >= 1; --this.owed) {
 			this.quality.tick(now);
+		}
+	}
+
+	/**
+	 * What was given up to reach sixty frames is taken back when it is thirty again (#1026): sixty are tried on every phone now,
+	 * and one that cannot must not be left with a poorer picture for it
+	 */
+	private keepForSmooth(beat: number): void {
+		if (beat < Beat - 1) {
+			this.beforeSmooth ??= this.index;
+
+			return;
+		}
+
+		const before = this.beforeSmooth;
+		this.beforeSmooth = null;
+
+		if (before !== null && this.quality.auto && this.index > before) {
+			this.quality.force(before);
+			this.quality.resumeAuto();
+			this.forget();
 		}
 	}
 

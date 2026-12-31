@@ -1,5 +1,7 @@
 import {FramePace, getFreeTime, SmoothRate} from "./framePace";
 import {KeepUp, ScreenBeat, SmoothMode} from "./smoothRate";
+import Config from "./Config";
+import {makeSettingsMatchSchema} from "./settings/SettingsUtils";
 
 /** A small clock, the same in every run: uneven by at most 0.4 ms */
 const unrest = (i: number): number => (i % 3 - 1) * 0.4;
@@ -172,7 +174,7 @@ test('without it nothing is different', () => {
 	expect(drawn.length).toBeGreaterThan(0);
 	expect(mode.beat).toBe(1000 / 30);
 	expect(mode.limit).toBe(30);
-	expect(mode.note).toBe('');
+	expect(mode.note).toBe('固定 30，沒有退回過');
 	expect(mode.hasFallen).toBe(false);
 });
 
@@ -193,5 +195,39 @@ describe('getFreeTime with half the time', () => {
 
 		expect(rate).toBeGreaterThan(40);
 		expect(rate).toBeLessThan(55);
+	});
+});
+
+describe('「自動」 by default (#1026)', () => {
+	const kept = (statusValue?: string): string =>
+		makeSettingsMatchSchema(statusValue ? {smooth: {statusValue}} : {}, Config.SettingsSchema).smooth.statusValue;
+
+	it('is what a new player gets, and one who kept the old switch', () => {
+		expect(kept()).toBe('auto');
+		expect(kept('on')).toBe('auto');
+		// the old default, saved along with any other setting
+		expect(kept('off')).toBe('auto');
+	});
+
+	it('keeps a fixed thirty chosen by hand', () => {
+		expect(kept('30')).toBe('30');
+	});
+
+	it('says in the record what happened', () => {
+		const mode = on();
+		expect(mode.note).toBe('自動，沒有退回過');
+		play(mode, screen(60, 40), () => 30);
+		expect(mode.note).toBe('自動，60 撐不住，退回過');
+		mode.want(false);
+		expect(mode.note).toBe('固定 30，退回過');
+	});
+
+	it('falls back once on a phone that saves power and draws thirty at most', () => {
+		const mode = on();
+		const {drawn, fellAt} = play(mode, screen(30, 120));
+
+		expect(fellAt).not.toBeNull();
+		expect(mode.isOn).toBe(false);
+		gaps(drawn).forEach(gap => expect(Math.abs(gap - 1000 / 30)).toBeLessThan(1));
 	});
 });

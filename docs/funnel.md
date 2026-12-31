@@ -132,7 +132,7 @@ SELECT p.why 種類, CASE WHEN p.bite<p.broken THEN '第一口之後' WHEN p.ent
 FROM pm_path p JOIN pm_visit v USING(game,id) WHERE game='tiecuo' AND v.dev=0 AND p.broken IS NOT NULL GROUP BY 1,2 ORDER BY 3 DESC;
 ```
 
-太卡的人是不是比較快走（手機預設鎖 30，#843，所以 30 就是滿的；開了「流暢 60」的會更高，#1006）：
+太卡的人是不是比較快走（手機預設鎖 30，#843，所以 30 就是滿的；跑得動 60 的會更高，#1006、#1026）：
 
 ```sql
 SELECT CASE WHEN p.fps<15 THEN '1 不到 15' WHEN p.fps<25 THEN '2 15～24' ELSE '3 25 以上' END 每秒張數, count(*) 造訪, count(p.bite) 第一口, round(avg(v.act)/60.0,1) 平均分鐘

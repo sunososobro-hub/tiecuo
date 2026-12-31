@@ -25,6 +25,7 @@ import type {HouseLot} from "../../../../../mapmoor/buildings";
 import type {RoadSurface} from "../../../../../mapmoor/roads";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
+import type VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import layQuays from "~/lib/tile-processing/tile3d/quays";
@@ -44,7 +45,8 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
-	/** Paths over a bridge get a deck of their own (`footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	/** Roads and paths over a bridge get a deck of their own (`roadBridges.ts`, `footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
@@ -54,8 +56,9 @@ export interface Tile3DProviderParams {
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
-import {FootbridgeRules, getBridgePieces} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
+import getRoadBridges, {isInWater} from "~/lib/tile-processing/tile3d/roadBridges";
 import Earthworks from "~/lib/earthworks/Earthworks";
 import createBumps from "~/lib/earthworks/bumps";
 import LandHeights from "~/lib/earthworks/landHeights";
@@ -110,14 +113,17 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const shore = getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
-		const roadBridges = getBridgePieces(
-			vectorTile.bridges ?? [], vectorTile.polylines, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		);
-		const footbridges = this.params.footbridges ? getFootbridges(
-			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas,
-			40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom), this.params.footbridges
-		) : null;
-		const bridges = footbridges ? mergeTypedArrays(Float32Array, [roadBridges, footbridges.pieces]) : roadBridges;
+		const mapped = [
+			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+		] as const;
+		const roadBridges = this.params.roadBridges ? getRoadBridges(...mapped, this.params.roadBridges) : null;
+		const footbridges = this.params.footbridges ? getFootbridges(...mapped, this.params.footbridges) : null;
+		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
+		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
+			const low = footbridges ? lines.filter(line => !footbridges.isRaised(line)) : lines;
+
+			return roadBridges ? roadBridges.toGround(low) : low;
+		};
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const map = getMapmoor();
@@ -130,18 +136,25 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
 		}
 
-		const ground = footbridges ? vectorTile.polylines.filter(line => !footbridges.isRaised(line)) : vectorTile.polylines;
-
-		vectorTile.areas = footbridges ? vectorTile.areas.filter(area => !footbridges.isOutline(area)) : vectorTile.areas;
-		vectorTile.areas = layQuays({...vectorTile, polylines: ground}, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+		vectorTile.areas = vectorTile.areas.filter(area => !footbridges?.isOutline(area) && !roadBridges?.isOutline(area));
+		vectorTile.areas = layQuays({...vectorTile, polylines: toGround(vectorTile.polylines)}, MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
 
 		const {isForestDense, hooks = {}} = this.params;
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		// As the map has it, with the viaducts: no tree stands where one goes over
 		const woods = {...vectorTile};
 
-		vectorTile.polylines = ground;
+		if (roadBridges) {
+			// Benches and statues of the bridge would stand on the water
+			vectorTile.nodes = vectorTile.nodes.filter(node => !(roadBridges.isBelow(node) && isInWater(node, vectorTile.areas)));
+		}
 
+		if (footbridges) {
+			vectorTile.polylines = vectorTile.polylines.filter(line => !footbridges.isRaised(line));
+		}
+
+		// With the roads up on bridges: nothing is built or planted below them, and cars drive there
+		let whole = vectorTile.polylines;
 		let extruded = vectorTile.areas;
 		let mappedLots: HouseLot[] = [];
 		let roadSurface: RoadSurface = null;
@@ -150,13 +163,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			// Before anything reads the outlines. What is in the areas and not drawn still counts as a building for the town around it
 			const {areas, polylines, drawnAreas, lots} = map.planTown({map: vectorTile, x, y, scale, houseSize: HouseSize, alwaysBusy: AlwaysBusy});
 
-			Object.assign(vectorTile, {areas, polylines});
+			whole = <VectorPolyline[]>polylines;
+			Object.assign(vectorTile, {areas, polylines: toGround(whole)});
 			extruded = <VectorArea[]>drawnAreas;
 			mappedLots = lots;
 			roadSurface = map.createRoadSurface({map: vectorTile, scale, materialNumbers: MaterialNumbers});
 			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
 			// Before the wires are strung, so that they follow the poles
-			map.movePolesOffRoads({map: vectorTile, space: map.createMapRoadSpace({map: vectorTile, scale}), scale});
+			map.movePolesOffRoads({map: vectorTile, space: map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale}), scale});
+		} else {
+			vectorTile.polylines = toGround(whole);
 		}
 
 		const coarse = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
@@ -209,7 +225,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: vectorTile, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
 				})),
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
@@ -234,7 +250,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (roadSurface) {
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
-			const space = map.createMapRoadSpace({map: vectorTile, scale, fills: roadSurface.shape.fills});
+			const space = map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale, fills: roadSurface.shape.fills});
 
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
@@ -279,7 +295,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
 
-		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(vectorTile, x, y, zoom));
+		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
 		collection.earthworks = earthworks?.getBuffers();
 		collection.bridges = bridges;
 
@@ -433,16 +449,19 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 	}
 
 	/** Every carriageway of the tile, in the coordinates of the tile */
-	private static getRoads(collection: VectorFeatureCollection, x: number, y: number, zoom: number): TileRoad[] {
+	private static getRoads(
+		polylines: VectorPolyline[], x: number, y: number, zoom: number, isRaised: (line: VectorPolyline) => boolean
+	): TileRoad[] {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 
-		return collection.polylines
+		return polylines
 			.filter(({descriptor}) => descriptor.pathType === 'roadway')
-			.map(({descriptor, nodes}) => ({
-				roadClass: descriptor.roadClass,
-				points: nodes.map((node): [number, number] => [node.x, node.y]),
-				half: (descriptor.width || 6) / 2 * scale,
-				oneway: descriptor.lanesBackward === 0 || descriptor.lanesForward === 0
+			.map(line => ({
+				roadClass: line.descriptor.roadClass,
+				points: line.nodes.map((node): [number, number] => [node.x, node.y]),
+				half: (line.descriptor.width || 6) / 2 * scale,
+				oneway: line.descriptor.lanesBackward === 0 || line.descriptor.lanesForward === 0,
+				isBridge: isRaised(line)
 			}));
 	}
 

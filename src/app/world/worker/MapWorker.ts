@@ -1,7 +1,7 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import type {FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
@@ -14,7 +14,8 @@ export interface TileRequestParams {
 	hasIsland: boolean;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
-	/** Null where paths over a bridge stay on the ground (`footbridgeRules.ts`) */
+	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */
+	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 }
 

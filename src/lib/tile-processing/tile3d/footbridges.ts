@@ -3,9 +3,13 @@ import {addPieces, FootbridgeRules, Line, PieceFlags, Point} from "~/lib/tile-pr
 // Which paths go over a bridge of their own (#1160), from the layer `bridge` of the map tiles. How high they go is in
 // `bridges.ts`. Knows nothing of the game, meant to move to mapmoor with it
 
-type PathLine = Line & {descriptor: Line['descriptor'] & {type?: string; pathClass?: string; pathMaterial?: string; surface?: string}};
+export interface PathLine extends Line {
+	descriptor: Line['descriptor'] & {
+		type?: string; pathClass?: string; pathMaterial?: string; surface?: string; lanesForward?: number; lanesBackward?: number;
+	};
+}
 
-interface PavedArea {descriptor: {type: string}; rings: {nodes: Point[]}[]}
+export interface PavedArea {descriptor: {type: string}; rings: {nodes: Point[]}[]}
 
 const FootPaths = ['footway', 'cycleway'];
 const Driven = ['roadway', 'railway', 'tramway'];
@@ -16,11 +20,12 @@ const EndReach = 2;
 /** Meters beside a road bridge: a path there belongs to that bridge and does not rise by itself */
 const BesideReach = 3;
 const BesideStep = 8;
+const LaneWidth = 3;
 /** Meters: a paved area no further than this from the line of a bridge is the outline of that bridge */
 const OutlineReach = 4;
 
 /** Where the nearest place of a line is: the number of the stretch and the share of the way along it */
-function getNearest(nodes: Point[], {x, y}: Point): {i: number; t: number; distance: number} {
+export function getNearest(nodes: Point[], {x, y}: Point): {i: number; t: number; distance: number} {
 	let nearest = {i: 0, t: 0, distance: Infinity};
 
 	for (let i = 0; i < nodes.length - 1; i++) {
@@ -60,8 +65,12 @@ function isCrossed(nodes: Point[], other: Point[], reach: number): boolean {
 	});
 }
 
-/** Whether most of the path runs along a bridge for cars */
-function isBeside(nodes: Point[], roads: {nodes: Point[]; reach: number}[], scale: number): boolean {
+/** Meters: what the lanes of the road need, where the map gives it less */
+const getHalf = ({descriptor: {width, lanesForward = 0, lanesBackward = 0}}: PathLine): number =>
+	Math.max(width || 6, (lanesForward + lanesBackward) * LaneWidth) / 2;
+
+/** Whether most of the path runs along a bridge for cars. `line`: the road itself */
+export function isBeside(nodes: Point[], roads: {nodes: Point[]; line: PathLine}[], scale: number): boolean {
 	let [all, beside] = [0, 0];
 
 	for (let i = 0; i < nodes.length - 1; i++) {
@@ -73,15 +82,49 @@ function isBeside(nodes: Point[], roads: {nodes: Point[]; reach: number}[], scal
 			const at = {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t};
 
 			all++;
-			beside += roads.some(road => getNearest(road.nodes, at).distance < road.reach) ? 1 : 0;
+			beside += roads.some(road => getNearest(road.nodes, at).distance < (getHalf(road.line) + BesideReach) * scale) ? 1 : 0;
 		}
 	}
 
 	return beside * 2 > all;
 }
 
+const createInside = (tileSize: number) => ({x, y}: Point): boolean => x > 0 && y > 0 && x < tileSize && y < tileSize;
+
 /**
- * The footbridges of one tile, written as `getBridgePieces` writes those for cars, and which lines and paved areas are on them:
+ * The bridges that are no culverts. Those that hang together count as one, and one that goes on in the next tile is as long as
+ * it likes: both tiles have to come to the same answer
+ */
+export function getLong(bridges: Line[], tileSize: number, least: number): Line[] {
+	const isInside = createInside(tileSize);
+	const groups = new Map<string, {length: number; isLong: boolean}>();
+
+	for (const {nodes} of bridges) {
+		const keys = nodes.map(({x, y}) => `${x.toFixed(1)} ${y.toFixed(1)}`);
+		const joined = new Set(keys.map(key => groups.get(key)).filter(Boolean));
+		const group = {
+			length: getLength(nodes) + [...joined].reduce((sum, {length}) => sum + length, 0),
+			isLong: !nodes.every(isInside) || [...joined].some(({isLong}) => isLong)
+		};
+
+		for (const [key, old] of groups) {
+			if (joined.has(old)) {
+				groups.set(key, group);
+			}
+		}
+
+		keys.forEach(key => groups.set(key, group));
+	}
+
+	return bridges.filter(({nodes: [{x, y}]}) => {
+		const {length, isLong} = groups.get(`${x.toFixed(1)} ${y.toFixed(1)}`);
+
+		return isLong || length >= least;
+	});
+}
+
+/**
+ * The footbridges of one tile, written as `getRoadBridges` writes those for cars, and which lines and paved areas are on them:
  * these are not painted on the ground or the water below. Stairs stay on the ground
  */
 export default function getFootbridges(
@@ -99,35 +142,11 @@ export default function getFootbridges(
 		.map(line => [getId(line), line]));
 	const roadBridges = driven
 		.filter(line => line.descriptor.pathType === 'roadway' && layers.has(getId(line)))
-		.map(({nodes, descriptor}) => ({nodes, reach: ((descriptor.width || 6) / 2 + BesideReach) * scale}));
-	const isInside = ({x, y}: Point): boolean => x > 0 && y > 0 && x < tileSize && y < tileSize;
+		.map(line => ({nodes: line.nodes, line}));
+	const isInside = createInside(tileSize);
 	let chosen = bridges.filter(bridge => ways.has(getId(bridge)) && bridge.nodes.length > 1 && !isBeside(bridge.nodes, roadBridges, scale));
 
-	// Those that hang together count as one, and one that goes on in the next tile is as long as it likes
-	const groups = new Map<string, {length: number; isLong: boolean}>();
-
-	for (const {nodes} of chosen) {
-		const keys = nodes.map(({x, y}) => `${x.toFixed(1)} ${y.toFixed(1)}`);
-		const joined = new Set(keys.map(key => groups.get(key)).filter(Boolean));
-		const group = {
-			length: getLength(nodes) + [...joined].reduce((sum, {length}) => sum + length, 0),
-			isLong: !nodes.every(isInside) || [...joined].some(({isLong}) => isLong)
-		};
-
-		for (const [key, old] of groups) {
-			if (joined.has(old)) {
-				groups.set(key, group);
-			}
-		}
-
-		keys.forEach(key => groups.set(key, group));
-	}
-
-	chosen = chosen.filter(({nodes: [{x, y}]}) => {
-		const {length, isLong} = groups.get(`${x.toFixed(1)} ${y.toFixed(1)}`);
-
-		return isLong || length >= rules.minLength * scale;
-	});
+	chosen = getLong(chosen, tileSize, rules.minLength * scale);
 
 	const ids = new Set(chosen.map(getId));
 	const ground = paths.filter(line => !layers.has(getId(line)) && !isStairs(line));

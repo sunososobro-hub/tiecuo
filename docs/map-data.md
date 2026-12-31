@@ -42,9 +42,15 @@
 
 - 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
-- 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、護欄、橋墩並讓人走得上去。匝道分合處的護欄逐段檢查，會插進別條橋面的那段不蓋（`getParapetSpans`，圖 `docs/shots/686-parapet.jpg`）。只做車道的橋，全台同一套規則；數值在 `config.json` 的 `bridges`。
-- **預設關著**（`bridges.on: false`），網址加 `?bridges` 才看得到。玩家開的車、停下和留下的車、路人和殭屍沿引道上橋面（`WalkCollision.followDeck`：從上一格的高度接著走，橋下的留在橋下；圖 `docs/shots/686-ride.jpg`）。開給大家前還缺：橋下那條貼地的路要拿掉（動到 mapmoor#5 正在搬的道路檔）。還沒做：路上的車流（要道路資料帶橋的標記，同在 #5 的檔）、圖磚的路邊停車、倒地飛出去的身體、雙人對戰的對手，都還在地面。
-- 高度：兩端貼地，中間沿兩端連線的高度再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`；全長不到 `minLength` 的當涵管不抬。圖磚邊界切開、隔壁還沒載到的端點不算橋頭。
+- 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/roadBridges.ts`（圖磚 Worker 裡）挑哪些路上橋，`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
+  - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬
+  - **橋頭**：接得到別條路的一端留 6 公尺貼地的路，引道蓋住它，路口才不會變成死路。兩座橋在地上的路口相接，兩邊都落地
+  - 蓋房子、挪電線桿、路邊擺設仍照「有橋」的路網算，橋下不會長出房子；橋面底下又是水的長椅、雕像拿掉
+  - **高度**：兩端貼地，中間沿兩端連線的高度（分岔處照各臂長度加權）再加 `layer` 1 的 `clearance`、每多一層加 `perLayer`，坡度 `slope`。圖磚邊界切開、隔壁還沒載到的端點不算橋頭；隔壁載到了卻沒有接續就落地
+  - **橋面**跟地上的路同一個 shader（`MapMaterials.createDeck`），車道、邊線、黃線、磨損都一樣；人行道高 15 公分。欄杆是矮水泥加看得穿的鐵欄，會插進別條橋面的那段不蓋。引道離地不到 2 公尺的一段是實心的。橋墩避開底下的車道和橋面
+  - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
+  - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
+  - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、橋塔和纜繩（#1160 第 2 段）、倒地飛出去的身體、雙人對戰的對手
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱

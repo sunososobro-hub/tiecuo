@@ -7,6 +7,8 @@ export interface TileRoad {
 	/** Half the width of the carriageway, map units */
 	half: number;
 	oneway: boolean;
+	/** It has a deck of its own, see `bridges.ts` */
+	isBridge?: boolean;
 }
 
 /**

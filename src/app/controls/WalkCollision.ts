@@ -19,6 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
@@ -454,6 +455,30 @@ export default class WalkCollision {
 
 	/** Decks of the bridges (#686, three/bridges.ts): every height there is at a place */
 	public readonly decks: ((x: number, z: number) => number[])[] = [];
+	private getDecks: () => DeckIndex = null;
+	private deckLift: number = 0;
+
+	/**
+	 * @param get those there are now: they change as tiles come and go
+	 * @param lift map units: how much higher they are drawn, clear of the ground where the ramp begins
+	 */
+	public addDecks(get: () => DeckIndex, lift: number = 0): void {
+		this.getDecks = get;
+		this.deckLift = lift;
+		this.decks.push((x, z) => get().getHeights(x, z).map(height => height + lift));
+	}
+
+	/** Height of the bridge that a road going this way is on here; null where there is none (yet), and for those that cross it */
+	public getRoadDeck(x: number, z: number, heading: number): number | null {
+		const height = this.getDecks?.().getAlong(x, z, heading) ?? null;
+
+		return height === null ? null : height + this.deckLift;
+	}
+
+	/** They stand up there without having come up the ramp: a car that was driving over the bridge */
+	public putOnDeck(one: object, x: number, z: number, height: number): void {
+		this.onDecks.set(one, {x, z, height});
+	}
 
 	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
 	public constructor(

@@ -5,25 +5,36 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
-import {BridgeSegment, buildDecks, DeckIndex, getParapetSpans, getPlacesBeyond, getSides, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
+import {
+	BridgeSegment, buildDecksInSteps, DeckIndex, getEdge, getParapetSpans, getPlacesBeyond, getWalk, KerbHeight, PieceFlags
+} from "~/lib/tile-processing/tile3d/bridges";
 import {getRailSpan} from "~/lib/tile-processing/tile3d/footbridges";
-import getFootbridgeRules from "~/app/world/footbridgeRules";
+import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
+import type Tile from "~/app/objects/Tile";
+import {unpackRoads} from "~/lib/game/traffic";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
 
-// Decks, parapets and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
-// Those for cars are off unless `bridges.on` of config.json or `?bridges`: what drives and what strays on the ground still go
-// below. Those for people (#1160) have a switch of their own, `footbridgeRules.ts`
+// Decks, railings and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
+// Which roads and paths have one is said in the tiles (`roadBridges.ts`, `footbridges.ts`), the switches are in `bridgeRules.ts`
 
-/** Meters around the camera whose tiles get decks */
+/** Meters around the camera whose bridges have piers. The decks are there as far as the map: nothing lies on the ground below them */
 const Within = 1500;
+/** The same of the railings: most of the triangles, and further away less than a pixel */
+const RailsWithin = 600;
+/** Meters the camera goes until that is looked at again */
+const Stride = 200;
+/** Decks made between two looks at the time */
+const Many = 40;
 /** Seconds between two looks for new tiles or heights */
 const Every = 1;
 const Slab = 0.8;
-const Parapet = 1;
-/** A deck this far above its ramp's foot gets parapets; lower, one steps on and off from the side */
-const ParapetFrom = 0.6;
+/** The concrete under the railing of a road */
+const Parapet = 0.35;
 const PierHalf = 0.9;
+const ParapetHalf = 0.1;
+/** Under a road nearer to the ground than this there is no way through */
+const SolidBelow = 2;
 /** The same of a footbridge, in meters. `RailFrom`: somebody would fall that far without a railing */
 const FootSlab = 0.25;
 const RailHeight = 1.1;
@@ -32,13 +43,15 @@ const HandrailHalf = 0.05;
 const PostHalf = 0.15;
 /** Higher than this over the ground a footbridge stands on piers, and over water on none: the big ones hang */
 const LowDeck = 3;
+/** Decks lie a little above the ground where the ramp begins, so that neither shows through the other */
+const Lift = 0.06;
 
 /** `size`: meters one picture covers */
 interface Shape {positions: number[]; uvs: number[]; size: number}
 
 /** What it is made of: the picture, its color and size. The railing is seen through */
 const Looks = {
-	road: {picture: 'asphaltDiffuse', color: 0xbbbbbb, size: 6},
+	walk: {picture: 'pavementDiffuse', color: 0xffffff, size: 3},
 	stone: {picture: 'concreteDiffuse', color: 0xdddddd, size: 6},
 	wood: {picture: 'woodRoadDiffuse', color: 0xb9b2a8, size: 2.4},
 	rail: {picture: 'metalFenceDiffuse', color: 0xffffff, size: 1.8}
@@ -66,16 +79,22 @@ function createMaterial(look: Look, images: Map<string, HTMLImageElement>): any 
 	return new THREE.MeshStandardNodeMaterial({map, color, roughness: 0.95, side: THREE.DoubleSide, alphaTest: look === 'rail' ? 0.4 : 0});
 }
 
+/** The streets on the ground, to be asked whether one is at a place */
+const getStreets = (tiles: Tile[]): DeckIndex => new DeckIndex(tiles.flatMap(({roads, position}) =>
+	unpackRoads(roads, position.x, position.z).filter(({isBridge}) => !isBridge).flatMap(({points, half}) => points.slice(1).map(([bx, bz], i) => ({
+		ax: points[i][0], ay: 0, az: points[i][1], bx, by: 0, bz, half, riseA: 0, riseB: 0, groundA: 0, groundB: 0, flags: 0
+	})))
+));
+
 export default function createBridges(context: ThreeContext): ThreePart {
-	const hasRoads = config.bridges.on || new URLSearchParams(location.search).has('bridges');
+	const roadRules = getRoadBridgeRules(location.search);
 	const footRules = getFootbridgeRules(location.search);
 
-	if (!hasRoads && !footRules) {
+	if (!roadRules && !footRules) {
 		return {};
 	}
 
 	const {systemManager} = context;
-	const rules = config.bridges;
 	const group = new THREE.Group();
 	const materials: Map<Look, any> = new Map();
 	// A phone keeps no picture once it has been handed out: whoever wants it has to be there before it comes
@@ -83,13 +102,16 @@ export default function createBridges(context: ThreeContext): ThreePart {
 	let index = new DeckIndex();
 	let walls: any[] = [];
 	let signature = '';
-	let shape = 0;
+	let shape = '';
+	let roadMaterial: any = null;
 	let wait = 0;
 	let isListening = false;
+	/** A city has too many decks for one frame */
+	let isBusy = false;
 
 	context.world.add(group);
 
-	for (const look of LookNames.filter(name => name === 'stone' || (name === 'road' ? hasRoads : footRules))) {
+	for (const look of LookNames.filter(name => name === 'stone' || name === 'rail' || (name === 'walk' ? roadRules : footRules))) {
 		const {picture} = Looks[look];
 
 		ResourceLoader.onImageLoad(picture, image => {
@@ -105,28 +127,23 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		}, true);
 	}
 
-	const build = (segments: BridgeSegment[], scale: number): void => {
+	/** @param camera beyond `Within` from there only the decks are made */
+	const build = function *(segments: BridgeSegment[], scale: number, camera: {x: number; z: number}, streets: DeckIndex): Generator<void> {
 		const collision = systemManager.getSystem(ControlsSystem).collision;
-		const heights = systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-
-		index = new DeckIndex(segments);
-		group.children.forEach((mesh: any) => mesh.geometry.dispose());
-		group.clear();
-		walls.forEach(wall => collision.solids.splice(collision.solids.indexOf(wall), 1));
-		walls = [];
-
-		if (!segments.length) {
-			return;
-		}
-
-		const origin = {x: segments[0].ax, z: segments[0].az};
+		const decks = new DeckIndex(segments, scale);
+		const origin = {x: segments[0]?.ax ?? 0, z: segments[0]?.az ?? 0};
+		const meshes: any[] = [];
 		const shapes = Object.fromEntries(LookNames.map(name => [name, {positions: [], uvs: [], size: Looks[name].size}])) as Record<Look, Shape>;
-		const {road, stone} = shapes;
-		// the grid of walls is one tile wide: the parapets go by tile
+		const {stone, walk} = shapes;
+		// U says what lanes it has and V goes by 12 m, as on the ground
+		const road = {positions: [] as number[], uvs: [] as number[], size: 1, kinds: [] as number[]};
+		// the grid of walls is one tile wide: the railings go by tile
 		const parapets: Map<string, number[]> = new Map();
 		const size = Config.TileSize;
 		const at = (x: number, y: number, z: number): number[] => [x - origin.x, y, z - origin.z];
-		let run = 0;
+		const isNear = (x: number, z: number, reach: number = Within): boolean => Math.hypot(x - camera.x, z - camera.z) < reach * scale;
+		/** Meters of all decks so far, and up to where they have their piers */
+		let [run, carried] = [0, 0];
 
 		/** From a place on the edge of a deck to the next, so high that nobody gets over it */
 		const addWall = ([px0, y0, pz0]: number[], [px1, y1, pz1]: number[], top: number): void => {
@@ -156,165 +173,230 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			});
 		};
 
+		/** Bars that are seen through and a handrail, along one edge of a deck from a to b where somebody would fall. `foot`: meters of concrete below */
+		const addRailing = (segment: BridgeSegment, side: number, [a, b]: number[][], isWet: boolean, solid: Shape, foot: number): void => {
+			const {ax, ay, az, bx, by, bz, groundA, groundB} = segment;
+			const rail = isWet ? [0, 1] : getRailSpan(ay - groundA, by - groundB, RailFrom * scale);
+			const length = Math.hypot(bx - ax, bz - az);
+			const along = length / scale;
+			const [outX, outZ] = [(bz - az) / length * scale, -(bx - ax) / length * scale];
+			/** A beam on the line from low to high: its top, and its two sides `deep` down */
+			const addBeam = (low: number[], high: number[], v0: number, v1: number, half: number, deep: number): void => {
+				const beam = [low, high].flatMap(([x, y, z]) => [1, -1].map(d => [x + outX * half * d, y, z + outZ * half * d]));
+
+				addQuad(solid, [beam[0], beam[1], beam[3], beam[2]], [[v0, 0], [v0, half * 2], [v1, half * 2], [v1, 0]]);
+
+				for (const edge of [0, 1]) {
+					const [c, d] = [beam[edge], beam[edge + 2]];
+
+					addQuad(solid, [[c[0], c[1] - deep * scale, c[2]], [d[0], d[1] - deep * scale, d[2]], d, c], [[v0, 0], [v1, 0], [v1, deep], [v0, deep]]);
+				}
+			};
+
+			// none where another deck joins
+			for (const [start, end] of rail ? getParapetSpans(decks, segment, side, scale) : []) {
+				const [from, to] = [Math.max(start, rail[0]), Math.min(end, rail[1])];
+
+				if (from >= to) {
+					continue;
+				}
+
+				const [low, high] = [from, to].map(t => a.map((v, i) => v + (b[i] - v) * t));
+				const [v0, v1] = [from, to].map(t => run / scale + along * t);
+				const raise = ([x, y, z]: number[], by: number): number[] => [x, y + by * scale, z];
+
+				if (foot) {
+					addBeam(raise(low, foot), raise(high, foot), v0, v1, ParapetHalf, foot);
+				}
+
+				addQuad(shapes.rail, [raise(low, foot), raise(high, foot), raise(high, RailHeight), raise(low, RailHeight)],
+					[[v0, 0], [v1, 0], [v1, Looks.rail.size], [v0, Looks.rail.size]]);
+				// The bars are too thin to be seen from afar, the handrail on them is not
+				addBeam(raise(low, RailHeight), raise(high, RailHeight), v0, v1, HandrailHalf, HandrailHalf);
+				addWall([low[0] + origin.x, low[1], low[2] + origin.z], [high[0] + origin.x, high[1], high[2] + origin.z], RailHeight * scale);
+			}
+		};
+
 		const addFootbridge = (segment: BridgeSegment): void => {
 			const {ax, ay, az, bx, by, bz, half, flags, groundA, groundB} = segment;
 			const length = Math.hypot(bx - ax, bz - az);
-			const [[sax, saz], [sbx, sbz]] = getSides(segment);
-			const [ya, yb] = [ay + 0.06 * scale, by + 0.06 * scale];
+			const [ya, yb] = [ay + Lift * scale, by + Lift * scale];
 			const slab = FootSlab * scale;
 			const [u0, u1, wide] = [run / scale, (run + length) / scale, half * 2 / scale];
-			const deck = shapes[flags & PieceFlags.Wood ? 'wood' : 'stone'];
-			const left = [at(ax - sax, ya, az - saz), at(bx - sbx, yb, bz - sbz)];
-			const right = [at(ax + sax, ya, az + saz), at(bx + sbx, yb, bz + sbz)];
+			const deck = shapes[flags & PieceFlags.Wood ? 'wood' : flags & PieceFlags.Beside ? 'walk' : 'stone'];
+			const [right, left] = [1, -1].map(side => {
+				const [[sax, saz], [sbx, sbz]] = getEdge(segment, side);
+
+				return [at(ax + sax, ya, az + saz), at(bx + sbx, yb, bz + sbz)];
+			});
 			const lower = ([x, y, z]: number[]): number[] => [x, y - slab, z];
+			const solid = deck === walk ? stone : deck;
 
 			// The planks lie across
 			addQuad(deck, [left[0], right[0], right[1], left[1]], [[u0, 0], [u0, wide], [u1, wide], [u1, 0]]);
-			addQuad(deck, [left[0], left[1], right[1], right[0]].map(lower), [[u0, 0], [u1, 0], [u1, wide], [u0, wide]]);
+			addQuad(solid, [left[0], left[1], right[1], right[0]].map(lower), [[u0, 0], [u1, 0], [u1, wide], [u0, wide]]);
 
 			const [middleX, middleZ] = [(ax + bx) / 2, (az + bz) / 2];
-			const isWet = collision.isWet(middleX, middleZ);
-			const rail = isWet ? [0, 1] : getRailSpan(ay - groundA, by - groundB, RailFrom * scale);
+			const isDetailed = isNear(middleX, middleZ);
+			const isWet = isDetailed && collision.isWet(middleX, middleZ);
 
 			for (const side of [1, -1]) {
 				const [a, b] = side === 1 ? right : left;
 
-				addQuad(deck, [lower(a), lower(b), b, a], [[u0, 0], [u1, 0], [u1, FootSlab], [u0, FootSlab]]);
+				addQuad(solid, [lower(a), lower(b), b, a], [[u0, 0], [u1, 0], [u1, FootSlab], [u0, FootSlab]]);
 
-				// none where another deck joins
-				for (const [start, end] of rail ? getParapetSpans(index, segment, side, scale) : []) {
-					const [from, to] = [Math.max(start, rail[0]), Math.min(end, rail[1])];
-
-					if (from >= to) {
-						continue;
-					}
-
-					const [low, high] = [from, to].map(t => a.map((v, i) => v + (b[i] - v) * t));
-					const [v0, v1] = [from, to].map(t => u0 + (u1 - u0) * t);
-					const top = RailHeight * scale;
-
-					addQuad(shapes.rail, [low, high, [high[0], high[1] + top, high[2]], [low[0], low[1] + top, low[2]]],
-						[[v0, 0], [v1, 0], [v1, Looks.rail.size], [v0, Looks.rail.size]]);
-					// The bars are too thin to be seen from afar, the handrail on them is not
-					const [outX, outZ] = [(bz - az) / length * HandrailHalf * scale, -(bx - ax) / length * HandrailHalf * scale];
-					const beam = [low, high].flatMap(([x, y, z]) => [1, -1].map(d => [x + outX * d, y + top, z + outZ * d]));
-
-					addQuad(deck, [beam[0], beam[1], beam[3], beam[2]], [[v0, 0], [v0, HandrailHalf * 2], [v1, HandrailHalf * 2], [v1, 0]]);
-
-					for (const edge of [0, 1]) {
-						const [c, d] = [beam[edge], beam[edge + 2]];
-
-						addQuad(deck, [[c[0], c[1] - HandrailHalf * scale, c[2]], [d[0], d[1] - HandrailHalf * scale, d[2]], d, c],
-							[[v0, 0], [v1, 0], [v1, HandrailHalf], [v0, HandrailHalf]]);
-					}
-
-					addWall([low[0] + origin.x, low[1], low[2] + origin.z], [high[0] + origin.x, high[1], high[2] + origin.z], top);
+				if (isNear(middleX, middleZ, RailsWithin)) {
+					addRailing(segment, side, [a, b], isWet, solid, 0);
 				}
 			}
 
 			const top = (ya + yb) / 2 - slab;
 			const ground = (groundA + groundB) / 2;
 			const isLow = top - ground < LowDeck * scale;
-			const spacing = (isLow ? footRules.postEvery : footRules.pierEvery) * scale;
+			const {postEvery, pierEvery} = config.bridges.foot;
+			const spacing = (isLow ? postEvery : pierEvery) * scale;
 
-			if (Math.floor(run / spacing) !== Math.floor((run + length) / spacing) && top - ground > 0.2 * scale && (isLow || !isWet) &&
-				!index.getHeights(middleX, middleZ, segment).some(h => h < top - scale)) {
+			if (isDetailed && Math.floor(run / spacing) !== Math.floor((run + length) / spacing) && top - ground > 0.2 * scale && (isLow || !isWet) &&
+				!decks.getHeights(middleX, middleZ, segment).some(h => h < top - scale)) {
 				addPier(middleX, middleZ, ground, top, PostHalf * (isLow ? 1 : 2));
 			}
 
 			run += length;
 		};
 
-		for (const segment of segments) {
-			if (segment.flags & PieceFlags.Foot) {
-				addFootbridge(segment);
-				continue;
-			}
-
-			const {ax, ay, az, bx, by, bz, half, riseA, riseB} = segment;
+		const addRoadBridge = (segment: BridgeSegment): void => {
+			const {ax, ay, az, bx, by, bz, half, groundA, groundB, paint} = segment;
 			const length = Math.hypot(bx - ax, bz - az);
-			const [sx, sz] = [-(bz - az) / length * half, (bx - ax) / length * half];
-			// a little above the ground where the ramp begins, so that neither shows through the other
-			const [ya, yb] = [ay + 0.06 * scale, by + 0.06 * scale];
+			const [ya, yb] = [ay + Lift * scale, by + Lift * scale];
 			const slab = Slab * scale;
-			const along = [run / scale, (run + length) / scale];
-			const wide = half * 2 / scale;
+			const [u0, u1] = [run / scale, (run + length) / scale];
+			const [middleX, middleZ] = [(ax + bx) / 2, (az + bz) / 2];
+			const isDetailed = isNear(middleX, middleZ);
+			const isWet = isDetailed && collision.isWet(middleX, middleZ);
+			// A ramp is solid until one can walk below it
+			const isSolid = !isWet && (ay - groundA + by - groundB) / 2 < SolidBelow * scale;
+			const getEnds = (side: number, more: number, lift: number): number[][] => {
+				const [[sax, saz], [sbx, sbz]] = getEdge(segment, side, more);
 
-			addQuad(road, [at(ax - sx, ya, az - sz), at(ax + sx, ya, az + sz), at(bx + sx, yb, bz + sz), at(bx - sx, yb, bz - sz)],
-				[[0, along[0]], [wide, along[0]], [wide, along[1]], [0, along[1]]]);
-			addQuad(stone, [at(ax - sx, ya - slab, az - sz), at(bx - sx, yb - slab, bz - sz), at(bx + sx, yb - slab, bz + sz), at(ax + sx, ya - slab, az + sz)],
-				[[0, along[0]], [0, along[1]], [wide, along[1]], [wide, along[0]]]);
+				return [at(ax + sax, ya + lift, az + saz), at(bx + sbx, yb + lift, bz + sbz)];
+			};
+			const [right, left] = [getEnds(1, 0, 0), getEnds(-1, 0, 0)];
+			const outer: number[][][] = [];
+
+			addQuad(road, [left[0], right[0], right[1], left[1]],
+				[[paint.maxU, u0 / 12], [paint.minU, u0 / 12], [paint.minU, u1 / 12], [paint.maxU, u1 / 12]]);
+			road.kinds.push(...new Array<number>(6).fill(paint.material));
 
 			for (const side of [1, -1]) {
-				const [x0, z0, x1, z1] = [ax + sx * side, az + sz * side, bx + sx * side, bz + sz * side];
+				const inner = side === 1 ? right : left;
+				const wide = getWalk(segment, side);
+				let edge = inner;
 
-				addQuad(stone, [at(x0, ya - slab, z0), at(x1, yb - slab, z1), at(x1, yb, z1), at(x0, ya, z0)],
-					[[along[0], 0], [along[1], 0], [along[1], Slab], [along[0], Slab]]);
+				if (wide > 0) {
+					const kerb = getEnds(side, 0, KerbHeight * scale);
 
-				if (Math.max(riseA, riseB) < ParapetFrom * scale) {
-					continue;
+					edge = getEnds(side, wide, KerbHeight * scale);
+					addQuad(walk, [kerb[0], edge[0], edge[1], kerb[1]], [[u0, 0], [u0, wide / scale], [u1, wide / scale], [u1, 0]]);
+					addQuad(stone, [inner[0], inner[1], kerb[1], kerb[0]], [[u0, 0], [u1, 0], [u1, KerbHeight], [u0, KerbHeight]]);
 				}
 
-				const top = Parapet * scale;
+				const low = [
+					[edge[0][0], isSolid ? groundA - scale : ya - slab, edge[0][2]], [edge[1][0], isSolid ? groundB - scale : yb - slab, edge[1][2]]
+				];
+				const [deepA, deepB] = [0, 1].map(i => (edge[i][1] - low[i][1]) / scale);
 
-				// none where another deck joins
-				for (const [from, to] of getParapetSpans(index, segment, side, scale)) {
-					const [px0, pz0, px1, pz1] = [x0 + (x1 - x0) * from, z0 + (z1 - z0) * from, x0 + (x1 - x0) * to, z0 + (z1 - z0) * to];
-					const [y0, y1] = [ay + (by - ay) * from, ay + (by - ay) * to];
-					const [low0, low1] = [y0 + 0.06 * scale, y1 + 0.06 * scale];
-					const corners = [at(px0, low0, pz0), at(px1, low1, pz1), at(px1, low1 + top, pz1), at(px0, low0 + top, pz0)];
-					const [u0, u1] = [along[0] + (along[1] - along[0]) * from, along[0] + (along[1] - along[0]) * to];
+				outer.push(low);
+				addQuad(stone, [low[0], low[1], edge[1], edge[0]], [[u0, 0], [u1, 0], [u1, deepB], [u0, deepA]]);
 
-					addQuad(stone, corners, [[u0, 0], [u1, 0], [u1, Parapet], [u0, Parapet]]);
-					addWall([px0, y0, pz0], [px1, y1, pz1], top);
+				if (isNear(middleX, middleZ, RailsWithin)) {
+					addRailing(segment, side, edge, isWet, stone, Parapet);
 				}
 			}
 
-			const spacing = rules.pierEvery * scale;
+			if (isDetailed && !isSolid) {
+				const wide = half * 2 / scale;
 
-			// a pier at every so many meters of the way through the segments
-			if (Math.floor(run / spacing) !== Math.floor((run + length) / spacing)) {
-				const [px, pz] = [(ax + bx) / 2, (az + bz) / 2];
-				const top = (ay + by) / 2 - slab;
-				const ground = heights.getHeightGlobalInterpolated(px, pz, true);
-				// not through a deck below
-				const isFree = !index.getHeights(px, pz, segment).some(h => h < top - scale);
-
-				if (ground !== null && top - ground > 1.5 * scale && isFree) {
-					addPier(px, pz, ground, top, PierHalf);
-				}
+				addQuad(stone, [outer[1][0], outer[1][1], outer[0][1], outer[0][0]], [[u0, 0], [u1, 0], [u1, wide], [u0, wide]]);
 			}
 
 			run += length;
-		}
 
-		for (const look of LookNames) {
-			const shape = shapes[look];
+			const top = (ay + by) / 2 - slab;
+			const ground = (groundA + groundB) / 2;
 
-			if (!shape.positions.length) {
-				continue;
+			// At every so many meters, or the next place that is not in the middle of a street or of a deck below
+			if (isDetailed && run - carried > config.bridges.pierEvery * scale && top - ground > 1.5 * scale &&
+				!streets.getHeights(middleX, middleZ).length && !decks.getHeights(middleX, middleZ, segment).some(h => h < top - scale)) {
+				carried = run;
+				addPier(middleX, middleZ, ground, top, PierHalf);
+			}
+		};
+
+		yield;
+
+		for (let i = 0; i < segments.length; i++) {
+			if (segments[i].flags & PieceFlags.Foot) {
+				addFootbridge(segments[i]);
+			} else {
+				addRoadBridge(segments[i]);
 			}
 
-			if (!materials.has(look)) {
-				materials.set(look, createMaterial(look, images));
-				// most pictures of the ground only come once somebody asks for them
-				ResourceLoader.request(Looks[look].picture);
+			if (i % Many === Many - 1) {
+				yield;
+			}
+		}
+
+		const addMesh = (shape: Shape, material: any, hasShadow: boolean, kinds?: number[]): void => {
+			if (!shape.positions.length) {
+				return;
 			}
 
 			const geometry = new THREE.BufferGeometry();
 
 			geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(shape.positions), 3));
 			geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(shape.uvs), 2));
+
+			if (kinds) {
+				geometry.setAttribute('road', new THREE.BufferAttribute(new Float32Array(kinds), 1));
+			}
+
 			geometry.computeVertexNormals();
 			geometry.computeBoundingSphere();
 
-			const mesh = new THREE.Mesh(geometry, materials.get(look));
+			const mesh = new THREE.Mesh(geometry, material);
 
 			mesh.position.set(origin.x, 0, origin.z);
-			mesh.castShadow = look !== 'rail';
+			mesh.castShadow = hasShadow;
 			mesh.receiveShadow = true;
-			group.add(mesh);
+			meshes.push(mesh);
+		};
+
+		for (const look of LookNames) {
+			if (shapes[look].positions.length && !materials.has(look)) {
+				materials.set(look, createMaterial(look, images));
+				// most pictures of the ground only come once somebody asks for them
+				ResourceLoader.request(Looks[look].picture);
+			}
+
+			addMesh(shapes[look], materials.get(look), look !== 'rail' && look !== 'walk');
+			yield;
 		}
+
+		if (road.positions.length) {
+			roadMaterial ??= context.materials.createDeck();
+			// the slab below it throws the shadow
+			addMesh(road, roadMaterial, false, road.kinds);
+		}
+
+		// all at once in the place of the old ones
+		const before = [...group.children];
+
+		group.clear();
+		meshes.forEach(mesh => group.add(mesh));
+		before.forEach((mesh: any) => mesh.geometry.dispose());
+		index = decks;
+		walls.forEach(wall => collision.solids.splice(collision.solids.indexOf(wall), 1));
+		walls = [];
 
 		for (const [key, positions] of parapets) {
 			const [x, z] = key.split(' ').map(Number);
@@ -330,53 +412,70 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			wait -= deltaTime;
 			const collision = systemManager.getSystem(ControlsSystem)?.collision;
 
-			if (wait > 0 || !collision) {
+			if (wait > 0 || isBusy || !collision) {
 				return;
 			}
 
 			wait = Every;
 
-			if (!isListening) {
-				isListening = true;
-				collision.decks.push((x, z) => index.getHeights(x, z));
-			}
-
 			const {x, z} = context.camera.position;
 			const camera = {x: x + context.pivot.x, z: z + context.pivot.y};
-			const loaded = [...systemManager.getSystem(TileSystem).tiles.values()].filter(tile => tile.extrudedMesh);
-			const near = loaded.filter(tile =>
-				tile.bridges?.length && Math.hypot(tile.position.x - camera.x, tile.position.z - camera.z) < Within
-			);
-			const terrain = systemManager.getSystem(TerrainSystem);
 			const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(camera.x, camera.z).lat);
-			const pieces = near.map(tile => ({x: tile.position.x, z: tile.position.z, pieces: tile.bridges}));
+
+			if (!isListening) {
+				isListening = true;
+				collision.addDecks(() => index, Lift * scale);
+			}
+
+			const loaded = [...systemManager.getSystem(TileSystem).tiles.values()].filter(tile => tile.extrudedMesh);
+			const over = loaded.filter(tile => tile.bridges?.length);
+			const terrain = systemManager.getSystem(TerrainSystem);
+			const pieces = over.map(tile => ({x: tile.position.x, z: tile.position.z, pieces: tile.bridges}));
 			const getKey = (px: number, pz: number): string => `${Math.floor(px / Config.TileSize + 0.001)} ${Math.floor(pz / Config.TileSize + 0.001)}`;
 			const there = new Set(loaded.map(tile => getKey(tile.position.x, tile.position.z)));
-			// a footbridge that ends at the edge of its tile waits for the tile next to it
-			const missing = footRules ? pieces.flatMap(tile => getPlacesBeyond(tile, scale)).filter(place => !there.has(getKey(...place))).length : 0;
-			const now = near.map(tile => tile.localId).join() + ` ${missing}` +
+			const isLoaded = (px: number, pz: number): boolean => there.has(getKey(px, pz));
+			// a bridge that ends at the edge of its tile waits for the tile next to it
+			const missing = pieces.flatMap(tile => getPlacesBeyond(tile, scale)).filter(place => !isLoaded(...place)).length;
+			const cell = [camera.x, camera.z].map(v => Math.round(v / scale / Stride)).join();
+			const now = over.map(tile => tile.localId).join() + ` ${missing} ${cell}` +
 				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount}`;
 
-			if (now === signature) {
+			if (now === signature || !over.length && !index.segments.length) {
 				return;
 			}
 
 			signature = now;
 
 			const getGround = (px: number, pz: number): number | null => terrain.terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true);
-			const segments = [
-				...hasRoads ? buildDecks(pieces, getGround, rules, scale) : [],
-				...footRules ? buildDecks(pieces, getGround, rules, scale, {rules: footRules, isLoaded: (px, pz) => there.has(getKey(px, pz))}) : []
-			];
-			// Heights come in for all the map around, and mostly nothing changes here
-			const sum = segments.reduce((all, s) => (all * 31 + s.ax + s.az + s.ay * 7 + s.by * 11 + s.groundA * 13 + s.groundB * 17) % 1e9, segments.length);
+			const streets = over.filter(tile => Math.hypot(tile.position.x - camera.x, tile.position.z - camera.z) < (Within + 600) * scale);
 
-			if (sum === shape) {
-				return;
-			}
+			const start = performance.now();
 
-			shape = sum;
-			build(segments, scale);
+			isBusy = true;
+			context.work.add(function *(): Generator<void> {
+				try {
+					const segments = roadRules ? yield* buildDecksInSteps(pieces, getGround, roadRules, scale, isLoaded) : [];
+
+					if (footRules) {
+						segments.push(...yield* buildDecksInSteps(pieces, getGround, footRules, scale, isLoaded, footRules));
+					}
+
+					// Heights come in for all the map around, and mostly nothing changes here
+					const sum = `${cell} ` + segments.reduce(
+						(all, s) => (all * 31 + s.ax + s.az + s.ay * 7 + s.by * 11 + s.groundA * 13 + s.groundB * 17) % 1e9, segments.length
+					);
+
+					if (sum !== shape) {
+						shape = sum;
+						yield* build(segments, scale, camera, getStreets(streets));
+					}
+				} finally {
+					isBusy = false;
+					// while more tiles come in, no more than half of the time goes into this
+					wait = Math.min(15, Math.max(Every, (performance.now() - start) / 1000));
+				}
+			// after the tile one stands on, before those further away: their order is how far they are
+			}, {key: group, order: Config.TileSize / 2});
 		}
 	};
 }

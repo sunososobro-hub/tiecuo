@@ -96,10 +96,22 @@ D = null;
 `);
 	text = swap(text, cut(text, Meshes, Uploads), '');
 
-	// each of these is a copy of some megabytes
-	for (const next of ['const vbTerrain = buf(', 'const nSolid = ', 'const ibChunk = ', 'const ibBig = ', 'const ibFish = ', 'Q.writeTexture({ texture: tVol }']) {
+	// 200 MB go to the graphics card: 8 at a time
+	for (const from of ['new Uint8Array(T.vb)', 'T.ib', 'new Uint8Array(Wd.big.buf)', 'new Uint8Array(Wd.bigF.buf)', 'new Uint8Array(Wd.small.buf)', 'Wd.glints']) {
+		text = swap(text, `= buf(${from}, `, `= await send(${from}, `);
+	}
+
+	for (const next of ['const vbTerrain = await', 'const nSolid = ', 'const ibChunk = ', 'const ibFish = ', 'Q.writeTexture({ texture: tVol }']) {
 		text = swap(text, `\n${next}`, `\nawait calm();\n${next}`);
 	}
+
+	text = swap(text, '\nconst tex = (w, h', `
+const send = async (data, usage) => {
+  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
+  for (let at = 0; at < data.byteLength; at += 1 << 23) { await calm(); Q.writeBuffer(b, at, data.buffer, data.byteOffset + at, min(1 << 23, data.byteLength - at)); }
+  return b;
+};
+const tex = (w, h`);
 
 	// the shadows of 35 million triangles: two million at a time
 	text = swap(text, "  const e = device.createCommandEncoder();\n  let r = e.beginRenderPass({ colorAttachments: [colorAtt(tDetail", "  let e = device.createCommandEncoder();\n  let r = e.beginRenderPass({ colorAttachments: [colorAtt(tDetail");

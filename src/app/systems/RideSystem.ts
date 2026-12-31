@@ -723,7 +723,10 @@ export default class RideSystem extends System {
 			const {x, z} = controls.personPosition;
 			const scale = getScale(x, z);
 
-			found = findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
+			// not through the wall of the player's own house, before which their car stands (#1148)
+			if (!this.systemManager.getSystem(PeopleSystem).survival?.home.isInside(x, z)) {
+				found = findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
+			}
 		}
 
 		const me = controls.personPosition;

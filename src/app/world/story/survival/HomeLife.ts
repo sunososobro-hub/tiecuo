@@ -16,7 +16,7 @@ import HomeScene, {HomePlace, HouseBody} from "./HomeScene";
 
 /** Metres: to talk through the front door, through the inner one, to somebody in the room, and to use what is put away */
 const DoorReach = 4.4;
-const RoomReach = 2.4;
+const RoomReach = 2.8;
 const TalkReach = 1.7;
 const StashReach = 1.9;
 /** Metres from the middle of the house: a knock is heard */

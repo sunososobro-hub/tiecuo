@@ -2050,7 +2050,7 @@ export default class PeopleSystem extends System {
 		const count = Math.min(StashBags, Math.ceil(bagLoad(this.stash, this.stash.medicine) / 3));
 
 		for (let i = 0; i < count; i++) {
-			const [dx, dz] = [(i % 2 - 0.5) * 0.42, (Math.floor(i / 2) - 0.5) * 0.42];
+			const [dx, dz] = [(i % 2 - 0.5) * 0.3, (Math.floor(i / 2) - 0.5) * 0.3];
 
 			this.standing.push({x: x + dx * scale, z: z + dz * scale, heading: i * 1.9, y: y - ground});
 		}

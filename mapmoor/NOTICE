@@ -4,11 +4,6 @@ Copyright 2026 sunososobro-hub
 Map data: (c) OpenStreetMap contributors, available under the Open Database License (ODbL).
 https://www.openstreetmap.org/copyright
 
-The files the tools in tools/map and tools/dem make also hold, and have to name wherever they are shown:
-- Building outlines from Overture Maps (ODbL), of which: Shi et al., buildings of East Asia, CC BY 4.0, https://doi.org/10.5281/zenodo.8174931
-- Heights: 20 m digital terrain model of Taiwan, Department of Land Administration, Ministry of the Interior (內政部地政司),
-  Open Government Data License, version 1.0, https://data.gov.tw/dataset/178729
-
 Code moved into this repository (src/materials.ts and what follows) derives from streets.gl
 (https://github.com/StrandedKitty/streets-gl), under the following license:
 
@@ -34,15 +29,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-src/vector/ (map tile reading and OSM tag parsing, including vector/colors.json) comes from
+src/vector/ (map tile reading and OSM tag parsing, including vector/math/ and vector/colors.json) comes from
 tin-apocalypse at e055b13a and derives from streets.gl under the MIT license above.
-src/math/, src/tile3d/ and src/road-graph/ (geometry) come from tin-apocalypse at a126801a and derive from streets.gl
-under the MIT license above.
-
-src/earthworks/ (roads cut into slopes, quays and shores) and src/terrain/ (heights of the land) come from tin-apocalypse at
-a126801a; src/terrain/Terrain*.ts and src/terrain/math.ts derive from streets.gl under the MIT license above.
-A game that reads Terrain Tiles (createTerrariumSource) has to name their sources:
-https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 dist/mapmoor.js bundles these packages:
 - pmtiles, Copyright (c) Protomaps LLC, BSD-3-Clause
@@ -50,18 +38,3 @@ dist/mapmoor.js bundles these packages:
 - ieee754, Copyright (c) Feross Aboukhadijeh, BSD-3-Clause (used by pbf)
 - fflate, Copyright (c) Arjun Barrett, MIT (used by pmtiles)
 - polybooljs, Copyright (c) Sean Connelly, MIT
-
-src/tile3d and src/road-graph also use these, which are bundled as soon as a public function needs them:
-- clipper-lib, Copyright (c) Angus Johnson 2010-2017, translated to JavaScript by Timo, Boost Software License 1.0
-  (https://www.boost.org/LICENSE_1_0.txt); it holds parts of JSBN, Copyright (c) 2003-2005 Tom Wu, BSD
-- earcut, Copyright (c) 2016 Mapbox, ISC
-- polylabel, Copyright (c) 2016 Mapbox, ISC
-- tinyqueue, Copyright (c) 2017 Vladimir Agafonkin, ISC (used by polylabel)
-- rbush, Copyright (c) 2016 Vladimir Agafonkin, MIT
-- quickselect, Copyright (c) 2018 Vladimir Agafonkin, ISC (used by rbush)
-straight-skeleton (MIT, Copyright (c) 2021-2023 StrandedKitty, made from CGAL, whose straight skeletons are GPL) is used
-by the tests only and is not part of dist/.
-
-tools/map and tools/dem come from tin-apocalypse at 70a35d5b. tools/map/profile.py holds changes to StreetsProfile.java of
-https://github.com/StrandedKitty/planetiler, a fork of planetiler, Copyright 2021 Michael Barry and Planetiler Contributors,
-Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Planetiler itself is not in this repository.

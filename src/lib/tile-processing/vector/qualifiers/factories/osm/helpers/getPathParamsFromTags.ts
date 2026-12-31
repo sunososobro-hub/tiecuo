@@ -1,6 +1,7 @@
 import {VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
-import {highwayTable, materialTable} from "~/lib/tile-processing/vector/qualifiers/factories/pathTable";
+import getMapmoor from "~/lib/mapmoor";
 
+/** The table of highway classes and surfaces is in mapmoor (src/materials.ts there) */
 export default function getPathParamsFromTags(tags: Record<string, string>): {
 	type: VectorPolylineDescriptor['pathType'];
 	material: VectorPolylineDescriptor['pathMaterial'];
@@ -8,19 +9,5 @@ export default function getPathParamsFromTags(tags: Record<string, string>): {
 	defaultWidth?: number;
 	defaultIsMarked: boolean;
 } {
-	const highwayParams = highwayTable[tags.highway];
-
-	if (!highwayParams) {
-		return null;
-	}
-
-	const material = materialTable[tags.surface] ?? highwayParams.defaultMaterial;
-
-	return {
-		type: highwayParams.type,
-		material: material,
-		defaultLanes: highwayParams.defaultLanes,
-		defaultWidth: highwayParams.defaultWidth,
-		defaultIsMarked: highwayParams.defaultIsMarked ?? true
-	};
+	return getMapmoor().getPathParamsFromTags(tags);
 }

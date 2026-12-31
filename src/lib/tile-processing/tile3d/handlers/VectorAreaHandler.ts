@@ -25,7 +25,7 @@ import {
 	getTreeTextureScaling
 } from "~/lib/tile-processing/tile3d/utils";
 import {ExtrudedTextures, PavementSize, ProjectedTextures, SlabSize} from "~/lib/tile-processing/tile3d/textures";
-import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {chooseGround} from "~/lib/tile-processing/tile3d/groundMaterials";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {NonHomeKinds} from "~/lib/game/households";
 import * as Simplify from "simplify-js";
@@ -50,9 +50,6 @@ const ShutterTextureSize = 2.4;
 
 /** The ceiling under the upper floors, just below their soffit so the two don't flicker */
 const CeilingDrop = 0.02;
-
-/** Paved areas, whose surface tag picks the material. A court, a lawn or water keeps its own */
-const TaggedAreas: VectorAreaDescriptor['type'][] = ['pavement', 'asphalt', 'roadwayArea', 'roadwayIntersection', 'quay'];
 
 /** Areas of land with a ragged edge, and how wide it is in meters. Courts, water and pavements keep their lines */
 const FringeWidths: Record<number, number> = Object.fromEntries([
@@ -980,16 +977,13 @@ export default class VectorAreaHandler implements Handler {
 			addUsageMask?: boolean;
 		}
 	): Tile3DFeature[] {
-		if (textureId !== ProjectedTextures.Water) {
-			const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
-				(TaggedAreas.includes(this.descriptor.type) ?
-					getTaggedGround(this.descriptor.surface, this.mercatorScale) : null);
+		const {type: kind, surface, intersectionMaterial} = this.descriptor;
+		const {chosen, source: ground} = chooseGround(this.osmReference, {kind, surface, intersectionMaterial}, this.mercatorScale);
 
-			// A tag that says what the area has anyway changes nothing, not even how large its picture is
-			if (chosen && chosen.textureId !== textureId) {
-				({textureId, uvScale} = chosen);
-				[isOriented, stretch] = [false, false];
-			}
+		// A tag that says what the area has anyway changes nothing, not even how large its picture is
+		if (chosen && chosen.textureId !== textureId) {
+			({textureId, uvScale} = chosen);
+			[isOriented, stretch] = [false, false];
 		}
 
 		const builder = new Tile3DProjectedGeometryBuilder(this.getMultipolygon());
@@ -1009,7 +1003,6 @@ export default class VectorAreaHandler implements Handler {
 			builder.addFringe({width: FringeWidths[textureId] * this.mercatorScale, textureId});
 		}
 
-		const ground = getGroundSource(this.osmReference, this.descriptor.surface, TaggedAreas.includes(this.descriptor.type));
 		const features: Tile3DFeature[] = [{...builder.getGeometry(), ground} as Tile3DFeature];
 
 		if (addUsageMask) {

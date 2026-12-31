@@ -430,7 +430,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 地面用哪個材質（#460）
 
-每一塊地面照這個順序決定（`tile3d/groundMaterials.ts`），全台一樣：
+每一塊地面照這個順序決定，全台一樣。規則在 mapmoor 的 `src/materials.ts`（要改到那邊改，換版見 `mapmoor-release.md`）；哪個材質用哪張貼圖在 `tile3d/groundMaterials.ts`：
 
 1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `dev`、過關自動上線後生效。
 2. **物件有 `surface=paving_stones`／`concrete`／`asphalt`**：鋪面、停車場、行人廣場、步道用對應的材質。車道的柏油、水泥本來就照標籤（有標線的版本）；`paving_stones` 的車道改成路磚。自行車道保留自己的顏色。

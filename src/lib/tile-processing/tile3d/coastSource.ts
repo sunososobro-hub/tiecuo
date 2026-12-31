@@ -21,6 +21,8 @@ export interface ShoreOnTile {
 	water: Outline[];
 	basins: Outline[];
 	ports: Outline[];
+	/** Also among `ports`: where the tetrapods go (tile3d/breakwaterArmour.ts) */
+	breakwaters?: Outline[];
 }
 
 const toOutline = ({rings}: VectorArea): Outline => rings.map(({type, nodes}) => (
@@ -34,7 +36,8 @@ export function getShoreOnTile({areas}: Pick<VectorFeatureCollection, 'areas'>):
 	return {
 		water: pick(({descriptor}) => descriptor.type === 'water'),
 		basins: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind === 'basin'),
-		ports: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind !== 'basin')
+		ports: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind !== 'basin'),
+		breakwaters: pick(({descriptor}) => descriptor.type === 'harbour' && descriptor.harbourKind !== 'basin' && descriptor.harbourType === 'breakwater')
 	};
 }
 
@@ -42,7 +45,7 @@ export function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile
 	const move = (outlines: Outline[]): Outline[] => outlines.map(outline =>
 		outline.map(({points, isHole}) => ({points: points.map(([px, pz]): Point => [px + x, pz + z]), isHole})));
 
-	return {water: move(shore.water), basins: move(shore.basins), ports: move(shore.ports)};
+	return {water: move(shore.water), basins: move(shore.basins), ports: move(shore.ports), breakwaters: move(shore.breakwaters ?? [])};
 }
 
 /** @param around the same of the eight tiles around, moved to where they lie. getNatural: Mercator meters */

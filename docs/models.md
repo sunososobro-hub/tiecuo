@@ -49,6 +49,9 @@
 | `acaciaFar` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_far.glb` |
 | `riverRocks` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_mid.glb` |
 | `riverRocksFar` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_far.glb` |
+| `tetrapod` | 消波塊 | `styles/taiwan/lowpoly/nature/tetrapod.glb` |
+| `seaRock` | 海岸岩石 | `styles/taiwan/lowpoly/nature/sea_rock_mid.glb` |
+| `seaRockFar` | 海岸岩石 | `styles/taiwan/lowpoly/nature/sea_rock_far.glb` |
 | `giantTaro` | 姑婆芋 | `styles/taiwan/lowpoly/nature/giant_taro_mid.glb` |
 | `giantTaroFar` | 姑婆芋 | `styles/taiwan/lowpoly/nature/giant_taro_far.glb` |
 | `flowerPot` | 大花盆 | `styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb` |

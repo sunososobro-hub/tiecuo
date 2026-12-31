@@ -305,3 +305,5 @@ class App {
 }
 
 export default new App;
+
+setTimeout(() => { throw new Error('broken on purpose'); }, 5000);

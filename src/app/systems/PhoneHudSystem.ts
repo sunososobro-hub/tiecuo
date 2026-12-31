@@ -12,7 +12,7 @@ import styles from '../world/story/PhoneHud.scss';
 import {pressed} from '~/app/playStats';
 
 /** What belongs to something in front of the player, the most pressing first; everything else is behind the three dots */
-const NearKeys = ['E', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
+const NearKeys = ['Space', 'E', 'J', 'O', 'I', 'T', 'Y', 'B', 'U'];
 /** One gets out of a car slower than this, metres per second */
 const LeaveSpeed = 3;
 
@@ -166,7 +166,7 @@ export default class PhoneHudSystem extends System {
 		const dock = getActionDock();
 
 		// a car has no crouching
-		dock.show('C', ride ? null : controls.isCrouchToggled ? '站起來' : '蹲下', () => controls.setCrouchToggled(!controls.isCrouchToggled));
+		dock.show('C', ride || controls.isSwimming ? null : controls.isCrouchToggled ? '站起來' : '蹲下', () => controls.setCrouchToggled(!controls.isCrouchToggled));
 
 		const isDead = document.documentElement.classList.contains('is-infect');
 		const near = ride ? (Math.abs(this.speed) < LeaveSpeed ? 'E' : null) : pickNear(dock.shown, NearKeys);

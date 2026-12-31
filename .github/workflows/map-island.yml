@@ -1,0 +1,35 @@
+# The island of the scenery mode (#1031): puts its two files, made by tools/map/island (committed there), into R2.
+# Stored only: v/map.json, the live map of Taiwan, and its heights are never touched. The site names the files it reads
+# (IslandMapFile and IslandHeightFile in src/app/Config.ts), printed by the last step after "stored:".
+name: map-island
+on:
+  push:
+    branches: [main]
+    paths: ['tools/map/island/**', .github/workflows/map-island.yml]
+  pull_request:                                 # only checks the files, nothing is uploaded
+    paths: ['tools/map/island/**', .github/workflows/map-island.yml]
+  workflow_dispatch:
+concurrency: {group: 'map-island-${{ github.ref }}', cancel-in-progress: false}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci --ignore-scripts
+      - run: node tools/map/island/check.mjs
+  store:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: python3 tools/map/upload.py tools/map/island/heights.pmtiles     # no area: v/map.json stays as it is
+      - run: python3 tools/map/upload.py tools/map/island/map.pmtiles

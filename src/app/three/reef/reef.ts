@@ -51,7 +51,7 @@ async function loadLife(kind: Kind): Promise<Model> {
 }
 
 /** Most of one kind drawn at once */
-const Most: Record<ReefKind, number> = {coral: 260, fan: 130, tube: 110, barrel: 70, grass: 180, rock: 260};
+const Most: Record<ReefKind, number> = {coral: 360, fan: 180, tube: 150, barrel: 90, grass: 240, rock: 340};
 /** Meters around the swimmer in which the reef is there: the water hides what is farther */
 const Near = 42;
 /** Meters the swimmer goes before the reef is laid out again */
@@ -80,7 +80,7 @@ export interface Reef {
 
 export default async function createReef(context: ThreeContext): Promise<Reef> {
 	const low = isPhone();
-	const view = createUnderwaterView(THREE, TSL, {level: 0, color: [0.12, 0.55, 0.85], clarity: 0.8, quality: low ? 'low' : 'high'});
+	const view = createUnderwaterView(THREE, TSL, {level: 0, color: [0.12, 0.55, 0.85], clarity: 0.8, light: 0.5, quality: low ? 'low' : 'high'});
 
 	// before the models come: most of the town is not drawn yet, and need not be built twice
 	view.attach(context.scene);
@@ -159,7 +159,7 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 
 				const at = toMap(plant.x, plant.z);
 				// nothing sticks out of the water
-				const size = Math.min(plant.size, depth * 0.8);
+				const size = Math.min(plant.size * 1.5, depth * 0.8);
 
 				matrix.compose(
 					new THREE.Vector3(at.x - center.x, -depth, at.z - center.z),

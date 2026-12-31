@@ -7,7 +7,7 @@ export const ReefKinds = ['coral', 'fan', 'tube', 'barrel', 'grass', 'rock'] as 
 export type ReefKind = typeof ReefKinds[number];
 
 /** Meters of one square; it has one clump or none */
-export const ReefCell = 7;
+export const ReefCell = 6;
 
 export interface Plant {
 	kind: ReefKind;
@@ -31,13 +31,13 @@ const Clumps: ReefKind[][] = [
 export function growClump(i: number, j: number): Plant[] {
 	const random = createRandom(Math.imul(i, 73856093) ^ Math.imul(j, 19349663));
 
-	if (random() < 0.25) {
+	if (random() < 0.1) {
 		return [];
 	}
 
 	const clump = Clumps[Math.floor(random() * Clumps.length)];
 	const [x, z] = [(i + 0.2 + random() * 0.6) * ReefCell, (j + 0.2 + random() * 0.6) * ReefCell];
-	const count = 5 + Math.floor(random() * 8);
+	const count = 7 + Math.floor(random() * 10);
 
 	return Array.from({length: count}, () => {
 		const [angle, far] = [random() * Math.PI * 2, random() * random() * 3.2];

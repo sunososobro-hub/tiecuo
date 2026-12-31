@@ -14,7 +14,6 @@ export interface FlatPlant {
 	/** What it is drawn as */
 	flat: Tile3DInstanceType;
 	color: string;
-	normal: string;
 	/** Meters: the side of the square picture, which stands on the ground with the trunk in its middle */
 	side: number;
 	/** Scale of the largest ones on the map (taiwan/orchard.ts) */
@@ -30,7 +29,6 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 	acacia: {
 		flat: 'acaciaFlat',
 		color: 'styles/modern/realistic/billboards/acacia_c.webp',
-		normal: 'styles/modern/realistic/billboards/acacia_n.webp',
 		side: 7.33,
 		largest: 1.1,
 		tint: [0.76, 0.85, 0.95],
@@ -39,7 +37,6 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 	betelPalm: {
 		flat: 'betelPalmFlat',
 		color: 'styles/modern/realistic/billboards/betel_palm_c.webp',
-		normal: 'styles/modern/realistic/billboards/betel_palm_n.webp',
 		side: 9.85,
 		largest: 1,
 		tint: [1.3, 1.28, 1.3],
@@ -48,6 +45,8 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 };
 
 const PictureSize = 512;
+/** Added to the place in the picture: how the shader knows them (createFoliage in three/materials.ts) */
+const CardMark = 2;
 /** They are never drawn larger than about 48 pixels: more than this would be sent to the graphics card for nothing */
 const WidestPicture = 128;
 /** Pixels of the drawn picture: at this height and below a plant is flat */
@@ -61,15 +60,18 @@ const Slack = 5;
 /** Crown and trunk, upright. The shader turns them to the camera: two crossed planes look like a narrow tree from half of the sides, and hide each other */
 export function createFlatModel({side, parts, tint}: Pick<FlatPlant, 'side' | 'parts' | 'tint'>, boundingBox: AABB3D): ModelSourceBuffers {
 	const position: number[] = [];
+	const normal: number[] = [];
 	const uv: number[] = [];
 	const indices: number[] = [];
 
-	for (const [left, top, right, bottom] of parts) {
+	for (const [i, [left, top, right, bottom]] of parts.entries()) {
 		const first = position.length / 3;
 
 		for (const [u, v] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
 			position.push((u / PictureSize - 0.5) * side, (1 - v / PictureSize) * side, 0);
-			uv.push(u / PictureSize, v / PictureSize);
+			// the crown is round, with a dark underside
+			normal.push(u === left ? -0.7 : 0.7, i > 0 ? 0 : (v === top ? 0.7 : -0.4), 0.7);
+			uv.push(u / PictureSize + CardMark, v / PictureSize);
 		}
 
 		indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -77,7 +79,7 @@ export function createFlatModel({side, parts, tint}: Pick<FlatPlant, 'side' | 'p
 
 	return {
 		position: new Float32Array(position),
-		normal: new Float32Array(position.map((_, i) => i % 3 === 2 ? 1 : 0)),
+		normal: new Float32Array(normal),
 		uv: new Float32Array(uv),
 		color: new Float32Array(position.map((_, i) => tint[i % 3])),
 		indices: new Uint32Array(indices),
@@ -153,15 +155,10 @@ export class FlatBorder {
 }
 
 /** Fills in the flat plant. Fails when a picture does not come or cannot be read */
-export async function loadFlatPlant({color, normal, ...plant}: FlatPlant, object: GenericInstancedObject): Promise<void> {
-	const [picture, normals] = await Promise.all([color, normal].map(async path => openPicture(
-		new Blob([await ModelLibrary.loadRemote(path)], {type: 'image/webp'}),
-		{premultiplyAlpha: 'none', colorSpaceConversion: 'none'},
-		WidestPicture
-	)));
-
-	object.picture = picture;
-	object.normals = normals;
-	object.foliage = 3;
+export async function loadFlatPlant({color, ...plant}: FlatPlant, object: GenericInstancedObject): Promise<void> {
+	object.picture = await openPicture(
+		new Blob([await ModelLibrary.loadRemote(color)], {type: 'image/webp'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}, WidestPicture
+	);
+	object.foliage = 2;
 	object.setModel(createFlatModel(plant, object.model.boundingBox));
 }

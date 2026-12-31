@@ -352,7 +352,5 @@
 	"styles/modern/realistic/weapons/zombie_tongue.glb": "/library/zombie_tongue.glb",
 	"styles/modern/realistic/weapons/zombie_tongue_tip.glb": "/library/zombie_tongue_tip.glb",
 	"styles/modern/realistic/billboards/acacia_c.webp": "/library/acacia_c.webp",
-	"styles/modern/realistic/billboards/acacia_n.webp": "/library/acacia_n.webp",
-	"styles/modern/realistic/billboards/betel_palm_c.webp": "/library/betel_palm_c.webp",
-	"styles/modern/realistic/billboards/betel_palm_n.webp": "/library/betel_palm_n.webp"
+	"styles/modern/realistic/billboards/betel_palm_c.webp": "/library/betel_palm_c.webp"
 }

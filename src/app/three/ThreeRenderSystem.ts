@@ -1350,7 +1350,6 @@ export default class ThreeRenderSystem extends System {
 				!(object instanceof GenericInstancedObject && !object.castsShadow);
 
 			mesh.userData.picture = this.getInstancePicture(object);
-			mesh.userData.normals = this.getInstancePicture(object, 'normals');
 
 			const isNew = !this.ready.has(this.getReadyKey(mesh));
 
@@ -1531,8 +1530,8 @@ export default class ThreeRenderSystem extends System {
 		return userData.picture ?? material;
 	}
 
-	private getInstancePicture(object: InstancedObject, which: 'picture' | 'normals' = 'picture'): any {
-		const picture = object instanceof GenericInstancedObject ? object[which] : null;
+	private getInstancePicture(object: InstancedObject): any {
+		const picture = object instanceof GenericInstancedObject ? object.picture : null;
 
 		if (!picture) {
 			return null;
@@ -1563,7 +1562,7 @@ export default class ThreeRenderSystem extends System {
 
 		if (!this.instanceMaterials.has(key)) {
 			this.instanceMaterials.set(key, foliage > 0 ?
-				foliage === 3 ? this.materials.createFlatPlant() : this.materials.createFoliage(foliage === 2) : this.materials.createInstance(picture !== null, isOnWheels));
+				this.materials.createFoliage(foliage === 2) : this.materials.createInstance(picture !== null, isOnWheels));
 		}
 
 		return this.instanceMaterials.get(key);

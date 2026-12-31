@@ -30,7 +30,7 @@ test.each(names)('%s is four triangles that stand on the ground', name => {
 	expect(boundingBox).toBe(box);
 	expect(Math.min(...heights)).toBeCloseTo(0);
 	expect(Math.max(...heights)).toBeCloseTo(FlatPlants[name].side);
-	expect(Array.from(uv).every(value => value >= 0 && value <= 1)).toBe(true);
+	expect(Array.from(uv).every(value => value % 2 >= 0 && value % 2 <= 1)).toBe(true);
 
 	for (let i = 0; i < indices.length; i += 3) {
 		const [a, b, c] = [0, 1, 2].map(k => new Vec3(...Array.from(position.slice(indices[i + k] * 3, indices[i + k] * 3 + 3)) as [number, number, number]));
@@ -114,6 +114,6 @@ test('a picture that does not come or cannot be read leaves the plant as it was'
 
 	(openPicture as jest.Mock).mockReset().mockResolvedValue({width: 128, height: 128});
 	await loadFlatPlant(FlatPlants.acacia, object);
-	expect(object.foliage).toBe(3);
+	expect(object.foliage).toBe(2);
 	expect(object.model.indices.length / 3).toBe(4);
 });

@@ -51,7 +51,7 @@ import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, 
 import {installDrawParts} from "~/app/three/drawParts";
 import findSeenLand from "~/app/three/landBlocks";
 import {allowAlike, installDrawAlike} from "~/app/three/drawAlike";
-import {setDrawsWith} from "~/app/playStats";
+import {part, setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
@@ -364,6 +364,7 @@ export default class ThreeRenderSystem extends System {
 		this.createSamples();
 		Partmoor.buildShadersBeside(this.renderer);
 		this.isReady = true;
+		part('shaders');
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
 		timing.renderer = this.renderer;

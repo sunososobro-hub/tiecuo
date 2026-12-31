@@ -27,7 +27,8 @@ test('one visit is one row, whatever order the requests come in', async () => {
 	await send(db, [['fps', '', 31], ['broke', 'lost', null], ['step', 'broken', 40000]]);
 	expect(sqlite.prepare('SELECT * FROM pm_path').all().map((row: object) => ({...row}))).toEqual([{
 		game: 'tiecuo', id, home: 2100, press: 5000, enter: null, bite: null, over: null, broken: 40000, again: null, gone: 9000, why: 'lost', fps: 31,
-		ver: null, fps_part: null, fps_part_secs: null, fps_warm: null, fps_warm_secs: null
+		ver: null, fps_part: null, fps_part_secs: null, fps_warm: null, fps_warm_secs: null,
+		part_engine: null, part_textures: null, part_models: null, part_shaders: null, part_stand: null, part_street: null
 	}]);
 });
 
@@ -74,4 +75,12 @@ test('a broken request or database is swallowed', async () => {
 	await expect(send({prepare: (): void => {
 		throw new Error('down');
 	}}, [['step', 'home', 5]])).resolves.toBeUndefined();
+});
+
+test('what getting in waited for is kept by part, the first time of each', async () => {
+	const {db, sqlite} = createD1();
+	await send(db, [['part', 'engine', 900], ['part', 'shaders', 4000]]);
+	await send(db, [['part', 'street', 30000], ['part', 'engine', 9999], ['part', 'who', 1]]);
+	expect(sqlite.prepare('SELECT part_engine,part_shaders,part_street,part_stand FROM pm_path').get())
+		.toMatchObject({part_engine: 900, part_shaders: 4000, part_street: 30000, part_stand: null});
 });

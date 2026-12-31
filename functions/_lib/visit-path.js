@@ -4,6 +4,8 @@
 
 /** Step of the game (src/app/playStats.ts) → column. `load` is left out: pm_visit already says that the page was opened, so it costs no write */
 const Columns = {home: 'home', press: 'press', in: 'enter', bite: 'bite', end: 'over', broken: 'broken', again: 'again'};
+/** What getting in waits for (#874, `Parts` of playStats.ts), each a column `part_…` */
+const Parts = ['engine', 'textures', 'models', 'shaders', 'stand', 'street'];
 const Times = [...Object.values(Columns), 'gone'];
 const Whys = ['start', 'repeat', 'lost'];
 const Table = `CREATE TABLE IF NOT EXISTS pm_path(game TEXT NOT NULL,id TEXT NOT NULL,${Times.map(name => `${name} INTEGER`).join(',')},why TEXT,fps INTEGER,PRIMARY KEY(game,id)) WITHOUT ROWID`;
@@ -12,7 +14,8 @@ const MaxEvents = 60;
 const MaxMs = 864e5;
 // columns added after the table first existed: added to an old table in place, its rows stay (NULL there). `ver` is the build of
 // the page; fps_part and fps_warm are readings of who left early, each with the seconds it covers (#902)
-const Added = ['ver TEXT', 'fps_part INTEGER', 'fps_part_secs INTEGER', 'fps_warm INTEGER', 'fps_warm_secs INTEGER'];
+const Added = ['ver TEXT', 'fps_part INTEGER', 'fps_part_secs INTEGER', 'fps_warm INTEGER', 'fps_warm_secs INTEGER',
+	...Parts.map(name => `part_${name} INTEGER`)];
 const Version = /^[0-9a-f]{7}$/;
 const ready = new WeakSet();
 
@@ -34,6 +37,7 @@ export function readPath(body, games) {
 
 		if (name === 'step' && Object.hasOwn(Columns, label)) path[Columns[label]] ??= number;
 		if (name === 'gone') path.gone = number;
+		if (name === 'part' && Parts.includes(label)) path[`part_${label}`] ??= number;
 		if (name === 'fps') {
 			path.fps ??= Math.min(number, 240);
 			// old pages send no version

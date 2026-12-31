@@ -102,7 +102,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				map.image = image;
 				map.needsUpdate = true;
 			}
-		});
+		}, true);
 	}
 
 	const build = (segments: BridgeSegment[], scale: number): void => {
@@ -297,6 +297,8 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			if (!materials.has(look)) {
 				materials.set(look, createMaterial(look, images));
+				// most pictures of the ground only come once somebody asks for them
+				ResourceLoader.request(Looks[look].picture);
 			}
 
 			const geometry = new THREE.BufferGeometry();

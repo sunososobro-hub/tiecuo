@@ -442,7 +442,9 @@
 		"car": {"roughness": 1, "metalness": 1, "normal": 1},
 		"glass": {"roughness": 1},
 		"person": {"roughness": 1, "normal": 1, "light": 1},
-		"hands": {"roughness": 1}
+		"hands": {"roughness": 1},
+		"wallGrime": {"red": 0.68, "green": 0.64, "blue": 0.57, "size": 1, "footHeight": 0.32, "footRagged": 0.9375, "foot": 0.9, "streak": 0.5, "stain": 0.3},
+		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45}
 	},
 	"sounds": {
 		"car_start": {"file": "base/sfx/engine/car_start.wav", "zh": "小車・發動", "group": "音效", "sub": "開車"},

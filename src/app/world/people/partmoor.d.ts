@@ -302,6 +302,12 @@ declare const Partmoor: {
 	createReport(options?: {url?: string; perDay?: number}): {send(data: unknown, note?: string, shot?: string): Promise<{code: string} | {error: 'slow' | 'full' | 'big' | 'off'}>};
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
 	groundNodes(tsl: any): Record<'groundHash' | 'groundNoise' | 'groundBlend' | 'groundPlace' | 'groundTexture' | 'groundYard' | 'paintLine', (...args: any[]) => any>;
+	/** Dirt on walls and paved ground (`grime`). Forwarded by three/grime.ts */
+	grimeNodes(tsl: any, noise: {groundNoise: (p: any) => any}): {
+		wallGrime(place: any, strength: any, look?: Record<string, any>): any;
+		groundGrime(at: any, strength: any, look?: Record<string, any>): any;
+	};
+	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
@@ -346,6 +352,12 @@ declare const Partmoor: {
 		isBlocked: (x: number, y: number, z: number) => boolean
 	): {x: number; y: number; z: number; distance: number};
 	getForwardYaw(heading: number): number;
+	/** partmoor's `sight`: how far to raise and draw in a camera so that it sees all targets past what is solid */
+	findSightLift(
+		camera: {x: number; y: number; z: number}, targets: {x: number; y: number; z: number}[], isSolid: (x: number, y: number, z: number) => boolean,
+		options?: {maxLift?: number; liftStep?: number; maxPull?: number; pullStep?: number; step?: number; skip?: number}
+	): {lift: number; pull: number; tilt: number; seen: boolean};
+	easeSight(now: number, wanted: number, seconds: number, options?: {inSeconds?: number; outSeconds?: number}): number;
 	createRandom(seed: number | string): PartmoorRandom;
 	/** three.js itself is `any` here, see app/three/three.d.ts */
 	/** The sky, fill and haze per height of the sun */

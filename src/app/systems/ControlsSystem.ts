@@ -32,6 +32,7 @@ const ClickSlop = 5;
 // A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
 const MaxStreetLinkDistance = 100;
 import {isThreeEngine} from "~/app/three/engineChoice";
+import GardenWalls from "~/app/controls/gardenWalls";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import WalkSounds from "~/app/controls/WalkSounds";
@@ -138,7 +139,8 @@ export default class ControlsSystem extends System {
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
 		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
-		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision);
+		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
+			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
 		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 

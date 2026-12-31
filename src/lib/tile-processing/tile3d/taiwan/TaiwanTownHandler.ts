@@ -222,7 +222,7 @@ export default class TaiwanTownHandler implements Handler {
 			[this.paving.tiled, ProjectedTextures.Pavement, ZIndexMap.Construction, PavementSize * scale],
 			[this.paving.walks, ProjectedTextures.Pavement, ZIndexMap.FootwayArea, PavementSize * scale],
 			// Over the open land, under sidewalks and roads
-			[this.bayPads, ProjectedTextures.Asphalt, ZIndexMap.Pitch, 20]
+			[this.bayPads, ProjectedTextures.Asphalt, ZIndexMap.Construction, 20]
 		]) {
 			for (const outline of outlines) {
 				const builder = new Tile3DProjectedGeometryBuilder();

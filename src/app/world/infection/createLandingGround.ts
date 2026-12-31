@@ -23,6 +23,7 @@ export default function createLandingGround(
 				(isFloor ? floor !== null && Math.abs(floor - feet) < 0.3 * scale : !collision.isDeep(x, z));
 		},
 		isClear: (a, b): boolean => collision.isClear({x: a.x, y, z: a.z}, {x: b.x, y, z: b.z}),
+		isSameRoom: (a, b): boolean => collision.isClear({x: a.x, y, z: a.z}, {x: b.x, y, z: b.z}, true),
 		step: (from, x, z) => collision.pushOnFoot(from, x, z, feet, radius)
 	};
 }

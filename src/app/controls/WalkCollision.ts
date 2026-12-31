@@ -251,7 +251,7 @@ function addFurniture(grid: CollisionGrid, {furniture = [], floorHeight}: Pick<O
 		corners.forEach(([ax, az], i) => {
 			const [bx, bz] = corners[(i + 1) % corners.length];
 
-			grid.addWall({ax, az, bx, bz, bottom: floorHeight, top: floorHeight + height});
+			grid.addWall({ax, az, bx, bz, bottom: floorHeight, top: floorHeight + height, isFurniture: true});
 		});
 	}
 }
@@ -1585,7 +1585,9 @@ export default class WalkCollision {
 	}
 
 	/** Whether a straight line between two points, `y` in map height, meets no wall. Doors count the way they stand */
-	public isClear(from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}): boolean {
+	public isClear(
+		from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}, isOverFurniture: boolean = false
+	): boolean {
 		let isClear = true;
 
 		this.forEachNear(from.x, from.z, this.tileSize / 2, (grid, ax, az) => {
@@ -1598,8 +1600,8 @@ export default class WalkCollision {
 				grid.getWalls(toCell(ax + dx * i / steps), toCell(az + dz * i / steps))?.forEach(wall => walls.add(wall));
 			}
 
-			for (const {ax: wx, az: wz, bx, bz, bottom, top, isThere, thing, owner} of walls) {
-				if (thing && thing.buffer[thing.at + 3] === 0) {
+			for (const {ax: wx, az: wz, bx, bz, bottom, top, isThere, thing, owner, isFurniture} of walls) {
+				if (thing && thing.buffer[thing.at + 3] === 0 || isFurniture && isOverFurniture) {
 					continue;
 				}
 

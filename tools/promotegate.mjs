@@ -2,8 +2,9 @@
 //   LIVE=<checkout of main, built> node tools/promotegate.mjs [out folder]     Run in the new version, built too. Playwright and Chrome as for preview.mjs
 // Red when anything is worse than live by more than tools/promotegate-compare.js allows: the time of a frame, what a frame draws, the memory, the
 // cost of every swapped model and texture, and their pictures. The sheets, the two views and result.json lie in the out folder.
-// BUILD=<folder> is another build of the new version. MESHMOOR=<checkout> answers for the online library where it cannot be reached. ONLY=files leaves the game out, ONLY=game the swapped files.
-import {spawn} from 'node:child_process';
+// BUILD=<folder> is another build of the new version. MESHMOOR=<checkout> answers for the online library where it cannot be reached.
+// ONLY=files measures the swapped files alone, ONLY=game the game in frames, ONLY=enter the wait from the press to the street (#1053).
+import {execFile, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,13 +12,16 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import openPictures from './promotegate-pictures.mjs';
 
-const {add, AllowedTime, createVerdict, findSwaps, judgePictures, judgeShots, meanOf, pairTimes, weigh, withBeside} = createRequire(import.meta.url)('./promotegate-compare.js');
+const {add, AllowedEnter, AllowedTime, createVerdict, findSwaps, judgePictures, judgeShots, meanOf, median, pairEnters, pairTimes, weigh, withBeside} = createRequire(import.meta.url)('./promotegate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url)), {LIVE, MESHMOOR, ONLY} = process.env;
 if (!LIVE) throw new Error('LIVE=<checkout of main, built>');
 const out = path.resolve(process.argv[2] ?? 'promotegate'), builds = {live: path.resolve(LIVE, 'build'), next: path.resolve(process.env.BUILD || path.join(root, 'build'))};
 fs.mkdirSync(out, {recursive: true});
 const readJSON = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const verdict = createVerdict(readJSON(path.join(root, 'tools/promotegate-accept.json')));
+
+/** Loads of each version that are timed on the way in */
+const EnterRounds = 5;
 
 // The library as players get it now
 const Library = 'https://models.jovenven.com/';
@@ -33,7 +37,8 @@ const get = async url => {
 		}
 	}
 };
-const list = MESHMOOR ? null : (await (await get(`${Library}v/main.json`)).json()).files;
+// the way in needs nothing from the library
+const list = MESHMOOR || ONLY === 'enter' ? null : (await (await get(`${Library}v/main.json`)).json()).files;
 const has = file => (list ? Boolean(list[file]) : fs.existsSync(path.join(MESHMOOR, file)));
 const kept = new Map();
 const read = file => {
@@ -53,7 +58,7 @@ const checkWeights = (name, live, next) => {
 const pictures = await openPictures(read);
 
 // Every file that takes the place of another
-if (ONLY !== 'game') {
+if (!ONLY || ONLY === 'files') {
 	const swaps = findSwaps(...['live', 'next'].map(who => readJSON(path.join(builds[who], 'config.json'))));
 	console.log(`${swaps.length} files swapped`);
 	for (const [name, was, is] of swaps) {
@@ -97,7 +102,7 @@ function play(me, turns) {
 	}));
 }
 
-if (ONLY !== 'files') {
+if (!ONLY || ONLY === 'game') {
 	const turns = fs.mkdtempSync(path.join(os.tmpdir(), 'promotegate-'));
 	const live = play('live', turns);
 	live.catch(() => {});
@@ -131,11 +136,38 @@ if (ONLY !== 'files') {
 	console.log(`view: ${JSON.stringify(looks)}`);
 	judgeShots(verdict, ...looks);
 }
+// From pressing the mode to the street that can be played, on a phone-sized touch screen, one version at a time (#1053). The bundled copies
+// and no triangles drawn: the network and the processor standing in for the graphics card would drown the rest
+if (!ONLY || ONLY === 'enter') {
+	const enter = me => {
+		const env = {
+			...process.env, BUILD: builds[me], MENU: '1', MODE: '當殭屍', AT: '22.66045,121.47445', ENGINE: 'three', PHONE: '1', SIZE: '844x390', NODRAW: '1',
+			TIME: '2026-12-26T04:00Z', ENTER: path.join(root, 'tools/entergate.play.js')
+		};
+		for (const name of ['LIBRARY', 'MESHMOOR', 'PROBE', 'PLAY']) delete env[name];
+		return new Promise((resolve, reject) => execFile('node', [path.join(root, 'tools/preview.mjs'), path.join(out, me)], {
+			cwd: root, env, timeout: 15 * 60000, maxBuffer: 1e8, killSignal: 'SIGKILL'
+		}, (error, stdout, stderr) => {
+			fs.appendFileSync(path.join(out, `${me}-enter.log`), stdout + stderr);
+			const told = stdout.split('\n').find(line => line.startsWith('ENTER '));
+			told ? resolve(JSON.parse(told.slice(6))) : reject(new Error(`${me}: the way in was not measured\n${(stdout + stderr).slice(-2500)}`));
+		}));
+	};
+	const runs = {live: [], next: []};
+	for (let round = 0; round < EnterRounds; round++) {
+		for (const who of round % 2 ? ['next', 'live'] : ['live', 'next']) runs[who].push(await enter(who));
+		console.log(`enter, round ${round + 1}: ${['live', 'next'].map(who => `${who} ${runs[who][round].seconds?.toFixed(1)} s`).join(', ')}`);
+	}
+	const time = pairEnters(runs.live.map(run => run.seconds), runs.next.map(run => run.seconds));
+	verdict.check('enter seconds', time.live, time.next, AllowedEnter.share, AllowedEnter.seconds);
+	// told, not judged: one long frame comes and goes too much
+	verdict.note('longest frame ms, first 5 s', median(runs.live.map(run => run.longestMs)), median(runs.next.map(run => run.longestMs)));
+}
 await pictures.close();
 
 const show = value => (Number.isFinite(value) ? +value.toPrecision(4) : '-');
-const table = ['| | live | next | |', '|---|---|---|---|', ...verdict.rows.map(({measure, live, next, isWorse, isAgreed}) => (
-	`| ${measure} | ${show(live)} | ${show(next)} | ${isAgreed ? 'accepted' : isWorse ? '**worse**' : 'ok'} |`))].join('\n');
+const table = ['| | live | next | |', '|---|---|---|---|', ...verdict.rows.map(({measure, live, next, isWorse, isAgreed, isNote}) => (
+	`| ${measure} | ${show(live)} | ${show(next)} | ${isNote ? 'not judged' : isAgreed ? 'accepted' : isWorse ? '**worse**' : 'ok'} |`))].join('\n');
 const words = verdict.worse.length ? `**Worse than live:**\n${verdict.worse.map(text => `- ${text}`).join('\n')}` : 'Nothing is worse than live.';
 const told = `${words}\n${verdict.accepted.map(text => `- ${text}\n`).join('')}\n${table}\n`;
 console.log(told);

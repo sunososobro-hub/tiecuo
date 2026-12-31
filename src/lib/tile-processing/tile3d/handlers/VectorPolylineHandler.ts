@@ -15,7 +15,7 @@ import Intersection, {IntersectionDirection} from "~/lib/road-graph/Intersection
 import {VectorAreaDescriptor, VectorPolylineDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import {getRank} from "~/lib/tile-processing/tile3d/taiwan/roadNetwork";
 import {PavementSize, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {getGroundSource, getOwnGround, getTaggedGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {chooseGround, GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 /** By rank: a driveway lies under a street, a street under a big road */
 const AsphaltLevels = [ZIndexMap.AsphaltRoadway, ZIndexMap.AsphaltDriveway, ZIndexMap.AsphaltLane, ZIndexMap.AsphaltRoadway];
@@ -114,7 +114,7 @@ export default class VectorPolylineHandler implements Handler {
 			return features;
 		}
 
-		this.chooseGround(params[0]);
+		const ground = this.chooseGround(params[0]);
 
 		for (const path of params) {
 			const builder = new Tile3DProjectedGeometryBuilder();
@@ -134,9 +134,6 @@ export default class VectorPolylineHandler implements Handler {
 				vertexAdjacentToEnd
 			});
 
-			const {pathType, surface} = this.descriptor;
-			const ground = getGroundSource(this.osmReference, surface, pathType === 'footway' || pathType === 'roadway');
-
 			features.push({...builder.getGeometry(), ground} as Tile3DFeature);
 
 			if (path.needsUsageMask) {
@@ -151,20 +148,15 @@ export default class VectorPolylineHandler implements Handler {
 	 * A material of its own, or what the surface tag asks for (groundMaterials.ts). A road of asphalt or concrete
 	 * already has that, with its lanes; a cycleway keeps its colour
 	 */
-	private chooseGround(path: {textureId: number; uvScale: number; uvScaleY: number; uvMinX: number; uvMaxX: number; uvFollowRoad: boolean}): void {
-		const {pathType, surface} = this.descriptor;
-
-		if (!['footway', 'roadway', 'cycleway', 'runway'].includes(pathType)) {
-			return;
-		}
-
-		const isTagged = pathType === 'footway' || pathType === 'roadway' && surface === 'paving_stones';
-		const chosen = getOwnGround(this.osmReference, this.mercatorScale) ??
-			(isTagged ? getTaggedGround(surface, this.mercatorScale) : null);
+	private chooseGround(path: {textureId: number; uvScale: number; uvScaleY: number; uvMinX: number; uvMaxX: number; uvFollowRoad: boolean}): GroundSource {
+		const {pathType: kind, surface, pathMaterial} = this.descriptor;
+		const {chosen, source} = chooseGround(this.osmReference, {kind, surface, pathMaterial}, this.mercatorScale);
 
 		if (chosen && chosen.textureId !== path.textureId) {
 			Object.assign(path, chosen, {uvScaleY: 1, uvMinX: 0, uvMaxX: 1, uvFollowRoad: false});
 		}
+
+		return source;
 	}
 
 	private getPathBuilderVertices(): {

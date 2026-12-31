@@ -3,7 +3,7 @@ import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import Vec2 from "~/lib/math/Vec2";
-import Config from "~/app/Config";
+import {TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
 import {BankThing, getBankThings, suitsBank} from "~/lib/tile-processing/tile3d/taiwan/banks";
 
 /** Boulders and giant taro along the waterways of a tile, see `banks.ts` */
@@ -33,7 +33,7 @@ export default class BankHandler implements Handler {
 			line.nodes.map(node => new Vec2(node.x, node.y)),
 			line.descriptor.width,
 			this.mercatorScale,
-			Config.TileSize
+			TileSize
 		)).filter(({x, y}) => !this.isHouse(x, y));
 
 		if (things.length === 0) {

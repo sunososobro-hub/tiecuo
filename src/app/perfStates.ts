@@ -1,4 +1,5 @@
 import SystemManager from "~/app/SystemManager";
+import {getEnterSeconds} from "./menu/entering";
 import System from "~/app/System";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem from "~/app/systems/HandsSystem";
@@ -19,7 +20,7 @@ import {zombieLoad} from "~/lib/game/zombieLoad";
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
 
-const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '療育'};
+const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '風景'};
 
 /** What the new engine tells; the old one has none of it */
 interface Engine extends System {
@@ -68,7 +69,8 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 
 		return [
 			`引擎：${engine?.note ?? '舊引擎'}${engine?.quality ? `｜畫質：${engine.quality.label}` : ''}`,
-			`版本：${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`
+			`版本：${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`,
+			...(getEnterSeconds() === null ? [] : [`進場秒數：${getEnterSeconds().toFixed(1)}`])
 		];
 	});
 

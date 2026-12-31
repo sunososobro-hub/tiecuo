@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraPosition, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -18,15 +18,18 @@ import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
-	getGroundPlace, groundGrime, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
+import {groundGrime, wallGrime} from "~/app/three/grime";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
+import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
+import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
@@ -46,6 +49,11 @@ export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 const FringeMeters = 20;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
+
+/** Radians between those flat plants that look farthest to the left of the camera and to the right */
+const CardTurn = 1.2;
+/** Meters, more than the crown of a flat plant is deep */
+const ShadowBehind = 3;
 
 /** How far the side of the house next door may stick into a room, in map units */
 const NextDoorReach = 0.36;
@@ -257,21 +265,13 @@ export interface MapPictures {
 }
 
 /**
- * Dirt on the walls (#503), multiplies their color: splashed mud along the foot, streaks the rain has drawn downwards,
- * stains. place: uv of a wall, x in window widths, y in floors from the foot. Glass stays cleaner, roofs are left alone
+ * Which wall gets the dirt (#503, grime.ts): glass stays cleaner, roofs are left alone. Multiplies the colour.
+ * The colour is still in sRGB there: a little goes a long way
  */
 function getWallGrime(place: any, glass: any): any {
 	const upright = smoothstep(0.7, 0.4, normalWorld.y.abs());
-	const ragged = groundNoise(place.mul(vec2(5, 4))).sub(0.5).mul(0.3);
-	const foot = smoothstep(0.02, 0.32, place.y.add(ragged)).oneMinus().mul(0.9);
-	// narrow across, long downwards, and only under some floors
-	const streak = smoothstep(0.55, 0.85, groundNoise(place.mul(vec2(11, 0.9)).add(31)))
-		.mul(smoothstep(0.3, 0.7, groundNoise(place.mul(vec2(1.3, 0.5)).add(57)))).mul(0.5);
-	const stain = smoothstep(0.55, 0.9, groundNoise(place.mul(vec2(0.9, 1.4)).add(113))).mul(0.3);
-	const amount = foot.add(streak).add(stain).mul(upright).mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime);
 
-	// the color is still in sRGB here: a little goes a long way
-	return mix(vec3(1), vec3(0.68, 0.64, 0.57), amount.min(1));
+	return wallGrime(place, upright.mul(glass.mul(0.7).oneMinus()).mul(MaterialScale.house.grime));
 }
 
 export default class MapMaterials {
@@ -312,8 +312,18 @@ export default class MapMaterials {
 		this.wire = this.createWire();
 	}
 
+	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
+	public get landPosition(): any {
+		return Fn(() => {
+			const corner = positionGeometry.toVar();
+			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+
+			return vec3(xz.x, shape.x, xz.y);
+		})();
+	}
+
 	private createTerrain(): any {
-		const {view, pictures: {land, grass}, builtUp} = this;
+		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
@@ -404,10 +414,19 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
+			const normal = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
+			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal);
+
+			if (!sea) {
+				return {color, roughness: float(0.9), normal, forest};
+			}
+
+			forest.amount = forest.amount.mul(sea.amount.oneMinus());
+
 			return {
-				color,
-				roughness: float(0.9),
-				normal: tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)),
+				color: mix(color, sea.color, sea.amount),
+				roughness: mix(float(0.9), sea.roughness, sea.amount),
+				normal: mix(normal, sea.normal, sea.amount).normalize(),
 				forest
 			};
 		}, MaterialScale.terrain);
@@ -785,10 +804,7 @@ export default class MapMaterials {
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
 	private placeInstance(material: any, isOnWheels: boolean = false): void {
 		const place = attribute('place', 'vec4');
-		const angle = attribute('turn', 'float');
-		const c = cos(angle);
-		const s = sin(angle);
-		const rotate = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
+		const rotate = (v: any): any => this.turnInstance(v);
 
 		material.positionNode = isOnWheels ? Fn(() => {
 			const offset = rotate(positionGeometry).mul(place.w).toVar();
@@ -798,6 +814,14 @@ export default class MapMaterials {
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
 		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
 		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+	}
+
+	private turnInstance(v: any): any {
+		const angle = attribute('turn', 'float');
+		const c = cos(angle);
+		const s = sin(angle);
+
+		return vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
 	}
 
 	private toFacingView(normal: any): any {
@@ -849,10 +873,12 @@ export default class MapMaterials {
 	 */
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
-		const color = ownPicture('picture', uv());
+		const isCard = uv().x.greaterThan(1.5);
+		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
+		const color = ownPicture('picture', place);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
-		const texel = fwidth(uv().mul(ownPictureSize('picture')));
-		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(0.25).add(1));
+		const texel = fwidth(place.mul(ownPictureSize('picture')));
+		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(isFar ? varying(select(isCard, float(0), float(0.25))) : 0.25).add(1));
 
 		this.placeInstance(material);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
@@ -861,6 +887,8 @@ export default class MapMaterials {
 		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
 
 		if (isFar) {
+			this.turnCards(material, isCard);
+
 			// The picture seen from its edge would show as a line
 			const face = dFdx(positionView).cross(dFdy(positionView)).normalize();
 			const seen = smoothstep(0.12, 0.5, face.dot(positionView.normalize()).abs());
@@ -868,12 +896,53 @@ export default class MapMaterials {
 			material.maskNode = alpha.mul(seen).greaterThan(0.4);
 			// Only the picture seen from above casts a shadow: the upright ones would shade each other in hard
 			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
-			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(uv().x.mul(8)), 4).equal(3));
+			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(place.x.mul(8)), 4).equal(3).or(varying(select(isCard, float(1), float(0))).greaterThan(0.5)));
 		} else {
-			material.maskNode = alpha.greaterThan(0.4);
+			material.maskNode = alpha.greaterThan(0.4).and(isLeafSeen());
+			material.maskShadowNode = alpha.greaterThan(0.4);
 		}
 
 		return material;
+	}
+
+	/**
+	 * Whole plants a few pixels high as one upright picture (objects/models/flatPlants.ts), in the shader of the other far plants: two more shaders
+	 * would be more than the pictures save on a slow phone. Told apart by their place in the picture, which is 2 farther to the right.
+	 * They turn to who looks: the camera, and the sun for the shadow
+	 */
+	private turnCards(material: any, isCard: any): void {
+		const place = attribute('place', 'vec4');
+		const normal = attribute('normal', 'vec3');
+		// All alike would look like a wallpaper: by their own turn half of them are the other way round, and each looks past the camera a little
+		const lot = fract(attribute('turn', 'float').mul(97.13));
+		const mirrored = select(lot.lessThan(0.5), float(-1), float(1));
+		const past = fract(lot.mul(2)).sub(0.5).mul(CardTurn);
+		const rightOf = (to: any): any => vec3(
+			to.z.mul(cos(past)).add(to.x.mul(sin(past))), 0, to.z.mul(sin(past)).sub(to.x.mul(cos(past)))
+		).add(vec3(0.0001, 0, 0)).normalize();
+		// It leans back when seen from above, or only its upper edge would be there
+		const turnTo = (to: any): any => {
+			const right = rightOf(to).toVar();
+
+			return right.mul(positionGeometry.x.mul(mirrored)).add(to.cross(right).normalize().mul(positionGeometry.y)).mul(place.w).add(place.xyz);
+		};
+		const getEye = (): any => cameraPosition.sub(modelWorldMatrix.mul(vec4(place.xyz, 1)).xyz).normalize();
+		const usualPosition = material.positionNode;
+
+		material.positionNode = Fn(() => select(isCard, turnTo(getEye().toVar()), usualPosition))();
+		// Behind the tree by its own breadth, which does not move the shadow on the ground: it would lie on the picture itself
+		material.castShadowPositionNode = Fn(() => select(
+			isCard, turnTo(this.view.sun).sub(this.view.sun.mul(place.w.mul(ShadowBehind))), usualPosition
+		))();
+		material.normalNode = this.toFacingView(varying(Fn(() => {
+			const right = rightOf(getEye()).toVar();
+
+			return select(
+				isCard,
+				right.mul(normal.x.mul(mirrored)).add(vec3(right.z.negate(), 0, right.x).mul(normal.z)).add(vec3(0, normal.y, 0)),
+				this.turnInstance(normal)
+			);
+		})()));
 	}
 
 	/** Ceramic tiles 24 x 6 cm in running bond. Far away the joints fade to their average */

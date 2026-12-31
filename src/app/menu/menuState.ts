@@ -7,7 +7,7 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
-import {IslandStart, showIsland, wantsIsland} from "../../lib/scenery/island";
+import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -44,6 +44,11 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
  * for by a reload, the street the main button leads to is fetched and built already. Null: the usual way
  */
 export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
+	if (!open && mode === 'relax' && isIslandShown()) {
+		// straight to the island by its address (#1031)
+		return IslandStart;
+	}
+
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
 }
 
@@ -55,6 +60,32 @@ export function playInfectNext(): void {
 		sessionStorage.setItem(AgainKey, 'infect');
 	} catch (e) {
 		// not allowed: the home page comes instead
+	}
+}
+
+/** The next load goes straight into the driving */
+export function playRaceNext(): void {
+	try {
+		sessionStorage.setItem(AgainKey, 'race');
+	} catch (e) {
+		// not allowed: the home page comes instead
+	}
+}
+
+/**
+ * To the island of the scenery mode (#1031), always by a fresh load: whether it is on the map is settled before the first
+ * tile. Its address stays, so that loading again or sending the link leads there too
+ */
+export function goToIsland(): void {
+	location.assign(location.pathname + islandSearch(location.search));
+}
+
+/** `location.reload()`, and without the island if this page has it */
+export function reloadOffIsland(): void {
+	if (wantsIsland(location.search)) {
+		location.assign(location.pathname + offIslandSearch(location.search));
+	} else {
+		location.reload();
 	}
 }
 
@@ -86,7 +117,7 @@ const takeAgain = (): {who?: Who; mode?: GameMode; home?: true} | null => {
 			return {home: true};
 		}
 
-		return again === null ? null : again === '1' ? {} : again === 'infect' ? {mode: 'infect'} : {who: JSON.parse(again)};
+		return again === null ? null : again === '1' ? {} : again === 'infect' || again === 'race' ? {mode: again} : {who: JSON.parse(again)};
 	} catch (e) {
 		return null;
 	}

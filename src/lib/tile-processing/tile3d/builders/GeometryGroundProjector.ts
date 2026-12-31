@@ -1,6 +1,6 @@
 import Vec2 from "~/lib/math/Vec2";
 import MathUtils from "~/lib/math/MathUtils";
-import Utils from "~/app/Utils";
+import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 
 export default class GeometryGroundProjector {
 	public static project(
@@ -215,11 +215,11 @@ export default class GeometryGroundProjector {
 		const mergedAttributes: {[attributeName: string]: Float32Array} = {};
 
 		for (const [name, buffers] of attributeArrays.entries()) {
-			mergedAttributes[name] = Utils.mergeTypedArrays(Float32Array, buffers);
+			mergedAttributes[name] = mergeTypedArrays(Float32Array, buffers);
 		}
 
 		return {
-			position: Utils.mergeTypedArrays(Float32Array, positionArrays),
+			position: mergeTypedArrays(Float32Array, positionArrays),
 			attributes: mergedAttributes
 		};
 	}

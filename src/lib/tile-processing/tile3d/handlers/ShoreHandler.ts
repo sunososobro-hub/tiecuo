@@ -13,7 +13,7 @@ import WaterFlow from "~/lib/tile-processing/tile3d/flow";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
-import Config from "~/app/Config";
+import {TileSize} from "~/lib/tile-processing/tile3d/tileGrid";
 
 /** From 600 m on a square of the bank is 2 to 10 m wide instead of 1 to 5 (#948) */
 const FarCoarser = 2;
@@ -57,7 +57,7 @@ export default class ShoreHandler implements Handler {
 			return [];
 		}
 
-		const shores = new Shores(areas, lines, Config.TileSize, this.mercatorScale);
+		const shores = new Shores(areas, lines, TileSize, this.mercatorScale);
 
 		return [
 			...lines.map(line => this.getLine(line, shores)),
@@ -112,7 +112,7 @@ export default class ShoreHandler implements Handler {
 				.filter(({descriptor}) => descriptor.type === 'building')
 				.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(({x, y}): Point => [x, y])))
 				.concat(getQuayEdges(this.collection.areas, this.mercatorScale)),
-			Config.TileSize,
+			TileSize,
 			this.mercatorScale
 		);
 

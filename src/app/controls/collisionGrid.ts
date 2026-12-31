@@ -20,6 +20,8 @@ export interface Wall {
 	thing?: {buffer: Float32Array; at: number};
 	/** The building of the map it belongs to: hidden ones are drawn in another tile, or hollow */
 	owner?: number;
+	/** A side of a piece of furniture */
+	isFurniture?: boolean;
 	/** Only in the way of feet between these heights */
 	from?: number;
 	to?: number;

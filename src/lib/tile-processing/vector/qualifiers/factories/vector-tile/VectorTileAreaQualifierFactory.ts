@@ -223,7 +223,9 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 				type: QualifierType.Descriptor,
 				data: {
 					type: 'harbour',
-					harbourKind: tags.type === 'harbourBasin' ? 'basin' : 'land'
+					harbourKind: tags.type === 'harbourBasin' ? 'basin' : 'land',
+					...(tags.harbourType ? {harbourType: <VectorAreaDescriptor['harbourType']>tags.harbourType} : {}),
+					...(tags.surface ? {surface: <string>tags.surface} : {})
 				}
 			}];
 		}

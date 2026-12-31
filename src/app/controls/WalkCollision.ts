@@ -19,6 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
@@ -251,7 +252,7 @@ function addFurniture(grid: CollisionGrid, {furniture = [], floorHeight}: Pick<O
 		corners.forEach(([ax, az], i) => {
 			const [bx, bz] = corners[(i + 1) % corners.length];
 
-			grid.addWall({ax, az, bx, bz, bottom: floorHeight, top: floorHeight + height});
+			grid.addWall({ax, az, bx, bz, bottom: floorHeight, top: floorHeight + height, isFurniture: true});
 		});
 	}
 }
@@ -369,6 +370,8 @@ export interface Surroundings {
 	getHeadroom: (x: number, z: number) => number | null;
 	/** Whether `WalkCollision.push` would move somebody who stands there */
 	isInWay: (x: number, z: number) => boolean;
+	/** Those walls, in the coordinates of the map */
+	getWalls: () => SightWall[];
 }
 
 /** The nearest place of the wall to the point, as a distance */
@@ -441,6 +444,9 @@ export default class WalkCollision {
 
 	/** Things that stand by themselves and block the way (the landmarks, three/landmarks.ts), each as a tile of its own */
 	public readonly solids: CollisionTile[] = [];
+
+	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
+	public readonly floors: ((x: number, z: number) => number | null)[] = [];
 
 	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
 	public constructor(
@@ -1018,6 +1024,14 @@ export default class WalkCollision {
 			}
 		}
 
+		for (const floor of this.floors) {
+			const height = floor(x, z);
+
+			if (height !== null && Math.abs(height - feet) < FloorReach) {
+				heights.push(height);
+			}
+		}
+
 		if (!heights.length) {
 			return null;
 		}
@@ -1335,6 +1349,9 @@ export default class WalkCollision {
 
 		return {
 			getHeadroom: this.gatherHeadroom(x, z, feet, reach),
+			getWalls: () => near.map(({wall: {ax, az, bx, bz, bottom, top}, tileX, tileZ}) => (
+				{ax: ax + tileX, az: az + tileZ, bx: bx + tileX, bz: bz + tileZ, bottom, top}
+			)),
 			isInWay: (px, pz): boolean => {
 				if (!isTouched(px, pz)) {
 					return false;
@@ -1585,7 +1602,9 @@ export default class WalkCollision {
 	}
 
 	/** Whether a straight line between two points, `y` in map height, meets no wall. Doors count the way they stand */
-	public isClear(from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}): boolean {
+	public isClear(
+		from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}, isOverFurniture: boolean = false
+	): boolean {
 		let isClear = true;
 
 		this.forEachNear(from.x, from.z, this.tileSize / 2, (grid, ax, az) => {
@@ -1598,8 +1617,8 @@ export default class WalkCollision {
 				grid.getWalls(toCell(ax + dx * i / steps), toCell(az + dz * i / steps))?.forEach(wall => walls.add(wall));
 			}
 
-			for (const {ax: wx, az: wz, bx, bz, bottom, top, isThere, thing, owner} of walls) {
-				if (thing && thing.buffer[thing.at + 3] === 0) {
+			for (const {ax: wx, az: wz, bx, bz, bottom, top, isThere, thing, owner, isFurniture} of walls) {
+				if (thing && thing.buffer[thing.at + 3] === 0 || isFurniture && isOverFurniture) {
 					continue;
 				}
 

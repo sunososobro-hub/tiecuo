@@ -52,10 +52,11 @@ import ShadowViews, {prepareCamera, prepareShadowCamera, setViews, ShadowLayer, 
 import {installDrawParts} from "~/app/three/drawParts";
 import findSeenLand from "~/app/three/landBlocks";
 import {allowAlike, installDrawAlike} from "~/app/three/drawAlike";
-import {setDrawsWith} from "~/app/playStats";
+import {part, setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
+import {canMark, leaveMark, paintLandLast} from "~/app/three/seenOnce";
 import timing, {countEvent, measure} from "~/app/three/timing";
 import GpuClock from "~/app/three/gpuClock";
 import {FringeFlag, getGroundRuns, GroundKind, GroundRun} from "~/app/three/projectedRuns";
@@ -124,7 +125,7 @@ const LeastPixels = 0.75;
 const LeastHousePixels = 2;
 const RoofDepth = 12;
 
-/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there. Meters */
+/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
 /** Cars and scooters, and who rides them: they lean with the road */
@@ -365,6 +366,7 @@ export default class ThreeRenderSystem extends System {
 		this.createSamples();
 		Partmoor.buildShadersBeside(this.renderer);
 		this.isReady = true;
+		part('shaders');
 		startRecord.reach('引擎好了', `${this.backendName} 裝置記憶體${DeviceNames[device]}`);
 
 		timing.renderer = this.renderer;
@@ -616,6 +618,14 @@ export default class ThreeRenderSystem extends System {
 		mesh.renderOrder = 1;
 		this.scene.add(mesh);
 		this.landMesh = mesh;
+
+		if (canMark(this.renderer)) {
+			const {surface, road, water, paint, landPosition} = this.materials;
+
+			this.renderer.stencil = true;
+			[surface, road, water, paint].forEach(leaveMark);
+			this.scene.add(paintLandLast(mesh, landPosition));
+		}
 	}
 
 	/** Of the ground only what is in front of the camera (#843) */
@@ -1297,6 +1307,7 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		Object.assign(chosen, {x, y, z, gathered: direction, time: now, tiles: loaded});
+		sceneSystem.flat?.update(camera.position, this.camera.fov, this.renderer.domElement.height);
 		sceneSystem.updateInstancedObjectsBuffers(tiles, camera, this.pivot, (box: AABB3D) => {
 			const {min, max} = box;
 			// what may come into the picture before they are gathered again
@@ -1366,7 +1377,7 @@ export default class ThreeRenderSystem extends System {
 			if (isNew) {
 				this.showWhenReady(object, entry);
 			} else {
-				this.show(entry);
+				this.show(object, entry);
 			}
 		}
 
@@ -1457,10 +1468,10 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.ready.add(this.getReadyKey(entry.mesh));
-		this.show(entry);
+		this.show(object, entry);
 	}
 
-	private show(entry: InstanceMesh): void {
+	private show(object: InstancedObject, entry: InstanceMesh): void {
 		if (entry.previous) {
 			this.scene.remove(entry.previous);
 			letGo(entry.previous);
@@ -1468,6 +1479,10 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.scene.add(entry.mesh);
+
+		if (object instanceof GenericInstancedObject) {
+			object.onShown?.();
+		}
 	}
 
 	/** Each camera draws its own instances */
@@ -1519,7 +1534,7 @@ export default class ThreeRenderSystem extends System {
 			]),
 			step: ChooseMeters,
 			turn: ChooseTurn,
-			sparseFrom: this.coarse > 1 && name in SparseFrom ? SparseFrom[name] : 0,
+			sparseFrom: this.coarse > 1 && name in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(name) ? SparseFrom[name] : 0,
 			texels: this.shadowViews.maps.map(({texel}) => texel),
 			getMaps: (px, py, pz, r) => this.shadowViews.getMaps(px + left, py + position.y, pz + top, r, ChooseTurn)
 		});

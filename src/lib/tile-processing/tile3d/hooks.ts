@@ -1,0 +1,26 @@
+/** A carriageway of a tile, in the coordinates of the tile */
+export interface TileRoad {
+	/** As the map has it: `primary`, `residential`… */
+	roadClass: string;
+	/** x, z of the middle of the road */
+	points: [number, number][];
+	/** Half the width of the carriageway, map units */
+	half: number;
+	oneway: boolean;
+}
+
+/**
+ * What a game hangs on the map code (#1044). The map asks and hands the answers on, it does not know what they are for.
+ * They run where the tiles are made, in a worker: no page and no state of the game. Without them it is just the map
+ */
+export interface TileHooks {
+	/** All carriageways of a tile, packed as the game wants them: comes back as `roads` of the tile */
+	packRoads?: (roads: TileRoad[]) => Float32Array;
+	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back in `flagBuffer` */
+	flagBuilding?: (kind: string | undefined) => boolean;
+	/**
+	 * True where the game puts something of its own: buildings of the map with their middle there are not made. The town
+	 * around still counts them as buildings. `x` north and `z` east, in Mercator meters of the world
+	 */
+	isTaken?: (x: number, z: number) => boolean;
+}

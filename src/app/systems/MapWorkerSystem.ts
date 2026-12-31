@@ -3,9 +3,12 @@ import System from "../System";
 import Config from "../Config";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import {getIslandLand} from "~/app/terrain/islandLand";
+import loadMapCode from "~/app/world/worker/mapmoorLoad";
 
 export default class MapWorkerSystem extends System {
 	private workers: MapWorker[] = [];
+	/** The map code is there, here and in all workers. No tile can be asked for earlier */
+	public ready: Promise<void> = null;
 
 	public postInit(): void {
 		const heightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -38,6 +41,9 @@ export default class MapWorkerSystem extends System {
 		for (let i = 0; i < Config.WorkersCount; i++) {
 			this.workers.push(new MapWorker(getTerrainHeight));
 		}
+
+		this.ready = loadMapCode(this.workers);
+		this.ready.catch(error => console.error('No map code', error));
 	}
 
 	public getFreeWorker(): MapWorker {

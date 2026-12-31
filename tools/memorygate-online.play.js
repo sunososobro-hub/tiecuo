@@ -1,6 +1,8 @@
 // The memory part of the performance gate with the models of the live site (tools/perfgate.mjs, issue #883): PLAY= of tools/preview.mjs with
-// MEMORY=1, LIBRARY=1 and PROBE=tools/perfgate-probe.js. Stands beside one of the living after another, so that the people, the houses around
-// them and their furniture are loaded. One line `MEMORY {…}`: the largest total seen in megabytes, by kind.
+// MEMORY=1, LIBRARY=1 and PROBE=tools/perfgate-probe.js. A model takes memory once it is drawn, so what is drawn has to be the same in every
+// run (#1067): 16 of the living, one of each look, are held still before the camera at eight fixed places around the middle of the game, and the
+// houses there load their furniture. Walking up to whoever was alive just then gave 321 to 407 MB for the same code. One line `MEMORY {…}`:
+// the largest total seen in megabytes, by kind.
 const kinds = () => p.evaluate(() => {
 	const {kinds: k} = memoryTable(0);
 	return {textures: k['貼圖'] ?? 0, geometry: k['幾何和緩衝'] ?? 0, targets: k['離屏圖'] ?? 0};
@@ -22,20 +24,40 @@ const settle = async (quiet, atMost) => {
 	}
 };
 await settle(12000, 90000);
+// The rules of the game move people, scare them and put new ones on the street: all of that is written over in every frame
+await p.evaluate(() => {
+	const {game} = window.__qa, people = Array.from({length: 16}, () => ({}));
+	window.pinned = {at: null};
+	const hold = () => {
+		const {at} = window.pinned;
+		if (at) {
+			// four rows of four, west of the player, looking at them
+			people.forEach((one, i) => Object.assign(one, {
+				x: at.x - 5 - 3 * Math.floor(i / 4), z: at.z + (i % 4 - 1.5) * 2, look: i, heading: Math.PI / 2, walking: false, phase: 0,
+				mood: 'calm', startle: 0, think: 9, safe: 0, ran: 0, goal: null, mind: 9, pace: 1
+			}));
+			game.humans.length = 0;
+			game.humans.push(...people);
+		}
+		requestAnimationFrame(hold);
+	};
+	hold();
+});
 let visits = 0;
 for (let i = 0; i < 8; i++) {
 	visits += await p.evaluate(i => {
-		const {place, game} = window.__qa;
-		const free = game.humans.filter(one => !one.held), one = free[i % free.length], c = place.controls;
-		if (!one) return 0;
-		// three map units to the east of them, looking back west at them
-		c.stepTo(one.x + 3, one.z);
-		const turn = Math.PI - c.walkYaw;
+		const {place, game} = window.__qa, c = place.controls;
+		// 30 and 60 map units from the middle, all round
+		const angle = i * Math.PI / 4, far = 30 * (i % 2 + 1);
+		const at = {x: game.centre.x + Math.sin(angle) * far, z: game.centre.z + Math.cos(angle) * far};
+		window.pinned.at = at;
+		c.stepTo(at.x, at.z);
+		// looking west
+		const turn = -Math.PI / 2 - c.walkYaw;
 		c.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)), 0);
 		return 1;
 	}, i);
-	await p.waitForTimeout(6000);
-	await look();
+	await settle(8000, 30000);
 }
 await settle(12000, 60000);
 const page = await p.evaluate(() => ({

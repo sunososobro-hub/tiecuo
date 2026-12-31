@@ -3,6 +3,7 @@
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"survival": "trial",
+	"scenery": {"tag": "實驗中"},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
@@ -23,6 +24,12 @@
 		"memorial": "styles/taiwan/lowpoly/street/stone_stele.glb",
 		"sculpture": "styles/taiwan/lowpoly/street/ring_sculpture.glb",
 		"shrubbery": "styles/taiwan/lowpoly/street/shrub_cluster.glb",
+		"templeCenser": "styles/taiwan/realistic/temple/incense_burner_mid.glb",
+		"templeColumnLeft": "styles/taiwan/realistic/temple/dragon_column_left_mid.glb",
+		"templeColumnRight": "styles/taiwan/realistic/temple/dragon_column_mid.glb",
+		"templeLionMale": "styles/taiwan/realistic/temple/stone_lion_male_mid.glb",
+		"templeLionFemale": "styles/taiwan/realistic/temple/stone_lion_female_mid.glb",
+		"templeLantern": "styles/taiwan/realistic/temple/stone_lantern_mid.glb",
 		"statueSmall": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
 		"statueBig": "styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb",
 		"trackedCrane": "styles/taiwan/lowpoly/machines/crawler_crane.glb",
@@ -316,6 +323,9 @@
 	"look": "default",
 	"looks": {
 		"default": {},
+		"scenery": {
+			"light": {"haze": 0.15, "mist": 0.15}
+		},
 		"bodycam": {
 			"light": {
 				"exposure": 1.08,
@@ -442,7 +452,9 @@
 		"car": {"roughness": 1, "metalness": 1, "normal": 1},
 		"glass": {"roughness": 1},
 		"person": {"roughness": 1, "normal": 1, "light": 1},
-		"hands": {"roughness": 1}
+		"hands": {"roughness": 1},
+		"wallGrime": {"red": 0.68, "green": 0.64, "blue": 0.57, "size": 1, "footHeight": 0.32, "footRagged": 0.9375, "foot": 0.9, "streak": 0.5, "stain": 0.3, "footPatchy": 0.7},
+		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45}
 	},
 	"sounds": {
 		"car_start": {"file": "base/sfx/engine/car_start.wav", "zh": "小車・發動", "group": "音效", "sub": "開車"},
@@ -763,6 +775,8 @@
 		"treeCedarNormal": {"file": "styles/modern/realistic/billboards/cedar_n.webp", "zh": "遠樹杉木・法線", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanDiffuse": {"file": "styles/modern/realistic/billboards/banyan_c.webp", "zh": "遠樹榕樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanNormal": {"file": "styles/modern/realistic/billboards/banyan_n.webp", "zh": "遠樹榕樹・法線", "group": "貼圖", "sub": "樹與植物"},
+		"acaciaFlatDiffuse": {"file": "styles/modern/realistic/billboards/acacia_c.webp", "zh": "遠樹相思樹・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"betelPalmFlatDiffuse": {"file": "styles/modern/realistic/billboards/betel_palm_c.webp", "zh": "遠樹檳榔樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peoplePicture": {"file": "styles/taiwan/realistic/characters/people/people.webp", "zh": "路人外觀（共用一張）", "group": "貼圖", "sub": "人物"},
 		"wounds": {"file": "base/textures/skin/wounds.webp", "zh": "傷口（咬、割、抓、繃帶）", "group": "貼圖", "sub": "人物"},
 		"scared": {"file": "base/textures/skin/scared.webp", "zh": "驚恐的臉", "group": "貼圖", "sub": "人物"},

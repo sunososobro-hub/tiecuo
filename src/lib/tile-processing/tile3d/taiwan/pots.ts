@@ -1,5 +1,5 @@
 import SeededRandom from "~/lib/math/SeededRandom";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
 
 // Flower pots by the walls that face a road. All sizes are in meters

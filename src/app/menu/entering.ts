@@ -8,9 +8,10 @@ import TileSystem from "../systems/TileSystem";
 import PeopleSystem from "../systems/PeopleSystem";
 import MathUtils from "../../lib/math/MathUtils";
 import Menu from "./menuState";
-import {GameName} from "../title";
+import {getCoverName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
 import {getEnterLine} from "./enterTip";
+import {part} from "../playStats";
 
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
 const SettleMs = 1200;
@@ -27,10 +28,18 @@ let cover: {curtain: Curtain; share: number; began: number; changed: number; rea
 let seen: {systemManager: SystemManager; renderer: {new(): System}} = null;
 
 function show(now: number): void {
-	cover = {curtain: dropCurtain(GameName, getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
+	cover = {curtain: dropCurtain(getCoverName(), getEnterLine('準備中…', Menu.mode)), share: 0, began: now, changed: now, ready: 0};
+}
+
+/** How long the last way in took, from the press to the cover going (#1053) */
+let waited: number = null;
+
+export function getEnterSeconds(): number | null {
+	return waited;
 }
 
 function lift(): void {
+	waited = (performance.now() - cover.began) / 1000;
 	cover.curtain.lift();
 	cover = null;
 	Menu.isEntering = false;
@@ -76,6 +85,14 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	const drawing = systemManager.getSystem(renderer) as Renderer;
 	const state = look(systemManager, drawing);
 	const share = getEnterShare(state);
+
+	if (state.standing) {
+		part('stand');
+	}
+
+	if (state.standing && state.tiles >= 1) {
+		part('street');
+	}
 
 	if (share > cover.share) {
 		cover.share = share;

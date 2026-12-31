@@ -26,6 +26,7 @@ export default function getBuildingParams(
 	buildingRoofColor: number;
 	buildingWindows: boolean;
 	buildingFoundation: boolean;
+	buildingRoofOnly: boolean;
 } {
 	const fallbackLevels = 1;
 	const levelHeight = 4;
@@ -98,6 +99,7 @@ export default function getBuildingParams(
 		buildingRoofMaterial: roofParams.material,
 		buildingRoofColor: roofParams.color,
 		buildingWindows: windows,
-		buildingFoundation: hasFoundation
+		buildingFoundation: hasFoundation,
+		buildingRoofOnly: isRoof
 	};
 }

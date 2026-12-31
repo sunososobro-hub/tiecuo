@@ -2,6 +2,7 @@ import type {Config} from '@jest/types';
 
 const config: Config.InitialOptions = {
 	verbose: true,
+	setupFiles: ['<rootDir>/tools/jest-mapmoor.ts'],
 	transform: {
 		'^.+\\.(tsx?|js)$': 'ts-jest',
 	},

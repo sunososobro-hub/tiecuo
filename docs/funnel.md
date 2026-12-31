@@ -65,6 +65,9 @@
 |---|---|
 | `home` `press` `enter` `bite` `over` `broken` `again` | 第一次走到：首頁、按下開始、進到遊戲、第一口、一局結束、畫面斷掉、按重新開始 |
 | `gone` | 還在載入、或按了還沒進場時，關掉或切走的時間。首頁停留是每天加總的 `stay`（#871，查詢在 stats.md） |
+| `part_engine` `part_textures` `part_models` | 引擎程式下載完、貼圖等必要素材好、人物模型好（#874） |
+| `part_shaders` | 引擎就緒，第一批著色器編好 |
+| `part_stand` `part_street` | 按下後：人站到街上、周圍房子蓋好 |
 | `why` | 斷掉的種類：`start` 起不來、`repeat` 連續失敗多次所以先問、`lost` 玩到一半顯卡被收走 |
 | `fps` | 進場 5 秒後，15 秒內的平均每秒張數（完整讀數）；沒玩滿 20 秒就沒有 |
 | `ver` | 送出每秒張數的那個頁面的版本（commit 前 7 碼）；舊頁面是空的（#902） |
@@ -105,6 +108,17 @@ WITH s AS (
 ), r AS (SELECT 段, ms, row_number() OVER (PARTITION BY 段 ORDER BY ms) i, count(*) OVER (PARTITION BY 段) c FROM s WHERE ms>=0 AND dev=0)
 SELECT 段, max(c) 次數, round(max(CASE WHEN i=(c+1)/2 THEN ms END)/1000.0,1) 中位數秒, round(max(CASE WHEN i=(c*3+3)/4 THEN ms END)/1000.0,1) 七五百分位秒
 FROM r GROUP BY 段 ORDER BY 段;
+```
+
+進場在等什麼（#874；都是開頁後的秒數中位數，同一批造訪比哪一項最晚好；加總版在 `pm_event` 的 `name='part'`）：
+
+```sql
+WITH s AS (
+  SELECT j.key 項, j.value ms, v.mob FROM pm_path p JOIN pm_visit v USING(game,id), json_each(json_object(
+    '1 引擎',p.part_engine,'2 貼圖',p.part_textures,'3 人物模型',p.part_models,'4 著色器',p.part_shaders,'5 按下',p.press,'6 站到街上',p.part_stand,'7 房子蓋好',p.part_street)) j
+  WHERE game='tiecuo' AND v.dev=0 AND p.part_street IS NOT NULL
+), r AS (SELECT 項, mob, ms, row_number() OVER (PARTITION BY 項,mob ORDER BY ms) i, count(*) OVER (PARTITION BY 項,mob) c FROM s WHERE ms IS NOT NULL)
+SELECT mob, 項, max(c) 次數, round(max(CASE WHEN i=(c+1)/2 THEN ms END)/1000.0,1) 中位數秒 FROM r GROUP BY mob, 項 ORDER BY mob, 項;
 ```
 
 載入時間分布（開頁到首頁出現；換成 `p.enter-p.press` 就是等進場的分布）：

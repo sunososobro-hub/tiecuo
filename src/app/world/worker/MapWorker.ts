@@ -10,7 +10,7 @@ export interface TileRequestParams {
 	/** Roads are cut into the land, which only the new engine draws */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
-	/** The scenery mode: there is an island off 清水斷崖 (#1031) */
+	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
@@ -34,6 +34,11 @@ export default class MapWorker {
 		this.worker = new Worker(new URL('./WorkerInstance.ts', import.meta.url));
 
 		this.worker.addEventListener('message', (e: MessageEvent) => this.processMessage(e));
+	}
+
+	/** For the loader of the map code, which talks to the worker before the first tile (mapmoorLoad.ts) */
+	public postMessage(message: unknown, transfer: Transferable[]): void {
+		this.worker.postMessage(message, transfer);
 	}
 
 	public async requestTile(x: number, y: number, params: TileRequestParams): Promise<Tile3DBuffers> {

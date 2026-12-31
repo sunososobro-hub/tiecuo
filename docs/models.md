@@ -36,6 +36,12 @@
 | `memorial` | 石碑 | `styles/taiwan/lowpoly/street/stone_stele.glb` |
 | `sculpture` | 鋼環雕塑 | `styles/taiwan/lowpoly/street/ring_sculpture.glb` |
 | `shrubbery` | 矮樹叢 | `styles/taiwan/lowpoly/street/shrub_cluster.glb` |
+| `templeCenser` | 廟口香爐 | `styles/taiwan/realistic/temple/incense_burner_mid.glb` |
+| `templeColumnLeft` | 廟口左龍柱 | `styles/taiwan/realistic/temple/dragon_column_left_mid.glb` |
+| `templeColumnRight` | 廟口右龍柱 | `styles/taiwan/realistic/temple/dragon_column_mid.glb` |
+| `templeLionMale` | 廟口公石獅 | `styles/taiwan/realistic/temple/stone_lion_male_mid.glb` |
+| `templeLionFemale` | 廟口母石獅 | `styles/taiwan/realistic/temple/stone_lion_female_mid.glb` |
+| `templeLantern` | 廟口石燈 | `styles/taiwan/realistic/temple/stone_lantern_mid.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |

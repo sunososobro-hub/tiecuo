@@ -1,0 +1,12 @@
+export * from './materials';
+export declare const version: string;
+export declare const build: string;
+export interface MapmoorInfo {
+    name: 'mapmoor';
+    version: string;
+    build: string;
+    /** Has to be visible wherever the map is */
+    attribution: string;
+}
+/** Which copy is running, and the credit the map data asks for */
+export declare function mapmoorInfo(): MapmoorInfo;

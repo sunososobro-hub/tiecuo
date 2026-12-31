@@ -110,20 +110,36 @@ function getRunningWater(picture: any, at: any, shore: any, pixel: any, time: an
 	return {current, ripples, streaks, foam, rough};
 }
 
+/** Two pictures of waves that drift across each other: how steep the still water is */
+function getStillWaves(picture: any, at: any, pixel: any, time: any): any {
+	const waves = (size: number, x: number, z: number): any =>
+		texture(picture, at.add(vec2(x, z).mul(time)).div(size)).xy.mul(2).sub(1);
+
+	return waves(17, 0.5, 0.3).add(waves(6.3, 0.35, -0.45)).mul(mix(0.5, 0.15, smoothstep(0.05, 0.6, pixel))).toVar();
+}
+
+const getSilt = (at: any, time: any): any =>
+	groundNoise(at.div(29).add(time.mul(0.01))).mul(0.6).add(groundNoise(at.div(9).add(30)).mul(0.4)).toVar();
+const getDeepColor = (silt: any): any => mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
+
+/** `getWaterSurface` far from any shore, where nothing flows: goes on without a seam where that ends */
+export function getOpenSea(picture: any, at: any, time: any, strength: any): {color: any; roughness: any; normal: any} {
+	const slope = getStillWaves(picture, at, fwidth(at).length().toVar(), time).mul(strength);
+
+	return {color: getDeepColor(getSilt(at, time)), roughness: float(0.12), normal: vec3(slope.x, 1.6, slope.y).normalize()};
+}
+
 /** All water of the map: color and still ripples of water.glsl of the old engine, and the current of a river. The bank is still grass */
 export function getWaterSurface(picture: any, at: any, shore: any, time: any, strength: any): {color: any; roughness: any; normal: any} {
 	const pixel = fwidth(at).length().toVar();
-	const waves = (size: number, x: number, z: number): any =>
-		texture(picture, at.add(vec2(x, z).mul(time)).div(size)).xy.mul(2).sub(1);
-	const still = waves(17, 0.5, 0.3).add(waves(6.3, 0.35, -0.45)).mul(mix(0.5, 0.15, smoothstep(0.05, 0.6, pixel))).toVar();
+	const still = getStillWaves(picture, at, pixel, time);
 	const running = getRunningWater(picture, at, shore, pixel, time);
 
 	Discard(shore.lessThan(0));
 
-	const silt = groundNoise(at.div(29).add(time.mul(0.01))).mul(0.6).add(groundNoise(at.div(9).add(30)).mul(0.4)).toVar();
+	const silt = getSilt(at, time);
 	const depth = smoothstep(0, 9, shore.add(silt.sub(0.5).mul(3)));
-	const deep = mix(vec3(0.21, 0.262, 0.205), vec3(0.268, 0.302, 0.225), smoothstep(0.25, 0.75, silt));
-	const color = mix(vec3(0.37, 0.36, 0.26), deep, depth.sqrt()).mul(running.streaks.mul(running.current).mul(mix(0.12, 0.2, running.rough)).add(1));
+	const color = mix(vec3(0.37, 0.36, 0.26), getDeepColor(silt), depth.sqrt()).mul(running.streaks.mul(running.current).mul(mix(0.12, 0.2, running.rough)).add(1));
 	const slope = mix(still, running.ripples, running.current).mul(strength);
 	const foam = running.foam.mul(running.current).toVar();
 

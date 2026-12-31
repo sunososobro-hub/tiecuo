@@ -12,18 +12,19 @@ import {RoadShape} from "~/lib/tile-processing/tile3d/taiwan/roadShape";
 import getTrafficLights, {hidesTrafficLight} from "~/lib/tile-processing/tile3d/taiwan/trafficLights";
 import {getFlowerPots} from "~/lib/tile-processing/tile3d/taiwan/pots";
 import Grid from "~/lib/tile-processing/tile3d/taiwan/Grid";
-import RoadSpace from "~/lib/game/roadSpace";
+import RoadSpace from "~/lib/tile-processing/tile3d/taiwan/roadSpace";
 import {getStreetTreeInstance, getStreetTrees} from "~/lib/tile-processing/tile3d/taiwan/streetTrees";
 import getPaving, {Paving} from "~/lib/tile-processing/tile3d/taiwan/sidewalks";
 import getForecourtRule from "~/lib/tile-processing/tile3d/taiwan/forecourts";
 import getRedLines, {RedLineWidth} from "~/lib/tile-processing/tile3d/taiwan/redLines";
-import {getOwnGround} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {getOwnMaterial} from "~/lib/tile-processing/tile3d/groundMaterials";
 import getRoadside, {RoadsideType} from "~/lib/tile-processing/tile3d/taiwan/roadside";
 import {getWeeds} from "~/lib/tile-processing/tile3d/taiwan/weeds";
 import Vec2 from "~/lib/math/Vec2";
 import SeededRandom from "~/lib/math/SeededRandom";
 import MathUtils from "~/lib/math/MathUtils";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
+import {getBayPad} from "~/lib/tile-processing/tile3d/taiwan/bayPad";
 import getHarbourScooters from "~/lib/tile-processing/tile3d/taiwan/harbourScooters";
 import type {ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import {HouseDepth, HouseRecipes, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -206,6 +207,8 @@ export default class TaiwanTownHandler implements Handler {
 	}
 
 	private paving: Paving = {walks: [], yards: [], tiled: [], medians: []};
+	/** Under the parked scooters, see bayPad.ts */
+	private bayPads: [number, number][][] = [];
 
 	/** Sidewalks and the concrete before the houses, see sidewalks.ts */
 	private createPaving(): Tile3DFeature[] {
@@ -217,7 +220,9 @@ export default class TaiwanTownHandler implements Handler {
 			[this.paving.yards, ProjectedTextures.Concrete, ZIndexMap.Construction, SlabSize * scale],
 			// Lies where the concrete would, under whatever the map draws itself
 			[this.paving.tiled, ProjectedTextures.Pavement, ZIndexMap.Construction, PavementSize * scale],
-			[this.paving.walks, ProjectedTextures.Pavement, ZIndexMap.FootwayArea, PavementSize * scale]
+			[this.paving.walks, ProjectedTextures.Pavement, ZIndexMap.FootwayArea, PavementSize * scale],
+			// In the layers of the roads: asphalt among the concrete would be one more draw of the ground
+			[this.bayPads, ProjectedTextures.Asphalt, ZIndexMap.AsphaltArea, 20]
 		]) {
 			for (const outline of outlines) {
 				const builder = new Tile3DProjectedGeometryBuilder();
@@ -288,9 +293,8 @@ export default class TaiwanTownHandler implements Handler {
 		const buildings = this.collection.areas
 			.filter(({descriptor}) => descriptor.type === 'building')
 			.flatMap(({rings, descriptor, osmReference}) => {
-				const ground = getOwnGround(osmReference ?? null, scale)?.textureId;
-				const own = ground === ProjectedTextures.Pavement ? <const>'paving_stones' :
-					ground === ProjectedTextures.Concrete ? <const>'concrete' : undefined;
+				const ground = getOwnMaterial(osmReference ?? null);
+				const own = ground === 'paving_stones' || ground === 'concrete' ? ground : undefined;
 
 				return rings.map(({nodes}) => ({outline: toPoints(nodes), kind: descriptor.buildingKind, own}));
 			});
@@ -525,6 +529,8 @@ export default class TaiwanTownHandler implements Handler {
 		if (!isShared) {
 			lines.push([-w, -d, -w, d]);
 		}
+
+		this.bayPads.push(getBayPad(at, BayWidth, BayDepth, BayGap));
 
 		for (const [a, b, c, e] of lines) {
 			this.drains.push({
@@ -917,7 +923,7 @@ export default class TaiwanTownHandler implements Handler {
 			const mapped = this.collection.areas.flatMap(({rings}) => rings.map(({nodes}) => nodes.map(node => <[number, number]>[
 				node.x / this.mercatorScale, node.y / this.mercatorScale
 			])));
-			this.poles.push(...getWeeds(isNearBuilding, paths, [...mapped, ...this.paving.walks, ...this.paving.yards, ...this.paving.tiled], [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
+			this.poles.push(...getWeeds(isNearBuilding, paths, [...mapped, ...this.paving.walks, ...this.paving.yards, ...this.paving.tiled, ...this.bayPads], [...this.poles, ...this.scooters], size, this.tileX * 65536 + this.tileY)
 				.map(weed => ({...weed, y: 0, type: <const>'shrubbery'})));
 
 			if (this.roadShape) {

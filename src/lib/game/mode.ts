@@ -1,6 +1,8 @@
 // The ways to play, chosen on the home page (#532), and where each begins. The places are picked by hand, not
 // worked out: nothing moves them out of a house or off the stairs of a station.
 
+import {IslandStart} from "../scenery/island";
+
 export type GameMode = 'zombie' | 'infect' | 'race' | 'relax';
 
 // yaw: which way a new one looks, in degrees as in the address (0 without one)
@@ -13,8 +15,8 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	},
 	// 台7乙 at 三民, 復興 (owner 2026-12-27); the car is put on the nearest road
 	race: {lat: 24.83440, lon: 121.33000},
-	// 大安森林公園
-	relax: {lat: 25.02990, lon: 121.53580}
+	// the harbor of 雲蓮島 (#1031)
+	relax: IslandStart
 };
 
 const UsualSpawn = {...StartPlaces.zombie};
@@ -58,6 +60,30 @@ export function listenSurvival(listener: (value: Survival) => void): () => void 
 
 	return () => {
 		survivalListeners.delete(listener);
+	};
+}
+
+/** What stands under 「風景」 on the home page (#1031): `scenery.tag` of config.json, nothing without one */
+let sceneryTag = '';
+const sceneryListeners: Set<(tag: string) => void> = new Set();
+
+export function applyScenery(raw?: unknown): void {
+	const tag = (raw as {tag?: unknown} | null)?.tag;
+
+	sceneryTag = typeof tag === 'string' ? tag.trim() : '';
+
+	for (const listener of sceneryListeners) {
+		listener(sceneryTag);
+	}
+}
+
+/** Told at once and again when config.json has come */
+export function listenSceneryTag(listener: (tag: string) => void): () => void {
+	sceneryListeners.add(listener);
+	listener(sceneryTag);
+
+	return () => {
+		sceneryListeners.delete(listener);
 	};
 }
 

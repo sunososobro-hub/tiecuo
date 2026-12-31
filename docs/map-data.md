@@ -28,14 +28,18 @@
 
 ## 雲蓮島（風景模式，#1031）
 
-清水斷崖外海一座虛構的島，只有風景模式看得到。網址 `?mode=relax` 直接進去；別的模式完全不讀這些檔。
+小琉球東邊約 7 公里一座虛構的島（主峰北緯 22.36、東經 120.44），只有風景模式看得到。網址 `?mode=relax` 直接進去；別的模式完全不讀這些檔。
 
 - **檔案**：`tools/map/island/`。`heights.pmtiles` 是高度（第 13 級約 9.6 公尺一格，含海底；第 12、9 級給遠看的地面），`map.pmtiles` 是路、沙灘、礁岸、樹林、水（第 13～16 級）。`map-island` 流程核對後只存進 R2，不換 `v/map.json`、不動全台的高度檔。檔名填在 `Config.IslandMapFile`、`Config.IslandHeightFile`
 - **改路、沙灘、樹林**：改 `shape.json` 或 `build.mjs` → `node tools/map/island/build.mjs` → `check.mjs` → 新檔名（`sha256sum` 前 40 碼）填進 Config。**改島形、高度**：`export.mjs`，來源檔不在這個庫
 - **順序**：先把 `tools/map/` 合進 `main`（流程只在 `main` 能寫 R2），再合用到新檔名的程式
 - **座標**：`src/lib/scenery/island.ts` 的 `toMap`、`toIsland`（島的本地公尺，x 東、z 南）；`tools/map/island/project.mjs` 有同一組數字，兩邊一起改
-- **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）
+- **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）；東岸礁岸外 150 公尺內是水深 2～6 公尺的平台
 - **網頁開著時不能切換有沒有島**：第一塊圖磚之前就要決定（`showIsland`），所以換模式要重新載入
+- **進出**：首頁「風景」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「雲蓮島」（`IslandName`），不寫遊戲名字
+- **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
+- **霧**：`config.json` 的 `looks.scenery`，只有風景模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
+- **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
 ## 房子

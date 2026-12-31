@@ -217,6 +217,8 @@
 2. 網址加 `?look=名字` 試看（只有自己看得到，例：`https://tiecuo.pages.dev/?look=bodycam`）。
 3. 要換成全部玩家的預設，把 `"look"` 改成那個名字；換回來改成 `"default"`。
 
+`scenery` 是風景模式（#1031）自己用的，不必寫進 `look`；網址的 `?look=` 還是優先。
+
 `default` 是空的，畫面就是原本的樣子。名字不存在就用 `default`；某個數字亂填（不是數字、超出範圍）就用遊戲內建的預設值。`bodycam` 是範例：顏色淡、對比高、霧重一點、牆和地更髒。
 
 ```json
@@ -260,6 +262,22 @@
 | `glass` | 車窗、燈罩 | `roughness` | 寫死 0.08（金屬度 0） |
 | `person` | 人和殭屍 | `roughness` `normal` `light` | 有貼圖的用貼圖；其他寫死 0.8（血 0.45），沒有法線貼圖。`light`：皮膚、布、頭髮各自的受光，0 是關掉（只有寫實的人有，手機不做） |
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
+| `wallGrime` | 牆上髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `footHeight` `footRagged` `foot` `streak` `stain` `footPatchy` | partmoor `grime` |
+| `groundGrime` | 鋪面髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `patch` `spot` | partmoor `grime` |
+
+### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
+
+這兩塊**不是倍率**，填的就是那個數字本身；濃淡總開關仍是上面各材質的 `grime`。缺漏或超出範圍用預設。`looks` 也能改。
+
+| 名字 | 做什麼 | 牆預設 | 地面預設 | 範圍 |
+|---|---|---|---|---|
+| `red` `green` `blue` | 髒污顏色（白色會被染成什麼） | 0.68 0.64 0.57 | 0.74 0.72 0.67 | 0～1 |
+| `size` | 髒污圖案大小，2 是兩倍大 | 1 | 1 | 0.1～10 |
+| `footHeight` | 牆腳泥濺多高（幾層樓） | 0.32 | － | 0.01～2 |
+| `footRagged` | 泥濺上緣多參差（占高度幾成） | 0.9375 | － | 0～2 |
+| `foot` `streak` `stain` | 牆腳泥、雨痕、污漬的強度 | 0.9 0.5 0.3 | － | 0～3 |
+| `footPatchy` | 牆腳泥濺沿牆忽高忽低：最淡的那幾段少掉幾成、濺到的那幾段高一點，0 是等高一條 | 0.7 | － | 0～0.95 |
+| `patch` `spot` | 地面大片、小點的強度 | － | 0.7 0.45 | 0～3 |
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 

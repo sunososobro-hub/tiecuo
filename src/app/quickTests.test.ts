@@ -28,6 +28,7 @@ const namesOf = (files: string[] | null, isQuick: boolean): string[] => {
 	return [...checks, ...gates].map(({name}) => name).concat(builds);
 };
 const Tests = ['lint, typecheck', 'test 1/4', 'test 2/4', 'test 3/4', 'test 4/4'];
+const QuickTests = ['lint, typecheck', 'test 1/6', 'test 2/6', 'test 3/6', 'test 4/6', 'test 5/6', 'test 6/6'];
 const Perfgate = ['perfgate views', 'perfgate walk', 'perfgate online'];
 const NotWorse = ['not-worse files', 'not-worse game', 'not-worse enter'];
 
@@ -38,17 +39,17 @@ test('what reaches the game, or is not known, runs every check before main moves
 		['README.md', 'functions/api/ev.js', 'src/lib/a.ts']
 	]) {
 		expect([files, namesOf(files, false)]).toEqual([files, [...Tests, ...Perfgate, ...NotWorse, 'next', 'live']]);
-		expect([files, namesOf(files, true)]).toEqual([files, [...Tests, 'build, smoke']]);
+		expect([files, namesOf(files, true)]).toEqual([files, [...QuickTests, 'build, smoke']]);
 	}
 });
 
 test('what surely does not reach the game runs only what it can break', () => {
 	const rows: [string, string[], string[]][] = [
 		['docs/map-rules.md', [], []], ['shots/debug.jpg', [], []], ['.agent/routine.md', [], []],
-		['docs/tuning.md', Tests, Tests], ['.agent/foreman.sh', Tests, Tests], ['src/lib/a.test.ts', Tests, Tests], ['functions/api/ev.js', Tests, Tests],
-		['tools/map/profile.py', Tests, Tests], ['.github/workflows/map.yml', Tests, Tests],
-		['tools/perfgate-base.json', [...Tests, ...Perfgate, 'next'], Tests], ['tools/promotegate-accept.json', [...Tests, ...NotWorse, 'next', 'live'], Tests],
-		['tools/smoke.play.js', [...Tests, 'build, smoke'], [...Tests, 'build, smoke']]
+		['docs/tuning.md', Tests, QuickTests], ['.agent/foreman.sh', Tests, QuickTests], ['src/lib/a.test.ts', Tests, QuickTests], ['functions/api/ev.js', Tests, QuickTests],
+		['tools/map/profile.py', Tests, QuickTests], ['.github/workflows/map.yml', Tests, QuickTests],
+		['tools/perfgate-base.json', [...Tests, ...Perfgate, 'next'], QuickTests], ['tools/promotegate-accept.json', [...Tests, ...NotWorse, 'next', 'live'], QuickTests],
+		['tools/smoke.play.js', [...Tests, 'build, smoke'], [...QuickTests, 'build, smoke']]
 	];
 
 	for (const [file, full, quick] of rows) {
@@ -128,7 +129,7 @@ test('every test that names a code file it reads is in the list', () => {
 test('the shards hold every test once, and the slow ones lie apart', () => {
 	const files = tests.map(file => path.resolve(file));
 
-	for (const count of [1, 3, 4]) {
+	for (const count of [1, 3, 4, 6]) {
 		const shards = deal(files, count);
 
 		expect(shards).toHaveLength(count);

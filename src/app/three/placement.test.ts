@@ -15,6 +15,12 @@ test('no clump of weeds hangs into a ditch', () => {
 	// half of the water, the rim and half a clump: 0.5 + 0.3 + 0.74
 	const things = [clump(1.5), clump(1.6), clump(1, 0.8), clump(1, 0.2, 'utilityPole')];
 
-	expect(getMapmoor().keepWeedsOffDitches(things, ditch, 1)).toEqual(things.slice(1));
-	expect(getMapmoor().keepWeedsOffDitches(things, [], 1)).toBe(things);
+	const clear = (ditches: typeof ditch): typeof things => {
+		const occupied = getMapmoor().createOccupied({scale: 1, sources: [getMapmoor().createDitchLines(ditches, 1)]});
+
+		return getMapmoor().clearWeedClumps(things, (x, z, reach) => occupied.mayStand('weedClump', x, z, reach));
+	};
+
+	expect(clear(ditch)).toEqual(things.slice(1));
+	expect(clear([])).toEqual(things);
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {attribute} from 'three/tsl';
-import type {GLBGeometry, GLBImage} from "~/app/objects/models/parseGLB";
+import type {GLBGeometry, GLBImage, GLBPart} from "~/app/objects/models/parseGLB";
 
 // Models of the island (#1033, #1194) as meshes, one for each material
 
@@ -30,6 +30,38 @@ export async function fetchReserved(folder: string, file: string): Promise<Array
 	}
 
 	return response.arrayBuffer();
+}
+
+/**
+ * The parts without a picture as one: their colors are in the vertices already, and what is left is how rough they are. One draw
+ * instead of up to seven for a flower pot
+ */
+export function joinPlain(glb: GLBGeometry): GLBGeometry {
+	const isPlain = ({image, material}: GLBPart): boolean => !image && material.cutoff === undefined;
+	const plain = glb.parts.filter(isPlain);
+
+	if (plain.length < 2) {
+		return glb;
+	}
+
+	const first = glb.indices.length;
+	const count = plain.reduce((sum, part) => sum + part.count, 0);
+	const indices = new Uint32Array(first + count);
+	let at = first;
+
+	indices.set(glb.indices);
+
+	for (const {start, count: length} of plain) {
+		indices.set(glb.indices.subarray(start, start + length), at);
+		at += length;
+	}
+
+	const mean = (key: 'roughness' | 'metalness'): number => plain.reduce((sum, {material, count: n}) => sum + material[key] * n, 0) / count;
+
+	return {...glb, indices, parts: [
+		...glb.parts.filter(part => !isPlain(part)),
+		{...plain[0], start: first, count, material: {...plain[0].material, roughness: mean('roughness'), metalness: mean('metalness')}}
+	]};
 }
 
 /** @param isConverted made by tools/scenery: the names of its materials say how they are drawn */

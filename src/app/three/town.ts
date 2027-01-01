@@ -5,7 +5,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
-import {buildModel, fetchReserved} from "~/app/three/sceneryModels";
+import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {Area, Areas, getDistance} from "~/lib/scenery/town";
@@ -27,7 +27,7 @@ const Turn = -Math.PI / 2;
 
 /** All things of one kind, drawn at once */
 async function buildProps(slot: string, places: number[][]): Promise<any> {
-	const model = await buildModel(await ModelLibrary.loadModel(slot));
+	const model = await buildModel(joinPlain(await ModelLibrary.loadModel(slot)));
 	const group = new THREE.Group();
 	const place = new THREE.Object3D();
 

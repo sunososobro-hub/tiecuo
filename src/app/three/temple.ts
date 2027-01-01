@@ -3,7 +3,7 @@ import {texture, uv} from 'three/tsl';
 import parseGLB from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import SceneSystem from "~/app/systems/SceneSystem";
-import {buildModel, fetchReserved, toTexture} from "~/app/three/sceneryModels";
+import {buildModel, fetchReserved, joinPlain, toTexture} from "~/app/three/sceneryModels";
 import createWorship from "~/app/three/templeWorship";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isIslandShown} from "~/lib/scenery/island";
@@ -63,7 +63,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 
 			if (!kept.has(name)) {
 				kept.set(name, type === 'standee' ? buildStandee(file, size) :
-					(slot ? ModelLibrary.loadModel(slot) : fetchFile(file).then(parseGLB)).then(glb => buildModel(glb)));
+					(slot ? ModelLibrary.loadModel(slot) : fetchFile(file).then(parseGLB)).then(glb => buildModel(joinPlain(glb))));
 			}
 
 			return kept.get(name);

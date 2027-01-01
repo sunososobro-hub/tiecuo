@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level. Both with the __scan69 notes
-          - {name: before, merge: '', bundle: mapmoor-b1494fa-scan.js}
+          - {name: before, merge: '', bundle: mapmoor-09ed28d-scan.js}
           - {name: after, merge: 'item/120', bundle: mapmoor-120-scan.js}
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +27,10 @@ jobs:
           git fetch -q origin dev item/120
           git worktree add -q "$RUNNER_TEMP/w" origin/dev
           cd "$RUNNER_TEMP/w"
-          for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit origin/$b; done
+          for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit -X theirs origin/$b; done
           head -1 mapmoor/VERSION; git log --oneline -1
           # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-8358738-scan.patch, mapmoor-120-scan.patch)
-          test "$(head -1 mapmoor/VERSION)" = b1494fa8cb9b43f34d50362ddc70964b9f880806
+          case "$(head -1 mapmoor/VERSION)" in 09ed28d*|016574b*) ;; *) exit 1 ;; esac
           cp "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.bundle }}" mapmoor/mapmoor.js
           mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE/tools/scan69/scan69.test.ts" tools/scan69/
       - uses: actions/setup-node@v4

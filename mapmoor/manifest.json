@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "51b6aa17627e10d8",
+  "build": "9e9017f7185c135a",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -62,6 +62,8 @@
     "getBuildingParams",
     "getCornerWeights",
     "getFirstCell",
+    "getForestRoom",
+    "getForestRoomGrid",
     "getGroundGrid",
     "getGroundMaterials",
     "getNeighbourTileTypes",
@@ -102,6 +104,7 @@
     "parseGroundChoices",
     "pathRule",
     "planTown",
+    "readForestRoom",
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
@@ -122,9 +125,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 554606,
-      "gzip": 186160,
-      "sha256": "7b77b3de641673f956016c3d48a355b88bff68404dad958f14acb79ac9a1f9bb"
+      "bytes": 557589,
+      "gzip": 187433,
+      "sha256": "9a3770132aa499a9b6554eed13c367dd3b6ba76599af346add87ef11a9558366"
     },
     "loader.js": {
       "bytes": 8946,
@@ -161,10 +164,15 @@
       "gzip": 4724,
       "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
+    "forestRoom.d.ts": {
+      "bytes": 1668,
+      "gzip": 756,
+      "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
+    },
     "mapmoor.d.ts": {
-      "bytes": 629,
-      "gzip": 276,
-      "sha256": "16d4ba3d22c7ed88bda4240ffb4140510a9675e657eebefee943656dd46c5cfb"
+      "bytes": 662,
+      "gzip": 284,
+      "sha256": "edebc2b37264aef322297bdcdc22250fc18ff4b5f3389a8472a74b87cd8a1ad7"
     },
     "loader.d.ts": {
       "bytes": 3503,

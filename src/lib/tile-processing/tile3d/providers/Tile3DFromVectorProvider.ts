@@ -54,7 +54,6 @@ export interface Tile3DProviderParams {
 	hooks?: TileHooks;
 }
 
-import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
@@ -287,7 +286,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.forestRoom = isForestDense ?
-			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
+			map.getForestRoom({map: woods, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom), laid: collection.projected}) : null;
 
 		if (coast) {
 			const roads = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')

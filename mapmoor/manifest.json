@@ -1,10 +1,11 @@
 {
   "version": "0.8.0",
-  "build": "171c5ff7ea83fc95",
+  "build": "499d62f1fc463b9a",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
     "adjustRules",
+    "apronRule",
     "build",
     "classifyGround",
     "convertCommandsToLineString",
@@ -68,6 +69,9 @@
     "getSurroundings",
     "getTilesToAsk",
     "getWaterMap",
+    "harbourRoadRule",
+    "harbourRule",
+    "harbourSideRule",
     "isCellChanged",
     "isDitchGround",
     "isInTaiwan",
@@ -103,9 +107,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 538125,
-      "gzip": 179649,
-      "sha256": "83fa142ada95a1fe9fa7dce2222090408dbee6d07265d72ef42ada98f89605c0"
+      "bytes": 546758,
+      "gzip": 182972,
+      "sha256": "b8e96b5805fe5c512803f5234f8d5ae2a411d90586c19b9ebc0e49ee0dd0602f"
     },
     "loader.js": {
       "bytes": 8946,
@@ -138,9 +142,9 @@
       "sha256": "249807ea9523e5eded4a079fdff99e25a4a0a2c7b6c88e0fc81d062f3fafb33d"
     },
     "shore.d.ts": {
-      "bytes": 14290,
-      "gzip": 4662,
-      "sha256": "0bb6b7f246daa15b0ffb21fbbb7bdb5f2a2b2d406583cf348cd686c2b3628abc"
+      "bytes": 14463,
+      "gzip": 4724,
+      "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
     "mapmoor.d.ts": {
       "bytes": 600,
@@ -158,9 +162,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 9430,
-      "gzip": 3383,
-      "sha256": "359469207cdfa5f5ce74ed609c859e2507401a0fc80b683fd4b4ab14eeb2bd5f"
+      "bytes": 11796,
+      "gzip": 4105,
+      "sha256": "a9a36ca2657d7b68a6feb29f6c877ecbd7b72765bf90570be2d0abe1fdbfdadd"
     }
   }
 }

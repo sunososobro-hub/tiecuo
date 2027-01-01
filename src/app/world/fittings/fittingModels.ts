@@ -1,9 +1,7 @@
-import {HouseBuilder} from "~/app/objects/models/HouseModels";
+import {joinParts} from "~/app/objects/models/HouseModels";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
-import AABB3D from "~/lib/math/AABB3D";
-import Vec3 from "~/lib/math/Vec3";
 import {FittingKind} from "~/lib/tile-processing/tile3d/fittings";
 import houseParts from "~/resources/houseParts.json";
 
@@ -12,7 +10,7 @@ import houseParts from "~/resources/houseParts.json";
 type Level = 'near' | 'far';
 
 /** Names in `houseParts.json` */
-const PartsOf: Record<FittingKind, string[]> = {
+export const PartsOf: Record<FittingKind, string[]> = {
 	windowWide: ['window_wide'],
 	windowHalf: ['window_half'],
 	windowBath: ['window_bath'],
@@ -60,25 +58,9 @@ async function loadPart(name: string, level: Level): Promise<GLBGeometry> {
 }
 
 export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSourceBuffers {
-	const builder = new HouseBuilder(null);
-	const [min, max] = [new Vec3(Infinity, Infinity, Infinity), new Vec3(-Infinity, -Infinity, -Infinity)];
-
-	parts.forEach((part, i) => {
-		const isWindow = names[i].startsWith('window');
-
-		builder.addPart(isWindow ? dropBack(part) : part, [0, 0, isWindow ? WindowOut : 0], CageColor);
-	});
-
-	const model = builder.build(new AABB3D(min, max));
-
-	for (let i = 0; i < model.position.length; i += 3) {
-		const [x, y, z] = model.position.subarray(i, i + 3);
-
-		min.set(Math.min(min.x, x), Math.min(min.y, y), Math.min(min.z, z));
-		max.set(Math.max(max.x, x), Math.max(max.y, y), Math.max(max.z, z));
-	}
-
-	return model;
+	return joinParts(parts.map((part, i) => (
+		names[i].startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: 0}
+	)), CageColor);
 }
 
 export default async function loadFitting(kind: FittingKind, level: Level): Promise<ModelSourceBuffers> {

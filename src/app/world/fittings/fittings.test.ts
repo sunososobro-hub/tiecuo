@@ -1,5 +1,5 @@
 import * as config from "~/resources/config.json";
-import {chooseFittings, FittingKinds, FittingNumbers, FittingRules, isFitted, isWindowPicture, packFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, isFitted, isWindowPicture, packFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
@@ -7,7 +7,7 @@ import type {WindowPlace} from "../../../../mapmoor/buildings";
 
 const Scale = 1.1;
 const all: FittingRules = {where: null, cagedHouses: 1, cages: 1, coolers: 1, boxed: 0, tanks: 1, lying: 0, highest: 30};
-const house = {id: [7, 0] as const, isHome: true};
+const house: Building = {id: [7, 0], isHome: true};
 /** One of a wall with a window every 4 m and floors of 3.3 m, on the wall z = 0 that looks to +z */
 const place = (more: Partial<WindowPlace> = {}): WindowPlace => ({
 	piece: 0, x: 100, y: 3.927 * Scale, z: 0, rotation: 0, width: 0.56 * 4, height: 0.62 * 3.3, left: 1.76, right: 1.76, out: 1.2, lift: 3.927,

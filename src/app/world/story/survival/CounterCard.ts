@@ -171,7 +171,6 @@ export default class CounterCard {
 			this.measured = text;
 			const isSplit = this.card.dataset.split === 'true';
 			document.body.style.setProperty('--counter', `${(isSplit ? this.shelves : this.card).offsetHeight}px`);
-			document.body.style.setProperty('--words', `${(this.card.firstElementChild as HTMLElement).offsetHeight}px`);
 		}
 	}
 

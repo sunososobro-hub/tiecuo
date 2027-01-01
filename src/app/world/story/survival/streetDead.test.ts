@@ -74,6 +74,11 @@ function build(day: number, {guests = [], kept = {}, isPhone = false, isInView =
 			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01 && collision.findRoom(x, z) === null;
 		},
 		isInView, isPhone,
+		hasRoom: (x: number, z: number): boolean => {
+			const pushed = collision.push(x, z, Ground, 0.45 * scale);
+
+			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
+		},
 		// a row of arcades 30 m down the street
 		isShaded: (x: number, z: number): boolean => Math.abs((x - frame.x) * frame.fz - (z - frame.z) * frame.fx) / scale > 20,
 		callOut: (): void => {

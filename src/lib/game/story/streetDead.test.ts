@@ -350,15 +350,15 @@ describe('mistakes in the file', () => {
 	test('a good file has none', () => expect(mistakes(() => {})).toEqual([]));
 
 	test.each([
-		['a run nobody gets away from', (dead: any) => dead.night.runKmh = 30, 'night.runKmh'],
-		['a number that is text', (dead: any) => dead.door.holdSeconds = '45', 'door.holdSeconds'],
-		['a number left out', (dead: any) => delete dead.noise.run, 'noise.run'],
-		['a name nobody knows', (dead: any) => dead.day.runKhm = 3, '不認得「runKhm」'],
-		['half a dead one', (dead: any) => dead.horde.waves = [2.5], 'horde.waves'],
+		['a run nobody gets away from', (dead: any): any => dead.night.runKmh = 30, 'night.runKmh'],
+		['a number that is text', (dead: any): any => dead.door.holdSeconds = '45', 'door.holdSeconds'],
+		['a number left out', (dead: any): any => delete dead.noise.run, 'noise.run'],
+		['a name nobody knows', (dead: any): any => dead.day.runKhm = 3, '不認得「runKhm」'],
+		['half a dead one', (dead: any): any => dead.horde.waves = [2.5], 'horde.waves'],
 		['no lots at all', (dead: any): any => dead.horde.waves = [], 'horde.waves'],
-		['too many for a phone', (dead: any) => dead.horde.phoneMost = 50, 'horde.phoneMost'],
-		['from nearer than farther', (dead: any) => dead.comeFrom = {least: 60, most: 50}, 'least 不能比 most 大'],
-		['no part at all', (dead: any) => Object.keys(dead).forEach(key => delete dead[key]), 'dead.warnHours']
+		['too many for a phone', (dead: any): any => dead.horde.phoneMost = 50, 'horde.phoneMost'],
+		['from nearer than farther', (dead: any): any => dead.comeFrom = {least: 60, most: 50}, 'least 不能比 most 大'],
+		['no part at all', (dead: any): any => Object.keys(dead).forEach(key => delete dead[key]), 'dead.warnHours']
 	])('%s', (_, change, text) => {
 		expect(mistakes(change).join('\n')).toContain(text);
 	});

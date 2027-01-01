@@ -8,7 +8,7 @@ import {DoorAlong, findAtHouse, getHouseFrame, getHouseMiddle, getWayIn, HouseFr
 import {Guest, getArms, getPerson, getWho, isBehindDoor} from "~/lib/game/story/knocks";
 import type {Scenario} from "~/lib/game/story/scenario";
 import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
-import {ArcadeDepth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {woodBursts} from "~/lib/game/woodBursts";
 import {isMoving, isRaised} from "../../interiors/shutters";
 
@@ -527,6 +527,13 @@ export default class HomeScene {
 	/** How many of those who live here stand at the door */
 	public get helpers(): number {
 		return [...this.walkers.values()].filter(({goal, way}) => goal === 'brace' && !way.length).length;
+	}
+
+	/** In the house or in the arcade before it */
+	public isUnderRoof(x: number, z: number): boolean {
+		const {out, right} = findAtHouse(this.frame, {x, z});
+
+		return out < 0.5 && out > -HouseDepth && Math.abs(right) < HouseWidth / 2;
 	}
 
 	/** In the arcade, within arm's length of the shut front (W5) */

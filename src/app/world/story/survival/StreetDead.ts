@@ -2,6 +2,8 @@
 // (#1148, W5). When and how many is in lib/game/story/streetDead.ts, how one of them walks and bites in lib/game/dead.ts
 import type {Dead, DeadManner, DeadVariety, Lure} from "~/lib/game/dead";
 import {share} from "~/lib/game/ledger";
+import {createField, Field, followField, growField, isFieldReady, isOnField} from "~/lib/game/story/field";
+import {placeAtHouse} from "~/lib/game/story/house";
 import {fleeHome, getWho} from "~/lib/game/story/knocks";
 import {getDay, isDark, Story} from "~/lib/game/story/progress";
 import type {Scenario} from "~/lib/game/story/scenario";
@@ -39,12 +41,20 @@ const MendAlone = 15;
 /** One of them this near: nobody reads about lamps then, metres */
 const HandsFull = 5;
 const SwitchReach = 2.2;
+/** The ways to the front of the house: from how far off, and the side of a square, metres; squares looked at in one frame */
+const FieldReach = 72;
+const FieldCell = 1;
+const FieldStep = 70;
+/** From here on it is the house itself that one goes round, metres */
+const FieldEnd = 4;
 
 export interface StreetPlace {
 	rise(x: number, z: number, look: number, heading: number, more?: DeadVariety): Dead;
 	isUp(dead: Dead): boolean;
 	lookOf(id: string): number;
-	/** Open ground where one of them can stand: not in a house, not in deep water */
+	/** One of them can walk there */
+	hasRoom(x: number, z: number): boolean;
+	/** Open ground near houses where one of them can come from: not in a house, not in deep water */
 	isOpen(x: number, z: number): boolean;
 	/** The player would see one appear there, however far off */
 	isInView(x: number, z: number): boolean;
@@ -99,6 +109,7 @@ export default class StreetDead {
 	/** Of this frame, for whoever asks after `update` */
 	public now: StreetNow = null;
 	private story: Story = null;
+	private field: Field = null;
 	/** So many of them are at the door */
 	private atDoor: number = 0;
 	/** For `DeadWorld.lures` */
@@ -138,6 +149,8 @@ export default class StreetDead {
 
 		if (this.isNight && !isNight) {
 			this.place.callOut();
+			// some of the town may have been still on its way when it was worked out
+			this.field = null;
 		}
 
 		this.isNight = isNight;
@@ -184,6 +197,10 @@ export default class StreetDead {
 			home.scene.keepBroken();
 		}
 
+		if (isHomeNear && this.hasCome) {
+			this.findWays();
+		}
+
 		this.keep(story);
 
 		for (const body of this.bodies.values()) {
@@ -200,6 +217,35 @@ export default class StreetDead {
 
 	private isAnyNear({x, z}: {x: number; z: number}, metres: number): boolean {
 		return [...this.bodies.values()].some(({dead}) => Math.hypot(dead.x - x, dead.z - z) < metres * this.now.scale);
+	}
+
+	private findWays(): void {
+		const {frame, floorHeight} = this.home.scene;
+
+		if (!this.field && floorHeight !== null) {
+			this.field = createField(placeAtHouse(frame, 1.5, 0), FieldReach * frame.scale, FieldCell * frame.scale);
+		}
+
+		if (this.field && !isFieldReady(this.field)) {
+			growField(this.field, FieldStep, this.place.hasRoom);
+		}
+	}
+
+	/** Along the streets to the front of the house, for one who is still far from it */
+	private getWayHome({x, z}: Dead, to: {x: number; z: number}): {x: number; z: number} | null {
+		const {field} = this;
+
+		if (!field || !isFieldReady(field) || this.home.scene.isUnderRoof(x, z)) {
+			return null;
+		}
+
+		const {scale} = this.home.scene.frame;
+		const isFar = (at: {x: number; z: number}, metres: number): boolean => Math.hypot(at.x - field.to.x, at.z - field.to.z) > metres * scale;
+		const isForHouse = this.home.isInside(to.x, to.z) ? isFar({x, z}, FieldEnd) :
+			// whoever only roams about the house goes straight once it is there
+			!isFar(to, RoamWide * 2) && isFar({x, z}, RoamWide * 2);
+
+		return isForHouse ? followField(field, x, z) : null;
 	}
 
 	private isNear({x, z}: {x: number; z: number}, metres: number): boolean {
@@ -273,7 +319,7 @@ export default class StreetDead {
 
 			this.tried++;
 
-			if (this.place.isOpen(spot.x, spot.z) && !this.place.isInView(spot.x, spot.z)) {
+			if (this.place.isOpen(spot.x, spot.z) && this.canGetHere(spot) && !this.place.isInView(spot.x, spot.z)) {
 				this.tried = isCrowd ? Math.min(this.tried, 10) : 0;
 
 				return spot;
@@ -281,6 +327,13 @@ export default class StreetDead {
 		}
 
 		return null;
+	}
+
+	/** Not from a yard with a wall around it; away from home that is not known */
+	private canGetHere({x, z}: {x: number; z: number}): boolean {
+		const {field, now} = this;
+
+		return !field || !isFieldReady(field) || !isOnField(field, now.x, now.z) && !this.home.isInside(now.x, now.z) || isOnField(field, x, z);
 	}
 
 	private raise(stray: Stray, story: Story): void {
@@ -393,7 +446,7 @@ export default class StreetDead {
 
 	/** For `DeadWorld.lead` */
 	public readonly lead = (dead: Dead, to: {x: number; z: number}): {x: number; z: number} => {
-		const next = this.home.scene.leadDead(dead, to, this.now.seconds) ?? to;
+		const next = this.getWayHome(dead, to) ?? this.home.scene.leadDead(dead, to, this.now.seconds) ?? to;
 		const body = this.byDead.get(dead);
 
 		if (!body?.detour) {

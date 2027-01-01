@@ -107,10 +107,14 @@
 	}
 }
 
-// what they say stands under what is to be seen of them
+// what they say stands beside them, under the clock
 :global(body.at-counter.at-visitor .pm-cap) {
-	top: calc(18px + var(--words, 60px) + env(safe-area-inset-top)) !important;
+	top: calc(104px + env(safe-area-inset-top)) !important;
 	bottom: auto !important;
+	left: calc(16px + env(safe-area-inset-left)) !important;
+	max-width: 32vw !important;
+	text-align: left;
+	transform: none !important;
 }
 
 // and what E does stands beside them

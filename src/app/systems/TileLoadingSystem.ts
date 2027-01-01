@@ -9,10 +9,12 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
+import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import {getTownLand} from "~/app/terrain/islandLand";
+import config from "~/resources/config.json";
 
 export interface OverpassEndpoint {
 	url: string;
@@ -160,6 +162,8 @@ export default class TileLoadingSystem extends System {
 			...(wantsTrain(location.search) && Menu.mode === 'relax' && !isIslandShown() ?
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
+			streetTrees: config.streetTrees,
+			fittings: getFittingRules(location.search),
 			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)
 			} : {roadBridges: null, footbridges: null})

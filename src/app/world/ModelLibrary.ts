@@ -14,6 +14,7 @@ import {withLook} from "~/lib/game/look";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyScenery, applySpawn, applySurvival} from "~/lib/game/mode";
 import {applyDuel} from "~/lib/game/duel";
+import {applyWeather} from "~/lib/game/weather";
 import {applyGuess} from "~/lib/game/guess";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -151,6 +152,11 @@ export default new class ModelLibrary {
 
 	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
 	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		return this.loadModelAs(name, parseGLB, level);
+	}
+
+	/** The same for who wants more of the file than `parseGLB` reads. Where `read` throws, the next best copy is tried */
+	public async loadModelAs<T>(name: string, read: (data: ArrayBuffer) => T, level: 'near' | 'mid' | 'far' = 'near'): Promise<T> {
 		const file = Models[name];
 
 		if (level !== 'near') {
@@ -159,10 +165,12 @@ export default new class ModelLibrary {
 			const paths = this.swappedLevel(path) ?? [path];
 			const urls = paths.filter(p => this.files[p]).map(p => `${LibraryURL}o/${this.files[p]}`);
 
-			return ModelLibrary.loadFirst([...new Set([...urls, ...this.getURLs(file)])], name, parseGLB);
+			return ModelLibrary.loadFirst([...new Set([...urls, Files[path], ...this.getURLs(file)].filter(Boolean))], name, read);
 		}
 
-		return this.loadFile(file, name);
+		await this.ready;
+
+		return ModelLibrary.loadFirst(this.getURLs(file), name, read);
 	}
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
@@ -266,7 +274,7 @@ export default new class ModelLibrary {
 	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
 		const config = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
-		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess} = config;
+		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess, weather} = config;
 		const {tuning, materials} = withLook(config, undefined, isIslandShown() ? 'scenery' : null);
 
 		applyTuning(tuning);
@@ -277,6 +285,7 @@ export default new class ModelLibrary {
 		applyScenery(scenery);
 		applyDuel(duel);
 		applyGuess(guess);
+		applyWeather(weather);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

@@ -5,14 +5,154 @@
 			"path": "styles/taiwan/realistic/nature/green_turtle.glb",
 			"local": "/models/green_turtle.glb",
 			"min": [
-				-0.6840969920158386,
-				-0.1956707239151001,
-				-0.6599323153495789
+				-0.6757239699363708,
+				-0.18199999630451202,
+				-0.6637327671051025
 			],
 			"max": [
-				0.6877086758613586,
-				0.19580799341201782,
-				0.6600610017776489
+				0.6757239699363708,
+				0.21149826049804688,
+				0.6604999899864197
+			]
+		},
+		"fishButterfly": {
+			"path": "styles/taiwan/realistic/nature/fish_butterfly.glb",
+			"local": "/models/fish_butterfly.glb",
+			"min": [
+				-0.02827528491616249,
+				-0.06210000067949295,
+				-0.09000000357627869
+			],
+			"max": [
+				0.02827528491616249,
+				0.06515999883413315,
+				0.09000000357627869
+			]
+		},
+		"fishSergeant": {
+			"path": "styles/taiwan/realistic/nature/fish_sergeant.glb",
+			"local": "/models/fish_sergeant.glb",
+			"min": [
+				-0.027274884283542633,
+				-0.04800000041723251,
+				-0.07919999957084656
+			],
+			"max": [
+				0.027274884283542633,
+				0.04800000041723251,
+				0.07999999821186066
+			]
+		},
+		"fishParrot": {
+			"path": "styles/taiwan/realistic/nature/fish_parrot.glb",
+			"local": "/models/fish_parrot.glb",
+			"min": [
+				-0.05206194147467613,
+				-0.07519999891519547,
+				-0.1599999964237213
+			],
+			"max": [
+				0.05206194147467613,
+				0.07103999704122543,
+				0.1599999964237213
+			]
+		},
+		"fishIdol": {
+			"path": "styles/taiwan/realistic/nature/fish_idol.glb",
+			"local": "/models/fish_idol.glb",
+			"min": [
+				-0.027895433828234673,
+				-0.07699999958276749,
+				-0.12999999523162842
+			],
+			"max": [
+				0.027895433828234673,
+				0.13500000536441803,
+				0.10000000149011612
+			]
+		},
+		"coralBranch": {
+			"path": "styles/taiwan/realistic/nature/coral_branch.glb",
+			"local": "/models/coral_branch.glb",
+			"min": [
+				-0.3733792006969452,
+				-0.03999999910593033,
+				-0.31477004289627075
+			],
+			"max": [
+				0.3847174346446991,
+				0.40508419275283813,
+				0.4083583950996399
+			]
+		},
+		"coralTable": {
+			"path": "styles/taiwan/realistic/nature/coral_table.glb",
+			"local": "/models/coral_table.glb",
+			"min": [
+				-0.5750301480293274,
+				-0.03999999910593033,
+				-0.6210477352142334
+			],
+			"max": [
+				0.6628997325897217,
+				0.5243172645568848,
+				0.5859010219573975
+			]
+		},
+		"coralBrain": {
+			"path": "styles/taiwan/realistic/nature/coral_brain.glb",
+			"local": "/models/coral_brain.glb",
+			"min": [
+				-0.5197260975837708,
+				-0.03999999910593033,
+				-0.46709343791007996
+			],
+			"max": [
+				0.5166515707969666,
+				0.6548722982406616,
+				0.4298713207244873
+			]
+		},
+		"coralSoft": {
+			"path": "styles/taiwan/realistic/nature/coral_soft.glb",
+			"local": "/models/coral_soft.glb",
+			"min": [
+				-0.35036560893058777,
+				-0.03999999910593033,
+				-0.3312225341796875
+			],
+			"max": [
+				0.5044192671775818,
+				0.4130327105522156,
+				0.4477910101413727
+			]
+		},
+		"seagrass": {
+			"path": "styles/taiwan/realistic/nature/seagrass.glb",
+			"local": "/models/seagrass.glb",
+			"min": [
+				-0.42122983932495117,
+				-0.030399905517697334,
+				-0.4134039282798767
+			],
+			"max": [
+				0.5567387938499451,
+				0.2766627073287964,
+				0.5192517638206482
+			]
+		},
+		"sargassum": {
+			"path": "styles/taiwan/realistic/nature/sargassum.glb",
+			"local": "/models/sargassum.glb",
+			"min": [
+				-0.20821738243103027,
+				-0.030161671340465546,
+				-0.14874349534511566
+			],
+			"max": [
+				0.20572829246520996,
+				0.4719618558883667,
+				0.20309005677700043
 			]
 		},
 		"templeCenser": {
@@ -1189,34 +1329,6 @@
 				3.24399995803833,
 				5.711999893188477,
 				3.128999948501587
-			]
-		},
-		"giantTaro": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_mid.glb",
-			"local": "/models/giant_taro_mid.glb",
-			"min": [
-				-1.3408845663070679,
-				-0.03345206379890442,
-				-0.9712056517601013
-			],
-			"max": [
-				1.1785082817077637,
-				1.6373467445373535,
-				1.0822830200195312
-			]
-		},
-		"giantTaroFar": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_far.glb",
-			"local": "/models/giant_taro_far.glb",
-			"min": [
-				-1.2436116933822632,
-				-0.022266225889325142,
-				-1.0853302478790283
-			],
-			"max": [
-				1.0930147171020508,
-				1.6623390913009644,
-				0.968158483505249
 			]
 		},
 		"scooter": {

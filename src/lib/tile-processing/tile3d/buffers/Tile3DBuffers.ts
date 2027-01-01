@@ -1,3 +1,4 @@
+import type {TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {EarthworksBuffers} from "../../../../../mapmoor/earthworks";
 import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
@@ -75,6 +76,8 @@ export default interface Tile3DBuffers {
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
 	roads: Float32Array;
+	/** See `packLanes` in hooks.ts */
+	lanes?: Float32Array | null;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */
@@ -87,4 +90,6 @@ export default interface Tile3DBuffers {
 	sea?: Uint8Array | null;
 	/** See mapmoor's bridges.d.ts */
 	bridges: Float32Array | null;
+	/** See `fittings.ts` */
+	fittings?: TileFittings | null;
 }

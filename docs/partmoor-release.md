@@ -2,7 +2,7 @@
 
 主地圖的入口 `src/app/partmoorBootstrap.ts` 先載入現在隨遊戲交付的 Partmoor 副本，確保任何 CDN 錯誤仍可進遊戲。接著一併取 `versions.json` 指定的 `tiecuo`（沒有就看 `default`，都沒有就用程式內經驗收的 commit pin），所有主地圖實際使用的零件從同一個 SHA 取得後才執行、驗證，全部成功才使用線上那一版。
 
-- 版本清單與上次驗證的 SHA 並行讀取，21 個零件透過 jsDelivr combine 一次取得。固定 SHA 的網址沿用瀏覽器 HTTP cache；版本清單最多等 5 秒（失敗時使用上次驗證版本，首次用內建 pin），整體最多 12 秒；任何一檔 404、超時、缺少原有 API 或執行失敗，全部回到已打包的副本，不留下半套新版本。
+- 版本清單與上次驗證的 SHA 並行讀取，`partmoorLocal.ts` 列的零件透過 jsDelivr combine 一次取得。固定 SHA 的網址沿用瀏覽器 HTTP cache；版本清單最多等 5 秒（失敗時使用上次驗證版本，首次用內建 pin），整體最多 12 秒；任何一檔 404、超時、缺少原有 API 或執行失敗，全部回到已打包的副本，不留下半套新版本。
 - 在遊戲程式（包括頂層解構函式）初始化之前完成選擇，進入遊戲後不熱換版本、不增加每格工作。
 - 手機轉頁 #607：線上零件也套用同一個 `tools/turn-loader.js`（viewport、safe-area、觸控滾動），保留直拿轉橫的處理。
 - 開發除錯 `?partmoor=local` 強制打包版；主控台 `Partmoor source:` 或 `window.partmoorSource` 可查本次用的 SHA 或 `local`。

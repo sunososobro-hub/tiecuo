@@ -29,6 +29,32 @@ interface PartmoorDash {
 	hidden: boolean;
 }
 
+/** partmoor's `weatherstate`: the same object after every update */
+interface PartmoorWeather {
+	time: number;
+	/** 0 to 1 */
+	clouds: number;
+	rain: number;
+	wetness: number;
+	/** Times the usual */
+	mist: number;
+	/** Which way the air goes, metres a second: x, z */
+	wind: [number, number];
+}
+
+interface PartmoorWeatherState {
+	readonly state: PartmoorWeather;
+	readonly name: string;
+	updateTo(time: number): PartmoorWeather;
+	set(weather: string, options?: {at?: number; now?: boolean}): void;
+}
+
+interface PartmoorRain {
+	object: any;
+	uniforms: {uColor: {value: any}; uAlpha: {value: number}};
+	update(deltaTime: number, camera: any, options: {amount?: number; wind?: [number, number]; inside?: boolean}): void;
+}
+
 interface PartmoorBudget {
 	/** Steps or jobs that are left */
 	readonly size: number;
@@ -561,6 +587,8 @@ declare const Partmoor: {
 	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWeatherState(options?: Record<string, unknown>): PartmoorWeatherState;
+	createRain(three: any, options?: Record<string, unknown>): PartmoorRain;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	createTitleSign(options: {
 		text: string; glyphs?: Record<string, {d: string}>; fill?: string; edge?: string; line?: string; slash?: string; parent?: Element;

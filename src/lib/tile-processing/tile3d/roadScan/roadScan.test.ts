@@ -13,6 +13,7 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 import * as fs from "fs";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import MathUtils from "~/lib/math/MathUtils";
+import {StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 
 /** On roads by right, as the ticket says, or not standing on the ground */
@@ -41,6 +42,7 @@ function getRoadTest(x: number, y: number, drawn: TileRoad[]): (px: number, pz: 
 let drawn: TileRoad[] = [];
 const provider = new Tile3DFromVectorProvider({
 	overpassEndpoint: '',
+	streetTrees: JSON.parse(fs.readFileSync('src/resources/config.json', 'utf8')).streetTrees,
 	heightPromise: async (p): Promise<Float64Array> => new Float64Array(p.length / 2),
 	hooks: {packRoads: (all): Float32Array => {
 		drawn = all;
@@ -70,4 +72,13 @@ it.each(Object.entries(Places))('nothing stands on a road: %s %s', async tile =>
 
 	expect(instances.length).toBeGreaterThan(0);
 	expect(offenders).toEqual([]);
+}, 120000);
+
+// #1301
+it('has the trees of the street along the roads, and leaves the two behind the houses', async () => {
+	const {instances} = await provider.getCollection({x: 54894, y: 28055, zoom: 16});
+	const trees = instances.filter(({instanceType}) => instanceType === 'tree');
+
+	expect(trees.length).toBeGreaterThan(100);
+	expect(trees.filter(({textureId}) => textureId !== StreetTreePicture)).toHaveLength(2);
 }, 120000);

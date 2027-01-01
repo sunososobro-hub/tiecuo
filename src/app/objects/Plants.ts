@@ -16,7 +16,7 @@ import {
 
 const Suffixes = ['', '_mid', '_far'];
 /** Pictures crossing each other, by the name of their material: how many lie side by side in the one sheet with all of them */
-const FarSheets: Record<string, number> = {ForestFar: 8, FarmFar: 4};
+const FarSheets: Record<string, number> = {ForestFar: 8, FarmFar: 4, GardenFar: 8};
 /** Added to the place in the picture, down, for a sheet of four across: how the shader knows them (createFoliage in three/materials.ts) */
 const FourAcross = 2;
 
@@ -24,11 +24,21 @@ const FourAcross = 2;
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 const PhonePotPicture = 512;
 
+const Far = 2;
+
+/**
+ * How many levels of detail of a tree throw their shadows as one, in the shape of the middle one: every shadow map draws each thing that is
+ * in it once more. The far ones of the large trees have their own, with a tenth of the triangles
+ */
+const getShaded = (name: string): number => plants.streetTrees.includes(name) ? 3 : 2;
+
 interface Kind {
 	group: PlantGroup;
 	width: number;
 	height: number;
 	levels: GenericInstancedObject[];
+	/** Trees only, null for those of `farLike`: throws the shadows of the nearest levels (`getShaded`) all at once */
+	shade: GenericInstancedObject;
 }
 
 /** The instances of one tile, sorted by the plant that stands for them */
@@ -57,9 +67,9 @@ export default class Plants {
 
 		await Promise.all(Array.from(wanted, async ([name, source]) => {
 			const group = getPlantGroup(name);
-			const kind: Kind = {group, width: 1, height: 1, levels: []};
+			const kind: Kind = {group, width: 1, height: 1, levels: [], shade: null};
 
-			kind.levels = await Promise.all(PlantDistances[group].map(async (_, level) => {
+			kind.levels = await Promise.all(PlantDistances[group].slice(0, plants.farLike[name] ? Far : undefined).map(async (_, level) => {
 				const path = `${plants.root}${name}${Suffixes[level]}.glb`;
 				const {position, normal, color, uv, indices, parts} =
 					parseGLB(await ModelLibrary.loadRemote(path));
@@ -95,11 +105,17 @@ export default class Plants {
 				// The far ones are pictures crossing each other, but for a tree with a far model of its own
 				object.foliage = across ? 2 : 1;
 				// As high as a person: without a shadow it would float. Rice stands too close for that
-				object.castsShadow = group === 'tree' || source === 'giantTaro' || isFarmSource(source) && source !== 'rice';
+				object.castsShadow = group === 'tree' && level >= getShaded(name) || source === 'giantTaro' || isFarmSource(source) && source !== 'rice';
 				object.standsFor = source;
 
 				return object;
 			}));
+
+			if (group === 'tree' && !plants.farLike[name]) {
+				const {model, picture, foliage, standsFor} = kind.levels[1];
+
+				kind.shade = Object.assign(new GenericInstancedObject(model), {picture, foliage, standsFor, isShadowOnly: true});
+			}
 
 			result.kinds.set(name, kind);
 		}));
@@ -108,9 +124,10 @@ export default class Plants {
 	}
 
 	public getObjects(): [string, GenericInstancedObject][] {
-		return Array.from(this.kinds).flatMap(([name, {levels}]) => levels.map(
-			(object, level): [string, GenericInstancedObject] => [`plant:${name}${Suffixes[level]}`, object]
-		));
+		return Array.from(this.kinds).flatMap(([name, {levels, shade}]) => [
+			...levels.map((object, level): [string, GenericInstancedObject] => [`plant:${name}${Suffixes[level]}`, object]),
+			...(shade ? [[`plant:${name} shade`, shade] as [string, GenericInstancedObject]] : [])
+		]);
 	}
 
 	/**
@@ -126,14 +143,27 @@ export default class Plants {
 		const collected: Map<string, (Float32Array | number[])[]> = new Map();
 		const beyond: (Float32Array | number[])[] = [];
 
-		const add = (name: string, level: number, values: Float32Array | number[]): void => {
-			const key = level + name;
-
+		const collect = (key: string, values: Float32Array | number[]): void => {
 			if (!collected.has(key)) {
 				collected.set(key, []);
 			}
 
 			collected.get(key).push(values);
+		};
+		const add = (name: string, level: number, values: Float32Array | number[]): void => {
+			const like = plants.farLike[name];
+			const shadeOf = like ?? name;
+			const asHigh = like ? values.map((value, i) => i % 5 === 3 ? value * this.kinds.get(name).height / this.kinds.get(like).height : value) : values;
+
+			if (level === Far) {
+				collect(level + shadeOf, asHigh);
+			} else {
+				collect(level + name, values);
+			}
+
+			if (this.kinds.get(shadeOf).shade && level < getShaded(shadeOf)) {
+				collect(`shade ${shadeOf}`, asHigh);
+			}
 		};
 		const levelOf = (distance: number, group: PlantGroup): number => {
 			const level = getPlantLevel(distance, limits.get(group));
@@ -209,12 +239,19 @@ export default class Plants {
 		};
 
 		for (const name of getPlantKinds(source)) {
-			this.kinds.get(name).levels.forEach((object, level) => {
+			const {levels, shade} = this.kinds.get(name);
+			const show = (object: GenericInstancedObject, key: string): void => {
 				object.position.set(origin.x, 0, origin.y);
 				object.updateMatrix();
 				object.updateMatrixWorld();
-				object.setInstancesInterleavedBuffer(merge(collected.get(level + name) ?? []));
-			});
+				object.setInstancesInterleavedBuffer(merge(collected.get(key) ?? []));
+			};
+
+			levels.forEach((object, level) => show(object, level + name));
+
+			if (shade) {
+				show(shade, `shade ${name}`);
+			}
 		}
 
 		return source === 'tree' ? merge(beyond) : new Float32Array(0);

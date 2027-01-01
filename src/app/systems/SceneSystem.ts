@@ -92,7 +92,9 @@ export default class SceneSystem extends System {
 
 		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
 		// Only the names the tiles have them under: they have no models but those of Plants
-		this.objects.instancedObjects.set('giantTaro', new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
+		for (const source of ['giantTaro', 'townShrub']) {
+			this.objects.instancedObjects.set(source, new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
+		}
 
 		for (const source of Object.keys(FarmSizes)) {
 			this.objects.instancedObjects.set(source, new GenericInstancedObject(this.getEmptyFarmModel(source as FarmSource)));

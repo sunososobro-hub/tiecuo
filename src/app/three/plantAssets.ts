@@ -14,6 +14,26 @@ async function getPicture(path: string, isColor: boolean): Promise<any> {
 	return getBitmapTexture(await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
 }
 
+let flat: any = null;
+
+/** Only the leaves near by have them. Those of gardens are one even pixel: without any they would need shaders of their own */
+async function getNormals(picture: string): Promise<any> {
+	if (picture.endsWith('/forest_c.webp')) {
+		return getPicture(picture.replace('_c.webp', '_n.webp'), false);
+	}
+
+	if (!picture.endsWith('/garden_c.webp')) {
+		return null;
+	}
+
+	if (!flat) {
+		flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+		flat.needsUpdate = true;
+	}
+
+	return flat;
+}
+
 /**
  * Plants and stones from the model library for `createForestAround`.
  * @param getFile the file of a name such as `fern_clump_mid`, under `styles/modern/realistic/nature/`, without its ending
@@ -44,8 +64,7 @@ export default async function loadPlantAssets(getFile: (name: string) => string,
 			geometry,
 			material: picture ? {
 				map: await getPicture(picture, true),
-				// Only the leaves near by have one
-				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
+				normalMap: await getNormals(picture)
 			} : {}
 		};
 

@@ -68,7 +68,7 @@ import toBox from "~/lib/tile-processing/tile3d/toBox";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
-import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
 
@@ -78,7 +78,7 @@ const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
 const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
 /** What of the things that stand about grows */
-const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'rice'];
+const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'townShrub', 'rice'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
 const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = new Map();
 const MaxWaterOfTiles = 100;
@@ -296,9 +296,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
 
 			if (this.params.streetTrees) {
-				await markStreetTrees(collection.instances, described, {
-					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees
-				});
+				const places = {map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees};
+
+				await markStreetTrees(collection.instances, described, places);
+				markTownShrubs(collection.instances, places);
 			}
 
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;

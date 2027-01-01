@@ -1247,34 +1247,6 @@
 				3.128999948501587
 			]
 		},
-		"giantTaro": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_mid.glb",
-			"local": "/models/giant_taro_mid.glb",
-			"min": [
-				-1.3408845663070679,
-				-0.03345206379890442,
-				-0.9712056517601013
-			],
-			"max": [
-				1.1785082817077637,
-				1.6373467445373535,
-				1.0822830200195312
-			]
-		},
-		"giantTaroFar": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_far.glb",
-			"local": "/models/giant_taro_far.glb",
-			"min": [
-				-1.2436116933822632,
-				-0.022266225889325142,
-				-1.0853302478790283
-			],
-			"max": [
-				1.0930147171020508,
-				1.6623390913009644,
-				0.968158483505249
-			]
-		},
 		"scooter": {
 			"path": "styles/taiwan/lowpoly/vehicles/scooter.glb",
 			"local": "/models/scooter.glb",

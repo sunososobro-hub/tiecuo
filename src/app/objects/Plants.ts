@@ -96,8 +96,10 @@ export default class Plants {
 				object.picture = await getPicture(
 					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1)
 				);
-				object.foliage = level === 2 ? 2 : 1;
-				object.castsShadow = group === 'tree';
+				// The far ones are pictures crossing each other, but for a tree with a far model of its own
+				object.foliage = parts[0].name === 'ForestFar' ? 2 : 1;
+				// As high as a person: without a shadow it would float
+				object.castsShadow = group === 'tree' || plants.taros.includes(name);
 
 				return object;
 			}));
@@ -143,7 +145,7 @@ export default class Plants {
 		const distanceTo = (values: Float32Array, i: number): number => Math.hypot(
 			values[i] + origin.x - eye.x, values[i + 1] - eye.y, values[i + 2] + origin.y - eye.z
 		);
-		const main = source === 'tree' ? 'tree' : (source === 'flowerPot' ? 'pot' : 'bush');
+		const main = getGroup(source);
 
 		for (const [tile, buffer] of tiles) {
 			const from = Math.max(0, tile.distanceToCamera - tileRadius);
@@ -258,7 +260,9 @@ export default class Plants {
 	}
 }
 
-/** Weeds and shrubs are both of shrubbery */
+const getGroup = (source: PlantSource): PlantGroup => source === 'tree' ? 'tree' : (source === 'flowerPot' ? 'pot' : 'bush');
+
+/** Weeds and shrubs are both of shrubbery, the taro has a place of its own in the tiles */
 function isOfSource(source: PlantSource, name: string, group: PlantGroup): boolean {
-	return source === 'tree' ? group === 'tree' : (source === 'flowerPot' ? group === 'pot' : group === 'bush');
+	return group === getGroup(source) && plants.taros.includes(name) === (source === 'giantTaro');
 }

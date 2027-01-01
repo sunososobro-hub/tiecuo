@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import createSurface, {Surface} from "~/app/three/train/surfaces";
-import {makeBed, makeRails, TrackShape} from "~/lib/scenery/trainTracks";
+import {joinShapes, makeBed, makeRails, TrackShape} from "~/lib/scenery/trainTracks";
 import type {TrackBed, TrackRun} from "~/lib/scenery/train";
 import type {Piece} from "~/app/three/train/line";
 
@@ -20,21 +20,37 @@ function createPiece({shape, along, uv, index}: TrackShape, material: any, withi
 	return {mesh: new THREE.Mesh(geometry, material), shape, along, within};
 }
 
-export default function createTracks(): (run: TrackRun, middle: {shape: Float32Array; along: Float32Array}) => Piece[] {
+export interface Track {
+	run: TrackRun;
+	/** The rows of its middle */
+	shape: Float32Array;
+	along: Float32Array;
+}
+
+/** All tracks of a chunk: one piece for each kind of bed, one for the heads of the rails and one for their sides */
+export default function createTracks(): (tracks: Track[]) => Piece[] {
 	const beds: Partial<Record<TrackBed, Surface>> = {};
 	const head = new THREE.MeshStandardNodeMaterial({color: '#b4b8bb', roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide});
 	const side = new THREE.MeshStandardNodeMaterial({color: '#5d4030', roughness: 0.95, side: THREE.DoubleSide});
 
-	return ([bed, , , at, low], {shape, along}): Piece[] => {
-		const surface = beds[bed] ??= createSurface(Pictures[bed]);
-		const rails = makeRails(shape, along);
+	return (tracks): Piece[] => {
+		if (!tracks.length) {
+			return [];
+		}
 
-		surface.request();
+		const rails = tracks.map(({shape, along}) => makeRails(shape, along));
+		const kinds = Array.from(new Set(tracks.map(({run}) => run[0])));
 
 		return [
-			createPiece(makeBed(shape, along, at, low), surface.material),
-			createPiece(rails.head, head),
-			createPiece(rails.side, side, SidesWithin)
+			...kinds.map(bed => {
+				const surface = beds[bed] ??= createSurface(Pictures[bed]);
+				surface.request();
+
+				return createPiece(joinShapes(tracks.filter(({run}) => run[0] === bed)
+					.map(({run: [, , , at, low], shape, along}) => makeBed(shape, along, at, low))), surface.material);
+			}),
+			createPiece(joinShapes(rails.map(made => made.head)), head),
+			createPiece(joinShapes(rails.map(made => made.side)), side, SidesWithin)
 		];
 	};
 }

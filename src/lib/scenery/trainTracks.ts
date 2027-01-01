@@ -98,6 +98,25 @@ export function makeRails(middle: Float32Array, along: Float32Array): {head: Tra
 	};
 }
 
+/** Several as one, to be drawn at once */
+export function joinShapes(shapes: TrackShape[]): TrackShape {
+	const count = shapes.reduce((sum, {along}) => sum + along.length, 0);
+	const made: TrackShape = {shape: new Float32Array(count * 3), along: new Float32Array(count), uv: new Float32Array(count * 2), index: []};
+	let at = 0;
+
+	for (const {shape, along, uv, index} of shapes) {
+		const first = at;
+
+		made.shape.set(shape, at * 3);
+		made.along.set(along, at);
+		made.uv.set(uv, at * 2);
+		index.forEach(i => made.index.push(first + i));
+		at += along.length;
+	}
+
+	return made;
+}
+
 /** Meters one picture of a viaduct's wall is long and high; its top is the top of the wall */
 const WallPicture = [4, 1.75];
 

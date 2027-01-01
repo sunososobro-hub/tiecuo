@@ -1,4 +1,4 @@
-import {makeBed, makeRails, RailHeight, RailSide, TrackPicture, layWall} from "~/lib/scenery/trainTracks";
+import {joinShapes, makeBed, makeRails, RailHeight, RailSide, TrackPicture, layWall} from "~/lib/scenery/trainTracks";
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
@@ -96,6 +96,15 @@ describe('the tracks of the scenery train (#1282)', () => {
 		expect(uv[5] - uv[1]).toBeCloseTo(10 / TrackPicture, 4);
 		// as wide as the picture, its middle in the middle
 		expect([uv[0], uv[uv.length - 2]]).toEqual([0, 1]);
+	});
+
+	test('tracks drawn at once keep their own triangles', () => {
+		const made = makeBed(new Float32Array([0, 0, 0, 10, 0, 0]), new Float32Array([0, 10]), 0, 0);
+		const both = joinShapes([made, made]);
+		const count = made.along.length;
+
+		expect(both.along.length).toBe(count * 2);
+		expect(both.index.slice(made.index.length)).toEqual(made.index.map(i => i + count));
 	});
 
 	test('the picture of a wall hangs from its top', () => {

@@ -187,7 +187,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			return {mesh: new THREE.Mesh(geometry, looks[key].material), shape, along};
 		});
 
-		pieces.push(...chunk.tracks.flatMap(run => tracks(run, unpackShape(rows, run[1], run[2], segment.base))));
+		pieces.push(...tracks(chunk.tracks.map(run => ({run, ...unpackShape(rows, run[1], run[2], segment.base)}))));
 		pieces.forEach(piece => group.add(piece.mesh));
 		context.world.add(group);
 

@@ -1,10 +1,11 @@
 {
   "version": "0.8.0",
-  "build": "ab482df9f72b746c",
+  "build": "a2852d9361fbf083",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
     "adjustRules",
+    "apronRule",
     "build",
     "classifyGround",
     "clearWindows",
@@ -72,6 +73,9 @@
     "getSurroundings",
     "getTilesToAsk",
     "getWaterMap",
+    "harbourRoadRule",
+    "harbourRule",
+    "harbourSideRule",
     "isCellChanged",
     "isDitchGround",
     "isInTaiwan",
@@ -81,6 +85,7 @@
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
+    "moleRule",
     "movePolesOffRoads",
     "moveShore",
     "neighbourRules",
@@ -108,9 +113,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 542994,
-      "gzip": 181719,
-      "sha256": "e5016217037b2846c92bcde40a4659dc663c431795b029df542f9301f9db28b0"
+      "bytes": 552229,
+      "gzip": 185177,
+      "sha256": "1b6ae3d8359c80ec99ec73ff3601cd5e9ef6a426fdaf32e543db7aa031766406"
     },
     "loader.js": {
       "bytes": 8946,
@@ -118,9 +123,9 @@
       "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
-      "bytes": 8623,
-      "gzip": 2854,
-      "sha256": "15420d98d4f82d7d4fbacbccc7867979fffa4272cc268a6b9f3512e3622708bd"
+      "bytes": 8766,
+      "gzip": 2926,
+      "sha256": "64913b74e3bcb94ea455c2466236a013eb41c4041ee51260708a24c6032c1053"
     },
     "earthworks.d.ts": {
       "bytes": 7554,
@@ -143,9 +148,9 @@
       "sha256": "eaedfeb47e3e6a97f10c217f4433d6b5dbd21d2c8920edc5af1f9b267f2bac50"
     },
     "shore.d.ts": {
-      "bytes": 14290,
-      "gzip": 4662,
-      "sha256": "0bb6b7f246daa15b0ffb21fbbb7bdb5f2a2b2d406583cf348cd686c2b3628abc"
+      "bytes": 14463,
+      "gzip": 4724,
+      "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
     "mapmoor.d.ts": {
       "bytes": 600,
@@ -163,9 +168,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 9430,
-      "gzip": 3383,
-      "sha256": "359469207cdfa5f5ce74ed609c859e2507401a0fc80b683fd4b4ab14eeb2bd5f"
+      "bytes": 11967,
+      "gzip": 4154,
+      "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
     }
   }
 }

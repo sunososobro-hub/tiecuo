@@ -61,6 +61,8 @@ export interface VectorAreaDescriptor {
 		'seaBarrier';
 	barrierKind?: SeaBarrierKind;
 	material?: string;
+	/** Of `ground`: over so many meters its edge breaks up into what lies beside it. Left out: as that material always does */
+	fringe?: number;
 	/** What it is by its neighbours (`typeGround`) */
 	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string; partOf?: 'quay'; isAsMapped?: boolean};
 	/** Meters, of a sea barrier */

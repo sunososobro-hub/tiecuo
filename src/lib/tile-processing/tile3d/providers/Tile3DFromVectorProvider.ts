@@ -132,6 +132,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		vectorTile.areas = vectorTile.areas.filter(area => !footbridges?.isOutline(area) && !roadBridges?.isOutline(area));
 		vectorTile.areas = <VectorArea[]>map.layQuays({
+			// The top of a breakwater is the same concrete as the quay behind its wall, unless a tag says otherwise (mapmoor#87)
+			breakwater: 'quay',
 			map: {...vectorTile, polylines: toGround(vectorTile.polylines)}, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		});
 

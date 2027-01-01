@@ -163,16 +163,16 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 | 規則 | 現在的值 |
 |---|---|
-| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 只有緊貼水邊的 10 公尺陸地鋪水泥、不長草，到第一條步道（`footway` 類）或街道為止；港內的 `service` 路不算街道。再往外照一般地面長（土、碎石、草）（#1018） |
-| 堤道（港池和海或防波堤之間 35 公尺內的窄地，到 55 公尺漸漸不算；mapmoor#78） | 從港池到海整塊水泥，遇到步道、街道就停。規則是 mapmoor 的 `wharf` |
-| 堤上、碼頭、港區、貼著防波堤，又沒寫 `surface` 的 `service`、`track`（mapmoor#78） | 併入碼頭水泥：不畫柏油、標線、機車格，路邊不長草、不立東西；車子照樣能走。有 `surface` 的、停車場裡的照舊。規則是 mapmoor 的 `wharfRoad`。改前改後：`docs/shots/mapmoor-78/` |
+| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 整塊判定（mapmoor#87）：港池到後面的街道、步道、牆或圖上標示的面，整塊是同一片水泥、不長草。塊太大（寬過 400 公尺或 8 公頃）就看 60 公尺內有沒有路、房子或另一邊的水，有就鋪到那裡；都沒有才只鋪緊貼水邊的 10 公尺（#1018）。規則是 mapmoor 的 `harbour`、`harbourSide`、`apron`。改前改後（左改前、右改後）：`docs/shots/mapmoor-87/harbour.jpg` |
+| 堤道（港池和海、防波堤或堤上的牆之間約 57 公尺內的窄地；mapmoor#78、#87） | 從港池到海整塊水泥，遇到步道、街道就停。規則是 mapmoor 的 `mole` |
+| 堤上、碼頭、港區、貼著防波堤，或兩邊都是上面那種水泥塊，又沒寫 `surface` 的 `service`、`track`（mapmoor#78、#87） | 併入碼頭水泥：不畫柏油、標線、機車格，路邊不長草、不立東西；車子照樣能走。有 `surface` 的、停車場裡的照舊。規則是 mapmoor 的 `harbourRoad`。改前改後：`docs/shots/mapmoor-78/` |
 | 港區陸地有 `surface` 標籤（最優先） | `concrete`／`asphalt`／`paving_stones` 照鋪；`rock`／`gravel` 石頭、`sand` 沙、`grass` 草；`ground`／`dirt`／`earth`／`unpaved` 照一般地面；其他值當沒標（#1018） |
 | 港區（`landuse=harbour`／`port`、`industrial=port`）、碼頭（`man_made=quay` 畫成面的） | 整塊水泥 |
-| 防波堤（`man_made=breakwater` 畫成面的，在港區裡面也算） | 石頭地面，港池邊的水泥不蓋上去；牆照舊（#1018） |
+| 防波堤（`man_made=breakwater` 畫成面的，在港區裡面也算） | 沒寫 `surface` 的堤頂跟碼頭同一片水泥，牆照舊（mapmoor#87；之前是石頭，#1018）。標 `rock`、`gravel` 的照標籤。開關是 `Tile3DFromVectorProvider` 呼叫 `layQuays` 時的 `breakwater` |
 | 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
 | 岸邊 | 和鎮上一樣是直的水泥護岸，新引擎有垂直的牆，見下一節 |
 | 舊圖磚 | 圖磚要重切過才有 `harbourType` 和 `surface`；沒有的話防波堤仍整塊水泥 |
-| 路到海之間沒標示的地 | 離海水 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
+| 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
 ## 防波堤的消波塊（#1069）

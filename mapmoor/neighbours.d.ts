@@ -2,9 +2,10 @@ import type { GroundChoices } from './materials';
 import type { VectorArea, VectorFeatureCollection, VectorPolyline } from './vector.js';
 /**
  * What can be a neighbour. 'building' has its parts with it, 'roadway' is for cars, 'path' is every other way. 'street': the roadways that are not
- * `service` or `track`. 'basin': the water of a harbour, which is 'water' as well; 'port': its land, 'breakwater' apart
+ * `service` or `track`. 'basin': the water of a harbour, which is 'water' as well; 'port': its land, 'breakwater' apart.
+ * 'grass': also what else the map draws of open ground (rock, a building site)
  */
-export type NeighbourKind = 'building' | 'roadway' | 'path' | 'waterway' | 'water' | 'forest' | 'farmland' | 'park' | 'paved' | 'street' | 'basin' | 'port' | 'breakwater';
+export type NeighbourKind = 'building' | 'roadway' | 'path' | 'waterway' | 'water' | 'forest' | 'farmland' | 'park' | 'paved' | 'street' | 'basin' | 'port' | 'breakwater' | 'wall' | 'sand' | 'grass';
 /** One reason for (or, with a negative weight, against) the first type. Each gives 0 to 1, times `weight`. `name`: for `adjustRules`. Meters */
 export type Evidence = {
     weight: number;
@@ -31,6 +32,10 @@ export type Evidence = {
     pipeUnder: NeighbourKind;
     within: number;
     none: number;
+} | 
+/** In a block, or on a road with them on both sides, the `BlockRule` of this name says yes to. That rule has to be among those given */
+{
+    block: string;
 } | 
 /** On a strip with one of the first on this side and one of `and` right across: up to `full` meters wide 1, from `none` on nothing */
 {
@@ -101,8 +106,40 @@ export interface GroundRule {
     squares?: number;
     /** Smaller pieces are left out. Square meters, 6 when left out */
     minSize?: number;
+    /** The edge wanders by up to so many meters, as that of natural ground does, and breaks up over half of that. Where a street or water ends it, it stays there. Left out: 0 */
+    rough?: number;
 }
-export type Rule = NeighbourRule | GroundRule;
+/** What is said of a block: by what lies along its edge, or how much of it is land of a port. 0 to 1, from `full` on 1, times `weight` */
+export type BlockEvidence = {
+    weight: number;
+    full: number;
+    name?: string;
+} & ({
+    edge: NeighbourKind;
+} | {
+    inside: 'port';
+});
+/**
+ * Bare ground that is one piece, cut out by water, walls, streets, walks, houses and all the map draws, and is the same from edge to edge (#87).
+ * What is wider than it may be is left to the other rules
+ */
+export interface BlockRule {
+    name: string;
+    kind: 'block';
+    /** As in `NeighbourRule`. Of `hints` only what reaches the edge of the tile. A block that goes on to a tile with neither is left alone */
+    needs: readonly NeighbourKind[];
+    hints?: readonly NeighbourKind[];
+    /** To the north and to the east, meters: less than 500, as nobody looks further than the next tile. And square meters */
+    maxSpan: number;
+    maxSize: number;
+    /** Service roads and tracks cut it as streets do. Left out: they run on it */
+    isCutByLanes?: boolean;
+    evidence: readonly BlockEvidence[];
+    threshold: number;
+    first: JudgedType;
+    minSize?: number;
+}
+export type Rule = NeighbourRule | GroundRule | BlockRule;
 /** What `typeLines` adds to the descriptor of a line, and `typeGround` to that of an area */
 export interface Judgement extends JudgedType {
     rule: string;
@@ -129,10 +166,20 @@ export declare const shoreRule: GroundRule;
 export declare const yardRule: GroundRule;
 /** Along a wood, away from houses and roads, its floor goes on a little */
 export declare const woodsideRule: GroundRule;
+/** The ground between a basin and the first street behind it is one piece of concrete, whatever its size up to a few hundred meters (#87) */
+export declare const harbourRule: BlockRule;
+/** Where the service roads let such a block run out into the land, it ends at them */
+export declare const harbourSideRule: BlockRule;
+/** `wharfRule` for a wider mole, and up to a wall on it as well. In the place of the other */
+export declare const moleRule: GroundRule;
+/** What these leave because it goes on along the coast for too long: between a basin and the street, the houses or the other water behind it */
+export declare const apronRule: GroundRule;
+/** `wharfRoadRule` that also knows the blocks of `harbourRule`: a road without a surface on one is a part of it. In the place of the other */
+export declare const harbourRoadRule: NeighbourRule;
 /** All the rules there are, for lines and for ground. More can come: a game names those it wants. Of two about the same thing the first counts */
 export declare function getSurroundingRules(): readonly Rule[];
 /** Other numbers for a rule, by its name; for a piece of evidence by the name that has, or what it is about (`building` for `{near: 'building'}`) */
-export type RuleChanges = Readonly<Record<string, Partial<Record<'threshold' | 'window' | 'maxWidth' | 'squares' | 'minSize' | 'within' | 'width' | 'waterDepth', number>> & {
+export type RuleChanges = Readonly<Record<string, Partial<Record<'threshold' | 'window' | 'maxWidth' | 'squares' | 'minSize' | 'rough' | 'maxSpan' | 'maxSize' | 'within' | 'width' | 'waterDepth', number>> & {
     evidence?: Readonly<Record<string, Partial<Record<'weight' | 'full' | 'none' | 'within', number>>>>;
 }>>;
 /** The rules with some of their numbers changed: what a game has in its settings. Throws at a name or a number there is not, so a slip does not go unseen */

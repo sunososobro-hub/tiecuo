@@ -454,8 +454,8 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
-			const land = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
-			const normal = mix(land, snow.normal, snow.amount).normalize().toVar();
+			const soil = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
+			const normal = mix(soil, snow.normal, snow.amount).normalize().toVar();
 			const roughness = mix(float(0.9), snow.roughness, snow.amount).toVar();
 			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal, this.getSky);
 

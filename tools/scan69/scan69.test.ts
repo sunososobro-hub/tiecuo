@@ -124,6 +124,26 @@ function measure(tile: number[], instances: any[], toDegrees: (x: number, z: num
 	return lines;
 }
 
+// Only what mapmoor's Terrain Tiles reader asks of a page: a picture, drawn and read back
+(globalThis as any).createImageBitmap = async (blob: Blob): Promise<unknown> => ({
+	png: PNG.sync.read(Buffer.from(await blob.arrayBuffer())), close: (): void => null
+});
+(globalThis as any).document = {
+	createElement: (): unknown => {
+		let pixels: Buffer = null;
+
+		return {
+			width: 0, height: 0,
+			getContext: () => ({
+				drawImage: (image: {png: PNG}): void => {
+					pixels = image.png.data;
+				},
+				getImageData: () => ({data: new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length)})
+			})
+		};
+	}
+};
+
 const [X0, Y0, X1, Y1] = (process.env.SCAN_TILES ?? '54878,28525,54889,28537').split(',').map(Number);
 const Out = process.env.SCAN_OUT ?? 'scan.jsonl';
 const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));

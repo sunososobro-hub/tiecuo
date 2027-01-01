@@ -1,7 +1,7 @@
-diff --git a/src/tile3d/buildingParts.ts b/src/tile3d/buildingParts.ts
+diff --git a/home/claude/mapmoor/src/tile3d/buildingParts.ts b/home/claude/mm-scan/src/tile3d/buildingParts.ts
 index f225317..825ca6e 100644
---- a/src/tile3d/buildingParts.ts
-+++ b/src/tile3d/buildingParts.ts
+--- a/home/claude/mapmoor/src/tile3d/buildingParts.ts
++++ b/home/claude/mm-scan/src/tile3d/buildingParts.ts
 @@ -160,7 +160,7 @@ export function createAreas({map, drawnAreas = map.areas, scale, ground, buildin
  
  	addShopFronts(handlers, map, scale);
@@ -11,10 +11,10 @@ index f225317..825ca6e 100644
  		addFloorRoads(handlers, drawnAreas, map, scale);
  	}
  
-diff --git a/src/tile3d/handlers/VectorAreaHandler.ts b/src/tile3d/handlers/VectorAreaHandler.ts
+diff --git a/home/claude/mapmoor/src/tile3d/handlers/VectorAreaHandler.ts b/home/claude/mm-scan/src/tile3d/handlers/VectorAreaHandler.ts
 index 7f55149..f2c3f04 100644
---- a/src/tile3d/handlers/VectorAreaHandler.ts
-+++ b/src/tile3d/handlers/VectorAreaHandler.ts
+--- a/home/claude/mapmoor/src/tile3d/handlers/VectorAreaHandler.ts
++++ b/home/claude/mm-scan/src/tile3d/handlers/VectorAreaHandler.ts
 @@ -301,7 +301,7 @@ export default class VectorAreaHandler implements Handler {
  			}
  
@@ -51,10 +51,10 @@ index 7f55149..f2c3f04 100644
  
  		const features: Tile3DFeature[] = [
  			geometry,
-diff --git a/src/tile3d/taiwan/HouseHandler.ts b/src/tile3d/taiwan/HouseHandler.ts
+diff --git a/home/claude/mapmoor/src/tile3d/taiwan/HouseHandler.ts b/home/claude/mm-scan/src/tile3d/taiwan/HouseHandler.ts
 index 59b0194..5de5d72 100644
---- a/src/tile3d/taiwan/HouseHandler.ts
-+++ b/src/tile3d/taiwan/HouseHandler.ts
+--- a/home/claude/mapmoor/src/tile3d/taiwan/HouseHandler.ts
++++ b/home/claude/mm-scan/src/tile3d/taiwan/HouseHandler.ts
 @@ -123,7 +123,7 @@ export default class HouseHandler implements Handler {
  		}
  
@@ -87,12 +87,12 @@ index 59b0194..5de5d72 100644
  		})));
  
  		features.push(...this.houses.filter(house => house.sign !== undefined).map(house => (<Tile3DInstance>{
-diff --git a/src/tile3d/taiwan/StreetHandler.ts b/src/tile3d/taiwan/StreetHandler.ts
-index 6dd8395..db0b91a 100644
---- a/src/tile3d/taiwan/StreetHandler.ts
-+++ b/src/tile3d/taiwan/StreetHandler.ts
-@@ -771,6 +771,8 @@ export default class StreetHandler implements Handler {
- 			this.getForecourtRule(paths)
+diff --git a/home/claude/mapmoor/src/tile3d/taiwan/StreetHandler.ts b/home/claude/mm-scan/src/tile3d/taiwan/StreetHandler.ts
+index 0f088a5..2b9696e 100644
+--- a/home/claude/mapmoor/src/tile3d/taiwan/StreetHandler.ts
++++ b/home/claude/mm-scan/src/tile3d/taiwan/StreetHandler.ts
+@@ -782,6 +782,8 @@ export default class StreetHandler implements Handler {
+ 			this.settings.isFace ? (x, z): boolean => this.isOnFace(x, z) : null
  		);
  		this.clearMedians();
 +		// SCAN ONLY (mapmoor#120): where the sidewalks are

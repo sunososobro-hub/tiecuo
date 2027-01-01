@@ -87,7 +87,7 @@
 			{"from": ["yellow"], "looks": ["up"], "size": {"tall": [0, 0.06], "wide": [0.2, 0.7]}, "to": "tactile"},
 			{"from": ["roofOrange"], "looks": ["down"], "to": "roofUnder"},
 			{"from": ["roofOrange"], "to": "roofTop"},
-			{"from": ["roofMetal", "roofRed"], "looks": ["down"], "size": {"low": [3, 20]}, "to": "ceilingWood"},
+			{"from": ["roofMetal", "roofRed"], "looks": ["down"], "size": {"low": [3, 20], "wide": [1, 99]}, "to": "ceilingWood"},
 			{"from": ["plain"], "size": {"low": [3, 20], "wide": [0, 1.1]}, "to": "concrete"},
 			{"from": ["plain"], "size": {"low": [3, 20], "wide": [1.4, 1.8], "tall": [1.4, 1.8]}, "to": "panel"},
 			{"from": ["plain"], "looks": ["down"], "size": {"low": [3, 20]}, "to": "ceilingWood"},
@@ -101,7 +101,7 @@
 		"band": {"from": ["tile"], "to": "tileRed", "low": 0, "high": 1.6},
 		"gates": {"from": ["glass"], "size": {"low": [-0.1, 0.1], "tall": [1.25, 1.55], "long": [7, 200], "wide": [0, 0.3]}, "edge": 0.6},
 		"benches": {"from": ["plain", "steel", "concrete"], "with": ["plain", "steel", "concrete"], "size": {"low": [0.2, 0.5], "tall": [0.05, 0.2], "long": [2.2, 3.2], "wide": [0.35, 1.1]}, "double": 0.7, "deep": 0.27, "model": 1.8},
-		"boards": {"from": ["plain", "steel"], "size": {"low": [-0.1, 0.1], "tall": [0.9, 2.6], "long": [0, 0.16]}, "apart": [1.5, 2.6]},
+		"boards": {"from": ["plain", "steel"], "size": {"low": [-0.1, 0.1], "tall": [0.9, 3.1], "long": [0, 0.16]}, "apart": [1.5, 2.6]},
 		"beams": {"from": ["concrete"], "size": {"low": [3.5, 6], "tall": [0.05, 0.35], "wide": [0.1, 0.35], "long": [7, 200]}, "beside": 1, "model": 0.45},
 		"windows": {"walls": {"from": ["tile"], "size": {"low": [-2, -1], "tall": [4, 5.2], "wide": [0.2, 0.6], "long": [7, 200]}}, "columns": {"from": ["concrete"], "size": {"low": [-2, -1], "tall": [5, 9], "long": [0.4, 1], "wide": [0.4, 1]}}, "blocked": ["plain", "panel", "steel", "tile", "wall", "concrete"], "near": 2.5, "apart": [6, 13], "up": 1.95, "wide": 1.12, "model": 1.2}
 	}

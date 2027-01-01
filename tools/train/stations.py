@@ -209,7 +209,7 @@ def lay(folder):
                     near = np.abs(d.mean(axis=1) - here) < rule['reach'] + 150
                     beside = cKDTree(path[:, 1:3]).query(t.mean(axis=1)[:, [0, 2]])[0] < rule['beside']
                     for of in bodies(t):
-                        if (near & beside)[of].all() and abs(float(d[of].mean()) - here) < rule['reach']:
+                        if near[of].all() and beside[of].any() and abs(float(d[of].mean()) - here) < rule['reach']:
                             found.append(Body(key, t[of], d[of], number))
                         else:
                             rest.append((t[of], d[of]))
@@ -273,6 +273,10 @@ def lay(folder):
             o = min(pair, key=lambda o: np.linalg.norm(o.middle - b.middle))
             posts.remove(o)
             gone |= {id(b), id(o)}
+            # the empty plate between them
+            between = (b.middle + o.middle) / 2
+            gone |= {id(p) for p in found if p.key in rule['boards']['from'] and p.wide < 0.2 and 1 < p.long < 2.6 and
+                     np.linalg.norm(p.middle - between) < 0.3 and floor + 0.5 < p.low and p.high < floor + 3.2}
             add('board', b.along, b.middle, floor, o.middle)
 
         for b in found:

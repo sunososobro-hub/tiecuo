@@ -16,8 +16,8 @@ const NearMeters = 14;
 const MidMeters = 55;
 const PhoneNearMeters = 6;
 const PhoneMidMeters = 25;
-/** 估：停車場一次幾十台，當成這麼多倍遠來選 (#1324) */
-const LotDistance = 2;
+/** 估：停車場一次幾十台，中景只用到這麼近（幾成）；近景照舊，中景的車裙近看是鋸齒 (#1324) */
+const LotMidShare = 0.5;
 /** A car on the edge between two levels does not go to and fro */
 const Stickiness = 1.15;
 /** Cars this far outside the view are still there: their shadows reach into it */
@@ -213,7 +213,7 @@ class Cars implements ThreePart {
 		}
 
 		// A slow graphics card gets the simple versions nearer by
-		const level = this.getLevel(car, Math.max(0, inView.length() - reach) / scale / this.context.quality.level.houseReach * (isInLot ? LotDistance : 1));
+		const level = this.getLevel(car, Math.max(0, inView.length() - reach) / scale / this.context.quality.level.houseReach, isInLot);
 		const place = new THREE.Vector3(x - this.group.position.x, y, z - this.group.position.z);
 		const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, heading, roll, 'YXZ'));
 		const [paint, accent] = this.paints[car.kind][car.paint];
@@ -251,9 +251,11 @@ class Cars implements ThreePart {
 		}
 	}
 
-	private getLevel(car: Vehicle, distance: number): CarLevel {
+	private getLevel(car: Vehicle, distance: number, isInLot: boolean): CarLevel {
 		const before = this.levels.get(car) ?? CarLevel.Far;
-		const level = this.limits.findIndex((limit, i) => distance < limit * (before <= i ? Stickiness : 1));
+		const level = this.limits.findIndex((limit, i) => (
+			distance < limit * (before <= i ? Stickiness : 1) * (isInLot && i === CarLevel.Mid ? LotMidShare : 1)
+		));
 		const chosen = level === -1 ? CarLevel.Far : level;
 
 		this.levels.set(car, chosen);

@@ -1,6 +1,6 @@
 import getMapmoor from "~/lib/mapmoor";
-import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
-import getSolidWalls from "./solidWalls";
+import WalkCollision, {CollisionTile} from "./WalkCollision";
+import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 
 // The walls against the sea of mapmoor (#119 there) and who gets through them: nobody, but by the gap of a road
 

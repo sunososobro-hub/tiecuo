@@ -202,7 +202,10 @@ function *furnishStorey(
 			getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds
 		);
 
-		all.push(...yield* clearWays(house, sides, furniture, getStops(house, level, sides, isFront ? door : null)));
+		// the bathroom of a home is small: a cart or a locker besides the shower leaves nobody room to be down in it
+		const fitting = planned?.[i] === '浴室' ? furniture.filter(f => f.model === 'shower_stall') : furniture;
+
+		all.push(...yield* clearWays(house, sides, fitting, getStops(house, level, sides, isFront ? door : null)));
 	}
 
 	return all;

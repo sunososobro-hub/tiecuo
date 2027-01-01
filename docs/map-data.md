@@ -81,6 +81,7 @@
 - **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
 - **霧**：`config.json` 的 `looks.scenery`，只有風景模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
+- **街區**（#1194）：廟埕、老街一帶照原樣搬過來的建築和細地形在 `src/resources/reserved/town/`，怎麼搬、怎麼改在 `docs/scenery-areas.md`。地圖檔裡那條直的步道還在，會從廟埕底下穿過去；要改道得重切地圖檔
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
 ### 東岸浮潛（#1032）

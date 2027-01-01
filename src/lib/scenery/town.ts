@@ -31,6 +31,8 @@ export interface Area {
 export const Areas: Area[] = [summit as unknown as Area];
 
 const Corners = 8;
+/** Mercator meters around the world */
+const World = 40075016.68;
 
 /** How far a place is from the box of an area, along the ground. Meters, 0 in it */
 export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number): number => (
@@ -82,6 +84,16 @@ export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 }
 
 export const LandFile = land.file;
+
+/** Whether a tile of zoom 16 has some of the land */
+export function isLandOnTile(x: number, y: number): boolean {
+	const size = World / 2 ** 16;
+	const [west, north] = [x * size - World / 2, World / 2 - y * size];
+	const first = toMap(land.x0, land.z0);
+	const last = toMap(land.x0 + (land.columns - 1) * land.step, land.z0 + (land.rows - 1) * land.step);
+
+	return west + size > first.z && west < last.z && north > last.x && north - size < first.x;
+}
 
 /** From the file of the land: centimeters, rows from north to south. Gives the height under a place of the map, or null beyond it */
 export function readLand(file: ArrayBuffer): (x: number, z: number) => number | null {

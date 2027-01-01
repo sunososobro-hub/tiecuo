@@ -1,6 +1,6 @@
 import Config from "~/app/Config";
 import {isIslandShown, Island} from "~/lib/scenery/island";
-import {LandFile, readLand} from "~/lib/scenery/town";
+import {isLandOnTile, LandFile, readLand} from "~/lib/scenery/town";
 import {whenMapmoor} from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 
@@ -10,6 +10,7 @@ import type {ExtraLand} from "../../../mapmoor/terrain";
 let land: ExtraLand = null;
 /** The ground of its town, finer than the rest (#1194) */
 let town: ReturnType<typeof readLand> = null;
+let townFile: ArrayBuffer = null;
 
 async function getLand(): Promise<ExtraLand> {
 	const mapmoor = await whenMapmoor();
@@ -31,6 +32,9 @@ export async function loadIslandLand(): Promise<void> {
 	await Promise.all([getLand().then(one => one.loadFine()), loadTown()]);
 }
 
+/** For the worker that makes this tile: it cuts the ground finer than it can ask for here */
+export const getTownLand = (x: number, y: number): ArrayBuffer | undefined => townFile && isLandOnTile(x, y) ? townFile : undefined;
+
 let townLoading: Promise<void> = null;
 
 /** Without it the land there is a plain slope. Asked again by the next tile when it did not come */
@@ -41,7 +45,10 @@ function loadTown(): Promise<void> {
 				throw new Error(String(response.status));
 			}
 
-			town = readLand(await response.arrayBuffer());
+			const file = await response.arrayBuffer();
+
+			town = readLand(file);
+			townFile = file;
 		})
 		.catch(e => {
 			console.error('No land of the town', e);

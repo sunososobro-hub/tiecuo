@@ -12,6 +12,7 @@ import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
+import {getTownLand} from "~/app/terrain/islandLand";
 
 export interface OverpassEndpoint {
 	url: string;
@@ -153,6 +154,7 @@ export default class TileLoadingSystem extends System {
 			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
 			isForestDense: isThreeEngine(location.search),
 			hasIsland: isIslandShown(),
+			townLand: getTownLand(tile.x, tile.y),
 			hasTrain: wantsTrain(location.search),
 			groundChoices: getGroundChoices(),
 			// only the new engine draws them

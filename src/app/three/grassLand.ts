@@ -1,5 +1,6 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
+import {Materials} from "~/lib/game/tuning";
 
 // Where the blades of grass stand (#223). The ground is drawn green by the shader in materials.ts; the same noise is
 // worked out here once more, so that the blades grow where the picture under them is green and leave out what is trodden bare
@@ -109,6 +110,32 @@ const Lawns: Record<number, Growth> = {
 	[T.Gravel]: {density: 0.05, scale: 0.6}
 };
 const Paved: number[] = [T.Pavement, T.Cobblestone, T.Concrete];
+const Harbour: number[] = [T.QuayConcrete, T.BreakwaterConcrete];
+/** So far to each side of a joint something takes hold. Meters */
+const JointReach = 0.07;
+
+/** Meters to the nearest joint of the concrete of harbours, where partmoor `concrete` draws it but for a few centimeters */
+export function getJointDistance(x: number, z: number): number {
+	const {turn, seamX, seamZ} = Materials.quay;
+	const [c, s] = [Math.cos(turn), Math.sin(turn)];
+	const reach = (along: number, every: number): number => Math.abs(along - Math.round(along / every) * every);
+
+	return Math.min(reach(x * c + z * s, seamX), reach(z * c - x * s, seamZ));
+}
+
+/** On quays there are boats, carts and feet: weeds only along walls, poles and roads, and here and there in a joint (#1334) */
+function getQuayGrowth(x: number, z: number, isAtEdge: () => boolean, lot: number): Growth {
+	const {grassEdge, grassSeam} = Materials.quay;
+	const weeds = getWeeds(x, z);
+	const most = smooth(0.46, 0.66, weeds);
+	const inJoint = most * grassSeam > lot && getJointDistance(x, z) < JointReach;
+
+	if (!inJoint && (most * grassEdge <= lot || !isAtEdge())) {
+		return Bare;
+	}
+
+	return {density: most * (inJoint ? grassSeam : grassEdge), scale: 0.25 + 0.25 * smooth(0.5, 0.8, weeds)};
+}
 
 /**
  * @param texture what the map has there (`GroundIndex`), or -1 for open land
@@ -120,6 +147,10 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 	if (texture >= 0) {
 		if (Paved.includes(texture)) {
 			return getYardGrowth(x, z, isAtEdge, lot);
+		}
+
+		if (Harbour.includes(texture)) {
+			return getQuayGrowth(x, z, isAtEdge, lot);
 		}
 
 		const lawn = Lawns[texture] ?? Bare;

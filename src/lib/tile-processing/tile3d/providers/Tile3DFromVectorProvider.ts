@@ -65,6 +65,7 @@ import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
+import hangWalls from "~/lib/tile-processing/tile3d/hangWalls";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
@@ -150,6 +151,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		vectorTile.areas = <VectorArea[]>map.layQuays({
 			// The top of a breakwater is the same concrete as the quay behind its wall, unless a tag says otherwise (mapmoor#87)
 			breakwater: 'quay',
+			// and a material of its own, `BreakwaterConcrete` (#1334)
+			keepBreakwaters: true,
 			map: {...vectorTile, polylines: toGround(vectorTile.polylines)}, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		});
 
@@ -310,7 +313,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		});
 
 		if (seaWalls) {
-			collection.hugging.push(toBox(seaWalls.walls));
+			collection.hugging.push(toBox(hangWalls(seaWalls.walls)));
 			collection.seaWalls = await getSolidWalls(seaWalls.faces, scale, heightPromise);
 		}
 
@@ -351,7 +354,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			});
 			// The sea and its quays have heights of their own: a tile of the coast looks the same from everywhere (#948)
 			collection.projected.forEach(feature => delete feature.far);
-			collection.hugging.push(...(walls ? [toBox(walls)] : []));
+			collection.hugging.push(...(walls ? [toBox(hangWalls(walls))] : []));
 			collection.instances.push(...await map.getQuayFittings({coast, getHeights: heightPromise, isClear: isClearOfRoads, scale}));
 			// Tetrapods on the side of the sea of breakwaters (#1069)
 			armour = await getArmourOnTile(

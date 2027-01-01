@@ -34,6 +34,7 @@ import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
+import {getHarbourFloor, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
@@ -133,6 +134,17 @@ interface Surface {
 	/** Lies over it, already in linear color */
 	forest?: ForestLand;
 }
+
+/** The old concrete of `harbourConcrete.ts` */
+const isHarbour = (id: any): any => id.greaterThan(ProjectedTextures.QuayConcrete - 0.5).and(id.lessThan(ProjectedTextures.SeaWall + 0.5));
+
+/**
+ * Meters along such a wall and down from its upper edge, see `hangWalls`. The U of a sea wall goes on from corner to corner; that of a quay starts
+ * again with every picture, so there it is the place on the map
+ */
+const getWallPlace = (at: any, id: any, normal: any): any => select(
+	id.equal(ProjectedTextures.SeaWall), uv().mul(vec2(4.5, 3)), vec2(at.dot(vec2(normal.z.negate(), normal.x)), uv().y.mul(4))
+);
 
 /** One function gives all of a surface, so that nothing is sampled twice */
 function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}, mirrors: boolean = false): void {
@@ -707,24 +719,45 @@ export default class MapMaterials {
 
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
+				const wall = getGroundPlace(getWallPlace(at, id, vNormal).toVar());
+				const aboveGround = varying(positionGeometry.y);
+
+				If(isTrench, () => {
+					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
+				});
+
+				const isTop = vNormal.y.greaterThan(0.99);
+				const roughness = picture.mask.x.toVar();
+				const normal = select(isTop, up, vNormal.normalize()).toVar();
+
+				If(isHarbour(id), () => {
+					const isSea = id.equal(ProjectedTextures.SeaWall);
+
+					If(isTop, () => {
+						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, isSea);
+
+						curb.assign(top.color);
+						roughness.assign(top.roughness);
+						normal.assign(tilt(up, top.bump));
+					}).Else(() => {
+						// The sea lies at 0; a wall on land counts from the ground it stands on
+						const side = getHarbourWall(this.harbourPictures, wall, select(isSea, aboveGround, positionWorld.y), isSea, view.wetness);
+
+						curb.assign(side.color);
+						roughness.assign(side.roughness);
+						normal.assign(normal.add(vec3(normal.z.negate(), 0, normal.x).mul(side.bump.x)).add(vec3(0, side.bump.y, 0)).normalize());
+					});
+				});
 
 				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
-				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
+				If(id.equal(ProjectedTextures.QuayConcrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
 					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
 
 					curb.assign(mix(vec3(0.035, 0.033, 0.03), vec3(0.72, 0.47, 0.025), yellow).mul(wear));
 				});
 
-				If(isTrench, () => {
-					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
-				});
-
-				return light({
-					color: curb,
-					roughness: picture.mask.x,
-					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
-				});
+				return light({color: curb, roughness, normal});
 			}
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
@@ -735,8 +768,18 @@ export default class MapMaterials {
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
 			const color = picture.color.rgb.toVar();
+			const roughness = picture.mask.x.toVar();
+			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
-			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
+			If(isHarbour(id), () => {
+				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness);
+
+				color.assign(floor.color);
+				roughness.assign(floor.roughness);
+				normal.assign(tilt(up, floor.bump));
+			}).Else(() => {
+				color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
+			});
 
 			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain, yardColour.ts)
 			If(id.equal(ProjectedTextures.Concrete), () => {
@@ -746,9 +789,6 @@ export default class MapMaterials {
 			});
 
 			// Rock and grass that the map has up there
-			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
-			const roughness = picture.mask.x.toVar();
-
 			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
 
 			return light({color, roughness, normal});
@@ -770,6 +810,12 @@ export default class MapMaterials {
 			.add(groundNoise(at.div(0.3)).mul(0.15));
 
 		return uv().x.mul(2).sub(1).abs().greaterThan(smoothstep(0.22, 0.78, patches));
+	}
+
+	private get harbourPictures(): {texture: any; layers: number[]} {
+		const {ground} = this.pictures;
+
+		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
 	}
 
 	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {

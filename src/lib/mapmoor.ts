@@ -11,7 +11,7 @@ export const MapmoorNeeds = [
 	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
-	'loadFineLand', 'getCornerWeights', 'getBuildingPads',
+	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// where snow lies (app/three/SnowCover.ts)

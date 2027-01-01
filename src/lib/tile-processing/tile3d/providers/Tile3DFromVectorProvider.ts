@@ -277,7 +277,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 					isGroundCut: earthworks !== null
 				})),
 				new PartHandler(map.createStreet({
-					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
+					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore,
+					// no scooter and no pole on the face cut behind a house (mapmoor#120)
+					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
 				new PartHandler(map.createBanks({map: vectorTile, scale}))
 			);
@@ -525,9 +527,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			// Level ground under the houses of a slope, as high as the street before them; streets and paths stay (mapmoor#120)
 			houses: {
 				pads: getMapmoor().getBuildingPads({areas: town.areas, polylines: collection.polylines, scale, lots: town.lots, houseSize: HouseSize}),
-				kept: collection.polylines.filter(({descriptor}) => descriptor.type === 'path').map(({descriptor, nodes}) => ({
-					points: nodes.map((node): [number, number] => [node.x, node.y]), halfWidth: (descriptor.width || 2) / 2 * scale
-				}))
+				kept: getMapmoor().getKeptGround({polylines: collection.polylines, scale})
 			}
 		});
 

@@ -79,6 +79,23 @@ test('however often it is looked, one question for the same sea', async () => {
 	expect(ask).toHaveBeenCalledTimes(1);
 });
 
+test('a place the server has no answer for does not cost the next one its own', async () => {
+	answer(Answer);
+
+	const sea = createSeaReport({...medium, most});
+
+	// where the camera is before it is put anywhere, and the coast below Mount Fuji
+	for (const {x, y} of [{x: 0, y: 0}, MathUtils.degrees2meters(35.1, 138.86)]) {
+		sea.look(x, y);
+		await settle();
+	}
+
+	expect(ask).not.toHaveBeenCalled();
+	sea.look(Ludao.x, Ludao.y);
+	await settle();
+	expect(ask).toHaveBeenCalledTimes(1);
+});
+
 test('the sea of config.json goes on where there is nothing real', async () => {
 	const nothing: [string, () => void][] = [
 		['the test site', (): void => answer({kind: 'sea', live: false, why: 'off', again: 86400})],

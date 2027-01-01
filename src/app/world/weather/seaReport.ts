@@ -2,6 +2,7 @@
 // Until there is an answer, and where there is none, it is the sea of config.json. Nothing is asked for inland: call `look` near a sea only
 import '../../../../partmoor/sea/weather.js';
 import {createOnline} from '../../../../partmoor/net/online.js';
+import {isInTaiwan} from "~/lib/game/landing";
 import MathUtils from "~/lib/math/MathUtils";
 
 export interface SeaReport {
@@ -23,7 +24,10 @@ export function createSeaReport({most, ...sea}: PartmoorSeaState): SeaReport {
 		look(x: number, z: number): void {
 			const {lat, lon} = MathUtils.meters2degrees(x, z);
 
-			void report.look(lat, lon);
+			// The server refuses other places, and no place would be asked for in the next minutes. The camera begins at 0, 0
+			if (isInTaiwan(lat, lon)) {
+				void report.look(lat, lon);
+			}
 		},
 
 		update: (deltaTime: number, isSeen: boolean): PartmoorSeaState => isSeen ? report.step(deltaTime) : report.jump()

@@ -118,6 +118,15 @@ function measure(tile: number[], instances: any[], toDegrees: (x: number, z: num
 				})),
 				down: (before.getChange(...at) - cut.getChange(...at)) / scale
 			};
+			// The same house with no other around it, and with no road and sidewalk kept: which of them holds the ground
+			const topOf = (houses: any): number => {
+				const made = api.createEarthworks({...options, houses});
+				let highest = -Infinity;
+				for (let x = minX + 0.25; x < maxX; x += 0.5 * scale) for (let z = minZ + 0.25; z < maxZ; z += 0.5 * scale) if (isIn([x, z], pads[i])) highest = Math.max(highest, ground(made, x, z));
+				const base = Math.max(...front.flatMap(([a, b]: P[]) => Array.from({length: 9}, (_, k) => ground(made, a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8))));
+				return (highest - base) / scale;
+			};
+			if (version === 'now') Object.assign(why, {alone: topOf({...options.houses, pads: [list[i]]}), noRoads: topOf({...options.houses, kept: []})});
 			lines.push(JSON.stringify({version, tile, kind: 'house', why: Object.fromEntries(Object.entries(why).map(([k, v]) => [k, +v.toFixed(1)])), all, high, out, top: +top.toFixed(2), walls: walls && +(walls / scale).toFixed(1), ...toDegrees((minX + maxX) / 2, (minZ + maxZ) / 2)}));
 		});
 	}

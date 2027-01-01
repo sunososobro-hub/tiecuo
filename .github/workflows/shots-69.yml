@@ -16,17 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (item/120 brings its own copy of the map code)
-          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c', walks: '', homes: ''}
-          - {name: after, part: 1, merge: 'item/120', bundle: '', off: '', views: 'g1 g1c', walks: '', homes: ''}
-          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g2 g2c', walks: '', homes: ''}
-          - {name: after, part: 2, merge: 'item/120', bundle: '', off: '', views: 'g2 g2c', walks: '', homes: ''}
-          - {name: before, part: 3, merge: '', bundle: '', off: '', views: 'g3 g3c', walks: '', homes: ''}
-          - {name: after, part: 3, merge: 'item/120', bundle: '', off: '', views: 'g3 g3c', walks: '', homes: ''}
-          - {name: before, part: 4, merge: '', bundle: '', off: '', views: 'j1c', walks: '', homes: ''}
-          - {name: after, part: 4, merge: 'item/120', bundle: '', off: '', views: 'j1c', walks: '', homes: ''}
-          - {name: before, part: 5, merge: '', bundle: '', off: '', views: '', walks: '', homes: 'h1 h2'}
-          - {name: after, part: 5, merge: 'item/120', bundle: '', off: '', views: '', walks: '', homes: 'h1 h2'}
+          # mapmoor#120, part 2: before = dev as it is; after = dev with item/120, and the sidewalks kept (tools/scan69/tin-120b.patch, tools/shots69/mapmoor-120b.js)
+          - {name: before, part: 1, merge: '', bundle: '', patch: '', off: '', views: 'g3 g3c', walks: '', homes: ''}
+          - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'g3 g3c', walks: '', homes: ''}
+          - {name: before, part: 2, merge: '', bundle: '', patch: '', off: '', views: 'g3n g3m', walks: '', homes: ''}
+          - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'g3n g3m', walks: '', homes: ''}
+          - {name: before, part: 3, merge: '', bundle: '', patch: '', off: '', views: 'ja jb', walks: '', homes: ''}
+          - {name: after, part: 3, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'ja jb', walks: '', homes: ''}
     env:
       # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
       # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份
@@ -36,6 +32,12 @@ jobs:
       g2c: 22.64678,121.47678,32,62,95
       g3: 22.65986,121.47587,40,85,75
       g3c: 22.65986,121.47587,38,130,75
+      # close to where the sidewalk had a hole, along the street and across it
+      g3n: 22.66005,121.47573,38,130,32
+      g3m: 22.66009,121.47571,30,200,35
+      # 九份: two places where the first version cut the sidewalk, 8 and 11 m deep
+      ja: 25.11018,121.84545,45,150,60
+      jb: 25.11020,121.84595,40,330,70
       g4: 22.64668,121.47708,14,16,60
       g4c: 22.64668,121.47708,32,-30,80
       j1: 25.11026,121.84574,35,153,80
@@ -90,6 +92,7 @@ jobs:
             grep -q getBuildingPads mapmoor/mapmoor.js
           done
           head -1 mapmoor/VERSION
+          if [ -n "${{ matrix.patch }}" ]; then git -c user.name=shots -c user.email=actions@github.com apply --3way "$GITHUB_WORKSPACE/${{ matrix.patch }}"; fi
           f=src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
           case "${{ matrix.off }}" in
             houses) perl -0pi -e 's/mostUpperFloors,\n\s*floorToRoad: true/mostUpperFloors/' $f ;;
@@ -128,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {pattern: 'shots-*', merge-multiple: true, path: shots/120}
+        with: {pattern: 'shots-*', merge-multiple: true, path: shots/120/part2}
       - run: |
           git config --global user.name shots; git config --global user.email actions@github.com
           git add shots/120

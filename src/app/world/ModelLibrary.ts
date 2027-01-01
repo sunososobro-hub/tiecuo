@@ -14,8 +14,10 @@ import {withLook} from "~/lib/game/look";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyScenery, applySpawn, applySurvival} from "~/lib/game/mode";
 import {applyDuel} from "~/lib/game/duel";
+import {applyGuess} from "~/lib/game/guess";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import unzip from './unzip';
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -188,7 +190,7 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return read(await response.arrayBuffer());
+				return read(await unzip(await response.arrayBuffer()));
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}
@@ -268,7 +270,7 @@ export default new class ModelLibrary {
 	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
 		const config = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
-		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel} = config;
+		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess} = config;
 		const {tuning, materials} = withLook(config, undefined, isIslandShown() ? 'scenery' : null);
 
 		applyTuning(tuning);
@@ -278,6 +280,7 @@ export default new class ModelLibrary {
 		applySurvival(survival);
 		applyScenery(scenery);
 		applyDuel(duel);
+		applyGuess(guess);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

@@ -1,14 +1,14 @@
 import * as THREE from 'three/webgpu';
-import parseGLB from "~/app/objects/models/parseGLB";
+import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
-import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
+import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance} from "~/lib/scenery/town";
+import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -25,19 +25,73 @@ const RetryAfter = 30;
 /** The map: x to the north, z to the east; the island: x to the east, z to the south */
 const Turn = -Math.PI / 2;
 
+/** The same model with its pictures laid as its file says: repeated, moved */
+function layPictures(glb: GLBGeometry): GLBGeometry {
+	const uv = glb.uv.slice();
+
+	for (const {start, count, uvTransform} of glb.parts) {
+		if (!uvTransform) {
+			continue;
+		}
+
+		const [u, v, wide, tall] = uvTransform;
+
+		for (const index of new Set(glb.indices.subarray(start, start + count))) {
+			uv[index * 2] = glb.uv[index * 2] * wide + u;
+			uv[index * 2 + 1] = glb.uv[index * 2 + 1] * tall + v;
+		}
+	}
+
+	return {...glb, uv};
+}
+
+/** The model of a thing without the nodes which are not drawn (`leftOut`, a pattern for their names), its pictures laid */
+async function loadThing(slot: string, leftOut?: string): Promise<GLBGeometry> {
+	const whole = await ModelLibrary.loadModel(slot);
+	const pattern = leftOut && new RegExp(leftOut);
+
+	return layPictures({...whole, parts: whole.parts.filter(({node}) => !pattern || !pattern.test(node ?? ''))});
+}
+
+/** How the files want some of their pictures. `model.children` is in the order of `glb.parts` */
+function dress(model: any, glb: GLBGeometry): any {
+	model.children.forEach((mesh: any, part: number) => {
+		const {material} = mesh;
+		const {isNearest, material: look} = glb.parts[part];
+
+		// a picture of a few plain colors side by side: smoothed and shrunk they would run into each other
+		if (isNearest && material.map) {
+			material.map.magFilter = material.map.minFilter = THREE.NearestFilter;
+			material.map.generateMipmaps = false;
+		}
+
+		// stains, moss and fallen plaster lie on the wall behind them
+		if (look.isBlended) {
+			material.transparent = true;
+			material.depthWrite = false;
+			material.opacity = look.color[3];
+		}
+
+		mesh.castShadow = false;
+	});
+
+	return model;
+}
+
 /** All things of one kind, drawn at once */
-async function buildProps(slot: string, places: number[][]): Promise<any> {
-	const model = await buildModel(joinPlain(await ModelLibrary.loadModel(slot)));
+async function buildProps(slot: string, places: number[][], leftOut?: string): Promise<any> {
+	const glb = joinPlain(await loadThing(slot, leftOut));
+	const model = dress(await buildModel(glb), glb);
 	const group = new THREE.Group();
 	const place = new THREE.Object3D();
 
 	for (const {geometry, material} of model.children) {
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
 
-		places.forEach(([x, y, z, turn, scale, wide = scale], i) => {
+		places.forEach(([x, y, z, turn, scale, wide = scale, deep = wide], i) => {
 			place.position.set(x, y, z);
 			place.rotation.y = turn;
-			place.scale.set(wide, scale, wide);
+			place.scale.set(wide, scale, deep);
 			place.updateMatrix();
 			mesh.setMatrixAt(i, place.matrix);
 		});
@@ -47,6 +101,21 @@ async function buildProps(slot: string, places: number[][]): Promise<any> {
 	}
 
 	return group;
+}
+
+/** The things of an area which are as big as a house, as one model */
+async function buildBig(area: Area): Promise<any> {
+	const things = await Promise.all((area.big ?? []).map(async slot => ({
+		glb: await loadThing(slot, area.leaveOut?.[slot]), places: area.props[slot]
+	})));
+
+	if (!things.length) {
+		return new THREE.Group();
+	}
+
+	const glb = joinPlain(mergePlaced(things));
+
+	return dress(await buildModel(glb), glb);
 }
 
 /** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
@@ -73,13 +142,14 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 	const origin = toMap(0, 0);
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
-		load: async () => [await buildModel(parseGLB(await fetchReserved('town', area.files.far)), true)]
+		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area)])
 	};
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
 			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
-			const props = await Promise.all(Object.entries(area.props).map(([slot, places]) => buildProps(slot, places)));
+			const props = await Promise.all(Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot))
+				.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
 
 			// their shadows are too small for what they cost
 			small.children.forEach((mesh: any) => mesh.castShadow = false);
@@ -87,12 +157,20 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		}
 	};
 	let hasGround = false;
+	let hasPaving = false;
+	let pavingWait = 0;
 
 	for (const {group} of [far, near]) {
 		group.position.set(origin.x, 0, origin.z);
 		group.rotation.y = Turn;
 		group.scale.setScalar(IslandScale);
 	}
+
+	const clearGround = (): void => context.heights.addClearing((x, z) => {
+		const at = toIsland(x, z);
+
+		return isBuilt(area, at.x, at.z);
+	});
 
 	const keep = (piece: Piece, distance: number, within: number, deltaTime: number): void => {
 		piece.wait = Math.max(0, piece.wait - deltaTime);
@@ -142,6 +220,25 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		if (!hasGround && collision && distance < LoadWithin) {
 			hasGround = true;
 			addTownGround(collision, area, Config.TileSize);
+
+			if (!area.paved) {
+				clearGround();
+			}
+		}
+
+		pavingWait = Math.max(0, pavingWait - deltaTime);
+
+		// asked for on its own: one walks on it also before the walls have come
+		if (area.paved && !hasPaving && pavingWait === 0 && distance < LoadWithin) {
+			hasPaving = true;
+			fetchReserved('town', area.paved.file).then(file => {
+				setPaving(area, file);
+				clearGround();
+			}).catch(e => {
+				console.error('Could not load the paving of the town', e);
+				hasPaving = false;
+				pavingWait = RetryAfter;
+			});
 		}
 	};
 }

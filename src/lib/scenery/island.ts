@@ -32,7 +32,7 @@ export function toDegrees(x: number, z: number): {lat: number; lon: number} {
 }
 
 /** What the cover says instead of the name of the game: whoever comes by a link to the island sees nothing of the dead */
-export const IslandName = '雲蓮島';
+export const IslandName = '綠島';
 
 /** On the quay at its south end, looking out over the harbor */
 export const IslandStart = {...toDegrees(72.5, 108), yaw: 90};
@@ -61,8 +61,11 @@ export function showIsland(value: boolean): void {
 
 export const isIslandShown = (): boolean => shown;
 
-/** `?mode=relax` in the address: straight to the island, past the home page */
-export const wantsIsland = (search: string): boolean => new URLSearchParams(search).get('mode') === 'relax';
+/**
+ * `?mode=relax` in the address: straight to the scenery, past the home page. `?mode=dive` is the old address of the
+ * beach of 綠島 (#1208), which is where the scenery begins now (#1248): links and kept tabs with it lead there too
+ */
+export const wantsIsland = (search: string): boolean => ['relax', 'dive'].includes(new URLSearchParams(search).get('mode'));
 
 /** The address of the island, with whatever else was asked for in this one */
 export function islandSearch(search: string): string {
@@ -72,9 +75,9 @@ export function islandSearch(search: string): string {
 	return `?${query}`;
 }
 
-/** The address of the other games. One that asks for no scenery (the island, the beach of #1208) is left letter for letter */
+/** The address of the other games. One that asks for no scenery is left letter for letter */
 export function offIslandSearch(search: string): string {
-	if (!wantsIsland(search) && new URLSearchParams(search).get('mode') !== 'dive') {
+	if (!wantsIsland(search)) {
 		return search;
 	}
 

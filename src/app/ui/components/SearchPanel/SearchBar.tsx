@@ -9,10 +9,10 @@ const SearchBar: React.FC<{
 }> = ({search, reset}) => {
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	// Q goes to the box, unless a gun or the flight controls hold the mouse (Q goes down there)
+	// / goes to the box, unless a gun or the flight controls hold the mouse
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent): void => {
-			if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+			if (e.code === 'Slash' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
 				!document.pointerLockElement && !(e.target instanceof HTMLInputElement)) {
 				e.preventDefault();
 				inputRef.current.focus();
@@ -29,7 +29,7 @@ const SearchBar: React.FC<{
 		<input
 			type={'text'}
 			className={styles.searchBar__input}
-			placeholder={window.matchMedia('(pointer: fine)').matches ? '搜尋地點 (Q)' : '搜尋地點'}
+			placeholder={window.matchMedia('(pointer: fine)').matches ? '搜尋地點 (/)' : '搜尋地點'}
 			ref={inputRef}
 			onKeyPress={(e): void => {
 				if (e.code === 'Enter') {

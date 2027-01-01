@@ -1,4 +1,4 @@
-import type {Underpass} from "~/lib/tile-processing/tile3d/bridges";
+import type {Underpass} from "~/app/world/train/clearDecks";
 import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";

@@ -1,6 +1,6 @@
 # 屍戰鬼島 tiecuo
 
-殭屍遊戲，世界是一張 3D 台灣地圖。**[▶ 開來玩](https://tiecuo.pages.dev)**
+殭屍遊戲，世界是一張 3D 台灣地圖。**[▶ 開來玩](https://tin.jovenven.com)**
 
 <img src="docs/shots/readme/demo.gif" width="100%" alt="當殭屍：沿著海邊走過一排機車">
 
@@ -36,7 +36,7 @@ flowchart LR
 <details>
 <summary><b>開發說明（玩法細節、怎麼跑、怎麼換素材）</b></summary>
 
-這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tiecuo.pages.dev
+這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tin.jovenven.com
 
 Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
 

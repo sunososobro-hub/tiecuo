@@ -12,7 +12,11 @@ import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {getLineRail} from "~/lib/scenery/train";
 import MathUtils from "~/lib/math/MathUtils";
-import {addPieces, BridgeSegment, buildDecks, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeSegment} from "../../../../mapmoor/bridges";
+import clearDecks from "~/app/world/train/clearDecks";
+import getMapmoor, {whenMapmoor} from "~/lib/mapmoor";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
+import {finish} from "~/lib/steps";
 import {isInCorridor} from "~/lib/scenery/trainGround";
 
 const Root = path.join(__dirname, '../../../..');
@@ -742,23 +746,30 @@ describe('the scenery train (#1163)', () => {
 		const train = new TrainLine(THREE, line, settings);
 		train.refresh(ground);
 		const railAt = (d: number): number => train.base(d) + line.path.find(p => p[0] >= d)[3];
-		/** A bridge of `reach` meters to each side of the line at d, as the tiles say one */
-		const across = (d: number, reach: number, flags: number = PieceFlags.LandStart | PieceFlags.LandEnd): Float32Array => {
+		const Rules = {clearance: 5, perLayer: 4, slope: 0.06, minLength: 40};
+		beforeAll(async () => {
+			await whenMapmoor();
+		});
+		/** A bridge of `reach` meters to each side of the line at d, built by mapmoor; `steepest` 0: left where it is */
+		const build = (d: number, reach: number, steepest: number): BridgeSegment[] => {
+			const {getRoadBridges, buildBridgeDecksInSteps} = getMapmoor();
 			const i = line.path.findIndex(p => p[0] >= d);
 			const [, x, z] = line.path[i];
 			const [, px, pz] = line.path[i - 1];
 			const [north, east] = [(x - px) / Math.hypot(x - px, z - pz), (z - pz) / Math.hypot(x - px, z - pz)];
-			const out: number[] = [];
+			const way: any = {
+				nodes: [
+					{x: x + east * reach + 5000, y: z - north * reach + 5000}, {x: x - east * reach + 5000, y: z + north * reach + 5000}
+				],
+				osmReference: {type: 2, id: 1}, descriptor: {type: 'path', pathType: 'roadway', width: 8, bridgeLayer: 1}
+			};
+			const {pieces} = getRoadBridges({
+				map: {bridges: [way], polylines: [way], areas: []}, size: 100000, scale: 1, rules: Rules, materialNumbers: MaterialNumbers
+			});
+			const decks = finish(buildBridgeDecksInSteps({tiles: [{x: -5000, z: -5000, pieces}], getGround: ground, rules: Rules, scale: 1}));
 
-			addPieces(out, [{x: x + east * reach + 5000, y: z - north * reach + 5000}, {x: x - east * reach + 5000, y: z + north * reach + 5000}],
-				1, 8, flags, 100000);
-
-			return new Float32Array(out);
+			return steepest ? clearDecks(decks, train.getUnderpass(origin, 1, 0.74, steepest), Rules.slope, 1, getMapmoor().getBridgeMarks()) : decks;
 		};
-		const build = (pieces: Float32Array, steepest: number): BridgeSegment[] => buildDecks(
-			[{x: -5000, z: -5000, pieces}], ground, {clearance: 5, perLayer: 4, slope: 0.06, minLength: 40}, 1,
-			() => false, null, steepest ? train.getUnderpass(origin, 1, 0.74, steepest) : null
-		);
 		/** Lowest top over the bodies of the trains */
 		const lowest = (decks: BridgeSegment[]): number => Math.min(...decks.flatMap(s => [0, 0.25, 0.5, 0.75, 1].map(t => {
 			const beside = path.find(s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t);
@@ -768,8 +779,8 @@ describe('the scenery train (#1163)', () => {
 
 		test('a bridge across is raised until the train goes under it, and still comes down at its ends', () => {
 			const d = 12000;
-			const before = build(across(d, 120), 0);
-			const after = build(across(d, 120), settings.over.steepest);
+			const before = build(d, 120, 0);
+			const after = build(d, 120, settings.over.steepest);
 
 			expect(lowest(before) - 0.74).toBeLessThan(railAt(d) + settings.over.headroom);
 			expect(lowest(after) - 0.74).toBeGreaterThanOrEqual(railAt(d) + settings.over.headroom - 0.05);
@@ -782,14 +793,26 @@ describe('the scenery train (#1163)', () => {
 		});
 
 		test('one too short to get up is open where the train goes', () => {
-			const after = build(across(12000, 25), settings.over.steepest);
+			const after = build(12000, 25, settings.over.steepest);
 
 			expect(after.length).toBeGreaterThan(0);
 			expect(lowest(after)).toBe(Infinity);
 		});
 
+		test('a path beside a road goes up with it', () => {
+			const {beside} = getMapmoor().getBridgeMarks();
+			const road = build(12000, 120, 0);
+			const path = road.map(s => ({...s, flags: beside, half: 1, ax: s.ax + 5, bx: s.bx + 5, az: s.az + 5, bz: s.bz + 5}));
+			const under = train.getUnderpass(origin, 1, 0.74, settings.over.steepest);
+			const after = clearDecks([...road, ...path], under, Rules.slope, 1, getMapmoor().getBridgeMarks());
+			const highest = (flags: boolean): number => Math.max(...after.filter(s => !!(s.flags & beside) === flags).map(s => s.ay));
+
+			expect(highest(true)).toBeGreaterThan(Math.max(...path.map(s => s.ay)) + 0.5);
+			expect(Math.abs(highest(true) - highest(false))).toBeLessThan(1);
+		});
+
 		test('a bridge under the viaduct stays as it was', () => {
-			expect(build(across(3200, 120), settings.over.steepest)).toEqual(build(across(3200, 120), 0));
+			expect(build(3200, 120, settings.over.steepest)).toEqual(build(3200, 120, 0));
 		});
 
 		test('no plant in the walls behind the mouth under 民權西路, the green over the station stays', () => {

@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {
-	getStartPlace, goToDive, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
 } from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
@@ -17,6 +17,9 @@ import DuelPanel from "./DuelPanel";
 import TitleSign from './TitleSign';
 import ModeList, {ModeListKeys} from './ModeList';
 import useArt from './useArt';
+import {GuessStart, ModeChoice} from './GuessPages';
+import {listenGuessEntry} from "../../../../../lib/game/guess";
+import {GuessEntry, guessEntry} from "../../../../../lib/game/guessEntry";
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
@@ -264,10 +267,19 @@ const MenuScreen: React.FC = () => {
 		setOpen(Menu.open);
 	}), []);
 
+	/** 「猜地點」 (#1100): which way was chosen, null before */
+	const [way, setWay] = useState<GuessEntry>(null);
+	const [hasGuess, setHasGuess] = useState(false);
+
+	useEffect(() => listenGuessEntry(setHasGuess), []);
+
+	// only over a fresh home page: a game going on is not asked
+	const entry: GuessEntry = Menu.started ? 'zombie' : way ?? guessEntry(location.search, hasGuess);
+
 	const modes = useRef<ModeListKeys>(null);
 	/** Something lies over the home page: its list takes no keys */
 	const isCovered = useRef(false);
-	isCovered.current = warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
+	isCovered.current = entry !== 'zombie' || warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -343,7 +355,7 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island and the beach do not go away without a fresh load
+		// the scenery does not go away without a fresh load
 		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
@@ -424,9 +436,7 @@ const MenuScreen: React.FC = () => {
 			}
 		}
 	}, {
-		id: 'relax', label: '風景', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
-	}, {
-		id: 'dive', label: '浮潛', sub: '綠島', stat: 'home-dive', onPick: goToDive
+		id: 'relax', label: '放鬆', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
 	}, {
 		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
 			// a game is going on in this page: a room starts from a fresh load
@@ -483,6 +493,17 @@ const MenuScreen: React.FC = () => {
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
 			onChoose={choose}
 		/>}
+		{page === 'home' && entry === 'choose' && <ModeChoice
+			onZombie={(): void => setWay('zombie')} onGuess={(): void => setWay('guess')}
+		/>}
+		{page === 'home' && entry === 'guess' && <GuessStart
+			onStart={(): void => {
+				sideways.start();
+				Menu.close({who: roll(), place: StartPlaces.guess, mode: 'guess'});
+				close();
+			}}
+			onBack={(): void => setWay(hasGuess ? 'choose' : 'zombie')}
+		/>}
 		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
 				<p>這個模式還在做，會有 bug，先玩玩看。</p>
@@ -529,7 +550,7 @@ const MenuScreen: React.FC = () => {
 			sideways.start();
 			play('infect');
 		}}/>}
-		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
+		{settings && <SettingsModalPanel isHome onClose={(): void => setSettings(false)}/>}
 	</div>;
 };
 

@@ -1,7 +1,7 @@
 import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
 import Cutting, {Alignment, isInCorridor} from "~/lib/scenery/trainGround";
 import type {GroundCut} from "~/app/three/ringGrid";
-import type {Underpass} from "~/lib/tile-processing/tile3d/bridges";
+import type {Underpass} from "~/app/world/train/clearDecks";
 import {buildProfile, getStation, getTrainInput, isInside, isUnderStreet, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
 
 // Where the train of the line is and where one may stand (#1163). No picture here: three/train/line.ts draws what this

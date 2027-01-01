@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import {BridgeSegment, buildDecks, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
-import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
-import getHungDecks from "~/lib/tile-processing/tile3d/suspension";
+import type {BridgeSegment} from "../../../mapmoor/bridges";
+import getMapmoor from "~/lib/mapmoor";
+import {finish} from "~/lib/steps";
 import parseGLB from "~/app/objects/models/parseGLB";
 import hangDeck, {Column, HungModels, HungShape} from "./suspension";
 
@@ -20,52 +20,33 @@ const readModel = (name: string): any => {
 const models: HungModels = {tower: readModel('suspension_tower.glb'), rod: readModel('steel_cable.glb')};
 const flat = (): number => 2;
 
-/** One footbridge from x 100, tagged as the map has it */
-function make(structure: string, length: number = 200, ground: (x: number, z: number) => number = flat, isWhole: boolean = true): BridgeSegment[] {
-	const nodes = [{x: 100, y: 500}, {x: isWhole ? 100 + length : 1200, y: 500}];
+/** One suspension bridge from x 100 */
+function make(length: number = 200, ground: (x: number, z: number) => number = flat): BridgeSegment[] {
+	const nodes: any[] = [{x: 100, y: 500}, {x: 100 + length, y: 500}];
 	const osmReference = {type: 1, id: 1};
-	const {pieces} = getFootbridges(
-		[{nodes, osmReference, descriptor: {bridgeLayer: 1, ...(structure ? {bridgeStructure: structure} : {})}}],
-		[{nodes, osmReference, descriptor: {type: 'path', pathType: 'footway', width: 3}}], [], 1000, 1, Rules
-	);
+	const {getFootbridges, buildBridgeDecksInSteps} = getMapmoor();
+	const {pieces} = getFootbridges({
+		map: {
+			bridges: [{type: 'polyline', nodes, osmReference, descriptor: {type: 'bridge', bridgeLayer: 1, bridgeStructure: 'suspension'}}],
+			polylines: [{type: 'polyline', nodes, osmReference, descriptor: {type: 'path', pathType: 'footway', width: 3}}], areas: []
+		},
+		size: 1000, scale: 1, rules: Rules
+	});
 
-	return buildDecks([{x: 0, z: 0, pieces}], ground, Rules, 1, () => false, Rules);
+	return finish(buildBridgeDecksInSteps({tiles: [{x: 0, z: 0, pieces}], getGround: ground, rules: Rules, scale: 1, foot: Rules}));
 }
 
 const hang = (segments: BridgeSegment[], ground: (x: number, z: number) => number = flat, scale: number = 1): {shape: HungShape; columns: Column[]} => {
 	const shape: HungShape = {positions: [], uvs: [], colors: []};
-	const [deck] = getHungDecks(segments, 0.3);
+	const [deck] = getMapmoor().getHungDecks(segments, 0.3);
 
 	return {shape, columns: hangDeck(deck, models, shape, scale, ground)};
 };
 const getHeights = (shape: HungShape, from: number, to: number): number[] =>
 	shape.positions.filter((_, i) => i % 3 === 1 && shape.positions[i - 1] >= from && shape.positions[i - 1] <= to);
 
-test('only what the map calls a suspension bridge hangs; older tiles say nothing and nothing changes', () => {
-	expect(getHungDecks(make('suspension'), 0.3)).toHaveLength(1);
-
-	for (const other of [undefined, 'arch', 'simple-suspension', 'cable-stayed']) {
-		expect(getHungDecks(make(other), 0.3)).toEqual([]);
-	}
-
-	expect(make(undefined)).toEqual(make('suspension').map(segment => ({...segment, flags: segment.flags & ~PieceFlags.Hung})));
-});
-
-test('a bridge that goes on in a tile that is not here waits for it', () => {
-	expect(getHungDecks(make('suspension', 0, flat, false), 0.3)).toEqual([]);
-});
-
-test('the deck is put together again from bank to bank', () => {
-	const [{points, half}] = getHungDecks(make('suspension'), 0.3);
-	const xs = points.map(([x]) => x);
-
-	expect([Math.min(...xs), Math.max(...xs)]).toEqual([100, 300]);
-	expect([...xs].sort((a, b) => a - b)).toEqual(xs[0] < xs[1] ? xs : [...xs].reverse());
-	expect(half).toBeCloseTo(1.5);
-});
-
 test('towers stand beside the deck on both banks, and the cables hang between them without touching it', () => {
-	const {shape, columns} = hang(make('suspension'));
+	const {shape, columns} = hang(make());
 
 	expect(shape.uvs.length / 2).toBe(shape.positions.length / 3);
 	expect(shape.colors.length).toBe(shape.positions.length);
@@ -90,7 +71,7 @@ test('towers stand beside the deck on both banks, and the cables hang between th
 
 test('a short bridge still has room to walk through its towers, on slopes too', () => {
 	for (const ground of [flat, (x: number): number => x / 10]) {
-		const {shape, columns} = hang(make('suspension', 30, ground), ground);
+		const {shape, columns} = hang(make(30, ground), ground);
 		const [{x, top, bottom}] = columns;
 		// the underside of the lower arch: the lowest corner between the columns that is above the deck
 		const inner = shape.positions.map((_, i) => i).filter(i => i % 3 === 0 && Math.abs(shape.positions[i] - x) < 0.5 && Math.abs(shape.positions[i + 2] - 500) < 0.5)
@@ -102,7 +83,7 @@ test('a short bridge still has room to walk through its towers, on slopes too', 
 });
 
 test('it waits for the ground of its banks', () => {
-	const segments = make('suspension');
+	const segments = make();
 
 	expect(hang(segments, x => x < 95 ? null : 2).columns).toBeNull();
 });

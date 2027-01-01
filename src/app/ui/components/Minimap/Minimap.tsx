@@ -86,7 +86,7 @@ function toTile(lat: number, lon: number): {x: number; y: number; metres: number
 const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	// #380: the map is away until asked for (N); at home nobody needs it
+	// #380: the map is away until asked for (.); at home nobody needs it
 	const [asked, setShown] = useState<boolean>(false);
 	// #807: while playing the first of the dead it is always there, with everybody near on it
 	const [isHunt, setHunt] = useState<boolean>(false);
@@ -97,7 +97,7 @@ const Minimap: React.FC = () => {
 	useEffect(() => {
 		const toggle = (e: KeyboardEvent): void => {
 			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
-			if (e.code === 'KeyN' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
+			if (e.code === 'Period' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
 				setShown(value => !value);
 				pressed('minimap');
 			}

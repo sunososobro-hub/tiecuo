@@ -77,6 +77,8 @@ export default interface Tile3DBuffers {
 	roads: Float32Array;
 	/** See `packLanes` in hooks.ts */
 	lanes?: Float32Array | null;
+	/** See `packParking` in hooks.ts */
+	parking?: Float32Array | null;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */

@@ -136,7 +136,9 @@ const Ranges = {
 	traffic: {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
-		scooterShare: [0.55, 0, 1]
+		scooterShare: [0.55, 0, 1],
+		// of the bays of parking lots (#1324), how many have a car in them
+		parkedShare: [0.45, 0, 1]
 	},
 	// the tongue of the one who plays the dead (#788): how far it reaches, metres; seconds until it can be shot again; half of
 	// what counts as in front, radians

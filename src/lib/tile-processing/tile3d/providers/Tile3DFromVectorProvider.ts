@@ -63,6 +63,7 @@ import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
@@ -373,6 +374,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		collection.roads = hooks.packRoads?.(carriageways);
 		// The rules of its lanes are those of Taiwan, as the paint is
 		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
+
+		if (isTaiwan && hooks.packParking) {
+			const parking = await this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['parking']);
+
+			Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(parking, x, y, zoom);
+			collection.parking = hooks.packParking(getParkingLots(parking, vectorTile.areas, collection.instances), carriageways, scale);
+		}
+
 		collection.earthworks = earthworks?.getBuffers();
 		collection.bridges = bridges;
 

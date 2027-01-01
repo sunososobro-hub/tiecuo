@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import {bakePoses, Joints, packPart, Poses, readFish} from "./gardenLife";
 import readCharacter from "~/app/world/people/readCharacter";
-import {SnorkelConfig} from "~/lib/scenery/snorkel";
+import {isOldSeaLife, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/world/ModelLibrary", () => ({}));
 
@@ -120,5 +120,11 @@ describe('the fish and turtles of the library in the garden (#1314)', () => {
 
 		expect(page).toContain('if (!drawLife(r)) { r.setPipeline(pFish);');
 		expect(page).toContain('startLife();\nawait say(');
+	});
+
+	it('can be left out by the address, to compare it with what was there before', () => {
+		expect(isOldSeaLife('?mode=relax&nostats=1&sealife=old')).toBe(true);
+		expect(isOldSeaLife('?mode=relax&nostats=1')).toBe(false);
+		expect(isOldSeaLife('?sealife=new')).toBe(false);
 	});
 });

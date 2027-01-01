@@ -54,9 +54,9 @@ test('held out until the end: the survivor has won, and what was won stays won',
 
 test('messages from outside are looked at before they are believed', () => {
 	expect(readMessage(['at', 1, 2, 3, 4, 5, 0])).not.toBeNull();
-	expect(readMessage(['go', Date.now()])).not.toBeNull();
+	expect(readMessage(['go', Date.now(), [['rain', 60], ['clear', 0]]])).not.toBeNull();
 
-	for (const junk of [null, 'bite', {}, [], ['at', 1, 2], ['at', 1, 2, 3, 4, 5, '0'], ['won', 'me'], ['shot', 1], ['go', Infinity], ['role', 'zombie'], ['bite', 1], ['what']]) {
+	for (const junk of [null, 'bite', {}, [], ['at', 1, 2], ['at', 1, 2, 3, 4, 5, '0'], ['won', 'me'], ['shot', 1], ['go', Infinity, [['clear', 0]]], ['go', 1], ['go', 1, []], ['go', 1, [['hail', 0]]], ['go', 1, [['rain', '5']]], ['role', 'zombie'], ['bite', 1], ['what']]) {
 		expect(readMessage(junk)).toBeNull();
 	}
 });

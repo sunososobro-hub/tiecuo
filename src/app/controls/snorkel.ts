@@ -5,6 +5,7 @@ import type {Swimmer} from "~/app/controls/FreeControlsNavigator";
 import type {ActionDock} from "~/app/world/story/ActionDock";
 import SeaFloor, {SeaTiles} from "~/app/controls/seaFloor";
 import {isSeaOpen, SeaMap} from "~/lib/scenery/sea";
+import {liftSwimmer} from "~/lib/scenery/seaLift";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // Snorkelling, in the scenery, in any sea of the map (#1032, #1208). The body is partmoor's `swim` and what is heard under water its
@@ -83,6 +84,8 @@ export class Snorkel implements Swimmer {
 		this.last = {x, z};
 
 		if (depth === null) {
+			liftSwimmer(x, z, null, 0);
+
 			if (this.state) {
 				this.state = null;
 				this.body.reset();
@@ -97,7 +100,8 @@ export class Snorkel implements Swimmer {
 			up: this.isRiseHeld || keys.has('KeyE')
 		}, seconds);
 
-		return this.state.eye;
+		// `state` knows only the still sea: a wave takes nobody under or ashore (#1293)
+		return this.state.eye + liftSwimmer(x, z, this.state.eye, depth);
 	}
 
 	/** Back from the garden (#1118): at the surface, whatever key was let go of meanwhile */

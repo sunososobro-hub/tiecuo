@@ -3,6 +3,7 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
+import {isIslandGround} from "~/app/three/islandGround";
 import {cutRing, fillFineRing, fillRing, fillWalls, FineRings, GroundCut, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
@@ -29,7 +30,7 @@ export default class GroundHeights {
 	/** The cuttings of the scenery train (#1163), when there is one */
 	private cut: GroundCut = null;
 	/** What else is built on the ground: the town of the island (#1194) */
-	private readonly clearings: ((x: number, z: number) => boolean)[] = [];
+	private readonly clearings: ((x: number, z: number, room: number) => boolean)[] = [];
 	private readonly keys: string[] = [];
 	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
@@ -83,14 +84,14 @@ export default class GroundHeights {
 	}
 
 	/** Where something is built, nothing grows. It changes neither the land nor its heights */
-	public addClearing(isCleared: (x: number, z: number) => boolean): void {
+	public addClearing(isCleared: (x: number, z: number, room: number) => boolean): void {
 		this.clearings.push(isCleared);
 		this.cutVersion++;
 	}
 
-	/** Is this the ground of the track, or otherwise built on, where nothing grows. Mercator meters */
-	public isCleared(x: number, z: number): boolean {
-		return !!this.cut?.isCleared(x, z) || this.clearings.some(isCleared => isCleared(x, z));
+	/** Is this the ground of the track, or otherwise built on, where nothing grows. Mercator meters. `room`: what a tree needs beside a path */
+	public isCleared(x: number, z: number, room: number = 0): boolean {
+		return !!this.cut?.isCleared(x, z) || this.clearings.some(isCleared => isCleared(x, z, room));
 	}
 
 	/** For single places; the tiles behind it may have changed with every frame */
@@ -151,7 +152,10 @@ export default class GroundHeights {
 		if (ring < FineRings) {
 			const {earthworks} = this.terrainSystem.terrainHeightProvider;
 
-			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
+			const half = this.cellSizes[ring] * RingCells / 2;
+			const isDetailed = isIslandGround(x * this.cellSizes[ring] + half, z * this.cellSizes[ring] + half);
+
+			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ), isDetailed);
 
 			if (this.cut && this.isEnabled) {
 				cutRing(data, offset, x, z, this.cellSizes[ring], ring + 1 < FineRings, this.cut);

@@ -1,6 +1,7 @@
 // These same modules are imported by their consumers and tests. Webpack evaluates each only once,
 // before the online selection. The bundle is always available without an external CDN.
 import '../../partmoor/share.js';
+import '../../partmoor/startlog.js';
 import '../../partmoor/report.js';
 import '../../partmoor/loading.js';
 import '../../partmoor/titlesign.js';
@@ -33,8 +34,11 @@ import '../../partmoor/engine/engine.js';
 import '../../partmoor/look/bodylight.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
+import '../../partmoor/sea/seawaves.js';
 import '../../partmoor/pause.js';
 import '../../partmoor/menu.js';
 import '../../partmoor/modelist/modelist.js';
 import '../../partmoor/homepage/homepage.js';
 import '../../partmoor/cables/cables.js';
+import '../../partmoor/sky/rain.js';
+import '../../partmoor/sky/weatherstate.js';

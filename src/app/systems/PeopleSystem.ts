@@ -233,8 +233,8 @@ export interface DebugTools {
 	setTime(day: number, night: boolean): void;
 	/** The time of the same day, minutes of the clock (#534); nothing else starts anew */
 	setClock(minutes: number): void;
-	/** Into a car on the nearest road */
-	drive(): void;
+	/** Into a car or onto a motorcycle on the nearest road */
+	drive(type?: 'car' | 'moto'): void;
 	give(kind: ArmKind): void;
 	fill(): void;
 	rest(): void;
@@ -1326,7 +1326,7 @@ export default class PeopleSystem extends System {
 				this.askedClock = at;
 				this.story.time = Math.floor(this.story.time / DAY) * DAY + secondsAt(at);
 			},
-			drive: (): void => this.systemManager.getSystem(RideSystem).driveNow(),
+			drive: (type = 'car'): void => this.systemManager.getSystem(RideSystem).driveNow(type),
 			give: (kind): void => {
 				giveArm(this.arms, this.rounds, kind);
 				this.choice = kind;
@@ -1396,7 +1396,7 @@ export default class PeopleSystem extends System {
 
 	/** What the address of ?debug asks to have in the hands and in the street, as soon as one stands there */
 	private startDebug(): void {
-		const {arm, dead} = this.debugStart;
+		const {arm, dead, ride} = this.debugStart;
 		const tools = this.debugTools;
 		this.debugStart = null;
 
@@ -1406,6 +1406,10 @@ export default class PeopleSystem extends System {
 
 		if (dead > 0) {
 			tools.bringDead(dead);
+		}
+
+		if (ride) {
+			tools.drive(ride);
 		}
 	}
 

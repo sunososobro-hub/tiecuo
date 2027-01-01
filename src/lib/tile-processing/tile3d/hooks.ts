@@ -1,3 +1,5 @@
+import type {LaneGraph} from "../../../../mapmoor/roads";
+
 /** A carriageway of a tile, in the coordinates of the tile */
 export interface TileRoad {
 	/** As the map has it: `primary`, `residential`… */
@@ -9,6 +11,17 @@ export interface TileRoad {
 	oneway: boolean;
 	/** It has a deck of its own, see `app/three/bridges.ts` */
 	isBridge?: boolean;
+	/** What it is made of on the map: `asphalt`, `concrete`, `gravel`… */
+	material?: string;
+}
+
+/** A parking lot of a tile, in the coordinates of the tile */
+export interface TileLot {
+	outline: [number, number][];
+	/** Outlines of what is built on it or reaches over it, and of its holes */
+	buildings: [number, number][][];
+	/** What stands about there: trees, poles */
+	things: [number, number][];
 }
 
 /** Where the game has a house of its own made of parts. Meters in the tile, x north and z east, and the way its front looks */
@@ -28,6 +41,10 @@ export interface OwnLot {
 export interface TileHooks {
 	/** All carriageways of a tile, packed as the game wants them: comes back as `roads` of the tile */
 	packRoads?: (roads: TileRoad[]) => Float32Array;
+	/** The same for the lanes on them: `graph` works out mapmoor's lane graph, `scale` is how many map units a meter is. Comes back as `lanes` */
+	packLanes?: (graph: () => LaneGraph, roads: TileRoad[], scale: number) => Float32Array;
+	/** The parking lots, `scale` as above: comes back as `parking` */
+	packParking?: (lots: TileLot[], roads: TileRoad[], scale: number) => Float32Array | null;
 	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back in `flagBuffer` */
 	flagBuilding?: (kind: string | undefined) => boolean;
 	/**

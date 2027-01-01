@@ -4,6 +4,8 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -14,7 +16,7 @@ export interface TileRequestParams {
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
 	/** The ground of its town, for the tiles that have it (#1194) */
-	townLand?: ArrayBuffer;
+	townLand?: (ArrayBuffer | null)[];
 	/** The scenery train is asked for: its stations take the place of the map's buildings there (#1163) */
 	hasTrain?: boolean;
 	/** The player's house in the survival story, which the map does not have (#1148) */
@@ -26,6 +28,11 @@ export interface TileRequestParams {
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
+	streetTrees: StreetTreeRules;
+	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
+	filledWoods: boolean;
+	/** Null for plain blocks (#1330) */
+	fittings: FittingRules | null;
 }
 
 /** @param isFine only what the island of the scenery mode knows, NaN elsewhere */

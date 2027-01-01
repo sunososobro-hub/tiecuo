@@ -38,13 +38,20 @@ struct LO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   o.lt = shadow1(w);
   return o;
 }
-// fsFish of W_ANIM with the picture for its colours
+// fsFish of W_ANIM with the picture for its colours. The water has taken the red and yellow out of the light down there, and one sees
+// mostly the side away from the sun: a fish near the eye was a dark blue shape. Within CLEAR meters it gets light with its
+// colours in it again, as much as falls on it there and no less than a diver's lamp gives; beyond, it is lit as his are
+const CLEAR = vec2f(2.5, 10.);
+fn nearLight(light: vec3f, d: f32) -> vec3f {
+  let k = 1. - ss(CLEAR.x, CLEAR.y, d);
+  return mix(light, vec3f(.8, 1., .9) * max(dot(light, vec3f(.3, .5, .2)) * 1.5, .45), k * .75);
+}
 @fragment fn fsFish(i: LO, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let n = normalize(i.n) * select(-1., 1., front); let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   let z = zone(i.wp); let vv = vol(i.wp);
   let alb = textureSample(tL, sR, i.uv).rgb * i.c;
   let E = sunE(i.wp.y, z) * i.lt;
-  var c = alb * (E * (.25 + .75 * sat(dot(n, L))) + amb(i.wp, n, vv.g, z) * 1.3);
+  var c = alb * nearLight(E * (.25 + .75 * sat(dot(n, L))) + amb(i.wp, n, vv.g, z) * 1.3, distance(i.wp, g.cam.xyz));
   c += E * pow(sat(dot(n, normalize(V + L))), 24.) * 1.6 + vec3f(.3, .6, .7) * pow(1. - sat(dot(n, V)), 3.) * .25 * vv.g;
   return fin(fog(c, i.wp, z));
 }

@@ -8,14 +8,17 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
+import {device, Limits} from "~/app/device";
+import openLibraryPicture from "~/app/world/libraryPicture";
 import {
 	getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantGroup, PlantSource
 } from "~/app/objects/models/plantPlacing";
 
 const Suffixes = ['', '_mid', '_far'];
 
-/** Phones show less of every level of detail and half the picture */
+/** Phones show less of every level of detail and half the picture of the pots */
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
+const PhonePotPicture = 512;
 
 interface Kind {
 	group: PlantGroup;
@@ -45,31 +48,6 @@ export default class Plants {
 
 	public static async load(): Promise<Plants> {
 		const result = new Plants();
-		const pictures: Map<string, Promise<ImageBitmap>> = new Map();
-
-		const getPicture = (path: string): Promise<ImageBitmap> => {
-			if (!pictures.has(path)) {
-				pictures.set(path, ModelLibrary.loadRemote(path).then(async bytes => {
-					const blob = new Blob([bytes], {type: 'image/webp'});
-					const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
-					// a closed picture has no size any more
-					const size = {width: image.width / 2, height: image.height / 2};
-
-					if (!isPhone()) {
-						return image;
-					}
-
-					image.close();
-
-					return createImageBitmap(blob, {
-						premultiplyAlpha: 'none', resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high'
-					});
-				}));
-			}
-
-			return pictures.get(path);
-		};
-
 		await Promise.all(getPlantKinds().map(async name => {
 			const group = getPlantGroup(name);
 			const kind: Kind = {group, width: 1, height: 1, levels: []};
@@ -93,11 +71,15 @@ export default class Plants {
 					position, normal, uv, indices, color: color.map(linearToSRGB), boundingBox: box
 				});
 
-				object.picture = await getPicture(
-					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1)
+				// the woods draw with the same leaves (three/plantAssets.ts): asked for in the same size they are one picture
+				object.picture = await openLibraryPicture(
+					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1),
+					group === 'pot' && isPhone() ? PhonePotPicture : Limits[device].leafPicture
 				);
-				object.foliage = level === 2 ? 2 : 1;
-				object.castsShadow = group === 'tree';
+				// The far ones are pictures crossing each other, but for a tree with a far model of its own
+				object.foliage = parts[0].name === 'ForestFar' ? 2 : 1;
+				// As high as a person: without a shadow it would float
+				object.castsShadow = group === 'tree' || plants.taros.includes(name);
 
 				return object;
 			}));
@@ -143,7 +125,7 @@ export default class Plants {
 		const distanceTo = (values: Float32Array, i: number): number => Math.hypot(
 			values[i] + origin.x - eye.x, values[i + 1] - eye.y, values[i + 2] + origin.y - eye.z
 		);
-		const main = source === 'tree' ? 'tree' : (source === 'flowerPot' ? 'pot' : 'bush');
+		const main = getGroup(source);
 
 		for (const [tile, buffer] of tiles) {
 			const from = Math.max(0, tile.distanceToCamera - tileRadius);
@@ -258,7 +240,9 @@ export default class Plants {
 	}
 }
 
-/** Weeds and shrubs are both of shrubbery */
+const getGroup = (source: PlantSource): PlantGroup => source === 'tree' ? 'tree' : (source === 'flowerPot' ? 'pot' : 'bush');
+
+/** Weeds and shrubs are both of shrubbery, the taro has a place of its own in the tiles */
 function isOfSource(source: PlantSource, name: string, group: PlantGroup): boolean {
-	return source === 'tree' ? group === 'tree' : (source === 'flowerPot' ? group === 'pot' : group === 'bush');
+	return group === getGroup(source) && plants.taros.includes(name) === (source === 'giantTaro');
 }

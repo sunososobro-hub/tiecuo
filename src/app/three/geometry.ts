@@ -35,16 +35,19 @@ export function createPackedGeometry(arrays: VertexArrays, layout: Record<string
 }
 
 const Layouts: Record<InstanceStructure, [name: string, size: number, offset: number][]> = {
-	[InstanceStructure.Generic]: [['place', 4, 0], ['turn', 1, 4]],
+	// Stretched too, by one: `setInstances` puts that in. So both have the same shaders (#1330)
+	[InstanceStructure.Generic]: [['place', 4, 0], ['turn', 1, 4], ['stretch', 3, 5]],
 	[InstanceStructure.Tree]: [['place', 4, 0], ['turn', 1, 4], ['seed', 1, 5]],
-	[InstanceStructure.Advanced]: [['place', 3, 0], ['stretch', 3, 3], ['turns', 3, 6]]
+	[InstanceStructure.Advanced]: [['place', 3, 0], ['stretch', 3, 3], ['turns', 3, 6]],
+	[InstanceStructure.Stretched]: [['place', 4, 0], ['turn', 1, 4], ['stretch', 3, 5]]
 };
 
 export function createInstanceGeometry(model: ModelSourceBuffers, structure: InstanceStructure, count: number): any {
 	const geometry = new THREE.InstancedBufferGeometry();
-	const stride = InstanceStructureSchemas[structure].componentsPerInstance;
+	const given = InstanceStructureSchemas[structure].componentsPerInstance;
+	const stride = Math.max(...Layouts[structure].map(([, size, offset]) => offset + size));
 	const room = Math.ceil(Math.max(1, count) * SpareInstances);
-	const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(room * stride), stride, 1);
+	const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(room * stride).fill(1), stride, 1);
 
 	buffer.setUsage(THREE.DynamicDrawUsage);
 	geometry.setIndex(new THREE.BufferAttribute(model.indices, 1));
@@ -52,7 +55,7 @@ export function createInstanceGeometry(model: ModelSourceBuffers, structure: Ins
 	geometry.setAttribute('normal', new THREE.BufferAttribute(model.normal, 3));
 	geometry.setAttribute('uv', new THREE.BufferAttribute(model.uv, 2));
 
-	if (structure === InstanceStructure.Generic) {
+	if (structure === InstanceStructure.Generic || structure === InstanceStructure.Stretched) {
 		geometry.setAttribute(
 			'color',
 			new THREE.BufferAttribute(model.color ?? new Float32Array(model.position.length).fill(1), 3)
@@ -68,24 +71,36 @@ export function createInstanceGeometry(model: ModelSourceBuffers, structure: Ins
 		geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, offset));
 	}
 
-	geometry.userData = {buffer, stride};
+	geometry.userData = {buffer, stride, given};
 
 	return geometry;
 }
 
 /** False when there is no room for them */
 export function setInstances(geometry: any, instances: Float32Array): boolean {
-	const {buffer, stride} = geometry.userData;
+	const {buffer, stride, given} = geometry.userData;
+	const {array} = buffer;
+	const count = instances.length / given;
 
-	if (instances.length > buffer.array.length) {
+	if (count * stride > array.length) {
 		return false;
 	}
 
-	buffer.array.set(instances);
+	if (given === stride) {
+		array.set(instances);
+	} else {
+		// The rest of each is one already
+		for (let i = 0, from = 0, to = 0; i < count; i++, to += stride - given) {
+			for (let k = 0; k < given; k++) {
+				array[to++] = instances[from++];
+			}
+		}
+	}
+
 	buffer.clearUpdateRanges();
-	buffer.addUpdateRange(0, instances.length);
+	buffer.addUpdateRange(0, count * stride);
 	buffer.needsUpdate = true;
-	geometry.instanceCount = instances.length / stride;
+	geometry.instanceCount = count;
 
 	return true;
 }

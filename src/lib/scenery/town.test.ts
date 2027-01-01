@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import parseGLB from "~/app/objects/models/parseGLB";
 import {toMap} from "./island";
-import {Area, AreaNames, getDistance, getFloor, getWalls, isBuilt, LandFile, readLand, readWood, setPaving} from "./town";
+import {Area, AreaNames, getDistance, getFloor, getMistAt, getWalls, isBuilt, LandFiles, readLands, readWood, setPaving} from "./town";
 
 const Folder = path.join(__dirname, '../../resources/reserved/town');
 /** Pixels of a picture for a meter */
@@ -15,7 +15,7 @@ const read = (name: string): ArrayBuffer => new Uint8Array(fs.readFileSync(path.
 Areas.filter(area => area.paved).forEach(area => setPaving(area, read(area.paved.file)));
 
 test('every file and every thing of an area is there, and no other file is in the folder', () => {
-	const named = [LandFile, ...Areas.flatMap(({files, paved, wood}) => [...Object.values(files), ...paved ? [paved.file] : [], ...wood ? [wood.file] : []])].sort();
+	const named = [...LandFiles, ...Areas.flatMap(({files, paved, wood}) => [...Object.values(files), ...paved ? [paved.file] : [], ...wood ? [wood.file] : []])].sort();
 
 	expect(fs.readdirSync(Folder).filter(name => !/\.(json|md)$/.test(name)).sort()).toEqual(named);
 
@@ -29,7 +29,9 @@ test('every file and every thing of an area is there, and no other file is in th
 			const places = readWood(area, read(area.wood.file));
 
 			Object.keys(places).forEach(slot => expect(slots[slot]).toBeTruthy());
-			expect(Object.values(places).flat().every(([x, y, z, , tall, wide]) => x > -150 && x < 150 && z > -150 && z < 200 && y > -2 && y < 60 && tall > 0.2 && wide > 0.2)).toBe(true);
+			expect(Object.values(places).flat().filter(([x, y, z, , tall, wide]) => (
+				getDistance(area, x, z) > 130 || y < -2 || y > (area.top ?? 60) + 20 || tall < 0.2 || wide < 0.2
+			))).toEqual([]);
 		}
 
 		for (const slot of [...area.big ?? [], ...Object.keys(area.leaveOut ?? {})]) {
@@ -67,12 +69,43 @@ test('nothing grows on what is built, and it does beyond', () => {
 	expect(isBuilt(river, 22.6, 75)).toBe(false);
 });
 
+const areaOf = (name: string): Area => Areas[AreaNames.indexOf(name)];
+
+test('the trail: a band of planks up the mountain, nothing beside it', () => {
+	const south = areaOf('south');
+	const [[x, z, y], [bx, bz]] = south.ways[0].line.slice(40);
+	const length = Math.hypot(bx - x, bz - z);
+	const beside = (meters: number): [number, number] => [x - (bz - z) / length * meters, z + (bx - x) / length * meters];
+
+	expect(getFloor(south, x, z)).toBeCloseTo(y, 1);
+	expect(getFloor(south, ...beside(1.2))).toBeCloseTo(y, 1);
+	expect(getFloor(south, ...beside(1.6))).toBeNull();
+	// grass up to its edge, trees only where they leave the view
+	expect(isBuilt(south, ...beside(2.2))).toBe(false);
+	expect(isBuilt(south, ...beside(2.2), 3.5)).toBe(true);
+	// a round deck has no corners
+	expect(getFloor(areaOf('top'), 60, -950)).toBeCloseTo(677.93, 1);
+	expect(getFloor(areaOf('top'), 70, -960)).toBeNull();
+});
+
+test('the clouds on the north side: between their heights, and nowhere else', () => {
+	const mist = areaOf('mist');
+
+	expect(getMistAt(mist, 100, -1130, 455)).toBe(1);
+	expect(getMistAt(mist, 100, -1130, 380)).toBe(0);
+	expect(getMistAt(mist, 100, -1130, 530)).toBe(0);
+	expect(getMistAt(mist, 100, -900, 455)).toBe(0);
+	expect(getMistAt(areaOf('top'), 100, -1130, 455)).toBe(0);
+});
+
 test('the land ends with its file', () => {
-	const getLand = readLand(new Uint8Array(fs.readFileSync(path.join(Folder, LandFile))).buffer);
+	const getLand = readLands(LandFiles.map(read));
 
 	// how it lies under the paving is looked at as it is drawn, in island.test.ts
 	expect(getLand(toMap(0, 100).x, toMap(0, 100).z)).toBeGreaterThan(1);
 	expect(getLand(toMap(200, 0).x, toMap(200, 0).z)).toBeNull();
+	// heights of the mountain do not fit into centimeters
+	expect(getLand(toMap(60, -950).x, toMap(60, -950).z)).toBeGreaterThan(676);
 });
 
 /** Width and height out of the head of a WebP file */

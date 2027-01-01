@@ -17,6 +17,8 @@ export default class GenericInstancedObject extends InstancedObject {
 	public onShown: () => void = null;
 	/** Small things do without a shadow */
 	public castsShadow: boolean = true;
+	/** Stands in for the shadows of others: nobody sees the thing itself */
+	public isShadowOnly: boolean = false;
 	/** Not drawn when its radius over its distance is less than this, whatever the picture quality */
 	public smallestSeen: number = 0;
 	/** Fewer triangles that throw the shadow, in the place of the model itself */

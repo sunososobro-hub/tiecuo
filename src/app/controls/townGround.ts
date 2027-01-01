@@ -1,9 +1,11 @@
 import type WalkCollision from "./WalkCollision";
-import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
+import {IslandRise, toIsland, toMap} from "~/lib/scenery/island";
 import {Area, getFloor, getWalls} from "~/lib/scenery/town";
 
 /** One floor lies nowhere over another there, and whoever got off a high edge has to come up again and not walk on under the paving. Meters */
 const Reach = 3.5;
+/** The planks along the cliffs stand this high, and whoever stepped off them finds no other way up there. Meters */
+const WayReach = 20;
 
 /** The floors and walls of an area of the town (#1194) for the walking person. Their heights are above the sea, whatever the ground does */
 export default function addTownGround(collision: WalkCollision, area: Area, tileSize: number): void {
@@ -15,10 +17,10 @@ export default function addTownGround(collision: WalkCollision, area: Area, tile
 		const at = toIsland(x, z);
 		const floor = getFloor(area, at.x, at.z);
 
-		return floor === null ? null : floor * IslandScale;
+		return floor === null ? null : floor * IslandRise;
 	};
 
-	getHeight.reach = Reach;
+	getHeight.reach = area.ways ? WayReach : Reach;
 	collision.floors.push(getHeight);
 	// they are looked for as those of a tile are, from its corner on
 	collision.solids.push({

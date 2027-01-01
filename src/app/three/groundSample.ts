@@ -27,16 +27,16 @@ const smooth = (from: number, to: number, value: number): number => {
 
 /**
  * x, z: the place in the pattern of the shaders, meters. usage: how built up, 0 to 1. slope: rise per meter.
- * room: meters to the nearest open place, see forestRoom.ts
+ * room: meters to the nearest open place, see forestRoom.ts. bare: the share of rock and snow
  */
-export function groundKindAt(x: number, z: number, usage: number, slope: number, room: number, alpine = 0): TerrainKind {
+export function groundKindAt(x: number, z: number, usage: number, slope: number, room: number, bare = 0): TerrainKind {
 	const ragged = (noise(x / 2.9 + 23, z / 2.9 + 23) - 0.5) * 0.3 + (noise(x / 0.8 + 70, z / 0.8 + 70) - 0.5) * 0.14;
 	const reach = usage > 0 ? usage + ragged * (1 - smooth(0.85, 1, usage)) : 0;
 	const steepness = slope + (noise(x / 13 + 27, z / 13 + 27) - 0.5) * 0.35 + (noise(x / 3.1 + 51, z / 3.1 + 51) - 0.5) * 0.15;
 	const steep = smooth(0.45, 1.1, steepness) * (1 - smooth(0.75, 0.95, usage));
 
 	// No wood on a wall
-	if (smooth(-0.2, 2.5, room) * (1 - alpine) > 0.5 && steep <= 0.5) {
+	if (smooth(-0.2, 2.5, room) * (1 - bare) > 0.5 && steep <= 0.5) {
 		return 'forest';
 	}
 

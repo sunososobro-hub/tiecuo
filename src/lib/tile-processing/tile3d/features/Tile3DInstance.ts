@@ -40,7 +40,7 @@ export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'tr
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'giantTaroFar' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'flowerPot' | 'trafficLight' | RoadsideType
 	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | 'tetrapod' | 'seaRock' | 'seaRockFar' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
@@ -55,7 +55,9 @@ export type HouseInstanceType = `house${number}` | `house${number}Mid` | `house$
 export enum InstanceStructure {
 	Generic,
 	Tree,
-	Advanced
+	Advanced,
+	/** As the generic one, and wider, higher and deeper than the model: the windows of plain blocks (#1330) */
+	Stretched
 }
 
 export interface InstanceStructureSchema {
@@ -87,6 +89,19 @@ export const InstanceStructureSchemas: Record<InstanceStructure, InstanceStructu
 			const [x, y, z, scale, rotation] = components;
 			return boundingBox
 				.scaleScalar(scale)
+				.rotate2D(rotation)
+				.move(x, y, z);
+		}
+	},
+	[InstanceStructure.Stretched]: {
+		componentsPerInstance: 8,
+		getComponents({x, y, z, scale, rotation, scaleX = 1, scaleY = 1, scaleZ = 1}: Tile3DInstance): number[] {
+			return [x, y, z, scale, rotation, scaleX, scaleY, scaleZ];
+		},
+		transformBoundingBox(boundingBox: AABB3D, components: number[]): AABB3D {
+			const [x, y, z, scale, rotation, scaleX, scaleY, scaleZ] = components;
+			return boundingBox
+				.scale(scale * scaleX, scale * scaleY, scale * scaleZ)
 				.rotate2D(rotation)
 				.move(x, y, z);
 		}
@@ -288,7 +303,13 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	// The armour of breakwaters (armourOnTile.ts). A tetrapod has 192 triangles and no farther model
 	tetrapod: getLevel('tetrapod', 0, 600),
 	...inTwoLevels('seaRock', 'seaRockFar', 80, 600),
-	...inTwoLevels('giantTaro', 'giantTaroFar', 40, 200),
+	// Each plant goes by its own distance (Plants.ts): this is for the whole tile
+	giantTaro: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	flowerPot: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 500,

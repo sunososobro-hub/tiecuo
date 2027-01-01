@@ -54,4 +54,5 @@ def main(path, area=None, timestamp=None):
     print('live:' if area else 'stored:', key, os.path.getsize(path), 'bytes')
 
 
-main(*sys.argv[1:])
+if __name__ == '__main__':          # the way back in map.yml only takes `call` from here
+    main(*sys.argv[1:])

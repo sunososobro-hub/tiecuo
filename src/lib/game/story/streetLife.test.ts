@@ -237,12 +237,15 @@ describe('the roadblock', () => {
 describe('a car is taken', () => {
 	const scene = planTheft(street(), [], 0.3, () => true);
 
-	test('the car comes from far off or from behind, never out of thin air', () => {
+	test('the car comes from far off towards the player, and stops near enough to see who does what', () => {
 		const far = ({x, z}: {x: number; z: number}): number => Math.hypot(x - 200, z - 10);
-		expect(far(getTheft(scene, 0).car)).toBeGreaterThan(42);
-		// who looks north sees nothing of what is behind them
-		const north = planTheft(street(), [], 0.3, ({x}) => x > 200);
-		expect(getTheft(north, TheftTimes.stops).car.x).toBeGreaterThan(200);
+		const [first, stood] = [getTheft(scene, 0).car, getTheft(scene, TheftTimes.stops).car];
+		expect(far(first)).toBeGreaterThan(42);
+		expect(far(stood)).toBeLessThan(22);
+		// its front to the player
+		expect(Math.sin(stood.heading) * (200 - stood.x)).toBeGreaterThan(0);
+		// too far from the road there is nothing to be seen of it
+		expect(planTheft(findStreet([road([[0, 0], [400, 0]])], 200, 30, 1, 40, 150), [], 0.3, () => true)).toBeNull();
 	});
 
 	test('it stops, they pull the driver out, get in and drive off; the driver is left behind', () => {
@@ -257,6 +260,16 @@ describe('a car is taken', () => {
 		expect(Math.hypot(gone.x - stood.x, gone.z - stood.z)).toBeGreaterThan(25);
 		expect(getTheft(scene, 50).car).toBeNull();
 		expect(getTheft(scene, TheftTimes.over).isOver).toBe(true);
+	});
+
+	test('nobody is pushed into the cars that stand in line on the other side', () => {
+		for (let t = 0; t < TheftTimes.goes; t += 0.1) {
+			const {people} = getTheft(scene, t);
+			const {car} = getTheft(scene, TheftTimes.stops);
+			const line = {...placeOn(street(), 200 - (scene.isForward ? 1 : -1) * 12, scene.isForward ? -1.75 : 1.75), length: 40, width: 1.8};
+			expect(isOverlapping(getFootprint(scene.vehicle, car), line, 1)).toBe(false);
+			people.forEach(({id, x, z}) => expect([id, t, isOverlapping({x, z, heading: 0, length: 0.3, width: 0.3}, line, 1)]).toEqual([id, t, false]));
+		}
 	});
 
 	test('nobody jumps, and nobody stands in the car', () => {

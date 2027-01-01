@@ -26,15 +26,14 @@ export interface Actor extends Placed {
 
 /** Seconds from the start at which each thing happens */
 export const TheftTimes = {stops: 5, there: 8.5, out: 11, inside: 15, goes: 16, leaves: 27, over: 60};
-/** So far back the car comes from, metres */
-const Approach = 34;
-/** Farther than this from the player it may appear in plain sight, metres */
-const Unseen = 42;
+/** So far back the car comes from, metres: with the nearest of `Stops` never out of thin air before the player */
+const Approach = 32;
 /** And at least so far it has to get away, metres */
 const Away = 48;
-/** Metres before the player at which it stops, or past them; what is tried first comes first */
-const Stops = [16, -14, 20, -18, 24, 12, -22, 28];
-const Reach = 1.15;
+/** Metres before the player at which it stops: it comes towards them, so that nothing that waits behind it is in the way. The first of these where it can */
+const Stops = [12, 14, 16, 18, 10, 20];
+/** From the player to it, across the road as well, metres */
+const Near = 21;
 
 const bodyOf = (name: string): number => CarKinds.findIndex(({body}) => body === name);
 
@@ -49,12 +48,7 @@ export function planTheft(street: StreetPath, blocks: readonly Footprint[], draw
 			const stop = (isForward ? street.at : street.length - street.at) - before;
 			const theft: Theft = {street, isForward, stop, end: street.length, lane, vehicle};
 
-			if (stop < Approach + 1 || street.length - stop < Away || !isInView(placeCar(theft, stop))) {
-				continue;
-			}
-
-			// not out of thin air: from far off, or from behind the player
-			if (before + Approach < Unseen && isInView(placeCar(theft, stop - Approach))) {
+			if (stop < Approach + 1 || street.length - stop < Away || Math.hypot(before, street.away) > Near || !isInView(placeCar(theft, stop))) {
 				continue;
 			}
 
@@ -119,12 +113,12 @@ export function getTheft(theft: Theft, t: number): {car: Placed | null; people: 
 	type Leg = [number, number, number];
 	const door: [number, number] = [0.35, lane - beside];
 	const ways: Record<Actor['id'], {from: number; to: number; legs: Leg[]; looks: [number, number]}> = {
-		// from the other side of the road to the driver's door
-		thief: {from: 2.5, to: inside, legs: [[2.5, 7.5, -half - 1.1], [there, 1.0, door[1] - 0.1], [inside - 1.2, 1.0, door[1] - 0.1], [inside, 0.3, door[1] + 0.1]], looks: [0.2, lane]},
-		helper: {from: 3, to: inside + 0.4, legs: [[3, 8.5, half + 1.1], [there + 0.6, 0.4, lane + beside + 0.15], [inside + 0.4, 0.4, lane + beside]], looks: [0.2, lane]},
-		// stands there, is pushed back, runs after it for a bit, and goes to the side of the road
+		// across the road before the car to the driver's door: on the other side the ones who flee stand in line
+		thief: {from: 3, to: inside, legs: [[3, 9.5, half + 1.1], [6.3, 4.1, door[1]], [there, 1.0, door[1] - 0.1], [inside - 1.2, 1.0, door[1] - 0.1], [inside, 0.3, door[1] + 0.1]], looks: [0.2, lane]},
+		helper: {from: 3.4, to: inside + 0.4, legs: [[3.4, 7, half + 1.3], [there + 0.6, 0.4, lane + beside + 0.15], [inside + 0.4, 0.4, lane + beside]], looks: [0.2, lane]},
+		// stands there, is pushed back along the car, runs after it for a bit, and goes to the side of the road
 		driver: {from: out, to: over, legs: [
-			[out, door[0], door[1]], [out + 0.9, -1.2, door[1] - Reach], [TheftTimes.goes + 0.4, -1.2, door[1] - Reach], [TheftTimes.goes + 4.4, 11, lane - 0.4],
+			[out, door[0], door[1]], [out + 0.9, -1.9, door[1] - 0.05], [TheftTimes.goes + 0.4, -1.9, door[1] - 0.05], [TheftTimes.goes + 4.4, 11, lane - 0.4],
 			[leaves, 11, lane - 0.4], [leaves + 5, 14, half + 1.1], [over, 14 + 1.2 * (over - leaves - 5), half + 1.1]
 		], looks: [60, lane]}
 	};

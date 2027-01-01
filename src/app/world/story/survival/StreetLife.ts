@@ -392,6 +392,14 @@ export default class StreetLife {
 		}
 	}
 
+	/** Of those who are there together no two look the same */
+	private pickLook(id: string): number {
+		const taken = this.actors.map(({look}) => look);
+		const looks = Array.from({length: 12}, (_, i) => this.place.lookOf(i ? `${id} ${i}` : id));
+
+		return looks.find(look => !taken.includes(look)) ?? looks[0];
+	}
+
 	private keepTheft({x, z, scale, seconds, say}: StreetLifeNow): void {
 		if (!this.theft) {
 			return;
@@ -427,7 +435,7 @@ export default class StreetLife {
 		// kept as the same bodies from frame to frame: that is how they are drawn
 		this.actors = people.map(({id, x: px, z: pz, heading, walking, isRunning}) => {
 			const one = this.actors.find(other => other.id === `theft ${id}`) ?? {
-				id: `theft ${id}`, look: this.place.lookOf(`theft ${id}`), phase: 0, role: 'leaves' as const, hasBags: false, next: 0, x: px, z: pz, heading, walking
+				id: `theft ${id}`, look: this.pickLook(`theft ${id}`), phase: 0, role: 'leaves' as const, hasBags: false, next: 0, x: px, z: pz, heading, walking
 			};
 
 			return Object.assign(one, {x: px, z: pz, heading, walking, phase: (one.phase + seconds * (isRunning ? 2.6 : walking ? 0.9 : 0.25)) % 1});

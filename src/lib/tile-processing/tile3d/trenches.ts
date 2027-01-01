@@ -41,7 +41,7 @@ export default function digTrenches(
 
 /** The rim of a ditch beside its water, as `DitchWall` of mapmoor. Meters */
 const Rim = 0.3;
-/** Smaller shrubbery instances are the clumps of weeds of the town (`plantPlacing.ts`), `scale` of the 7.4 m of a cluster across */
+/** Smaller shrubbery instances are the clumps of weeds of the town (`plantPlacing.ts`), `scale` (already in map units) of the 7.4 m of a cluster across */
 const [WeedScale, ClusterHalf] = [0.5, 3.7];
 
 /** Takes away the clumps of weeds that would hang into a ditch: mapmoor keeps them clear of roads and areas only (mapmoor#82) */
@@ -53,7 +53,7 @@ export function keepWeedsOffDitches<T extends {type: string; instanceType?: stri
 		const [dx, dz] = [b.x - a.x, b.y - a.y];
 		const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.y) * dz) / (dx * dx + dz * dz || 1)));
 
-		return Math.hypot(a.x + dx * t - x, a.y + dz * t - z) < (descriptor.width / 2 + Rim + size * ClusterHalf) * scale;
+		return Math.hypot(a.x + dx * t - x, a.y + dz * t - z) < (descriptor.width / 2 + Rim) * scale + size * ClusterHalf;
 	}));
 
 	return ditches.length === 0 ? instances :

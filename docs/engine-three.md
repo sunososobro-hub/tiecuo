@@ -206,6 +206,8 @@
 
 `nearFacades.ts`：玻璃帷幕、花崗石、磁磚牆在 60 公尺內換上 1024 px（手機 512）的色、法線、粗糙度，35 公尺內完全換好。圖在 meshmoor `base/textures/facade/*_1024_*`。10 層以上、圖上沒標外牆的高樓用玻璃帷幕、石材或磁磚（`buildingStyle.ts`）。對照圖 `shots/facades-407.jpg`：改前、改後、把高樓規則套到矮房上看玻璃（假地圖，只為看樣子）。
 
+列車車廂（#1327）：`three/train/cars.ts` 畫三節（車頭、中間、車頭）和連通道。同一節沒有貼圖的零件合成兩次繪製（實心、玻璃），粗糙度、燈、車門要滑多遠跟著頂點走（`lib/scenery/trainCar.ts`）；轉向架、輪軸、連通道整列各畫一次。近級約 40 公尺內、配車內，自己坐的車頭那節用近級車內。車門在 `lib/scenery/trainDoors.ts`：停著、而且一側九個門都有月台才開那一側；門口座標問 `TrainLine.getDoorways(side)`。座位和車頭的眼睛用模型的掛點，名字在 `config.json` 的 `train.seat`、`train.front`。一列最多三節：明德到奇岩的月台只到停車點前 42 公尺。聲音在 `world/train/TrainSounds.ts`。
+
 列車軌道（#1282）：`three/train/tracks.ts` 沿軌道中線鋪道床（一張 3.6 公尺）、放兩條鋼軌，形狀在 `lib/scenery/trainTracks.ts`；250 公尺外只畫軌頭。貼圖在 `three/train/surfaces.ts`，用到那段才抓，記憶體少的手機只抓顏色圖。中線由 `tools/train/tracks.py` 從轉換結果算出，不用手改。
 
 列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。

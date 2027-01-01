@@ -1,5 +1,10 @@
 {
 	"models": {
+		"trainHead": "styles/modern/realistic/vehicles/rail/metro_head.glb",
+		"trainMiddle": "styles/modern/realistic/vehicles/rail/metro_middle.glb",
+		"trainGangway": "styles/modern/realistic/vehicles/rail/metro_gangway.glb",
+		"trainHeadCabin": "styles/modern/realistic/vehicles/rail/metro_head_cabin.glb",
+		"trainMiddleCabin": "styles/modern/realistic/vehicles/rail/metro_middle_cabin.glb",
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
 		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
 		"handsRideZombie": "styles/modern/realistic/characters/hands_zombie_ride.glb",
@@ -267,6 +272,7 @@
 		"tube_lamp": "styles/modern/realistic/lighting/tube_lamp.glb",
 		"ceiling_lamp": "styles/modern/realistic/lighting/ceiling_lamp.glb",
 		"shower_stall": "styles/modern/realistic/furniture/cabin/shower_stall.glb",
+		"elevator_door": "styles/modern/realistic/fittings/elevator_door.glb",
 		"grand_piano": "styles/modern/realistic/furniture/leisure/grand_piano.glb",
 		"laundry_cart": "styles/modern/realistic/furniture/service/laundry_cart.glb",
 		"towel_cart": "styles/modern/realistic/furniture/service/towel_cart.glb",

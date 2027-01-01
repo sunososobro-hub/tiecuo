@@ -96,8 +96,8 @@
 		"on": false,
 		"drive": false,
 		"dwell": 12,
-		"seat": {"left": 0.9, "forward": 0, "up": 2.3, "turn": 65},
-		"front": {"ahead": 0.3, "up": 2.6},
+		"seat": "view_window_left_1",
+		"front": "view_front",
 		"home": "guandu",
 		"starts": {
 			"minquan": {"name": "民權西路站", "lat": 25.062255, "lon": 121.519671, "yaw": -22},
@@ -118,7 +118,7 @@
 			"tamsui": {"name": "淡水站", "lat": 25.167822, "lon": 121.445606, "yaw": -50}
 		},
 		"maxSpeed": 16.7, "acceleration": 1.2, "braking": 1.8, "drag": 0.1,
-		"cars": 2, "car": "bus_city", "length": 12, "width": 2.6, "spacing": 7.2, "wheelbase": 1.8, "coupling": 0.8,
+		"cars": 3, "length": 23.5, "width": 3.18, "spacing": 14.5, "wheelbase": 2.2, "coupling": 0.6, "doors": [-7.4, 0, 7.4],
 		"lift": 0.5, "portal": 40, "corridor": [9.5, 4.5], "body": [6.8, 1.6], "over": {"headroom": 4.5, "below": 0.8, "steepest": 0.12, "steepestFoot": 0.35},
 		"lift": 0.5, "portal": 40, "corridor": [9.5, 4.5], "body": [6.8, 1.6], "underground": {"roof": 6, "inside": 30, "shade": {"left": 12, "right": 4.5, "height": 6, "inset": 0.8}},
 		"lift": 0.5, "portal": 40, "corridor": [9.5, 4.5], "body": [6.8, 1.6], "cutting": {"depth": 0.6, "slope": 1.5, "most": 300}, "shade": {"left": 7.9, "right": 2.7, "height": 6.4, "inset": 0.8}, "rail": 4,
@@ -143,6 +143,11 @@
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
 	"models": {
+		"trainHead": "styles/modern/realistic/vehicles/rail/metro_head.glb",
+		"trainMiddle": "styles/modern/realistic/vehicles/rail/metro_middle.glb",
+		"trainGangway": "styles/modern/realistic/vehicles/rail/metro_gangway.glb",
+		"trainHeadCabin": "styles/modern/realistic/vehicles/rail/metro_head_cabin.glb",
+		"trainMiddleCabin": "styles/modern/realistic/vehicles/rail/metro_middle_cabin.glb",
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
 		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
 		"handsRideZombie": "styles/modern/realistic/characters/hands_zombie_ride.glb",
@@ -434,6 +439,7 @@
 		"tube_lamp": "styles/modern/realistic/lighting/tube_lamp.glb",
 		"ceiling_lamp": "styles/modern/realistic/lighting/ceiling_lamp.glb",
 		"shower_stall": "styles/modern/realistic/furniture/cabin/shower_stall.glb",
+		"elevator_door": "styles/modern/realistic/fittings/elevator_door.glb",
 		"grand_piano": "styles/modern/realistic/furniture/leisure/grand_piano.glb",
 		"laundry_cart": "styles/modern/realistic/furniture/service/laundry_cart.glb",
 		"towel_cart": "styles/modern/realistic/furniture/service/towel_cart.glb",
@@ -536,7 +542,8 @@
 		"winded": {"after": 14, "fade": 5, "bent": 3.5, "stagger": 0.9, "ease": 2},
 		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
-		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55},
+		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 3.2, "leanHeavy": 30, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "steerIn": 2.5, "steerBack": 4, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
+		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "parkedShare": 0.45},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
 		"game": {
@@ -652,6 +659,12 @@
 		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45}
 	},
 	"sounds": {
+		"rail_roll_loop": {"file": "base/sfx/vehicle/rail_roll_loop.wav", "zh": "電車・滾動", "group": "音效", "sub": "電車"},
+		"rail_motor_loop": {"file": "base/sfx/vehicle/rail_motor_loop.wav", "zh": "電車・馬達", "group": "音效", "sub": "電車"},
+		"rail_brake_loop": {"file": "base/sfx/vehicle/rail_brake_loop.wav", "zh": "電車・煞車", "group": "音效", "sub": "電車"},
+		"rail_clack": {"file": "base/sfx/vehicle/rail_clack.wav", "zh": "電車・過岔軌", "group": "音效", "sub": "電車"},
+		"rail_door_open": {"file": "base/sfx/vehicle/rail_door_open.wav", "zh": "電車・開門", "group": "音效", "sub": "電車"},
+		"rail_door_close": {"file": "base/sfx/vehicle/rail_door_close.wav", "zh": "電車・關門", "group": "音效", "sub": "電車"},
 		"car_start": {"file": "base/sfx/engine/car_start.wav", "zh": "小車・發動", "group": "音效", "sub": "開車"},
 		"car_idle_loop": {"file": "base/sfx/engine/car_idle_loop.wav", "zh": "小車・怠速", "group": "音效", "sub": "開車"},
 		"car_drive_loop": {"file": "base/sfx/engine/car_drive_loop.wav", "zh": "小車・高轉", "group": "音效", "sub": "開車"},

@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import resourcesList from "~/resources/resources.json";
 import ResourceLoader from "~/app/world/ResourceLoader";
+import createCars from "~/app/three/train/cars";
 import createFittings from "~/app/three/train/fittings";
+import TrainLine from "~/app/world/train/TrainLine";
 import createLayer, {createLook} from "~/app/three/train/looks";
 import createTracks from "~/app/three/train/tracks";
 import {getStationFrames} from "~/lib/scenery/trainStations";
@@ -70,8 +72,21 @@ async function run(): Promise<void> {
 		}
 	}
 
-	const train = {base: (): number => 0, state: {speed: 0}, middle: query.has('shut') ? -999 : frame.distance};
-	const fittings = createFittings(scene, line, TrainConfig, train as any, (x, z) => ({x, z}), 1);
+	// the train stands at its mark, or with `at` so many meters farther along the line (#1327)
+	const train = new TrainLine(THREE, line, TrainConfig, frame.name);
+	train.refresh(() => -TrainConfig.lift);
+	train.mayOpen = !query.has('shut');
+
+	if (query.has('at')) {
+		train.moveTo(frame.distance + train.length / 2 + Number(query.get('at')));
+	}
+
+	const toMap = (x: number, z: number): {x: number; z: number} => ({x, z});
+	const fittings = createFittings(scene, line, TrainConfig, train, toMap, 1);
+	// what the game gives to the cars, as far as they ask for it
+	const cars = createCars({
+		world: scene, camera, quality: {level: {houseReach: 1}}, warmup: {prepare: async (): Promise<void> => undefined}
+	} as any, train, toMap, 1);
 	/** Meters along the station, to the right of the line, over the platform; degrees to the right, and down */
 	const look = ([along, right, up, turn, down]: number[]): void => {
 		const [north, east] = [frame.north, frame.east];
@@ -82,11 +97,29 @@ async function run(): Promise<void> {
 		camera.lookAt(at.x + Math.cos(way) * Math.cos(tilt), at.y - Math.sin(tilt), at.z + Math.sin(way) * Math.cos(tilt));
 	};
 
-	(window as any).show = async (view: number[]): Promise<number[]> => {
-		look(view);
+	/** From the seat, or past the windscreen; degrees to the left of it, and down */
+	const sit = (isInFront: boolean, turn: number, down: number): void => {
+		const at = isInFront ? train.getFront() : train.getSeat();
+		const way = at.heading + (isInFront ? 0 : train.seatTurn) + turn * Math.PI / 180;
+		const tilt = down * Math.PI / 180;
+		camera.position.set(at.x, at.y, at.z);
+		camera.lookAt(at.x + Math.sin(way) * Math.cos(tilt), at.y - Math.sin(tilt), at.z + Math.cos(way) * Math.cos(tilt));
+	};
+
+	(window as any).show = async (view: number[], from?: 'seat' | 'front'): Promise<number[]> => {
+		if (from) {
+			sit(from === 'front', view[0], view[1]);
+		} else {
+			look(view);
+		}
+
+		camera.updateMatrixWorld();
 
 		for (let i = 0; i < 20; i++) {
 			fittings.update({x: frame.x, z: frame.z}, () => true, 0.1);
+			train.moveDoors(0.1);
+			cars.expect();
+			cars.update(!query.has('empty'), !!from);
 			await new Promise(resolve => setTimeout(resolve, 10));
 		}
 

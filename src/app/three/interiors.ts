@@ -326,7 +326,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 				const {objects} = systemManager.getSystem(SceneSystem);
 				const {position} = objects.camera;
 
-				upstairs.update(objects.tiles.filter(tile => groups.has(tile)), position.x, position.z);
+				upstairs.update(objects.tiles.filter(tile => groups.has(tile)), position.x, position.y, position.z);
 				setRoom(view.room, objects.tiles, position, context.pivot);
 				hideFar(position.x, position.z);
 			}

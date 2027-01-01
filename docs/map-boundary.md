@@ -9,6 +9,7 @@
 |---|---|---|
 | `packRoads` | 車開哪些路、路的大小 | 圖磚的 `roads` |
 | `packLanes` | 車道圖，加上每條道離路緣多遠、哪一段在橋上（`docs/traffic.md`） | 圖磚的 `lanes` |
+| `packParking` | 停車場的格子在哪、朝哪（`docs/traffic.md`「停車場」） | 圖磚的 `parking` |
 | `flagBuilding` | 沒人住的建物 | `extruded.flagBuffer` |
 | `isTaken` | 有自己模型的地標，地圖的建物讓位 | 那些建物不做 |
 

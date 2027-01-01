@@ -187,9 +187,10 @@ interface PartmoorVehicleSpec {
 		response?: number; slip?: number; handbrakeGrip?: number; handbrakeBrake?: number; align?: number; slope?: number;
 		dive?: number; roll?: number; bank?: number; stiffness?: number; damping?: number;
 		bounce?: number; scrape?: number; twist?: number; settle?: number; jolt?: number;
+		tilt?: number; tiltRate?: number; tiltHeavy?: number; tiltEase?: number; rise?: number; circle?: number; steerBack?: number; lift?: number;
 	};
 	/** The camera's weight */
-	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number; look?: number; buzz?: number};
+	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number; look?: number; buzz?: number; rush?: number};
 }
 
 /** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */

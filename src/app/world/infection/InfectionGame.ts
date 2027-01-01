@@ -45,7 +45,7 @@ export interface InfectionPlace {
 	/** The saddle the player is seen on from behind, or null */
 	getSaddle(): Saddle | null;
 	/** The scooter or car the player is driving, or null (#813) */
-	getDriven(): {type: 'scooter' | 'car'; pose: DriveState; spec: VehicleSpec} | null;
+	getDriven(): {type: 'scooter' | 'car' | 'moto'; pose: DriveState; spec: VehicleSpec} | null;
 	bleeding: Bleed[];
 	/** What the hunter's eye shows (#811) */
 	hunting: HuntSight;

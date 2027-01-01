@@ -980,15 +980,19 @@ export default class WalkCollision {
 	private offerFlats(
 		tile: CollisionTile, interior: OpenedBuilding, localX: number, localZ: number, feet: number | null, offer: Offer
 	): void {
-		const {house: {storeys}, door, floor} = interior;
-		const distance = isOnFloor(localX, localZ, floor) ? 0 : Math.hypot(door.x - localX, door.z - localZ);
+		const {house, door} = interior;
+		// the floors above may reach farther than the ground floor: over an arcade
+		const distance = isInFootprint(house, localX, localZ) ? 0 : Math.hypot(door.x - localX, door.z - localZ);
 
-		for (const [level, storey] of storeys.entries()) {
+		for (const [level, storey] of house.storeys.entries()) {
 			if (storey.furniture || level > 0 && (distance >= FurnishRadius || feet !== null && !isStoreyNear(storey, feet))) {
 				continue;
 			}
 
-			offer(distance < FurnishRadius ? distance : OpenRadius + distance, tile, () => this.furnishFlats(tile, interior, level));
+			// the floor one is on goes before those over and under it
+			const aside = feet === null ? 0 : Math.abs(storey.floorHeight - feet) / 100;
+
+			offer((distance < FurnishRadius ? distance : OpenRadius + distance) + aside, tile, () => this.furnishFlats(tile, interior, level));
 		}
 	}
 

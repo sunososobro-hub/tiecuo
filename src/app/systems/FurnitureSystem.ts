@@ -4,7 +4,7 @@ import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import {isOnFloor, OpenedBuilding} from "../world/interiors/openBuilding";
 import loadFurniture, {FurniturePart} from "../world/interiors/loadFurniture";
-import {isStoreyNear} from "../world/interiors/houseWalls";
+import {isInFootprint, isStoreyNear} from "../world/interiors/houseWalls";
 import {extraOf, frameName, Frames, hasLid, splitByLid} from "../world/interiors/openingFrames";
 import MathUtils from "~/lib/math/MathUtils";
 import {spotKey} from "~/lib/game/hiding";
@@ -49,7 +49,7 @@ export default class FurnitureSystem extends System {
 	private getFurnished(interior: OpenedBuilding, x: number, y: number, z: number): Pick<OpenedBuilding, 'furniture' | 'floorHeight'>[] {
 		const {house, door} = interior;
 
-		return house && (Math.hypot(door.x - x, door.z - z) < UpstairsReach || isOnFloor(x, z, interior.floor)) ?
+		return house && (Math.hypot(door.x - x, door.z - z) < UpstairsReach || isOnFloor(x, z, interior.floor) || house.storeys[0].flats && isInFootprint(house, x, z)) ?
 			[interior, ...house.storeys.slice(1).filter(storey => isStoreyNear(storey, y))] :
 			[interior];
 	}

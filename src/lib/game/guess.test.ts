@@ -2,7 +2,7 @@ import {readTowns, Topology, whereIs} from './taiwanMap';
 import * as data from '../../resources/taiwanTowns.json';
 import {
 	applyGuess, copyText, DefaultGuessRules, distanceKm, GuessBoardGame, GuessGame, GuessRules, hitRate, isGuessScore, LatLon,
-	leastGuessSeconds,
+	leastGuessSeconds, listenGuessEntry,
 	newGuessGame, next, passTime, pickCandidate, pickOnLanes, putPin, ready, revealed, send, toGuessScore, totalRate
 } from './guess';
 import {BoardGame, isPossible, toScore} from './infectionScore';
@@ -16,10 +16,24 @@ const place: LatLon = {lat: 24.9137, lon: 121.1457};
 afterEach(() => applyGuess());
 
 test('the numbers of config.json are those of the rules; bad ones keep the usual', () => {
-	expect(config.guess).toEqual(DefaultGuessRules);
+	// `entry` is the one that is turned on and off there
+	expect(config.guess).toEqual({...DefaultGuessRules, entry: expect.any(Boolean)});
 
 	applyGuess({rounds: 3, canWalk: true, halfKm: -1, lookSeconds: 'x'});
 	expect(GuessRules).toEqual({...DefaultGuessRules, rounds: 3, canWalk: true});
+});
+
+test('the entry shows only when the settings say so', () => {
+	const seen: boolean[] = [];
+	const stop = listenGuessEntry(isOn => seen.push(isOn));
+
+	for (const entry of [true, undefined, 'true', true, false]) {
+		applyGuess({entry});
+	}
+
+	stop();
+	applyGuess({entry: true});
+	expect(seen).toEqual([false, true, false, false, true, false]);
 });
 
 test('distance to hit rate', () => {

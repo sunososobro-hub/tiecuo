@@ -1,6 +1,8 @@
 # 猜地點（#1100）
 
-首頁「放鬆模式」裡的「看點猜點」和它的「排行榜」（#1284）。直達網址：`?guess`。`config.json` 的 `guess.entry` 改 `false`，這兩列就不顯示（`?guess` 仍進得去）。
+**暫時下架（01-01）**：首頁不放入口，之後再開發。程式、資料、排行榜都留著，直達網址 `?guess` 照樣進得去。
+
+**重新打開**：`src/resources/config.json` 的 `guess.entry` 改成 `true`，只改這一行。首頁「放鬆模式」裡就會出現「看點猜點」和它的「排行榜」（#1284）。下架前後：[圖](shots/1100-entry-off.jpg)。
 
 - 規則、命中率、出生點挑法：`src/lib/game/guess.ts`；鄉鎮界線和地名：`taiwanMap.ts`。
 - `src/app/systems/GuessSystem.ts` 只負責叫起來；玩的部分都在 `src/app/world/guess/`，是另外一塊下載（`loadGuess.ts`），開始頁出現才抓。不要從別的檔直接 import 裡面的東西，不然又會回到第一次下載。

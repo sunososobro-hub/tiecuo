@@ -79,6 +79,22 @@ test('the same house gets the same, in whatever order its windows come', () => {
 	expect(sorted(choose(windows, rules, {id: [8, 0], isHome: true}))).not.toEqual(sorted(first));
 });
 
+test('a house over the edge of a tile gets the same in both tiles', () => {
+	const size = 611.5;
+	const at = (shift: number): string[] => {
+		const windows = Array.from({length: 24}, (_, i) => place({x: 600 + i % 6 * 4 * Scale + shift, y: (3.927 + Math.floor(i / 6) * 3.3) * Scale}));
+		const balconies = windows.map((window, i): BalconyPlace => (
+			{piece: 0, window: i, x: window.x, y: window.y - 0.627 * Scale, z: 0, rotation: 0, storey: 3.3, lift: window.lift - 0.627}
+		));
+
+		return chooseFittings({windows, roofs: [], balconies}, [house], {...all, balconies: 0.5, cages: 0.5, coolers: 0.5}, Scale, [13520000 - shift, 2770000])
+			.map(({kind, x, y}) => `${kind} ${(x - shift).toFixed(1)} ${y.toFixed(1)}`);
+	};
+
+	expect(at(-size)).toEqual(at(0));
+	expect(new Set(at(0).map(name => name.split(' ')[0])).size).toBeGreaterThan(2);
+});
+
 test('one tank on a roof, two on some', () => {
 	const roofs = [0, 3, 6].map(x => ({piece: 0, x, y: 10, z: 0, rotation: 0, clear: 1.5}));
 	const counts = Array.from({length: 40}, (_, id) => chooseFittings({windows: [], roofs}, [{id: [id + 1, 0], isHome: true}], all, Scale).length);

@@ -1,5 +1,5 @@
 import type {BalconyPlace, WallStrip, WindowPlace, RoofPlace} from "../../../../mapmoor/buildings";
-import {AddonRules, chooseAddons, WallRoom} from "~/lib/tile-processing/tile3d/wallAddons";
+import {AddonRules, chooseAddons, TileOrigin, WallRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import SeededRandom from "~/lib/math/SeededRandom";
 
@@ -94,7 +94,7 @@ export interface Fitting {
 
 /** One number for a place on a house, whatever order the windows come in */
 const getSeed = (id: number, x: number, y: number, z: number): number => (
-	(Math.imul(id, 31) + Math.imul(Math.round(x * 2), 73856093) + Math.imul(Math.round(y * 2), 19349663) + Math.imul(Math.round(z * 2), 83492791)) & 0x7fffffff
+	(Math.imul(id, 31) + Math.imul(Math.round(x / 2), 73856093) + Math.imul(Math.round(y / 2), 19349663) + Math.imul(Math.round(z / 2), 83492791)) & 0x7fffffff
 );
 
 function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windowHalf' | 'windowBath'; wider: number; higher: number} | null {
@@ -109,16 +109,18 @@ function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windo
 
 /**
  * @param scale map units in a meter
+ * @param origin where the tile lies on the map
  * @param buildings the same order as the pieces that were given to `findWallPlaces`
  */
 export function chooseFittings(
-	{windows, roofs, balconies = [], strips = []}: {windows: WindowPlace[]; roofs: RoofPlace[]; balconies?: BalconyPlace[]; strips?: WallStrip[]}, buildings: Building[], rules: FittingRules, scale: number
+	{windows, roofs, balconies = [], strips = []}: {windows: WindowPlace[]; roofs: RoofPlace[]; balconies?: BalconyPlace[]; strips?: WallStrip[]}, buildings: Building[], rules: FittingRules, scale: number,
+	origin: TileOrigin = [0, 0]
 ): Fitting[] {
 	const fittings: Fitting[] = [];
 	const room = new WallRoom(scale);
 	const addons = chooseAddons({windows, balconies, strips}, buildings, rules, room, ({width, textureId}) => (
 		Painted[textureId] ? width / (Given.to - Given.from) * (Painted[textureId].to - Painted[textureId].from) : Infinity
-	));
+	), origin);
 	const ofHouse = (piece: number): SeededRandom => new SeededRandom(buildings[piece].id[0]);
 
 	for (const [i, {piece, x, y, z, rotation, width, height, right, left, out, lift, textureId}] of windows.entries()) {
@@ -136,7 +138,7 @@ export function chooseFittings(
 			continue;
 		}
 
-		const rnd = new SeededRandom(getSeed(id[0], x, y, z));
+		const rnd = new SeededRandom(getSeed(id[0], origin[0] + x, y, origin[1] + z));
 		const [cage, cooler, box] = [rnd.generate(), rnd.generate(), rnd.generate()];
 		const foot = y + up * (frame.bottom - Given.bottom) * scale;
 		const margin = across * (frame.from - Given.from);

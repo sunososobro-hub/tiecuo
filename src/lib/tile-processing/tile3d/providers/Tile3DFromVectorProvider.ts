@@ -436,9 +436,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const {boardBottom, boardTop} = SignShape;
+		const corner = MathUtils.tile2meters(x, y + 1, zoom);
+		const origin = [corner.x, corner.y] as const;
 		const buildings = extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged}));
 		const places = await getMapmoor().findWallPlaces({
-			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, ...getAddonRoom(buildings, rules),
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, ...getAddonRoom(buildings, rules, origin),
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
@@ -447,13 +449,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}))
 		});
 		const isNear = ({x: px, z: pz}: {x: number; z: number}): boolean => {
-			const offset = MathUtils.tile2meters(x, y + 1, zoom);
-			const {lat, lon} = MathUtils.meters2degrees(px + offset.x, pz + offset.y);
+			const {lat, lon} = MathUtils.meters2degrees(px + origin[0], pz + origin[1]);
 
 			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
 		};
 
-		return packFittings(chooseFittings(places, buildings, rules, scale).filter(fitting => !rules.where || isNear(fitting)));
+		return packFittings(chooseFittings(places, buildings, rules, scale, origin).filter(fitting => !rules.where || isNear(fitting)));
 	}
 
 	/** Height of the untouched land, in Mercator meters */

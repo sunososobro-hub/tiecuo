@@ -29,22 +29,32 @@ const LeastLift = 2.6;
 /** Shorter walls have no pipe */
 const LeastPipe = 2.4;
 
+/** Where the tile lies on the map. A house over the edge of a tile is in both of them, and gets the same whichever draws it */
+export type TileOrigin = readonly [x: number, z: number];
+
+/** So wide are the squares of the map that lots are drawn for, map units: the same wall lies a little differently in the next tile */
+const LotSquare = 3;
+
 /** One number for a house, or for a place on it; not those that cages and tanks go by */
-const getLot = (id: number, x: number = 0, z: number = 0): number => new SeededRandom(
-	(Math.imul(id, 1597334677) + Math.imul(Math.round(x * 2), 73856093) + Math.imul(Math.round(z * 2), 83492791) ^ 0x5bd1e995) & 0x7fffffff
-).generate();
+function getLot(id: number, x: number = 0, z: number = 0): number {
+	const [a, b] = [x, z].map(v => Math.round(v / LotSquare));
+
+	return new SeededRandom((Math.imul(id, 1597334677) + Math.imul(a, 73856093) + Math.imul(b, 83492791) ^ 0x5bd1e995) & 0x7fffffff).generate();
+}
 
 /** Is there to be a balcony in this row of windows, if it has the room */
-function hasBalcony({id, isHome}: Building, x: number, z: number, {balconyHouses, balconies}: AddonRules): boolean {
-	return isHome && getLot(id[0]) < balconyHouses && getLot(id[0], x, z) < balconies;
+function hasBalcony(
+	{id, isHome}: Building, x: number, z: number, {balconyHouses, balconies}: AddonRules, [originX, originZ]: TileOrigin
+): boolean {
+	return isHome && getLot(id[0]) < balconyHouses && getLot(id[0], originX + x, originZ + z) < balconies;
 }
 
 /** For `findWallPlaces` */
-export const getAddonRoom = (buildings: readonly Building[], rules: AddonRules): {
+export const getAddonRoom = (buildings: readonly Building[], rules: AddonRules, origin: TileOrigin = [0, 0]): {
 	balcony: typeof BalconyRoom & {isWanted: (piece: number, x: number, z: number) => boolean};
 	strip: typeof PipeRoom;
 } => ({
-	balcony: {...BalconyRoom, isWanted: (piece, x, z) => hasBalcony(buildings[piece], x, z, rules)},
+	balcony: {...BalconyRoom, isWanted: (piece, x, z) => hasBalcony(buildings[piece], x, z, rules, origin)},
 	strip: PipeRoom
 });
 
@@ -91,7 +101,8 @@ export class WallRoom {
  */
 export function chooseAddons(
 	{windows, balconies, strips}: {windows: WindowPlace[]; balconies: BalconyPlace[]; strips: WallStrip[]},
-	buildings: readonly Building[], rules: AddonRules & {highest: number}, room: WallRoom, getFrame: (window: WindowPlace) => number
+	buildings: readonly Building[], rules: AddonRules & {highest: number}, room: WallRoom, getFrame: (window: WindowPlace) => number,
+	origin: TileOrigin = [0, 0]
 ): {fittings: Fitting[]; covered: Set<number>} {
 	const fittings: Fitting[] = [];
 	const covered = new Set<number>();
@@ -106,7 +117,7 @@ export function chooseAddons(
 
 		if (
 			lift < LeastLift || lift + storey > rules.highest || BalconySize.half * wider > BalconyRoom.half || higher < 0.85 || higher > 1.2 ||
-			!hasBalcony(buildings[piece], windows[window].x, windows[window].z, rules) || !room.isFree(place, reach)
+			!hasBalcony(buildings[piece], windows[window].x, windows[window].z, rules, origin) || !room.isFree(place, reach)
 		) {
 			continue;
 		}
@@ -121,7 +132,7 @@ export function chooseAddons(
 		const {id} = buildings[piece];
 		const reach: Reach = [PipeRoom.left, PipeRoom.right, 0, height];
 
-		if (height < LeastPipe || height > rules.highest || getLot(id[0], x + 0.5, z) >= rules.pipes || !room.isFree(place, reach)) {
+		if (height < LeastPipe || height > rules.highest || getLot(id[0] + 1, origin[0] + x, origin[1] + z) >= rules.pipes || !room.isFree(place, reach)) {
 			continue;
 		}
 

@@ -193,7 +193,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 港口的碼頭（#655）
 
-全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：mapmoor `src/tile3d/shore/quays.ts`；資料是圖磚的 `harbour` 層（`tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`；#1018（左改前、右改後，由上到下烏石、南寮、南方澳）：`docs/shots/1018-harbour.jpg`。
+全台。OpenStreetMap 很少畫碼頭地面，只畫港池、港區和防波堤，所以地面照這些推。程式：mapmoor `src/tile3d/shore/quays.ts`；資料是圖磚的 `harbour` 層（mapmoor `tools/map/profile.py`）。改前改後：`docs/shots/655-concrete.jpg`；#1018（左改前、右改後，由上到下烏石、南寮、南方澳）：`docs/shots/1018-harbour.jpg`。
 
 | 規則 | 現在的值 |
 |---|---|
@@ -518,7 +518,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 - 模型抓 meshmoor 最新的一版，同檔名換新不用改這裡；尺寸有變要重跑 `node tools/library.mjs ../meshmoor`，並改 `shopKinds.ts` 的尺寸
 - 店可以走進騎樓、上得了地坪，牆會擋人；門還打不開
-- **圖磚現在只有**超商、超市（大賣場）、早餐店、派出所、藥局、五金雜貨這幾種點。其他的要在 `tools/map/profile.py` 多切一層 `shops`，切好就會自己出現（`lib/game/ownPlaces.ts` 已經會讀）
+- **圖磚現在只有**超商、超市（大賣場）、早餐店、派出所、藥局、五金雜貨這幾種點。其他的要在 mapmoor 的 `tools/map/profile.py` 多切一層 `shops`，切好就會自己出現（`lib/game/ownPlaces.ts` 已經會讀）
 - 抓漏：`tile3d/roadScan/roadScan.test.ts` 拿真圖磚擺一遍，壓到路或疊在一起就不過
 
 ## 盆栽

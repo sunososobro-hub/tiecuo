@@ -1,6 +1,4 @@
-import * as fs from 'fs';
 import vectorReader from "~/lib/tile-processing/vector/providers/vectorReader";
-import getMapmoor from "~/lib/mapmoor";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 jest.mock('~/lib/tile-processing/vector/providers/fetchVectorTile', () => ({__esModule: true, default: jest.fn()}));
@@ -88,12 +86,4 @@ test('a tile without sea barriers reads as before', async () => {
 	serve(layer('harbour', [square({type: 'harbourLand'})]));
 
 	expect(await read()).not.toHaveProperty('seaBarriers');
-});
-
-test('the decoder reads every tag the sea barrier layer carries', () => {
-	const profile = fs.readFileSync('tools/map/profile.py', 'utf8');
-	const start = profile.indexOf('private static void processSeaBarrier');
-	const written = Array.from(profile.slice(start, profile.indexOf('public void processFeature', start)).matchAll(/setAttr\("(\w+)"/g), match => match[1]);
-	expect(written).toEqual(['type', 'width', 'surface', 'material']);
-	expect(written.filter(key => (<Record<string, unknown>><unknown>(<any>getMapmoor()).vectorTileTagTypes)[key] === undefined)).toEqual([]);
 });

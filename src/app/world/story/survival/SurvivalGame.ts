@@ -475,7 +475,7 @@ export default class SurvivalGame {
 		}
 
 		this.goalLine.show({
-			text: goal ? describe(goal)[0] : words.none, way,
+			text: goal ? describe(goal)[0] : words.none, way, isDriving: driven !== null,
 			list: listGoals(this.scenario, this.progress, this.area, goals).map(({goal: one, state}) => {
 				const [text, note] = describe(one);
 

@@ -10,6 +10,8 @@ export interface GoalView {
 	text: string;
 	/** To where it is: radians clockwise from straight ahead, and how far in words. Null: no place, or not known where */
 	way: {turn: number | null; distance: string} | null;
+	/** In a car the speed has the middle of the screen */
+	isDriving: boolean;
 	list: {id: string; text: string; note: string; state: GoalState}[];
 }
 
@@ -85,6 +87,8 @@ export default class GoalLine {
 		if (!view) {
 			return;
 		}
+
+		this.button.dataset.driving = this.panel.dataset.driving = String(view.isDriving);
 
 		if (this.text.textContent !== view.text) {
 			this.text.textContent = view.text;

@@ -15,6 +15,7 @@
 | lint、typecheck | 跑 | 跑 |
 | 測試 | 改到的程式碰得到的 | 全套 |
 | 打包 | 跑，再開一次：首頁載完、進得了街上、用的是 WebGPU、沒有錯誤（`tools/smoke.mjs`） | 跑 |
+| 下載大小（程式、其他檔案、partmoor） | 跑，跟 `perfgate views` 同一個上限（`tools/sizegate.mjs`，#1268） | 跑（在 `perfgate views` 裡） |
 | 效能關卡 `perfgate` | 不跑 | 跑 |
 | 跟線上版比 `not-worse` | 不跑 | 跑 |
 
@@ -25,6 +26,7 @@
   - 該跑的沒跑、被取消，或 `plan` 自己壞掉，`lint-and-typecheck` 都是紅的。
 - 重的關卡各用一台機器（#1104）：`build next`、`build live` 各打包一次，`perfgate views`／`walk`／`online` 和 `not-worse files`／`game`／`enter` 拿同一份來量。紅了只重跑那一個（Re-run failed jobs，三天內；打包結果留三天）。
 - 測試怎麼挑：`tools/quick-tests-plan.js`。只改 `src/` 的 `.ts`、`.tsx` 才照 import 挑；改到 JSON、`tools/`、`partmoor/`、設定檔、刪檔，或認不得的，就跑全套。
+- 下載大小在 PR 就擋：`dev` 本來就超過、這張沒有再加（不到上限基準的 1%）就放過，不讓別人弄紅的擋到它。
 - 代價：效能變差和少數測試要進了 `dev` 才紅。這時 `main` 不動，玩家不受影響；誰弄紅的誰先修。
 - PR 開好後把 base 從 `dev` 改成 `main`，舊的綠燈還在，但那是快的那套：一定要再推一次，等全部跑完。
 - 測試不看型別（`jest.config.ts` 的 `isolatedModules`），型別只在 `lint, typecheck` 查一次。
@@ -48,6 +50,16 @@
 - PR 現在是打包加 smoke 和最久的一批測試差不多久，剩下的差別在機器：同一個檔在慢機器上會慢將近一倍。
 - `dev` 最久的是 `not-worse game`（7～13 分，看機器快慢），大半是真的在畫（`docs/perf-gate.md` 最下面）。
 - Playwright 的 Chromium 沒做快取：下載加解開 6～10 秒，還原快取也要好幾秒。smoke 用機器內建的 Chrome，不用下載。
+
+### 上線要等多久、卡在哪（#1268，2027-01-01 UTC+8 的 46 次併入）
+| | 併入 `dev` 到正式站 |
+|---|---|
+| `dev` 都綠的時候（00:00～11:20，25 次） | 中位數 19 分，10～32 分 |
+| `dev` 開始紅之後（11:20～15:21，21 次） | 中位數 54 分，最久 182 分 |
+
+- 41 輪跑完的有 17 輪紅。兩段：11:37～14:10 是幾何記憶體（`perfgate walk`、`not-worse game`，進了 `dev` 才量得到）；15:20 起是下載大小（先 `assetsKB`，後 `codeKB`），只看打包結果就知道，現在 PR 就擋。
+- 一輪 10～30 分、中位數 17 分。同時只跑一輪，併入時有別輪在跑就要先等它，所以綠的時候也會到 32 分。
+- 用當天的紅燈試跑 `unblock.mjs --dry`：`codeKB` 那次三張可疑，1 分 35 秒量出是 #1255，數字跟 CI 一樣（1949 → 2098）。
 
 ## 分層：誰要過哪些關（#1228）
 `main` 的門檻不放寬：會影響 3D 的改動照樣過全部關卡。分的是誰要過哪些關、誰擋誰。混合的 PR 算最重的那一層；判斷不了就全跑。
@@ -78,8 +90,12 @@ gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f 
 
 ## `dev` 紅燈（#1228）
 `promote` 的摘要寫出哪個工作紅、從哪個 commit 開始紅、上次綠之後併進了哪些 PR（`tools/held.mjs`）。
-1. 先把紅的那個工作重跑一次（Re-run failed jobs），排除抖動。
-2. 還是紅：開 PR 到 `dev` 退掉弄紅的那張（`git revert -m 1 <merge commit>`），讓其他更新先上線；原單重開、寫上紅在哪，修好再進。
+1. 跑 `node tools/unblock.mjs`（#1268；切到最新的 `dev`，`--dry` 只看不做）。總工頭每小時、工人開工（`gate.sh` 提醒）都會跑，重複跑沒關係。它做這些：
+   - 只紅過一次：重跑紅的工作，排除抖動；已經有較新的一輪在量就等它。下載大小、型別同一份程式答案都一樣，不重跑。
+   - 確定是紅的：從紀錄找出那一項「最後一次綠」到「第一次紅」之間併進來的 PR。超過一張就在本機對半量（打包＋那一項關卡），找出第一張變紅的。
+   - 退掉那張：開 `revert/<PR 號>` 到 `dev`、開自動合併，在原單寫紅在哪並重開；沒有原單就開一張。
+   - 有人在手動退（PR 標題寫「退回 #N」）就不插手。
+2. 它印「需要人看」才手動處理：退的時候衝突、在本機量不出來、沒有一張 PR 碰得到（素材庫或機器）、退了還是紅。照它列的 PR 開 PR 到 `dev` 退掉（`git revert -m 1 <merge commit>`），原單重開、寫上紅在哪，修好再進。
 3. 不准改基準（`tools/perfgate-base.json`）或放行表（`tools/promotegate-accept.json`）來過關。
 4. 已經有人在查那個紅燈時，先在那張單上說要退哪張，不搶著改。
 

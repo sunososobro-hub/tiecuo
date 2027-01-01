@@ -91,7 +91,7 @@ export interface GroundRule {
         kind: NeighbourKind;
         within: number;
     };
-    /** Not across one of these from there: the middle of a line, or an area */
+    /** Not across one of these from there: the middle of a line, or the edge of an area, also where the way ends at it */
     stoppedBy?: readonly NeighbourKind[];
     evidence: readonly PlaceEvidence[];
     /** Such ground from this sum on */

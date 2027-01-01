@@ -4,6 +4,7 @@ import TileSystem from "./TileSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import {isOnFloor, OpenedBuilding} from "../world/interiors/openBuilding";
 import loadFurniture, {FurniturePart} from "../world/interiors/loadFurniture";
+import {isStoreyNear} from "../world/interiors/houseWalls";
 import {extraOf, frameName, Frames, hasLid, splitByLid} from "../world/interiors/openingFrames";
 import MathUtils from "~/lib/math/MathUtils";
 import {spotKey} from "~/lib/game/hiding";
@@ -45,11 +46,11 @@ export default class FurnitureSystem extends System {
 	}
 
 	/** The ground floor, and the floors above for whoever is close enough to climb there */
-	private getFurnished(interior: OpenedBuilding, x: number, z: number): Pick<OpenedBuilding, 'furniture' | 'floorHeight'>[] {
+	private getFurnished(interior: OpenedBuilding, x: number, y: number, z: number): Pick<OpenedBuilding, 'furniture' | 'floorHeight'>[] {
 		const {house, door} = interior;
 
 		return house && (Math.hypot(door.x - x, door.z - z) < UpstairsReach || isOnFloor(x, z, interior.floor)) ?
-			[interior, ...house.storeys.slice(1)] :
+			[interior, ...house.storeys.slice(1).filter(storey => isStoreyNear(storey, y))] :
 			[interior];
 	}
 
@@ -62,8 +63,8 @@ export default class FurnitureSystem extends System {
 		const instances: Map<string, number[]> = new Map();
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
-			for (const {furniture = [], floorHeight} of tile.interiors.flatMap(o => this.getFurnished(o, camera.position.x - tile.position.x, camera.position.z - tile.position.z))) {
-				for (const {model, x, z, heading} of furniture) {
+			for (const {furniture = [], floorHeight} of tile.interiors.flatMap(o => this.getFurnished(o, camera.position.x - tile.position.x, camera.position.y, camera.position.z - tile.position.z))) {
+				for (const {model, x, z, heading, size = 1} of furniture) {
 					const worldX = x + tile.position.x, worldZ = z + tile.position.z;
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(worldX, worldZ).lat);
 					const extra = extraOf.get(model);
@@ -80,7 +81,7 @@ export default class FurnitureSystem extends System {
 					const key = shaking.size > 0 || opened.size > 0 ? spotKey({x: worldX, z: worldZ}) : null;
 					const open = opened.get(key);
 					const place = [
-						worldX - originX, floorHeight, worldZ - originZ, scale, heading + (shaking.get(key) ?? 0)
+						worldX - originX, floorHeight, worldZ - originZ, scale * size, heading + (shaking.get(key) ?? 0)
 					];
 
 					for (const name of names) {

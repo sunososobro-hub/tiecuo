@@ -69,11 +69,29 @@ export interface Partition {
 	from: number;
 	to: number;
 	lintel: number;
+	/** No doorway in it: between two flats, or around a shaft (blockPlan.ts) */
+	isSolid?: boolean;
+}
+
+/** A household of its own on one floor: the numbers of its rooms, the one behind its door first */
+export interface Flat {
+	rooms: number[];
+}
+
+/** The lift on one floor: the middle of its door and the way out of it */
+export interface Lift {
+	x: number;
+	z: number;
+	inX: number;
+	inZ: number;
 }
 
 export interface Storey extends FloorShape {
 	rooms: Side[][];
 	partitions: Partition[];
+	/** Only of a block of flats (blockPlan.ts). Room 0 is the hall with the stairs there, and what is in no flat is shared */
+	flats?: Flat[];
+	lift?: Lift;
 	/** Four corners of the hole that the flight from below comes through */
 	hole: Point[] | null;
 	/** Above the ground floor: put in when somebody comes near (houseRooms.ts) */
@@ -114,7 +132,7 @@ export const StairRun = 3.6;
 /** Kept free at both ends of a flight and along its open side */
 export const Landing = 0.95;
 /** No inside wall and no doorway comes nearer to the open side of a flight than the landing and this much: the rail stands out a little, and one has to get past */
-const SideRoom = 0.2;
+export const SideRoom = 0.2;
 export const PartitionThickness = 0.12;
 export const InnerDoorWidth = 1.1;
 export const InnerDoorHeight = 2.2;
@@ -124,8 +142,8 @@ export const FlightThickness = 0.16;
 /** In the model of the stairs */
 const Steps = 18;
 
-const DoorClearance = 0.95;
-const JambWidth = 0.18;
+export const DoorClearance = 0.95;
+export const JambWidth = 0.18;
 const EntranceWidth = 1.7;
 const EntranceDepth = 1.9;
 const MinRoomDepth = 2.6;
@@ -146,6 +164,8 @@ const LargestBath = 11;
 const LeastBesideBath = 6.5;
 /** A home is divided again, at most this often, while a floor of it has no bathroom */
 const Attempts = 3;
+/** And a flat of a block, which has no other floor to have one on */
+export const FlatAttempts = 8;
 /** Doorways of a home that lie closer than this to one line, meters, show one room straight through the other */
 const DoorOffset = 0.8;
 const SearchStep = 0.2;
@@ -154,11 +174,11 @@ const WindowPenalty = 2;
 /** Where a wall is wanted, as a share of the room. Chosen between these */
 const [LeastShare, MostShare] = [0.35, 0.65];
 
-const lengthOf = ({ax, az, bx, bz}: {ax: number; az: number; bx: number; bz: number}): number => Math.hypot(bx - ax, bz - az);
+export const lengthOf = ({ax, az, bx, bz}: {ax: number; az: number; bx: number; bz: number}): number => Math.hypot(bx - ax, bz - az);
 
 export const getCorners = (sides: Side[]): Point[] => sides.map(({ax, az}) => [ax, az]);
 
-const getSignedArea = (ring: Point[]): number => ring.reduce((sum, [x, z], i) => {
+export const getSignedArea = (ring: Point[]): number => ring.reduce((sum, [x, z], i) => {
 	const [nx, nz] = ring[(i + 1) % ring.length];
 
 	return sum + (x * nz - nx * z) / 2;
@@ -212,7 +232,7 @@ function isApart(shape: Point[], a: Point[], b: Point[]): boolean {
 }
 
 /** Do two convex shapes overlap: separating axes along their sides. Asked thousands of times for a house (#711) */
-const overlaps = (a: Point[], b: Point[]): boolean => !isApart(a, a, b) && !isApart(b, a, b);
+export const overlaps = (a: Point[], b: Point[]): boolean => !isApart(a, a, b) && !isApart(b, a, b);
 
 /** Triangles of a floor, seen from above, with a hole left out */
 export function coverFloor(ring: Point[], hole: Point[] | null = null): Point[][] {
@@ -278,7 +298,7 @@ const getBand = ({ax, az, bx, bz, inX, inZ, inset}: Side): Point[] => (
 );
 
 /** Is the whole shape inside the room and off its walls? */
-function isFree(shape: Point[], sides: Side[]): boolean {
+export function isFree(shape: Point[], sides: Side[]): boolean {
 	const ring = getCorners(sides);
 	const middle: Point = [0, 1].map(k => shape.reduce((sum, p) => sum + p[k], 0) / shape.length) as Point;
 
@@ -314,14 +334,14 @@ export function getStairArea(flight: Flight, unit: number): Point[] {
 
 export const getStairHole = (flight: Flight): Point[] => getStrip(flight, 0, flight.run, -flight.width / 2, flight.width / 2);
 
-function getEntrance({x, z, inX, inZ}: HouseRequest['door'], unit: number): Point[] {
+export function getEntrance({x, z, inX, inZ}: HouseRequest['door'], unit: number): Point[] {
 	const [w, d] = [EntranceWidth / 2 * unit, EntranceDepth * unit];
 
 	return [[x - inZ * w, z + inX * w], [x + inZ * w, z - inX * w], [x + inZ * w + inX * d, z - inX * w + inZ * d], [x - inZ * w + inX * d, z + inX * w + inZ * d]];
 }
 
 /** Is this window in the wall that the flight goes up along? It would stand out into the steps, and a floor would cross it */
-function isBesideFlight({ax, az, bx, bz, inset}: Side, {from, to, kind}: Gap, flight: Flight): boolean {
+export function isBesideFlight({ax, az, bx, bz, inset}: Side, {from, to, kind}: Gap, flight: Flight): boolean {
 	const l = Math.hypot(bx - ax, bz - az);
 	const places = [from, to].map(s => {
 		const [x, z] = [ax + (bx - ax) * s / l - flight.x, az + (bz - az) * s / l - flight.z];
@@ -375,13 +395,13 @@ function *findStairs({floors, unit, door}: HouseRequest, random: () => number): 
 	return found.sort((a, b) => a.score - b.score)[0]?.flight ?? null;
 }
 
-interface Cut {
+export interface Cut {
 	a: {side: number; s: number; x: number; z: number};
 	b: {side: number; s: number; x: number; z: number};
 }
 
 /** Where the line p · n = c crosses the outline of the room, if it does so just twice */
-function crossRoom(sides: Side[], nx: number, nz: number, c: number): Cut | null {
+export function crossRoom(sides: Side[], nx: number, nz: number, c: number): Cut | null {
 	const hits: Cut['a'][] = [];
 
 	sides.forEach((side, i) => {
@@ -409,13 +429,13 @@ function cutSide(side: Side, from: number, to: number): Side {
 	};
 }
 
-/** The two rooms on both sides of a cut */
-function divide(sides: Side[], {a, b}: Cut, gap: Gap, inset: number): [Side[], Side[]] {
+/** The two rooms on both sides of a cut. Without a gap there is no doorway between them */
+export function divide(sides: Side[], {a, b}: Cut, gap: Gap | null, inset: number): [Side[], Side[]] {
 	const l = Math.hypot(b.x - a.x, b.z - a.z);
 	const wall = (from: Cut['a'], to: Cut['a'], isTurned: boolean): Side => ({
 		ax: from.x, az: from.z, bx: to.x, bz: to.z,
 		inX: -(to.z - from.z) / l, inZ: (to.x - from.x) / l, inset, isPartition: true,
-		gaps: [isTurned ? {...gap, from: l - gap.to, to: l - gap.from} : gap]
+		gaps: !gap ? [] : [isTurned ? {...gap, from: l - gap.to, to: l - gap.from} : gap]
 	});
 	const between = (from: Cut['a'], to: Cut['a']): Side[] => {
 		const parts = [cutSide(sides[from.side], from.s, lengthOf(sides[from.side]))];
@@ -440,7 +460,7 @@ interface CutRules {
 }
 
 /** A doorway: its middle and the way through it */
-interface Passage {
+export interface Passage {
 	x: number;
 	z: number;
 	nx: number;
@@ -462,7 +482,7 @@ interface Division {
  */
 function *divideOnce(
 	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][],
-	home: {rooms: number; reached: Point[]; entrance: Passage | null} | null = null, meter: number = unit
+	home: {rooms: number; reached: Point[]; entrance: Passage | null; attempts?: number} | null = null, meter: number = unit
 ): Generator<void, Division> {
 	const half = PartitionThickness / 2 * unit;
 	const doorWidth = InnerDoorWidth * unit;
@@ -645,12 +665,12 @@ function *divideOnce(
 }
 
 /** Where the doorways of a home happen to be may leave no wall for the bathroom: then they are put elsewhere */
-function *divideFloor(...floor: Parameters<typeof divideOnce>): Generator<void, {rooms: Side[][]; partitions: Partition[]}> {
+export function *divideFloor(...floor: Parameters<typeof divideOnce>): Generator<void, {rooms: Side[][]; partitions: Partition[]}> {
 	const home = floor[5];
 	const first = yield* divideOnce(...floor);
 	let best = first;
 
-	for (let i = 1; home && !best.hasBath && i < Attempts; i++) {
+	for (let i = 1; home && !best.hasBath && i < (home.attempts ?? Attempts); i++) {
 		const next = yield* divideOnce(...floor);
 
 		best = next.hasBath ? next : best;

@@ -15,6 +15,7 @@ import {
 	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
+import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
@@ -56,6 +57,10 @@ export default class StreetSystem extends System {
 	private roads: RoadLine[] = [];
 	private readonly lanes: Map<string, Lane> = new Map();
 	private near: Lane[] = [];
+	/** On the roads whose lanes are known (#1324): all but motorways and what is not paved */
+	private laneTraffic: LaneTraffic = null;
+	/** Which places are in the mountains */
+	private readonly mountains: Map<string, boolean> = new Map();
 	private wait: number = 0;
 	/** Nobody rides before the people are here: a scooter does not go by itself */
 	private ridersReady: boolean = false;
@@ -75,9 +80,14 @@ export default class StreetSystem extends System {
 		ModelLibrary.tuned.then(() => this.isTuned = true);
 	}
 
-	/** The traffic around: RideSystem takes vehicles out of it (#309) */
+	/** The roads around, for who is put down on one. Not all of their vehicles: see `nearTraffic` */
 	public get nearLanes(): readonly Lane[] {
 		return this.near;
+	}
+
+	/** The traffic around: RideSystem takes vehicles out of it (#309) */
+	public get nearTraffic(): readonly Lane[] {
+		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? []];
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -137,12 +147,14 @@ export default class StreetSystem extends System {
 	}
 
 	/** The roads of the loaded tiles that come near the point, and their traffic */
-	private look(x: number, z: number, scale: number): void {
+	private look(x: number, z: number, scale: number, isStopped: boolean): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const size = MathUtils.getTileSizeInMeters(16);
 		const reach = ViewRadius * scale;
 		const near: Lane[] = [];
 		const seen: Set<string> = new Set();
+		const withLanes: LaneTile[] = [];
+		const getHeight = (px: number, pz: number): number | null => heights.getHeightGlobalInterpolated(px, pz, true);
 		this.roads = [];
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
@@ -150,6 +162,10 @@ export default class StreetSystem extends System {
 
 			if (!tile.roads || x < tileX - reach || z < tileZ - reach || x > tileX + size + reach || z > tileZ + size + reach) {
 				continue;
+			}
+
+			if (tile.lanes) {
+				withLanes.push({lanes: tile.lanes, x: tileX, z: tileZ});
 			}
 
 			for (const road of unpackRoads(tile.roads, tileX, tileZ)) {
@@ -179,14 +195,14 @@ export default class StreetSystem extends System {
 						continue;
 					}
 
-					const isMountain = isMountainRoad(road, scale, (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true));
+					const isMountain = isMountainRoad(road, scale, getHeight);
 
 					// the ground is not here yet: next time
 					if (isMountain === null) {
 						continue;
 					}
 
-					lane = createLane(road, scale, isMountain);
+					lane = road.hasLanes && tile.lanes ? {road, length: 0, vehicles: []} : createLane(road, scale, isMountain);
 					this.lanes.set(key, lane);
 				}
 
@@ -195,6 +211,25 @@ export default class StreetSystem extends System {
 		}
 
 		this.near = near;
+
+		if (this.isTuned) {
+			this.laneTraffic ??= new LaneTraffic(getMapmoor());
+			this.laneTraffic.look(withLanes, x, z, reach, scale, isStopped, (px, pz) => {
+				const key = `${px} ${pz}`;
+
+				if (!this.mountains.has(key)) {
+					const isMountain = isMountainRoad({points: [[px, pz]], half: 0, oneway: true, rank: 0}, scale, getHeight);
+
+					if (isMountain === null) {
+						return null;
+					}
+
+					this.mountains.set(key, isMountain);
+				}
+
+				return this.mountains.get(key);
+			});
+		}
 	}
 
 	public update(deltaTime: number): void {
@@ -206,19 +241,19 @@ export default class StreetSystem extends System {
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 		const step = Math.min(MaxDeltaTime, deltaTime || 0);
 
+		const people = this.systemManager.getSystem(PeopleSystem);
+
 		this.wait -= step;
 
 		if (this.wait <= 0) {
 			this.wait = LookEvery;
 
 			if (visible) {
-				this.look(x, z, scale);
+				this.look(x, z, scale, people.storyTime >= DAY || nobodyAlive());
 			} else {
 				this.near = [];
 			}
 		}
-
-		const people = this.systemManager.getSystem(PeopleSystem);
 
 		if (!this.objects) {
 			if (this.near.length === 0 && !people.parked && this.systemManager.getSystem(RideSystem).owned.length === 0) {
@@ -294,8 +329,14 @@ export default class StreetSystem extends System {
 			return !vehicle.hidden;
 		};
 
-		for (const lane of visible ? this.near : []) {
-			if (!broken) {
+		if (visible && !broken) {
+			this.laneTraffic?.drive(step, scale, !this.systemManager.getSystem(ControlsSystem).ride, isBridge => ({
+				person: isBridge === (deck !== null) ? onFoot : null, others: isBridge ? beforeUp : before
+			}));
+		}
+
+		for (const lane of visible ? this.nearTraffic : []) {
+			if (!broken && lane.length > 0 && lane.road.kerb === undefined) {
 				const isUp = !!lane.road.isBridge;
 
 				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before);

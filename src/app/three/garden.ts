@@ -10,7 +10,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import {getIslandFloor} from "~/app/terrain/islandLand";
 import gameHud from "~/app/gameHud";
 import {isSeaOpen} from "~/lib/scenery/sea";
-import {hasGarden, SnorkelConfig} from "~/lib/scenery/snorkel";
+import {hasGarden, isOldSeaLife, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // With WebGPU one who goes under water in the sea is in the garden of abyssal-garden/ (#1118). It is made
 // ready near the water, which is where 雲蓮島 and the beach of 綠島 are entered, and let go of again far from it (gardenDoor.ts). Whoever goes
@@ -130,7 +130,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 	const door = obstacle ? null : createDoor({
 		pause: isPaused => gameHud.isPaused = isPaused,
 		comeUp: () => controls.comeUp(),
-		loadLife: loadGardenLife,
+		loadLife: isOldSeaLife(location.search) ? undefined : loadGardenLife,
 		record
 	});
 	const dive = createDive(() => door.enter());

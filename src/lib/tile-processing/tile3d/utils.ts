@@ -27,6 +27,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.roads.buffer
 	];
 
+	if (buffers.lanes) {
+		transferables.push(buffers.lanes.buffer);
+	}
+
 	if (buffers.earthworks) {
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
 

@@ -1,5 +1,6 @@
 import * as modelList from "~/resources/models.json";
-import {SnorkelConfig} from "~/lib/scenery/snorkel";
+import * as libraryFiles from "~/resources/libraryFiles.json";
+import {getLife, SnorkelConfig} from "~/lib/scenery/snorkel";
 import {Snorkel} from "./snorkel";
 import {toMap} from "~/lib/scenery/island";
 import {getReefDistance, isSnorkelPlace} from "~/lib/scenery/snorkel";
@@ -167,8 +168,18 @@ it('dulls the rest only while the eyes are under, and makes no sound on land (#1
 });
 
 it('names only models the game has for the life under water, the turtle among them', () => {
-	const named = Object.values(SnorkelConfig.life).filter(Boolean);
+	const kinds = Object.keys(SnorkelConfig.life) as (keyof typeof SnorkelConfig.life)[];
+	const named = [...kinds.flatMap(getLife), ...SnorkelConfig.garden.life.fish, {model: SnorkelConfig.garden.life.turtle, size: 1}];
 
-	expect(SnorkelConfig.life.turtle).toBe('greenTurtle');
-	expect(named.filter(name => !(name in modelList.models))).toEqual([]);
+	expect(getLife('turtle')).toEqual([{model: 'greenTurtle', size: 1}]);
+	expect(getLife('rock')).toEqual([]);
+	expect(getLife('fish')).toHaveLength(4);
+	expect(named.filter(({model, size}) => !(model in modelList.models) || !(size > 0.3 && size < 3))).toEqual([]);
+});
+
+it('has a simpler copy beside every one of them, also when the library cannot be reached (#1314)', () => {
+	const paths = [...(['coral', 'grass', 'fish', 'turtle'] as const).flatMap(getLife)]
+		.map(({model}) => (modelList.models as Record<string, {path: string}>)[model].path.replace('.glb', '_far.glb'));
+
+	expect(paths.filter(path => !(path in libraryFiles))).toEqual([]);
 });

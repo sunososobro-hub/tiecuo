@@ -77,6 +77,9 @@ const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
+/** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
+const WireLength = 50;
+
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: VectorReader;
 	private readonly params: Tile3DProviderParams;
@@ -281,6 +284,21 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz}) =>
 				!Plants.includes(instanceType) || !hooks.isBare(px + offset.x, pz + offset.y));
+		}
+
+		if (hooks.isStrungAcross) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz, scaleX, rotationY}) => {
+				if (instanceType !== 'wire') {
+					return true;
+				}
+
+				// from its middle half of its length to both ends
+				const [dx, dz] = [-Math.cos(rotationY) * scaleX * WireLength / 2, Math.sin(rotationY) * scaleX * WireLength / 2];
+
+				return !hooks.isStrungAcross(px - dx + offset.x, pz - dz + offset.y, px + dx + offset.x, pz + dz + offset.y);
+			});
 		}
 
 		collection.forestRoom = isForestDense ?

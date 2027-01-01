@@ -106,7 +106,7 @@ out=$(jq -rn --argjson miss "$miss" --arg done "$done_list" --arg daily "$daily"
   | ($m|map(select(.pull_request and (.draft|not) and age>=$stale and age<86400))) as $pr
   | ([$q[] as $n|$m[]|select(.number==$n and (has("claimed")|not) and (has("needs-owner")|not) and (has("needs-opus")|not) and (has("外包")|not))]) as $next
   | ($d.workflow_runs|map(select(.status=="completed" and .conclusion!="cancelled"))|first) as $last
-  | (if $last and $last.conclusion!="success" then ["沒上線（dev 沒過關或部署失敗）：\($last.html_url)"] else [] end) as $bad
+  | (if $last and $last.conclusion!="success" then ["沒上線（dev 沒過關或部署失敗），先跑 node tools/unblock.mjs：\($last.html_url)"] else [] end) as $bad
   | (if $brake=="" then ([$max-($run|length),1]|min) else 0 end) as $room
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready

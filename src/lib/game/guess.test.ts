@@ -2,10 +2,11 @@ import {guessEntry} from './guessEntry';
 import {readTowns, Topology, whereIs} from './taiwanMap';
 import * as data from '../../resources/taiwanTowns.json';
 import {
-	applyGuess, copyText, DefaultGuessRules, distanceKm, GuessBoardGame, GuessGame, GuessRules, hitRate, LatLon,
+	applyGuess, copyText, DefaultGuessRules, distanceKm, GuessBoardGame, GuessGame, GuessRules, hitRate, isGuessScore, LatLon,
+	leastGuessSeconds,
 	newGuessGame, next, passTime, pickCandidate, pickOnLanes, putPin, ready, revealed, send, toGuessScore, totalRate
 } from './guess';
-import {BoardGame} from './infectionScore';
+import {BoardGame, isPossible, toScore} from './infectionScore';
 import type {Lane} from './traffic';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const config = require('../../resources/config.json');
@@ -94,6 +95,10 @@ test('its own list, apart from the zombie one', () => {
 	expect(GuessBoardGame).not.toBe(BoardGame);
 	expect(toGuessScore(87.46)).toBe(875);
 	expect(toGuessScore(120)).toBe(1000);
+	expect(isGuessScore(875)).toBe(true);
+	expect(isGuessScore(toScore(1, 60))).toBe(false);
+	expect(isPossible(1000)).toBe(false);
+	expect(leastGuessSeconds()).toBe(50);
 });
 
 test('the home page asks which way only when the entry is on', () => {

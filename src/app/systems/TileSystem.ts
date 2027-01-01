@@ -404,6 +404,15 @@ export default class TileSystem extends System {
 		}
 	}
 
+	/** After a jump to somewhere else: what lies out of reach of the camera is not kept in case one walks back (#1100) */
+	public forgetFar(): void {
+		for (const tile of [...this.tiles.values()]) {
+			if (!tile.inFrustum && tile.distanceToCamera > mapMeters) {
+				this.removeTile(tile.x, tile.y);
+			}
+		}
+	}
+
 	private purgeTiles(): void {
 		for (const tile of this.tiles.values()) {
 			this.removeTile(tile.x, tile.y);

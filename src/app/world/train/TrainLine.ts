@@ -1,6 +1,7 @@
 import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
 import Cutting, {Alignment, isInCorridor} from "~/lib/scenery/trainGround";
 import type {GroundCut} from "~/app/three/ringGrid";
+import type {Underpass} from "~/app/world/train/clearDecks";
 import {buildProfile, getStation, getTrainInput, isInside, isUnderStreet, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
 
 // Where the train of the line is and where one may stand (#1163). No picture here: three/train/line.ts draws what this
@@ -126,6 +127,32 @@ export default class TrainLine {
 	}
 
 	/**
+	 * How far in the ground is taken away behind a mouth: as long as it lies inside the tunnel. A hill covers its tunnel at
+	 * once. Where the land is low there it stands in the way of the train, a heap on the track seen from inside; so up to
+	 * `underground.inside` meters, and what is as high as the cars or more stays. Of the tunnel the line begins in the roof
+	 * stands out of the land for a long way: up to where the land covers the roof, or it would lie across the inside
+	 */
+	private getDeepEnd(a: number, b: number, mouth: number): number {
+		const isStart = !this.isMouth(a) && mouth === b;
+		const {roof, inside} = this.settings.underground;
+		const high = isStart ? roof : this.settings.over.headroom;
+		const inward = mouth === a ? 1 : -1;
+		const most = isStart ? b - a : Math.min(inside, (b - a) / 2);
+		let d = mouth;
+
+		for (let away = 0; away <= most; away += 5) {
+			d = mouth + inward * away;
+			const land = this.landAt(d);
+
+			if (land === null || land >= this.profile.at(d) + this.along(d).theirY + high) {
+				break;
+			}
+		}
+
+		return d;
+	}
+
+	/**
 	 * Before each mouth of a tunnel, as far out as the land covers the track: what is to be cut down. The track stays
 	 * where it is, so the floor goes by it
 	 */
@@ -134,6 +161,8 @@ export default class TrainLine {
 		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
 
 		return mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].filter(([mouth]) => this.isMouth(mouth)).map(([mouth, way]) => {
+			const end = this.getDeepEnd(a, b, mouth);
+
 			let reach = portal;
 
 			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
@@ -149,10 +178,10 @@ export default class TrainLine {
 			}
 
 			const open = mouth + way * (reach + ProfileStep);
-			const [from, to] = [Math.min(open, mouth - way * ProfileStep * 2), Math.max(open, mouth - way * ProfileStep * 2)];
+			const [from, to] = [Math.min(open, end - way * ProfileStep * 2), Math.max(open, end - way * ProfileStep * 2)];
 
 			return new Cutting(
-				this.line.path.filter(([d]) => d > from - ProfileStep && d < to + ProfileStep), mouth, open, floorAt, corridor, cutting
+				this.line.path.filter(([d]) => d > from - ProfileStep && d < to + ProfileStep), end, open, floorAt, corridor, cutting
 			);
 		}));
 	}
@@ -162,10 +191,11 @@ export default class TrainLine {
 	 * show through the door frame. Of each the corners of two triangles, north, height, east
 	 */
 	public getShades(): {mouth: number; corners: number[]}[] {
-		const {left, right, height, inset} = this.settings.shade;
-
 		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].filter(([mouth]) => this.isMouth(mouth)).map(([mouth, inward]) => {
-			const d = mouth + inward * inset;
+			// of the tunnel the line begins in, deep inside, between its walls
+			const {left, right, height, inset} = this.isMouth(a) ? this.settings.shade : this.settings.underground.shade;
+			// the other mouths keep it in their door frame
+			const d = (this.isMouth(a) ? mouth : this.getDeepEnd(a, b, mouth)) + inward * inset;
 			const [here, before, after] = [this.along(d), this.along(d - 1), this.along(d + 1)];
 			const length = Math.hypot(after.x - before.x, after.z - before.z);
 			const [north, east] = [(after.x - before.x) / length, (after.z - before.z) / length];
@@ -181,6 +211,34 @@ export default class TrainLine {
 	}
 
 	/**
+	 * What a bridge across the line has to clear, in Mercator meters (`settings.over`). Nothing over a tunnel, and nothing
+	 * where the land is not known yet
+	 * @param thickness meters from the underside of such a deck to its top
+	 */
+	public getUnderpass(origin: {x: number; y: number}, scale: number, thickness: number, steepest: number): Underpass {
+		const {body, over} = this.settings;
+		// the widest deck with its walks reaches in from so far
+		const path = new Alignment(this.line.path, Math.max(...body) + 30);
+
+		return {
+			thickness,
+			steepest,
+			at: (x, z, half): {from: number; to: number} | null => {
+				const beside = path.find((x - origin.x) / scale, (z - origin.y) / scale);
+
+				if (!beside || !isInCorridor(beside, body, half / scale) ||
+					this.line.mouths.some(([a, b]) => beside.d >= a && beside.d <= b) || !this.isKnown(beside.d - 20, beside.d + 20)) {
+					return null;
+				}
+
+				const rail = this.profile.at(beside.d) + this.along(beside.d).theirY;
+
+				return {from: (rail - over.below) * scale, to: (rail + over.headroom) * scale};
+			}
+		};
+	}
+
+	/**
 	 * What the ground has to give way to: the cuttings before the mouths, and the track, where nothing grows. In Mercator
 	 * meters, of which `scale` are a meter here and `origin` is where the line's are counted from. `shape` changes when the
 	 * cuttings do, which land far down the line does not do
@@ -188,7 +246,7 @@ export default class TrainLine {
 	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
 		// only by land that is there: a floor from a guess would take the hill away. Each tunnel by its own land
 		const cuttings = this.getCuttings(this.line.mouths.filter(([a, b]) =>
-			this.isKnown((this.isMouth(a) ? a : b) - 100, (this.isMouth(b) ? b : a) + 100)));
+			this.isKnown(this.isMouth(a) ? a - 100 : Math.max(a, b - 200), (this.isMouth(b) ? b : a) + 100)));
 		const boxes = cuttings.map(({box}) => box);
 		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
 

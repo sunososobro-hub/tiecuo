@@ -1,3 +1,4 @@
+import type {Underpass} from "~/app/world/train/clearDecks";
 import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
@@ -87,6 +88,8 @@ export interface ThreeContext {
 	/** For what comes in the middle of the game: `await warmup.prepare(mesh)`, then into the scene. What `addTile` adds is prepared with the tile */
 	warmup: PartmoorWarmup;
 	systemManager: SystemManager;
+	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
+	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }
 
 /** One kind of thing on the map, in a file of its own. How to add one: docs/engine-three.md */

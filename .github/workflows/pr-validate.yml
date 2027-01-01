@@ -10,7 +10,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pr-validate-${{ github.ref }}
+  # every push to dev has a run of its own and waits for no other (#1278): whichever is green first moves main, which only goes forward (promote.yml)
+  group: pr-validate-${{ github.event_name == 'push' && github.sha || github.ref }}
   # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
@@ -106,6 +107,9 @@ jobs:
   # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with the gates in it) and that are green.
   test-site:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    # Runs go side by side, the test site takes them one by one and in turn. Without the queue the one waiting would be cancelled by the next, and
+    # its run, green in all else, would not move main (#1278)
+    concurrency: { group: test-site, queue: max }
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
   promote:

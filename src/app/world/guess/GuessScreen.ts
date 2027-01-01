@@ -5,6 +5,7 @@ import '../../../../partmoor/share.js';
 import GuessMap, {Views} from "./GuessMap";
 import {copyText, describeGuessScore, GuessRound, LatLon, totalRate, toGuessScore} from "../../../lib/game/guess";
 import type {Area} from "../../../lib/game/taiwanMap";
+import type {GuessPlace} from "./GuessBoard";
 import {getCoverName} from "../../title";
 import styles from './Guess.scss';
 
@@ -68,6 +69,11 @@ export default class GuessScreen {
 	private only(shown: HTMLElement): void {
 		for (const part of [this.cover, this.clock, this.board]) {
 			part.hidden = part !== shown;
+		}
+
+		// looking about with the mouse may have taken the pointer: the map and the buttons need it
+		if (shown !== this.clock && document.pointerLockElement) {
+			document.exitPointerLock();
 		}
 	}
 
@@ -139,7 +145,8 @@ export default class GuessScreen {
 		requestAnimationFrame(() => this.map.showBoth());
 	}
 
-	public done(rounds: readonly GuessRound[], places: readonly string[]): void {
+	/** @param placed the place on the list, once it is known; null when it is not on it */
+	public done(rounds: readonly GuessRound[], places: readonly string[], placed: Promise<GuessPlace | null>): void {
 		this.only(this.cover);
 		const list = element('ol', styles.results);
 		rounds.forEach((round, i) => list.append(element('li', '', `${places[i]}　${Math.round(round.rate)}%`)));
@@ -147,8 +154,48 @@ export default class GuessScreen {
 			Partmoor.copyText(copyText(getCoverName(), rounds)).then(isDone => copy.textContent = isDone ? '已複製' : '複製不了');
 		});
 		this.cover.replaceChildren(
-			element('strong', '', `總${describeGuessScore(toGuessScore(totalRate(rounds.map(r => r.rate))))}`), list,
+			element('strong', '', `總${describeGuessScore(toGuessScore(totalRate(rounds.map(r => r.rate))))}`), list, this.ranking(placed),
 			this.button('再玩一局', this.actions.again, true), copy, this.button('回首頁', this.actions.leave)
 		);
+	}
+
+	/** The line of the list: the place, and a name for it if one likes */
+	private ranking(placed: Promise<GuessPlace | null>): HTMLElement {
+		const box = element('form', styles.rank);
+		const said = element('span', '', '排行榜：送出中…');
+		box.append(said);
+		placed.then(place => {
+			if (!place) {
+				said.textContent = '連不上排行榜，這局沒記上';
+				return;
+			}
+
+			const text = `猜地點排行榜第 ${place.rank} 名（最好 ${describeGuessScore(place.best)}）`;
+			const input = element('input');
+			input.maxLength = 10;
+			input.placeholder = '留名字（最多 10 個字）';
+			input.value = place.name;
+			const send = element('button', '', '留名字');
+			said.textContent = text;
+			box.append(input, send);
+			box.addEventListener('submit', e => {
+				e.preventDefault();
+				const name = input.value.trim();
+
+				if (!name || send.disabled) {
+					return;
+				}
+
+				send.disabled = true;
+				place.rename(name).then(problem => {
+					said.textContent = problem || text;
+					send.textContent = problem ? '留名字' : '已留名';
+					send.disabled = !problem;
+				});
+			});
+			input.addEventListener('input', () => send.disabled = false);
+		});
+
+		return box;
 	}
 }

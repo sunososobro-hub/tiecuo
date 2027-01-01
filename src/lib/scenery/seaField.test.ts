@@ -1,5 +1,5 @@
 import {SeaCells} from "./sea";
-import {FieldSide, readSeaField, SeaField, SeaTile, workSeaField} from "./seaField";
+import {FieldSide, FieldStep, readSeaField, SeaField, SeaTile, workSeaField} from "./seaField";
 
 const TileSize = 640;
 const Cell = TileSize / SeaCells;
@@ -36,7 +36,7 @@ describe('the way from the sea to the land, for the waves (#1293)', () => {
 			expect(field.hasSea).toBe(true);
 
 			for (const way of [12, 20, 37, 55, 90]) {
-				expect(Math.abs(readSeaField(field, shore - way, 33) - way)).toBeLessThan(Cell / 2 + 0.01);
+				expect(Math.abs(readSeaField(field, shore - way, 33) - way)).toBeLessThan(Cell / 2 + FieldStep / 2);
 			}
 
 			expect(readSeaField(field, shore + 10, 33)).toBe(0);

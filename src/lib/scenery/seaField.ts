@@ -5,8 +5,8 @@ import {SeaCells} from "~/lib/scenery/sea";
 
 /** Cells along one side of the square */
 export const FieldSide = 256;
-/** Map units below one step of a byte of the picture */
-export const FieldStep = 0.5;
+/** Map units of one step of a byte of the picture. It has to reach farther than the waves far out keep from the land (`seaDepth.ts`) */
+export const FieldStep = 1;
 /** Places asked in a cell, each way */
 const Asked = 2;
 const RowsAtOnce = 32;

@@ -43,11 +43,12 @@ jest.mock('three/tsl', () => {
 
 import {getSeaRoom, getWaveDepth, getWayOut, readWaveDepth, SeaDepth, WaveReach} from "./seaDepth";
 import {FineRings, RingCells} from "./ringGrid";
+import {FieldStep} from "~/lib/scenery/seaField";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
 /** A place so far north of the camera; `mockShore` says how far it is from the land */
 const place = (x: number): any => {
-	const at = {shore: mockShore(x)};
+	const at = {shore: Math.min(255 * FieldStep, mockShore(x))};
 	const same = {sub: (): any => same, div: (): any => ({y: {...at}, x: {...at}, ...at})} as any;
 	const {float} = jest.requireMock('three/tsl');
 
@@ -98,6 +99,16 @@ test('nothing moves along the shore, on land and far out', () => {
 	mockShore = (): number => 120;
 	expect(getWaveDepth(place(0), null).value).toBeGreaterThan(8);
 	expect(getWaveDepth(place(WaveReach), null).value).toBe(0);
+});
+
+test('the open sea has waves up to where they end: the picture knows a way to the land that is long enough', () => {
+	mockShore = (): number => 5000;
+
+	for (let x = 0; x <= 600; x += 50) {
+		expect(getWaveDepth(place(x), null).value).toBeGreaterThan(8);
+	}
+
+	expect(getWaveDepth(place(900), null).value).toBeGreaterThan(1);
 });
 
 test('the waves get lower little by little, not at one line', () => {

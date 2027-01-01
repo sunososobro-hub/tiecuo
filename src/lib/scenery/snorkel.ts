@@ -6,8 +6,6 @@ import {toIsland} from "~/lib/scenery/island";
 
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number | boolean>;
-	/** Where one comes to the beach of 綠島 (#1208) */
-	start: {lat: number; lon: number; yaw: number};
 	/** The sea of the rest of the map (lib/scenery/sea.ts): meters of water by meters from the land, and the deepest with a reef */
 	sea: {profile: number[][]; reefDepth: number};
 	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts, and for the turtle none */

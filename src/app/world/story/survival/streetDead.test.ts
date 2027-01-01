@@ -1,3 +1,4 @@
+import {moveShutter} from "~/app/world/interiors/shutters";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 import {getHouseFrame, placeAtHouse} from "~/lib/game/story/house";
 import {createKnocks, Guest} from "~/lib/game/story/knocks";
@@ -96,6 +97,13 @@ function build(day: number, {guests = [], kept = {}, isPhone = false, isInView =
 
 		for (let t = 0; t < seconds; t += Frame) {
 			world.home.scene.update(at.x, at.z, Frame, world.home.knocks.guests, seed);
+			const leaf = world.home.scene['room']?.leaf;
+
+			// as DoorSystem does
+			if (leaf) {
+				moveShutter(leaf.shutter, leaf.state, Frame, false);
+			}
+
 			world.street.update(now, story);
 			const isIn = world.home.isInside(at.x, at.z);
 
@@ -370,7 +378,27 @@ test('the door can only be mended by day with none of them near', () => {
 	day.run(1, inside);
 	expect(day.home.isFrontShut).toBe(false);
 	day.street.describeHouse(door.x, door.z, true).buttons[0].run();
-	day.run(0.2, inside);
+	// the shutter takes a moment to come down
+	day.run(2.5, inside);
 	expect(day.street.kept.door).toBe(1);
 	expect(day.home.isFrontShut).toBe(true);
+});
+
+test('once the power is off the lamp cannot burn; the light in the hand is seen in the street, and not out of the shut house', () => {
+	const world = build(4.9, {kept: {isLampOn: true}});
+	const outside = placeAtHouse(frame, 6);
+	const atPlayer = ({x, z}: {x: number; z: number}): boolean => world.street.lures.some(lure => Math.hypot(lure.x - x, lure.z - z) < 0.01 && lure.kind === 'call');
+
+	world.run(0.2, outside);
+	expect(atPlayer(outside)).toBe(false);
+	expect(world.street.isLampSeen).toBe(true);
+
+	world.street.hasPower = false;
+	world.setDay(4.91);
+	world.run(0.2, outside);
+	expect(world.street.kept.isLampOn).toBe(false);
+	expect(world.street.getSwitchAt(inside.x, inside.z)).toBeNull();
+	expect(atPlayer(outside)).toBe(true);
+	world.run(0.2, inside);
+	expect(atPlayer(inside)).toBe(false);
 });

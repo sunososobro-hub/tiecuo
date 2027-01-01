@@ -3,25 +3,25 @@
 路面和地面「是什麼材質」由 [mapmoor](https://github.com/sunososobro-hub/mapmoor) 決定（#1042，搬遷 B3）。Tin 留下的是：材質代號對哪張貼圖、多大一格（`src/lib/tile-processing/tile3d/groundMaterials.ts`），和 `config.json` 的 `ground` 指定表。
 
 ## 圖磚讀取和 OSM 解析（C1，mapmoor#4）
-程式在 mapmoor `src/vector/`。`src/lib/tile-processing/vector/` 只剩相容層、型別、列舉和 `fuji.ts`：要改解析規則改 mapmoor，再照下面換版。Tin 傳入：`Config.OwnMapEndpoint`、富士山和自製島的小圖磚檔、快取名 `tiecuo-map`。可能在 mapmoor 載完前就被呼叫的（高度、小地圖、選落點）用 `whenMapmoor()` 等。
+程式在 mapmoor `src/vector/`。`src/lib/tile-processing/vector/` 只剩接線（`fetchVectorTile.ts`、`vectorReader.ts`）、型別、列舉、`fuji.ts` 和製圖流程用的 `vector_tile.js`：要改解析規則改 mapmoor，再照下面換版。Tin 傳入：`Config.OwnMapEndpoint`、富士山和自製島的小圖磚檔、快取名 `tiecuo-map`。可能在 mapmoor 載完前就被呼叫的（高度、小地圖、選落點）用 `whenMapmoor()` 等。
 
 ## 整地和高度（D2，mapmoor#6）
-程式在 mapmoor `src/earthworks/`、`src/terrain/`，說明在那邊的 `docs/ground.md`。Tin 的 `src/lib/earthworks/` 和 `src/app/terrain/` 的抓取、解碼只剩相容層：要改規則改 mapmoor，再照下面換版。
+程式在 mapmoor `src/earthworks/`、`src/terrain/`，說明在那邊的 `docs/ground.md`。Tin 直接呼叫 mapmoor，`src/lib/earthworks/` 只剩數字，`src/app/terrain/` 只剩網址和提示的接線：要改規則改 mapmoor，再照下面換版。
 - 留在 Tin：高度檔網址、快取名 `tiecuo-map`、提示文字、貼圖和水面遮罩（`TileAreaLoader`、`tile-source/`），島的座標、檔名、起點和廟前整平（`island.ts`、`islandLand.ts`）。
-- `grid.ts`、`coast.ts`、`Earthworks.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
+- `grid.ts`、`coast.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
 ## 岸邊（D2，mapmoor#6）
-程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。`src/lib/tile-processing/tile3d/` 的 `coastSource`、`flow`、`quays`、`quayWalls`、`quayFittings`、`seaSurface`、`waterMap`、`handlers/ShoreHandler`、`handlers/DitchHandler` 只剩相容層；消波塊的堆法和碰撞格（mapmoor#52）直接呼叫 `stackArmour`、`stampArmour`。
+程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。組裝在 `Tile3DFromVectorProvider`，直接呼叫；消波塊的堆法和碰撞格（mapmoor#52）是 `stackArmour`、`stampArmour`。
 - 留在 Tin：貼圖編號（`shoreNumbers.ts`）、消波塊的模型、數值和線狀堤的寬度（`armourOnTile.ts`，#1069）。
-- `SeaLevelFlag`、`StripeMark`、`DitchFlag` 在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
+- `SeaLevelFlag`、`StripeMark`、`DitchFlag`（`shoreNumbers.ts`）在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
 - mapmoor 的外框是一般物件，空的面是 `null`：用 `toBox.ts` 轉，不要當成原點上的一個點。
 
 ## 道路和路邊的東西（D1，mapmoor#5）
 程式在 mapmoor `src/tile3d/`、`src/road-graph/`，說明在那邊的 `docs/geometry.md`。要改路面、標線、人行道、路邊擺設的規則改 mapmoor，再照下面換版。
 - 留在 Tin：材質代號對哪張貼圖（`tile3d/materialNumbers.ts`）、哪種東西用哪個模型和看多遠（`features/Tile3DInstance.ts`），以及 `Tile3DFromVectorProvider` 的組裝順序。
-- 鋪地一律經過 mapmoor（`builders/earthworksCutter.ts` 只是轉呼叫）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
-- 面的聯集、外擴（`taiwan/polygons.ts`）也轉呼叫：Clipper 只由 mapmoor 帶一份。
+- 鋪地一律經過 mapmoor（`useEarthworks`、`cutInCell`）。正在蓋哪一塊的整地只有 mapmoor 記著，**不要在 Tin 再留一份**，不然路和旁邊的地會切得不一樣。
+- 面的聯集、外擴用 `getPolygonTools()`：Clipper 只由 mapmoor 帶一份。
 
 ## 建物和各種地面（D3，mapmoor#7）
 程式在 mapmoor `src/tile3d/`，說明在那邊的 `docs/d3.md`。要改屋頂、外牆、騎樓、店面、連棟、工地、果園的規則改 mapmoor，再照下面換版。
@@ -29,8 +29,10 @@
 - `buildingValues.ts` 的廟脊、騎樓柱子、騎樓天花板三個顏色，`openBuilding.ts` 靠它們認三角形：可以改，但不能跟別的部位同色。
 - 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
 
-## 看鄰居判定（mapmoor#43）
-小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
+## 看周圍判定（mapmoor#43、#78、#87）
+小溪／水溝、山徑／鋪面步道、堤上的路、沒標示的地（整塊或一片）由 mapmoor 的 `typeLines`、`typeGround` 判（規則和怎麼加在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 抓需要的鄰居圖磚、挑要用哪幾條（`RuleNames`）、改數字（`RuleNumbers`），要在切房子、鋪碼頭之前呼叫。
+- 沒開 `yard`（房子之間鋪水泥）和 `woodside`（樹林邊）：房子四周和樹林的地面這裡已經有定案的畫法（`map-rules.md`「地面」）。要試就把名字加進 `RuleNames`。
+- 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
 
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。

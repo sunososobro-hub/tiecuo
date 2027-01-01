@@ -2,19 +2,24 @@ import * as THREE from 'three/webgpu';
 import {mix, mx_noise_float, smoothstep, texture, uv} from 'three/tsl';
 import ResourceLoader from "~/app/world/ResourceLoader";
 import SceneSystem from "~/app/systems/SceneSystem";
+import ControlsSystem from "~/app/systems/ControlsSystem";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {getIslandFloor} from "~/app/terrain/islandLand";
-import {isIslandShown, toMap} from "~/lib/scenery/island";
-import {getReefDistance, SnorkelConfig} from "~/lib/scenery/snorkel";
+import type SeaFloor from "~/app/controls/seaFloor";
+import MathUtils from "~/lib/math/MathUtils";
+import {isSeaOpen} from "~/lib/scenery/sea";
 import type {Reef} from "~/app/three/reef/reef";
 
-// The bottom of the sea off the east reef (#1032): the map draws the sea as flat ground, so it is only here, and only
-// drawn while the eyes are under water. Sand and rock are the pictures of the library. The water, the reef on the bottom
-// and the fish are in reef/reef.ts
+// The bottom of the sea around one who snorkels (#1032, #1208): the map draws the sea as flat ground, so it is only here,
+// and only drawn while the eyes are under water. Sand and rock are the pictures of the library. The water, the reef on the
+// bottom and the fish are in reef/reef.ts
 
-/** The island's own meters */
+/** Meters */
 const Cell = 6;
-const Margin = 30;
+/** Meters each way of the person in which there is a bottom, and how far they go before it is laid again */
+const Near = 90;
+const Drift = 30;
+/** Seconds between two looks: tiles come in, and one walks */
+const Look = 1;
 /** Meters of one picture */
 const Tile = 4;
 
@@ -36,43 +41,42 @@ const picture = (name: string): any => {
 	return map;
 };
 
-/** Squares of the bottom near the reef, around `center`. Null until the heights are there */
-function buildGeometry(center: {x: number; z: number}): any {
-	const xs = SnorkelConfig.reef.map(p => p[0]);
-	const zs = SnorkelConfig.reef.map(p => p[1]);
-	const reach = SnorkelConfig.reach + Margin;
+/** Squares of the bottom around `center`, where there is sea. Null without any */
+function buildPositions(floor: SeaFloor, center: {x: number; z: number}, scale: number): {positions: number[]; uvs: number[]} | null {
+	const cell = Cell * scale;
+	const count = Math.ceil(Near / Cell);
+	const [x0, z0] = [(Math.round(center.x / cell) - count) * cell, (Math.round(center.z / cell) - count) * cell];
+	const side = count * 2 + 1;
+	const floors: (number | null)[] = [];
 	const positions: number[] = [];
 	const uvs: number[] = [];
 
-	for (let x = Math.min(...xs) - reach; x < Math.max(...xs) + reach; x += Cell) {
-		for (let z = Math.min(...zs) - reach; z < Math.max(...zs) + reach; z += Cell) {
-			if (getReefDistance(x + Cell / 2, z + Cell / 2) > reach) {
+	for (let i = 0; i < side; i++) {
+		for (let j = 0; j < side; j++) {
+			floors.push(floor.get(x0 + i * cell, z0 + j * cell));
+		}
+	}
+
+	for (let i = 0; i < count * 2; i++) {
+		for (let j = 0; j < count * 2; j++) {
+			// seen from above, with x to the north and z to the east
+			const corners = [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]].map(([u, v]) => [i + u, j + v]);
+
+			if (corners.every(([u, v]) => floors[u * side + v] === null)) {
 				continue;
 			}
 
-			// seen from above: the island's x is east and its z south
-			const corners = [[x, z], [x, z + Cell], [x + Cell, z + Cell], [x, z], [x + Cell, z + Cell], [x + Cell, z]]
-				.map(([cx, cz]) => {
-					const at = toMap(cx, cz);
-
-					return {x: cx, z: cz, at, floor: getIslandFloor(at.x, at.z)};
-				});
-
-			if (corners.some(c => c.floor === null) || corners.every(c => c.floor >= 0)) {
-				continue;
-			}
-
-			for (const {x: cx, z: cz, at, floor} of corners) {
-				positions.push(at.x - center.x, Math.min(floor, -0.15), at.z - center.z);
-				uvs.push(cx / Tile, cz / Tile);
+			for (const [u, v] of corners) {
+				positions.push(x0 + u * cell - center.x, Math.min(floors[u * side + v] ?? 0, -0.15), z0 + v * cell - center.z);
+				uvs.push(u * Cell / Tile, v * Cell / Tile);
 			}
 		}
 	}
 
-	if (!positions.length) {
-		return null;
-	}
+	return positions.length ? {positions, uvs} : null;
+}
 
+function toGeometry({positions, uvs}: {positions: number[]; uvs: number[]}): any {
 	const geometry = new THREE.BufferGeometry();
 
 	geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -92,43 +96,78 @@ function buildMaterial(): any {
 }
 
 export default function createSeabed(context: ThreeContext): ThreePart {
-	if (!isIslandShown()) {
+	if (!isSeaOpen()) {
 		return {};
 	}
 
 	const {systemManager} = context;
-	const reef = SnorkelConfig.reef[Math.floor(SnorkelConfig.reef.length / 2)];
-	const center = toMap(reef[0], reef[1]);
 	let mesh: any = null;
+	let floor: SeaFloor = null;
 	let life: Reef = null;
+	let isAsked = false;
 	let isReady = false;
+	let sinceLook = Look;
+	/** Where the bottom was laid, and how much of it */
+	let laid = {x: Infinity, z: Infinity, size: 0};
 
-	// asked for only on the island, and at once: the water has to be there before the town is drawn
-	import("~/app/three/reef/reef").then(({default: createReef}) => createReef(context)).then(made => {
-		life = made;
-	}).catch(error => console.error('reef:', error));
+	const lay = (x: number, z: number): void => {
+		const {lat} = MathUtils.meters2degrees(x, z);
+		const scale = MathUtils.getMercatorScaleFactor(lat);
+		const isMoved = Math.hypot(x - laid.x, z - laid.z) > Drift * scale;
+
+		floor.follow(x, z);
+
+		const built = buildPositions(floor, isMoved ? {x, z} : laid, scale);
+
+		if (!built || !isMoved && built.positions.length === laid.size) {
+			return;
+		}
+
+		const center = isMoved ? {x, z} : {x: laid.x, z: laid.z};
+		laid = {...center, size: built.positions.length};
+
+		if (mesh) {
+			mesh.geometry.dispose();
+			mesh.geometry = toGeometry(built);
+			mesh.position.set(center.x, 0, center.z);
+			return;
+		}
+
+		mesh = new THREE.Mesh(toGeometry(built), life.apply(buildMaterial()));
+		mesh.position.set(center.x, 0, center.z);
+		context.warmup.prepare(mesh).then(() => {
+			context.world.add(mesh);
+			isReady = true;
+		});
+	};
 
 	return {
 		update(deltaTime: number): void {
 			const camera = systemManager.getSystem(SceneSystem).objects.camera.position;
 			const under = camera.y < 0 && context.mapShare < 1;
 
+			floor ??= systemManager.getSystem(ControlsSystem).seaFloor;
+
+			if (!floor) {
+				return;
+			}
+
+			// at once: the water has to be there before the town is drawn
+			if (!isAsked) {
+				isAsked = true;
+				import("~/app/three/reef/reef").then(({default: createReef}) =>
+					createReef(context, (x, z) => floor.get(x, z))).then(made => {
+					life = made;
+				}).catch(error => console.error('reef:', error));
+			}
+
 			life?.update(deltaTime, mesh, camera);
+			sinceLook += deltaTime;
 
 			// made while still on the shore nearby, so that the first dive does not wait for it
-			if (life && !mesh && Math.hypot(camera.x - center.x, camera.z - center.z) < 1200 && camera.y < 40) {
-				const geometry = buildGeometry(center);
-
-				if (!geometry) {
-					return;
-				}
-
-				mesh = new THREE.Mesh(geometry, life.apply(buildMaterial()));
-				mesh.position.set(center.x, 0, center.z);
-				context.warmup.prepare(mesh).then(() => {
-					context.world.add(mesh);
-					isReady = true;
-				});
+			if (life && sinceLook >= Look && camera.y < 40 && context.mapShare < 1) {
+				sinceLook = 0;
+				lay(camera.x, camera.z);
 			}
 
 			if (isReady) {

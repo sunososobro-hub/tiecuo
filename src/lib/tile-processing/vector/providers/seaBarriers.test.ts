@@ -1,5 +1,6 @@
 import * as fs from 'fs';
-import PBFVectorFeatureProvider, {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
+import vectorReader from "~/lib/tile-processing/vector/providers/vectorReader";
+import getMapmoor from "~/lib/mapmoor";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 jest.mock('~/lib/tile-processing/vector/providers/fetchVectorTile', () => ({__esModule: true, default: jest.fn()}));
@@ -59,7 +60,7 @@ function serve(...layers: unknown[]): void {
 	(fetchVectorTile as jest.Mock).mockResolvedValue(pbf.finish());
 }
 
-const read = (): ReturnType<PBFVectorFeatureProvider['getCollection']> => new PBFVectorFeatureProvider().getCollection({x: 0, y: 0, zoom: 16});
+const read = (): ReturnType<typeof vectorReader.getCollection> => vectorReader.getCollection({x: 0, y: 0, zoom: 16});
 
 test('sea barriers are read with their kind and tags, apart from the lines and areas of the ground', async () => {
 	serve(
@@ -94,5 +95,5 @@ test('the decoder reads every tag the sea barrier layer carries', () => {
 	const start = profile.indexOf('private static void processSeaBarrier');
 	const written = Array.from(profile.slice(start, profile.indexOf('public void processFeature', start)).matchAll(/setAttr\("(\w+)"/g), match => match[1]);
 	expect(written).toEqual(['type', 'width', 'surface', 'material']);
-	expect(written.filter(key => PBFTagTypesMap[key] === undefined)).toEqual([]);
+	expect(written.filter(key => (<Record<string, unknown>><unknown>(<any>getMapmoor()).vectorTileTagTypes)[key] === undefined)).toEqual([]);
 });

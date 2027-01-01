@@ -55,18 +55,10 @@ export function getPartHouseWalls(x: number, z: number, scale: number, rotation:
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);
 }
 
-/** Lines that stop a person while the shutter is down: the shutter from both sides, around its small door if it has one */
-export function getShutterWalls(x: number, z: number, scale: number, rotation: number, hasDoor: boolean): number[][] {
+/** Lines that stop a person while the shutter is down: the shutter from both sides */
+export function getShutterWalls(x: number, z: number, scale: number, rotation: number): number[][] {
 	const place = placeIn(x, z, scale, rotation);
-	const {left, right} = HouseDoorway;
-	const lines = [-ArcadeDepth, RoomFront].flatMap(depth => (hasDoor ?
-		[[-ShutterHalf, depth, left, depth], [right, depth, ShutterHalf, depth]] :
-		[[-ShutterHalf, depth, ShutterHalf, depth]]
-	));
-
-	if (hasDoor) {
-		lines.push([left, -ArcadeDepth, left, RoomFront], [right, -ArcadeDepth, right, RoomFront]);
-	}
+	const lines = [-ArcadeDepth, RoomFront].map(depth => [-ShutterHalf, depth, ShutterHalf, depth]);
 
 	return lines.map(([ax, az, bx, bz]) => [...place(ax, az), ...place(bx, bz)]);
 }

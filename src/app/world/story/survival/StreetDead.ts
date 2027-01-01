@@ -105,6 +105,9 @@ const between = ([from, to]: number[]): number => from + Math.random() * (to - f
 
 export default class StreetDead {
 	private readonly words: NightWords;
+	private readonly noPower: [string, string];
+	/** Without it the lamp of the house cannot burn, and the light one carries is the brightest in the street (W6) */
+	public hasPower: boolean = true;
 	private readonly bodies: Map<string, Body> = new Map();
 	private readonly byDead: WeakMap<Dead, Body> = new WeakMap();
 	/** Just opened again: whoever was in the street is there at once, seen or not */
@@ -124,6 +127,7 @@ export default class StreetDead {
 		private readonly home: HomeLife, public kept: StreetKept
 	) {
 		this.words = words.night;
+		this.noPower = words.town.noPower;
 	}
 
 	private get numbers(): Scenario['outbreak']['dead'] {
@@ -148,6 +152,7 @@ export default class StreetDead {
 
 	/** Every time the clock of the story has moved on */
 	public pass(story: Story): void {
+		this.kept.isLampOn = this.kept.isLampOn && this.hasPower;
 		const isNight = isDark(this.scenario, getDay(story));
 		const {stray, gone, lamp} = this.words.dusk;
 
@@ -492,6 +497,11 @@ export default class StreetDead {
 			lures.push({x: now.car.x, z: now.car.z, reach: noise.car * hearing * (Math.abs(now.car.speed) > 0.5 ? 1 : 0.5), kind: 'call'});
 		}
 
+		// the light in the hand, unless the house is shut around it
+		if (this.isNight && !this.hasPower && !now.car && now.speed !== null && !(this.home.isInside(now.x, now.z) && this.home.isFrontShut)) {
+			lures.push({x: now.x, z: now.z, reach: this.scenario.outbreak.town.torchReach, kind: 'call'});
+		}
+
 		if (!isHomeNear) {
 			return lures;
 		}
@@ -560,7 +570,7 @@ export default class StreetDead {
 		const {scene: {door}} = this.home;
 		const isAt = Math.hypot(door.x - x, door.z - z) < SwitchReach * this.now.scale;
 
-		return this.home.isInside(x, z) && (isAt || this.isLampSeen) ? this.getSwitch() : null;
+		return this.hasPower && this.home.isInside(x, z) && (isAt || this.isLampSeen) ? this.getSwitch() : null;
 	}
 
 	private getSwitch(): CardButton {
@@ -617,6 +627,12 @@ export default class StreetDead {
 				} : null},
 				...(isLampOn ? [this.getSwitch()] : [])
 			]};
+		}
+
+		if (!this.hasPower && isDownstairs && at < SwitchReach && this.home.isInside(x, z)) {
+			const [title, note] = this.noPower;
+
+			return {title, aside: '', note, buttons: []};
 		}
 
 		const lamp = isDownstairs && this.getSwitchAt(x, z);

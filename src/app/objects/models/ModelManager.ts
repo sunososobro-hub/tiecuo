@@ -29,6 +29,9 @@ export interface ScooterModels {
 	far: ModelSourceBuffers;
 }
 
+/** From black to white, of a burnt model */
+const SootShades = 24;
+
 export default class ModelManager {
 	private static scooters: Promise<ScooterModels[]> = null;
 
@@ -60,6 +63,36 @@ export default class ModelManager {
 			uv: ModelPalette.getUVs(color),
 			indices,
 			boundingBox: ModelLibrary.getBoundingBox(name)
+		};
+	}
+
+	/** The same model after a fire (#1148): soot over its own colors, in patches */
+	public static async loadBurnt(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name, 'mid');
+		const count = indices.length;
+		const [corners, normals, sooty] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 3)];
+
+		for (let i = 0; i < count; i += 3) {
+			const [a, b, c] = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
+			const [x, y, z] = [0, 1, 2].map(k => (position[a + k] + position[b + k] + position[c + k]) / 3);
+			const light = color[a] * 0.3 + color[a + 1] * 0.5 + color[a + 2] * 0.2;
+			const patch = 0.5 + 0.25 * (Math.sin(x * 1.9 + y * 1.1) + Math.sin(y * 2.3 - z * 1.7 + x * 0.6));
+			// the ground before it less than the house. One shade for a whole triangle, and only a few of them: between two places
+			// of the palette there are all the colors of other things
+			const shade = Math.round(Math.sqrt(light * (y < 0.2 ? 0.35 : 0.04 + 0.14 * patch)) * SootShades) / SootShades;
+
+			[a, b, c].forEach((from, k) => {
+				const to = (i + k) * 3;
+
+				corners.set([position[from], position[from + 1], position[from + 2]], to);
+				normals.set([normal[from], normal[from + 1], normal[from + 2]], to);
+				sooty.set([shade * shade + 0.004, shade * shade * 0.93 + 0.004, shade * shade * 0.86 + 0.004], to);
+			});
+		}
+
+		return {
+			position: corners, normal: normals, indices: new Uint32Array(count).map((_, i) => i),
+			uv: ModelPalette.getUVs(sooty), boundingBox: ModelLibrary.getBoundingBox(name)
 		};
 	}
 

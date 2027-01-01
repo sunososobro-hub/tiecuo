@@ -36,14 +36,14 @@ const SmallLight = 6;
 
 /**
  * What the story sets over src/resources/config.json: the length of its days, and a town where everybody is alive and
- * the player healthy, with nothing in the hands and no raincoat
+ * the player healthy, with nothing in the hands and no raincoat. Without power one carries the light of the other games (W6)
  */
-export function getStoryTuning(scenario: Scenario): Record<string, Record<string, number>> {
+export function getStoryTuning(scenario: Scenario, hasPower: boolean = true): Record<string, Record<string, number>> {
 	const {dusk, dark} = getShares(scenario);
 
 	return {
 		game: {daySeconds: getDaySeconds(scenario), duskShare: dusk, darkShare: dark, coatBlocks: 0},
-		light: {flashlightPower: SmallLight},
+		...(hasPower ? {light: {flashlightPower: SmallLight}} : {}),
 		start: {day: 0, hotDead: 0, homeDead: 0, ruralDead: 0, weeklyRise: 0, billhook: 0, pistol: 0, rounds: 0}
 	};
 }

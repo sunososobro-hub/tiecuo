@@ -4,7 +4,7 @@ import Vec3 from "~/lib/math/Vec3";
 import {ProjectedTextures} from "./textures";
 import Tile3DFeatureCollection from "./features/Tile3DFeatureCollection";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
-import {isDitchGround} from "./handlers/DitchHandler";
+import {ShoreNumbers} from "./shoreNumbers";
 import digTrenches, {TrenchDepth, TrenchFlag, TrenchMark} from "./trenches";
 
 const ditch = (points: [number, number][]): VectorPolyline => ({
@@ -32,7 +32,7 @@ it('puts walls, water and an opening into the tile, and cuts the meadow above', 
 	expect(water.boundingBox).toBeInstanceOf(AABB3D);
 	expect(water.textureIdBuffer[0]).toBe(ProjectedTextures.Shore);
 	expect(water.boundingBox.max.y).toBeLessThan(-0.5);
-	expect(isDitchGround(water)).toBe(false);
+	expect(getMapmoor().isDitchGround({ground: water, materialNumbers: ShoreNumbers})).toBe(false);
 	expect(collection.hugging).toHaveLength(1);
 	expect(collection.hugging[0].boundingBox.min.y).toBeCloseTo(-TrenchDepth * 1.1, 4);
 	expect(collection.trenches.length % 6).toBe(0);

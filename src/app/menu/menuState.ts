@@ -10,8 +10,10 @@ import {getGameStorage} from "../debug";
 import {offStorySearch} from "../../lib/game/story/entry";
 import {isStoryMode} from "../storyMode";
 import {createStoryStart, getStoryWaiting} from "./storyStart";
-import {TrainConfig} from "../../lib/scenery/train";
+import {getTrainStart} from "../../lib/scenery/train";
 import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
+import {diveSearch, wantsDive} from "../../lib/scenery/sea";
+import {SnorkelConfig} from "../../lib/scenery/snorkel";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -58,8 +60,12 @@ export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lo
 	}
 
 	if (!open && mode === 'relax' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
-		// straight to the platform of 關渡 (#1163): waited for as the island is, so that the game does not begin elsewhere
-		return TrainConfig.start;
+		// straight to a platform of the line (#1163): waited for as the island is, so that the game does not begin elsewhere
+		return getTrainStart(location.search);
+	}
+
+	if (!open && mode === 'relax' && typeof location !== 'undefined' && wantsDive(location.search)) {
+		return SnorkelConfig.start;
 	}
 
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
@@ -93,9 +99,15 @@ export function goToIsland(): void {
 	location.assign(location.pathname + islandSearch(offStorySearch(location.search)));
 }
 
-/** `location.reload()`, and without the island or the survival story if this page has it */
+/** To the beach of 綠島 (#1208), by a fresh load, as to the island: whether one snorkels is settled when a page starts */
+export function goToDive(): void {
+	location.assign(location.pathname + diveSearch(location.search));
+}
+
+/** `location.reload()`, and without the scenery (the island, the beach) or the survival story if this page has it */
 export function reloadOffIsland(): void {
-	const search = offStorySearch(offIslandSearch(location.search));
+	const isScenery = wantsIsland(location.search) || wantsDive(location.search);
+	const search = offStorySearch(isScenery ? offIslandSearch(location.search) : location.search);
 
 	if (search !== location.search) {
 		location.assign(location.pathname + search);
@@ -188,12 +200,12 @@ class Menu {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
 		} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
-			// the scenery train (#1163), not yet on the home page: straight to the platform of 關渡, on the map of Taiwan
+			// the scenery train (#1163), not yet on the home page: straight to a platform of the line, on the map of Taiwan
 			if (location.hash) {
 				this.open = false;
 				this.mode = 'relax';
 			} else {
-				this.close({who: defaultPlayer(), place: TrainConfig.start, mode: 'relax'});
+				this.close({who: defaultPlayer(), place: getTrainStart(location.search), mode: 'relax'});
 			}
 		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {
 			// a link to the scenery (#1031): before the first tile is asked for, as the island is on the map or is not
@@ -204,6 +216,14 @@ class Menu {
 				this.mode = 'relax';
 			} else {
 				this.close({who: defaultPlayer(), place: IslandStart, mode: 'relax'});
+			}
+		} else if (typeof location !== 'undefined' && wantsDive(location.search)) {
+			// the beach of 綠島, or the place in the address (#1208)
+			if (location.hash) {
+				this.open = false;
+				this.mode = 'relax';
+			} else {
+				this.close({who: defaultPlayer(), place: SnorkelConfig.start, mode: 'relax'});
 			}
 		}
 

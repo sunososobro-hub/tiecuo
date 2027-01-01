@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
+import MathUtils from "~/lib/math/MathUtils";
 import Tile from "~/app/objects/Tile";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import plants from "~/app/objects/models/plantList";
 import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
+import DitchClear from "~/app/three/ditchClear";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
@@ -44,6 +46,8 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null, (steps, x, z) => {
 		work.add(steps, {order: Math.hypot(x - pivot.x - context.camera.position.x, z - pivot.y - context.camera.position.z)});
 	});
+	// nothing grows on the track of the scenery train (#1163), not on the banks beside it either
+	const isBare = (x: number, z: number): boolean => heights.isCleared(x, z);
 	const growth = new BankGrowth(land, height, (x, z) => {
 		for (const [{position, forestRoom}] of tiles) {
 			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
@@ -75,13 +79,13 @@ export default function createBank(context: ThreeContext): ThreePart {
 		tuft: 0.48,
 		height,
 		cover: (x, z) => {
-			const cover = isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
+			const cover = isBare(x, z) || isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
 
 			return cover > 0 ? cover * (1 - 0.8 * faces.getRock(x, z)) : 0;
 		},
 		edge: (x, z) => land.getRoadDistance(x, z),
 		dry: (_x, _z, y) => growth.getDryness(y),
-		stony: (x, z) => faces.getStones(x, z)
+		stony: (x, z) => isBare(x, z) ? 0 : faces.getStones(x, z)
 	});
 
 	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>, widestShadow: number = WidestShadow): Promise<void> => {
@@ -108,7 +112,12 @@ export default function createBank(context: ThreeContext): ThreePart {
 			origin: [pivot.x, pivot.y],
 			...options,
 			...turn.options,
-			ready: (x0, z0, x1, z1) => !turn.isOver && ready(x0, z0, x1, z1)
+			// a square is planted again when the ground gave way somewhere (`cutVersion`)
+			ready: (x0, z0, x1, z1) => {
+				const state = !turn.isOver && ready(x0, z0, x1, z1);
+
+				return state !== false && `${state}:${heights.cutVersion}`;
+			}
 		});
 
 		grove.uniforms.glow.value = 0.45;
@@ -163,7 +172,10 @@ export default function createBank(context: ThreeContext): ThreePart {
 			if (!entry.isDrawn && distance < LandReach) {
 				entry.isDrawn = true;
 				work.add(function *() {
-					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
+					const {position} = tile;
+					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
+					const ditches = DitchClear.from(tile.trenches, entry.ground, scale);
+					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground, ditches);
 
 					if (tiles.get(tile) === entry) {
 						land.setTile(north, east, tile.localId, cells);

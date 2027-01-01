@@ -1,6 +1,6 @@
 import Config from "~/app/Config";
 import {isIslandShown, Island} from "~/lib/scenery/island";
-import {levelForTemple} from "~/lib/scenery/temple";
+import {isLandOnTile, LandFile, readLand} from "~/lib/scenery/town";
 import {whenMapmoor} from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 
@@ -8,6 +8,9 @@ import type {ExtraLand} from "../../../mapmoor/terrain";
 // nothing here is loaded
 
 let land: ExtraLand = null;
+/** The ground of its town, finer than the rest (#1194) */
+let town: ReturnType<typeof readLand> = null;
+let townFile: ArrayBuffer = null;
 
 async function getLand(): Promise<ExtraLand> {
 	const mapmoor = await whenMapmoor();
@@ -26,7 +29,33 @@ export async function addIsland(heights: Float32Array, x: number, y: number, zoo
 
 /** Before a tile of the map is built there. Asked again by the next tile when it did not come */
 export async function loadIslandLand(): Promise<void> {
-	await (await getLand()).loadFine();
+	await Promise.all([getLand().then(one => one.loadFine()), loadTown()]);
+}
+
+/** For the worker that makes this tile: it cuts the ground finer than it can ask for here */
+export const getTownLand = (x: number, y: number): ArrayBuffer | undefined => townFile && isLandOnTile(x, y) ? townFile : undefined;
+
+let townLoading: Promise<void> = null;
+
+/** Without it the land there is a plain slope. Asked again by the next tile when it did not come */
+function loadTown(): Promise<void> {
+	townLoading ??= fetch(`./reserved/town/${LandFile}`)
+		.then(async response => {
+			if (!response.ok) {
+				throw new Error(String(response.status));
+			}
+
+			const file = await response.arrayBuffer();
+
+			town = readLand(file);
+			townFile = file;
+		})
+		.catch(e => {
+			console.error('No land of the town', e);
+			townLoading = null;
+		});
+
+	return townLoading;
 }
 
 /** Null where it is not loaded or there is no island. Mercator meters in, meters out */
@@ -34,7 +63,7 @@ export const getIslandLand = (x: number, z: number): number | null => {
 	const height = land?.getLand(x, z) ?? null;
 
 	// NaN where there is no island stays NaN
-	return height === null ? null : levelForTemple(x, z, height);
+	return height === null ? null : town?.(x, z) ?? height;
 };
 /** The same with the floor of the sea, below 0 */
 export const getIslandFloor = (x: number, z: number): number | null => land?.getFloor(x, z) ?? null;

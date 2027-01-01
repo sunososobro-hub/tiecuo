@@ -13,6 +13,7 @@ export interface GLBMaterial {
 	cutoff?: number;
 	roughness: number;
 	metalness: number;
+	isTwoSided?: boolean;
 	normal?: GLBImage;
 	/** Occlusion, roughness and metalness in R, G and B */
 	surface?: GLBImage;
@@ -168,6 +169,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 			cutoff: material?.alphaMode === 'MASK' ? material.alphaCutoff ?? 0.5 : undefined,
 			roughness: look.roughnessFactor ?? 1,
 			metalness: look.metallicFactor ?? 1,
+			isTwoSided: material?.doubleSided || undefined,
 			normal: readImage(readPicture(material?.normalTexture)),
 			surface: readImage(readPicture(look.metallicRoughnessTexture)),
 			normalURI: readPicture(material?.normalTexture)?.uri,

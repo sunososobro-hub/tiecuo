@@ -115,7 +115,12 @@ export declare function getBarrierTypes(): string[];
 export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'>): ShoreOnTile;
 export declare function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile;
 /** The areas with ground on the land of harbours in place of the harbours; the same list where there is none */
-export declare function layQuays(options: {map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>; scale: number}): VectorArea[];
+export declare function layQuays(options: {
+	map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>;
+	scale: number;
+	/** What a breakwater without a surface tag is made of. Left out: `rock`; `quay`: concrete, one piece with the quay it touches (#87) */
+	breakwater?: 'rock' | 'quay';
+}): VectorArea[];
 /** null where the tile has no sea. `around`: the eight tiles around, moved to where they lie. `getNatural`: the untouched land, in map units */
 export declare function createTileCoast(options: {
 	map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>;

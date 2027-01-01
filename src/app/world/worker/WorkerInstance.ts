@@ -5,6 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
+import {readLand} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
@@ -70,7 +71,8 @@ class WorkerInstance {
 					data.footbridges,
 					data.hasTrain,
 					line,
-					data.storyHome
+					data.storyHome,
+					data.townLand
 				);
 			}
 		});
@@ -86,7 +88,8 @@ class WorkerInstance {
 		footbridges: FootbridgeRules,
 		hasTrain?: boolean,
 		line?: LineData,
-		storyHome?: Outbreak['home']
+		storyHome?: Outbreak['home'],
+		townLand?: ArrayBuffer
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			...getGameParams(isForestDense, hasTrain, line, storyHome),
@@ -97,7 +100,8 @@ class WorkerInstance {
 			footbridges,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
-				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null
+				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,
+			ownLand: townLand ? readLand(townLand) : null
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 

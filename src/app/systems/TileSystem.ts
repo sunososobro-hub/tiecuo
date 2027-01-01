@@ -1,4 +1,3 @@
-import {getFirstCell} from "~/lib/earthworks/EarthworksMap";
 import Tile from "../objects/Tile";
 import Frustum from "~/lib/core/Frustum";
 import Vec2 from "~/lib/math/Vec2";
@@ -10,7 +9,7 @@ import System from "../System";
 import SceneSystem from './SceneSystem';
 import Camera from "~/lib/core/Camera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
-import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
+import type {HeightLoaderTile} from "../../../mapmoor/terrain";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import SettingsSystem from "~/app/systems/SettingsSystem";
@@ -20,6 +19,7 @@ import {device, LightReach, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import {hasIslandMap} from "~/lib/scenery/island";
 import {loadIslandLand} from "~/app/terrain/islandLand";
+import getMapmoor from "~/lib/mapmoor";
 
 /** How far the map is loaded, and how many tiles are kept */
 const {mapMeters, mapTiles} = startRecord.isLight ? LightReach : Limits[savesMemory ? device : 'computer'];
@@ -100,7 +100,7 @@ export default class TileSystem extends System {
 					tile.load(tileData, this.systemManager.getSystem(SceneSystem).objects.instancedObjects);
 
 					if (tile.earthworks) {
-						this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.earthworks.add(tile.earthworks, ...getFirstCell(x, y));
+						this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.earthworks.add(tile.earthworks, ...getMapmoor().getFirstCell(x, y));
 					}
 				});
 			}
@@ -123,7 +123,7 @@ export default class TileSystem extends System {
 		}
 
 		if (tile.earthworks) {
-			heightProvider.earthworks.remove(tile.earthworks, ...getFirstCell(x, y));
+			heightProvider.earthworks.remove(tile.earthworks, ...getMapmoor().getFirstCell(x, y));
 		}
 
 		tile.dispose();

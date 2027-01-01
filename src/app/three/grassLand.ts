@@ -35,6 +35,14 @@ export interface Growth {
 
 export const Bare: Growth = {density: 0, scale: 0};
 
+/** How far a tuft of size 1 reaches to the side, and how far the wind bends its tips on top of that. Meters */
+const [TuftReach, Sway] = [0.16, 0.1];
+/** The largest of the sizes of partmoor */
+const LargestTuft = 1.25;
+
+/** How far the tips of a tuft come, wind and all. Meters. @param scale see `Growth` */
+export const getBladeReach = (scale: number): number => TuftReach * LargestTuft * scale + Sway;
+
 const bend = (x: number, z: number): [number, number] => (
 	[x + groundNoise(x / 27 + 3, z / 27 + 3) * 5, z + groundNoise(x / 48 + 9, z / 48 + 9) * 5]
 );

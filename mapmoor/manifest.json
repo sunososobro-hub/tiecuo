@@ -1,10 +1,12 @@
 {
   "version": "0.8.0",
-  "build": "7328be0d03138a47",
+  "build": "e0b5f4af072de19b",
   "exports": [
     "ChoiceNames",
     "DitchClear",
     "MaterialNames",
+    "OccupantRules",
+    "Occupied",
     "PlacementRules",
     "RimBeyond",
     "Surfaces",
@@ -14,6 +16,7 @@
     "buildBridgeDecks",
     "buildBridgeDecksInSteps",
     "classifyGround",
+    "clearWeedClumps",
     "clearWindows",
     "convertCommandsToLineString",
     "convertCommandsToPoints",
@@ -24,6 +27,7 @@
     "createCoast",
     "createDeckIndex",
     "createDitchClear",
+    "createDitchLines",
     "createDitches",
     "createEarthworks",
     "createEarthworksMap",
@@ -38,6 +42,7 @@
     "createMapObjects",
     "createMapRoadSpace",
     "createMapboxReader",
+    "createOccupied",
     "createOverpassReader",
     "createPowerlines",
     "createRoadSpace",
@@ -76,6 +81,8 @@
     "getGroundMaterials",
     "getHungDecks",
     "getNeighbourTileTypes",
+    "getOccupant",
+    "getOccupantRules",
     "getParapetSpans",
     "getPathParams",
     "getPathParamsFromTags",
@@ -138,9 +145,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 575964,
-      "gzip": 195066,
-      "sha256": "06c84bef346a6d1c4da93ada1f8614d82916d3a8dc8571f66e8be0b3e04b91c8"
+      "bytes": 578103,
+      "gzip": 195802,
+      "sha256": "c9733b570499bdf13deeaafe9120410327dc1af697901ca3377bb428a5ca6669"
     },
     "loader.js": {
       "bytes": 8946,
@@ -208,14 +215,24 @@
       "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
     },
     "placement.d.ts": {
-      "bytes": 1657,
-      "gzip": 766,
-      "sha256": "40e5a4c333dadf16c328e963bfbe2ec1de14ebdd1415637d57c9955ffd3a7ecc"
+      "bytes": 2995,
+      "gzip": 1195,
+      "sha256": "ae5908d0f588356af24f553506319f3f3aad2cef348c8b98c63f8fc88a530181"
     },
     "ditches.d.ts": {
-      "bytes": 2552,
-      "gzip": 1036,
-      "sha256": "3875d3f0867d92341ffac33fd1192886469e83736c91d4bcc1e7291d264b92d8"
+      "bytes": 2704,
+      "gzip": 1046,
+      "sha256": "bb24e3425e3fd5c58992ed6de4b4d995f0ab4e7ffdb2efca8267048e8bf5f2cf"
+    },
+    "footprints.d.ts": {
+      "bytes": 1586,
+      "gzip": 689,
+      "sha256": "a92af4874e9634a80eaf2662ff2260e0a584be5cd2ab8e1bea43aa51c053d126"
+    },
+    "occupied.d.ts": {
+      "bytes": 1565,
+      "gzip": 703,
+      "sha256": "6a976cfabba0818dea47511950f24121780bab5b4fb98650f71a128ae16f723e"
     }
   }
 }

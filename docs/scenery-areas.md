@@ -12,6 +12,7 @@
 1. **擷取**：在無頭瀏覽器開來源頁，等它把近處的模型都換好（約一分鐘，效能檔位鎖最高），在頁面裡呼叫 `tools/scenery/capture.js` 的 `captureScene({THREE, scene, takes}, boxes)`，再補上 `props`、`solids`（格式在 `area.py` 開頭），存成一個 JSON
    - `takes` 要排掉：人和動物、光暈貼片、地形、引導圈、還沒淡入的替身
    - 模型庫的東西不擷取，只記位置（`props`）；招牌的字是畫在貼圖上的，頁面的字型要先載好
+   - 神像、招牌的圖要等**正式的大圖**載到再擷取：來源頁先給每張 48 像素的縮圖，人走近 40 公尺才換，只站在一處擷取，別處的神像就會糊（第 2 段踩過）。光暈圓盤也算光暈貼片，轉進來會變成實心圓
    - `solids` 的 `lo`、`hi` 是它四周地面的最低、最高；牆才擋得住兩邊。斜著的牆寫 `quad`（四個角）
    - 不平的鋪面（石板、階梯）另給 `grid` 和 `paved`（每格的高度，沒鋪的給 null）
    - 細繩、細桿在轉檔設定給 `thin`（寬度，公尺），這種長條三角形不簡化
@@ -23,6 +24,7 @@
    python3 tools/scenery/area.py <擷取檔> tools/scenery/areas/<區>.json src/resources/reserved/town <區>
    node tools/scenery/land.mjs
    ```
+   轉完跑 `python3 tools/scenery/pictures.py check src/resources/reserved/town/*.glb`，列出太糊的圖；同一支的 `swap` 只換掉那幾張，不用整區重轉。`town.test.ts` 也會擋（一公尺不到 30 像素）
 4. 新的一區加進 `src/lib/scenery/town.ts` 的 `Areas`；模型庫的新代號照 `CLAUDE.md` 補齊
 5. 測試：`town.test.ts`（檔案、地面不高過石板）、`controls/townWalk.test.ts`（用真的檔走一遍，加這區的路線）。看圖：`docs/map-data.md`「雲蓮島」那行，加 `SMALL=1 WAIT=120000`，這台機器一次只跑一個
 

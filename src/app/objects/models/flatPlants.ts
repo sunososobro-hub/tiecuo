@@ -31,7 +31,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		color: 'styles/modern/realistic/billboards/farm_acacia_c.webp',
 		side: 7.33,
 		largest: 1.1,
-		tint: [0.71, 0.76, 0.78],
+		tint: [1.2, 1.22, 1],
 		parts: [[49, 0, 452, 265], [170, 265, 421, 512]]
 	},
 	betelPalm: {
@@ -39,7 +39,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		color: 'styles/modern/realistic/billboards/farm_betel_palm_c.webp',
 		side: 9.85,
 		largest: 1,
-		tint: [0.9, 0.92, 1],
+		tint: [1.12, 1.1, 0.8],
 		parts: [[132, 0, 374, 155], [232, 155, 282, 512]]
 	}
 };
@@ -64,13 +64,13 @@ export function createFlatModel({side, parts, tint}: Pick<FlatPlant, 'side' | 'p
 	const uv: number[] = [];
 	const indices: number[] = [];
 
-	for (const [i, [left, top, right, bottom]] of parts.entries()) {
+	for (const [left, top, right, bottom] of parts) {
 		const first = position.length / 3;
 
 		for (const [u, v] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
 			position.push((u / PictureSize - 0.5) * side, (1 - v / PictureSize) * side, 0);
-			// the crown is round, with a dark underside
-			normal.push(u === left ? -0.7 : 0.7, i > 0 ? 0 : (v === top ? 0.7 : -0.4), 0.7);
+			// up and out, as on the crossed pictures of the far model. Toward the camera it would be dark with the sun behind, which the model is not
+			normal.push(u === left ? -0.6 : 0.6, v === top ? 0.8 : 0.5, 0.1);
 			uv.push(u / PictureSize + CardMark, v / PictureSize);
 		}
 

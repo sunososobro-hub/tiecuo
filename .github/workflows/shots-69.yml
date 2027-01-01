@@ -16,16 +16,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # before = dev; after = dev + #1195 + #1197; r1195 / r1197 = dev + one of them, to see which one moves what
-          - {name: before, merge: '', views: 'w wide f1 f2 f3 f3b', walks: 'in1 in2'}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', views: 'w wide f1 f2 f3 f3b', walks: 'in1 in2'}
-          - {name: r1195, merge: 'item/mapmoor-69', views: 'w wide', walks: ''}
-          - {name: r1197, merge: 'item/mapmoor-69-shops', views: 'w wide', walks: ''}
+          # before = dev; after = dev + #1195 + #1197; onlyB / onlyH = after with floorToRoad on the map's buildings alone or
+          # on the made-up houses alone, to see which of them floats the iron roof of nl-w
+          - {name: before, merge: '', off: '', views: 'w wS wN wide2', walks: ''}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'w wS wN wide2', walks: ''}
+          - {name: onlyB, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: houses, views: 'w wS wN wide2', walks: ''}
+          - {name: onlyH, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: buildings, views: 'w wS wN wide2', walks: ''}
     env:
       # name=lat,lon,pitch,yaw,distance; yaw 0 looks north, 90 east. The shops of Nanliao stand on the hill side of the
       # street, which runs north-north-west: their fronts are seen looking east-north-east (57), low and 25 m off
       w: 22.66650,121.47050,14,270,45
       wide: 22.66650,121.47050,30,270,110
+      wS: 22.66650,121.47050,14,0,45
+      wN: 22.66650,121.47050,14,180,45
+      wide2: 22.66650,121.47050,25,300,80
       f1: 22.66600,121.47028,8,57,25
       f2: 22.66580,121.47055,8,57,25
       f3: 22.66660,121.47005,8,57,25
@@ -52,6 +56,12 @@ jobs:
             fi
           done
           head -1 mapmoor/VERSION
+          f=src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
+          case "${{ matrix.off }}" in
+            houses) perl -0pi -e 's/mostUpperFloors,\n\s*floorToRoad: true/mostUpperFloors/' $f ;;
+            buildings) perl -0pi -e 's/houseLevels,\n(\s*\/\/[^\n]*\n)\s*floorToRoad: true/houseLevels/' $f ;;
+          esac
+          grep -c 'floorToRoad: true' $f || true
           git log --oneline -1; git diff --stat origin/dev HEAD | tail -1
           cp "$GITHUB_WORKSPACE/tools/preview.mjs" tools/preview.mjs
       - uses: actions/setup-node@v4
@@ -66,7 +76,7 @@ jobs:
           export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three QUERY='nostats=1&mapmoor=local' CLEAN=1
           out="$RUNNER_TEMP/out/${{ matrix.name }}"; mkdir -p "$out"; cd "$RUNNER_TEMP/w"
           # one view at a time, with long waits: shops, grass and poles are all in before the picture
-          for v in ${{ matrix.views }}; do WAIT=150000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          for v in ${{ matrix.views }}; do WAIT=200000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           for v in ${{ matrix.walks }}; do WAIT=150000 WALK=forward FIRST=1 WALKWAIT=3000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           ls -la "$out"
       - if: always()

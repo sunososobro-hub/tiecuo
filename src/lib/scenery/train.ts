@@ -22,6 +22,8 @@ export interface TrainSettings {
 	corridor: Corridor;
 	/** Before the mouths of the tunnels, where the land lies over the rail */
 	cutting: CuttingRules;
+	/** The dark inside a mouth: meters left and right of the path, up from its rail, and in from the mouth */
+	shade: {left: number; right: number; height: number; inset: number};
 	/** Meters beside the corridor within which rail of the map is taken for this line, and not drawn */
 	rail: number;
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */

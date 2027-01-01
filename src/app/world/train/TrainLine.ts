@@ -153,6 +153,29 @@ export default class TrainLine {
 	}
 
 	/**
+	 * A face just inside each mouth, seen from outside only: the ground is of one height, so the hill under the roof would
+	 * show through the door frame. Of each the corners of two triangles, north, height, east
+	 */
+	public getShades(): {mouth: number; corners: number[]}[] {
+		const {left, right, height, inset} = this.settings.shade;
+
+		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].map(([mouth, inward]) => {
+			const d = mouth + inward * inset;
+			const [here, before, after] = [this.along(d), this.along(d - 1), this.along(d + 1)];
+			const length = Math.hypot(after.x - before.x, after.z - before.z);
+			const [north, east] = [(after.x - before.x) / length, (after.z - before.z) / length];
+			const rail = this.profile.at(d) + here.theirY;
+			const corner = (side: number, up: number): number[] => [here.x - east * side, rail + up, here.z + north * side];
+			const low = -this.settings.cutting.depth - 0.5;
+			// the two lower corners and the two upper ones, turned so that the front looks out of the tunnel
+			const [near, far] = inward > 0 ? [right, -left] : [-left, right];
+			const [p, q, r, s] = [corner(near, low), corner(far, low), corner(far, height), corner(near, height)];
+
+			return {mouth, corners: [p, r, q, p, s, r].flat()};
+		}));
+	}
+
+	/**
 	 * What the ground has to give way to: the cuttings before the mouths, and the track, where nothing grows. In Mercator
 	 * meters, of which `scale` are a meter here and `origin` is where the line's are counted from. `shape` changes when the
 	 * cuttings do, which land far down the line does not do

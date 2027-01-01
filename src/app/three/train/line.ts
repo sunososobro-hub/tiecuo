@@ -194,6 +194,38 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 	const segments = new TrainSegments(line.segments, fetchRows, makeChunks, dropChunks, Load, Drop);
 
+	// the dark inside the mouths of the tunnels; not lit, and from inside one looks straight through it
+	const shadeMaterial = new THREE.MeshBasicNodeMaterial({color: '#060606'});
+	const shades = train.getShades().map(({mouth}) => {
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+		const mesh = new THREE.Mesh(geometry, shadeMaterial);
+		mesh.position.set(origin.x, 0, origin.y);
+		mesh.scale.setScalar(scale);
+		mesh.visible = false;
+		context.world.add(mesh);
+
+		return {mesh, mouth};
+	});
+	let shaded = 0;
+
+	const placeShades = (): void => {
+		if (shaded !== train.version) {
+			train.getShades().forEach(({corners}, i) => {
+				const {geometry} = shades[i].mesh;
+				geometry.attributes.position.array.set(corners);
+				geometry.attributes.position.needsUpdate = true;
+				geometry.computeBoundingSphere();
+			});
+			shaded = train.version;
+		}
+
+		// only where the frame they stand in is drawn
+		for (const {mesh, mouth} of shades) {
+			mesh.visible = isTrackThere(mouth);
+		}
+	};
+
 	/** Is the track at d meters along the line drawn, or is there nothing to draw there */
 	const isTrackThere = (d: number): boolean => {
 		const {segment, chunk} = findChunk(line, d);
@@ -436,6 +468,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 				chunk.group.visible = isNear && chunk.version > 0;
 			}
 
+			placeShades();
 			placeCars();
 			cars.forEach(car => car.visible = drawn > 0);
 		}

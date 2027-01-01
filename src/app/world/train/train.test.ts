@@ -568,6 +568,36 @@ describe('the scenery train (#1163)', () => {
 		});
 	});
 
+	// the ground is of one height: the hill under the roof showed through the door frame of each mouth
+	test('inside each mouth a dark face, its front out of the tunnel', () => {
+		const train = new TrainLine(THREE, line, TrainConfig);
+		train.refresh(flat);
+		const shades = train.getShades();
+		const [a, b] = line.mouths[0];
+		expect(shades.map(s => s.mouth)).toEqual([a, b]);
+
+		shades.forEach(({mouth, corners}, i) => {
+			const beside = new Alignment(line.path, 30);
+			const points = Array.from({length: 6}, (_, k) => corners.slice(k * 3, k * 3 + 3));
+			const [p, q, r] = points;
+			const [u, v] = [q.map((c, k) => c - p[k]), r.map((c, k) => c - p[k])];
+			const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+			const at = beside.find(p[0], p[2]);
+			const outward = i === 0 ? -1 : 1;
+
+			expect((normal[0] * at.north + normal[2] * at.east) * outward).toBeGreaterThan(0);
+
+			for (const [x, y, z] of points) {
+				const found = beside.find(x, z);
+				// in from the mouth, across the whole opening, from under the rail to over the frame's lintel
+				expect((found.d - mouth) * -outward).toBeCloseTo(TrainConfig.shade.inset, 0);
+				expect(found.right).toBeGreaterThan(-9);
+				expect(found.right).toBeLessThan(4);
+				expect(y).toBeLessThan(train.base(mouth) + 7);
+			}
+		});
+	});
+
 	test('the map\'s rail is left out along the line only, and only where the train is driven', () => {
 		const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
 		const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);

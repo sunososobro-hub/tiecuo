@@ -1,5 +1,5 @@
 import {describe, expect, it} from "@jest/globals";
-import {getCover, getGrowth, getJointDistance, getStraw, getWeeds, GroundIndex, groundHash, groundNoise} from "~/app/three/grassLand";
+import {getCover, getGrowth, getJointDistance, getJointKeep, getStraw, getWeeds, GroundIndex, groundHash, groundNoise, YardJoints} from "~/app/three/grassLand";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
@@ -64,14 +64,21 @@ describe('where the blades grow', () => {
 	});
 });
 
-it('has a joint in the concrete every 1.8 meters, both ways (#1016)', () => {
-	for (const at of [0, 1.8, 3.6, -5.4]) {
+it('has the joints partmoor is told to draw: every 3.6 meters, broken here and there (partmoor#153)', () => {
+	expect(YardJoints.size).toBe(3.6);
+
+	for (const at of [0, 3.6, -7.2]) {
 		expect(getJointDistance(at, 0.9)).toBeCloseTo(0);
 		expect(getJointDistance(0.9, at)).toBeCloseTo(0);
 	}
 
-	expect(getJointDistance(0.9, 0.9)).toBeCloseTo(0.9);
-	expect(getJointDistance(2.7, -0.9)).toBeCloseTo(0.9);
+	expect(getJointDistance(1.8, 1.8)).toBeCloseTo(1.8);
+
+	const keep = Array.from({length: 2000}, (_, i) => getJointKeep(3.6 * (i % 7), i * 0.37));
+	const broken = keep.filter(k => k < 0.5).length / keep.length;
+
+	expect(broken).toBeGreaterThan(0.1);
+	expect(broken).toBeLessThan(0.45);
 });
 
 describe('what the map has at a place', () => {

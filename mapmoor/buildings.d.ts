@@ -73,6 +73,8 @@ export interface BuildingSettings {
 	materialNumbers: BuildingMaterialNumbers;
 	/** For Taiwan, and the shutters of houses everywhere; other buildings elsewhere have the colors of the map */
 	colors: BuildingColors;
+	/** In Taiwan: how many levels a house-sized building gets that the map says nothing about, least and most. 2 to 4 when left out */
+	houseLevels?: readonly [number, number];
 	/** Of a house made of parts: a front has one shop sign for each */
 	houseWidth: number;
 	signShape: ShopSignShape;
@@ -194,6 +196,8 @@ export declare function createHouses(options: {
 	size: PartHouseSize;
 	/** How many upper floors each of the game's houses has. There has to be one with one, one with two and one with three */
 	floors: readonly number[];
+	/** No house along a street gets more upper floors than this, 1 to 3. 3 when left out */
+	mostUpperFloors?: number;
 	/** How many different shop signs there are */
 	signs: number;
 	lots?: HouseLot[];

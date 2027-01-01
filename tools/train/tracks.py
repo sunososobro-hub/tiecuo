@@ -9,6 +9,7 @@ pinned commit of the reference) and run it again.
 
 - The reference has both rails as lines. The left ones, half a gauge to the right, are the middle of their track. They are joined
   end to end, whichever piece or file they were in, and only the points that a curve needs stay.
+- Over switches it has no lines, only the plates of the ways across: their middles become tracks too.
 - The reference's thin plate under the rails (`plate` of train.json) goes; what it lay on sinks by `sink`, for the land bends under it.
 - A track is `slab` or `sleepers` by what its plate was made of.
 - The walls of the viaducts (`parapet`) become a material of their own.
@@ -78,14 +79,14 @@ def find_middles(pieces, along, gauge):
     return pieces[left], along[left]
 
 
-def join(pieces, along):
+def join(pieces, along, apart=JOIN):
     """Pieces end to end: a list of (points, d)"""
     starts = cKDTree(pieces[:, 0])
     way = pieces[:, 1] - pieces[:, 0]
     way /= np.linalg.norm(way, axis=1)[:, None]
     following, taken = {}, set()
     for i in range(len(pieces)):
-        options = [(-(way[i] @ way[j]), j) for j in starts.query_ball_point(pieces[i, 1], JOIN) if j != i and way[i] @ way[j] > 0.99]
+        options = [(-(way[i] @ way[j]), j) for j in starts.query_ball_point(pieces[i, 1], apart) if j != i and way[i] @ way[j] > 0.99]
         for _, j in sorted(options):
             if j not in taken:
                 following[i] = j
@@ -105,7 +106,8 @@ def join(pieces, along):
 
 
 def to_middle(points, d, half):
-    """The left rail, sampled every STEP meters, moved `half` a gauge to the right. What is rounded is smoothed away"""
+    """The left rail (or the middle itself, `half` 0), sampled every STEP meters, moved `half` a gauge to the right. What is
+    rounded is smoothed away"""
     far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
     keep = np.concatenate([[True], np.diff(far) > 1e-6])
     far, points, d = far[keep], points[keep], d[keep]
@@ -121,6 +123,52 @@ def to_middle(points, d, half):
     way /= np.linalg.norm(way, axis=1)[:, None]
     smooth[:, [0, 2]] += right_of(way) * half
     return smooth, d, at
+
+
+def find_crossings(triangles, d, middle, rule):
+    """The ways over a switch: the reference has their plates, but no lines of rail. As pieces (n, 2, 3) along the middle of
+    each plate no track runs on yet, at the height of its rails, and d"""
+    tree, width = cKDTree(middle), rule['plate']['wide']
+    found, along = [], []
+    for t, td in zip(triangles, d):
+        if t[:, 1].max() - t[:, 1].min() > 0.05:
+            continue
+        gap, near = tree.query(t.mean(axis=0))
+        over = t.mean(axis=0)[1] - middle[near, 1]
+        # the upper face of a plate, beside a track
+        if gap > 14 or not -0.045 < over < 0.01:
+            continue
+        for k in range(3):
+            a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]
+            across = b - a
+            if abs(np.linalg.norm(across) - width) > 0.12:
+                continue
+            m = (a + b) / 2
+            # the corner opposite is beside the one end or the other
+            other = min((c - across / 2, c + across / 2), key=lambda q: abs((q - m) @ across))
+            way = other - m
+            length = np.linalg.norm(way)
+            if length < 0.3 or abs(way @ across) > 0.2 * length * width:
+                continue
+            ahead = middle[min(near + 1, len(middle) - 1)] - middle[max(near - 1, 0)]
+            ends, far = (m, other), (td[k], td[(k + 2) % 3])
+            if way @ ahead < 0:
+                ends, far = ends[::-1], far[::-1]
+            off = (m + other) / 2
+            off = off - middle[tree.query(off)[1]]
+            beside = abs(off[0] * ahead[2] - off[2] * ahead[0]) / np.hypot(ahead[0], ahead[2])
+            if abs(way @ ahead) < 0.8 * length * np.linalg.norm(ahead) or beside < 0.25:
+                continue
+            found.append(ends)
+            along.append(far)
+            break
+    if not found:
+        return np.zeros((0, 2, 3)), np.zeros((0, 2))
+    found, along = np.array(found), np.array(along)
+    # both triangles of a face say the same
+    _, once = np.unique(found.mean(axis=1).round(1), axis=0, return_index=True)
+    found = found[np.sort(once)] + (0, rule['plate']['under'], 0)
+    return found, along[np.sort(once)]
 
 
 def thin(points, most, apart):
@@ -188,6 +236,13 @@ def lay(folder):
     left, left_d = find_middles(np.concatenate(pieces), np.concatenate(distances), rule['gauge'])
     chains = [to_middle(*chain, rule['gauge'] / 2) for chain in join(left, left_d)]
     chains = sorted((c for c in chains if c[2][-1] >= rule['least']), key=lambda c: -c[2][-1])
+    middle = np.concatenate([p for p, _, _ in chains])
+    plates = [groups[materials.index(key)] for _, _, groups in shapes for key in beds if materials.index(key) in groups]
+    ways, ways_d = find_crossings(np.concatenate([t for t, _ in plates]), np.concatenate([d for _, d in plates]), middle, rule)
+    crossings = [to_middle(*chain, 0) for chain in join(ways, ways_d, 0.25)]
+    crossings = sorted((c for c in crossings if c[2][-1] >= rule['least']), key=lambda c: -c[2][-1])
+    print('switches', [(round(float(d[0])), round(float(at[-1]))) for _, d, at in crossings])
+    chains += crossings
     middle = np.concatenate([p for p, _, _ in chains])
     # with their heights: one track goes over another at 北投
     tree = cKDTree(middle)
@@ -263,7 +318,7 @@ def lay(folder):
                 t, d = groups[number]
                 gap, over = beside(t)
                 # the plate: thin, as wide as the sleepers are long; at a switch in larger pieces
-                plate = ((gap < rule['plate']['reach']) & (over > rule['plate']['low']) & (over < 0.01)).all(axis=1) & \
+                plate = ((gap < rule['plate']['reach']) & (over > rule['plate']['low']) & (over < rule['plate']['high'])).all(axis=1) & \
                     (beside(t.mean(axis=1))[0] < rule['plate']['half'])
                 removed += int(plate.sum())
                 # what it lay on

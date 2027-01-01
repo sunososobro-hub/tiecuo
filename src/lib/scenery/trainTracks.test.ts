@@ -49,11 +49,17 @@ describe('the tracks of the scenery train (#1282)', () => {
 			return length;
 		}).sort((a, b) => b - a);
 
-		// and the switches between them and the ways to the yard of 北投
-		expect(tracks.length).toBe(9);
+		// the ways to the yard of 北投, and those over the switches, which the reference has no rails for
+		expect(tracks.length).toBe(41);
 		tracks.slice(0, 2).forEach(length => expect(length).toBeGreaterThan(19250));
 		tracks.slice(2).forEach(length => expect(length).toBeLessThan(600));
 		expect(runs.reduce((sum, {shape}) => sum + getLength(shape), 0)).toBeGreaterThan(40000);
+	});
+
+	test('the switch north of 士林 has both of its ways', () => {
+		const ways = runs.filter(({along}) => along[0] < 3560 && along[along.length - 1] > 3530).length;
+
+		expect(ways).toBeGreaterThanOrEqual(4);
 	});
 
 	test('on concrete as far as 北投, on sleepers after it, on concrete again before 淡水', () => {

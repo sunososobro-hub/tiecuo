@@ -1,4 +1,4 @@
-import {expect, it, jest} from "@jest/globals";
+import {expect, it} from "@jest/globals";
 
 import {buildTown} from "~/app/world/interiors/madeUpTown";
 import {createRandom} from "~/street/interior";

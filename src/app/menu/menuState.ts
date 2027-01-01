@@ -163,7 +163,14 @@ class Menu {
 			}
 		}
 
-		if (again?.home) {
+		if (!again && typeof location !== 'undefined' && new URLSearchParams(location.search).has('guess')) {
+			// 「猜地點」 (#1100) starts at its own page; a place in the address would give nothing but a clue
+			this.open = true;
+
+			if (location.hash) {
+				history.replaceState(null, '', location.pathname + location.search);
+			}
+		} else if (again?.home) {
 			this.open = true;
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';

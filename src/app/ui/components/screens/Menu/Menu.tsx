@@ -17,6 +17,9 @@ import DuelPanel from "./DuelPanel";
 import TitleSign from './TitleSign';
 import ModeList, {ModeListKeys} from './ModeList';
 import useArt from './useArt';
+import {GuessStart, ModeChoice} from './GuessPages';
+import {listenGuessEntry} from "../../../../../lib/game/guess";
+import {GuessEntry, guessEntry} from "../../../../../lib/game/guessEntry";
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
@@ -264,10 +267,19 @@ const MenuScreen: React.FC = () => {
 		setOpen(Menu.open);
 	}), []);
 
+	/** 「猜地點」 (#1100): which way was chosen, null before */
+	const [way, setWay] = useState<GuessEntry>(null);
+	const [hasGuess, setHasGuess] = useState(false);
+
+	useEffect(() => listenGuessEntry(setHasGuess), []);
+
+	// only over a fresh home page: a game going on is not asked
+	const entry: GuessEntry = Menu.started ? 'zombie' : way ?? guessEntry(location.search, hasGuess);
+
 	const modes = useRef<ModeListKeys>(null);
 	/** Something lies over the home page: its list takes no keys */
 	const isCovered = useRef(false);
-	isCovered.current = warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
+	isCovered.current = entry !== 'zombie' || warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -480,6 +492,17 @@ const MenuScreen: React.FC = () => {
 		{page === 'choose' && <Choose
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
 			onChoose={choose}
+		/>}
+		{page === 'home' && entry === 'choose' && <ModeChoice
+			onZombie={(): void => setWay('zombie')} onGuess={(): void => setWay('guess')}
+		/>}
+		{page === 'home' && entry === 'guess' && <GuessStart
+			onStart={(): void => {
+				sideways.start();
+				Menu.close({who: roll(), place: StartPlaces.guess, mode: 'guess'});
+				close();
+			}}
+			onBack={(): void => setWay(hasGuess ? 'choose' : 'zombie')}
 		/>}
 		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>

@@ -42,6 +42,7 @@ import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
 import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuning";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
@@ -223,6 +224,9 @@ export default class ThreeRenderSystem extends System {
 	private frame: number = 0;
 	public heights: GroundHeights;
 	public builtUp: BuiltUpLand;
+	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
+		work();
+	}, {order: 0}));
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;
@@ -1195,6 +1199,7 @@ export default class ThreeRenderSystem extends System {
 		yield* this.builtUp.add(tile);
 		yield;
 
+		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 		this.placeTile(tile, group);
 		this.building.delete(tile);
@@ -1242,6 +1247,19 @@ export default class ThreeRenderSystem extends System {
 		return mesh;
 	}
 
+	/** A house stands there, or a shop with its pavement. There is none where nothing is built up */
+	private isFloor(tile: Tile, localX: number, localZ: number): boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		if (!collision || this.builtUp.getUsage(tile, localX / Config.TileSize, localZ / Config.TileSize) <= 0) {
+			return false;
+		}
+
+		const [x, z] = [tile.position.x + localX, tile.position.z + localZ];
+
+		return collision.getFloorHeight(x, z, this.heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
+	}
+
 	private removeTile(tile: Tile, meshes: TileMeshes): void {
 		this.scene.remove(meshes.group);
 		this.tiles.delete(tile);
@@ -1251,6 +1269,7 @@ export default class ThreeRenderSystem extends System {
 			letGo(meshes.interior);
 		}
 
+		this.occupied.remove(tile);
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
 

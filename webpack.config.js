@@ -93,6 +93,8 @@ module.exports = (env, argv) => ([{
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				// the line of the scenery train (#1163): only asked for when there is a train
 				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
+				// the town borders of 「猜地點」 (#1100): only asked for in that mode
+				{from: './src/resources/taiwanTowns.json', to: path.resolve(__dirname, 'build/guess/taiwanTowns.json')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
@@ -141,7 +143,6 @@ module.exports = (env, argv) => ([{
 				// styles written in the code: the same change as in the style sheets
 				test: /\.[jt]sx?$/,
 				include: [path.resolve(__dirname, 'src/app'), path.resolve(__dirname, 'partmoor')],
-				exclude: path.resolve(__dirname, 'src/app/sideways/turn.ts'),
 				loader: path.resolve(__dirname, 'tools/turn-loader.js'),
 				enforce: 'pre'
 			}, {

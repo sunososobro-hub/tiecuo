@@ -1,6 +1,6 @@
 // first: everything after it asks how big the screen is
 import {IslandName, isIslandShown} from "~/lib/scenery/island";
-import "./sideways/turn";
+import {sayTurn} from "~/app/sideways";
 import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
 import ControlsSystem from "./systems/ControlsSystem";
@@ -9,6 +9,7 @@ import CursorStyleSystem from './systems/CursorStyleSystem';
 import SystemManager from "./SystemManager";
 import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
+import GuessSystem from "./systems/GuessSystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
@@ -32,7 +33,6 @@ import System from "~/app/System";
 import gameHud from "~/app/gameHud";
 import Menu from "~/app/menu/menuState";
 import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
-import "~/app/sideways/sideways";
 import FrameMeter from "~/app/FrameMeter";
 import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
@@ -49,6 +49,9 @@ import {smooth} from "./smoothRate";
 import showSmoothNotice from "./smoothNotice";
 
 /** What each system is called in the record (#617): 模擬 alone did not say where a long frame came from */
+// a phone held upright is told to lie on its side; the menu takes it away where it is seen upright
+sayTurn();
+
 const SystemNames: [new () => System, string][] = [
 	[RenderSystem, '畫圖'],
 	[ControlsSystem, '走路和鏡頭'],
@@ -69,7 +72,8 @@ const SystemNames: [new () => System, string][] = [
 	[UISystem, '介面'],
 	[PhoneHudSystem, '手機按鈕'],
 	[SlippyMapSystem, '平面地圖'],
-	[PickingSystem, '點選']
+	[PickingSystem, '點選'],
+	[GuessSystem, '猜地點']
 ];
 const systemNames = new Map(SystemNames);
 
@@ -158,6 +162,7 @@ class App {
 				PhoneHudSystem,
 				HandsSystem,
 				SlippyMapSystem,
+				GuessSystem,
 				VehicleSystem,
 				this.renderSystem,
 				MapWorkerSystem,

@@ -11,10 +11,14 @@ import Config from "~/app/Config";
 import {device, Limits} from "~/app/device";
 import openLibraryPicture from "~/app/world/libraryPicture";
 import {
-	getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantGroup, PlantSource
+	getPlantGroup, getPlantKinds, getPlantLevel, isFarmSource, placePlant, PlantDistances, PlantGroup, PlantSource
 } from "~/app/objects/models/plantPlacing";
 
 const Suffixes = ['', '_mid', '_far'];
+/** Pictures crossing each other, by the name of their material: how many lie side by side in the one sheet with all of them */
+const FarSheets: Record<string, number> = {ForestFar: 8, FarmFar: 4};
+/** Added to the place in the picture, down, for a sheet of four across: how the shader knows them (createFoliage in three/materials.ts) */
+const FourAcross = 2;
 
 /** Phones show less of every level of detail and half the picture of the pots */
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
@@ -38,7 +42,7 @@ interface Sorted {
 export type TileInstances = [Tile, Float32Array];
 
 /**
- * Trees, shrubs, weeds and flower pots as the models listed in objects/models/plantList.ts: change a name there and
+ * Trees, shrubs, weeds, flower pots and what grows on farms as the models listed in objects/models/plantList.ts: change a name there and
  * every one on the map is replaced
  */
 export default class Plants {
@@ -46,9 +50,12 @@ export default class Plants {
 	private readonly sorted: WeakMap<Float32Array, Sorted> = new WeakMap();
 	private readonly reach: number = isPhone() ? 0.65 : 1;
 
-	public static async load(): Promise<Plants> {
+	/** Only the plants of these sources */
+	public static async load(sources: readonly PlantSource[]): Promise<Plants> {
 		const result = new Plants();
-		await Promise.all(getPlantKinds().map(async name => {
+		const wanted = new Map(sources.flatMap(source => getPlantKinds(source).map((name): [string, PlantSource] => [name, source])));
+
+		await Promise.all(Array.from(wanted, async ([name, source]) => {
 			const group = getPlantGroup(name);
 			const kind: Kind = {group, width: 1, height: 1, levels: []};
 
@@ -60,6 +67,14 @@ export default class Plants {
 
 				for (let i = 0; i < position.length; i += 3) {
 					box.includePoint(new Vec3(position[i], position[i + 1], position[i + 2]));
+				}
+
+				const across = FarSheets[parts[0].name];
+
+				if (across === 4) {
+					for (let i = 1; i < uv.length; i += 2) {
+						uv[i] += FourAcross;
+					}
 				}
 
 				if (level === 0) {
@@ -77,9 +92,10 @@ export default class Plants {
 					group === 'pot' && isPhone() ? PhonePotPicture : Limits[device].leafPicture
 				);
 				// The far ones are pictures crossing each other, but for a tree with a far model of its own
-				object.foliage = parts[0].name === 'ForestFar' ? 2 : 1;
-				// As high as a person: without a shadow it would float
-				object.castsShadow = group === 'tree' || plants.taros.includes(name);
+				object.foliage = across ? 2 : 1;
+				// As high as a person: without a shadow it would float. Rice stands too close for that
+				object.castsShadow = group === 'tree' || source === 'giantTaro' || isFarmSource(source) && source !== 'rice';
+				object.standsFor = source;
 
 				return object;
 			}));
@@ -99,9 +115,10 @@ export default class Plants {
 	/**
 	 * Draws the instances of one source. Returns those of trees that are too far for a model and stay flat pictures.
 	 * Shadows are cast by the middle model at the finest
+	 * @param end metres from where on something else stands there (FlatBorder)
 	 */
 	public place(
-		source: PlantSource, tiles: TileInstances[], eye: Vec3, origin: Vec2, isShadow: boolean
+		source: PlantSource, tiles: TileInstances[], eye: {x: number; y: number; z: number}, origin: Vec2, isShadow: boolean, end: number = Infinity
 	): Float32Array {
 		const stride = source === 'tree' ? 6 : 5;
 		const tileRadius = Config.TileSize * Math.SQRT1_2 + 20;
@@ -118,19 +135,21 @@ export default class Plants {
 			collected.get(key).push(values);
 		};
 		const levelOf = (distance: number, group: PlantGroup): number => {
-			const level = getPlantLevel(distance / this.reach, PlantDistances[group]);
+			const level = getPlantLevel(distance, limits.get(group));
 
 			return isShadow && level === 0 ? 1 : level;
 		};
 		const distanceTo = (values: Float32Array, i: number): number => Math.hypot(
 			values[i] + origin.x - eye.x, values[i + 1] - eye.y, values[i + 2] + origin.y - eye.z
 		);
-		const main = getGroup(source);
+		const limits = new Map(getPlantKinds(source).map(name => getPlantGroup(name)).map((group): [PlantGroup, number[]] => [
+			group, this.getLimits(group).map(limit => Math.min(limit, end))
+		]));
+		const last = Math.max(...Array.from(limits.values(), list => list[list.length - 1]));
 
 		for (const [tile, buffer] of tiles) {
 			const from = Math.max(0, tile.distanceToCamera - tileRadius);
 			const to = Math.hypot(tile.distanceToCamera + tileRadius, eye.y);
-			const last = PlantDistances[main][PlantDistances[main].length - 1] * this.reach;
 
 			if (from >= last) {
 				beyond.push(buffer);
@@ -188,12 +207,8 @@ export default class Plants {
 			return result;
 		};
 
-		for (const [name, {group, levels}] of this.kinds) {
-			if (!isOfSource(source, name, group)) {
-				continue;
-			}
-
-			levels.forEach((object, level) => {
+		for (const name of getPlantKinds(source)) {
+			this.kinds.get(name).levels.forEach((object, level) => {
 				object.position.set(origin.x, 0, origin.y);
 				object.updateMatrix();
 				object.updateMatrixWorld();
@@ -202,6 +217,13 @@ export default class Plants {
 		}
 
 		return source === 'tree' ? merge(beyond) : new Float32Array(0);
+	}
+
+	/** On a phone each level of detail ends sooner. Groves and paddies reach as far as anywhere: there would be bare land */
+	private getLimits(group: PlantGroup): number[] {
+		const distances = PlantDistances[group];
+
+		return distances.map((distance, i) => isFarmSource(group) && i === distances.length - 1 ? distance : distance * this.reach);
 	}
 
 	private sort(
@@ -238,11 +260,4 @@ export default class Plants {
 
 		return kinds;
 	}
-}
-
-const getGroup = (source: PlantSource): PlantGroup => source === 'tree' ? 'tree' : (source === 'flowerPot' ? 'pot' : 'bush');
-
-/** Weeds and shrubs are both of shrubbery, the taro has a place of its own in the tiles */
-function isOfSource(source: PlantSource, name: string, group: PlantGroup): boolean {
-	return group === getGroup(source) && plants.taros.includes(name) === (source === 'giantTaro');
 }

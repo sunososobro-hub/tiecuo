@@ -6,7 +6,7 @@ import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import type {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // Plants of groves that are only a few pixels high: a picture that turns to the camera instead of the model (#994). The pictures and the rectangles come from
-// meshmoor (docs/shots/refine/418.md there). Until the pictures are ready, or when they never come, the models stay
+// meshmoor (docs/shots/refine/520_billboards.md there). Until the pictures are ready, or when they never come, the models stay
 
 type Rectangle = [left: number, top: number, right: number, bottom: number];
 
@@ -28,19 +28,19 @@ export interface FlatPlant {
 export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 	acacia: {
 		flat: 'acaciaFlat',
-		color: 'styles/modern/realistic/billboards/acacia_c.webp',
+		color: 'styles/modern/realistic/billboards/farm_acacia_c.webp',
 		side: 7.33,
 		largest: 1.1,
-		tint: [0.76, 0.85, 0.95],
-		parts: [[46, 0, 459, 230], [168, 230, 404, 512]]
+		tint: [1.22, 1.24, 1.2],
+		parts: [[49, 0, 452, 265], [170, 265, 421, 512]]
 	},
 	betelPalm: {
 		flat: 'betelPalmFlat',
-		color: 'styles/modern/realistic/billboards/betel_palm_c.webp',
+		color: 'styles/modern/realistic/billboards/farm_betel_palm_c.webp',
 		side: 9.85,
 		largest: 1,
-		tint: [1.32, 1.17, 1.42],
-		parts: [[132, 0, 376, 160], [230, 160, 282, 512]]
+		tint: [1.22, 1.2, 1.27],
+		parts: [[132, 0, 374, 155], [232, 155, 282, 512]]
 	}
 };
 

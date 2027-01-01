@@ -103,13 +103,6 @@
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |
 | `towerCrane` | 塔式吊車 | `styles/taiwan/lowpoly/machines/tower_crane.glb` |
-| `betelPalm` | 檳榔樹 | `styles/taiwan/lowpoly/nature/betel_palm_mid.glb` |
-| `banana` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_mid.glb` |
-| `bananaFar` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_far.glb` |
-| `rice` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_mid.glb` |
-| `riceFar` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_far.glb` |
-| `acacia` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_mid.glb` |
-| `acaciaFar` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_far.glb` |
 | `riverRocks` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_mid.glb` |
 | `riverRocksFar` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_far.glb` |
 | `tetrapod` | 消波塊 | `styles/taiwan/lowpoly/nature/tetrapod.glb` |
@@ -321,6 +314,10 @@
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
 | `street_tree` | 行道樹（6.9 公尺，最低葉離地 2.55 公尺） | `styles/modern/realistic/nature/forest/street_tree.glb` |
+| `farm_betel_palm` | 檳榔樹 | `styles/modern/realistic/nature/farm/betel_palm.glb` |
+| `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |
+| `farm_acacia` | 相思樹 | `styles/modern/realistic/nature/farm/acacia.glb` |
+| `farm_banana` | 香蕉叢 | `styles/modern/realistic/nature/farm/banana.glb` |
 | `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
 | `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
 | `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |

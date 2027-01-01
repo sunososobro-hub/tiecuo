@@ -1,6 +1,6 @@
 import Cast, {Eye} from "../people/Cast";
-import {PhoneLike} from "../people/modelPeople";
-import {loadRobe} from "./robe";
+import characters from "../people/characters";
+import {openPerson, PhoneLike} from "../people/modelPeople";
 import {Folk, FolkFile, getHour, getPlace, getReach, isOut, pickBody, planRound, Round} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -16,6 +16,8 @@ export interface FolkGround {
 /** Meters from the middle of the town: who is nearer asks for the file, as the town itself does */
 const AskWithin = 2700;
 const RetryAfter = 30;
+/** The pictures of the robe are one flat color each, pixels */
+const RobePicture = 64;
 /** Nobody is shown farther away, meters */
 const ShownWithin = PhoneLike ? 38 : 60;
 /** So many at once: of those who come and go, and of all. The nearest ones */
@@ -90,7 +92,7 @@ export default class IslandFolk {
 
 	private load(cast: Cast): void {
 		this.wait = RetryAfter;
-		loadRobe().then(robe => cast.robe = robe).catch(e => console.warn('The monks wear what everybody wears', e));
+		openPerson(characters.robe, RobePicture).then(robe => cast.robe = robe).catch(e => console.warn('The monks wear what everybody wears', e));
 		fetch('./reserved/town/folk.json').then(async response => {
 			if (!response.ok) {
 				throw new Error(String(response.status));

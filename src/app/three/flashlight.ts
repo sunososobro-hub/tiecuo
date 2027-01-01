@@ -4,6 +4,7 @@ import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getFlashlightBeam} from "~/lib/game/flashlightBeam";
 import {isIslandShown} from "~/lib/scenery/island";
+import {isUnderSea} from "~/lib/scenery/seaLift";
 import {Tuning} from "~/lib/game/tuning";
 
 /** Meters the beam reaches */
@@ -26,7 +27,7 @@ export default function createFlashlight(context: ThreeContext): ThreePart {
 			const night = THREE.MathUtils.clamp(-up / 0.07, 0, 1) * (1 - context.mapShare);
 
 			// only the island's sea can be swum into
-			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && context.camera.position.y < 0);
+			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && isUnderSea(context.camera.position.y));
 
 			const controls = context.systemManager.getSystem(ControlsSystem);
 			// in a seat nobody holds one: it would only light up the window before it (#1327)

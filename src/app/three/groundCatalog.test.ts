@@ -1,5 +1,3 @@
-jest.mock('../render/textures/lazyTextures', () => ({createLazyTexture2DArray: (): null => null}));
-
 import {findByTerrain, findByTextureId, GroundMaterials, getTextureUses, TerrainKinds} from './groundCatalog';
 import {ProjectedTextures} from '../../lib/tile-processing/tile3d/textures';
 import * as fs from 'fs';

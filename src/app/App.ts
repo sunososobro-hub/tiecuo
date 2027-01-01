@@ -1,7 +1,6 @@
 // first: everything after it asks how big the screen is
 import {IslandName, isIslandShown} from "~/lib/scenery/island";
 import {sayTurn} from "~/app/sideways";
-import RenderSystem from "./systems/RenderSystem";
 import TileSystem from "./systems/TileSystem";
 import ControlsSystem from "./systems/ControlsSystem";
 import PickingSystem from "./systems/PickingSystem";
@@ -36,7 +35,7 @@ import {loadPeopleFiles} from "~/app/world/people/PeopleLoader";
 import FrameMeter from "~/app/FrameMeter";
 import {describeGame} from "~/app/perfStates";
 import timing, {measure} from "~/app/three/timing";
-import {giveUp, isThreeEngine, stopDrawing} from "~/app/three/engineChoice";
+import {giveUp} from "~/app/three/engineChoice";
 import startRecord, {AskAfter} from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {takeShot} from "~/app/screenshot";
@@ -53,7 +52,6 @@ import showSmoothNotice from "./smoothNotice";
 sayTurn();
 
 const SystemNames: [new () => System, string][] = [
-	[RenderSystem, '畫圖'],
 	[ControlsSystem, '走路和鏡頭'],
 	[PeopleSystem, '人和殭屍'],
 	[TileSystem, '圖磚清單'],
@@ -81,7 +79,8 @@ class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
 	private time = 0;
 	private systemManager: SystemManager;
-	private renderSystem: {new(): System} = RenderSystem;
+	/** Null until its code has come */
+	private renderSystem: {new(): System} = null;
 
 	public constructor() {
 		if (!Menu.open) {
@@ -169,28 +168,15 @@ class App {
 				TileLoadingSystem,
 			);
 
-			startRecord.reach('準備地圖', isThreeEngine(location.search) ? '' : '舊引擎');
+			startRecord.reach('準備地圖');
 			ResourceLoader.loadRemaining();
-
-			if (!isThreeEngine(location.search)) {
-				document.getElementById('canvas').addEventListener('webglcontextlost', () => stopDrawing('WebGL'));
-			}
 		}).catch(giveUp);
 
 		this.update();
 	}
 
-	/** `?engine=old` does not download the new engine */
 	private async loadEngine(): Promise<void> {
-		if (!isThreeEngine(location.search)) {
-			return;
-		}
-
-		try {
-			this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
-		} catch (error) {
-			giveUp(error);
-		}
+		this.renderSystem = (await import('./three/ThreeRenderSystem')).default;
 	}
 
 	private hushed: boolean = false;
@@ -218,7 +204,7 @@ class App {
 			return null;
 		}
 
-		// only the new engine tells; until it does, it is still loading
+		// until the engine is there it is still loading
 		const engine = this.systemManager.getSystem(this.renderSystem) as System & {isBuilding?: boolean};
 
 		return getRate({
@@ -263,14 +249,14 @@ class App {
 		// the home page is not the game
 		timing.frame(Menu.open ? null : rafTime);
 
-		// The new engine counts its own parts
+		// The engine counts its own parts
 		// the home page opened in the middle of a game: the game stands still, and is silent (#560)
 		// the same while one is off looking at the real street (#577)
 		const isPaused = Menu.paused || gameHud.isPaused;
 		this.hush(isPaused);
 
 		if (!isPaused) this.systemManager.updateSystems(deltaTime, (type, update) => {
-			if (type === this.renderSystem && type !== RenderSystem) {
+			if (type === this.renderSystem) {
 				update();
 			} else {
 				measure(systemNames.get(type) ?? '其他系統', update);

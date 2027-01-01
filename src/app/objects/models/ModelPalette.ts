@@ -1,7 +1,3 @@
-import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
-import {RendererTypes} from "~/lib/renderer/RendererTypes";
-
 const Size = 64;
 // Colors closer than this share a texel
 const QuantizationStep = 4;
@@ -14,23 +10,6 @@ export default new class ModelPalette {
 	private readonly texels: Map<number, number> = new Map();
 	/** Goes up with every new color */
 	public version: number = 0;
-	private texture: AbstractTexture2DArray = null;
-
-	public createTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
-		this.texture = renderer.createTexture2DArray({
-			width: Size,
-			height: Size,
-			depth: 1,
-			data: [this.pixels],
-			minFilter: RendererTypes.MinFilter.Nearest,
-			magFilter: RendererTypes.MagFilter.Nearest,
-			wrap: RendererTypes.TextureWrap.ClampToEdge,
-			format: RendererTypes.TextureFormat.RGBA8Unorm,
-			mipmaps: false
-		});
-
-		return this.texture;
-	}
 
 	public get image(): {data: Uint8Array; size: number} {
 		return {data: this.pixels, size: Size};
@@ -50,8 +29,6 @@ export default new class ModelPalette {
 			uvs[i * 2] = (texel % Size + 0.5) / Size;
 			uvs[i * 2 + 1] = (Math.floor(texel / Size) + 0.5) / Size;
 		}
-
-		this.texture?.updateFromData();
 
 		return uvs;
 	}

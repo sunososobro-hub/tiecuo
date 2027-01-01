@@ -1,6 +1,5 @@
 // Nothing that stands upright reaches over what takes up room on the ground (mapmoor#102): on a real tile, and ditch by ditch
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

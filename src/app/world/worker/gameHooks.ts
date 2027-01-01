@@ -35,7 +35,7 @@ const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 
 /**
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here
- * @param hasLandmarks only the new engine draws the buildings with a model of their own (#462, #466)
+ * @param hasLandmarks the buildings with a model of their own are drawn (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
  * @param line the line it drives, where it is driven: the map's rail along it is left out
  */

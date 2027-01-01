@@ -8,7 +8,6 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import Crowd, {Town} from "../world/people/Crowd";
 import loadPeople, {Frames, HeroBody, loadBodies, loadHero, loadSkinPictures, loadHeroBody, loadKin, People} from "../world/people/PeopleLoader";
 import Cast, {Eye, Place, Saddle} from "../world/people/Cast";
-import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
 import {getVehiclePoint} from "../vehicles/drive";
@@ -624,7 +623,7 @@ export default class PeopleSystem extends System {
 		this.loading = true;
 
 		try {
-			const looks = await (isThreeEngine(location.search) ? this.loadCast() : this.loadPictures());
+			const looks = await this.loadCast();
 
 			this.outbreak = new Outbreak(DeadLooks);
 			this.view = new StoryView();

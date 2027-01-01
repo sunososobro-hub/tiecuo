@@ -1,6 +1,5 @@
 import {expect, it, jest} from "@jest/globals";
 
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import {buildTown, Town} from "~/app/world/interiors/madeUpTown";
 
 // Houses are opened a few steps in each frame, and stay open when a shop comes into the tile (#711)

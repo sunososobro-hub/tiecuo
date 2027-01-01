@@ -1,7 +1,6 @@
 import ResourceLoader from "~/app/world/ResourceLoader";
-import {projectedLayerNames, extrudedLayerNames} from "~/app/render/textures/meshLayers";
-import {ProjectedLayers} from "~/app/render/textures/createProjectedMeshTexture";
-import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
+import {projectedLayerNames, extrudedLayerNames} from "~/app/surfaces/meshLayers";
+import {ExtrudedLayers, ProjectedLayers} from "~/app/surfaces/pictureLayers";
 
 // The building, road and ground textures are downloaded when a tile first has something that uses them (#7)
 

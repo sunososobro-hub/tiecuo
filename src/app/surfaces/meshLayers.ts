@@ -1,5 +1,5 @@
-// Which images a mesh needs, from the texture number of each of its vertices. The numbers are read as the shaders
-// (projected.frag, extruded.frag) read them, so a change there has to be made here too
+// Which images a mesh needs, from the texture number of each of its vertices. The numbers are read as `three/materials.ts`
+// reads them, so a change there has to be made here too
 
 const Asphalt = 2;
 const AsphaltRoad = 15;

@@ -92,7 +92,7 @@ function join(placed: Placed[]): Placed[] {
 }
 
 /** The parts of one townhouse near by, as HouseModels puts them together, and its curtain as DoorSystem hangs it */
-function townhouse(recipe: number, room: string, curtain: Placed): Placed[] {
+function townhouse(recipe: number, curtain: Placed): Placed[] {
 	const geometries = new Map(Object.keys(Parts).map(name => [name, readPart(name)]));
 	const names = new Map([...geometries].map(([name, geometry]) => [geometry, name]));
 	const placed: Placed[] = [curtain];
@@ -104,7 +104,7 @@ function townhouse(recipe: number, room: string, curtain: Placed): Placed[] {
 		}
 	});
 
-	(HouseModels as any).buildNear(HouseRecipes[recipe], recipe, geometries, room, new Map());
+	(HouseModels as any).buildNear(HouseRecipes[recipe], recipe, geometries, new Map());
 	spy.mockRestore();
 
 	return join(placed);
@@ -216,7 +216,7 @@ describe('the townhouses made of parts', () => {
 
 		HouseRecipes.forEach((_, recipe) => {
 			const found = [
-				...['room', 'room_open'].flatMap(room => faultsBetween(townhouse(recipe, room, hung))),
+				...faultsBetween(townhouse(recipe, hung)),
 				...simple.filter(({name}) => name.startsWith(`house${recipe}`) && !/\d/.test(name.slice(`house${recipe}`.length)))
 					.flatMap(({model}) => simpleFaults(model as any))
 			];

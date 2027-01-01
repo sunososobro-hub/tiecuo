@@ -25,6 +25,8 @@ export interface TileRequestParams {
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 	streetTrees: StreetTreeRules;
+	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
+	filledWoods: boolean;
 }
 
 /** @param isFine only what the island of the scenery mode knows, NaN elsewhere */

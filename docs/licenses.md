@@ -95,6 +95,7 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | OpenStreetMap、Overture 房子輪廓 | ODbL（畫面右下角標示不能拿掉） | 可，相同方式分享 |
 | Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
+| ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 
 ### Esri Terrain3D（#22 第 1 步）

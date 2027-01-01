@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "95c65f0574701dd4",
+  "build": "7328be0d03138a47",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -138,9 +138,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 575722,
-      "gzip": 194955,
-      "sha256": "33f57ece8e0d76577b250f191cf5880a4947bede8346bef1c3c90876e8e8fa70"
+      "bytes": 575964,
+      "gzip": 195066,
+      "sha256": "06c84bef346a6d1c4da93ada1f8614d82916d3a8dc8571f66e8be0b3e04b91c8"
     },
     "loader.js": {
       "bytes": 8946,

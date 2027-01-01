@@ -214,7 +214,7 @@
 加一套：
 
 1. 在 `looks` 裡加一個名字，只寫要改的數字。名字和範圍照上面兩節的表。
-2. 網址加 `?look=名字` 試看（只有自己看得到，例：`https://tiecuo.pages.dev/?look=bodycam`）。
+2. 網址加 `?look=名字` 試看（只有自己看得到，例：`https://tin.jovenven.com/?look=bodycam`）。
 3. 要換成全部玩家的預設，把 `"look"` 改成那個名字；換回來改成 `"default"`。
 
 `scenery` 是放鬆模式（#1031）自己用的，不必寫進 `look`；網址的 `?look=` 還是優先。

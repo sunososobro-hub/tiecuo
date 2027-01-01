@@ -28,12 +28,15 @@ const LookEvery = 0.5;
 /** Who is passed this close looks up, and may say something. Meters */
 const NoticeWithin = 4;
 const TalkPause = 7;
+const CallSeconds = 5.5;
 const SameAgainAfter = 25;
 /** Of those who come and go not everybody talks to strangers: one in so many */
 const TalksOneIn = 3;
 /** Somebody in the way is waited for, so close and so long */
 const WaitWithin = 1.2;
 const WaitSeconds = 4;
+/** How fast a walker turns into the next stretch of the way, shares of what is left in a second */
+const TurnRate = 5;
 /** Whoever is walked into is not there: one would look at them from the inside. Meters */
 const Yield = 0.45;
 /** Paving lies this little above or below where the file has somebody, hills a little more; what is farther is another floor. Meters */
@@ -52,6 +55,8 @@ interface Shown {
 	waited: number;
 	said: number;
 	quietUntil: number;
+	/** Behind a stall one waves while calling out */
+	callsUntil: number;
 	away: number;
 	reach: ReturnType<typeof getReach>;
 	place: {x: number; y: number; z: number; turn: number; isWalking: boolean};
@@ -114,7 +119,7 @@ export default class IslandFolk {
 			this.file = await response.json();
 			this.all = this.file.people.map(folk => ({
 				folk, look: pickBody(folk.who, folk.seed, this.bodies), round: folk.line ? planRound(folk) : null, time: 0, waited: 0,
-				said: folk.seed, quietUntil: 0, away: Infinity, reach: getReach(folk), place: null
+				said: folk.seed, quietUntil: 0, callsUntil: 0, away: Infinity, reach: getReach(folk), place: null
 			}));
 
 			for (const one of this.all) {
@@ -207,7 +212,16 @@ export default class IslandFolk {
 			one.time += deltaTime;
 		}
 
-		one.place = this.stand(getPlace(round, one.time));
+		const place = getPlace(round, one.time);
+
+		// around a corner in a few steps, not at once
+		if (last && deltaTime > 0) {
+			const off = Math.atan2(Math.sin(place.turn - last.turn), Math.cos(place.turn - last.turn));
+
+			place.turn = last.turn + off * Math.min(1, deltaTime * TurnRate);
+		}
+
+		one.place = this.stand(place);
 	}
 
 	/** On what is really there: the paving or the ground a little above or below the height in the file */
@@ -236,7 +250,7 @@ export default class IslandFolk {
 		}
 
 		const {x, z} = toMap(place.x, place.z);
-		const pose = place.isWalking ? folk.carry ?? null : folk.do ?? null;
+		const pose = place.isWalking ? folk.carry ?? null : folk.do === 'serve' && one.callsUntil > this.clock ? 'call' : folk.do ?? null;
 		const man = cast.putFolk(folk, look, {wear: folk.wear, isBald: !!folk.bald}, {
 			// the map turns what looked south to the west
 			x, y: place.y * IslandRise, z, turn: place.turn - Math.PI / 2, scale: IslandScale * (folk.small ?? 1)
@@ -273,6 +287,8 @@ export default class IslandFolk {
 		if (folk.crowd && speaker.said % TalksOneIn) {
 			return;
 		}
+
+		speaker.callsUntil = this.clock + CallSeconds;
 
 		// somebody with a name begins with their first line
 		const turn = typeof folk.says === 'string' ? speaker.said : speaker.said - folk.seed - 1;

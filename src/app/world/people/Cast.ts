@@ -251,6 +251,7 @@ export default class Cast {
 		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
 	}
 
+	private readonly lighter: WeakMap<Costume, Costume> = new WeakMap();
 	/** Once somebody is near who wears it (#1194) */
 	public robe: Opened | null = null;
 
@@ -299,13 +300,26 @@ export default class Cast {
 		return man;
 	}
 
+	/** Without its finest body: where fifty stand around, the next one does for those close by, and the last for everybody else */
+	private lighten(costume: Costume): Costume {
+		if (!costume.farther || costume.farther.length < 2) {
+			return costume;
+		}
+
+		if (!this.lighter.has(costume)) {
+			this.lighter.set(costume, {...costume, mesh: costume.farther[0], farther: costume.farther.slice(1)});
+		}
+
+		return this.lighter.get(costume);
+	}
+
 	/** Instead of the clothes: what shows of the body, and the robe with the same bones */
 	private wearRobe(role: Role, look: number, {wear, isBald}: FolkDress): void {
 		const person = this.people.models[look];
 		const [body, robe] = [`robed ${isBald} ${look}`, `robe ${wear} ${look}`];
 
 		if (!this.costumes.has(body)) {
-			this.costumes.set(body, person.undress(isBald));
+			this.costumes.set(body, this.lighten(person.undress(isBald)));
 		}
 
 		if (!this.costumes.has(robe)) {

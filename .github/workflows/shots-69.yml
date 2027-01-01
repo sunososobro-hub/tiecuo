@@ -16,11 +16,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # before = dev; after = dev + #1195 + #1197; after2 = that with mapmoor 8358738 (tall houses let into the hill up to the top storey)
-          - {name: before, merge: '', bundle: '', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: '', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
-          - {name: after2, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: 'tools/shots69/mapmoor-8358738.js', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
+          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (tools/shots69/mapmoor-120.js)
+          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c g2 g2c j1 j1c', walks: ''}
+          - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g1 g1c g2 g2c j1 j1c', walks: ''}
+          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g3 g3c g4 g4c', walks: ''}
+          - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g3 g3c g4 g4c', walks: ''}
     env:
+      # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
+      # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份
+      g1: 22.66492,121.47192,12,54,50
+      g1c: 22.66492,121.47192,38,100,75
+      g2: 22.64678,121.47678,12,19,50
+      g2c: 22.64678,121.47678,38,65,75
+      g3: 22.65986,121.47587,12,85,50
+      g3c: 22.65986,121.47587,38,130,75
+      g4: 22.64668,121.47708,12,16,40
+      g4c: 22.64668,121.47708,38,-30,60
+      j1: 25.11026,121.84574,12,153,45
+      j1c: 25.11026,121.84574,38,105,65
       # section 7 from the scan: way 948616020, the shop most buried on dev (1.9 m), from the street and from above;
       # way 948616032, the one highest over its road after #1195 (16 m), from four sides
       a1: 22.66645,121.47018,10,57,40
@@ -58,7 +71,7 @@ jobs:
         with: {fetch-depth: 0}
       - name: the build (merged here only, never pushed)
         run: |
-          git fetch -q origin dev item/mapmoor-69 item/mapmoor-69-shops
+          git fetch -q origin dev item/120
           git worktree add -q "$RUNNER_TEMP/w" origin/dev
           cd "$RUNNER_TEMP/w"
           for b in ${{ matrix.merge }}; do
@@ -99,7 +112,7 @@ jobs:
           ls -la "$out"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: 'shots-${{ matrix.name }}', path: '${{ runner.temp }}/out', retention-days: 3}
+        with: {name: 'shots-${{ matrix.name }}-${{ matrix.part }}', path: '${{ runner.temp }}/out', retention-days: 3}
   push:
     needs: shoot
     if: always() && github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[shots]')
@@ -108,9 +121,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {pattern: 'shots-*', merge-multiple: true, path: shots/69/s7}
+        with: {pattern: 'shots-*', merge-multiple: true, path: shots/120}
       - run: |
           git config --global user.name shots; git config --global user.email actions@github.com
-          git add shots/69/s7
+          git add shots/120
           git -c user.name=shots -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] pictures of ${GITHUB_SHA::7}"
           git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

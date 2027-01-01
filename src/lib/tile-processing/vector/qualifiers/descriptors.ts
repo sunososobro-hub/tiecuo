@@ -74,6 +74,8 @@ export interface VectorAreaDescriptor {
 	surface?: string;
 	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
 	treeType?: TreeType;
+	/** A forest that is not in OpenStreetMap but in a map of land cover (mapmoor#121) */
+	isFilled?: boolean;
 	buildingLevels?: number;
 	buildingHeight?: number;
 	buildingMinHeight?: number;

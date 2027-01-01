@@ -24,8 +24,9 @@ import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
-import {getSnow} from './snow';
-import {getFujiGround} from './fujiGround';
+import {layOnSnow} from './snow';
+import {getRock} from './rock';
+import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
@@ -321,6 +322,7 @@ export default class MapMaterials {
 		private readonly pictures: MapPictures,
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
+		private readonly snow: SnowCover,
 		public readonly palette: any,
 		/** Asked for when the shaders are built: the light is made after the materials */
 		private readonly getSky: () => SkyUniforms
@@ -392,6 +394,7 @@ export default class MapMaterials {
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
+		const getSnow = layOnSnow(material, this.snow);
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
@@ -451,9 +454,9 @@ export default class MapMaterials {
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
 			}
 
-			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
-			color.assign(mix(color, alpine.color, alpine.amount));
-			bump.assign(mix(bump, soilBump, alpine.amount));
+			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
+			color.assign(mix(color, rock.color, rock.amount));
+			bump.assign(mix(bump, rock.bump, rock.amount));
 
 			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
@@ -465,7 +468,7 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: alpine.amount.oneMinus()
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus()
 			});
 
 			// No wood on a wall, and none on a cliff
@@ -476,11 +479,12 @@ export default class MapMaterials {
 				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
 			}
 
-			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
+			const up = slopeToNormal(vSlope).toVar();
+			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
+			const roughness = float(0.9).toVar();
+			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
 
-			color.assign(mix(color, snow.color, snow.amount));
-			bump.assign(mix(bump, vec3(0.5, 0.5, 1), snow.amount.mul(0.8)));
-			forest.amount = forest.amount.mul(snow.amount.oneMinus());
+			forest.amount = forest.amount.mul(snow.oneMinus());
 
 			if (isDebugMode) {
 				const flags = {
@@ -491,18 +495,17 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
-			const normal = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
 			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal, this.getSky);
 
 			if (!sea) {
-				return {color, roughness: float(0.9), normal, forest};
+				return {color, roughness, normal, forest};
 			}
 
 			forest.amount = forest.amount.mul(sea.amount.oneMinus());
 
 			return {
 				color: mix(color, sea.color, sea.amount),
-				roughness: mix(float(0.9), sea.roughness, sea.amount),
+				roughness: mix(roughness, sea.roughness, sea.amount),
 				normal: mix(normal, sea.normal, sea.amount).normalize(),
 				light: sea.light.mul(sea.amount),
 				forest
@@ -620,6 +623,8 @@ export default class MapMaterials {
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
+		const vHeight = varyingProperty('float', 'vHeight');
+		const getSnow = kind === 'surface' ? layOnSnow(material, this.snow) : null;
 
 		material.positionNode = Fn(() => {
 			const ring = int(packed.y.mul(255).round()).toVar();
@@ -634,6 +639,10 @@ export default class MapMaterials {
 
 				vSlope.assign(shape.yz);
 				vPlace.assign(xz);
+
+				if (getSnow) {
+					vHeight.assign(shape.x);
+				}
 
 				const onGround = positionGeometry.y.add(shape.x);
 				const height = kind === 'water' ? select(
@@ -736,11 +745,13 @@ export default class MapMaterials {
 				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
-			return light({
-				color,
-				roughness: picture.mask.x,
-				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
-			});
+			// Rock and grass that the map has up there
+			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
+			const roughness = picture.mask.x.toVar();
+
+			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
+
+			return light({color, roughness, normal});
 		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind], kind === 'water');
 
 		return material;

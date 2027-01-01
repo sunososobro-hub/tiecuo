@@ -16,7 +16,6 @@ import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getIslandSteep} from "~/app/three/islandGround";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
-import {isSnowy} from "~/app/three/snow";
 import getMapmoor from "~/lib/mapmoor";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
@@ -40,7 +39,7 @@ type AroundReady = (x0: number, z0: number, x1: number, z1: number) => number | 
  * too steep for them. Four draw calls
  */
 export default function createBank(context: ThreeContext): ThreePart {
-	const {scene, pivot, sun, quality, warmup, work, heights, occupied} = context;
+	const {scene, pivot, sun, quality, warmup, work, heights, occupied, snow} = context;
 	const {TileSize} = Config;
 	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
 	const tiles: Map<Tile, {ground: GroundPiece[]; isDrawn: boolean}> = new Map();
@@ -81,7 +80,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		tuft: 0.48,
 		height,
 		cover: (x, z) => {
-			const cover = isBare(x, z) || isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
+			const cover = isBare(x, z) || snow.isSnowy(x, z) ? 0 : growth.getCover(x, z);
 
 			return cover > 0 ? cover * (1 - 0.8 * faces.getRock(x, z)) : 0;
 		},
@@ -116,7 +115,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 			...turn.options,
 			// a square is planted again when the ground gave way somewhere (`cutVersion`)
 			ready: (x0, z0, x1, z1) => {
-				const state = !turn.isOver && ready(x0, z0, x1, z1);
+				const state = !turn.isOver && snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2) && ready(x0, z0, x1, z1);
 
 				return state !== false && `${state}:${heights.cutVersion}`;
 			}

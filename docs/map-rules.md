@@ -67,9 +67,19 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 房子四周的水泥（開放地上的那種）是一整片，邊緣用雜訊咬得不齊、柔邊帶進泥土（partmoor `groundSoil`，不給 `block`）；不鋪方塊（partmoor#153）。房子前那塊單獨鋪的水泥（`Concrete`）跟它共用同一個顏色（`src/app/three/yardColour.ts`，#1005）：兩套顏色時那塊會變成直邊的灰補丁。要調色改 `YardPaving`，兩邊一起變；換了 `concrete_c.webp` 要重量 `ConcreteMean`。改前改後：`docs/shots/1005-paving.jpg`。
 
-### 富士山遠景的林帶和火山岩屑（#722）
+### 高山：森林線、裸岩、雪（#722、#1292）
 
-新引擎：只有富士山範圍、離鏡頭 340 到 800 公尺漸入。混色和 CPU 材質遮罩共用 Partmoor 的 `groundAlpine` / `groundAlpineShare`（#724）；遊戲的地理、色盤與數值留在 `fujiGroundRules.ts`。高海拔林地依坡度與 220 × 420 公尺尺度的固定雜訊漸變為火山岩屑、裸岩；海拔 1550～2600 公尺的過渡帶依坡度和地形變化而起伏。這是地表視覺近似，不是實測植被圖；不用動地形高度、道路或雪線。既有的土色貼圖供明暗，減少裸岩處的森林覆蓋，不新增貼圖、三角形、draw call 或 pass。台灣、近處植物、已開發地照舊。
+全圖一套規則，台灣和富士山只差數字（`config.json` 的 `highGround`，說明和出處在 `tuning.md`）。
+
+- **雪**：積多少由 mapmoor 的 `createSnowMap` 照地形算（高度、坡度、向陽背陽、溝和稜），長什麼樣由 partmoor 的 `snowNodes`、`addSnowLight` 畫；這裡只接起來。`three/SnowCover.ts` 每塊高度圖磚算一次，放進一張陣列貼圖：近處 38 公尺一格、39 公里見方，遠處 153 公尺一格、157 公里見方。附近沒有夠高的地，或那個月沒有雪，就沒有貼圖，著色器只多一次比較。有雪時 2.1 MB。
+- **雪裡不長草和樹**：著色器和植物問的是同一張圖（`context.snow`）。樹林底下要積得厚（五成以上）才蓋過去，不然留著樹。
+- **月份**：遊戲沒有月曆（只有幾點），所以照地圖時鐘的日期；`?month=1` 看冬天，`?month=7` 看夏天。
+- **裸岩**（`three/rock.ts`）：Partmoor 的 `groundAlpine`，遠近都畫。高度先換算成富士山的刻度再問，所以各區共用一份色盤。這是地表視覺近似，不是實測植被圖。
+- 即時氣溫和積雪（partmoor#175）還沒接：要接就換掉 `snow.ts` 裡傳給 `SnowCover.update` 的月份，或 `getSnowRules` 回傳的雪線。踩雪留痕是另一張單。
+
+前後圖：[台灣三座山](shots/1292/taiwan.jpg)、[站在玉山頂](shots/1292/stand.jpg)、[富士山](shots/1292/fuji.jpg)（預覽的假山）、[夏天、山腰、平地](shots/1292/same.jpg)。
+
+以下是 #722 當時只有富士山遠景時的比較。
 
 白天同鏡位比較：[圖](shots/722-fuji-alpine.jpg)。真實 Terrarium 高程圖磚 z10/906/404、Tin 改前後地形 shader、既有貼圖和 outdoor 薄遠景霧（mist=4），固定相機 (35.440, 138.7274)、1800 m、朝山頂 1950 m。地面用無土地使用圖磚時的既有 guessWood，未載入整個遊戲及 OSM 建物。
 
@@ -395,6 +405,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 看圖：觀霧 `24.52017,121.11291,4.9,285,20`（這裡的高度圖要連得到 Terrain Tiles 才有起伏）、清境的山路 `24.08883,121.17241,6,45,14`（自己的高度圖就有）。改前改後：`docs/shots/forest-250.jpg`。
 
 遠山（#1207）：南方澳往山上看 `24.58300,121.86650,3,270,150` 加 `?fly&mist=4`，上改前、下改後：`docs/shots/1207/hills.jpg`。碼頭背後是山：`docs/shots/1207/quay.jpg`（綠島南寮漁港的真圖磚，背後用 `HILL` 墊 30 公尺假山腳）。
+
+**圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
 ## 路旁的坡
 

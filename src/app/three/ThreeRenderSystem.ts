@@ -36,7 +36,8 @@ import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processi
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
-import {fujiAlpineShare} from "./fujiGroundRules";
+import {getRockShare} from "./rock";
+import SnowCover from "./SnowCover";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
 import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
@@ -226,6 +227,7 @@ export default class ThreeRenderSystem extends System {
 	private lensKey: string = '';
 	private frame: number = 0;
 	public heights: GroundHeights;
+	public snow: SnowCover;
 	public builtUp: BuiltUpLand;
 	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
 		work();
@@ -490,13 +492,11 @@ export default class ThreeRenderSystem extends System {
 			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
 			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
 			const usage = this.builtUp.getUsage(tile, north, east);
-			const camera = this.view.camera.value;
-			const alpine = fujiAlpineShare(x, z, height(0, 0), slope,
-				Math.hypot(x - this.pivot.x - camera.x, z - this.pivot.y - camera.y), usage);
+			const bare = Math.max(getRockShare(x, z, height(0, 0), slope, usage), this.snow.getAmount(x, z));
 
 			return {material: findByTerrain(groundKindAt(
 				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
-				usage, slope, this.builtUp.getRoom(tile, north, east) ?? 0, alpine
+				usage, slope, this.builtUp.getRoom(tile, north, east) ?? 0, bare
 			)), source: nobody};
 		}
 
@@ -525,9 +525,10 @@ export default class ThreeRenderSystem extends System {
 
 		this.pictures = [houses, nearHouses, ground, land, grass, trees];
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
+		this.snow = new SnowCover(this.systemManager.getSystem(TerrainSystem), this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
-			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette, () => this.sky
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.palette, () => this.sky
 		);
 	}
 

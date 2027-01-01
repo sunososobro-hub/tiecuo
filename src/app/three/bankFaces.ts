@@ -1,6 +1,6 @@
 import {groundHash, groundNoise, smooth} from "~/app/three/grassLand";
 import type LandCover from "~/app/three/landCover";
-import {Land} from "~/app/three/landCover";
+import getMapmoor from "~/lib/mapmoor";
 
 type Height = (x: number, z: number) => number;
 
@@ -129,7 +129,7 @@ export default class BankFaces {
 			const dx = (upX * up - upZ * side) * scale;
 			const dz = (upZ * up + upX * side) * scale;
 
-			if (this.land.getLand(x + dx, z + dz) !== Land.Open) {
+			if (!getMapmoor().mayStand('bankStone', this.land.getLand(x + dx, z + dz))) {
 				return Infinity;
 			}
 

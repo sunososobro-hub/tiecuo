@@ -1,9 +1,13 @@
 {
   "version": "0.8.0",
-  "build": "a2852d9361fbf083",
+  "build": "51b6aa17627e10d8",
   "exports": [
     "ChoiceNames",
+    "DitchClear",
     "MaterialNames",
+    "PlacementRules",
+    "RimBeyond",
+    "Surfaces",
     "adjustRules",
     "apronRule",
     "build",
@@ -16,6 +20,7 @@
     "createBanks",
     "createBumps",
     "createCoast",
+    "createDitchClear",
     "createDitches",
     "createEarthworks",
     "createEarthworksMap",
@@ -62,6 +67,7 @@
     "getNeighbourTileTypes",
     "getPathParams",
     "getPathParamsFromTags",
+    "getPlacementRules",
     "getPolygonTools",
     "getQuayFittings",
     "getQuayWalls",
@@ -69,6 +75,7 @@
     "getRoadStrips",
     "getShoreMarks",
     "getShoreOnTile",
+    "getSurface",
     "getSurroundingRules",
     "getSurroundings",
     "getTilesToAsk",
@@ -80,11 +87,13 @@
     "isDitchGround",
     "isInTaiwan",
     "keepOffRoads",
+    "keepWeedsOffDitches",
     "layQuays",
     "levelSea",
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
+    "mayStand",
     "moleRule",
     "movePolesOffRoads",
     "moveShore",
@@ -113,9 +122,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 552229,
-      "gzip": 185177,
-      "sha256": "1b6ae3d8359c80ec99ec73ff3601cd5e9ef6a426fdaf32e543db7aa031766406"
+      "bytes": 554606,
+      "gzip": 186160,
+      "sha256": "7b77b3de641673f956016c3d48a355b88bff68404dad958f14acb79ac9a1f9bb"
     },
     "loader.js": {
       "bytes": 8946,
@@ -153,9 +162,9 @@
       "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
     "mapmoor.d.ts": {
-      "bytes": 600,
-      "gzip": 269,
-      "sha256": "2525d0f7e319b492b888a1aa844bfd142ef79b380a952e37877da104b4197696"
+      "bytes": 629,
+      "gzip": 276,
+      "sha256": "16d4ba3d22c7ed88bda4240ffb4140510a9675e657eebefee943656dd46c5cfb"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -171,6 +180,16 @@
       "bytes": 11967,
       "gzip": 4154,
       "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
+    },
+    "placement.d.ts": {
+      "bytes": 1657,
+      "gzip": 766,
+      "sha256": "40e5a4c333dadf16c328e963bfbe2ec1de14ebdd1415637d57c9955ffd3a7ecc"
+    },
+    "ditches.d.ts": {
+      "bytes": 2552,
+      "gzip": 1036,
+      "sha256": "3875d3f0867d92341ffac33fd1192886469e83736c91d4bcc1e7291d264b92d8"
     }
   }
 }

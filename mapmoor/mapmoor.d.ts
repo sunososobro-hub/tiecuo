@@ -1,5 +1,6 @@
 export * from './materials';
 export * from './neighbours';
+export * from './placement';
 export * from './vector.js';
 export * from './earthworks.js';
 export * from './terrain.js';

@@ -147,7 +147,7 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 			const {systemManager, camera, pivot} = context;
 			const street = systemManager.getSystem(StreetSystem);
 			const ride = systemManager.getSystem(RideSystem);
-			const scooters = ride.owned.filter(({vehicle}) => vehicle.type === 'scooter');
+			const scooters = ride.owned.filter(({vehicle}) => vehicle.type !== 'car');
 
 			street.tilts = true;
 			used.clear();

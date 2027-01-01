@@ -12,6 +12,7 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.extruded.offsetBuffer.buffer,
 		buffers.extruded.localIdBuffer.buffer,
 		buffers.extruded.flagBuffer.buffer,
+		buffers.extruded.floorBuffer.buffer,
 		buffers.projected.positionBuffer.buffer,
 		buffers.projected.normalBuffer.buffer,
 		buffers.projected.uvBuffer.buffer,
@@ -26,6 +27,14 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.roads.buffer
 	];
 
+	if (buffers.lanes) {
+		transferables.push(buffers.lanes.buffer);
+	}
+
+	if (buffers.parking) {
+		transferables.push(buffers.parking.buffer);
+	}
+
 	if (buffers.earthworks) {
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
 
@@ -34,6 +43,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		if (walls) {
 			transferables.push(wallIndex.buffer, walls.buffer);
 		}
+	}
+
+	if (buffers.fittings) {
+		transferables.push(buffers.fittings.places.buffer, buffers.fittings.buildings.buffer);
 	}
 
 	if (buffers.projected.flowBuffer) {
@@ -58,6 +71,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.water.buffer);
 	}
 
+	if (buffers.seaWalls) {
+		transferables.push(buffers.seaWalls.buffer);
+	}
+
 	for (const instance of Object.values(buffers.instances)) {
 		transferables.push(instance.interleavedBufferLOD0.buffer);
 		transferables.push(instance.interleavedBufferLOD1.buffer);
@@ -65,6 +82,12 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 
 	return transferables;
 }
+
+/**
+ * The picture number of a tree along a road (`streetTrees.ts`). Whatever reads a picture number drops the fraction: too far away for a
+ * model it is the wide broadleaf, 2
+ */
+export const StreetTreePicture = 2.25;
 
 export function getTreeTextureScaling(textureId: number): number {
 	const lookup: Record<number, number> = {
@@ -74,5 +97,5 @@ export function getTreeTextureScaling(textureId: number): number {
 		3: 1
 	};
 
-	return lookup[textureId];
+	return lookup[Math.trunc(textureId)];
 }

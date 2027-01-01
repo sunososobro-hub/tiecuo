@@ -4,10 +4,12 @@ import DuelHud from "./DuelHud";
 import {Duel, describeDropped, isOpen, Message, NearEnough, passRound, retell, takeBite, takeShots, timeLeft} from "../../../lib/game/duel";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {Hunter, InfectionWorld, Rules} from "../../../lib/game/infection";
+import type {Spell} from "../../../lib/game/weather";
 import {findApart} from "../../../lib/game/duelStart";
 import {StartPlaces} from "../../../lib/game/mode";
 import MathUtils from "../../../lib/math/MathUtils";
 import type Cast from "../people/Cast";
+import weather from "../weather/Weather";
 import type Outbreak from "../dead/Outbreak";
 import type ControlsSystem from "../../systems/ControlsSystem";
 
@@ -137,14 +139,14 @@ export default class DuelGame {
 				this.sender.again();
 
 				if (session.room?.isHost && round.startsAt !== null) {
-					session.send(['go', round.startsAt]);
+					session.send(['go', round.startsAt, weather.plan]);
 				}
 
 				this.begin();
 				break;
 			case 'go':
 				if (!session.room?.isHost && round.startsAt === null) {
-					round.startsAt = message[1];
+					this.startClock(message[1], message[2]);
 				}
 				break;
 			case 'at': {
@@ -185,13 +187,19 @@ export default class DuelGame {
 		}
 	}
 
+	/** The weather begins with the round and keeps to its clock: both see the same (#1298) */
+	private startClock(startsAt: number, plan: Spell[]): void {
+		session.round.startsAt = startsAt;
+		weather.share(plan, startsAt % 1e9, () => (this.now() - startsAt) / 1000);
+	}
+
 	/** The host starts the clock when both stand in the street */
 	private begin(): void {
 		const {round, room} = session;
 
 		if (room?.isHost && this.isThere && this.isOtherThere && round.startsAt === null) {
-			round.startsAt = Math.round(room.now());
-			session.send(['go', round.startsAt]);
+			this.startClock(Math.round(room.now()), weather.plan);
+			session.send(['go', round.startsAt, weather.plan]);
 		}
 	}
 
@@ -404,6 +412,7 @@ export default class DuelGame {
 	/** The line or the other one is gone: the game goes on as it would alone */
 	private goAlone(why: string): void {
 		this.isGivenUp = true;
+		weather.keepAlone();
 		this.sendGuestOut();
 		session.leave();
 		this.hud.hide();

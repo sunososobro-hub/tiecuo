@@ -136,7 +136,37 @@ const Ranges = {
 	traffic: {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
-		scooterShare: [0.55, 0, 1]
+		scooterShare: [0.55, 0, 1],
+		// of the bays of parking lots (#1324), how many have a car in them
+		parkedShare: [0.45, 0, 1]
+	},
+	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
+	// partmoor's `drive` has them
+	moto: {
+		topSpeed: [33, 10, 60],
+		pull: [6.5, 1, 15],
+		kick: [0.35, 0, 2],
+		topFade: [0.35, 0, 0.9],
+		brake: [11, 3, 20],
+		coast: [1.4, 0, 10],
+		bars: [3.4, 1.5, 10],
+		grip: [9.5, 3, 20],
+		leanMost: [45, 10, 60],
+		leanRate: [3.2, 0.5, 10],
+		leanHeavy: [30, 5, 200],
+		standUp: [0.2, 0, 0.9],
+		brakeShare: [0.5, 0, 0.95],
+		offRoad: [0.6, 0.1, 1],
+		steerIn: [2.5, 0.5, 20],
+		steerBack: [4, 0.5, 20],
+		noseDown: [0.09, 0, 0.3],
+		noseUp: [0.07, 0, 0.3],
+		wide: [24, 0, 40],
+		horizonEyes: [0.45, 0, 1],
+		horizonBehind: [0.15, 0, 1],
+		lookIn: [0.3, 0, 0.8],
+		lookBehind: [0.5, 0, 1],
+		tremble: [0.007, 0, 0.05]
 	},
 	// the tongue of the one who plays the dead (#788): how far it reaches, metres; seconds until it can be shot again; half of
 	// what counts as in front, radians

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "@jest/globals";
-import planRooms, {isHome} from "./roomPlan";
+import planRooms, {countFlatRooms, isHome, planFlatRooms} from "./roomPlan";
 
 describe('the rooms of a home', () => {
 	it('are a living room, a kitchen and a bathroom downstairs', () => {
@@ -28,5 +28,19 @@ describe('the rooms of a home', () => {
 	it('are only for houses of two to four floors', () => {
 		expect([1, 2, 4, 5].map(storeys => isHome(storeys, 60))).toEqual([false, true, true, false]);
 		expect(isHome(3, 400)).toBe(false);
+	});
+});
+
+describe('the rooms of a flat', () => {
+	it('are one to sleep in and a bathroom, then a living room, bedrooms and a kitchen', () => {
+		expect(planFlatRooms([15], 0)).toEqual(['臥室']);
+		expect(planFlatRooms([15, 5], 0)).toEqual(['臥室', '浴室']);
+		expect(planFlatRooms([18, 5, 12], 0)).toEqual(['客廳', '浴室', '臥室']);
+		expect(planFlatRooms([18, 5, 12, 9], 0)).toEqual(['客廳', '浴室', '臥室', '廚房']);
+		expect(planFlatRooms([18, 14, 12, 9, 5], 0)).toEqual(['客廳', '臥室', '臥室', '廚房', '浴室']);
+	});
+
+	it('are as many as there is room for', () => {
+		expect([20, 40, 60, 90].map(countFlatRooms)).toEqual([1, 2, 3, 4]);
 	});
 });

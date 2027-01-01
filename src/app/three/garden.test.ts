@@ -9,6 +9,7 @@ import {hasGarden, isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/systems/ControlsSystem", () => ({}));
 jest.mock("~/app/menu/menuState", () => ({}));
+jest.mock("~/app/three/gardenLife", () => ({}));
 
 /** `IslandStart` in the island's own meters */
 const toIslandStart = {x: 72.5, z: 108};
@@ -303,6 +304,40 @@ describe('the door of the garden', () => {
 		door.prepare();
 		expect(frame.src).not.toMatch(/wait/);
 		door.release();
+	});
+
+	it('hands over the fish of the library when they come, fetches them once, and waits for them nowhere (#1314)', async () => {
+		const got: unknown[] = [];
+		const life = {fish: []} as any;
+		let arrive: (life: unknown) => void = null;
+		const loadLife = jest.fn(() => new Promise<any>(done => arrive = done));
+		const door = createDoor({...game, loadLife});
+
+		Object.assign(inside, {giveLife: (one: unknown): number => got.push(one)});
+		door.prepare();
+		say('step', inside, {what: 'Compiling', share: 0.1});
+		say('ready');
+		expect([door.isReady, got]).toEqual([true, []]);
+		arrive(life);
+		await settle();
+		expect(got).toEqual([life]);
+		door.release();
+		// another page, the same fish
+		door.prepare();
+		say('step', inside, {what: 'Compiling', share: 0.1});
+		expect(got).toEqual([life, life]);
+		expect(loadLife).toHaveBeenCalledTimes(1);
+		door.release();
+		delete (inside as any).giveLife;
+
+		// not even that
+		const poor = createDoor({...game, loadLife: () => Promise.reject(new Error('no'))});
+
+		poor.prepare();
+		await settle();
+		say('ready');
+		expect(poor.isReady).toBe(true);
+		poor.release();
 	});
 
 	it('takes one in again after another level of detail, and out when that does not come', async () => {

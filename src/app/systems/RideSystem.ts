@@ -51,6 +51,9 @@ const MarkSlide = 1.1;
 const TipSeconds = 0.45;
 const TipDrag = 6;
 const MaxEffects = 60;
+/** 估：how hard the grass beside the road shakes a motorcycle, a share of a crash, and from which speed, m/s (#1335) */
+const Rumble = 0.28;
+const RumbleSpeed = 6;
 
 /** Something to be seen for a moment: three/driveEffects.ts takes them. Map units, speeds in m/s */
 export type DriveEffect = {x: number; y: number; z: number; scale: number} & (
@@ -98,6 +101,8 @@ export default class RideSystem extends System {
 	/** 飆車 (#532): put into a car once, as soon as one stands */
 	private hasStarted: boolean = false;
 	private roadWait: number = RoadWait;
+	/** ?debug asked for one, and how long the road may still take */
+	private asked: {type: 'car' | 'moto'; wait: number} = null;
 	private readout: HTMLElement = null;
 	/** Taken by whoever draws them */
 	public readonly effects: DriveEffect[] = [];
@@ -139,11 +144,11 @@ export default class RideSystem extends System {
 	}
 
 	/** A vehicle put there to be got into (#768) */
-	public leave(type: 'scooter' | 'car', pose: Pose): void {
-		const vehicle: Vehicle = type === 'car' ? createOwnCar(1) :
-			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length, s: 0, forward: true, left: true, askew: 0};
+	public leave(type: Vehicle['type'], pose: Pose, car: number = 1): Owned {
+		const vehicle: Vehicle = type === 'car' ? createOwnCar(car) :
+			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec(type, 0).length, s: 0, forward: true, left: true, askew: 0};
 
-		this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
+		return this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
 	}
 
 	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
@@ -205,7 +210,7 @@ export default class RideSystem extends System {
 		const feet = this.current ? this.getHeight(this.current.pose, x, z) : controls.feetHeight;
 		const isUp = controls.collision.getDeckHeight(x, z, feet) !== null;
 
-		for (const lane of street.nearLanes) {
+		for (const lane of street.nearTraffic) {
 			for (const vehicle of lane.vehicles) {
 				if (vehicle.hidden || isBroken && !vehicle.left) {
 					continue;
@@ -244,6 +249,8 @@ export default class RideSystem extends System {
 
 	private takeFromLane(lane: Lane, vehicle: Vehicle, pose: Pose, spec: VehicleSpec): Owned {
 		lane.vehicles = lane.vehicles.filter(other => other !== vehicle);
+		// no part of the traffic any more: that stops for it
+		delete vehicle.route;
 
 		return this.keep(vehicle, pose, spec);
 	}
@@ -323,6 +330,7 @@ export default class RideSystem extends System {
 					return;
 				}
 
+				this.feelGround(owned);
 				this.sounds.update(seconds, owned.pose.speed, input.throttle, input.handbrake, owned.spec.maxSpeed);
 				this.feel(owned, input, hit, seconds);
 			}
@@ -338,6 +346,19 @@ export default class RideSystem extends System {
 	/** How deep a circle is in the vehicles around the one that is driven, or was until now */
 	public getObstacleDepth(x: number, z: number, radius: number): number {
 		return this.obstacles.reduce((sum, other) => sum + Math.max(0, radius + other.radius - Math.hypot(other.x - x, other.z - z)), 0);
+	}
+
+	/** Beside the road a motorcycle holds less, and it is felt (#1335) */
+	private feelGround({pose, spec}: Owned): void {
+		if (spec.offRoad === undefined) {
+			return;
+		}
+
+		this.ride.isOffRoad = !this.systemManager.getSystem(StreetSystem).isOnRoad(pose.x, pose.z);
+
+		if (this.ride.isOffRoad && Math.abs(pose.speed) > RumbleSpeed) {
+			this.systemManager.getSystem(ControlsSystem).jolt(Rumble);
+		}
 	}
 
 	private show(effect: DriveEffect): void {
@@ -522,19 +543,32 @@ export default class RideSystem extends System {
 		this.current = null;
 	}
 
-	/** ?debug: into a car on the nearest road, or where one stands */
-	public driveNow(): void {
-		if (this.current) {
+	/** ?debug: into a car or onto a motorcycle on the nearest road, the way one looks, or where one stands */
+	public driveNow(type: 'car' | 'moto' = 'car'): void {
+		if (!this.current) {
+			this.asked = {type, wait: RoadWait};
+		}
+	}
+
+	private startAsked(seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (!this.asked || this.current || controls.walkState !== 'walking') {
 			return;
 		}
 
-		const controls = this.systemManager.getSystem(ControlsSystem);
 		const {x, z} = controls.personPosition;
-		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, getScale(x, z));
-		const vehicle = createOwnCar(0);
-		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+		const facing = Math.PI / 2 - controls.walkYaw;
+		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, getScale(x, z), facing);
+		this.asked.wait -= seconds;
 
-		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+		if (!road && this.asked.wait > 0) {
+			return;
+		}
+
+		const {type} = this.asked;
+		this.asked = null;
+		this.getIn(this.leave(type, road ?? {x, z, heading: facing}, 0));
 	}
 
 	private startDrive(seconds: number): void {
@@ -668,6 +702,7 @@ export default class RideSystem extends System {
 		}
 
 		this.startDrive(deltaTime || 0);
+		this.startAsked(deltaTime || 0);
 
 		if (this.current) {
 			this.current.vehicle.s = this.current.pose.run;

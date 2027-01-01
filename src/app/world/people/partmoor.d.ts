@@ -29,6 +29,32 @@ interface PartmoorDash {
 	hidden: boolean;
 }
 
+/** partmoor's `weatherstate`: the same object after every update */
+interface PartmoorWeather {
+	time: number;
+	/** 0 to 1 */
+	clouds: number;
+	rain: number;
+	wetness: number;
+	/** Times the usual */
+	mist: number;
+	/** Which way the air goes, metres a second: x, z */
+	wind: [number, number];
+}
+
+interface PartmoorWeatherState {
+	readonly state: PartmoorWeather;
+	readonly name: string;
+	updateTo(time: number): PartmoorWeather;
+	set(weather: string, options?: {at?: number; now?: boolean}): void;
+}
+
+interface PartmoorRain {
+	object: any;
+	uniforms: {uColor: {value: any}; uAlpha: {value: number}};
+	update(deltaTime: number, camera: any, options: {amount?: number; wind?: [number, number]; inside?: boolean}): void;
+}
+
 interface PartmoorBudget {
 	/** Steps or jobs that are left */
 	readonly size: number;
@@ -161,9 +187,10 @@ interface PartmoorVehicleSpec {
 		response?: number; slip?: number; handbrakeGrip?: number; handbrakeBrake?: number; align?: number; slope?: number;
 		dive?: number; roll?: number; bank?: number; stiffness?: number; damping?: number;
 		bounce?: number; scrape?: number; twist?: number; settle?: number; jolt?: number;
+		tilt?: number; tiltRate?: number; tiltHeavy?: number; tiltEase?: number; rise?: number; circle?: number; steerBack?: number; lift?: number;
 	};
 	/** The camera's weight */
-	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number; look?: number; buzz?: number};
+	camera?: {wide?: number; lag?: number; maxLag?: number; shake?: number; shakeSpeed?: number; shakeSeconds?: number; look?: number; buzz?: number; rush?: number};
 }
 
 /** `heading` 0 faces +z and turns towards +x (turning right makes it smaller) */
@@ -556,6 +583,8 @@ declare const Partmoor: {
 	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWeatherState(options?: Record<string, unknown>): PartmoorWeatherState;
+	createRain(three: any, options?: Record<string, unknown>): PartmoorRain;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
 	createTitleSign(options: {
 		text: string; glyphs?: Record<string, {d: string}>; fill?: string; edge?: string; line?: string; slash?: string; parent?: Element;

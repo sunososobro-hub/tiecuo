@@ -13,7 +13,11 @@ export default {
 		['forest/tree_round_a', 'forest/tree_round_b'],
 		['forest/tree_round_b']
 	],
+	/** Along roads (`streetTrees` of config.json says which those are) */
+	streetTrees: ['forest/street_tree'],
 	shrubs: ['forest/shrub_wild'],
+	/** On the banks of streams and ditches */
+	taros: ['forest/giant_taro'],
 	/** Between town houses; a name twice comes up twice as often */
 	weeds: ['forest/weed_flower', 'forest/weed_flower', 'forest/fern_clump'],
 	pots: ['pots/pot_clay', 'pots/pot_plastic', 'pots/foam_box'],

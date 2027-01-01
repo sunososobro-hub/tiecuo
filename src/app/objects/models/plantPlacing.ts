@@ -1,12 +1,12 @@
 import plants from "~/app/objects/models/plantList";
-import {getTreeTextureScaling} from "~/lib/tile-processing/tile3d/utils";
+import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 // Which plant of objects/models/plantList.ts stands for an instance of the map tiles, how large, and in how much detail
 
-export type PlantSource = 'tree' | 'shrubbery' | 'flowerPot';
+export type PlantSource = 'tree' | 'shrubbery' | 'flowerPot' | 'giantTaro';
 export type PlantGroup = 'tree' | 'bush' | 'pot';
 
-export const PlantSources: readonly string[] = ['tree', 'shrubbery', 'flowerPot'];
+export const PlantSources: readonly string[] = ['tree', 'shrubbery', 'flowerPot', 'giantTaro'];
 
 /** How far each level of detail is drawn, in metres: near, middle, far (pots have no far one). Trees become flat pictures beyond the last */
 export const PlantDistances: Record<PlantGroup, number[]> = {
@@ -22,12 +22,16 @@ const ClusterWidth = 7.4;
 /** Where the plants of a mapped shrubbery stand around its point, in metres */
 const Cluster: [number, number][] = [[-2.3, 0.2], [0.2, -0.3], [2.4, 0.3]];
 const PotScale = 0.9;
+/** Metres high: the taro which the sizes of the tiles are meant for */
+const TaroHeight = 1.64;
+
+const trees = [...plants.trees.flat(), ...plants.streetTrees];
 
 export const getPlantGroup = (kind: string): PlantGroup =>
-	kind.startsWith('pots/') ? 'pot' : (plants.trees.some(list => list.includes(kind)) ? 'tree' : 'bush');
+	kind.startsWith('pots/') ? 'pot' : (trees.includes(kind) ? 'tree' : 'bush');
 
 export const getPlantKinds = (): string[] =>
-	Array.from(new Set([...plants.trees.flat(), ...plants.shrubs, ...plants.weeds, ...plants.pots]));
+	Array.from(new Set([...trees, ...plants.shrubs, ...plants.taros, ...plants.weeds, ...plants.pots]));
 
 function pick<T>(list: T[], x: number, z: number): T {
 	return list[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % list.length];
@@ -50,7 +54,7 @@ export function placePlant(
 
 	if (source === 'tree') {
 		const textureId = instance[5];
-		const kind = pick(plants.trees[textureId] ?? plants.trees[0], rawX, rawZ);
+		const kind = pick(textureId === StreetTreePicture ? plants.streetTrees : plants.trees[textureId] ?? plants.trees[0], rawX, rawZ);
 		const height = scale / (getTreeTextureScaling(textureId) ?? 1);
 
 		out(kind).push(x, y, z, height / size(kind).height, rotation);
@@ -59,6 +63,13 @@ export function placePlant(
 
 	if (source === 'flowerPot') {
 		out(pick(plants.pots, rawX, rawZ)).push(x, y, z, scale * PotScale, rotation);
+		return;
+	}
+
+	if (source === 'giantTaro') {
+		const kind = pick(plants.taros, rawX, rawZ);
+
+		out(kind).push(x, y, z, scale * TaroHeight / size(kind).height, rotation);
 		return;
 	}
 

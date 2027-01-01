@@ -8,6 +8,8 @@ import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
@@ -70,7 +72,9 @@ class WorkerInstance {
 					data.footbridges,
 					data.hasTrain,
 					line,
-					data.townLand
+					data.townLand,
+					data.streetTrees,
+					data.fittings
 				);
 			}
 		});
@@ -86,7 +90,9 @@ class WorkerInstance {
 		footbridges: FootbridgeRules,
 		hasTrain?: boolean,
 		line?: LineData,
-		townLand?: (ArrayBuffer | null)[]
+		townLand?: (ArrayBuffer | null)[],
+		streetTrees?: StreetTreeRules,
+		fittings?: FittingRules | null
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			...getGameParams(isForestDense, hasTrain, line),
@@ -95,6 +101,8 @@ class WorkerInstance {
 			isForestDense,
 			roadBridges,
 			footbridges,
+			streetTrees,
+			fittings,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,

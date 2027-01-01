@@ -78,6 +78,7 @@ const DebugPanel: React.FC = () => {
 				{button('營區', tools => tools.goTo('military'))}
 				{button('超商', tools => tools.goTo('convenience'))}
 				{button('回家', tools => tools.goTo('home'))}
+				{button('重機', tools => tools.drive('moto'))}
 			</div>
 			<div>
 				{button('叫 5 隻殭屍', tools => tools.bringDead(5))}

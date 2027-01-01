@@ -76,9 +76,10 @@ function look(systemManager: SystemManager, renderer: Renderer): Parameters<type
 export function updateEntering(systemManager: SystemManager, renderer: {new(): System}): void {
 	seen = {systemManager, renderer};
 
-	if (isStoryMode) {
-		const tiles = systemManager.getSystem(TileSystem);
+	const tiles = isStoryMode ? systemManager.getSystem(TileSystem) : null;
 
+	// not in the first frames yet
+	if (tiles) {
 		tiles.isBuilding = Boolean((systemManager.getSystem(renderer) as Renderer)?.isBuilding);
 		tiles.mostMeters = Menu.isEntering && round && !round.isFar ? NearMeters : Infinity;
 		tiles.atOnce = Menu.isEntering ? LookRound.AtOnce : 1;

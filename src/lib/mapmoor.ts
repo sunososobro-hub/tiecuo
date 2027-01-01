@@ -30,6 +30,8 @@ export const MapmoorNeeds = [
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// the one rule for doors, shutters and windows (#1203)
 	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
+	// where something may hang on a wall or stand on a roof (tile3d/fittings.ts)
+	'findWallPlaces',
 	// what may be put on a surface (three/landCover.ts), and beside or on what takes up room there (three/OccupiedGround.ts)
 	'getSurface', 'mayStand', 'createOccupied', 'getOccupant', 'createDitchLines', 'clearWeedClumps'
 ] as const satisfies readonly MapmoorName[];

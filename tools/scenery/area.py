@@ -79,8 +79,8 @@ def main(source, options, folder, area):
 	if leftOut:
 		more.append('\t"leaveOut": ' + json.dumps(leftOut))
 	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('water',) if key in opt]
-	if 'wood' in opt:
-		opt['wood'] = [slot for slot in opt['wood'] if slot in props]
+	opt['wood'] = [slot for slot in opt.get('wood', []) if slot in props]
+	if opt['wood']:
 		numbers = array('h')
 		for slot in opt['wood']:
 			for x, y, z, turn, scale, *wide in props[slot]:

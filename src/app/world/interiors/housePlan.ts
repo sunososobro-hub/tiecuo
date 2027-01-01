@@ -3,6 +3,7 @@ import Earcut from "earcut";
 import {createRandom} from "../../../street/interior";
 import {finish} from "~/lib/steps";
 import type {Furniture} from "./furnish";
+import {isHome} from "./roomPlan";
 
 // Where the stairs and the inside walls of a house go: pure rules over the outline of every floor, no pictures. The
 // same seed gives the same house. Units are those of the map tile; `unit` is one meter. The outlines come from
@@ -127,7 +128,22 @@ const MinRoomDepth = 2.6;
 const MinRoomArea = 9;
 /** Rooms bigger than this, in square meters, are divided */
 const BigRoom = 26;
+/** The same in a home: its living room may well be this large */
+const BigHomeRoom = 40;
 const MaxRooms = 6;
+/** In a home (roomPlan.ts): every room but the bathroom is at least this many square meters, about 3 x 3 */
+const LeastHomeRoom = 8;
+/** A bathroom of a home: its least depth in meters, and its least, wanted and largest size in square meters */
+const BathDepth = 1.6;
+const [LeastBath, WantedBath, MostBath] = [3.5, 5, 7.5];
+/** Where no cut gives a bathroom that small */
+const LargestBath = 11;
+/** What a bathroom is cut off keeps at least this many square meters: a narrow house has a small kitchen */
+const LeastBesideBath = 6.5;
+/** A home is divided again, at most this often, while a floor of it has no bathroom */
+const Attempts = 3;
+/** Doorways of a home that lie closer than this to one line, meters, show one room straight through the other */
+const DoorOffset = 0.8;
 const SearchStep = 0.2;
 /** A window behind the stairs is as bad as a flight this many meters farther from its corner */
 const WindowPenalty = 2;
@@ -410,14 +426,40 @@ function divide(sides: Side[], {a, b}: Cut, gap: Gap, inset: number): [Side[], S
 	return [[...between(a, b), wall(b, a, true)], [...between(b, a), wall(a, b, false)]];
 }
 
+/** What one cut through a room of a home has to keep to. Sizes in square meters, the depth in meters */
+interface CutRules {
+	depth: number;
+	/** Of both rooms that come of it */
+	least: number;
+	/** Set if the smaller one is a bathroom, to its largest size: nothing else is reached through it */
+	bath?: number;
+}
+
+/** A doorway: its middle and the way through it */
+interface Passage {
+	x: number;
+	z: number;
+	nx: number;
+	nz: number;
+}
+
+interface Division {
+	rooms: Side[][];
+	partitions: Partition[];
+	/** Of a home */
+	hasBath: boolean;
+}
+
 /**
  * Puts inside walls into one floor. Each has a doorway, so every room can be reached
  * @param keep what no wall may stand in
  * @param solid what a doorway may not open on
+ * @param home set for a home: the rooms it should have, and what a bathroom may not take in
  */
-function *divideFloor(
-	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][]
-): Generator<void, {rooms: Side[][]; partitions: Partition[]}> {
+function *divideOnce(
+	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][],
+	home: {rooms: number; reached: Point[]; entrance: Passage | null} | null = null
+): Generator<void, Division> {
 	const half = PartitionThickness / 2 * unit;
 	const doorWidth = InnerDoorWidth * unit;
 	const lintel = floorHeight + Math.min(InnerDoorHeight * unit, ceilingHeight - floorHeight - 0.1 * unit);
@@ -425,21 +467,42 @@ function *divideFloor(
 	const rooms = [sides];
 	const done = new Set<Side[]>();
 	const kept = [...keep];
+	const passages: Passage[] = home?.entrance ? [home.entrance] : [];
 	const areaOf = (room: Side[]): number => Math.abs(getSignedArea(getCorners(room))) / unit ** 2;
+	/** Would one look through this doorway and another in one go? */
+	const isInLine = ({x, z, nx, nz}: Passage): boolean => passages.some(o => (
+		Math.abs(o.nx * nx + o.nz * nz) > 0.9 && Math.abs((x - o.x) * o.nz - (z - o.z) * o.nx) < DoorOffset * unit
+	));
 
-	while (rooms.length < MaxRooms) {
-		const [room] = rooms.filter(r => !done.has(r) && areaOf(r) > BigRoom).sort((a, b) => areaOf(b) - areaOf(a));
+	/** Are these the two rooms that were asked for */
+	function isWorthIt(parts: Side[][], rules: CutRules | null): boolean {
+		const sizes = parts.map(areaOf);
 
-		if (!room) {
-			break;
+		if (Math.min(...sizes) < (rules ? rules.bath ? LeastBath : rules.least : MinRoomArea)) {
+			return false;
 		}
 
-		done.add(room);
+		if (!rules?.bath) {
+			return true;
+		}
 
+		const bath = sizes[0] < sizes[1] ? 0 : 1;
+		const ring = getCorners(parts[bath]);
+		// it has no doorway yet but the one to come, and neither the stairs nor the way in end up in it
+		const hasDoorway = parts[bath].some(side => side.isPartition && side.gaps.some(g => g.kind === 'door'));
+
+		return sizes[bath] <= rules.bath && sizes[1 - bath] >= rules.least && !hasDoorway &&
+			!home.reached.some(([x, z]) => isInRing(x, z, ring));
+	}
+
+	/** Cuts the room in two, if there is a way. Without `rules` as the rooms of any house are cut */
+	function *cutRoom(room: Side[], rules: CutRules | null): Generator<void, boolean> {
 		const longest = room.reduce((a, b) => lengthOf(b) > lengthOf(a) ? b : a);
 		const l = lengthOf(longest);
 		const u: Point = [(longest.bx - longest.ax) / l, (longest.bz - longest.az) / l];
 		const wanted = LeastShare + random() * (MostShare - LeastShare);
+		const depth = rules?.depth ?? MinRoomDepth;
+		const area = areaOf(room);
 		const ways: {score: number; cut: Cut; n: Point}[] = [];
 
 		for (const n of [u, [-u[1], u[0]] as Point]) {
@@ -448,13 +511,19 @@ function *divideFloor(
 
 			yield;
 
-			for (let c = low + MinRoomDepth * unit; c <= high - MinRoomDepth * unit; c += SearchStep / 2 * unit) {
+			for (let c = low + depth * unit; c <= high - depth * unit; c += SearchStep / 2 * unit) {
 				const cut = crossRoom(room, n[0], n[1], c);
 				const width = cut && Math.hypot(cut.b.x - cut.a.x, cut.b.z - cut.a.z);
 
 				// Long walls across the short way are better than thin rooms
 				if (cut && width > doorWidth + 4 * JambWidth * unit) {
-					ways.push({score: Math.abs((c - low) / (high - low) - wanted) + width / (high - low) * 0.2, cut, n});
+					const share = (c - low) / (high - low);
+					// a bathroom is wanted at one end or the other, and no larger than it has to be
+					const score = rules?.bath ?
+						Math.abs(Math.min(share, 1 - share) * area - WantedBath) / WantedBath :
+						Math.abs(share - wanted);
+
+					ways.push({score: score + width / (high - low) * 0.2, cut, n});
 				}
 			}
 		}
@@ -476,6 +545,11 @@ function *divideFloor(
 				continue;
 			}
 
+			// the sizes do not depend on where the doorway is, and looking for its place takes far longer
+			if (!isWorthIt(divide(room, cut, {from: 0, to: 0, bottom: 0, top: 0, kind: 'gap'}, half), rules)) {
+				continue;
+			}
+
 			const inset = Math.max(room[a.side].inset, room[b.side].inset) + JambWidth * unit;
 			const places: number[] = [];
 
@@ -494,24 +568,91 @@ function *divideFloor(
 				continue;
 			}
 
-			const from = places[Math.floor(random() * places.length)];
+			const passageAt = (s: number): Passage => {
+				const [x, z] = at(s + doorWidth / 2, 0);
+
+				return {x, z, nx: -dz, nz: dx};
+			};
+			const aside = home ? places.filter(s => !isInLine(passageAt(s))) : [];
+			const choice = aside.length ? aside : places;
+			// in a home a doorway is near a corner, which leaves the rest of the wall to stand things and walls against
+			const from = home ? choice[random() < 0.5 ? 0 : choice.length - 1] : choice[Math.floor(random() * choice.length)];
 			const gap: Gap = {from, to: from + doorWidth, bottom: floorHeight, top: lintel, kind: 'door'};
 			const parts = divide(room, cut, gap, half);
-
-			if (parts.some(part => areaOf(part) < MinRoomArea)) {
-				continue;
-			}
-
 			const clear = DoorClearance * unit;
 
 			partitions.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, from, to: from + doorWidth, lintel});
 			kept.push([at(from, -clear), at(from + doorWidth, -clear), at(from + doorWidth, clear), at(from, clear)]);
+			passages.push(passageAt(from));
 			rooms.splice(rooms.indexOf(room), 1, ...parts);
+
+			return true;
+		}
+
+		return false;
+	}
+
+	const largestFirst = (least: number): Side[][] => rooms.filter(r => areaOf(r) >= least).sort((a, b) => areaOf(b) - areaOf(a));
+
+	if (home) {
+		const main: CutRules = {depth: MinRoomDepth, least: LeastHomeRoom};
+
+		// First the rooms that are lived in
+		for (let more = true; more && rooms.length < home.rooms;) {
+			more = false;
+
+			for (const room of largestFirst(2 * LeastHomeRoom)) {
+				if (yield* cutRoom(room, main)) {
+					more = true;
+					break;
+				}
+			}
+		}
+	}
+
+	while (rooms.length < MaxRooms) {
+		const [room] = largestFirst(0).filter(r => !done.has(r) && areaOf(r) > (home ? BigHomeRoom : BigRoom));
+
+		if (!room) {
+			break;
+		}
+
+		done.add(room);
+		yield* cutRoom(room, null);
+	}
+
+	let hasBath = false;
+
+	// Then the bathroom, off the smallest room that has one to spare
+	for (const most of home ? [MostBath, LargestBath] : []) {
+		for (const room of largestFirst(LeastBath + LeastBesideBath).reverse()) {
+			if (yield* cutRoom(room, {depth: BathDepth, least: LeastBesideBath, bath: most})) {
+				hasBath = true;
+				break;
+			}
+		}
+
+		if (hasBath) {
 			break;
 		}
 	}
 
-	return {rooms, partitions};
+	return {rooms, partitions, hasBath};
+}
+
+/** Where the doorways of a home happen to be may leave no wall for the bathroom: then they are put elsewhere */
+function *divideFloor(...floor: Parameters<typeof divideOnce>): Generator<void, {rooms: Side[][]; partitions: Partition[]}> {
+	const home = floor[5];
+	const first = yield* divideOnce(...floor);
+	let best = first;
+
+	for (let i = 1; home && !best.hasBath && i < Attempts; i++) {
+		const next = yield* divideOnce(...floor);
+
+		best = next.hasBath ? next : best;
+	}
+
+	return {rooms: best.rooms, partitions: best.partitions};
 }
 
 /** The stairs go up through every floor in the same place, one flight over the other */
@@ -526,6 +667,7 @@ export function *planHouseInSteps(request: HouseRequest): Generator<void, House>
 	}));
 	const flights = stairs ? used.slice(1).map((floor, i) => ({...stairs, bottom: used[i].floorHeight, top: floor.floorHeight})) : [];
 	const storeys: Storey[] = [];
+	const homely = isHome(used.length, Math.abs(getSignedArea(getCorners(used[0].sides))) / unit ** 2);
 
 	for (const [i, floor] of used.entries()) {
 		const landing = Landing * unit;
@@ -539,7 +681,15 @@ export function *planHouseInSteps(request: HouseRequest): Generator<void, House>
 			solid.push(getEntrance(door, unit));
 		}
 
-		storeys.push({...floor, ...yield* divideFloor(floor, unit, random, keep, solid), hole: i > 0 ? getStairHole(stairs) : null});
+		const middle = stairs && getStrip(stairs, stairs.run / 2, stairs.run / 2, 0, 0)[0];
+		const home = homely ? {
+			// a living room and a kitchen downstairs, two bedrooms upstairs, and the stairs may take a room of their own
+			rooms: i === 0 ? 2 : 3,
+			reached: [...stairs ? [middle] : [], ...i === 0 ? [[door.x + door.inX * unit, door.z + door.inZ * unit] as Point] : []],
+			entrance: i === 0 ? {x: door.x, z: door.z, nx: door.inX, nz: door.inZ} : null
+		} : null;
+
+		storeys.push({...floor, ...yield* divideFloor(floor, unit, random, keep, solid, home), hole: i > 0 ? getStairHole(stairs) : null});
 	}
 
 	const corners = used.flatMap(({sides}) => getCorners(sides));

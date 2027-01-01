@@ -86,3 +86,34 @@ export function pushOutOf(cars: readonly Footprint[], x: number, z: number, radi
 
 	return at;
 }
+
+/**
+ * A step of somebody on foot past what stands in the road. Between it and a wall where there is no room for them they stay
+ * where they were, and one who is in it already, because it came later, gets out
+ * @param push out of the walls
+ */
+export function goRound(
+	cars: readonly Footprint[], from: {x: number; z: number}, to: {x: number; z: number}, radius: number, scale: number,
+	push: (x: number, z: number) => {x: number; z: number}
+): {x: number; z: number} {
+	const isIn = ({x, z}: {x: number; z: number}): boolean => {
+		const out = pushOutOf(cars, x, z, radius - 0.01, scale);
+
+		return Math.hypot(out.x - x, out.z - z) > 1e-6 * scale;
+	};
+
+	if (!isIn(to)) {
+		return to;
+	}
+
+	// twice: out of one may be into the next
+	let at = pushOutOf(cars, to.x, to.z, radius, scale);
+	at = push(at.x, at.z);
+
+	if (isIn(at)) {
+		at = pushOutOf(cars, at.x, at.z, radius, scale);
+		at = push(at.x, at.z);
+	}
+
+	return isIn(at) && !isIn(from) ? {x: from.x, z: from.z} : at;
+}

@@ -21,7 +21,7 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把北投到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
@@ -33,6 +33,15 @@
 
 | 代號 | 站 |
 |---|---|
+| `minquan` | 民權西路（地下月台） |
+| `yuanshan` | 圓山 |
+| `jiantan` | 劍潭 |
+| `shilin` | 士林 |
+| `zhishan` | 芝山 |
+| `mingde` | 明德 |
+| `shipai` | 石牌 |
+| `qilian` | 唭哩岸 |
+| `qiyan` | 奇岩 |
 | `beitou` | 北投 |
 | `fuxinggang` | 復興崗 |
 | `zhongyi` | 忠義 |

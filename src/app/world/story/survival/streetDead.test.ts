@@ -1,4 +1,5 @@
 import {moveShutter} from "~/app/world/interiors/shutters";
+import {TornLift} from "./HomeScene";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 import {getHouseFrame, placeAtHouse} from "~/lib/game/story/house";
 import {createKnocks, Guest} from "~/lib/game/story/knocks";
@@ -232,6 +233,8 @@ test('the lamp brings them to the door: they beat on it until it gives way, and 
 	expect(world.street.kept.door).toBe(0);
 	expect(world.home.isFrontShut).toBe(false);
 	expect(world.said).toContain(words.night.door.broken);
+	// torn, not rolled up: it hangs there askew and does not move any more
+	expect(world.home.scene.front).toMatchObject({isTorn: true, isOpen: false, lift: TornLift});
 	expect(world.outbreak.herd.some(({x, z}) => world.home.isInside(x, z))).toBe(true);
 	// past the furniture to where the player stands
 	expect(Math.min(...world.outbreak.herd.map(dead => metres(dead, inside)))).toBeLessThan(1.5);

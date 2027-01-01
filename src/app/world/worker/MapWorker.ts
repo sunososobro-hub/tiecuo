@@ -1,7 +1,7 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 

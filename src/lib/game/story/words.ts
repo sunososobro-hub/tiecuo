@@ -107,6 +107,10 @@ export interface TownWords {
 	said: Record<string, string>;
 	/** In the place of the goods, at a shop that is no longer open */
 	shops: Record<'closed' | 'pried' | 'burnt', [string, string]>;
+	/** What the barrier and the one who asks are called; what is asked, with two answers each; and what is said to who may go on, and to who was asked already */
+	roadblock: {title: [string, string]; asks: {ask: string; answers: ButtonWords[]}[]; pass: string; known: string};
+	/** Who says it, and what, when a car is taken: somebody who sees it, and its driver */
+	theft: Record<'seen' | 'driver', [string, string]>;
 	noPower: [string, string];
 	thirst: Record<'title' | 'gauge' | 'none', string> & Record<'drink', ButtonWords>;
 }
@@ -339,6 +343,11 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	Object.entries(town?.said ?? {}).forEach(([event, text]) => need(names.has(event) && text, `town.said ${event}：沒有這件事或沒有字`));
 	texts('town.shops', town?.shops, ['closed', 'pried', 'burnt'], 2);
 	texts('town', town, ['noPower'], 2);
+	texts('town.roadblock', town?.roadblock, ['pass', 'known']);
+	texts('town.roadblock', town?.roadblock, ['title'], 2);
+	need(town?.roadblock?.asks?.length === 2 && town.roadblock.asks.every(({ask, answers}) => ask && answers?.length === 2 && answers.every(all => all.length === 2 && all.every(Boolean))),
+		'town.roadblock.asks：要有兩個問題，各有兩個回答');
+	texts('town.theft', town?.theft, ['seen', 'driver'], 2);
 	texts('town.thirst', town?.thirst, ['title', 'gauge', 'none']);
 	texts('town.thirst', town?.thirst, ['drink'], 2);
 

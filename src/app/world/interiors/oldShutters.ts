@@ -31,7 +31,7 @@ export default class OldShutters {
 		const places: Map<string, number[]> = new Map([...this.objects.keys()].map(key => [key, []]));
 
 		for (let k = 0; model && k < rows.length; k += CurtainRow) {
-			const [x, y, z, scale, turn, lift, ...shade] = rows.slice(k, k + CurtainRow);
+			const [x, y, z, scale, turn, lift, ...shade] = rows.slice(k, k + CurtainRow - 1);
 			const shown = lift > (1 + HalfLift) / 2 ? null : (lift > HalfLift / 2 ? HalfLift : 0);
 			const key = `shutter_${shown}_${shade.map(v => v.toFixed(3)).join('_')}`;
 

@@ -21,7 +21,7 @@ box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,
 .infect-end h2{margin:0;font-size:clamp(28px, 8vh, 48px);color:#ff6a55}
 .infect-end p{margin:0}
 .infect-end div{display:flex;gap:12px;margin-top:8px}
-.infect-end button{min-height:52px;padding:0 26px;border-radius:12px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.infect-end button{min-height:52px;padding:0 26px;border-radius:var(--ui-radius,10px);border:1px solid var(--ui-line,#fff5);background:var(--ui-accent,#b3261e);color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .infect-end button + button{background:transparent}
 .infect-coach{position:fixed;z-index:35;left:50%;top:calc(env(safe-area-inset-top, 0px) + 62px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
 width:max-content;max-width:min(520px, 70vw);box-sizing:border-box;padding:6px 8px 6px 14px;border-radius:12px;background:rgba(16,14,11,.86);color:#f3ead8;font:700 18px/1.45 system-ui,sans-serif;pointer-events:none}

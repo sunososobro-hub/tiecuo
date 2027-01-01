@@ -12,7 +12,7 @@
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
-- 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
+- 看得到模型長相的圖鑑頁：https://tin.jovenven.com/models.html
 
 ## 地標（台北101 #462、中正紀念堂 #466、國父紀念館 #468、圓山大飯店 #469，不在 meshmoor）
 
@@ -112,6 +112,7 @@
 | `shopShutter` | 店面鐵捲門 | `styles/taiwan/lowpoly/shops/shop_shutter.glb` |
 | `shopShutterPried` | 店面鐵捲門（被撬開） | `styles/taiwan/lowpoly/shops/shop_shutter_pried.glb` |
 | `shopNotice` | 今日公休告示 | `styles/taiwan/lowpoly/shops/shop_notice.glb` |
+| `deliveryBox` | 外送箱 | `styles/taiwan/lowpoly/vehicles/delivery_box.glb` |
 | `hypermarket` | 大賣場 | `styles/taiwan/lowpoly/shops/hypermarket.glb` |
 | `gasStation` | 加油站 | `styles/taiwan/lowpoly/shops/gas_station.glb` |
 | `postOffice` | 郵局 | `styles/taiwan/lowpoly/civic/post_office.glb` |
@@ -173,6 +174,7 @@
 | `skirting` | 踢腳板 | `styles/taiwan/lowpoly/house_parts/interior/skirting.glb` |
 | `door_frame` | 室內門框 | `styles/taiwan/lowpoly/house_parts/interior/door_frame.glb` |
 | `shutter_curtain` | 鐵捲門的門片（往上推就開） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb` |
+| `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞，遊戲沒有用） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 | `shutter_frame` | 鐵捲門的捲箱和軌道 | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_frame.glb` |
 | `room_open` | 一樓空屋（沒有東西，天花板留樓梯口） | `styles/taiwan/lowpoly/house_parts/ground_floor/room_open.glb` |
 | `stairs` | 室內樓梯（磨石子，一層） | `styles/taiwan/lowpoly/house_parts/interior/stairs.glb` |

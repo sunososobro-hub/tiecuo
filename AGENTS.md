@@ -9,6 +9,7 @@
 - 明確依照擁有者派工、既有認領／閘門／CI 規則及授權限制；本文件只新增模型家族限制，不放寬其他規則。以實測、前後數據或圖驗收；不因切換模型而重做已完成工作。
 - 建議等級：Claude Sonnet 做一般工程、難的架構／效能瓶頸用 Opus；GPT Sol Medium 做簡單美術、Sol High 做 Blender／烘焙／減面或材質優化、複雜人物／高難度 3D 才升 Astra High。先用能可靠完成的最低等級，不盲目升級。
 - 公開倉庫只寫技術結論，禁止貼私人對話、個資、其他專案內部內容或金鑰。
+- 排回看（含總監、工人收尾）先照 `.agent/routine.md`「回看排程」：做完就停、一張單只准一個。
 
 ## 本庫邊界
 - Claude：地圖／圖磚、遊戲流程、架構、程式 bug、效能 profiling／載入分批、執行期 LOD／合批／剔除、CI 與整合。一般工程 Sonnet，難題 Opus。
@@ -29,7 +30,7 @@
 - 對外 API 保持相容。
 - 維持「線上載入優先、本地 fallback」。
 - 每個搬遷階段都要附前後畫面與效能比較；手機 FPS、幀時間不得退化；WebGPU 與 WebGL2 都要能跑。
-- 地圖程式的正本在 Mapmoor，Tin 只有接線、數值和 `mapmoor/` 本地副本（sunososobro-hub/tin-apocalypse#1045）：規則改 Mapmoor 再換版（`docs/mapmoor-release.md`），不改副本。還在 Tin 的橋、樹林留白，在 sunososobro-hub/mapmoor#67、#68 搬走前照舊改 Tin（`docs/map-boundary.md`）；不可兩邊各改一份。
+- 地圖程式的正本在 Mapmoor，Tin 只有接線、數值和 `mapmoor/` 本地副本（sunososobro-hub/tin-apocalypse#1045）：規則改 Mapmoor 再換版（`docs/mapmoor-release.md`），不改副本；不可兩邊各改一份。分界見 `docs/map-boundary.md`。
 - 房屋的門、鐵捲門、窗只照 Mapmoor `AGENTS.md`「房屋開口規則」那一份（#1203）；新房型、新開口零件要過 `src/app/world/interiors/openingRule.test.ts`。
 
 ## 遊戲庫越薄越好（總原則，2026-12-31）

@@ -17,6 +17,8 @@ import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
+import {isIslandShown} from "~/lib/scenery/island";
+import {SceneryStart} from "~/lib/scenery/start";
 import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
 import WallSight, {getRoomBehind, SightReach} from "~/app/controls/wallSight";
 import GardenWalls from "~/app/controls/gardenWalls";
@@ -97,6 +99,8 @@ export interface Mover {
 	/** A floor of its own under the feet, or null */
 	floor(x: number, z: number, feet: number): number | null;
 	blocks(x: number, z: number, feet: number): boolean;
+	/** Is the floor at (x, z) one below the ground: a platform of a station under it (#1163) */
+	isSunk?(x: number, z: number): boolean;
 }
 
 /** Water one may go into (#1032, controls/snorkel.ts): slower, the eyes against its surface instead of above the feet */
@@ -185,6 +189,9 @@ interface TouchPoint {
 }
 
 /** Flight like in Army at the Walls: look with the mouse, fly where you look, scroll to change the speed */
+/** Where somebody on foot comes to who wants to go to `to`, map units */
+export type GoRound = (from: {x: number; z: number}, to: {x: number; z: number}, feet: number, radius: number) => {x: number; z: number};
+
 export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly terrainHeightProvider: TerrainHeightProvider;
 	private readonly camera: PerspectiveCamera;
@@ -208,6 +215,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	public mover: Mover = null;
+	/** Out of the way of what stands in the road (#1148): the survival story alone sets it */
+	public goRound: GoRound = null;
 	public swimmer: Swimmer = null;
 	/** Whether the view was from behind when going into the water: it is from one's own eyes in there */
 	private wasThirdPerson: boolean = null;
@@ -293,8 +302,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.element.addEventListener('wheel', (e: WheelEvent) => this.wheelEvent(e), {passive: false});
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
-			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
-				if (this.isEnabled && this.walkState === 'walking') {
+			// in the map view V tilts the camera (GroundControlsNavigator): the view of the walking is left alone (#1260)
+			if (e.code === 'KeyV' && this.isEnabled && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
+				if (this.walkState === 'walking') {
 					pressed('view');
 				}
 
@@ -393,11 +403,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.falling = null;
 	}
 
+	/** Flatter in the scenery, so that the far side is seen (#1236) */
+	private get arrivalPitch(): number {
+		return isIslandShown() ? MathUtils.toRad(SceneryStart.pitch) : StandPitch;
+	}
+
 	/** Looks down at first and levels out; the knees give on touching the ground */
 	private updateFall(seconds: number): void {
 		const isDown = stepFall(this.falling, seconds);
 		const share = this.falling.height / Drop.height;
-		this.pitch = (this.isThirdPerson ? StandPitch : 0) + share * FallPitch;
+		this.pitch = (this.isThirdPerson ? this.arrivalPitch : 0) + share * FallPitch;
 		this.fallShown = this.falling.height;
 		this.camera.position.y += this.fallShown;
 
@@ -479,7 +494,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.position.x = x;
 		const land = this.getGroundHeight(x, z) ?? this.camera.position.y - StandingEyeHeight;
 		// out of a car on a bridge: onto the deck, not down to what is under it (#686)
-		this.floorLift = deck === null ? 0 : Math.max(0, deck - land);
+		this.floorLift = deck === null ? 0 : this.mover?.isSunk?.(x, z) ? deck - land : Math.max(0, deck - land);
 		this.camera.position.y = land + this.floorLift + StandingEyeHeight;
 		this.camera.position.z = z;
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
@@ -985,7 +1000,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
-		this.pitch = this.isThirdPerson ? StandPitch : 0;
+		this.pitch = this.isThirdPerson ? this.arrivalPitch : 0;
 		this.boomDistance = 0;
 		const feet = this.camera.position.y - this.eyeHeight;
 		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {
@@ -1484,7 +1499,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, this.collision.isBed(x, z, floor));
+			const isBelow = this.collision.isBed(x, z, floor) || floor !== null && !!this.mover?.isSunk?.(x, z);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, isBelow);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
@@ -1546,12 +1562,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 				this.collision.push(swum.x, swum.z, feet, BodyRadius) :
 				this.collision.pushOnFoot(this.camera.position, toX, toZ, feet, BodyRadius);
 
-			if (this.mover?.blocks(x, z, feet)) {
+			const free = this.goRound?.(this.camera.position, {x, z}, feet, BodyRadius) ?? {x, z};
+
+			if (this.mover?.blocks(free.x, free.z, feet)) {
 				break;
 			}
 
-			this.camera.position.x = x;
-			this.camera.position.z = z;
+			this.camera.position.x = free.x;
+			this.camera.position.z = free.z;
 		}
 	}
 

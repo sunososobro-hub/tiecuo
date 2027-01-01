@@ -1,5 +1,5 @@
-import {getSeaCells, getSeaDepth, readSeaCells, SeaDepth, wantsDive} from "~/lib/scenery/sea";
-import {offIslandSearch} from "~/lib/scenery/island";
+import {getSeaCells, getSeaDepth, readSeaCells, SeaDepth} from "~/lib/scenery/sea";
+import {offIslandSearch, wantsIsland} from "~/lib/scenery/island";
 
 const profile = [[0, 0.3], [10, 2], [100, 12]];
 
@@ -41,9 +41,8 @@ describe('the sea one snorkels in (#1208)', () => {
 		expect(depth.depthAt(8, 0)).toBeLessThan(3);
 	});
 
-	it('is left again by the other games', () => {
-		expect(wantsDive('?mode=dive')).toBe(true);
-		expect(wantsDive('?mode=relax')).toBe(false);
+	it('is that of the scenery, by its old address too, and is left again by the other games', () => {
+		expect(wantsIsland('?mode=dive&nostats=1')).toBe(true);
 		expect(offIslandSearch('?mode=dive&nostats=1')).toBe('?nostats=1');
 	});
 });

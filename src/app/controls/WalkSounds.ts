@@ -1,5 +1,5 @@
 import '~/street/partmoor/sound.js';
-import {createStreetSounds, grabSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
+import {createStreetSounds, FAR, grabSounds, gunSounds, reloadSounds} from '~/street/sounds.js';
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import WalkCollision from "~/app/controls/WalkCollision";
@@ -11,6 +11,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {getNearestWater, getRiverVolume} from "~/lib/game/riverSound";
 import type {SoundGraph} from "./DriveSounds";
 import {createAmbience, SeaRange} from "~/lib/game/ambience";
+import {isStoryMode} from "~/app/storyMode";
 import {pressed} from '~/app/playStats';
 
 // Footsteps and wind for the walking person. Same sounds as /street/
@@ -25,7 +26,7 @@ const SeaHeight = 0.5;
 const IndoorRiver = 0.3;
 
 export default class WalkSounds {
-	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path));
+	private readonly sounds = createStreetSounds((path: string) => ModelLibrary.loadRemote(path), isStoryMode);
 	private readonly button: HTMLButtonElement = document.createElement('button');
 	private last: {x: number; z: number} = null;
 	private indoors: boolean = false;
@@ -33,7 +34,9 @@ export default class WalkSounds {
 	private riverWait: number = 0;
 	private riverVolume: number = 0;
 	private isBySea: boolean = false;
-	private readonly ambience = createAmbience();
+	private ambience = createAmbience();
+	/** What the survival story has in the place of the usual sounds around */
+	private around: string = null;
 	private readonly breathing = createBreathing();
 	/** What weighs on the player besides running; null for one who breathes no more */
 	private strain: Strain = {chased: false, hurt: false, tired: false, low: false};
@@ -59,8 +62,10 @@ export default class WalkSounds {
 
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
 			const isTyping = document.activeElement instanceof HTMLInputElement;
+			// the dead have the island map on M (#1260): their sound is turned in the gear's menu
+			const isDead = document.documentElement.classList.contains('is-infect');
 
-			if (e.code === 'KeyM' && !this.button.hidden && !isTyping && !e.repeat && !e.ctrlKey && !e.metaKey) {
+			if (e.code === 'KeyM' && !isDead && !this.button.hidden && !isTyping && !e.repeat && !e.ctrlKey && !e.metaKey) {
 				pressed('mute');
 				this.toggle();
 			}
@@ -148,9 +153,19 @@ export default class WalkSounds {
 		this.sounds.ear(me.x / scale, me.z / scale, Math.cos(me.yaw), Math.sin(me.yaw));
 
 		for (const {name, x, z, volume} of calls) {
-			if (Math.hypot(x - me.x, z - me.z) <= HearRange * scale) {
+			if (Math.hypot(x - me.x, z - me.z) <= ((FAR as Record<string, number>)[name] ?? HearRange) * scale) {
 				this.sounds.voice(name, {x: x / scale, z: z / scale}, volume);
 			}
+		}
+	}
+
+	/** What is heard now and then out of doors (#1148): null is what every other game has, none at all is silence. Every so many seconds, about */
+	public setAround(sounds: string[] | null, every: number): void {
+		const around = sounds && `${sounds.join()} ${every}`;
+
+		if (around !== this.around) {
+			this.around = around;
+			this.ambience = sounds ? createAmbience(Math.random, {sounds, gap: [every * 0.5, every * 1.5]}) : createAmbience();
 		}
 	}
 

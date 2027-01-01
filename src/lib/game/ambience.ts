@@ -8,9 +8,15 @@ export const SeaRange = 30;
 /** 估：seconds between two of them, the least and the most */
 export const AmbienceGap = [18, 45];
 
-/** Call every frame out of doors: the sound to play now, or null. Never the same twice in a row */
-export function createAmbience(random: () => number = Math.random): (seconds: number, isBySea: boolean) => string | null {
-	const gap = (): number => AmbienceGap[0] + random() * (AmbienceGap[1] - AmbienceGap[0]);
+/**
+ * Call every frame out of doors: the sound to play now, or null. Never the same twice in a row
+ * @param only these and no others, so many seconds apart (the survival story, #1148)
+ */
+export function createAmbience(
+	random: () => number = Math.random, only?: {sounds: string[]; gap: number[]}
+): (seconds: number, isBySea: boolean) => string | null {
+	const [least, most] = only?.gap ?? AmbienceGap;
+	const gap = (): number => least + random() * (most - least);
 	let wait = gap();
 	let last: string = null;
 
@@ -22,6 +28,12 @@ export function createAmbience(random: () => number = Math.random): (seconds: nu
 		}
 
 		wait = gap();
+
+		// one sound alone may come twice
+		if (only) {
+			return only.sounds[Math.floor(random() * only.sounds.length)] ?? null;
+		}
+
 		// by the sea it is mostly the sea that is heard
 		const bank = isBySea && random() < 0.7 ? SeaSounds : InlandSounds;
 		const choices = bank.filter(name => name !== last);

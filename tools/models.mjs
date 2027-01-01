@@ -18,7 +18,7 @@ const models = {
 	gasStation: 'shops/gas_station', postOffice: 'civic/post_office', bank: 'civic/bank', trainStation: 'civic/train_station',
 	metroEntrance: 'civic/metro_entrance', policeStation: 'civic/police_station', fireStation: 'civic/fire_station',
 	// what becomes of them in the survival story (#1148): src/lib/game/story/town.ts
-	supermarketLow: 'shops/supermarket_low', supermarketEmpty: 'shops/supermarket_empty', conveniencePlum: 'shops/convenience_plum', conveniencePlumLow: 'shops/convenience_plum_low', conveniencePlumEmpty: 'shops/convenience_plum_empty', convenienceBrick: 'shops/convenience_brick', convenienceBrickLow: 'shops/convenience_brick_low', convenienceBrickEmpty: 'shops/convenience_brick_empty', shopShutter: 'shops/shop_shutter', shopShutterPried: 'shops/shop_shutter_pried', shopNotice: 'shops/shop_notice',
+	supermarketLow: 'shops/supermarket_low', supermarketEmpty: 'shops/supermarket_empty', conveniencePlum: 'shops/convenience_plum', conveniencePlumLow: 'shops/convenience_plum_low', conveniencePlumEmpty: 'shops/convenience_plum_empty', convenienceBrick: 'shops/convenience_brick', convenienceBrickLow: 'shops/convenience_brick_low', convenienceBrickEmpty: 'shops/convenience_brick_empty', shopShutter: 'shops/shop_shutter', shopShutterPried: 'shops/shop_shutter_pried', shopNotice: 'shops/shop_notice', deliveryBox: 'vehicles/delivery_box', barricade: 'styles/modern/realistic/street/barricade',
 	doorMap: 'doors/door_wood_wide',
 	shoppingBag: 'handheld/shopping_bag',
 	// the edge of quays (#915)

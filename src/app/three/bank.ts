@@ -7,7 +7,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import plants from "~/app/objects/models/plantList";
 import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
-import DitchClear from "~/app/three/ditchClear";
+import getDitches from "~/app/three/ditchClear";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
@@ -17,7 +17,7 @@ import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
 import {isSnowy} from "~/app/three/snow";
-import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
 const LandReach = 260;
@@ -51,7 +51,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const growth = new BankGrowth(land, height, (x, z) => {
 		for (const [{position, forestRoom}] of tiles) {
 			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
-				return !!forestRoom && readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
+				return !!forestRoom && getMapmoor().readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
 			}
 		}
 
@@ -174,7 +174,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 				work.add(function *() {
 					const {position} = tile;
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
-					const ditches = DitchClear.from(tile.trenches, entry.ground, scale);
+					const ditches = getDitches(tile.trenches, entry.ground, scale);
 					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground, ditches);
 
 					if (tiles.get(tile) === entry) {

@@ -1,5 +1,5 @@
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {Outbreak} from "~/lib/game/story/scenario";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export namespace WorkerMessage {

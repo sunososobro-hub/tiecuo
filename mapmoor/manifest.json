@@ -1,12 +1,18 @@
 {
   "version": "0.8.0",
-  "build": "a2852d9361fbf083",
+  "build": "7328be0d03138a47",
   "exports": [
     "ChoiceNames",
+    "DitchClear",
     "MaterialNames",
+    "PlacementRules",
+    "RimBeyond",
+    "Surfaces",
     "adjustRules",
     "apronRule",
     "build",
+    "buildBridgeDecks",
+    "buildBridgeDecksInSteps",
     "classifyGround",
     "clearWindows",
     "convertCommandsToLineString",
@@ -16,6 +22,8 @@
     "createBanks",
     "createBumps",
     "createCoast",
+    "createDeckIndex",
+    "createDitchClear",
     "createDitches",
     "createEarthworks",
     "createEarthworksMap",
@@ -53,22 +61,35 @@
     "fitOpenings",
     "getAreaQualifiers",
     "getBarrierTypes",
+    "getBridgeMarks",
+    "getBridgePlacesBeyond",
     "getBuildingMaterials",
     "getBuildingParams",
     "getCornerWeights",
+    "getDeckEdge",
+    "getDeckWalk",
     "getFirstCell",
+    "getFootbridges",
+    "getForestRoom",
+    "getForestRoomGrid",
     "getGroundGrid",
     "getGroundMaterials",
+    "getHungDecks",
     "getNeighbourTileTypes",
+    "getParapetSpans",
     "getPathParams",
     "getPathParamsFromTags",
+    "getPlacementRules",
     "getPolygonTools",
     "getQuayFittings",
     "getQuayWalls",
+    "getRailSpan",
     "getReach",
+    "getRoadBridges",
     "getRoadStrips",
     "getShoreMarks",
     "getShoreOnTile",
+    "getSurface",
     "getSurroundingRules",
     "getSurroundings",
     "getTilesToAsk",
@@ -79,12 +100,15 @@
     "isCellChanged",
     "isDitchGround",
     "isInTaiwan",
+    "isInWater",
     "keepOffRoads",
+    "keepWeedsOffDitches",
     "layQuays",
     "levelSea",
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
+    "mayStand",
     "moleRule",
     "movePolesOffRoads",
     "moveShore",
@@ -93,6 +117,7 @@
     "parseGroundChoices",
     "pathRule",
     "planTown",
+    "readForestRoom",
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
@@ -113,9 +138,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 552229,
-      "gzip": 185177,
-      "sha256": "1b6ae3d8359c80ec99ec73ff3601cd5e9ef6a426fdaf32e543db7aa031766406"
+      "bytes": 575964,
+      "gzip": 195066,
+      "sha256": "06c84bef346a6d1c4da93ada1f8614d82916d3a8dc8571f66e8be0b3e04b91c8"
     },
     "loader.js": {
       "bytes": 8946,
@@ -152,10 +177,20 @@
       "gzip": 4724,
       "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
+    "bridges.d.ts": {
+      "bytes": 8697,
+      "gzip": 3080,
+      "sha256": "5fdb945a1fc76c13b8b89b67c6ee46649110a3e9cd527450023e8929acd22fed"
+    },
+    "forestRoom.d.ts": {
+      "bytes": 1668,
+      "gzip": 756,
+      "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
+    },
     "mapmoor.d.ts": {
-      "bytes": 600,
-      "gzip": 269,
-      "sha256": "2525d0f7e319b492b888a1aa844bfd142ef79b380a952e37877da104b4197696"
+      "bytes": 692,
+      "gzip": 290,
+      "sha256": "68e281502525d8361e4f59b4515920908375ed743ffdd606a9666c1fa6316150"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -171,6 +206,16 @@
       "bytes": 11967,
       "gzip": 4154,
       "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
+    },
+    "placement.d.ts": {
+      "bytes": 1657,
+      "gzip": 766,
+      "sha256": "40e5a4c333dadf16c328e963bfbe2ec1de14ebdd1415637d57c9955ffd3a7ecc"
+    },
+    "ditches.d.ts": {
+      "bytes": 2552,
+      "gzip": 1036,
+      "sha256": "3875d3f0867d92341ffac33fd1192886469e83736c91d4bcc1e7291d264b92d8"
     }
   }
 }

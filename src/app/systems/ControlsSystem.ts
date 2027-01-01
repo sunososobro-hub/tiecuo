@@ -20,7 +20,7 @@ import type SeaFloor from "../controls/seaFloor";
 import getActionDock from "../world/story/ActionDock";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
-import type {Mover} from "~/app/controls/FreeControlsNavigator";
+import type {GoRound, Mover} from "~/app/controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -212,7 +212,7 @@ export default class ControlsSystem extends System {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
 			// shooting is done through one's own eyes (#532); V still steps back
-			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie';
+			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie' && Menu.mode !== 'guess';
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;
@@ -516,6 +516,13 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	/** What stands in the road is in the way of somebody on foot too: of the survival story (#1148) */
+	public setGoRound(goRound: GoRound): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.goRound = goRound;
+		}
+	}
+
 	public setMover(mover: Mover | null): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.mover = mover;
@@ -557,6 +564,11 @@ export default class ControlsSystem extends System {
 	public readonly shaking: Map<string, number> = new Map();
 	/** Furniture that is opening or stands open, by place (#815) */
 	public readonly opened: Map<string, {share: number; side: number}> = new Map();
+
+	/** See `WalkSounds.setAround` (#1148) */
+	public setAround(sounds: string[] | null, every: number): void {
+		this.walkSounds?.setAround(sounds, every);
+	}
 
 	public playVoices(calls: VoiceCall[], scale: number): void {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
@@ -646,6 +658,17 @@ export default class ControlsSystem extends System {
 		}
 
 		return problem;
+	}
+
+	/** To a place of 「猜地點」 (#1100), looking that way: false when one does not stand there within `seconds` */
+	public async visit(x: number, z: number, yaw: number, seconds: number, isWater: (x: number, z: number) => boolean = null): Promise<boolean> {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.isThirdPerson = false;
+		this.freeNavigator.walkToLink(x, z, yaw);
+		this.walkingFromLink = false;
+
+		return this.freeNavigator.waitForLanding(isWater, seconds);
 	}
 
 	/** On foot somewhere else, map units: like opening a link there (?debug) */
@@ -797,7 +820,8 @@ export default class ControlsSystem extends System {
 
 	private updateHash(): void {
 		// an address written now would skip the home page on the next visit
-		if (this.awaiting) {
+		// 「猜地點」 says nothing of where one is (#1100)
+		if (this.awaiting || Menu.mode === 'guess') {
 			return;
 		}
 

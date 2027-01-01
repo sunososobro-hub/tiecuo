@@ -22,6 +22,7 @@ import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
 import {nobodyAlive} from "../../lib/game/tuning";
 import {isStoryMode} from "../storyMode";
+import StreetProps from "../world/story/survival/StreetProps";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
 
@@ -69,6 +70,8 @@ export default class StreetSystem extends System {
 	/** Somebody sits in them: until the outbreak */
 	public isTraffic: boolean = true;
 	private oldEngineCars: OldEngineCars = null;
+	/** Bags, barriers and the like in the survival story (#1148) */
+	private props: StreetProps = null;
 	/** The player's, at the door */
 	private ownCar: Vehicle = null;
 	/** The vehicles of the last frame: no other one is drawn into them */
@@ -82,6 +85,33 @@ export default class StreetSystem extends System {
 	/** The traffic around: RideSystem takes vehicles out of it (#309) */
 	public get nearLanes(): readonly Lane[] {
 		return this.near;
+	}
+
+	/** The vehicles of the last frame on the ground, and what else stands in the road (#1148) */
+	public get traffic(): readonly Shown[] {
+		return this.shown;
+	}
+
+	/** The roads of all tiles there are that come within `reach` metres of a place (#1148) */
+	public getRoads(x: number, z: number, reach: number): RoadLine[] {
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const size = MathUtils.getTileSizeInMeters(16);
+		const far = reach * scale;
+		const found: Map<string, RoadLine> = new Map();
+
+		for (const {roads, position} of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			if (!roads || x < position.x - far || z < position.z - far || x > position.x + size + far || z > position.z + size + far) {
+				continue;
+			}
+
+			for (const road of unpackRoads(roads, position.x, position.z)) {
+				if (road.points.some(([px, pz]) => Math.hypot(px - x, pz - z) < far)) {
+					found.set(`${road.points[0].join()} ${road.points[road.points.length - 1].join()}`, road);
+				}
+			}
+		}
+
+		return [...found.values()];
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -315,6 +345,29 @@ export default class StreetSystem extends System {
 				put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
 				put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
 			}
+		}
+
+		// those who come down the street in the survival story, and its roadblock: the traffic waits behind them too
+		for (const {vehicle, room, ...at} of visible ? people.survival?.life.driven ?? [] : []) {
+			const own = getFootprint(vehicle, at);
+
+			this.shown.push({vehicle, ...own, length: own.length + room * 2});
+
+			if (vehicle.type === 'car') {
+				this.addCar(vehicle, at, scale);
+			} else if (this.ridersReady) {
+				const isNear = Math.hypot(at.x - camera.position.x, at.z - camera.position.z) < RiderNearDistance * scale;
+
+				put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading);
+				put(`${isNear ? 'rider' : 'riderFar'}${vehicle.rider % Riders.length}`, at.x, at.z, at.heading);
+			}
+		}
+
+		this.shown.push(...(people.survival?.life.blocks ?? []).map(block => ({vehicle: null as Vehicle, ...block})));
+
+		if (people.survival) {
+			this.props ??= new StreetProps(this.systemManager.getSystem(SceneSystem));
+			this.props.update(visible ? people.survival.life.props : [], originX, originZ, scale, (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true));
 		}
 
 		for (const lane of visible ? this.near : []) {

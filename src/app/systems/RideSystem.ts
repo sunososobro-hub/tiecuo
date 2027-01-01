@@ -579,6 +579,13 @@ export default class RideSystem extends System {
 				this.obstacles.push(...getFootprint(pose, getVehicleSpec(vehicle.type, vehicle.kind), scale));
 			}
 		}
+
+		// and the roadblock: as long as a car is wide, across the road
+		for (const {length, width, ...pose} of this.systemManager.getSystem(PeopleSystem).survival?.life.blocks ?? []) {
+			if (Math.hypot(pose.x - x, pose.z - z) < Around * scale) {
+				this.obstacles.push(...getFootprint(pose, {...getVehicleSpec('car', 0), length, width}, scale));
+			}
+		}
 	}
 
 	private updateReadout(): void {

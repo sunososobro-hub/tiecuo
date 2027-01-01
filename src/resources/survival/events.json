@@ -5,7 +5,7 @@
 		{"id": "fakeOrReal", "name": "留言吵是不是 AI 做的", "by": "W2", "from": "calm", "to": "calm", "when": {"after": ["viralVideo", 0.1]}},
 		{"id": "fullShelves", "name": "超市全滿，沒人搶", "by": "W3", "from": "calm", "to": "calm"},
 		{"id": "breakfastOpen", "name": "早餐店開著", "by": "W6", "from": "calm", "to": "panic"},
-		{"id": "garbageTruck", "name": "垃圾車照常來", "by": "W6", "from": "calm", "to": "panic"},
+		{"id": "garbageTruck", "name": "垃圾車照常來", "by": "W6", "from": "calm", "to": "rush"},
 
 		{"id": "moreAngles", "name": "更多角度的影片，確定會攻擊人", "by": "W2", "from": "panic", "to": "rush"},
 		{"id": "sawColleague", "name": "有人在影片裡認出同事", "by": "W2", "from": "panic", "to": "rush", "when": {"after": ["moreAngles", 0.15]}},

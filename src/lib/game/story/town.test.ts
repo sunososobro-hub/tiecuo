@@ -2,7 +2,7 @@ import {getShopKind, ShopKindName, ShopKinds} from "../shopKinds";
 import {createLane, Lane, RoadLine} from "../traffic";
 import {isOverlapping} from "../footprint";
 import {getFootprint} from "../traffic";
-import {planJam, pushOutOf} from "./jam";
+import {goRound, planJam, pushOutOf} from "./jam";
 import {advanceStory, createStory, Story} from "./progress";
 import {findMistakes} from "./scenario";
 import {getSurvival} from "./survival";
@@ -181,4 +181,46 @@ test('a mistake in the numbers of the town is found', () => {
 	expect(broken(copy => copy.traffic.lawless = 1)).toBe(1);
 	expect(broken(copy => delete copy.jam.most)).toBe(1);
 	expect(findMistakes({...scenario.outbreak, town: undefined}, scenario.stages, scenario.events).length).toBeGreaterThan(5);
+});
+
+describe('somebody on foot and the cars that stand there', () => {
+	const car = {x: 0, z: 0, heading: 0, length: 4.6, width: 1.8};
+	const open = (x: number, z: number): {x: number; z: number} => ({x, z});
+	const walk = (cars: typeof car[], from: {x: number; z: number}, dx: number, dz: number, push = open): {x: number; z: number} => {
+		let at = from;
+
+		for (let i = 0; i < 400; i++) {
+			at = goRound(cars, at, push(at.x + dx * 0.05, at.z + dz * 0.05), 0.3, 1, push);
+		}
+
+		return at;
+	};
+
+	test('nobody walks through one, and beside it there is a way', () => {
+		const ahead = walk([car], {x: 0, z: -6}, 0, 1);
+		expect(ahead.z).toBeLessThan(-2.5);
+		expect(walk([car], {x: 1.3, z: -6}, 0, 1).z).toBeGreaterThan(6);
+		// slantwise one slides along it
+		expect(walk([car], {x: 0.5, z: -6}, 0.5, 1).z).toBeGreaterThan(6);
+	});
+
+	test('through the gap between two in a line, not through one without room', () => {
+		const line = (gap: number): typeof car[] => [car, {...car, z: car.length + gap}];
+		const from = (gap: number): {x: number; z: number} => ({x: -4, z: (car.length + gap) / 2});
+		expect(walk(line(2), from(2), 1, 0).x).toBeGreaterThan(4);
+		expect(walk(line(0.4), from(0.4), 1, 0).x).toBeLessThan(0);
+	});
+
+	test('between a car and a wall one never ends up in either, and can go back', () => {
+		// a wall at x = 1.3: 0.4 m from the side of the car
+		const push = (x: number, z: number): {x: number; z: number} => ({x: Math.min(x, 1.3 - 0.3), z});
+		const at = walk([car], {x: 1, z: -6}, 0, 1, push);
+		expect(at.z).toBeLessThan(-2.5);
+		expect(walk([car], at, 0, -1, push).z).toBeLessThan(-10);
+	});
+
+	test('whoever it is put down on gets out again', () => {
+		const at = walk([car], {x: 0.2, z: 0}, 1, 0);
+		expect(at.x).toBeGreaterThan(5);
+	});
 });

@@ -6,7 +6,7 @@ import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils"
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
 import {readLand} from "~/lib/scenery/town";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import type {Outbreak} from "~/lib/game/story/scenario";

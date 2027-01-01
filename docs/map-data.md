@@ -14,6 +14,7 @@
 2. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
 
 - R2 桶是 `tiecuo-tiles`。網站直接讀桶的網域 `map.jovenven.com`（不算 Worker 次數；CORS 設在桶上）。寫入走 Worker `tiecuo-map`，程式和規則在 mapmoor（`tools/map/worker.js`）。這個倉庫只能存檔（`map-island` 用），不能換 `v/map.json`
+- **`dem-data` 分支不可刪**：全台高度檔的來源分兩段放在那裡，mapmoor 的 `dem` 流程從那裡接起來
 - `map.jovenven.com` 沒有設快取規則，Cloudflare 不會快取圖磚檔，每次下載都算一次 R2 讀取（一個月 1,000 萬次免費，超過收錢）。所以抓過的留在瀏覽器裡（`KeptSource.ts`，最多約 3,000 片，#893），要讀這些檔一律用它，不要直接用 pmtiles 的 `FetchSource`
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉

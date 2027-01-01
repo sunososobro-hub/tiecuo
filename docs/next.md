@@ -39,7 +39,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 - **頭號嫌疑（還沒證實）**：每張圖磚抓失敗只印一行 error，然後當成高度 0，畫面就是整片平的，不會有別的提示。線上先看主控台和 Network 的 `elevation3d.arcgis.com`、`/misc/lerc-wasm.wasm`；瀏覽器存的設定也可能把 `terrainHeight` 關掉。失敗要重試，並且看得出來
 - 也可能有高度、只是不明顯：楊梅是緩坡台地。先查鏡頭附近幾點的實際高度再下結論，不要直接把高度乘大
 - `tools/preview.mjs` 有假的高度（鎮北邊一道台地邊、東邊一座山）；`FLAT=1` 拿掉，可以看抓不到時的紅字
-- 12-25 19:10 換成內政部 2026 年版 20 公尺 DTM：zip 要用台灣的瀏覽器從 tgos.tw 下載（擋 GitHub），`tools/dem/build.py` 切成高度圖塊（111 MB），分段放在 `dem-data` 分支，`dem` workflow 搬進 R2，檔名寫在 `Config.OwnHeightFile`。`OwnElevationFetcher.ts` 先讀自己的，缺的像素用 Esri 補。換新年版：切圖工具和 `dem` 流程 2027-01 起在 mapmoor（那邊的 `docs/map-tools.md`），這裡只改檔名；`dem-data` 留著當備份
+- 12-25 19:10 換成內政部 2026 年版 20 公尺 DTM：zip 要用台灣的瀏覽器從 tgos.tw 下載（擋 GitHub），`tools/dem/build.py` 切成高度圖塊（111 MB），分段放在 `dem-data` 分支，`dem` workflow 搬進 R2，檔名寫在 `Config.OwnHeightFile`。`OwnElevationFetcher.ts` 先讀自己的，缺的像素用 Esri 補。換新年版：切圖工具和 `dem` 流程 2027-01 起在 mapmoor（那邊的 `docs/map-tools.md`），這裡只改檔名；**`dem-data` 分支不可刪**，mapmoor 的 `dem` 流程從那裡拿高度檔，那是唯一的來源
 - 有起伏以後要重看：一戶內高低差超過 3.5 公尺的不蓋（`MaxSlope`）；房子站在最高的角，低的那邊會懸空：圖上畫的房子 12-25 已讓牆往地下多做 1.5 公尺（#6）；長出來的假房子（`makeUpHouses`，現在關著）還沒補；屋旁水泥板會跟著坡走
 
 ## 現成的東西

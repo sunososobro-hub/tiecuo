@@ -23,6 +23,7 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 				train.turnRound();
 			}
 
+			train.mayOpen = driver.isOpenFor;
 			ride.move({throttle, steer: 0, handbrake}, seconds);
 		},
 		seat: {
@@ -31,7 +32,7 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 
 				return {x: origin.x + x * ride.scale, y: y * ride.scale, z: origin.y + z * ride.scale, heading};
 			},
-			turn: (): number => isInFront ? 0 : MathUtils.toRad(settings.seat.turn),
+			turn: (): number => isInFront ? 0 : train.seatTurn,
 			change: (): void => {
 				isInFront = !isInFront;
 			},
@@ -50,13 +51,21 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 			// asked every frame while somebody stands beside it: it waits for them, and begins when they are in
 			driver.begin(train.middle);
 			isInFront = false;
+			train.mayOpen = true;
 
 			return sit(ride);
 		},
 		get canLeave(): boolean {
-			return driver.standing !== null && handle.canLeave;
+			return driver.isOpenFor && handle.canLeave;
 		},
-		exit: (): ReturnType<TrainHandle['exit']> => handle.exit(),
+		exit: (): ReturnType<TrainHandle['exit']> => {
+			const spot = handle.exit();
+
+			// it waits there, its doors open
+			train.mayOpen = train.mayOpen || spot !== null;
+
+			return spot;
+		},
 		get words(): string {
 			const {standing, next} = driver;
 			const keys = isTouch() ? '' : `　V ${isInFront ? '看窗外' : '看車頭'}`;

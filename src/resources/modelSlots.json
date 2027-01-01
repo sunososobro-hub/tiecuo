@@ -1,5 +1,10 @@
 {
 	"models": {
+		"trainHead": "styles/modern/realistic/vehicles/rail/metro_head.glb",
+		"trainMiddle": "styles/modern/realistic/vehicles/rail/metro_middle.glb",
+		"trainGangway": "styles/modern/realistic/vehicles/rail/metro_gangway.glb",
+		"trainHeadCabin": "styles/modern/realistic/vehicles/rail/metro_head_cabin.glb",
+		"trainMiddleCabin": "styles/modern/realistic/vehicles/rail/metro_middle_cabin.glb",
 		"cockpitCar": "styles/modern/realistic/vehicles/offroad_cockpit.glb",
 		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
 		"handsRideZombie": "styles/modern/realistic/characters/hands_zombie_ride.glb",

@@ -1,5 +1,6 @@
 import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
 import Cutting, {Alignment, isInCorridor} from "~/lib/scenery/trainGround";
+import TrainDoors, {DoorSide} from "~/lib/scenery/trainDoors";
 import type {GroundCut} from "~/app/three/ringGrid";
 import type {Underpass} from "~/app/world/train/clearDecks";
 import {buildProfile, getStation, getTrainInput, isInside, isUnderStreet, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
@@ -11,6 +12,16 @@ import {buildProfile, getStation, getTrainInput, isInside, isUnderStreet, LineDa
 const Buried = 0.2;
 /** Meters of open track after which the land before a mouth counts as cleared of it */
 const Open = 40;
+
+/** Meters beside the wall of a car where the platform has to be for its doors to open, and how much it may lie below the floor or over it */
+const ToPlatform = 0.7;
+const Sill = 0.4;
+/** Meters from the rail up to the floor of a car */
+const Floor = 1.1;
+/** What a socket for the eyes says until the model is there: [where they are, a point they look at], meters left, up and ahead */
+const Views: Record<string, number[][]> = {
+	view_window_left_1: [[-1.02, 2.3, 2.32], [-0.02, 2.28, 2.32]], view_front: [[0, 2.55, 10.25], [0, 2.52, 11.25]]
+};
 
 /** Meters beside a car from which one gets in */
 const Reach = 2.5;
@@ -34,6 +45,14 @@ export default class TrainLine {
 	/** Counts up when the heights changed: what is drawn has to follow */
 	public version: number = 0;
 	private readonly track: Alignment;
+	public readonly doors = new TrainDoors();
+	/** False while whoever drives wants them shut */
+	public mayOpen: boolean = true;
+	/** The mounts of the first car, once its model has come */
+	public sockets: Record<string, number[][]> = Views;
+	/** The side its platform is on where it stands, undefined while nobody has looked, and the heights that was looked at with */
+	private beside: DoorSide | null | undefined = undefined;
+	private besideAt: number = 0;
 
 	public constructor(
 		private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings,
@@ -339,30 +358,96 @@ export default class TrainLine {
 	}
 
 	/**
-	 * The eyes of somebody at a window, and the way their seat faces: it stays as it is when the train turns round. In
-	 * the car nearest the far end of the line, `seat` from its middle
+	 * The same counted from the far end of the line, and facing it, whichever way the train goes: turning round moves no
+	 * car of it. `bogies`: headings of the track under the two, the one towards the far end first
 	 */
-	public getSeat(): Spot & {heading: number} {
-		const {cars, seat} = this.settings;
-		const at = this.placeCar(this.facing > 0 ? 0 : cars - 1);
-		const heading = this.facing > 0 ? at.heading : at.heading + Math.PI;
-		const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+	public placeBody(car: number): ReturnType<typeof placeRail> & {bogies: [number, number]} {
+		const {cars, length, coupling, spacing} = this.settings;
+		const number = this.facing > 0 ? car : cars - 1 - car;
+		const at = this.placeCar(number);
+		// where `rail` has the two bogies of it
+		const first = this.rail.distance + Nose - number * (length + coupling) - (length - spacing) / 2;
+		const [ahead, behind] = [first, first - spacing].map(d => this.path.at(d).heading);
+
+		return this.facing > 0 ? {...at, bogies: [ahead, behind]} :
+			{...at, heading: at.heading + Math.PI, pitch: -at.pitch, bogies: [behind + Math.PI, ahead + Math.PI]};
+	}
+
+	/** A point of a car, meters left, up and ahead of its middle */
+	private pointOf(at: {x: number; y: number; z: number; heading: number; pitch: number}, [left, up, ahead]: number[]): Spot {
+		const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
 
 		return {
-			x: at.x + cos * seat.left + sin * seat.forward, z: at.z - sin * seat.left + cos * seat.forward,
-			y: at.y + seat.up, heading
+			x: at.x + cos * left + sin * ahead, z: at.z - sin * left + cos * ahead, y: at.y + up - Math.sin(at.pitch) * ahead
 		};
 	}
 
-	/** The eyes just ahead of the nose, the way it goes */
-	public getFront(): Spot & {heading: number} {
-		const {length, front} = this.settings;
-		const at = this.placeCar(0);
-		const ahead = length / 2 + front.ahead;
+	/**
+	 * The eyes of somebody at a window of the car nearest the far end of the line, and the way that car faces: they stay
+	 * where they are when the train turns round
+	 */
+	public getSeat(): Spot & {heading: number} {
+		const at = this.placeBody(0);
 
-		return {
-			x: at.x + Math.sin(at.heading) * ahead, z: at.z + Math.cos(at.heading) * ahead, y: at.y + front.up, heading: at.heading
-		};
+		return {...this.pointOf(at, this.sockets[this.settings.seat][0]), heading: at.heading};
+	}
+
+	/** Radians to the left of the car's own way that the seat looks */
+	public get seatTurn(): number {
+		const [[left, , ahead], [toLeft, , toAhead]] = this.sockets[this.settings.seat];
+
+		return Math.atan2(toLeft - left, toAhead - ahead);
+	}
+
+	/** The eyes behind the windscreen, the way it goes */
+	public getFront(): Spot & {heading: number} {
+		const at = this.placeCar(0);
+
+		return {...this.pointOf(at, this.sockets[this.settings.front][0]), heading: at.heading};
+	}
+
+	/** In the middle of every door of one side, at the floor, `away` meters out from the wall: 1 is the left side of the line */
+	public getDoorways(side: DoorSide, away: number = 0): (Spot & {car: number})[] {
+		const {cars, doors, width} = this.settings;
+
+		return Array.from({length: cars}, (_, car) => this.placeBody(car)).flatMap((at, car) =>
+			doors.map(ahead => ({...this.pointOf(at, [side * (width / 2 + away), Floor, ahead]), car})));
+	}
+
+	/** The side where every door has a platform before it, or null */
+	public getPlatformSide(): DoorSide | null {
+		return ([1, -1] as DoorSide[]).find(side => this.getDoorways(side, ToPlatform).every(({x, y, z}) => {
+			const top = this.floor(x, z, y);
+
+			return top !== null && Math.abs(top - y) < Sill;
+		})) ?? null;
+	}
+
+	/** One frame of the doors: open beside a platform while it stands, shut before it goes */
+	public moveDoors(seconds: number): void {
+		const isStanding = Math.abs(this.rail.speed) < 0.01 && this.mayOpen;
+
+		// where it stands is looked at once
+		if (!isStanding) {
+			this.beside = undefined;
+		} else if (this.beside === undefined || this.besideAt !== this.version) {
+			this.beside = this.getPlatformSide();
+			this.besideAt = this.version;
+		}
+
+		this.doors.step(this.beside ?? null, seconds);
+	}
+
+	/** Would (x, z) be inside a car, with the feet at `y`: one goes in by the door that is offered */
+	public isInCar(x: number, z: number, y: number): boolean {
+		const {cars, length, width} = this.settings;
+
+		return Array.from({length: cars}, (_, car) => this.placeBody(car)).some(at => {
+			const [dx, dz] = [x - at.x, z - at.z];
+
+			return Math.abs(dx * Math.sin(at.heading) + dz * Math.cos(at.heading)) < length / 2 &&
+				Math.abs(dx * Math.cos(at.heading) - dz * Math.sin(at.heading)) < width / 2 && y > at.y - 1.5 && y < at.y + 3.5;
+		});
 	}
 
 	/** d at the middle of the train */

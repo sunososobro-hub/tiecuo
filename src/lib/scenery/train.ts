@@ -15,14 +15,15 @@ export interface TrainSettings {
 	drive: boolean;
 	/** Seconds it stands at every station */
 	dwell: number;
-	/** The eyes at the window: meters left of the middle of the car, ahead of it and over the rail; `turn`: degrees to the left one looks at first */
-	seat: {left: number; forward: number; up: number; turn: number};
-	/** The other view, ahead of the nose */
-	front: {ahead: number; up: number};
+	/** The two views one has of it, by the names of their sockets in the model of the first car: out of a window, and ahead */
+	seat: string;
+	front: string;
 	/** m/s, m/s² */
 	maxSpeed: number; acceleration: number; braking: number; drag: number;
-	/** The cars: how many, the model of the library that stands in for them (the real ones are stage 3), and of one car in meters */
-	cars: number; car: string; length: number; width: number; spacing: number; wheelbase: number; coupling: number;
+	/** The cars: how many, and of one car in meters. Four would be longer than the platforms are beyond the stops (#1327) */
+	cars: number; length: number; width: number; spacing: number; wheelbase: number; coupling: number;
+	/** Meters from the middle of a car to the middle of each of its doors, as its model has them */
+	doors: number[];
 	/** Meters the rail of the path lies over the land */
 	lift: number;
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */

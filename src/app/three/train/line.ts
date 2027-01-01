@@ -3,23 +3,24 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import RideSystem from "~/app/systems/RideSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import loadCarModel, {CarLevel} from "~/app/world/street/carModels";
 import TrainLine from "~/app/world/train/TrainLine";
+import TrainSounds from "~/app/world/train/TrainSounds";
 import type {TrainHandle} from "~/app/world/train/TrainHandle";
 import type {Mover, Ride} from "~/app/controls/FreeControlsNavigator";
 import type {VehicleSpec} from "~/app/vehicles/drive";
 import MathUtils from "~/lib/math/MathUtils";
 import {getAskedStart, LineData, TrainConfig, TrainSegment} from "~/lib/scenery/train";
+import createCars from "~/app/three/train/cars";
 import createTracks from "~/app/three/train/tracks";
 import createSurface from "~/app/three/train/surfaces";
 import {Alignment} from "~/lib/scenery/trainGround";
 import {layWall} from "~/lib/scenery/trainTracks";
-import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
+import TrainSegments, {findChunk, findSwitches, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
 
 // The scenery train on the map (#1163): the track, stations and viaducts of src/resources/train/ set on this game's land,
-// the stand-in cars, and the ride. Where things are is world/train/TrainLine
+// and the ride. The cars are train/cars.ts. Where things are is world/train/TrainLine
 
 /** Meters round the camera whose pieces of the line are drawn */
 const Within = 900;
@@ -124,34 +125,6 @@ function layPictures(shape: Float32Array, tile: number): Float32Array {
 	return uv;
 }
 
-async function loadCar(name: string, length: number): Promise<any> {
-	// the far copy comes with the game, for when the library cannot be reached
-	const glb = await loadCarModel(name, CarLevel.Near).catch(() => loadCarModel(name, CarLevel.Far));
-	const geometry = new THREE.BufferGeometry();
-	const image = glb.parts.find(part => part.image)?.image;
-	let map: any = null;
-
-	for (const [key, array, size] of [['position', glb.position, 3], ['normal', glb.normal, 3], ['color', glb.color, 3], ['uv', glb.uv, 2]] as const) {
-		geometry.setAttribute(key, new THREE.BufferAttribute(array, size));
-	}
-
-	geometry.setIndex(new THREE.BufferAttribute(glb.indices, 1));
-	geometry.computeBoundingBox();
-	const box = geometry.boundingBox;
-	// whatever the model is long, the car is as long as `rail` has it
-	geometry.scale(1, 1, length / (box.max.z - box.min.z));
-	geometry.computeBoundingSphere();
-
-	if (image) {
-		map = new THREE.Texture(await createImageBitmap(new Blob([image.bytes as BlobPart], {type: image.type})));
-		map.colorSpace = THREE.SRGBColorSpace;
-		map.flipY = false;
-		map.needsUpdate = true;
-	}
-
-	return new THREE.Mesh(geometry, new THREE.MeshLambertNodeMaterial({map, vertexColors: true}));
-}
-
 export default async function createLine(context: ThreeContext): Promise<ThreePart> {
 	const {systemManager} = context;
 	// only the path, the stations and what there is: the shapes come by segments
@@ -168,8 +141,11 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined});
 	const tracks = createTracks();
 	const alignment = new Alignment(line.path, 30);
+	/** Meters along the line of the switches one has come near */
+	const switches: Set<number> = new Set();
 
 	const makeChunks = (segment: TrainSegment, rows: Int16Array): Chunk[] => segment.chunks.map(chunk => {
+		findSwitches(chunk, rows, segment.base, alignment).forEach(at => switches.add(at));
 		const group = new THREE.Group();
 		const at = toMap(chunk.x, chunk.z);
 		group.position.set(at.x, 0, at.z);
@@ -263,31 +239,13 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		chunk.version = train.version;
 	};
 
-	// the ride does not wait for the cars' look
-	const cars: any[] = [];
-	loadCar(settings.car, settings.length).then(first => {
-		for (let i = 0; i < settings.cars; i++) {
-			const car = i ? first.clone() : first;
-			car.scale.setScalar(scale);
-			car.visible = false;
-			context.world.add(car);
-			cars.push(car);
-		}
-	}).catch(error => console.error('train car:', error));
-
-	const placeCars = (): void => {
-		cars.forEach((car, i) => {
-			const at = train.placeCar(i);
-			const map = toMap(at.x, at.z);
-			car.position.set(map.x, at.y * scale, map.z);
-			car.rotation.set(at.pitch, at.heading, 0, 'YXZ');
-		});
-	};
+	const cars = createCars(context, train, toMap, scale);
+	const sounds = new TrainSounds(() => systemManager.getSystem(ControlsSystem).soundGraph);
 
 	const rules: VehicleSpec = {
 		length: train.length, width: settings.width, maxSpeed: settings.maxSpeed, reverseSpeed: 25 / 3.6,
 		acceleration: settings.acceleration, braking: settings.braking, drag: settings.drag, turnRadius: 100, grip: 10, lean: 0,
-		// just ahead of the nose: the window seat is stage 2
+		// just ahead of the nose, for who drives it
 		eye: {left: 0, up: 2.6, forward: train.length / 2 + 0.3},
 		chase: {back: train.length / 2 + 9, up: 4.5}
 	} as VehicleSpec;
@@ -312,6 +270,12 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 		return top === null ? null : top * scale;
 	};
+	/** Meters from somebody at (x, z) to the nearest part of the train */
+	const getAway = ({x, z}: {x: number; z: number}): number => Math.max(0, Math.min(...Array.from({length: settings.cars}, (_, car) => {
+		const at = train.placeCar(car);
+
+		return Math.hypot(at.x - x, at.z - z) - settings.length / 2;
+	})));
 	const mover: Mover = {
 		move: ({x, z}): {x: number; z: number; feet: number} | null => {
 			// once, as soon as the land there is known: up onto the platform begun at
@@ -334,7 +298,10 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		blocks: (x, z, feet): boolean => {
 			const {x: nowX, z: nowZ} = systemManager.getSystem(ControlsSystem).personPosition;
 
-			return mover.isSunk(nowX, nowZ) && floor(x, z, feet) === null;
+			const [now, next] = [toLine(nowX, nowZ), toLine(x, z)];
+
+			return mover.isSunk(nowX, nowZ) && floor(x, z, feet) === null ||
+				train.isInCar(next.x, next.z, feet / scale) && !train.isInCar(now.x, now.z, feet / scale);
 		}
 	};
 
@@ -383,7 +350,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			}
 
 			follow();
-			isAboard = true;
+			cars.expect();
 
 			return ride;
 		},
@@ -405,7 +372,6 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			}
 
 			train.stop();
-			isAboard = false;
 
 			return toMap(spot.x, spot.z);
 		},
@@ -477,7 +443,8 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 				controls.setMover(mover);
 			}
 
-			isAboard = isAboard && controls.ride === ride;
+			isAboard = controls.ride?.state === state;
+			train.moveDoors(deltaTime);
 
 			const camera = controls.personPosition;
 			const here = toLine(camera.x, camera.z);
@@ -507,8 +474,8 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			}
 
 			placeShades();
-			placeCars();
-			cars.forEach(car => car.visible = drawn > 0);
+			cars.update(drawn > 0, isAboard);
+			sounds.update(train, {isAboard, away: getAway(here)}, switches, deltaTime);
 		}
 	};
 }

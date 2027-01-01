@@ -83,7 +83,8 @@ const Tiles = [['54882_28049', 'flat'], ['54882_28049', 'slope'], ['54821_28082'
 it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 	const [x, y] = tile.split('_').map(Number);
 	const scale = MathUtils.getMercatorScaleFactorForTile(x, y, 16);
-	const {extruded, instances, fittings} = await ask(x, y, land);
+	const {extruded, instances, getFittings} = await ask(x, y, land);
+	const fittings = await getFittings();
 	const all = unpack(fittings);
 	const isShutter = (r: number, g: number, b: number): boolean => Colors.shutter.some(color => color === (r << 16 | g << 8 | b));
 	const triangles = extruded.flatMap(({positionBuffer: p, colorBuffer: c, textureIdBuffer, idBuffer}) => (
@@ -200,13 +201,15 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 it('is the same every time', async () => {
 	const [first, second] = [await ask(54821, 28082, 'slope'), await make(54821, 28082, 'slope')];
 
-	expect(second.fittings).toEqual(first.fittings);
+	expect(await second.getFittings()).toEqual(await first.getFittings());
 }, 120000);
 
 it('leaves the door of an opened house free', async () => {
 	const collection = await ask(54882, 28049, 'flat');
 	const scale = MathUtils.getMercatorScaleFactorForTile(54882, 28049, 16);
-	const {extruded, fittings} = Tile3DFeaturesToBuffersConverter.convert(collection);
+	// In this order, as the worker does it: the tile is away when this is asked
+	const {extruded} = Tile3DFeaturesToBuffersConverter.convert(collection);
+	const fittings = await collection.getFittings();
 	const all = unpack(fittings).filter(({kind}) => kind.startsWith('window'));
 	let [opened, taken] = [0, 0];
 

@@ -1,6 +1,7 @@
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buffers/Tile3DFeaturesToBuffersConverter";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
+import type Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
@@ -43,6 +44,9 @@ function getTrainLine(url: string): Promise<LineData> {
 class WorkerInstance {
 	private static TileZoom: number = 16;
 	private requestTerrainHeight: boolean = true;
+	private tilesInProgress: number = 0;
+	/** What hangs on the blocks of tiles that were sent: when no tile is asked for, or the town would come later (#1330) */
+	private readonly afterTiles: (() => Promise<void>)[] = [];
 
 	public constructor(private readonly ctx: Worker) {
 		this.addEventListeners();
@@ -110,30 +114,63 @@ class WorkerInstance {
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,
 			ownLand: townLand ? readLands(townLand) : null
 		});
+		++this.tilesInProgress;
+
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 
 		collectionPromise.then(collection => {
 			const buffers = Tile3DFeaturesToBuffersConverter.convert(collection);
 			//Tile3DFeaturesToBuffersConverter.tileToWorld(buffers, WorkerInstance.TileZoom);
 
-			this.sendBuffers(x, y, buffers);
+			this.sendBuffers(x, y, buffers, !!collection.getFittings);
+
+			if (collection.getFittings) {
+				this.afterTiles.push(() => this.sendFittings(x, y, collection));
+			}
 		}).catch(error => {
 			console.error(error);
 
 			this.sendError(x, y, error);
-		})
+		}).finally(() => {
+			--this.tilesInProgress;
+			this.doAfterTiles();
+		});
+	}
+
+	private async doAfterTiles(): Promise<void> {
+		// A tile that is asked for meanwhile gets its turn first
+		await new Promise(resolve => setTimeout(resolve, 0));
+
+		if (this.tilesInProgress === 0 && this.afterTiles.length) {
+			await this.afterTiles.shift()();
+			this.doAfterTiles();
+		}
+	}
+
+	private async sendFittings(x: number, y: number, {getFittings}: Tile3DFeatureCollection): Promise<void> {
+		const fittings = await getFittings().catch((error): null => {
+			console.error(error);
+
+			return null;
+		});
+
+		this.sendMessage(
+			{type: WorkerMessage.FromWorkerType.Fittings, tile: [x, y], payload: fittings},
+			fittings ? [fittings.places.buffer, fittings.buildings.buffer] : []
+		);
 	}
 
 	private sendMessage(msg: WorkerMessage.FromWorker, transferables: Transferable[] = []): void {
 		this.ctx.postMessage(msg, transferables);
 	}
 
-	private sendBuffers(x: number, y: number, buffers: Tile3DBuffers): void {
+	private sendBuffers(x: number, y: number, buffers: Tile3DBuffers, hasFittings: boolean): void {
 		this.sendMessage(
 			{
 				type: WorkerMessage.FromWorkerType.Success,
 				tile: [x, y],
-				payload: buffers
+				payload: buffers,
+				hasFittings
 			},
 			getTile3DBuffersTransferables(buffers)
 		)
@@ -158,6 +195,8 @@ class WorkerInstance {
 
 	/** One after the other for a tile: the answer says only which tile it is for */
 	private async getTerrainHeight(x: number, y: number, positions: Float64Array, isFine: boolean = false): Promise<Float64Array> {
+		const count = positions.length / 2;
+
 		return new Promise((resolve) => {
 			if (!this.requestTerrainHeight) {
 				const heightArray = new Float64Array(positions.length / 2);
@@ -172,7 +211,11 @@ class WorkerInstance {
 			const handler = async (event: MessageEvent): Promise<void> => {
 				const data = event.data as WorkerMessage.ToWorker;
 
-				if (x !== data.tile[0] || y !== data.tile[1] || data.type !== WorkerMessage.ToWorkerType.Height) {
+				if (
+					x !== data.tile[0] || y !== data.tile[1] || data.type !== WorkerMessage.ToWorkerType.Height ||
+					// Of the same tile, asked for once more while its fittings are worked out
+					data.height.length !== count
+				) {
 					return;
 				}
 

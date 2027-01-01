@@ -1,4 +1,4 @@
-/* partmoor 0.46.0 forest | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.48.0 forest | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A wood on a hillside: give it a rectangle, the height of the ground and a seed, and it plants the trees and what grows under them.
@@ -277,8 +277,8 @@ function createForest(THREE, TSL, opts) {
 const FOREST_DISTANT = {
   to: 1600,            // metres: the farthest tree
   most: 16000,         // how many fit at once
-  share: .85,          // how many of the big trees are left where the pictures end
-  fewer: 1.8,          // how fast they get fewer: share * (from / distance) ** fewer
+  share: .75,          // how many of the big trees are left where the pictures end
+  fewer: 2,            // how fast they get fewer: share * (from / distance) ** fewer
   ridge: .5,           // on a ridge so many more: + ridge * from / distance. They break the smooth line against the sky
   ridgeReach: 45,      // metres to both sides that are looked at to find one
   ridgeRise: [2, 7],   // so much higher than what lies around: from here on, full from there on
@@ -349,8 +349,8 @@ function createDistant(THREE, { o, far, kinds, rules, height, ready, uniforms, o
       const q = squares.get(keyOf(X + i, Z + j)); if (!q || !q.data.length) continue; const a = q.data, x0 = q.x - origin.x, z0 = q.z - origin.y, cx = x0 + size / 2 - eye.x, cz = z0 + size / 2 - eye.z, cy = a[1] - eye.y, l = Math.hypot(cx, cy, cz);
       if (l > size * 4 && (cx * look.x + cy * look.y + cz * look.z) / l < cos) continue;
       for (let p = 0; p < a.length; p += F) {
-        if (a[p + 10] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, dx = eye.x - x, dz = eye.z - z, d = Math.hypot(dx, eye.y - y, dz), k = Math.max(.6, Math.min(1.25, a[p + 3])), start = from * k * .9;
-        if (d < start * (1 - far.blend) - 8 || d > a[p + 9] + 8) continue; if (n >= o.most) return; let w = n++ * S;
+        if (a[p + 10] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, dx = eye.x - x, dz = eye.z - z, dy = eye.y - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > a[p + 9] + 8) continue; const k = Math.max(.6, Math.min(1.25, a[p + 3])), start = from * k * .9;
+        if (d < start * (1 - far.blend) - 8) continue; if (n >= o.most) return; let w = n++ * S;
         A[w++] = x; A[w++] = y; A[w++] = z; A[w++] = a[p + 3]; A[w++] = Math.atan2(dx, dz); A[w++] = a[p + 5]; A[w++] = a[p + 6]; A[w++] = a[p + 7] * o.light / Dim; A[w++] = start; A[w++] = 1e6; A[w++] = far.first[a[p + 8]]; A[w] = a[p + 9];
       }
     }
@@ -360,7 +360,7 @@ function createDistant(THREE, { o, far, kinds, rules, height, ready, uniforms, o
     update(clock, camera, ms, amount) {
       work(clock, performance.now() + Math.max(ms, o.buildMs)); camera.getWorldDirection(look);
       const lens = camera.projectionMatrix.elements[0] + camera.projectionMatrix.elements[5] * 7, moved = Math.hypot(eye.x - was.x, eye.y - was.y, eye.z - was.z);
-      if (lens === was.lens && moved < 8 && look.distanceTo(was.look) < .2 && !(dirty && (clock - was.clock > .5 || !(moved < 1e9)))) return;
+      if (lens === was.lens && moved < 8 && look.distanceTo(was.look) < .2 && !(dirty && (clock - was.clock > .5 || next >= spots.length))) return;
       dirty = false; was.lens = lens; was.clock = clock; was.x = eye.x; was.y = eye.y; was.z = eye.z; was.look.copy(look); choose(camera, amount);
       g.instanceCount = n; mesh.visible = n > 0; if (n) { all.clearUpdateRanges(); all.addUpdateRange(0, n * S); all.needsUpdate = true; }
     },
@@ -637,5 +637,5 @@ function createForestGround(THREE, TSL, opts) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { FOREST_DEFAULTS, FOREST_KINDS, forestRules, forestLevels, loadForestPlants, createForest, createForestAround, FOREST_DISTANT, BANK_PLANTS, BANK_STONES, bankRules, forestCanopy, createForestGround });
-P.parts.forest = '0.46.0';
+P.parts.forest = '0.48.0';
 })();

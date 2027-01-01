@@ -1,5 +1,6 @@
 import judgeTile, {isDitch} from "./judgedLines";
-import DitchHandler, {DitchFlag, isDitchGround} from "./handlers/DitchHandler";
+import {DitchFlag, ShoreNumbers} from "./shoreNumbers";
+import getMapmoor from "~/lib/mapmoor";
 import {chooseGround, setGroundChoices} from "./groundMaterials";
 import {PavementSize, ProjectedTextures} from "./textures";
 import Tile3DProjectedGeometry, {ZIndexMap} from "./features/Tile3DProjectedGeometry";
@@ -26,6 +27,10 @@ const village = (from: number): VectorFeatureCollection['areas'] =>
 const world = (polylines: VectorFeatureCollection['polylines'], areas: VectorFeatureCollection['areas'] = []): VectorFeatureCollection => ({nodes: [], polylines, areas});
 const judgeLines = async (...args: Parameters<typeof judgeTile>): Promise<VectorFeatureCollection['polylines']> => (await judgeTile(...args)).polylines;
 const empty = {getFeaturesOfTypes: (): Promise<VectorFeatureCollection> => Promise.resolve(world([]))};
+const layDitches = (lines: VectorFeatureCollection['polylines'], scale: number = 1): Tile3DProjectedGeometry[] =>
+	<Tile3DProjectedGeometry[]><unknown>getMapmoor().createDitches({lines, scale, materialNumbers: ShoreNumbers}).getFeatures();
+const isDitchGround = (ground: Pick<Tile3DProjectedGeometry, 'textureIdBuffer' | 'uvBuffer'>): boolean =>
+	getMapmoor().isDitchGround({ground, materialNumbers: ShoreNumbers});
 
 afterEach(() => setGroundChoices());
 
@@ -34,9 +39,7 @@ it('cuts a stream where it comes into a village and lays a narrow ditch from the
 
 	expect(lines.map(isDitch)).toEqual([false, true]);
 
-	const handler = new DitchHandler(lines.filter(isDitch));
-	handler.setMercatorScale(1.1);
-	const [ditch] = <Tile3DProjectedGeometry[]>handler.getFeatures();
+	const [ditch] = layDitches(lines.filter(isDitch), 1.1);
 	const xs = ditch.positionBuffer.filter((_, i) => i % 3 === 0);
 	const [u, v] = [0, 1].map(k => [...ditch.uvBuffer].filter((_, i) => i % 2 === k));
 
@@ -53,8 +56,7 @@ it('cuts a stream where it comes into a village and lays a narrow ditch from the
 
 it('keeps both walls along a ditch with bends', () => {
 	const bends: [number, number][] = [[300, 100], [306, 118], [301, 131], [318, 140], [320, 170]];
-	const handler = new DitchHandler([line(1, {...stream, width: 1.2}, bends)]);
-	const [{positionBuffer: p, uvBuffer: uv}] = <Tile3DProjectedGeometry[]>handler.getFeatures();
+	const [{positionBuffer: p, uvBuffer: uv}] = layDitches([line(1, {...stream, width: 1.2}, bends)]);
 	// what the ground shows at a place, as the graphics card finds it
 	const read = (x: number, z: number): number => {
 		for (let i = 0; i < p.length; i += 9) {

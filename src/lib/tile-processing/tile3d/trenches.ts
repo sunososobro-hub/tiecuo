@@ -1,14 +1,13 @@
 import getMapmoor from "~/lib/mapmoor";
-import type Earthworks from "~/lib/earthworks/Earthworks";
-import {useEarthworks} from "~/lib/tile-processing/tile3d/builders/earthworksCutter";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
-import WaterFlow from "~/lib/tile-processing/tile3d/flow";
+import type {Earthworks} from "../../../../mapmoor/earthworks";
+import type {WaterFlow} from "../../../../mapmoor/shore";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 
 // Ditches with a depth (#1156). mapmoor digs them (`digDitches`, src/tile3d/shore/ditches.ts there); here they are only put into the tile,
-// beside the flat strips of `DitchHandler`, which stay for the distance
+// beside the flat strips of `createDitches`, which stay for the distance
 
 /** Meters from the land to the bed */
 export const TrenchDepth = 0.75;
@@ -23,7 +22,7 @@ export default function digTrenches(
 		return;
 	}
 
-	const {digDitches} = getMapmoor();
+	const {digDitches, useEarthworks} = getMapmoor();
 	const {ground, concrete, opening, cutGround} = useEarthworks(earthworks, () => digDitches({
 		lines: <Parameters<typeof digDitches>[0]['lines']>ditches, others: <Parameters<typeof digDitches>[0]['lines']>others, flow, scale, sizes: {depth: TrenchDepth},
 		materialNumbers: ShoreNumbers

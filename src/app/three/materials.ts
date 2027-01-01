@@ -27,7 +27,7 @@ import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
-import {getWaterSurface} from "~/app/three/waterSurface";
+import {getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -329,6 +329,23 @@ export default class MapMaterials {
 		this.fence = this.createOnGround('fence');
 		this.tree = this.createTree();
 		this.wire = this.createWire();
+	}
+
+	/** The ripples all water reads */
+	public get waterPicture(): any {
+		return this.pictures.water;
+	}
+
+	/** Water of a shape of its own (`getStream`), which has the attributes `shore` and `flow` */
+	public createStream(): any {
+		const material = new THREE.MeshStandardNodeMaterial();
+
+		setSurface(material, () => getStream(
+			this.pictures.water, positionWorld.xz.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(),
+			varying(attribute('shore', 'float')), varying(attribute('flow', 'vec2'))
+		), MaterialScale.water, true);
+
+		return material;
 	}
 
 	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */

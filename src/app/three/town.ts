@@ -6,9 +6,10 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
+import buildTownWater from "~/app/three/townWater";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
+import {Area, Areas, getDistance, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -118,6 +119,15 @@ async function buildBig(area: Area): Promise<any> {
 	return dress(await buildModel(glb), glb);
 }
 
+/** Its trees: each kind drawn at once, and seen from afar */
+async function buildWood(area: Area): Promise<any> {
+	const places = readWood(area, await fetchReserved('town', area.wood.file));
+	const group = new THREE.Group();
+
+	group.add(...await Promise.all(Object.entries(places).map(([slot, own]) => buildProps(slot, own))));
+	return group;
+}
+
 /** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
 export const standing: Set<Area> = new Set();
 
@@ -142,7 +152,11 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 	const origin = toMap(0, 0);
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
-		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area)])
+		load: async () => Promise.all([
+			buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area),
+			...area.wood ? [buildWood(area)] : [],
+			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []
+		])
 	};
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,

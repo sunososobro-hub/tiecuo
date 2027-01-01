@@ -9,6 +9,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import {getIslandFloor} from "~/app/terrain/islandLand";
 import gameHud from "~/app/gameHud";
 import {isSeaOpen} from "~/lib/scenery/sea";
+import {isUnderSea} from "~/lib/scenery/seaLift";
 import {hasGarden, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // With WebGPU one who goes under water in the sea is in the garden of abyssal-garden/ (#1118). It is made
@@ -180,7 +181,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 			// one only swims in the sea (#1208)
 			const {x, z} = controls.personPosition;
 			const isOver = controls.isSwimming && hasGarden(x, z, getIslandFloor(x, z));
-			const isUnder = isOver && context.camera.position.y < 0 && context.mapShare < 1;
+			const isUnder = isOver && isUnderSea(context.camera.position.y) && context.mapShare < 1;
 
 			sinceLook += deltaTime;
 

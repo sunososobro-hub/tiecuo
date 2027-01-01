@@ -81,6 +81,8 @@ export default interface Tile3DBuffers {
 	trenches: Float32Array | null;
 	/** See mapmoor's `getWaterMap` */
 	water: Uint8Array | null;
+	/** See `lib/scenery/sea.ts` */
+	sea?: Uint8Array | null;
 	/** See `bridges.ts` */
 	bridges: Float32Array | null;
 }

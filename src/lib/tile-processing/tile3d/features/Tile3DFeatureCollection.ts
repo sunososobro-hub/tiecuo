@@ -26,6 +26,8 @@ export default interface Tile3DFeatureCollection {
 	trenches?: Float32Array;
 	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */
 	water?: Uint8Array;
+	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */
+	sea?: Uint8Array;
 	/** The roadway bridges, see `bridges.ts` */
 	bridges?: Float32Array;
 }

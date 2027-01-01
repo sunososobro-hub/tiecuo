@@ -50,6 +50,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			forestRoom: collection.forestRoom ?? null,
 			trenches: collection.trenches ?? null,
 			water: collection.water ?? null,
+			sea: collection.sea ?? null,
 			bridges: collection.bridges ?? null
 		};
 	}

@@ -270,6 +270,8 @@ interface PartmoorAlpineProfile {
 }
 
 interface PartmoorSoilProfile {
+	/** Joints of the concrete, as the fourth argument of `groundYard` */
+	joints?: {size?: number; dark?: number; gaps?: number; cracks?: number; shade?: number};
 	damp: [number, number, number];
 	dry: [number, number, number];
 	leaf: [number, number, number];
@@ -298,6 +300,35 @@ interface PartmoorSoilProfile {
 }
 
 /** partmoor's `menu`: the menu over a game */
+interface PartmoorMode {
+	id: string;
+	label: string;
+	sub?: string;
+	hidden?: boolean;
+	stat?: string;
+	data?: Record<string, string>;
+	onPick?: () => void;
+}
+
+interface PartmoorModeListOptions {
+	parent?: HTMLElement;
+	items: PartmoorMode[] | (() => PartmoorMode[]);
+	selected?: string;
+	keyboard?: boolean;
+	colors?: {accent?: string; accentText?: string; text?: string; tag?: string};
+}
+
+interface PartmoorModeList {
+	readonly element: HTMLElement;
+	readonly footer: HTMLElement;
+	readonly selected: string | null;
+	select(id: string): void;
+	key(event: KeyboardEvent): boolean;
+	update(next: Partial<PartmoorModeListOptions>): void;
+	refresh(): void;
+	destroy(): void;
+}
+
 interface PartmoorMenuItem {
 	label?: string;
 	onClick?: () => void;
@@ -309,14 +340,28 @@ interface PartmoorMenuItem {
 	data?: Record<string, string>;
 	node?: HTMLElement;
 }
+/** The three columns of a wide screen with a mouse (partmoor#152) */
+interface PartmoorMenuPanels {
+	nav?: {
+		compass?: () => {heading: number; text?: string} | null;
+		items?: (layout: {desk: boolean}) => PartmoorMenuItem[];
+		places?: (layout: {desk: boolean}) => PartmoorMenuItem[];
+		placesTitle?: string;
+	};
+	help?: {mouse?: () => ['left' | 'right' | 'wheel' | 'move', string][]};
+}
 interface PartmoorMenuOptions {
 	title?: string;
-	items?: () => PartmoorMenuItem[];
-	more?: () => PartmoorMenuItem[];
+	panels?: PartmoorMenuPanels;
+	/** Without an argument from a partmoor older than `panels`, which may still be the one loaded online */
+	items?: (layout?: {desk: boolean}) => PartmoorMenuItem[];
+	more?: (layout?: {desk: boolean}) => PartmoorMenuItem[];
 	bottom?: () => PartmoorMenuItem[];
 	quality?: {
 		label: string; stat?: string; options: {value: string; label: string}[];
 		value: () => string; pick: (value: string | number) => void;
+		/** The level in use, said beside the switch in the columns */
+		applied?: () => string;
 	};
 	keys?: () => [string, string][];
 	links?: {label: string; href: string; icon?: 'github' | 'heart'; stat?: string}[];
@@ -327,6 +372,7 @@ interface PartmoorMenuOptions {
 	onClose?: () => void;
 }
 interface PartmoorMenu {
+	readonly element: HTMLElement;
 	readonly isOpen: boolean;
 	open(): void;
 	close(): void;
@@ -337,6 +383,8 @@ interface PartmoorMenu {
 
 declare const Partmoor: {
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
+	/** The list of modes of the home page (partmoor#158) */
+	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
 		readonly paused: boolean; add(why: string): void; remove(why: string): void;
 	};

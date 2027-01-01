@@ -12,7 +12,7 @@ import {FeatureProvider} from "~/lib/tile-processing/types";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
-import getJudgedLines, {isDitch} from "~/lib/tile-processing/tile3d/judgedLines";
+import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import DitchHandler, {isDitchGround} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
 import digTrenches from "~/lib/tile-processing/tile3d/trenches";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
@@ -30,8 +30,7 @@ import type VectorPolyline from "~/lib/tile-processing/vector/features/VectorPol
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import layQuays from "~/lib/tile-processing/tile3d/quays";
-import layShoreGravel from "~/lib/tile-processing/tile3d/shoreGravel";
-import ShoreGravelHandler from "~/lib/tile-processing/tile3d/handlers/ShoreGravelHandler";
+import isShingle from "~/lib/tile-processing/tile3d/shoreGravel";
 import {AlwaysBusy, BuildingNumbers, Colors, HouseSize, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {HouseRecipes} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
@@ -131,9 +130,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		// The current goes by the lines as mapped, as the tiles around do
 		const waterways = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'waterway');
 
+		let judged: JudgedTile = null;
+
 		if (isTaiwan) {
-			vectorTile.polylines = await getJudgedLines(vectorTile, this.vectorProvider, x, y, zoom,
+			judged = await judgeTile(vectorTile, this.vectorProvider, x, y, zoom,
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
+			vectorTile.polylines = judged.polylines;
+			vectorTile.areas = vectorTile.areas.concat(judged.quays);
 		}
 
 		vectorTile.areas = vectorTile.areas.filter(area => !footbridges?.isOutline(area) && !roadBridges?.isOutline(area));
@@ -204,6 +207,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
 		}
 
+		if (coast) {
+			// Shingle where the map says nothing between a road and the sea (#780)
+			extruded = extruded.concat(judged.getShingle(vectorTile, isShingle(coast, scale)));
+		}
+
 		if (isForestDense) {
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}
@@ -212,6 +220,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const groundSettings = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
 		const drawn = {...vectorTile, areas: extruded};
+		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
 		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
@@ -220,7 +230,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
-					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding
+					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels
 				}
 			})),
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
@@ -233,18 +243,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors
 				})),
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
 				})),
 				new PartHandler(map.createBanks({map: vectorTile, scale}))
 			);
-		}
-
-		if (coast) {
-			// Shingle where the map says nothing between a road and the sea (#780)
-			handlers.push(new ShoreGravelHandler(layShoreGravel(vectorTile, [shore, ...await this.getShoreAround(x, y, zoom)], coast, scale)));
 		}
 
 		handlers.push(new PartHandler(map.createJunctions({junctions: objects.junctions, ground: groundSettings})));

@@ -122,7 +122,7 @@ describe('walking in the town', () => {
 	});
 
 	it('goes over the stone bridge to the pavilion and on to the waterfall, and up to the pavilion on the slope', () => {
-		const fall = walk(...Up.slice(0, 11), [12, 49.4], [18, 49.4], [24, 49.4], [31, 49.4], [38, 49.4], [36.3, 46], [36.3, 37.5], [41, 36.3], [41, 34], [41, 20], [41, 7], [42.9, 4.9], [42, 3.1]);
+		const fall = walk(...Up.slice(0, 11), [12, 49.4], [18, 49.4], [24, 49.4], [31, 49.4], [39.2, 49.4], [41.6, 47], [41.6, 37], [41, 36.3], [41, 34], [41, 20], [41, 7], [42.9, 4.9], [42, 3.1]);
 
 		expect(fall.x).toBeCloseTo(42, 0);
 		expect(fall.z).toBeCloseTo(3.1, 0);

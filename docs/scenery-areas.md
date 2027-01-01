@@ -18,6 +18,9 @@
    - 細繩、細桿在轉檔設定給 `thin`（寬度，公尺），這種長條三角形不簡化
    - 別用大小濾掉整批併起來的網格（橫掛街上的燈籠串、路邊小物很長）；很細的繩子先加粗，不然簡化時會不見
 2. **設定**：`tools/scenery/areas/<區>.json`。`drop` 是不要的範圍（遊戲自己擺的、別段才搬的），`inside` 是室內，`slots` 是模型庫代號，`floors` 照原本的高度寫，`big` 是跟房子一樣大、遠遠就看得到的模型，`leaveOut` 是模型裡不畫的節點
+   - `isExact`：地面只照**畫出來的格點**（2.2 公尺一格）壓低，路疊在另一條路上方（河畔步道在坡下）才不會把坡挖掉；新的一區都開
+   - `water`：高於海面的水。`line` 由上游到海，一點 `[x, z, 半寬, 水位, 沒有牆時岸坡多寬]`；`falls` 是瀑布；`dams` 是公路過河的地方，土留在橋面底下給車走。`land.mjs` 照它挖河床，遊戲照它畫水
+   - `wood`：樹和竹子，位置另存 `<區>_wood.bin`，一種一次畫、遠遠就看得到；`rooted` 裡的由 `land.mjs` 放到地面上
 3. **轉檔**（都要 `pip install numpy scipy pillow meshoptimizer`）：
    ```
    python3 tools/scenery/convert.py <擷取檔> src/resources/reserved/town <區> tools/scenery/areas/<區>.json
@@ -36,7 +39,10 @@
 - 細地形：大島高度檔只有 9.6 公尺一格，街區的 `land.bin` 整份交給切圖磚的工人（`ownLand`），近處地面 2.2 公尺一格都照它。有石板的地方地面壓低，`island.test.ts` 用真的圖磚核對畫出來的地面不高過石板
 - `paved` 的鋪面高度另存 `<區>_floor.bin`（公分），600 公尺內單獨載；`land.mjs` 也讀它
 - `big` 的模型跟大件一起載，併成一個模型畫（`mergePlaced`）；其他模型庫的東西同一種一次畫
-- 鋪面和大件上不長草、竹子、樹（`GroundHeights.addClearing`）
+- 鋪面和大件上、河裡不長草、竹子、樹（`GroundHeights.addClearing`）
+- 河和瀑布在 `three/townWater.ts`：河面跟地圖上的河同一種水（partmoor `clearWaterNodes`），瀑布的水簾和水霧自己畫
+- 島的地圖檔裡那段陽春碼頭（`harbourLand`、`harbourBasin`）不載（`vectorReader.ts`），換成這裡的港口
+- `town.test.ts`、`island.test.ts` 會擋：地面或土坡蓋過石板、太糊的圖；`townWalk.test.ts` 用真的檔走一遍
 
 ## 大小和刪減（山頂廟埕）
 

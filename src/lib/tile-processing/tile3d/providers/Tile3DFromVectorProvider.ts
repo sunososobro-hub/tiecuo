@@ -151,7 +151,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isTaiwan) {
 			// Before anything reads the outlines. What is in the areas and not drawn still counts as a building for the town around it
-			const {areas, polylines, drawnAreas, lots} = map.planTown({map: vectorTile, x, y, scale, houseSize: HouseSize, alwaysBusy: AlwaysBusy});
+			const {areas, polylines, drawnAreas, lots} = map.planTown({map: vectorTile, x, y, scale, houseSize: HouseSize, alwaysBusy: AlwaysBusy, offRoads: true});
 
 			whole = <VectorPolyline[]>polylines;
 			Object.assign(vectorTile, {areas, polylines: toGround(whole)});

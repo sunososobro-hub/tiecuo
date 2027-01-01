@@ -67,7 +67,7 @@
 		{"name": "金城老街", "lat": 24.4327, "lon": 118.3186}
 	],
 	"sea": {
-		"on": true, "state": "medium", "most": 4.5,
+		"on": true, "live": true, "state": "medium", "most": 4.5,
 		"states": {
 			"calm": {"windSpeed": 3, "windFrom": 30, "fetch": 60, "swellHeight": 0.3, "swellPeriod": 6, "swellFrom": 75},
 			"medium": {"windSpeed": 7, "windFrom": 30, "fetch": 80, "swellHeight": 0.8, "swellPeriod": 7.5, "swellFrom": 75},

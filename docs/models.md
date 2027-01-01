@@ -13,7 +13,7 @@
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
-- 看得到模型長相的圖鑑頁：https://tiecuo.pages.dev/models.html
+- 看得到模型長相的圖鑑頁：https://tin.jovenven.com/models.html
 
 ## 地標（台北101 #462、中正紀念堂 #466、國父紀念館 #468、圓山大飯店 #469，不在 meshmoor）
 

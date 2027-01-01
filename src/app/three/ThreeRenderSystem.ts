@@ -7,6 +7,7 @@ import '../../../partmoor/smooth/keepshaders.js';
 import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import weather from "~/app/world/weather/Weather";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -22,7 +23,6 @@ import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
-import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
@@ -271,6 +271,7 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
+	private hasFittingSample: boolean = false;
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -577,12 +578,26 @@ export default class ThreeRenderSystem extends System {
 				instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
 			)),
 			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
-			createSample(instance(InstanceStructure.Advanced), wire),
-			// what hangs on plain blocks (#1330), where there is any
-			...getFittingRules(location.search) ? [createSample(
-				instance(InstanceStructure.Stretched), this.getInstanceMaterial(null, InstanceStructure.Stretched, false), true
-			)] : []
+			createSample(instance(InstanceStructure.Advanced), wire)
 		]);
+	}
+
+	/** What hangs on plain blocks (#1330): only from the first tile on that has any, elsewhere these would be two shaders for nothing */
+	private createFittingSample(): void {
+		if (this.hasFittingSample) {
+			return;
+		}
+
+		this.hasFittingSample = true;
+
+		const geometry = createInstanceGeometry(ModelManager.getEmptyModel('wire'), InstanceStructure.Stretched, 1);
+		const mesh = new THREE.Mesh(geometry, this.getInstanceMaterial(null, InstanceStructure.Stretched, false));
+
+		geometry.instanceCount = 1;
+		mesh.frustumCulled = false;
+		mesh.receiveShadow = true;
+		mesh.castShadow = true;
+		this.prepareSamples([mesh]);
 	}
 
 	/** They stay, unseen: a shader that nobody uses any more is thrown away */
@@ -754,6 +769,8 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.updateCamera(deltaTime);
+		weather.update(deltaTime);
+		this.view.wetness.value = weather.roads;
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
@@ -1210,6 +1227,11 @@ export default class ThreeRenderSystem extends System {
 
 		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
+
+		if (tile.fittings?.places.length > 0) {
+			this.createFittingSample();
+		}
+
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);

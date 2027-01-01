@@ -6,6 +6,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyMistAir} from "~/app/three/mistAir";
+import weather from "~/app/world/weather/Weather";
 import {Lying} from "~/app/three/mistWood";
 import {createMistWood} from "~/app/three/mistWoodNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -22,8 +23,6 @@ export const MistLevels = [
 ];
 /** The puffs live in a square this wide around the camera, and are found again at its other side. Metres */
 const Box = 90;
-/** Metres per second, x and z */
-const Wind = [0.9, 0.35];
 /** Above the ground, lowest and highest middle of a puff */
 const Low = 0.3;
 const High = 6;
@@ -111,7 +110,8 @@ export default function createMist(context: ThreeContext): ThreePart {
 		context.warmup.prepare(mesh).then(() => context.scene.add(mesh));
 	}
 
-	let time = 0;
+	/** How far the wind has carried them, metres, x and z */
+	const carried = [0, 0];
 	// the menu takes effect at once
 	const choose = (value: string): void => {
 		level = MistLevels[Number(value) - 1] ?? null;
@@ -139,11 +139,11 @@ export default function createMist(context: ThreeContext): ThreePart {
 			// light.ts sets the haze of the moment anew every frame, before the parts
 			applyMistAir(sky, mode, level?.haze ?? null, share);
 
-			time += deltaTime;
+			weather.state.wind.forEach((speed, i) => carried[i] += speed * deltaTime);
 			// in double precision: Mercator metres are too large for the graphics card
 			shift.value.set(
-				THREE.MathUtils.euclideanModulo(time * Wind[0] - x, Box),
-				THREE.MathUtils.euclideanModulo(time * Wind[1] - z, Box)
+				THREE.MathUtils.euclideanModulo(carried[0] - x, Box),
+				THREE.MathUtils.euclideanModulo(carried[1] - z, Box)
 			);
 			middle.value.set(context.camera.position.x, ground, context.camera.position.z);
 			strength.value = (level?.alpha ?? 0) * share;

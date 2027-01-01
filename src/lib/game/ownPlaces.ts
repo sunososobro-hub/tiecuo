@@ -4,7 +4,7 @@ import type {ShopType} from "./supplies";
 import {getShopKind, ShopKindName} from "./shopKinds";
 import type {CellKind} from "./ledger";
 
-// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
+// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py of mapmoor, #80), and those with a
 // building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
 
 import getMapmoor from "~/lib/mapmoor";

@@ -2,6 +2,7 @@
 	"credit": {"name": "@alonsohsu", "url": "https://www.threads.com/@alonsohsu"},
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
+	"weather": {"plan": [["clear", 0]], "wets": 40, "dries": 300, "wettest": 0.7},
 	"home": {
 		"background": {"image": "home-bg.jpg", "at": "45% 50%", "upright": "80% 50%"},
 		"title": {"node": "title"},

@@ -76,7 +76,7 @@ export interface ViewUniforms {
 	windowLit: any;
 	glassGlow: any;
 	wallNight: any;
-	/** Rain on the streets, 0..1. Nothing sets it yet */
+	/** Rain on the streets, 0..1: `weather.roads` (#1298) */
 	wetness: any;
 	/** Points to the sun */
 	sun: any;

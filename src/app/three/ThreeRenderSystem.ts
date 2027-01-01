@@ -7,6 +7,7 @@ import '../../../partmoor/smooth/keepshaders.js';
 import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import weather from "~/app/world/weather/Weather";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -746,6 +747,8 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.updateCamera(deltaTime);
+		weather.update(deltaTime);
+		this.view.wetness.value = weather.roads;
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();

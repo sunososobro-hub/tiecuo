@@ -295,11 +295,11 @@ const MaterialRanges = {
 	// old concrete of harbours (#1334), the numbers themselves too: partmoor `concrete`, by its names. Red, green and blue multiply the picture
 	quay: {
 		red: [0.9, 0, 2], green: [0.885, 0, 2], blue: [0.87, 0, 2], normal: [1, 0, 3],
-		tone: [0.5, 0, 2], stain: [0.75, 0, 1], stainSize: [3.4, 0.5, 20], stainShare: [0.45, 0, 1], ring: [0.5, 0, 1], salt: [0.3, 0, 1],
-		worn: [0.55, 0, 1], patch: [0.3, 0, 1], seam: [0.5, 0, 1], seamX: [6, 1, 50], seamZ: [7.5, 1, 50], turn: [0, -3.15, 3.15],
-		standing: [0.15, 0, 1],
+		tone: [0.5, 0, 2], stain: [0.68, 0, 1], stainSize: [3.4, 0.5, 20], stainShare: [0.4, 0, 1], ring: [0.5, 0, 1], salt: [0.3, 0, 1],
+		worn: [0.55, 0, 1], patch: [0.3, 0, 1], seam: [0.7, 0, 1], seamX: [6, 1, 50], seamZ: [7.5, 1, 50], turn: [0, -3.15, 3.15],
+		standing: [0.08, 0, 1],
 		// this game's own: how much grows at walls, poles and roads, and in the joints. Nothing grows anywhere else
-		grassEdge: [0.5, 0, 1], grassSeam: [0.35, 0, 1]
+		grassEdge: [0.5, 0, 1], grassSeam: [0.2, 0, 1]
 	},
 	// what differs on top of a breakwater, where hardly anything drives: times those of `quay`
 	breakwater: {shade: [0.94, 0, 2], stain: [1.1, 0, 2], worn: [0.5, 0, 2]},

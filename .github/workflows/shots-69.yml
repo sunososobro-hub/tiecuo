@@ -18,10 +18,9 @@ jobs:
         include:
           # before = dev; after = dev + #1195 + #1197; onlyB / onlyH = after with floorToRoad on the map's buildings alone or
           # on the made-up houses alone, to see which of them floats the iron roof of nl-w
-          - {name: before, merge: '', off: '', views: 'w wS wN wide2', walks: ''}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'w wS wN wide2', walks: ''}
-          - {name: onlyB, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: houses, views: 'w wS wN wide2', walks: ''}
-          - {name: onlyH, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: buildings, views: 'w wS wN wide2', walks: ''}
+          - {name: before, merge: '', off: '', views: 'd1 d2 f4 f5 f6', walks: 'in1 in2'}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'd1 d2 f4 f5 f6', walks: 'in1 in2'}
+          - {name: onlyB, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: houses, views: 'd1 d2', walks: ''}
     env:
       # name=lat,lon,pitch,yaw,distance; yaw 0 looks north, 90 east. The shops of Nanliao stand on the hill side of the
       # street, which runs north-north-west: their fronts are seen looking east-north-east (57), low and 25 m off
@@ -30,6 +29,13 @@ jobs:
       wS: 22.66650,121.47050,14,0,45
       wN: 22.66650,121.47050,14,180,45
       wide2: 22.66650,121.47050,25,300,80
+      # the east end of way 948616021 (the iron roof of nl-w), from the south-east and from the north
+      d1: 22.66647,121.47089,20,300,35
+      d2: 22.66668,121.47078,20,200,35
+      # from the street, 40 m off and low: the row on the sea side (f4, f5) and on the hill side (f6)
+      f4: 22.66700,121.46955,6,237,40
+      f5: 22.66760,121.46905,6,237,40
+      f6: 22.66620,121.47000,6,57,40
       f1: 22.66600,121.47028,8,57,25
       f2: 22.66580,121.47055,8,57,25
       f3: 22.66660,121.47005,8,57,25
@@ -77,7 +83,7 @@ jobs:
           out="$RUNNER_TEMP/out/${{ matrix.name }}"; mkdir -p "$out"; cd "$RUNNER_TEMP/w"
           # one view at a time, with long waits: shops, grass and poles are all in before the picture
           for v in ${{ matrix.views }}; do WAIT=200000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
-          for v in ${{ matrix.walks }}; do WAIT=150000 WALK=forward FIRST=1 WALKWAIT=3000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          for v in ${{ matrix.walks }}; do WAIT=150000 WALK=link FIRST=1 WALKWAIT=40000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           ls -la "$out"
       - if: always()
         uses: actions/upload-artifact@v4

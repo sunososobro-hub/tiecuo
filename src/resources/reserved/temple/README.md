@@ -14,7 +14,7 @@
 
 ## 現況
 
-- 遊戲裡：`src/app/three/temple.ts` 只在風景模式、走近 150 公尺內才載；位置換算在 `src/lib/scenery/temple.ts`。
+- 遊戲裡：`src/app/three/temple.ts` 只在放鬆模式、走近 150 公尺內才載；位置換算在 `src/lib/scenery/temple.ts`。
 - 落點是 `site`：島上座標（公尺，x 東、y 海拔、z 南），在山頂廟埕（0, -49.5），正面朝南。
 - 模型庫的件寫 `slot`（`modelSlots.json` 的代號），換模型改 `config.json` 的路徑。
 - 四尊立牌的大小照人物（下巴到盤腿底）對齊，不是照圖框；會跟著鏡頭轉（最多 75 度），側面不會看成一片紙。

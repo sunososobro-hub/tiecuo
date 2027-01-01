@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {
-	getStartPlace, goToDive, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
 } from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
@@ -343,7 +343,7 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island and the beach do not go away without a fresh load
+		// the scenery does not go away without a fresh load
 		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
@@ -424,9 +424,7 @@ const MenuScreen: React.FC = () => {
 			}
 		}
 	}, {
-		id: 'relax', label: '風景', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
-	}, {
-		id: 'dive', label: '浮潛', sub: '綠島', stat: 'home-dive', onPick: goToDive
+		id: 'relax', label: '放鬆', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
 	}, {
 		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
 			// a game is going on in this page: a room starts from a fresh load

@@ -17,6 +17,7 @@ import {applyDuel} from "~/lib/game/duel";
 import {applyGuess} from "~/lib/game/guess";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import unzip from './unzip';
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -189,7 +190,7 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return read(await response.arrayBuffer());
+				return read(await unzip(await response.arrayBuffer()));
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}

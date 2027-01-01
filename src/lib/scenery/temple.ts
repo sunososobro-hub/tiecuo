@@ -19,6 +19,8 @@ export interface TemplePlace {
 	at: number[];
 	tilt?: number;
 	scale?: number;
+	/** So much taller again, with the same width: a table whose top meets what stands on it */
+	stretch?: number;
 	/** Of a kneeling cushion: before whom it lies */
 	deity?: string;
 }

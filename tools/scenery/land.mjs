@@ -1,6 +1,6 @@
 // The ground of the town of the island (#1194): node tools/scenery/land.mjs   after a change to the floors of an area
 //   heights.bin (meters of the scene it came from, x -80 to 70, z -110 to 170, one each meter, centimeters as int16) and the floors of
-//   src/resources/reserved/town/*.json, and their files of paving -> land.bin and land.json there. Runs into the heights of the island (tools/map/island) at its edges.
+//   src/resources/reserved/town/*.json -> land.bin and land.json there. Runs into the heights of the island (tools/map/island) at its edges.
 // The ground is drawn in squares of 2.2 m near the camera, coarser farther away, so it stays well below whatever has a floor of its own.
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -15,21 +15,8 @@ const Out = {x0: -86, z0: -106, columns: 149, rows: 261};
 const Under = 0.66, Beside = 0.3, BesideReach = 3.6, Around = 3;
 
 const given = new Int16Array(new Uint8Array(fs.readFileSync(new URL('heights.bin', import.meta.url))).buffer);
-/** Below paving (it follows the slope, so less room is needed than under a floor), and how far around that reaches. Meters */
-const UnderPaving = 0.2, PavingReach = 3.2;
-const areas = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json')
-	.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
-const floors = areas.flatMap(area => area.floors);
-const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, heights: new Int16Array(new Uint8Array(fs.readFileSync(new URL(paved.file, town))).buffer)}));
-/** The lowest paving within PavingReach of a place, or Infinity */
-const getPaving = (x, z) => pavings.reduce((lowest, {x0, z0, step, columns, rows, heights}) => {
-	const reach = Math.ceil(PavingReach / step), i = Math.round((x - x0) / step), j = Math.round((z - z0) / step);
-	for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
-		const h = i + a < 0 || j + b < 0 || i + a >= columns || j + b >= rows || Math.hypot(a, b) > reach ? -32768 : heights[(j + b) * columns + i + a];
-		if (h !== -32768) lowest = Math.min(lowest, h / 100);
-	}
-	return lowest;
-}, Infinity);
+const floors = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json')
+	.flatMap(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')).floors);
 const getFloor = (x, z) => floors.reduce((found, {x0, x1, z0, z1, y, y1 = y, along}) => (
 	x < x0 || x > x1 || z < z0 || z > z1 ? found : Math.max(found, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)))
 ), -Infinity);
@@ -59,7 +46,6 @@ for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++,
 		const beside = Math.hypot(a, b) < BesideReach ? getFloor(x + a, z + b) : -Infinity;
 		if (beside > -Infinity) land[at] = Math.min(land[at], beside - Beside);
 	}
-	land[at] = Math.min(land[at], getPaving(x, z) - UnderPaving);
 }
 const out = Int16Array.from(land, (height, at) => {
 	if (covered[at]) for (let b = -Around; b <= Around; b++) for (let a = -Around; a <= Around; a++) {
@@ -71,4 +57,4 @@ const out = Int16Array.from(land, (height, at) => {
 fs.writeFileSync(new URL('land.bin', town), Buffer.from(out.buffer));
 fs.writeFileSync(new URL('land.json', town), JSON.stringify({note: '街區的地面：每 step 公尺一格的高度（公分，int16）。x 東、z 南；由北到南一列一列，每列由西到東。tools/scenery/land.mjs 產生',
 	file: 'land.bin', x0: Out.x0, z0: Out.z0, step: 1, columns: Out.columns, rows: Out.rows}, null, '\t') + '\n');
-console.log(`land.bin: ${Out.columns} x ${Out.rows}, ${floors.length} floors and ${pavings.length} paved areas, ${Math.min(...out) / 100} to ${Math.max(...out) / 100} m`);
+console.log(`land.bin: ${Out.columns} x ${Out.rows}, ${floors.length} floors, ${Math.min(...out) / 100} to ${Math.max(...out) / 100} m`);

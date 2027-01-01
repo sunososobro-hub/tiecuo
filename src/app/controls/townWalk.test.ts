@@ -3,19 +3,13 @@ import WalkCollision from "./WalkCollision";
 import addTownGround from "./townGround";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
-import {Areas, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+import {Areas, LandFile, readLand} from "~/lib/scenery/town";
 
 const file = fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`);
 const getLand = readLand(new Uint8Array(file).buffer);
 const collision = new WalkCollision(() => [], 611.5);
 
-Areas.forEach(area => {
-	addTownGround(collision, area, 611.5);
-
-	if (area.paved) {
-		setPaving(area, new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${area.paved.file}`)).buffer);
-	}
-});
+Areas.forEach(area => addTownGround(collision, area, 611.5));
 
 interface Stand {x: number; z: number; height: number}
 
@@ -80,24 +74,6 @@ describe('walking in the town', () => {
 
 		for (const x of [-26, 26]) {
 			expect(walk([4.5, -16], [3, -28], [2.5, -32], [x, -32], [x, -40]).z).toBeCloseTo(-40, 0);
-		}
-	});
-
-	it('goes from the old street in to its four small temples', () => {
-		// the god of the earth by the entrance, the god of wealth and the god of letters to the west, the old matchmaker to the east
-		const ways: [number, number][][] = [
-			[[-14.6, 140], [-14.6, 130], [-21, 130.2]],
-			[...Up.slice(0, 9), [-11, 75], [-20, 74.2], [-23.5, 74.2]],
-			[...Up.slice(0, 14), [1, 30], [-10, 29.8], [-22.7, 30], [-22.7, 25]],
-			[...Up.slice(0, 11), [7.9, 47.5], [19, 47], [19, 43.5]]
-		];
-
-		for (const way of ways) {
-			const there = walk(...way);
-			const [x, z] = way[way.length - 1];
-
-			expect(there.x).toBeCloseTo(x, 0);
-			expect(there.z).toBeCloseTo(z, 0);
 		}
 	});
 

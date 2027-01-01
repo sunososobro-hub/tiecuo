@@ -37,3 +37,8 @@ export function isSnorkelPlace(x: number, z: number): boolean {
 
 	return getReefDistance(at.x, at.z) <= SnorkelConfig.reach;
 }
+
+/** Whether the sea at this place has the garden under water (#1226). `islandFloor`: the bottom by the heights of 雲蓮島,
+ * null off its map. On its map only the east reef has it; every other sea has it */
+export const hasGarden = (x: number, z: number, islandFloor: number | null): boolean =>
+	islandFloor === null || isSnorkelPlace(x, z);

@@ -3,8 +3,9 @@ import {createDive, getShoreTask, getWaterDistance, isTooSmall} from "./garden";
 import createDoor from "./gardenDoor";
 import createGardenRecord from "./gardenRecord";
 import {createNotice, createStatus, describeStatus, getLine, getReason, getWish} from "./gardenStatus";
+import MathUtils from "~/lib/math/MathUtils";
 import {toMap} from "~/lib/scenery/island";
-import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
+import {hasGarden, isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/systems/ControlsSystem", () => ({}));
 jest.mock("~/app/menu/menuState", () => ({}));
@@ -52,6 +53,20 @@ describe('into the garden under water (#1118)', () => {
 		expect(getShoreTask(getWaterDistance(start.x, start.z, garden.far, isDeep), garden)).toBe('prepare');
 		expect([0, garden.near, garden.near + 1, garden.far, garden.far + 1, Infinity].map(at => getShoreTask(at, garden)))
 			.toEqual(['prepare', 'prepare', null, null, 'release', 'release']);
+	});
+
+	it('is under every sea off the map of 雲蓮島, and on it off the east reef only, as before (#1226)', () => {
+		const start = toMap(toIslandStart.x, toIslandStart.z);
+		const west = toMap(-900, -950);
+
+		expect(hasGarden(start.x, start.z, -3)).toBe(true);
+		expect(hasGarden(west.x, west.z, -3)).toBe(false);
+		// 綠島, 小琉球, the north coast: the heights of the island know nothing of them
+		for (const [lat, lon] of [[22.65498, 121.47393], [22.35244, 120.38584], [25.28407, 121.519]]) {
+			const at = MathUtils.degrees2meters(lat, lon);
+
+			expect(hasGarden(at.x, at.y, null)).toBe(true);
+		}
 	});
 
 	it('finds the nearest deep water', () => {

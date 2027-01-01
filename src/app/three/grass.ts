@@ -64,8 +64,8 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	/** Null while it is being worked out */
 	const grounds: Map<Tile, GroundIndex | null> = new Map();
 	const ditches: Map<Tile, DitchClear | null> = new Map();
-	/** Map units in a meter */
-	const toScale = (): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(context.pivot.x, context.pivot.y).lat);
+	/** Map units in a meter there. By the place, not by the pivot, which may not be in place yet when the grass starts */
+	const toScale = (x: number, z: number): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
 	const getTile = (x: number, z: number): Tile => tiles.get(toKey(x, z));
 	const controls = systemManager.getSystem(ControlsSystem);
@@ -80,7 +80,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
 				if (pieces.has(tile)) {
-					ditches.set(tile, DitchClear.from(tile.trenches, pieces.get(tile), toScale()));
+					ditches.set(tile, DitchClear.from(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});
@@ -153,14 +153,13 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)));
 
 		// There is no house where nothing is built up
-		return share <= lot || isByDitch(x, z, (TuftReach * LargestTuft * scale + Sway) * toScale()) || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
+		return share <= lot || isByDitch(x, z, (TuftReach * LargestTuft * scale + Sway) * toScale(x, z)) || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
 	};
 
 	const start = async (): Promise<void> => {
 		const geometry = await loadTuft();
 		const phone = isPhone();
 		const {pivot} = context;
-		const scale = toScale();
 
 		const made = Parts.createGrass(THREE, {
 			TSL,
@@ -183,11 +182,11 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			density: (x: number, z: number, lot: number): number => {
 				const growth = findGrowth(x, z, lot);
 
-				lastScale = growth.scale;
+				lastScale = growth.scale * toScale(x, z);
 
 				return growth.density;
 			},
-			scale: () => lastScale * scale,
+			scale: () => lastScale,
 			// The lawns of the map are green, open land is yellowish everywhere
 			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {

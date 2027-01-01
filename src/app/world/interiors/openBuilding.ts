@@ -4,9 +4,9 @@ import {Colors} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {finish} from "~/lib/steps";
 import getMapmoor from "~/lib/mapmoor";
 import type {Furniture} from "./furnish";
-import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
+import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps, Side} from "./housePlan";
 import type {Opening, RoomShell} from "./roomShell";
-import planBlockInSteps, {isBlock} from "./blockPlan";
+import planBlockInSteps, {isBlock, planTowerInSteps} from "./blockPlan";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
 // apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts,
@@ -31,8 +31,12 @@ const SlabThickness = 0.2;
 const UpperStorey = 3.2;
 /** Rooms lower than this are not worth climbing to */
 const LeastStorey = 2.4;
-/** A tower does not get stairs to the top */
+/** All floors of a house are worked out when its door opens: no more than these. Higher blocks of flats get theirs one by one (#1189) */
 const MaxStoreys = 4;
+/** Only against mistakes in the map: no house with flats in Taiwan is this high. What a floor costs does not depend on their number */
+const MostStoreys = 80;
+/** Townhouses made of parts are lower than this, map units */
+const PartHouseHeight = 20;
 /** Free room wanted before a door, and the least that lets a person squeeze in behind something small */
 const DoorRooms = [1.6, 0.9];
 /** Along the wall, from one place tried for the door to the next */
@@ -344,10 +348,14 @@ function makeRoomForFrame(frames: Pane[], from: number, last: number): number {
  * first end of the wall and in height. Taken from the uv of the outer walls, so inside and outside agree
  */
 function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: number): WindowPlace[] {
-	const l = Math.hypot(edge[2] - edge[0], edge[3] - edge[1]);
+	return pickWindows(readWindowWalls(source, edge, WindowTextures), Math.hypot(edge[2] - edge[0], edge[3] - edge[1]), floor, ceiling);
+}
+
+/** The same from a wall that was read already, `l` long */
+function pickWindows(walls: WindowWall[], l: number, floor: number, ceiling: number): WindowPlace[] {
 	const found: WindowPlace[] = [];
 
-	for (const {s, y, across, up} of readWindowWalls(source, edge, WindowTextures)) {
+	for (const {s, y, across, up} of walls) {
 		for (const [from, to] of cells(s, across, [PaneFrom, PaneTo])) {
 			// the lowest row that one can see from inside
 			const row = cells(y, up, [PaneFrom, PaneTo]).sort((a, b) => a[0] - b[0])
@@ -363,6 +371,51 @@ function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: n
 
 	return found;
 }
+
+/** The outlines of the floors of a high house one after the other. Floors that the same upright walls go around share theirs */
+class Outlines {
+	private readonly walls: {low: number; high: number; isUpright: boolean}[] = [];
+	private readonly known: Map<string, Side[] | null> = new Map();
+
+	public constructor(private readonly source: Vertex[]) {
+		for (let i = 0; i + 3 <= source.length; i += 3) {
+			const [a, b, c] = [source[i].position, source[i + 1].position, source[i + 2].position];
+			const n = cross(a, b, c);
+
+			if (!hasColor(source[i], Pillar) && isUpright(n)) {
+				this.walls.push({
+					low: Math.min(a[1], b[1], c[1]), high: Math.max(a[1], b[1], c[1]), isUpright: Math.abs(n[1]) < 1e-3 * Math.hypot(n[0], n[1], n[2])
+				});
+			}
+		}
+	}
+
+	public get(y: number): Side[] | null {
+		const around = this.walls.flatMap(({low, high}, i) => low <= y && high > y ? [i] : []);
+		const key = `${around.join()}${around.every(i => this.walls[i].isUpright) ? '' : `:${y}`}`;
+
+		if (!this.known.has(key)) {
+			this.known.set(key, chainSides(getOutline(this.source, y), WallThickness));
+		}
+
+		return this.known.get(key);
+	}
+}
+
+/** What is known of the windows of a side, for all heights of the house */
+interface SideWindows {
+	walls: WindowWall[];
+	/** Next to a neighbor there are none up to the height of its roof */
+	from: number;
+}
+
+/** Apart from `openBuildingInSteps`, or the house would hold on to all that was at hand there */
+const createWindowFinder = (known: Map<Side, SideWindows>) => ({sides, floorHeight, ceilingHeight}: FloorShape): Side[] => sides.map(side => {
+	const {walls, from} = known.get(side);
+	const windows = floorHeight + 1 < from ? [] : pickWindows(walls, Math.hypot(side.bx - side.ax, side.bz - side.az), floorHeight, ceilingHeight);
+
+	return {...side, gaps: windows.map(w => ({...w, kind: 'window' as const}))};
+});
 
 /** Where mapmoor put the ground floor of the building that starts at this vertex (`floorBuffer`, mapmoor#69), or null where it did not say */
 export function getGivenFloor({offsetBuffer, floorBuffer}: Tile3DBuffersExtruded, start: number): number | null {
@@ -475,6 +528,8 @@ export function *openBuildingInSteps(
 
 		return [x, z];
 	};
+	/** How high the roofs of `readRoofs` are, in the same order */
+	const roofTops: number[] = [];
 	/** Roofs of the buildings close to this one, seen from above */
 	const readRoofs = function *(this: void): Generator<void, number[][][]> {
 		const xs = source.map(v => v.position[0]);
@@ -485,6 +540,8 @@ export function *openBuildingInSteps(
 		const p = buffers.positionBuffer;
 
 		const found = neighbors.flatMap(outline => outline.slice(2).map((c, i) => [outline[0], outline[i + 1], c]));
+
+		roofTops.push(...found.map(() => base + PartHouseHeight));
 
 		for (let i = 0; i + 3 <= buffers.localIdBuffer.length; i += 3) {
 			const k = i * 3;
@@ -503,6 +560,7 @@ export function *openBuildingInSteps(
 
 			if (!isUpright(cross(triangle[0], triangle[1], triangle[2]))) {
 				found.push(triangle.map(([x, , z]) => [x, z]));
+				roofTops.push(Math.max(...triangle.map(([, y]) => y)));
 			}
 		}
 
@@ -818,14 +876,49 @@ export function *openBuildingInSteps(
 		);
 	}
 
-	/** Is there another building right outside this wall? */
-	const isShared = (e: number[]): boolean => {
+	/** Another building right outside this wall: up to where it reaches, or -Infinity */
+	const getSharedTop = (e: number[]): number => {
 		const [x, z] = inward(e);
 		const px = (e[0] + e[2]) / 2 - x * 0.3;
 		const pz = (e[1] + e[3]) / 2 - z * 0.3;
 
-		return roofs.some(t => isOnTriangle(px, pz, t));
+		return roofs.reduce((top, t, i) => roofTops[i] > top && isOnTriangle(px, pz, t) ? roofTops[i] : top, -Infinity);
 	};
+	const isShared = (e: number[]): boolean => getSharedTop(e) > -Infinity;
+
+	/**
+	 * A high block of flats, whose floors are worked out one by one (#1189). Null if there is no plan for it
+	 * @param ground the ground floor, with its windows
+	 * @param first the height of the next floor
+	 */
+	function *planTower(ground: FloorShape, first: number, eaves: number, storeys: number): Generator<void, House | null> {
+		const outlines = new Outlines(source);
+		const floors = [ground];
+
+		for (let y = first; floors.length < MostStoreys && eaves - y >= LeastStorey; y += UpperStorey) {
+			yield;
+
+			const sides = outlines.get(y + 1);
+
+			if (!sides) {
+				break;
+			}
+
+			floors.push({sides, floorHeight: y, ceilingHeight: Math.min(y + UpperStorey - SlabThickness, eaves - 0.05)});
+		}
+
+		const windows: Map<Side, SideWindows> = new Map();
+
+		for (const side of new Set(floors.slice(1).flatMap(({sides}) => sides))) {
+			yield;
+
+			const edge = [side.ax, side.az, side.bx, side.bz];
+
+			windows.set(side, {walls: readWindowWalls(source, edge, WindowTextures), from: getSharedTop(edge)});
+		}
+
+		return yield* planTowerInSteps({floors, unit: 1, meter, seed, door}, storeys, createWindowFinder(windows));
+	}
 
 	/** Null for a house of an odd shape: two outlines, or lines that do not meet */
 	function *plan(): Generator<void, House | null> {
@@ -857,7 +950,34 @@ export function *openBuildingInSteps(
 			floors.push({sides, floorHeight: y, ceilingHeight: Math.min(y + UpperStorey - SlabThickness, eaves - 0.05)});
 		}
 
-		// The same windows as outside, except where there is a neighbor or the front door
+		const storeys = Math.max(floors.length, 1 + Math.floor((eaves - base - LeastStorey) / UpperStorey + 1));
+		const area = coverFloor(getCorners(outline)).reduce((sum, [a, b, c]) => (
+			sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+		), 0) / meter ** 2;
+		const isFlats = isBlock(storeys, area, noHome);
+
+		yield* addWindows(floors.slice(0, 1));
+
+		const isTower = isFlats && floors.length === MaxStoreys && storeys > MaxStoreys;
+
+		if (isTower) {
+			const tower = yield* planTower(floors[0], base, eaves, storeys);
+
+			if (tower) {
+				return tower;
+			}
+		}
+
+		yield* addWindows(floors.slice(1));
+
+		const request = {floors, unit: 1, meter, seed, door};
+		const block = isFlats && !isTower ? yield* planBlockInSteps(request, storeys) : null;
+
+		return block ?? (yield* planHouseInSteps(request));
+	}
+
+	/** The same windows as outside, except where there is a neighbor or the front door */
+	function *addWindows(floors: FloorShape[]): Generator<void> {
 		for (const {sides, floorHeight, ceilingHeight} of floors) {
 			for (const side of sides) {
 				yield;
@@ -870,15 +990,6 @@ export function *openBuildingInSteps(
 					.map(w => ({...w, kind: 'window' as const})));
 			}
 		}
-
-		const request = {floors, unit: 1, meter, seed, door};
-		const storeys = Math.max(floors.length, 1 + Math.floor((eaves - base - LeastStorey) / UpperStorey + 1));
-		const area = coverFloor(getCorners(outline)).reduce((sum, [a, b, c]) => (
-			sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
-		), 0) / meter ** 2;
-		const block = isBlock(storeys, area, noHome) ? yield* planBlockInSteps(request, storeys) : null;
-
-		return block ?? (yield* planHouseInSteps(request));
 	}
 
 	const house = hasRooms ? yield* plan() : null;

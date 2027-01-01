@@ -209,6 +209,15 @@ export default class TilePages {
 		this.pages.forEach(page => this.placePage(page));
 	}
 
+	/** Another material for the pages with land within reach of a place, Mercator meters, and their own for all others */
+	public wear(material: any, x: number = NaN, z: number = NaN, reach: number = 0): void {
+		for (const {mesh, origin} of this.pages) {
+			const isNear = material && x + reach > origin.x && x - reach < origin.x + BlockSize && z + reach > origin.z && z - reach < origin.z + BlockSize;
+
+			mesh.material = isNear ? material : this.options.material;
+		}
+	}
+
 	/** By the `views` of the tiles: the picture is 1, the shadow maps 2, 4, 8 */
 	public update(): void {
 		const {reach = Infinity, liesOnGround = false} = this.options;

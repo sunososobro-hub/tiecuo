@@ -65,7 +65,8 @@ import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
-import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
+import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
+import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, Rooms, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
@@ -409,8 +410,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.earthworks = earthworks?.getBuffers();
-		collection.fittings = isTaiwan && this.params.fittings ?
-			await this.getFittings(collection, vectorTile.areas.filter(area => !extruded.includes(area)), heightPromise, this.params.fittings) : null;
+
+		if (isTaiwan && this.params.fittings) {
+			const others = vectorTile.areas.filter(area => !extruded.includes(area));
+
+			// The page gets arrays of its own: those of the land are still asked when the tile is gone
+			if (collection.earthworks) {
+				collection.earthworks = Object.fromEntries(Object.entries(collection.earthworks).map(([name, value]) => (
+					[name, ArrayBuffer.isView(value) ? (value as Float32Array).slice() : value]
+				))) as typeof collection.earthworks;
+			}
+
+			collection.getFittings = (): Promise<TileFittings> => this.getFittings(collection, others, heightPromise, this.params.fittings);
+		}
+
 		collection.bridges = bridges;
 
 		return collection;
@@ -429,8 +442,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const {boardBottom, boardTop} = SignShape;
+		const corner = MathUtils.tile2meters(x, y + 1, zoom);
+		const origin = [corner.x, corner.y] as const;
+		const buildings = extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged}));
 		const places = await getMapmoor().findWallPlaces({
-			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest,
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, rooms: Rooms,
+			...getAddonRoom(buildings, rules, origin),
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
@@ -439,16 +456,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}))
 		});
 		const isNear = ({x: px, z: pz}: {x: number; z: number}): boolean => {
-			const offset = MathUtils.tile2meters(x, y + 1, zoom);
-			const {lat, lon} = MathUtils.meters2degrees(px + offset.x, pz + offset.y);
+			const {lat, lon} = MathUtils.meters2degrees(px + origin[0], pz + origin[1]);
 
 			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
 		};
 
-		return packFittings(chooseFittings(
-			rules.where ? {windows: places.windows.filter(isNear), roofs: places.roofs.filter(isNear)} : places,
-			extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged})), rules, scale
-		));
+		return packFittings(chooseFittings(places, buildings, rules, scale, origin).filter(fitting => !rules.where || isNear(fitting)));
 	}
 
 	/** Height of the untouched land, in Mercator meters */

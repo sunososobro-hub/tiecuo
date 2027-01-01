@@ -27,7 +27,7 @@
 | `tile3d/shoreGravel` | 海邊礫石的高度條件（規則在 mapmoor，高度和哪裡是海只有遊戲知道） |
 | `tile3d/judgedLines`、`trenches`、`handlers/PartHandler`、`toBox`、`providers/Tile3DFromVectorProvider` | 接線：抓鄰居圖磚、把 mapmoor 做的東西放進圖磚 |
 | `vector/providers/fetchVectorTile`、`vectorReader`、`fuji` | 讀哪些檔、快取名 |
-| `vector/providers/pbf/vector_tile.js` | 製圖流程的 `tools/map/check.mjs` 還在用（sunososobro-hub/mapmoor#8） |
+| `vector/providers/pbf/vector_tile.js` | 只剩測試和 `tools/preview.mjs` 用它做假圖磚；遊戲讀圖磚用 mapmoor 的 |
 
 ## 還沒搬到 mapmoor 的地圖規則
 沒有了：橋（sunososobro-hub/mapmoor#67）和樹林留白（sunososobro-hub/mapmoor#68）是最後兩項。新的地圖規則直接寫在 mapmoor。

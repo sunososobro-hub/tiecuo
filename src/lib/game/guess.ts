@@ -5,7 +5,7 @@ import {Counties} from './counties';
 import type {Lane, Placed} from './traffic';
 
 export interface GuessRules {
-	/** 猜地點 is asked for on the home page, beside 殭屍 */
+	/** 看點猜點 and its list stand on the home page, under 放鬆模式 */
 	entry: boolean;
 	rounds: number;
 	/** Standing and looking round, seconds */

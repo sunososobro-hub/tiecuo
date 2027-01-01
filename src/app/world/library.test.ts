@@ -174,6 +174,7 @@ it('builds no new shapes in code', () => {
 it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
+		'app/three/train/surfaces.ts': 'one plain color until the file has come (#1282)',
 		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
 	};
 	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))

@@ -23,15 +23,16 @@ import type {Bleed} from "~/app/systems/PeopleSystem";
 import {BitePause, createDead, Dead, SickTint} from "../../../lib/game/dead";
 import {createDeadVoices} from "../../../lib/game/deadVoices";
 import {
-	createInfection, findNearest, Hunter, Infection, InfectionWorld, isPanting, isStaggering, Rules, Turned, updateInfection
+	createInfection, Hunter, Infection, InfectionWorld, isPanting, isStaggering, Rules, Turned, updateInfection
 } from "../../../lib/game/infection";
 import {
-	BestKey, countLive, createIsland, findCell, getCentre, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
+	BestKey, countLive, createIsland, findCell, HuntKey, IslandState, keepBest, People, readHunt, restoreIsland, Spread, stepIsland
 } from "../../../lib/game/island";
 import Menu, {playInfectNext} from "../../menu/menuState";
 import {getGameStorage} from "../../debug";
 import MathUtils from "~/lib/math/MathUtils";
 import type {DriveState, VehicleSpec} from "../../vehicles/drive";
+import {Cries, findLead, sureness} from "../../../lib/game/heat";
 import {radarLiving, setRadar, tally} from "../../../lib/game/radar";
 import {HideBodyDistance} from "../../controls/thirdPerson";
 
@@ -133,6 +134,8 @@ export default class InfectionGame {
 	/** When the player last found somebody, on the clock of the island: the cry drives the others (#811) */
 	private cried: number = -Infinity;
 	private finds: number = 0;
+	/** Where the others found somebody, for the maps (#811) */
+	private readonly cries = new Cries();
 	/** Bitten that the others' share is not measured against (#878): a game kept from before the rule */
 	private before: number = 0;
 	/** Played at some time with other than the usual help: off the list */
@@ -354,40 +357,6 @@ export default class InfectionGame {
 		}
 	}
 
-	/** Where the nearest of the living is: in person, else the nearest cell with any */
-	private smell(x: number, z: number): {x: number; z: number} | null {
-		const near = findNearest(this.game, {x, z});
-
-		if (near) {
-			return near;
-		}
-
-		// after a jump to somebody: that one, not whoever is nearest by the numbers (#849)
-		const lead = this.body.lead();
-
-		if (lead) {
-			return lead;
-		}
-
-		let best: {x: number; z: number} = null;
-
-		this.island.live.forEach((n, i) => {
-			if (n === 0) {
-				return;
-			}
-
-			const {lat, lon} = getCentre(i);
-			const at = MathUtils.degrees2meters(lat, lon);
-			const there = {x: at.x, z: at.y};
-
-			if (!best || Math.hypot(there.x - x, there.z - z) < Math.hypot(best.x - x, best.z - z)) {
-				best = there;
-			}
-		});
-
-		return best;
-	}
-
 	/** One step of the game. `isPlaying`: the player is on foot; without it everything waits */
 	public update(x: number, z: number, scale: number, seconds: number, isPlaying: boolean): void {
 		const {controls} = this.place;
@@ -465,7 +434,7 @@ export default class InfectionGame {
 			}
 
 			this.parts.forEach(part => part.act?.(now));
-			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : this.smell(x, z);
+			game.scent = game.humans.some(one => one.held !== 'hidden') ? null : findLead(game.humans, island.live, {x, z}, this.body.lead());
 
 			this.parts.forEach(part => part.others?.(now));
 
@@ -487,7 +456,9 @@ export default class InfectionGame {
 			this.tick += seconds;
 
 			if (this.tick >= 1) {
+				const before = [...island.live];
 				stepIsland(island, this.tick, this.near.dead(), island.time - this.cried <= Spread.cry, this.helpOfOthers().spare);
+				this.cries.watch(before, island.live, island.time);
 				this.tick = 0;
 			}
 
@@ -518,7 +489,7 @@ export default class InfectionGame {
 		controls.playVoices(this.voices.update({herd: game.turned, me: {x, z}, scale, seconds, isDown: false, light: null}), scale);
 		dock.show('fire', game.isOver || isRiding ? null : getLabel(this.parts, now), () => {}, false, this.hold);
 
-		const nose = this.smell(x, z);
+		const nose = findLead(game.humans, island.live, {x, z}, this.body.lead());
 		const count = tally(island, game);
 		if (game.isOver) {
 			this.keys.hide();
@@ -526,15 +497,19 @@ export default class InfectionGame {
 			this.keys.show();
 		}
 
+		const sure = sureness(count.live);
 		this.hud.show(game, count, nose && {
-			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw
+			turn: Math.atan2(nose.z - z, nose.x - x) - controls.walkYaw, metres: Math.hypot(nose.x - x, nose.z - z) / scale, isPerson: nose.isPerson
 		}, this.result, seconds, this.isCustom);
-		setRadar({living: radarLiving(game.humans), dead: game.turned, open: this.openMap});
+		setRadar({
+			living: radarLiving(game.humans, sure === 3), dead: game.turned, cries: this.cries.inPerson(game.time), lead: sure > 0 ? nose : null,
+			open: this.openMap
+		});
 
 		this.first.update(game, hunter, world, seconds, this.age >= HousesFirst);
 
 		if (this.map.isOpen) {
-			this.map.draw(this.near.count(), {x, z}, count);
+			this.map.draw(this.near.count(), {x, z}, count, this.cries.byCell(game.time));
 		}
 	}
 
@@ -568,6 +543,7 @@ export default class InfectionGame {
 		} else {
 			// heard from where it happened, so one knows which way
 			controls.playVoices([{name: 'screech', x: turned.x, z: turned.z, volume: 1}], scale);
+			this.cries.add(turned, this.near.cellOf(turned), this.game.time);
 			this.hud.say('同伴嘶吼：找到一個！', 3);
 			this.hearFrom(turned, scale);
 		}

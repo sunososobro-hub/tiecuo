@@ -35,7 +35,7 @@ export default class BankGrowth {
 		const edge = this.land.getRoadDistance(x, z);
 
 		if (kind === Land.Road) {
-			return edge > -OverRoad ? 0.3 : 0;
+			return edge > -OverRoad ? 0.3 * this.getSteepShare(x, z) : 0;
 		}
 
 		if (!getMapmoor().mayStand('bankPlant', kind) || edge >= FarthestEdge) {
@@ -51,10 +51,14 @@ export default class BankGrowth {
 			return 0;
 		}
 
-		// Level land and streets are someone else's (#223)
-		const steep = smooth(0.09, 0.2, this.land.getSteepness(x, z));
+		const steep = this.getSteepShare(x, z);
 
 		return steep > 0 ? steep * (1 - cover) * (1 - this.getConcrete(x, z) * 0.97) : 0;
+	}
+
+	/** Level land and streets are someone else's (#223), the edge of a road as well as what lies beside it */
+	private getSteepShare(x: number, z: number): number {
+		return smooth(0.09, 0.2, this.land.getSteepness(x, z));
 	}
 
 	/** How much of the ground is a concrete lattice or sprayed: the sums of `getSteepGround` */

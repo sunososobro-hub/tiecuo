@@ -57,6 +57,7 @@ export interface Tile3DProviderParams {
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -325,10 +326,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
-		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md)
-		collection.instances = getMapmoor().keepWeedsOffDitches(
-			collection.instances, vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		);
+		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md). The ditches are still lines here
+		const occupied = map.createOccupied({
+			scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom),
+			pieces: collection.projected.map(({positionBuffer, textureIdBuffer}) => ({position: positionBuffer, pictures: textureIdBuffer})),
+			getOccupant: ({pictures}, i) => getOccupant(pictures[i]),
+			sources: [map.createDitchLines(vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom))]
+		});
+
+		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
 		collection.earthworks = earthworks?.getBuffers();

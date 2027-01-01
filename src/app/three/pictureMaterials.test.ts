@@ -4,9 +4,12 @@ import {getOwnGround, setGroundChoices} from "~/lib/tile-processing/tile3d/groun
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-/** What `getLand` answered when it still went by the numbers of the pictures (before #1043) */
+/**
+ * What `getLand` answered when it still went by the numbers of the pictures (before #1043). But 40 and 41, covers of drains and manholes,
+ * are the road they are let into and no ground of their own (mapmoor#102)
+ */
 function before(id: number): Land {
-	if ((id >= 128 && id !== 255) || id === 42 || id === 43) {
+	if ((id >= 128 && id !== 255) || (id >= 40 && id <= 43)) {
 		return null;
 	}
 

@@ -36,6 +36,7 @@ import createSnow from "~/app/three/snow";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import OccupiedGround from "~/app/three/OccupiedGround";
 import createForest from "~/app/three/forest";
 import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
@@ -75,6 +76,8 @@ export interface ThreeContext {
 	heights: GroundHeights;
 	/** Which land is built up, and which is wood */
 	builtUp: BuiltUpLand;
+	/** What takes up room there: ask `occupied.mayStand` before putting anything on the ground, after `occupied.prepare` for its tile */
+	occupied: OccupiedGround;
 	/** The CSMShadowNode, null without shadows */
 	shadows: any;
 	/** How much a slow graphics card is spared: `quality.onChange` */

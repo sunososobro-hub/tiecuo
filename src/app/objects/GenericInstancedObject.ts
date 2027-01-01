@@ -13,6 +13,8 @@ export default class GenericInstancedObject extends InstancedObject {
 	 * Also those of models/flatPlants.ts
 	 */
 	public foliage: 0 | 1 | 2 = 0;
+	/** The name the map tiles have it under, for a level of detail of a plant (Plants.ts) */
+	public standsFor: string = null;
 	/** Called when its model is on the screen, with everything it needs sent to the graphics card */
 	public onShown: () => void = null;
 	/** Small things do without a shadow */

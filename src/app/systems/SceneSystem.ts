@@ -5,7 +5,7 @@ import Vec2 from '~/lib/math/Vec2';
 import TileSystem from './TileSystem';
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import HouseModels from "~/app/objects/models/HouseModels";
-import ModelManager from "../objects/models/ModelManager";
+import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import Terrain from "../objects/Terrain";
 import Tile from "~/app/objects/Tile";
 import SettingsSystem from "~/app/systems/SettingsSystem";
@@ -19,11 +19,12 @@ import Camera from "~/lib/core/Camera";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import AABB3D from "~/lib/math/AABB3D";
+import Vec3 from "~/lib/math/Vec3";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {FlatBorder, FlatPlants, loadFlatPlant} from "~/app/objects/models/flatPlants";
 import Plants, {TileInstances} from "~/app/objects/Plants";
-import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
+import {FarmSizes, FarmSource, PlantSets, PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 
 interface SceneObjects {
 	wrapper: Object3D;
@@ -39,7 +40,7 @@ import loadLitter, {LitterNames, QuayFittingNames} from "~/app/world/street/load
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'rice', 'riceFar', 'acacia', 'acaciaFar', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'flowerPot',
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'flowerPot',
 	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 
@@ -52,7 +53,8 @@ export default class SceneSystem extends System {
 	/** The same for the detailed ones, with thousands of triangles each. Phones only */
 	public nearReach: number = 1;
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
-	private plants: Plants = null;
+	/** By the names the map tiles have them under, once they are there */
+	private readonly plants: Map<string, Plants> = new Map();
 	/** Null with ?flatplants=0, to compare */
 	public readonly flat: FlatBorder = !/[?&]flatplants=0\b/.test(location.search) ? new FlatBorder() : null;
 
@@ -86,8 +88,12 @@ export default class SceneSystem extends System {
 
 
 		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
-		// Only the name the tiles have it under: it has no model but those of Plants
+		// Only the names the tiles have them under: they have no models but those of Plants
 		this.objects.instancedObjects.set('giantTaro', new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
+
+		for (const source of Object.keys(FarmSizes)) {
+			this.objects.instancedObjects.set(source, new GenericInstancedObject(this.getEmptyFarmModel(source as FarmSource)));
+		}
 
 		for (const name of GenericModels) {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel(name)));
@@ -175,13 +181,22 @@ export default class SceneSystem extends System {
 		this.waitForFlatPlants();
 	}
 
+	private getEmptyFarmModel(source: FarmSource): ModelSourceBuffers {
+		const [width, height] = FarmSizes[source];
+
+		return {
+			...ModelManager.getEmptyModel('shrubbery'),
+			boundingBox: new AABB3D(new Vec3(-width / 2, 0, -width / 2), new Vec3(width / 2, height, width / 2))
+		};
+	}
+
 	private waitForFlatPlants(): void {
 		if (!this.flat) {
 			return;
 		}
 
 		for (const [source, plant] of Object.entries(FlatPlants)) {
-			const object = new GenericInstancedObject(ModelManager.getEmptyModel(source));
+			const object = new GenericInstancedObject(this.getEmptyFarmModel(source as FarmSource));
 
 			this.objects.instancedObjects.set(plant.flat, object);
 			this.waitingModels.set(plant.flat, () => loadFlatPlant(plant, object)
@@ -197,23 +212,25 @@ export default class SceneSystem extends System {
 
 	/** The models of objects/models/plantList.ts. The simple ones of before stay for when the library cannot be reached */
 	private waitForPlants(): void {
-		const fallbacks = PlantSources.map(name => this.waitingModels.get(name)).filter(Boolean);
-		let loading: Promise<void> = null;
-		const load = (): Promise<void> => loading ??= Plants.load()
-			.then(plants => {
-				this.plants = plants;
+		for (const sources of PlantSets) {
+			const fallbacks = sources.map(name => this.waitingModels.get(name)).filter(Boolean);
+			let loading: Promise<void> = null;
+			const load = (): Promise<void> => loading ??= Plants.load(sources)
+				.then(plants => {
+					sources.forEach(source => this.plants.set(source, plants));
 
-				for (const [name, object] of plants.getObjects()) {
-					this.addInstancedObject(name, object);
-				}
-			})
-			.catch(async e => {
-				console.warn('No plants from the model library', e);
-				await Promise.all(fallbacks.map(fallback => fallback()));
-			});
+					for (const [name, object] of plants.getObjects()) {
+						this.addInstancedObject(name, object);
+					}
+				})
+				.catch(async e => {
+					console.warn(`No ${sources.join(', ')} from the model library`, e);
+					await Promise.all(fallbacks.map(fallback => fallback()));
+				});
 
-		for (const name of PlantSources) {
-			this.waitingModels.set(name, load);
+			for (const name of sources) {
+				this.waitingModels.set(name, load);
+			}
 		}
 	}
 
@@ -407,10 +424,12 @@ export default class SceneSystem extends System {
 
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
 			// Loaded plants draw these themselves and leave only what stays a flat picture or a simple model
-			const isPlant = this.plants !== null && PlantSources.includes(name);
+			const plants = this.plants.get(name);
+			const isFlat = this.flat !== null && name in FlatPlants;
 
-			instancedObject.setInstancesInterleavedBuffer(isPlant ? this.plants.place(
-				name as PlantSource, tileInstances, this.objects.camera.position, origin, camera !== this.objects.camera
+			instancedObject.setInstancesInterleavedBuffer(plants ? plants.place(
+				name as PlantSource, tileInstances, isFlat ? this.flat.eye : this.objects.camera.position, origin, camera !== this.objects.camera,
+				isFlat ? this.flat.getRange(name, name as Tile3DInstanceType, [0, Infinity])[1] : Infinity
 			) : mergedBuffer);
 			this.loadIfSeen(name, mergedBuffer);
 		}

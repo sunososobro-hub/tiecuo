@@ -4,7 +4,9 @@
 - **base 是 `dev`**（測試線，定案 12-29，#887）。`main` 是線上版，只由 `dev` 全綠後自動升上去；流程在 `docs/dev-line.md`。
 - 開工先切到最新的 `dev`，讀 `CLAUDE.md` 和 `docs/next.md`，照做。
 - 分支 `item/<單號>` 從 `dev` 開，PR 開到 `dev`（`gh api` 開 PR 要寫 `base=dev`，預設分支還是 `main`）。只改文件也一樣。
-- **直達 `main` 只有兩種**：緊急修正（玩家正在受影響，而 `dev` 卡紅或等不了），或改 `.github/workflows/`、`tools/map/`（要先放行）。從 `main` 開分支、PR 開到 `main`、PR 寫明原因、檢查照樣要綠；合完馬上開 `main` → `dev` 的 PR，沒併回去 `dev` 就升不上去。
+- **直達 `main` 只有三種**：緊急修正（玩家正在受影響，而 `dev` 卡紅或等不了）；改 `.github/workflows/`、`tools/map/`（要先放行）；整張 PR 都是介面層（#1228，哪些算看 `docs/dev-line.md`「分層」）。從 `main` 開分支、PR 開到 `main`、PR 寫明原因、檢查照樣要綠；合完馬上開 `main` → `dev` 的 PR，沒併回去 `dev` 就升不上去。
+
+- **`dev` 紅燈**：`promote` 摘要寫了哪一關、從哪個 commit 開始、併了哪些 PR。先重跑紅的那一關一次；還是紅就從 `dev` 退掉弄紅的那張，讓其他更新上線，修好再進。不改基準、不加放行（`docs/dev-line.md`「`dev` 紅燈」）。
 
 ## 做在哪
 - 新功能直接做在主地圖，全台生效（#108）；`docs/test-area.md` 那塊是固定的拍圖和檢查地點。`/street/` 只用來快速試玩。

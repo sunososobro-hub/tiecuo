@@ -4,6 +4,21 @@
 
 /** tests: with lint and typecheck. start: tools/smoke.mjs. perfgate, not-worse: docs/perf-gate.md */
 const Everything = ['tests', 'start', 'perfgate', 'not-worse'];
+/** The interface alone (#1228): no gate of the 3D game, so it can go straight to main. ui: its full tests run in more shards */
+const Ui = ['tests', 'start', 'ui'];
+/** The interface on the way from the home page into the game: the wait is still compared with the live version */
+const UiEnter = [...Ui, 'enter'];
+/** In src/app/ui, but the game or the systems import these: not the interface alone. quickTests.test.ts keeps this list true */
+const SharedUi = [
+	'infection/Curtain.ts', 'infection/IslandMap.ts', 'UIActions.ts', 'UISystemState.ts', 'RenderGraphSnapshot.ts', 'state/atoms.ts', 'state/utils.ts',
+	'components/screens/Menu/reservedArt.ts'
+].map(file => `src/app/ui/${file}`);
+/** Only seen once somebody opens them in the game (quickTests.test.ts: nothing on the way in imports them). The rest of the interface is on the way in */
+const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel|RenderGraphViewer)\//;
+/** Shared parts that draw the interface alone (quickTests.test.ts: only src/app/ui calls them). All are on the home page or mounted on the way in */
+const UiParts = ['modelist', 'menu', 'titlesign'];
+const UiCopies = /^partmoor\/(modelist\/|(menu|titlesign)\.js$)/;
+const Release = 'src/app/partmoorRelease.ts', Local = 'src/app/partmoorLocal.ts';
 
 /** The first row that fits counts */
 const Paths = [
@@ -12,17 +27,44 @@ const Paths = [
 	[/^docs\/shots\/984-uncle\.jpg$/, Everything],
 	[/\.md$|^(docs|shots|\.agent|\.github\/ISSUE_TEMPLATE)\/|^\.github\/FUNDING\.yml$/, []],
 	[/^(src|tools)\/.*\.test\.(tsx?|mjs)$/, ['tests']],
+	// Types of partmoor: nothing of it is built, typecheck reads it
+	[/^src\/app\/world\/people\/partmoor\.d\.ts$/, ['tests']],
 	// The server side: deployed beside the build, not in it
 	[/^functions\//, ['tests']],
 	// Map data is cut by its own workflows, and the gates run on a made-up map
-	[/^tools\/(map|dem|patrol)\/|^tools\/(quick-tests|jest-)[^/]*$/, ['tests']],
+	[/^tools\/(map|dem|patrol)\/|^tools\/(quick-tests|jest-|held)[^/]*$/, ['tests']],
 	[/^\.github\/workflows\/(map[^/]*|dem|docker-image|deploy|promote)\.yml$/, ['tests']],
 	// The gates themselves, each with the files that it alone uses
 	[/^tools\/(perfgate[^/]*|memorygate[^/]*|draw-cost\.js)$/, ['tests', 'perfgate']],
 	[/^tools\/(promotegate[^/]*|entergate\.play\.js)$/, ['tests', 'not-worse']],
 	[/^tools\/smoke[^/]*$/, ['tests', 'start']]
 ];
-const needsOf = file => (Paths.find(([path]) => path.test(file)) ?? [null, Everything])[1];
+function needsOf(file) {
+	const row = Paths.find(([path]) => path.test(file));
+	if (row) return row[1];
+	if (SharedUi.includes(file)) return Everything;
+	if (InGame.test(file)) return Ui;
+	return file.startsWith('src/app/ui/') || UiCopies.test(file) ? UiEnter : Everything;
+}
+
+/**
+ * The files of a change of partmoor's version that count as interface: none when anything else than interface parts changes with it, or when
+ * that cannot be told.
+ * @param files the paths that changed
+ * @param linesOf the lines of a file that were added or removed
+ * @param differs the parts the game loads that are not the same in the two pinned releases, null when not known
+ */
+function uiBumpFiles(files, linesOf, differs) {
+	const bump = files.filter(file => file === Release || file === Local || file.startsWith('partmoor/'));
+	if (!bump.includes(Release) && !bump.includes(Local)) return [];
+	const onlyPin = !bump.includes(Release) || (linesOf(Release).every(line => /^export const Pin = '[0-9a-f]{40}';$/.test(line)) &&
+		Array.isArray(differs) && differs.every(part => UiParts.includes(part)));
+	const onlyUiImports = !bump.includes(Local) ||
+		linesOf(Local).every(line => UiParts.some(part => new RegExp(`^import '\\.\\./\\.\\./partmoor/(${part}/)?${part}\\.js';$`).test(line)));
+	// VERSION files only say where a copy came from
+	const onlyUiCopies = bump.filter(file => file.startsWith('partmoor/')).every(file => UiCopies.test(file) || /[/.]VERSION$/.test(file));
+	return onlyPin && onlyUiImports && onlyUiCopies ? bump : [];
+}
 
 const Browser = 'npm install --no-save playwright@1.63.0';
 const Lint = {name: 'lint, typecheck', run: 'npm run lint && npm run typecheck'};
@@ -41,15 +83,20 @@ const shard = (count, run) => Array.from({length: count}, (_, i) => ({name: `tes
 /**
  * @param files the paths that changed (a renamed file under both names), null when that could not be read
  * @param isQuick a pull request to dev: the tests the change reaches and does it start; the rest waits on dev
+ * @param asUi files that uiBumpFiles let through
  * @returns the jobs that run side by side, those that wait for a build, and the versions to build for them
  */
-function planChecks(files, isQuick) {
-	const needs = new Set(files?.length ? files.flatMap(needsOf) : Everything);
-	const checks = [], gates = isQuick ? [] : Object.keys(Gates).filter(kind => needs.has(kind)).flatMap(kind => Gates[kind]);
-	if (needs.has('tests')) checks.push(Lint, ...(isQuick ? shard(Shards.quick, part => `node tools/quick-tests.mjs ${part}`) : shard(Shards.full, part => `npm test -- --shard=${part}`)));
+function planChecks(files, isQuick, asUi = []) {
+	const needs = new Set(files?.length ? files.flatMap(file => (asUi.includes(file) ? UiEnter : needsOf(file))) : Everything);
+	// enter: that one part of not-worse
+	const isPicked = (kind, name) => needs.has(kind) || (needs.has('enter') && name === 'not-worse enter');
+	const checks = [], gates = isQuick ? [] : Object.entries(Gates).flatMap(([kind, jobs]) => jobs.filter(({name}) => isPicked(kind, name)));
+	// The interface alone goes straight to main with somebody waiting
+	const count = needs.has('ui') && !needs.has('perfgate') && !needs.has('not-worse') ? Shards.quick : Shards.full;
+	if (needs.has('tests')) checks.push(Lint, ...(isQuick ? shard(Shards.quick, part => `node tools/quick-tests.mjs ${part}`) : shard(count, part => `npm test -- --shard=${part}`)));
 	// perfgate plays the same way in and more
 	if (needs.has('start') && !gates.some(({name}) => name === 'perfgate walk')) checks.push(Smoke);
 	return {checks, gates, builds: gates.some(({live}) => live) ? ['next', 'live'] : gates.length ? ['next'] : []};
 }
 
-module.exports = {Everything, needsOf, planChecks};
+module.exports = {Everything, Ui, UiEnter, SharedUi, InGame, UiParts, needsOf, planChecks, uiBumpFiles};

@@ -38,6 +38,8 @@ export default class Phone {
 	private told: Notice[] = null;
 	private begun: Record<string, number> = {};
 	private leadsTo: string = null;
+	/** Has been looked at since the page was opened (W7) */
+	public isUsed: boolean = false;
 	private timer: number = 0;
 
 	public constructor(private readonly options: Options) {
@@ -120,14 +122,10 @@ export default class Phone {
 		this.showCount();
 	}
 
-	/** Somebody is looking at it */
-	public get isOpen(): boolean {
-		return !this.panel.hidden;
-	}
-
 	/** Forgets what was there: another day was asked for (?debug) */
 	public restart(): void {
 		this.told = null;
+		this.isUsed = false;
 		this.options.read.length = 0;
 		this.close();
 		this.notice.hidden = true;
@@ -182,6 +180,7 @@ export default class Phone {
 
 	private open(post: string = null): void {
 		this.panel.hidden = false;
+		this.isUsed = true;
 		this.notice.hidden = true;
 		// the mouse is needed for the list
 		document.exitPointerLock?.();

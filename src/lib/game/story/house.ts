@@ -6,8 +6,8 @@ import type {OwnLot} from "~/lib/tile-processing/tile3d/hooks";
 import type {Outbreak} from "./scenario";
 
 const Zoom = 16;
-/** 估：a new game begins so far before the front, metres: on the ground of the house, off the road */
-const DoorstepOut = 2.4;
+/** 估：a new game begins so far before the front, metres: in the yard, with the house and the car in sight (W7) */
+const DoorstepOut = 9;
 /** The middle of the small door along the front, metres to the right as seen from the street */
 export const DoorAlong = (HouseDoorway.left + HouseDoorway.right) / 2;
 

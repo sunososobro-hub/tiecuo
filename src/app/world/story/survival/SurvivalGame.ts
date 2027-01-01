@@ -411,7 +411,8 @@ export default class SurvivalGame {
 			return;
 		}
 
-		if (!this.read.includes('intro')) {
+		// not behind the loading screen, where it would run out unread
+		if (!this.read.includes('intro') && !document.querySelector('.pm-load')) {
 			this.read.push('intro');
 
 			// who comes back to a game of before knows it already
@@ -436,7 +437,7 @@ export default class SurvivalGame {
 			return at ? Math.hypot(at.x - x, at.z - z) / scale : null;
 		};
 		const now: GoalNow = {
-			hasPhone: this.phone.isOpen, away, bought,
+			hasPhone: this.phone.isUsed, away, bought,
 			have: {water: survivor.water + Math.floor(stash.water), food: survivor.meals + Math.floor(stash.meals), medicine: here.health.medicine + Math.floor(stash.medicine)},
 			isHome, isShut: isHome && this.home.isFrontShut && !(this.street.kept.isLampOn && this.hasPower),
 			tank: this.station.getKept(driven),

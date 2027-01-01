@@ -59,6 +59,7 @@ export interface Tile3DProviderParams {
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
@@ -79,6 +80,12 @@ const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = n
 const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+/**
+ * The walls against the sea (mapmoor#119): 4 m where they face the open sea and 1.3 m elsewhere unless `sizes` says otherwise. `extend`:
+ * also on to the head of a narrow mole where the map has none
+ */
+const SeaWallOptions = {extend: true};
 
 /** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
 const WireLength = 50;
@@ -232,7 +239,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const drawn = {...vectorTile, areas: extruded};
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
-		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
+		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
@@ -291,6 +298,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}
 
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
+		}
+
+		// inland there are none: nothing is asked of the tiles around
+		const seaWalls = (coast || shore.seaWalls) && map.createSeaWalls({
+			map: vectorTile, own: shore, around: await this.getShoreAround(x, y, zoom), coast, scale, materialNumbers: MaterialNumbers, ...SeaWallOptions
+		});
+
+		if (seaWalls) {
+			collection.hugging.push(toBox(seaWalls.walls));
+			collection.seaWalls = await getSolidWalls(seaWalls.faces, scale, heightPromise);
 		}
 
 		if (hooks.isBare) {
@@ -488,7 +505,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		let water = WaterOfTiles.get(key);
 
 		if (!water) {
-			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...getMapmoor().getBarrierTypes()]).then(collection => {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...getMapmoor().getBarrierTypes(), ...getMapmoor().getSeaWallTypes()]).then(collection => {
 				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
 
 				return {

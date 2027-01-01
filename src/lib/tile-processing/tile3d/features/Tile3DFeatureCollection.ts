@@ -28,6 +28,8 @@ export default interface Tile3DFeatureCollection {
 	water?: Uint8Array;
 	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */
 	sea?: Uint8Array;
+	/** See `solidWalls.ts` */
+	seaWalls?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
 }

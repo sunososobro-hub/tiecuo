@@ -59,6 +59,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.water.buffer);
 	}
 
+	if (buffers.seaWalls) {
+		transferables.push(buffers.seaWalls.buffer);
+	}
+
 	for (const instance of Object.values(buffers.instances)) {
 		transferables.push(instance.interleavedBufferLOD0.buffer);
 		transferables.push(instance.interleavedBufferLOD1.buffer);

@@ -141,6 +141,8 @@ export default class Tile extends Object3D {
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
 	public sea: Uint8Array = null;
+	/** The walls against the sea that nobody gets through (`solidWalls.ts`) */
+	public seaWalls: Float32Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
@@ -200,6 +202,7 @@ export default class Tile extends Object3D {
 		this.trenches = buffers.trenches;
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
+		this.seaWalls = buffers.seaWalls ?? null;
 		this.bridges = buffers.bridges;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);

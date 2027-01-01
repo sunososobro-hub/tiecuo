@@ -12,7 +12,7 @@
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
 ## 岸邊（D2，mapmoor#6）
-程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。組裝在 `Tile3DFromVectorProvider`，直接呼叫；消波塊的堆法和碰撞格（mapmoor#52）是 `stackArmour`、`stampArmour`。
+程式在 mapmoor `src/tile3d/shore/`，說明在那邊 `docs/ground.md` 的「岸邊」。組裝在 `Tile3DFromVectorProvider`，直接呼叫；消波塊的堆法和碰撞格（mapmoor#52）是 `stackArmour`、`stampArmour`，海堤（mapmoor#119）是 `createSeaWalls`。
 - 留在 Tin：貼圖編號（`shoreNumbers.ts`）、消波塊的模型、數值和線狀堤的寬度（`armourOnTile.ts`，#1069）。
 - `SeaLevelFlag`、`StripeMark`、`DitchFlag`（`shoreNumbers.ts`）在 mapmoor 載完前就要用，兩邊都寫，`shoreNumbers.test.ts` 會比對。
 - mapmoor 的外框是一般物件，空的面是 `null`：用 `toBox.ts` 轉，不要當成原點上的一個點。

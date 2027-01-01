@@ -6,6 +6,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyMistAir} from "~/app/three/mistAir";
+import {townMist} from "~/app/three/townMist";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /**
@@ -18,6 +19,8 @@ export const MistLevels = [
 	{haze: 1 / 380, count: 170, alpha: 0.16},
 	{haze: 1 / 170, count: 260, alpha: 0.22}
 ];
+/** In the clouds of the island one sees so many meters */
+const CloudHaze = 1 / 45;
 /** The puffs live in a square this wide around the camera, and are found again at its other side. Metres */
 const Box = 90;
 /** Metres per second, x and z */
@@ -97,10 +100,6 @@ export default function createMist(context: ThreeContext): ThreePart {
 	const choose = (value: string): void => {
 		level = MistLevels[Number(value) - 1] ?? null;
 		mode = value;
-
-		if (mesh && level) {
-			mesh.geometry.instanceCount = countOf(level.count);
-		}
 	};
 
 	if (asked.has('mist')) {
@@ -120,6 +119,14 @@ export default function createMist(context: ThreeContext): ThreePart {
 			// light.ts sets the haze of the moment anew every frame, before the parts
 			applyMistAir(sky, mode, level?.haze ?? null, share);
 
+			// up the mountain of the island one walks through the clouds (#1194), unless no fog at all is wanted
+			const thickest = MistLevels[MistLevels.length - 1];
+			const cloud = mode === '0' ? 0 : townMist.share * share;
+
+			if (cloud > 0) {
+				sky.air.value = Math.max(sky.air.value, CloudHaze * cloud);
+			}
+
 			time += deltaTime;
 			// in double precision: Mercator metres are too large for the graphics card
 			shift.value.set(
@@ -127,10 +134,11 @@ export default function createMist(context: ThreeContext): ThreePart {
 				THREE.MathUtils.euclideanModulo(time * Wind[1] - z, Box)
 			);
 			middle.value.set(context.camera.position.x, ground, context.camera.position.z);
-			strength.value = (level?.alpha ?? 0) * share;
-			shown = level !== null && share > 0;
+			strength.value = Math.max((level?.alpha ?? 0) * share, thickest.alpha * cloud);
+			shown = level !== null && share > 0 || cloud > 0;
 
 			if (mesh) {
+				mesh.geometry.instanceCount = countOf(cloud > 0 ? thickest.count : level?.count ?? 0);
 				mesh.visible = shown;
 			}
 		}

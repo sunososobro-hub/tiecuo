@@ -42,10 +42,14 @@ export default class BankFaces {
 	private readonly stones: Map<string, number> = new Map();
 	private readonly rocks: Map<string, number> = new Map();
 
-	/** @param isFree whether nothing that takes up room lies at a place, see `OccupiedGround` */
+	/**
+	 * @param isFree whether nothing that takes up room lies at a place, see `OccupiedGround`
+	 * @param getSteep where the land holds more than elsewhere: from which slope on rock looks out, and from which there is nothing else
+	 */
 	public constructor(
 		private readonly land: LandCover, private readonly getHeight: Height,
-		private readonly isFree: (x: number, z: number) => boolean = (): boolean => true
+		private readonly isFree: (x: number, z: number) => boolean = (): boolean => true,
+		private readonly getSteep: (x: number, z: number) => number[] | undefined = (): undefined => undefined
 	) {
 	}
 
@@ -93,7 +97,9 @@ export default class BankFaces {
 		const slope = Math.hypot(sx, sz);
 		const ragged = slope + (groundNoise(x / 23, z / 23) - 0.5) * 0.5;
 
-		if (slope < Steep[0] || random(3) >= smooth(Steep[0], Steep[1], ragged)) {
+		const [from, to] = this.getSteep(x, z) ?? Steep;
+
+		if (slope < from || random(3) >= smooth(from, to, ragged)) {
 			return null;
 		}
 
@@ -145,7 +151,11 @@ export default class BankFaces {
 
 	/** 0 to 1, how much of the ground is rock: hardly any grass there */
 	public getRock(x: number, z: number): number {
-		return this.remember(this.rocks, x, z, (px, pz) => smooth(Steep[0], Steep[1], Math.hypot(...this.getSlope(px, pz))));
+		return this.remember(this.rocks, x, z, (px, pz) => {
+			const [from, to] = this.getSteep(px, pz) ?? Steep;
+
+			return smooth(from, to, Math.hypot(...this.getSlope(px, pz)));
+		});
 	}
 
 	/** How many stones lie here, 1 is the usual: they come down from a face and stay where it is less steep */

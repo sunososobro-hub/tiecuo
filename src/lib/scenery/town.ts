@@ -61,6 +61,10 @@ export interface Area {
 		middle?: number[];
 	};
 	water?: TownWater;
+	/** A band of clouds around the mountain, each x, y, z, half its width and how thick it is, 0 to 1 */
+	clouds?: number[][];
+	/** Where one walks through them: between two heights, over `ease` meters at both, and in `box` (x0, z0, x1, z1) */
+	mist?: {box: number[]; low: number; high: number; ease: number};
 	/** Parts of a model which are not drawn: by its name, a pattern for the names of its nodes */
 	leaveOut?: Record<string, string>;
 	floors: Floor[];
@@ -218,6 +222,24 @@ export function readWood({wood: {kinds, middle: [x0, y0, z0] = [0, 0, 0]}}: Area
 export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number): number => (
 	Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1))
 );
+
+const ease = (from: number, to: number, value: number): number => {
+	const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+
+	return t * t * (3 - 2 * t);
+};
+
+/** How far somebody is into the clouds of an area, 0 to 1 */
+export function getMistAt({mist}: Area, x: number, z: number, height: number): number {
+	if (!mist) {
+		return 0;
+	}
+
+	const {box: [x0, z0, x1, z1], low, high, ease: wide} = mist;
+	const away = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1));
+
+	return ease(low - wide, low + wide, height) * (1 - ease(high - wide, high + wide, height)) * (1 - ease(0, wide * 3, away));
+}
 
 /** The highest floor at a place, or null */
 export function getFloor(area: Area, x: number, z: number): number | null {

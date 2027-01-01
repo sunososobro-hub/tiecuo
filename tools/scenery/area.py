@@ -14,7 +14,8 @@ it is). wood [names]: trees, drawn a kind at a time and seen from afar; their pl
 <area>_wood.bin, six int16 for each: x, y, z in centimeters from `middle`, turn in 1/10000, width and height in 1/1000. rooted [those
 which grow out of the ground: land.mjs sets them down on it], low [those of them which are seen from close by only]. middle [x, y, z]: an area
 far from 0 (an int16 ends at 327 m); its heights of paving are from that y on. A long path is not paved square by square: ways
-[{half: half its width, line: [[x, z, y]]}] in the capture. top: how high the area reaches; seen: from how far its big things are seen."""
+[{half: half its width, line: [[x, z, y]]}] in the capture. top: how high the area reaches; seen: from how far its big things are seen.
+clouds [[x, y, z, half its width, how thick]]: a band of them around a mountain. mist {box, low, high, ease}: where one walks through them."""
 import json, math, re, sys
 from array import array
 
@@ -66,6 +67,10 @@ def main(source, options, folder, area):
 	if taken.get('ways'):
 		more.append('\t"ways": [\n' + ',\n'.join('\t\t{"half": %s, "line": %s}' % (w['half'], json.dumps([[short(x), short(z), short(y + lift + Paving)] for x, z, y in w['line']], separators=(',', ':'))) for w in taken['ways']) + '\n\t]')
 	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('top', 'seen') if key in opt]
+	if 'mist' in opt:
+		more.append('\t"mist": ' + json.dumps({**opt['mist'], **{k: opt['mist'][k] + lift for k in ('low', 'high')}}))
+	if 'clouds' in opt:
+		more.append('\t"clouds": [\n' + ',\n'.join('\t\t' + ', '.join(json.dumps([x, short(y + lift), z, *rest]) for x, y, z, *rest in opt['clouds'][k:k + 6]) for k in range(0, len(opt['clouds']), 6)) + '\n\t]')
 	big = [slot for slot in props if any(re.fullmatch(pattern, slot) for pattern in opt.get('big', []))]
 	if big:
 		more.append('\t"big": ' + json.dumps(big))

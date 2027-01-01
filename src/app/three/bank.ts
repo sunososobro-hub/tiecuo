@@ -14,6 +14,7 @@ import type {GroundPiece} from "~/app/three/grassLand";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
+import {getIslandSteep} from "~/app/three/islandGround";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
 import {isSnowy} from "~/app/three/snow";
 import getMapmoor from "~/lib/mapmoor";
@@ -58,7 +59,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 		return false;
 	});
-	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0));
+	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0), getIslandSteep);
 	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
 	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();

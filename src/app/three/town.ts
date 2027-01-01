@@ -7,10 +7,12 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
+import {placeIslandGround} from "~/app/three/islandGround";
 import buildTownWater from "~/app/three/townWater";
+import {buildClouds, townMist} from "~/app/three/townMist";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, AreaNames, getDistance, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, getDistance, getMistAt, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -139,13 +141,15 @@ async function buildWood(area: Area, low: boolean): Promise<any> {
 	const places = readWood(area, await fetchReserved('town', area.wood.file));
 	const group = new THREE.Group();
 
-	group.add(...await Promise.all(Object.entries(places).filter(([slot]) => !!area.wood.low?.includes(slot) === low).flatMap(([slot, own]) => {
-		const groves = Math.ceil(own.length / MostInGrove);
-		const size = Math.ceil(own.length / groves);
+	const groves = await Promise.all(Object.entries(places).filter(([slot]) => !!area.wood.low?.includes(slot) === low).flatMap(([slot, own]) => {
+		const number = Math.ceil(own.length / MostInGrove);
+		const size = Math.ceil(own.length / number);
 
 		own.sort(([, , a], [, , b]) => a - b);
-		return Array.from({length: groves}, (_, i) => buildProps(slot, own.slice(i * size, (i + 1) * size)));
-	})));
+		return Array.from({length: number}, (_, i) => buildProps(slot, own.slice(i * size, (i + 1) * size)));
+	}));
+
+	groves.forEach(grove => group.add(grove));
 	return group;
 }
 
@@ -176,6 +180,7 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 		load: async () => Promise.all([
 			buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area),
 			...area.wood ? [buildWood(area, false)] : [],
+			...area.clouds ? [buildClouds(context, area.clouds, IslandScale)] : [],
 			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []
 		])
 	};
@@ -226,7 +231,7 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 
 		piece.state = 'loading';
 		piece.load().then(async made => {
-			piece.group.add(...made);
+			made.forEach(part => piece.group.add(part));
 			await context.warmup.prepare(piece.group);
 			context.world.add(piece.group);
 			piece.state = 'there';
@@ -239,6 +244,8 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 	};
 
 	return (x, z, height, deltaTime) => {
+		townMist.share = Math.max(townMist.share, getMistAt(area, x, z, height));
+
 		const distance = Math.hypot(getDistance(area, x, z), Math.max(0, height - (area.top ?? TownTop)));
 		const isShown = context.mapShare < 1;
 
@@ -292,6 +299,8 @@ export default function createTown(context: ThreeContext): ThreePart {
 
 	return {
 		update(deltaTime: number): void {
+			placeIslandGround(context.pivot);
+
 			const camera = context.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const {x, z} = toIsland(camera.x, camera.z);
 
@@ -312,6 +321,7 @@ export default function createTown(context: ThreeContext): ThreePart {
 				}
 			}
 
+			townMist.share = 0;
 			areas.forEach(update => update(x, z, camera.y / IslandScale, deltaTime));
 		}
 	};

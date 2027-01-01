@@ -27,6 +27,7 @@ import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
+import {getIslandGround} from './islandGround';
 import {getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
@@ -421,11 +422,12 @@ export default class MapMaterials {
 			color.assign(mix(color, alpine.color, alpine.amount));
 			bump.assign(mix(bump, soilBump, alpine.amount));
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
+			const {firm, wild} = getIslandGround(vPlace);
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
-			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
-			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage.mul(wild)))).toVar();
 
 			color.assign(mix(color, steep.color, steepness));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));

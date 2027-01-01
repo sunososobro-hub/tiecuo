@@ -1,0 +1,47 @@
+import * as THREE from 'three/webgpu';
+import {float, renderGroup, step, uniform} from 'three/tsl';
+import {Island, isIslandShown, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
+
+// The slopes of the island of the scenery mode (#1194): green where the land is as steep as a stair, up to where rock begins for
+// good, and no concrete holds them beside its roads. Everywhere else the ground stays as it is, and so do its shaders
+
+/** From its middle to its farthest shore. Meters */
+const Reach = 1800;
+/** A slope there counts as so much of one in Taiwan: bare rock begins at 1.3 meters of rise per meter in the place of 0.75 */
+const Firm = 0.58;
+/** For the rocks that stand out of it, see bankFaces.ts. Rise per meter */
+const IslandSteep = [1.7, 2.2];
+
+/** From the pivot */
+const middle = uniform(new THREE.Vector2(1e7, 1e7)).setGroup(renderGroup);
+const middleX = (Island.box.x0 + Island.box.x1) / 2;
+const middleZ = (Island.box.z0 + Island.box.z1) / 2;
+
+/** With every frame: the pivot moves with the camera */
+export function placeIslandGround(pivot: {x: number; y: number}): void {
+	const {x, z} = toMap(middleX, middleZ);
+
+	middle.value.set(x - pivot.x, z - pivot.y);
+}
+
+/** For the shader of the ground: what a slope counts for, and how much of it the road beside it has changed. `place`: meters from the pivot */
+export function getIslandGround(place: any): {firm: any; wild: any} {
+	if (!isIslandShown()) {
+		return {firm: float(1), wild: float(1)};
+	}
+
+	const isOn = step(place.distance(middle), Reach * IslandScale).toVar();
+
+	return {firm: isOn.mul(1 - Firm).oneMinus(), wild: isOn.oneMinus()};
+}
+
+/** From which slope on rocks stand out of the ground, and from which there is nothing else. Undefined: as everywhere. Mercator meters */
+export function getIslandSteep(x: number, z: number): number[] | undefined {
+	if (!isIslandShown()) {
+		return undefined;
+	}
+
+	const at = toIsland(x, z);
+
+	return Math.hypot(at.x - middleX, at.z - middleZ) < Reach ? IslandSteep : undefined;
+}

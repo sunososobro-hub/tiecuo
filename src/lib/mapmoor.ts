@@ -10,8 +10,8 @@ export const MapmoorNeeds = [
 	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
 	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
 	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
-	// what lines are by their neighbours (tile3d/judgedLines.ts)
-	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines',
+	// what lines and bare ground are by their neighbours (tile3d/judgedLines.ts)
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights',
@@ -25,7 +25,9 @@ export const MapmoorNeeds = [
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// buildings and the areas of the map, and the houses made of the game's parts
-	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder'
+	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// the one rule for doors, shutters and windows (#1203)
+	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

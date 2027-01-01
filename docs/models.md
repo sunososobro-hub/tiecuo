@@ -95,7 +95,6 @@
 | `metroEntrance` | 捷運出入口 | `styles/taiwan/lowpoly/civic/metro_entrance.glb` |
 | `policeStation` | 派出所 | `styles/taiwan/lowpoly/civic/police_station.glb` |
 | `fireStation` | 消防隊 | `styles/taiwan/lowpoly/civic/fire_station.glb` |
-| `doorPart` | 窄木門 | `styles/taiwan/lowpoly/doors/door_wood_narrow.glb` |
 | `doorMap` | 寬木門 | `styles/taiwan/lowpoly/doors/door_wood_wide.glb` |
 | `shoppingBag` | 塑膠提袋 | `styles/taiwan/lowpoly/handheld/shopping_bag.glb` |
 | `shopSign01` | 招牌：麵店 | `styles/taiwan/lowpoly/signs/shop_sign_01.glb` |
@@ -155,7 +154,6 @@
 | `stair_rail` | 樓梯扶手（鐵欄杆、木扶手） | `styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb` |
 | `floor_rail` | 樓梯口欄杆（1 公尺） | `styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb` |
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
-| `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
 ## 人、動作、手（23）
 

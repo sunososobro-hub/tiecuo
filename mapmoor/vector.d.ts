@@ -29,7 +29,7 @@ export interface VectorPolylineDescriptor {
 	/** `width` of a waterway is the map's, not the usual one of its type */
 	hasMappedWidth?: boolean;
 	/** What it is by its neighbours (`typeLines`) */
-	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string};
+	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string; partOf?: 'quay'; isAsMapped?: boolean};
 	wallType?: 'stone' | 'concrete' | 'hedge';
 	/** OSM highway value of a roadway */
 	roadClass?: string;
@@ -55,10 +55,14 @@ export interface VectorAreaDescriptor {
 		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
 		/** As the map has it, and the ground made from it: `quays.ts` */
 		'harbour' | 'quay' |
+		/** Ground the map says nothing about, made of `material` (`typeGround`) */
+		'ground' |
 		/** A wall against the sea, kept apart from the ground: `VectorFeatureCollection.seaBarriers` */
 		'seaBarrier';
 	barrierKind?: SeaBarrierKind;
 	material?: string;
+	/** What it is by its neighbours (`typeGround`) */
+	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string; partOf?: 'quay'; isAsMapped?: boolean};
 	/** Meters, of a sea barrier */
 	width?: number;
 	/** Water with boats, or land: a port, a breakwater */

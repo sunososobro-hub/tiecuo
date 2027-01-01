@@ -29,8 +29,10 @@
 - `buildingValues.ts` 的廟脊、騎樓柱子、騎樓天花板三個顏色，`openBuilding.ts` 靠它們認三角形：可以改，但不能跟別的部位同色。
 - 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
 
-## 看鄰居判定（mapmoor#43）
-小溪／水溝、山徑／鋪面步道由 mapmoor 的 `typeLines` 判（規則在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 只抓需要的鄰居圖磚，要在切房子、鋪碼頭之前呼叫。
+## 看周圍判定（mapmoor#43、#78）
+小溪／水溝、山徑／鋪面步道、堤上的路、沒標示的地由 mapmoor 的 `typeLines`、`typeGround` 判（規則和怎麼加在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 抓需要的鄰居圖磚、挑要用哪幾條（`RuleNames`）、改數字（`RuleNumbers`），要在切房子、鋪碼頭之前呼叫。
+- 沒開 `yard`（房子之間鋪水泥）和 `woodside`（樹林邊）：房子四周和樹林的地面這裡已經有定案的畫法（`map-rules.md`「地面」）。要試就把名字加進 `RuleNames`。
+- 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
 
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。

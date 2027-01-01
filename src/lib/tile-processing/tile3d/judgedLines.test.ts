@@ -1,4 +1,4 @@
-import getJudgedLines, {isDitch} from "./judgedLines";
+import judgeTile, {isDitch} from "./judgedLines";
 import DitchHandler, {DitchFlag, isDitchGround} from "./handlers/DitchHandler";
 import {chooseGround, setGroundChoices} from "./groundMaterials";
 import {PavementSize, ProjectedTextures} from "./textures";
@@ -24,12 +24,13 @@ const stream: VectorPolylineDescriptor = {type: 'waterway', waterwayType: 'strea
 const village = (from: number): VectorFeatureCollection['areas'] =>
 	Array.from({length: 14}, (_, i) => [house(i * 2 + 10, 306, from + i * 14), house(i * 2 + 11, 285, from + i * 14)]).flat();
 const world = (polylines: VectorFeatureCollection['polylines'], areas: VectorFeatureCollection['areas'] = []): VectorFeatureCollection => ({nodes: [], polylines, areas});
+const judgeLines = async (...args: Parameters<typeof judgeTile>): Promise<VectorFeatureCollection['polylines']> => (await judgeTile(...args)).polylines;
 const empty = {getFeaturesOfTypes: (): Promise<VectorFeatureCollection> => Promise.resolve(world([]))};
 
 afterEach(() => setGroundChoices());
 
 it('cuts a stream where it comes into a village and lays a narrow ditch from there on', async () => {
-	const lines = await getJudgedLines(world([line(1, stream, [[300, 100], [300, 500]])], village(300)), empty, 100, 28000, 16, () => {});
+	const lines = await judgeLines(world([line(1, stream, [[300, 100], [300, 500]])], village(300)), empty, 100, 28000, 16, () => {});
 
 	expect(lines.map(isDitch)).toEqual([false, true]);
 
@@ -95,13 +96,13 @@ it('asks the tile next door, once, and goes on without it when it cannot be had'
 		}
 	};
 	const tile = (): VectorFeatureCollection => world([line(1, stream, [[300, 500], [300, 611]])]);
-	const last = async (): Promise<boolean> => isDitch((await getJudgedLines(tile(), provider, 200, 28000, 16, () => {})).slice(-1)[0]);
+	const last = async (): Promise<boolean> => isDitch((await judgeLines(tile(), provider, 200, 28000, 16, () => {})).slice(-1)[0]);
 
 	// all its houses are over there
 	expect(await last()).toBe(true);
 	expect(await last()).toBe(true);
 	expect(asked).toEqual(['201/28000']);
-	expect(isDitch((await getJudgedLines(tile(), provider, 300, 28000, 16, () => {}))[0])).toBe(false);
+	expect(isDitch((await judgeLines(tile(), provider, 300, 28000, 16, () => {}))[0])).toBe(false);
 });
 
 it('lays bare earth where a path is a trail, unless the list or a tag says otherwise', () => {
@@ -113,4 +114,45 @@ it('lays bare earth where a path is a trail, unless the list or a tag says other
 	expect(chooseGround(way, {kind: 'footway', surface: 'paving_stones', judged: 'soil'}, 1).chosen).toEqual({textureId: ProjectedTextures.Pavement, uvScale: PavementSize});
 	setGroundChoices({'way/5': 'sand'});
 	expect(choose({})).toBe(ProjectedTextures.Sand);
+});
+
+describe('a harbour and the sea (mapmoor#78)', () => {
+	const area = (id: number, descriptor: VectorFeatureCollection['areas'][number]['descriptor'], x0: number, z0: number, x1: number, z1: number): VectorFeatureCollection['areas'][number] => ({
+		type: 'area', osmReference: {type: OSMReferenceType.Way, id}, descriptor,
+		rings: [{type: VectorAreaRingType.Outer, nodes: nodes([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]])}]
+	});
+	// A mole from z 300 to 325, the basin on one side and the sea on the other
+	const harbour = [
+		area(1, {type: 'water'}, 50, 100, 400, 300), area(2, {type: 'water'}, 50, 325, 400, 600), area(3, {type: 'harbour', harbourKind: 'basin'}, 50, 100, 400, 300)
+	];
+	const service: VectorPolylineDescriptor = {type: 'path', pathType: 'roadway', roadClass: 'service', pathMaterial: 'asphalt', width: 6};
+	const judge = (): ReturnType<typeof judgeTile> =>
+		judgeTile(world([line(407487523, service, [[80, 312], [380, 312]])], harbour), empty, 400, 28000, 16, () => {});
+
+	it('makes the road on a mole and the ground beside it one quay', async () => {
+		const {polylines, quays} = await judge();
+
+		expect(polylines.map(({descriptor}) => descriptor.judged?.partOf)).toEqual(['quay']);
+		// from the edge of the basin to the sea
+		expect(quays.some(({rings: [{nodes: ring}]}) => [[200, 300], [200, 325]].every(([x, z]) =>
+			ring.slice(1).some((b, i) => Math.abs(b.y - z) < 0.1 && Math.abs(ring[i].y - z) < 0.1 && Math.min(b.x, ring[i].x) < x && Math.max(b.x, ring[i].x) > x)))).toBe(true);
+		expect(quays[0].descriptor).toMatchObject({type: 'harbour', harbourKind: 'land'});
+	});
+
+	it('leaves a road alone that config.json gives a ground of its own', async () => {
+		setGroundChoices({'way/407487523': 'asphalt'});
+		expect((await judge()).polylines[0].descriptor.judged).toBeUndefined();
+	});
+
+	it('lays shingle by the water only where the game says it is the shore', async () => {
+		const map = world([line(1, {...service, surface: 'asphalt'}, [[440, 100], [440, 500]])], [area(1, {type: 'water'}, 50, 0, 400, 611)]);
+		const {getShingle} = await judgeTile(map, empty, 500, 28000, 16, () => {});
+
+		expect(getShingle(map, () => false)).toEqual([]);
+
+		const laid = getShingle(map, () => true);
+
+		expect(laid.length).toBeGreaterThan(0);
+		expect(laid.every(({descriptor}) => descriptor.type === 'ground' && descriptor.material === 'gravel')).toBe(true);
+	});
 });

@@ -9,7 +9,9 @@ export type GroundChoices = Record<string, ChoiceName>;
 export type PathType = 'roadway' | 'footway' | 'cycleway';
 export type PathMaterial = 'asphalt' | 'concrete' | 'dirt' | 'sand' | 'gravel' | 'cobblestone' | 'wood';
 /** The kind of object asked about: a line that is drawn as a path, or an area */
-export type GroundKind = PathType | 'runway' | 'railway' | 'tramway' | 'pavement' | 'asphalt' | 'roadwayArea' | 'roadwayIntersection' | 'quay' | 'water' | 'pitch' | 'manicuredGrass' | 'garden' | 'construction' | 'buildingConstruction' | 'grass' | 'rock' | 'sand' | 'farmland' | 'helipad' | 'shrubbery' | 'forest' | 'harbour' | 'building' | 'buildingPart';
+export type GroundKind = PathType | 'runway' | 'railway' | 'tramway' | 'pavement' | 'asphalt' | 'roadwayArea' | 'roadwayIntersection' | 'quay' | 'water' | 'pitch' | 'manicuredGrass' | 'garden' | 'construction' | 'buildingConstruction' | 'grass' | 'rock' | 'sand' | 'farmland' | 'helipad' | 'shrubbery' | 'forest' | 'harbour' | 'building' | 'buildingPart' | 
+/** Made of what its neighbours say, see `typeGround` */
+'ground';
 export interface GroundQuery {
     kind: GroundKind;
     /** The tags of the object as the map has them: `surface`, and for a path its highway class as `pathType` or `highway` */

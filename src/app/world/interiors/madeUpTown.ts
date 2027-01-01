@@ -109,8 +109,7 @@ export async function buildTown(angle: number, slope: number, seed: number, hasU
 	}
 
 	for (const {state, shutter} of collision.getDoors(tile)) {
-		// A shutter without a small door in it is the only way in
-		if (shutter && !shutter.hasDoor) {
+		if (shutter) {
 			shutter.lift = 1;
 		} else {
 			state.isOpen = true;

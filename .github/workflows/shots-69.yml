@@ -1,0 +1,66 @@
+# TEMPORARY (mapmoor#69, section 5): before/after pictures on real terrain. Lives only on the throwaway branch shots/69-ci; delete with it.
+name: shots-69
+on:
+  push:
+    branches: [shots/69-ci]
+concurrency: {group: shots-69, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  shoot:
+    if: github.ref == 'refs/heads/shots/69-ci' && !contains(github.event.head_commit.message, 'pictures of')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: {contents: read}
+    env:
+      VIEWS: >-
+        nl-e=22.66650,121.46990,14,90,45
+        nl-w=22.66650,121.47050,14,270,45
+        nl-n=22.66600,121.47020,14,0,45
+        nl-s=22.66720,121.46980,14,180,45
+        nl-air=22.66660,121.47000,35,60,180
+        nl2-e=22.66780,121.46900,14,90,45
+        nl2-air=22.66780,121.46900,35,240,160
+      HOMES: >-
+        in1=22.66650,121.47000,0,600
+        in2=22.66780,121.46900,0,600
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: before = dev, after = dev + #1195 + #1197 (merged here only, never pushed)
+        run: |
+          git fetch -q origin dev item/mapmoor-69 item/mapmoor-69-shops
+          git worktree add -q "$RUNNER_TEMP/before" origin/dev
+          git worktree add -q "$RUNNER_TEMP/after" origin/dev
+          cd "$RUNNER_TEMP/after"
+          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/item/mapmoor-69
+          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/item/mapmoor-69-shops
+          for w in before after; do cp "$GITHUB_WORKSPACE/tools/preview.mjs" "$RUNNER_TEMP/$w/tools/preview.mjs"; echo "$w $(git -C $RUNNER_TEMP/$w rev-parse HEAD)"; done
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: for w in before after; do (cd "$RUNNER_TEMP/$w" && npm ci --no-audit --no-fund && npm run build) || exit 1; done
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -yq fonts-noto-cjk
+      - name: pictures
+        run: |
+          export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three WAIT=90000 QUERY='nostats=1&mapmoor=local' CLEAN=1
+          for w in before after; do
+            (cd "$RUNNER_TEMP/$w" && node tools/preview.mjs "$RUNNER_TEMP/out/$w" $VIEWS) || echo "$w views failed"
+            (cd "$RUNNER_TEMP/$w" && HOME_VIEWS=1 FIRST=1 node tools/preview.mjs "$RUNNER_TEMP/out/$w" $HOMES) || echo "$w homes failed"
+          done
+          ls -la "$RUNNER_TEMP/out"/*
+      - uses: actions/upload-artifact@v4
+        with: {name: shots, path: '${{ runner.temp }}/out', retention-days: 3}
+  push:
+    needs: shoot
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: shots, path: shots/69}
+      - run: |
+          git add shots/69
+          git -c user.name=shots -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] pictures of ${GITHUB_SHA::7}"
+          git push -q origin HEAD:shots/69-ci

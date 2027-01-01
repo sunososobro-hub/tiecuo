@@ -137,6 +137,16 @@ function revert(merge, red, pull, tip) {
 
 async function main() {
 	git('fetch', '-q', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--unshallow'] : []), 'origin', 'dev', 'main');
+	// After something went straight to main: until it is merged back no run of dev can move main, however green (docs/dev-line.md)
+	const isBehind = !asked && git('rev-list', '--count', 'origin/dev..origin/main') !== '0';
+	if (isBehind) {
+		if (ask('pulls?state=open&base=dev&per_page=100').some(({head}) => head.ref === 'main')) return say('main 還沒併回 dev，已經有 PR，先等它');
+		say('main 有 dev 沒有的 commit：開 PR 併回');
+		if (isDry) return undefined;
+		const {number} = write('POST', 'pulls', {title: '[CF-Pages-Skip] main 併回 dev', head: 'main', base: 'dev', body: `直達正式之後併回（\`tools/unblock.mjs\`）。${Footer}`});
+		write('PUT', `pulls/${number}/ccr/auto_merge`, {merge_method: 'merge'});
+		return say(`PR #${number}`);
+	}
 	const found = readRuns();
 	if (!found) return say('dev 是綠的，沒事');
 	const runs = [], {done, isNewerRunning} = found;

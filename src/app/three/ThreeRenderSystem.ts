@@ -273,7 +273,6 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
-	private hasFittingSample: boolean = false;
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -581,24 +580,6 @@ export default class ThreeRenderSystem extends System {
 			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
 			createSample(instance(InstanceStructure.Advanced), wire)
 		]);
-	}
-
-	/** What hangs on plain blocks (#1330): only from the first tile on that has any, elsewhere these would be two shaders for nothing */
-	private createFittingSample(): void {
-		if (this.hasFittingSample) {
-			return;
-		}
-
-		this.hasFittingSample = true;
-
-		const geometry = createInstanceGeometry(ModelManager.getEmptyModel('wire'), InstanceStructure.Stretched, 1);
-		const mesh = new THREE.Mesh(geometry, this.getInstanceMaterial(null, InstanceStructure.Stretched, false));
-
-		geometry.instanceCount = 1;
-		mesh.frustumCulled = false;
-		mesh.receiveShadow = true;
-		mesh.castShadow = true;
-		this.prepareSamples([mesh]);
 	}
 
 	/** They stay, unseen: a shader that nobody uses any more is thrown away */
@@ -1229,10 +1210,6 @@ export default class ThreeRenderSystem extends System {
 		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 
-		if (tile.fittings?.places.length > 0) {
-			this.createFittingSample();
-		}
-
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
@@ -1442,7 +1419,9 @@ export default class ThreeRenderSystem extends System {
 			entry.choice = this.choice;
 		}
 
-		setViews(entry.mesh, this.getInstanceViews(entry.sorted, entry.mesh.castShadow));
+		const views = this.getInstanceViews(entry.sorted, entry.mesh.castShadow);
+
+		setViews(entry.mesh, object instanceof GenericInstancedObject && object.isShadowOnly ? views & ~1 : views);
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
 
 		const standModel = this.getStandModel(name, object);
@@ -1632,12 +1611,9 @@ export default class ThreeRenderSystem extends System {
 			return this.materials.wire;
 		}
 
+		// What hangs on the plain blocks is made of the parts of the townhouses (#1330)
 		if (structure === InstanceStructure.Stretched) {
-			if (!this.instanceMaterials.has('stretched')) {
-				this.instanceMaterials.set('stretched', this.materials.createInstance(false, false, false, true));
-			}
-
-			return this.instanceMaterials.get('stretched');
+			return this.materials.townhouse;
 		}
 
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};

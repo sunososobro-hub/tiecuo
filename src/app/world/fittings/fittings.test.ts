@@ -117,8 +117,13 @@ test('the config says where, the address overrules it', () => {
 
 	expect(fittings.on).toBe(true);
 	expect(isFitted(rules, luzhou)).toBe(true);
-	expect(isFitted(rules, yangmei)).toBe(false);
-	expect(isFitted(getFittingRules('?fittings=all', fittings), yangmei)).toBe(true);
+	expect(isFitted(rules, yangmei)).toBe(true);
+
+	const here = {...fittings, where: [luzhou]};
+
+	expect(isFitted(getFittingRules('', here), luzhou)).toBe(true);
+	expect(isFitted(getFittingRules('', here), yangmei)).toBe(false);
+	expect(isFitted(getFittingRules('?fittings=all', here), yangmei)).toBe(true);
 	expect(getFittingRules('?fittings=0', fittings)).toBeNull();
 });
 

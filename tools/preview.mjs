@@ -10,6 +10,7 @@
 // SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
 // ENGINE=three lets the browser have WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
+// WEATHER=<json file> answers /api/weather with that file; without it there is no such page, as on a server without one. With QUERY=sea=live, or the sea does not ask (#1293)
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
 // MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
@@ -172,6 +173,7 @@ const step=p=>process.env.STEP?p.evaluate(ms=>new Promise(y=>{stepClock(ms);let 
 if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(f,t,...a)=>wait(f,t>=4000&&t<=60000?t*40:t,...a)});if(process.env.SMALL)await c.addInitScript(()=>{const next=window.requestAnimationFrame.bind(window);window.framesLeft=Infinity;window.requestAnimationFrame=f=>window.framesLeft>0?next(t=>{window.framesLeft--;f(t)}):0});
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
+if(process.env.WEATHER)await c.route('**/api/weather?*',r=>r.fulfill({body:fs.readFileSync(process.env.WEATHER),contentType:'application/json'}));
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
 const dem=process.env.DEM&&{file:fs.openSync(process.env.DEM),size:fs.statSync(process.env.DEM).size,name:fs.readFileSync(new URL('../src/app/Config.ts',import.meta.url),'utf8').match(/OwnHeightFile: 't\/(.+?)'/)[1]};
 await c.route(/^https:/,async r=>{const u=r.request().url();

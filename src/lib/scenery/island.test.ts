@@ -14,6 +14,7 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
+import {Areas, getFloor, LandFile, readLand} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
 const Folder = `${__dirname}/../../../tools/map/island`;
@@ -152,6 +153,7 @@ describe('the ground of the game', () => {
 	const heights = new TerrainHeightProvider(12, 13, {
 		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false
 	});
+	const town = readLand(new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`)).buffer);
 	/** The grid of 38 m */
 	const getCoarse = (x: number, z: number): number => heights.getLandHeight(x, z, false);
 
@@ -162,7 +164,7 @@ describe('the ground of the game', () => {
 
 		return new Tile3DFromVectorProvider({
 			overpassEndpoint: "", hasEarthworks: true, isForestDense: true,
-			heightPromise: ask(getCoarse), finePromise: ask((px, pz) => fine.getLand(px, pz) ?? NaN)
+			heightPromise: ask(getCoarse), finePromise: ask((px, pz) => fine.getLand(px, pz) ?? NaN), ownLand: town
 		}).getCollection({x, y, zoom: 16});
 	}
 
@@ -185,8 +187,8 @@ describe('the ground of the game', () => {
 		await Promise.all(asked);
 		clearInterval(timer);
 
-		// the harbor, the west coast and the top
-		for (const [x, z] of [[72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {
+		// the harbor, the west coast, the top and the town
+		for (const [x, z] of [...[-60, 60].flatMap(x => [-80, 20, 140].map(z => [x, z])), [72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {
 			const [tileX, tileY] = getTileAt(x, z, 16);
 
 			if (loaded.has(`${tileX},${tileY}`)) {
@@ -208,6 +210,32 @@ describe('the ground of the game', () => {
 		// the grid of 38 m alone is far off up here
 		const top = toMap(60, -950);
 		expect(Math.abs(getCoarse(top.x, top.z) - landAt(60, -950))).toBeGreaterThan(0.5);
+	});
+
+	it('has the ground of the town, below all that is paved there (#1194)', () => {
+		for (const area of Areas) {
+			const [x0, z0, x1, z1] = area.box;
+			const over: string[] = [];
+
+			for (let x = x0; x <= x1; x += 0.5) {
+				for (let z = z0; z <= z1; z += 0.5) {
+					const floor = getFloor(area, x, z);
+
+					if (floor !== null && groundAt(x, z) > floor) {
+						over.push(`${x}, ${z}: ${(groundAt(x, z) - floor).toFixed(2)}`);
+					}
+				}
+			}
+
+			expect(over).toEqual([]);
+		}
+
+		// the street, up from the road round the island
+		for (const [x, z] of [[-14.6, 140], [-7.5, 126], [9.7, 104.6], [-7.5, 76.6], [11.4, 48], [5, 31]]) {
+			const at = toMap(x, z);
+
+			expect(Math.abs(groundAt(x, z) - town(at.x, at.z))).toBeLessThan(0.6);
+		}
 	});
 
 	it('carries the road around the island', () => {

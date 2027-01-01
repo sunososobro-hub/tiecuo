@@ -82,13 +82,14 @@ it('has a place in the library for every flat texture', () => {
 // all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
 const Reserved = ['/reserved/home-bg.jpg'];
 // temporary stand-ins decided in #1033, until meshmoor#440 has the models; templeAssets.test.ts holds the folder to temple.json
-const Temporary = '/reserved/temple/';
+// and the town around the temple as it was (#1194), held to its settings by town.test.ts
+const Temporary = ['/reserved/temple/', '/reserved/town/'];
 
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);
 
 	expect(walk(Source).filter(file => Media.test(file)).map(file => `/${path.relative(Resources, file)}`)
-		.filter(file => !known.has(file) && !Reserved.includes(file) && !file.startsWith(Temporary))).toEqual([]);
+		.filter(file => !known.has(file) && !Reserved.includes(file) && !Temporary.some(folder => file.startsWith(folder)))).toEqual([]);
 });
 
 it('knows every place in the library that is written in the code', () => {

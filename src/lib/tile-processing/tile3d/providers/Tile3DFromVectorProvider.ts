@@ -39,6 +39,8 @@ export interface Tile3DProviderParams {
 	heightPromise: (positions: Float64Array) => Promise<Float64Array>;
 	/** The same where the land is known finer (`FineLand`), NaN where it is not; only for tiles with such land */
 	finePromise?: (positions: Float64Array) => Promise<Float64Array>;
+	/** The game's own ground (#1194), known at every place: Mercator meters of the world in, meters up out, null beyond it */
+	ownLand?: (x: number, z: number) => number | null;
 	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
@@ -332,8 +334,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const fine = this.params.finePromise ? await getMapmoor().loadFineLand(this.params.finePromise) : null;
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 
-		return fine && ((px, pz): number => {
-			const height = fine.getAt(px, pz);
+		const {ownLand} = this.params;
+		const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+		return (fine || ownLand) && ((px, pz): number => {
+			const height = ownLand?.(px + offset.x, pz + offset.y) ?? fine?.getAt(px, pz) ?? null;
 
 			return height === null ? coarse(px, pz) : height * scale;
 		});

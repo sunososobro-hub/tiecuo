@@ -30,7 +30,11 @@ const data = {
 const sent = await post({data, note: '在 25.0337,121.5645 斷的，看 https://x.test/a?token=abc ，信 a@b.tw，電話 0912-345-678', name: '王小明'}, '198.51.100.4');
 assert.equal(sent.status, 200);
 assert.match(sent.code, /^[2-9A-Z]{6}$/);
-const stored = JSON.stringify(rows());
+// The time is a clock in milliseconds: its digits can happen to be those of a secret (…0912)
+const stored = JSON.stringify(rows().map(({at, ...rest}) => {
+	assert.ok(Number.isInteger(at) && Math.abs(Date.now() - at) < 60e3, `at is no clock: ${at}`);
+	return rest;
+}));
 for (const secret of ['王小明', '25.03', '121.56', 's3cret', 'token', 'a@b.tw', '0912', '27430', 'x.test', '203.0.113.9', '198.51.100.4', 'money', 'ffffffff']) {
 	assert.ok(!stored.includes(secret), `${secret} got in: ${stored}`);
 }

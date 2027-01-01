@@ -293,6 +293,8 @@ function openWay(one: Point & {heading: number}, world: InfectionWorld): number 
 			return way;
 		}
 	}
+
+	return undefined;
 }
 
 /** Standing about indoors with a wall before one's nose: the way with the most room */

@@ -28,7 +28,7 @@ function getPatches(amount: any, {at, pixel}: GroundPlace): any {
 	).reduce((sum, patch) => sum.add(patch));
 
 	// Nothing where there is none, and no holes where it lies thick
-	return amount.add(ragged.mul(amount.min(amount.oneMinus())).mul(2.4)).clamp(0, 1);
+	return smoothstep(0.25, 0.75, amount.add(ragged.mul(amount.min(amount.oneMinus())).mul(2.4)));
 }
 
 export interface SnowSurface {
@@ -39,8 +39,10 @@ export interface SnowSurface {
 	normal: any;
 }
 
-/** For one material: what lies on it, inside `Fn`, and how that takes the light. Call it before the first picture */
-export function layOnSnow(material: any, cover: SnowCover): (place: any, height: any, normal: any, ground: GroundPlace) => SnowSurface {
+/** For one material: what lies on it, inside `Fn`, and how that takes the light. wood: how much of the ground is under trees. Call it before the first picture */
+export function layOnSnow(
+	material: any, cover: SnowCover
+): (place: any, height: any, normal: any, ground: GroundPlace, wood?: any) => SnowSurface {
 	const amount = property('float');
 	const pixel = property('float');
 	const at = property('vec2');
@@ -52,8 +54,8 @@ export function layOnSnow(material: any, cover: SnowCover): (place: any, height:
 		sparkle: amount.greaterThan(0.01).select(1, 0)
 	});
 
-	return (place, height, normal, ground) => {
-		const lying = cover.getAmountNode(place, height).toVar();
+	return (place, height, normal, ground, wood) => {
+		const lying = cover.getAmountNode(place, height, wood).toVar();
 
 		If(lying.greaterThan(0).and(lying.lessThan(1)), () => {
 			lying.assign(getPatches(lying, ground));

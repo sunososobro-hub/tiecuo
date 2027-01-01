@@ -1,7 +1,9 @@
 // Above the woods (#1292): where snow lies in which month and where the trees give way to rock. The numbers are `highGround`
 // in src/resources/config.json, docs/tuning.md says what they are and where they come from
-import * as config from "~/resources/config.json";
+import * as all from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
+
+const config = (all as unknown as {highGround: {month: number; regions: Record<"taiwan" | "fuji", HighGround>}}).highGround;
 
 export interface HighGround {
 	/** For each month from January on: meters above the sea from which there is snow, null for none */
@@ -16,7 +18,7 @@ export interface HighGround {
 	summit: [lat: number, lon: number];
 }
 
-export const Regions: Record<'taiwan' | 'fuji', HighGround> = config.highGround.regions as unknown as Record<"taiwan" | "fuji", HighGround>;
+export const Regions: Record<'taiwan' | 'fuji', HighGround> = config.regions;
 
 /** North of this lies Japan. Mercator meters */
 const JapanFrom = MathUtils.degrees2meters(30, 130).x;
@@ -25,7 +27,7 @@ const JapanFrom = MathUtils.degrees2meters(30, 130).x;
 export const getHighGround = (x: number): HighGround => x > JapanFrom ? Regions.fuji : Regions.taiwan;
 
 /** 1 to 12, of a calendar in Taiwan. `?month=1` in the address comes first, then a month fixed in the config, then the date of the map's clock */
-export function getMonth(time: number, search: string = '', fixed: number = config.highGround.month): number {
+export function getMonth(time: number, search: string = '', fixed: number = config.month): number {
 	const asked = Number(new URLSearchParams(search).get('month'));
 
 	return [asked, fixed].find(month => Number.isInteger(month) && month >= 1 && month <= 12) ?? new Date(time + 8 * 3600e3).getUTCMonth() + 1;

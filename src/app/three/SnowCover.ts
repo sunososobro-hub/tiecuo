@@ -26,6 +26,9 @@ const Levels = [
 	{zoom: 10, shift: [0.625, 0.375]}
 ].map(({zoom, shift}) => ({zoom, shift, cell: WorldSize / 2 ** zoom / Size, half: 2 ** (zoom - 1) * Size}));
 
+/** Trees keep the snow off the ground: less than that and a wood stays green, with that much it gives way */
+const [WoodFrom, WoodTo] = [0.5, 0.95];
+
 interface Slot {
 	tile: string;
 	/** What it was made of: the heights that were there and the rules */
@@ -101,9 +104,11 @@ export default class SnowCover {
 		return ((at(0, 0) * (1 - v) + at(0, 1) * v) * (1 - u) + (at(1, 0) * (1 - v) + at(1, 1) * v) * u) / 255;
 	}
 
-	/** Nothing may grow there */
-	public isSnowy(x: number, z: number): boolean {
-		return this.getAmount(x, z) > 0.4;
+	/** Nothing may grow there: what is left of a wood has gone with its trees */
+	public isSnowy(x: number, z: number, isWood: boolean = false): boolean {
+		const amount = this.getAmount(x, z);
+
+		return (isWood ? getShareInWood(amount) : amount) > 0.4;
 	}
 
 	/** Whether it is known by now how much lies there. Mercator meters */
@@ -113,8 +118,8 @@ export default class SnowCover {
 		return !slot || (this.slots[slot.index].tile === slot.tile && this.slots[slot.index].madeOf !== '');
 	}
 
-	/** TSL, inside `Fn`. place: from the pivot, height: stretched meters, as the ground is drawn */
-	public getAmountNode(place: any, height: any): any {
+	/** TSL, inside `Fn`. place: from the pivot, height: stretched meters, as the ground is drawn, wood: 0 to 1 */
+	public getAmountNode(place: any, height: any, wood: any = float(0)): any {
 		const amount = float(0).toVar();
 
 		If(height.greaterThan(this.least), () => {
@@ -140,6 +145,7 @@ export default class SnowCover {
 			If(share.greaterThan(0), () => {
 				amount.assign(mix(amount, near.read(), share));
 			});
+			amount.assign(mix(amount, smoothstep(WoodFrom, WoodTo, amount), wood));
 		});
 
 		return amount;
@@ -301,6 +307,12 @@ export default class SnowCover {
 }
 
 const Around = [-1, 0, 1].flatMap(south => [-1, 0, 1].map(east => [east, south]));
+
+function getShareInWood(amount: number): number {
+	const share = MathUtils.clamp((amount - WoodFrom) / (WoodTo - WoodFrom), 0, 1);
+
+	return share * share * (3 - 2 * share);
+}
 
 /** A tile keeps its layer while the window moves on */
 const getSlot = (level: number, east: number, south: number): number =>

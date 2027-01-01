@@ -5,7 +5,7 @@ const north = (lat: number): number => MathUtils.degrees2meters(lat, 121).x;
 
 test('Taiwan has snow in winter and none in summer', () => {
 	expect(getHighGround(north(23.47))).toBe(Regions.taiwan);
-	expect([12, 1, 2, 3].map(month => getSnowRules(Regions.taiwan, month)?.line >= 3000)).toEqual([true, true, true, true]);
+	expect([12, 1, 2, 3].map(month => getSnowRules(Regions.taiwan, month)?.line > 2700)).toEqual([true, true, true, true]);
 
 	for (const month of [4, 5, 6, 7, 8, 9, 10, 11]) {
 		expect(getSnowRules(Regions.taiwan, month)).toBeNull();

@@ -47,7 +47,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 	};
 	/** Nothing grows in the snow, nor on the rock above the woods */
 	const isBare = (x: number, z: number, height: number, slope: number): boolean =>
-		snow.isSnowy(x, z) || getRockShare(x, z, height, slope) > MostRock;
+		snow.isSnowy(x, z, true) || getRockShare(x, z, height, slope) > MostRock;
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);
 

@@ -440,7 +440,7 @@ export default class MapMaterials {
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
 
-			const snow = getSnow(vPlace, vHeight, slopeToNormal(vSlope), ground);
+			const snow = getSnow(vPlace, vHeight, slopeToNormal(vSlope), ground, forest.amount);
 
 			color.assign(mix(color, snow.color, snow.amount));
 			forest.amount = forest.amount.mul(snow.amount.oneMinus());

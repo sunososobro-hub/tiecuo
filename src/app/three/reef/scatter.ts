@@ -49,3 +49,6 @@ export function growClump(i: number, j: number): Plant[] {
 		};
 	});
 }
+
+/** Which of so many looks a plant has: always the same one, and the clump stays as it is */
+export const pickLook = ({turn}: Plant, count: number): number => Math.floor(turn * 1000) % count;

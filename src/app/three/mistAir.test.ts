@@ -16,6 +16,19 @@ test('distance haze retains a small share of weather air, never local mist', () 
 	}
 });
 
+test('distance haze is seen on the next hill and leaves the mountain at the horizon', () => {
+	const sky = {...moment(1 / 7500), reach: {value: 0}};
+	applyMistAir(sky, DistanceMist, null, 1);
+	const left = (meters: number): number => Math.exp(-sky.air.value * sky.reach.value * (1 - Math.exp(-(meters - 100) / sky.reach.value)));
+
+	expect(left(1000)).toBeLessThan(0.87);
+	expect(left(1000) - left(2500)).toBeGreaterThan(0.12);
+	expect(left(2500) - left(5000)).toBeGreaterThan(0.06);
+	expect(left(15000)).toBeGreaterThan(0.5);
+	applyMistAir(sky, '1', 1 / 900, 1);
+	expect(sky.reach.value).toBe(0);
+});
+
 test('old fog settings and unknown selection stay as before', () => {
 	for (const [mode, haze] of [['1', 1 / 900], ['2', 1 / 380], ['3', 1 / 170]] as const) {
 		for (const share of [0, 0.5, 1]) {

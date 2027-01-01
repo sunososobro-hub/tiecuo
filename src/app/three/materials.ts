@@ -27,7 +27,7 @@ import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
-import {getSteepGround} from './steepGround';
+import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
@@ -663,6 +663,7 @@ export default class MapMaterials {
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
 			Discard(this.isMadeGround(at, vNormal.x));
+			Discard(isTooSteepToPave(at, vSlope));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));

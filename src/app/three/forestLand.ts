@@ -8,6 +8,12 @@ import {RoomLowest, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 /** From here to there the trees give way to crowns drawn on the ground. Meters */
 export const CrownsFrom = [270, 340];
 
+/**
+ * How the drawn crowns look (#1207), see `forestCanopy` in partmoor: single ones are lost early, or a whole mountain glitters in one pattern;
+ * groups of trees stay; a slope in its own shade stays dark beyond the shadow maps too
+ */
+const Crowns = {soft: [0.1, 0.9], hold: 1, patchy: 0.7};
+
 const smooth = (a: number, b: number, x: number): number => {
 	const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -45,6 +51,10 @@ export function guessWood(slope: any, height: any, xz: any): any {
 	return toRoom(steep.max(smoothstep(700, 1000, height)).mul(smoothstep(60, 160, height)).mul(smoothstep(3500, 3900, height).oneMinus()));
 }
 
+/** The same for single places without the noise, as a share of the trees: what the shader says on average. Slope: rise per meter, height: meters */
+export const guessTrees = (slope: number, height: number): number =>
+	Math.max(smooth(0.14, 0.3, slope), smooth(700, 1000, height)) * smooth(90, 160, height) * (1 - smooth(3500, 3900, height)) * (1 - smooth(CliffFrom, CliffTo, slope));
+
 export interface ForestLand {
 	/** Linear */
 	color: any;
@@ -66,7 +76,7 @@ export function getForestLand(
 	const amount = smoothstep(-0.2, 2.5, room).mul(cover).toVar();
 	const color = vec3(0).toVar();
 	const normal = up.toVar();
-	const canopy = ForestParts.forestCanopy(THREE, TSL, {sun});
+	const canopy = ForestParts.forestCanopy(THREE, TSL, {sun, ...Crowns});
 
 	If(amount.greaterThan(0), () => {
 		const distance = cameraPosition.distance(position).toVar();

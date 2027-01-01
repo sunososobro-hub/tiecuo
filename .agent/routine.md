@@ -6,7 +6,7 @@
 - 分支 `item/<單號>` 從 `dev` 開，PR 開到 `dev`（`gh api` 開 PR 要寫 `base=dev`，預設分支還是 `main`）。只改文件也一樣。
 - **直達 `main` 只有三種**：緊急修正（玩家正在受影響，而 `dev` 卡紅或等不了）；改 `.github/workflows/`、`tools/map/`（要先放行）；整張 PR 都是介面層（#1228，哪些算看 `docs/dev-line.md`「分層」）。從 `main` 開分支、PR 開到 `main`、PR 寫明原因、檢查照樣要綠；合完馬上開 `main` → `dev` 的 PR，沒併回去 `dev` 就升不上去。
 
-- **`dev` 紅燈**：`promote` 摘要寫了哪一關、從哪個 commit 開始、併了哪些 PR。先重跑紅的那一關一次；還是紅就從 `dev` 退掉弄紅的那張，讓其他更新上線，修好再進。不改基準、不加放行（`docs/dev-line.md`「`dev` 紅燈」）。
+- **`dev` 紅燈**：誰看到都先跑 `node tools/unblock.mjs`（`gate.sh` 會提醒）。它先重跑一次排除抖動；確定是紅的，就量出弄紅的那次併入、開 PR 退掉、在原單留言並重開。自己的單被退：照留言修好再進。不改基準、不加放行（`docs/dev-line.md`「`dev` 紅燈」）。
 
 ## 做在哪
 - 新功能直接做在主地圖，全台生效（#108）；`docs/test-area.md` 那塊是固定的拍圖和檢查地點。`/street/` 只用來快速試玩。
@@ -68,7 +68,7 @@
 2. 順序：P0→P2；同級 bug、improve 先，再 feat、doc，再舊的。
 3. 認領：加 `claimed`、留言（模型、時間），再讀一次留言，有人更早認領就換單。
 4. 做一塊。**至少每 10 分鐘在單上留一行進度**（so 哥 2026-12-26）：時間、做完什麼、下一步；沒做完、沒能 push、卡住也照留，寫卡在哪。第一次留言在開工 10 分鐘內，有改動就一起 push。
-5. 檢查：本機跑 `npm ci && npm run typecheck && npm run lint && npx jest --changedSince=origin/dev`（改到打包或效能相關再加 `npm run build`）。PR 檢查跑相關的測試、打包和開得起來（`docs/dev-line.md`「PR 跑哪些」），沒過合不進去；全套測試和效能關卡等進了 `dev` 才跑，紅了 `main` 不動，弄紅的人先修。不用在本機重跑一次。本來就紅的不算你的，PR 裡寫出來。
+5. 檢查：本機跑 `npm ci && npm run typecheck && npm run lint && npx jest --changedSince=origin/dev`（改到打包或效能相關再加 `npm run build`）。PR 檢查跑相關的測試、打包、下載大小和開得起來（`docs/dev-line.md`「PR 跑哪些」），沒過合不進去；全套測試和效能關卡等進了 `dev` 才跑，紅了 `main` 不動，弄紅的人先修。不用在本機重跑一次。本來就紅的不算你的，PR 裡寫出來。
 6. 改到畫面：`node tools/preview.mjs <資料夾>` 拍改前改後並看過；拍不到就寫「沒看過畫面」。
 7. 檢查過了就開 PR（到 `dev`）、開自動合併：`gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f merge_method=merge`（`gh pr merge --auto` 在工人這裡不能用），檢查一過就自己合進 `dev`，過關再自動上線，不用等。不要直接推 `main` 或 `dev`（只改文件也走 PR）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
 8. 合完放掉 `claimed`，整張做完才關單；`docs/next.md` 有對應列就打勾。

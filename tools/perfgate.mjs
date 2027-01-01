@@ -11,11 +11,12 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
-const {Allowed, compare, findGrowth, findOverCap, Parts, pickParts} = createRequire(import.meta.url)('./perfgate-compare.js');
+const require = createRequire(import.meta.url);
+const {Allowed, compare, findGrowth, findOverCap, Parts, pickParts} = require('./perfgate-compare.js');
+const {measureDownload} = require('./download-size.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baseFile = path.join(root, 'tools/perfgate-base.json');
 const views = ['street=24.912878,121.143494,14,0,45', 'air=24.912380,121.144043,24,60,130', 'far=24.912131,121.144318,22,45,1500'];
@@ -61,23 +62,7 @@ if (parts.includes('views')) {
 	if (!stable) console.log('ground: still changing when time ran out');
 	now.ground = ground;
 
-	const files = dir => fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]);
-	const zipped = list => Math.round(list.reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(f)).length, 0) / 1024);
-	const build = files(process.env.BUILD || path.join(root, 'build'));
-	const isCode = f => /\.(js|css|html|wasm)$/.test(f);
-	const pieces = files(path.join(root, 'partmoor')).filter(f => f.endsWith('.js'));
-	now.download = {
-		codeKB: zipped(build.filter(isCode)),
-		assetsKB: Math.round(build.filter(f => !isCode(f)).reduce((sum, f) => sum + fs.statSync(f).size, 0) / 1024),
-		// the parts the game loads, gzipped: from the release when one is measured
-		partmoorKB: zipped(process.env.PARTMOOR ? pieces.map(f => {
-			// loader.js is not built: it lies at the root of partmoor
-			const built = path.join(process.env.PARTMOOR, 'dist', path.basename(f));
-			const root = path.join(process.env.PARTMOOR, path.basename(f));
-			// what is bundled with the game and no part of its own (underwater/base) stays the game's file
-			return [built, root, f].find(file => fs.existsSync(file));
-		}) : pieces)
-	};
+	now.download = measureDownload(root, process.env.BUILD || path.join(root, 'build'), process.env.PARTMOOR);
 }
 
 // The game of the home page as a phone plays it, on WebGPU as there: standing, then to and fro over the same ground (issue #786)

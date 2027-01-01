@@ -102,6 +102,11 @@ interface PartmoorMan {
 	readonly detail: number;
 	/** How far from the eye, metres */
 	readonly away: number;
+	/** Meters a second, as it really moves */
+	readonly speed?: number;
+	/** Left and right. `down`: it carries weight on a spot that stays, `x`, `z` in meters (map units through `scale`), 0 the heel or 1 the ball (`sole`).
+	 * Only the nearest few have any (`detail`): for the others they are never down */
+	readonly feet?: {down: boolean; x: number; z: number; turn: number; sole: number}[];
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;

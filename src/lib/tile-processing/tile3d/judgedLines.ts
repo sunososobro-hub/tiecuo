@@ -1,10 +1,21 @@
 import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/providers/CombinedVectorFeatureProvider";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
+import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
+import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import getMapmoor from "~/lib/mapmoor";
+import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 
-// What the streams and paths of a tile really are, by what lies around them (mapmoor#43): a "stream" between houses is a ditch,
-// a "path" out in the land is bare earth. The rules are in mapmoor, `docs/neighbours.md`; here only the tiles around are fetched
+// What the lines and the bare ground of a tile really are, by what lies around them (mapmoor#43, mapmoor#78): a "stream" between houses is a
+// ditch, a "path" out in the land is bare earth, a "service" road on a mole is a part of its concrete. The rules are in mapmoor,
+// `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
+
+/** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
+const RuleNames = ['waterway', 'path', 'wharfRoad', 'wharf'];
+/** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
+const ShoreRuleName = 'shore';
+/** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */
+const RuleNumbers: RuleChanges = {};
 
 type Surroundings = ReturnType<ReturnType<typeof getMapmoor>['getSurroundings']>;
 
@@ -12,15 +23,39 @@ type Surroundings = ReturnType<ReturnType<typeof getMapmoor>['getSurroundings']>
 const Known: Map<string, Promise<Surroundings | null>> = new Map();
 const MaxKnown = 100;
 
+let rules: {own: Rule[]; shore: Rule[]} = null;
+
+/** Once: they are the same for every tile. The map code is not there yet when this file is read */
+function getRules(): typeof rules {
+	if (!rules) {
+		const {getSurroundingRules, adjustRules} = getMapmoor();
+		const all = adjustRules(getSurroundingRules(), RuleNumbers);
+
+		rules = {own: all.filter(({name}) => RuleNames.includes(name)), shore: all.filter(({name}) => name === ShoreRuleName)};
+	}
+
+	return rules;
+}
+
+export interface JudgedTile {
+	/** With their types, cut where these change */
+	polylines: VectorPolyline[];
+	/** Harbour land the map does not draw, for `layQuays` */
+	quays: VectorArea[];
+	/** @param map as it is drawn: nothing is laid on what it has. isShore: of a place in units of the tile */
+	getShingle(map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>, isShore: (x: number, z: number) => boolean): VectorArea[];
+}
+
 /**
- * The lines of the tile with their types, cut where these change. To be called before anything changes the tile
+ * To be called before anything changes the tile
  * @param toWorld moves the nodes of a tile as it comes to where the tile being built has them
  */
-export default async function getJudgedLines(
+export default async function judgeTile(
 	map: VectorFeatureCollection, provider: Pick<CombinedVectorFeatureProvider, 'getFeaturesOfTypes'>,
 	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
-): Promise<VectorPolyline[]> {
-	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines} = getMapmoor();
+): Promise<JudgedTile> {
+	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
+	const {own: ownRules, shore} = getRules();
 	const own = getSurroundings(map);
 
 	const read = (tx: number, ty: number): Promise<Surroundings | null> => {
@@ -48,9 +83,15 @@ export default async function getJudgedLines(
 		return surroundings;
 	};
 
-	const around = await Promise.all(getTilesToAsk(own, y).map(async ([dx, dy]) => ({dx, dy, surroundings: await read(x + dx, y + dy)})));
+	const asked = await Promise.all(getTilesToAsk(own, y, [...ownRules, ...shore])
+		.map(async ([dx, dy]) => ({dx, dy, surroundings: await read(x + dx, y + dy)})));
+	const around = asked.filter(({surroundings}) => surroundings !== null);
 
-	return <VectorPolyline[]>typeLines(map, y, around.filter(({surroundings}) => surroundings !== null), {own});
+	return {
+		polylines: <VectorPolyline[]>typeLines(map, y, around, {own, rules: ownRules, choices: getGroundChoices()}),
+		quays: <VectorArea[]>typeGround(map, y, around, {own, rules: ownRules}),
+		getShingle: (drawn, isShore) => <VectorArea[]>typeGround(drawn, y, around, {own, rules: shore, isAllowed: (_, px, pz) => isShore(px, pz)})
+	};
 }
 
 /** A stream that runs in concrete, drawn by `DitchHandler` and not as water with a bank */

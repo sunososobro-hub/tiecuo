@@ -95,6 +95,10 @@ export interface Coast {
 	/** Height of the water, where `getSea` is above 0 */
 	getSurface(x: number, z: number, sea?: number): number;
 	isWater(x: number, z: number): boolean;
+	/** In the water of a harbour as the map draws it */
+	isInBasin(x: number, z: number): boolean;
+	/** The water's edge, in pieces of ten meters at most around the tile and in longer ones far away */
+	getEdges(): readonly CoastEdge[];
 	getQuayEdges(): CoastEdge[];
 	hasCell(cellX: number, cellZ: number): boolean;
 	getLevel(cellX: number, cellZ: number, level: number): CoastCorner[];
@@ -129,6 +133,25 @@ export interface EarthworksOptions {
 	coast?: Coast | null;
 	/** How much higher the untouched land is than on the grid of cells, where it is known finer than that */
 	getDetail?: GetHeight | null;
+	/**
+	 * Cuts the ground level under houses on a slope, as high as it is at their front, with a steep face behind them (#120, docs/ground.md).
+	 * Only down, never up; `kept` and the shore keep their heights. Left out: as before
+	 */
+	houses?: HousesOnLand | null;
+}
+
+/** A house as the ground knows it: `getBuildingPads` makes them from a town */
+export interface Pad {
+	/** Closed or not */
+	outline: GroundPoint[];
+	/** The walls towards the road: the highest ground along them is the floor. None, and nothing is cut for this house */
+	front: [a: GroundPoint, b: GroundPoint][];
+}
+export interface HousesOnLand {
+	/** All houses, those on flat land too: the ground before their doors stays when one below them is cut into the hill */
+	pads: Pad[];
+	/** What has the say over houses: roads and paths, as wide as they are */
+	kept: RoadLine[];
 }
 
 /** What was built into the land of all loaded tiles. Cells are counted from Mercator 0 */

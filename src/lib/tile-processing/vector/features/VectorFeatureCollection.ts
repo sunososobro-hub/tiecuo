@@ -11,6 +11,6 @@ export default interface VectorFeatureCollection {
 	 * draws the ground sees them. Absent where there are none
 	 */
 	seaBarriers?: (VectorPolyline | VectorArea)[];
-	/** The stretches that are bridges (#686), see `tile3d/bridges.ts`. Absent where there are none */
+	/** The stretches that are bridges (#686), see mapmoor's `getRoadBridges`. Absent where there are none */
 	bridges?: VectorPolyline[];
 }

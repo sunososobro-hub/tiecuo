@@ -1,12 +1,12 @@
-@import "./../../styles/common.scss";
+@import "./../../styles/window.scss";
 
 .container {
 	display: flex;
 	flex-direction: row;
 	justify-content: space-between;
 	padding: 8px;
-	border-radius: 8px;
-	box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.1);
+	border-radius: var(--ui-radius);
+	background: var(--ui-fill);
 	margin: 0 0 12px 0;
 
 	&:last-child {
@@ -36,6 +36,7 @@
 		align-items: center;
 
 		&__button {
+			@extend %ui-button;
 			margin: 0 0 0 8px;
 			height: 32px;
 			width: 36px;
@@ -43,29 +44,6 @@
 			flex-direction: row;
 			justify-content: center;
 			align-items: center;
-			border-radius: 5px;
-			font-size: 12px;
-			font-weight: 600;
-			transition: background-color 0.2s ease-in-out;
-		}
-	}
-}
-
-@include themify($themes) {
-	.container {
-		background: themed('modal-category-item-bg');
-
-		&__controls {
-			&__button {
-				border: 1px solid themed('modal-button-border-color');
-				color: themed('modal-button-text-color');
-				background-color: themed('modal-button-bg');
-				box-shadow: 0 1px 2px 0 themed('modal-button-shadow-color');
-
-				&:hover {
-					background-color: themed('modal-button-bg-hover');
-				}
-			}
 		}
 	}
 }

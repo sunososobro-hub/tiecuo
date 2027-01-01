@@ -22,15 +22,12 @@ import session from "~/app/duel/session";
 import gameHud from "~/app/gameHud";
 import sideways from "~/app/sideways/sideways";
 import {GameName} from "~/app/title";
-import {isHudHidden} from "~/app/firstVersion";
+import {canFly, isHudHidden} from "~/app/firstVersion";
+import {getKeys} from "~/app/ui/keyHelp";
 
 const Repository = 'https://github.com/sunososobro-hub/tin-apocalypse';
 /** Empty until GitHub Sponsors is open for the account: then https://github.com/sponsors/sunososobro-hub (partmoor#141) */
 const Support = '';
-
-const Keys: [string, string][] = [
-	['WASD', '走'], ['Shift', '跑'], ['E', '開門、上下車'], ['R', '換彈'], ['C', '蹲'], ['V', '換視角'], ['M', '靜音'], ['Esc', '回遊戲']
-];
 
 /** What the mouse does in the mode played */
 const getMouse = (): ['left' | 'right' | 'move', string][] => [
@@ -122,14 +119,15 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 			applied: (): string => gameHud.picture,
 			pick: (value): void => setQuality({...quality, statusValue: String(value)})
 		},
-		keys: (): [string, string][] => isWalking() ? Keys : [],
+		keys: (): [string, string][] => sideways.isPhone ? [] : getKeys(Menu.mode, isWalking(), canFly),
 		onClose
 	};
 
 	useEffect(() => {
 		menu.current = Partmoor.createMenu({
 			title: GameName,
-			colors: {accent: '#b3261e', accentText: '#fff', panel: 'rgba(30, 32, 36, 0.86)'},
+			// the colours of styles/window.scss, which the windows wear too (#1239)
+			colors: {accent: 'var(--ui-accent)', accentText: 'var(--ui-accent-text)', panel: 'var(--ui-panel)'},
 			resumeStat: 'menu-resume',
 			moreStat: 'menu-more',
 			links: [

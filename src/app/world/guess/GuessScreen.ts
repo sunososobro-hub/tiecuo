@@ -33,10 +33,11 @@ export default class GuessScreen {
 	private readonly clock = element('div', styles.clock);
 	private readonly board = element('div', styles.board);
 	private readonly panel = element('div', styles.panel);
+	private readonly zooms = element('div', styles.zooms);
 	public readonly map = new GuessMap();
 
 	public constructor(private readonly actions: GuessActions) {
-		const zooms = element('div', styles.zooms);
+		const zooms = this.zooms;
 		const small = (label: string, press: () => void): void => {
 			const button = element('button', '', label);
 			button.addEventListener('click', press);
@@ -118,12 +119,14 @@ export default class GuessScreen {
 		);
 
 		if (!hasPin) {
+			this.map.inset = 0;
 			this.map.show(Views['本島']);
 		}
 	}
 
 	public shown(round: GuessRound, place: string, number: number, rounds: number): void {
 		this.only(this.board);
+		this.map.inset = this.zooms.offsetTop + this.zooms.offsetHeight;
 		this.map.pin = round.guess;
 		this.map.answer = round.answer;
 		this.panel.replaceChildren(

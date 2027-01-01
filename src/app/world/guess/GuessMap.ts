@@ -29,6 +29,8 @@ export default class GuessMap {
 	private scale = 100;
 	private readonly fingers: Map<number, {x: number; y: number}> = new Map();
 	private moved = 0;
+	/** Pixels at the top that buttons lie over */
+	public inset = 0;
 	/** Asked for before the canvas had a size */
 	private wanted: [number, number, number, number] = Views['本島'];
 
@@ -66,8 +68,10 @@ export default class GuessMap {
 		this.wanted = null;
 		const [west, south, east, north] = box;
 		this.x = (west + east) / 2 * Squeeze;
-		this.y = (south + north) / 2;
-		this.scale = Math.min(width / ((east - west) * Squeeze), height / (north - south)) * 0.92;
+		// a pin stands above its point
+		const top = this.inset + 28;
+		this.scale = Math.min(width / ((east - west) * Squeeze), Math.max(40, height - top) / (north - south)) * 0.92;
+		this.y = (south + north) / 2 + top / 2 / this.scale;
 		this.draw();
 	}
 

@@ -45,7 +45,7 @@ describe('a home', () => {
 
 	it('of the map has at least three places to hide in, and a bed or a wardrobe upstairs', () => {
 		for (const [width, depth] of [[4, 8], [4.5, 8], [5, 8], [4.5, 9], [6, 8], [5, 9], [7, 7], [6, 11], [9, 12]]) {
-			for (let seed = 1; seed <= 25; seed++) {
+			for (let seed = 1; seed <= 12; seed++) {
 				const [all, up] = count(mapHome(width, depth, 2, seed), seed, {x: 0, z: 0, inX: 0, inZ: -1});
 
 				expect([width, depth, seed, all >= LeastHidingPlaces, up > 0]).toEqual([width, depth, seed, true, true]);

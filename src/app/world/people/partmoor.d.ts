@@ -298,6 +298,35 @@ interface PartmoorSoilProfile {
 }
 
 /** partmoor's `menu`: the menu over a game */
+interface PartmoorMode {
+	id: string;
+	label: string;
+	sub?: string;
+	hidden?: boolean;
+	stat?: string;
+	data?: Record<string, string>;
+	onPick?: () => void;
+}
+
+interface PartmoorModeListOptions {
+	parent?: HTMLElement;
+	items: PartmoorMode[] | (() => PartmoorMode[]);
+	selected?: string;
+	keyboard?: boolean;
+	colors?: {accent?: string; accentText?: string; text?: string; tag?: string};
+}
+
+interface PartmoorModeList {
+	readonly element: HTMLElement;
+	readonly footer: HTMLElement;
+	readonly selected: string | null;
+	select(id: string): void;
+	key(event: KeyboardEvent): boolean;
+	update(next: Partial<PartmoorModeListOptions>): void;
+	refresh(): void;
+	destroy(): void;
+}
+
 interface PartmoorMenuItem {
 	label?: string;
 	onClick?: () => void;
@@ -352,6 +381,8 @@ interface PartmoorMenu {
 
 declare const Partmoor: {
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
+	/** The list of modes of the home page (partmoor#158) */
+	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
 		readonly paused: boolean; add(why: string): void; remove(why: string): void;
 	};

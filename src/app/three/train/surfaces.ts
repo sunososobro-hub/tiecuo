@@ -4,13 +4,18 @@ import openPicture from "~/app/world/openPicture";
 import {device, Limits} from "~/app/device";
 import {savesMemory} from "~/app/three/engineChoice";
 
-// The pictures of the line of the scenery train (#1282), meshmoor `base/textures/railway`. Only fetched once a piece of the
+// The pictures of the line of the scenery train (#1282) and its stations (#1328), meshmoor `base/textures/railway`. Only fetched once a piece of the
 // line that has them is there: without the train nobody asks for them
 
 const Folder = 'base/textures/railway/';
+/** Those that lie elsewhere; theirs has how rough it is and nothing else */
+const Paving = 'base/textures/paving/';
+const isPaving = (name: string): boolean => name === 'terrazzo_tiles';
 /** What is seen until the color has come: its middle */
 const Plain: Record<string, number[]> = {
-	ballast: [110, 104, 96], track_sleepers: [118, 110, 101], track_slab: [140, 137, 131], viaduct_parapet: [150, 147, 140]
+	ballast: [110, 104, 96], track_sleepers: [118, 110, 101], track_slab: [140, 137, 131], viaduct_parapet: [150, 147, 140],
+	station_wall_tile: [209, 193, 162], station_wall_tile_red: [200, 173, 145], tactile_dots: [205, 160, 38], terrazzo_tiles: [193, 187, 174],
+	station_ceiling_wood: [189, 150, 107], station_metal_panel: [166, 171, 172], roof_orange_top: [195, 96, 35], roof_orange_under: [204, 112, 49]
 };
 const Level = [128, 128, 255];
 const Rough = [255, 230, 0];
@@ -36,7 +41,7 @@ function createPicture(name: string, [r, g, b]: number[], isColor: boolean): Lat
 	picture.needsUpdate = true;
 
 	return {picture, load: async (): Promise<void> => {
-		const file = await ModelLibrary.loadRemote(`${Folder}${name}.webp`);
+		const file = await ModelLibrary.loadRemote(`${isPaving(name.replace(/_1024_\w+$/, '')) ? Paving : Folder}${name}.webp`);
 		const image = await openPicture(new Blob([file], {type: 'image/webp'}), {
 			premultiplyAlpha: 'none', colorSpaceConversion: 'none'
 		}, Limits[device].modelPicture);
@@ -62,12 +67,13 @@ export default function createSurface(name: string, color: string = '#ffffff'): 
 	if (!savesMemory) {
 		const normal = createPicture(`${name}_1024_n`, Level, false);
 		// how open to the sky, how rough, how much of a metal
-		const surface = createPicture(`${name}_1024_orm`, Rough, false);
+		const surface = createPicture(`${name}_1024_${isPaving(name) ? 'r' : 'orm'}`, Rough, false);
 
 		material.normalMap = normal.picture;
 		material.normalScale.set(1, -1);
 		material.roughness = 1;
-		material.roughnessMap = material.aoMap = surface.picture;
+		material.roughnessMap = surface.picture;
+		material.aoMap = isPaving(name) ? null : surface.picture;
 		pictures.push(normal, surface);
 	}
 

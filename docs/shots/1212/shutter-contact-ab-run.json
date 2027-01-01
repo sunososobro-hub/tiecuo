@@ -1,0 +1,183 @@
+{
+  "sky_time": "11:00",
+  "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&mapmoor=local&partmoor=local&cloud=0.65&mist=4&look=default&gpu=webgl#24.91370,121.14570,5,0,20",
+  "tin_commit": "68abd8da899568d0fbe12566d856f33a2a2c5f71",
+  "browser": "156.0.8078.79",
+  "door": {
+    "key": "54821,28082|259.896655370406|537.0121916345322",
+    "tileId": "54821,28082",
+    "x": 2865119.7163849855,
+    "z": 13485863.288498398,
+    "lat": 24.913466873512416,
+    "lon": 121.14557111604461,
+    "distance": 29.116998298064985,
+    "inX": 0.09807099590007608,
+    "inZ": -0.9951794208901064,
+    "scale": 1.102628231048584,
+    "floor": 170.12244074344636,
+    "kind": "part",
+    "closed": true,
+    "lift": 0,
+    "rest": 0
+  },
+  "pose_reference": {
+    "priorXYZ": [
+      2865121.9860049784,
+      171.61943949496577,
+      13485870.847521158
+    ],
+    "yaw": 4.420700003130243,
+    "pitch": 0.02447099748166162
+  },
+  "states": {
+    "a-before": {
+      "pose": {
+        "x": 2865121.9860049784,
+        "y": 171.61943949496577,
+        "z": 13485870.847521158
+      },
+      "yaw": 4.420700003130243,
+      "pitch": 0.02447099748166162,
+      "walking": true,
+      "thirdPerson": false,
+      "curtain": {
+        "nearby": [
+          {
+            "x": 2865120.9782948485,
+            "z": 13485863.412854623,
+            "floor": 170.12244074344636,
+            "scale": 1.102628231048584,
+            "turn": -0.0982288867235184,
+            "lift": 0
+          }
+        ],
+        "hasCurtainModel": true,
+        "lowestCurtainVertex": 0,
+        "terrainAtDoor": 169.98351908857057
+      },
+      "strength": 0,
+      "canvas": [
+        576,
+        324
+      ]
+    },
+    "b-after": {
+      "pose": {
+        "x": 2865121.9860049784,
+        "y": 171.61943949496577,
+        "z": 13485870.847521158
+      },
+      "yaw": 4.420700003130243,
+      "pitch": 0.02447099748166162,
+      "walking": true,
+      "thirdPerson": false,
+      "curtain": {
+        "nearby": [
+          {
+            "x": 2865120.9782948485,
+            "z": 13485863.412854623,
+            "floor": 170.12244074344636,
+            "scale": 1.102628231048584,
+            "turn": -0.0982288867235184,
+            "lift": 0
+          }
+        ],
+        "hasCurtainModel": true,
+        "lowestCurtainVertex": 0,
+        "terrainAtDoor": 169.98351908857057
+      },
+      "strength": 0.24,
+      "canvas": [
+        576,
+        324
+      ]
+    }
+  },
+  "contact_model": {
+    "max_attenuation": 0.24,
+    "rail_band_local_metres": [
+      1.68,
+      1.8
+    ],
+    "bottom_band_local_metres": [
+      0,
+      0.13
+    ]
+  },
+  "map_archives": [
+    "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+    "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+  ],
+  "comparison": {
+    "pixel_difference_bounds": [
+      249,
+      55,
+      524,
+      265
+    ],
+    "over_3_rgb_levels_bounds": [
+      249,
+      55,
+      524,
+      264
+    ],
+    "pixels_over_3_rgb_levels": 3259,
+    "sample_regions": {
+      "guide_and_panel_edge": {
+        "pixels": [
+          242,
+          108,
+          260,
+          228
+        ],
+        "a_luma": 184.461,
+        "b_luma": 182.021,
+        "mean_rgb_abs_delta": 2.394
+      },
+      "bottom_and_threshold": {
+        "pixels": [
+          264,
+          235,
+          332,
+          255
+        ],
+        "a_luma": 167.572,
+        "b_luma": 164.56,
+        "mean_rgb_abs_delta": 2.969
+      },
+      "panel_centre": {
+        "pixels": [
+          290,
+          98,
+          322,
+          134
+        ],
+        "a_luma": 181.046,
+        "b_luma": 181.046,
+        "mean_rgb_abs_delta": 0.0
+      },
+      "neighbour_panel": {
+        "pixels": [
+          125,
+          107,
+          184,
+          174
+        ],
+        "a_luma": 183.427,
+        "b_luma": 183.427,
+        "mean_rgb_abs_delta": 0.0
+      },
+      "paving": {
+        "pixels": [
+          192,
+          263,
+          289,
+          280
+        ],
+        "a_luma": 203.307,
+        "b_luma": 203.307,
+        "mean_rgb_abs_delta": 0.0
+      }
+    }
+  }
+}

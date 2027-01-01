@@ -1,7 +1,7 @@
 import '../../../partmoor/cables/cables.js';
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
-import type {HungDeck} from "~/lib/tile-processing/tile3d/suspension";
+import type {HungDeck} from "../../../mapmoor/bridges";
 import config from "~/resources/config.json";
 
 // Towers, cables and hangers of the footbridges that hang (#1160): the library's tower and rod, laid out by partmoor's `cables`.

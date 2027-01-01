@@ -1,40 +1,47 @@
-@import "../../styles/common.scss";
+@import "../../styles/window.scss";
 
+// in the middle with the game dark behind, as the pause menu is (#1239)
 .modal {
 	position: absolute;
-	top: 96px;
-	max-height: calc(100% - 192px);
-	right: 16px;
-	padding: 20px 24px;
-	border: 1px solid #eee;
-	width: 600px;
+	inset: 0;
+	margin: auto;
+	width: min(600px, 100% - 32px);
+	height: fit-content;
+	max-height: calc(100% - 128px);
+	padding: 16px 20px;
 	overflow-y: auto;
 	z-index: 76;
-	font-size: 14px;
-	@extend %panel-bg;
-	@extend %panel-border;
-	@extend %panel-border-radius;
-
-	// narrower than the window of a phone (#452)
-	@media (max-width: 700px) {
-		left: 16px;
-		width: auto;
-		box-sizing: border-box;
-	}
+	box-sizing: border-box;
+	font: 400 14px/1.4 system-ui, sans-serif;
+	color: var(--ui-text);
+	background: var(--ui-window);
+	border: 1px solid var(--ui-line);
+	border-radius: var(--ui-radius-window);
+	box-shadow: 0 0 0 100vmax var(--ui-shade);
 
 	// a phone held sideways: all the height under the row of buttons
 	@media (max-height: 480px) {
-		top: calc(64px + env(safe-area-inset-top));
-		right: calc(12px + env(safe-area-inset-right));
-		max-height: calc(100% - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+		top: calc(56px + env(safe-area-inset-top));
+		max-height: calc(100% - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 	}
 
 	&__header {
-		font-size: 24px;
-		font-weight: 600;
-		margin: 0 0 16px 0;
-		position: relative;
-		width: 90%;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		margin: 0 0 12px 0;
+		font-size: 22px;
+		font-weight: 900;
+		letter-spacing: 0.08em;
+
+		&::before {
+			content: '';
+			width: 4px;
+			height: 20px;
+			border-radius: 2px;
+			background: var(--ui-accent);
+		}
 	}
 
 	&__body {
@@ -45,11 +52,5 @@
 		position: absolute;
 		top: 16px;
 		right: 16px;
-	}
-}
-
-@include themify($themes) {
-	.modal {
-		color: themed('text-color');
 	}
 }

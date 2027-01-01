@@ -27,3 +27,9 @@ export const readSinceLive = () => tryTo(() => {
 	git('fetch', '-q', '--no-tags', ...(isShallow() ? ['--depth=1'] : []), 'origin', 'refs/heads/main');
 	return diff('FETCH_HEAD', 'HEAD');
 });
+
+/** What reading more of the same change needs: the base of the run. Call one of the two above first */
+export const baseOf = isPull => (isPull ? 'HEAD^1' : 'FETCH_HEAD');
+export const readFileAt = (commit, file) => git('show', `${commit}:${file}`);
+export const readChangedLines = (base, file) => git('diff', '-U0', base, 'HEAD', '--', file).split('\n')
+	.filter(line => /^[+-](?![+-])/.test(line)).map(line => line.slice(1).trim()).filter(Boolean);

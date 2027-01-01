@@ -1,5 +1,6 @@
 import {groundNoise, smooth} from "~/app/three/grassLand";
 import LandCover, {FarthestEdge, Land} from "~/app/three/landCover";
+import getMapmoor from "~/lib/mapmoor";
 
 /** Grass goes this far from the road, then thins out over the last part of it. Meters */
 const Reach = 40;
@@ -37,7 +38,7 @@ export default class BankGrowth {
 			return edge > -OverRoad ? 0.3 : 0;
 		}
 
-		if (kind === Land.Built || kind === Land.Taken || edge >= FarthestEdge) {
+		if (!getMapmoor().mayStand('bankPlant', kind) || edge >= FarthestEdge) {
 			return 0;
 		}
 

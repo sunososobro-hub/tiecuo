@@ -39,7 +39,6 @@ import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
-import {PavedBlock} from "~/app/three/pavedBlocks";
 import {YardJoints} from "~/app/three/grassLand";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
@@ -379,15 +378,12 @@ export default class MapMaterials {
 				.depth(int(slot)).level(0).xy;
 			const inPicture = vec2(inTile.x, inTile.y.oneMinus()).toVar();
 			const landUse = readLandUse(inPicture).toVar();
-			// The same, some meters away: a paving block is laid by its middle
-			const usageAt = (offset: any): any =>
-				select(isLoaded, readLandUse(inPicture.add(vec2(offset.y, offset.x).div(Config.TileSize)).clamp(0, 1)).x, 0);
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
-				ground, land: land.texture, grass: grass.texture, usage, usageAt, groundGrime
+				ground, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, {
 				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
 				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
@@ -395,7 +391,7 @@ export default class MapMaterials {
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
-				block: PavedBlock, joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+				joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
 			}, {groundHash, groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
@@ -671,7 +667,7 @@ export default class MapMaterials {
 
 			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
 
-			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain)
 			If(id.equal(ProjectedTextures.Concrete), () => {
 				const yard = groundYard(at, float(0.5), place.pixel, YardJoints);
 
@@ -746,7 +742,7 @@ export default class MapMaterials {
 		const bump = float(1).toVar();
 
 		If(isArea.not(), () => {
-			// The whole number in front of the U says how many lanes there are, see getRoadUV
+			// The whole number in front of the U says how many lanes there are, see mapmoor's getRoadUV
 			const code = floor(place.x.div(3)).toVar();
 			const lanes = mod(code, 81);
 			const forward = mod(lanes, 9).toVar();
@@ -806,7 +802,7 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
 	}
 
-	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
+	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: mapmoor's `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
 	public createDeck(): any {
 		const material = new THREE.MeshStandardNodeMaterial();
 		const id = varying(attribute('road', 'float')).round();

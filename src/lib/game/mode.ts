@@ -1,7 +1,7 @@
 // The ways to play, chosen on the home page (#532), and where each begins. The places are picked by hand, not
 // worked out: nothing moves them out of a house or off the stairs of a station.
 
-import {IslandStart} from "../scenery/island";
+import {SceneryStart} from "../scenery/start";
 
 export type GameMode = 'zombie' | 'infect' | 'race' | 'relax';
 
@@ -15,8 +15,8 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	},
 	// 台7乙 at 三民, 復興 (owner 2026-12-27); the car is put on the nearest road
 	race: {lat: 24.83440, lon: 121.33000},
-	// the harbor of 雲蓮島 (#1031)
-	relax: IslandStart
+	// 綠島 (#1236); 雲蓮島 is on the map of this mode all the same
+	relax: SceneryStart
 };
 
 const UsualSpawn = {...StartPlaces.zombie};

@@ -85,6 +85,8 @@ export interface House {
 	/** The one at i goes from storey i to the next */
 	flights: Flight[];
 	unit: number;
+	/** Map units in one real meter, only for judging how large a home and its rooms are; `unit` where it is not given */
+	meter?: number;
 	seed: number;
 	/** Only of a townhouse made of parts: its place in the buffers of its tile */
 	key?: string;
@@ -97,6 +99,8 @@ export interface House {
 export interface HouseRequest {
 	floors: FloorShape[];
 	unit: number;
+	/** The map is Mercator, whose units are shorter than real meters away from the equator (#1189) */
+	meter?: number;
 	seed: number;
 	/** The front door, and the way in */
 	door: {x: number; z: number; inX: number; inZ: number};
@@ -657,7 +661,7 @@ function *divideFloor(...floor: Parameters<typeof divideOnce>): Generator<void, 
 
 /** The stairs go up through every floor in the same place, one flight over the other */
 export function *planHouseInSteps(request: HouseRequest): Generator<void, House> {
-	const {floors, unit, seed, door} = request;
+	const {floors, unit, meter = unit, seed, door} = request;
 	const random = createRandom(seed);
 	const settled = request.stairs && {...request.stairs, width: StairWidth * unit, run: StairRun * unit, bottom: 0, top: 0};
 	const stairs = floors.length > 1 ? settled ?? (yield* findStairs(request, random)) : null;
@@ -667,7 +671,7 @@ export function *planHouseInSteps(request: HouseRequest): Generator<void, House>
 	}));
 	const flights = stairs ? used.slice(1).map((floor, i) => ({...stairs, bottom: used[i].floorHeight, top: floor.floorHeight})) : [];
 	const storeys: Storey[] = [];
-	const homely = isHome(used.length, Math.abs(getSignedArea(getCorners(used[0].sides))) / unit ** 2);
+	const homely = isHome(used.length, Math.abs(getSignedArea(getCorners(used[0].sides))) / meter ** 2);
 
 	for (const [i, floor] of used.entries()) {
 		const landing = Landing * unit;
@@ -695,7 +699,7 @@ export function *planHouseInSteps(request: HouseRequest): Generator<void, House>
 	const corners = used.flatMap(({sides}) => getCorners(sides));
 	const [xs, zs] = [corners.map(p => p[0]), corners.map(p => p[1])];
 
-	return {storeys, flights, unit, seed, bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]};
+	return {storeys, flights, unit, meter, seed, bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]};
 }
 
 export default function planHouse(request: HouseRequest): House {

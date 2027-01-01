@@ -385,7 +385,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
+		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+
+		collection.roads = hooks.packRoads?.(carriageways);
+		// The rules of its lanes are those of Taiwan, as the paint is
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
 		collection.earthworks = earthworks?.getBuffers();
 		collection.bridges = bridges;
 
@@ -556,7 +560,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				points: line.nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (line.descriptor.width || 6) / 2 * scale,
 				oneway: line.descriptor.lanesBackward === 0 || line.descriptor.lanesForward === 0,
-				isBridge: isRaised(line)
+				isBridge: isRaised(line),
+				material: line.descriptor.pathMaterial
 			}));
 	}
 

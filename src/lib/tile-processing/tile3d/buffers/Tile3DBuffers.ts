@@ -75,6 +75,8 @@ export default interface Tile3DBuffers {
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
 	roads: Float32Array;
+	/** See `packLanes` in hooks.ts */
+	lanes?: Float32Array | null;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */

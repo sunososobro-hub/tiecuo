@@ -7,6 +7,10 @@ import {toIsland} from "~/lib/scenery/island";
 export interface LifeModel {
 	model: string;
 	size: number;
+	/** What its colours are multiplied by, [r, g, b]: more than 1 gives back what the water takes on the way to the eye */
+	tint?: number[];
+	/** 0..1: how far its pattern goes towards its mean colour */
+	even?: number;
 }
 
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
@@ -25,6 +29,9 @@ export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 		life: {fish: {model: string; size: number}[]; turtle: string; turtles: number[][]; near: number; phone: number};
 	};
 };};}).scenery.snorkel;
+
+/** `?sealife=old` in the address: everything that lives under water as it was before the models of #1314, to compare the two */
+export const isOldSeaLife = (search: string): boolean => new URLSearchParams(search).get('sealife') === 'old';
 
 /** The models of a kind, none where the stand-in is wanted */
 export function getLife(kind: keyof typeof SnorkelConfig.life): LifeModel[] {

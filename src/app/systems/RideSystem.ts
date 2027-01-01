@@ -205,7 +205,7 @@ export default class RideSystem extends System {
 		const feet = this.current ? this.getHeight(this.current.pose, x, z) : controls.feetHeight;
 		const isUp = controls.collision.getDeckHeight(x, z, feet) !== null;
 
-		for (const lane of street.nearLanes) {
+		for (const lane of street.nearTraffic) {
 			for (const vehicle of lane.vehicles) {
 				if (vehicle.hidden || isBroken && !vehicle.left) {
 					continue;
@@ -244,6 +244,8 @@ export default class RideSystem extends System {
 
 	private takeFromLane(lane: Lane, vehicle: Vehicle, pose: Pose, spec: VehicleSpec): Owned {
 		lane.vehicles = lane.vehicles.filter(other => other !== vehicle);
+		// no part of the traffic any more: that stops for it
+		delete vehicle.route;
 
 		return this.keep(vehicle, pose, spec);
 	}

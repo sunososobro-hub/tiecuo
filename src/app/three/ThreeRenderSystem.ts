@@ -22,7 +22,7 @@ import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
-import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
+import StretchedInstancedObject, {stretchNone} from "~/app/objects/StretchedInstancedObject";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
@@ -135,6 +135,8 @@ const RoofDepth = 12;
 /** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
+/** At all three distances */
+const TownhouseName = /^house\d+(Mid|Far)?$/;
 /** Cars and scooters, and who rides them: they lean with the road */
 const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 
@@ -273,7 +275,6 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
-	private hasFittingSample: boolean = false;
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -578,27 +579,9 @@ export default class ThreeRenderSystem extends System {
 			...[false, true].map(isOnWheels => createSample(
 				instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
 			)),
-			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
+			createSample(instance(InstanceStructure.Stretched), this.materials.townhouse, true),
 			createSample(instance(InstanceStructure.Advanced), wire)
 		]);
-	}
-
-	/** What hangs on plain blocks (#1330): only from the first tile on that has any, elsewhere these would be two shaders for nothing */
-	private createFittingSample(): void {
-		if (this.hasFittingSample) {
-			return;
-		}
-
-		this.hasFittingSample = true;
-
-		const geometry = createInstanceGeometry(ModelManager.getEmptyModel('wire'), InstanceStructure.Stretched, 1);
-		const mesh = new THREE.Mesh(geometry, this.getInstanceMaterial(null, InstanceStructure.Stretched, false));
-
-		geometry.instanceCount = 1;
-		mesh.frustumCulled = false;
-		mesh.receiveShadow = true;
-		mesh.castShadow = true;
-		this.prepareSamples([mesh]);
 	}
 
 	/** They stay, unseen: a shader that nobody uses any more is thrown away */
@@ -1229,10 +1212,6 @@ export default class ThreeRenderSystem extends System {
 		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 
-		if (tile.fittings?.places.length > 0) {
-			this.createFittingSample();
-		}
-
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
@@ -1397,8 +1376,9 @@ export default class ThreeRenderSystem extends System {
 			// The last one that was drawn: of a model that never got ready nobody has seen anything
 			const previous = entry && (entry.mesh.parent ? entry.mesh : entry.previous);
 
-			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ??
-				(object instanceof StretchedInstancedObject ? InstanceStructure.Stretched : InstanceStructure.Generic);
+			// The townhouses share the shader of what hangs on the plain blocks, which is stretched (#1330)
+			const structure = object instanceof StretchedInstancedObject || TownhouseName.test(name) ? InstanceStructure.Stretched :
+				Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
 				this.getInstanceLook(name, object, structure)
@@ -1557,6 +1537,8 @@ export default class ThreeRenderSystem extends System {
 		const {min, max} = object.model.boundingBox;
 		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 		const {position} = object;
+		const places = structure === InstanceStructure.Stretched && !(object instanceof StretchedInstancedObject) ?
+			stretchNone(object.instances) : object.instances;
 		const eye = {x: x - position.x, y: y - position.y, z: z - position.z};
 		const stride = InstanceStructureSchemas[structure].componentsPerInstance;
 		const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2;
@@ -1566,7 +1548,7 @@ export default class ThreeRenderSystem extends System {
 		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
-			const {instances, counts} = thinOut(object.instances, stride, radius, eye, smallest, this.getShadowReaches());
+			const {instances, counts} = thinOut(places, stride, radius, eye, smallest, this.getShadowReaches());
 
 			return {instances, starts: [0, ...counts.map(() => 0)], counts: [instances.length / stride, ...counts]};
 		}
@@ -1576,7 +1558,7 @@ export default class ThreeRenderSystem extends System {
 		// from the instances to the origin of the scene
 		const [left, top] = [position.x - this.pivot.x, position.z - this.pivot.y];
 
-		return sortViews(object.instances, shape, {
+		return sortViews(places, shape, {
 			eye,
 			smallest,
 			// the four sides; `viewVolume` is that of this frame
@@ -1604,10 +1586,10 @@ export default class ThreeRenderSystem extends System {
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */
 	private getInstanceLook(name: string, object: InstancedObject, structure: InstanceStructure): any {
-		const isHouse = /^house\d+(Mid|Far)?$/.test(name);
-		const plain = isHouse ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name));
+		const isHouse = TownhouseName.test(name);
+		const plain = structure === InstanceStructure.Stretched ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name));
 
-		if (!object.model.surface || structure !== InstanceStructure.Generic) {
+		if (!object.model.surface || structure !== InstanceStructure.Generic && !isHouse) {
 			return plain;
 		}
 
@@ -1630,14 +1612,6 @@ export default class ThreeRenderSystem extends System {
 
 		if (structure === InstanceStructure.Advanced) {
 			return this.materials.wire;
-		}
-
-		if (structure === InstanceStructure.Stretched) {
-			if (!this.instanceMaterials.has('stretched')) {
-				this.instanceMaterials.set('stretched', this.materials.createInstance(false, false, false, true));
-			}
-
-			return this.instanceMaterials.get('stretched');
 		}
 
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};

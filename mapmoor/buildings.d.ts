@@ -307,6 +307,17 @@ export interface RoofPlace {
 	/** To the nearest edge of the roof */
 	clear: number;
 }
+export interface RoofRoom {
+	piece: number;
+	/** The middle of the footprint */
+	x: number;
+	y: number;
+	z: number;
+	/** +x of a model turned by it lies along its `width` */
+	rotation: number;
+	/** Index into `rooms` */
+	room: number;
+}
 /**
  * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
  * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
@@ -328,4 +339,13 @@ export declare function findWallPlaces(options: {
 	/** Least distance to the edge of a roof in meters, 1.2 when left out, and the most places on one roof, 3 */
 	roofClear?: number;
 	mostOnRoof?: number;
-}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]}>;
+	/** Meters over the foot of a building: windows that start further up are left out, and larger things on roofs up there. With towers that saves much of the work */
+	highest?: number;
+	/**
+	 * Larger things for the roofs, as wide and deep as they are seen from above, meters. Each gets one place on each roof that has room for
+	 * all of it, whatever else is there: `roofs` and the other `rooms` may be in the same spot
+	 */
+	rooms?: readonly {width: number; depth: number}[];
+	/** From such a thing to the edge of the roof at least, meters. 0.4 when left out */
+	roomClear?: number;
+}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]}>;

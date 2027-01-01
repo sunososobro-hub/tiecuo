@@ -34,7 +34,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 方塊房子掛立體的窗、鐵窗、冷氣、水塔（#1330）
 
-第 1 段（2027-01-01）：只在蘆洲一個街區（`config.json` 的 `fittings.where`），看過再開全台。打開：https://tin.jovenven.com/#25.07863,121.47983,4,0,15 ；任何地方都要看加 `?fittings=all`，關掉加 `?fittings=0`。
+2027-01-02 起全台都有（`config.json` 的 `fittings.where` 是 `null`；填經緯度框就只開那幾塊）。看：https://tin.jovenven.com/#25.07863,121.47983,4,0,15 ，網址加 `?fittings=0` 關掉來比。
 
 照真實輪廓拉高的房子，窗是畫在牆上的。走近時把透天厝的零件（meshmoor `house_parts`）掛上去，蓋掉畫的那扇；遠處、零件載不到時照舊看到畫的。
 
@@ -42,9 +42,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 |---|---|---|
 | 哪扇窗、屋頂哪裡可以掛 | mapmoor `findWallPlaces`（那邊 `docs/d3.md`） | 整扇在牆上、前方 0.3 公尺內沒有別棟、沒被招牌或土蓋到；鐵捲門上本來就沒有窗。屋頂要平的、離邊 1.2 公尺 |
 | 用哪個零件 | `tile3d/fittings.ts`（圖磚 Worker） | 照畫的窗框大小挑大窗、半窗、氣窗，長寬各自拉到剛好蓋住；要拉超過 1.7 倍或縮到 0.55 倍以下就不掛。鐵窗要前方 0.85 公尺淨空，冷氣掛窗的右邊，離下一扇窗留得下鐵窗才掛。鐵窗、冷氣離地 2.3 公尺以上才有，學校、工廠這些不住人的沒有 |
-| 幾成 | `config.json` 的 `fittings` | `cagedHouses` 幾成的房子有鐵窗、`cages` 那種房子幾成的窗有、`coolers` 冷氣、`boxed` 其中穿牆的、`tanks` 水塔、`lying` 其中躺著的、`highest` 掛到幾公尺高。照房子編號和位置算，每次打開都一樣 |
+| 幾成 | `config.json` 的 `fittings` | `cagedHouses` 幾成的房子有鐵窗、`cages` 那種房子幾成的窗有、`coolers` 冷氣、`boxed` 其中穿牆的、`tanks` 水塔、`lying` 其中躺著的、`highest` 掛到幾公尺高（再高的窗 mapmoor 就不算，省圖磚時間）。照房子編號和位置算，每次打開都一樣 |
 | 看多遠 | 同上 | `near` 公尺內用近景檔，到 `far` 用遠景檔，再遠不畫；跟著畫質的 `houseReach` 縮，手機再乘 `phone` |
-| 畫 | `systems/FittingsSystem.ts` | 每種零件每級一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。窗不丟影子，鐵窗、冷氣、水塔只有近的丟。著色器等第一塊有掛件的圖磚載進來才備，其他地方不多花 |
+| 畫 | `systems/FittingsSystem.ts` | 每種零件每級一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。窗不丟影子，鐵窗、冷氣、水塔只有近的丟。著色器跟零件透天厝共用一支（`materials.townhouse`，透天厝也帶拉伸、都是 1），不多編 |
 | 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；被店面換掉一樓的房子，牆上全部不掛。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
 
 檢查：`fittingsOnTiles.test.ts` 掃整塊真圖磚，抓懸空、插進隔壁、蓋到鐵捲門、招牌、門，和互相重疊。圖：`docs/shots/1330/`（左改前、右改後，最右樣品街）。

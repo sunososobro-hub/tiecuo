@@ -142,7 +142,7 @@
 	},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
 	"woods": {"filled": true},
-	"fittings": {"on": true, "where": [{"south": 25.0776, "north": 25.0796, "west": 121.4791, "east": 121.4813}],
+	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "highest": 30,
 		"near": 20, "far": 70, "phone": 0.6},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,

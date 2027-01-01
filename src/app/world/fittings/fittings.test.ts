@@ -3,6 +3,7 @@ import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, is
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
+import {stretchNone} from "~/app/objects/StretchedInstancedObject";
 import type {WindowPlace} from "../../../../mapmoor/buildings";
 
 const Scale = 1.1;
@@ -96,6 +97,10 @@ test('packed for the page', () => {
 	expect(places[FittingNumbers * 2 + 1]).toBe(120);
 });
 
+test('a townhouse among the stretched is as large as it was', () => {
+	expect([...stretchNone(new Float32Array([1, 2, 3, 1.5, 0.5, 4, 5, 6, 1, 0]))]).toEqual([1, 2, 3, 1.5, 0.5, 1, 1, 1, 4, 5, 6, 1, 0, 1, 1, 1]);
+});
+
 test('a door cut into the wall takes the window there, and no other', () => {
 	const interior = {door: {x: 100, z: 0, inX: 0, inZ: -1}, floorHeight: 0};
 	const window = {kind: 'windowWideCaged' as const, x: 100, y: 0.9 * Scale, z: 0, wider: 0.85};
@@ -117,8 +122,13 @@ test('the config says where, the address overrules it', () => {
 
 	expect(fittings.on).toBe(true);
 	expect(isFitted(rules, luzhou)).toBe(true);
-	expect(isFitted(rules, yangmei)).toBe(false);
-	expect(isFitted(getFittingRules('?fittings=all', fittings), yangmei)).toBe(true);
+	expect(isFitted(rules, yangmei)).toBe(true);
+
+	const here = {...fittings, where: [luzhou]};
+
+	expect(isFitted(getFittingRules('', here), luzhou)).toBe(true);
+	expect(isFitted(getFittingRules('', here), yangmei)).toBe(false);
+	expect(isFitted(getFittingRules('?fittings=all', here), yangmei)).toBe(true);
 	expect(getFittingRules('?fittings=0', fittings)).toBeNull();
 });
 

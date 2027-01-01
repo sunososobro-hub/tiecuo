@@ -956,13 +956,13 @@ export default class MapMaterials {
 	/**
 	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
-	 * @param isTownhouse the palette models of HouseModels, at all three distances
-	 * @param isStretched each instance is wider, higher and deeper in its own way
+	 * @param isTownhouse the palette models of HouseModels, at all three distances, and what hangs on the plain blocks (#1330): the same
+	 * parts, each instance wider, higher and deeper in its own way. One shader for both
 	 */
-	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false, isStretched: boolean = false): any {
+	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
-		this.placeInstance(material, isOnWheels, isStretched);
+		this.placeInstance(material, isOnWheels, isTownhouse);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));

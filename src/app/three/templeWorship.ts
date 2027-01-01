@@ -6,7 +6,7 @@ import offerInteraction from "~/app/world/story/Interact";
 import WorshipPanel, {Choice} from "~/app/world/temple/WorshipPanel";
 import createSmoke, {Smoke} from "~/app/three/templeSmoke";
 import type {ThreeContext} from "~/app/three/parts";
-import {TempleConfig, TempleScale} from "~/lib/scenery/temple";
+import {fromTemple, TempleConfig, TemplePose, toTemple} from "~/lib/scenery/temple";
 import {Deity, drawLot, getNearDeity, getTurn, JiaoWords, throwJiao} from "~/lib/scenery/worship";
 
 // Worshipping at the temple of the island (#1033): incense, bowing, moon blocks and lots, before any of the four
@@ -28,8 +28,7 @@ const BlockScale = 1.6;
 type Act = (seconds: number) => boolean;
 
 export default function createWorship(
-	context: ThreeContext, group: any, center: {x: number; z: number},
-	getModel: (name: string) => Promise<any>
+	context: ThreeContext, group: any, getModel: (name: string) => Promise<any>
 ): {update(deltaTime: number): void} {
 	const {systemManager} = context;
 	const {worship, floor, files} = TempleConfig;
@@ -54,14 +53,14 @@ export default function createWorship(
 		const names = Object.keys(worship.deities) as Deity[];
 		const censer = TempleConfig.place.find(one => one.item === 'censer').at;
 
-		smoke = createSmoke([[censer[0], censer[1] + files.censer.height - 0.1, censer[2]]], TempleScale);
+		smoke = createSmoke([[censer[0], censer[1] + files.censer.height - 0.1, censer[2]]], TemplePose.scale);
 		incense = new Map(names.map(deity => {
 			const cushion = TempleConfig.place.find(one => one.deity === deity).at;
 			const table = TempleConfig.place.find(one => (
 				one.item === 'altarTable' && one.at[1] === floor.y && Math.abs(one.at[0] - cushion[0]) < 2
 			)).at;
 
-			return [deity, createSmoke([-0.35, 0.35].map(x => [table[0] + x, table[1] + 1.45, table[2]]), TempleScale)];
+			return [deity, createSmoke([-0.35, 0.35].map(x => [table[0] + x, table[1] + 1.45, table[2]]), TemplePose.scale)];
 		}));
 
 		for (const made of [smoke, ...incense.values()]) {
@@ -284,9 +283,8 @@ export default function createWorship(
 			time += deltaTime;
 
 			const person = system.personPosition;
-			const x = (person.x - center.x) / TempleScale;
-			const z = (person.z - center.z) / TempleScale;
-			const isAbout = feet !== null && !system.isBusy && Math.abs(x) < floor.x1 && z > floor.z0 && z < floor.z1;
+			const {x, z} = toTemple(person.x, person.z);
+			const isAbout = feet !== null && Math.abs(feet / TemplePose.scale - TempleConfig.site.y - floor.y) < 2 && !system.isBusy && Math.abs(x) < floor.x1 && z > floor.z0 && z < floor.z1;
 
 			if (isAbout && !asked) {
 				asked = true;
@@ -322,7 +320,7 @@ export default function createWorship(
 				const near = isAbout ? getNearDeity(x, z) : null;
 
 				offerInteraction('temple', near && {
-					x: center.x + near.x * TempleScale, z: center.z + (near.z - 4) * TempleScale,
+					...fromTemple(near.x, near.z - 4),
 					label: `參拜${worship.deities[near.deity]}`,
 					run: () => enter(near)
 				}, me);
@@ -336,11 +334,11 @@ export default function createWorship(
 			}
 
 			const share = 1 - Math.exp(-6 * deltaTime);
-			const stand = {x: center.x + at.x * TempleScale, z: center.z + (at.z + StandBack) * TempleScale};
+			const stand = fromTemple(at.x, at.z + StandBack);
 
 			system.nudgeTo(person.x + (stand.x - person.x) * share, person.z + (stand.z - person.z) * share);
-			// straight ahead is -z of the temple, and of the map
-			system.turnView(getTurn(yawOf, -Math.PI / 2) * share, (pitch - system.walkPitch) * share);
+			// straight ahead is to the north
+			system.turnView(getTurn(yawOf, 0) * share, (pitch - system.walkPitch) * share);
 
 			if (act) {
 				actTime += deltaTime;

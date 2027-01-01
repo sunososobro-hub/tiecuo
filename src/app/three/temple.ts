@@ -1,93 +1,25 @@
 import * as THREE from 'three/webgpu';
 import {texture, uv} from 'three/tsl';
-import parseGLB, {GLBGeometry, GLBImage} from "~/app/objects/models/parseGLB";
+import parseGLB from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
-import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
-import TerrainSystem from "~/app/systems/TerrainSystem";
-import Config from "~/app/Config";
-import createTempleGround from "~/app/controls/templeGround";
+import {buildModel, fetchReserved, toTexture} from "~/app/three/sceneryModels";
 import createWorship from "~/app/three/templeWorship";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isIslandShown} from "~/lib/scenery/island";
-import {getTempleCenter, TempleConfig, TempleScale} from "~/lib/scenery/temple";
+import {TempleConfig, TemplePose, toTemple} from "~/lib/scenery/temple";
 
-// The temple of the island (#1033). Only the scenery mode asks for any of its files, and only once somebody is near
+// The four of the temple of the island and what stands before them (#1033). Only the scenery mode asks for any of its files, and
+// only once somebody is near. The building is a part of the town (town.ts, #1194)
 
-/** Meters */
-const LoadWithin = 600;
+/** Meters: it is all inside, nothing of it is seen from farther away */
+const LoadWithin = 150;
 /** How far the pictures of the four turn after whoever looks: from the farthest corner they are still not seen edge on */
 const Turn = 75 * Math.PI / 180;
 /** Seconds before a file that did not come is asked for again */
 const RetryAfter = 30;
 
-const toTexture = async (image: GLBImage): Promise<any> => {
-	const bitmap = await createImageBitmap(new Blob([image.bytes as BlobPart], {type: image.type}));
-	const map = new THREE.Texture(bitmap);
-
-	map.colorSpace = THREE.SRGBColorSpace;
-	map.wrapS = map.wrapT = THREE.RepeatWrapping;
-	map.flipY = false;
-	map.generateMipmaps = true;
-	map.minFilter = THREE.LinearMipmapLinearFilter;
-	map.anisotropy = 4;
-	map.needsUpdate = true;
-	return map;
-};
-
-async function fetchFile(file: string): Promise<ArrayBuffer> {
-	const response = await fetch(`./reserved/temple/${file}`);
-
-	if (!response.ok) {
-		throw new Error(`${file}: ${response.status}`);
-	}
-
-	return response.arrayBuffer();
-}
-
-async function buildModel(glb: GLBGeometry): Promise<any> {
-	const shared: [string, Float32Array, number][] = [
-		['position', glb.position, 3], ['normal', glb.normal, 3], ['color', glb.color, 3], ['uv', glb.uv, 2]
-	];
-	const attributes = shared.map(([name, array, size]) => [name, new THREE.BufferAttribute(array, size)] as const);
-	const textures: Map<Uint8Array, Promise<any>> = new Map();
-	const group = new THREE.Group();
-
-	for (const part of glb.parts) {
-		const geometry = new THREE.BufferGeometry();
-
-		for (const [name, attribute] of attributes) {
-			geometry.setAttribute(name, attribute);
-		}
-
-		geometry.setIndex(new THREE.BufferAttribute(glb.indices.subarray(part.start, part.start + part.count), 1));
-		geometry.computeBoundingSphere();
-
-		if (part.image && !textures.has(part.image.bytes)) {
-			textures.set(part.image.bytes, toTexture(part.image));
-		}
-
-		const material = new THREE.MeshStandardNodeMaterial({
-			map: part.image ? await textures.get(part.image.bytes) : null,
-			vertexColors: true,
-			roughness: part.material.roughness,
-			// there is nothing around for metal to mirror: it would be black
-			metalness: Math.min(part.material.metalness, 0.3)
-		});
-
-		if (part.material.cutoff !== undefined) {
-			material.alphaTest = part.material.cutoff;
-			material.side = THREE.DoubleSide;
-		}
-
-		const mesh = new THREE.Mesh(geometry, material);
-
-		mesh.castShadow = mesh.receiveShadow = true;
-		group.add(mesh);
-	}
-
-	return group;
-}
+const fetchFile = (file: string): Promise<ArrayBuffer> => fetchReserved('temple', file);
 
 /** A cut-out picture standing on the middle of its lower edge */
 async function buildStandee(file: string, [width, height]: number[]): Promise<any> {
@@ -117,12 +49,10 @@ export default function createTemple(context: ThreeContext): ThreePart {
 	}
 
 	const {systemManager} = context;
-	const center = getTempleCenter();
 	const group = new THREE.Group();
 	const standees: {mesh: any; x: number; z: number}[] = [];
 	let loading = false;
 	let loaded = false;
-	let placeGround: (ground: number) => void = null;
 	let wait = 0;
 	let worship: ReturnType<typeof createWorship> = null;
 
@@ -133,7 +63,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 
 			if (!kept.has(name)) {
 				kept.set(name, type === 'standee' ? buildStandee(file, size) :
-					(slot ? ModelLibrary.loadModel(slot) : fetchFile(file).then(parseGLB)).then(buildModel));
+					(slot ? ModelLibrary.loadModel(slot) : fetchFile(file).then(parseGLB)).then(glb => buildModel(glb)));
 			}
 
 			return kept.get(name);
@@ -166,29 +96,22 @@ export default function createTemple(context: ThreeContext): ThreePart {
 		}));
 
 		group.add(...made);
-		group.scale.setScalar(TempleScale);
+		group.position.set(TemplePose.x, TemplePose.y, TemplePose.z);
+		group.rotation.y = TemplePose.turn;
+		group.scale.setScalar(TemplePose.scale);
 		await context.warmup.prepare(group);
 		context.world.add(group);
 		group.visible = false;
 		loaded = true;
-		worship = createWorship(context, group, center, getModel);
+		worship = createWorship(context, group, getModel);
 	};
-	/** Walls and floor, kept at the ground as it is now */
-	const setGround = (ground: number): void => {
-		const collision = systemManager.getSystem(ControlsSystem).collision;
-
-		if (collision) {
-			placeGround ??= createTempleGround(collision, center, Config.TileSize);
-			placeGround(ground);
-		}
-	};
-
 	return {
 		update(deltaTime: number): void {
 			wait = Math.max(0, wait - deltaTime);
 
 			const camera = systemManager.getSystem(SceneSystem).objects.camera.position;
-			const near = Math.hypot(camera.x - center.x, camera.z - center.z, camera.y) / TempleScale < LoadWithin;
+			const from = toTemple(camera.x, camera.z);
+			const near = Math.hypot(from.x, from.z, camera.y / TemplePose.scale - TempleConfig.site.y) < LoadWithin;
 
 			if (!loaded) {
 				if (near && !loading && wait === 0) {
@@ -203,23 +126,11 @@ export default function createTemple(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			const ground = systemManager.getSystem(TerrainSystem).terrainHeightProvider
-				.getHeightGlobalInterpolated(center.x, center.z, true);
-
-			group.visible = near && ground !== null && context.mapShare < 1;
-
-			if (ground === null) {
-				return;
-			}
-
-			group.position.set(center.x, ground, center.z);
-			setGround(ground);
+			group.visible = near && context.mapShare < 1;
 			worship.update(deltaTime);
 
 			for (const {mesh, x, z} of standees) {
-				const yaw = Math.atan2(
-					(camera.x - center.x) / TempleScale - x, (camera.z - center.z) / TempleScale - z
-				);
+				const yaw = Math.atan2(from.x - x, from.z - z);
 
 				mesh.rotation.y = Math.max(-Turn, Math.min(Turn, yaw));
 			}

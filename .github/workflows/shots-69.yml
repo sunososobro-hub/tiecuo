@@ -1,14 +1,14 @@
 # TEMPORARY (mapmoor#69): before/after pictures on real terrain. Lives only on the throwaway branch shots/69-ci; delete with it.
-# Section 6: one job per build, side by side; pictures taken so far are kept even when a later one fails.
+# Section 7: one job per build, side by side; pictures taken so far are kept even when a later one fails. Runs only for a commit whose message has [shots].
 name: shots-69
 on:
   push:
     branches: [shots/69-ci]
-concurrency: {group: shots-69-s6, cancel-in-progress: true}
+concurrency: {group: 'shots-69-${{ github.sha }}'}
 permissions: {contents: read}
 jobs:
   shoot:
-    if: github.ref == 'refs/heads/shots/69-ci' && !contains(github.event.head_commit.message, 'pictures of')
+    if: github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[shots]')
     runs-on: ubuntu-latest
     timeout-minutes: 110
     permissions: {contents: read}
@@ -16,11 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # before = dev; after = dev + #1195 + #1197; onlyB / onlyH = after with floorToRoad on the map's buildings alone or
-          # on the made-up houses alone, to see which of them floats the iron roof of nl-w
-          - {name: before, merge: '', off: '', views: 'd1 d2 f4 f5 f6', walks: 'in1 in2'}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'd1 d2 f4 f5 f6', walks: 'in1 in2'}
-          - {name: onlyB, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: houses, views: 'd1 d2', walks: ''}
+          # before = dev; after = dev + #1195 + #1197; r1195 / r1197 = dev with one of them: which one takes away the house at the end of f4
+          - {name: before, merge: '', off: '', views: 'f4 f4u f4s', walks: ''}
+          - {name: r1195, merge: 'item/mapmoor-69', off: '', views: 'f4 f4u f4s', walks: ''}
+          - {name: r1197, merge: 'item/mapmoor-69-shops', off: '', views: 'f4 f4u f4s', walks: ''}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'f4 f4u f4s', walks: ''}
     env:
       # name=lat,lon,pitch,yaw,distance; yaw 0 looks north, 90 east. The shops of Nanliao stand on the hill side of the
       # street, which runs north-north-west: their fronts are seen looking east-north-east (57), low and 25 m off
@@ -34,6 +34,9 @@ jobs:
       d2: 22.66668,121.47078,20,200,35
       # from the street, 40 m off and low: the row on the sea side (f4, f5) and on the hill side (f6)
       f4: 22.66700,121.46955,6,237,40
+      # the same place from high up, and from the side
+      f4u: 22.66700,121.46955,40,237,90
+      f4s: 22.66700,121.46955,15,147,60
       f5: 22.66760,121.46905,6,237,40
       f6: 22.66620,121.47000,6,57,40
       f1: 22.66600,121.47028,8,57,25
@@ -90,14 +93,14 @@ jobs:
         with: {name: 'shots-${{ matrix.name }}', path: '${{ runner.temp }}/out', retention-days: 3}
   push:
     needs: shoot
-    if: always() && github.ref == 'refs/heads/shots/69-ci' && !contains(github.event.head_commit.message, 'pictures of')
+    if: always() && github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[shots]')
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {pattern: 'shots-*', merge-multiple: true, path: shots/69/s6}
+        with: {pattern: 'shots-*', merge-multiple: true, path: shots/69/s7}
       - run: |
-          git add shots/69/s6
+          git add shots/69/s7
           git -c user.name=shots -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] pictures of ${GITHUB_SHA::7}"
           git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

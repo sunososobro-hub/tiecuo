@@ -10,7 +10,15 @@ export interface VectorReader {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;
 }
 
-const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => (await whenMapmoor()).createVectorTileReader(fetchVectorTile);
+let filledWoods = false;
+
+/** Whether the woods the map itself does not have are read as well (mapmoor#121, `woods` of config.json) */
+export function setFilledWoods(isOn: boolean): void {
+	filledWoods = isOn;
+}
+
+const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> =>
+	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods});
 
 /** The island has a harbor of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that */
 function dropQuay(collection: VectorFeatureCollection, {x, y, zoom}: {x: number; y: number; zoom: number}): VectorFeatureCollection {

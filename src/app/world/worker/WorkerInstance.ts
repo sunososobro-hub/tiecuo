@@ -10,6 +10,7 @@ import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import {setFilledWoods} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
@@ -61,6 +62,7 @@ class WorkerInstance {
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
 				showIsland(data.hasIsland);
+				setFilledWoods(data.filledWoods === true);
 
 				this.fetchTile(
 					x,

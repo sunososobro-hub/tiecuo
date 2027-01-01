@@ -7,6 +7,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import type SeaFloor from "~/app/controls/seaFloor";
 import MathUtils from "~/lib/math/MathUtils";
 import {isSeaOpen} from "~/lib/scenery/sea";
+import {isUnderSea} from "~/lib/scenery/seaLift";
 import type {Reef} from "~/app/three/reef/reef";
 
 // The bottom of the sea around one who snorkels (#1032, #1208): the map draws the sea as flat ground, so it is only here,
@@ -144,7 +145,7 @@ export default function createSeabed(context: ThreeContext): ThreePart {
 	return {
 		update(deltaTime: number): void {
 			const camera = systemManager.getSystem(SceneSystem).objects.camera.position;
-			const under = camera.y < 0 && context.mapShare < 1;
+			const under = isUnderSea(camera.y) && context.mapShare < 1;
 
 			floor ??= systemManager.getSystem(ControlsSystem).seaFloor;
 

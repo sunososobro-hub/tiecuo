@@ -66,6 +66,14 @@
 		{"name": "馬公", "lat": 23.5672, "lon": 119.5793},
 		{"name": "金城老街", "lat": 24.4327, "lon": 118.3186}
 	],
+	"sea": {
+		"on": true, "state": "medium", "most": 4.5,
+		"states": {
+			"calm": {"windSpeed": 3, "windFrom": 30, "fetch": 60, "swellHeight": 0.3, "swellPeriod": 6, "swellFrom": 75},
+			"medium": {"windSpeed": 7, "windFrom": 30, "fetch": 80, "swellHeight": 0.8, "swellPeriod": 7.5, "swellFrom": 75},
+			"big": {"windSpeed": 12.7, "windFrom": 27, "fetch": 98, "swellHeight": 0.8, "swellPeriod": 7.9, "swellFrom": 75}
+		}
+	},
 	"scenery": {
 		"tag": "實驗中",
 		"start": {"lat": 22.65498, "lon": 121.47393, "yaw": 15, "pitch": 5},
@@ -133,6 +141,7 @@
 		}
 	},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
+	"woods": {"filled": true},
 	"fittings": {"on": true, "where": [{"south": 25.0776, "north": 25.0796, "west": 121.4791, "east": 121.4813}],
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "highest": 30,
 		"near": 20, "far": 70, "phone": 0.6},

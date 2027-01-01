@@ -28,6 +28,7 @@ import createTemple from "~/app/three/temple";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
+import createSeaWaves from "~/app/three/seaWaves";
 import createSeabed from "~/app/three/seabed";
 import createGarden from "~/app/three/garden";
 import createTrain from "~/app/three/train";
@@ -134,6 +135,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['廟', createTemple],
 	['橋', createBridges],
 	['水溝', createTrenches],
+	['海浪', createSeaWaves],
 	['海底', createSeabed],
 	['水下世界', createGarden],
 	['列車', createTrain],

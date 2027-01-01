@@ -1,6 +1,5 @@
 import MathUtils from "~/lib/math/MathUtils";
 import {isInFuji} from "~/lib/tile-processing/vector/providers/fuji";
-import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import type {TilePoint} from "../../../mapmoor/vector";
 import getMapmoor from "~/lib/mapmoor";
@@ -9,6 +8,21 @@ import getMapmoor from "~/lib/mapmoor";
 
 const Zoom = 16;
 const PolygonType = 3;
+
+function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boolean {
+	let inside = false;
+
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [xi, zi] = polygon[i];
+		const [xj, zj] = polygon[j];
+
+		if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) {
+			inside = !inside;
+		}
+	}
+
+	return inside;
+}
 
 /** [south, west, north, east]. The map file is a box that also holds the coast of Fujian, with nothing on it */
 const Regions: [number, number, number, number][] = [

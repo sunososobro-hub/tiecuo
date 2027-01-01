@@ -7,6 +7,9 @@ import TrainDriver from "~/lib/scenery/trainDriver";
 // One sits in the scenery train and it goes by itself (#1283): between RideSystem and what three/train/line.ts gives it,
 // with a driver (lib/scenery/trainDriver.ts) in the place of the keys and two places to look from in that of the camera
 
+/** Meters from the eyes behind the windscreen to the lamps on the nose */
+const LampAhead = 2;
+
 /** What getting in, driving and getting out already do; here only who drives, where the eyes are and what is written */
 export default function carryPassenger(handle: TrainHandle, train: TrainLine, isTouch: () => boolean): TrainHandle {
 	const {line, settings} = train;
@@ -23,6 +26,7 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 				train.turnRound();
 			}
 
+			train.mayOpen = driver.isOpenFor;
 			ride.move({throttle, steer: 0, handbrake}, seconds);
 		},
 		seat: {
@@ -31,11 +35,12 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 
 				return {x: origin.x + x * ride.scale, y: y * ride.scale, z: origin.y + z * ride.scale, heading};
 			},
-			turn: (): number => isInFront ? 0 : MathUtils.toRad(settings.seat.turn),
+			turn: (): number => isInFront ? 0 : train.seatTurn,
 			change: (): void => {
 				isInFront = !isInFront;
 			},
-			other: (): string => isInFront ? '看窗外' : '看車頭'
+			other: (): string => isInFront ? '看窗外' : '看車頭',
+			lamp: (): number => isInFront ? LampAhead : 0
 		}
 	});
 
@@ -50,13 +55,21 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 			// asked every frame while somebody stands beside it: it waits for them, and begins when they are in
 			driver.begin(train.middle);
 			isInFront = false;
+			train.mayOpen = true;
 
 			return sit(ride);
 		},
 		get canLeave(): boolean {
-			return driver.standing !== null && handle.canLeave;
+			return driver.isOpenFor && handle.canLeave;
 		},
-		exit: (): ReturnType<TrainHandle['exit']> => handle.exit(),
+		exit: (): ReturnType<TrainHandle['exit']> => {
+			const spot = handle.exit();
+
+			// it waits there, its doors open
+			train.mayOpen = train.mayOpen || spot !== null;
+
+			return spot;
+		},
 		get words(): string {
 			const {standing, next} = driver;
 			const keys = isTouch() ? '' : `　V ${isInFront ? '看窗外' : '看車頭'}`;

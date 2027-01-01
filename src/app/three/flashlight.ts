@@ -28,11 +28,14 @@ export default function createFlashlight(context: ThreeContext): ThreePart {
 			// only the island's sea can be swum into
 			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && context.camera.position.y < 0);
 
-			light.intensity = night * beam.power;
+			const controls = context.systemManager.getSystem(ControlsSystem);
+			// in a seat nobody holds one: it would only light up the window before it (#1327)
+			const lamp = controls.ride?.seat?.lamp();
+
+			light.intensity = lamp === 0 ? 0 : night * beam.power;
 			context.camera.getWorldDirection(ahead);
 			// Held by the person, not by a camera that follows from behind: that one would light their back white
-			const {cameraDistance} = context.systemManager.getSystem(ControlsSystem);
-			light.position.copy(context.camera.position).addScaledVector(ahead, cameraDistance + beam.ahead);
+			light.position.copy(context.camera.position).addScaledVector(ahead, lamp ?? controls.cameraDistance + beam.ahead);
 			light.target.position.copy(light.position).add(ahead);
 		}
 	};

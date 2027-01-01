@@ -431,5 +431,21 @@
 	"styles/modern/realistic/furniture/leisure/platform_bench_mid.glb": "/library/platform_bench_mid.glb",
 	"styles/modern/realistic/furniture/leisure/platform_bench_far.glb": "/library/platform_bench_far.glb",
 	"styles/modern/realistic/fittings/info_board_frame_mid.glb": "/library/info_board_frame_mid.glb",
-	"styles/modern/realistic/fittings/info_board_frame_far.glb": "/library/info_board_frame_far.glb"
+	"styles/modern/realistic/fittings/info_board_frame_far.glb": "/library/info_board_frame_far.glb",
+	"styles/modern/realistic/vehicles/rail/metro_head.glb": "/library/metro_head.glb",
+	"styles/modern/realistic/vehicles/rail/metro_head_mid.glb": "/library/metro_head_mid.glb",
+	"styles/modern/realistic/vehicles/rail/metro_head_far.glb": "/library/metro_head_far.glb",
+	"styles/modern/realistic/vehicles/rail/metro_middle.glb": "/library/metro_middle.glb",
+	"styles/modern/realistic/vehicles/rail/metro_middle_mid.glb": "/library/metro_middle_mid.glb",
+	"styles/modern/realistic/vehicles/rail/metro_middle_far.glb": "/library/metro_middle_far.glb",
+	"styles/modern/realistic/vehicles/rail/metro_gangway.glb": "/library/metro_gangway.glb",
+	"styles/modern/realistic/vehicles/rail/metro_head_cabin.glb": "/library/metro_head_cabin.glb",
+	"styles/modern/realistic/vehicles/rail/metro_head_cabin_mid.glb": "/library/metro_head_cabin_mid.glb",
+	"styles/modern/realistic/vehicles/rail/metro_middle_cabin_mid.glb": "/library/metro_middle_cabin_mid.glb",
+	"base/sfx/vehicle/rail_roll_loop.wav": "/library/rail_roll_loop.wav",
+	"base/sfx/vehicle/rail_motor_loop.wav": "/library/rail_motor_loop.wav",
+	"base/sfx/vehicle/rail_brake_loop.wav": "/library/rail_brake_loop.wav",
+	"base/sfx/vehicle/rail_clack.wav": "/library/rail_clack.wav",
+	"base/sfx/vehicle/rail_door_open.wav": "/library/rail_door_open.wav",
+	"base/sfx/vehicle/rail_door_close.wav": "/library/rail_door_close.wav"
 }

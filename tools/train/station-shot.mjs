@@ -2,6 +2,8 @@
 //   node tools/train/station-shot.mjs <out folder> [station=name,name] [view=along,right,up,turn,down ...]     needs playwright and Chrome
 // A view: meters along the station, to the right of the line, over the platform; degrees to the right, and down. Without one: two
 // on the platform and one from the front of a train. GPU=webgpu takes that in the place of WebGL2; SHUT=1 leaves the gates shut.
+// seat=turn,down and front=turn,down look out of the train, degrees to the left and down. AT=<m> puts the train so many meters farther along
+// (the stretch from 450 m before the station to 250 m after it is there); EMPTY=1 leaves it out.
 // The light is not that of the game: for the look in there use tools/preview.mjs
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,7 +17,11 @@ const [, , folder = 'station-shots', ...asked] = process.argv;
 const out = path.resolve(folder);
 const line = JSON.parse(fs.readFileSync(path.join(root, 'src/resources/train/line.json'), 'utf8'));
 const stations = asked.find(word => word.startsWith('station='))?.slice(8).split(',') ?? line.stations.map(({name}) => name);
-const views = asked.filter(word => word.startsWith('view=')).map(word => word.slice(5).split(',').map(Number));
+const views = asked.filter(word => /^(view|seat|front)=/.test(word)).map(word => {
+	const [from, numbers] = word.split('=');
+
+	return Object.assign(numbers.split(',').map(Number), from === 'view' ? {} : {from});
+});
 
 fs.mkdirSync(out, {recursive: true});
 const bundle = (await R('esbuild').build({
@@ -40,16 +46,17 @@ for (const station of stations) {
 
 	page.on('pageerror', e => console.log(station, e.message));
 	page.on('console', m => m.type() === 'error' && console.log(station, m.text().slice(0, 300)));
-	await page.goto(`http://127.0.0.1:${server.address().port}/?gpu=${process.env.GPU || 'webgl'}&station=${encodeURIComponent(station)}${process.env.SHUT ? '&shut' : ''}`);
+	await page.goto(`http://127.0.0.1:${server.address().port}/?gpu=${process.env.GPU || 'webgl'}&station=${encodeURIComponent(station)}${process.env.SHUT ? '&shut' : ''}${process.env.EMPTY ? '&empty' : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}`);
 	await page.waitForFunction(() => window.isReady, null, {timeout: 60000});
 	await page.evaluate(() => window.show([0, 0, 2, 0, 0]));
+	await page.evaluate(() => window.show([0, 0], 'seat'));
 	await page.waitForTimeout(4000);
 	// the middle of its first platform, beside the track the train is on
 	const near = line.platforms.filter(({d}) => Math.abs(d - line.stations.find(({name}) => name === station).distance) < 80).length;
 	const shown = views.length || !near ? views : [[-35, -4.2, 1.65, 8, 2], [25, -4.2, 1.65, 190, 2], [-50, 0, 1.6, 0, 0]];
 
 	for (const [i, view] of shown.entries()) {
-		const [draws, triangles] = await page.evaluate(v => window.show(v), view);
+		const [draws, triangles] = await page.evaluate(([v, from]) => window.show(v, from), [[...view], view.from]);
 		await page.screenshot({path: `${out}/${station}-${i}.png`, timeout: 300000});
 		console.log(station, view.join(','), 'draws', draws, 'triangles', triangles);
 	}

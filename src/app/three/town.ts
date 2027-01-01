@@ -127,12 +127,21 @@ async function buildBig(area: Area): Promise<any> {
 	return dress(await buildModel(glb), glb);
 }
 
-/** Its trees: each kind drawn at once, and seen from afar */
+/** So many trees of a kind are drawn at once. More stand in several groves, and those behind somebody cost nothing */
+const MostInGrove = 400;
+
+/** Its trees, seen from afar */
 async function buildWood(area: Area): Promise<any> {
 	const places = readWood(area, await fetchReserved('town', area.wood.file));
 	const group = new THREE.Group();
 
-	group.add(...await Promise.all(Object.entries(places).map(([slot, own]) => buildProps(slot, own))));
+	group.add(...await Promise.all(Object.entries(places).flatMap(([slot, own]) => {
+		const groves = Math.ceil(own.length / MostInGrove);
+		const size = Math.ceil(own.length / groves);
+
+		own.sort(([, , a], [, , b]) => a - b);
+		return Array.from({length: groves}, (_, i) => buildProps(slot, own.slice(i * size, (i + 1) * size)));
+	})));
 	return group;
 }
 

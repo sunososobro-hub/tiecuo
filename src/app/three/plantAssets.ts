@@ -2,25 +2,21 @@ import * as THREE from 'three/webgpu';
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import ForestParts from "~/app/three/forestParts";
-import {device, Limits} from "~/app/device";
-import openLibraryPicture from "~/app/world/libraryPicture";
-import getBitmapTexture from "~/app/three/bitmapTexture";
+import {createPicture} from "~/app/three/forestPicture";
 
 const Folder = 'styles/modern/realistic/nature/';
+const pictures: Map<string, Promise<any>> = new Map();
 
-/** Each picture is sent to the graphics card once, whoever draws with it: the trees of the map too (Plants.ts) */
-async function getPicture(path: string, isColor: boolean): Promise<any> {
-	const picture = getBitmapTexture(
-		await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
-	);
+/** Each picture is fetched and sent to the graphics card once, whoever draws with it */
+function getPicture(path: string, isColor: boolean): Promise<any> {
+	if (!pictures.has(path)) {
+		const picture = createPicture(ModelLibrary.loadRemote(path), isColor);
 
-	// rock on steep slopes goes on and on
-	if (picture.wrapS !== THREE.RepeatWrapping) {
-		picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
-		picture.needsUpdate = true;
+		picture.catch(() => pictures.delete(path));
+		pictures.set(path, picture);
 	}
 
-	return picture;
+	return pictures.get(path);
 }
 
 /**

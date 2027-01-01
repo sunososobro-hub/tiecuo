@@ -23,6 +23,8 @@ const models = {
 	bollard: 'styles/modern/realistic/street/bollard', tyreFender: 'styles/modern/realistic/street/tyre_fender',
 	// swimming off the east reef (#1032): a whole path, another style
 	greenTurtle: 'styles/taiwan/realistic/nature/green_turtle',
+	// the fish of the garden under water (#1314)
+	...Object.fromEntries(['Butterfly', 'Sergeant', 'Parrot', 'Idol'].map(n => ['fish' + n, 'styles/taiwan/realistic/nature/fish_' + n.toLowerCase()])),
 	// the temple of the island (#1033)
 	...Object.fromEntries(Object.entries({templeCenser: 'incense_burner_mid', templeColumnLeft: 'dragon_column_left_mid', templeColumnRight: 'dragon_column_mid', templeLionMale: 'stone_lion_male_mid', templeLionFemale: 'stone_lion_female_mid', templeLantern: 'stone_lantern_mid'}).map(([name, file]) => [name, 'styles/taiwan/realistic/temple/' + file])),
 	// the town of the island (#1194)

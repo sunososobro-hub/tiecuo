@@ -75,7 +75,14 @@
 			"sea": {"profile": [[0, 0.3], [3, 1.2], [12, 2.6], [30, 4], [60, 7], [90, 11], [120, 16]], "reefDepth": 9},
 			"swim": {"float": 0.6, "hold": true, "dive": 30},
 			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": "", "turtle": "greenTurtle"},
-			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
+			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120,
+				"life": {
+					"fish": [{"model": "fishSergeant", "size": 1.5}, {"model": "fishButterfly", "size": 1.5}, {"model": "fishParrot", "size": 1.1}, {"model": "fishIdol", "size": 1.5}],
+					"turtle": "greenTurtle",
+					"turtles": [[3, -14, 1, 5, 0.45, 0.1, 1, 0, 0.8], [0, -26, -4, 6, 2, -0.08, 0.9, 0.4, 1]],
+					"near": 7, "phone": 0.5
+				}
+			}
 		}
 	},
 	"train": {
@@ -184,6 +191,10 @@
 		"templeSlab": "styles/taiwan/realistic/temple/carved_dragon_slab_mid.glb",
 		"templeRidgeDragons": "styles/taiwan/realistic/temple/ridge_dragons_mid.glb",
 		"greenTurtle": "styles/taiwan/realistic/nature/green_turtle.glb",
+		"fishButterfly": "styles/taiwan/realistic/nature/fish_butterfly.glb",
+		"fishSergeant": "styles/taiwan/realistic/nature/fish_sergeant.glb",
+		"fishParrot": "styles/taiwan/realistic/nature/fish_parrot.glb",
+		"fishIdol": "styles/taiwan/realistic/nature/fish_idol.glb",
 		"statueSmall": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
 		"statueBig": "styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb",
 		"trackedCrane": "styles/taiwan/lowpoly/machines/crawler_crane.glb",

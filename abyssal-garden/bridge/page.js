@@ -20,7 +20,7 @@ module.exports = function makePage() {
 	const js = [
 		`const GROWN = '${grown}';`,
 		`const GROW = ${JSON.stringify(grow).replace(/<\//g, '<\\/')};`, read('bridge/before.js'),
-		source('quality'), source('math'), source('shaders'), source('world'), main, source('audio'), read('bridge/bridge.js')
+		source('quality'), source('math'), source('shaders'), source('world'), read('bridge/life.js'), main, source('audio'), read('bridge/bridge.js')
 	].join('\n');
 	// told to the game that opened the page; alone in a tab nobody listens
 	const tell = 'const tellGame = (garden, more) => { if (parent !== window) parent.postMessage({garden, ...more}, location.origin); };';

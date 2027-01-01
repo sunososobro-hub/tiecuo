@@ -77,7 +77,6 @@ import startRecord from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
-import getBitmapTexture from "~/app/three/bitmapTexture";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
 import {findTriangle, findVertex, groundKindAt} from "~/app/three/groundSample";
 import {
@@ -268,6 +267,7 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
+	private readonly instancePictures: Map<ImageBitmap, any> = new Map();
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -1564,10 +1564,21 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private getInstancePicture(object: InstancedObject): any {
-		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
+		const picture = object instanceof GenericInstancedObject ? object.picture : null;
 
-		// leaves are sRGB for the graphics card, as in the woods, which have the same pictures
-		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace);
+		if (!picture) {
+			return null;
+		}
+
+		if (!this.instancePictures.has(picture)) {
+			const texture = new THREE.Texture(picture);
+
+			texture.flipY = false;
+			texture.needsUpdate = true;
+			this.instancePictures.set(picture, texture);
+		}
+
+		return this.instancePictures.get(picture);
 	}
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */

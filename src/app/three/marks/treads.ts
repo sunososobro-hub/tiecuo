@@ -16,8 +16,8 @@ export interface Tread {
 	press: number;
 }
 
-/** Of a shoe, meters. The place a foot of the motion stands on is its heel or its ball: from there to the middle of the shoe */
-const Shoe = {width: 0.1, length: 0.28, fromHeel: 0.12, fromBall: -0.08};
+/** Of a shoe, meters: a sole and a heel, `ahead` of its middle. The place a foot of the motion stands on is its heel or its ball: from there to the middle */
+const Shoe = {parts: [{width: 0.115, length: 0.19, ahead: 0.055}, {width: 0.085, length: 0.11, ahead: -0.1}], fromHeel: 0.12, fromBall: -0.08};
 /** Runners tread harder: at so many meters a second by so much */
 const RunSpeed = 6, RunPress = 0.5;
 /** Through one's own eyes there are no feet: so far to the side and before the middle of the body one comes down */
@@ -27,7 +27,13 @@ const LeastRoll = 0.3;
 /** More than that between two frames is a jump to another place */
 const MostRoll = 8;
 
-const getPress = (speed: number): number => 1 + Math.min(1, speed / RunSpeed) * RunPress;
+/** One shoe. x, z: its middle, yaw: where its toes point */
+function getSole({x, z, y}: {x: number; z: number; y: number}, yaw: number, speed: number, scale: number): Tread[] {
+	return Shoe.parts.map(({width, length, ahead}) => ({
+		x: x + Math.sin(yaw) * ahead * scale, z: z + Math.cos(yaw) * ahead * scale, y,
+		width: width * scale, length: length * scale, yaw, press: 1 + Math.min(1, speed / RunSpeed) * RunPress
+	}));
+}
 
 /** Remembers which feet were on the ground. A foot that comes down is told once */
 export class FeetWatch {
@@ -55,10 +61,9 @@ export class FeetWatch {
 				const {x, z, turn, sole} = man.feet[i];
 				const forward = sole === 0 ? Shoe.fromHeel : Shoe.fromBall;
 
-				treads.push({
-					x: (x + Math.sin(turn) * forward) * man.scale, z: (z + Math.cos(turn) * forward) * man.scale, y: man.y,
-					width: Shoe.width * man.scale, length: Shoe.length * man.scale, yaw: turn, press: getPress(man.speed ?? 0)
-				});
+				treads.push(...getSole({
+					x: (x + Math.sin(turn) * forward) * man.scale, z: (z + Math.cos(turn) * forward) * man.scale, y: man.y
+				}, turn, man.speed ?? 0, man.scale));
 			});
 		}
 
@@ -73,7 +78,7 @@ export class OwnSteps {
 	private way: number = 0;
 
 	/** Call it in every frame: the way one goes is found from the places */
-	public look({x, z, y}: {x: number; z: number; y: number}, isFootfall: boolean, seconds: number, scale: number): Tread | null {
+	public look({x, z, y}: {x: number; z: number; y: number}, isFootfall: boolean, seconds: number, scale: number): Tread[] {
 		const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : 0;
 
 		if (moved > 1e-4 * scale) {
@@ -83,7 +88,7 @@ export class OwnSteps {
 		this.last = {x, z};
 
 		if (!isFootfall || moved > MostRoll * scale) {
-			return null;
+			return [];
 		}
 
 		this.side = this.side === 1 ? -1 : 1;
@@ -91,10 +96,9 @@ export class OwnSteps {
 		const [sin, cos] = [Math.sin(this.way), Math.cos(this.way)];
 		const [ahead, aside] = [Ahead * scale, Aside * scale * this.side];
 
-		return {
-			x: x + sin * ahead + cos * aside, z: z + cos * ahead - sin * aside, y, yaw: this.way,
-			width: Shoe.width * scale, length: Shoe.length * scale, press: getPress(seconds > 0 ? moved / scale / seconds : 0)
-		};
+		return getSole(
+			{x: x + sin * ahead + cos * aside, z: z + cos * ahead - sin * aside, y}, this.way, seconds > 0 ? moved / scale / seconds : 0, scale
+		);
 	}
 
 	public forget(): void {

@@ -19,9 +19,9 @@ import MathUtils from "~/lib/math/MathUtils";
 /** Milliseconds between two looks for snow and sand */
 const LookEvery = 250;
 /** So near to snow or sand the ground gets ready for marks: farther than the picture of them reaches, so nobody sees it change. Map units */
-const Reach = {high: 28, low: 18};
+const Reach = {high: 24, low: 14};
 /** Who is farther away than that leaves none, meters */
-const TreadReach = {high: 17, low: 8};
+const TreadReach = {high: 13, low: 7};
 /** Treads wait for each other that long, seconds: each time some are pressed the whole picture is drawn */
 const Gather = 0.1;
 /** But a tyre is never that far ahead of its own track, meters */
@@ -98,7 +98,7 @@ export default function createGroundMarks(context: ThreeContext): ThreePart {
 		isLoading = true;
 
 		try {
-			const made = (await import('./marks/imprintKit')).default(quality);
+			const made = (await import('./marks/imprintKit')).default(quality, view.sun);
 			const corners = 3;
 			const flat = packGround({
 				positionBuffer: new Float32Array(corners * 3), normalBuffer: new Float32Array(corners * 3),
@@ -169,11 +169,7 @@ export default function createGroundMarks(context: ThreeContext): ThreePart {
 		const treads = feet.look(cast?.onFeet ?? [], middle, reach);
 
 		if (!controls.isBusy && !cast?.showsPlayer) {
-			const step = own.look({x: middle.x, z: middle.z, y: controls.feetHeight}, controls.isFootfall, seconds, scale);
-
-			if (step) {
-				treads.push(step);
-			}
+			treads.push(...own.look({x: middle.x, z: middle.z, y: controls.feetHeight}, controls.isFootfall, seconds, scale));
 		} else {
 			own.forget();
 		}

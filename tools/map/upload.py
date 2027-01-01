@@ -52,5 +52,5 @@ def main(path):
     print('stored:', key, os.path.getsize(path), 'bytes')
 
 
-if __name__ == '__main__':          # the way back in map.yml only takes `call` from here
+if __name__ == '__main__':
     main(*sys.argv[1:])

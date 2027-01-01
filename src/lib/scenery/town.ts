@@ -1,4 +1,5 @@
 import * as summit from "~/resources/reserved/town/summit.json";
+import * as street from "~/resources/reserved/town/street.json";
 import * as land from "~/resources/reserved/town/land.json";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 
@@ -21,18 +22,79 @@ export interface Area {
 	box: number[];
 	/** `far`: what is seen from afar. `near`: what is small or inside */
 	files: {far: string; near: string};
-	/** Things of the library by their name in `modelSlots.json`, each one x, y, z, turn, scale and, if it is another, the scale of its width */
+	/**
+	 * Things of the library by their name in `modelSlots.json`, each one x, y, z, turn, scale and, if they are others, the scale of
+	 * its width and of its depth
+	 */
 	props: Record<string, number[][]>;
+	/** Those of them which are as big as a house: they are seen from afar, with `files.far` */
+	big?: string[];
+	/** Parts of a model which are not drawn: by its name, a pattern for the names of its nodes */
+	leaveOut?: Record<string, string>;
 	floors: Floor[];
-	/** What is in the way, upright: x0, z0, x1, z1, from what height and to what; or for a round one x, z, radius and those two */
+	/** Where the ground is paved unevenly: a file of heights in centimeters (int16), rows from north to south */
+	paved?: {file: string; x0: number; z0: number; step: number; columns: number; rows: number};
+	/**
+	 * What is in the way, upright, each one from a height (second to last) to another (last): x0, z0, x1, z1; or for a round one
+	 * x, z, radius; or for a turned one its four corners
+	 */
 	solids: number[][];
 }
 
-export const Areas: Area[] = [summit as unknown as Area];
+export const Areas: Area[] = [summit as unknown as Area, street as unknown as Area];
 
 const Corners = 8;
 /** Mercator meters around the world */
 const World = 40075016.68;
+/** In a file of heights: nothing is paved there */
+const Nowhere = -32768;
+
+const paving: WeakMap<Area, Int16Array> = new WeakMap();
+
+/** From the file of `area.paved`. Without it the paving cannot be stood on */
+export function setPaving(area: Area, file: ArrayBuffer): void {
+	const heights = new Int16Array(file);
+	const {columns, rows} = area.paved;
+
+	if (heights.length !== columns * rows) {
+		throw new Error(`The paving has ${heights.length} heights instead of ${columns * rows}`);
+	}
+
+	paving.set(area, heights);
+}
+
+/** Of the corners of the square a place is in, as far as they are paved; null if the nearest one is not */
+function getPaved(area: Area, x: number, z: number): number | null {
+	const heights = paving.get(area);
+
+	if (!heights) {
+		return null;
+	}
+
+	const {x0, z0, step, columns, rows} = area.paved;
+	const [column, row] = [(x - x0) / step, (z - z0) / step];
+	const [i, j] = [Math.floor(column), Math.floor(row)];
+	const [u, v] = [column - i, row - j];
+	const [nearColumn, nearRow] = [Math.round(column), Math.round(row)];
+
+	if (nearColumn < 0 || nearRow < 0 || nearColumn >= columns || nearRow >= rows || heights[nearRow * columns + nearColumn] === Nowhere) {
+		return null;
+	}
+
+	let sum = 0;
+	let weights = 0;
+
+	for (const [a, b, weight] of [[i, j, (1 - u) * (1 - v)], [i + 1, j, u * (1 - v)], [i, j + 1, (1 - u) * v], [i + 1, j + 1, u * v]]) {
+		const height = a < 0 || b < 0 || a >= columns || b >= rows ? Nowhere : heights[b * columns + a];
+
+		if (height !== Nowhere) {
+			sum += height * weight;
+			weights += weight;
+		}
+	}
+
+	return sum / weights / 100;
+}
 
 /** How far a place is from the box of an area, along the ground. Meters, 0 in it */
 export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number): number => (
@@ -41,7 +103,7 @@ export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number)
 
 /** The highest floor at a place, or null */
 export function getFloor(area: Area, x: number, z: number): number | null {
-	let found: number = null;
+	let found = area.paved ? getPaved(area, x, z) : null;
 
 	for (const floor of area.floors) {
 		const {x0, x1, z0, z1, y, y1, along} = floor;
@@ -66,7 +128,7 @@ export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 	for (const solid of area.solids) {
 		const [bottom, top] = solid.slice(-2).map(height => height * IslandScale);
 		const [x0, z0, x1, z1] = solid;
-		const ring = (solid.length === 5 ?
+		const ring = (solid.length === 10 ? [0, 2, 4, 6].map(i => [solid[i], solid[i + 1]]) : solid.length === 5 ?
 			Array.from({length: Corners}, (_, i) => [
 				x0 + Math.cos(i / Corners * Math.PI * 2) * x1, z0 + Math.sin(i / Corners * Math.PI * 2) * x1
 			]) :

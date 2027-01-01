@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import parseGLB from "~/app/objects/models/parseGLB";
+import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
@@ -8,7 +8,7 @@ import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance} from "~/lib/scenery/town";
+import {Area, Areas, getDistance, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -25,26 +25,64 @@ const RetryAfter = 30;
 /** The map: x to the north, z to the east; the island: x to the east, z to the south */
 const Turn = -Math.PI / 2;
 
-/** All things of one kind, drawn at once */
-async function buildProps(slot: string, places: number[][]): Promise<any> {
-	const model = await buildModel(joinPlain(await ModelLibrary.loadModel(slot)));
+/** The same model with its pictures laid as its file says: repeated, moved */
+function layPictures(glb: GLBGeometry): GLBGeometry {
+	const uv = glb.uv.slice();
+
+	for (const {start, count, uvTransform} of glb.parts) {
+		if (!uvTransform) {
+			continue;
+		}
+
+		const [u, v, wide, tall] = uvTransform;
+
+		for (const index of new Set(glb.indices.subarray(start, start + count))) {
+			uv[index * 2] = glb.uv[index * 2] * wide + u;
+			uv[index * 2 + 1] = glb.uv[index * 2 + 1] * tall + v;
+		}
+	}
+
+	return {...glb, uv};
+}
+
+/** All things of one kind, drawn at once. `leftOut`: a pattern for the names of the nodes which are not drawn */
+async function buildProps(slot: string, places: number[][], leftOut?: string): Promise<any> {
+	const whole = await ModelLibrary.loadModel(slot);
+	const pattern = leftOut && new RegExp(leftOut);
+	const glb = joinPlain(layPictures({...whole, parts: whole.parts.filter(({node}) => !pattern || !pattern.test(node ?? ''))}));
+	const model = await buildModel(glb);
 	const group = new THREE.Group();
 	const place = new THREE.Object3D();
 
-	for (const {geometry, material} of model.children) {
+	model.children.forEach(({geometry, material}: any, part: number) => {
+		const {isNearest, material: look} = glb.parts[part];
+
+		// a picture of a few plain colors side by side: smoothed and shrunk they would run into each other
+		if (isNearest && material.map) {
+			material.map.magFilter = material.map.minFilter = THREE.NearestFilter;
+			material.map.generateMipmaps = false;
+		}
+
+		// stains, moss and fallen plaster lie on the wall behind them
+		if (look.isBlended) {
+			material.transparent = true;
+			material.depthWrite = false;
+			material.opacity = look.color[3];
+		}
+
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
 
-		places.forEach(([x, y, z, turn, scale, wide = scale], i) => {
+		places.forEach(([x, y, z, turn, scale, wide = scale, deep = wide], i) => {
 			place.position.set(x, y, z);
 			place.rotation.y = turn;
-			place.scale.set(wide, scale, wide);
+			place.scale.set(wide, scale, deep);
 			place.updateMatrix();
 			mesh.setMatrixAt(i, place.matrix);
 		});
 		mesh.computeBoundingSphere();
 		mesh.receiveShadow = true;
 		group.add(mesh);
-	}
+	});
 
 	return group;
 }
@@ -71,15 +109,18 @@ function dispose(group: any): void {
 
 function createArea(context: ThreeContext, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
+	const isBig = (slot: string): boolean => !!area.big?.includes(slot);
+	const propsOf = (big: boolean): Promise<any>[] => Object.entries(area.props).filter(([slot]) => isBig(slot) === big)
+		.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot]));
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
-		load: async () => [await buildModel(parseGLB(await fetchReserved('town', area.files.far)), true)]
+		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), ...propsOf(true)])
 	};
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
 			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
-			const props = await Promise.all(Object.entries(area.props).map(([slot, places]) => buildProps(slot, places)));
+			const props = await Promise.all(propsOf(false));
 
 			// their shadows are too small for what they cost
 			small.children.forEach((mesh: any) => mesh.castShadow = false);
@@ -87,6 +128,8 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		}
 	};
 	let hasGround = false;
+	let hasPaving = false;
+	let pavingWait = 0;
 
 	for (const {group} of [far, near]) {
 		group.position.set(origin.x, 0, origin.z);
@@ -142,6 +185,18 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		if (!hasGround && collision && distance < LoadWithin) {
 			hasGround = true;
 			addTownGround(collision, area, Config.TileSize);
+		}
+
+		pavingWait = Math.max(0, pavingWait - deltaTime);
+
+		// asked for on its own: one walks on it also before the walls have come
+		if (area.paved && !hasPaving && pavingWait === 0 && distance < LoadWithin) {
+			hasPaving = true;
+			fetchReserved('town', area.paved.file).then(file => setPaving(area, file)).catch(e => {
+				console.error('Could not load the paving of the town', e);
+				hasPaving = false;
+				pavingWait = RetryAfter;
+			});
 		}
 	};
 }

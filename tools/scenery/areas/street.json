@@ -1,0 +1,18 @@
+{
+	"note": "老街（含四間小廟、榕樹下）。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [-36, 11, 25, 147],
+	"lift": 4, "small": 1.6, "pixels": 110,
+	"error": {"far": 0.03, "near": 0.018},
+	"inside": [
+		[-27.4, 8.5, 19.6, -18, 14.5, 26],
+		[-28.4, 5.7, 69.5, -21.6, 12, 78.5],
+		[14.4, 8, 38.2, 23.7, 14, 45],
+		[-26, 0.2, 128.6, -22.6, 4, 132]
+	],
+	"big": ["townShop(?!Lantern).*", "townHouseBrick", "townStall", "townBanyan"],
+	"leaveOut": {
+		"townHouseBrick": "^(crate|lamp|lcap|p[a-d]_.*)$",
+		"townStall": "^(lamp|lcap|Mesh_23|Mesh_3[0-6])$",
+		"townShop(?!Lantern).*": "^(pose|clutter|sign|light|flame)(?=_|\\d|$)"
+	}
+}

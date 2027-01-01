@@ -171,3 +171,17 @@
 		max-height: calc(100vh - 124px);
 	}
 }
+
+// ?debug has the buttons and the keys of flying there: beside them (W8)
+@media (min-width: 900px) and (pointer: fine) {
+	:global(html:not(.minimal-hud)) .line {
+		left: 362px;
+		top: 70px;
+	}
+
+	:global(html:not(.minimal-hud)) .panel {
+		left: 362px;
+		top: 142px;
+		max-height: calc(100vh - 160px);
+	}
+}

@@ -2,8 +2,13 @@ import {moveShutter} from "~/app/world/interiors/shutters";
 import {TornLift} from "./HomeScene";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 import {getHouseFrame, placeAtHouse} from "~/lib/game/story/house";
-import {createKnocks, Guest} from "~/lib/game/story/knocks";
-import {advanceStory, createStory, Story} from "~/lib/game/story/progress";
+import {feedFamily} from "~/lib/game/family";
+import {createSurvivor, passTime, Survivor} from "~/lib/game/hunger";
+import type {Stash} from "~/lib/game/stash";
+import {createKnocks, getPerson, getWaiting, Guest, skipKnocks} from "~/lib/game/story/knocks";
+import {advanceStory, createStory, getDaySeconds, Story} from "~/lib/game/story/progress";
+import {getWakeDay, getWaking, SleepNow} from "~/lib/game/story/sleep";
+import {getThirst} from "~/lib/game/story/town";
 import {createStreet, StreetKept} from "~/lib/game/story/streetDead";
 import {getSurvival} from "~/lib/game/story/survival";
 import {getWords} from "~/lib/game/story/words";
@@ -95,21 +100,22 @@ function build(day: number, {guests = [], kept = {}, isPhone = false, isInView =
 	};
 	world.run = (seconds, at, more = {}, each): void => {
 		const now: StreetNow = {...at, scale, seconds: Frame, speed: 0, isCrouching: false, isUpstairs: false, car: null, ...more};
+		const step = now.seconds;
 
-		for (let t = 0; t < seconds; t += Frame) {
-			world.home.scene.update(at.x, at.z, Frame, world.home.knocks.guests, seed);
+		for (let t = 0; t < seconds - 1e-9; t += step) {
+			world.home.scene.update(at.x, at.z, step, world.home.knocks.guests, seed);
 			const leaf = world.home.scene['room']?.leaf;
 
 			// as DoorSystem does
 			if (leaf) {
-				moveShutter(leaf.shutter, leaf.state, Frame, false);
+				moveShutter(leaf.shutter, leaf.state, step, false);
 			}
 
 			world.street.update(now, story);
 			const isIn = world.home.isInside(at.x, at.z);
 
 			outbreak.update({
-				...at, scale, seconds: Frame, light: null, night: true, day: 720, hasRefuge: true,
+				...at, scale, seconds: step, light: null, night: true, day: 720, hasRefuge: true,
 				player: now.car || now.isUpstairs ? null : {moving: now.speed > 0.5, indoors: isIn, noise: world.street.getNoise(now)},
 				manner: world.street.manner, lures: world.street.lures, lead: world.street.lead,
 				crowd: {walkers: world.walkers} as unknown as Crowd, isOut: () => true, allows: () => true,
@@ -419,4 +425,139 @@ test('once the power is off the lamp cannot burn; the light in the hand is seen 
 	expect(atPlayer(outside)).toBe(true);
 	world.run(0.2, inside);
 	expect(atPlayer(inside)).toBe(false);
+});
+
+describe('a night slept through (W8)', () => {
+	const {outbreak: {town}} = scenario;
+	const daySeconds = getDaySeconds(scenario);
+	/** Whoever knocks goes on knocking: only then both nights are as long */
+	const deaf = {...scenario, outbreak: {...scenario.outbreak, sleep: {...scenario.outbreak.sleep, knockWakes: false}}};
+
+	/** What of the night is left the same way for whoever lies there, awake or asleep */
+	interface Night {
+		world: World;
+		survivor: Survivor;
+		stash: Stash;
+		water: number;
+		owed: number;
+		/** The day on which one woke up, and why */
+		woken: [number, string] | null;
+		/** The day on which they first hit the door */
+		banged: number | null;
+	}
+
+	/** The same as PeopleSystem does in every frame, and while one sleeps in every step of it */
+	function pass(from: number, step: number, {isAsleep, ...options}: {isAsleep: boolean; guests?: Guest[]; kept?: Partial<StreetKept>; seed?: number}): Night {
+		let draw = 11;
+		const random = jest.spyOn(Math, 'random').mockImplementation(() => (draw = draw * 16807 % 2147483647) / 2147483647);
+		const world = build(from, options);
+		const night: Night = {world, survivor: {...createSurvivor(), food: 0.9}, stash: {meals: 6, water: 4, medicine: 0}, water: 0.9, owed: 0, woken: null, banged: null};
+		const {home, street, story} = world;
+		// those of the days before have been
+		home.knocks.done = skipKnocks(scenario, story, 'suburb').done;
+		const table = {owed: 0};
+		const look = (day: number): SleepNow => ({
+			day, isBanging: street.isBanging || street.isInHouse, turned: home.knocks.guests.filter(({state}) => state === 'turned').length,
+			isKnocking: Boolean(getWaiting(home.knocks)), food: night.survivor.food, water: night.water, hp: 1
+		});
+		const wake = getWakeDay(scenario, from);
+		const before = look(from);
+
+		for (let day = from; day < wake && !night.woken;) {
+			day = Math.min(wake, day + step / daySeconds);
+			advanceStory(scenario, story, day);
+			home.pass(story, inside.x, inside.z, scale, night.survivor, night.stash);
+			street.pass(story);
+			world.run(step, inside, {seconds: step});
+			passTime(night.survivor, step, daySeconds);
+			feedFamily(table, night.stash, home.lodgers, step, daySeconds);
+			night.water = getThirst(town, night.water, story.areas.suburb.begun, step, daySeconds);
+			night.banged ??= street.isBanging ? day : null;
+			const why = isAsleep ? getWaking(deaf, wake, before, look(day)) : null;
+			night.woken = why && [day, why];
+		}
+
+		night.owed = table.owed;
+		random.mockRestore();
+
+		return night;
+	}
+
+	test('comes out as for somebody who lay awake: hunger, thirst, the store, those who came, the door and the street', () => {
+		// quiet, dry, somebody at the table and somebody in the back room, neither of them bitten
+		const well = Array.from({length: 60}, (_, i) => `firstKnocks ${i + 10}`).filter(id => getPerson(scenario, 1, id).kind === 'cut');
+		const guests = (): Guest[] => [{...guestOf('livesHere', well[0]), came: 4.3, since: 4.3}, {...guestOf('shutIn', well[1]), came: 4.4, since: 4.4}];
+		const awake = pass(4.7, 1 / 30, {isAsleep: false, guests: guests()});
+		const asleep = pass(4.7, 0.1, {isAsleep: true, guests: guests()});
+
+		expect(asleep.woken[1]).toBe('morning');
+		expect(asleep.woken[0]).toBeCloseTo(5, 6);
+		expect(asleep.world.story).toEqual(awake.world.story);
+		expect(asleep.survivor.food).toBeCloseTo(awake.survivor.food, 3);
+		expect(asleep.water).toBeCloseTo(awake.water, 3);
+		expect(asleep.water).toBeLessThan(0.9);
+		expect(asleep.stash).toEqual(awake.stash);
+		expect(asleep.owed).toBeCloseTo(awake.owed, 3);
+		expect(asleep.world.home.knocks).toEqual(awake.world.home.knocks);
+
+		const {door, done, isLampOn, strays} = asleep.world.street.kept;
+		expect({door, done, isLampOn}).toEqual({door: awake.world.street.kept.door, done: awake.world.street.kept.done, isLampOn: false});
+		expect(strays.map(({id, guest}) => [id, guest])).toEqual(awake.world.street.kept.strays.map(({id, guest}) => [id, guest]));
+		expect(strays.length).toBeGreaterThan(0);
+	});
+
+	test('with the lamp on they come to the door, which wakes one up; for one who is awake they come too', () => {
+		const night = (isAsleep: boolean, step: number): Night => pass(3.7, step, {isAsleep, kept: {isLampOn: true}});
+		const [awake, asleep] = [night(false, 1 / 30), night(true, 0.1)];
+
+		expect(asleep.woken[1]).toBe('banged');
+		expect(asleep.world.street.kept.door).toBeGreaterThan(0.9);
+		expect(awake.banged).not.toBeNull();
+		// within a quarter of an hour on the clock: they do not walk the same steps
+		expect(Math.abs(asleep.woken[0] - awake.banged)).toBeLessThan(0.05);
+	});
+
+	test('somebody who turns behind the shut door wakes one up at that very hour', () => {
+		const bitten = Array.from({length: 60}, (_, i) => `firstKnocks ${i + 10}`).find(id => getPerson(scenario, 1, id).kind === 'bitten');
+		const {turnsIn} = getPerson(scenario, 1, bitten);
+		const came = 3.8 - turnsIn / 24;
+		const night = pass(3.7, 0.1, {isAsleep: true, guests: [{...guestOf('shutIn', bitten), came, since: came}]});
+
+		expect(night.woken[1]).toBe('turned');
+		expect(night.woken[0]).toBeGreaterThanOrEqual(3.8 - 1e-6);
+		expect(night.woken[0]).toBeLessThan(3.81);
+		expect(night.world.home.knocks.guests[0]).toMatchObject({state: 'turned', isShut: true});
+	});
+});
+
+test('once they are in, what is put away downstairs goes to waste, wherever the player is, and no longer than they are there (W8)', () => {
+	const world = build(5.8, {kept: {door: 0, strays: [{id: 'firstHorde 0 0'}], done: {firstHorde: 4}}});
+	const stash = {meals: 3, water: 5, medicine: 1};
+	const {rummageSeconds} = scenario.outbreak.dead.door;
+	const upstairs = {speed: null as number, isUpstairs: true};
+
+	world.run(1, inside, upstairs);
+	const [dead] = world.outbreak.herd;
+	Object.assign(dead, inside);
+	expect(world.street.isInHouse).toBe(true);
+
+	for (let t = 0; t < rummageSeconds * 3.5; t += 0.5) {
+		Object.assign(dead, inside);
+		world.street.rummage({stash}, 0.5);
+	}
+
+	// of what there is most of, first
+	expect(stash).toEqual({meals: 2, water: 3, medicine: 1});
+	expect(world.said).toContain(words.night.door.spoils);
+
+	Object.assign(dead, placeAtHouse(frame, 12));
+	world.street.rummage({stash}, 100);
+	expect(stash).toEqual({meals: 2, water: 3, medicine: 1});
+	expect(world.said[world.said.length - 1]).toContain('3');
+
+	// behind a door that holds nothing is touched
+	world.street.kept.door = 0.1;
+	Object.assign(dead, inside);
+	world.street.rummage({stash}, 100);
+	expect(stash).toEqual({meals: 2, water: 3, medicine: 1});
 });

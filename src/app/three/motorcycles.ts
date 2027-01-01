@@ -3,7 +3,7 @@ import {attribute, positionGeometry, uniform} from 'three/tsl';
 import letGo from "~/app/three/letGo";
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import {
-	Copies, getViewDistance, KeepSeconds, MidMeters, NearMeters, PhoneMidMeters, PhoneNearMeters, RetryAfter, Stickiness
+	Copies, getViewDistance, KeepSeconds, MidMeters, NearMeters, PhoneMidMeters, RetryAfter, Stickiness
 } from "~/app/three/cars";
 import {CarPictures, createCarGeometries, createCarPictures, getCarMaterials} from "~/app/three/carMaterials";
 import {createSolidGeometry, createSolidMaterial} from "~/app/three/tiltedScooters";
@@ -28,6 +28,8 @@ const Parked = {lean: -0.16, bar: -0.42};
 /** On its side it lies on the end of its handlebar and on the peg */
 const Lying = {angle: 1.32, lift: 0.15};
 const HalfLength = 1.05;
+/** 估：on a phone the one the player rides, three metres before the camera, is the middle version: 15 000 triangles, not 60 000 */
+const PhoneNear = 2.5;
 
 /** One moment of one motorcycle. Radians; `lean` and `bar` to the right */
 interface Shown {
@@ -114,7 +116,7 @@ export default function createMotorcycles(context: ThreeContext): ThreePart {
 	const levels: Map<CarLevel, Level> = new Map();
 	const loading: Set<CarLevel> = new Set();
 	const chosen: WeakMap<Vehicle, CarLevel> = new WeakMap();
-	const limits = isPhone() ? [PhoneNearMeters, PhoneMidMeters] : [NearMeters, MidMeters];
+	const limits = isPhone() ? [PhoneNear, PhoneMidMeters] : [NearMeters, MidMeters];
 	const paints = MotoPaints.map(pair => pair.map(hex => new THREE.Color(hex)));
 	const turned = new THREE.Quaternion();
 	const sprung = new THREE.Quaternion();

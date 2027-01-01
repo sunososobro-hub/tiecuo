@@ -14,7 +14,7 @@ import {isPhone} from "~/app/three/engineChoice";
 /** 估：離車身這麼近才用近景、中景，公尺。近景一台六萬面 */
 export const NearMeters = 14;
 export const MidMeters = 55;
-export const PhoneNearMeters = 6;
+const PhoneNearMeters = 6;
 export const PhoneMidMeters = 25;
 /** 估：停車場一次幾十台，中景只用到這麼近（幾成）；近景照舊，中景的車裙近看是鋸齒 (#1324) */
 const LotMidShare = 0.5;

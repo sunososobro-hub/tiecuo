@@ -12,10 +12,10 @@ index f225317..825ca6e 100644
  	}
  
 diff --git a/home/claude/mapmoor/src/tile3d/handlers/VectorAreaHandler.ts b/home/claude/mm-scan/src/tile3d/handlers/VectorAreaHandler.ts
-index 7f55149..f2c3f04 100644
+index c4da0ce..dc8b3ee 100644
 --- a/home/claude/mapmoor/src/tile3d/handlers/VectorAreaHandler.ts
 +++ b/home/claude/mm-scan/src/tile3d/handlers/VectorAreaHandler.ts
-@@ -301,7 +301,7 @@ export default class VectorAreaHandler implements Handler {
+@@ -307,7 +307,7 @@ export default class VectorAreaHandler implements Handler {
  			}
  
  			const corners = positions.length / 2;
@@ -24,7 +24,7 @@ index 7f55149..f2c3f04 100644
  			const plan = outer ? planFloor(
  				outer.nodes.map(node => <Point>[node.x, node.y]), this.floorRoads ?? this.shopFrontRoads ?? [], this.mercatorScale
  			) : null;
-@@ -323,6 +323,11 @@ export default class VectorAreaHandler implements Handler {
+@@ -329,6 +329,11 @@ export default class VectorAreaHandler implements Handler {
  							this.frontHeight = Math.max(this.frontHeight, heights[i]);
  						}
  
@@ -36,7 +36,7 @@ index 7f55149..f2c3f04 100644
  						minHeight = Math.min(minHeight, heights[i]);
  						maxHeight = Math.max(maxHeight, heights[i]);
  					}
-@@ -837,6 +842,14 @@ export default class VectorAreaHandler implements Handler {
+@@ -863,6 +868,14 @@ export default class VectorAreaHandler implements Handler {
  		if (this.settings.buildings?.floorToRoad) {
  			geometry.floorHeight = facadeMinHeight * this.mercatorScale;
  		}

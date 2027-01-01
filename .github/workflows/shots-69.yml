@@ -21,8 +21,8 @@ jobs:
           - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'g3 g3c', walks: '', homes: ''}
           - {name: before, part: 2, merge: '', bundle: '', patch: '', off: '', views: 'g3n g3m', walks: '', homes: ''}
           - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'g3n g3m', walks: '', homes: ''}
-          - {name: before, part: 3, merge: '', bundle: '', patch: '', off: '', views: 'ja jb', walks: '', homes: ''}
-          - {name: after, part: 3, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'ja jb', walks: '', homes: ''}
+          - {name: before, part: 3, merge: '', bundle: '', patch: '', off: '', views: 'ja', walks: '', homes: ''}
+          - {name: after, part: 3, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120b.js', patch: 'tools/scan69/tin-120b.patch', off: '', views: 'ja', walks: '', homes: ''}
     env:
       # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
       # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份

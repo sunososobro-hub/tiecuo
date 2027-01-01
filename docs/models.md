@@ -21,7 +21,7 @@
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
 
-## 地圖上的東西、店面、公共建築（96）
+## 地圖上的東西、店面、公共建築（101）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -145,6 +145,11 @@
 | `bank` | 銀行 | `styles/taiwan/lowpoly/civic/bank.glb` |
 | `trainStation` | 火車站 | `styles/taiwan/lowpoly/civic/train_station.glb` |
 | `metroEntrance` | 捷運出入口 | `styles/taiwan/lowpoly/civic/metro_entrance.glb` |
+| `platform_gate` | 車站月台門（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/platform_gate.glb` |
+| `station_beam_red` | 車站紅橫樑（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/interiors/structure/station_beam_red.glb` |
+| `window_octagon` | 車站八角窗（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/window_octagon.glb` |
+| `platform_bench` | 車站長椅（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/furniture/leisure/platform_bench.glb` |
+| `info_board_frame` | 車站資訊牌外框（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/info_board_frame.glb` |
 | `policeStation` | 派出所 | `styles/taiwan/lowpoly/civic/police_station.glb` |
 | `fireStation` | 消防隊 | `styles/taiwan/lowpoly/civic/fire_station.glb` |
 | `doorMap` | 寬木門 | `styles/taiwan/lowpoly/doors/door_wood_wide.glb` |

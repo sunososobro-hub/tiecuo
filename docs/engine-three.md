@@ -208,6 +208,8 @@
 
 列車軌道（#1282）：`three/train/tracks.ts` 沿軌道中線鋪道床（一張 3.6 公尺）、放兩條鋼軌，形狀在 `lib/scenery/trainTracks.ts`；250 公尺外只畫軌頭。貼圖在 `three/train/surfaces.ts`，用到那段才抓，記憶體少的手機只抓顏色圖。中線由 `tools/train/tracks.py` 從轉換結果算出，不用手改。
 
+列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
+
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。
 - 起不來：試一次省電模式（電腦和手機一樣，#1065），之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。

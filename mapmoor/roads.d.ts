@@ -20,10 +20,15 @@ export type GroundMaterial = 'water' | 'paving_stones' | 'asphalt' | 'cobbleston
 	/** Water whose U is the distance to the bank in meters */
 	'shore';
 /**
+ * Concrete a game may tell apart by giving it a number of its own. Without one it is drawn as it always was: `concrete` on a quay and on
+ * top of a breakwater (`layQuays` with `keepBreakwaters`), `concrete_wall` for a wall against the sea. In front of houses it is `concrete`
+ */
+export type FinerMaterial = 'quay_concrete' | 'breakwater_concrete' | 'sea_wall';
+/**
  * The number each material gets in `textureIdBuffer`: 0 to 127, or up to 255 for one that never has a fringe. A material that is used and
  * has none throws; a table from before a name was added keeps working as long as that is not used
  */
-export type GroundMaterialNumbers = Readonly<Record<GroundMaterial, number>>;
+export type GroundMaterialNumbers = Readonly<Record<GroundMaterial, number> & Partial<Record<FinerMaterial, number>>>;
 export interface GroundSettings {
 	materialNumbers: GroundMaterialNumbers;
 	/** The material of single objects, as `parseGroundChoices` gives it */
@@ -310,9 +315,15 @@ export interface PolygonTools {
 
 /** Every material code there is. Codes are only ever added, never renamed or removed */
 export declare function getGroundMaterials(): GroundMaterial[];
-/** `hasRoadSurface`: `createRoadSurface` paves the junctions, and the roads run on below it */
+/** The codes a game may leave out of its table, each with the one that is used in its place */
+export declare function getFinerMaterials(): Record<FinerMaterial, GroundMaterial>;
+/**
+ * `hasRoadSurface`: `createRoadSurface` paves the junctions, and the roads run on below it. `hasSeaWalls`: `createSeaWalls` builds the
+ * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart
+ */
 export declare function createMapObjects(options: {
-	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>; scale: number; ground: GroundSettings; hasRoadSurface?: boolean;
+	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas'>>;
+	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean;
 }): MapObjects;
 /** Poles, towers and the wires between them, from the map */
 export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;

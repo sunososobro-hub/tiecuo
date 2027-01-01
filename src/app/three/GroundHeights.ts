@@ -3,6 +3,7 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
+import {isIslandGround} from "~/app/three/islandGround";
 import {cutRing, fillFineRing, fillRing, fillWalls, FineRings, GroundCut, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
@@ -151,7 +152,10 @@ export default class GroundHeights {
 		if (ring < FineRings) {
 			const {earthworks} = this.terrainSystem.terrainHeightProvider;
 
-			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
+			const half = this.cellSizes[ring] * RingCells / 2;
+			const isDetailed = isIslandGround(x * this.cellSizes[ring] + half, z * this.cellSizes[ring] + half);
+
+			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ), isDetailed);
 
 			if (this.cut && this.isEnabled) {
 				cutRing(data, offset, x, z, this.cellSizes[ring], ring + 1 < FineRings, this.cut);

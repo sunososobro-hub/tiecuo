@@ -418,10 +418,11 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
-			const {firm, wild, meadow} = getIslandGround(vPlace, at, vSlope.length());
+			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope.length(), vHeight);
 
 			if (meadow) {
-				color.assign(mix(color, meadow.color, meadow.amount.mul(smoothstep(0.7, 1, usage).oneMinus())));
+				color.assign(mix(color, meadow.color, meadow.amount));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
 			}
 
 			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
@@ -432,7 +433,7 @@ export default class MapMaterials {
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
 			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
-			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage.mul(wild)))).toVar();
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage.mul(wild)))).mul(rocky).toVar();
 
 			color.assign(mix(color, steep.color, steepness));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
@@ -443,6 +444,11 @@ export default class MapMaterials {
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			if (meadow) {
+				// where the wood has no trees yet its floor is not seen either
+				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
+			}
 
 			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
 

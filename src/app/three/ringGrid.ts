@@ -176,7 +176,8 @@ export function fillFineRing(
 	originX: number,
 	originZ: number,
 	landAt: (x: number, z: number) => number,
-	getBlock: GetBlock
+	getBlock: GetBlock,
+	isDetailed: boolean = false
 ): void {
 	const squares = LevelSquares[level];
 	const cellSize = CellSize / squares;
@@ -215,11 +216,12 @@ export function fillFineRing(
 		for (let x = 0; x < RingCorners; x++) {
 			const at = (z + 1) * Side + x + 1;
 			const i = offset + (z * RingCorners + x) * 4;
-			const share = shares[at];
+			const share = isDetailed ? 1 : shares[at];
 
 			out[i] = heights[at];
 			out[i + 1] = getCoarse(next, at, Side, originX + x, originZ + z);
-			// The land is shaded as in the coarser rings, round over its large triangles; made ground as it is
+			// The land is shaded as in the coarser rings, round over its large triangles; made ground as it is, and all of it where the
+			// land is known that finely (`isDetailed`, the island of the scenery mode): a bank would be lit, and overgrown, as if it were level
 			out[i + 2] = slopesX[at] * (1 - share) + (heights[at + 1] - heights[at - 1]) / (2 * cellSize) * share;
 			out[i + 3] = slopesZ[at] * (1 - share) + (heights[at + Side] - heights[at - Side]) / (2 * cellSize) * share;
 		}

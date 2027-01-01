@@ -183,6 +183,8 @@ test('they wait for a person before them and for a car somebody has left in the 
 	expect(run({person: {x: 300, z: 300}, others: []})).toBeLessThan(298.5);
 	expect(run({person: {x: 300, z: 300}, others: []})).toBeGreaterThan(290);
 	expect(run({person: null, others: [{vehicle: left, x: 300, z: 302, heading: 0, length: 4.6, width: 1.8}]})).toBeLessThan(299.7);
+	// and for what is no vehicle at all (#1148)
+	expect(run({person: null, others: [{vehicle: null, x: 300, z: 302, heading: 0, length: 4.6, width: 1.8}]})).toBeLessThan(299.7);
 });
 
 test('after the outbreak they stand at the kerb, the same for everybody, and who was taken stays away', () => {

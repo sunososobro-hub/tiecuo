@@ -6,7 +6,7 @@ import {feedFamily} from "~/lib/game/family";
 import {createSurvivor, passTime, Survivor} from "~/lib/game/hunger";
 import type {Stash} from "~/lib/game/stash";
 import {createKnocks, getPerson, getWaiting, Guest, skipKnocks} from "~/lib/game/story/knocks";
-import {advanceStory, createStory, getDaySeconds, Story} from "~/lib/game/story/progress";
+import {advanceStory, createStory, getDaySeconds, getLightShare, Story} from "~/lib/game/story/progress";
 import {getWakeDay, getWaking, SleepNow} from "~/lib/game/story/sleep";
 import {getThirst} from "~/lib/game/story/town";
 import {createStreet, StreetKept} from "~/lib/game/story/streetDead";
@@ -138,6 +138,8 @@ const metres = (a: {x: number; z: number}, b: {x: number; z: number}): number =>
 const guestOf = (state: Guest['state'], id: string = 'a'): Guest => ({id, state, came: 3, since: 3, asked: 1});
 /** Late in the third night: the one of that night has come */
 const Late = 3.95;
+/** The first lot of the last night has just come */
+const First = scenario.events.find(({id}) => id === 'firstHorde').when.day + 0.02;
 
 test('one comes walking along the road from afar, out of sight, and the seed says from which side', () => {
 	const ways = [1, 1, 2, 3, 4, 5].map(seed => {
@@ -198,9 +200,9 @@ test('the one who was sent away is the one who comes, in the same clothes', () =
 });
 
 test('with the door shut, no light and no steps, a whole horde walks about and leaves the house alone', () => {
-	const world = build(5.72);
+	const world = build(First);
 
-	for (let day = 5.74; day < 5.99; day += 0.02) {
+	for (let day = First + 0.02; day < 5.99; day += 0.02) {
 		world.setDay(day);
 		world.run(14.4, inside);
 	}
@@ -222,9 +224,9 @@ test('no wall is too thin to be seen between two squares of the ways home', () =
 });
 
 test('on a phone fewer of them are there at once', () => {
-	const world = build(5.72, {isPhone: true});
+	const world = build(First, {isPhone: true});
 
-	for (let day = 5.74; day < 5.99; day += 0.02) {
+	for (let day = First + 0.02; day < 5.99; day += 0.02) {
 		world.setDay(day);
 		world.run(3, inside);
 	}
@@ -242,7 +244,7 @@ const runUntilBeaten = (world: World): void => {
 };
 
 test('the lamp brings them to the door: they beat on it until it gives way, and come in', () => {
-	const world = build(5.72, {kept: {isLampOn: true}});
+	const world = build(First, {kept: {isLampOn: true}});
 	runUntilBeaten(world);
 	world.run(5, inside);
 	expect(world.sounds.filter(name => name === 'door_thump').length).toBeGreaterThan(1);
@@ -266,7 +268,7 @@ test('the lamp brings them to the door: they beat on it until it gives way, and 
 });
 
 test('once it is dark and quiet again in there they go away from the door', () => {
-	const world = build(5.72, {kept: {isLampOn: true}});
+	const world = build(First, {kept: {isLampOn: true}});
 	runUntilBeaten(world);
 	world.street.kept.isLampOn = false;
 	world.run(25, inside);
@@ -336,7 +338,7 @@ test('by day it goes into the shade and stands there, and the people come out ag
 	expect(metres(dead, {x, z})).toBeLessThan(0.6);
 	expect(world.street.manner.run).toBe(0);
 	// in the evening it is about again
-	world.setDay(4.68);
+	world.setDay(4 + getLightShare(scenario) + 0.015);
 	world.run(1, inside);
 	expect(dead.haunt.isStill).toBeUndefined();
 });

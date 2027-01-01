@@ -523,7 +523,7 @@ export default class LaneTraffic {
 	public drive(seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level): void {
 		const [ground, up] = [getLevel(false), getLevel(true)];
 		// what is not of this traffic: cars somebody has been in, and those on roads without lanes
-		const foreign = [ground, up].map(({others}) => others.filter(({vehicle}) => !vehicle.route));
+		const foreign = [ground, up].map(({others}) => others.filter(({vehicle}) => !vehicle?.route));
 		const all: {track: Track; vehicle: Vehicle}[] = [];
 		/** Who is on which way through a junction, has been let into it, or still has its tail there */
 		const users = new Map<Track, Vehicle[]>();

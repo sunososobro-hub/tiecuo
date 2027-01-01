@@ -71,11 +71,11 @@ test('at the wheel the first one with a place is told, and the phone waits in th
 
 test('before it gets dark the house comes first, and on the last night only that it gets light', () => {
 	expect(current(2.3, ['stock'])).toBe('fuel');
-	expect(current(2.6, [])).toBe('dusk2');
-	expect(pass(2.6, [], {isShut: false})).toEqual([]);
-	expect(pass(2.6, [], {isShut: true})).toEqual(['dusk2']);
-	expect(current(2.65, ['dusk2', 'stock'])).toBe('fuel');
-	expect(pass(2.65, ['dusk2'], {tank: 0.95})).toEqual(['fuel']);
+	expect(current(2.62, [])).toBe('dusk2');
+	expect(pass(2.62, [], {isShut: false})).toEqual([]);
+	expect(pass(2.62, [], {isShut: true})).toEqual(['dusk2']);
+	expect(current(2.68, ['dusk2', 'stock'])).toBe('fuel');
+	expect(pass(2.68, ['dusk2'], {tank: 0.95})).toEqual(['fuel']);
 	expect(current(5.3, [])).toBe('ready');
 	expect(current(5.8, [])).toBe('dawn');
 	expect(pass(5.8, [], {isShut: true})).toEqual([]);

@@ -58,11 +58,11 @@ test('from day 0 to the dawn of day 6 it goes through the five stages in order, 
 	expect(Math.floor(story.stageDays[4])).toBe(5);
 });
 
-test('a day is 12 minutes, 8 of them light, and begins with the light', () => {
+test('a day is 14 minutes, 10 of them light, and begins with the light', () => {
 	const scenario = getSurvival();
-	expect(getDaySeconds(scenario)).toBe(720);
-	expect(getLightShare(scenario)).toBeCloseTo(2 / 3);
-	expect([0, 0.6, 0.7, 0.99, 1].map(day => isDark(scenario, day))).toEqual([false, false, true, true, false]);
+	expect(getDaySeconds(scenario)).toBe(840);
+	expect(getLightShare(scenario)).toBeCloseTo(5 / 7);
+	expect([0, 0.6, 0.72, 0.99, 1].map(day => isDark(scenario, day))).toEqual([false, false, true, true, false]);
 });
 
 test('a longer incubation moves the stages back, never past their latest day', () => {

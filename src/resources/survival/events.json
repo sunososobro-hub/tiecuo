@@ -42,7 +42,7 @@
 		{"id": "onlyDogs", "name": "街上只剩狗叫", "by": "W6", "from": "lawless", "to": "lawless", "when": {"after": ["waterStops", 0.6]}},
 
 		{"id": "silence", "name": "整條街安靜下來", "by": "W6", "from": "firstNight", "to": "firstNight"},
-		{"id": "firstHorde", "name": "第一批殭屍到，會衝、聽力更好", "by": "W5", "from": "firstNight", "to": "firstNight", "when": {"day": 5.7}, "night": true},
+		{"id": "firstHorde", "name": "第一批殭屍到，會衝、聽力更好", "by": "W5", "from": "firstNight", "to": "firstNight", "when": {"day": 5.74}, "night": true},
 		{"id": "holdUntilDawn", "name": "撐到天亮就過關", "by": "W8", "from": "firstNight", "to": "firstNight"}
 	]
 }

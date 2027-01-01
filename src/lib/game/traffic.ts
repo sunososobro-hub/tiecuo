@@ -302,7 +302,8 @@ export function getFootprint({type, kind, length}: Vehicle, {x, z, heading}: Pla
 
 /** A vehicle that is shown, for the ones of other roads to wait for */
 export interface Shown extends Footprint {
-	vehicle: Vehicle;
+	/** Null for a thing that stands in the road: the roadblock of the survival story (#1148) */
+	vehicle: Vehicle | null;
 }
 
 /** Does the person keep this vehicle from driving on */

@@ -17,23 +17,30 @@ jobs:
       matrix:
         include:
           # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (tools/shots69/mapmoor-120.js)
-          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c g2 g2c j1 j1c', walks: ''}
-          - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g1 g1c g2 g2c j1 j1c', walks: ''}
-          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g3 g3c g4 g4c', walks: ''}
-          - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g3 g3c g4 g4c', walks: ''}
+          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c g2', walks: ''}
+          - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g1 g1c g2', walks: ''}
+          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g2c g3 g3c', walks: ''}
+          - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g2c g3 g3c', walks: ''}
+          - {name: before, part: 3, merge: '', bundle: '', off: '', views: 'g4 g4c j1', walks: ''}
+          - {name: after, part: 3, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g4 g4c j1', walks: ''}
+          - {name: before, part: 4, merge: '', bundle: '', off: '', views: 'j1c', walks: 'i1 i2'}
+          - {name: after, part: 4, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'j1c', walks: 'i1 i2'}
     env:
       # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
       # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份
       g1: 22.66492,121.47192,12,54,50
-      g1c: 22.66492,121.47192,38,100,75
-      g2: 22.64678,121.47678,12,19,50
-      g2c: 22.64678,121.47678,38,65,75
-      g3: 22.65986,121.47587,12,85,50
+      g1c: 22.66492,121.47192,35,20,95
+      g2: 22.64678,121.47678,14,19,75
+      g2c: 22.64678,121.47678,32,62,95
+      g3: 22.65986,121.47587,40,85,75
       g3c: 22.65986,121.47587,38,130,75
-      g4: 22.64668,121.47708,12,16,40
-      g4c: 22.64668,121.47708,38,-30,60
-      j1: 25.11026,121.84574,12,153,45
+      g4: 22.64668,121.47708,14,16,60
+      g4c: 22.64668,121.47708,32,-30,80
+      j1: 25.11026,121.84574,35,153,80
       j1c: 25.11026,121.84574,38,105,65
+      # in front of the door and a few metres in: way 948616032, a house made of parts
+      i1: 22.66505,121.47191,10,54,8
+      i2: 22.64676,121.47710,10,16,8
       # section 7 from the scan: way 948616020, the shop most buried on dev (1.9 m), from the street and from above;
       # way 948616032, the one highest over its road after #1195 (16 m), from four sides
       a1: 22.66645,121.47018,10,57,40
@@ -107,7 +114,7 @@ jobs:
           export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three QUERY='nostats=1&mapmoor=local' CLEAN=1
           out="$RUNNER_TEMP/out/${{ matrix.name }}"; mkdir -p "$out"; cd "$RUNNER_TEMP/w"
           # one view at a time, with long waits: shops, grass and poles are all in before the picture
-          for v in ${{ matrix.views }}; do WAIT=200000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          for v in ${{ matrix.views }}; do SIZE=1400x1000 WAIT=240000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           for v in ${{ matrix.walks }}; do WAIT=150000 WALK=link FIRST=1 WALKWAIT=40000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           ls -la "$out"
       - if: always()

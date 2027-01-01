@@ -8,11 +8,11 @@ const read = (file: string): any => JSON.parse(fs.readFileSync(path.join(Resourc
 
 describe('worship at the temple of the island', () => {
 	it('can be done before any of the four, and not at the door', () => {
-		for (const [x, deity] of [[-9.6, 'puxian'], [-4.8, 'guanyin'], [4.8, 'dizang'], [9.6, 'wenshu']] as const) {
-			expect(getNearDeity(x, -8)?.deity).toBe(deity);
+		for (const [x, deity] of [[-2.4, 'puxian'], [-0.77, 'guanyin'], [0.74, 'dizang'], [2.22, 'wenshu']] as const) {
+			expect(getNearDeity(x, -0.5)?.deity).toBe(deity);
 		}
 
-		expect(getNearDeity(0, 12)).toBeNull();
+		expect(getNearDeity(0, 2.5)).toBeNull();
 		expect(Object.keys(TempleConfig.worship.deities)).toHaveLength(4);
 	});
 

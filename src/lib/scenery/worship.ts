@@ -16,15 +16,13 @@ export function getNearDeity(x: number, z: number): {deity: Deity; x: number; z:
 	let found: {deity: Deity; x: number; z: number} = null;
 	let least = TempleConfig.worship.near;
 
-	for (const {at, deity} of TempleConfig.place) {
-		const distance = deity ? Math.hypot(at[0] - x, at[2] - z) : Infinity;
+	for (const {item, at, deity} of TempleConfig.place) {
+		const distance = item === 'kneelingCushion' ? Math.hypot(at[0] - x, at[2] - z) : Infinity;
 
 		if (distance <= least) {
 			least = distance;
-			const row = TempleConfig.place.filter(one => one.deity === deity);
-
-			// the middle one of the three, straight before the statue
-			found = {deity: deity as Deity, x: row.reduce((sum, one) => sum + one.at[0], 0) / row.length, z: at[2]};
+			// straight before the statue
+			found = {deity: deity as Deity, x: at[0], z: at[2]};
 		}
 	}
 

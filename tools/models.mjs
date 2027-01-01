@@ -25,6 +25,8 @@ const models = {
 	greenTurtle: 'styles/taiwan/realistic/nature/green_turtle',
 	// the temple of the island (#1033)
 	...Object.fromEntries(Object.entries({templeCenser: 'incense_burner_mid', templeColumnLeft: 'dragon_column_left_mid', templeColumnRight: 'dragon_column_mid', templeLionMale: 'stone_lion_male_mid', templeLionFemale: 'stone_lion_female_mid', templeLantern: 'stone_lantern_mid'}).map(([name, file]) => [name, 'styles/taiwan/realistic/temple/' + file])),
+	// the compound of the temple (#1188)
+	...Object.fromEntries(Object.entries({templeHallPlinth: 'temple/hall_plinth', templeHallWall: 'temple/hall_wall', templeHallPortal: 'temple/hall_portal', templeHallColumn: 'temple/hall_round_column', templeHallBracket: 'temple/hall_eave_bracket', templeHallRoof: 'temple/hall_roof', templeGatePortal: 'temple_architecture/mountain_gate_portal', templeGateRoof: 'temple_architecture/mountain_gate_roof', templeWingWindow: 'temple_architecture/wing_window_wall', templeOfferingTable: 'furniture/offering_table', templeCushion: 'ritual/kneeling_cushion', templeStickCup: 'temple/fortune_stick_cup', templeMoonBlocks: 'temple/moon_blocks', templeIncenseStick: 'ritual/incense_stick', templeStatueGuanyin: 'temple/guanyin_statue', templeStatueDizang: 'statues/ksitigarbha_statue', templeStatueWenshu: 'statues/manjusri_statue', templeStatuePuxian: 'statues/samantabhadra_statue', templeLotusThrone: 'temple/lotus_throne'}).map(([name, file]) => [name, 'styles/taiwan/realistic/' + file])),
 	// litter on the sidewalks (#740), from another style: whole paths
 	...Object.fromEntries(['litter_bricks', 'litter_glass', 'litter_paper', 'trash_bags'].map(n => [n, 'styles/modern/realistic/street/' + n]))
 };

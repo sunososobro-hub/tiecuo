@@ -1,6 +1,272 @@
 {
 	"ref": "3b66aa6465a7c3f1f315491427f1aed0d99dab0b",
 	"models": {
+		"templeHallPlinth": {
+			"path": "styles/taiwan/realistic/temple/hall_plinth.glb",
+			"local": "/models/hall_plinth.glb",
+			"min": [
+				-5.0543999671936035,
+				0,
+				-3.6864001750946045
+			],
+			"max": [
+				5.0543999671936035,
+				0.3888000249862671,
+				4.327200412750244
+			]
+		},
+		"templeHallWall": {
+			"path": "styles/taiwan/realistic/temple/hall_wall.glb",
+			"local": "/models/hall_wall.glb",
+			"min": [
+				-1.656000018119812,
+				0,
+				-0.17640000581741333
+			],
+			"max": [
+				1.656000018119812,
+				4.680000305175781,
+				0.1908000111579895
+			]
+		},
+		"templeHallPortal": {
+			"path": "styles/taiwan/realistic/temple/hall_portal.glb",
+			"local": "/models/hall_portal.glb",
+			"min": [
+				-1.6380001306533813,
+				0,
+				-0.8396077156066895
+			],
+			"max": [
+				1.6380001306533813,
+				4.539600372314453,
+				0.28440001606941223
+			]
+		},
+		"templeHallColumn": {
+			"path": "styles/taiwan/realistic/temple/hall_round_column.glb",
+			"local": "/models/hall_round_column.glb",
+			"min": [
+				-0.25920000672340393,
+				0,
+				-0.25920000672340393
+			],
+			"max": [
+				0.25920000672340393,
+				3.808800220489502,
+				0.25920000672340393
+			]
+		},
+		"templeHallBracket": {
+			"path": "styles/taiwan/realistic/temple/hall_eave_bracket.glb",
+			"local": "/models/hall_eave_bracket.glb",
+			"min": [
+				-0.5004000067710876,
+				0,
+				-0.22788001596927643
+			],
+			"max": [
+				0.5004000067710876,
+				0.8028000593185425,
+				0.6886800527572632
+			]
+		},
+		"templeHallRoof": {
+			"path": "styles/taiwan/realistic/temple/hall_roof.glb",
+			"local": "/models/hall_roof.glb",
+			"min": [
+				-5.520468235015869,
+				0,
+				-4.291200160980225
+			],
+			"max": [
+				5.520468235015869,
+				3.0623371601104736,
+				4.291200160980225
+			]
+		},
+		"templeGatePortal": {
+			"path": "styles/taiwan/realistic/temple_architecture/mountain_gate_portal.glb",
+			"local": "/models/mountain_gate_portal.glb",
+			"min": [
+				-2.630000114440918,
+				0,
+				-1.0950000286102295
+			],
+			"max": [
+				2.630000114440918,
+				4.389999866485596,
+				0.47999998927116394
+			]
+		},
+		"templeGateRoof": {
+			"path": "styles/taiwan/realistic/temple_architecture/mountain_gate_roof.glb",
+			"local": "/models/mountain_gate_roof.glb",
+			"min": [
+				-2.9135801792144775,
+				-7.450580596923828e-09,
+				-1.7283999919891357
+			],
+			"max": [
+				2.9135801792144775,
+				1.8288956880569458,
+				1.7283999919891357
+			]
+		},
+		"templeWingWindow": {
+			"path": "styles/taiwan/realistic/temple_architecture/wing_window_wall.glb",
+			"local": "/models/wing_window_wall.glb",
+			"min": [
+				-1.600000023841858,
+				0,
+				-0.1850000023841858
+			],
+			"max": [
+				1.600000023841858,
+				3.4200000762939453,
+				0.1899999976158142
+			]
+		},
+		"templeOfferingTable": {
+			"path": "styles/taiwan/realistic/furniture/offering_table.glb",
+			"local": "/models/offering_table.glb",
+			"min": [
+				-0.875,
+				0,
+				-0.36500000953674316
+			],
+			"max": [
+				0.875,
+				1.0024999380111694,
+				0.36500000953674316
+			]
+		},
+		"templeCushion": {
+			"path": "styles/taiwan/realistic/ritual/kneeling_cushion.glb",
+			"local": "/models/kneeling_cushion.glb",
+			"min": [
+				-0.27000001072883606,
+				0.0010000020265579224,
+				-0.20999999344348907
+			],
+			"max": [
+				0.27000001072883606,
+				0.14100000262260437,
+				0.20999999344348907
+			]
+		},
+		"templeStickCup": {
+			"path": "styles/taiwan/realistic/temple/fortune_stick_cup.glb",
+			"local": "/models/fortune_stick_cup.glb",
+			"min": [
+				-0.08400899171829224,
+				0.0030718743801116943,
+				-0.08400899171829224
+			],
+			"max": [
+				0.08490867167711258,
+				0.399824857711792,
+				0.08400899171829224
+			]
+		},
+		"templeMoonBlocks": {
+			"path": "styles/taiwan/realistic/temple/moon_blocks.glb",
+			"local": "/models/moon_blocks.glb",
+			"min": [
+				-0.06660106033086777,
+				0,
+				-0.04940002039074898
+			],
+			"max": [
+				0.06644774228334427,
+				0.019999999552965164,
+				0.011133178137242794
+			]
+		},
+		"templeIncenseStick": {
+			"path": "styles/taiwan/realistic/ritual/incense_stick.glb",
+			"local": "/models/incense_stick.glb",
+			"min": [
+				-0.0024999999441206455,
+				0,
+				-0.0024999999441206455
+			],
+			"max": [
+				0.0024999999441206455,
+				0.30000001192092896,
+				0.0024999999441206455
+			]
+		},
+		"templeStatueGuanyin": {
+			"path": "styles/taiwan/realistic/temple/guanyin_statue.glb",
+			"local": "/models/guanyin_statue.glb",
+			"min": [
+				-0.6002690196037292,
+				-0.00025297290994785726,
+				-0.4650826156139374
+			],
+			"max": [
+				0.6258574724197388,
+				1.5999999046325684,
+				0.4667143225669861
+			]
+		},
+		"templeStatueDizang": {
+			"path": "styles/taiwan/realistic/statues/ksitigarbha_statue.glb",
+			"local": "/models/ksitigarbha_statue.glb",
+			"min": [
+				-0.6092049479484558,
+				-0.00025673964410088956,
+				-0.47200608253479004
+			],
+			"max": [
+				0.6351743340492249,
+				1.5999999046325684,
+				0.4736620783805847
+			]
+		},
+		"templeStatueWenshu": {
+			"path": "styles/taiwan/realistic/statues/manjusri_statue.glb",
+			"local": "/models/manjusri_statue.glb",
+			"min": [
+				-0.6002690196037292,
+				-0.00025297290994785726,
+				-0.4650826156139374
+			],
+			"max": [
+				0.6258574724197388,
+				1.5999999046325684,
+				0.4667143225669861
+			]
+		},
+		"templeStatuePuxian": {
+			"path": "styles/taiwan/realistic/statues/samantabhadra_statue.glb",
+			"local": "/models/samantabhadra_statue.glb",
+			"min": [
+				-0.6002690196037292,
+				-0.00025297290994785726,
+				-0.4650826156139374
+			],
+			"max": [
+				0.6258574724197388,
+				1.5999999046325684,
+				0.4667143225669861
+			]
+		},
+		"templeLotusThrone": {
+			"path": "styles/taiwan/realistic/temple/lotus_throne.glb",
+			"local": "/models/lotus_throne.glb",
+			"min": [
+				-1.7280000448226929,
+				0,
+				-1.7280000448226929
+			],
+			"max": [
+				1.7280000448226929,
+				1.5528500080108643,
+				1.7280000448226929
+			]
+		},
 		"greenTurtle": {
 			"path": "styles/taiwan/realistic/nature/green_turtle.glb",
 			"local": "/models/green_turtle.glb",

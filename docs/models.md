@@ -44,6 +44,25 @@
 | `templeLionMale` | 廟口公石獅 | `styles/taiwan/realistic/temple/stone_lion_male_mid.glb` |
 | `templeLionFemale` | 廟口母石獅 | `styles/taiwan/realistic/temple/stone_lion_female_mid.glb` |
 | `templeLantern` | 廟口石燈 | `styles/taiwan/realistic/temple/stone_lantern_mid.glb` |
+| `templeHallPlinth` | 廟口正殿台基和三階 | `styles/taiwan/realistic/temple/hall_plinth.glb` |
+| `templeHallWall` | 廟口紅磚牆（正殿、護龍、圍牆） | `styles/taiwan/realistic/temple/hall_wall.glb` |
+| `templeHallPortal` | 廟口紅木門（開著） | `styles/taiwan/realistic/temple/hall_portal.glb` |
+| `templeHallColumn` | 廟口圓石柱 | `styles/taiwan/realistic/temple/hall_round_column.glb` |
+| `templeHallBracket` | 廟口斗栱 | `styles/taiwan/realistic/temple/hall_eave_bracket.glb` |
+| `templeHallRoof` | 廟口燕尾瓦頂（正殿、護龍） | `styles/taiwan/realistic/temple/hall_roof.glb` |
+| `templeGatePortal` | 廟口山門門架 | `styles/taiwan/realistic/temple_architecture/mountain_gate_portal.glb` |
+| `templeGateRoof` | 廟口山門屋頂 | `styles/taiwan/realistic/temple_architecture/mountain_gate_roof.glb` |
+| `templeWingWindow` | 廟口護龍窗牆 | `styles/taiwan/realistic/temple_architecture/wing_window_wall.glb` |
+| `templeOfferingTable` | 廟口供桌 | `styles/taiwan/realistic/furniture/offering_table.glb` |
+| `templeCushion` | 廟口跪墊 | `styles/taiwan/realistic/ritual/kneeling_cushion.glb` |
+| `templeStickCup` | 廟口籤筒 | `styles/taiwan/realistic/temple/fortune_stick_cup.glb` |
+| `templeMoonBlocks` | 廟口筊杯一對 | `styles/taiwan/realistic/temple/moon_blocks.glb` |
+| `templeIncenseStick` | 廟口線香 | `styles/taiwan/realistic/ritual/incense_stick.glb` |
+| `templeStatueGuanyin` | 廟口觀音立體像（設定 statues: model 才用） | `styles/taiwan/realistic/temple/guanyin_statue.glb` |
+| `templeStatueDizang` | 廟口地藏立體像（同上） | `styles/taiwan/realistic/statues/ksitigarbha_statue.glb` |
+| `templeStatueWenshu` | 廟口文殊立體像（同上） | `styles/taiwan/realistic/statues/manjusri_statue.glb` |
+| `templeStatuePuxian` | 廟口普賢立體像（同上） | `styles/taiwan/realistic/statues/samantabhadra_statue.glb` |
+| `templeLotusThrone` | 廟口立體像的蓮座（同上） | `styles/taiwan/realistic/temple/lotus_throne.glb` |
 | `greenTurtle` | 綠蠵龜（浮潛，佔位版） | `styles/taiwan/realistic/nature/green_turtle.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |

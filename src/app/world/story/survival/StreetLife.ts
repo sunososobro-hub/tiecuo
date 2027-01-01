@@ -357,7 +357,8 @@ export default class StreetLife {
 		const {ask, answers} = asks[this.asked.question];
 
 		return {
-			title: title[0], aside: '', note: '', lead: `${title[1]}：「${ask}」`,
+			// whoever asks is seen between the question and the answers
+			title: title[0], aside: '', note: '', lead: `${title[1]}：「${ask}」`, isSplit: true,
 			buttons: answers.map(([text, note], i) => ({
 				key: i ? 'T' : 'Y', title: text, note, run: (): void => {
 					this.asked.question++;

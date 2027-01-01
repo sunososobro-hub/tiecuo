@@ -270,6 +270,8 @@ interface PartmoorAlpineProfile {
 }
 
 interface PartmoorSoilProfile {
+	/** Joints of the concrete, as the fourth argument of `groundYard` */
+	joints?: {size?: number; dark?: number; gaps?: number; cracks?: number; shade?: number};
 	damp: [number, number, number];
 	dry: [number, number, number];
 	leaf: [number, number, number];

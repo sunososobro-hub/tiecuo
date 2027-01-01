@@ -271,7 +271,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 巷子沒房子的地方 | 鎮上沿路 1.4 公尺水泥，再過去才是土 |
 | 分隔的大路 | 內側不鋪，電線杆也不立在中間 |
 
-改前改後（真圖磚：蘆洲、台南、楊梅；左改前、右改後）：`docs/shots/street-222.jpg`。水泥地和人行道上不長雜草。在新引擎裡水泥有接縫、污漬（`materials.ts` 的 `Concrete`）；接縫 1.8 公尺一格（#1016，`grassLand.ts` 的 `SlabJoint`，縫裡的草用同一個數字，對照圖 `shots/1016-slabs.jpg`；partmoor `groundYard` 畫 3.6 公尺的，`slabJoints.ts` 補中間那幾條）。
+改前改後（真圖磚：蘆洲、台南、楊梅；左改前、右改後）：`docs/shots/street-222.jpg`。水泥地和人行道上不長雜草。在新引擎裡水泥有接縫、污漬（`materials.ts` 的 `Concrete`）；接縫由 partmoor `groundYard` 畫：3.6 公尺一格、淡、偶爾斷開、少量裂縫（#1209，`grassLand.ts` 的 `YardJoints`，縫裡的草用同一組數字，斷掉的地方不長；對照圖 `shots/1209-joints.jpg`）。
 
 ## 路燈、變電箱、郵筒、交通錐
 

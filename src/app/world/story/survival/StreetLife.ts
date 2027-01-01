@@ -8,7 +8,7 @@ import {getDue, movePass, Pass, PassKind, placePass, planPass} from "../../../..
 import {planRoadblock, Roadblock} from "../../../../lib/game/story/roadblock";
 import {getHeapSize, getHeapSpots, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
 import type {LinePerson} from "../../../../lib/game/story/shopLine";
-import {findStreet} from "../../../../lib/game/story/streetPath";
+import {findStreets} from "../../../../lib/game/story/streetPath";
 import {getTheft, planTheft, Theft, TheftTimes} from "../../../../lib/game/story/theft";
 import type {TownNumbers} from "../../../../lib/game/story/town";
 import {getRoadKey} from "../../../../lib/game/story/jam";
@@ -231,15 +231,19 @@ export default class StreetLife {
 
 	private start(kind: PassKind, now: StreetLifeNow): boolean {
 		const {x, z, scale, seed, day} = now;
-		const street = findStreet(this.place.getLanes().map(({road}) => road), x, z, scale, RoadNear, StreetReach);
 		const draw = share(`${seed} ${kind} ${Math.floor(day * 200)}`);
-		const pass = street && planPass(kind, street, this.getBlocks(now), draw, AppearFrom, this.numbers.garbage.stopEvery * (0.4 + draw * 0.6));
 
-		if (pass) {
-			this.passes.push(pass);
+		for (const street of findStreets(this.place.getLanes().map(({road}) => road), x, z, scale, RoadNear, StreetReach)) {
+			const pass = planPass(kind, street, this.getBlocks(now), draw, AppearFrom, StreetReach, this.numbers.garbage.stopEvery * (0.4 + draw * 0.6));
+
+			if (pass) {
+				this.passes.push(pass);
+
+				return true;
+			}
 		}
 
-		return Boolean(pass);
+		return false;
 	}
 
 	private keepHeaps({x, z, scale, day, begun, seed, isPhone}: StreetLifeNow): void {
@@ -370,12 +374,14 @@ export default class StreetLife {
 			return;
 		}
 
-		const street = findStreet(this.place.getLanes().map(({road}) => road), x, z, scale, TheftNear, StreetReach, 2.4);
-		const scene = street && planTheft(street, this.getBlocks(now), share(`${seed} theft`), at => this.place.isInView(at.x, at.z));
+		for (const street of findStreets(this.place.getLanes().map(({road}) => road), x, z, scale, TheftNear, StreetReach, 2.4)) {
+			const scene = planTheft(street, this.getBlocks(now), share(`${seed} theft`), at => this.place.isInView(at.x, at.z));
 
-		if (scene) {
-			this.theft = {scene, time: 0};
-			see('scene carTheft');
+			if (scene) {
+				this.theft = {scene, time: 0};
+				see('scene carTheft');
+				return;
+			}
 		}
 	}
 

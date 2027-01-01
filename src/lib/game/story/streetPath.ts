@@ -86,20 +86,42 @@ function goOn(roads: readonly RoadLine[], used: Set<RoadLine>, end: Point, [dx, 
 }
 
 /**
- * The street nearest to a place, as far as `reach` metres to both sides or to where it ends. The same one for the same roads
+ * The streets around a place, the nearest first, each as far as `reach` metres to both sides or to where it ends. The same ones for the same roads
  * @param within so near the road has to be, metres
+ * @param most no more than so many
  */
-export function findStreet(roads: readonly RoadLine[], x: number, z: number, scale: number, within: number, reach: number, narrowest: number = NarrowHalf): StreetPath | null {
+export function findStreets(
+	roads: readonly RoadLine[], x: number, z: number, scale: number, within: number, reach: number, narrowest: number = NarrowHalf, most: number = 4
+): StreetPath[] {
 	const wide = roads.filter(({half, isBridge, points}) => !isBridge && points.length > 1 && half / scale >= narrowest);
-	const [near] = wide.map(road => ({road, ...project(road.points, x, z)})).sort((a, b) => a.away - b.away || a.road.points[0][0] - b.road.points[0][0]);
+	const near = wide.map(road => ({road, ...project(road.points, x, z)}))
+		.filter(({away}) => away <= within * scale)
+		.sort((a, b) => a.away - b.away || a.road.points[0][0] - b.road.points[0][0]);
+	const taken = new Set<RoadLine>();
+	const streets: StreetPath[] = [];
 
-	if (!near || near.away > within * scale) {
-		return null;
+	for (const {road} of near) {
+		if (streets.length < most && !taken.has(road)) {
+			const {used, street} = follow(wide, road, x, z, scale, reach);
+
+			used.forEach(one => taken.add(one));
+			streets.push(street);
+		}
 	}
 
-	const used = new Set([near.road]);
-	let points = near.road.points.slice();
-	let halves = points.slice(1).map(() => near.road.half / scale);
+	return streets;
+}
+
+/** The nearest of them, or null */
+export const findStreet = (roads: readonly RoadLine[], x: number, z: number, scale: number, within: number, reach: number, narrowest: number = NarrowHalf): StreetPath | null => (
+	findStreets(roads, x, z, scale, within, reach, narrowest, 1)[0] ?? null
+);
+
+/** From one road on, over its ends */
+function follow(wide: readonly RoadLine[], road: RoadLine, x: number, z: number, scale: number, reach: number): {used: Set<RoadLine>; street: StreetPath} {
+	const used = new Set([road]);
+	let points = road.points.slice();
+	let halves = points.slice(1).map(() => road.half / scale);
 
 	for (const isBack of [false, true]) {
 		if (isBack) {
@@ -135,7 +157,7 @@ export function findStreet(roads: readonly RoadLine[], x: number, z: number, sca
 	const runs = points.reduce((list: number[], point, i) => [...list, i ? list[i - 1] + size(point, points[i - 1]) / scale : 0], []);
 	const {run, away} = project(points, x, z);
 
-	return {points, runs, halves, length: runs[runs.length - 1], at: run / scale, away: away / scale, scale};
+	return {used, street: {points, runs, halves, length: runs[runs.length - 1], at: run / scale, away: away / scale, scale}};
 }
 
 /** Half the width of the road at `s` metres along, metres */

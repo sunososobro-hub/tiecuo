@@ -84,9 +84,12 @@ export function placePass({vehicle, street, isForward, lane, run}: Pass, ahead: 
 /** Metres between two places looked at when it is tried whether there is a way through */
 const Probe = 2;
 
-/** From the far end of the street, the way where nothing stands. Null: there is no way through, or it would appear before one's eyes */
+/**
+ * From the far end of the street, the way where nothing stands. Null: there is no way through, or it would appear before one's eyes
+ * @param least and `most`: metres from the place the street was asked for to where it comes from, and as far it is seen to drive on
+ */
 export function planPass(
-	kind: PassKind, street: StreetPath, blocks: readonly Footprint[], draw: number, least: number, toStop: number = 0
+	kind: PassKind, street: StreetPath, blocks: readonly Footprint[], draw: number, least: number, most: number, toStop: number = 0
 ): Pass | null {
 	const ways: [boolean, number][] = [[true, 1], [false, 1], [true, 0], [false, 0]];
 
@@ -97,14 +100,17 @@ export function planPass(
 
 	for (const [isForward, lane] of ways) {
 		const pass: Pass = {kind, vehicle: createPassVehicle(kind, draw), street, isForward, lane, run: 0, toStop, rest: 0, held: 0};
+		const here = isForward ? street.at : street.length - street.at;
 
-		if ((isForward ? street.at : street.length - street.at) < least) {
+		pass.run = Math.max(0, here - most);
+
+		if (here < least) {
 			continue;
 		}
 
 		let isClear = true;
 
-		for (let run = 0; isClear && run <= street.length; run += Probe) {
+		for (let {run} = pass; isClear && run <= Math.min(street.length, here + most); run += Probe) {
 			const own = getFootprint(pass.vehicle, placePass({...pass, run}));
 			isClear = !blocks.some(block => isOverlapping(own, block, street.scale, 0.15));
 		}

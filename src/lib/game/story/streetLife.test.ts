@@ -8,7 +8,7 @@ import {getDue, getPassDays, movePass, PassEnds, PassKind, PassKinds, placePass,
 import {advanceStory, createStory, getLightShare, getStage, Story} from "./progress";
 import {buildRoadblock, LeastGap, planRoadblock, readRoadblock} from "./roadblock";
 import {getHeapSize, getHeapSpots, getPiles} from "./rubbish";
-import {findStreet, getHalf, placeOn, StreetPath} from "./streetPath";
+import {findStreet, findStreets, getHalf, placeOn, StreetPath} from "./streetPath";
 import {getSurvival} from "./survival";
 import {getTheft, planTheft, TheftTimes} from "./theft";
 import {findTownMistakes, TownNumbers} from "./town";
@@ -95,7 +95,7 @@ describe('those who come by', () => {
 		const block: Footprint = {...placeOn(street(), 200, 1.75), length: 4.6, width: 1.8};
 
 		for (const kind of PassKinds) {
-			const pass = planPass(kind, street(), [block], 0.9, 45);
+			const pass = planPass(kind, street(), [block], 0.9, 45, 250);
 			let waited = false;
 			let seconds = 0;
 			// stands in its way for a while
@@ -116,12 +116,12 @@ describe('those who come by', () => {
 	});
 
 	test('never out of thin air before the player, and nobody where there is no way through', () => {
-		const pass = planPass('ambulance', street(), [], 0.2, 45);
+		const pass = planPass('ambulance', street(), [], 0.2, 45, 250);
 		const from = placePass(pass);
 		expect(Math.hypot(from.x - 200, from.z - 10)).toBeGreaterThan(45);
 		const wall = [-2, 0, 2].map(aside => ({...placeOn(street(), 150, aside), length: 4.6, width: 1.8}));
-		expect(planPass('ambulance', street(), wall, 0.2, 45)).toBeNull();
-		expect(planPass('ambulance', findStreet([road([[0, 0], [60, 0]])], 30, 5, 1, 40, 150), [], 0.2, 45)).toBeNull();
+		expect(planPass('ambulance', street(), wall, 0.2, 45, 250)).toBeNull();
+		expect(planPass('ambulance', findStreet([road([[0, 0], [60, 0]])], 30, 5, 1, 40, 150), [], 0.2, 45, 250)).toBeNull();
 	});
 });
 
@@ -134,6 +134,8 @@ test('a street goes on over its crossings, straight ahead, and has the width of 
 	expect(path.at).toBeCloseTo(Math.hypot(90, 5) + 30);
 	expect(path.away).toBeCloseTo(4);
 	expect(findStreet(roads, 30, 90, 1, 20, 150)).toBeNull();
+	// and the one that crosses is another street
+	expect(findStreets(roads, 30, 4, 1, 40, 150).map(({points}) => points[points.length - 1])).toEqual([[200, 12], [60, 80]]);
 	// the right of who goes north is east
 	const right = placeOn(path, path.at, 2);
 	expect([right.x, right.z].map(Math.round)).toEqual([30, 2]);

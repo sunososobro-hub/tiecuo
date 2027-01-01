@@ -59,7 +59,7 @@ function toGLB({position, normal, color, indices}) {
 
 fs.mkdirSync(out, {recursive: true});
 // numbers, not names: the shops' names stay in the game
-const models = [['door_wood_narrow', door('part')], ['door_wood_wide', door('map')],
+const models = [['door_wood_wide', door('map')],
 	...signs.getModels().map((m, i) => [`shop_sign_${String(i + 1).padStart(2, '0')}`, m])];
 for (const [name, model] of models) {
 	const file = toGLB(model);

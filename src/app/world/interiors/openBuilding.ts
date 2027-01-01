@@ -2,6 +2,7 @@ import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3D
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {Colors} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {finish} from "~/lib/steps";
+import getMapmoor from "~/lib/mapmoor";
 import type {Furniture} from "./furnish";
 import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
 import type {Opening, RoomShell} from "./roomShell";
@@ -311,19 +312,10 @@ interface Pane {
 	top: number;
 }
 
-/** The painted windows of this wall which reach into these heights. Glass fronts are left out: a door belongs in them */
-function findFrames(source: Vertex[], edge: number[], low: number, high: number): Pane[] {
-	const textures = WindowTextures.filter(t => t !== ExtrudedTextures.FacadeGlass);
-
-	return readWindowWalls(source, edge, textures).flatMap(({s, y, across, up}) => {
-		const rows = cells(y, up, FrameUp).filter(([a, b]) => a < high && b > low &&
-			a < Math.max(...y) && b > Math.min(...y));
-
-		return cells(s, across, FrameAcross)
-			.filter(([a, b]) => a < Math.max(...s) && b > Math.min(...s))
-			.flatMap(([from, to]) => rows.map(([bottom, top]) => ({from, to, bottom, top})));
-	});
-}
+/** The pictures with a window painted on them. Glass fronts are left out: a door belongs in them */
+const PaintedWindows = WindowTextures.filter(t => t !== ExtrudedTextures.FacadeGlass);
+/** Of a picture with windows, the plain wall that goes before it */
+const plainOf = (textureId: number): number | undefined => PaintedWindows.includes(textureId) ? textureId - 1 : undefined;
 
 /** Does this window reach under a door there, or under the frame around it */
 const isUnderDoor = (window: Pane, from: number): boolean => (
@@ -365,29 +357,6 @@ function findWindows(source: Vertex[], edge: number[], floor: number, ceiling: n
 	}
 
 	return found;
-}
-
-/** The wall drawn without these windows: their places get the picture of the plain wall, which goes before its window one */
-function paintOver(pieces: Vertex[][], frames: Pane[], along: (v: Vertex) => number): Vertex[][] {
-	return frames.reduce((result, {from, to, bottom, top}) => result.flatMap(piece => {
-		const sides: ((v: Vertex) => number)[] = [
-			(v): number => along(v) - from, (v): number => to - along(v),
-			(v): number => v.position[1] - bottom, (v): number => top - v.position[1]
-		];
-		const outside: Vertex[][] = [];
-		let inside = piece;
-
-		for (const side of sides) {
-			outside.push(clip(inside, v => -side(v)));
-			inside = clip(inside, side);
-		}
-
-		const isWindow = inside.length > 2 && WindowTextures.includes(inside[0].textureId);
-
-		return isWindow ?
-			[...outside, inside.map(v => ({...v, textureId: v.textureId - 1}))].filter(p => p.length > 2) :
-			[piece];
-	}), pieces);
 }
 
 /**
@@ -576,9 +545,9 @@ export function *openBuildingInSteps(
 	// where the door covers no window come first; if there is none with that much room, the window is painted over
 	let doorEdge: number[] = null;
 	let from = 0;
-	let covered: Pane[] = [];
 	const walls4door = edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a));
-	const framesOf = new Map<number[], Pane[]>();
+	/** Every painted window of a wall, and those of them beside the doorway */
+	const framesOf = new Map<number[], {all: Pane[]; beside: Pane[]}>();
 
 	// Where the street is as high as the floor, if there is such a place; otherwise steps lead up to the door
 	for (const flush of [true, false]) {
@@ -587,10 +556,13 @@ export function *openBuildingInSteps(
 				for (const edge of walls4door) {
 					if (!framesOf.has(edge)) {
 						yield;
-						framesOf.set(edge, findFrames(source, edge, level, level + doorHeight + FrameWidth));
+						const all = getMapmoor().findPaintedWindows(source, edge as [number, number, number, number], t => plainOf(t) !== undefined)
+							.filter(w => w.bottom < level + doorHeight + FrameWidth);
+
+						framesOf.set(edge, {all, beside: all.filter(w => w.top > level)});
 					}
 
-					const frames = framesOf.get(edge);
+					const frames = framesOf.get(edge).beside;
 					const space = (length(edge) - DoorWidth) / 2;
 					const [ux, uz] = [(edge[2] - edge[0]) / length(edge), (edge[3] - edge[1]) / length(edge)];
 					const places: number[] = [];
@@ -619,8 +591,6 @@ export function *openBuildingInSteps(
 							doorEdge = edge;
 							from = !coversDoor(frames, place) && frames.some(w => isUnderDoor(w, place)) ?
 								makeRoomForFrame(frames, place, 2 * space) : place;
-							// what is still under the door or its frame is painted over
-							covered = frames.filter(w => isUnderDoor(w, from));
 						}
 					}
 				}
@@ -648,6 +618,23 @@ export function *openBuildingInSteps(
 	yield;
 
 	const along = (v: Vertex): number => (v.position[0] - ax) * dx + (v.position[2] - az) * dz;
+	// The door down to the street, the steps to it included, with its frame
+	const way = {
+		kind: 'door' as const, isWayIn: true, from: from - FrameWidth, to: to + FrameWidth,
+		bottom: Math.min(level, ground ?? level), top: level + doorHeight
+	};
+	/** Does a painted shutter have to make way for the door? The one rule of mapmoor (#1203) */
+	const isOnDoor = (triangle: Vertex[]): boolean => {
+		const span = triangle.map(along);
+		const heights = triangle.map(v => v.position[1]);
+
+		return getMapmoor().fitOpenings([way, {
+			kind: 'shutter' as const, isWayIn: false,
+			from: Math.min(...span), to: Math.max(...span), bottom: Math.min(...heights), top: Math.max(...heights)
+		}]).dropped.length > 0;
+	};
+	// what is still under the door, its frame or the steps is painted over, the whole window (#943)
+	const covered = framesOf.get(doorEdge).all.filter(w => w.top > way.bottom && isUnderDoor(w, from));
 	const vertices: Vertex[] = [];
 
 	// The outside as it was, with the doorway cut out
@@ -666,10 +653,7 @@ export function *openBuildingInSteps(
 		}
 
 		// Where the door is there is no shutter: the whole panel turns into bare wall, down to the floor (#1169)
-		const span = triangle.map(along);
-
-		if (isShutter(triangle[0]) && Math.min(...triangle.map(v => v.position[1])) < level + doorHeight &&
-			Math.max(...span) > from - FrameWidth && Math.min(...span) < to + FrameWidth) {
+		if (isShutter(triangle[0]) && isOnDoor(triangle)) {
 			triangle = triangle.map(v => ({...v, color: Cement, textureId: ExtrudedTextures.FacadePlasterWall}));
 		}
 
@@ -681,7 +665,7 @@ export function *openBuildingInSteps(
 			clip(middle, v => level - v.position[1])
 		];
 
-		vertices.push(...paintOver(pieces, covered, along).flatMap(fan));
+		vertices.push(...getMapmoor().paintOverWindows(pieces, covered, doorEdge as [number, number, number, number], plainOf).flatMap(fan));
 	}
 
 	const localId = source[0].localId;

@@ -30,6 +30,7 @@
 - 維持「線上載入優先、本地 fallback」。
 - 每個搬遷階段都要附前後畫面與效能比較；手機 FPS、幀時間不得退化；WebGPU 與 WebGL2 都要能跑。
 - 地圖程式在對應的搬遷單完成前仍留在 Tin，照 Tin 現行規則改；不可兩邊各改一份。
+- 房屋的門、鐵捲門、窗只照 Mapmoor `AGENTS.md`「房屋開口規則」那一份（#1203）；新房型、新開口零件要過 `src/app/world/interiors/openingRule.test.ts`。
 
 ## 遊戲庫越薄越好（總原則，2026-12-31）
 

@@ -20,7 +20,7 @@ write(textures, {files});
 const known = path.join(root, 'libraryFiles.json'), others = Object.fromEntries(Object.entries(read(known)).filter(([, local]) => !local.startsWith('/library/plants/')));
 const plants = (await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(root, '../app/objects/models/plantList.ts'), 'utf8')))).default;
 const plant = file => { others[plants.root + file] = '/library/plants/' + file };
-for (const name of new Set([...plants.trees.flat(), ...plants.streetTrees, ...plants.shrubs, ...plants.taros, ...plants.weeds, ...plants.pots, ...Object.values(plants.bank).flat().filter(name => name.startsWith('bank_')).map(name => 'bank/' + name)])) for (const level of name.startsWith('pots/') ? ['', '_mid'] : ['', '_mid', '_far']) {
+for (const name of new Set([...plants.trees.flat(), ...plants.streetTrees, ...plants.shrubs, ...plants.taros, ...Object.values(plants.farm).flat(), ...plants.weeds, ...plants.pots, ...Object.values(plants.bank).flat().filter(name => name.startsWith('bank_')).map(name => 'bank/' + name)])) for (const level of name.startsWith('pots/') ? ['', '_mid'] : ['', '_mid', '_far']) {
 	const file = `${name}${level}.glb`, b = fs.readFileSync(path.join(from, plants.root, file)); plant(file);
 	for (const image of JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).images ?? []) if (!image.uri.endsWith('_n.webp')) plant(path.posix.join(path.posix.dirname(file), image.uri));       // the map draws no normal maps for leaves
 }

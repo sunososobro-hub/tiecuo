@@ -311,14 +311,28 @@ interface PartmoorMenuItem {
 	data?: Record<string, string>;
 	node?: HTMLElement;
 }
+/** The three columns of a wide screen with a mouse (partmoor#152) */
+interface PartmoorMenuPanels {
+	nav?: {
+		compass?: () => {heading: number; text?: string} | null;
+		items?: (layout: {desk: boolean}) => PartmoorMenuItem[];
+		places?: (layout: {desk: boolean}) => PartmoorMenuItem[];
+		placesTitle?: string;
+	};
+	help?: {mouse?: () => ['left' | 'right' | 'wheel' | 'move', string][]};
+}
 interface PartmoorMenuOptions {
 	title?: string;
-	items?: () => PartmoorMenuItem[];
-	more?: () => PartmoorMenuItem[];
+	panels?: PartmoorMenuPanels;
+	/** Without an argument from a partmoor older than `panels`, which may still be the one loaded online */
+	items?: (layout?: {desk: boolean}) => PartmoorMenuItem[];
+	more?: (layout?: {desk: boolean}) => PartmoorMenuItem[];
 	bottom?: () => PartmoorMenuItem[];
 	quality?: {
 		label: string; stat?: string; options: {value: string; label: string}[];
 		value: () => string; pick: (value: string | number) => void;
+		/** The level in use, said beside the switch in the columns */
+		applied?: () => string;
 	};
 	keys?: () => [string, string][];
 	links?: {label: string; href: string; icon?: 'github' | 'heart'; stat?: string}[];
@@ -329,6 +343,7 @@ interface PartmoorMenuOptions {
 	onClose?: () => void;
 }
 interface PartmoorMenu {
+	readonly element: HTMLElement;
 	readonly isOpen: boolean;
 	open(): void;
 	close(): void;

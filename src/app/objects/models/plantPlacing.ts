@@ -30,7 +30,7 @@ export const PlantDistances: Record<PlantGroup, number[]> = {
 	bush: [20, 60, 350],
 	pot: [18, 100],
 	// a grove has five hundred to the hectare, a paddy a patch every two metres
-	betelPalm: [25, 70, 1500],
+	betelPalm: [25, 110, 1500],
 	rice: [10, 50, 180],
 	acacia: [25, 90, 900],
 	banana: [20, 60, 700]

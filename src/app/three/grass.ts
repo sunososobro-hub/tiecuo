@@ -143,8 +143,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		const open = 1 - smooth(-0.2, 2.5, room);
 		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));
 		const {density, scale} = open > lot ?
-			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot,
-				(dx, dz) => builtUp.getUsage(tile, north + dx / TileSize, east + dz / TileSize)) : Bare;
+			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
 
 		if (density * open <= lot || isSnowy(x, z, heights.getHeightAt(x, z))) {
 			return Bare;

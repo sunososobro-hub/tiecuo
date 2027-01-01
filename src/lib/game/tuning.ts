@@ -193,11 +193,6 @@ const Ranges = {
 		stagger: [0.9, 0.5, 3],
 		ease: [2, 0, 6]
 	},
-	// snow on Mount Fuji (#694): from this height on, and half the height of its ragged edge. Meters above the sea
-	fuji: {
-		snowLine: [2700, 0, 5000],
-		snowEdge: [350, 10, 1500]
-	},
 	// playing one of the dead, the chase (#851): the player's dash (how long, the rest after it, metres a second, from how far
 	// to how far, half of what counts as ahead, radians) and those of the others who go round to cut the way off (their
 	// share, how far ahead of the one who runs they make for, how near they go straight at him, metres a second)

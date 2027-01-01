@@ -12,8 +12,7 @@ import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
 import getMapmoor from "~/lib/mapmoor";
 import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
-import {isSnowy} from "~/app/three/snow";
-import {fujiAlpineShare} from "~/app/three/fujiGroundRules";
+import {getRockShare} from "~/app/three/rock";
 import {getLeafClear} from "~/app/three/sightClear";
 
 const Seed = 250;
@@ -28,14 +27,14 @@ const LargestUndergrowth = 1.35;
 /** The flat trees on the hills beyond (#1207): how far they go, meters, and how many there may be */
 const Distant = {to: 1600, most: 16000};
 const PhoneDistant = {to: 1000, most: 6000};
-/** From there on the ground of Mount Fuji is drawn as rock and ash in full. Meters */
-const FarAway = 1000;
+/** Share of rock in the ground from which on no tree stands there */
+const MostRock = 0.4;
 /** To both sides of a place, for how steep a hill is. Meters */
 const HillStep = 20;
 
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
-	const {heights, occupied, systemManager} = context;
+	const {heights, occupied, snow, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
 	const {TileSize} = Config;
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
@@ -46,10 +45,19 @@ export default function createForest(context: ThreeContext): ThreePart {
 		return tile?.forestRoom && !heights.isCleared(x, z) ?
 			getMapmoor().readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
+	/** Nothing grows in the snow, nor on the rock above the woods */
+	const isBare = (x: number, z: number, height: number, slope: number): boolean =>
+		snow.isSnowy(x, z) || getRockShare(x, z, height, slope) > MostRock;
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);
 
-		return getForestShares(room > 0 && isSnowy(x, z, heights.getHeightAt(x, z)) ? RoomLowest : room, room > 0 ? heights.getSlopeAt(x, z) : 0);
+		if (room <= 0) {
+			return getForestShares(room);
+		}
+
+		const slope = heights.getSlopeAt(x, z);
+
+		return getForestShares(isBare(x, z, heights.getHeightAt(x, z), slope) ? RoomLowest : room, slope);
 	};
 	/** Whether the ground far away is drawn as crowns there, see `getForestLand` */
 	const getFarTrees = (x: number, z: number): number => {
@@ -59,7 +67,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 			heights.getHeightAt(x, z + HillStep) - heights.getHeightAt(x, z - HillStep)
 		) / (HillStep * 2);
 
-		if (isSnowy(x, z, height) || fujiAlpineShare(x, z, height, slope, FarAway, 0) > 0.4) {
+		if (isBare(x, z, height, slope)) {
 			return 0;
 		}
 
@@ -91,7 +99,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 			},
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
 			ready: (x0, z0, x1, z1) => {
-				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;
 				}
 
@@ -112,7 +120,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 				...(phone ? PhoneDistant : Distant),
 				trees: getFarTrees,
 				ready: (x0: number, z0: number, x1: number, z1: number) => (
-					!turn.isOver && heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) && (getTile((x0 + x1) / 2, (z0 + z1) / 2)?.localId ?? -1) + 2
+					!turn.isOver && heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) && snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
+					(getTile((x0 + x1) / 2, (z0 + z1) / 2)?.localId ?? -1) + 2 + heights.cutVersion
 				)
 			},
 			...turn.options

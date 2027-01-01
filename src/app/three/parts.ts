@@ -34,6 +34,7 @@ import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
+import type SnowCover from "~/app/three/SnowCover";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
@@ -75,6 +76,8 @@ export interface ThreeContext {
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
+	/** How much snow lies where (#1292) */
+	snow: SnowCover;
 	/** Which land is built up, and which is wood */
 	builtUp: BuiltUpLand;
 	/** What takes up room there: ask `occupied.mayStand` before putting anything on the ground, after `occupied.prepare` for its tile */

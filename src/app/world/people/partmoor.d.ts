@@ -496,6 +496,11 @@ declare const Partmoor: {
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};
 	groundAlpineShare(input: {at: [number, number]; height: number; slope: number; distance: number; usage: number; enabled?: number},
 		profile: PartmoorAlpineProfile, noise?: (x: number, z: number) => number): number;
+	/** Snow as a surface: its look, and how it takes every light. See docs/land.md of partmoor */
+	snowNodes(tsl: any, look?: object, noises?: {groundHash: any; groundNoise: any}): {
+		surface(input: {at: any; amount?: any; pixel?: any; normal?: any; hollow?: any}): {amount: any; color: any; roughness: any; normal: any};
+	};
+	addSnowLight(three: any, tsl: any, material: any, options: {amount?: any; at?: any; pixel?: any; noises?: object; [look: string]: any}): any;
 	createActors<T extends PartmoorRole>(motion: PartmoorMotion, options?: {
 		getHeight?: (x: number, z: number) => number | null;
 		forget?: number; slopeReach?: number; lie?: number; sink?: number; sinkDepth?: number;

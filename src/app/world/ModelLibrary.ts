@@ -155,6 +155,11 @@ export default new class ModelLibrary {
 
 	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
 	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		return this.loadModelAs(name, parseGLB, level);
+	}
+
+	/** The same for who wants more of the file than `parseGLB` reads. Where `read` throws, the next best copy is tried */
+	public async loadModelAs<T>(name: string, read: (data: ArrayBuffer) => T, level: 'near' | 'mid' | 'far' = 'near'): Promise<T> {
 		const file = Models[name];
 
 		if (level !== 'near') {
@@ -163,10 +168,12 @@ export default new class ModelLibrary {
 			const paths = this.swappedLevel(path) ?? [path];
 			const urls = paths.filter(p => this.files[p]).map(p => `${LibraryURL}o/${this.files[p]}`);
 
-			return ModelLibrary.loadFirst([...new Set([...urls, ...this.getURLs(file)])], name, parseGLB);
+			return ModelLibrary.loadFirst([...new Set([...urls, Files[path], ...this.getURLs(file)].filter(Boolean))], name, read);
 		}
 
-		return this.loadFile(file, name);
+		await this.ready;
+
+		return ModelLibrary.loadFirst(this.getURLs(file), name, read);
 	}
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */

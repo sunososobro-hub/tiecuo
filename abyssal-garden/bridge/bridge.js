@@ -57,6 +57,8 @@
 
   window.enterGarden = () => {
     isIn = true; deep = false;
+    // models that came after the world
+    startLife();
     release();
     F[VX] = F[VY] = F[VZ] = lkx = lky = l2x = l2y = mdx = mdy = 0;
     lookAt(...(hasFrom ? from : POSES[0]));

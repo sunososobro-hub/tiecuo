@@ -1,5 +1,5 @@
 // What is changed in the author's main.js while the page is put together (#1118). His file in source/ stays as it is.
-// None of it changes what is seen: the same work, asked for in small steps or done in a worker, so that the game on the
+// None of it changes what is seen, but for the fish at its end: the same work, asked for in small steps or done in a worker, so that the game on the
 // same thread and graphics card goes on meanwhile. A place that is not found exactly once breaks the build
 
 /** Between two texts, the first one with it and the last one not */
@@ -90,6 +90,7 @@ module.exports = function patchMain(original) {
 	text = swap(text, '// ---------------------------------------------------------------- sun + shadow matrix', `const piped = Promise.all([${pipes}]);
 piped.then(() => mark('shaders ready'), () => 0);
 growModels(LV);
+readyLife().catch((e) => console.error('life:', e));
 // ---------------------------------------------------------------- sun + shadow matrix`);
 	text = swap(text, '// ---------------------------------------------------------------- one-time bakes', `mark('Waiting for the shaders…');
 [${pipes}] = await piped;
@@ -142,6 +143,10 @@ const tex = (w, h`);
   // small rocks, sponges and corals (~35M triangles)`);
 	text = swap(text, '{ r.setVertexBuffer(1, ibChunk[i]); r.drawIndexed(meshes[14 + i].ib.length, Wd.chunks[i].n, meshes[14 + i].i0, meshes[14 + i].v0, 0); }', 'await bake(meshes[14 + i], Wd.chunks[i].n, ibChunk[i]);');
 	text = swap(text, '{ r.setVertexBuffer(1, ibProp[i]); r.drawIndexed(meshes[4 + i].ib.length, Wd.props[i].n, meshes[4 + i].i0, meshes[4 + i].v0, 0); }', 'await bake(meshes[4 + i], Wd.props[i].n, ibProp[i]);');
+
+	// the fish of the game's library in place of his (life.js, #1314): the one change that is seen
+	text = swap(text, "await say('Letting the light in…'", "startLife();\nawait say('Letting the light in…'");
+	text = swap(text, '  r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);', '  if (!drawLife(r)) { r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0); }');
 
 	return {text, grower};
 };

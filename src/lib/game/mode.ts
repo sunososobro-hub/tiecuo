@@ -63,7 +63,7 @@ export function listenSurvival(listener: (value: Survival) => void): () => void 
 	};
 }
 
-/** What stands under 「風景」 on the home page (#1031): `scenery.tag` of config.json, nothing without one */
+/** What stands under 「放鬆」 on the home page (#1031): `scenery.tag` of config.json, nothing without one */
 let sceneryTag = '';
 const sceneryListeners: Set<(tag: string) => void> = new Set();
 

@@ -424,7 +424,7 @@ const MenuScreen: React.FC = () => {
 			}
 		}
 	}, {
-		id: 'relax', label: '風景', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
+		id: 'relax', label: '放鬆', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
 	}, {
 		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
 			// a game is going on in this page: a room starts from a fresh load

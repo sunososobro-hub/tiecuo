@@ -1,11 +1,12 @@
 {
   "version": "0.8.0",
-  "build": "3613abcd8bbc70bf",
+  "build": "f697975e380c9e82",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
     "build",
     "classifyGround",
+    "clearWindows",
     "convertCommandsToLineString",
     "convertCommandsToPoints",
     "convertCommandsToPolygon",
@@ -45,6 +46,9 @@
     "decodeVectorTileLayers",
     "digDitches",
     "extendSeaToWalls",
+    "findOpeningFaults",
+    "findPaintedWindows",
+    "fitOpenings",
     "getAreaQualifiers",
     "getBarrierTypes",
     "getBuildingMaterials",
@@ -78,6 +82,7 @@
     "movePolesOffRoads",
     "moveShore",
     "neighbourRules",
+    "paintOverWindows",
     "parseGroundChoices",
     "pathRule",
     "planTown",
@@ -95,9 +100,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 517682,
-      "gzip": 172502,
-      "sha256": "fa672cc0d71e02328df69f04458a66f5d132c4504ca375de4838dd9d85220194"
+      "bytes": 529331,
+      "gzip": 176872,
+      "sha256": "c44ef36ff85010d6119c57880db41b0cc62b73667adf3b9a6a826cc83ce8eaa3"
     },
     "loader.js": {
       "bytes": 8946,
@@ -125,9 +130,9 @@
       "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
     },
     "buildings.d.ts": {
-      "bytes": 8363,
-      "gzip": 3181,
-      "sha256": "267c533f20f8942016d5393266acecf6c465d0e972149afa0c73c1c85288564b"
+      "bytes": 11704,
+      "gzip": 4309,
+      "sha256": "352cae200f0465ffa18d7aa62cd686126403e25b416ba122390ebef3897532d8"
     },
     "shore.d.ts": {
       "bytes": 14290,

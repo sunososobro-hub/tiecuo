@@ -1,6 +1,7 @@
 import * as modelList from "~/resources/models.json";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 import {Snorkel} from "./snorkel";
+import {isUnderSea, setSeaWaves} from "~/lib/scenery/seaLift";
 import {toMap} from "~/lib/scenery/island";
 import {getReefDistance, isSnorkelPlace} from "~/lib/scenery/snorkel";
 
@@ -15,6 +16,57 @@ const walk = (s: Snorkel, x: number, seconds: number = 0.05, pitch: number = 0):
 
 	return eye;
 };
+
+describe('on the waves (#1293)', () => {
+	afterEach(() => setSeaWaves(null));
+
+	it('goes up and down with them while afloat, and is never under for a trough or ashore for a crest', () => {
+		const s = snorkel();
+		let wave = 0;
+
+		setSeaWaves(() => wave);
+		walk(s, 40, 1);
+
+		for (wave of [1.4, -1.4, 0.3, -2.5]) {
+			const y = walk(s, 40);
+
+			expect(y).toBeCloseTo(0.6 + wave);
+			expect(isUnderSea(y)).toBe(false);
+			expect(s.isIn).toBe(true);
+		}
+	});
+
+	it('is still under water, where it is the same as without them', () => {
+		const s = snorkel();
+
+		walk(s, 40, 1);
+		s.showButton({show: (name, _label, _act, _isBig, options) => name === 'Dive' && options.press(true)} as Parameters<Snorkel['showButton']>[0], true);
+		setSeaWaves(() => 2);
+
+		const y = walk(s, 40, 2);
+
+		expect(y).toBeLessThan(-1);
+		expect(isUnderSea(y)).toBe(true);
+		// where a crest would have been over the land of it, one is out of the water, and the next one starts anew
+		expect(walk(s, -3)).toBe(null);
+		expect(isUnderSea(0.1)).toBe(false);
+	});
+
+	it('goes in and out of the shallows without a jump', () => {
+		const s = snorkel();
+		let last = 1.6;
+
+		// as the waves are: none at the shore
+		setSeaWaves(x => Math.min(1.5, x / 15));
+
+		for (let x = 0.5; x <= 50; x += 0.1) {
+			const eye = walk(s, x);
+
+			expect(Math.abs(eye - last)).toBeLessThan(0.13);
+			last = eye;
+		}
+	});
+});
 
 describe('snorkelling off the reef (#1032)', () => {
 	it('lies along the east of the island only', () => {

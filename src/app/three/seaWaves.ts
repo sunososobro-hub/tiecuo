@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/sea/seawaves.js';
-import * as config from "~/resources/config.json";
 import Config from "~/app/Config";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -11,16 +10,14 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getLandDistance, getWaveDepth, readWaveDepth, SeaDepth, WaveReach} from "~/app/three/seaDepth";
 import {FieldSide, readSeaField, SeaField, SeaTile, workSeaField} from "~/lib/scenery/seaField";
 import {isUnderSea, setSeaWaves} from "~/lib/scenery/seaLift";
+import {chooseSea, SeaConfig} from "~/lib/scenery/seaState";
 import {isIslandShown} from "~/lib/scenery/island";
 import getMapmoor from "~/lib/mapmoor";
 
 // The sea that rises and falls (#1293). The waves are partmoor's `seawaves`, and how the water looks is that of all other water
 // (waterSurface.ts). Here is where they are: on a round sheet that goes with the camera, over the sea of the map, lower and
 // lower towards the land and far out, where the flat sea of the tiles goes on (seaDepth.ts). Rivers and ponds have none.
-// Which sea it is stands in `sea` of src/resources/config.json; `?sea=calm`, `?sea=big` ask for another one, `?sea=off` for none,
-// `?sea=big,light` for the light waves, as on phones
-
-const SeaConfig = (config as unknown as {sea: {on: boolean; state: string; most: number; states: Record<string, PartmoorSeaState>}}).sea;
+// Which sea it is: seaState.ts
 
 /** x is the north here */
 const North = [1, 0];
@@ -37,16 +34,6 @@ const High = [700, 1200];
 const Highest = 0.5;
 /** After the water of all tiles and what lies on the ground */
 const Order = 100;
-
-export function chooseSea(search: string, {on, state, states, most}: typeof SeaConfig): {state: PartmoorSeaState; isLight: boolean} | null {
-	const asked = new URLSearchParams(search).get('sea')?.split(',') ?? [];
-
-	if (!on || asked.includes('off')) {
-		return null;
-	}
-
-	return {state: {...states[asked.find(name => name in states) ?? state], most}, isLight: asked.includes('light')};
-}
 
 const toSeaTile = ({position, water, sea}: Tile): SeaTile => ({
 	position, sea: water && sea, isWet: (x, z): boolean => getMapmoor().readWaterMap(water, x, z)

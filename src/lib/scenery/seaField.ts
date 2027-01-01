@@ -61,8 +61,6 @@ export function* workSeaField(
 				continue;
 			}
 
-			hasSea = true;
-
 			for (let i = Math.max(0, firstX - tileX * SeaCells); i < SeaCells && tileX * SeaCells + i < firstX + FieldSide; i++) {
 				for (let j = Math.max(0, firstZ - tileZ * SeaCells); j < SeaCells && tileZ * SeaCells + j < firstZ + FieldSide; j++) {
 					const bit = i * SeaCells + j;
@@ -76,6 +74,7 @@ export function* workSeaField(
 						}
 					}
 
+					hasSea ||= wet > 0;
 					distance[(tileX * SeaCells + i - firstX) * FieldSide + tileZ * SeaCells + j - firstZ] = getStart(wet, cell);
 				}
 			}

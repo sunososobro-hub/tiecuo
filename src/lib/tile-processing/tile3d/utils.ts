@@ -27,6 +27,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		buffers.roads.buffer
 	];
 
+	if (buffers.lanes) {
+		transferables.push(buffers.lanes.buffer);
+	}
+
 	if (buffers.earthworks) {
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
 
@@ -35,6 +39,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		if (walls) {
 			transferables.push(wallIndex.buffer, walls.buffer);
 		}
+	}
+
+	if (buffers.fittings) {
+		transferables.push(buffers.fittings.places.buffer, buffers.fittings.buildings.buffer);
 	}
 
 	if (buffers.projected.flowBuffer) {
@@ -57,6 +65,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 
 	if (buffers.water) {
 		transferables.push(buffers.water.buffer);
+	}
+
+	if (buffers.seaWalls) {
+		transferables.push(buffers.seaWalls.buffer);
 	}
 
 	for (const instance of Object.values(buffers.instances)) {

@@ -1,6 +1,6 @@
 // Types of the areas of a tile: buildings, houses made of the game's parts, building sites, fields, woods and all kinds of ground.
 // Places, `map` and `scale` are those of roads.d.ts. Sizes are meters, if nothing else is said.
-import type {GroundPoint} from './earthworks.js';
+import type {GetHeights, GroundPoint} from './earthworks.js';
 import type {Box, GroundMask, GroundPiece, GroundSettings, MapObjects, StreetLot, Thing, TilePart} from './roads.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
@@ -253,3 +253,58 @@ export function paintOverWindows<V extends WallVertex>(
 export function clearWindows<V extends WallVertex>(
 	vertices: readonly V[], line: WallLine, taken: readonly OpeningRect[], plainOf: (textureId: number) => number | undefined
 ): V[];
+
+/** A whole painted window that can be seen: something may be hung over it. x, y, z in the units of `BuildingPiece`, all else in meters */
+export interface WindowPlace {
+	/** Index into `pieces` */
+	piece: number;
+	/** The middle of the foot of the painted frame with its sill (the rectangle of `findPaintedWindows`), on the wall */
+	x: number;
+	y: number;
+	z: number;
+	/** A model turned by it has its front (+z) away from the wall, and +x to the right as seen from the street */
+	rotation: number;
+	width: number;
+	height: number;
+	/** Bare wall beside it as high as the frame, to the next window, the end of the wall or a sign, as seen from the street */
+	left: number;
+	right: number;
+	/** Free air in front, no more than `reach` */
+	out: number;
+	/** The foot over the ground in front */
+	lift: number;
+	/** The picture it is painted in: where the glass is in there is known to who made it */
+	textureId: number;
+}
+export interface RoofPlace {
+	piece: number;
+	x: number;
+	y: number;
+	z: number;
+	/** +x of a model turned by it lies along the longest wall */
+	rotation: number;
+	/** To the nearest edge of the roof */
+	clear: number;
+}
+/**
+ * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
+ * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
+ * 0.3 m. Doors a game cuts later it has to keep clear itself. Houses of tiles around are not known. Roofs: flat ones of buildings with windows
+ */
+export declare function findWallPlaces(options: {
+	pieces: readonly Pick<BuildingPiece, 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer' | 'idBuffer'>[];
+	scale: number;
+	/** The pictures with a window in them, by their numbers in `textureIdBuffer` */
+	isWindow: (textureId: number) => boolean;
+	/** Outlines (x, z) of buildings that are not in `pieces`: they stand in the way whatever their height */
+	outlines?: readonly [number, number][][];
+	/** Boards on the walls: the middle of their foot, size in meters */
+	signs?: readonly {x: number; y: number; z: number; width: number; height: number}[];
+	/** As everywhere. Without it `lift` is counted from the foot of the walls */
+	getHeights?: GetHeights;
+	/** Meters in front of a window that are looked at. 1.2 when left out */
+	reach?: number;
+	/** Least distance to the edge of a roof in meters, 1.2 when left out, and the most places on one roof, 3 */
+	roofClear?: number;
+	mostOnRoof?: number;
+}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]}>;

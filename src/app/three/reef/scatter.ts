@@ -50,5 +50,30 @@ export function growClump(i: number, j: number): Plant[] {
 	});
 }
 
+/** A round place on the bottom, meters */
+export interface Spot {
+	x: number;
+	z: number;
+	radius: number;
+}
+
+/** Where something of this radius may stand so that it does not grow through any of the `spots`: as near as can be to where it
+ * was; null where there is no room */
+export function keepClear({x, z, radius}: Spot, spots: Spot[]): {x: number; z: number} | null {
+	const isClear = (px: number, pz: number): boolean => spots.every(spot => Math.hypot(px - spot.x, pz - spot.z) > spot.radius + radius - 1e-6);
+
+	for (const spot of spots) {
+		const [dx, dz] = [x - spot.x, z - spot.z];
+		const far = Math.hypot(dx, dz);
+		const wanted = spot.radius + radius;
+
+		if (far < wanted) {
+			[x, z] = far > 1e-3 ? [spot.x + dx / far * wanted, spot.z + dz / far * wanted] : [spot.x + wanted, spot.z];
+		}
+	}
+
+	return isClear(x, z) ? {x, z} : null;
+}
+
 /** Which of so many looks a plant has: always the same one, and the clump stays as it is */
 export const pickLook = ({turn}: Plant, count: number): number => Math.floor(turn * 1000) % count;

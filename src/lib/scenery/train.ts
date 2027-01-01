@@ -1,6 +1,7 @@
 import MathUtils from "~/lib/math/MathUtils";
 import * as config from "~/resources/config.json";
 import {Alignment, Corridor, CuttingRules, isInCorridor} from "~/lib/scenery/trainGround";
+import type {Fitting, GateSettings, Lay} from "~/lib/scenery/trainStations";
 
 // The scenery train (#1163), 北投 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
 // tools/train/convert.py (src/resources/train/), the driving is partmoor's `rail`. All numbers are in `train` of
@@ -36,6 +37,8 @@ export interface TrainSettings {
 	shade: {left: number; right: number; height: number; inset: number};
 	/** Meters beside the corridor within which rail of the map is taken for this line, and not drawn */
 	rail: number;
+	/** The gates on the edge of a platform (#1328) */
+	gates: GateSettings;
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
@@ -214,7 +217,9 @@ export interface LineData {
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];
 	/** `surface`: a set of pictures of its own (three/train/surfaces.ts) in the place of a `texture` of the map */
-	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number}[];
+	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number; lay?: Lay}[];
+	/** What stands at the stations (lib/scenery/trainStations.ts) */
+	fittings: Fitting[];
 	/** The shapes, one file for some hundreds of meters each (lib/scenery/trainSegments.ts) */
 	segments: TrainSegment[];
 }

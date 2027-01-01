@@ -42,7 +42,11 @@ export default class BankFaces {
 	private readonly stones: Map<string, number> = new Map();
 	private readonly rocks: Map<string, number> = new Map();
 
-	public constructor(private readonly land: LandCover, private readonly getHeight: Height) {
+	/** @param isFree whether nothing that takes up room lies at a place, see `OccupiedGround` */
+	public constructor(
+		private readonly land: LandCover, private readonly getHeight: Height,
+		private readonly isFree: (x: number, z: number) => boolean = (): boolean => true
+	) {
 	}
 
 	/** Whether a square is worth a closer look: nearly all of Taiwan's roads lie on land that is not */
@@ -129,7 +133,7 @@ export default class BankFaces {
 			const dx = (upX * up - upZ * side) * scale;
 			const dz = (upZ * up + upX * side) * scale;
 
-			if (!getMapmoor().mayStand('bankStone', this.land.getLand(x + dx, z + dz))) {
+			if (!getMapmoor().mayStand('bankStone', this.land.getLand(x + dx, z + dz)) || !this.isFree(x + dx, z + dz)) {
 				return Infinity;
 			}
 

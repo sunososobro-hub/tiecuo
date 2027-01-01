@@ -143,7 +143,6 @@ module.exports = (env, argv) => ([{
 				// styles written in the code: the same change as in the style sheets
 				test: /\.[jt]sx?$/,
 				include: [path.resolve(__dirname, 'src/app'), path.resolve(__dirname, 'partmoor')],
-				exclude: path.resolve(__dirname, 'src/app/sideways/turn.ts'),
 				loader: path.resolve(__dirname, 'tools/turn-loader.js'),
 				enforce: 'pre'
 			}, {

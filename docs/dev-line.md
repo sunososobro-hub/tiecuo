@@ -92,7 +92,7 @@ node tools/line-times.mjs 2027-01-01T@@+08:00 2027-01-02T@@+08:00
 |---|---|---|---|
 | 文字、伺服器、工具 | `tools/checks-plan.js` 表上的 | 表上寫的 | 照現在 |
 | 介面 | 在遊戲裡打開才看得到的面板（`InGame`） | lint、typecheck、全套測試（分 8 批）、打包開得起來 | PR 直接開到 `main` |
-| 介面，在進場路上 | 其他 `src/app/ui/`、介面零件（`modelist`、`menu`、`titlesign`） | 上面加 `not-worse enter` | PR 直接開到 `main` |
+| 介面，在進場路上 | 其他 `src/app/ui/`、介面零件（`modelist`、`homepage`、`menu`、`titlesign`） | 上面加 `not-worse enter` | PR 直接開到 `main` |
 | 其他全部 | 3D、地圖、人物、玩法、認不得的 | 全部 | 走 `dev` |
 
 - `src/app/ui/` 裡被遊戲或系統匯入的檔（`SharedUi`，例如進場蓋幕、小島地圖、介面狀態）不算介面層。有人加減了這種匯入，`src/app/checkLayers.test.ts` 會紅，照它找到的改清單。

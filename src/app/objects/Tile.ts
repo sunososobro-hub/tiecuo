@@ -106,6 +106,7 @@ function joinInteriors(parts: Vertex[][]): TileExtrudedMesh | null {
 		localIdBuffer: join(new Uint32Array(count), part => part.localIdBuffer),
 		idBuffer: new Uint32Array(0),
 		flagBuffer: new Uint8Array(0),
+		floorBuffer: new Float32Array(0),
 		offsetBuffer: new Uint32Array(0),
 		boundingBox: {
 			minX: Math.min(...packed.map(({min}) => min[0])),

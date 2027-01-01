@@ -65,6 +65,25 @@ describe('openBuilding', () => {
 		expect(opened.floorHeight).toBeLessThan(0.5);
 	});
 
+	it('puts the floor where the map says it is (mapmoor#69), and tells the land above it to go', () => {
+		const sunk = house(-2);
+		const ground = (x: number, z: number): number => (z - 100) * 0.3;
+		const given = {...sunk.buffers, offsetBuffer: new Uint32Array([0]), floorBuffer: new Float32Array([0.2])};
+		const opened = openBuilding(given, 0, sunk.size, ground);
+
+		expect(opened.floorHeight).toBeCloseTo(0.26, 5);
+		expect(opened.landAbove).toBe(true);
+
+		const highest = openBuilding(sunk.buffers, 0, sunk.size, ground);
+
+		expect(highest.floorHeight).toBeGreaterThan(1.8);
+		expect(highest.landAbove).toBeUndefined();
+
+		const unsaid = openBuilding({...given, floorBuffer: new Float32Array([NaN])}, 0, sunk.size, ground);
+
+		expect(unsaid.floorHeight).toBe(highest.floorHeight);
+	});
+
 	it('stays shut when the ground is too far above the street', () => {
 		expect(openBuilding(buffers, 0, size, () => 6)).toBeNull();
 	});

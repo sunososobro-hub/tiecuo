@@ -22,6 +22,8 @@ const FlushGap = 0.1;
 const StepRise = 0.2;
 const StepDepth = 0.25;
 const GroundSamples = 6;
+/** Land no more than this above the floor stays under it, hidden by the floor's own thickness */
+const LandAboveFloor = 0.1;
 /** From a ceiling to the floor above it, and from floor to floor above the ground floor */
 const SlabThickness = 0.2;
 const UpperStorey = 3.2;
@@ -87,6 +89,8 @@ export interface OpenedBuilding {
 	door: {x: number; z: number; inX: number; inZ: number} | null;
 	/** The rooms and floors, for an engine that can draw them */
 	house?: House;
+	/** The land comes up higher than the floor somewhere inside: it is not to be drawn over `floor` (mapmoor#69) */
+	landAbove?: boolean;
 }
 
 /** A step before a door (#1169): only to be seen, the way up is walked as before */
@@ -390,6 +394,18 @@ function paintOver(pieces: Vertex[][], frames: Pane[], along: (v: Vertex) => num
 	}), pieces);
 }
 
+/** Where mapmoor put the ground floor of the building that starts at this vertex (`floorBuffer`, mapmoor#69), or null where it did not say */
+export function getGivenFloor({offsetBuffer, floorBuffer}: Tile3DBuffersExtruded, start: number): number | null {
+	if (!offsetBuffer || !floorBuffer?.length) {
+		return null;
+	}
+
+	const index = offsetBuffer.indexOf(start);
+	const height = index === -1 ? NaN : floorBuffer[index];
+
+	return Number.isFinite(height) ? height : null;
+}
+
 /**
  * The building in vertices [start, start + size), or null if it cannot be opened: too low, standing above the ground
  * (a bridge, the upper part of a bigger house), a temple (it is no home), or without a wall wide enough for a door
@@ -549,7 +565,7 @@ export function *openBuildingInSteps(
 
 	// The walls may start deep in the ground (a foundation on a slope). The floor goes on the highest ground under
 	// the house, or the terrain would come up through it
-	let level = base;
+	let highest = base;
 
 	for (const [a, b, c] of floor) {
 		yield;
@@ -559,10 +575,16 @@ export function *openBuildingInSteps(
 				const [u, v] = [i / GroundSamples, j / GroundSamples];
 				const at = (axis: number): number => a[axis] + (b[axis] - a[axis]) * u + (c[axis] - a[axis]) * v;
 
-				level = Math.max(level, getGround(at(0), at(1)) ?? base);
+				highest = Math.max(highest, getGround(at(0), at(1)) ?? base);
 			}
 		}
 	}
+
+	// Unless the map put the ground floor level with the street (mapmoor#69): there the floor goes too, and the land
+	// above it inside the house is not drawn (`landAbove`)
+	const given = getGivenFloor(buffers, start);
+	const level = given === null ? highest : Math.max(base, given);
+	const landAbove = highest > level + LandAboveFloor;
 
 	if (top - level < DoorHeight + 0.2) {
 		return null;
@@ -865,7 +887,7 @@ export function *openBuildingInSteps(
 		return {ax: e[0], az: e[1], bx: e[2], bz: e[3], inX, inZ};
 	});
 
-	const opened: OpenedBuilding = {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door};
+	const opened: OpenedBuilding = {vertices, floor, walls, ceilingHeight: level + height, floorHeight: level + FloorLift, door, ...(landAbove && {landAbove})};
 
 	if (house) {
 		return {...opened, house};

@@ -6,7 +6,7 @@ import {createPortal} from 'react-dom';
 import classes from './Menu.scss';
 import TitleSign from './TitleSign';
 import useArt from './useArt';
-import sideways from '~/app/sideways/sideways';
+import sideways from '~/app/sideways';
 import config from '~/resources/config.json';
 
 export interface HomeKeys {
@@ -35,7 +35,7 @@ const HomePage = React.forwardRef<HomeKeys, Props>(({actions, boxes}, ref) => {
 			...(actions ? Layout : {title, colors}),
 			background: {...background, image},
 			// only where a phone is held upright (#973), not on a tablet
-			tagline: actions && sideways.isPhone ? Layout.tagline : undefined
+			tagline: actions && sideways.phone ? Layout.tagline : undefined
 		},
 		actions: actions ?? {}
 	};

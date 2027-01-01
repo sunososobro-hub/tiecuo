@@ -11,7 +11,7 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import ZombieBoard from "./ZombieBoard";
 import DuelPanel from "./DuelPanel";
 import HomePage, {HomeKeys} from './HomePage';
@@ -299,7 +299,7 @@ const MenuScreen: React.FC = () => {
 	}, [open]);
 
 	// the home page is seen as the phone is held, everything after it sideways (#973)
-	useLayoutEffect(() => sideways.holdUpright(open && page === 'home'), [open, page]);
+	useLayoutEffect(() => sideways.hold(open && page === 'home' ? 'portrait' : 'landscape'), [open, page]);
 
 	useEffect(() => {
 		if (open && page === 'home') {

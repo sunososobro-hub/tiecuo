@@ -1,9 +1,10 @@
 {
   "version": "0.8.0",
-  "build": "f697975e380c9e82",
+  "build": "7b2d16bef86e6b19",
   "exports": [
     "ChoiceNames",
     "MaterialNames",
+    "adjustRules",
     "build",
     "classifyGround",
     "clearWindows",
@@ -67,6 +68,7 @@
     "getRoadStrips",
     "getShoreMarks",
     "getShoreOnTile",
+    "getSurroundingRules",
     "getSurroundings",
     "getTilesToAsk",
     "getWaterMap",
@@ -90,19 +92,25 @@
     "readWallWater",
     "readWaterMap",
     "setSkeletonBuilder",
+    "shoreRule",
     "stackArmour",
     "stampArmour",
+    "typeGround",
     "typeLines",
     "useEarthworks",
     "vectorTileTagTypes",
     "version",
-    "waterwayRule"
+    "waterwayRule",
+    "wharfRoadRule",
+    "wharfRule",
+    "woodsideRule",
+    "yardRule"
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 529331,
-      "gzip": 176872,
-      "sha256": "c44ef36ff85010d6119c57880db41b0cc62b73667adf3b9a6a826cc83ce8eaa3"
+      "bytes": 542891,
+      "gzip": 181640,
+      "sha256": "37bf7ae5a706228e563c1f63f76e1284dc4b5e8ba4c5c056aadd0ebab8f532c2"
     },
     "loader.js": {
       "bytes": 8946,
@@ -110,9 +118,9 @@
       "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
-      "bytes": 8286,
-      "gzip": 2791,
-      "sha256": "6e941587b1cf82dba0e7c1e5d92460b4d7c00079c8ad72b016c1f606b57c965c"
+      "bytes": 8623,
+      "gzip": 2854,
+      "sha256": "15420d98d4f82d7d4fbacbccc7867979fffa4272cc268a6b9f3512e3622708bd"
     },
     "earthworks.d.ts": {
       "bytes": 7554,
@@ -130,9 +138,9 @@
       "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
     },
     "buildings.d.ts": {
-      "bytes": 11704,
-      "gzip": 4309,
-      "sha256": "352cae200f0465ffa18d7aa62cd686126403e25b416ba122390ebef3897532d8"
+      "bytes": 11996,
+      "gzip": 4405,
+      "sha256": "eaedfeb47e3e6a97f10c217f4433d6b5dbd21d2c8920edc5af1f9b267f2bac50"
     },
     "shore.d.ts": {
       "bytes": 14290,
@@ -150,14 +158,14 @@
       "sha256": "4229aea4f8811d82344b9bb56c9b8083a40384dae0ecb60d0d4245c453a6bf34"
     },
     "materials.d.ts": {
-      "bytes": 3586,
-      "gzip": 1354,
-      "sha256": "53a684b00f3e8f777ba85b5c2f60adec2e6b40f6df0c43722eb3e0747cf44aae"
+      "bytes": 3655,
+      "gzip": 1385,
+      "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 4549,
-      "gzip": 1801,
-      "sha256": "296dbade39a2b058b8edf6a6bfa6bcaa0eed2d6b5bc3042e56df7b9d12908960"
+      "bytes": 9430,
+      "gzip": 3383,
+      "sha256": "359469207cdfa5f5ce74ed609c859e2507401a0fc80b683fd4b4ab14eeb2bd5f"
     }
   }
 }

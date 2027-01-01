@@ -11,6 +11,8 @@ const gameHud: {
 	isPaused: boolean;
 	/** Of this game */
 	tally: Tally;
-} = {clock: null, minutes: null, isNight: false, isPaused: false, tally: createTally()};
+	/** Name of the picture level in use, '' in the old engine, which has one */
+	picture: string;
+} = {clock: null, minutes: null, isNight: false, isPaused: false, tally: createTally(), picture: ''};
 
 export default gameHud;

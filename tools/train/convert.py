@@ -1,4 +1,4 @@
-"""The line of the scenery train (#1163): 關渡 to 淡水, out of https://github.com/pondahai/train_sim (MIT, Copyright (c)
+"""The line of the scenery train (#1163): 北投 to 淡水, out of https://github.com/pondahai/train_sim (MIT, Copyright (c)
 2025-2026 彭大海; map data in it © OpenStreetMap contributors, ODbL).
 
   git clone https://github.com/pondahai/train_sim <folder> && git -C <folder> checkout <commit of train.json>
@@ -11,10 +11,11 @@ pictures or sounds; no signs, land, trees, houses or roads.
 One thing is taken out: where a concrete slab lies on the ballast (both at one height on the viaduct before 淡水, dark
 and light by turns in the game), the ballast under it is not drawn.
 
-line.json: the path, the stations, the platforms to stand on, where the tunnel has a roof (`mouths`) and which material
-each run of vertices has.
-line.bin.gz: per vertex int16 x, y, z (centimetres from the chunk's origin; y above the rail of the path) and uint16 d
-(quarters of a metre along the line from `from`). The game adds the height of its own land at d (app/world/train/profile.ts).
+line.json: the path, the stations, the platforms to stand on, where each tunnel has a roof (`mouths`), which material
+each run of vertices has and the segments the shapes come in.
+seg-<d>.bin.gz, one per segment of some SEGMENT chunks: per vertex int16 x, y, z (centimetres from the chunk's origin;
+y above the rail of the path) and uint16 d (quarters of a metre along the line from the segment's `base`). The game
+fetches the ones near (lib/scenery/trainSegments.ts) and adds the height of its own land at d.
 """
 import contextlib
 import gzip
@@ -31,6 +32,10 @@ from scipy.spatial import ConvexHull, cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD = 20037508.34
 CHUNK = 200.0
+# chunks to a file: 1.4 km
+SEGMENT = 7
+# metres: spans of a tunnel closer than this are one tunnel
+SAME = 50.0
 NEAR = 120.0
 PIECE = 20.0
 # the track's ballast and a concrete slab this close in height are one face drawn twice: the slab stays
@@ -64,6 +69,17 @@ def shorten(triangles):
         m = (a + b) / 2
         todo += [np.array([a, m, c]), np.array([m, b, c])]
     return np.concatenate(done)
+
+
+def spans(found):
+    """(from, to) pairs joined into one per tunnel: two tunnels are apart by more than SAME."""
+    joined = []
+    for a, b in sorted(found):
+        if joined and a - joined[-1][1] <= SAME:
+            joined[-1][1] = max(joined[-1][1], b)
+        else:
+            joined.append([a, b])
+    return [[round(a, 1), round(b, 1)] for a, b in joined]
 
 
 def under_slabs(ballast, slabs):
@@ -206,7 +222,8 @@ def main(ref, out):
             v = v[:, :3]
             centre = (v.min(axis=0) + v.max(axis=0)) / 2
             (c,), (cd,), (gap,) = place(centre[None])
-            if gap > NEAR or cd >= end - 1 and gap > 40:
+            # past an end of the line everything is nearest that end: only what is close to it
+            if gap > NEAR or (cd <= start + 1 or cd >= end - 1) and gap > 40:
                 continue
             ours, d, _ = place(v)
             key = named.get(picture, plain)
@@ -224,10 +241,10 @@ def main(ref, out):
                     hull = top[ConvexHull(top).vertices]
                     platforms.append({'d': round(float(cd), 1), 'y': round(float(ours[:, 1].max()), 2), 'corners': hull.round(2).tolist()})
             if source == rules['tunnelFile'] and picture == '混凝土長面' and gap < 8:
-                tunnel += [float(d.min()), float(d.max())]
+                tunnel.append((float(d.min()), float(d.max())))
                 for t, td in zip(ours.reshape(-1, 3, 3), d.reshape(-1, 3)):
                     if t[:, 1].min() > ROOF:
-                        roof += [float(td.min()), float(td.max())]
+                        roof.append((float(td.min()), float(td.max())))
 
     # the track itself, both directions: ballast triangles and the rails as line pieces
     ballast = [m['key'] for m in materials].index('ballast')
@@ -266,28 +283,48 @@ def main(ref, out):
             if not chunk['shapes'][ballast]:
                 del chunk['shapes'][ballast]
 
-    blob, listed, vertices = io.BytesIO(), [], 0
+    numbers = sorted(chunks)
+    groups_of = [[n for n in numbers if n // SEGMENT == i] for i in sorted({n // SEGMENT for n in numbers})]
+    # a short tail goes with the one before it
+    if len(groups_of) > 1 and len(groups_of[-1]) < SEGMENT / 2:
+        groups_of[-2:] = [groups_of[-2] + groups_of[-1]]
 
-    def write(parts, origin):
-        nonlocal vertices
-        p = np.concatenate([a for a, _ in parts]) - origin
-        d = np.concatenate([b for _, b in parts])
-        rows = np.zeros((len(p), 4), dtype='<i2')
-        q = np.round(p * 100)
-        assert np.abs(q).max() < 32000, 'a shape reaches too far from its chunk'
-        rows[:, :3] = q
-        rows[:, 3] = np.round(np.clip(d - start, 0, 8191) * 4)
-        blob.write(rows.tobytes())
-        first, vertices = vertices, vertices + len(rows)
-        return first, len(rows)
+    segments, files, vertices = [], {}, 0
 
-    for number in sorted(chunks):
-        chunk = chunks[number]
-        i = int(np.abs(path[:, 0] - (start + (number + 0.5) * CHUNK)).argmin())
-        origin = np.array([round(float(path[i, 1])), 0.0, round(float(path[i, 2]))])
-        groups = [[key, *write(chunk['shapes'][key], origin)] for key in sorted(chunk['shapes'])]
-        lines = list(write(chunk['lines'], origin)) if chunk['lines'] else None
-        listed.append({'x': origin[0], 'z': origin[2], 'from': start + number * CHUNK, 'groups': groups, 'lines': lines})
+    for group in groups_of:
+        base = math.floor(min(float(d.min()) for n in group for parts in [*chunks[n]['shapes'].values(), chunks[n]['lines']] for _, d in parts))
+        blob, listed, count = io.BytesIO(), [], 0
+
+        def write(parts, origin):
+            nonlocal count
+            p = np.concatenate([a for a, _ in parts]) - origin
+            d = np.concatenate([b for _, b in parts])
+            q = np.round(p * 100)
+            assert np.abs(q).max() < 32000, 'a shape reaches too far from its chunk'
+            along = np.round((d - base) * 4)
+            assert 0 <= along.min() and along.max() <= 0xffff, 'a segment is too long for its distances'
+            rows = np.zeros((len(p), 4), dtype='<i2')
+            rows[:, :3] = q
+            rows[:, 3] = along.astype('<u2').view('<i2')
+            blob.write(rows.tobytes())
+            first, count = count, count + len(rows)
+            return first, len(rows)
+
+        for number in group:
+            chunk = chunks[number]
+            i = int(np.abs(path[:, 0] - (start + (number + 0.5) * CHUNK)).argmin())
+            origin = np.array([round(float(path[i, 1])), 0.0, round(float(path[i, 2]))])
+            drawn = [[key, *write(chunk['shapes'][key], origin)] for key in sorted(chunk['shapes'])]
+            lines = list(write(chunk['lines'], origin)) if chunk['lines'] else None
+            listed.append({'x': origin[0], 'z': origin[2], 'from': start + number * CHUNK, 'groups': drawn, 'lines': lines})
+
+        name = f"seg-{int(start + group[0] * CHUNK)}.bin.gz"
+        files[name] = gzip.compress(blob.getvalue(), 9, mtime=0)
+        vertices += count
+        segments.append({
+            'file': name, 'from': start + group[0] * CHUNK, 'to': min(end, start + (group[-1] + 1) * CHUNK), 'base': base,
+            'vertices': count, 'chunks': listed,
+        })
 
     step = list(range(0, len(path), 3)) + ([len(path) - 1] if (len(path) - 1) % 3 else [])
     meta = {
@@ -301,24 +338,27 @@ def main(ref, out):
         'objects': dict(sorted(counts.items())),
         'plain': dict(sorted(unmapped.items())),
         'stations': stations,
-        'tunnels': [[round(min(tunnel), 1), round(max(tunnel), 1)]] if tunnel else [],
+        'tunnels': spans(tunnel),
         # from the one mouth to the other, under the roof
-        'mouths': [[round(min(roof), 1), round(max(roof), 1)]] if roof else [],
+        'mouths': spans(roof),
         # d, metres north, metres east, metres above their flat land
         'path': [[round(float(path[i, 0]), 1), round(float(path[i, 1]), 2), round(float(path[i, 2]), 2), round(float(path[i, 3]), 2)] for i in step],
         'platforms': sorted(platforms, key=lambda p: p['d']),
         'materials': [{k: v for k, v in m.items() if k != 'from'} for m in materials],
-        'chunks': listed,
+        'segments': segments,
     }
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, 'line.json'), 'w', encoding='utf-8') as f:
         json.dump(meta, f, ensure_ascii=False, separators=(',', ':'))
         f.write('\n')
-    data = gzip.compress(blob.getvalue(), 9, mtime=0)
-    with open(os.path.join(out, 'line.bin.gz'), 'wb') as f:
-        f.write(data)
+    for old in os.listdir(out):
+        if old.endswith('.bin.gz'):
+            os.remove(os.path.join(out, old))
+    for name, data in files.items():
+        with open(os.path.join(out, name), 'wb') as f:
+            f.write(data)
     print(json.dumps({k: meta[k] for k in ('trackLength', 'trackSegments', 'vertices', 'objects', 'plain', 'stations', 'tunnels')}, ensure_ascii=False))
-    print('platforms', len(platforms), 'bin', len(blob.getvalue()), 'gz', len(data), 'json', os.path.getsize(os.path.join(out, 'line.json')))
+    print('platforms', len(platforms), 'json', os.path.getsize(os.path.join(out, 'line.json')), {n: len(d) for n, d in files.items()})
 
 
 if __name__ == '__main__':

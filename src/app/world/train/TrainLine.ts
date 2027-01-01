@@ -27,12 +27,16 @@ export default class TrainLine {
 	public version: number = 0;
 	private readonly track: Alignment;
 
-	public constructor(private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings) {
+	public constructor(
+		private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings,
+		startName: string = settings.starts[settings.home].name
+	) {
 		this.land = new Array(Math.floor((line.to - line.from) / ProfileStep) + 1).fill(null);
 		this.track = new Alignment(line.path, 20);
 		this.rebuild();
-		// the middle of the train at the first station
-		this.state = createRailState({distance: line.stations[0].distance + this.length / 2});
+		// the middle of the train at the station begun at
+		const start = line.stations.find(s => s.name === startName) ?? line.stations[0];
+		this.state = createRailState({distance: start.distance + this.length / 2});
 	}
 
 	public get spec(): RailSpec {
@@ -120,11 +124,11 @@ export default class TrainLine {
 	 * Before each mouth of a tunnel, as far out as the land covers the track: what is to be cut down. The track stays
 	 * where it is, so the floor goes by it
 	 */
-	public getCuttings(): Cutting[] {
+	public getCuttings(mouths: number[][] = this.line.mouths): Cutting[] {
 		const {cutting, corridor, portal} = this.settings;
 		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
 
-		return this.line.mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
+		return mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
 			let reach = portal;
 
 			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
@@ -149,13 +153,36 @@ export default class TrainLine {
 	}
 
 	/**
+	 * A face just inside each mouth, seen from outside only: the ground is of one height, so the hill under the roof would
+	 * show through the door frame. Of each the corners of two triangles, north, height, east
+	 */
+	public getShades(): {mouth: number; corners: number[]}[] {
+		const {left, right, height, inset} = this.settings.shade;
+
+		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].map(([mouth, inward]) => {
+			const d = mouth + inward * inset;
+			const [here, before, after] = [this.along(d), this.along(d - 1), this.along(d + 1)];
+			const length = Math.hypot(after.x - before.x, after.z - before.z);
+			const [north, east] = [(after.x - before.x) / length, (after.z - before.z) / length];
+			const rail = this.profile.at(d) + here.theirY;
+			const corner = (side: number, up: number): number[] => [here.x - east * side, rail + up, here.z + north * side];
+			const low = -this.settings.cutting.depth - 0.5;
+			// the two lower corners and the two upper ones, turned so that the front looks out of the tunnel
+			const [near, far] = inward > 0 ? [right, -left] : [-left, right];
+			const [p, q, r, s] = [corner(near, low), corner(far, low), corner(far, height), corner(near, height)];
+
+			return {mouth, corners: [p, r, q, p, s, r].flat()};
+		}));
+	}
+
+	/**
 	 * What the ground has to give way to: the cuttings before the mouths, and the track, where nothing grows. In Mercator
 	 * meters, of which `scale` are a meter here and `origin` is where the line's are counted from. `shape` changes when the
 	 * cuttings do, which land far down the line does not do
 	 */
 	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
-		// only by land that is there: a floor from a guess would take the hill away
-		const cuttings = this.line.mouths.every(([a, b]) => this.isKnown(a - 100, b + 100)) ? this.getCuttings() : [];
+		// only by land that is there: a floor from a guess would take the hill away. Each tunnel by its own land
+		const cuttings = this.getCuttings(this.line.mouths.filter(([a, b]) => this.isKnown(a - 100, b + 100)));
 		const boxes = cuttings.map(({box}) => box);
 		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
 

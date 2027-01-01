@@ -1,7 +1,6 @@
 import AABB from "~/lib/math/AABB";
 import Vec3 from "~/lib/math/Vec3";
 import Mat4 from "~/lib/math/Mat4";
-import Frustum from "~/lib/core/Frustum";
 
 export default class AABB3D extends AABB<Vec3> {
 	public constructor(min?: Vec3, max?: Vec3) {
@@ -157,16 +156,5 @@ export default class AABB3D extends AABB<Vec3> {
 			(this.max.y + this.min.y) / 2,
 			(this.max.z + this.min.z) / 2,
 		);
-	}
-
-	public static fromFrustum(frustum: Frustum): AABB3D {
-		const box = new AABB3D();
-
-		for (let i = 0; i < 4; i++) {
-			box.includePoint(frustum.vertices.near[i]);
-			box.includePoint(frustum.vertices.far[i]);
-		}
-
-		return box;
 	}
 }

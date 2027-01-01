@@ -34,18 +34,6 @@ export default abstract class Camera extends Object3D {
 		this.frustumPlanes = Frustum.getPlanes(Mat4.multiply(this.projectionMatrix, this.matrixWorldInverse));
 	}
 
-	public frustumContainsPoint(point: Vec3): boolean {
-		const planes = this.frustumPlanes;
-
-		for (let i = 0; i < 6; i++) {
-			if (planes[i].distanceToPoint(point) < 0) {
-				return false;
-			}
-		}
-
-		return true;
-	}
-
 	public zoom(factor: number): void {
 		this.zoomFactor = factor;
 		this.updateProjectionMatrix();

@@ -659,6 +659,146 @@
 				2.4474220275878906
 			]
 		},
+		"townPavilion": {
+			"path": "styles/taiwan/lowpoly/buildings/pavilion_mid.glb",
+			"local": "/models/pavilion_mid.glb",
+			"min": [
+				-2.445103406906128,
+				0,
+				-2.445103406906128
+			],
+			"max": [
+				2.445103406906128,
+				5.110000133514404,
+				2.445103406906128
+			]
+		},
+		"townRiverLantern": {
+			"path": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
+			"local": "/models/lantern_riverside_far.glb",
+			"min": [
+				-0.15335242,
+				0,
+				-0.15587567
+			],
+			"max": [
+				0.15335242,
+				0.8972394,
+				0.15587567
+			]
+		},
+		"townTelescope": {
+			"path": "styles/taiwan/lowpoly/outdoor/telescope_coin.glb",
+			"local": "/models/telescope_coin.glb",
+			"min": [
+				-0.23000000417232513,
+				0,
+				-0.34803545475006104
+			],
+			"max": [
+				0.23000000417232513,
+				1.3797003030776978,
+				0.35538217425346375
+			]
+		},
+		"townBamboo": {
+			"path": "styles/taiwan/lowpoly/nature/bamboo_far.glb",
+			"local": "/models/bamboo_far.glb",
+			"min": [
+				-0.5099999904632568,
+				-0.0008974658558145165,
+				-0.6000000238418579
+			],
+			"max": [
+				0.5099999904632568,
+				4.147299766540527,
+				0.6000000238418579
+			]
+		},
+		"townPineFar": {
+			"path": "styles/taiwan/lowpoly/nature/pine_far.glb",
+			"local": "/models/pine_far.glb",
+			"min": [
+				-1.33951997756958,
+				0,
+				-1.5456000566482544
+			],
+			"max": [
+				1.33951997756958,
+				3.9000000953674316,
+				1.5456000566482544
+			]
+		},
+		"townRoundTreeFar": {
+			"path": "styles/taiwan/lowpoly/nature/tree_round_far.glb",
+			"local": "/models/tree_round_far.glb",
+			"min": [
+				-1.6200000047683716,
+				0,
+				-1.899999976158142
+			],
+			"max": [
+				1.6200000047683716,
+				4.21999979019165,
+				1.899999976158142
+			]
+		},
+		"townLighthouse": {
+			"path": "styles/taiwan/lowpoly/temple/lighthouse.glb",
+			"local": "/models/lighthouse.glb",
+			"min": [
+				-1.7,
+				0.0,
+				-1.7
+			],
+			"max": [
+				1.7,
+				10.86,
+				1.7
+			]
+		},
+		"townFerry": {
+			"path": "styles/taiwan/lowpoly/vehicles/ferry_small.glb",
+			"local": "/models/ferry_small.glb",
+			"min": [
+				-0.949999988079071,
+				0,
+				-2.569999933242798
+			],
+			"max": [
+				0.949999988079071,
+				2.51200008392334,
+				2.469944477081299
+			]
+		},
+		"townMaitreya": {
+			"path": "styles/taiwan/lowpoly/figures/maitreya.glb",
+			"local": "/models/maitreya.glb",
+			"min": [
+				-0.7427183985710144,
+				0,
+				-0.5170000195503235
+			],
+			"max": [
+				0.7966112494468689,
+				2.047821044921875,
+				0.5168547630310059
+			]
+		},
+		"townLionSmall": {
+			"path": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
+			"local": "/models/stone_lion_small_mid.glb",
+			"min": [
+				-0.33000001311302185,
+				0,
+				-0.40392357110977173
+			],
+			"max": [
+				0.33000001311302185,
+				1.3786712884902954,
+				0.4199885427951813
+			]
+		},
 		"templeFurnace": {
 			"path": "styles/taiwan/realistic/temple/jinlu_furnace_mid.glb",
 			"local": "/models/jinlu_furnace_mid.glb",
@@ -1189,34 +1329,6 @@
 				3.24399995803833,
 				5.711999893188477,
 				3.128999948501587
-			]
-		},
-		"giantTaro": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_mid.glb",
-			"local": "/models/giant_taro_mid.glb",
-			"min": [
-				-1.3408845663070679,
-				-0.03345206379890442,
-				-0.9712056517601013
-			],
-			"max": [
-				1.1785082817077637,
-				1.6373467445373535,
-				1.0822830200195312
-			]
-		},
-		"giantTaroFar": {
-			"path": "styles/taiwan/lowpoly/nature/giant_taro_far.glb",
-			"local": "/models/giant_taro_far.glb",
-			"min": [
-				-1.2436116933822632,
-				-0.022266225889325142,
-				-1.0853302478790283
-			],
-			"max": [
-				1.0930147171020508,
-				1.6623390913009644,
-				0.968158483505249
 			]
 		},
 		"scooter": {

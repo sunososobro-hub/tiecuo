@@ -137,8 +137,8 @@ const BigHomeRoom = 40;
 const MaxRooms = 6;
 /** In a home (roomPlan.ts): every room but the bathroom is at least this many square meters, about 3 x 3 */
 const LeastHomeRoom = 8;
-/** A bathroom of a home: its least depth in meters, and its least, wanted and largest size in square meters */
-const BathDepth = 1.6;
+/** A bathroom of a home: its least depth in meters, and its least, wanted and largest size in square meters. The shower stall is 1.32 deep, and an outer wall of a house of the map takes 0.2 of it */
+const BathDepth = 1.7;
 const [LeastBath, WantedBath, MostBath] = [3.5, 5, 7.5];
 /** Where no cut gives a bathroom that small */
 const LargestBath = 11;

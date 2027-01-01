@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           # mapmoor#120, part 2: the sidewalks are kept too. Every run also cuts the same tile with the first version (016574b) and compares
-          - {name: after2, merge: 'item/120', bundle: mapmoor-120b-scan.js, patch: tin-120b.patch}
+          - {name: after2, merge: 'item/120', bundle: mapmoor-120b-scan.js, patch: none.patch}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -28,7 +28,7 @@ jobs:
           cd "$RUNNER_TEMP/w"
           for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit -X theirs origin/$b; done
           head -1 mapmoor/VERSION; git log --oneline -1
-          git -c user.name=scan -c user.email=actions@github.com apply --3way "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.patch }}"
+          [ ! -s "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.patch }}" ] || git apply --3way "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.patch }}"
           # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-8358738-scan.patch, mapmoor-120-scan.patch)
           cp "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.bundle }}" mapmoor/mapmoor.js
           mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE"/tools/scan69/{scan69.test.ts,mapmoor-016574b.js} tools/scan69/

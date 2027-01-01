@@ -30,6 +30,8 @@
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
 // GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
+// TRAIN_LINE=1: open land with the map's two railway ways along the line of the scenery train (#1163) and a road over its tunnel. With QUERY=train
+// HILL=lat,lon,lat,lon,metres: the ground is so much higher within 30 m of the stretch between the two places, as before 90 m from it: a hill over that tunnel
 // STORES=1 adds ?stores: one building of each kind around the start of the game
 // FUJI=1 raises a made-up cone as high and as wide as Mount Fuji where it really is (#694): the real heights come from a server many places cannot reach. With REAL=1 for the roads and houses around it
 // LOW_WALLS=1 puts walls of 1.0, 1.5 and 2.0 m side by side into the meadow of the river country (#950): 24.72303,121.29140 to 121.29240, seen from the south.
@@ -60,13 +62,21 @@ const RV={x:54848,y:28120},rv=(e,s)=>[RV.x+.5+e/LZm,RV.y+.5+s/LZm];
  RV.roads=[['secondary',[rv(0,-700),rv(0,700)]],['residential',[rv(-600,-140),rv(700,-140)]],['residential',[rv(330,-500),rv(350,500)]]]}
 // Sutherland-Hodgman against the tile with its buffer
 function clipArea(p){for(const[k,lim,sign]of[[0,-.03,1],[0,1.03,-1],[1,-.03,1],[1,1.03,-1]]){const o=[];p.forEach((b,i)=>{const a=p.at(i-1),da=(a[k]-lim)*sign,db=(b[k]-lim)*sign;if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}if(db>=0)o.push(b)});p=o;if(!p.length)break}return p}
-function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
+const mercatorTile=(x,z)=>[(z/20037508.34+1)/2*n,(1-x/20037508.34)/2*n];
+// The path of the line of the scenery train, in tiles; `right` metres beside it
+const trainLine=process.env.TRAIN_LINE&&JSON.parse(fs.readFileSync(new URL('../src/resources/train/line.json',import.meta.url),'utf8')),beside=(i,right)=>{const{origin,path}=trainLine,[,a,b]=path[i],[,c,d]=path[Math.max(0,i-1)],[,e,f]=path[Math.min(path.length-1,i+1)],l=Math.hypot(e-c,f-d),k=1/Math.cos(origin.lat*Math.PI/180);
+ const north=a-(f-d)/l*right,east=b+(e-c)/l*right;return mercatorTile(Math.log(Math.tan((90+origin.lat)*Math.PI/360))*20037508.34/Math.PI+north*k,origin.lon*20037508.34/180+east*k)};
+function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height','railwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'||k==='height'||k[0]==='@'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
  const area=(type,poly)=>{const c=clipArea(poly.map(([a,b])=>[a-x,b-y]));if(c.length>2)add(3,{type,osmId:7000000+(x%100)*100+y%100,osmType:1},c)};
  const far=Math.max(Math.abs(x-cx),Math.abs(y-cy));let id=(x%1000)*100000+(y%1000)*100+1;const road=(c,p)=>add(2,{type:'path',osmId:id++,osmType:1,pathType:c},p);
- if(Math.abs(x-54882)<=2&&Math.abs(y-28049)<=2){
+ if(trainLine){const lay=(tags,a,b)=>{const s=clipLine(a,b,x,y);if(s)add(2,{osmId:id++,osmType:1,...tags},s)};
+  for(const right of[0,-5.6])for(let i=3;i<trainLine.path.length;i+=3)lay({type:'railway',railwayType:'subway'},beside(i-3,right),beside(i,right));
+  // over the middle of the tunnel
+  const middle=trainLine.path.findIndex(p=>p[0]>(trainLine.tunnels[0][0]+trainLine.tunnels[0][1])/2);lay({type:'path',pathType:'residential'},beside(middle,-120),beside(middle,120))
+ }else if(Math.abs(x-54882)<=2&&Math.abs(y-28049)<=2){
   const main=clipLine(lz(-600,0),lz(600,0),x,y);if(main)road('secondary',main);
   for(const q of luzhou.sides){const c=clipLine(lz(q,-120),lz(q,120),x,y);if(c)road('residential',c)}for(const d of[-38,38]){const c=clipLine(lz(-450,d),lz(450,d),x,y);if(c)road('residential',c)}
   luzhou.houses.forEach((h,i)=>{const xs=h.map(p=>p[0]-x),ys=h.map(p=>p[1]-y);if(Math.max(...xs)>0&&Math.min(...xs)<1&&Math.max(...ys)>0&&Math.min(...ys)<1)add(3,{type:'building',osmId:4000000+i,osmType:1},h.map(p=>[p[0]-x,p[1]-y]))})
@@ -106,12 +116,14 @@ const posts=[[24.91338,121.14587,{amenity:'police'}],[24.91338,121.14700,{landus
 // RIDGE=lat,lon is a steep hillside there, rising to the north, bent: with REAL=1 it fills in what our own heights lack for 9 km around (Guanwu and other restricted mountains, really from Terrain Tiles)
 const ridge=process.env.RIDGE?.split(',').map(Number),ridgeAt=ridge&&[(ridge[1]-121.1457)*111320*Math.cos(lat),(ridge[0]-24.9137)*111320];
 const range=(e,n)=>[[2100,300,500],[3600,620,900],[6200,950,1500],[9500,1250,2300]].reduce((h,[at,top,wide],i)=>Math.max(h,top*Math.exp(-(((e-at-260*Math.sin(n/(700+i*330)+i))/wide)**2))*(.72+.2*Math.sin(n/(410+i*170)+i*2)+.08*Math.sin(n/(97+i*31))+.04*Math.sin((n+e)/43))),0);
+const hill=process.env.HILL?.split(',').map(Number),eastNorth=(la,lo)=>{const r=la*Math.PI/180,m=40075016.7*Math.cos(lat)/2**16;return[((lo+180)/360*n-cx-.5)*m,(cy+.5-(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)*m]};
+const mound=(e,k)=>{if(!hill)return 0;const a=eastNorth(hill[0],hill[1]),b=eastNorth(hill[2],hill[3]),dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((e-a[0])*dx+(k-a[1])*dy)/(dx*dx+dy*dy)));return hill[4]*Math.min(1,Math.max(0,(90-Math.hypot(e-a[0]-dx*t,k-a[1]-dy*t))/60))};
 const height=(e,n)=>ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.SEA_LEVEL?0:process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 // Height by the meters from the summit, read off the contour lines, with gullies
 const FujiSides=[[0,3560],[250,3600],[380,3740],[600,3520],[1000,3180],[2000,2560],[3000,2130],[5000,1540],[8000,1110],[12000,880],[20000,700],[40000,500]];
 const fuji=(la,lo)=>{const e=(lo-138.7274)*111320*Math.cos(35.3606*Math.PI/180),k=(la-35.3606)*111320,r=Math.hypot(e,k),a=Math.atan2(k,e),i=Math.max(1,FujiSides.findIndex(s=>s[0]>r)),[r0,h0]=FujiSides[i-1],[r1,h1]=FujiSides[i]??[1e9,500];return h0+(h1-h0)*Math.min(1,(r-r0)/(r1-r0))+Math.min(1,r/1500)*Math.exp(-r/6000)*(26*Math.sin(a*23+r/900)+14*Math.sin(a*61-r/500))};
-function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=(process.env.FUJI?fuji(Math.atan(Math.sinh(Math.PI*(1-2*(y+j/256)/nz)))*180/Math.PI,(x+i/256)/nz*360-180):height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m))+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
+function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=(process.env.FUJI?fuji(Math.atan(Math.sinh(Math.PI*(1-2*(y+j/256)/nz)))*180/Math.PI,(x+i/256)/nz*360-180):height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+mound(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m))+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
  const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
 // Shops, banks, stations ... for the made-up town, as tools/map/profile.py writes them: layer `supply`, and `shops` for the kinds without supplies (#243). In tiles of level 16
 const SITES=[[.18,.47,{railway:'station'}],[.24,.47,{amenity:'fire_station'}],[.43,.47,{shop:'convenience'}],[.43,.55,{shop:'convenience'}],[.49,.47,{amenity:'post_office'}],[.49,.55,{amenity:'bank'}],[.68,.47,{amenity:'police'}],[.74,.47,{shop:'supermarket'}],[.68,.55,{amenity:'cafe'}],[.74,.55,{amenity:'fast_food',cuisine:'burger'}],[.18,.55,{amenity:'fast_food',cuisine:'breakfast'}],[.24,.55,{amenity:'cafe',cuisine:'bubble_tea'}],[.41,.52,{amenity:'restaurant'}],[.53,.52,{amenity:'fuel'}],[.3,.46,{railway:'subway_entrance'}],[.28,.52,{shop:'wholesale'}],

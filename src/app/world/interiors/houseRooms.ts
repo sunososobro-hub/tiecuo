@@ -2,6 +2,7 @@ import {OpenedBuilding, WallThickness} from "./openBuilding";
 import {finish} from "~/lib/steps";
 import {BackRooms, Furniture, furnishInSteps, GroundRooms, UpperRooms} from "./furnish";
 import {StepsSlack} from "./houseWalls";
+import planRooms, {isHome} from "./roomPlan";
 import {coverFloor, Flight, getCorners, getStairArea, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
 
 // Fills the rooms of a planned house (housePlan.ts) with furniture, every room by itself
@@ -40,6 +41,17 @@ function getRoom({storeys, flights, unit}: House, level: number, index: number, 
 		taken: [...partitions.map(p => getThreshold(p, unit)), ...flights.slice(0, 1).flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
 		avoided, vertices: [], floorHeight, ceilingHeight, door
 	};
+}
+
+/** Square meters */
+function getArea(sides: Side[], unit: number): number {
+	const ring = getCorners(sides);
+
+	return Math.abs(ring.reduce((sum, [x, z], i) => {
+		const [nx, nz] = ring[(i + 1) % ring.length];
+
+		return sum + (x * nz - nx * z) / 2;
+	}, 0)) / unit ** 2;
 }
 
 /** As in FreeControlsNavigator, on the map */
@@ -171,10 +183,18 @@ function *furnishStorey(
 	house: House, level: number, seed: number, door: Door, avoided: number[][][] = []
 ): Generator<void, Furniture[]> {
 	const all: Furniture[] = [];
+	const {rooms} = house.storeys[level];
+	const fronts = rooms.map(sides => level === 0 && isInRing(door.x + door.inX, door.z + door.inZ, getCorners(sides)));
+	const areas = rooms.map(sides => getArea(sides, house.unit));
+	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, house.unit), 0);
+	const [flight] = level > 0 ? house.flights : [];
+	const middle = flight && getStrip(flight, flight.run / 2, flight.run / 2, 0, 0)[0];
+	const stairs = middle ? rooms.findIndex(sides => isInRing(middle[0], middle[1], getCorners(sides))) : -1;
+	const planned = isHome(house.storeys.length, ground) ? planRooms(areas, level, fronts.indexOf(true), stairs) : null;
 
-	for (const [i, sides] of house.storeys[level].rooms.entries()) {
-		const isFront = level === 0 && isInRing(door.x + door.inX, door.z + door.inZ, getCorners(sides));
-		const kinds = level > 0 ? UpperRooms : isFront ? GroundRooms : BackRooms;
+	for (const [i, sides] of rooms.entries()) {
+		const isFront = fronts[i];
+		const kinds = planned ? [planned[i]] : level > 0 ? UpperRooms : isFront ? GroundRooms : BackRooms;
 		// neighboring rooms must not start from neighboring numbers: their first draws are alike
 		const own = (seed + (level * 31 + i) * 15485863) % 2147483646;
 
@@ -182,7 +202,10 @@ function *furnishStorey(
 			getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds
 		);
 
-		all.push(...yield* clearWays(house, sides, furniture, getStops(house, level, sides, isFront ? door : null)));
+		// the bathroom of a home is small: a cart or a locker besides the shower leaves nobody room to be down in it
+		const fitting = planned?.[i] === '浴室' ? furniture.filter(f => f.model === 'shower_stall') : furniture;
+
+		all.push(...yield* clearWays(house, sides, fitting, getStops(house, level, sides, isFront ? door : null)));
 	}
 
 	return all;

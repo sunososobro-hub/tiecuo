@@ -14,6 +14,7 @@ import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import getJudgedLines, {isDitch} from "~/lib/tile-processing/tile3d/judgedLines";
 import digTrenches from "~/lib/tile-processing/tile3d/trenches";
+import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
@@ -154,6 +155,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			whole = <VectorPolyline[]>polylines;
 			Object.assign(vectorTile, {areas, polylines: toGround(whole)});
+
+			// Painted only: houses, woods and what stands beside still keep off it (`whole`, `woods`)
+			if (hooks.isReplacedRail) {
+				const corner = MathUtils.tile2meters(x, y + 1, zoom);
+
+				vectorTile.polylines = leaveOutRail(vectorTile.polylines, (ax, az, bx, bz) =>
+					hooks.isReplacedRail(ax + corner.x, az + corner.y, bx + corner.x, bz + corner.y));
+			}
 			extruded = <VectorArea[]>drawnAreas;
 			mappedLots = lots;
 			roadSurface = map.createRoadSurface({map: vectorTile, scale, materialNumbers: MaterialNumbers});

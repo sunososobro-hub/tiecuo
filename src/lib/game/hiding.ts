@@ -365,6 +365,9 @@ const Farther = [0, 0.3, -0.25, 0.6];
 /** Somewhere clear of walls and furniture to be pulled out to, in sight of who pulls: in front if there is room (#821) */
 function outTo(spot: Spot, me: {x: number; z: number; stands?: number}, world: InfectionWorld): {x: number; z: number} {
 	const {scale} = world;
+	// from a piece in a house not out through its wall, where upstairs there is nothing to stand on (#1189)
+	const isIndoors = world.floor?.(spot.x, spot.z, spot.floor) !== undefined;
+	const isOnFloor = ({x, z}: {x: number; z: number}): boolean => !isIndoors || world.floor(x, z, spot.floor) !== undefined;
 
 	for (const more of Farther) {
 		for (const turn of Turns) {
@@ -373,7 +376,7 @@ function outTo(spot: Spot, me: {x: number; z: number; stands?: number}, world: I
 				x: spot.x + Math.sin(spot.heading + turn) * far, z: spot.z + Math.cos(spot.heading + turn) * far, stands: spot.floor
 			};
 
-			if (distance(world.push(to, to.x, to.z, 0.3 * scale), to) < 0.01 * scale && world.canSee(to, {...me, stands: spot.floor}) &&
+			if (isOnFloor(to) && distance(world.push(to, to.x, to.z, 0.3 * scale), to) < 0.01 * scale && world.canSee(to, {...me, stands: spot.floor}) &&
 				// and for the legs, sat on the floor a moment later
 				turnToFit(to, Math.atan2(me.x - to.x, me.z - to.z), 'sitting', world).count === 0) {
 				return to;
@@ -383,7 +386,10 @@ function outTo(spot: Spot, me: {x: number; z: number; stands?: number}, world: I
 
 	const front = frontOf(spot, scale);
 
-	return freeNear({...front, stands: spot.floor}, world);
+	// a narrow room may have its wall nearer than the front of the piece
+	const from = isOnFloor(front) ? front : spot;
+
+	return freeNear({x: from.x, z: from.z, stands: spot.floor}, world);
 }
 
 /**

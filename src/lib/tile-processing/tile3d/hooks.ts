@@ -25,4 +25,6 @@ export interface TileHooks {
 	 * around still counts them as buildings. `x` north and `z` east, in Mercator meters of the world
 	 */
 	isTaken?: (x: number, z: number) => boolean;
+	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
+	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

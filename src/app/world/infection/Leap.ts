@@ -81,7 +81,7 @@ export default class LeapView implements InfectionPart {
 				controls.pushFightFov();
 				controls.playFight(['fall', 'thud']);
 				// a muffled grunt: no scream, no blood
-				controls.playVoices([{name: 'gurgle', x: step.at.x, z: step.at.z, volume: 0.8}], world.scale);
+				controls.playVoices([{name: 'grunt_m_1', x: step.at.x, z: step.at.z, volume: 0.8}], world.scale);
 			}
 		}
 

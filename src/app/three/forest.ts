@@ -30,7 +30,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const getRoom = (x: number, z: number): number => {
 		const tile = getTile(x, z);
 
-		return tile?.forestRoom ?
+		return tile?.forestRoom && !heights.isCleared(x, z) ?
 			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
@@ -64,7 +64,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 				// A square on the seam is planted again when the other tile arrives
 				const corners = [getTile(x0, z0), getTile(x1, z0), getTile(x0, z1), getTile(x1, z1)];
 
-				return corners.some(tile => tile) && corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0);
+				return corners.some(tile => tile) &&
+					corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0) + heights.cutVersion;
 			},
 			levels: phone ? [16, 48, CrownsFrom[1]] : [30, 85, CrownsFrom[1]],
 			underLevels: phone ? [6, 16, 34] : [11, 26, 58],

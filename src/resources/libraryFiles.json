@@ -228,6 +228,7 @@
 	"base/sfx/vehicle/crash_heavy.wav": "/library/crash_heavy.wav",
 	"base/sfx/zombie/growl_raspy.wav": "/library/growl_raspy.wav",
 	"base/sfx/zombie/gurgle.wav": "/library/gurgle.wav",
+	"base/sfx/scream/grunt_m_1.wav": "/library/grunt_m_1.wav",
 	"base/sfx/zombie/screech.wav": "/library/screech.wav",
 	"base/sfx/zombie/chew.wav": "/library/chew.wav",
 	"base/sfx/zombie/death_rattle.wav": "/library/death_rattle.wav",

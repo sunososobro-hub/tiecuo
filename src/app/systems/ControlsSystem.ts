@@ -565,6 +565,11 @@ export default class ControlsSystem extends System {
 	/** Furniture that is opening or stands open, by place (#815) */
 	public readonly opened: Map<string, {share: number; side: number}> = new Map();
 
+	/** See `WalkSounds.setAround` (#1148) */
+	public setAround(sounds: string[] | null, every: number): void {
+		this.walkSounds?.setAround(sounds, every);
+	}
+
 	public playVoices(calls: VoiceCall[], scale: number): void {
 		this.walkSounds.voices(calls, {...this.personPosition, yaw: this.walkYaw}, scale);
 	}

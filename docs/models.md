@@ -112,6 +112,7 @@
 | `shopShutter` | 店面鐵捲門 | `styles/taiwan/lowpoly/shops/shop_shutter.glb` |
 | `shopShutterPried` | 店面鐵捲門（被撬開） | `styles/taiwan/lowpoly/shops/shop_shutter_pried.glb` |
 | `shopNotice` | 今日公休告示 | `styles/taiwan/lowpoly/shops/shop_notice.glb` |
+| `deliveryBox` | 外送箱 | `styles/taiwan/lowpoly/vehicles/delivery_box.glb` |
 | `hypermarket` | 大賣場 | `styles/taiwan/lowpoly/shops/hypermarket.glb` |
 | `gasStation` | 加油站 | `styles/taiwan/lowpoly/shops/gas_station.glb` |
 | `postOffice` | 郵局 | `styles/taiwan/lowpoly/civic/post_office.glb` |

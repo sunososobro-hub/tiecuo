@@ -146,9 +146,9 @@
 "helipadNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/6En/7l/+tvk70l0uLQAA",
 "gardenDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABwAQCdASoQABAAAkA4JYgCdAFAAAD+8DkhavX3lDsTERcAAAA=",
 "gardenNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/7A/+SPk5YYTA7AAA",
-"soilDiffuse": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADwAQCdASoQABAAAkA4JQBOgCIjsKQFGQAA/sAJ3TxnFMe5lijeqFj+ebHbbjxWqyi6q/BuRt8t26T9UBgAAA==",
-"soilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/9y//W3yd6S6XFoAA",
-"soilMask": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAACwAQCdASoQABAAAkA4JbACdLoABDAAAP716wd+i7Pyt4IVn/kb4xK0mn/2Wg6/9mB//phIX4yKYAAA",
+"soilDiffuse": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAACwAQCdASoQABAAAkA4JQBOgBuvLbAAAP7r/yTlBqP/ZIblUAs/umqx9rktDyzOFey+A/7+UAAAAA==",
+"soilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/7A//RPpBe5aKAQAA",
+"soilMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACQAQCdASoQABAAAkA4JagCdLoAA5gA/vT3tr+LaR0KZD/7g4/6ln/1of9kAAAA",
 "grassDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABwAQCdASoQABAAAkA4JYgCdAFAAAD+7/7BnfoV6y++kUE0AAA=",
 "grassNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+1jH/56Z/7A/+SPk5YYTA7AAA",
 "forestFloorDiffuse": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAABQAQCdASoQABAAAkA4JTB1gDwgAP7xXqt+QQju8xMuJk5GH/w7ub2HiAA=",
@@ -205,5 +205,5 @@
 "concreteMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoQABAAAkA4JaACdLoB+AADsAD+8dyP/CrcMQzVf/fQD3oB70A/wQAA",
 "weedySoilDiffuse": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAQCdASoQABAAAkA4JYzuF7YJUARgAP7vXY2yW/LfhD+jxJOJHFOWh4CxpNGye5qh7gpJpZQHTcXypYr4jFhus62WiNgAAAA=",
 "weedySoilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/56Z/9y//W3sZjCaSOwAA",
-"weedsDiffuse": "data:image/webp;base64,UklGRi4AAABXRUJQVlA4ICIAAABQAQCdASoQABAAAkA4JYgABAAAAP7vUoIV/9feUOxMXhAA"
+"weedsDiffuse": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABQAQCdASoQABAAAkA4JYgABAAAAP7vUit4O7j/4i6e8AhMCAA="
 }

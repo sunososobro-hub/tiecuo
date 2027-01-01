@@ -396,5 +396,10 @@
 		"path": "styles/taiwan/lowpoly/house_parts/interior/rail_post.glb",
 		"local": "/models/rail_post.glb",
 		"sockets": {}
+	},
+	"shutter_curtain_door": {
+		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb",
+		"local": "/models/shutter_curtain_door.glb",
+		"sockets": {}
 	}
 }

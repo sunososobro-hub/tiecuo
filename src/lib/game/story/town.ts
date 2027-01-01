@@ -22,6 +22,22 @@ export interface TownNumbers {
 	traffic: Record<string, number>;
 	/** The cars of those who flee: at most so many around the player, on that share of the roads that are wide enough, so many metres apart, and a gap to get through after so many */
 	jam: {most: number; phoneMost: number; roads: number; gap: number; rowOf: number; hole: number};
+	/** The garbage truck comes so often a day, and stops for the bags every so many metres */
+	garbage: {perDay: number; kmh: number; stopEvery: number; stopSeconds: number};
+	/** How many riders who deliver, and how many ambulances, come by in a day of each stage */
+	delivery: Record<string, number>;
+	ambulance: Record<string, number>;
+	/**
+	 * Bags at the roadside near the shops, one heap every so many metres: in piles, how big it is on the first day without the truck, how
+	 * much comes on top in a day, and the most of one heap. At most so many piles are drawn around the player
+	 */
+	rubbish: {every: number; first: number; perDay: number; piles: number; most: number; phoneMost: number};
+	/** The roadblock stands so many metres before the shop nearest to home */
+	roadblock: {fromShop: number};
+	/** In which share of the nights somebody carries things out of a shop that was pried open, and how many of them */
+	looters: {share: number; people: number};
+	/** Seconds between two vehicles heard passing, between two horns where they stand in line, and between two dogs once nothing else is left */
+	sounds: {passEvery: number; hornEvery: number; dogEvery: number};
 }
 
 export type ShopFace = 'open' | 'closed' | 'pried' | 'burnt';
@@ -124,11 +140,19 @@ export const ShopFronts: Partial<Record<ShopKindName, {out: number; floor: numbe
 export function findTownMistakes(town: any, stages: string[]): string[] {
 	const found: string[] = [];
 	const Share: [number, number] = [0, 1];
+	const PerDay: [number, number] = [0, 60];
 	const Ranges: Record<string, Record<string, [number, number]>> = {
 		shops: {closeDays: [0, 5], pryDays: [0, 5], burnDays: [0, 5], pried: Share, burnt: Share},
 		thirst: {days: [0.2, 10], drink: [0.05, 1]},
 		traffic: Object.fromEntries(stages.map(stage => [stage, Share])),
-		jam: {most: [0, 40], phoneMost: [0, 24], roads: Share, gap: [0.5, 20], rowOf: [1, 40], hole: [4, 40]}
+		jam: {most: [0, 40], phoneMost: [0, 24], roads: Share, gap: [0.5, 20], rowOf: [1, 40], hole: [4, 40]},
+		garbage: {perDay: [0, 6], kmh: [3, 40], stopEvery: [5, 300], stopSeconds: [0, 60]},
+		delivery: Object.fromEntries(stages.map(stage => [stage, PerDay])),
+		ambulance: Object.fromEntries(stages.map(stage => [stage, PerDay])),
+		rubbish: {every: [8, 300], first: [0, 4], perDay: [0, 10], piles: [0, 4], most: [0, 60], phoneMost: [0, 40]},
+		roadblock: {fromShop: [20, 200]},
+		looters: {share: Share, people: [1, 3]},
+		sounds: {passEvery: [1, 600], hornEvery: [1, 600], dogEvery: [2, 600]}
 	};
 	const number = (where: string, value: unknown, [least, most]: [number, number]): void => {
 		if (typeof value !== 'number' || !(value >= least && value <= most)) {

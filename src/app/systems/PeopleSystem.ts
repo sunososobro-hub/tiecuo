@@ -513,6 +513,9 @@ export default class PeopleSystem extends System {
 			lookOf: id => this.crowd.lookOf(id),
 			findStation: (x, z, reach) => stores.findNearSite('gasStation', x, z, reach),
 			getLanes: () => street.nearLanes,
+			getRoads: (x, z, reach) => street.getRoads(x, z, reach),
+			getTraffic: () => street.traffic,
+			setAround: (sounds, every): void => controls.setAround(sounds, every),
 			getOwned: () => this.systemManager.getSystem(RideSystem).owned,
 			// the player's house (W4)
 			getCollision: () => controls.collision ?? null,

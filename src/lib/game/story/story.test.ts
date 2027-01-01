@@ -192,7 +192,7 @@ test('events end with their last stage, and those of the night are gone by day',
 		return getEvents(scenario, story, 'suburb').map(({id}) => id);
 	};
 	expect(now(0.5)).toEqual(expect.arrayContaining(['fullShelves', 'garbageTruck', 'breakfastOpen']));
-	expect(now(2.9)).not.toContain('garbageTruck');
+	expect(now(3.9)).not.toContain('garbageTruck');
 	expect(now(3.5)).not.toContain('bittenStrays');
 	expect(now(3.8)).toContain('bittenStrays');
 	expect(now(4.2)).not.toContain('bittenStrays');

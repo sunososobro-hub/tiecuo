@@ -61,20 +61,28 @@ const RECORDED = {
 		'found_f_1', 'found_f_2', 'found_m_1', 'found_m_2', 'chase_f_1', 'chase_f_2', 'chase_m_1', 'chase_m_2', 'bitten_f_1', 'bitten_f_2', 'bitten_m_1', 'bitten_m_2', 'grunt_m_1'
 	],
 	ambience: ['mask_breath',   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
-		'dog_bark', 'rooster', 'songbird', 'palm_leaf_fall', 'seabird', 'wave_slap', 'boat_knock'],   // now and then around: lib/game/ambience.ts
+		'dog_bark', 'rooster', 'songbird', 'palm_leaf_fall', 'seabird', 'wave_slap', 'boat_knock',   // now and then around: lib/game/ambience.ts
+		'garbage_truck_tune'],   // STORY
 	engine: ['car_start', 'car_idle_loop', 'car_drive_loop', 'car_stop'], // loaded on first use by DriveSounds
 	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
 		'truck_start', 'truck_idle_loop', 'truck_rev', 'truck_drive_loop', 'truck_slowdown', 'truck_stop_clunk',
 		'scooter_start', 'scooter_idle_loop', 'scooter_drive_loop', 'scooter_stop',
-		'door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy'
+		'door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy',
+		'ambulance_siren', 'motorbike_pass', 'horn'   // STORY
 	]
 };
+
+/** Only asked for in the survival story (#1148): what goes by in its street (app/world/story/survival/StreetLife.ts) */
+export const STORY = ['garbage_truck_tune', 'ambulance_siren', 'motorbike_pass', 'horn'];
+/** Those heard from farther off than the rest: up to so many metres */
+export const FAR = {garbage_truck_tune: 110, ambulance_siren: 170, horn: 70};
 
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
 	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
 	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, grunt_m_1: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9, floor_collapse: .9,
 	door_slam: .9, door_knock: 1, door_thump: 1, glass_crunch: .8,
+	garbage_truck_tune: .5, ambulance_siren: .5, motorbike_pass: .4, horn: .45,
 	dog_bark: .25, rooster: .2, songbird: .25, palm_leaf_fall: .3, seabird: .25, wave_slap: .35, boat_knock: .3,
 	tongue_out: .8, tongue_stick: .9, tongue_back: .8,
 	smg: .6, bullet_body: .7, bullet_head: .9, body_drop_concrete: 1
@@ -109,7 +117,7 @@ export function setVolume(key, value) {
 }
 
 /** Metres at which a sound somewhere around is half as loud (5 for the rest): the dead are to be heard from down the street (#491) */
-const NEAR = {groan: 9, moan: 9};
+const NEAR = {groan: 9, moan: 9, garbage_truck_tune: 14, ambulance_siren: 18, horn: 8};
 
 /** What else a gun is heard doing: under a roof the rifle has its own sound, and the empty case rings on the floor */
 export function gunSounds(name, indoors) {
@@ -175,10 +183,10 @@ export function cutWav(bytes, from, seconds) {
 }
 
 /** The table partmoor loads: the takes of one sound under one name, each sound at its level */
-export function soundBanks(files = soundFiles()) {
+export function soundBanks(files = soundFiles(), isStory = false) {
 	const banks = {};
 	for (const [name, {file}] of Object.entries(files)) {
-		if (file.startsWith('base/sfx/vehicle/') || file.startsWith('base/sfx/engine/') || Sources.includes(name)) continue;
+		if (STORY.includes(name) ? !isStory : file.startsWith('base/sfx/vehicle/') || file.startsWith('base/sfx/engine/') || Sources.includes(name)) continue;
 		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
 		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1, group: groupOf(bank)}).files.push(file);
 	}
@@ -186,8 +194,8 @@ export function soundBanks(files = soundFiles()) {
 }
 
 /** Asks the library for the files; whatever fails stays made on the spot, or silent with `load` (path in the library -> bytes) */
-async function loadFiles(sound, load) {
-	const table = soundBanks();
+async function loadFiles(sound, load, isStory) {
+	const table = soundBanks(soundFiles(), isStory);
 	if (load) {
 		loadCuts(sound, load);
 		// steps, blows and wind first: the dead's voices are bigger and can come a moment later
@@ -254,7 +262,7 @@ export function createMic(sound) {
 }
 
 /** load: gives the bytes of a file of the library; with it nothing is made on the spot */
-export function createStreetSounds(load) {
+export function createStreetSounds(load, isStory = false) {
 	// a burst alone is eleven shots a second, and each may hit something
 	const sound = Partmoor.createSound({maxPerSecond: 40});
 	const mic = createMic(sound);
@@ -266,7 +274,7 @@ export function createStreetSounds(load) {
 	listeners.push(turn);
 	// phones only allow sound from inside a tap or a key press
 	// the files are asked for then too, not before anyone is there to hear them
-	const wake = () => { if (!document.hidden && sound.start() && !asked) { asked = true; loadFiles(sound, load); } };
+	const wake = () => { if (!document.hidden && sound.start() && !asked) { asked = true; loadFiles(sound, load, isStory); } };
 	/** an endless background: its file if it is here, at a share of the file's own loudness, or filtered noise */
 	const background = (name, numbers, under) => sound.has(name)
 		? {handle: sound.loop(name), open: 1, under: under / numbers.volume}
@@ -303,7 +311,7 @@ export function createStreetSounds(load) {
 		/** one breath of the player's own, muffled by the helmet */
 		breathe(volume, rate) { sound.play('mask_breath', {volume, rate, pitch: .04}); },
 		/** a recorded sound somewhere around: quieter and duller far off, to the left or right */
-		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: NEAR[name] ?? 5, range: 45}); },
+		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: NEAR[name] ?? 5, range: FAR[name] ?? 45}); },
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */

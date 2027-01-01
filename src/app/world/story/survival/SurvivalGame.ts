@@ -16,17 +16,19 @@ import {
 import type {Health} from "../../../../lib/game/health";
 import {isDead, Survivor} from "../../../../lib/game/hunger";
 import {dayToTime, getStoryTuning, storyClock, timeToDay} from "../../../../lib/game/story/clock";
-import {advanceStory, createStory, getDay, getDaySeconds, getEvents, getStage, Story} from "../../../../lib/game/story/progress";
+import {advanceStory, createStory, getDay, getDaySeconds, getEvents, getLightShare, getStage, isDark, Story} from "../../../../lib/game/story/progress";
 import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
 import {getSurvival} from "../../../../lib/game/story/survival";
 import {createKnocks} from "../../../../lib/game/story/knocks";
 import {createStreet} from "../../../../lib/game/story/streetDead";
+import {readRoadblock} from "../../../../lib/game/story/roadblock";
 import {fillAll, getLine, getLineTalk, getWords, Mood, moodOf, Words} from "../../../../lib/game/story/words";
 import type {Game} from "../../../../lib/game/save";
 import type {Stash} from "../../../../lib/game/stash";
 import {gameSupplies, getInitialSupplies, getSupplies, shopSite} from "../../../../lib/game/supplies";
 import {distanceAndBearing, getPlaces, Place} from "../../../../lib/game/survival";
+import MathUtils from "../../../../lib/math/MathUtils";
 import type {Owned} from "../../../systems/RideSystem";
 import CounterCard, {CardView} from "./CounterCard";
 import getVideo from "./getVideo";
@@ -34,6 +36,7 @@ import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
 import ShopCrowd, {ShopCrowdPlace} from "./ShopCrowd";
+import StreetLife, {StreetLifePlace} from "./StreetLife";
 import StreetDead, {StreetNow, StreetPlace} from "./StreetDead";
 import Station, {StationNow, StationPlace} from "./Station";
 
@@ -63,13 +66,15 @@ export interface Here {
 }
 
 /** What the parts of the story ask of the town; who is what and where a shop is, is answered here */
-export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
+export type SurvivalPlace = ShopCrowdPlace & StationPlace & StreetLifePlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
 
 /** So near to the middle of the house one sees its rooms and no others, metres */
 const LampNear = 16;
 /** From the player: farther off nobody sees whether the dead go round a car, metres */
 const BlockReach = 90;
 
+/** Before and behind the roadblock no car is left standing, metres */
+const ClearedRoad = 16;
 /** Seconds between two looks at which cars stand around */
 const JamEvery = 1;
 /** Days: what began longer ago than this is not told any more, only known */
@@ -95,6 +100,9 @@ export default class SurvivalGame {
 	private readonly card = new CounterCard();
 	private readonly shopCrowd: ShopCrowd;
 	private readonly keepPlaces = createPlaceKeeper();
+	/** What comes by, lies there and is heard in the street (W6) */
+	public readonly life: StreetLife;
+	private homeShop: {x: number; z: number} = null;
 	/** The house, who comes there and who lives there (W4) */
 	public readonly home: HomeLife;
 	/** The dead out there, the lamp and the front door (W5) */
@@ -154,6 +162,7 @@ export default class SurvivalGame {
 			}
 		}, this.home, saved?.street ?? createStreet());
 		this.place = place;
+		this.life = new StreetLife(place, outbreak.town, this.words.town, readRoadblock(saved?.roadblock));
 		this.shopCrowd = new ShopCrowd(place);
 		this.station = new Station(place, outbreak.fuel, this.words.fuel, saved?.tank ?? outbreak.fuel.start);
 		gameSupplies.sold = createSold(outbreak, () => this.progress.areas[this.area].shelves);
@@ -219,9 +228,9 @@ export default class SurvivalGame {
 		return sum(getSupplies(gameSupplies, site)) / (sum(getInitialSupplies(site, gameSupplies.worldSeed)) || 1);
 	}
 
-	/** Those before a shop: drawn as the people of the crowd are */
+	/** Those before a shop, and whoever else the story puts into the street: drawn as the people of the crowd are */
 	public get line(): LinePerson[] {
-		return this.shopCrowd.people;
+		return [...this.shopCrowd.people, ...this.life.people];
 	}
 
 	public clock(time: number): string {
@@ -318,7 +327,8 @@ export default class SurvivalGame {
 		this.blocks = [
 			...this.standing.filter(isNear).map(({vehicle, ...at}) => getFootprint(vehicle, at)),
 			...this.place.getOwned().filter(({pose}) => isNear(pose) && !(now.car && Math.hypot(pose.x - now.car.x, pose.z - now.car.z) < 0.1))
-				.map(({vehicle, pose}) => getFootprint(vehicle, pose))
+				.map(({vehicle, pose}) => getFootprint(vehicle, pose)),
+			...this.life.blocks.filter(isNear)
 		];
 		this.street.update(now, this.progress);
 	}
@@ -334,6 +344,7 @@ export default class SurvivalGame {
 		this.shopCrowd.update(x, z, scale, seconds, id => this.getWish(id));
 		this.station.update(x, z, scale, seconds, now, driven);
 		this.at = {lat, lon};
+		this.life.update(this.getStreetNow(here));
 		this.home.update(here, this.progress);
 		this.card.show(isDead(survivor) ? null : this.describeThirst(here, this.describeHere(here, now)));
 
@@ -351,6 +362,47 @@ export default class SurvivalGame {
 			];
 			this.card.showTank(isDead(survivor) ? null : survivor.food, full, notes.join('　'), true);
 		}
+	}
+
+	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): Parameters<StreetLife['update']>[0] {
+		const day = getDay(this.progress);
+
+		return {
+			x, z, scale, seconds, isPhone: isPhone(), speed: driven ? Math.abs(driven.pose.speed) : null, day, light: getLightShare(this.scenario),
+			isDark: isDark(this.scenario, day), stage: getStage(this.scenario, this.progress).id, begun: this.begun, seed: this.progress.seed,
+			isLastNight: this.begun.silence !== undefined,
+			standing: [
+				...this.standing.map(({vehicle, ...at}) => getFootprint(vehicle, at)),
+				...this.place.getOwned().filter(owned => owned !== driven).map(({vehicle, pose}) => getFootprint(vehicle, pose))
+			],
+			shop: this.life.roadblock ? null : this.getHomeShop(), home: this.home.middle,
+			isPried: ({id, kind}) => this.getFace(id, kind) === 'pried',
+			hasSeen: key => this.read.includes(key),
+			see: (key): void => {
+				this.read.push(key);
+				this.place.save();
+			},
+			say: (text, who): void => {
+				this.caption.say(text, who ? {who} : {});
+			}
+		};
+	}
+
+	/** Where one goes from home: the nearest shop on the map, once that is known */
+	private getHomeShop(): {x: number; z: number} | null {
+		if (!this.homeShop) {
+			const {lat, lon} = this.scenario.outbreak.home;
+			const [near] = getPlaces().filter(({shop}) => ShopNames[shop])
+				.map(place => ({place, distance: distanceAndBearing(lat, lon, place.lat, place.lon).distance}))
+				.sort((a, b) => a.distance - b.distance || a.place.id - b.place.id);
+
+			if (near) {
+				const {x, y} = MathUtils.degrees2meters(near.place.lat, near.place.lon);
+				this.homeShop = {x, z: y};
+			}
+		}
+
+		return this.homeShop;
 	}
 
 	/** Those who fled stand in the roads around, out of the way of what the player has parked */
@@ -372,6 +424,8 @@ export default class SurvivalGame {
 		const own = this.place.getOwned().map(({vehicle, pose}) => getFootprint(vehicle, pose));
 
 		this.jam = planJam(this.place.getLanes(), town, this.progress.seed, {x, z}, scale, isPhone() ? town.jam.phoneMost : town.jam.most, this.jamLines)
+			// whoever put up the roadblock cleared the road before it
+			.filter(({x: px, z: pz}) => !(this.life.roadblock && this.life.blocks.length && Math.hypot(px - this.life.roadblock.gap.x, pz - this.life.roadblock.gap.z) < ClearedRoad * scale))
 			.filter(({vehicle, ...at}) => !own.some(other => isOverlapping(getFootprint(vehicle, at), other, scale, 0.5)));
 	}
 
@@ -415,6 +469,12 @@ export default class SurvivalGame {
 
 		if (attack) {
 			return attack;
+		}
+
+		const stopped = this.life.describe(this.getStreetNow(here));
+
+		if (stopped) {
+			return stopped;
 		}
 
 		const atHome = driven ? null : this.home.describe(here, this.progress, id => this.moodOf(id));
@@ -550,6 +610,7 @@ export default class SurvivalGame {
 		this.card.showTank(null, '', '');
 		this.shopCrowd.clear();
 		this.station.clear();
+		this.life.clear();
 	}
 
 	/** Nobody is there: behind the home page, or high above the town */
@@ -568,7 +629,7 @@ export default class SurvivalGame {
 		this.water = 1;
 		this.jam = [];
 		this.jamWait = 0;
-		this.read.splice(0, this.read.length, ...this.read.filter(key => !key.startsWith('said ')));
+		this.read.splice(0, this.read.length, ...this.read.filter(key => !/^(said|scene|roadblock) /.test(key)));
 		this.phone.restart();
 		this.leaveShops();
 	}
@@ -600,6 +661,7 @@ export default class SurvivalGame {
 	}
 
 	public write(driven: Owned | null): Game['survival'] {
-		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept, water: this.water};
+		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept, water: this.water,
+			...(this.life.roadblock ? {roadblock: this.life.roadblock} : {})};
 	}
 }

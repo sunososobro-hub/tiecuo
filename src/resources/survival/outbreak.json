@@ -49,7 +49,14 @@
 		"thirst": {"days": 1.2, "drink": 0.5},
 		"torchReach": 16,
 		"traffic": {"calm": 1, "panic": 1, "rush": 0.8, "lawless": 0.15, "firstNight": 0},
-		"jam": {"most": 18, "phoneMost": 10, "roads": 0.55, "gap": 2, "rowOf": 5, "hole": 8}
+		"jam": {"most": 18, "phoneMost": 10, "roads": 0.55, "gap": 2, "rowOf": 5, "hole": 8},
+		"garbage": {"perDay": 2, "kmh": 12, "stopEvery": 32, "stopSeconds": 5},
+		"delivery": {"calm": 12, "panic": 20, "rush": 8, "lawless": 0, "firstNight": 0},
+		"ambulance": {"calm": 1, "panic": 12, "rush": 18, "lawless": 0, "firstNight": 0},
+		"rubbish": {"every": 26, "first": 0.7, "perDay": 1.1, "piles": 3, "most": 30, "phoneMost": 16},
+		"roadblock": {"fromShop": 80},
+		"looters": {"share": 0.7, "people": 2},
+		"sounds": {"passEvery": 9, "hornEvery": 11, "dogEvery": 9}
 	},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},

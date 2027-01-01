@@ -1,4 +1,4 @@
-import {joinParts} from "~/app/objects/models/HouseModels";
+import {joinParts, StairHouse} from "~/app/objects/models/HouseModels";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
@@ -17,12 +17,17 @@ export const PartsOf: Record<FittingKind, string[]> = {
 	coolerSplit: ['ac_split'],
 	coolerBox: ['ac_window'],
 	tank: ['water_tank'],
-	tankFlat: ['water_tank_flat']
+	tankFlat: ['water_tank_flat'],
+	stairHouse: ['stair_house'],
+	tinRoom: ['tin_room']
 };
 /** The windows are made to sit in a hole, 8 to 19 cm behind the front: here they stand on the wall */
 const WindowOut = 0.205;
-/** As on the townhouses */
+/** The rooms have their door at z = 0 and all of them behind it: so far forward their middle is there, as of a tank */
+const RoomOut: Record<string, number> = {stair_house: 1.465, tin_room: 2.56};
+/** As on the townhouses. Rooms of sheet metal are the green of houseRecipes.ts */
 const CageColor = 0xDCDEDB;
+const RoomColors: Record<string, number> = {stair_house: StairHouse, tin_room: 0x5B8F78};
 /** The simpler ones of the library: nobody gets closer than a storey to them. Of `window_wide` there is only the middle one */
 const Simple: Record<string, string> = {window_wide: '_mid'};
 
@@ -59,8 +64,8 @@ async function loadPart(name: string): Promise<GLBGeometry> {
 
 export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSourceBuffers {
 	return joinParts(parts.map((part, i) => (
-		names[i].startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: 0}
-	)), CageColor);
+		names[i].startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: RoomOut[names[i]] ?? 0}
+	)), RoomColors[names[0]] ?? CageColor);
 }
 
 export default async function loadFitting(kind: FittingKind): Promise<ModelSourceBuffers> {

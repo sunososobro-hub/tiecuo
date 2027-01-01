@@ -1,12 +1,12 @@
 import * as config from "~/resources/config.json";
-import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, isFitted, isWindowPicture, packFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, isFitted, isWindowPicture, packFittings, RoomSizes, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
 import type {WindowPlace} from "../../../../mapmoor/buildings";
 
 const Scale = 1.1;
-const all: FittingRules = {where: null, cagedHouses: 1, cages: 1, coolers: 1, boxed: 0, tanks: 1, lying: 0, highest: 30};
+const all: FittingRules = {where: null, cagedHouses: 1, cages: 1, coolers: 1, boxed: 0, tanks: 1, lying: 0, stairHouses: 1, tinRooms: 1, highest: 30};
 const house: Building = {id: [7, 0], isHome: true};
 /** One of a wall with a window every 4 m and floors of 3.3 m, on the wall z = 0 that looks to +z */
 const place = (more: Partial<WindowPlace> = {}): WindowPlace => ({
@@ -84,6 +84,26 @@ test('one tank on a roof, two on some', () => {
 
 	expect(new Set(counts)).toEqual(new Set([1, 2]));
 	expect(chooseFittings({windows: [], roofs}, [house], {...all, tanks: 0}, Scale)).toEqual([]);
+});
+
+test('rooms on a roof stand clear of each other and of the tanks, and only homes have one of sheet metal', () => {
+	const at = (x: number, z: number): any => ({piece: 0, x, y: 10, z, rotation: 0});
+	const ask = (places: any[], roofs: any[] = [], building = house, rules = all): string[] => (
+		chooseFittings({windows: [], roofs, rooms: places}, [building], rules, Scale).map(({kind}) => kind)
+	);
+	const [stairs, tin] = [{...at(0, 0), room: 0}, {...at(8, 0), room: 1}];
+
+	expect(ask([stairs, tin])).toEqual(['stairHouse', 'tinRoom']);
+	expect(ask([stairs, {...tin, x: 4}])).toEqual(['stairHouse']);
+	expect(ask([stairs, tin], [], {...house, isHome: false})).toEqual(['stairHouse']);
+	expect(ask([stairs, tin], [], house, {...all, stairHouses: 0, tinRooms: 0})).toEqual([]);
+
+	// a tank goes to the next place that is free, one turned the other way needs less room there
+	const reach = (RoomSizes.tinRoom.depth / 2 + 1.05 + 0.5) * Scale;
+
+	expect(ask([tin], [at(8, reach - 0.1)])).toEqual(['tinRoom']);
+	expect(ask([tin], [at(8, reach - 0.1), at(8, reach + 0.1)])).toEqual(['tinRoom', 'tank']);
+	expect(ask([{...tin, rotation: Math.PI / 2}], [at(8, reach - 0.1)])).toEqual(['tinRoom', 'tank']);
 });
 
 test('packed for the page', () => {

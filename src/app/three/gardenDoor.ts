@@ -48,6 +48,8 @@ export default function createDoor(game: Game): Door {
 	let began = 0;
 	let isHurried = false;
 	let isLight = false;
+	/** The page was opened for the light part: each time it loads it waits to be told to go on */
+	let isToldToGrow = false;
 	let frame: HTMLIFrameElement = null;
 	let late = 0;
 	/** Lets the one who is in, or waits, out again */
@@ -131,7 +133,7 @@ export default function createDoor(game: Game): Door {
 			status.share = Number(e.data.share) || 0;
 
 			// the page may have come after one waded in, or went under
-			if (!isLight) {
+			if (isToldToGrow && !isLight) {
 				garden().growGarden?.();
 			}
 
@@ -239,7 +241,7 @@ export default function createDoor(game: Game): Door {
 			state = 'loading';
 			began = performance.now();
 			isHurried = false;
-			isLight = asLight;
+			isLight = isToldToGrow = asLight;
 			Object.assign(status, createStatus());
 
 			if (!isLight) {

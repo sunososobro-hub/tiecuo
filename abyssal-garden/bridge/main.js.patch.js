@@ -108,6 +108,8 @@ D = null;
 `);
 	text = swap(text, cut(text, Meshes, Uploads), '');
 
+	text = swap(text, '// the GPU has its own copies now', 'if (!found) keepWorld(LV, CI, CG, T, Wd, floors);\n// the GPU has its own copies now');
+
 	// 200 MB go to the graphics card: 8 at a time
 	for (const from of ['new Uint8Array(T.vb)', 'T.ib', 'new Uint8Array(Wd.big.buf)', 'new Uint8Array(Wd.bigF.buf)', 'new Uint8Array(Wd.small.buf)', 'Wd.glints']) {
 		text = swap(text, `= buf(${from}, `, `= await send(${from}, `);

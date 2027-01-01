@@ -13,7 +13,7 @@ const openStock = () => {
 const look = (name, key) => key ? Promise.race([
   openStock().then((db) => asked(db.transaction('world').objectStore('world').get(name))).then((kept) => kept && kept.key === key ? kept.all : null).catch(() => null),
   new Promise((done) => setTimeout(done, PATIENCE, null))]) : null;
-/** The copy is made before this returns its promise; that settles when it is written, or cannot be */
+/** Settles when it is written, or cannot be */
 const keepAll = (db, name, key, all) => new Promise((done) => {
   try {
     const t = db.transaction('world', 'readwrite');
@@ -21,13 +21,9 @@ const keepAll = (db, name, key, all) => new Promise((done) => {
     t.objectStore('world').put({ key, all }, name);
   } catch { done(); }
 });
-/** Sends it on, and keeps a copy. The page waits for 'kept' before it ends the worker */
-const sendAndKeep = async (name, key, all) => {
+const keep = async (name, key, all) => {
   const db = key && await Promise.race([openStock().catch(() => null), new Promise((done) => setTimeout(done, PATIENCE, null))]);
-  const written = db && keepAll(db, name, key, all);
-  sendAll(all);
-  await written;
-  postMessage('kept');
+  if (db) await keepAll(db, name, key, all);
 };
 const sendAll = (all) => {
   const buffers = new Set(), look = (o) => {
@@ -54,12 +50,14 @@ const makeRest = ({ D, flyPts, POSES }) => {
   Wd.gy = T.smp = T.wp = T.wn = 0;
   return { CI, CG, T, Wd, floors };
 };
-onmessage = async ({ data: { what, key, rock } }) => {
-  if (what === 'find') {
-    sendAll(await look('rest', key));
-    postMessage('kept');
-  } else if (what === 'models') {
-    const kept = await look('models', key);
-    if (kept) { sendAll(kept); postMessage('kept'); } else sendAndKeep('models', key, makeModels());
-  } else sendAndKeep('rest', key, makeRest(rock));
+// the page ends the worker at 'kept'
+onmessage = async ({ data: { what, key, rock, all } }) => {
+  if (what === 'find') sendAll(await look('rest', key));
+  else if (what === 'keep') await keep('rest', key, all);
+  else if (what === 'models') {
+    const kept = await look('models', key), models = kept || makeModels();
+    if (!kept) await keep('models', key, models);
+    sendAll(models);
+  } else sendAll(makeRest(rock));
+  postMessage('kept');
 };

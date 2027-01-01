@@ -66,7 +66,6 @@ const inWorker = (level, job, buffers = []) => new Promise((done, fail) => {
   const worker = new Worker(url);
   const end = () => { worker.terminate(); URL.revokeObjectURL(url); };
   onClose(end);
-  // first what was asked for; the worker ends when its copy is written
   worker.onmessage = (e) => { if (e.data === 'kept') end(); else done(e.data); };
   worker.onerror = (e) => { end(); fail(new Error('The world did not grow: ' + e.message)); };
   worker.postMessage({ ...job, key: stockKey(level) }, buffers);
@@ -76,6 +75,13 @@ let modelsGrown = null;
 const growModels = (level) => { modelsGrown = inWorker(level, { what: 'models' }); modelsGrown.catch(() => 0); };
 /** The world this phone has grown before, or null */
 const findWorld = (level) => isPhone ? inWorker(level, { what: 'find' }).catch(() => null) : null;
+/** Kept for the next time once the graphics card has its own, when the page lets go of it: while it grows there is no room for a
+ * second one. What the page still needs is copied, the rest handed over */
+const keepWorld = (level, CI, CG, T, Wd, floors) => {
+  if (!isPhone) return;
+  const big = [T.vb, T.ib.buffer, Wd.big.buf, Wd.bigF.buf, Wd.small.buf, Wd.glints.buffer, Wd.volD.buffer, Wd.gm.buffer];
+  inWorker(level, { what: 'keep', all: { CI, CG, T, Wd, floors } }, big).catch(() => 0);
+};
 /** The world out of the rock: seconds of work, unless it was found */
 const growWorld = async (level, D, flyPts, POSES, found) => {
   const [world, models] = await Promise.all([found || inWorker(level, { what: 'rest', rock: { D, flyPts, POSES } }, [D.buffer]), modelsGrown]);

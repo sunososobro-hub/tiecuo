@@ -5,10 +5,10 @@ import {createUnderwaterView} from '../../../../partmoor/underwaterview/world/la
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {isPhone} from "~/app/three/engineChoice";
 import {buildStandIn, Detail, Kind} from "~/app/three/reef/standIns";
-import {growClump, pickLook, ReefCell, ReefKind, ReefKinds} from "~/app/three/reef/scatter";
+import {growClump, keepClear, pickLook, Plant, ReefCell, ReefKind, ReefKinds} from "~/app/three/reef/scatter";
 import type {ThreeContext} from "~/app/three/parts";
 import {toIsland, toMap} from "~/lib/scenery/island";
-import {getLife, SnorkelConfig} from "~/lib/scenery/snorkel";
+import {getLife, isOldSeaLife, LifeModel, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // The water of the sea one snorkels in (#1032, #1208): its colour, the light on the bottom and the surface from below are partmoor's
 // `underwaterview`, the fish, rays and turtles its `shoal`. Which models each kind of life has stands in `scenery.snorkel.life`: names
@@ -30,11 +30,14 @@ interface Look extends Model {
 const StandInSize = 1.5;
 const standIn = (kind: Kind, detail: Detail): Look => ({...buildStandIn(kind, 1, detail), size: StandInSize, isStandIn: true});
 
+/** As it was before the models of the library, for whoever asks for it in the address */
+const getModels = (kind: Kind | 'turtle'): LifeModel[] => isOldSeaLife(location.search) ? [] : getLife(kind);
+
 /** All looks of a kind: the models that come, or the stand-in when there is none */
 async function loadLooks(kind: Kind, detail: Detail): Promise<Look[]> {
-	const looks = await Promise.all(getLife(kind).map(async ({model, size}): Promise<Look> => {
+	const looks = await Promise.all(getModels(kind).map(async (wanted): Promise<Look> => {
 		try {
-			return {...await loadModel(model, detail === 'near' ? 'near' : 'far'), size, isStandIn: false};
+			return {...await loadModel(wanted, detail === 'near' ? 'near' : 'far'), size: wanted.size, isStandIn: false};
 		} catch (error) {
 			console.error('reef:', error);
 
@@ -46,9 +49,9 @@ async function loadLooks(kind: Kind, detail: Detail): Promise<Look[]> {
 	return there.length ? there : [standIn(kind, detail)];
 }
 
-async function loadModel(name: string, level: 'near' | 'far'): Promise<Model> {
+async function loadModel({model, tint = [1, 1, 1], even = 0}: LifeModel, level: 'near' | 'far'): Promise<Model> {
 	// one surface with its colours and one picture at most: what meshmoor#455 asks for
-	const glb = await ModelLibrary.loadModel(name, level);
+	const glb = await ModelLibrary.loadModel(model, level);
 	const geometry = new THREE.BufferGeometry();
 	const image = glb.parts.find(part => part.image)?.image;
 	let map: any = null;
@@ -67,7 +70,17 @@ async function loadModel(name: string, level: 'near' | 'far'): Promise<Model> {
 		map.needsUpdate = true;
 	}
 
-	return {geometry, material: new THREE.MeshLambertNodeMaterial({map, vertexColors: true, side: THREE.DoubleSide})};
+	const material = new THREE.MeshLambertNodeMaterial({map, vertexColors: true, side: THREE.DoubleSide});
+
+	if (map) {
+		// the smallest of its pictures is its mean colour
+		const own = TSL.texture(map).rgb;
+		const plain = even ? TSL.mix(own, TSL.texture(map).level(16).rgb, even) : own;
+
+		material.colorNode = TSL.vec4(plain.mul(TSL.vec3(...tint)), 1);
+	}
+
+	return {geometry, material};
 }
 
 /** Most of one kind drawn at once */
@@ -94,9 +107,20 @@ interface Grown {
 	mesh: any;
 	fine?: any;
 	size: number;
+	/** Meters from its middle to its edge where a plant has size 1 */
+	radius: number;
+	isStandIn: boolean;
 	/** Meters within which it has the finer shape */
 	fineReach: number;
 }
+
+const getRadius = ({geometry, size}: Look): number => {
+	geometry.computeBoundingBox();
+
+	const {min, max} = geometry.boundingBox;
+
+	return Math.max(-min.x, max.x, -min.z, max.z) * size;
+};
 
 /** The schools, those that are there with fewer looks first: how they swim, and where they are put as in `School`. `grown`: size of a stand-in */
 const Schools = [
@@ -160,7 +184,7 @@ export default async function createReef(context: ThreeContext, getFloor: (x: nu
 	for (const kind of ReefKinds) {
 		const looks = await loadLooks(kind, low ? 'phone' : 'far');
 
-		meshes[kind] = looks.map(look => ({mesh: addMesh(look, kind), size: look.size, fineReach: look.isStandIn ? Fine : FineModel}));
+		meshes[kind] = looks.map(look => ({mesh: addMesh(look, kind), size: look.size, radius: getRadius(look), isStandIn: look.isStandIn, fineReach: look.isStandIn ? Fine : FineModel}));
 
 		// the same looks in the same order, or the one seen near is not the one seen from afar
 		if (!low && (!looks[0].isStandIn || HasFine.includes(kind))) {
@@ -193,12 +217,12 @@ export default async function createReef(context: ThreeContext, getFloor: (x: nu
 	}), 4, 18, 2.2, 1.5);
 
 	// the green turtles: the front flippers beat like a ray's wings and the shell stays still; they swim off when one comes close
-	const [turtle] = getLife('turtle');
+	const [turtle] = getModels('turtle');
 
 	if (turtle) {
 		try {
 			addSchool(createManta(THREE, TSL, {
-				model: await loadModel(turtle.model, low ? 'far' : 'near'), size: turtle.size, count: low ? 1 : 2, range: [7, 5], spread: [0, 3, 0.6],
+				model: await loadModel(turtle, low ? 'far' : 'near'), size: turtle.size, count: low ? 1 : 2, range: [7, 5], spread: [0, 3, 0.6],
 				speed: 0.35, beat: 0.35, flap: 0.32, rigid: 0.55, sway: 0, bank: 0.18, flee: {radius: 3, regroup: 4}, seed: 7
 			}), 2.5, 8, 0, 0, true);
 		} catch (error) {
@@ -239,8 +263,25 @@ export default async function createReef(context: ThreeContext, getFloor: (x: nu
 		// the nearest first, so that what does not fit is what is farthest
 		squares.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 
-		for (const [i, j] of squares) {
-			for (const plant of growClump(ci + i, cj + j)) {
+		const clumps = squares.map(([i, j]) => growClump(ci + i, cj + j));
+		const getLook = (plant: Plant): Grown => meshes[plant.kind][pickLook(plant, meshes[plant.kind].length)];
+		const barrels = clumps.flat().filter(({kind}) => kind === 'barrel').map(plant => ({x: plant.x, z: plant.z, radius: plant.size * getLook(plant).radius}));
+
+		for (const clump of clumps) {
+			for (let plant of clump) {
+				const grown = getLook(plant);
+
+				// a coral of the library is a solid thing: inside a barrel sponge it came out through its side and its mouth
+				if (plant.kind === 'coral' && !grown.isStandIn) {
+					const clear = keepClear({x: plant.x, z: plant.z, radius: plant.size * grown.radius}, barrels);
+
+					if (!clear) {
+						continue;
+					}
+
+					plant = {...plant, ...clear};
+				}
+
 				const depth = depthAt(plant.x, plant.z);
 
 				// `Most` is for the two shapes of a kind together
@@ -250,7 +291,6 @@ export default async function createReef(context: ThreeContext, getFloor: (x: nu
 				}
 
 				const at = toMap(plant.x, plant.z);
-				const grown = meshes[plant.kind][pickLook(plant, meshes[plant.kind].length)];
 				// nothing sticks out of the water
 				const size = Math.min(plant.size * grown.size, depth * 0.8);
 

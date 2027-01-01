@@ -17,13 +17,17 @@ export interface RoadLine {
 	oneway: boolean;
 	/** Up on a deck (#686) */
 	isBridge?: boolean;
+	/** Cars keep to its lanes and turn at its junctions, see laneTraffic.ts (#1324) */
+	hasLanes?: boolean;
+	/** Where `points` are the middle of one lane: how far the kerb on its right is, map units */
+	kerb?: number;
 	rank: RoadRank;
 }
 
-/** Flat numbers to hand over from the worker: points, half, oneway (1) and bridge (2), rank, then x and z of every point, road after road */
+/** Flat numbers to hand over from the worker: points, half, oneway (1), bridge (2) and lanes (4), rank, then x and z of every point, road after road */
 export function packRoads(roads: RoadLine[]): Float32Array {
-	return new Float32Array(roads.flatMap(({points, half, oneway, rank, isBridge}) => [
-		points.length, half, (oneway ? 1 : 0) + (isBridge ? 2 : 0), rank, ...points.flat()
+	return new Float32Array(roads.flatMap(({points, half, oneway, rank, isBridge, hasLanes}) => [
+		points.length, half, (oneway ? 1 : 0) + (isBridge ? 2 : 0) + (hasLanes ? 4 : 0), rank, ...points.flat()
 	]));
 }
 
@@ -35,7 +39,11 @@ export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: nu
 		const points = Array.from({length: count}, (_, p): [number, number] => (
 			[data[i + 4 + p * 2] + offsetX, data[i + 5 + p * 2] + offsetZ]
 		));
-		roads.push({points, half: data[i + 1], oneway: data[i + 2] % 2 === 1, rank: data[i + 3], ...(data[i + 2] > 1 && {isBridge: true})});
+		const flags = data[i + 2];
+		roads.push({
+			points, half: data[i + 1], oneway: (flags & 1) > 0, rank: data[i + 3],
+			...((flags & 2) > 0 && {isBridge: true}), ...((flags & 4) > 0 && {hasLanes: true})
+		});
 		i += 4 + count * 2;
 	}
 
@@ -59,12 +67,12 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 
 export const ScooterKinds = 6;
 /** 估：公尺每秒 */
-const Speed = 8;
+export const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */
-const StopGap = 3;
+export const StopGap = 3;
 const ScooterLength = 1.9;
 /** 估：和別條路線上的車至少留這麼多，公尺 */
-const CrossGap = 1;
+export const CrossGap = 1;
 /** 估：走到車旁這麼近（離車中線，公尺），車就停下來等 */
 const HoldAside = 3;
 /** 爆發後還留在路邊的車佔幾成 */
@@ -88,6 +96,8 @@ export interface Vehicle {
 	askew: number;
 	/** Would stand in another one: not shown, not to be got into (#541) */
 	hidden?: boolean;
+	/** Where it goes from its lane and where it came from, the nearest first (laneTraffic.ts) */
+	route?: {ahead: Lane[]; behind: Lane[]};
 }
 
 export interface Lane {
@@ -134,8 +144,28 @@ export function isMountainRoad(
 	return reliefs.length === 0 ? null : reliefs.reduce((sum, relief) => sum + relief, 0) / reliefs.length > MountainRelief;
 }
 
-/** The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526) */
-export function createLane(road: RoadLine, scale: number, isMountain: boolean = false): Lane {
+/** One that a road like this has */
+export function createVehicle(rank: RoadRank, isMountain: boolean, random: () => number, rider: number, forward: boolean = true): Vehicle {
+	const scooter = random() < Tuning.traffic.scooterShare;
+	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain);
+	const length = scooter ? ScooterLength : CarKinds[kind].length;
+
+	return {
+		type: scooter ? 'scooter' : 'car',
+		kind,
+		paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
+		rider, length, s: 0, forward,
+		left: random() < LeftShare,
+		// a bus across the road would stand in the houses
+		askew: (random() - 0.5) * 0.7 * Math.min(1, 4.5 / length)
+	};
+}
+
+/**
+ * The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526)
+ * @param share of the vehicles of its direction: for one of several lanes side by side (#1324). Nothing then stands out over its ends
+ */
+export function createLane(road: RoadLine, scale: number, isMountain: boolean = false, share: number = null): Lane {
 	let seed = Math.abs(Math.floor(road.points[0][0] * 7 + road.points[0][1] * 13 + road.points.length)) % 2147483646 + 1;
 	const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
 	// the first numbers of near seeds are near too
@@ -144,8 +174,8 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 
 	const roadLength = getLength(road.points, scale);
 	const vehicles: Vehicle[] = [];
-	const {townSpacing, mountainSpacing, scooterShare} = Tuning.traffic;
-	const spacing = isMountain ? mountainSpacing : townSpacing;
+	const {townSpacing, mountainSpacing} = Tuning.traffic;
+	const spacing = (isMountain ? mountainSpacing : townSpacing) / (share ?? 1);
 
 	for (const forward of road.oneway ? [true] : [true, false]) {
 		const phase = random() * spacing;
@@ -154,25 +184,16 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 		let last: Vehicle = null;
 
 		for (let at = phase; at < roadLength; at += spacing) {
-			const scooter = random() < scooterShare;
-			const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(road.rank, random(), isMountain);
-			const length = scooter ? ScooterLength : CarKinds[kind].length;
+			const vehicle = createVehicle(road.rank, isMountain, random, vehicles.length * 5 + Math.floor(phase), forward);
+			const {length} = vehicle;
 
 			// moved back where it would stand in the one before it
-			const s = last ? Math.max(at, last.s + (last.length + length) / 2 + StopGap) : at;
-			const vehicle: Vehicle = {
-				type: scooter ? 'scooter' : 'car',
-				kind,
-				paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
-				rider: vehicles.length * 5 + Math.floor(phase),
-				length, s, forward,
-				left: random() < LeftShare,
-				// a bus across the road would stand in the houses
-				askew: (random() - 0.5) * 0.7 * Math.min(1, 4.5 / length)
-			};
+			const end = share === null ? 0 : (length + StopGap) / 2;
+			const s = Math.max(Math.min(at, roadLength - end), last ? last.s + (last.length + length) / 2 + StopGap : end);
+			vehicle.s = s;
 
 			// no room left, also for the first one coming round again
-			if (first && (s >= roadLength || first.s + roadLength - s < (first.length + length) / 2 + StopGap)) {
+			if (share === null ? first && (s >= roadLength || first.s + roadLength - s < (first.length + length) / 2 + StopGap) : s > roadLength - end + 1e-6) {
 				continue;
 			}
 
@@ -198,10 +219,10 @@ export function createOwnCar(number: number): Vehicle {
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
 export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
-	const {points, half, isBridge} = road;
+	const {points, half, isBridge, kerb} = road;
 	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
 	// between the railings of a bridge, also where it is hardly as wide as the car
-	const room = isBridge ? Math.max(0, half - (width / 2 + 0.2) * scale) : Infinity;
+	const room = isBridge ? Math.max(0, (kerb ?? half) - (width / 2 + 0.2) * scale) : Infinity;
 	let rest = forward ? s : length - s;
 
 	for (let i = 1; i < points.length; i++) {
@@ -217,7 +238,8 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const t = size > 0 ? Math.min(1, rest / size) : 0;
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
-		const aside = Math.min(room, parked ? Math.max(half / 2, half - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : half / 2);
+		const usual = kerb === undefined ? half / 2 : 0;
+		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {
@@ -237,7 +259,30 @@ export function placeCar(lane: Lane, car: Vehicle, scale: number, parked: boolea
 	}
 
 	const [front, rear] = getAxleReach(CarKinds[car.kind]);
-	const at = (s: number): Placed => place(lane, {...car, s: Math.max(0, Math.min(lane.length, s))}, scale, false);
+	const at = (s: number): Placed => {
+		let [on, rest] = [lane, s];
+
+		// its axles may be on the way through a junction, before or behind it
+		for (const next of car.route?.ahead ?? []) {
+			if (rest <= on.length) {
+				break;
+			}
+
+			rest -= on.length;
+			on = next;
+		}
+
+		for (const before of car.route?.behind ?? []) {
+			if (rest >= 0) {
+				break;
+			}
+
+			on = before;
+			rest += on.length;
+		}
+
+		return place(on, {...car, s: Math.max(0, Math.min(on.length, rest))}, scale, false);
+	};
 	const a = at(car.s + front);
 	const b = at(car.s + rear);
 	const [dx, dz] = [a.x - b.x, a.z - b.z];
@@ -259,6 +304,23 @@ export interface Shown extends Footprint {
 	vehicle: Vehicle;
 }
 
+/** Does the person keep this vehicle from driving on */
+export function isHeldUp(
+	{x, z, heading, length}: Footprint, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean
+): boolean {
+	if (person === null) {
+		return false;
+	}
+
+	const [dx, dz] = [(person.x - x) / scale, (person.z - z) / scale];
+	const ahead = dx * Math.sin(heading) + dz * Math.cos(heading);
+	const aside = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
+
+	return ahead > 0 && ahead < length / 2 + StopGap && aside < 1.5 ||
+		// somebody walking up to its side: it waits, to be got into (#309)
+		isOnFoot && Math.abs(ahead) < length / 2 + 1 && aside < HoldAside;
+}
+
 /** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
 export function drive(
 	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false,
@@ -271,14 +333,8 @@ export function drive(
 		}
 
 		const at = place(lane, vehicle, scale, false);
-		const {x, z, heading} = at;
 		const own = getFootprint(vehicle, at);
-		const [dx, dz] = person ? [(person.x - x) / scale, (person.z - z) / scale] : [Infinity, Infinity];
-		const ahead = dx * Math.sin(heading) + dz * Math.cos(heading);
-		const aside = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
-		const blocked = person !== null && ahead > 0 && ahead < vehicle.length / 2 + StopGap && aside < 1.5 ||
-			// somebody walking up to its side: it waits, to be got into (#309)
-			isOnFoot && person !== null && Math.abs(ahead) < vehicle.length / 2 + 1 && aside < HoldAside ||
+		const blocked = isHeldUp(own, scale, person, isOnFoot) ||
 			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
 				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap) ||
 			others.some(other => other.vehicle !== vehicle && !lane.vehicles.includes(other.vehicle) &&

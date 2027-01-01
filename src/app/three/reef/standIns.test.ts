@@ -1,7 +1,7 @@
 // the shapes need no renderer: the classes of three itself will do
 jest.mock('three/webgpu', () => ({...(jest.requireActual('three') as object), MeshLambertNodeMaterial: class {}}), {virtual: true});
 
-import {growClump, pickLook} from "./scatter";
+import {growClump, keepClear, pickLook} from "./scatter";
 import {buildStandIn, Kind} from "./standIns";
 
 /** Triangles one of each kind may have: hundreds are drawn at once */
@@ -68,5 +68,27 @@ describe('the stand-ins of the reef (#1032, #1106)', () => {
 		expect(plants.map(plant => pickLook(plant, 4))).toEqual(plants.map(plant => pickLook({...plant}, 4)));
 		expect(new Set(plants.map(plant => pickLook(plant, 4)))).toEqual(new Set([0, 1, 2, 3]));
 		expect(plants.every(plant => pickLook(plant, 1) === 0)).toBe(true);
+	});
+
+	// #1314: the brain coral came out of the mouth and the side of a barrel sponge
+	it('a coral stands beside the barrel sponges, as near as can be to where it was', () => {
+		const spots = [{x: 0, z: 0, radius: 1}, {x: 10, z: 0, radius: 1}];
+
+		expect(keepClear({x: 5, z: 0, radius: 0.5}, spots)).toEqual({x: 5, z: 0});
+		expect(keepClear({x: 0.1, z: 0, radius: 0.5}, spots)).toEqual({x: 1.5, z: 0});
+		expect(keepClear({x: 0, z: 0, radius: 0.5}, spots)).toEqual({x: 1.5, z: 0});
+		// no room between the two
+		expect(keepClear({x: 0.1, z: 0, radius: 0.5}, [spots[0], {x: 2, z: 0, radius: 1}, {x: 4, z: 0, radius: 1.4}])).toBe(null);
+
+		for (let i = 0; i < 40; i++) {
+			const plants = growClump(i, -i);
+			const barrels = plants.filter(({kind}) => kind === 'barrel').map(({x, z, size}) => ({x, z, radius: size * 0.54}));
+
+			for (const {x, z, size} of plants.filter(({kind}) => kind === 'coral')) {
+				const at = keepClear({x, z, radius: size * 0.57}, barrels);
+
+				expect(barrels.every(spot => !at || Math.hypot(at.x - spot.x, at.z - spot.z) >= spot.radius + size * 0.57 - 1e-5)).toBe(true);
+			}
+		}
 	});
 });

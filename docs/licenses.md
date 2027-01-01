@@ -118,6 +118,7 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 | 服務 | 現在用在哪 | 條款 | 決定 |
 |---|---|---|---|
+| Open-Meteo（只有 `functions/api/weather.js` 去問） | 真實天氣和風浪（#1336），遊戲畫面還沒接 | 免費版只限非商用；資料 CC BY 4.0，用到的畫面要放來源連結：<https://open-meteo.com/>（`docs/weather.md`） | 接上畫面時放來源；有廣告或收費前換付費版或關掉 |
 | tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留。地圖只用自己的圖資：台灣以外空白、R2 掛了沒有備援（#80 拿掉別人的圖磚備援、時間戳和飛機資料） |
 | nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留**（#80 已改）：按 Enter 才查，不做自動完成；`src/app/Config.ts` 的 `NominatimEnabled` 設 `false` 就不問（搜尋只剩座標、存地點不查地名），不用改程式邏輯 |
 | tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |

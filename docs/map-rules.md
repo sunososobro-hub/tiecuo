@@ -47,7 +47,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 屋頂上的房間 | `tile3d/fittings.ts` 的 `Rooms` | 位置問 mapmoor 的 `rooms`：整個底面在屋頂上、離邊 0.4 公尺，放不下就沒有。先擺樓梯間、再擺加蓋，水塔最後；彼此留 0.5 公尺。高過 `highest` 的屋頂不擺。只有畫面，人還沒辦法進去，碰撞也沒有 |
 | 看多遠 | 同上 | 到 `far` 公尺，鐵窗、冷氣、水管（細桿會閃）只到 `fine`，鐵窗不見時窗還在；跟著畫質的 `houseReach` 縮，手機再乘 `phone`。一種只有一級模型：素材庫的遠景檔（陽台、窗框、水管是中景檔） |
 | 畫 | `systems/FittingsSystem.ts` | 每種零件一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。影子全部合成一個看不見的方塊物件（`objects/models/shadowBox.ts`），窗、鐵窗、水管不丟。著色器跟零件透天厝同一支（`materials.townhouse`），不多編 |
-| 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；水管碰到門就整條不掛；被店面換掉一樓的房子，牆上全部不掛。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
+| 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；水管碰到門就整條不掛；被店面換掉一樓的房子，後面還有整片牆的照掛（樓上），水管整條不掛（`isOnCutWall.ts`）。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
 | 什麼時候算 | `world/worker/WorkerInstance.ts` | 圖磚送出去、Worker 手上沒有別的圖磚時才算，再另外送給頁面（`Tile.fittings` 晚一點才有值） |
 
 檢查：`fittingsOnTiles.test.ts` 掃整塊真圖磚，抓懸空、插進隔壁、蓋到鐵捲門、招牌、門，和互相重疊。水管另外查頭尾：從地面起、每節相接、不高過牆。圖：`docs/shots/1330/`（左改前、右改後；`taiwan-*` 是全台打開加屋頂房間，上楊梅、下台北市區，樣品街在最下面）。

@@ -38,9 +38,10 @@ export interface TrainSettings {
 	over: {headroom: number; below: number; steepest: number; steepestFoot: number};
 	/**
 	 * Of a tunnel the line begins in: meters its roof stands over the rail, and the dark deep inside it, where the land
-	 * covers the roof. Nearer the mouth the land inside is cut away
+	 * covers the roof. Nearer the mouth the land inside is cut away. `inside`: meters behind the other mouths at most in
+	 * which land lower than the cars is cut away too
 	 */
-	underground: {roof: number; shade: TrainSettings['shade']};
+	underground: {roof: number; inside: number; shade: TrainSettings['shade']};
 }
 
 export interface TrainStart {name: string; lat: number; lon: number; yaw: number}

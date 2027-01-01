@@ -823,4 +823,29 @@ describe('the scenery train (#1163)', () => {
 			expect(getGameParams(false, true, line).hooks.isStrungAcross).toBeDefined();
 		});
 	});
+
+	// low land just behind a mouth lay on the track as a heap, seen from inside
+	test('low land inside a mouth is cut away, a hill is not', () => {
+		const beside = new Alignment(line.path, 30);
+		const [a, b] = line.mouths[1];
+		const cutBy = (height: number): number[] => {
+			const train = new TrainLine(THREE, line, TrainConfig);
+			train.refresh((x, z) => {
+				const at = beside.find(x, z);
+
+				return at && at.d > a - 5 && at.d < b + 5 ? height : 2;
+			});
+
+			return train.getCuttings([line.mouths[1]]).map(c => c.mouth);
+		};
+		const [east, west] = cutBy(2);
+
+		expect(east - a).toBeGreaterThanOrEqual(20);
+		expect(b - west).toBeGreaterThanOrEqual(20);
+		expect(east).toBeLessThan(west);
+		const hill = cutBy(20);
+
+		expect(hill[0] - a).toBeLessThan(20);
+		expect(b - hill[1]).toBeLessThan(20);
+	});
 });

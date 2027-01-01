@@ -127,20 +127,24 @@ export default class TrainLine {
 	}
 
 	/**
-	 * How far in the ground is taken away behind a mouth. A hill covers its tunnel at once. Of the tunnel the line begins
-	 * in the roof stands out of the land for a long way: up to where the land covers it, or it would lie across the inside
+	 * How far in the ground is taken away behind a mouth: as long as it lies inside the tunnel. A hill covers its tunnel at
+	 * once. Where the land is low there it stands in the way of the train, a heap on the track seen from inside; so up to
+	 * `underground.inside` meters, and what is as high as the cars or more stays. Of the tunnel the line begins in the roof
+	 * stands out of the land for a long way: up to where the land covers the roof, or it would lie across the inside
 	 */
 	private getDeepEnd(a: number, b: number, mouth: number): number {
-		if (this.isMouth(a) || mouth !== b) {
-			return mouth;
-		}
-
+		const isStart = !this.isMouth(a) && mouth === b;
+		const {roof, inside} = this.settings.underground;
+		const high = isStart ? roof : this.settings.over.headroom;
+		const inward = mouth === a ? 1 : -1;
+		const most = isStart ? b - a : Math.min(inside, (b - a) / 2);
 		let d = mouth;
 
-		for (; d - ProfileStep > a; d -= ProfileStep) {
+		for (let away = 0; away <= most; away += 5) {
+			d = mouth + inward * away;
 			const land = this.landAt(d);
 
-			if (land === null || land >= this.profile.at(d) + this.along(d).theirY + this.settings.underground.roof) {
+			if (land === null || land >= this.profile.at(d) + this.along(d).theirY + high) {
 				break;
 			}
 		}
@@ -190,7 +194,8 @@ export default class TrainLine {
 		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].filter(([mouth]) => this.isMouth(mouth)).map(([mouth, inward]) => {
 			// of the tunnel the line begins in, deep inside, between its walls
 			const {left, right, height, inset} = this.isMouth(a) ? this.settings.shade : this.settings.underground.shade;
-			const d = this.getDeepEnd(a, b, mouth) + inward * inset;
+			// the other mouths keep it in their door frame
+			const d = (this.isMouth(a) ? mouth : this.getDeepEnd(a, b, mouth)) + inward * inset;
 			const [here, before, after] = [this.along(d), this.along(d - 1), this.along(d + 1)];
 			const length = Math.hypot(after.x - before.x, after.z - before.z);
 			const [north, east] = [(after.x - before.x) / length, (after.z - before.z) / length];
